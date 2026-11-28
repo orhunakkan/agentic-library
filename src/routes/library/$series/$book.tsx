@@ -450,8 +450,10 @@ function AudioList() {
                   >
                     {episode.title}
                   </span>
+                  <span className="sr-only">, </span>
                   <span className="block text-[13px] text-subtle">Chapter {episode.number}</span>
                 </span>
+                <span className="sr-only">, </span>
                 <span className="text-[13px] text-subtle tabular">{formatDuration(episode.durationMs)}</span>
               </button>
             </li>

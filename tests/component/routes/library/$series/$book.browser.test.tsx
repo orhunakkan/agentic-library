@@ -183,6 +183,13 @@ describe('a catalogue book’s audiobook', () => {
     await expect.element(history).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('names each audiobook chapter with its title, number and length kept apart', async () => {
+    await openBook(ESSAYS, { query: '?tab=audio' })
+    await expect
+      .element(audioList.getByRole('button', { name: /History/ }))
+      .toHaveAccessibleName('Play History, Chapter 1, 25 min')
+  })
+
   it('plays a chapter the listener picks, marking it', async () => {
     await openBook(ESSAYS, { query: '?tab=audio' })
     const selfReliance = audioList.getByRole('button', { name: /Self-Reliance/ })
