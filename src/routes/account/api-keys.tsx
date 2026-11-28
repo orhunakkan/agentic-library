@@ -2,12 +2,12 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { KeyRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
-  API_KEY_ERRORS,
   API_KEY_STATUS_TEXT,
-  API_KEY_STATUSES,
-  type ApiKeyError,
-  type ApiKeyStatus,
+  type ApiKeysSearch,
   apiKeyErrorText,
+  apiKeysSearch,
+  isKeyError,
+  speechUsageText,
 } from '~/client/features/account/account-messages'
 import { AccountPage, Button, DateTime, Notice, Section, TextField } from '~/client/features/account/ui'
 import { handleApiKeys } from '~/server/account-actions'
@@ -20,17 +20,7 @@ import {
   SPEECH_MODELS,
   type SpeechModelId,
   speechModelDescription,
-  speechModelName,
-  usd,
 } from '~/shared/lib/speech-models'
-
-const SEARCH_PROVIDERS = ['anthropic', 'openai', 'elevenlabs'] as const
-
-interface ApiKeysSearch {
-  status?: ApiKeyStatus
-  error?: ApiKeyError
-  provider?: Provider
-}
 
 const PROVIDER_NAMES: Record<Provider, string> = { anthropic: 'Anthropic', openai: 'OpenAI', elevenlabs: 'ElevenLabs' }
 
@@ -38,11 +28,7 @@ type PageData = Awaited<ReturnType<typeof getApiKeysPage>>
 type KeyEntry = PageData['keys'][number]
 
 export const Route = createFileRoute('/account/api-keys')({
-  validateSearch: (search: Record<string, unknown>): ApiKeysSearch => ({
-    status: API_KEY_STATUSES.find((s) => s === search.status),
-    error: API_KEY_ERRORS.find((e) => e === search.error),
-    provider: SEARCH_PROVIDERS.find((p) => p === search.provider),
-  }),
+  validateSearch: apiKeysSearch,
   beforeLoad: ({ context }) => {
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account/api-keys' } })
   },
@@ -101,9 +87,6 @@ function ApiKeysScreen() {
     </AccountPage>
   )
 }
-
-const isKeyError = (error: ApiKeyError | undefined) =>
-  error === 'shape' || error === 'anthropic' || error === 'openai' || error === 'rejected' || error === 'permission'
 
 function Notices({
   status,
@@ -253,9 +236,7 @@ function ModelChoice({
 function UsageLine({ usage, model }: { usage: PageData['speechUsage']; model: SpeechModelId }) {
   return (
     <p className="mt-5 text-[14.5px] leading-relaxed text-muted" data-testid="speech-usage">
-      {usage.characters > 0
-        ? `Read aloud used ${usage.characters.toLocaleString('en-GB')} characters on this key in the last 30 days (about ${usd(usage.cost)} at ${speechModelName(model)}’s pay-as-you-go price).`
-        : 'Read aloud hasn’t used this key in the last 30 days.'}
+      {speechUsageText(usage, model)}
     </p>
   )
 }

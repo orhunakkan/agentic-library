@@ -6,8 +6,11 @@ import {
   API_KEY_STATUS_TEXT,
   accountErrorText,
   apiKeyErrorText,
+  apiKeysSearch,
   EMAIL_ERROR_CODES,
   isEmailError,
+  isKeyError,
+  speechUsageText,
 } from '~/client/features/account/account-messages'
 
 describe('/account messages', () => {
@@ -102,5 +105,44 @@ describe('/account/api-keys messages', () => {
       invalid: 'That request wasn’t understood. Try again.',
       failed: 'Something went wrong. Try again in a few minutes.',
     })
+  })
+})
+
+describe('apiKeysSearch', () => {
+  it('keeps a status, an error and a provider the page knows', () => {
+    expect(apiKeysSearch({ status: 'saved', error: 'limit', provider: 'elevenlabs' })).toEqual({
+      status: 'saved',
+      error: 'limit',
+      provider: 'elevenlabs',
+    })
+  })
+
+  it('drops the values it doesn’t know', () => {
+    expect(apiKeysSearch({ status: 'gone', error: 'nope', provider: 'google' })).toEqual({
+      status: undefined,
+      error: undefined,
+      provider: undefined,
+    })
+  })
+})
+
+describe('isKeyError', () => {
+  it('marks the field for an error about the key typed, and not for the rest', () => {
+    expect(API_KEY_ERRORS.filter(isKeyError)).toEqual(['shape', 'anthropic', 'openai', 'rejected', 'permission'])
+    expect(isKeyError(undefined)).toBe(false)
+  })
+})
+
+describe('speechUsageText', () => {
+  it('says what read aloud used on the key, and about what it cost', () => {
+    expect(speechUsageText({ characters: 12_500, cost: 0.5 }, 'eleven_v4_turbo')).toBe(
+      'Read aloud used 12,500 characters on this key in the last 30 days (about $0.50 at Eleven v4 Turbo’s pay-as-you-go price).',
+    )
+  })
+
+  it('says when read aloud hasn’t used it', () => {
+    expect(speechUsageText({ characters: 0, cost: 0 }, 'eleven_v4')).toBe(
+      'Read aloud hasn’t used this key in the last 30 days.',
+    )
   })
 })

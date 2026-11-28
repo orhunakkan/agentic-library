@@ -1,5 +1,6 @@
 import type { Provider } from '~/server/api-keys'
 import { isOneOf } from '~/shared/lib/json-shape'
+import { type SpeechModelId, speechModelName, usd } from '~/shared/lib/speech-models'
 import { newPasswordText, type PasswordReason } from './password-text'
 
 export const ACCOUNT_STATUSES = [
@@ -138,4 +139,31 @@ export const API_KEY_STATUS_TEXT: Record<ApiKeyStatus, string> = {
   deleted: 'Key deleted.',
   'model-saved': 'Model saved.',
   'speech-model-saved': 'Voice model saved.',
+}
+
+const KEY_PROVIDERS = ['anthropic', 'openai', 'elevenlabs'] as const satisfies readonly Provider[]
+
+/** What a form on the API keys page posted back: what happened, what went wrong, and in which provider's section. */
+export interface ApiKeysSearch {
+  status?: ApiKeyStatus
+  error?: ApiKeyError
+  provider?: Provider
+}
+
+/** Keeps the query's `status`, `error` and `provider` only when each is one the page knows. */
+export const apiKeysSearch = (search: Record<string, unknown>): ApiKeysSearch => ({
+  status: API_KEY_STATUSES.find((s) => s === search.status),
+  error: API_KEY_ERRORS.find((e) => e === search.error),
+  provider: KEY_PROVIDERS.find((p) => p === search.provider),
+})
+
+/** True for the errors that are about the key typed, which mark its field as invalid. */
+export const isKeyError = (error: ApiKeyError | undefined) =>
+  error === 'shape' || error === 'anthropic' || error === 'openai' || error === 'rejected' || error === 'permission'
+
+/** What read aloud spent on the ElevenLabs key in the last 30 days, at `model`'s pay-as-you-go price. */
+export function speechUsageText(usage: { characters: number; cost: number }, model: SpeechModelId): string {
+  return usage.characters > 0
+    ? `Read aloud used ${usage.characters.toLocaleString('en-GB')} characters on this key in the last 30 days (about ${usd(usage.cost)} at ${speechModelName(model)}’s pay-as-you-go price).`
+    : 'Read aloud hasn’t used this key in the last 30 days.'
 }
