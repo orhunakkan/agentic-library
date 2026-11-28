@@ -38,6 +38,7 @@ describe('the sign-up page, asking for a link', () => {
     expect(server.getSignupPage).toHaveBeenCalledWith({ data: { token: undefined } })
     await expect.element(page.getByText(/^Reading and listening need no account\./)).toBeVisible()
     await expect.element(emailField).toHaveAttribute('type', 'email')
+    await expect.element(emailField).toHaveAccessibleDescription(/^Folio mails you a link to finish signing up\./)
     await expect.element(page.getByRole('button', { name: 'Send sign-up link' })).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')
     await expect.element(page.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms')
@@ -134,8 +135,10 @@ describe('the sign-up page, finishing', () => {
   it('asks for a username and password for the address the link was sent to', async () => {
     await openSignup({ state: 'ready', kind: 'email', email: 'ada@example.com' }, '?token=t1')
     await expect.element(page.getByText(/^For ada@example\.com/)).toBeVisible()
-    await expect.element(usernameField).toHaveAttribute('autocomplete', 'username')
-    await expect.element(passwordField).toHaveAttribute('type', 'password')
+    await expect
+      .element(usernameField)
+      .toHaveAccessibleDescription('3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.')
+    await expect.element(passwordField).toHaveAccessibleDescription('15 to 256 characters.')
     await expect.element(confirmField).toHaveAttribute('type', 'password')
     await expect.element(page.getByRole('button', { name: 'Create account' })).toBeVisible()
     const form = document.querySelector<HTMLFormElement>('form[action="/signup"]')

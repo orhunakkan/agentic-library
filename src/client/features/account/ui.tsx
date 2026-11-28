@@ -150,9 +150,9 @@ export function TextField({
       )}
       <input
         id={id}
-        aria-describedby={[hintId, input['aria-describedby']].filter(Boolean).join(' ') || undefined}
         className="mt-2 h-12 w-full rounded-xl border border-line bg-page px-4 text-[16px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15 aria-[invalid=true]:border-red-500"
         {...input}
+        aria-describedby={[hintId, input['aria-describedby']].filter(Boolean).join(' ') || undefined}
         data-testid={input['data-testid'] ?? input.name}
       />
     </div>
