@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { libraryChips, librarySearch, libraryStats, privateShelfHref } from '~/client/features/library/library-view'
+import { QUERY_MAX } from '~/client/features/library/search-text'
+
+describe('librarySearch', () => {
+  it('keeps the search and the filter', () => {
+    expect(librarySearch({ q: 'walden', filter: 'classics' })).toEqual({ q: 'walden', filter: 'classics' })
+  })
+
+  it('drops an empty search, the All filter, and values that aren’t text', () => {
+    expect(librarySearch({ q: '', filter: 'all' })).toEqual({ q: undefined, filter: undefined })
+    expect(librarySearch({ q: 7, filter: ['audio'] })).toEqual({ q: undefined, filter: undefined })
+  })
+
+  it('cuts a long search to the box’s limit', () => {
+    expect(librarySearch({ q: 'a'.repeat(QUERY_MAX + 5) }).q).toBe('a'.repeat(QUERY_MAX))
+  })
+})
+
+describe('libraryChips', () => {
+  const collections = [
+    { slug: 'classics', title: 'Classics' },
+    { slug: 'inner-path', title: 'The Inner Path' },
+  ]
+
+  it('starts with All, then each collection', () => {
+    expect(libraryChips({ collections, myArticles: null, audiobooks: 0 })).toEqual([
+      { value: 'all', label: 'All' },
+      { value: 'classics', label: 'Classics' },
+      { value: 'inner-path', label: 'The Inner Path' },
+    ])
+  })
+
+  it('adds the reader’s Articles, then audiobooks when the library has any', () => {
+    const chips = libraryChips({ collections: [], myArticles: { slug: 'articles', title: 'Articles' }, audiobooks: 2 })
+    expect(chips).toEqual([
+      { value: 'all', label: 'All' },
+      { value: 'articles', label: 'Articles' },
+      { value: 'audio', label: 'Has audiobook' },
+    ])
+  })
+})
+
+describe('libraryStats', () => {
+  it('counts books and series, and audiobooks only when there are some', () => {
+    expect(libraryStats({ books: 12, series: 4, audiobooks: 0 })).toEqual([
+      { label: 'Books', value: 12 },
+      { label: 'Series', value: 4 },
+    ])
+    expect(libraryStats({ books: 12, series: 4, audiobooks: 3 })).toEqual([
+      { label: 'Books', value: 12 },
+      { label: 'Series', value: 4 },
+      { label: 'Audiobooks', value: 3 },
+    ])
+  })
+})
+
+describe('privateShelfHref', () => {
+  const own = { myShelf: { slug: 'my-shelf' }, myArticles: { slug: 'articles' } }
+
+  it('links My shelf to My books and Articles to the articles page', () => {
+    expect(privateShelfHref('my-shelf', own)).toBe('/account/books')
+    expect(privateShelfHref('articles', own)).toBe('/account/articles')
+  })
+
+  it('leaves every other shelf, and a signed-out reader’s, to the library’s own links', () => {
+    expect(privateShelfHref('walden', own)).toBeUndefined()
+    expect(privateShelfHref('my-shelf', { myShelf: null, myArticles: null })).toBeUndefined()
+  })
+})

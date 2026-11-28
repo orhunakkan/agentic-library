@@ -7,6 +7,14 @@ import { primaryButton, secondaryButton } from '~/client/features/home/buttons'
 import { ContinueReading } from '~/client/features/library/ContinueReading'
 import { emptyLibrary, libraryHeading, SIGNED_OUT_EMPTY } from '~/client/features/library/empty-state'
 import { countBooks, filterShelves, resolveFilter } from '~/client/features/library/filter'
+import {
+  type FilterChip,
+  type LibrarySearch,
+  libraryChips,
+  librarySearch,
+  libraryStats,
+  privateShelfHref,
+} from '~/client/features/library/library-view'
 import { QUERY_MAX, queryOf, textForQuery } from '~/client/features/library/search-text'
 import { LibraryStatsCard } from '~/client/features/reading-stats/LibraryStatsCard'
 import { RemovedBooks } from '~/client/features/removed-books/RemovedBooks'
@@ -18,25 +26,12 @@ import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { getMyArticles, getMyShelf, getShelves } from '~/server/account-functions'
 import { getLibrary } from '~/server/functions'
 import type { Shelf } from '~/shared/content/library'
-import { ARTICLES_HREF } from '~/shared/content/private-book'
 import { SITE_NAME } from '~/shared/lib/site'
 import type { ShelfView } from '~/shared/shelves/contract'
 import { shelfFilter, shelfIdOf } from '~/shared/shelves/shelves'
 
-interface LibrarySearch {
-  q?: string
-  filter?: string
-}
-
-function validateSearch(search: Record<string, unknown>): LibrarySearch {
-  return {
-    q: typeof search.q === 'string' ? queryOf(search.q) : undefined,
-    filter: typeof search.filter === 'string' && search.filter !== 'all' ? search.filter : undefined,
-  }
-}
-
 export const Route = createFileRoute('/library/')({
-  validateSearch,
+  validateSearch: librarySearch,
   loader: async ({ context }) => {
     const [library, myShelf, myArticles, shelves] = await Promise.all([
       getLibrary(),
@@ -95,13 +90,6 @@ function LibraryPage() {
     [library.collections],
   )
 
-  /** Where the reader's own shelves link: My books and Articles. Undefined for every other shelf. */
-  const privateShelfHref = (slug: string) => {
-    if (slug === library.myShelf?.slug) return '/account/books'
-    if (slug === library.myArticles?.slug) return ARTICLES_HREF
-    return undefined
-  }
-
   const setSearch = (next: LibrarySearch) =>
     navigate({ search: (prev) => ({ ...prev, ...next }), replace: true, resetScroll: false })
   const typed = (next: string) => {
@@ -109,24 +97,19 @@ function LibraryPage() {
     setSearch({ q: queryOf(next) })
   }
   useEffect(() => {
-    const latest = validateSearch(router.latestLocation.search).q
+    const latest = librarySearch(router.latestLocation.search).q
     setText((current) => textForQuery(current, urlQuery, latest))
   }, [urlQuery, router])
 
   const hasAudio = library.stats.audiobooks > 0
   const browsing = !text && filter === 'all'
-  const chips = [
-    { value: 'all', label: 'All' },
-    ...library.collections.map((c) => ({ value: c.slug, label: c.title })),
-    ...(library.myArticles ? [{ value: library.myArticles.slug, label: library.myArticles.title }] : []),
-    ...(hasAudio ? [{ value: 'audio', label: 'Has audiobook' }] : []),
-  ]
+  const chips = libraryChips({
+    collections: library.collections,
+    myArticles: library.myArticles,
+    audiobooks: library.stats.audiobooks,
+  })
   const shelfChips = readerShelves.shelves.map((s) => ({ value: shelfFilter(s.id), label: s.name }))
-  const stats = [
-    { label: 'Books', value: library.stats.books },
-    { label: 'Series', value: library.stats.series },
-    ...(hasAudio ? [{ label: 'Audiobooks', value: library.stats.audiobooks }] : []),
-  ]
+  const stats = libraryStats(library.stats)
 
   return (
     <main id="main" className="page-wrap pt-7 md:pt-8" style={{ paddingBottom: 'var(--player-h)' }}>
@@ -205,7 +188,7 @@ function LibraryPage() {
               />
             )
           }
-          const privateHref = privateShelfHref(shelf.slug)
+          const privateHref = privateShelfHref(shelf.slug, library)
           return (
             <ShelfRow
               key={shelf.slug}
@@ -341,8 +324,6 @@ function SearchBox({ query, onChange }: { query: string; onChange: (query: strin
 
 const ALL_CHIP_ID = 'library-filter-all'
 
-type Chip = { value: string; label: string }
-
 function FilterChips({
   chips,
   shelfChips,
@@ -350,13 +331,13 @@ function FilterChips({
   shown,
   onSelect,
 }: {
-  chips: Chip[]
-  shelfChips: Chip[]
+  chips: FilterChip[]
+  shelfChips: FilterChip[]
   filter: string
   shown: number
   onSelect: (filter: string | undefined) => void
 }) {
-  const chip = (filterChip: Chip) => {
+  const chip = (filterChip: FilterChip) => {
     const active = filter === filterChip.value
     return (
       <button
