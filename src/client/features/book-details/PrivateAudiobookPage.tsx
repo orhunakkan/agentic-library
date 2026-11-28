@@ -18,10 +18,10 @@ import {
   CoverAndDetails,
   CoverPrompt,
   DeleteBook,
-  type PageNotice,
   SectionTitle,
   useCoverActions,
 } from './PrivateBookPage'
+import type { PageNotice } from './page-notices'
 
 function useContinueEpisode(page: Page): string | null {
   const player = usePlayer()

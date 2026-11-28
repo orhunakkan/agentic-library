@@ -1,4 +1,4 @@
-import type { LookupProblem } from './details-client'
+import type { Applied, LookupProblem } from './details-client'
 
 export type LookupPanelProblem = LookupProblem | 'cover-too-large' | 'cover-failed'
 
@@ -18,4 +18,12 @@ export const NO_MATCHES = 'No matches on Open Library. Try fewer words, or the I
 export function matchesText(count: number): string {
   if (count === 0) return NO_MATCHES
   return count === 1 ? '1 match' : `${count} matches`
+}
+
+/** What the toast says once a match is applied, from what it changed. */
+export function appliedText({ changed }: Pick<Applied, 'changed'>): string {
+  if (changed.cover && changed.description) return 'Cover and description added.'
+  if (changed.cover) return 'Cover added.'
+  if (changed.description) return 'Description added.'
+  return 'That match had nothing new to add.'
 }

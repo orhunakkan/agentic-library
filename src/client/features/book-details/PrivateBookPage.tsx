@@ -17,6 +17,8 @@ import {
 import { drawCover } from '~/client/features/book-details/cover-image'
 import { type Applied, uploadCover } from '~/client/features/book-details/details-client'
 import { LookupPanel } from '~/client/features/book-details/LookupPanel'
+import { appliedText } from '~/client/features/book-details/lookup-problems'
+import type { PageNotice } from '~/client/features/book-details/page-notices'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
 import { StartOrContinue } from '~/client/features/library/StartOrContinue'
 import { DownloadButton } from '~/client/features/offline/DownloadButton'
@@ -38,12 +40,6 @@ import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
 import type { RatingState } from '~/shared/ratings/ratings'
 
 export type DetailsPage = Omit<Page, 'startHref' | 'toc'>
-
-export interface PageNotice {
-  kind: 'success' | 'error'
-  text: string
-  testId: string
-}
 
 const languageName = (tag: string) => {
   try {
@@ -372,13 +368,6 @@ const FAILURE_TEXT = {
   signed_out: 'You’ve been signed out. Sign in and try again.',
   unavailable: 'Something went wrong. Try again in a few minutes.',
 } as const
-
-function appliedText({ changed }: Applied): string {
-  if (changed.cover && changed.description) return 'Cover and description added.'
-  if (changed.cover) return 'Cover added.'
-  if (changed.description) return 'Description added.'
-  return 'That match had nothing new to add.'
-}
 
 export function useCoverActions(page: DetailsPage) {
   const router = useRouter()

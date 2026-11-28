@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { LOOKUP_PROBLEM_TEXT, matchesText, NO_MATCHES } from '~/client/features/book-details/lookup-problems'
+import {
+  appliedText,
+  LOOKUP_PROBLEM_TEXT,
+  matchesText,
+  NO_MATCHES,
+} from '~/client/features/book-details/lookup-problems'
 
 describe('Find cover and details copy', () => {
   it('says each problem in plain words', () => {
@@ -20,5 +25,15 @@ describe('Find cover and details copy', () => {
     expect(matchesText(0)).toBe(NO_MATCHES)
     expect(matchesText(1)).toBe('1 match')
     expect(matchesText(5)).toBe('5 matches')
+  })
+
+  it('says what an applied match added', () => {
+    const changed = { cover: false, description: false, isbn: false, year: false }
+    expect(appliedText({ changed: { ...changed, cover: true, description: true } })).toBe(
+      'Cover and description added.',
+    )
+    expect(appliedText({ changed: { ...changed, cover: true } })).toBe('Cover added.')
+    expect(appliedText({ changed: { ...changed, description: true } })).toBe('Description added.')
+    expect(appliedText({ changed: { ...changed, isbn: true, year: true } })).toBe('That match had nothing new to add.')
   })
 })
