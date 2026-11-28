@@ -4,7 +4,7 @@ import { MotionConfig } from 'motion/react'
 import { type ReactNode, useEffect } from 'react'
 import { AppSidebar } from '~/client/components/AppSidebar'
 import { CommandPaletteProvider } from '~/client/components/CommandPalette'
-import { shellFor } from '~/client/components/nav-state'
+import { isPrivateBookPath, shellFor } from '~/client/components/nav-state'
 import { SiteFooter } from '~/client/components/SiteFooter'
 import { ToastProvider } from '~/client/components/Toast'
 import { TopBar } from '~/client/components/TopBar'
@@ -20,13 +20,8 @@ import { BOOT_SCRIPT } from '~/client/lib/boot-script'
 import appCss from '~/client/styles/app.css?url'
 import { getViewer } from '~/server/account-functions'
 import { getNavData } from '~/server/functions'
-import { isPrivateBookSlug } from '~/shared/content/book-slug'
-import { readerParams } from '~/shared/content/position'
 import { SITE_NAME, SITE_TAGLINE } from '~/shared/lib/site'
 import { APPLE_TOUCH_ICON, MANIFEST_PATH, THEME_COLOR } from '~/shared/pwa/manifest'
-
-const isPrivateBook = (pathname: string) =>
-  isPrivateBookSlug(readerParams(pathname)?.book) || /^\/account\/books\/[0-9a-f-]{36}\/?$/.test(pathname)
 
 type NavData = Awaited<ReturnType<typeof getNavData>>
 const EMPTY_NAV: NavData = {
@@ -67,7 +62,7 @@ export const Route = createRootRoute({
       { name: 'description', content: SITE_TAGLINE },
       { name: 'theme-color', content: THEME_COLOR },
       { name: 'apple-mobile-web-app-title', content: SITE_NAME },
-      ...(matches.some((m) => isPrivateBook(m.pathname))
+      ...(matches.some((m) => isPrivateBookPath(m.pathname))
         ? []
         : [
             { property: 'og:site_name', content: SITE_NAME },

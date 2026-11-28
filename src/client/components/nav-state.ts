@@ -1,3 +1,6 @@
+import { isPrivateBookSlug } from '~/shared/content/book-slug'
+import { readerParams } from '~/shared/content/position'
+
 export type Shell = 'reader' | 'home' | 'app'
 
 export function shellFor(pathname: string): Shell {
@@ -31,3 +34,7 @@ export function isCollectionActive(
   if (isLibraryIndex(pathname)) return filter === collection.slug
   return !collection.href.includes('?') && pathname === collection.href
 }
+
+/** A page of one of the reader's own books, which the head keeps out of link previews: its reader or its details. */
+export const isPrivateBookPath = (pathname: string) =>
+  isPrivateBookSlug(readerParams(pathname)?.book) || /^\/account\/books\/[0-9a-f-]{36}\/?$/.test(pathname)

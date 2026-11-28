@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeMainItem, isCollectionActive, shellFor } from '~/client/components/nav-state'
+import { activeMainItem, isCollectionActive, isPrivateBookPath, shellFor } from '~/client/components/nav-state'
 import { privateBookSlug } from '~/shared/content/book-slug'
 
 describe('shellFor', () => {
@@ -94,5 +94,23 @@ describe('isCollectionActive', () => {
     expect(isCollectionActive(paged, '/library/inner-path', undefined)).toBe(true)
     expect(isCollectionActive(paged, '/library/inner-path/confessions', undefined)).toBe(false)
     expect(isCollectionActive(classics, '/library/poetry-of-the-spirit', undefined)).toBe(false)
+  })
+})
+
+describe('isPrivateBookPath', () => {
+  const id = '0b7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d'
+
+  it('finds a private book’s reader pages and its details page', () => {
+    expect(isPrivateBookPath(`/read/${privateBookSlug(id)}/chapter-1`)).toBe(true)
+    expect(isPrivateBookPath(`/read/${privateBookSlug(id)}/chapter-1/3`)).toBe(true)
+    expect(isPrivateBookPath(`/account/books/${id}`)).toBe(true)
+    expect(isPrivateBookPath(`/account/books/${id}/`)).toBe(true)
+  })
+
+  it('leaves catalogue books, the books list and a book’s other routes alone', () => {
+    expect(isPrivateBookPath('/read/essays/history')).toBe(false)
+    expect(isPrivateBookPath('/library/emerson/essays')).toBe(false)
+    expect(isPrivateBookPath('/account/books')).toBe(false)
+    expect(isPrivateBookPath(`/account/books/${id}/cover`)).toBe(false)
   })
 })
