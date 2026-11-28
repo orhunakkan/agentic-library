@@ -206,11 +206,12 @@ function ModelChoice({
         data-testid={testId}
         data-key={id}
         defaultChecked={checked}
+        aria-labelledby={`model-${id}-name`}
         aria-describedby={`model-${id}-about`}
         className="mt-1 size-4 shrink-0 accent-accent"
       />
       <span className="min-w-0">
-        <span className="block text-[15px] font-medium text-ink">
+        <span id={`model-${id}-name`} className="block text-[15px] font-medium text-ink">
           {name}
           {isDefault && <span className="font-normal text-muted"> (default)</span>}
           {provider && (
@@ -222,6 +223,7 @@ function ModelChoice({
         </span>
         <span id={`model-${id}-about`} className="block text-[13.5px] leading-relaxed text-muted">
           {description}
+          {note && ' '}
           {note && (
             <span className="block text-ink" data-testid="api-keys-model-no-key" data-key={id}>
               {note}

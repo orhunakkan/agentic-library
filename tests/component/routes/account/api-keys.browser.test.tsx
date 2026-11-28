@@ -93,6 +93,21 @@ describe('the API keys page', () => {
     await expect.element(modelSection.getByRole('button', { name: 'Save model' })).toBeVisible()
   })
 
+  it('names each model choice by its name and provider alone, and describes it with the rest', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ elevenlabs: SAVED }))
+    await openPage()
+    const opus = modelSection.getByRole('radio', { name: /Claude Opus 5\.5/ })
+    await expect.element(opus).toHaveAccessibleName('Claude Opus 5.5 (default) · Anthropic')
+    await expect
+      .element(opus)
+      .toHaveAccessibleDescription(
+        'The most capable. A first question on a long book costs about $1–2, follow-ups a few cents. No Anthropic key saved yet.',
+      )
+    await expect
+      .element(elevenlabs.getByRole('radio', { name: /^Eleven v4(?! Turbo)/ }))
+      .toHaveAccessibleName('Eleven v4')
+  })
+
   it('shows a saved key by its last four characters, with when it was saved and used', async () => {
     server.getApiKeysPage.mockResolvedValue(
       withKeys({ anthropic: SAVED, openai: { ...SAVED, last4: 'wxyz', lastUsedAt: '2026-03-15T10:00:00Z' } }),
