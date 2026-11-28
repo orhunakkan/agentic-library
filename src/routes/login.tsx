@@ -1,33 +1,19 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { LOGIN_ERROR_TEXT, loginSearch } from '~/client/features/account/sign-in-text'
 import { clearBrowserAccountData } from '~/client/features/account/sign-out'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { forgetPrivateDownloads } from '~/client/features/offline/store'
 import { PasskeySignIn } from '~/client/features/passkeys/PasskeySignIn'
-import { UNAVAILABLE_TEXT } from '~/client/features/passkeys/passkey-problems'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { handleLogin } from '~/server/account-actions'
 import { getSignInAvailable } from '~/server/account-functions'
-import { DEFAULT_AFTER_SIGN_IN, safeNext } from '~/shared/lib/safe-next'
+import { safeNext } from '~/shared/lib/safe-next'
 import { SITE_NAME } from '~/shared/lib/site'
 import { signInFooter } from '~/shared/signup/signup'
 
-interface LoginSearch {
-  next?: string
-  error?: 'invalid' | 'unavailable'
-  status?: 'account-deleted' | 'password-reset'
-}
-
-const STATUSES = ['account-deleted', 'password-reset'] as const
-
-const ERRORS = ['invalid', 'unavailable'] as const
-
 export const Route = createFileRoute('/login')({
-  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
-    next: typeof search.next === 'string' && search.next !== DEFAULT_AFTER_SIGN_IN ? search.next : undefined,
-    error: ERRORS.find((e) => e === search.error),
-    status: STATUSES.find((s) => s === search.status),
-  }),
+  validateSearch: loginSearch,
   beforeLoad: ({ context, search }) => {
     if (context.viewer) throw redirect({ href: safeNext(search.next) })
   },
@@ -36,11 +22,6 @@ export const Route = createFileRoute('/login')({
   server: { handlers: { POST: ({ request }) => handleLogin(request) } },
   component: LoginPage,
 })
-
-const MESSAGES = {
-  invalid: 'Username or password is incorrect.',
-  unavailable: UNAVAILABLE_TEXT,
-}
 
 function LoginPage() {
   const { signIn: available, mail, signup } = Route.useLoaderData()
@@ -77,7 +58,7 @@ function LoginPage() {
       )}
       {error && (
         <Notice kind="error" id={errorId} data-testid="sign-in-error">
-          {MESSAGES[error]}
+          {LOGIN_ERROR_TEXT[error]}
         </Notice>
       )}
       <form method="post" action="/login" className="mt-8 max-w-[420px] space-y-5">

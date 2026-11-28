@@ -1,13 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { confirmSignInHref, tokenOf } from '~/client/features/account/sign-in-text'
 import { AccountPage, Button, Notice } from '~/client/features/account/ui'
 import { getConfirmPage } from '~/server/account-functions'
 import { handleConfirmEmail } from '~/server/email/actions'
 import { SITE_NAME } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/confirm-email')({
-  validateSearch: (search: Record<string, unknown>): { token?: string } => ({
-    token: typeof search.token === 'string' && search.token.length <= 100 ? search.token : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { token?: string } => ({ token: tokenOf(search) }),
   loaderDeps: ({ search }) => ({ token: search.token }),
   loader: ({ deps }) => getConfirmPage({ data: { token: deps.token } }),
   head: () => ({
@@ -26,7 +25,6 @@ const linkClass = 'font-medium text-accent underline-offset-2 hover:underline'
 function ConfirmEmailPage() {
   const page = Route.useLoaderData()
   const { token } = Route.useSearch()
-  const here = `/confirm-email?token=${token ?? ''}`
   return (
     <AccountPage eyebrow="Account" title="Confirm your email address" titleTestId="confirm-email-title">
       {page.state === 'off' && (
@@ -57,7 +55,7 @@ function ConfirmEmailPage() {
             Sign in to confirm this address. The link only works for the account that asked for it.
           </p>
           <a
-            href={`/login?next=${encodeURIComponent(here)}`}
+            href={confirmSignInHref(token)}
             data-testid="confirm-email-sign-in"
             className="mt-6 inline-flex h-12 items-center justify-center rounded-xl bg-accent-fill px-5 text-[15px] font-semibold text-on-accent hover:brightness-105"
           >

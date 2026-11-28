@@ -1,0 +1,71 @@
+import { UNAVAILABLE_TEXT } from '~/client/features/passkeys/passkey-problems'
+import { DEFAULT_AFTER_SIGN_IN } from '~/shared/lib/safe-next'
+import { type PasswordReason, parseReason } from './password-text'
+
+/** A link's token from the query, when it's text of a length a token can have. */
+export const tokenOf = (search: Record<string, unknown>): string | undefined =>
+  typeof search.token === 'string' && search.token.length <= 100 ? search.token : undefined
+
+const LOGIN_STATUSES = ['account-deleted', 'password-reset'] as const
+const LOGIN_ERRORS = ['invalid', 'unavailable'] as const
+
+/** The sign-in page's query: where to go after, what went wrong, and what just happened. */
+export interface LoginSearch {
+  next?: string
+  error?: (typeof LOGIN_ERRORS)[number]
+  status?: (typeof LOGIN_STATUSES)[number]
+}
+
+/** Keeps the values the sign-in page knows; a `next` that is the default anyway is dropped from the address. */
+export const loginSearch = (search: Record<string, unknown>): LoginSearch => ({
+  next: typeof search.next === 'string' && search.next !== DEFAULT_AFTER_SIGN_IN ? search.next : undefined,
+  error: LOGIN_ERRORS.find((e) => e === search.error),
+  status: LOGIN_STATUSES.find((s) => s === search.status),
+})
+
+export const LOGIN_ERROR_TEXT: Record<NonNullable<LoginSearch['error']>, string> = {
+  invalid: 'Username or password is incorrect.',
+  unavailable: UNAVAILABLE_TEXT,
+}
+
+const FORGOT_ERRORS = ['invalid', 'limited', 'unavailable'] as const
+
+/** The forgot-password page's query: whether a link was sent, and what went wrong. */
+export interface ForgotSearch {
+  status?: 'sent'
+  error?: (typeof FORGOT_ERRORS)[number]
+}
+
+export const forgotSearch = (search: Record<string, unknown>): ForgotSearch => ({
+  status: search.status === 'sent' ? 'sent' : undefined,
+  error: FORGOT_ERRORS.find((e) => e === search.error),
+})
+
+export const FORGOT_ERROR_TEXT: Record<NonNullable<ForgotSearch['error']>, string> = {
+  invalid: 'Enter your username or email address.',
+  limited: 'Too many reset requests from this network. Try again in an hour.',
+  unavailable: 'Password reset isn’t working right now. Try again in a few minutes.',
+}
+
+const RESET_ERRORS = ['mismatch', 'policy', 'unavailable'] as const
+
+/** The reset-password page's query: the link's token, what went wrong, and why a new password was refused. */
+export interface ResetSearch {
+  token?: string
+  error?: (typeof RESET_ERRORS)[number]
+  reason?: PasswordReason
+}
+
+export const resetSearch = (search: Record<string, unknown>): ResetSearch => ({
+  token: tokenOf(search),
+  error: RESET_ERRORS.find((e) => e === search.error),
+  reason: parseReason(search.reason),
+})
+
+/** The reset error that's about the new password, which the form's fields show; `unavailable` is the page's. */
+export const resetFieldError = (error: ResetSearch['error']) =>
+  error === 'mismatch' || error === 'policy' ? error : undefined
+
+/** Where the confirm-email page sends a reader who is signed out: sign in, then back to this link. */
+export const confirmSignInHref = (token: string | undefined) =>
+  `/login?next=${encodeURIComponent(`/confirm-email?token=${token ?? ''}`)}`

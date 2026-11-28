@@ -1,24 +1,13 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { newPasswordText, type PasswordReason, parseReason } from '~/client/features/account/password-text'
+import { newPasswordText } from '~/client/features/account/password-text'
+import { resetFieldError, resetSearch } from '~/client/features/account/sign-in-text'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { getResetPage } from '~/server/account-functions'
 import { handleResetPassword } from '~/server/email/actions'
 import { SITE_NAME } from '~/shared/lib/site'
 
-interface ResetSearch {
-  token?: string
-  error?: 'mismatch' | 'policy' | 'unavailable'
-  reason?: PasswordReason
-}
-
-const ERRORS = ['mismatch', 'policy', 'unavailable'] as const
-
 export const Route = createFileRoute('/reset-password')({
-  validateSearch: (search: Record<string, unknown>): ResetSearch => ({
-    token: typeof search.token === 'string' && search.token.length <= 100 ? search.token : undefined,
-    error: ERRORS.find((e) => e === search.error),
-    reason: parseReason(search.reason),
-  }),
+  validateSearch: resetSearch,
   loaderDeps: ({ search }) => ({ token: search.token }),
   loader: ({ deps }) => getResetPage({ data: { token: deps.token } }),
   head: () => ({
@@ -35,7 +24,7 @@ export const Route = createFileRoute('/reset-password')({
 function ResetPasswordPage() {
   const page = Route.useLoaderData()
   const { token, error, reason } = Route.useSearch()
-  const fieldError = error === 'mismatch' || error === 'policy' ? error : undefined
+  const fieldError = resetFieldError(error)
   return (
     <AccountPage eyebrow="Account" title="Choose a new password" titleTestId="reset-password-title">
       {page.state === 'off' && (

@@ -1,27 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { FORGOT_ERROR_TEXT, forgotSearch } from '~/client/features/account/sign-in-text'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { getSignInAvailable } from '~/server/account-functions'
 import { handleForgotPassword } from '~/server/email/actions'
 import { SITE_NAME } from '~/shared/lib/site'
 
-interface ForgotSearch {
-  status?: 'sent'
-  error?: 'invalid' | 'limited' | 'unavailable'
-}
-
-const ERRORS = ['invalid', 'limited', 'unavailable'] as const
-
-const MESSAGES = {
-  invalid: 'Enter your username or email address.',
-  limited: 'Too many reset requests from this network. Try again in an hour.',
-  unavailable: 'Password reset isn’t working right now. Try again in a few minutes.',
-}
-
 export const Route = createFileRoute('/forgot-password')({
-  validateSearch: (search: Record<string, unknown>): ForgotSearch => ({
-    status: search.status === 'sent' ? 'sent' : undefined,
-    error: ERRORS.find((e) => e === search.error),
-  }),
+  validateSearch: forgotSearch,
   loader: () => getSignInAvailable(),
   head: () => ({ meta: [{ title: `Reset your password | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
   server: { handlers: { POST: ({ request }) => handleForgotPassword(request) } },
@@ -56,7 +41,7 @@ function ForgotPasswordPage() {
       )}
       {error && (
         <Notice kind="error" id={errorId} data-testid="forgot-password-error">
-          {MESSAGES[error]}
+          {FORGOT_ERROR_TEXT[error]}
         </Notice>
       )}
       <form method="post" action="/forgot-password" className="mt-8 max-w-[420px] space-y-5">

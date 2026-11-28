@@ -1,5 +1,13 @@
-import type { SignupFinishError, SignupRequestError } from '~/shared/signup/signup'
-import { newPasswordText, type PasswordReason } from './password-text'
+import { isOneOf } from '~/shared/lib/json-shape'
+import {
+  SIGNUP_ERRORS,
+  SIGNUP_FINISH_ERRORS,
+  SIGNUP_REQUEST_ERRORS,
+  type SignupFinishError,
+  type SignupRequestError,
+} from '~/shared/signup/signup'
+import { newPasswordText, type PasswordReason, parseReason } from './password-text'
+import { tokenOf } from './sign-in-text'
 
 export const SIGNUP_SENT_TEXT =
   'Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours.'
@@ -30,3 +38,33 @@ export function finishErrorText(error: SignupFinishError, reason: PasswordReason
       return SIGNUP_UNAVAILABLE_TEXT
   }
 }
+
+/** The sign-up page's query: the link's token, whether a link was sent, what went wrong, and what was typed. */
+export interface SignupSearch {
+  token?: string
+  status?: 'sent'
+  error?: SignupRequestError | SignupFinishError
+  reason?: PasswordReason
+  username?: string
+}
+
+export const signupSearch = (search: Record<string, unknown>): SignupSearch => ({
+  token: tokenOf(search),
+  status: search.status === 'sent' ? 'sent' : undefined,
+  error: SIGNUP_ERRORS.find((e) => e === search.error),
+  reason: parseReason(search.reason),
+  username: typeof search.username === 'string' && search.username.length <= 32 ? search.username : undefined,
+})
+
+/** An error the first step, asking for a link, shows. */
+export const isRequestError = (e: SignupSearch['error']): e is SignupRequestError => isOneOf(e, SIGNUP_REQUEST_ERRORS)
+
+/** An error the last step, choosing a username and password, shows. */
+export const isFinishError = (e: SignupSearch['error']): e is SignupFinishError => isOneOf(e, SIGNUP_FINISH_ERRORS)
+
+/** Which of the last step's fields an error is about. */
+export const finishFieldErrors = (error: SignupFinishError | undefined) => ({
+  username: error === 'username' || error === 'taken',
+  password: error === 'policy' || error === 'mismatch',
+  confirm: error === 'mismatch',
+})

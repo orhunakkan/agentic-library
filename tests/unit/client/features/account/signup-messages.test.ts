@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   finishErrorText,
+  finishFieldErrors,
+  isFinishError,
+  isRequestError,
   requestErrorText,
   SIGNUP_CLOSED_TEXT,
   SIGNUP_LINK_INVALID_TEXT,
   SIGNUP_SENT_TEXT,
   SIGNUP_UNAVAILABLE_TEXT,
+  signupSearch,
 } from '~/client/features/account/signup-messages'
 import { SIGNUP_FINISH_ERRORS, SIGNUP_REQUEST_ERRORS } from '~/shared/signup/signup'
 
@@ -43,5 +47,45 @@ describe('signup messages', () => {
     expect(finishErrorText('policy', 'short')).toBe('Use at least 15 characters.')
     expect(finishErrorText('policy', 'long')).toBe('Use at most 256 characters.')
     expect(finishErrorText('policy', 'username')).toBe('Don’t use your username.')
+  })
+})
+
+describe('signupSearch', () => {
+  it('keeps the token, the status, an error, a reason and the username typed', () => {
+    expect(signupSearch({ token: 't1', status: 'sent', error: 'taken', reason: 'short', username: 'ada' })).toEqual({
+      token: 't1',
+      status: 'sent',
+      error: 'taken',
+      reason: 'short',
+      username: 'ada',
+    })
+  })
+
+  it('drops what it doesn’t know, and a username longer than one can be', () => {
+    expect(signupSearch({ status: 'done', error: 'nope', username: 'a'.repeat(33) })).toEqual({
+      token: undefined,
+      status: undefined,
+      error: undefined,
+      reason: undefined,
+      username: undefined,
+    })
+  })
+})
+
+describe('which step shows a sign-up error', () => {
+  it('shows request errors on the first step and finish errors on the last', () => {
+    expect(isRequestError('limited')).toBe(true)
+    expect(isRequestError('taken')).toBe(false)
+    expect(isFinishError('taken')).toBe(true)
+    expect(isFinishError('limited')).toBe(false)
+    expect(isFinishError(undefined)).toBe(false)
+  })
+
+  it('marks the fields each finish error is about', () => {
+    expect(finishFieldErrors('username')).toEqual({ username: true, password: false, confirm: false })
+    expect(finishFieldErrors('taken')).toEqual({ username: true, password: false, confirm: false })
+    expect(finishFieldErrors('policy')).toEqual({ username: false, password: true, confirm: false })
+    expect(finishFieldErrors('mismatch')).toEqual({ username: false, password: true, confirm: true })
+    expect(finishFieldErrors('unavailable')).toEqual({ username: false, password: false, confirm: false })
   })
 })

@@ -1,46 +1,24 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { type PasswordReason, parseReason } from '~/client/features/account/password-text'
 import {
   finishErrorText,
+  finishFieldErrors,
+  isFinishError,
+  isRequestError,
   requestErrorText,
   SIGNUP_CLOSED_TEXT,
   SIGNUP_LINK_INVALID_TEXT,
   SIGNUP_SENT_TEXT,
   SIGNUP_UNAVAILABLE_TEXT,
+  signupSearch,
 } from '~/client/features/account/signup-messages'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { getSignInAvailable, getSignupPage } from '~/server/account-functions'
 import { handleSignup } from '~/server/signup/actions'
-import { isOneOf } from '~/shared/lib/json-shape'
 import { SITE_NAME } from '~/shared/lib/site'
-import {
-  SIGNUP_ERRORS,
-  SIGNUP_FINISH_ERRORS,
-  SIGNUP_REQUEST_ERRORS,
-  type SignupFinishError,
-  type SignupRequestError,
-} from '~/shared/signup/signup'
-
-interface SignupSearch {
-  token?: string
-  status?: 'sent'
-  error?: SignupRequestError | SignupFinishError
-  reason?: PasswordReason
-  username?: string
-}
-
-const isRequestError = (e: SignupSearch['error']): e is SignupRequestError => isOneOf(e, SIGNUP_REQUEST_ERRORS)
-const isFinishError = (e: SignupSearch['error']): e is SignupFinishError => isOneOf(e, SIGNUP_FINISH_ERRORS)
 
 export const Route = createFileRoute('/signup')({
-  validateSearch: (search: Record<string, unknown>): SignupSearch => ({
-    token: typeof search.token === 'string' && search.token.length <= 100 ? search.token : undefined,
-    status: search.status === 'sent' ? 'sent' : undefined,
-    error: SIGNUP_ERRORS.find((e) => e === search.error),
-    reason: parseReason(search.reason),
-    username: typeof search.username === 'string' && search.username.length <= 32 ? search.username : undefined,
-  }),
+  validateSearch: signupSearch,
   loaderDeps: ({ search }) => ({ token: search.token }),
   loader: async ({ deps }) => {
     const [page, available] = await Promise.all([getSignupPage({ data: { token: deps.token } }), getSignInAvailable()])
@@ -227,8 +205,7 @@ function RequestForm() {
 function FinishForm({ token, kind, email }: { token: string; kind: 'email' | 'invite'; email: string | null }) {
   const { error, reason, username } = Route.useSearch()
   const shown = isFinishError(error) ? error : undefined
-  const usernameError = shown === 'username' || shown === 'taken'
-  const passwordError = shown === 'policy' || shown === 'mismatch'
+  const fields = finishFieldErrors(shown)
   const describedBy = shown ? 'signup-error' : undefined
   return (
     <>
@@ -259,8 +236,8 @@ function FinishForm({ token, kind, email }: { token: string; kind: 'email' | 'in
           required
           maxLength={32}
           defaultValue={username ?? ''}
-          aria-invalid={usernameError || undefined}
-          aria-describedby={usernameError ? describedBy : undefined}
+          aria-invalid={fields.username || undefined}
+          aria-describedby={fields.username ? describedBy : undefined}
         />
         <TextField
           label="Password"
@@ -272,8 +249,8 @@ function FinishForm({ token, kind, email }: { token: string; kind: 'email' | 'in
           required
           minLength={15}
           maxLength={256}
-          aria-invalid={passwordError || undefined}
-          aria-describedby={passwordError ? describedBy : undefined}
+          aria-invalid={fields.password || undefined}
+          aria-describedby={fields.password ? describedBy : undefined}
         />
         <TextField
           label="Confirm password"
@@ -282,8 +259,8 @@ function FinishForm({ token, kind, email }: { token: string; kind: 'email' | 'in
           type="password"
           autoComplete="new-password"
           required
-          aria-invalid={shown === 'mismatch' || undefined}
-          aria-describedby={shown === 'mismatch' ? describedBy : undefined}
+          aria-invalid={fields.confirm || undefined}
+          aria-describedby={fields.confirm ? describedBy : undefined}
         />
         <Button data-testid="sign-up-create-account">Create account</Button>
       </form>
