@@ -1,0 +1,177 @@
+import { type AnyRouter, createMemoryHistory, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
+import { APP_CACHE_PREFIX, BOOKS_CACHE, saveNav } from '~/client/features/offline/store'
+import { Route as RootRoute } from '~/routes/__root'
+import { privateBookSlug } from '~/shared/content/book-slug'
+import type { SyncState } from '~/shared/sync/sync'
+import { BOOK_ID } from '../../fixtures/private-books'
+import { mount } from '../../support/client/mount'
+
+/** What getNavData sends, as the shell's sidebar, top bar and footer read it. */
+type NavData = Awaited<ReturnType<typeof import('~/server/functions').getNavData>>
+
+/** The root's context and nav come from these; the search palette and sync ask through the others. */
+const server = vi.hoisted(() => ({
+  getViewer: vi.fn<() => Promise<{ username: string; role: 'admin' | 'member' } | null>>(),
+  getNavData: vi.fn<() => Promise<NavData>>(),
+}))
+vi.mock('~/server/account-functions', () => ({
+  getViewer: server.getViewer,
+  /** A signed-in reader's sync asks for this once; nothing here is synced. */
+  getSyncState: vi.fn(async (): Promise<SyncState> => ({ state: 'unavailable' })),
+}))
+vi.mock('~/server/functions', () => ({
+  getNavData: server.getNavData,
+  getSearchIndex: vi.fn(),
+  getSpeechChapter: vi.fn(),
+}))
+
+const NAV: NavData = {
+  stats: { books: 6, series: 4, audiobooks: 2 },
+  collections: [
+    {
+      slug: 'classics',
+      title: 'Classics of Wisdom',
+      kind: 'chapter',
+      hue: 'violet',
+      bookCount: 4,
+      subtitle: '3 series · 4 books',
+      href: '/library?filter=classics',
+    },
+  ],
+  featured: [],
+  sourceUrl: 'https://example.com/folio-source',
+}
+
+const NO_NETWORK = () => Promise.reject(new TypeError('Failed to fetch'))
+
+/**
+ * The root's shell component writes the whole document, `<html>` and all, which can't go inside the test's page;
+ * the test renders the root's own component, its context and its loader, with a page under it at every path.
+ */
+/** `update` types only the options a file route can change; the shell is the root's own. */
+RootRoute.update({ shellComponent: undefined } as never)
+const anyPage = createRoute({ getParentRoute: () => RootRoute, path: '$', component: () => <p>The page itself</p> })
+const routeTree = RootRoute.addChildren([anyPage])
+
+async function openAt(url: string): Promise<AnyRouter> {
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }) })
+  await router.load()
+  mount(<RouterProvider router={router} />)
+  return router
+}
+
+beforeEach(async () => {
+  localStorage.clear()
+  delete document.documentElement.dataset.hydrated
+  for (const name of await caches.keys())
+    if (name === BOOKS_CACHE || name.startsWith(APP_CACHE_PREFIX)) await caches.delete(name)
+  server.getViewer.mockResolvedValue(null)
+  server.getNavData.mockResolvedValue(NAV)
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+})
+
+const rootContext = (router: AnyRouter) => router.state.matches[0]?.context as Record<string, unknown>
+const metaOf = (router: AnyRouter) => router.state.matches[0]?.meta ?? []
+const body = page.getByText('The page itself')
+const skipLink = page.getByRole('link', { name: 'Skip to content' })
+const menuButton = page.getByRole('button', { name: 'Open menu' })
+
+describe('the app shell', () => {
+  it('puts the page in the app’s frame: a skip link, the top bar and the footer, from the server’s nav', async () => {
+    const router = await openAt('/library')
+    await expect.element(body).toBeVisible()
+    await expect.element(skipLink).toHaveAttribute('href', '#main')
+    await expect.element(menuButton).toBeInTheDocument()
+    await expect
+      .element(page.getByRole('contentinfo').getByRole('link', { name: /source/i }))
+      .toHaveAttribute('href', 'https://example.com/folio-source')
+    expect(rootContext(router)).toMatchObject({ viewer: null, offline: false, shell: false })
+    expect(document.documentElement.dataset.hydrated).toBe('true')
+  })
+
+  it('takes the reader from the server into the context', async () => {
+    server.getViewer.mockResolvedValue({ username: 'ada', role: 'member' })
+    const router = await openAt('/library')
+    await expect.element(body).toBeVisible()
+    expect(rootContext(router)).toMatchObject({ viewer: { username: 'ada' }, offline: false })
+  })
+
+  it('gives the home page the whole window, with no top bar or footer', async () => {
+    await openAt('/')
+    await expect.element(body).toBeVisible()
+    await expect.element(skipLink).toBeInTheDocument()
+    expect(menuButton.query()).toBeNull()
+    expect(page.getByRole('contentinfo').query()).toBeNull()
+  })
+
+  it('gives the reader no skip link, and keeps its top bar', async () => {
+    await openAt('/read/essays/history')
+    await expect.element(body).toBeVisible()
+    expect(skipLink.query()).toBeNull()
+    await expect.element(menuButton).toBeInTheDocument()
+  })
+})
+
+describe('the app shell offline', () => {
+  it('opens with no reader and the nav this device kept when there’s no network', async () => {
+    server.getViewer.mockImplementation(NO_NETWORK)
+    server.getNavData.mockImplementation(NO_NETWORK)
+    await saveNav({ ...NAV, sourceUrl: 'https://example.com/kept-source' })
+    const router = await openAt('/library')
+    await expect.element(body).toBeVisible()
+    expect(rootContext(router)).toMatchObject({ viewer: null, offline: true, shell: false })
+    await expect
+      .element(page.getByRole('contentinfo').getByRole('link', { name: /source/i }))
+      .toHaveAttribute('href', 'https://example.com/kept-source')
+  })
+
+  it('opens with an empty nav when this device kept none', async () => {
+    server.getViewer.mockImplementation(NO_NETWORK)
+    server.getNavData.mockImplementation(NO_NETWORK)
+    await openAt('/library')
+    await expect.element(body).toBeVisible()
+    expect(
+      page
+        .getByRole('contentinfo')
+        .getByRole('link', { name: /source/i })
+        .query(),
+    ).toBeNull()
+  })
+
+  it('shows the router’s error for a failure that isn’t the network’s', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    server.getViewer.mockRejectedValue(new Error('The session store is down'))
+    await openAt('/library')
+    await expect.element(page.getByText('The session store is down')).toBeInTheDocument()
+    expect(body.query()).toBeNull()
+  })
+
+  it('shows the router’s error when the nav fails for another reason', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    server.getNavData.mockRejectedValue(new Error('The catalogue is missing'))
+    await openAt('/library')
+    await expect.element(page.getByText('The catalogue is missing')).toBeInTheDocument()
+  })
+})
+
+describe('the app shell’s head', () => {
+  const property = (router: AnyRouter, name: string) =>
+    metaOf(router).find((tag) => tag && 'property' in tag && tag.property === name)
+
+  it('gives link previews the site’s name', async () => {
+    const router = await openAt('/library')
+    await expect.element(body).toBeVisible()
+    expect(property(router, 'og:site_name')).toMatchObject({ content: 'Folio' })
+  })
+
+  it('gives a private book’s pages no link-preview tags', async () => {
+    const router = await openAt(`/read/${privateBookSlug(BOOK_ID)}/chapter-1`)
+    await expect.element(body).toBeVisible()
+    expect(property(router, 'og:site_name')).toBeUndefined()
+    expect(metaOf(router).some((tag) => tag && 'title' in tag)).toBe(true)
+  })
+})
