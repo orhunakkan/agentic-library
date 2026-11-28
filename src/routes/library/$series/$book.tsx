@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
+import { bookTab, hitCountText, hitPlace } from '~/client/features/library/book-page-text'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
 import { StartOrContinue } from '~/client/features/library/StartOrContinue'
 import { DownloadButton } from '~/client/features/offline/DownloadButton'
@@ -15,15 +16,14 @@ import { cn } from '~/client/lib/cn'
 import { formatDuration, pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { getBookPage, searchInBook } from '~/server/functions'
-import { type BookSearchHit, IN_BOOK_HIT_LIMIT } from '~/shared/content/book-search'
+import type { BookSearchHit } from '~/shared/content/book-search'
 import { catalogCoverImage } from '~/shared/content/library'
 import { matchesQuery } from '~/shared/lib/search'
 import { SITE_NAME } from '~/shared/lib/site'
 import { englishName } from '~/shared/lookup/languages'
 
 export const Route = createFileRoute('/library/$series/$book')({
-  validateSearch: (search: Record<string, unknown>): { tab?: 'audio' } =>
-    search.tab === 'audio' ? { tab: 'audio' } : {},
+  validateSearch: bookTab,
   loader: ({ params }) => getBookPage({ data: { series: params.series, book: params.book } }),
   head: ({ loaderData }) => {
     if (!loaderData) return {}
@@ -365,8 +365,7 @@ function TextHits({ hits, paged }: { hits: BookSearchHit[]; paged: boolean }) {
   return (
     <div className="mt-10" aria-live="polite" data-testid="book-text-hits">
       <h3 className="eyebrow text-subtle" data-testid="book-hit-count">
-        In the text · {hits.length === IN_BOOK_HIT_LIMIT ? `${IN_BOOK_HIT_LIMIT}+` : hits.length}{' '}
-        {hits.length === 1 ? 'match' : 'matches'}
+        {hitCountText(hits.length)}
       </h3>
       <ul className="mt-3 space-y-2">
         {hits.map((hit) => (
@@ -379,7 +378,7 @@ function TextHits({ hits, paged }: { hits: BookSearchHit[]; paged: boolean }) {
               className="block rounded-2xl border border-line bg-surface p-4 transition hover:border-accent-line"
             >
               <span className="text-[12.5px] font-medium text-accent">
-                {hit.chapterTitle} · {paged ? `p. ${hit.page}` : `page ${hit.page}`}
+                {hitPlace(hit.chapterTitle, hit.page, paged)}
               </span>
               <span className="mt-1 block text-[15px] leading-relaxed text-body">
                 {hit.snippet.map((part, i) =>
