@@ -5,6 +5,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
@@ -79,14 +80,19 @@ export interface TestNavData {
  * Renders one of the app's own file routes at `path`, under a stand-in root whose loader returns `nav`, the way the
  * generated route tree attaches it. The route's own loader runs, so mock the server functions it calls. A route with
  * a parameter gives its pattern as `path` and the address to open as `url`; `context` is the root route's context.
+ * `wrap` puts providers around the page, as the app's root does, such as `ToastProvider`.
  */
 export async function mountRoute(
   route: AnyRoute,
   path: string,
   nav: TestNavData,
-  { url = path, context = {} }: { url?: string; context?: TestRouteContext } = {},
+  {
+    url = path,
+    context = {},
+    wrap = (children) => children,
+  }: { url?: string; context?: TestRouteContext; wrap?: (children: ReactNode) => ReactNode } = {},
 ): Promise<AnyRouter> {
-  const root = createRootRouteWithContext<TestRouteContext>()({ loader: () => nav })
+  const root = createRootRouteWithContext<TestRouteContext>()({ loader: () => nav, component: () => wrap(<Outlet />) })
   /** The generated tree attaches each file route this way; its types only fit inside that tree. */
   const attached = route.update({ id: path, path, getParentRoute: () => root } as never)
   return (await mountRouter(root.addChildren([attached]), url, context)).router

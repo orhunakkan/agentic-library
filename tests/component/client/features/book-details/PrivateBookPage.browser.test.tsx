@@ -1,0 +1,381 @@
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { ToastProvider } from '~/client/components/Toast'
+import type { Applied, LookupMatch, UploadedCover } from '~/client/features/book-details/details-client'
+import { PlayerProvider } from '~/client/features/player/PlayerProvider'
+import { Route } from '~/routes/account/books/$id/index'
+import { privateBookSlug } from '~/shared/content/book-slug'
+import type { PrivateBookPage } from '~/shared/content/private-book'
+import type { RatingState } from '~/shared/ratings/ratings'
+import type { ShelvesState } from '~/shared/shelves/contract'
+import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
+import { BOOK_ID, privateBook } from '../../../../fixtures/private-books'
+import type { ErrorAnswer } from '../../../../support/client/answers'
+import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
+
+/** The page's loader and the shelf picker's list are server functions; the page's POST is server code too. */
+const server = vi.hoisted(() => ({
+  getPrivateBookPage: vi.fn<() => Promise<unknown>>(),
+  getShelves: vi.fn<() => Promise<ShelvesState>>(),
+}))
+vi.mock('~/server/account-functions', () => server)
+vi.mock('~/server/book-details/actions', () => ({ handleBookForm: vi.fn() }))
+/** Read aloud fetches a chapter's text through this one; nothing here reads aloud. */
+vi.mock('~/server/functions', () => ({ getSpeechChapter: vi.fn() }))
+
+const READY: RatingState = { state: 'ready', stars: null }
+const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
+const SLUG = privateBookSlug(BOOK_ID)
+
+const realFetch = globalThis.fetch.bind(globalThis)
+let fetchSpy: MockInstance<typeof fetch>
+
+/** A JSON answer from one of the page's endpoints. */
+const answer = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+/** Answers each request whose path starts with a key, in turn; any other request fails as the network would. */
+function answerWith(routes: Record<string, () => Response | Promise<Response>>) {
+  fetchSpy.mockImplementation(async (input) => {
+    const url = String(input)
+    const path = url.startsWith('http') ? new URL(url).pathname + new URL(url).search : url
+    const route = Object.keys(routes).find((key) => path.startsWith(key))
+    if (route) return (routes[route] as () => Response | Promise<Response>)()
+    throw new TypeError('Failed to fetch')
+  })
+}
+
+const posted = (path: string) => fetchSpy.mock.calls.filter(([input]) => String(input).includes(path))
+
+beforeEach(() => {
+  localStorage.clear()
+  server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
+  fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+})
+
+const providers = (children: ReactNode) => (
+  <ToastProvider>
+    <PlayerProvider signedIn>{children}</PlayerProvider>
+  </ToastProvider>
+)
+
+async function openBook(book: PrivateBookPage = privateBook(), query = '', rating: RatingState = READY) {
+  server.getPrivateBookPage.mockResolvedValue({ format: 'text', page: book, rating })
+  return mountRoute(
+    Route,
+    '/account/books/$id/',
+    { sourceUrl: null },
+    { url: `/account/books/${BOOK_ID}${query}`, context: SIGNED_IN, wrap: providers },
+  )
+}
+
+const main = page.getByRole('main')
+const title = page.getByRole('heading', { level: 1 })
+const toast = page.getByTestId('toast')
+const detailsRegion = page.getByRole('region', { name: 'Cover and details' })
+const findButton = detailsRegion.getByRole('button', { name: 'Find cover and details' })
+const lookupPanel = page.getByRole('region', { name: 'Find cover and details' })
+
+describe('the private book page', () => {
+  it('shows the book: its title, author, description, facts, contents and a way to start reading', async () => {
+    await openBook()
+    await expect.element(title).toHaveTextContent('The Voyage Out')
+    expect(server.getPrivateBookPage).toHaveBeenCalledWith({ data: { id: BOOK_ID } })
+    await expect.element(main.getByText('Virginia Woolf', { exact: true })).toBeVisible()
+    await expect.element(main.getByRole('link', { name: 'My books' })).toHaveAttribute('href', '/account/books')
+    await expect.element(main.getByText('A ship sails for South America.').first()).toBeVisible()
+    await expect.element(main.getByRole('link', { name: 'Read more' })).toHaveAttribute('href', '#about')
+    const facts = main.getByRole('definition')
+    await expect.element(facts.nth(0)).toHaveTextContent('2')
+    await expect.element(facts.nth(1)).toHaveTextContent('English')
+    await expect.element(facts.nth(2)).toHaveTextContent('14 Mar 2026')
+    await expect
+      .element(main.getByRole('link', { name: 'Start reading' }))
+      .toHaveAttribute('href', `/read/${SLUG}/chapter-1`)
+    const contents = page.getByRole('region', { name: 'Contents' })
+    await expect.element(contents.getByRole('link', { name: '01The Thames' })).toBeVisible()
+    await expect
+      .element(contents.getByRole('link', { name: '02The Euphrosyne' }))
+      .toHaveAttribute('href', `/read/${SLUG}/chapter-2`)
+    await expect
+      .element(page.getByRole('region', { name: 'About this book' }).getByText('Rachel learns to think.'))
+      .toBeVisible()
+    await expect.element(main.getByRole('button', { name: 'Delete The Voyage Out' })).toBeVisible()
+    await expect
+      .element(main.getByText('Deleted books are removed at once. Nightly backups keep a copy for up to 14 days.'))
+      .toBeVisible()
+  })
+
+  it('sends a visitor who is signed out to sign in, and back here after', async () => {
+    const router = await mountRoute(
+      Route,
+      '/account/books/$id/',
+      { sourceUrl: null },
+      { url: `/account/books/${BOOK_ID}`, context: { viewer: null }, wrap: providers },
+    )
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.search).toEqual({ next: `/account/books/${BOOK_ID}` })
+    expect(server.getPrivateBookPage).not.toHaveBeenCalled()
+  })
+
+  it('offers to add a description when the book has none, with no About section', async () => {
+    await openBook(privateBook({ details: { description: null, isbn: null, publisher: null, publishedYear: null } }))
+    await expect.element(main.getByText(/^No description yet\./)).toBeVisible()
+    await expect.element(main.getByRole('link', { name: 'Add one' })).toHaveAttribute('href', '#details')
+    expect(page.getByRole('region', { name: 'About this book' }).query()).toBeNull()
+    expect(main.getByRole('link', { name: 'Read more' }).query()).toBeNull()
+  })
+
+  it('lists the ISBN, publisher and year among the facts, and a link to Open Library', async () => {
+    await openBook(
+      privateBook({
+        details: { description: 'Short.', isbn: '9780141182827', publisher: 'Penguin', publishedYear: 1915 },
+        openLibraryWork: 'OL123W',
+      }),
+    )
+    const facts = main.getByRole('term')
+    await expect.element(facts.nth(3)).toHaveTextContent('ISBN')
+    await expect.element(main.getByRole('definition').nth(3)).toHaveTextContent('9780141182827')
+    await expect.element(main.getByRole('definition').nth(4)).toHaveTextContent('Penguin')
+    await expect.element(main.getByRole('definition').nth(5)).toHaveTextContent('1915')
+    await expect
+      .element(main.getByRole('link', { name: 'Details from Open Library' }))
+      .toHaveAttribute('href', 'https://openlibrary.org/works/OL123W')
+    expect(main.getByRole('link', { name: 'Read more' }).query()).toBeNull()
+  })
+
+  it('shows the notices the form posted back, with failures as alerts', async () => {
+    await openBook(privateBook(), '?status=saved&error=invalid-isbn')
+    await expect.element(main.getByRole('status').filter({ hasText: 'Details saved.' })).toBeVisible()
+    await expect
+      .element(main.getByRole('alert'))
+      .toHaveTextContent('That ISBN isn’t valid. Check it, or leave it empty.')
+  })
+
+  it('shows an unavailable rating as a note, in place of the stars', async () => {
+    await openBook(privateBook(), '', { state: 'unavailable' })
+    await expect.element(page.getByTestId('book-rating-unavailable')).toBeVisible()
+    expect(main.getByRole('group', { name: 'Your rating' }).query()).toBeNull()
+  })
+})
+
+describe('the private book page’s cover', () => {
+  it('asks for a cover when the book has none, until the reader says not now', async () => {
+    await openBook()
+    const prompt = page.getByRole('complementary', { name: 'No cover yet' })
+    await expect.element(prompt.getByText('This book has no cover yet.')).toBeVisible()
+    await expect.element(main.getByText('Generated from the title')).toBeVisible()
+    expect(main.getByRole('button', { name: 'Use the generated cover' }).query()).toBeNull()
+    await userEvent.click(prompt.getByRole('button', { name: 'Not now' }))
+    await expect.element(prompt).not.toBeInTheDocument()
+  })
+
+  it('opens Find cover and details from the prompt', async () => {
+    await openBook()
+    const prompt = page.getByRole('complementary', { name: 'No cover yet' })
+    await userEvent.click(prompt.getByRole('button', { name: 'Find cover and details' }))
+    await expect.element(lookupPanel).toBeVisible()
+  })
+
+  it('shows a cover it has, with no prompt and a way back to the generated one', async () => {
+    await openBook(privateBook({ withCover: true }))
+    await expect.element(main.getByText('Your image')).toBeVisible()
+    await expect.element(main.getByRole('button', { name: 'Use the generated cover' })).toBeVisible()
+    expect(page.getByRole('complementary', { name: 'No cover yet' }).query()).toBeNull()
+  })
+
+  it('links a cover from Open Library to the book there', async () => {
+    const book = privateBook({ withCover: true, openLibraryWork: 'OL9W' })
+    await openBook({ ...book, coverSource: 'open-library' })
+    await expect
+      .element(main.getByRole('link', { name: 'Cover from Open Library' }))
+      .toHaveAttribute('href', 'https://openlibrary.org/works/OL9W')
+  })
+
+  it('opens and closes Find cover and details, giving focus back to its button', async () => {
+    await openBook()
+    await expect.element(findButton).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(findButton)
+    await expect.element(findButton).toHaveAttribute('aria-expanded', 'true')
+    await expect.element(lookupPanel.getByRole('textbox', { name: 'Title' })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(lookupPanel).not.toBeInTheDocument()
+    await expect.element(findButton).toHaveFocus()
+    await userEvent.click(findButton)
+    await expect.element(lookupPanel).toBeVisible()
+    await userEvent.click(findButton)
+    await expect.element(lookupPanel).not.toBeInTheDocument()
+  })
+
+  it('applies a match from Open Library, reloads the page and says what it added', async () => {
+    const match: LookupMatch = {
+      work: 'OL1W',
+      title: 'The Voyage Out',
+      author: 'Virginia Woolf',
+      year: 1915,
+      coverId: 7,
+      thumb: null,
+    }
+    const applied: Applied = {
+      changed: { cover: true, description: false, isbn: false, year: true },
+      cover: null,
+    }
+    answerWith({
+      '/account/books/lookup': () => answer(200, { matches: [match] }),
+      [`/account/books/${BOOK_ID}/open-library`]: () => answer(200, applied),
+    })
+    await openBook()
+    await userEvent.click(findButton)
+    await userEvent.click(lookupPanel.getByRole('button', { name: 'Search' }))
+    await userEvent.click(lookupPanel.getByRole('button', { name: 'Use this match for The Voyage Out' }))
+    await expect.element(toast).toHaveTextContent('Cover added.')
+    await expect.element(lookupPanel).not.toBeInTheDocument()
+    expect(server.getPrivateBookPage).toHaveBeenCalledTimes(2)
+    await expect.element(page.getByRole('heading', { name: 'Cover and details' })).toHaveFocus()
+  })
+
+  it('keeps the panel open when a match’s cover couldn’t be used, saying why', async () => {
+    const applied: Applied = {
+      changed: { cover: false, description: true, isbn: false, year: false },
+      cover: null,
+      coverProblem: 'cover-failed',
+    }
+    answerWith({
+      '/account/books/lookup': () =>
+        answer(200, {
+          matches: [{ work: 'OL1W', title: 'Voyage', author: null, year: null, coverId: 7, thumb: null }],
+        }),
+      [`/account/books/${BOOK_ID}/open-library`]: () => answer(200, applied),
+    })
+    await openBook()
+    await userEvent.click(findButton)
+    await userEvent.click(lookupPanel.getByRole('button', { name: 'Search' }))
+    await userEvent.click(lookupPanel.getByRole('button', { name: 'Use this match for Voyage' }))
+    await expect
+      .element(lookupPanel.getByRole('status'))
+      .toHaveTextContent('That cover couldn’t be fetched. (The description is still applied.)')
+    await expect.poll(() => server.getPrivateBookPage.mock.calls.length).toBe(2)
+    await expect.element(lookupPanel).toBeVisible()
+    await expect.element(toast).toBeEmptyDOMElement()
+  })
+
+  it('saves an image the reader chooses as the cover', async () => {
+    const saved: UploadedCover = { src: '/c.jpg', width: 400, height: 600, source: 'upload' }
+    answerWith({ [`/account/books/${BOOK_ID}/cover`]: () => answer(200, { cover: saved }) })
+    await openBook()
+    const file = new File([await (await realFetch(coverJpgUrl)).arrayBuffer()], 'cover.jpg', { type: 'image/jpeg' })
+    await userEvent.upload(main.getByTestId('cover-choose-image').first(), file)
+    await expect.element(toast).toHaveTextContent('Cover saved.')
+    const [[url, init]] = posted('/cover') as [[string, RequestInit]]
+    expect(url).toBe(`/account/books/${BOOK_ID}/cover?source=upload`)
+    expect(init.method).toBe('POST')
+    expect(server.getPrivateBookPage).toHaveBeenCalledTimes(2)
+  })
+
+  it('says an image it can’t read can’t be used, without sending it', async () => {
+    await openBook()
+    await userEvent.upload(
+      main.getByTestId('cover-choose-image').first(),
+      new File(['plain words'], 'notes.jpg', { type: 'image/jpeg' }),
+    )
+    await expect
+      .element(main.getByText('That image couldn’t be read. Choose a JPEG, PNG or WebP image.').first())
+      .toBeVisible()
+    expect(posted('/cover')).toEqual([])
+  })
+
+  it('says the book is gone when the server no longer has it', async () => {
+    answerWith({
+      [`/account/books/${BOOK_ID}/cover`]: () => answer(404, { error: 'not_found' } satisfies ErrorAnswer<'not_found'>),
+    })
+    await openBook()
+    const file = new File([await (await realFetch(coverJpgUrl)).arrayBuffer()], 'cover.jpg', { type: 'image/jpeg' })
+    await userEvent.upload(main.getByTestId('cover-choose-image').first(), file)
+    await expect.element(main.getByText('This book isn’t on your shelf any more.').first()).toBeVisible()
+    await expect.element(toast).toBeEmptyDOMElement()
+  })
+
+  it('says an image too small to use is too small', async () => {
+    answerWith({
+      [`/account/books/${BOOK_ID}/cover`]: () =>
+        answer(422, { error: 'image', problem: 'small' } satisfies ErrorAnswer<'image'>),
+    })
+    await openBook()
+    const file = new File([await (await realFetch(coverJpgUrl)).arrayBuffer()], 'cover.jpg', { type: 'image/jpeg' })
+    await userEvent.upload(main.getByTestId('cover-choose-image').first(), file)
+    await expect
+      .element(main.getByText('That image is too small. Choose one at least 64 pixels wide.').first())
+      .toBeVisible()
+  })
+})
+
+describe('the private book page’s details form', () => {
+  it('fills the fields with the book’s details', async () => {
+    await openBook(
+      privateBook({
+        details: { description: 'Short.', isbn: '9780141182827', publisher: 'Penguin', publishedYear: 1915 },
+      }),
+    )
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'Title' })).toHaveValue('The Voyage Out')
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'Author' })).toHaveValue('Virginia Woolf')
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'Description' })).toHaveValue('Short.')
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'ISBN' })).toHaveValue('9780141182827')
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'Publisher' })).toHaveValue('Penguin')
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'Year' })).toHaveValue('1915')
+  })
+
+  it('counts the description’s characters as the reader types', async () => {
+    await openBook(privateBook({ details: { description: null, isbn: null, publisher: null, publishedYear: null } }))
+    const description = detailsRegion.getByRole('textbox', { name: 'Description' })
+    await expect.element(description).toHaveAccessibleDescription('0 of 4,000')
+    await userEvent.fill(description, 'Twelve chars')
+    await expect.element(description).toHaveAccessibleDescription('12 of 4,000')
+  })
+
+  it('marks an ISBN that isn’t valid, and won’t send the form until it’s fixed', async () => {
+    await openBook()
+    const isbn = detailsRegion.getByRole('textbox', { name: 'ISBN' })
+    await userEvent.fill(isbn, '12345')
+    await expect.element(isbn).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(isbn).toHaveAccessibleDescription('Not a valid ISBN.')
+    const submitted = vi.fn()
+    /** Notes whether the page stopped the submit, then stops it anyway, so a broken guard can't leave the test page. */
+    document.addEventListener(
+      'submit',
+      (e) => {
+        submitted(e.defaultPrevented)
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    await userEvent.click(detailsRegion.getByRole('button', { name: 'Save details' }))
+    expect(submitted).toHaveBeenCalledWith(true)
+    await userEvent.fill(isbn, '')
+    await expect.element(isbn).not.toHaveAttribute('aria-invalid')
+  })
+})
+
+describe('a saved article’s page', () => {
+  const article = () =>
+    privateBook({ title: 'On Reading', author: 'Ada', articleUrl: 'https://example.com/on-reading', articleWords: 900 })
+
+  it('says where it came from, links the original and goes back to Articles', async () => {
+    await openBook(article())
+    await expect.element(main.getByText('Article', { exact: true })).toBeVisible()
+    await expect.element(main.getByRole('link', { name: 'Articles' })).toHaveAttribute('href', '/account/articles')
+    await expect.element(main.getByText(/^From example\.com · saved 14 Mar 2026 · 4 min read/)).toBeVisible()
+    await expect
+      .element(main.getByRole('link', { name: 'Original article' }))
+      .toHaveAttribute('href', 'https://example.com/on-reading')
+    await expect.element(main.getByRole('definition').nth(2)).toHaveTextContent('14 Mar 2026')
+    await expect.element(main.getByRole('term').nth(2)).toHaveTextContent('Saved')
+  })
+
+  it('asks for no cover and offers no Open Library search, and deletes as an article', async () => {
+    await openBook(article())
+    await expect.element(page.getByRole('heading', { name: 'Delete this article' })).toBeVisible()
+    expect(page.getByRole('complementary', { name: 'No cover yet' }).query()).toBeNull()
+    expect(findButton.query()).toBeNull()
+  })
+})
