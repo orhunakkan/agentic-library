@@ -1,0 +1,312 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
+import { Route } from '~/routes/account/index'
+import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { mountRoute, type TestRouteContext } from '../../../support/client/router'
+
+/** What getAccountPage sends: the reader, their email, passkeys, sessions, access tokens and storage. */
+type AccountAnswer = Awaited<ReturnType<typeof import('~/server/account-functions').getAccountPage>>
+
+const server = vi.hoisted(() => ({ getAccountPage: vi.fn<() => Promise<AccountAnswer>>() }))
+vi.mock('~/server/account-functions', () => server)
+/** The route file also serves the page's POST; that handler is server code, which never runs in the browser. */
+vi.mock('~/server/account-actions', () => ({ handleAccount: vi.fn() }))
+
+const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
+
+const THIS_DEVICE = {
+  current: true,
+  device: 'Chrome on Linux',
+  ip: '203.0.113.7',
+  createdAt: '2026-03-01T09:00:00Z',
+  lastSeenAt: '2026-03-14T12:00:00Z',
+}
+const PHONE = {
+  ...THIS_DEVICE,
+  current: false,
+  device: 'Safari on iPhone',
+  ip: null,
+  createdAt: '2026-02-01T09:00:00Z',
+}
+
+const ACCOUNT: AccountAnswer = {
+  username: 'ada',
+  role: 'member',
+  email: { confirmed: null, bounced: false, pending: null },
+  passkeys: [],
+  passkeyMax: 10,
+  sessions: [THIS_DEVICE],
+  accessTokens: [],
+  storage: {
+    bookCount: 2,
+    articleCount: 0,
+    audioBytes: 0,
+    pictureBytes: 0,
+    audiobooks: false,
+    limits: DEFAULT_LIMITS,
+  },
+}
+
+const CONFIRMED = { email: 'ada@example.com', verifiedAt: '2026-03-10T08:00:00Z' }
+
+beforeEach(() => {
+  server.getAccountPage.mockResolvedValue(ACCOUNT)
+})
+
+function openAccount(query = '', account: Partial<AccountAnswer> = {}, context: TestRouteContext = SIGNED_IN) {
+  server.getAccountPage.mockResolvedValue({ ...ACCOUNT, ...account })
+  return mountRoute(Route, '/account/', { sourceUrl: null }, { url: `/account${query}`, context })
+}
+
+const section = (name: string) => page.getByRole('region', { name, exact: true })
+const email = section('Email')
+const password = section('Change password')
+const sessions = section('Sessions')
+const deleteSection = section('Delete account')
+/** The page's own notices sit above its first section. */
+const main = page.getByRole('main')
+
+describe('the account page', () => {
+  it('sends a visitor who is signed out to sign in, and back here after', async () => {
+    const router = await openAccount('', {}, { viewer: null })
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.search).toEqual({ next: '/account' })
+    expect(server.getAccountPage).not.toHaveBeenCalled()
+  })
+
+  it('shows the reader’s name and role, their sessions, and their data', async () => {
+    await openAccount()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'ada' })).toBeVisible()
+    const profile = section('Profile')
+    await expect.element(profile.getByRole('definition').nth(0)).toHaveTextContent('ada')
+    await expect.element(profile.getByRole('definition').nth(1)).toHaveTextContent('Member')
+    await expect.element(sessions.getByText(/^Chrome on Linux/)).toBeVisible()
+    await expect.element(sessions.getByText('This device')).toBeVisible()
+    await expect.element(sessions.getByText(/· 203\.0\.113\.7$/)).toBeVisible()
+    expect(sessions.getByRole('button', { name: 'Sign out everywhere else' }).query()).toBeNull()
+    await expect.element(main.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
+    await expect
+      .element(section('Your data').getByRole('link', { name: 'Download your data' }))
+      .toHaveAttribute('href', '/account/export')
+    await expect
+      .element(section('Your data').getByRole('link', { name: 'Highlights' }))
+      .toHaveAttribute('href', '/account/highlights')
+    await expect.element(section('Storage')).toBeVisible()
+    await expect.element(section('Passkeys')).toBeVisible()
+    await expect.element(section('Access tokens')).toBeVisible()
+  })
+
+  it('names an admin’s role', async () => {
+    await openAccount('', { role: 'admin' })
+    await expect.element(section('Profile').getByRole('definition').nth(1)).toHaveTextContent('Admin')
+  })
+
+  it('offers to sign out the other sessions when there are some', async () => {
+    await openAccount('', { sessions: [THIS_DEVICE, PHONE] })
+    await expect.element(sessions.getByRole('listitem')).toHaveLength(2)
+    await expect.element(sessions.getByText(/^Safari on iPhone/)).toBeVisible()
+    await expect.element(sessions.getByRole('button', { name: 'Sign out everywhere else' })).toBeVisible()
+  })
+})
+
+describe('the account page’s notices', () => {
+  it('welcomes a new reader, and asks for an email address when they have none', async () => {
+    await openAccount('?status=welcome')
+    const welcome = main.getByRole('status').filter({ hasText: 'Welcome to Folio' })
+    await expect
+      .element(welcome)
+      .toHaveTextContent(
+        'Welcome to Folio, ada. Your account is ready. Add an email address below so you can reset a forgotten password.',
+      )
+    await expect
+      .element(welcome.getByRole('link', { name: 'Add an email address below' }))
+      .toHaveAttribute('href', '#email')
+  })
+
+  it('doesn’t ask for an address the reader has confirmed, or on a server with no email', async () => {
+    await openAccount('?status=welcome', { email: { confirmed: CONFIRMED, bounced: false, pending: null } })
+    await expect
+      .element(main.getByRole('status').filter({ hasText: 'Welcome to Folio' }))
+      .toHaveTextContent('Welcome to Folio, ada. Your account is ready.')
+    document.body.replaceChildren()
+    await openAccount('?status=welcome', { email: null })
+    await expect.element(main.getByText('Welcome to Folio,', { exact: false })).toBeVisible()
+    expect(main.getByRole('link', { name: 'Add an email address below' }).query()).toBeNull()
+  })
+
+  it('says what was saved', async () => {
+    await openAccount('?status=password-changed')
+    await expect
+      .element(page.getByTestId('account-saved'))
+      .toHaveTextContent('Password changed. Every other session has been signed out.')
+    await expect.element(page.getByTestId('account-saved')).toHaveRole('status')
+  })
+
+  it('says a passkey was removed in the Passkeys section, not at the top', async () => {
+    await openAccount('?status=passkey-removed')
+    await expect.element(section('Passkeys').getByText('Passkey removed.')).toBeVisible()
+    expect(page.getByTestId('account-saved').query()).toBeNull()
+  })
+
+  it('says a token was revoked in the Access tokens section', async () => {
+    await openAccount('?status=token-revoked')
+    await expect.element(section('Access tokens').getByRole('status')).toBeVisible()
+    expect(page.getByTestId('account-saved').query()).toBeNull()
+  })
+
+  it('shows an error no section owns at the top of the page', async () => {
+    await openAccount('?error=unavailable')
+    await expect
+      .element(page.getByTestId('account-error'))
+      .toHaveTextContent('Something went wrong. Try again in a few minutes.')
+    await expect.element(page.getByTestId('account-error')).toHaveRole('alert')
+    expect(password.getByRole('alert').query()).toBeNull()
+  })
+})
+
+describe('the account page’s email section', () => {
+  it('says the server can’t send mail, with no form', async () => {
+    await openAccount('', { email: null })
+    await expect.element(email.getByText(/^Email isn’t set up on this server/)).toBeVisible()
+    expect(email.getByRole('textbox').query()).toBeNull()
+  })
+
+  it('asks for an address when the reader has none', async () => {
+    await openAccount()
+    await expect.element(email.getByText(/^Add an email address so you can reset your password/)).toBeVisible()
+    await expect.element(email.getByRole('textbox', { name: 'Email address' })).toBeVisible()
+    await expect.element(email.getByLabelText('Current password')).toHaveAttribute('type', 'password')
+    await expect.element(email.getByRole('button', { name: 'Send confirmation link' })).toBeVisible()
+    expect(email.getByRole('heading', { level: 3 }).query()).toBeNull()
+  })
+
+  it('shows a confirmed address, a form to change it and a way to remove it', async () => {
+    await openAccount('', { email: { confirmed: CONFIRMED, bounced: false, pending: null } })
+    await expect.element(email.getByRole('definition').nth(0)).toHaveTextContent('ada@example.com')
+    /** The time of day is the browser's own zone's, so only the date is checked. */
+    await expect
+      .element(
+        email
+          .getByRole('definition')
+          .nth(1)
+          .getByText(/^10 Mar 2026, /),
+      )
+      .toBeVisible()
+    await expect.element(email.getByRole('heading', { level: 3, name: 'Change address' })).toBeVisible()
+    await expect
+      .element(email.getByText('Your current address stays in use until you confirm the new one.'))
+      .toBeVisible()
+    await expect.element(email.getByRole('button', { name: 'Remove address' })).toBeVisible()
+  })
+
+  it('shows an address waiting for confirmation, with Send it again and Cancel', async () => {
+    await openAccount('', {
+      email: { confirmed: null, bounced: false, pending: { email: 'ada@new.example', bounced: false } },
+    })
+    await expect
+      .element(email.getByText(/^Waiting for confirmation:/))
+      .toHaveTextContent(
+        'Waiting for confirmation: ada@new.example. Open the link we sent within 24 hours, while signed in.',
+      )
+    await expect.element(email.getByRole('button', { name: 'Send it again' })).toBeVisible()
+    await expect.element(email.getByRole('button', { name: 'Cancel' })).toBeVisible()
+    await expect.element(email.getByRole('heading', { level: 3, name: 'Use a different address' })).toBeVisible()
+    expect(email.getByRole('button', { name: 'Remove address' }).query()).toBeNull()
+    expect(email.getByText(/^Add an email address so you can reset/).query()).toBeNull()
+  })
+
+  it('says mail bounced from an address, and offers no resend to it', async () => {
+    await openAccount('', {
+      email: { confirmed: CONFIRMED, bounced: true, pending: { email: 'ada@new.example', bounced: true } },
+    })
+    const bounced = email.getByRole('alert')
+    await expect.element(bounced).toHaveLength(2)
+    await expect.element(bounced.nth(0).getByText(/^Mail to ada@example\.com bounced/)).toBeVisible()
+    await expect.element(bounced.nth(1).getByText(/^Mail to ada@new\.example bounced/)).toBeVisible()
+    expect(email.getByRole('button', { name: 'Send it again' }).query()).toBeNull()
+  })
+
+  it('marks the address field for an address that won’t do', async () => {
+    await openAccount('?error=email-invalid')
+    const field = email.getByRole('textbox', { name: 'Email address' })
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(field).toHaveAccessibleDescription('Enter an email address like name@example.com.')
+    await expect.element(email.getByLabelText('Current password')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('marks the address field for the address already confirmed', async () => {
+    await openAccount('?error=email-same', { email: { confirmed: CONFIRMED, bounced: false, pending: null } })
+    const field = email.getByRole('textbox', { name: 'Email address' })
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(field).toHaveAccessibleDescription('That’s already your confirmed address.')
+  })
+
+  it('marks the password field for a wrong password', async () => {
+    await openAccount('?error=email-current')
+    await expect.element(email.getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(email.getByRole('textbox', { name: 'Email address' })).not.toHaveAttribute('aria-invalid')
+    await expect.element(email.getByRole('alert')).toHaveTextContent('Your password is incorrect.')
+  })
+
+  it('says a sending limit without marking either field', async () => {
+    await openAccount('?error=email-limit')
+    await expect
+      .element(email.getByRole('alert'))
+      .toHaveTextContent('You’ve asked for 5 links in the last hour. Try again later.')
+    await expect.element(email.getByRole('textbox', { name: 'Email address' })).not.toHaveAttribute('aria-invalid')
+    expect(page.getByTestId('account-error').query()).toBeNull()
+  })
+})
+
+describe('the account page’s password and delete sections', () => {
+  it('asks for the current password, a new one twice, and says what changing it does', async () => {
+    await openAccount()
+    await expect.element(password.getByLabelText('Current password')).toBeVisible()
+    await expect
+      .element(password.getByLabelText('New password'))
+      .toHaveAccessibleDescription('At least 15 characters. A few unrelated words make a good one.')
+    await expect.element(password.getByLabelText('Repeat new password')).toBeVisible()
+    await expect.element(password.getByText('Changing it signs out every other session.')).toBeVisible()
+  })
+
+  it('marks the current password when it was wrong', async () => {
+    await openAccount('?error=current')
+    const current = password.getByLabelText('Current password')
+    await expect.element(current).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(current).toHaveAccessibleDescription('Your current password is incorrect.')
+    await expect.element(password.getByLabelText('New password')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('marks both new fields when they didn’t match', async () => {
+    await openAccount('?error=mismatch')
+    await expect.element(password.getByLabelText('New password')).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(password.getByLabelText('Repeat new password')).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(password.getByLabelText('Current password')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('says why a new password was refused, marking only the new one', async () => {
+    await openAccount('?error=policy&reason=short')
+    await expect.element(password.getByRole('alert')).toHaveTextContent('Use at least 15 characters.')
+    await expect.element(password.getByLabelText('New password')).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(password.getByLabelText('Repeat new password')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('marks the delete section’s password when it was wrong', async () => {
+    await openAccount('?error=delete-current')
+    const current = deleteSection.getByLabelText('Current password')
+    await expect.element(current).toHaveAttribute('aria-invalid', 'true')
+    await expect
+      .element(current)
+      .toHaveAccessibleDescription(deleteSection.getByRole('alert').element().textContent ?? '')
+    expect(password.getByRole('alert').query()).toBeNull()
+  })
+
+  it('says the only admin can’t delete their account, without marking the password', async () => {
+    await openAccount('?error=last-admin', { role: 'admin' })
+    await expect
+      .element(deleteSection.getByRole('alert'))
+      .toHaveTextContent('You’re the only admin. Make someone else an admin on the Users page first.')
+    await expect.element(deleteSection.getByLabelText('Current password')).not.toHaveAttribute('aria-invalid')
+    await expect.element(deleteSection.getByRole('button', { name: 'Delete my account' })).toBeVisible()
+  })
+})
