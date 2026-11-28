@@ -1,9 +1,6 @@
-import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { ToastProvider } from '~/client/components/Toast'
 import type { Applied, LookupMatch, UploadedCover } from '~/client/features/book-details/details-client'
-import { PlayerProvider } from '~/client/features/player/PlayerProvider'
 import { Route } from '~/routes/account/books/$id/index'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateBookPage } from '~/shared/content/private-book'
@@ -12,6 +9,7 @@ import type { ShelvesState } from '~/shared/shelves/contract'
 import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
 import { BOOK_ID, privateBook } from '../../../../fixtures/private-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { withPlayer } from '../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
 /** The page's loader and the shelf picker's list are server functions; the page's POST is server code too. */
@@ -54,19 +52,13 @@ beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 })
 
-const providers = (children: ReactNode) => (
-  <ToastProvider>
-    <PlayerProvider signedIn>{children}</PlayerProvider>
-  </ToastProvider>
-)
-
 async function openBook(book: PrivateBookPage = privateBook(), query = '', rating: RatingState = READY) {
   server.getPrivateBookPage.mockResolvedValue({ format: 'text', page: book, rating })
   return mountRoute(
     Route,
     '/account/books/$id/',
     { sourceUrl: null },
-    { url: `/account/books/${BOOK_ID}${query}`, context: SIGNED_IN, wrap: providers },
+    { url: `/account/books/${BOOK_ID}${query}`, context: SIGNED_IN, wrap: withPlayer },
   )
 }
 
@@ -112,7 +104,7 @@ describe('the private book page', () => {
       Route,
       '/account/books/$id/',
       { sourceUrl: null },
-      { url: `/account/books/${BOOK_ID}`, context: { viewer: null }, wrap: providers },
+      { url: `/account/books/${BOOK_ID}`, context: { viewer: null }, wrap: withPlayer },
     )
     expect(router.state.location.pathname).toBe('/login')
     expect(router.state.location.search).toEqual({ next: `/account/books/${BOOK_ID}` })

@@ -1,8 +1,5 @@
-import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { ToastProvider } from '~/client/components/Toast'
-import { PlayerProvider } from '~/client/features/player/PlayerProvider'
 import { writeEpisode } from '~/client/features/player/position-store'
 import { Route } from '~/routes/account/books/$id/index'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -10,6 +7,7 @@ import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute } from '../../../../support/client/router'
 
 /** The page's loader and the shelf picker's list are server functions; the page's POST is server code too. */
@@ -30,26 +28,10 @@ let playing: string[]
 
 beforeEach(() => {
   localStorage.clear()
-  playing = []
   server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
-  /** Chromium can't play the fake chapters' files, so the audio element plays as soon as it's asked. */
-  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
-    playing.push(new URL(this.src).pathname)
-    this.dispatchEvent(new Event('play'))
-    this.dispatchEvent(new Event('playing'))
-    return Promise.resolve()
-  })
-  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
-    this.dispatchEvent(new Event('pause'))
-  })
+  playing = playAtOnce()
 })
-
-const providers = (children: ReactNode) => (
-  <ToastProvider>
-    <PlayerProvider signedIn>{children}</PlayerProvider>
-  </ToastProvider>
-)
 
 async function openAudiobook(book: PrivateAudiobookPage = privateAudiobook(), query = '') {
   server.getPrivateBookPage.mockResolvedValue({ format: 'audio', page: book, rating: READY })
@@ -57,7 +39,7 @@ async function openAudiobook(book: PrivateAudiobookPage = privateAudiobook(), qu
     Route,
     '/account/books/$id/',
     { sourceUrl: null },
-    { url: `/account/books/${BOOK_ID}${query}`, context: { viewer: { username: 'ada' } }, wrap: providers },
+    { url: `/account/books/${BOOK_ID}${query}`, context: { viewer: { username: 'ada' } }, wrap: withPlayer },
   )
 }
 
