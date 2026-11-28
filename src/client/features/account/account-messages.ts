@@ -1,7 +1,7 @@
 import type { Provider } from '~/server/api-keys'
 import { isOneOf } from '~/shared/lib/json-shape'
 import { type SpeechModelId, speechModelName, usd } from '~/shared/lib/speech-models'
-import { newPasswordText, type PasswordReason } from './password-text'
+import { newPasswordText, type PasswordReason, parseReason } from './password-text'
 
 export const ACCOUNT_STATUSES = [
   'password-changed',
@@ -167,3 +167,50 @@ export function speechUsageText(usage: { characters: number; cost: number }, mod
     ? `Read aloud used ${usage.characters.toLocaleString('en-GB')} characters on this key in the last 30 days (about ${usd(usage.cost)} at ${speechModelName(model)}’s pay-as-you-go price).`
     : 'Read aloud hasn’t used this key in the last 30 days.'
 }
+
+/** What a form on the account page posted back: what happened, what went wrong, and why a new password was refused. */
+export interface AccountSearch {
+  status?: AccountStatus
+  error?: AccountError
+  reason?: PasswordReason
+}
+
+/** Keeps the query's `status`, `error` and `reason` only when each is one the page knows. */
+export const accountSearch = (search: Record<string, unknown>): AccountSearch => ({
+  status: ACCOUNT_STATUSES.find((s) => s === search.status),
+  error: ACCOUNT_ERRORS.find((e) => e === search.error),
+  reason: parseReason(search.reason),
+})
+
+/** The errors the Change password section shows itself. */
+export const isPasswordError = (error: AccountError | undefined): error is 'mismatch' | 'policy' | 'current' =>
+  error === 'mismatch' || error === 'policy' || error === 'current'
+
+/** The errors the Delete account section shows itself. */
+export const isDeleteError = (error: AccountError | undefined): error is 'delete-current' | 'last-admin' =>
+  error === 'delete-current' || error === 'last-admin'
+
+/** An error no section shows, which the page shows at its top. */
+export const isPageError = (error: AccountError | undefined): error is AccountError =>
+  error !== undefined && !isPasswordError(error) && !isDeleteError(error) && !isEmailError(error)
+
+/** The statuses the page's green notice says; the others are said where they happened, or not at all. */
+export const savedNoticeFor = (status: AccountStatus | undefined): keyof typeof ACCOUNT_STATUS_TEXT | null =>
+  status && status !== 'welcome' && status !== 'passkey-removed' && status !== 'token-revoked' ? status : null
+
+/** The account's email addresses, as the Email section reads them. */
+export interface EmailAddresses {
+  confirmed: { email: string } | null
+  bounced: boolean
+  pending: { email: string; bounced: boolean } | null
+}
+
+/** The addresses Folio has stopped sending to: the confirmed one, then the one waiting to be confirmed. */
+export const bouncedAddresses = ({ confirmed, bounced, pending }: EmailAddresses): string[] => [
+  ...(confirmed && bounced ? [confirmed.email] : []),
+  ...(pending?.bounced ? [pending.email] : []),
+]
+
+/** The heading over the form for a new address, or none when the account has no address yet. */
+export const newAddressHeading = ({ confirmed, pending }: EmailAddresses): string | null =>
+  confirmed ? 'Change address' : pending ? 'Use a different address' : null

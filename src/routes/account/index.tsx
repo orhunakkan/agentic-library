@@ -2,16 +2,19 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { Download, Laptop } from 'lucide-react'
 import { AccessTokensSection } from '~/client/features/account/AccessTokensSection'
 import {
-  ACCOUNT_ERRORS,
   ACCOUNT_STATUS_TEXT,
-  ACCOUNT_STATUSES,
-  type AccountError,
-  type AccountStatus,
+  type AccountSearch,
   accountErrorText,
+  accountSearch,
+  bouncedAddresses,
   EMAIL_ERRORS,
+  isDeleteError,
   isEmailError,
+  isPageError,
+  isPasswordError,
+  newAddressHeading,
+  savedNoticeFor,
 } from '~/client/features/account/account-messages'
-import { type PasswordReason, parseReason } from '~/client/features/account/password-text'
 import { StorageSection } from '~/client/features/account/StorageSection'
 import { signOutSubmit } from '~/client/features/account/sign-out'
 import { AccountPage, Button, DateTime, Notice, Section, TextField } from '~/client/features/account/ui'
@@ -23,18 +26,8 @@ import { SITE_NAME } from '~/shared/lib/site'
 type Session = Awaited<ReturnType<typeof getAccountPage>>['sessions'][number]
 type EmailState = Awaited<ReturnType<typeof getAccountPage>>['email']
 
-interface AccountSearch {
-  status?: AccountStatus
-  error?: AccountError
-  reason?: PasswordReason
-}
-
 export const Route = createFileRoute('/account/')({
-  validateSearch: (search: Record<string, unknown>): AccountSearch => ({
-    status: ACCOUNT_STATUSES.find((s) => s === search.status),
-    error: ACCOUNT_ERRORS.find((e) => e === search.error),
-    reason: parseReason(search.reason),
-  }),
+  validateSearch: accountSearch,
   beforeLoad: ({ context }) => {
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account' } })
   },
@@ -44,15 +37,10 @@ export const Route = createFileRoute('/account/')({
   component: AccountScreen,
 })
 
-const isPasswordError = (error: AccountSearch['error']): error is 'mismatch' | 'policy' | 'current' =>
-  error === 'mismatch' || error === 'policy' || error === 'current'
-
-const isDeleteError = (error: AccountSearch['error']): error is 'delete-current' | 'last-admin' =>
-  error === 'delete-current' || error === 'last-admin'
-
 function AccountScreen() {
   const account = Route.useLoaderData()
   const { status, error, reason } = Route.useSearch()
+  const saved = savedNoticeFor(status)
   return (
     <AccountPage eyebrow="Account" title={account.username} titleTestId="account-title" nav>
       {status === 'welcome' && (
@@ -73,12 +61,12 @@ function AccountScreen() {
           )}
         </Notice>
       )}
-      {status && status !== 'welcome' && status !== 'passkey-removed' && status !== 'token-revoked' && (
+      {saved && (
         <Notice kind="success" data-testid="account-saved">
-          {ACCOUNT_STATUS_TEXT[status]}
+          {ACCOUNT_STATUS_TEXT[saved]}
         </Notice>
       )}
-      {error && !isPasswordError(error) && !isDeleteError(error) && !isEmailError(error) && (
+      {isPageError(error) && (
         <Notice kind="error" data-testid="account-error">
           {accountErrorText(error, reason)}
         </Notice>
@@ -145,11 +133,8 @@ function EmailSection({
       </Section>
     )
   const { confirmed, pending } = email
-  const bounced = [
-    ...(confirmed && email.bounced ? [confirmed.email] : []),
-    ...(pending?.bounced ? [pending.email] : []),
-  ]
-  const heading = confirmed ? 'Change address' : pending ? 'Use a different address' : null
+  const bounced = bouncedAddresses(email)
+  const heading = newAddressHeading(email)
   return (
     <Section id="email" title="Email">
       {!confirmed && !pending && (

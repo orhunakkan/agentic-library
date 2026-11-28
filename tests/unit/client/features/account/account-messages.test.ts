@@ -5,11 +5,18 @@ import {
   API_KEY_ERRORS,
   API_KEY_STATUS_TEXT,
   accountErrorText,
+  accountSearch,
   apiKeyErrorText,
   apiKeysSearch,
+  bouncedAddresses,
   EMAIL_ERROR_CODES,
+  isDeleteError,
   isEmailError,
   isKeyError,
+  isPageError,
+  isPasswordError,
+  newAddressHeading,
+  savedNoticeFor,
   speechUsageText,
 } from '~/client/features/account/account-messages'
 
@@ -144,5 +151,69 @@ describe('speechUsageText', () => {
     expect(speechUsageText({ characters: 0, cost: 0 }, 'eleven_v4')).toBe(
       'Read aloud hasn’t used this key in the last 30 days.',
     )
+  })
+})
+
+describe('accountSearch', () => {
+  it('keeps a status, an error and a password reason the page knows', () => {
+    expect(accountSearch({ status: 'welcome', error: 'policy', reason: 'short' })).toEqual({
+      status: 'welcome',
+      error: 'policy',
+      reason: 'short',
+    })
+  })
+
+  it('drops the values it doesn’t know', () => {
+    expect(accountSearch({ status: 'gone', error: 'nope', reason: 7 })).toEqual({
+      status: undefined,
+      error: undefined,
+      reason: undefined,
+    })
+  })
+})
+
+describe('where the account page shows an error', () => {
+  it('shows each error in exactly one place: password, delete, email or the top of the page', () => {
+    const placeOf = (error: (typeof ACCOUNT_ERRORS)[number]) =>
+      [isPasswordError(error), isDeleteError(error), isEmailError(error), isPageError(error)].filter(Boolean).length
+    expect(ACCOUNT_ERRORS.map(placeOf)).toEqual(ACCOUNT_ERRORS.map(() => 1))
+  })
+
+  it('keeps password and delete errors in their sections', () => {
+    expect(ACCOUNT_ERRORS.filter(isPasswordError)).toEqual(['mismatch', 'policy', 'current'])
+    expect(ACCOUNT_ERRORS.filter(isDeleteError)).toEqual(['delete-current', 'last-admin'])
+    expect(ACCOUNT_ERRORS.filter(isPageError)).toEqual(['invalid', 'unavailable'])
+    expect(isPageError(undefined)).toBe(false)
+  })
+})
+
+describe('savedNoticeFor', () => {
+  it('says what was saved, but not the statuses said elsewhere', () => {
+    expect(savedNoticeFor('password-changed')).toBe('password-changed')
+    expect(savedNoticeFor('email-sent')).toBe('email-sent')
+    expect(savedNoticeFor('welcome')).toBeNull()
+    expect(savedNoticeFor('passkey-removed')).toBeNull()
+    expect(savedNoticeFor('token-revoked')).toBeNull()
+    expect(savedNoticeFor(undefined)).toBeNull()
+  })
+})
+
+describe('the email section', () => {
+  const confirmed = { email: 'ada@example.com' }
+  const pending = { email: 'ada@new.example', bounced: false }
+
+  it('lists the addresses mail bounced from, the confirmed one first', () => {
+    expect(bouncedAddresses({ confirmed, bounced: true, pending: { ...pending, bounced: true } })).toEqual([
+      'ada@example.com',
+      'ada@new.example',
+    ])
+    expect(bouncedAddresses({ confirmed, bounced: false, pending })).toEqual([])
+    expect(bouncedAddresses({ confirmed: null, bounced: true, pending: null })).toEqual([])
+  })
+
+  it('heads the new-address form by what the account has', () => {
+    expect(newAddressHeading({ confirmed, bounced: false, pending })).toBe('Change address')
+    expect(newAddressHeading({ confirmed: null, bounced: false, pending })).toBe('Use a different address')
+    expect(newAddressHeading({ confirmed: null, bounced: false, pending: null })).toBeNull()
   })
 })
