@@ -1,0 +1,253 @@
+import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { Route } from '~/routes/library/index'
+import { buildLibrary } from '~/shared/content/library'
+import { myArticles, myShelf } from '~/shared/content/private-book'
+import { removedShelfBooks, withoutRemoved } from '~/shared/content/removed'
+import type { Catalog } from '~/shared/content/schema'
+import type { ReadingSummaryState } from '~/shared/reading-stats/contract'
+import type { ShelfView, ShelvesState } from '~/shared/shelves/contract'
+import { shelfFilter } from '~/shared/shelves/shelves'
+import { fixtureCatalog } from '../../../fixtures/catalog'
+import { BOOK_ID } from '../../../fixtures/private-books'
+import { mountRoute, type TestRouteContext } from '../../../support/client/router'
+
+/** The loader's four server functions, and the reading summary the stats card asks for. */
+const server = vi.hoisted(() => ({
+  getLibrary: vi.fn<() => Promise<unknown>>(),
+  getMyShelf: vi.fn<() => Promise<unknown>>(),
+  getMyArticles: vi.fn<() => Promise<unknown>>(),
+  getShelves: vi.fn<() => Promise<ShelvesState>>(),
+  getReadingSummary: vi.fn<() => Promise<ReadingSummaryState>>(),
+}))
+vi.mock('~/server/functions', () => ({ getLibrary: server.getLibrary }))
+vi.mock('~/server/account-functions', () => ({
+  getMyShelf: server.getMyShelf,
+  getMyArticles: server.getMyArticles,
+  getShelves: server.getShelves,
+  getReadingSummary: server.getReadingSummary,
+}))
+
+const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
+const SIGNED_OUT: TestRouteContext = { viewer: null }
+
+const EMPTY_CATALOG: Catalog = { collections: [], series: [], books: [] }
+
+/** The library as getLibrary builds it from `catalog`, less the books this reader removed. */
+function libraryOf(catalog: Catalog, removed: string[] = []) {
+  const gone = new Set(removed)
+  return { ...withoutRemoved(buildLibrary(catalog), gone), removed: removedShelfBooks(catalog, gone) }
+}
+
+const TO_READ: ShelfView = { id: '6f1c0000-0000-4000-8000-000000000001', name: 'To read', books: ['walden'] }
+const LATER: ShelfView = { id: '6f1c0000-0000-4000-8000-000000000002', name: 'Later', books: [] }
+
+let fetchSpy: MockInstance<typeof fetch>
+
+beforeEach(() => {
+  localStorage.clear()
+  server.getLibrary.mockResolvedValue(libraryOf(fixtureCatalog))
+  server.getMyShelf.mockResolvedValue(null)
+  server.getMyArticles.mockResolvedValue(null)
+  server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
+  server.getReadingSummary.mockResolvedValue({ state: 'unavailable' })
+  fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+})
+
+const openLibrary = (context: TestRouteContext = SIGNED_OUT, query = '') =>
+  mountRoute(Route, '/library/', { sourceUrl: null }, { url: `/library${query}`, context })
+
+const search = page.getByRole('searchbox', { name: 'Search books' })
+const filters = page.getByRole('group', { name: 'Filter books' })
+const count = page.getByTestId('library-count')
+/** Each shelf is a region named by its heading; the cards above the shelves are regions too, so find shelves by id. */
+const shelves = page.getByTestId('library-shelf')
+const chip = (name: string) => filters.getByRole('button', { name, exact: true })
+
+describe('the library page', () => {
+  it('shows every shelf, its counts and the filters, to a visitor who is signed out', async () => {
+    await openLibrary()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
+    const stats = page.getByRole('complementary', { name: 'Library stats' })
+    await expect.element(stats.getByRole('definition').nth(0)).toHaveTextContent('6')
+    await expect.element(stats.getByRole('definition').nth(1)).toHaveTextContent('4')
+    await expect.element(stats.getByRole('term').nth(2)).toHaveTextContent('Audiobooks')
+    await expect.element(stats.getByRole('definition').nth(2)).toHaveTextContent('2')
+    await expect.element(chip('All')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(chip('Classics of Wisdom')).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(chip('The Inner Path')).toBeVisible()
+    await expect.element(chip('Has audiobook')).toBeVisible()
+    /** The count is a live line of plain text, with no role of its own. */
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    await expect.element(page.getByRole('link', { name: 'Walden' }).first()).toHaveAttribute('href', '/library/walden')
+    await expect.element(page.getByRole('region', { name: 'Listen' }).getByText('2 audiobooks')).toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: 'Browse audiobooks' }))
+      .toHaveAttribute('href', '/library?filter=audio')
+    expect(server.getMyShelf).not.toHaveBeenCalled()
+    expect(server.getShelves).not.toHaveBeenCalled()
+    expect(server.getReadingSummary).not.toHaveBeenCalled()
+  })
+
+  it('filters the shelves as the reader types, and keeps the search in the address', async () => {
+    const router = await openLibrary()
+    await userEvent.fill(search, 'essays')
+    await expect.element(count).toHaveTextContent('Showing 1 book')
+    await expect.element(shelves).toHaveLength(1)
+    await expect.element(shelves).toHaveRole('region')
+    await expect.element(shelves).toHaveAccessibleName('Emerson')
+    expect(router.state.location.search).toEqual({ q: 'essays' })
+    expect(page.getByRole('region', { name: 'Listen' }).query()).toBeNull()
+    await userEvent.click(page.getByRole('button', { name: 'Clear' }))
+    await expect.element(search).toHaveValue('')
+    await expect.element(search).toHaveFocus()
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    expect(router.state.location.search).toEqual({})
+  })
+
+  it('finds every book in a series whose name matches', async () => {
+    await openLibrary(SIGNED_OUT, '?q=emerson')
+    await expect.element(search).toHaveValue('emerson')
+    await expect.element(count).toHaveTextContent('Showing 2 books')
+  })
+
+  it('says when nothing matches, and clears the search and filter', async () => {
+    const router = await openLibrary(SIGNED_OUT, '?q=zzz&filter=classics')
+    await expect
+      .element(page.getByTestId('library-no-results'))
+      .toHaveTextContent('No results for “zzz”. Try another word.')
+    await expect.element(count).toHaveTextContent('Showing 0 books')
+    await userEvent.click(page.getByRole('button', { name: 'Clear filters' }))
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    await expect.element(search).toHaveValue('')
+    expect(router.state.location.search).toEqual({})
+  })
+
+  it('shows one collection when its chip is pressed, and all again from All', async () => {
+    const router = await openLibrary()
+    await userEvent.click(chip('The Inner Path'))
+    await expect.element(chip('The Inner Path')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(chip('All')).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(count).toHaveTextContent('Showing 2 books')
+    expect(router.state.location.search).toEqual({ filter: 'inner-path' })
+    expect(page.getByRole('region', { name: 'Listen' }).query()).toBeNull()
+    await userEvent.click(chip('All'))
+    await expect.element(page.getByRole('region', { name: 'Listen' })).toBeVisible()
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    expect(router.state.location.search).toEqual({})
+  })
+
+  it('shows only books with an audiobook from the address', async () => {
+    await openLibrary(SIGNED_OUT, '?filter=audio')
+    await expect.element(chip('Has audiobook')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(count).toHaveTextContent('Showing 2 books')
+  })
+
+  it('leaves out the audiobook chip, card and count when the library has none', async () => {
+    const catalog: Catalog = {
+      ...fixtureCatalog,
+      books: fixtureCatalog.books.map(({ audioDurationMs: _, ...book }) => book),
+    }
+    server.getLibrary.mockResolvedValue(libraryOf(catalog))
+    await openLibrary()
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    expect(chip('Has audiobook').query()).toBeNull()
+    expect(page.getByRole('region', { name: 'Listen' }).query()).toBeNull()
+    expect(page.getByRole('complementary', { name: 'Library stats' }).getByRole('term').elements()).toHaveLength(2)
+  })
+
+  it('asks a visitor with no books to bring their own', async () => {
+    server.getLibrary.mockResolvedValue(libraryOf(EMPTY_CATALOG))
+    await openLibrary()
+    await expect.element(page.getByText('Bring your own books.')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/signup')
+    await expect.element(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?next=%2Flibrary')
+    expect(page.getByRole('complementary', { name: 'Library stats' }).query()).toBeNull()
+  })
+
+  it('tells a reader with no books to import one', async () => {
+    server.getLibrary.mockResolvedValue(libraryOf(EMPTY_CATALOG))
+    await openLibrary(SIGNED_IN)
+    await expect.element(page.getByText('Your library is empty.')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Import a book' })).toHaveAttribute('href', '/account/books')
+  })
+})
+
+describe('the library page, signed in', () => {
+  it('puts the reader’s own books and articles first, linked to their pages, with an Articles chip', async () => {
+    server.getMyShelf.mockResolvedValue(
+      myShelf([{ id: BOOK_ID, title: 'The Voyage Out', author: 'Virginia Woolf', cover: null }]),
+    )
+    server.getMyArticles.mockResolvedValue(
+      myArticles([{ id: '1b7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', title: 'On Reading', author: 'Ada', cover: null }]),
+    )
+    await openLibrary(SIGNED_IN)
+    await expect.element(shelves.nth(0)).toHaveAccessibleName('My shelf')
+    await expect.element(page.getByRole('link', { name: 'My shelf' })).toHaveAttribute('href', '/account/books')
+    await expect.element(shelves.nth(1)).toHaveAccessibleName('Articles')
+    await expect
+      .element(page.getByRole('heading', { name: 'Articles' }).getByRole('link'))
+      .toHaveAttribute('href', '/account/articles')
+    await expect.element(chip('Articles')).toBeVisible()
+    await expect.element(count).toHaveTextContent('Showing 8 books')
+    await expect.element(page.getByRole('region', { name: 'My shelf' }).getByText('Private')).toBeVisible()
+    await expect.poll(() => server.getReadingSummary.mock.calls.length).toBeGreaterThan(0)
+  })
+
+  it('lists the reader’s shelves as chips, and shows one shelf’s books when it’s pressed', async () => {
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [TO_READ, LATER] })
+    const router = await openLibrary(SIGNED_IN)
+    await expect.element(filters.getByText('Your shelves')).toBeVisible()
+    await userEvent.click(chip('To read'))
+    await expect.element(chip('To read')).toHaveAttribute('aria-pressed', 'true')
+    expect(router.state.location.search).toEqual({ filter: shelfFilter(TO_READ.id) })
+    await expect.element(count).toHaveTextContent('Showing 1 book')
+    await expect.element(page.getByText('Your shelf', { exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: /Rename/ })).toBeVisible()
+  })
+
+  it('says a shelf has no books yet, and how to add one', async () => {
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [TO_READ, LATER] })
+    await openLibrary(SIGNED_IN, `?filter=${shelfFilter(LATER.id)}`)
+    await expect
+      .element(page.getByTestId('shelf-empty'))
+      .toHaveTextContent('No books on “Later” yet. Open a book and choose Add to shelf.')
+  })
+
+  it('shows All for a shelf filter the reader no longer has', async () => {
+    await openLibrary(SIGNED_IN, `?filter=${shelfFilter(LATER.id)}`)
+    await expect.element(chip('All')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+  })
+
+  it('lists the books the reader removed, and restores one', async () => {
+    server.getLibrary.mockResolvedValue(libraryOf(fixtureCatalog, ['meditations']))
+    fetchSpy.mockResolvedValue(
+      new Response(JSON.stringify({ removed: false }), { headers: { 'content-type': 'application/json' } }),
+    )
+    await openLibrary(SIGNED_IN)
+    const removed = page.getByRole('region', { name: 'Removed from your library' })
+    await expect.element(removed.getByRole('link', { name: 'Meditations' })).toBeVisible()
+    await expect.element(count).toHaveTextContent('Showing 5 books')
+    server.getLibrary.mockResolvedValue(libraryOf(fixtureCatalog))
+    await userEvent.click(removed.getByRole('button', { name: 'Restore Meditations' }))
+    await expect.element(removed).not.toBeInTheDocument()
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    const [[url, init]] = fetchSpy.mock.calls as [[string, RequestInit]]
+    expect(url).toBe('/account/removed-books')
+    expect(JSON.parse(String(init.body))).toEqual({ book: 'meditations', removed: false })
+  })
+
+  it('says every book was removed, with the list to restore them from', async () => {
+    server.getLibrary.mockResolvedValue(
+      libraryOf(
+        fixtureCatalog,
+        fixtureCatalog.books.map((b) => b.slug),
+      ),
+    )
+    await openLibrary(SIGNED_IN)
+    await expect.element(page.getByText('You removed every book from your library.')).toBeVisible()
+    await expect.element(page.getByRole('region', { name: 'Removed from your library' })).toBeVisible()
+    await expect.element(page.getByRole('complementary', { name: 'Library stats' })).toBeVisible()
+  })
+})
