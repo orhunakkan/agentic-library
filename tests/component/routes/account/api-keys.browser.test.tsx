@@ -1,0 +1,191 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { Route } from '~/routes/account/api-keys'
+import type { AiModelId } from '~/shared/lib/ai-models'
+import type { SpeechModelId } from '~/shared/lib/speech-models'
+import { mountRoute, type TestRouteContext } from '../../../support/client/router'
+
+/** What getApiKeysPage sends: the chosen models, read aloud's usage, and each provider's saved key, if any. */
+interface ApiKeysPage {
+  model: AiModelId
+  speechModel: SpeechModelId
+  speechUsage: { characters: number; cost: number }
+  keys: {
+    provider: 'anthropic' | 'openai' | 'elevenlabs'
+    saved: { last4: string; createdAt: string; lastUsedAt: string | null } | null
+  }[]
+}
+
+const server = vi.hoisted(() => ({ getApiKeysPage: vi.fn<() => Promise<ApiKeysPage>>() }))
+vi.mock('~/server/account-functions', () => server)
+/** The route file also serves the page's POST; that handler is server code, which never runs in the browser. */
+vi.mock('~/server/account-actions', () => ({ handleApiKeys: vi.fn() }))
+
+const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
+
+const NO_KEYS: ApiKeysPage = {
+  model: 'claude-opus-5-5',
+  speechModel: 'eleven_v4_turbo',
+  speechUsage: { characters: 0, cost: 0 },
+  keys: [
+    { provider: 'anthropic', saved: null },
+    { provider: 'openai', saved: null },
+    { provider: 'elevenlabs', saved: null },
+  ],
+}
+
+const SAVED = { last4: 'abcd', createdAt: '2026-03-14T09:30:00Z', lastUsedAt: null }
+
+/** The page with `saved` keys for the providers named, and `rest` of the answer changed. */
+function withKeys(
+  saved: Partial<Record<'anthropic' | 'openai' | 'elevenlabs', ApiKeysPage['keys'][number]['saved']>>,
+  rest: Partial<ApiKeysPage> = {},
+): ApiKeysPage {
+  return { ...NO_KEYS, ...rest, keys: NO_KEYS.keys.map((k) => ({ ...k, saved: saved[k.provider] ?? null })) }
+}
+
+beforeEach(() => {
+  server.getApiKeysPage.mockResolvedValue(NO_KEYS)
+})
+
+const openPage = (query = '', context: TestRouteContext = SIGNED_IN) =>
+  mountRoute(Route, '/account/api-keys', { sourceUrl: null }, { url: `/account/api-keys${query}`, context })
+
+const section = (name: string) => page.getByRole('region', { name, exact: true })
+const anthropic = section('Anthropic')
+const openai = section('OpenAI')
+const elevenlabs = section('ElevenLabs')
+const modelSection = section('Model for agent features')
+
+describe('the API keys page', () => {
+  it('sends a visitor who is signed out to sign in, and back here after', async () => {
+    const router = await openPage('', { viewer: null })
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.search).toEqual({ next: '/account/api-keys' })
+    expect(server.getApiKeysPage).not.toHaveBeenCalled()
+  })
+
+  it('offers a field for each provider’s key when none is saved', async () => {
+    await openPage()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'API keys' })).toBeVisible()
+    await expect.element(page.getByRole('navigation', { name: 'Account' })).toBeVisible()
+    const anthropicKey = anthropic.getByLabelText('Anthropic API key')
+    await expect.element(anthropicKey).toHaveAttribute('type', 'password')
+    await expect.element(anthropicKey).toHaveAttribute('placeholder', 'sk-ant-…')
+    await expect.element(anthropic.getByRole('button', { name: 'Save' })).toBeVisible()
+    await expect.element(openai.getByLabelText('OpenAI API key')).toHaveAttribute('placeholder', 'sk-…')
+    await expect.element(openai.getByText(/runs Ask the book and Translate/)).toBeVisible()
+    await expect.element(elevenlabs.getByLabelText('ElevenLabs API key')).toBeVisible()
+    await expect.element(elevenlabs.getByRole('button', { name: 'Save key' })).toBeVisible()
+    expect(elevenlabs.getByText(/^Read aloud (used|hasn’t used)/).query()).toBeNull()
+    expect(page.getByRole('button', { name: 'Delete' }).query()).toBeNull()
+  })
+
+  it('lists the models, with the chosen one checked and a note for each provider with no key', async () => {
+    await openPage()
+    const opus = modelSection.getByRole('radio', { name: /Claude Opus 5\.5/ })
+    await expect.element(opus).toBeChecked()
+    await expect.element(opus).toHaveAccessibleDescription(/No Anthropic key saved yet\.$/)
+    await expect
+      .element(modelSection.getByRole('radio', { name: /GPT-6\.2 Astra/ }))
+      .toHaveAccessibleDescription(/No OpenAI key saved yet\.$/)
+    await expect.element(modelSection.getByRole('radio')).toHaveLength(6)
+    await expect.element(modelSection.getByRole('button', { name: 'Save model' })).toBeVisible()
+  })
+
+  it('shows a saved key by its last four characters, with when it was saved and used', async () => {
+    server.getApiKeysPage.mockResolvedValue(
+      withKeys({ anthropic: SAVED, openai: { ...SAVED, last4: 'wxyz', lastUsedAt: '2026-03-15T10:00:00Z' } }),
+    )
+    await openPage()
+    await expect.element(anthropic.getByText('sk-ant-…abcd')).toBeVisible()
+    await expect.element(anthropic.getByText(/^Saved .* · not used yet$/)).toBeVisible()
+    await expect.element(openai.getByText('sk-…wxyz')).toBeVisible()
+    await expect.element(openai.getByText(/· last used 15 Mar 2026/)).toBeVisible()
+    await expect.element(anthropic.getByRole('button', { name: 'Delete' })).toBeVisible()
+    expect(anthropic.getByLabelText('Anthropic API key').query()).toBeNull()
+    await expect
+      .element(modelSection.getByRole('radio', { name: /Claude Opus 5\.5/ }))
+      .not.toHaveAccessibleDescription(/No Anthropic key/)
+  })
+
+  it('opens a field for a new key under Replace', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ anthropic: SAVED }))
+    await openPage()
+    const field = anthropic.getByLabelText('New Anthropic API key')
+    await expect.element(field).not.toBeVisible()
+    await userEvent.click(anthropic.getByText('Replace'))
+    await expect.element(field).toBeVisible()
+  })
+
+  it('shows read aloud’s use of a saved ElevenLabs key, and the voice models', async () => {
+    server.getApiKeysPage.mockResolvedValue(
+      withKeys({ elevenlabs: SAVED }, { speechModel: 'eleven_v4', speechUsage: { characters: 54_000, cost: 4.32 } }),
+    )
+    await openPage()
+    await expect
+      .element(elevenlabs.getByText(/^Read aloud used 54,000 characters/))
+      .toHaveTextContent(
+        'Read aloud used 54,000 characters on this key in the last 30 days (about $4.32 at Eleven v4’s pay-as-you-go price).',
+      )
+    await expect.element(elevenlabs.getByRole('radio', { name: /^Eleven v4(?! Turbo)/ })).toBeChecked()
+    await expect.element(elevenlabs.getByRole('radio', { name: /^Eleven v4 Turbo/ })).not.toBeChecked()
+    await expect.element(elevenlabs.getByRole('button', { name: 'Save voice model' })).toBeVisible()
+  })
+
+  it('says read aloud hasn’t used a saved ElevenLabs key', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ elevenlabs: SAVED }))
+    await openPage()
+    await expect.element(elevenlabs.getByText('Read aloud hasn’t used this key in the last 30 days.')).toBeVisible()
+  })
+})
+
+describe('the API keys page’s notices', () => {
+  it('says a key was saved in its own section', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ openai: SAVED }))
+    await openPage('?status=saved&provider=openai')
+    await expect.element(openai.getByRole('status')).toHaveTextContent('Key saved.')
+    expect(anthropic.getByRole('status').query()).toBeNull()
+  })
+
+  it('says the model was saved at the top of the page', async () => {
+    await openPage('?status=model-saved')
+    await expect.element(page.getByRole('status')).toHaveTextContent('Model saved.')
+    expect(anthropic.getByRole('status').query()).toBeNull()
+  })
+
+  it('marks the key field and explains a key that was refused, in its section', async () => {
+    await openPage('?error=openai&provider=anthropic')
+    const alert = anthropic.getByRole('alert')
+    await expect.element(alert).toHaveTextContent('That’s an OpenAI key. Paste it in the OpenAI section below.')
+    const field = anthropic.getByLabelText('Anthropic API key')
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true')
+    await expect
+      .element(field)
+      .toHaveAccessibleDescription('That’s an OpenAI key. Paste it in the OpenAI section below.')
+    await expect.element(openai.getByLabelText('OpenAI API key')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('marks the Replace field of a saved key that was refused', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ elevenlabs: SAVED }))
+    await openPage('?error=permission&provider=elevenlabs')
+    await expect
+      .element(elevenlabs.getByRole('alert'))
+      .toHaveTextContent('This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech.')
+    await expect.element(elevenlabs.getByLabelText('New ElevenLabs API key')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('shows an error that isn’t about the key without marking the field', async () => {
+    await openPage('?error=limit&provider=openai')
+    await expect
+      .element(openai.getByRole('alert'))
+      .toHaveTextContent('Too many key changes in the last hour. Try again later.')
+    await expect.element(openai.getByLabelText('OpenAI API key')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('shows an error with no section at the top of the page', async () => {
+    await openPage('?error=failed')
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Something went wrong. Try again in a few minutes.')
+    expect(anthropic.getByRole('alert').query()).toBeNull()
+  })
+})

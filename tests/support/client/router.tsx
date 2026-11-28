@@ -13,7 +13,7 @@ import { hookElement, type Mounted, type MountedHook, mount } from './mount'
 
 /** What the app's root route puts in its context, as far as the components under test read it. */
 export interface TestRouteContext {
-  viewer?: { username: string } | null
+  viewer?: { username: string; role?: 'admin' | 'member' } | null
   /** True when the root route found no network, as `__root.tsx` sets it. */
   offline?: boolean
   /**
