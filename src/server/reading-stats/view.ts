@@ -42,14 +42,19 @@ function perDay(totals: readonly DayTotal[], today: Day): Map<Day, TotalStats> {
 function summaryOf({ today, totals, history }: Rows) {
   const days = perDay(totals, today)
   const sums = new Map([...days].map(([day, t]) => [day, t.reading + t.listening]))
-  return { days, sums, goalMinutes: goalOn(today, history), ...streaks(sums, history, today) }
+  return {
+    days,
+    todaySeconds: sums.get(today) ?? 0,
+    goalMinutes: goalOn(today, history),
+    ...streaks(sums, history, today),
+  }
 }
 
 export function toSummaryState(rows: Rows): Extract<ReadingSummaryState, { state: 'ready' }> {
   const summary = summaryOf(rows)
   return {
     state: 'ready',
-    todaySeconds: summary.sums.get(rows.today) ?? 0,
+    todaySeconds: summary.todaySeconds,
     goalMinutes: summary.goalMinutes,
     current: summary.current,
     todayMet: summary.todayMet,
@@ -88,7 +93,7 @@ export function toStatsState(
     state: 'ready',
     today,
     goalMinutes: summary.goalMinutes,
-    todaySeconds: summary.sums.get(today) ?? 0,
+    todaySeconds: summary.todaySeconds,
     current: summary.current,
     best: summary.best,
     todayMet: summary.todayMet,

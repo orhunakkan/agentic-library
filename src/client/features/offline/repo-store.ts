@@ -20,24 +20,21 @@ import {
 import {
   afterRemoval,
   checkedLately,
+  existingCache,
   forgetChecked,
   inBatches,
   type OfflineEnv,
   offlineEnv,
+  siteUrl,
   stampChecked,
 } from './store'
 
 /** How many pictures a download fetches at once; each is a view of GitHub on the server. */
 const PICTURE_CONCURRENCY = 2
 
-async function reposCache(env: OfflineEnv): Promise<Cache | null> {
-  if (!env.caches || !(await env.caches.has(REPOS_CACHE))) return null
-  return env.caches.open(REPOS_CACHE)
-}
+const reposCache = (env: OfflineEnv) => existingCache(env, REPOS_CACHE)
 
 const pathnameOf = (request: Request) => new URL(request.url).pathname
-
-const siteUrl = (path: string) => new URL(path, typeof location === 'undefined' ? 'http://localhost' : location.href)
 
 const json = (body: string, headers: Record<string, string> = {}) =>
   new Response(body, { headers: { 'content-type': 'application/json', ...headers } })
@@ -153,9 +150,7 @@ export async function saveRepoCopy(
     })
     signal?.throwIfAborted()
     const held = new Set((await cache.keys()).map(pathnameOf))
-    const missing = copy.files.find(
-      (path) => !held.has(pathnameOf(new Request(siteUrl(repoFileUrl(id, commit, path))))),
-    )
+    const missing = copy.files.find((path) => !held.has(siteUrl(repoFileUrl(id, commit, path)).pathname))
     if (missing !== undefined) throw new Error(`The copy is missing ${missing}`)
     const folderBytes = JSON.stringify(folders).length
     const picturesSkipped = copy.picturesSkipped === true

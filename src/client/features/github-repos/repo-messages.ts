@@ -4,7 +4,7 @@ import { MAX_REPOS } from '~/shared/github-repos/contract'
 import type { RepoTooLarge } from '~/shared/github-repos/offline'
 import { formatBytes } from '~/shared/lib/format-bytes'
 
-export type RepoProblem = RepoUrlProblem | Exclude<RepoErrorCode, 'invalid' | 'signed_out'> | 'signed_out'
+export type RepoProblem = RepoUrlProblem | Exclude<RepoErrorCode, 'invalid'>
 
 const EXAMPLE = 'https://github.com/addyosmani/agent-skills'
 

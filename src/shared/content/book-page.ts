@@ -91,6 +91,19 @@ export function buildBookPage(
   }
 }
 
+/** A catalogue book as the player shows it. */
+export function cataloguePlayerBook(meta: BookMeta): PlayerBook {
+  return {
+    slug: meta.slug,
+    title: meta.title,
+    author: meta.author,
+    href: bookHref(meta),
+    coverUrl: coverUrlFor(meta),
+    cover: meta.cover,
+    image: catalogCoverImage(meta),
+  }
+}
+
 /** A catalogue book's audiobook as the player shows it, each episode linked to the page its chapter starts on. */
 export function bookAudio(meta: BookMeta, content: BookContent, audio: AudioBook): NonNullable<BookPage['audio']> {
   const startHref = firstReadingHref(content)
@@ -103,15 +116,7 @@ export function bookAudio(meta: BookMeta, content: BookContent, audio: AudioBook
     return content.chapters.some((c) => c.slug === ref) ? chapterPageHref(content.slug, ref, 1) : startHref
   }
   return {
-    book: {
-      slug: meta.slug,
-      title: meta.title,
-      author: meta.author,
-      href: bookHref(meta),
-      coverUrl: coverUrlFor(meta),
-      cover: meta.cover,
-      image: catalogCoverImage(meta),
-    },
+    book: cataloguePlayerBook(meta),
     credit: audio.credit,
     sourceUrl: audio.sourceUrl,
     totalMs: audio.episodes.reduce((n, e) => n + e.durationMs, 0),

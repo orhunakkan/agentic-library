@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
+import { isObject } from '../../src/shared/lib/json-shape.ts'
 import { type ApiCall, DESIRED, type DesiredSetting, type Expectation, type JsonValue } from './desired.ts'
 
 /**
@@ -37,10 +38,6 @@ export interface Target {
   owner: string
 }
 
-function isRecord(candidate: unknown): candidate is Record<string, unknown> {
-  return typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate)
-}
-
 export const pathFor = (path: string, target: Target) =>
   path.replaceAll('{repo}', target.repo).replaceAll('{owner}', target.owner)
 
@@ -60,7 +57,7 @@ export function holds(actual: unknown, wanted: JsonValue): boolean {
     })
   }
   if (wanted !== null && typeof wanted === 'object')
-    return isRecord(actual) && Object.entries(wanted).every(([key, value]) => holds(actual[key], value))
+    return isObject(actual) && Object.entries(wanted).every(([key, value]) => holds(actual[key], value))
   return actual === wanted
 }
 
@@ -73,7 +70,7 @@ const shown = (candidate: unknown) => {
 
 /** The list a list expectation reads: the body itself, or one of its fields. */
 function listOf(body: unknown, list: string | undefined): unknown[] | null {
-  const candidate = list ? (isRecord(body) ? body[list] : undefined) : body
+  const candidate = list ? (isObject(body) ? body[list] : undefined) : body
   return Array.isArray(candidate) ? candidate : null
 }
 
@@ -93,11 +90,11 @@ function checkRuleset(
     return { setting, state: 'unreadable', found: `rulesets answered ${list?.status ?? 'nothing'}` }
   const entries = listOf(list.body, undefined)
   if (!entries) return { setting, state: 'unreadable', found: `rulesets answered ${shown(list.body)}` }
-  const summary = entries.find((entry) => isRecord(entry) && entry.name === name)
-  const id = isRecord(summary) && typeof summary.id === 'number' ? summary.id : null
+  const summary = entries.find((entry) => isObject(entry) && entry.name === name)
+  const id = isObject(summary) && typeof summary.id === 'number' ? summary.id : null
   if (id === null) return { setting, state: 'missing', found: 'no ruleset by that name' }
   const detail = answers.get(`${listPath}/${id}`)
-  if (!detail || !ok2xx(detail) || !isRecord(detail.body))
+  if (!detail || !ok2xx(detail) || !isObject(detail.body))
     return {
       setting,
       state: 'unreadable',
@@ -106,7 +103,7 @@ function checkRuleset(
     }
   const body = detail.body
   const wanted = rulesets[name]
-  if (!isRecord(wanted)) throw new Error(`.github/rulesets/${name}.json isn't a ruleset`)
+  if (!isObject(wanted)) throw new Error(`.github/rulesets/${name}.json isn't a ruleset`)
   const differing = RULESET_FIELDS.filter((field) => {
     const want = wanted[field]
     return want !== undefined && !holds(body[field], want)
@@ -133,7 +130,7 @@ function checkAnswer(
       found: `answered ${answer.status}: ${shown(answer.body)}`,
     }
   if (expect.kind === 'fields') {
-    if (!isRecord(answer.body)) return { setting, state: 'unreadable', found: `answered ${shown(answer.body)}` }
+    if (!isObject(answer.body)) return { setting, state: 'unreadable', found: `answered ${shown(answer.body)}` }
     const body = answer.body
     const differing = Object.entries(expect.fields).filter(([field, value]) => !holds(body[field], value))
     return differing.length
@@ -148,7 +145,7 @@ function checkAnswer(
       ? { setting, state: 'differs', found: `${failing.length} of ${items.length} don't have ${shown(expect.fields)}` }
       : { setting, state: 'matches', found: '' }
   }
-  const values = items.map((item) => (isRecord(item) ? item[expect.field] : undefined))
+  const values = items.map((item) => (isObject(item) ? item[expect.field] : undefined))
   const wanted = expect.values.map((value) => pathFor(value, target))
   return holds(values, wanted)
     ? { setting, state: 'matches', found: '' }
@@ -175,7 +172,7 @@ export function fixFor(verdict: Verdict, rulesets: Readonly<Record<string, JsonV
   const { setting } = verdict
   if (setting.expect.kind === 'ruleset') {
     const body = rulesets[setting.expect.name]
-    if (!isRecord(body)) throw new Error(`no ruleset file for ${setting.expect.name}`)
+    if (!isObject(body)) throw new Error(`no ruleset file for ${setting.expect.name}`)
     return verdict.rulesetId === undefined
       ? [{ method: 'POST', path: '/repos/{repo}/rulesets', body }]
       : [{ method: 'PUT', path: `/repos/{repo}/rulesets/${verdict.rulesetId}`, body }]
@@ -230,7 +227,7 @@ function readAll(target: Target): Answers {
     const list = answers.get(path)
     if (setting.expect.kind !== 'ruleset' || !list || !ok2xx(list) || !Array.isArray(list.body)) continue
     for (const entry of list.body) {
-      if (!isRecord(entry) || typeof entry.id !== 'number') continue
+      if (!isObject(entry) || typeof entry.id !== 'number') continue
       const detailPath = `${path}/${entry.id}`
       if (!answers.has(detailPath)) answers.set(detailPath, gh('GET', detailPath))
     }
@@ -246,7 +243,7 @@ function rulesetFiles(): Record<string, JsonValue> {
     const parsed: unknown = JSON.parse(
       readFileSync(new URL(`../../.github/rulesets/${name}.json`, import.meta.url), 'utf8'),
     )
-    if (!isRecord(parsed)) throw new Error(`.github/rulesets/${name}.json isn't an object`)
+    if (!isObject(parsed)) throw new Error(`.github/rulesets/${name}.json isn't an object`)
     files[name] = parsed as JsonValue
   }
   return files

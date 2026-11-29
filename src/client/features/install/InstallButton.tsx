@@ -1,10 +1,9 @@
 import { Download, Share } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
-import { cn } from '~/client/lib/cn'
 import { useInstall } from './use-install'
 
-export function InstallButton({ className }: { className?: string }) {
+export function InstallButton() {
   const { offer, promptInstall } = useInstall()
   const [steps, setSteps] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -36,10 +35,7 @@ export function InstallButton({ className }: { className?: string }) {
           else void promptInstall()
         }}
         data-testid="install-app"
-        className={cn(
-          'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium text-body transition hover:bg-panel/60 hover:text-ink',
-          className,
-        )}
+        className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium text-body transition hover:bg-panel/60 hover:text-ink"
       >
         <Download className="size-[18px] shrink-0" aria-hidden />
         Install app

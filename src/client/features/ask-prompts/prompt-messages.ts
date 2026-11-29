@@ -2,6 +2,7 @@ import {
   type AppliesTo,
   MAX_ASK_PROMPTS,
   PROMPT_INSTRUCTION_MAX,
+  PROMPT_NAME_MAX,
   type PromptReason,
 } from '~/shared/ask-prompts/prompts'
 
@@ -25,7 +26,7 @@ export function promptProblemText(problem: PromptProblem, name = ''): string {
     case 'name_empty':
       return 'Give the prompt a name.'
     case 'name_too_long':
-      return 'Keep the name to 60 characters.'
+      return `Keep the name to ${format(PROMPT_NAME_MAX)} characters.`
     case 'instruction_empty':
       return 'Write what the prompt should ask.'
     case 'instruction_too_long':

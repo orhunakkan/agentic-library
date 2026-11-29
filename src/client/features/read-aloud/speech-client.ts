@@ -1,29 +1,16 @@
-import { isObject } from '~/shared/lib/json-shape'
-import type {
-  SpeakErrorCode,
-  SpeakRequest,
-  SpeechFormat,
-  SpeechVoicesState,
-  SpokenWord,
+import { isObject, isOneOf } from '~/shared/lib/json-shape'
+import {
+  SPEAK_ERROR_CODES,
+  type SpeakErrorCode,
+  type SpeakRequest,
+  type SpeechFormat,
+  type SpeechVoicesState,
+  type SpokenWord,
 } from '~/shared/read-aloud/cloud'
 
 export type SpeakResult =
   | { ok: true; audio: Blob; words: SpokenWord[]; format: SpeechFormat }
   | { ok: false; problem: SpeakErrorCode; retryAt?: Date }
-
-const CODES: readonly SpeakErrorCode[] = [
-  'invalid',
-  'not_found',
-  'signed_out',
-  'no_key',
-  'key_rejected',
-  'no_credits',
-  'permission',
-  'voice_gone',
-  'busy',
-  'rate',
-  'failed',
-]
 
 const isTime = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0
 
@@ -56,7 +43,7 @@ export async function speak(
     const json: unknown = await response.json().catch(() => ({}))
     const body: Record<string, unknown> = isObject(json) ? json : {}
     if (!response.ok) {
-      const code = CODES.find((c) => c === body.error) ?? 'failed'
+      const code = isOneOf(body.error, SPEAK_ERROR_CODES) ? body.error : 'failed'
       const retryAt = typeof body.retryAt === 'string' ? new Date(body.retryAt) : undefined
       return fail(code, retryAt && !Number.isNaN(retryAt.getTime()) ? retryAt : undefined)
     }

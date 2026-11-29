@@ -18,6 +18,25 @@ export async function isMarkedBounced(db: Db, email: string): Promise<boolean> {
   return rows.length > 0
 }
 
+/**
+ * Work that sends mail after the answer has gone, so the answer never waits for it. A failure is logged under
+ * `label`, and `settled` waits for the work still running, for a test to see what it did.
+ */
+export function afterAnswer(label: string) {
+  const running = new Set<Promise<void>>()
+  return {
+    start: (work: () => Promise<void>): void => {
+      const tracked = work()
+        .catch((error) => logError(label, error))
+        .finally(() => running.delete(tracked))
+      running.add(tracked)
+    },
+    settled: async (): Promise<void> => {
+      await Promise.all([...running])
+    },
+  }
+}
+
 export async function sendMail(
   db: Db,
   mail: OutgoingMail,

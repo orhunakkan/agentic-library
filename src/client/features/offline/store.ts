@@ -33,19 +33,25 @@ export function offlineEnv(): OfflineEnv {
   return { caches: cacheStorage, storage: browserStorage(), now: Date.now }
 }
 
-async function booksCache(env: OfflineEnv): Promise<Cache | null> {
-  if (!env.caches || !(await env.caches.has(BOOKS_CACHE))) return null
-  return env.caches.open(BOOKS_CACHE)
+/** Download cache `name`, or null when this browser has none: reading downloads never makes an empty cache. */
+export async function existingCache(env: OfflineEnv, name: string): Promise<Cache | null> {
+  if (!env.caches || !(await env.caches.has(name))) return null
+  return env.caches.open(name)
 }
+
+const booksCache = (env: OfflineEnv) => existingCache(env, BOOKS_CACHE)
 
 const pathOf = (request: Request) => {
   const url = new URL(request.url)
   return { pathname: url.pathname, key: url.pathname + url.search }
 }
 
+/** A path on this site as a full URL, resolved against the page, or a stand-in origin where there is none. */
+export const siteUrl = (path: string) =>
+  new URL(path, typeof location === 'undefined' ? 'http://localhost' : location.href)
+
 function siteRequest(path: string, signal?: AbortSignal): Request {
-  const base = typeof location === 'undefined' ? 'http://localhost' : location.href
-  return new Request(new URL(path, base), { credentials: 'same-origin', signal })
+  return new Request(siteUrl(path), { credentials: 'same-origin', signal })
 }
 
 export async function inBatches<T>(items: readonly T[], limit: number, task: (item: T) => Promise<void>) {
@@ -75,8 +81,8 @@ export async function listDownloads(env: OfflineEnv = offlineEnv()): Promise<Off
 
 /** Whether this browser holds a downloaded repository: a copy entry in the repositories cache. */
 export async function hasRepoCopies(env: OfflineEnv = offlineEnv()): Promise<boolean> {
-  if (!env.caches || !(await env.caches.has(REPOS_CACHE))) return false
-  const cache = await env.caches.open(REPOS_CACHE)
+  const cache = await existingCache(env, REPOS_CACHE)
+  if (!cache) return false
   return (await cache.keys()).some((request) => repoKeyOf(pathOf(request).pathname)?.kind === 'copy')
 }
 

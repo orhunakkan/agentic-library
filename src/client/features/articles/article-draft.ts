@@ -1,3 +1,4 @@
+import { pictureUrl } from '~/shared/articles/article-url'
 import { MAX_ARTICLE_PICTURES, MIN_ARTICLE_CHARACTERS, siteOf } from '~/shared/articles/contract'
 import { chooseCandidate, parseSrcset } from '~/shared/articles/srcset'
 import {
@@ -38,24 +39,13 @@ const line = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, '
 const capped = (text: string, max: number) => (text.length > max ? text.slice(0, max).trimEnd() : text)
 const sameText = (a: string, b: string) => line(a).toLowerCase() === line(b).toLowerCase()
 
-function absolute(address: string | undefined, base: string): string | null {
-  const text = address?.trim()
-  if (!text) return null
-  try {
-    const url = new URL(text, base)
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
-  } catch {
-    return null
-  }
-}
-
 const pixels = (value: string | undefined) => (value && /^\d+$/.test(value.trim()) ? Number(value) : null)
 
 function settlePictures(root: ReturnType<typeof parseHtml>, base: string) {
   const sizes = new Map<string, { width: number; height: number }>()
   for (const img of root.querySelectorAll('img')) {
     const fromSet = chooseCandidate(parseSrcset(img.getAttribute('srcset') ?? ''))
-    const chosen = absolute(fromSet ?? img.getAttribute('src'), base)
+    const chosen = pictureUrl(fromSet ?? img.getAttribute('src'), base)
     img.removeAttribute('srcset')
     if (!chosen) {
       img.removeAttribute('src')

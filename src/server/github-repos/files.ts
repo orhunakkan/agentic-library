@@ -14,7 +14,6 @@ import { highlight, languageFor, withinHighlightCaps } from './highlight.ts'
 import { renderMarkdown, resolvePath } from './markdown.ts'
 
 export const VIEW_MAX_BYTES = 1 * MB
-export { isPictureName, PICTURE_MAX_BYTES }
 
 const BINARY_SNIFF_BYTES = 8000
 const LFS_POINTER = 'version https://git-lfs.github.com/spec/v1'

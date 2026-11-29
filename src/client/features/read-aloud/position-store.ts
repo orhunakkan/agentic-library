@@ -125,12 +125,10 @@ export function rememberedVoice(storage: Storage | null, lang: string, privateBo
 }
 
 export function forgetVoice(storage: Storage | null, key: string, voiceURI: string): void {
-  try {
-    const voices = readVoices(storage)
-    if (voices[key] !== voiceURI) return
-    delete voices[key]
-    storage?.setItem(VOICE_KEY, JSON.stringify(voices))
-  } catch {}
+  const voices = readVoices(storage)
+  if (voices[key] !== voiceURI) return
+  delete voices[key]
+  writeItem(storage, VOICE_KEY, JSON.stringify(voices))
 }
 
 export function clearPrivatePositions(storage: Storage | null): void {

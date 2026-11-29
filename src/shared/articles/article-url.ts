@@ -80,3 +80,18 @@ export function canonicalArticleUrl(address: URL | string): string {
   url.search = kept.length ? `?${kept.join('&')}` : ''
   return url.href
 }
+
+/**
+ * A picture's address resolved against its page's URL, or null when that isn't an http or https URL. The server lists
+ * the pictures a fetched page may load with it, and the client resolves the pictures it asks for with it.
+ */
+export function pictureUrl(address: string | undefined, base: string): string | null {
+  const text = address?.trim()
+  if (!text) return null
+  try {
+    const url = new URL(text, base)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
+  } catch {
+    return null
+  }
+}

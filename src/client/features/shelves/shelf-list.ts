@@ -1,11 +1,8 @@
 import type { ShelfView } from '~/shared/shelves/contract'
-import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER, shelfNameKey } from '~/shared/shelves/shelves'
+import { byShelfName, MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER, shelfNameKey } from '~/shared/shelves/shelves'
 import type { ShelfProblem } from './shelves-client'
 
-const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
-
-export const sortShelves = <S extends ShelfView>(shelves: readonly S[]): S[] =>
-  [...shelves].sort((a, b) => byName.compare(a.name, b.name))
+export const sortShelves = <S extends ShelfView>(shelves: readonly S[]): S[] => [...shelves].sort(byShelfName)
 
 /** The shelf with the book put first on it, without a second copy, or taken off. */
 export function withBook(shelf: ShelfView, slug: string, on: boolean): ShelfView {

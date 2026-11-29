@@ -37,7 +37,7 @@ function textInlines(text: string, out: Inline[]) {
       const before = part.slice(last, marker.index)
       if (before) out.push({ kind, text: before })
       out.push({ kind: 'cite', index: Number(marker[1]) })
-      last = (marker.index ?? 0) + marker[0].length
+      last = marker.index + marker[0].length
     }
     const rest = part.slice(last)
     if (rest) out.push({ kind, text: rest })

@@ -30,18 +30,21 @@ export interface SpokenWord {
   t1: number
 }
 
-export type SpeakErrorCode =
-  | 'invalid'
-  | 'not_found'
-  | 'signed_out'
-  | 'no_key'
-  | 'key_rejected'
-  | 'no_credits'
-  | 'permission'
-  | 'voice_gone'
-  | 'busy'
-  | 'rate'
-  | 'failed'
+export const SPEAK_ERROR_CODES = [
+  'invalid',
+  'not_found',
+  'signed_out',
+  'no_key',
+  'key_rejected',
+  'no_credits',
+  'permission',
+  'voice_gone',
+  'busy',
+  'rate',
+  'failed',
+] as const
+
+export type SpeakErrorCode = (typeof SPEAK_ERROR_CODES)[number]
 
 export interface CloudVoice {
   id: string

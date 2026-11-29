@@ -18,6 +18,13 @@ interface Kept {
   picturesSkipped: boolean
 }
 
+/** Just what the control shows, from a copy or its summary. */
+const keptOf = ({ bytes, commit, picturesSkipped }: Kept): Kept => ({ bytes, commit, picturesSkipped })
+
+/** The state while nothing downloads: the copy kept here, or none, with why the last download didn't save one. */
+const restingState = (copy: Kept | null, problem: RepoDownloadProblem | null): RepoDownloadState =>
+  copy ? { kind: 'downloaded', ...copy, problem } : { kind: 'idle', problem }
+
 export function useRepoDownload(id: string, nav: unknown) {
   const [state, setState] = useState<RepoDownloadState>({ kind: 'unavailable' })
   const account = useRouteContext({ from: '__root__' }).viewer?.username ?? null
@@ -33,13 +40,8 @@ export function useRepoDownload(id: string, nav: unknown) {
     void listRepoCopies()
       .then((list) => {
         const found = list.find((c) => c.id === id && c.account === account)
-        kept.current = found
-          ? { bytes: found.bytes, commit: found.commit, picturesSkipped: found.picturesSkipped }
-          : null
-        if (shown.current !== id) return
-        setState(
-          kept.current ? { kind: 'downloaded', ...kept.current, problem: null } : { kind: 'idle', problem: null },
-        )
+        kept.current = found ? keptOf(found) : null
+        if (shown.current === id) setState(restingState(kept.current, null))
       })
       .catch(() => shown.current === id && setState({ kind: 'idle', problem: null }))
     return () => {
@@ -59,14 +61,8 @@ export function useRepoDownload(id: string, nav: unknown) {
       onProgress: (percent) => shown.current === id && setState({ kind: 'downloading', percent }),
     })
     controller.current = null
-    if (result.result === 'ok') {
-      const { bytes, commit, picturesSkipped } = result.copy
-      kept.current = { bytes, commit, picturesSkipped }
-    }
-    if (shown.current === id) {
-      const problem = problemOf(result)
-      setState(kept.current ? { kind: 'downloaded', ...kept.current, problem } : { kind: 'idle', problem })
-    }
+    if (result.result === 'ok') kept.current = keptOf(result.copy)
+    if (shown.current === id) setState(restingState(kept.current, problemOf(result)))
     return result
   }, [id, nav, account])
 

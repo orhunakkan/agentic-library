@@ -6,9 +6,8 @@ import { getConfig } from '../config.ts'
 import { checkCurrentPassword } from '../current-password.ts'
 import { getDb } from '../db.ts'
 import { describeDevice } from '../device.ts'
-import { mailAvailable, sendMail } from '../mail/mail.ts'
+import { afterAnswer, mailAvailable, sendMail } from '../mail/mail.ts'
 import { passkeyAddedNotice } from '../mail/messages.ts'
-import { logError } from '../redact.ts'
 import type { SessionUser } from '../sessions.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { findUserById } from '../users.ts'
@@ -63,15 +62,13 @@ export const handleAddOptions = (request: Request) =>
     return noStoreJson(200, { options })
   })
 
-const mailWork = new Set<Promise<void>>()
+const passkeyMail = afterAnswer('passkey mail')
 
-export async function passkeyMailSettled(): Promise<void> {
-  await Promise.all([...mailWork])
-}
+export const passkeyMailSettled = passkeyMail.settled
 
 function mailAboutPasskey(session: SessionUser, name: string, at: Date): void {
   if (!mailAvailable()) return
-  const work = (async () => {
+  passkeyMail.start(async () => {
     const db = getDb()
     const user = await findUserById(db, session.userId)
     if (!user?.email || user.emailBouncedAt) return
@@ -79,10 +76,7 @@ function mailAboutPasskey(session: SessionUser, name: string, at: Date): void {
       to: user.email,
       ...passkeyAddedNotice({ username: session.username, name, at, origin: getConfig().appOrigin }),
     })
-  })()
-    .catch((error) => logError('passkey mail', error))
-    .finally(() => mailWork.delete(work))
-  mailWork.add(work)
+  })
 }
 
 export const handleNewPasskey = (request: Request) =>

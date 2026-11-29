@@ -1,7 +1,8 @@
+import { USERNAME_PATTERN } from '../../shared/signup/signup.ts'
+
 const MAX_ADDRESS = 254
 const MAX_LOCAL = 64
 const LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
-const USERNAME = /^[a-z0-9][a-z0-9_-]{2,31}$/
 
 export function parseEmail(input: unknown): string | null {
   if (typeof input !== 'string') return null
@@ -32,5 +33,5 @@ export function parseResetIdentifier(input: unknown): ResetIdentifier | null {
     return email ? { by: 'email', email } : null
   }
   const username = text.toLowerCase()
-  return USERNAME.test(username) ? { by: 'username', username } : null
+  return USERNAME_PATTERN.test(username) ? { by: 'username', username } : null
 }

@@ -11,7 +11,8 @@ export interface BookDetails {
 export const NO_DETAILS: BookDetails = { description: null, isbn: null, publisher: null, publishedYear: null }
 
 const range = (from: number, to: number) => `${String.fromCharCode(from)}-${String.fromCharCode(to)}`
-const CONTROL = new RegExp(
+/** Control characters and bidi embeddings, overrides and isolates, but not tab or newline: callers handle those. */
+export const CONTROL = new RegExp(
   `[${range(0, 0x08)}${range(0x0b, 0x1f)}${range(0x7f, 0x9f)}${range(0x202a, 0x202e)}${range(0x2066, 0x2069)}]`,
   'g',
 )

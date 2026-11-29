@@ -175,20 +175,18 @@ function FrontMatter({ fields }: { fields: readonly FrontMatterField[] }) {
   )
 }
 
-const always = () => true
-
 export function MdView({
   repoId,
   nodes,
   frontMatter,
   showExternal,
-  pictureShows = always,
+  pictureShows,
 }: {
   repoId: string
   nodes: readonly MdNode[]
   frontMatter: readonly FrontMatterField[]
   showExternal: boolean
-  pictureShows?: (path: string) => boolean
+  pictureShows: (path: string) => boolean
 }) {
   const run = useContext(RunCodeContext)
   return (

@@ -2,7 +2,7 @@ import { LoaderCircle } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { uploadCover } from '~/client/features/book-details/details-client'
-import { CoverAndDetails, type ReviewCover } from '~/client/features/import/BookImporter'
+import { CoverAndDetails, LanguageField, type ReviewCover } from '~/client/features/import/BookImporter'
 import { discardUpload } from '~/client/features/import/import-client'
 import { plural } from '~/client/features/import/pdf-reading'
 import { type CoverRefusal, refusalOf } from '~/client/features/import/private-book-save'
@@ -348,16 +348,10 @@ function Review({
           value={draft.narrator}
           onChange={(e) => onChange({ ...draft, narrator: e.target.value })}
         />
-        <TextField
-          label="Language"
-          name="language"
+        <LanguageField
           data-testid="audiobook-import-language"
-          hint="A tag such as en or pt-BR"
-          required
-          maxLength={35}
-          pattern="[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,4}"
           value={draft.language}
-          onChange={(e) => onChange({ ...draft, language: e.target.value })}
+          onChange={(language) => onChange({ ...draft, language })}
         />
       </fieldset>
 

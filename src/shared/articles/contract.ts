@@ -8,24 +8,28 @@ export const MAX_ARTICLE_PICTURES = 40
 export const MIN_ARTICLE_CHARACTERS = 500
 export const PICTURE_MAX_CHOSEN_WIDTH = 1600
 
-export type ArticleUrlProblem =
-  | 'empty'
-  | 'too_long'
-  | 'not_url'
-  | 'scheme'
-  | 'port'
-  | 'credentials'
-  | 'private_host'
-  | 'own_site'
+export const ARTICLE_URL_PROBLEMS = [
+  'empty',
+  'too_long',
+  'not_url',
+  'scheme',
+  'port',
+  'credentials',
+  'private_host',
+  'own_site',
+] as const
+export type ArticleUrlProblem = (typeof ARTICLE_URL_PROBLEMS)[number]
 
-export type WebFetchProblem =
-  | 'blocked'
-  | 'page_not_found'
-  | 'refused'
-  | 'not_html'
-  | 'too_large'
-  | 'too_many_redirects'
-  | 'unavailable'
+export const WEB_FETCH_PROBLEMS = [
+  'blocked',
+  'page_not_found',
+  'refused',
+  'not_html',
+  'too_large',
+  'too_many_redirects',
+  'unavailable',
+] as const
+export type WebFetchProblem = (typeof WEB_FETCH_PROBLEMS)[number]
 
 export type ArticleErrorCode =
   | 'signed_out'

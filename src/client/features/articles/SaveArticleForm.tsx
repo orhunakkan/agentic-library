@@ -60,8 +60,7 @@ export function SaveArticleForm({
   const readHref = (id: string) => articles.find((a) => a.id === id)?.readHref ?? privateBookHref(id)
 
   const submit = async () => {
-    const ownHosts = typeof window === 'undefined' ? [] : [window.location.hostname]
-    const parsed = parseArticleUrl(url, { ownHosts, testHosts })
+    const parsed = parseArticleUrl(url, { ownHosts: [window.location.hostname], testHosts })
     if (!parsed.ok) {
       setState({ kind: 'error', failure: { problem: parsed.reason } })
       return

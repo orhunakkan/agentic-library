@@ -2,7 +2,7 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router'
 import { MotionConfig } from 'motion/react'
 import { type ReactNode, useEffect } from 'react'
-import { AppSidebar } from '~/client/components/AppSidebar'
+import { AppSidebar, type NavData } from '~/client/components/AppSidebar'
 import { CommandPaletteProvider } from '~/client/components/CommandPalette'
 import { isPrivateBookPath, shellFor } from '~/client/components/nav-state'
 import { SiteFooter } from '~/client/components/SiteFooter'
@@ -23,7 +23,6 @@ import { getNavData } from '~/server/functions'
 import { SITE_NAME, SITE_TAGLINE } from '~/shared/lib/site'
 import { APPLE_TOUCH_ICON, MANIFEST_PATH, THEME_COLOR } from '~/shared/pwa/manifest'
 
-type NavData = Awaited<ReturnType<typeof getNavData>>
 const EMPTY_NAV: NavData = {
   stats: { books: 0, series: 0, audiobooks: 0 },
   collections: [],

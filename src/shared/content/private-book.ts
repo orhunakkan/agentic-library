@@ -65,6 +65,23 @@ export function privateCoverImage(id: string, cover: PrivateCoverMeta | null): C
     : null
 }
 
+/** A private book as the player shows it. */
+export function privatePlayerBook(
+  id: string,
+  book: { title: string; author: string; cover: PrivateCoverMeta | null },
+): PlayerBook {
+  const image = privateCoverImage(id, book.cover)
+  return {
+    slug: privateBookSlug(id),
+    title: book.title,
+    author: book.author,
+    href: privateBookHref(id),
+    coverUrl: coverUrlOf(image, book.title, book.author),
+    cover: privateCover(book.title),
+    image,
+  }
+}
+
 export interface PrivateBookInfo {
   id: string
   title: string
@@ -312,7 +329,6 @@ export function fileSize(bytes: number): string {
 
 export function buildPrivateAudiobookPage(book: PrivateAudiobookPageInput): PrivateAudiobookPage {
   const header = pageHeader(book)
-  const { slug, image } = header
   const files =
     book.type === 'mp4'
       ? `M4B · ${fileSize(book.audioBytes)}`
@@ -331,15 +347,7 @@ export function buildPrivateAudiobookPage(book: PrivateAudiobookPageInput): Priv
     narrator: book.narrator,
     facts,
     player: {
-      book: {
-        slug,
-        title: book.title,
-        author: book.author,
-        href,
-        coverUrl: coverUrlOf(image, book.title, book.author),
-        cover: privateCover(book.title),
-        image,
-      },
+      book: privatePlayerBook(book.id, book),
       episodes: book.chapters.map((chapter) => ({
         id: String(chapter.position),
         title: chapter.title,

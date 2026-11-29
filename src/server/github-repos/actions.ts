@@ -10,6 +10,7 @@ import {
   type RepoViewState,
 } from '../../shared/github-repos/contract.ts'
 import { parseRepoUrl } from '../../shared/github-repos/github-url.ts'
+import { isPictureName, PICTURE_MAX_BYTES } from '../../shared/github-repos/pictures.ts'
 import { isSvg, sniffImage } from '../../shared/import/image.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, sessionForRequest } from '../auth.ts'
@@ -17,17 +18,7 @@ import { type Db, getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints, signedInRead } from '../signed-in.ts'
-import {
-  childrenOf,
-  isPictureName,
-  LINK_MODE,
-  PICTURE_MAX_BYTES,
-  parentOf,
-  type RawFetch,
-  type RenderTarget,
-  renderFile,
-  renderFolder,
-} from './files.ts'
+import { childrenOf, LINK_MODE, parentOf, type RawFetch, type RenderTarget, renderFile, renderFolder } from './files.ts'
 import {
   type GitHubOptions,
   type GitHubProblem,

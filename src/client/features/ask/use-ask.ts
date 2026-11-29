@@ -35,6 +35,10 @@ export interface AskFailure {
 
 const STREAM_ERRORS: readonly AskProblem[] = ['key_rejected', 'billing', 'busy', 'too_long', 'bad_format', 'failed']
 
+/** A question as the thread shows it, pending or saved: the passage it asks about, in quotes, above it. */
+export const questionWithQuote = (question: string, quote: string | null) =>
+  quote ? `“${quote}”\n\n${question}` : question
+
 export function useAsk(bookSlug: string, position: PagePosition) {
   const [thread, setThread] = useState<Thread>(emptyThread)
   const [pending, setPending] = useState<PendingAnswer | null>(null)
@@ -85,7 +89,7 @@ export function useAsk(bookSlug: string, position: PagePosition) {
       setPending({ ...answer })
       const asked: ThreadTurn = {
         role: 'user',
-        text: quote ? `“${quote}”\n\n${text}` : text,
+        text: questionWithQuote(text, quote),
         citations: [],
         at: Date.now(),
       }

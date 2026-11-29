@@ -86,6 +86,16 @@ const attachment = (credential: CredentialLike): { authenticatorAttachment?: 'pl
   return value === 'platform' || value === 'cross-platform' ? { authenticatorAttachment: value } : {}
 }
 
+/** A credential's JSON around its response, the same for making a passkey and for signing in with one. */
+const credentialJSON = <R>(credential: CredentialLike, response: R) => ({
+  id: credential.id,
+  rawId: toBase64url(credential.rawId),
+  type: 'public-key' as const,
+  response,
+  ...attachment(credential),
+  clientExtensionResults: {},
+})
+
 export function registrationJSON(
   credential: CredentialLike & { response: AttestationLike },
 ): RegistrationCredentialJSON {
@@ -93,21 +103,14 @@ export function registrationJSON(
   const publicKey = response.getPublicKey?.()
   const algorithm = response.getPublicKeyAlgorithm?.()
   const authenticatorData = response.getAuthenticatorData?.()
-  return {
-    id: credential.id,
-    rawId: toBase64url(credential.rawId),
-    type: 'public-key',
-    response: {
-      clientDataJSON: toBase64url(response.clientDataJSON),
-      attestationObject: toBase64url(response.attestationObject),
-      ...(authenticatorData ? { authenticatorData: toBase64url(authenticatorData) } : {}),
-      transports: [...new Set(response.getTransports?.() ?? [])].filter(isTransport),
-      ...(publicKey ? { publicKey: toBase64url(publicKey) } : {}),
-      ...(typeof algorithm === 'number' ? { publicKeyAlgorithm: algorithm } : {}),
-    },
-    ...attachment(credential),
-    clientExtensionResults: {},
-  }
+  return credentialJSON(credential, {
+    clientDataJSON: toBase64url(response.clientDataJSON),
+    attestationObject: toBase64url(response.attestationObject),
+    ...(authenticatorData ? { authenticatorData: toBase64url(authenticatorData) } : {}),
+    transports: [...new Set(response.getTransports?.() ?? [])].filter(isTransport),
+    ...(publicKey ? { publicKey: toBase64url(publicKey) } : {}),
+    ...(typeof algorithm === 'number' ? { publicKeyAlgorithm: algorithm } : {}),
+  })
 }
 
 export function authenticationJSON(
@@ -115,17 +118,10 @@ export function authenticationJSON(
 ): AuthenticationCredentialJSON {
   const { response } = credential
   const handle = response.userHandle
-  return {
-    id: credential.id,
-    rawId: toBase64url(credential.rawId),
-    type: 'public-key',
-    response: {
-      clientDataJSON: toBase64url(response.clientDataJSON),
-      authenticatorData: toBase64url(response.authenticatorData),
-      signature: toBase64url(response.signature),
-      ...(handle && handle.byteLength > 0 ? { userHandle: toBase64url(handle) } : {}),
-    },
-    ...attachment(credential),
-    clientExtensionResults: {},
-  }
+  return credentialJSON(credential, {
+    clientDataJSON: toBase64url(response.clientDataJSON),
+    authenticatorData: toBase64url(response.authenticatorData),
+    signature: toBase64url(response.signature),
+    ...(handle && handle.byteLength > 0 ? { userHandle: toBase64url(handle) } : {}),
+  })
 }

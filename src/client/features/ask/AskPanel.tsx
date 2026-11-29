@@ -23,7 +23,7 @@ import { PROMPTS_HINT, promptsFor } from './prompts'
 import { QuizTurn } from './QuizTurn'
 import { QUIZ_QUESTION, quickQuestions, type Suggestion, suggestions } from './suggestions'
 import type { ThreadTurn } from './thread-store'
-import type { AskFailure, useAsk } from './use-ask'
+import { type AskFailure, questionWithQuote, type useAsk } from './use-ask'
 
 export type AskState = ReturnType<typeof useAsk>
 
@@ -307,7 +307,7 @@ function Thread({
           ))}
           {pending && (
             <>
-              <Question text={pending.quote ? `“${pending.quote}”\n\n${pending.question}` : pending.question} />
+              <Question text={questionWithQuote(pending.question, pending.quote)} />
               <li className="text-r-ink" data-testid="ask-pending">
                 {pending.text ? (
                   <AnswerText text={pending.text} citations={pending.citations} onNavigate={onNavigate} />

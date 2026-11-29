@@ -1,6 +1,6 @@
 import { type BookStart, startedOf } from '~/client/features/import/import-client'
 import { type ChangeResult, post } from '~/client/lib/post'
-import type { ArticleFetch, ArticleUrlProblem, WebFetchProblem } from '~/shared/articles/contract'
+import { ARTICLE_URL_PROBLEMS, type ArticleFetch, WEB_FETCH_PROBLEMS } from '~/shared/articles/contract'
 import type { ArticleProblem } from './article-messages'
 
 export interface ArticleFailure {
@@ -12,27 +12,8 @@ export interface ArticleFailure {
 
 export type ArticleResult<T> = ChangeResult<T, ArticleProblem> & { failure?: ArticleFailure }
 
-const URL_PROBLEMS: readonly ArticleUrlProblem[] = [
-  'empty',
-  'too_long',
-  'not_url',
-  'scheme',
-  'port',
-  'credentials',
-  'private_host',
-  'own_site',
-]
-const FETCH_PROBLEMS: readonly WebFetchProblem[] = [
-  'blocked',
-  'page_not_found',
-  'refused',
-  'not_html',
-  'too_large',
-  'too_many_redirects',
-  'unavailable',
-]
 const CODES: readonly ArticleProblem[] = [
-  ...FETCH_PROBLEMS,
+  ...WEB_FETCH_PROBLEMS,
   'exists',
   'expired',
   'limited',
@@ -54,7 +35,7 @@ export async function readArticleAnswer<T>(
   }
   const { error, reason } = body
   if (error === 'invalid' && typeof reason === 'string')
-    return failed({ problem: URL_PROBLEMS.find((p) => p === reason) ?? 'failed' })
+    return failed({ problem: ARTICLE_URL_PROBLEMS.find((p) => p === reason) ?? 'failed' })
   const problem = error === 'signed-out' ? 'signed_out' : (CODES.find((c) => c === error) ?? 'failed')
   if (problem === 'exists' && typeof body.id === 'string') return failed({ problem, existingId: body.id })
   if (problem === 'limited') return failed({ problem, retryAt: typeof body.retryAt === 'string' ? body.retryAt : null })

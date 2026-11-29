@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import type { AudioChapter } from '../../shared/audiobooks/chapters.ts'
+import { type AudioChapter, totalMs } from '../../shared/audiobooks/chapters.ts'
 import type { AudiobookStart } from '../../shared/audiobooks/input.ts'
 import { AUDIO_MEDIA_TYPE, type AudioFileType } from '../../shared/audiobooks/limits.ts'
 import type { PrivateCoverMeta } from '../../shared/content/private-book.ts'
@@ -48,7 +48,7 @@ export function startAudiobook(
           format, narrator, audio_ms, audio_bytes)
       values (${userId}, ${book.title}, ${book.author}, ${book.language}, ${book.chapters.length},
         ${details.description}, ${details.isbn}, ${details.publisher}, ${details.publishedYear},
-        'audio', ${book.narrator}, ${book.chapters.reduce((n, c) => n + c.durationMs, 0)}, ${bytes})
+        'audio', ${book.narrator}, ${totalMs(book.chapters)}, ${bytes})
       returning id`
     if (!row) throw new Error('insert returned no row')
     const media = AUDIO_MEDIA_TYPE[book.type]
@@ -160,7 +160,7 @@ export function finishAudiobook(
       update user_book_audio_chapters c set duration_ms = d.ms
       from unnest(${read.chapters.map((c) => c.durationMs)}::int[]) with ordinality as d (ms, p)
       where c.book_id = ${bookId} and c.position = d.p and c.duration_ms <> d.ms`
-    const ms = read.chapters.reduce((n, c) => n + c.durationMs, 0)
+    const ms = totalMs(read.chapters)
     await tx`update user_books set status = 'ready', ready_at = now(), audio_ms = ${ms} where id = ${bookId}`
     await recordEvent(tx, 'book.imported', {
       userId,

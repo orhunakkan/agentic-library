@@ -76,7 +76,7 @@ export function resetVisits(): void {
   loaded = null
 }
 
-function entryFor(view: ReaderView, at: number): RecentReading {
+function entryFor(view: ReaderView, at: number): RecentReading & { position: PagePosition } {
   return {
     bookSlug: view.book.slug,
     bookTitle: view.book.title,
@@ -101,6 +101,6 @@ export function rememberReading(
   const before = visit ? visit.before : (loaded?.get(view.book.slug) ?? 0)
   visits.set(view.book.slug, { before, viewedAt: entry.at })
   writeItem(storage, KEY, JSON.stringify(upsertRecent(list, entry, MAX_RECENT)))
-  if (entry.position) syncOutbox.add({ book: entry.bookSlug, position: entry.position, at: entry.at })
+  syncOutbox.add({ book: entry.bookSlug, position: entry.position, at: entry.at })
   return entry
 }

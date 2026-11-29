@@ -4,6 +4,7 @@ import type { AudioBook } from '~/shared/content/schema'
 import { resolve } from '~/shared/highlights/anchor'
 import type { BookPage } from '~/shared/highlights/page-text'
 import type { AudioBookmarkRow } from './audio-store.ts'
+import { bookmarkPlace } from './view.ts'
 
 export function toAudioBookmarkView(
   row: AudioBookmarkRow,
@@ -29,19 +30,7 @@ export function toAudioBookmarkView(
     id: row.id,
     status: page && found.status !== 'missing' ? found.status : 'missing',
     opening: row.exact.replace(/\s+/g, ' ').trim(),
-    place:
-      page && found.status !== 'missing'
-        ? {
-            chapterIndex: page.chapterIndex,
-            chapterTitle: page.chapterTitle,
-            chapter: page.chapterSlug,
-            page: page.page,
-            pageHref: page.href,
-            label: page.label,
-            position: found.pageIndex,
-            start: found.start,
-          }
-        : null,
+    place: page && found.status !== 'missing' ? { ...bookmarkPlace(page, found.pageIndex), start: found.start } : null,
     createdAt,
   }
 }

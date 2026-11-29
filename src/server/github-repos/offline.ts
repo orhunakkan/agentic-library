@@ -11,6 +11,7 @@ import {
   repoOfflineBatch,
 } from '../../shared/github-repos/offline.ts'
 import { noStoreJson } from '../auth.ts'
+import type { Db } from '../db.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { treeKey } from './actions.ts'
 import {
@@ -57,7 +58,7 @@ export function planOffline(tree: RepoTree): PlanResult {
   const folders: RepoOfflineFolder[] = []
   const files: string[] = []
   let bytes = 0
-  const paths = [...tree.folders.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  const paths = [...tree.folders.keys()].sort()
   for (const path of paths) {
     const entries = childrenOf(tree, path) ?? []
     folders.push({ path, entries, readme: readmeOf(entries)?.path ?? null })
@@ -110,7 +111,7 @@ type Opened = { ok: true; row: RepoRow; tree: RepoTree } | { ok: false; response
 
 /** The signed-in reader's repository and its whole tree, counting one view, or the refusal to answer. */
 async function openForOffline(
-  db: Parameters<typeof findRepo>[0],
+  db: Db,
   userId: number,
   id: string,
   options: GitHubOptions,

@@ -11,15 +11,11 @@ export type FlashcardBooksState = { kind: 'signed_out' } | { kind: 'all'; books:
 
 export type BookFlashcardsState = { kind: 'signed_out' } | { kind: 'not_found' } | ({ kind: 'book' } & BookFlashcards)
 
-async function labelled(userId: number, now: Date) {
-  const db = getDb()
-  return labelRows(db, userId, await cardBooks(db, userId, now), (b) => b.book)
-}
-
 export async function flashcardBooksState(request: Request, now = new Date()): Promise<FlashcardBooksState> {
   const session = await sessionForRequest(request)
   if (!session) return { kind: 'signed_out' }
-  const books = await labelled(session.userId, now)
+  const db = getDb()
+  const books = await labelRows(db, session.userId, await cardBooks(db, session.userId, now), (b) => b.book)
   return {
     kind: 'all',
     books: books.map(({ row: book, slug, label }) => ({

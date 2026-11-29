@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { relative } from 'node:path'
+import { isObject } from '../../src/shared/lib/json-shape.ts'
 
 export const METRICS = ['statements', 'branches', 'functions', 'lines'] as const
 export type Metric = (typeof METRICS)[number]
@@ -47,22 +48,19 @@ export function ratchet(config: string, totals: Totals): { config: string; raise
   return { config: config.slice(0, start) + head + rest.slice(end), raised }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /**
  * Reads a json-summary coverage report into each file's four percentages, keyed by its path from `root` with forward
  * slashes. The report's `total`, and any row without four numeric percentages, are left out.
  */
 export function parseFileSummary(report: unknown, root: string): Map<string, Totals> {
   const files = new Map<string, Totals>()
-  if (!isRecord(report)) return files
+  if (!isObject(report)) return files
   for (const [path, row] of Object.entries(report)) {
-    if (path === 'total' || !isRecord(row)) continue
+    if (path === 'total' || !isObject(row)) continue
     const totals: Partial<Totals> = {}
     for (const metric of METRICS) {
       const counts = row[metric]
-      const pct = isRecord(counts) ? counts.pct : undefined
+      const pct = isObject(counts) ? counts.pct : undefined
       if (typeof pct === 'number') totals[metric] = pct
     }
     if (METRICS.every((metric) => totals[metric] !== undefined))

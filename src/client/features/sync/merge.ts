@@ -47,9 +47,6 @@ const sameEntry = (a: RecentReading, b: RecentReading) =>
 
 const floorOf = (ats: number[], limit: number) => (ats.length >= limit ? Math.min(...ats) : Number.NEGATIVE_INFINITY)
 
-const listeningKey = (l: LocalListening | ListeningPlace) =>
-  l.kind === 'episode' ? itemKey({ book: l.book, kind: 'episode', episode: l.episode }) : itemKey(l)
-
 function sameListening(localPlace: LocalListening, remotePlace: ListeningPlace): boolean {
   if (localPlace.kind === 'episode') return remotePlace.kind === 'episode' && localPlace.ms === remotePlace.positionMs
   if (remotePlace.kind !== 'voice') return false
@@ -105,7 +102,7 @@ function mergeReading(local: readonly RecentReading[], remote: readonly ReadingP
 }
 
 function mergeListening(local: readonly LocalListening[], remote: readonly ListeningPlace[]) {
-  const remoteBy = new Map(remote.map((r) => [listeningKey(r), r]))
+  const remoteBy = new Map(remote.map((r) => [itemKey(r), r]))
   const floor = floorOf(
     remote.map((r) => r.at),
     READ_LIMITS.listening,
@@ -113,7 +110,7 @@ function mergeListening(local: readonly LocalListening[], remote: readonly Liste
   const write: ListeningPlace[] = []
   const push: ListeningWrite[] = []
   for (const localPlace of local) {
-    const key = listeningKey(localPlace)
+    const key = itemKey(localPlace)
     const remotePlace = remoteBy.get(key)
     remoteBy.delete(key)
     if (!remotePlace) {

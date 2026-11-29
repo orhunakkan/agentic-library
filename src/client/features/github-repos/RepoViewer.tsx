@@ -3,6 +3,7 @@ import { CloudOff, ExternalLink, FolderTree, Play, RefreshCw, X } from 'lucide-r
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice } from '~/client/features/account/ui'
+import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage'
 import { RunCodeContext } from '~/client/features/run-code/RunButtons'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
 import { runAccess } from '~/client/features/run-code/run-access'
@@ -576,35 +577,11 @@ export function RepoUnavailable({ state }: { state: Exclude<RepoViewState, Ready
 /** What the repository page shows offline when this device has no copy of it. */
 export function RepoOffline() {
   return (
-    <main
-      id="main"
-      className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-6 text-center"
-      style={{ paddingBottom: 'var(--player-h)' }}
-    >
-      <h1
-        data-testid="repo-offline-title"
-        className="font-display text-[clamp(34px,4vw,48px)] leading-[1.05] font-bold tracking-[-0.03em] text-balance text-ink"
-      >
-        {OFFLINE_TITLE}
-      </h1>
-      <p className="mt-3 text-muted">{OFFLINE_MISSING_TEXT}</p>
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-        <button
-          type="button"
-          data-testid="repo-offline-retry"
-          onClick={() => window.location.reload()}
-          className="inline-flex h-12 items-center rounded-xl bg-accent-fill px-6 text-[15px] font-semibold text-on-accent transition hover:brightness-105"
-        >
-          Try again
-        </button>
-        <a
-          href="/offline.html"
-          data-testid="repo-offline-downloads"
-          className="text-[15px] font-medium text-ink underline underline-offset-4"
-        >
-          Downloads
-        </a>
-      </div>
-    </main>
+    <OfflineMissingPage
+      title={OFFLINE_TITLE}
+      text={OFFLINE_MISSING_TEXT}
+      downloadsLabel="Downloads"
+      testId="repo-offline"
+    />
   )
 }

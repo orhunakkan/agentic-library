@@ -6,7 +6,7 @@ import { forbidden, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { readForm } from '../json-body.ts'
-import { sendMail } from '../mail/mail.ts'
+import { afterAnswer, sendMail } from '../mail/mail.ts'
 import { signupMessage } from '../mail/messages.ts'
 import { hashPassword, passwordProblem } from '../passwords.ts'
 import { overLimit, SIGNUP_DAILY_LIMIT, SIGNUP_IP_LIMIT } from '../rate-limit.ts'
@@ -57,11 +57,9 @@ async function requestLink(email: string, ip: string | null): Promise<void> {
   await recordEvent(db, 'signup.requested', { ip, detail })
 }
 
-const inFlight = new Set<Promise<void>>()
+const signupWork = afterAnswer('sign-up request')
 
-export async function signupWorkSettled(): Promise<void> {
-  await Promise.all([...inFlight])
-}
+export const signupWorkSettled = signupWork.settled
 
 const SENT = '/signup?status=sent'
 
@@ -83,10 +81,8 @@ async function handleRequest(request: Request, form: FormData | null): Promise<R
       if (overLimit(times, SIGNUP_IP_LIMIT, now)) return seeOther('/signup?error=limited')
     }
     if ((await dailySignupCount(db)) >= SIGNUP_DAILY_LIMIT.max) return seeOther('/signup?error=busy')
-    const work = requestLink(input.email, ip)
-      .catch((error) => logError('sign-up request', error))
-      .finally(() => inFlight.delete(work))
-    inFlight.add(work)
+    const { email } = input
+    signupWork.start(() => requestLink(email, ip))
     return seeOther(SENT)
   } catch (error) {
     logError('sign-up request', error)

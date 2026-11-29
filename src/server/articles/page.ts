@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { pictureUrl } from '../../shared/articles/article-url.ts'
 import { MAX_PAGE_PICTURES } from '../../shared/articles/contract.ts'
 import { parseSrcset } from '../../shared/articles/srcset.ts'
 import { parseHtml } from '../../shared/import/html.ts'
@@ -45,12 +46,9 @@ export function pictureAddresses(html: string, base: string): string[] {
   const root = parseHtml(html)
   const found = new Set<string>()
   const add = (address: string | undefined) => {
-    const text = address?.trim()
-    if (!text || found.size >= MAX_PAGE_PICTURES) return
-    try {
-      const url = new URL(text, base)
-      if (url.protocol === 'https:' || url.protocol === 'http:') found.add(url.href)
-    } catch {}
+    if (found.size >= MAX_PAGE_PICTURES) return
+    const url = pictureUrl(address, base)
+    if (url) found.add(url)
   }
   for (const el of root.querySelectorAll('img, source')) {
     for (const name of ATTRIBUTES) add(el.getAttribute(name))

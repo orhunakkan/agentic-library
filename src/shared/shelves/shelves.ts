@@ -10,6 +10,11 @@ const length = (value: string) => [...value].length
 
 export const shelfNameKey = (name: string): string => foldText(name)
 
+const nameOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+
+/** How shelves are ordered, on the server and in the browser: by name, case and accents aside, numbers by value. */
+export const byShelfName = (a: { name: string }, b: { name: string }): number => nameOrder.compare(a.name, b.name)
+
 export function cleanShelfName(raw: string): string | null {
   if (!raw.isWellFormed()) return null
   const name = raw

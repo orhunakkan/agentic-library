@@ -1,3 +1,4 @@
+import { timeOfDay } from '~/client/lib/format'
 import { AI_PROVIDERS, type AiProvider, providerName } from '~/shared/lib/ai-models'
 import type { WordSource } from '~/shared/lookup/contract'
 import type { TranslateProblem, WordProblem } from './lookup-client'
@@ -36,13 +37,11 @@ export interface Notice {
   retry: boolean
 }
 
-const clock = (at: Date) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(at)
-
 function shared(problem: WordProblem | TranslateProblem, retryAt: Date | undefined, limitText: string): Notice | null {
   if (problem === 'not_found') return { text: 'This book is no longer available.', retry: false }
   if (problem === 'rate')
     return {
-      text: retryAt ? `${limitText} Try again at ${clock(retryAt)}.` : `${limitText} Try again later.`,
+      text: retryAt ? `${limitText} Try again at ${timeOfDay(retryAt.getTime())}.` : `${limitText} Try again later.`,
       retry: false,
     }
   return null

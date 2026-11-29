@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, sep } from 'node:path'
 import type { Plugin } from 'vite'
+import { isObject } from '../../src/shared/lib/json-shape.ts'
 import { LICENCE_OVERRIDES, type LicenceOverride } from './licence-overrides.ts'
 
 /**
@@ -25,10 +26,6 @@ export interface PackageNotice {
   note: string | null
 }
 
-function isRecord(candidate: unknown): candidate is Record<string, unknown> {
-  return typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate)
-}
-
 /** A module id as a file path: without Vite's `\0` prefix or a query such as `?url` or `?worker`. */
 export function modulePath(id: string): string {
   return id.replace(/^\0/, '').replace(/[?#].*$/, '')
@@ -38,7 +35,7 @@ function readManifest(dir: string): Record<string, unknown> | null {
   const file = join(dir, 'package.json')
   if (!existsSync(file)) return null
   const manifest: unknown = JSON.parse(readFileSync(file, 'utf8'))
-  return isRecord(manifest) ? manifest : null
+  return isObject(manifest) ? manifest : null
 }
 
 /**

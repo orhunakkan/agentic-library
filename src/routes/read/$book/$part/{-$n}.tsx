@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { NotFound } from '~/client/components/NotFound'
 import { refreshCopy } from '~/client/features/offline/download'
 import { isNetworkFailure } from '~/client/features/offline/network'
+import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage'
 import { isOfflineMissing, readerPageFromCopy } from '~/client/features/offline/offline-reader'
 import { forgetGoneCopy } from '~/client/features/offline/reconcile'
 import { readCopy } from '~/client/features/offline/store'
@@ -72,35 +73,11 @@ function ReaderNotFound() {
 function ReaderError(props: ErrorComponentProps) {
   if (!isOfflineMissing(props.error)) return <ErrorComponent {...props} />
   return (
-    <main
-      id="main"
-      className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-6 text-center"
-      style={{ paddingBottom: 'var(--player-h)' }}
-    >
-      <h1
-        data-testid="reader-offline-title"
-        className="font-display text-[clamp(34px,4vw,48px)] leading-[1.05] font-bold tracking-[-0.03em] text-balance text-ink"
-      >
-        You’re offline
-      </h1>
-      <p className="mt-3 text-muted">This book isn’t downloaded on this device.</p>
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-        <button
-          type="button"
-          data-testid="reader-offline-retry"
-          onClick={() => window.location.reload()}
-          className="inline-flex h-12 items-center rounded-xl bg-accent-fill px-6 text-[15px] font-semibold text-on-accent transition hover:brightness-105"
-        >
-          Try again
-        </button>
-        <a
-          href="/offline.html"
-          data-testid="reader-offline-downloads"
-          className="text-[15px] font-medium text-ink underline underline-offset-4"
-        >
-          Downloaded books
-        </a>
-      </div>
-    </main>
+    <OfflineMissingPage
+      title="You’re offline"
+      text="This book isn’t downloaded on this device."
+      downloadsLabel="Downloaded books"
+      testId="reader-offline"
+    />
   )
 }

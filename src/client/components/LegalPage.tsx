@@ -24,8 +24,9 @@ export function LegalPage({
 }: {
   title: string
   titleTestId: string
-  lead: string
-  updated: string
+  lead: ReactNode
+  /** When the page last changed, shown after the lead; left out on a page with no date, such as Credits. */
+  updated?: string
   children: ReactNode
 }) {
   return (
@@ -42,7 +43,13 @@ export function LegalPage({
         {title}
       </h1>
       <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-muted">
-        {lead} Last updated <time dateTime={updated}>{shortDate(updated)}</time>.
+        {lead}
+        {updated && (
+          <>
+            {' Last updated '}
+            <time dateTime={updated}>{shortDate(updated)}</time>.
+          </>
+        )}
       </p>
       {children}
     </main>

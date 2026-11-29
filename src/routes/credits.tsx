@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { legalHead, legalLink, Part } from '~/client/components/LegalPage'
-import { SITE_NAME } from '~/shared/lib/site'
+import { LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
 import {
   BASES,
   ENGINE_SOFTWARE,
@@ -83,27 +82,20 @@ function VoiceCredit({ voice }: { voice: FolioVoice }) {
 
 function CreditsPage() {
   return (
-    <main
-      id="main"
-      className="mx-auto w-full max-w-[720px] px-4 pt-12 md:px-8 md:pt-16"
-      style={{ paddingBottom: 'calc(96px + var(--player-h))' }}
+    <LegalPage
+      title="Credits"
+      titleTestId="credits-title"
+      lead={
+        <>
+          The Folio voice reads books aloud on your device with Piper neural voices. These are the people and projects
+          behind it. See also{' '}
+          <Link to="/privacy" className={legalLink} data-testid="credits-privacy-link">
+            Privacy
+          </Link>
+          .
+        </>
+      }
     >
-      <p className="eyebrow text-accent">{SITE_NAME}</p>
-      <h1
-        data-testid="credits-title"
-        className="mt-3 font-display text-[clamp(34px,4vw,48px)] leading-[1.05] font-bold tracking-[-0.03em] text-ink"
-      >
-        Credits
-      </h1>
-      <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-muted">
-        The Folio voice reads books aloud on your device with Piper neural voices. These are the people and projects
-        behind it. See also{' '}
-        <Link to="/privacy" className={legalLink} data-testid="credits-privacy-link">
-          Privacy
-        </Link>
-        .
-      </p>
-
       <Part id="voices" title="Voices">
         <p>
           Each voice’s licence allows commercial use along its whole training chain. Our copy of each model card is
@@ -169,6 +161,6 @@ function CreditsPage() {
           ))}
         </ul>
       </Part>
-    </main>
+    </LegalPage>
   )
 }

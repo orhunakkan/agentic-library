@@ -1,6 +1,6 @@
 import { isObject } from '../lib/json-shape.ts'
 import { isRunLang, type RunLang } from '../run-code/langs.ts'
-import { type BookDetails, cleanDescription } from './details.ts'
+import { type BookDetails, CONTROL, cleanDescription } from './details.ts'
 import type { ImageInfo } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
 import {
@@ -102,20 +102,10 @@ export class UploadError extends Error {
 
 const invalid = (detail: string) => new UploadError('invalid', detail)
 
-const range = (from: number, to: number) => `${String.fromCharCode(from)}-${String.fromCharCode(to)}`
-const CONTROL = new RegExp(
-  `[${range(0, 0x1f)}${range(0x7f, 0x9f)}${range(0x202a, 0x202e)}${range(0x2066, 0x2069)}]`,
-  'g',
-)
-const CONTROL_IN_CODE = new RegExp(
-  `[${range(0, 0x08)}${range(0x0b, 0x1f)}${range(0x7f, 0x9f)}${range(0x202a, 0x202e)}${range(0x2066, 0x2069)}]`,
-  'g',
-)
-
 export function cleanText(text: string, code = false): string {
   const normal = text.normalize('NFC')
   return code
-    ? normal.replace(/\r\n?/g, '\n').replace(CONTROL_IN_CODE, '')
+    ? normal.replace(/\r\n?/g, '\n').replace(CONTROL, '')
     : normal.replace(/[\t\n\r]/g, ' ').replace(CONTROL, '')
 }
 

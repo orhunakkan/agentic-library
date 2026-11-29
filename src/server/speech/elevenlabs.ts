@@ -2,7 +2,13 @@ import '@tanstack/react-start/server-only'
 import { isObject } from '../../shared/lib/json-shape.ts'
 import type { SpeechModelId } from '../../shared/lib/speech-models.ts'
 import type { Alignment } from '../../shared/read-aloud/alignment.ts'
-import { type CloudVoice, type SpeakErrorCode, type SpeechFormat, VOICE_ID } from '../../shared/read-aloud/cloud.ts'
+import {
+  type CloudVoice,
+  primarySubtag,
+  type SpeakErrorCode,
+  type SpeechFormat,
+  VOICE_ID,
+} from '../../shared/read-aloud/cloud.ts'
 import { getConfig } from '../config.ts'
 
 export const PREVIOUS_TEXT_MAX = 300
@@ -99,7 +105,7 @@ function toVoice(voice: unknown): CloudVoice | null {
   const languages = new Set<string>()
   for (const l of Array.isArray(voice.verified_languages) ? voice.verified_languages : []) {
     const language = stringOr(isObject(l) ? l.language : null)
-    const base = language?.replace(/_/g, '-').split('-')[0]?.toLowerCase()
+    const base = language && primarySubtag(language)
     if (base && /^[a-z]{2,3}$/.test(base)) languages.add(base)
   }
   return {

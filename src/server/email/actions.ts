@@ -4,7 +4,7 @@ import { forbidden, loginHref, requestIp, seeOther, sessionForRequest } from '..
 import { getConfig } from '../config.ts'
 import { getDb, type Pool } from '../db.ts'
 import { formField, readForm } from '../json-body.ts'
-import { mailAvailable, sendMail } from '../mail/mail.ts'
+import { afterAnswer, mailAvailable, sendMail } from '../mail/mail.ts'
 import { addressChangedNotice, confirmMessage, passwordResetNotice, resetMessage } from '../mail/messages.ts'
 import { hashPassword, passwordProblem } from '../passwords.ts'
 import { EMAIL_VERIFY_LIMIT, overLimit, RESET_ACCOUNT_LIMIT, RESET_IP_LIMIT } from '../rate-limit.ts'
@@ -189,11 +189,9 @@ async function requestReset(input: string, ip: string | null): Promise<void> {
   })
 }
 
-const inFlight = new Set<Promise<void>>()
+const resetWork = afterAnswer('forgot password')
 
-export async function resetWorkSettled(): Promise<void> {
-  await Promise.all([...inFlight])
-}
+export const resetWorkSettled = resetWork.settled
 
 export async function handleForgotPassword(request: Request): Promise<Response> {
   if (!isSameOrigin(request.headers, getConfig().appOrigin)) return forbidden()
@@ -213,10 +211,7 @@ export async function handleForgotPassword(request: Request): Promise<Response> 
     logError('forgot password', error)
     return seeOther('/forgot-password?error=unavailable')
   }
-  const work = requestReset(input, ip)
-    .catch((error) => logError('forgot password', error))
-    .finally(() => inFlight.delete(work))
-  inFlight.add(work)
+  resetWork.start(() => requestReset(input, ip))
   return seeOther('/forgot-password?status=sent')
 }
 
