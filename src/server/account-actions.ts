@@ -90,7 +90,7 @@ export async function handleLogout(request: Request): Promise<Response> {
       logError('sign-out', error)
     }
   }
-  return seeOther(DEFAULT_AFTER_SIGN_IN, { 'set-cookie': clearSessionCookie() })
+  return seeOther('/', { 'set-cookie': clearSessionCookie() })
 }
 
 export const handleAccount = (request: Request) =>

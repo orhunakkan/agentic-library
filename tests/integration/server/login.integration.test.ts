@@ -239,7 +239,7 @@ describe('a database failure', () => {
     await raw`alter table sessions rename to sessions_away`
     try {
       const response = await handleLogout(formPost('/logout', {}, { cookie }))
-      expect([response.status, response.headers.get('location')]).toEqual([303, DEFAULT_AFTER_SIGN_IN])
+      expect([response.status, response.headers.get('location')]).toEqual([303, '/'])
       expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
       expect(error.mock.calls.map((call) => String(call[0]))).toEqual([
         expect.stringMatching(/^\[session lookup\] /),
@@ -268,11 +268,11 @@ describe('the sweeps after a sign-in', () => {
 })
 
 describe('handleLogout', () => {
-  it('deletes the session row, clears the cookie and goes to the library', async () => {
+  it('deletes the session row, clears the cookie and goes to the home page', async () => {
     const { user, token, cookie } = await signedIn()
     const response = await handleLogout(formPost('/logout', {}, { cookie }))
     expect(response.status).toBe(303)
-    expect(response.headers.get('location')).toBe(DEFAULT_AFTER_SIGN_IN)
+    expect(response.headers.get('location')).toBe('/')
     const cleared = response.headers.get('set-cookie') ?? ''
     expect(cleared).toMatch(new RegExp(`^${cookieName}=;`))
     expect(cleared).toContain('Max-Age=0')
