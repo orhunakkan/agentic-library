@@ -112,14 +112,21 @@ export function formatReport(label: string, result: ChangedCoverage): string {
   return `${lines.join('\n')}\n`
 }
 
-/** The lines that `range` adds or changes in the repo at `cwd`. Throws when git can't diff the range. */
+/**
+ * The lines that `range` adds or changes in the .ts and .tsx files of the repo at `cwd`. Each extension needs its own
+ * pathspec: `*.ts` doesn't match `.tsx`. Throws when git can't diff the range.
+ */
 export function changedLinesIn(range: string, cwd: string): ChangedLines {
-  const diff = execFileSync('git', ['diff', '--unified=0', '--no-color', '--no-renames', range, '--', '*.ts'], {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 64 * 1024 * 1024,
-  })
+  const diff = execFileSync(
+    'git',
+    ['diff', '--unified=0', '--no-color', '--no-renames', range, '--', '*.ts', '*.tsx'],
+    {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  )
   return parseDiff(diff)
 }
 

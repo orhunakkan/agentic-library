@@ -198,6 +198,20 @@ describe('changedLinesIn', () => {
     expect(changedLinesIn(`${repo.base}..${head}`, repo.root)).toEqual(new Map([['src/a.ts', new Set([1, 2])]]))
   })
 
+  it('reads .tsx files as well as .ts, and no other kind', () => {
+    const repo = scratchRepo()
+    repo.write('src/Page.tsx', 'export const Page = () => null\n')
+    repo.write('src/use-thing.ts', 'export const useThing = () => 1\n')
+    repo.write('src/notes.md', '# notes\n')
+    const head = repo.commit('add a page')
+    expect(changedLinesIn(`${repo.base}..${head}`, repo.root)).toEqual(
+      new Map([
+        ['src/Page.tsx', new Set([1])],
+        ['src/use-thing.ts', new Set([1])],
+      ]),
+    )
+  })
+
   it("throws when git can't diff the range", () => {
     const repo = scratchRepo()
     expect(() => changedLinesIn(`${'1'.repeat(40)}..HEAD`, repo.root)).toThrow()
