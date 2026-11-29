@@ -45,8 +45,9 @@ export function Features() {
           preview={<ReadAloudPreview />}
         >
           <p>
-            Any book can be read aloud by your device’s own voices, with each sentence marked as it’s spoken. The page
-            turns by itself, and the reading carries on while you browse the library.
+            Any book can be read aloud by your device’s own voices, or by the Folio voice, which sounds the same on
+            every device and works offline. Each sentence is marked as it’s spoken, the page turns by itself, and the
+            reading carries on while you browse the library.
           </p>
           <p>
             With an account, import an M4B or MP3 audiobook and play it in the same player, with chapters, a sleep timer

@@ -20,7 +20,7 @@ function questions(sourceUrl: string | null): { q: string; a: ReactNode }[] {
     },
     {
       q: 'Which voices does Read aloud use?',
-      a: 'The ones on your device, so it’s free and works in any language your device speaks. Online voices are labelled, because they send the text to their maker to be spoken.',
+      a: 'Your device’s own voices, which are free and speak any language your device does. Or the Folio voice, a natural voice in many languages that’s downloaded once, sounds the same on every device and works offline. With your own ElevenLabs key, ElevenLabs voices can read too. Online voices are labelled, because they send the text to their maker to be spoken.',
     },
     {
       q: 'Does Folio work offline?',
