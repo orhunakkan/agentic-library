@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "coverage:changed": "node scripts/coverage/changed-lines.ts coverage/unit/lcov.info origin/main..HEAD unit && node scripts/coverage/changed-lines.ts coverage/server/lcov.info origin/main..HEAD server && node scripts/coverage/changed-lines.ts coverage/browser/lcov.info origin/main..HEAD browser",
+    "coverage:changed": "node scripts/coverage/changed-lines.ts --range origin/main..HEAD --label 'all suites' coverage/unit/lcov.info coverage/server/lcov.info coverage/browser/lcov.info",
     "coverage:ratchet": "node scripts/coverage/ratchet.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "voices:fetch": "node --env-file-if-exists=.env scripts/voices/fetch.ts",
