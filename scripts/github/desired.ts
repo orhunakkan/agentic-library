@@ -106,7 +106,7 @@ export const DESIRED: readonly DesiredSetting[] = [
   },
   {
     id: 'ruleset-main-changes',
-    label: 'Ruleset main-changes: a squash PR and the three required checks, admin bypass',
+    label: 'Ruleset main-changes: a squash PR and the four required checks, admin bypass',
     needsPublic: true,
     read: '/repos/{repo}/rulesets',
     expect: { kind: 'ruleset', name: 'main-changes' },

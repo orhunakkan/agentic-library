@@ -70,6 +70,10 @@
               {
                 "context": "Component tests",
                 "integration_id": 15368
+              },
+              {
+                "context": "Changed-line coverage",
+                "integration_id": 15368
               }
             ]
           }

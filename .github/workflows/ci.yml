@@ -4,8 +4,10 @@ name: CI
 # read-only, and the runner is thrown away after the job, so a PR has nothing to reach. Deploys don't run here: the
 # last job only asks for one, and the server's poller (scripts/deploy/poll.ts) checks the request itself.
 #
-# The three gate jobs run side by side, so a run takes as long as the slowest one. Their names are the required checks
-# in .github/rulesets/main-changes.json, so rename them together.
+# The three gate jobs run side by side, so a run takes as long as the slowest one. Each keeps its lcov.info as an
+# artifact, and the changed-line coverage job then judges the change on all three at once, since a line one suite
+# doesn't run may be one another suite does. The four jobs' names are the required checks in
+# .github/rulesets/main-changes.json, so rename them together.
 
 on:
   push:
@@ -46,6 +48,14 @@ jobs:
         env:
           CHANGE_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.sha) || format('{0}..{1}', github.event.before, github.sha) }}
         run: scripts/ci/coverage-summary.sh unit 'Unit coverage (src/shared, src/client)'
+      - name: Keep the coverage report for the changed-line gate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lcov-unit
+          path: coverage/unit/lcov.info
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
       - run: pnpm build
       - run: pnpm audit
 
@@ -85,6 +95,14 @@ jobs:
         env:
           CHANGE_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.sha) || format('{0}..{1}', github.event.before, github.sha) }}
         run: scripts/ci/coverage-summary.sh server 'Server coverage (src/server)'
+      - name: Keep the coverage report for the changed-line gate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lcov-server
+          path: coverage/server/lcov.info
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
   component:
     name: Component tests
@@ -116,10 +134,48 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           scripts/ci/coverage-summary.sh browser 'Component coverage'
+      - name: Keep the coverage report for the changed-line gate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lcov-browser
+          path: coverage/browser/lcov.info
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  changed-lines:
+    name: Changed-line coverage
+    needs: [checks, integration, component]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      # Each artifact lands in a folder of its own name: coverage/lcov-unit/lcov.info and so on.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lcov-*
+          path: coverage
+      # The script needs nothing from node_modules, so there's no install. Fails under 80% of changed lines covered,
+      # unless a commit in the range has a Coverage-exception trailer. shell: bash runs with pipefail, so tee keeps the
+      # script's exit code.
+      - name: Judge the changed lines on all three reports
+        shell: bash
+        env:
+          CHANGE_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.sha) || format('{0}..{1}', github.event.before, github.sha) }}
+        run: |
+          node scripts/coverage/changed-lines.ts --range "$CHANGE_RANGE" --label 'all suites' \
+            coverage/lcov-unit/lcov.info coverage/lcov-server/lcov.info coverage/lcov-browser/lcov.info |
+            tee -a "$GITHUB_STEP_SUMMARY"
 
   request-dev-deploy:
     name: Request the dev deploy
-    needs: [checks, integration, component]
+    needs: [checks, integration, component, changed-lines]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -1,9 +1,10 @@
 #!/bin/sh
 set -e
 
-# Runs the three gates CI runs, before the push leaves this machine: pnpm check, then the integration tests, then the
-# component tests, stopping at the first failure. Each runs as its pnpm script, with its own reporters and coverage, so
-# the coverage floors hold and the reports in .vitest/reports/ are refreshed. Skip it with git push --no-verify.
+# Runs the gates CI runs, before the push leaves this machine: pnpm check, then the integration tests, then the
+# component tests, then changed-line coverage, stopping at the first failure. Each suite runs as its pnpm script, with
+# its own reporters and coverage, so the coverage floors hold and the reports in .vitest/reports/ are refreshed. Skip it
+# with git push --no-verify.
 
 # Git passes one line per ref on stdin: <local ref> <local sha> <remote ref> <remote sha>. A deleted ref has a local
 # sha of all zeros, and a push of nothing but deletions has nothing to test.
@@ -56,5 +57,8 @@ run_step "pnpm check" pnpm check
 check_postgres
 run_step "pnpm test:integration" pnpm test:integration
 run_step "pnpm test:browser" pnpm test:browser
+# The three suites have just written coverage/{unit,server,browser}/lcov.info. pnpm coverage:changed judges the lines
+# origin/main..HEAD changes on all three together, as the Changed-line coverage job in CI does.
+run_step "pnpm coverage:changed" pnpm -s coverage:changed
 
-echo "pre-push: all three gates passed.$timings"
+echo "pre-push: all four gates passed.$timings"

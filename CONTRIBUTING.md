@@ -28,8 +28,8 @@ and merged.
 3. Optionally, turn on the git hooks. The pre-commit hook scans the staged changes for secrets, then runs Biome, the
    typecheck, the repo checks in `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (a
    second or two; a commit of docs alone runs none). The pre-push hook runs `pnpm check`, `pnpm test:integration` and
-   `pnpm test:browser` in full, so it needs Postgres running and a working tree with no uncommitted changes to tracked
-   files. `git push --no-verify` skips it.
+   `pnpm test:browser` in full, then `pnpm coverage:changed`, so it needs Postgres running and a working tree with no
+   uncommitted changes to tracked files. `git push --no-verify` skips it.
 
    ```sh
    git config core.hooksPath .githooks
@@ -145,6 +145,19 @@ you push, and also `pnpm test:integration` when your change touches the server, 
 touches the UI. With the hooks turned on, the pre-push hook runs all three for you, and `git push --no-verify` skips
 it.
 
+The floors are suite-wide, so new code is also held to its own measure: tests must run at least 80% of the `.ts` and
+`.tsx` lines a change adds or edits. A line counts as covered when any suite runs it. `pnpm coverage:changed` checks
+the lines in `origin/main..HEAD` against the three reports the commands above wrote, and lists the ones no test ran.
+When a line can't run under test, say why in a trailer on one of the change's commits:
+
+```text
+Coverage-exception: PasskeySignIn redirects with window.location.assign, which would move the test page away
+```
+
+The trailer turns the failure into a warning that quotes it. A pull request lands on main as one squash commit, whose
+message is its commits' messages one after another, so put the trailer at the end of the last commit's message: there
+it ends the squash commit's message too, and stays a trailer.
+
 ## Migrations
 
 Add a new file, `db/migrations/NNNN_description.sql`, numbered after the last one. Never edit or delete a migration
@@ -163,8 +176,10 @@ one release, then drop it in a later one.
 
 - Every pull request, from a fork or not, runs [CI](.github/workflows/ci.yml) on GitHub-hosted runners, with no
   secrets and a read-only token. A first-time contributor’s run waits until the maintainer approves it.
-- The required checks are its three jobs, which run side by side: Lint, types, unit tests, build, audit; Integration
-  tests; and Component tests. Run `pnpm check`, `pnpm test:integration` and `pnpm test:browser` first, and they pass.
+- The required checks are its three gate jobs, which run side by side: Lint, types, unit tests, build, audit;
+  Integration tests; and Component tests. Then a fourth, Changed-line coverage, judges the lines your change adds or
+  edits on their three coverage reports. Run `pnpm check`, `pnpm test:integration`, `pnpm test:browser` and
+  `pnpm coverage:changed` first, and they pass.
 - Only the maintainer merges, as a squash.
 
 ## AI-assisted pull requests
