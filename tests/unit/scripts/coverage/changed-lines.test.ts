@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   changedCoverage,
+  changedLinesIn,
   formatReport,
   lineRanges,
   parseDiff,
@@ -134,5 +139,67 @@ describe('formatReport', () => {
     expect(formatReport('unit', { covered: 0, total: 0, uncovered: new Map() })).toContain(
       'No measurable lines changed.',
     )
+  })
+})
+
+/**
+ * Git sets variables such as GIT_DIR and GIT_INDEX_FILE for the hooks it runs, and the pre-commit hook runs these
+ * tests. Left set, they would point every git call here at this repo instead of the scratch one.
+ */
+beforeEach(() => {
+  for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) vi.stubEnv(key, undefined)
+})
+
+const scratchRepos: string[] = []
+afterAll(() => {
+  for (const root of scratchRepos) rmSync(root, { recursive: true, force: true })
+})
+
+/** A scratch git repo with one commit on main, and helpers to write files and commit them. */
+function scratchRepo() {
+  const root = mkdtempSync(join(tmpdir(), 'folio-changed-lines-'))
+  scratchRepos.push(root)
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        '-c',
+        'core.hooksPath=/dev/null',
+        ...args,
+      ],
+      { cwd: root, encoding: 'utf8' },
+    ).trim()
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
+  }
+  const commit = (message: string) => {
+    git('add', '-A')
+    git('commit', '-q', '--allow-empty', '-m', message)
+    return git('rev-parse', 'HEAD')
+  }
+  git('init', '-q', '-b', 'main')
+  write('README.md', 'scratch\n')
+  const base = commit('start')
+  return { root, git, write, commit, base }
+}
+
+describe('changedLinesIn', () => {
+  it("reads the lines a range adds or changes from git's diff", () => {
+    const repo = scratchRepo()
+    repo.write('src/a.ts', 'export const a = 1\nexport const b = 2\n')
+    const head = repo.commit('add a')
+    expect(changedLinesIn(`${repo.base}..${head}`, repo.root)).toEqual(new Map([['src/a.ts', new Set([1, 2])]]))
+  })
+
+  it("throws when git can't diff the range", () => {
+    const repo = scratchRepo()
+    expect(() => changedLinesIn(`${'1'.repeat(40)}..HEAD`, repo.root)).toThrow()
   })
 })

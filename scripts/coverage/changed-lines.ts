@@ -112,23 +112,30 @@ export function formatReport(label: string, result: ChangedCoverage): string {
   return `${lines.join('\n')}\n`
 }
 
+/** The lines that `range` adds or changes in the repo at `cwd`. Throws when git can't diff the range. */
+export function changedLinesIn(range: string, cwd: string): ChangedLines {
+  const diff = execFileSync('git', ['diff', '--unified=0', '--no-color', '--no-renames', range, '--', '*.ts'], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  return parseDiff(diff)
+}
+
 function report(lcovPath: string | undefined, rangeArg: string | undefined, label: string): string {
   const heading = reportHeading(label)
   if (!lcovPath || !existsSync(lcovPath))
     return `${heading}\n\nNo report: \`${lcovPath ?? '(none given)'}\` is missing.\n`
   const range = resolveRange(rangeArg)
-  let diff: string
+  let changed: ChangedLines
   try {
-    diff = execFileSync('git', ['diff', '--unified=0', '--no-color', '--no-renames', range, '--', '*.ts'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      maxBuffer: 64 * 1024 * 1024,
-    })
+    changed = changedLinesIn(range, process.cwd())
   } catch {
     return `${heading}\n\nNo report: git could not diff \`${range}\` (is the base commit fetched?).\n`
   }
   const hits = parseLcov(readFileSync(lcovPath, 'utf8'), process.cwd())
-  return formatReport(label, changedCoverage(hits, parseDiff(diff)))
+  return formatReport(label, changedCoverage(hits, changed))
 }
 
 if (import.meta.main) {
