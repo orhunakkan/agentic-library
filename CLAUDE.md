@@ -20,7 +20,8 @@ pnpm lint:fix           Apply Biome fixes and formatting
 docker compose up -d --wait   Local Postgres for dev and tests
 ```
 
-The pre-commit hook in `.githooks/pre-commit` runs Biome on staged files, the typecheck, the repo checks in
+The pre-commit hook in `.githooks/pre-commit` scans the staged diff for secrets with gitleaks (skipped, with a
+warning, when neither gitleaks nor Docker is available), then runs Biome on staged files, the typecheck, the repo checks in
 `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (`vitest related`, which needs no
 Postgres or Chromium). The pre-push hook in `.githooks/pre-push` runs `pnpm check`, `pnpm test:integration` and
 `pnpm test:browser` in full, then `pnpm coverage:changed`, stopping at the first failure. It refuses a push while
@@ -54,7 +55,7 @@ Every test, and every helper that only tests use, lives in `tests/`, never in `s
 module's path without `src/`, in the folder for its kind:
 
 - `tests/unit/`: `*.test.ts` and `*.test.tsx` that need neither Postgres nor a browser. The test for
-  `src/server/auth.ts` is `tests/unit/server/auth.test.ts`, and the one for `scripts/coverage/ratchet.ts` is
+  `src/server/passwords.ts` is `tests/unit/server/passwords.test.ts`, and the one for `scripts/coverage/ratchet.ts` is
   `tests/unit/scripts/coverage/ratchet.test.ts`.
 - `tests/integration/`: `*.integration.test.ts`, run against Postgres, as in
   `tests/integration/server/books/books.integration.test.ts`.
@@ -77,4 +78,5 @@ Import app code as `~/…`, not by a relative path. Run Vitest through the `pnpm
 - `tests/`: every test, in `unit/`, `integration/`, `component/` and `repo/`, with the helpers only tests use
   (`support/`), test fixtures (`fixtures/`), stand-ins for outside services (`stubs/`) and the three Vitest configs
 - `db/migrations/`: SQL migrations, applied with `pnpm db:migrate`
-- `scripts/`: build, coverage, database and content tooling
+- `scripts/`: the production server (`serve.ts`) and tooling for the build, CI, coverage, the database, deploys, the
+  GitHub repo settings, icons, book ingest, offline files, code running and voices

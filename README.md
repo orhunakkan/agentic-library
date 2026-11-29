@@ -13,8 +13,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   to the page it came from (page links need a Claude model). It only sees the pages you’ve read, unless you ask it to
   use the whole book. Select a passage to have it explained, or ask for a recap of the story so far. Ask out loud and
   hear the answer spoken, have it quiz you or make flashcards, and save the prompts you use often.
-- **Listen.** Any book can be read aloud by your device’s own voices, with each sentence marked as it’s spoken. The page
-  turns by itself, and the reading carries on while you browse the library. With an account, import an M4B or MP3
+- **Listen.** Any book can be read aloud by your device’s own voices, or by the Folio voice: a natural voice in many
+  languages that runs in your browser, sounds the same on every device and, once downloaded, works offline. Each
+  sentence is marked as it’s spoken, the page turns by itself, and the reading carries on while you browse the library.
+  With an account and your own ElevenLabs key, ElevenLabs voices can read too. With an account, import an M4B or MP3
   audiobook and play it in the same player, with chapters, a sleep timer and listening bookmarks. Ask a question out
   loud while you listen: the reading pauses, and you hear the answer.
 - **Remember.** With an account, highlight a passage in one of four colours and add a note to it. Highlights follow you
@@ -39,8 +41,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Pick up on any device**: Folio offers the place you reached on another device.
   - **Sign in with a passkey.**
 - **Install it as an app** on your home screen or desktop, with or without an account.
-- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, voice and word lookup) runs on the
-  reader’s own Anthropic or OpenAI key, which they save in the app. Folio has no AI key of its own, and adds no charge.
+- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, and translating or explaining a
+  word) runs on the reader’s own Anthropic or OpenAI key, and ElevenLabs voices on their own ElevenLabs key, which they
+  save in the app. Asking out loud uses the browser’s own speech recognition and voices. Folio has no AI key of its
+  own, and adds no charge.
 
 <p>
   <img src=".github/assets/reader-phone-sepia.png" width="270" alt="The same page of Pride and Prejudice on a phone-sized screen, with sepia pages and the reader's controls in one row of icons above the text.">
@@ -66,6 +70,11 @@ pnpm dev                                    # http://localhost:3000
 
 Then sign in at http://localhost:3000/login with that name and password. Any 32 random bytes in base64 work as `KEK`,
 if you don’t have `openssl`. If port 5432 is already taken, see [CONTRIBUTING.md](CONTRIBUTING.md#setup).
+
+Two features need one more step locally:
+
+- **The Folio voice**: run `pnpm voices:fetch` once. Without it, read aloud offers only the device’s voices.
+- **Audiobook imports**: set `AUDIOBOOKS_DIR` in `.env` to an absolute path. Unset, audiobook uploads are off.
 
 ## Configuration
 
@@ -116,7 +125,21 @@ NODE_ENV=production pnpm start
 - `pnpm voices:fetch` downloads the Folio voice’s files to `VOICES_DIR`.
 - `pnpm start` listens on `HOST` and `PORT` (`127.0.0.1:3000` by default). Put a reverse proxy that terminates TLS in
   front of it.
+- Set `AUDIOBOOKS_DIR` to an absolute path to turn audiobook uploads on. The audio is kept there, outside the database.
 - If migrations connect as a different role from the one that should own the tables, set `DB_OWNER_ROLE`.
+
+### Accounts and books
+
+- `pnpm db:users` manages accounts from the server: `create`, `set-password`, `disable`, `enable`, `unlock`,
+  `revoke-sessions`, `set-role`, `delete` and `list`. Run it with no command to see what each one takes.
+- With `SIGNUP=invite`, the default, an admin invites readers from the Users page of their account
+  (`/account/users`).
+- `pnpm db:books find <text> --reason <text>` finds books, audiobooks and articles by title or author across every
+  account, and `pnpm db:books remove <book-id> --reason <text>` deletes one, for a copyright notice. Each records its
+  reason in the activity log.
+- To rotate `KEK`, move the old key to `KEK_PREVIOUS`, set a new `KEK`, and run
+  `node --env-file-if-exists=.env scripts/db/rotate-kek.ts`, which re-encrypts every saved API key with the new one.
+  Then remove `KEK_PREVIOUS`.
 
 ## Running Folio for other people
 

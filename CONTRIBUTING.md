@@ -60,10 +60,11 @@ integration tests run eight files at once, each against its own `agentic_w<n>_te
 | Command | What it does |
 |---|---|
 | `pnpm dev` | The dev server, at http://localhost:3000 |
-| `pnpm check` | Lint, typecheck and unit tests. Run it before you push |
+| `pnpm check` | Lint, typecheck and unit tests |
 | `pnpm test:browser` | Component tests, in headless Chromium |
 | `pnpm test:integration` | Integration tests, against `agentic_test` |
 | `pnpm test:all` | Unit, integration and component tests, one after another |
+| `pnpm coverage:changed` | Check that tests run 80% of the lines your change adds or edits, after the three suites |
 | `pnpm lint:fix` | Apply Biome’s fixes and formatting |
 | `pnpm db:migrate` | Apply the migrations in `db/migrations/` |
 | `docker compose down -v` | Stop the local Postgres and delete both databases, to start again from nothing |
@@ -88,8 +89,9 @@ Vitest runs all three kinds of test, and there’s no other test tool. Every tes
 code in `src/` or `scripts/`, at its module’s path without `src/`, in the folder for its kind:
 
 - **Unit tests** are `*.test.ts` (or `*.test.tsx`) in `tests/unit/`, and need neither Postgres nor a browser. The test
-  for `src/server/auth.ts` is `tests/unit/server/auth.test.ts`, and the one for `scripts/coverage/ratchet.ts` is
-  `tests/unit/scripts/coverage/ratchet.test.ts`. `pnpm check` runs them.
+  for `src/server/passwords.ts` is `tests/unit/server/passwords.test.ts`, and the one for `scripts/coverage/ratchet.ts`
+  is `tests/unit/scripts/coverage/ratchet.test.ts`. `pnpm check` runs them. `pnpm test:integration` runs the ones in
+  `tests/unit/server/` again, so that they count towards the server’s coverage.
 - **Integration tests** are `*.integration.test.ts` in `tests/integration/`, as in
   `tests/integration/server/books/books.integration.test.ts`, run by `pnpm test:integration` against a real Postgres.
   Files run in parallel, each worker against a database of its own whose schema the run drops and re-creates once.
@@ -140,10 +142,10 @@ run's coverage, and the next run of that command replaces it.
 
 Each command measures coverage on its own side: `pnpm check` the shared and client modules (`coverage/unit`),
 `pnpm test:integration` the server and the routes' `.ts` files (`coverage/server`), and `pnpm test:browser` the
-components, React hooks and route pages (`coverage/browser`). Coverage floors only go up (`pnpm coverage:ratchet` raises all three). Run `pnpm check` before
-you push, and also `pnpm test:integration` when your change touches the server, or `pnpm test:browser` when it
-touches the UI. With the hooks turned on, the pre-push hook runs all three for you, and `git push --no-verify` skips
-it.
+components, React hooks and route pages (`coverage/browser`). Coverage floors only go up: `pnpm coverage:ratchet`
+raises the floors in all three configs to the coverage the last runs measured, and never lowers one. CI runs every suite on every pull request, so before you push, run all
+three and then `pnpm coverage:changed`. With the hooks turned on, the pre-push hook runs all four for you, and
+`git push --no-verify` skips it.
 
 The floors are suite-wide, so new code is also held to its own measure: tests must run at least 80% of the `.ts` and
 `.tsx` lines a change adds or edits. A line counts as covered when any suite runs it. `pnpm coverage:changed` checks

@@ -94,7 +94,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           CHANGE_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.sha) || format('{0}..{1}', github.event.before, github.sha) }}
-        run: scripts/ci/coverage-summary.sh server 'Server coverage (src/server)'
+        run: scripts/ci/coverage-summary.sh server 'Server coverage (src/server, src/routes .ts)'
       - name: Keep the coverage report for the changed-line gate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
