@@ -9,7 +9,7 @@ import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
 import { pageOf } from '~/shared/content/position'
 import { labelOf, positionOf, type ReaderView } from '~/shared/content/reader-view'
 import { type AiProvider, aiModelName, canStudyWith, providerName } from '~/shared/lib/ai-models'
-import { MicButton } from '../ask-voice/MicButton'
+import { MicButton, switchRoot, switchThumb } from '../ask-voice/MicButton'
 import type { AskVoice } from '../ask-voice/use-ask-voice'
 import { VoiceNotices } from '../ask-voice/VoiceNotices'
 import { AnswerText } from './AnswerText'
@@ -241,9 +241,9 @@ function ScopeLine({ view, ask }: { view: ReaderView; ask: AskState }) {
           onCheckedChange={(checked) => ask.setWholeBook(checked)}
           aria-label="Use the whole book"
           data-testid="ask-whole-book"
-          className="relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-r-line bg-r-line/70 p-0.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent data-[checked]:border-r-accent data-[checked]:bg-r-accent"
+          className={switchRoot}
         >
-          <Switch.Thumb className="size-4.5 rounded-full bg-r-paper shadow transition-transform data-[checked]:translate-x-4" />
+          <Switch.Thumb className={switchThumb} />
         </Switch.Root>
       </label>
     </div>

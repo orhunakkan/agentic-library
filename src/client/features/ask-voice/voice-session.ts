@@ -74,6 +74,14 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     deps.onState(state)
   }
 
+  /** Hands what `promise` gives to `use`, unless the book's language changed while it was pending. */
+  const ifLangUnchanged = <T>(promise: Promise<T>, use: (value: T) => void) => {
+    const asked = lang
+    void promise.then((value) => {
+      if (asked === lang) use(value)
+    })
+  }
+
   const handlers: AsideHandlers = {
     onIdle: () => dispatch({ type: 'speech-idle' }),
     onFailed: () => dispatch({ type: 'speech-failed' }),
@@ -83,14 +91,11 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
   const say = (utterances: string[]) => {
     aside().say(utterances, { lang, privateBook }, handlers)
     if (elevenLabsNoteSeen(storage)) return
-    const asked = lang
-    void aside()
-      .voiceFor(lang, privateBook)
-      .then(({ skippedCloud }) => {
-        if (!skippedCloud || asked !== lang || elevenLabsNoteSeen(storage)) return
-        markElevenLabsNoteSeen(storage)
-        emit({ elevenLabsNote: true })
-      })
+    ifLangUnchanged(aside().voiceFor(lang, privateBook), ({ skippedCloud }) => {
+      if (!skippedCloud || elevenLabsNoteSeen(storage)) return
+      markElevenLabsNoteSeen(storage)
+      emit({ elevenLabsNote: true })
+    })
   }
 
   const run = (effect: Effect) => {
@@ -120,16 +125,13 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
         session?.abort()
         session = null
         return
-      case 'install': {
+      case 'install':
         if (!recognition) return
-        const asked = lang
-        void recognition.install(lang).then((ok) => {
-          if (asked !== lang) return
+        ifLangUnchanged(recognition.install(lang), (ok) => {
           if (ok) emit({ mode: 'local' })
           dispatch({ type: 'installed', ok })
         })
         return
-      }
       case 'consented':
         setOnlineAgreed(storage, true)
         emit({ consented: true })
@@ -165,10 +167,9 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
 
   const probe = () => {
     if (!recognition || probed === lang) return
-    const asked = lang
-    probed = asked
-    void recognition.mode(asked).then((mode) => asked === lang && emit({ mode }))
-    void recognition.online(asked).then((online) => asked === lang && emit({ online }))
+    probed = lang
+    ifLangUnchanged(recognition.mode(lang), (mode) => emit({ mode }))
+    ifLangUnchanged(recognition.online(lang), (online) => emit({ online }))
   }
 
   const reset = () => {
@@ -193,10 +194,7 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
       aside().hush()
       const go = (mode: Mode) => dispatch({ type: 'press', mode, consented: onlineAgreed(storage) })
       if (state.mode) go(state.mode)
-      else {
-        const asked = lang
-        void recognition.mode(asked).then((mode) => asked === lang && go(mode))
-      }
+      else ifLangUnchanged(recognition.mode(lang), go)
     },
     probe,
     dispatch,

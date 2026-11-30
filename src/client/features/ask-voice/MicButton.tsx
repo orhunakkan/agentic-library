@@ -9,6 +9,11 @@ import { LOCAL_LINE, languageLine, onlineLine } from './voice-messages'
 const round =
   'grid size-9 shrink-0 place-items-center rounded-full text-r-ink transition hover:bg-r-line/60 disabled:opacity-40'
 
+/** The Ask panel's on/off switches, here and the whole-book switch above the thread: the track, then its thumb. */
+export const switchRoot =
+  'relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-r-line bg-r-line/70 p-0.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent data-[checked]:border-r-accent data-[checked]:bg-r-accent'
+export const switchThumb = 'size-4.5 rounded-full bg-r-paper shadow transition-transform data-[checked]:translate-x-4'
+
 export function MicButton({ voice }: { voice: AskVoice }) {
   const listening = voice.turn.phase === 'listening'
   return (
@@ -63,9 +68,9 @@ function Row({
           onCheckedChange={onChange}
           aria-label={label}
           data-testid={testId}
-          className="relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-r-line bg-r-line/70 p-0.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent data-[checked]:border-r-accent data-[checked]:bg-r-accent"
+          className={switchRoot}
         >
-          <Switch.Thumb className="size-4.5 rounded-full bg-r-paper shadow transition-transform data-[checked]:translate-x-4" />
+          <Switch.Thumb className={switchThumb} />
         </Switch.Root>
       </label>
       {children}

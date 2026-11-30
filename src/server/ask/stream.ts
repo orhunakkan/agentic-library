@@ -2,7 +2,14 @@ import '@tanstack/react-start/server-only'
 import Anthropic from '@anthropic-ai/sdk'
 import type { AskErrorCode, AskEvent, CitationLink, StudySource, StudySpan } from '~/shared/ask/events'
 import { type BookContext, studyCitation } from './context'
-import { type Rng, readStudy, type StudyBlock, type StudyCitation, type StudyKind } from './study-format'
+import {
+  includesPassage,
+  type Rng,
+  readStudy,
+  type StudyBlock,
+  type StudyCitation,
+  type StudyKind,
+} from './study-format'
 
 export type { AskErrorCode, AskEvent }
 
@@ -34,8 +41,7 @@ export function eventMapper(context: BookContext, options: { collect?: boolean }
           }
           if (delta.type === 'citations_delta' && delta.citation.type === 'content_block_location') {
             const found = studyCitation(context, delta.citation)
-            if (found && !pending.some((p) => p.pageHref === found.pageHref && p.citedText === found.citedText))
-              pending.push(found)
+            if (found && !includesPassage(pending, found)) pending.push(found)
           }
           return []
         }

@@ -15,6 +15,10 @@ export const BACK_CHARS = 500
 
 export type StudyCitation = CitationLink & { pageIndex: number }
 
+/** Whether `citations` already cite the passage `citation` does: the same page and the same text. */
+export const includesPassage = (citations: readonly CitationLink[], citation: CitationLink) =>
+  citations.some((c) => c.pageHref === citation.pageHref && c.citedText === citation.citedText)
+
 export interface StudyBlock {
   text: string
   citations: StudyCitation[]
@@ -110,6 +114,16 @@ const within = (text: string | undefined, max: number): text is string =>
 const withMarkers = (text: string, citations: readonly StudyCitation[]) =>
   `${text}${citations.map((_, i) => citationMarker(i)).join('')}`
 
+/** The four choices' places, 0 to 3, in a random order: a Fisher–Yates shuffle. */
+function shuffledOrder(rng: Rng): number[] {
+  const order = [0, 1, 2, 3]
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = rng(i + 1)
+    ;[order[i], order[j]] = [order[j] as number, order[i] as number]
+  }
+  return order
+}
+
 function question(item: RawItem, citations: StudyCitation[], rng: Rng): ReadQuestion | null {
   const questionText = tidy(item.fields.get('question') ?? '')
   const why = tidy(item.fields.get('why') ?? '')
@@ -118,11 +132,7 @@ function question(item: RawItem, citations: StudyCitation[], rng: Rng): ReadQues
   if (item.repeated || answer === null || !within(questionText, QUESTION_CHARS) || !within(why, WHY_CHARS)) return null
   if (!choices.every((c) => within(c, CHOICE_CHARS))) return null
   if (new Set(choices.map((c) => c.toLowerCase())).size !== 4) return null
-  const order = [0, 1, 2, 3]
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = rng(i + 1)
-    ;[order[i], order[j]] = [order[j] as number, order[i] as number]
-  }
+  const order = shuffledOrder(rng)
   return {
     question: questionText,
     choices: order.map((i) => choices[i] as string) as ReadQuestion['choices'],
@@ -154,7 +164,7 @@ export function readStudy(blocks: readonly StudyBlock[], kind: StudyKind, rng: R
       const at = starts[i] as number
       if (at < item.start || at >= item.end) return
       for (const c of block.citations) {
-        if (!out.some((o) => o.pageHref === c.pageHref && o.citedText === c.citedText)) out.push(c)
+        if (!includesPassage(out, c)) out.push(c)
       }
     })
     return out

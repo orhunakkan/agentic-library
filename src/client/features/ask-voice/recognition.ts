@@ -86,6 +86,16 @@ export function vendorOf(userAgent: string): 'Google' | 'Microsoft' | 'Apple' | 
   return null
 }
 
+/** The promise `make` gave the first time `lang` was asked for, given again every later time. */
+function cachedFor<T>(cache: Map<string, Promise<T>>, lang: string, make: () => Promise<T>): Promise<T> {
+  let found = cache.get(lang)
+  if (!found) {
+    found = make()
+    cache.set(lang, found)
+  }
+  return found
+}
+
 export function createRecognition(deps: RecognitionDeps): Recognition {
   const { ctor, timers } = deps
   const modes = new Map<string, Promise<Mode>>()
@@ -108,26 +118,14 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
     return (await online(lang)) ? 'online' : 'none'
   }
 
-  const online = (lang: string) => {
-    let found = onlines.get(lang)
-    if (!found) {
-      found =
-        typeof ctor.available === 'function'
-          ? ask(lang, false).then((a) => a !== 'unavailable' && a !== 'failed')
-          : Promise.resolve(true)
-      onlines.set(lang, found)
-    }
-    return found
-  }
+  const online = (lang: string) =>
+    cachedFor(onlines, lang, () =>
+      typeof ctor.available === 'function'
+        ? ask(lang, false).then((a) => a !== 'unavailable' && a !== 'failed')
+        : Promise.resolve(true),
+    )
 
-  const mode = (lang: string) => {
-    let found = modes.get(lang)
-    if (!found) {
-      found = resolve(lang)
-      modes.set(lang, found)
-    }
-    return found
-  }
+  const mode = (lang: string) => cachedFor(modes, lang, () => resolve(lang))
 
   const install = (lang: string): Promise<boolean> => {
     if (typeof ctor.install !== 'function') return Promise.resolve(false)
