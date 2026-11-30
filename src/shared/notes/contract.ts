@@ -43,6 +43,23 @@ export interface NotePageAnswer {
   updatedAt: string
 }
 
+/** A note as the editor opens it, from its route's loader. */
+export interface EditorNote {
+  id: string
+  title: string | null
+  page: NotePage
+  revision: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type NoteEditorState =
+  | { kind: 'signed_out' }
+  | { kind: 'not_found' }
+  | { kind: 'note'; note: EditorNote; pageColor: PageColorChoice }
+
+export type NewNoteState = { kind: 'signed_out' } | { kind: 'new'; pageColor: PageColorChoice }
+
 export interface NoteCreateInput {
   title: string | null
   page: NotePage

@@ -185,6 +185,9 @@ describe('the notes endpoints', () => {
     expect(body).toEqual({ error: 'limited', retryAt: expect.any(String) })
     expect(new Date(body.retryAt).getTime()).toBeGreaterThan(Date.now())
     expect(await (await read(cookie, note.id)).json()).toMatchObject({ revision: NOTE_SAVE_LIMIT.max })
+    const [createStatus, createBody] = await json(await create(cookie))
+    expect([createStatus, createBody.error]).toEqual([429, 'limited'])
+    expect(await raw`select 1 from notes`).toHaveLength(1)
   })
 
   it('saves the page colour as Auto, Light or Dark for the account, and refuses any other value', async () => {

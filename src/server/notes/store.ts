@@ -51,12 +51,12 @@ export function createNote(
 ): Promise<{ id: string; revision: number } | 'limit'> {
   return pool.begin(async (tx): Promise<{ id: string; revision: number } | 'limit'> => {
     await tx`select id from users where id = ${userId} for update`
-    const [count] = await tx<{ n: string }[]>`select count(*) as n from notes where user_id = ${userId}`
-    if (Number(count?.n ?? 0) >= MAX_NOTES_PER_USER) return 'limit'
     const [created] = await tx<{ id: string; revision: number }[]>`
-      insert into notes (user_id, title, page) values (${userId}, ${note.title}, ${pageJson(tx, note.page)})
+      insert into notes (user_id, title, page)
+      select ${userId}, ${note.title}, ${pageJson(tx, note.page)}
+      where (select count(*) from notes where user_id = ${userId}) < ${MAX_NOTES_PER_USER}
       returning id, revision`
-    if (!created) throw new Error('The note was not stored')
+    if (!created) return 'limit'
     return created
   })
 }

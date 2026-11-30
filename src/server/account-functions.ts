@@ -49,6 +49,7 @@ import { parseView } from './github-repos/input.ts'
 import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
 import { mailAvailable } from './mail/mail.ts'
+import { loadNewNote, loadNoteEditor, noteIdInput } from './notes/page.ts'
 import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating } from './ratings/store.ts'
@@ -329,3 +330,9 @@ export const getBookFlashcards = createServerFn({ method: 'GET' })
     if (state.kind === 'not_found') throw notFound()
     return state
   })
+
+export const getNewNote = createServerFn({ method: 'GET' }).handler(() => loadNewNote(getRequest()))
+
+export const getNoteEditor = createServerFn({ method: 'GET' })
+  .validator((data: { id: string }) => noteIdInput(data))
+  .handler(({ data }) => loadNoteEditor(getRequest(), data.id))

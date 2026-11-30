@@ -1,0 +1,95 @@
+import { afterAll, describe, expect } from 'vitest'
+import { getConfig } from '~/server/config'
+import { closeDb, getDb } from '~/server/db'
+import { loadNewNote, loadNoteEditor, newNoteState, noteEditorState, noteIdInput } from '~/server/notes/page'
+import { createNote, setNotesPageColor } from '~/server/notes/store'
+import { hashToken, newSessionToken } from '~/server/security'
+import { createSession } from '~/server/sessions'
+import type { NotePage } from '~/shared/notes/format'
+import { it } from '../../../support/server/db-test'
+import { testUser } from '../../../support/server/users'
+
+const db = () => getDb()
+
+afterAll(async () => {
+  await closeDb()
+})
+
+const origin = getConfig().appOrigin
+const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
+const PAGE: NotePage = { version: 1, strokes: [{ tool: 'pen', color: 'red', width: 'bold', points: [5, 6, 70] }] }
+
+let users = 0
+async function signedIn() {
+  const user = await testUser(db(), `opener-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const token = newSessionToken()
+  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
+  return { user, request: new Request(`${origin}/account/notes`, { headers: { cookie: `${cookieName}=${token}` } }) }
+}
+
+const signedOut = () => new Request(`${origin}/account/notes`)
+
+describe('the note editor pages', () => {
+  it('open a stored note with its page and the account’s page colour', async () => {
+    const { user, request } = await signedIn()
+    const created = await createNote(db(), user.id, { title: 'Ideas', page: PAGE })
+    if (created === 'limit') throw new Error('limit')
+    await setNotesPageColor(db(), user.id, 'dark')
+    expect(await noteEditorState(request, created.id)).toEqual({
+      kind: 'note',
+      pageColor: 'dark',
+      note: {
+        id: created.id,
+        title: 'Ideas',
+        page: PAGE,
+        revision: 1,
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      },
+    })
+  })
+
+  it("find no note that isn't the reader's, or isn't there", async () => {
+    const owner = await signedIn()
+    const stranger = await signedIn()
+    const created = await createNote(db(), owner.user.id, { title: null, page: PAGE })
+    if (created === 'limit') throw new Error('limit')
+    expect(await noteEditorState(stranger.request, created.id)).toEqual({ kind: 'not_found' })
+    expect(await noteEditorState(owner.request, NOWHERE)).toEqual({ kind: 'not_found' })
+    expect(await noteEditorState(owner.request, 'not-a-uuid')).toEqual({ kind: 'not_found' })
+  })
+
+  it('open a new note in the account’s page colour, Auto until one is chosen', async () => {
+    const { user, request } = await signedIn()
+    expect(await newNoteState(request)).toEqual({ kind: 'new', pageColor: 'auto' })
+    await setNotesPageColor(db(), user.id, 'light')
+    expect(await newNoteState(request)).toEqual({ kind: 'new', pageColor: 'light' })
+  })
+
+  it('say when the visitor is signed out', async () => {
+    expect(await noteEditorState(signedOut(), NOWHERE)).toEqual({ kind: 'signed_out' })
+    expect(await newNoteState(signedOut())).toEqual({ kind: 'signed_out' })
+  })
+
+  it('load the editor, or send a signed-out visitor to sign in and back, or answer not found', async () => {
+    const { user, request } = await signedIn()
+    const created = await createNote(db(), user.id, { title: null, page: PAGE })
+    if (created === 'limit') throw new Error('limit')
+    expect(await loadNoteEditor(request, created.id)).toMatchObject({ kind: 'note', note: { id: created.id } })
+    expect(await loadNewNote(request)).toEqual({ kind: 'new', pageColor: 'auto' })
+    await expect(loadNoteEditor(request, NOWHERE)).rejects.toMatchObject({ isNotFound: true })
+    await expect(loadNoteEditor(signedOut(), created.id)).rejects.toMatchObject({
+      options: { href: `/login?next=${encodeURIComponent(`/account/notes/${created.id}`)}` },
+    })
+    await expect(loadNewNote(signedOut())).rejects.toMatchObject({
+      options: { href: `/login?next=${encodeURIComponent('/account/notes/new')}` },
+    })
+  })
+
+  it("read the loader's input as a note id, or an empty one for anything else", () => {
+    expect(noteIdInput({ id: NOWHERE })).toEqual({ id: NOWHERE })
+    expect(noteIdInput({ id: 7 })).toEqual({ id: '' })
+    expect(noteIdInput(null)).toEqual({ id: '' })
+  })
+})

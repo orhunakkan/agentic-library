@@ -1,10 +1,56 @@
-import { describe, expect, it } from 'vitest'
+import { Activity, useState } from 'react'
+import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { NoteEditor } from '~/client/features/notes/NoteEditor'
+import type { EditorNote } from '~/shared/notes/contract'
 import { inkShade } from '~/shared/notes/palette'
-import { mount } from '../../../../support/client/mount'
+import { mountAt } from '../../../../support/client/router'
 
 const notePage = page.getByRole('img', { name: 'Note page' })
+const saveStatus = page.getByRole('status', { name: 'Save status' })
+
+const NOTE_ID = '6f1c0000-0000-4000-8000-0000000000aa'
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+let fetchSpy: MockInstance<typeof fetch>
+
+beforeEach(() => {
+  fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('No answer was set up'))
+})
+
+/** The path and parsed body of each request the editor sent, in order. */
+const sent = () =>
+  fetchSpy.mock.calls.map(([path, init]) => ({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined }))
+
+const STORED: EditorNote = {
+  id: NOTE_ID,
+  title: 'Ideas',
+  page: {
+    version: 1,
+    strokes: [
+      { tool: 'pen', color: 'ink', width: 'bold', points: [300, 300, 50, 900, 300, 50] },
+      { tool: 'pen', color: 'blue', width: 'bold', points: [300, 900, 50, 900, 900, 50] },
+    ],
+  },
+  revision: 3,
+  createdAt: '2026-11-20T10:00:00.000Z',
+  updatedAt: '2026-11-29T10:00:00.000Z',
+}
+
+/** Opens the editor on a new note, or on `note`, and hands back what it calls when a note is made or reloaded. */
+async function openEditor(note: EditorNote | null = null) {
+  const onCreated = vi.fn<(id: string) => void>()
+  const onReload = vi.fn<(id: string) => void>()
+  const router = await mountAt(
+    note ? `/account/notes/${note.id}` : '/account/notes/new',
+    <NoteEditor note={note} pageColor="auto" onCreated={onCreated} onReload={onReload} />,
+    { viewer: { username: 'ada' } },
+  )
+  await expect.element(notePage).toBeVisible()
+  return { onCreated, onReload, router }
+}
 
 /** Sends one pointer event to the page at a point given as a fraction of its width and height. */
 function pointerAt(type: string, pointerType: string, across: number, down: number, extra: PointerEventInit = {}) {
@@ -66,18 +112,32 @@ function touchStart(touchType: 'stylus' | 'direct') {
   return event
 }
 
+/** Lets a test hide the editor and show it again. */
+interface VisibilityControls {
+  show?: (visible: boolean) => void
+}
+
+/** Activity runs the editor's effect cleanups when hidden and its effects again when shown, keeping its state. */
+function HideAndShow({ controls }: { controls: VisibilityControls }) {
+  const [visible, setVisible] = useState(true)
+  controls.show = setVisible
+  return (
+    <Activity mode={visible ? 'visible' : 'hidden'}>
+      <NoteEditor note={STORED} pageColor="auto" onCreated={() => {}} onReload={() => {}} />
+    </Activity>
+  )
+}
+
 describe('NoteEditor', () => {
   it('shows an A4 page, as tall as A4 is for its width', async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     const rect = notePage.element().getBoundingClientRect()
     expect(rect.height / rect.width).toBeCloseTo(297 / 210, 2)
     await expect.element(notePage).toHaveAttribute('data-strokes', '0')
   })
 
   it('draws a stroke with a pen', async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     const before = pixelAt(0.3, 0.2)
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
     await expect.element(notePage).toHaveAttribute('data-strokes', '1')
@@ -85,15 +145,13 @@ describe('NoteEditor', () => {
   })
 
   it('draws a stroke with a mouse', async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     drawLine('mouse', [0.2, 0.5], [0.6, 0.5])
     await expect.element(notePage).toHaveAttribute('data-strokes', '1')
   })
 
   it("doesn't draw with a touch, so a finger or a palm leaves no mark", async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     const before = pixelAt(0.3, 0.3)
     drawLine('touch', [0.2, 0.3], [0.4, 0.3])
     await expect.element(notePage).toHaveAttribute('data-strokes', '0')
@@ -101,16 +159,14 @@ describe('NoteEditor', () => {
   })
 
   it("doesn't draw with a mouse's right button", async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     pointerAt('pointerdown', 'mouse', 0.2, 0.2, { button: 2 })
     pointerAt('pointerup', 'mouse', 0.3, 0.2, { button: 2 })
     await expect.element(notePage).toHaveAttribute('data-strokes', '0')
   })
 
   it("cancels a pen's pointerdown and a stylus touch, so the Pencil doesn't scroll, and leaves a finger's touch alone", async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     expect(touchStart('stylus').defaultPrevented).toBe(true)
     expect(touchStart('direct').defaultPrevented).toBe(false)
     expect(pointerAt('pointerdown', 'pen', 0.5, 0.5).defaultPrevented).toBe(true)
@@ -119,16 +175,14 @@ describe('NoteEditor', () => {
   })
 
   it('turns off text selection and the long-press callout on the page', async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     const style = getComputedStyle(notePage.element())
     expect(style.userSelect).toBe('none')
     expect(style.touchAction).toBe('pan-x pan-y')
   })
 
   it('ends a stroke when the pointer is cancelled, keeping what was drawn', async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     pointerAt('pointerdown', 'pen', 0.1, 0.1)
     pointerAt('pointermove', 'pen', 0.15, 0.1)
     pointerAt('pointercancel', 'pen', 0.15, 0.1)
@@ -136,8 +190,7 @@ describe('NoteEditor', () => {
   })
 
   it('draws each new stroke in the tool, colour and width chosen in the toolbar', async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     await page.getByRole('button', { name: 'Red', exact: true }).click()
     await page.getByRole('button', { name: 'Bold', exact: true }).click()
     drawLine('pen', [0.2, 0.4], [0.6, 0.4])
@@ -145,8 +198,7 @@ describe('NoteEditor', () => {
   })
 
   it('draws the highlighter under the pen, even when it is drawn after', async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     await page.getByRole('button', { name: 'Blue', exact: true }).click()
     await page.getByRole('button', { name: 'Bold', exact: true }).click()
     drawLine('pen', [0.5, 0.3], [0.5, 0.5])
@@ -158,8 +210,7 @@ describe('NoteEditor', () => {
   })
 
   it('erases a stroke the eraser crosses, and undo brings it back and redo removes it again', async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     const undoButton = page.getByRole('button', { name: 'Undo', exact: true })
     const redoButton = page.getByRole('button', { name: 'Redo', exact: true })
     await expect.element(undoButton).toBeDisabled()
@@ -192,11 +243,129 @@ describe('NoteEditor', () => {
   })
 
   it("doesn't let a touch erase", async () => {
-    mount(<NoteEditor />)
-    await expect.element(notePage).toBeVisible()
+    await openEditor()
     drawLine('pen', [0.2, 0.4], [0.6, 0.4])
     await page.getByRole('button', { name: 'Eraser', exact: true }).click()
     drawLine('touch', [0.4, 0.3], [0.4, 0.5])
     await expect.element(notePage).toHaveAttribute('data-strokes', '1')
+  })
+
+  it('opens a stored note with its strokes', async () => {
+    await openEditor(STORED)
+    await expect.element(notePage).toHaveAttribute('data-strokes', '2')
+    await expect.poll(() => hex(pixelAt(600 / 2100, 300 / 2970))).toBe(inkShade({ tool: 'pen', color: 'ink' }, 'light'))
+  })
+
+  it('makes the note with its first stroke a second later, says so, and hands over its id for the address', async () => {
+    const { onCreated } = await openEditor()
+    fetchSpy.mockResolvedValueOnce(json(201, { id: NOTE_ID, revision: 1 }))
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    await expect.element(saveStatus).toHaveTextContent('Saving…')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await expect.element(saveStatus).toHaveTextContent('Saved')
+    expect(sent()).toEqual([{ path: '/account/notes', body: { page: expect.objectContaining({ version: 1 }) } }])
+    expect(sent()[0]?.body.page.strokes).toHaveLength(1)
+    expect(onCreated).toHaveBeenCalledWith(NOTE_ID)
+  })
+
+  it("stores nothing for a new note that hasn't been drawn on", async () => {
+    await openEditor()
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(saveStatus.element().textContent).toBe('')
+  })
+
+  it('saves a later stroke on the revision the note was at', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockResolvedValueOnce(json(200, { revision: 4 })).mockResolvedValueOnce(json(200, { revision: 5 }))
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    await expect.element(saveStatus).toHaveTextContent('Saved')
+    drawLine('pen', [0.2, 0.6], [0.4, 0.6])
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(2)
+    const [first, second] = sent()
+    expect(first).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { revision: 3 } })
+    expect(first?.body.page.strokes).toHaveLength(3)
+    expect(second).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { revision: 4 } })
+    expect(second?.body.page.strokes).toHaveLength(4)
+  })
+
+  it('saves an erase, an undo and a redo like a stroke', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockResolvedValue(json(200, { revision: 4 }))
+    await page.getByRole('button', { name: 'Eraser', exact: true }).click()
+    drawLine('mouse', [0.2, 0.05], [0.2, 0.15])
+    await expect.element(notePage).toHaveAttribute('data-strokes', '1')
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+    expect(sent()[0]?.body.page.strokes).toHaveLength(1)
+  })
+
+  it('says when a save failed and tries it again', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockResolvedValueOnce(json(500, { error: 'failed' })).mockResolvedValueOnce(json(200, { revision: 4 }))
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    await expect.element(saveStatus).toHaveTextContent('Couldn’t save, retrying')
+    await expect.element(saveStatus, { timeout: 4000 }).toHaveTextContent('Saved')
+  })
+
+  it('stops saving on a 409 and offers to reload the note instead of overwriting it', async () => {
+    const { onReload } = await openEditor(STORED)
+    fetchSpy.mockResolvedValueOnce(json(409, { error: 'conflict' }))
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    const conflict = page.getByRole('alert')
+    await expect.element(conflict, { timeout: 3000 }).toBeVisible()
+    expect(conflict.element().textContent).toContain('changed in another tab or on another device')
+    drawLine('pen', [0.2, 0.6], [0.4, 0.6])
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    await conflict.getByRole('button', { name: 'Reload the note' }).click()
+    expect(onReload).toHaveBeenCalledWith(NOTE_ID)
+  })
+
+  it('saves at once when the page is hidden', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockResolvedValue(json(200, { revision: 4 }))
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    try {
+      document.dispatchEvent(new Event('visibilitychange'))
+    } finally {
+      Reflect.deleteProperty(document, 'visibilityState')
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks before leaving with a change not yet saved, and stays when the reader says no', async () => {
+    const { router } = await openEditor(STORED)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    /** A navigation the blocker holds never settles, so it isn't awaited. */
+    void router.navigate({ to: '/library' })
+    await expect.poll(() => confirm.mock.calls.length).toBe(1)
+    expect(router.state.location.pathname).toBe(`/account/notes/${NOTE_ID}`)
+  })
+
+  it('leaves without asking once everything is saved', async () => {
+    const { router } = await openEditor(STORED)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fetchSpy.mockResolvedValue(json(200, { revision: 4 }))
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    await expect.element(saveStatus).toHaveTextContent('Saved')
+    await router.navigate({ to: '/library' })
+    expect(confirm).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/library')
+  })
+
+  it('still saves after React hid the editor and showed it again, keeping its state', async () => {
+    fetchSpy.mockResolvedValue(json(200, { revision: 4 }))
+    const controls: VisibilityControls = {}
+    await mountAt(`/account/notes/${NOTE_ID}`, <HideAndShow controls={controls} />, { viewer: { username: 'ada' } })
+    await expect.element(notePage).toBeVisible()
+    controls.show?.(false)
+    await expect.poll(() => notePage.query()).toBeNull()
+    controls.show?.(true)
+    await expect.element(notePage).toBeVisible()
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 })
