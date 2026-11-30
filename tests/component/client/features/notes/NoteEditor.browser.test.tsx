@@ -580,4 +580,23 @@ describe('NoteEditor', () => {
     expect(third?.body.page.strokes).toHaveLength(1)
     expect(onCreated).toHaveBeenCalledTimes(1)
   })
+
+  it('erases the right strokes when undo is pressed in the middle of an eraser drag', async () => {
+    await openEditor()
+    await page.getByRole('button', { name: 'Bold', exact: true }).click()
+    drawLine('pen', [0.2, 0.3], [0.6, 0.3])
+    drawLine('pen', [0.2, 0.6], [0.6, 0.6])
+    await expect.element(notePage).toHaveAttribute('data-strokes', '2')
+    await page.getByRole('button', { name: 'Eraser', exact: true }).click()
+    /** The Pencil erases the second stroke, and a finger taps Undo, taking that stroke away, before the Pencil lifts. */
+    pointerAt('pointerdown', 'pen', 0.4, 0.55)
+    pointerAt('pointermove', 'pen', 0.4, 0.65)
+    const undoButton = page.getByRole('button', { name: 'Undo', exact: true }).element() as HTMLButtonElement
+    undoButton.click()
+    pointerAt('pointerup', 'pen', 0.4, 0.65)
+    await expect.element(notePage).toHaveAttribute('data-strokes', '1')
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect.element(notePage).toHaveAttribute('data-strokes', '0')
+    await expect.element(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled()
+  })
 })

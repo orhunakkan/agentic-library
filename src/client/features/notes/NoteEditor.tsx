@@ -21,7 +21,7 @@ import { Divider, PageColorPicker, Toolbar } from './Toolbar'
 import { INITIAL_TOOLS, inkOf, type ToolState } from './tools'
 import { useSiteDark } from './use-site-dark'
 
-const NOTHING_ERASED: ReadonlySet<number> = new Set()
+const NOTHING_ERASED: ReadonlySet<Stroke> = new Set()
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
   idle: '',
@@ -49,6 +49,15 @@ const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
 const PAGE_FULL_TEXT = `This page is full: a note holds up to ${count(MAX_STROKES_PER_NOTE)} strokes and ${count(MAX_POINTS_PER_NOTE)} points. Erase something to keep drawing, or start a new note.`
 
 const LEAVE_QUESTION = 'This note has changes that aren’t saved yet. Leave anyway?'
+
+/** Where in `strokes` each of `touched` still is; one an undo or redo took away meanwhile has no place. */
+function placesOf(strokes: readonly Stroke[], touched: ReadonlySet<Stroke>): Set<number> {
+  const places = new Set<number>()
+  strokes.forEach((stroke, index) => {
+    if (touched.has(stroke)) places.add(index)
+  })
+  return places
+}
 
 /**
  * The revision a note is at if the save whose answer was lost went through: the stored page is the one it sent, one
@@ -80,9 +89,12 @@ export function NoteEditor({
   const [tools, setTools] = useState<ToolState>(INITIAL_TOOLS)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const [stopped, setStopped] = useState<NoteProblem | null>(null)
-  /** The strokes the eraser has touched in the drag under way, hidden at once and taken off when the drag ends. */
-  const erasing = useRef<ReadonlySet<number>>(NOTHING_ERASED)
-  const [hidden, setHidden] = useState<ReadonlySet<number>>(NOTHING_ERASED)
+  /**
+   * The strokes the eraser has touched in the drag under way, hidden at once and taken off when the drag ends. They are
+   * kept as strokes, not places in the list, as an undo or redo during the drag moves the others about.
+   */
+  const erasing = useRef<ReadonlySet<Stroke>>(NOTHING_ERASED)
+  const [hidden, setHidden] = useState<ReadonlySet<Stroke>>(NOTHING_ERASED)
   const [colorChoice, setColorChoice] = useState(pageColorChoice)
   const pageColor = resolvePageColor(colorChoice, useSiteDark())
   const [noteId, setNoteId] = useState(note?.id ?? null)
@@ -180,11 +192,11 @@ export function NoteEditor({
       const touched = erasing.current
       erasing.current = NOTHING_ERASED
       setHidden(NOTHING_ERASED)
-      if (touched.size > 0) change((current) => eraseStrokes(current, touched))
+      if (touched.size > 0) change((current) => eraseStrokes(current, placesOf(current.strokes, touched)))
       return
     }
-    const hit = strokesHitBy(history.strokes, path, ERASER_RADIUS)
-    const fresh = [...hit].filter((index) => !erasing.current.has(index))
+    const hit = [...strokesHitBy(history.strokes, path, ERASER_RADIUS)].map((index) => history.strokes[index] as Stroke)
+    const fresh = hit.filter((stroke) => !erasing.current.has(stroke))
     if (fresh.length === 0) return
     erasing.current = new Set([...erasing.current, ...fresh])
     setHidden(erasing.current)
@@ -221,7 +233,7 @@ export function NoteEditor({
   const name = title ?? (createdAt === null ? 'New note' : noteName({ title: null, createdAt }))
 
   const room = pageRoom(history.strokes)
-  const strokes = hidden.size === 0 ? history.strokes : history.strokes.filter((_, index) => !hidden.has(index))
+  const strokes = hidden.size === 0 ? history.strokes : history.strokes.filter((stroke) => !hidden.has(stroke))
   return (
     <main
       id="main"
