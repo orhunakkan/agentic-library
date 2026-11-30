@@ -243,10 +243,10 @@ function DataSection() {
   return (
     <Section id="data" title="Your data">
       <p className={mutedText}>
-        Everything your account holds, in one JSON file: your highlights and notes, bookmarks, shelves, reading and
-        listening places, settings, the details of your private books and audiobooks (with their chapters), your
-        sessions and your account’s activity. Your private books’ pages and pictures aren’t included; you have the files
-        you imported. Audiobook files aren’t in the export.
+        Everything your account holds, in one JSON file: your highlights and notes, your handwritten Notes pages (as
+        strokes), bookmarks, shelves, reading and listening places, settings, the details of your private books and
+        audiobooks (with their chapters), your sessions and your account’s activity. Your private books’ pages and
+        pictures aren’t included; you have the files you imported. Audiobook files aren’t in the export.
       </p>
       <a
         href="/account/export"

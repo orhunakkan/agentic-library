@@ -22,6 +22,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
 - **Remember.** With an account, highlight a passage in one of four colours and add a note to it. Highlights follow you
   to every device and gather on one page, and every book’s highlights export as one Markdown file. Bookmark the pages
   you want to come back to. Flashcards come back for review when they’re due, and Ask makes them from the book.
+- **Notes.** With an account, write or draw by hand on an A4 page with a square grid, with a pen (an Apple Pencil
+  first) or a mouse. A resting palm leaves no mark and a finger scrolls. Pen and highlighter colours, an eraser, undo
+  and redo, and light or dark pages that follow you to every device. Each note saves itself, and the list shows a
+  thumbnail of every page.
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown. Your browser reads
   the file, so the file itself is never uploaded, and the book is yours alone: no one else can open it. Add an
   audiobook as one M4B file or the MP3 files of one book (its audio is uploaded to your account), and save web
