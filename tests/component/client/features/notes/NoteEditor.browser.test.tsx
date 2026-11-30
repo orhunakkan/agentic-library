@@ -638,4 +638,28 @@ describe('NoteEditor', () => {
     await expect.poll(() => fetchSpy.mock.calls.length).toBe(2)
     expect(sent()[1]?.body.revision).toBe(4)
   })
+
+  it('tries again, rather than calling it a conflict, when the note could not be read after an answer was lost', async () => {
+    await openEditor(STORED)
+    let storedPage: NotePage | null = null
+    const offline = async () => {
+      throw new TypeError('Network connection lost')
+    }
+    fetchSpy
+      .mockImplementationOnce(async (_path, init) => {
+        storedPage = JSON.parse(String(init?.body)).page
+        throw new TypeError('Network connection lost')
+      })
+      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
+      .mockImplementationOnce(offline)
+      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
+      .mockImplementationOnce(async () =>
+        json(200, { title: 'Ideas', page: storedPage, revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
+      )
+      .mockImplementationOnce(async () => json(200, { revision: 5 }))
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    await expect.element(saveStatus, { timeout: 12_000 }).toHaveTextContent('Saved')
+    expect(page.getByRole('alert').query()).toBeNull()
+    expect(sent()[5]?.body.revision).toBe(4)
+  }, 20_000)
 })

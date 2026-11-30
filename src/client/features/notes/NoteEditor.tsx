@@ -59,14 +59,33 @@ function placesOf(strokes: readonly Stroke[], touched: ReadonlySet<Stroke>): Set
   return places
 }
 
+/** Whether two pages hold the same strokes, in the same order, with the same ink and points. */
+function samePage(a: NotePage, b: NotePage): boolean {
+  return (
+    a.strokes.length === b.strokes.length &&
+    a.strokes.every((stroke, i) => {
+      const other = b.strokes[i] as Stroke
+      return (
+        stroke.tool === other.tool &&
+        stroke.color === other.color &&
+        stroke.width === other.width &&
+        stroke.points.length === other.points.length &&
+        stroke.points.every((value, j) => value === other.points[j])
+      )
+    })
+  )
+}
+
 /**
  * The revision a note is at if the save whose answer was lost went through: the stored page is the one it sent, one
- * revision on. Anything else is a save from elsewhere, a real conflict, and answers null.
+ * revision on. Anything else is a save from elsewhere, a real conflict, and answers null; a note that couldn't be
+ * read answers `'unread'`, to try again.
  */
-async function storedSince(id: string, revision: number, sent: NotePage): Promise<number | null> {
+async function storedSince(id: string, revision: number, sent: NotePage): Promise<number | null | 'unread'> {
   const stored = await readNote(id)
-  if (!stored.ok || stored.value.revision !== revision + 1) return null
-  return JSON.stringify(stored.value.page) === JSON.stringify(sent) ? stored.value.revision : null
+  if (!stored.ok) return 'unread'
+  if (stored.value.revision !== revision + 1) return null
+  return samePage(stored.value.page, sent) ? stored.value.revision : null
 }
 
 /**
@@ -169,6 +188,7 @@ export function NoteEditor({
       let saved = await saveNotePage(id, page, revision)
       if (!saved.ok && saved.problem === 'conflict' && unanswered.current?.revision === revision) {
         const stored = await storedSince(id, revision, unanswered.current.page)
+        if (stored === 'unread') return { ok: false, problem: 'offline' }
         if (stored !== null) saved = await saveNotePage(id, page, stored)
       }
       if (!saved.ok) {
