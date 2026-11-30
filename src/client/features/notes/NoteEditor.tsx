@@ -37,7 +37,7 @@ const count = (n: number) => n.toLocaleString('en-GB')
 /** Why saving stopped, for a refusal a retry can't fix. A conflict has its own notice, with its reload offer. */
 const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
   quota: `You already have ${count(MAX_NOTES_PER_USER)} notes, the most one account can keep, so this one wasn’t saved. Delete a note you no longer need, then start this one again.`,
-  too_large: 'This note is larger than a note may be, so it wasn’t saved. Erase something, and it saves again.',
+  too_large: 'This note is larger than a note may be, so its latest changes weren’t saved.',
   invalid: 'This note couldn’t be saved: the page wasn’t understood. Reload it to go on from its last saved version.',
   not_found: 'This note was deleted, perhaps in another tab, so it can’t be saved.',
   signed_out: 'You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one.',
