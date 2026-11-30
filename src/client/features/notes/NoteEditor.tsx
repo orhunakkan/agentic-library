@@ -13,7 +13,7 @@ import { addStrokes, canRedo, canUndo, eraseStrokes, type History, redo, startHi
 import { NoteTitle } from './NoteTitle'
 import { noteName } from './note-dates'
 import type { NoteProblem } from './notes-client'
-import { createNote, renameNote, saveNotePage, setNotesPageColor } from './notes-client'
+import { createNote, readNote, renameNote, saveNotePage, setNotesPageColor } from './notes-client'
 import { PageCanvas } from './PageCanvas'
 import { isFull, pageRoom } from './room'
 import { Divider, PageColorPicker, Toolbar } from './Toolbar'
@@ -48,6 +48,16 @@ const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
 const PAGE_FULL_TEXT = `This page is full: a note holds up to ${count(MAX_STROKES_PER_NOTE)} strokes and ${count(MAX_POINTS_PER_NOTE)} points. Erase something to keep drawing, or start a new note.`
 
 const LEAVE_QUESTION = 'This note has changes that aren’t saved yet. Leave anyway?'
+
+/**
+ * The revision a note is at if the save whose answer was lost went through: the stored page is the one it sent, one
+ * revision on. Anything else is a save from elsewhere, a real conflict, and answers null.
+ */
+async function storedSince(id: string, revision: number, sent: NotePage): Promise<number | null> {
+  const stored = await readNote(id)
+  if (!stored.ok || stored.value.revision !== revision + 1) return null
+  return JSON.stringify(stored.value.page) === JSON.stringify(sent) ? stored.value.revision : null
+}
 
 /**
  * The note editor: an A4 page with a square grid, drawn on with a pen or a mouse. Each change saves itself a second
@@ -93,6 +103,8 @@ export function NoteEditor({
    * effect again while keeping the component's state, as when it hides and shows it, and a disposed one never saves.
    */
   const autosaveRef = useRef<Autosave | null>(null)
+  /** A page whose save got no answer, and the revision it was sent on: it may have been stored all the same. */
+  const unanswered = useRef<{ page: NotePage; revision: number } | null>(null)
   useEffect(() => {
     const autosave = new Autosave({
       onStatus: (next) => {
@@ -112,8 +124,16 @@ export function NoteEditor({
           onCreatedRef.current(created.value.id)
           return { ok: true }
         }
-        const saved = await saveNotePage(id, page, revision)
-        if (!saved.ok) return saved
+        let saved = await saveNotePage(id, page, revision)
+        if (!saved.ok && saved.problem === 'conflict' && unanswered.current?.revision === revision) {
+          const stored = await storedSince(id, revision, unanswered.current.page)
+          if (stored !== null) saved = await saveNotePage(id, page, stored)
+        }
+        if (!saved.ok) {
+          if (saved.problem === 'offline' || saved.problem === 'failed') unanswered.current = { page, revision }
+          return saved
+        }
+        unanswered.current = null
         savedRef.current = { id, revision: saved.value.revision }
         return { ok: true }
       },

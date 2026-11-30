@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { NoteEditor } from '~/client/features/notes/NoteEditor'
 import type { EditorNote } from '~/shared/notes/contract'
+import type { NotePage } from '~/shared/notes/format'
 import { inkShade, pageShades } from '~/shared/notes/palette'
 import { mountAt } from '../../../../support/client/router'
 
@@ -511,5 +512,47 @@ describe('NoteEditor', () => {
     drawLine('mouse', [0.1, 0.0], [0.1, 0.02])
     await expect.poll(() => Number(notePage.element().getAttribute('data-strokes'))).toBeLessThan(100)
     expect(notice.query()).toBeNull()
+  })
+
+  it('carries on when a save went through but its answer was lost, instead of calling it a conflict', async () => {
+    await openEditor(STORED)
+    let storedPage: NotePage | null = null
+    fetchSpy
+      .mockImplementationOnce(async (_path, init) => {
+        /** The server stores the page, but the answer never comes back. */
+        storedPage = JSON.parse(String(init?.body)).page
+        throw new TypeError('Network connection lost')
+      })
+      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
+      .mockImplementationOnce(async () =>
+        json(200, { title: 'Ideas', page: storedPage, revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
+      )
+      .mockImplementationOnce(async () => json(200, { revision: 5 }))
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    await expect.element(saveStatus, { timeout: 6000 }).toHaveTextContent('Saved')
+    expect(page.getByRole('alert').query()).toBeNull()
+    const requests = sent()
+    expect(requests.map((request) => request.path)).toEqual([
+      `/account/notes/${NOTE_ID}`,
+      `/account/notes/${NOTE_ID}`,
+      `/account/notes/${NOTE_ID}/page`,
+      `/account/notes/${NOTE_ID}`,
+    ])
+    expect(requests[3]?.body.revision).toBe(4)
+  })
+
+  it('still calls it a conflict when the stored page is not the one whose answer was lost', async () => {
+    await openEditor(STORED)
+    fetchSpy
+      .mockImplementationOnce(async () => {
+        throw new TypeError('Network connection lost')
+      })
+      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
+      .mockImplementationOnce(async () =>
+        json(200, { title: 'Ideas', page: STORED.page, revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
+      )
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    await expect.element(page.getByRole('alert'), { timeout: 6000 }).toBeVisible()
+    expect(page.getByRole('alert').element().textContent).toContain('changed in another tab')
   })
 })
