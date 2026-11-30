@@ -37,4 +37,13 @@ describe('the editor tools', () => {
       color: 'green',
     })
   })
+
+  it('give no ink while the eraser is in hand, and the pen back as it was after', () => {
+    const pen = chooseColor(INITIAL_TOOLS, 'red')
+    const eraser = chooseTool(pen, 'eraser')
+    expect(inkOf(eraser)).toBeNull()
+    expect(chooseColor(eraser, 'blue')).toEqual(eraser)
+    expect(chooseWidth(eraser, 'bold')).toEqual(eraser)
+    expect(inkOf(chooseTool(eraser, 'pen'))).toEqual({ tool: 'pen', color: 'red', width: 'medium' })
+  })
 })

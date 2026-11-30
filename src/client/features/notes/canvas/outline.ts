@@ -43,3 +43,7 @@ export function strokeOutline(stroke: Stroke): number[][] {
   }
   return outline
 }
+
+/** How far a stroke reaches either side of its points, in page units: half its drawn width at full pressure. */
+export const strokeRadius = (stroke: Stroke): number =>
+  (stroke.tool === 'pen' ? PEN_SIZES[stroke.width] : HIGHLIGHTER_SIZE) / 2

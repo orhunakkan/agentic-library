@@ -1,4 +1,4 @@
-import { Highlighter, PenLine } from 'lucide-react'
+import { Eraser, Highlighter, PenLine, Redo2, Undo2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '~/client/lib/cn'
 import { STROKE_WIDTHS, type StrokeWidth } from '~/shared/notes/format'
@@ -22,6 +22,7 @@ const WIDTH_DOTS: Record<StrokeWidth, number> = { fine: 4, medium: 7, bold: 11 }
 const TOOL_BUTTONS: { tool: ToolName; label: string; icon: ReactNode }[] = [
   { tool: 'pen', label: 'Pen', icon: <PenLine className="size-[18px]" aria-hidden /> },
   { tool: 'highlighter', label: 'Highlighter', icon: <Highlighter className="size-[18px]" aria-hidden /> },
+  { tool: 'eraser', label: 'Eraser', icon: <Eraser className="size-[18px]" aria-hidden /> },
 ]
 
 /** One toolbar button: a 44 px target, marked pressed while its choice is the one in use. */
@@ -61,23 +62,37 @@ export function ToolButton({
 
 export const Divider = () => <span className="mx-1 h-6 w-px shrink-0 bg-line" aria-hidden />
 
-/** The drawing tools: pen or highlighter, the tool's colours, and the pen's widths. */
+/** Undo and redo, each disabled while there is nothing for it to do. */
+export interface HistoryControls {
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
+}
+
+/** The swatches of the tool in hand: none for the eraser. */
+function swatchesOf(tools: ToolState): Ink[] {
+  if (tools.tool === 'pen') return PEN_COLORS.map((color) => ({ tool: 'pen', color }))
+  if (tools.tool === 'highlighter') return HIGHLIGHTER_COLORS.map((color) => ({ tool: 'highlighter', color }))
+  return []
+}
+
+/** The drawing tools: pen, highlighter or eraser, the tool's colours, the pen's widths, and undo and redo. */
 export function Toolbar({
   tools,
   pageColor,
   onTools,
+  history,
   children,
 }: {
   tools: ToolState
   pageColor: PageColor
   onTools: (tools: ToolState) => void
-  /** More controls after the drawing tools, such as the eraser and undo. */
+  history: HistoryControls
+  /** More controls after undo and redo, such as the page colour. */
   children?: ReactNode
 }) {
-  const swatches: Ink[] =
-    tools.tool === 'pen'
-      ? PEN_COLORS.map((color) => ({ tool: 'pen', color }))
-      : HIGHLIGHTER_COLORS.map((color) => ({ tool: 'highlighter', color }))
+  const swatches = swatchesOf(tools)
   const current = tools.tool === 'pen' ? tools.pen.color : tools.highlighter.color
   return (
     <fieldset
@@ -95,7 +110,7 @@ export function Toolbar({
           {icon}
         </ToolButton>
       ))}
-      <Divider />
+      {swatches.length > 0 && <Divider />}
       {swatches.map((swatch) => (
         <ToolButton
           key={swatch.color}
@@ -131,6 +146,13 @@ export function Toolbar({
           ))}
         </>
       )}
+      <Divider />
+      <ToolButton label="Undo" disabled={!history.canUndo} onClick={history.onUndo} testId="note-undo">
+        <Undo2 className="size-[18px]" aria-hidden />
+      </ToolButton>
+      <ToolButton label="Redo" disabled={!history.canRedo} onClick={history.onRedo} testId="note-redo">
+        <Redo2 className="size-[18px]" aria-hidden />
+      </ToolButton>
       {children}
     </fieldset>
   )

@@ -30,11 +30,13 @@ const NO_SELECTION: CSSProperties = {
 /** The page is never drawn wider than this on screen, in CSS pixels. */
 const MAX_PAGE_WIDTH = 900
 
-interface LiveStroke {
-  pointerId: number
-  box: PageBox
-  stroke: Stroke
-}
+/**
+ * What the pointer that is down is doing: drawing a stroke (with the parts of it already ended at their point limit),
+ * or erasing, from the last place it was.
+ */
+type Live =
+  | { kind: 'draw'; pointerId: number; box: PageBox; ended: Stroke[]; stroke: Stroke }
+  | { kind: 'erase'; pointerId: number; box: PageBox; at: [number, number] }
 
 /** The canvas's size in its own pixels for a page `width` CSS pixels wide, sharp on a high-density screen. */
 function sizeCanvas(canvas: HTMLCanvasElement, width: number): number {
@@ -54,7 +56,8 @@ function pointsOf(event: PointerEvent): PointerEvent[] {
 
 /**
  * The page a note is drawn on: the committed strokes on one canvas, redrawn only when they change, and the stroke being
- * drawn on an overlay above it, redrawn once a frame. A pen or a mouse draws; a finger scrolls and never draws.
+ * drawn on an overlay above it, redrawn once a frame. A pen or a mouse draws, or erases while `ink` is null; a finger
+ * scrolls and never draws.
  */
 export function PageCanvas({
   strokes,
@@ -62,29 +65,34 @@ export function PageCanvas({
   ink,
   disabled = false,
   onStrokes,
+  onErase,
 }: {
   strokes: readonly Stroke[]
   pageColor: PageColor
-  ink: StrokeInk
+  /** The ink of the next stroke, or null while the eraser is in hand. */
+  ink: StrokeInk | null
   /** True while the page can't take another stroke: it is full, or it can't be saved. */
   disabled?: boolean
-  /** Called with each stroke as it ends: more than one when a long stroke was split at its point limit. */
+  /** Called with a stroke once it ends: in more than one part when it was split at its point limit. */
   onStrokes: (ended: Stroke[]) => void
+  /** Called with each stretch of an eraser drag, as [x, y, …] in page units, and with null when the drag ends. */
+  onErase: (path: number[] | null) => void
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const baseRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
-  const liveRef = useRef<LiveStroke | null>(null)
+  const liveRef = useRef<Live | null>(null)
   const frameRequest = useRef(0)
   const [width, setWidth] = useState(0)
 
   useLayoutEffect(() => {
     const frame = frameRef.current
-    if (!frame) return
-    const measure = () => setWidth(Math.min(MAX_PAGE_WIDTH, frame.parentElement?.clientWidth ?? frame.clientWidth))
+    const parent = frame?.parentElement
+    if (!parent) return
+    const measure = () => setWidth(Math.min(MAX_PAGE_WIDTH, parent.clientWidth))
     measure()
     const observer = new ResizeObserver(measure)
-    if (frame.parentElement) observer.observe(frame.parentElement)
+    observer.observe(parent)
     return () => observer.disconnect()
   }, [])
 
@@ -104,8 +112,9 @@ export function PageCanvas({
     context.setTransform(1, 0, 0, 1, 0, 0)
     context.clearRect(0, 0, canvas.width, canvas.height)
     const live = liveRef.current
-    if (!live) return
+    if (live?.kind !== 'draw') return
     context.setTransform(scale, 0, 0, scale, 0, 0)
+    for (const part of live.ended) drawStroke(context, part, pageColor)
     drawStroke(context, live.stroke, pageColor, false)
   }, [pageColor, width])
 
@@ -141,28 +150,43 @@ export function PageCanvas({
     }
     const rect = target.getBoundingClientRect()
     const box = { left: rect.left, top: rect.top, width: rect.width }
-    liveRef.current = { pointerId: event.pointerId, box, stroke: { ...ink, points: [...toPagePoint(event, box)] } }
-    scheduleDraw()
+    const [x, y, pressure] = toPagePoint(event, box)
+    const { pointerId } = event
+    if (ink) {
+      liveRef.current = { kind: 'draw', pointerId, box, ended: [], stroke: { ...ink, points: [x, y, pressure] } }
+      scheduleDraw()
+    } else {
+      liveRef.current = { kind: 'erase', pointerId, box, at: [x, y] }
+      onErase([x, y])
+    }
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const live = liveRef.current
     if (!live || live.pointerId !== event.pointerId) return
-    const ended: Stroke[] = []
     for (const point of pointsOf(event.nativeEvent)) {
-      const next = addPoint(live.stroke, toPagePoint(point, live.box))
-      live.stroke = next.live
-      if (next.ended) ended.push(next.ended)
+      const pagePoint = toPagePoint(point, live.box)
+      if (live.kind === 'draw') {
+        const next = addPoint(live.stroke, pagePoint)
+        live.stroke = next.live
+        if (next.ended) live.ended.push(next.ended)
+      } else if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
+        onErase([...live.at, pagePoint[0], pagePoint[1]])
+        live.at = [pagePoint[0], pagePoint[1]]
+      }
     }
-    if (ended.length > 0) onStrokes(ended)
-    scheduleDraw()
+    if (live.kind === 'draw') scheduleDraw()
   }
 
-  const endStroke = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const endPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
     const live = liveRef.current
     if (!live || live.pointerId !== event.pointerId) return
     liveRef.current = null
-    onStrokes([live.stroke])
+    if (live.kind === 'erase') {
+      onErase(null)
+      return
+    }
+    onStrokes([...live.ended, live.stroke])
     scheduleDraw()
   }
 
@@ -174,11 +198,11 @@ export function PageCanvas({
       aria-label="Note page"
       data-strokes={strokes.length}
       className="relative mx-auto overflow-hidden rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
-      style={{ width, height, ...NO_SELECTION }}
+      style={{ width, height, cursor: ink ? 'crosshair' : 'cell', ...NO_SELECTION }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={endStroke}
-      onPointerCancel={endStroke}
+      onPointerUp={endPointer}
+      onPointerCancel={endPointer}
       onContextMenu={(event) => event.preventDefault()}
     >
       <canvas ref={baseRef} className="absolute inset-0 size-full" aria-hidden />

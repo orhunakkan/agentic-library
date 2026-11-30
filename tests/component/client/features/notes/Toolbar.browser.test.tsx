@@ -5,12 +5,14 @@ import { Toolbar } from '~/client/features/notes/Toolbar'
 import { INITIAL_TOOLS, inkOf, type ToolState } from '~/client/features/notes/tools'
 import { mount } from '../../../../support/client/mount'
 
+const NO_HISTORY = { canUndo: false, canRedo: false, onUndo: () => {}, onRedo: () => {} }
+
 /** The toolbar with its own state, and the ink it last chose written out so a test can read it. */
 function Harness() {
   const [tools, setTools] = useState<ToolState>(INITIAL_TOOLS)
   return (
     <>
-      <Toolbar tools={tools} pageColor="light" onTools={setTools} />
+      <Toolbar tools={tools} pageColor="light" onTools={setTools} history={NO_HISTORY} />
       <output data-testid="ink">{JSON.stringify(inkOf(tools))}</output>
     </>
   )
@@ -60,7 +62,8 @@ describe('Toolbar', () => {
     await expect.element(button('Pen')).toHaveFocus()
     await userEvent.keyboard(' ')
     expect(ink()).toMatchObject({ tool: 'pen' })
-    await userEvent.keyboard('{Tab}{Tab}{Tab}')
+    /** Past the highlighter, the eraser and the ink swatch. */
+    await userEvent.keyboard('{Tab}{Tab}{Tab}{Tab}')
     await expect.element(button('Red')).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     expect(ink()).toMatchObject({ color: 'red' })
