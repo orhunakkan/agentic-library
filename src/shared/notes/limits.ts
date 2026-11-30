@@ -1,0 +1,20 @@
+/** How many notes one account may keep. */
+export const MAX_NOTES_PER_USER = 1_000
+
+/** How many strokes one note may hold. */
+export const MAX_STROKES_PER_NOTE = 10_000
+
+/** How many points one stroke may hold. A longer stroke is split into several as it is drawn. */
+export const MAX_POINTS_PER_STROKE = 2_000
+
+/** How many points one note may hold, across all its strokes. */
+export const MAX_POINTS_PER_NOTE = 200_000
+
+/** The longest title a note may have, in characters. */
+export const NOTE_TITLE_MAX = 100
+
+/** The largest request body a notes endpoint reads: a full page of points fits well inside it. */
+export const NOTE_REQUEST_MAX_BYTES = 4 * 1024 * 1024
+
+/** The highest stored pressure. A point's pressure is an integer from 0 to this. */
+export const MAX_PRESSURE = 100
