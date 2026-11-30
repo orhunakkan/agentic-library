@@ -132,9 +132,12 @@ export function NoteEditor({
         if (id === null) {
           if (page.strokes.length === 0) return { ok: true }
           const newId = newIdRef.current as string
-          const body = { id: newId, page, ...(titleRef.current === null ? {} : { title: titleRef.current }) }
+          const sentTitle = titleRef.current
+          const body = { id: newId, page, ...(sentTitle === null ? {} : { title: sentTitle }) }
           const created = await createNote(body)
           if (!created.ok) return created
+          /** A title given while the note was being made went with neither the create nor a rename, so it goes now. */
+          if (titleRef.current !== sentTitle) void renameNote(newId, titleRef.current)
           savedRef.current = { id: newId, revision: created.value.revision }
           setNoteId(newId)
           setCreatedAt(new Date().toISOString())

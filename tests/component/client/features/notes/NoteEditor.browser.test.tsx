@@ -599,4 +599,21 @@ describe('NoteEditor', () => {
     await expect.element(notePage).toHaveAttribute('data-strokes', '0')
     await expect.element(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled()
   })
+
+  it('stores a title given while the new note was being made', async () => {
+    await openEditor()
+    let answerCreate: (response: Response) => void = () => {}
+    fetchSpy
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerCreate = resolve)))
+      .mockImplementationOnce(async () => json(200, { revision: 1 }))
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+    await page.getByRole('button', { name: 'Rename note' }).click()
+    await page.getByRole('textbox', { name: 'Title' }).fill('Late title')
+    await page.getByRole('button', { name: 'Save title' }).click()
+    const id = sent()[0]?.body.id
+    answerCreate(json(201, { id, revision: 1, existed: false }))
+    await expect.poll(() => fetchSpy.mock.calls.length).toBe(2)
+    expect(sent()[1]).toEqual({ path: `/account/notes/${id}`, body: { title: 'Late title' } })
+  })
 })
