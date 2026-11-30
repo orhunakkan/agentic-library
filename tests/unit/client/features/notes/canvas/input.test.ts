@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addPoint,
+  isDrawingPointer,
+  isStylusTouch,
+  MOUSE_PRESSURE,
+  toPagePoint,
+} from '~/client/features/notes/canvas/input'
+import type { Stroke } from '~/shared/notes/format'
+import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
+import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
+
+const pointer = (pointerType: string, button = 0, isPrimary = true) => ({ pointerType, button, isPrimary })
+
+describe('isDrawingPointer', () => {
+  it('lets a pen or a mouse draw, and never a touch', () => {
+    expect(isDrawingPointer(pointer('pen'))).toBe(true)
+    expect(isDrawingPointer(pointer('mouse'))).toBe(true)
+    expect(isDrawingPointer(pointer('touch'))).toBe(false)
+    expect(isDrawingPointer(pointer(''))).toBe(false)
+  })
+
+  it("doesn't draw with a mouse's other buttons, or a second pointer", () => {
+    expect(isDrawingPointer(pointer('mouse', 2))).toBe(false)
+    expect(isDrawingPointer(pointer('pen', 5))).toBe(false)
+    expect(isDrawingPointer(pointer('pen', 0, false))).toBe(false)
+  })
+})
+
+describe('isStylusTouch', () => {
+  it('finds a stylus among the touches that changed, and not a finger', () => {
+    expect(isStylusTouch({ changedTouches: [{ touchType: 'stylus' }] })).toBe(true)
+    expect(isStylusTouch({ changedTouches: [{ touchType: 'direct' }, { touchType: 'stylus' }] })).toBe(true)
+    expect(isStylusTouch({ changedTouches: [{ touchType: 'direct' }] })).toBe(false)
+    expect(isStylusTouch({ changedTouches: [{}] })).toBe(false)
+    expect(isStylusTouch({ changedTouches: [] })).toBe(false)
+  })
+})
+
+describe('toPagePoint', () => {
+  it('turns a screen point into page units exactly, at any page scale', () => {
+    for (const width of [420, 840, 1050, 2100]) {
+      const box = { left: 30, top: 200, width }
+      const scale = width / PAGE_WIDTH
+      expect(toPagePoint({ clientX: 30, clientY: 200, pressure: 0.5, pointerType: 'pen' }, box)).toEqual([0, 0, 50])
+      expect(
+        toPagePoint(
+          { clientX: 30 + 1000 * scale, clientY: 200 + 1500 * scale, pressure: 0.5, pointerType: 'pen' },
+          box,
+        ),
+      ).toEqual([1000, 1500, 50])
+      expect(
+        toPagePoint(
+          { clientX: 30 + PAGE_WIDTH * scale, clientY: 200 + PAGE_HEIGHT * scale, pressure: 0.5, pointerType: 'pen' },
+          box,
+        ),
+      ).toEqual([PAGE_WIDTH, PAGE_HEIGHT, 50])
+    }
+  })
+
+  it('rounds to whole page units and keeps a point that strays off the page on its edge', () => {
+    const box = { left: 0, top: 0, width: 1050 }
+    expect(toPagePoint({ clientX: 10.3, clientY: 20.2, pressure: 0.5, pointerType: 'pen' }, box)).toEqual([21, 40, 50])
+    expect(toPagePoint({ clientX: -40, clientY: 5000, pressure: 0.5, pointerType: 'pen' }, box)).toEqual([
+      0,
+      PAGE_HEIGHT,
+      50,
+    ])
+  })
+
+  it("keeps a pen's pressure from 0 to 100, and gives a mouse a constant one", () => {
+    const box = { left: 0, top: 0, width: PAGE_WIDTH }
+    const at = (pressure: number, pointerType: string) =>
+      toPagePoint({ clientX: 5, clientY: 5, pressure, pointerType }, box)[2]
+    expect(at(0.123, 'pen')).toBe(12)
+    expect(at(1, 'pen')).toBe(100)
+    expect(at(0, 'pen')).toBe(0)
+    expect(at(1.4, 'pen')).toBe(100)
+    expect(at(0.5, 'mouse')).toBe(MOUSE_PRESSURE)
+    expect(at(0, 'mouse')).toBe(MOUSE_PRESSURE)
+  })
+})
+
+describe('addPoint', () => {
+  const live = (points: number[]): Stroke => ({ tool: 'pen', color: 'blue', width: 'fine', points })
+
+  it('adds a point to the stroke being drawn', () => {
+    const stroke = live([1, 2, 3])
+    expect(addPoint(stroke, [4, 5, 6])).toEqual({ live: live([1, 2, 3, 4, 5, 6]), ended: null })
+  })
+
+  it('skips a point at the same place as the last one', () => {
+    const stroke = live([1, 2, 3])
+    expect(addPoint(stroke, [1, 2, 40]).live.points).toEqual([1, 2, 3])
+  })
+
+  it('ends a stroke at 2,000 points and starts the next one with the new point, in the same ink', () => {
+    const full = live(Array.from({ length: MAX_POINTS_PER_STROKE }, (_, i) => [i, 0, 50]).flat())
+    const { live: next, ended } = addPoint(full, [9, 9, 9])
+    expect(ended).toBe(full)
+    expect(next).toEqual(live([9, 9, 9]))
+  })
+})

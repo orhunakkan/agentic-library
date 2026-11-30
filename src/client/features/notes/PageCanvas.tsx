@@ -1,0 +1,188 @@
+import {
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import type { Stroke } from '~/shared/notes/format'
+import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
+import type { Ink, PageColor } from '~/shared/notes/palette'
+import { addPoint, isDrawingPointer, isStylusTouch, type PageBox, toPagePoint } from './canvas/input'
+import { drawStroke, renderPage } from './canvas/render'
+
+/** The ink the next stroke is drawn in. */
+export type StrokeInk = Ink & { width: Stroke['width'] }
+
+/**
+ * On the page, text selection and the long-press callout are off, and a finger may only scroll: no double-tap or pinch
+ * zoom. Inline, not classes, as they are behaviour the editor relies on rather than looks.
+ */
+const NO_SELECTION: CSSProperties = {
+  userSelect: 'none',
+  WebkitUserSelect: 'none',
+  WebkitTouchCallout: 'none',
+  touchAction: 'pan-x pan-y',
+}
+
+/** The page is never drawn wider than this on screen, in CSS pixels. */
+const MAX_PAGE_WIDTH = 900
+
+interface LiveStroke {
+  pointerId: number
+  box: PageBox
+  stroke: Stroke
+}
+
+/** The canvas's size in its own pixels for a page `width` CSS pixels wide, sharp on a high-density screen. */
+function sizeCanvas(canvas: HTMLCanvasElement, width: number): number {
+  const ratio = window.devicePixelRatio || 1
+  const pixels = Math.round(width * ratio)
+  const height = Math.round((width * PAGE_HEIGHT * ratio) / PAGE_WIDTH)
+  if (canvas.width !== pixels) canvas.width = pixels
+  if (canvas.height !== height) canvas.height = height
+  return pixels / PAGE_WIDTH
+}
+
+/** The points a pointer event carries: every coalesced one where the browser keeps them, else the event itself. */
+function pointsOf(event: PointerEvent): PointerEvent[] {
+  const coalesced = event.getCoalescedEvents?.() ?? []
+  return coalesced.length > 0 ? coalesced : [event]
+}
+
+/**
+ * The page a note is drawn on: the committed strokes on one canvas, redrawn only when they change, and the stroke being
+ * drawn on an overlay above it, redrawn once a frame. A pen or a mouse draws; a finger scrolls and never draws.
+ */
+export function PageCanvas({
+  strokes,
+  pageColor,
+  ink,
+  disabled = false,
+  onStrokes,
+}: {
+  strokes: readonly Stroke[]
+  pageColor: PageColor
+  ink: StrokeInk
+  /** True while the page can't take another stroke: it is full, or it can't be saved. */
+  disabled?: boolean
+  /** Called with each stroke as it ends: more than one when a long stroke was split at its point limit. */
+  onStrokes: (ended: Stroke[]) => void
+}) {
+  const frameRef = useRef<HTMLDivElement>(null)
+  const baseRef = useRef<HTMLCanvasElement>(null)
+  const overlayRef = useRef<HTMLCanvasElement>(null)
+  const liveRef = useRef<LiveStroke | null>(null)
+  const frameRequest = useRef(0)
+  const [width, setWidth] = useState(0)
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    if (!frame) return
+    const measure = () => setWidth(Math.min(MAX_PAGE_WIDTH, frame.parentElement?.clientWidth ?? frame.clientWidth))
+    measure()
+    const observer = new ResizeObserver(measure)
+    if (frame.parentElement) observer.observe(frame.parentElement)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const canvas = baseRef.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context || width === 0) return
+    renderPage(context, { version: 1, strokes: [...strokes] }, { pageColor, scale: sizeCanvas(canvas, width) })
+  }, [strokes, pageColor, width])
+
+  const drawLive = useCallback(() => {
+    frameRequest.current = 0
+    const canvas = overlayRef.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return
+    const scale = sizeCanvas(canvas, width)
+    context.setTransform(1, 0, 0, 1, 0, 0)
+    context.clearRect(0, 0, canvas.width, canvas.height)
+    const live = liveRef.current
+    if (!live) return
+    context.setTransform(scale, 0, 0, scale, 0, 0)
+    drawStroke(context, live.stroke, pageColor, false)
+  }, [pageColor, width])
+
+  const scheduleDraw = useCallback(() => {
+    if (!frameRequest.current) frameRequest.current = requestAnimationFrame(drawLive)
+  }, [drawLive])
+
+  useEffect(() => () => cancelAnimationFrame(frameRequest.current), [])
+
+  /** iPadOS scrolls under the Pencil unless its touch is cancelled; a finger's touch is left alone, so it scrolls. */
+  useEffect(() => {
+    const frame = frameRef.current
+    if (!frame) return
+    const cancelStylus = (event: TouchEvent) => {
+      if (isStylusTouch(event)) event.preventDefault()
+    }
+    frame.addEventListener('touchstart', cancelStylus, { passive: false })
+    frame.addEventListener('touchmove', cancelStylus, { passive: false })
+    return () => {
+      frame.removeEventListener('touchstart', cancelStylus)
+      frame.removeEventListener('touchmove', cancelStylus)
+    }
+  }, [])
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (disabled || liveRef.current || !isDrawingPointer(event)) return
+    if (event.pointerType === 'pen') event.preventDefault()
+    const target = event.currentTarget
+    try {
+      target.setPointerCapture(event.pointerId)
+    } catch {
+      /** The pointer is already gone (lifted before this ran); its events end the stroke as they would anyway. */
+    }
+    const rect = target.getBoundingClientRect()
+    const box = { left: rect.left, top: rect.top, width: rect.width }
+    liveRef.current = { pointerId: event.pointerId, box, stroke: { ...ink, points: [...toPagePoint(event, box)] } }
+    scheduleDraw()
+  }
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const live = liveRef.current
+    if (!live || live.pointerId !== event.pointerId) return
+    const ended: Stroke[] = []
+    for (const point of pointsOf(event.nativeEvent)) {
+      const next = addPoint(live.stroke, toPagePoint(point, live.box))
+      live.stroke = next.live
+      if (next.ended) ended.push(next.ended)
+    }
+    if (ended.length > 0) onStrokes(ended)
+    scheduleDraw()
+  }
+
+  const endStroke = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const live = liveRef.current
+    if (!live || live.pointerId !== event.pointerId) return
+    liveRef.current = null
+    onStrokes([live.stroke])
+    scheduleDraw()
+  }
+
+  const height = (width * PAGE_HEIGHT) / PAGE_WIDTH
+  return (
+    <div
+      ref={frameRef}
+      role="img"
+      aria-label="Note page"
+      data-strokes={strokes.length}
+      className="relative mx-auto overflow-hidden rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
+      style={{ width, height, ...NO_SELECTION }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endStroke}
+      onPointerCancel={endStroke}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <canvas ref={baseRef} className="absolute inset-0 size-full" aria-hidden />
+      <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
+    </div>
+  )
+}

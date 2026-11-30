@@ -54,6 +54,7 @@ import { Route as AccountHighlightsIdRouteImport } from './routes/account/highli
 import { Route as AccountHighlightsNewRouteImport } from './routes/account/highlights/new'
 import { Route as AccountLookupTranslateRouteImport } from './routes/account/lookup/translate'
 import { Route as AccountLookupWordRouteImport } from './routes/account/lookup/word'
+import { Route as AccountNotesNewRouteImport } from './routes/account/notes/new'
 import { Route as AccountPasskeysNewRouteImport } from './routes/account/passkeys/new'
 import { Route as AccountPasskeysOptionsRouteImport } from './routes/account/passkeys/options'
 import { Route as AccountPromptsIndexRouteImport } from './routes/account/prompts/index'
@@ -322,6 +323,11 @@ const AccountLookupWordRoute = AccountLookupWordRouteImport.update({
   path: '/account/lookup/word',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountNotesNewRoute = AccountNotesNewRouteImport.update({
+  id: '/account/notes/new',
+  path: '/account/notes/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountPasskeysNewRoute = AccountPasskeysNewRouteImport.update({
   id: '/account/passkeys/new',
   path: '/account/passkeys/new',
@@ -577,6 +583,7 @@ export interface FileRoutesByFullPath {
   '/account/highlights/new': typeof AccountHighlightsNewRoute
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
+  '/account/notes/new': typeof AccountNotesNewRoute
   '/account/passkeys/new': typeof AccountPasskeysNewRoute
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
@@ -665,6 +672,7 @@ export interface FileRoutesByTo {
   '/account/highlights/new': typeof AccountHighlightsNewRoute
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
+  '/account/notes/new': typeof AccountNotesNewRoute
   '/account/passkeys/new': typeof AccountPasskeysNewRoute
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
@@ -754,6 +762,7 @@ export interface FileRoutesById {
   '/account/highlights/new': typeof AccountHighlightsNewRoute
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
+  '/account/notes/new': typeof AccountNotesNewRoute
   '/account/passkeys/new': typeof AccountPasskeysNewRoute
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
@@ -844,6 +853,7 @@ export interface FileRouteTypes {
     | '/account/highlights/new'
     | '/account/lookup/translate'
     | '/account/lookup/word'
+    | '/account/notes/new'
     | '/account/passkeys/new'
     | '/account/passkeys/options'
     | '/account/prompts/$id'
@@ -932,6 +942,7 @@ export interface FileRouteTypes {
     | '/account/highlights/new'
     | '/account/lookup/translate'
     | '/account/lookup/word'
+    | '/account/notes/new'
     | '/account/passkeys/new'
     | '/account/passkeys/options'
     | '/account/prompts/$id'
@@ -1020,6 +1031,7 @@ export interface FileRouteTypes {
     | '/account/highlights/new'
     | '/account/lookup/translate'
     | '/account/lookup/word'
+    | '/account/notes/new'
     | '/account/passkeys/new'
     | '/account/passkeys/options'
     | '/account/prompts/$id'
@@ -1109,6 +1121,7 @@ export interface RootRouteChildren {
   AccountHighlightsNewRoute: typeof AccountHighlightsNewRoute
   AccountLookupTranslateRoute: typeof AccountLookupTranslateRoute
   AccountLookupWordRoute: typeof AccountLookupWordRoute
+  AccountNotesNewRoute: typeof AccountNotesNewRoute
   AccountPasskeysNewRoute: typeof AccountPasskeysNewRoute
   AccountPasskeysOptionsRoute: typeof AccountPasskeysOptionsRoute
   AccountPromptsIdRoute: typeof AccountPromptsIdRoute
@@ -1473,6 +1486,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountLookupWordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/notes/new': {
+      id: '/account/notes/new'
+      path: '/account/notes/new'
+      fullPath: '/account/notes/new'
+      preLoaderRoute: typeof AccountNotesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/passkeys/new': {
       id: '/account/passkeys/new'
       path: '/account/passkeys/new'
@@ -1805,6 +1825,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountHighlightsNewRoute: AccountHighlightsNewRoute,
   AccountLookupTranslateRoute: AccountLookupTranslateRoute,
   AccountLookupWordRoute: AccountLookupWordRoute,
+  AccountNotesNewRoute: AccountNotesNewRoute,
   AccountPasskeysNewRoute: AccountPasskeysNewRoute,
   AccountPasskeysOptionsRoute: AccountPasskeysOptionsRoute,
   AccountPromptsIdRoute: AccountPromptsIdRoute,

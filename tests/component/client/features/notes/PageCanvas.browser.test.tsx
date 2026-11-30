@@ -1,0 +1,68 @@
+import { describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
+import { PageCanvas } from '~/client/features/notes/PageCanvas'
+import type { Stroke } from '~/shared/notes/format'
+import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
+import { mount } from '../../../../support/client/mount'
+
+const notePage = page.getByRole('img', { name: 'Note page' })
+
+function pointer(type: string, x: number, y: number) {
+  const rect = notePage.element().getBoundingClientRect()
+  notePage.element().dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 3,
+      pointerType: 'pen',
+      isPrimary: true,
+      button: type === 'pointermove' ? -1 : 0,
+      pressure: 0.5,
+      clientX: rect.left + x,
+      clientY: rect.top + y,
+    }),
+  )
+}
+
+describe('PageCanvas', () => {
+  it('ends a long stroke at 2,000 points as it is drawn, and goes on in a new stroke of the same ink', async () => {
+    const onStrokes = vi.fn<(ended: Stroke[]) => void>()
+    mount(
+      <PageCanvas
+        strokes={[]}
+        pageColor="light"
+        ink={{ tool: 'pen', color: 'red', width: 'bold' }}
+        onStrokes={onStrokes}
+      />,
+    )
+    await expect.element(notePage).toBeVisible()
+    pointer('pointerdown', 0, 0)
+    /** Every move lands on a new spot, so none is skipped as a repeat: 2,500 points in all. */
+    for (let i = 1; i < 2500; i++) pointer('pointermove', (i % 50) * 2, Math.floor(i / 50) * 2)
+    expect(onStrokes).toHaveBeenCalledTimes(1)
+    const [first] = onStrokes.mock.calls[0]?.[0] ?? []
+    expect(first?.points).toHaveLength(MAX_POINTS_PER_STROKE * 3)
+    pointer('pointerup', 0, 0)
+    const [second] = onStrokes.mock.calls[1]?.[0] ?? []
+    expect(second).toMatchObject({ tool: 'pen', color: 'red', width: 'bold' })
+    expect(second?.points).toHaveLength(500 * 3)
+  })
+
+  it("doesn't start a stroke while it is disabled", async () => {
+    const onStrokes = vi.fn<(ended: Stroke[]) => void>()
+    mount(
+      <PageCanvas
+        strokes={[]}
+        pageColor="dark"
+        ink={{ tool: 'pen', color: 'ink', width: 'fine' }}
+        disabled
+        onStrokes={onStrokes}
+      />,
+    )
+    await expect.element(notePage).toBeVisible()
+    pointer('pointerdown', 10, 10)
+    pointer('pointermove', 40, 10)
+    pointer('pointerup', 40, 10)
+    expect(onStrokes).not.toHaveBeenCalled()
+  })
+})
