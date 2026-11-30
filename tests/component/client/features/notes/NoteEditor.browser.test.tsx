@@ -1,9 +1,9 @@
 import { Activity, useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { NoteEditor } from '~/client/features/notes/NoteEditor'
 import type { EditorNote } from '~/shared/notes/contract'
-import { inkShade } from '~/shared/notes/palette'
+import { inkShade, pageShades } from '~/shared/notes/palette'
 import { mountAt } from '../../../../support/client/router'
 
 const notePage = page.getByRole('img', { name: 'Note page' })
@@ -291,7 +291,7 @@ describe('NoteEditor', () => {
 
   it('saves an erase, an undo and a redo like a stroke', async () => {
     await openEditor(STORED)
-    fetchSpy.mockResolvedValue(json(200, { revision: 4 }))
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
     await page.getByRole('button', { name: 'Eraser', exact: true }).click()
     drawLine('mouse', [0.2, 0.05], [0.2, 0.15])
     await expect.element(notePage).toHaveAttribute('data-strokes', '1')
@@ -323,7 +323,7 @@ describe('NoteEditor', () => {
 
   it('saves at once when the page is hidden', async () => {
     await openEditor(STORED)
-    fetchSpy.mockResolvedValue(json(200, { revision: 4 }))
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
     drawLine('pen', [0.2, 0.5], [0.4, 0.5])
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
     try {
@@ -347,7 +347,7 @@ describe('NoteEditor', () => {
   it('leaves without asking once everything is saved', async () => {
     const { router } = await openEditor(STORED)
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    fetchSpy.mockResolvedValue(json(200, { revision: 4 }))
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
     drawLine('pen', [0.2, 0.5], [0.4, 0.5])
     await expect.element(saveStatus).toHaveTextContent('Saved')
     await router.navigate({ to: '/library' })
@@ -356,7 +356,7 @@ describe('NoteEditor', () => {
   })
 
   it('still saves after React hid the editor and showed it again, keeping its state', async () => {
-    fetchSpy.mockResolvedValue(json(200, { revision: 4 }))
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
     const controls: VisibilityControls = {}
     await mountAt(`/account/notes/${NOTE_ID}`, <HideAndShow controls={controls} />, { viewer: { username: 'ada' } })
     await expect.element(notePage).toBeVisible()
@@ -367,5 +367,114 @@ describe('NoteEditor', () => {
     drawLine('pen', [0.2, 0.5], [0.4, 0.5])
     await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
     expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('renames the note in place, and shows the day it was made once the title is cleared', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 3 }))
+    await page.getByRole('button', { name: 'Rename note' }).click()
+    const title = page.getByRole('textbox', { name: 'Title' })
+    await expect.element(title).toHaveValue('Ideas')
+    await title.fill('Plans for the garden')
+    await page.getByRole('button', { name: 'Save title' }).click()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Plans for the garden' })).toBeVisible()
+    expect(sent()).toEqual([{ path: `/account/notes/${NOTE_ID}`, body: { title: 'Plans for the garden' } }])
+
+    await page.getByRole('button', { name: 'Rename note' }).click()
+    await page.getByRole('textbox', { name: 'Title' }).fill('')
+    await userEvent.keyboard('{Enter}')
+    const day = new Date(STORED.createdAt).toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+    await expect.element(page.getByRole('heading', { level: 1, name: day })).toBeVisible()
+    expect(sent()[1]).toEqual({ path: `/account/notes/${NOTE_ID}`, body: { title: null } })
+  })
+
+  it('keeps the title as it was when renaming is cancelled, or refused until it is tried again', async () => {
+    await openEditor(STORED)
+    await page.getByRole('button', { name: 'Rename note' }).click()
+    await page.getByRole('textbox', { name: 'Title' }).fill('Never mind')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Ideas' })).toBeVisible()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockResolvedValueOnce(json(500, { error: 'failed' }))
+    await page.getByRole('button', { name: 'Rename note' }).click()
+    await page.getByRole('textbox', { name: 'Title' }).fill('Lost')
+    await page.getByRole('button', { name: 'Save title' }).click()
+    await expect.element(page.getByRole('alert')).toBeVisible()
+    expect(page.getByRole('alert').element().textContent).toContain('couldn’t be renamed')
+    /** The field stays open with what was typed, to try again or cancel. */
+    await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Lost')
+    await page.getByRole('button', { name: 'Cancel renaming' }).click()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Ideas' })).toBeVisible()
+  })
+
+  it('takes no more than 100 characters in a title', async () => {
+    await openEditor(STORED)
+    await page.getByRole('button', { name: 'Rename note' }).click()
+    await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveAttribute('maxlength', '100')
+  })
+
+  it('sends a title given before the first stroke with the new note', async () => {
+    await openEditor()
+    fetchSpy.mockResolvedValueOnce(json(201, { id: NOTE_ID, revision: 1 }))
+    await page.getByRole('button', { name: 'Rename note' }).click()
+    await page.getByRole('textbox', { name: 'Title' }).fill('First thoughts')
+    await page.getByRole('button', { name: 'Save title' }).click()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'First thoughts' })).toBeVisible()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    expect(sent()[0]?.body).toMatchObject({ title: 'First thoughts' })
+  })
+
+  it('deletes the note after asking, and goes back to the list; cancelling deletes nothing', async () => {
+    const { router } = await openEditor(STORED)
+    await page.getByRole('button', { name: 'Delete note' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Delete this note?' })
+    await expect.element(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    await page.getByRole('button', { name: 'Delete note' }).click()
+    await page.getByRole('dialog', { name: 'Delete this note?' }).getByRole('button', { name: 'Delete' }).click()
+    await expect.poll(() => router.state.location.pathname).toBe('/account/notes')
+    expect(sent()).toEqual([{ path: `/account/notes/${NOTE_ID}/delete`, body: undefined }])
+  })
+
+  it('offers no delete for a new note that was never stored', async () => {
+    await openEditor()
+    expect(page.getByRole('button', { name: 'Delete note' }).query()).toBeNull()
+  })
+
+  it('draws the page in the colour chosen at once, and saves the choice to the account', async () => {
+    document.documentElement.classList.add('dark')
+    try {
+      await openEditor(STORED)
+      fetchSpy.mockImplementation(async () => new Response(null, { status: 204 }))
+      const colors = page.getByRole('group', { name: 'Page colour' })
+      await expect.element(colors.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
+      await expect.poll(() => hex(pixelAt(0.99, 0.99))).toBe(pageShades('dark').paper)
+      await colors.getByRole('button', { name: 'Light' }).click()
+      await expect.element(colors.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
+      await expect.poll(() => hex(pixelAt(0.99, 0.99))).toBe(pageShades('light').paper)
+      expect(sent()).toEqual([{ path: '/account/notes/page-color', body: { color: 'light' } }])
+    } finally {
+      document.documentElement.classList.remove('dark')
+    }
+  })
+
+  it('follows the site theme on Auto, redrawing the page when it changes', async () => {
+    await openEditor(STORED)
+    await expect.poll(() => hex(pixelAt(0.99, 0.99))).toBe(pageShades('light').paper)
+    document.documentElement.classList.add('dark')
+    try {
+      await expect.poll(() => hex(pixelAt(0.99, 0.99))).toBe(pageShades('dark').paper)
+    } finally {
+      document.documentElement.classList.remove('dark')
+    }
   })
 })

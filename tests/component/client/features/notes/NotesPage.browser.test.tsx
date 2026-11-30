@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { NotesPage } from '~/client/features/notes/NotesPage'
@@ -40,6 +41,17 @@ const fetchedIds = () => fetchSpy.mock.calls.map(([path]) => String(path).split(
 
 const open = (rows: NoteListRow[]) =>
   mountAt('/account/notes', <NotesPage notes={rows} pageColor="light" />, { viewer: { username: 'ada' } })
+
+/** Lets a test hand the page a new list, as the route's loader does when it loads again. */
+interface ListControls {
+  load?: (rows: NoteListRow[]) => void
+}
+
+function Reloading({ first, controls }: { first: NoteListRow[]; controls: ListControls }) {
+  const [rows, setRows] = useState(first)
+  controls.load = setRows
+  return <NotesPage notes={rows} pageColor="light" />
+}
 
 describe('NotesPage', () => {
   it('lists the notes in the order given, each by its title or the day it was made, with when it was edited', async () => {
@@ -95,5 +107,39 @@ describe('NotesPage', () => {
     await open([row(1, 'Once')])
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('deletes a note from its card after asking, and leaves it when the reader cancels', async () => {
+    await open([row(1, 'Keep'), row(2, 'Remove')])
+    const card = notes.getByRole('listitem').filter({ hasText: 'Remove' })
+    await card.getByRole('button', { name: 'Delete Remove' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Delete this note?' })
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(card).toBeVisible()
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    await card.getByRole('button', { name: 'Delete Remove' }).click()
+    await page.getByRole('dialog', { name: 'Delete this note?' }).getByRole('button', { name: 'Delete' }).click()
+    await expect.element(card).not.toBeInTheDocument()
+    await expect.element(notes.getByRole('listitem')).toHaveLength(1)
+    expect(fetchSpy.mock.calls.at(-1)?.[0]).toBe(`/account/notes/${idOf(2)}/delete`)
+  })
+
+  it("keeps a note whose delete didn't go through, and says so", async () => {
+    await open([row(1, 'Stubborn')])
+    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'failed' }), { status: 500 }))
+    await notes.getByRole('button', { name: 'Delete Stubborn' }).click()
+    await page.getByRole('dialog', { name: 'Delete this note?' }).getByRole('button', { name: 'Delete' }).click()
+    await expect.element(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+    await expect.element(notes.getByRole('listitem')).toHaveLength(1)
+  })
+
+  it('shows the list the loader loads again, such as a title renamed in the editor', async () => {
+    const controls: ListControls = {}
+    await mountAt('/account/notes', <Reloading first={[row(1, 'Old name'), row(2, 'Other')]} controls={controls} />, {
+      viewer: { username: 'ada' },
+    })
+    await expect.element(notes.getByRole('link', { name: /^Old name/ })).toBeVisible()
+    controls.load?.([row(1, 'New name'), row(2, 'Other')])
+    await expect.element(notes.getByRole('link', { name: /^New name/ })).toBeVisible()
   })
 })

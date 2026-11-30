@@ -2,7 +2,15 @@ import { Eraser, Highlighter, PenLine, Redo2, Undo2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '~/client/lib/cn'
 import { STROKE_WIDTHS, type StrokeWidth } from '~/shared/notes/format'
-import { HIGHLIGHTER_COLORS, type Ink, inkShade, type PageColor, PEN_COLORS } from '~/shared/notes/palette'
+import {
+  HIGHLIGHTER_COLORS,
+  type Ink,
+  inkShade,
+  PAGE_COLOR_CHOICES,
+  type PageColor,
+  type PageColorChoice,
+  PEN_COLORS,
+} from '~/shared/notes/palette'
 import { chooseColor, chooseTool, chooseWidth, type ToolName, type ToolState } from './tools'
 
 const COLOR_NAMES: Record<Ink['color'], string> = {
@@ -154,6 +162,37 @@ export function Toolbar({
         <Redo2 className="size-[18px]" aria-hidden />
       </ToolButton>
       {children}
+    </fieldset>
+  )
+}
+
+const PAGE_COLOR_NAMES: Record<PageColorChoice, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' }
+
+/** The page colour: Auto follows the site theme, or Light or Dark whatever the theme. */
+export function PageColorPicker({
+  choice,
+  onChoose,
+}: {
+  choice: PageColorChoice
+  onChoose: (choice: PageColorChoice) => void
+}) {
+  return (
+    <fieldset aria-label="Page colour" className="m-0 flex min-w-0 items-center gap-0.5 border-0 p-0">
+      {PAGE_COLOR_CHOICES.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={choice === option}
+          onClick={() => onChoose(option)}
+          data-testid="note-page-color"
+          className={cn(
+            'inline-flex h-11 items-center rounded-full px-3 text-[13.5px] font-semibold text-muted transition hover:bg-panel hover:text-ink',
+            choice === option && 'bg-panel text-ink ring-2 ring-accent/60',
+          )}
+        >
+          {PAGE_COLOR_NAMES[option]}
+        </button>
+      ))}
     </fieldset>
   )
 }

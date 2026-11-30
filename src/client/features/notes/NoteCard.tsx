@@ -1,10 +1,12 @@
 import { Link } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { NoteListRow } from '~/shared/notes/contract'
 import { EMPTY_PAGE } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import type { PageColor } from '~/shared/notes/palette'
 import { renderPage } from './canvas/render'
+import { DeleteNote } from './DeleteNote'
 import { editedLine, noteName } from './note-dates'
 import { thumbnailPage } from './thumbnails'
 
@@ -52,9 +54,20 @@ function NoteThumbnail({ note, pageColor }: { note: NoteListRow; pageColor: Page
 }
 
 /** One note in the list: its thumbnail, its title (or the day it was made), and when it was last edited. */
-export function NoteCard({ note, pageColor, now }: { note: NoteListRow; pageColor: PageColor; now: number }) {
+export function NoteCard({
+  note,
+  pageColor,
+  now,
+  onDeleted,
+}: {
+  note: NoteListRow
+  pageColor: PageColor
+  now: number
+  onDeleted: () => void
+}) {
+  const name = noteName(note)
   return (
-    <li data-testid="note-card" data-key={note.id}>
+    <li className="relative" data-testid="note-card" data-key={note.id}>
       <Link
         to="/account/notes/$id"
         params={{ id: note.id }}
@@ -66,12 +79,21 @@ export function NoteCard({ note, pageColor, now }: { note: NoteListRow; pageColo
           className="mt-2 block truncate text-[14.5px] font-medium text-ink group-hover:text-accent"
           suppressHydrationWarning
         >
-          {noteName(note)}
+          {name}
         </span>
         <span className="block text-[13px] text-muted" suppressHydrationWarning>
           {editedLine(note.updatedAt, now)}
         </span>
       </Link>
+      <DeleteNote
+        id={note.id}
+        name={name}
+        label={`Delete ${name}`}
+        className="absolute top-3 right-3 inline-flex size-9 items-center justify-center rounded-full border border-line bg-surface text-muted opacity-90 transition hover:text-red-700 dark:hover:text-red-300"
+        onDeleted={onDeleted}
+      >
+        <Trash2 className="size-4" aria-hidden />
+      </DeleteNote>
     </li>
   )
 }

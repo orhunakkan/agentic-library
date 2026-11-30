@@ -1,12 +1,16 @@
 import { Link } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
+import { useState } from 'react'
 import type { NoteListRow } from '~/shared/notes/contract'
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { NoteCard } from './NoteCard'
 import { useSiteDark } from './use-site-dark'
 
 /** The Notes list: a way to start a new note, and a card for each note, newest-updated first. */
-export function NotesPage({ notes, pageColor }: { notes: NoteListRow[]; pageColor: PageColorChoice }) {
+export function NotesPage({ notes: loaded, pageColor }: { notes: NoteListRow[]; pageColor: PageColorChoice }) {
+  /** Notes deleted here, left out of the list at once; the list itself is always the loader's latest. */
+  const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set())
+  const notes = deleted.size === 0 ? loaded : loaded.filter((note) => !deleted.has(note.id))
   const color = resolvePageColor(pageColor, useSiteDark())
   const now = Date.now()
   return (
@@ -46,7 +50,13 @@ export function NotesPage({ notes, pageColor }: { notes: NoteListRow[]; pageColo
           className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-3 gap-y-5"
         >
           {notes.map((note) => (
-            <NoteCard key={note.id} note={note} pageColor={color} now={now} />
+            <NoteCard
+              key={note.id}
+              note={note}
+              pageColor={color}
+              now={now}
+              onDeleted={() => setDeleted((current) => new Set([...current, note.id]))}
+            />
           ))}
         </ul>
       )}

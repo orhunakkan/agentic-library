@@ -1,4 +1,5 @@
-import { useBlocker } from '@tanstack/react-router'
+import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
+import { ArrowLeft, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import type { EditorNote } from '~/shared/notes/contract'
@@ -6,10 +7,13 @@ import type { NotePage, Stroke } from '~/shared/notes/format'
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { Autosave, type SaveResult, type SaveStatus } from './autosave'
 import { ERASER_RADIUS, strokesHitBy } from './canvas/eraser'
+import { DeleteNote } from './DeleteNote'
 import { addStrokes, canRedo, canUndo, eraseStrokes, type History, redo, startHistory, undo } from './history'
-import { createNote, saveNotePage } from './notes-client'
+import { NoteTitle } from './NoteTitle'
+import { noteName } from './note-dates'
+import { createNote, renameNote, saveNotePage, setNotesPageColor } from './notes-client'
 import { PageCanvas } from './PageCanvas'
-import { Toolbar } from './Toolbar'
+import { Divider, PageColorPicker, Toolbar } from './Toolbar'
 import { INITIAL_TOOLS, inkOf, type ToolState } from './tools'
 import { useSiteDark } from './use-site-dark'
 
@@ -48,12 +52,20 @@ export function NoteEditor({
   /** The strokes the eraser has touched in the drag under way, hidden at once and taken off when the drag ends. */
   const erasing = useRef<ReadonlySet<number>>(NOTHING_ERASED)
   const [hidden, setHidden] = useState<ReadonlySet<number>>(NOTHING_ERASED)
-  const pageColor = resolvePageColor(pageColorChoice, useSiteDark())
+  const [colorChoice, setColorChoice] = useState(pageColorChoice)
+  const pageColor = resolvePageColor(colorChoice, useSiteDark())
+  const [noteId, setNoteId] = useState(note?.id ?? null)
+  const [title, setTitle] = useState(note?.title ?? null)
+  const [createdAt, setCreatedAt] = useState(note?.createdAt ?? null)
+  const navigate = useNavigate()
 
   /** What a save reads: the latest strokes, and the note's id and revision as the server last answered them. */
   const strokesRef = useRef(history.strokes)
   strokesRef.current = history.strokes
   const savedRef = useRef({ id: note?.id ?? null, revision: note?.revision ?? 0 })
+  /** A title given before the first stroke goes with the note when it is made. */
+  const titleRef = useRef(title)
+  titleRef.current = title
   const onCreatedRef = useRef(onCreated)
   onCreatedRef.current = onCreated
   /**
@@ -69,9 +81,11 @@ export function NoteEditor({
         const { id, revision } = savedRef.current
         if (id === null) {
           if (page.strokes.length === 0) return { ok: true }
-          const created = await createNote({ page })
+          const created = await createNote(titleRef.current === null ? { page } : { page, title: titleRef.current })
           if (!created.ok) return created
           savedRef.current = created.value
+          setNoteId(created.value.id)
+          setCreatedAt(new Date().toISOString())
           onCreatedRef.current(created.value.id)
           return { ok: true }
         }
@@ -94,9 +108,11 @@ export function NoteEditor({
     }
   }, [])
 
-  /** After a conflict the reader is offered a reload, which mustn't ask again about changes that can't be saved. */
-  const reloading = useRef(false)
-  const unsaved = () => (autosaveRef.current?.unsaved ?? false) && !reloading.current
+  /**
+   * Leaving after a conflict (to reload) or a delete mustn't ask about changes, which can't be saved anyway.
+   */
+  const leaving = useRef(false)
+  const unsaved = () => (autosaveRef.current?.unsaved ?? false) && !leaving.current
   useBlocker({ shouldBlockFn: () => unsaved() && !window.confirm(LEAVE_QUESTION), enableBeforeUnload: unsaved })
 
   const change = (next: (current: History) => History) => {
@@ -124,9 +140,32 @@ export function NoteEditor({
   const reload = () => {
     const { id } = savedRef.current
     if (id === null) return
-    reloading.current = true
+    leaving.current = true
     onReload(id)
   }
+
+  const rename = async (next: string | null): Promise<boolean> => {
+    const { id } = savedRef.current
+    if (id !== null) {
+      const renamed = await renameNote(id, next)
+      if (!renamed.ok) return false
+    }
+    setTitle(next)
+    return true
+  }
+
+  const deleted = () => {
+    leaving.current = true
+    autosaveRef.current?.dispose()
+    void navigate({ to: '/account/notes' })
+  }
+
+  const chooseColor = (choice: PageColorChoice) => {
+    setColorChoice(choice)
+    void setNotesPageColor(choice)
+  }
+
+  const name = title ?? (createdAt === null ? 'New note' : noteName({ title: null, createdAt }))
 
   const strokes = hidden.size === 0 ? history.strokes : history.strokes.filter((_, index) => !hidden.has(index))
   return (
@@ -135,13 +174,32 @@ export function NoteEditor({
       className="mx-auto w-full max-w-[960px] px-3 pt-6 md:px-6 md:pt-10"
       style={{ paddingBottom: 'calc(96px + var(--player-h))' }}
     >
-      <div className="mb-4 flex items-baseline justify-between gap-4">
-        <h1 className="font-display text-[24px] font-bold tracking-[-0.02em] text-ink" data-testid="note-title">
-          {note?.title ?? 'New note'}
-        </h1>
-        <p role="status" aria-label="Save status" className="text-[13.5px] text-muted" data-testid="note-save-status">
-          {STATUS_TEXT[status]}
-        </p>
+      <Link
+        to="/account/notes"
+        className="mb-3 inline-flex items-center gap-1.5 text-[14px] font-medium text-muted transition hover:text-ink"
+        data-testid="note-back"
+      >
+        <ArrowLeft className="size-4" aria-hidden />
+        Notes
+      </Link>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <NoteTitle name={name} title={title} onRename={rename} />
+        <div className="flex shrink-0 items-center gap-2">
+          <p role="status" aria-label="Save status" className="text-[13.5px] text-muted" data-testid="note-save-status">
+            {STATUS_TEXT[status]}
+          </p>
+          {noteId !== null && (
+            <DeleteNote
+              id={noteId}
+              name={name}
+              label="Delete note"
+              className="inline-flex size-10 items-center justify-center rounded-full text-muted transition hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+              onDeleted={deleted}
+            >
+              <Trash2 className="size-[18px]" aria-hidden />
+            </DeleteNote>
+          )}
+        </div>
       </div>
       {status === 'conflict' && (
         <Notice kind="error" data-testid="note-conflict">
@@ -162,7 +220,10 @@ export function NoteEditor({
             onUndo: () => change(undo),
             onRedo: () => change(redo),
           }}
-        />
+        >
+          <Divider />
+          <PageColorPicker choice={colorChoice} onChoose={chooseColor} />
+        </Toolbar>
       </div>
       <PageCanvas strokes={strokes} pageColor={pageColor} ink={inkOf(tools)} onStrokes={onStrokes} onErase={onErase} />
     </main>
