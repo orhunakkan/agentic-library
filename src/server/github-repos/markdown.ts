@@ -116,17 +116,19 @@ type Address =
   | { kind: 'relative'; path: string; query: string; fragment: string | null }
   | { kind: 'refused' }
 
+function absoluteAddress(url: string): Address {
+  try {
+    return { kind: 'absolute', url: new URL(url) }
+  } catch {
+    return { kind: 'refused' }
+  }
+}
+
 function readAddress(raw: string): Address {
   const url = cleanUrl(raw)
   if (url === null) return { kind: 'refused' }
-  const absolute = url.startsWith('//') ? `https:${url}` : SCHEME.test(url) ? url : null
-  if (absolute !== null) {
-    try {
-      return { kind: 'absolute', url: new URL(absolute) }
-    } catch {
-      return { kind: 'refused' }
-    }
-  }
+  if (url.startsWith('//')) return absoluteAddress(`https:${url}`)
+  if (SCHEME.test(url)) return absoluteAddress(url)
   const hash = url.indexOf('#')
   const beforeHash = hash === -1 ? url : url.slice(0, hash)
   const fragment = hash === -1 ? null : url.slice(hash + 1)
@@ -330,15 +332,16 @@ function walkNode(node: Node, scope: Scope, walk: Walk): MdNode[] {
   if (tag === 'li') return [listItem(node, scope, inner, walk)]
   if (!isMdTag(tag)) return walkChildren(node, scope, walk)
 
+  const definitionItem = tag === 'dt' || tag === 'dd'
   let finalTag: MdTag = tag
   if (HEADINGS.has(tag) && HEADINGS.has(scope.parent)) finalTag = 'span'
-  if ((tag === 'dt' || tag === 'dd') && scope.inDefinition) finalTag = 'div'
+  if (definitionItem && scope.inDefinition) finalTag = 'div'
   const childScope: Scope = {
     ...inner,
     parent: finalTag,
     literal: scope.literal || LITERAL.has(tag),
     inListItem: tag === 'ul' || tag === 'ol' ? false : scope.inListItem,
-    inDefinition: tag === 'dl' ? false : tag === 'dt' || tag === 'dd' ? true : scope.inDefinition,
+    inDefinition: tag === 'dl' ? false : definitionItem || scope.inDefinition,
   }
   const children = walkChildren(node, childScope, walk)
   const attrs = attrsFor(finalTag, node) ?? {}
@@ -349,7 +352,8 @@ function walkNode(node: Node, scope: Scope, walk: Walk): MdNode[] {
 }
 
 function listItem(node: HTMLElement, scope: Scope, inner: Scope, walk: Walk): MdNode {
-  const childScope: Scope = { ...inner, parent: scope.inListItem ? 'div' : 'li', inListItem: true }
+  const tag = scope.inListItem ? 'div' : 'li'
+  const childScope: Scope = { ...inner, parent: tag, inListItem: true }
   let children: MdNode[]
   const first = node.childNodes[0]
   const firstOfParagraph = first && isElement(first) && tagOf(first) === 'p' ? first.childNodes[0] : undefined
@@ -368,7 +372,7 @@ function listItem(node: HTMLElement, scope: Scope, inner: Scope, walk: Walk): Md
     }
     children = [paragraph, ...node.childNodes.slice(1).flatMap((c) => walkNode(c, childScope, walk))]
   } else children = walkChildren(node, childScope, walk)
-  return { t: 'el', tag: scope.inListItem ? 'div' : 'li', c: children }
+  return { t: 'el', tag, c: children }
 }
 
 function link(node: HTMLElement, scope: Scope, inner: Scope, walk: Walk): MdNode[] {

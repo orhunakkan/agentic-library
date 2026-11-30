@@ -135,6 +135,8 @@ export function workerMain(
 
   const messageOf = (error: unknown) => (isError(error) ? String(error.message) : String(error))
 
+  const isSyntaxError = (value: unknown) => isError(value) && value.name === 'SyntaxError'
+
   const lineOf = (error: unknown, moduleUrl: string | null): number | undefined => {
     if (!isError(error)) return undefined
     const stack = typeof error.stack === 'string' ? error.stack : ''
@@ -325,12 +327,12 @@ export function workerMain(
   }
 
   const unparsable = (error: unknown, code: string) => {
-    if (!isError(error) || error.name !== 'SyntaxError') return false
+    if (!isSyntaxError(error)) return false
     try {
       new scope.Function(code)
       return false
     } catch (again) {
-      return isError(again) && again.name === 'SyntaxError'
+      return isSyntaxError(again)
     }
   }
 
@@ -347,9 +349,7 @@ export function workerMain(
       try {
         await load(url)
       } catch (moduleError) {
-        return isError(moduleError) && moduleError.name === 'SyntaxError'
-          ? fail(owner, error)
-          : fail(owner, moduleError, url)
+        return isSyntaxError(moduleError) ? fail(owner, error) : fail(owner, moduleError, url)
       } finally {
         scope.URL.revokeObjectURL(url)
       }
@@ -462,6 +462,19 @@ export function workerMain(
 
   const lineAt = (code: string, offset: number) => code.slice(0, offset).split('\n').length
 
+  /** Steps through a prepared statement: its rows as a table, or, when it has no columns, how many rows it changed. */
+  const runStatement = (db: SqliteDb, stmt: SqliteStmt) => {
+    const before = db.changes(true)
+    const columns = stmt.columnCount ? stmt.getColumnNames().slice(0, MAX_COLUMNS) : []
+    const rows: string[][] = []
+    while (rows.length < MAX_ROWS && stmt.step()) rows.push(columns.map((_, i) => cell(stmt.get(i))))
+    if (columns.length) emit({ t: 'table', columns, rows }, rows.length * columns.length)
+    else {
+      const changed = db.changes(true) - before
+      if (changed) line('info', `${changed} ${changed === 1 ? 'row' : 'rows'} changed`)
+    }
+  }
+
   const runSql = async (owner: Run, code: string, base: string) => {
     if (!sqlite) {
       post({ kind: 'loading', id: owner.id, engine: 'sqlite' })
@@ -493,15 +506,7 @@ export function workerMain(
         statementCount++
         const text = engine.capi.sqlite3_sql(stmt.pointer) ?? rest
         try {
-          const before = db.changes(true)
-          const columns = stmt.columnCount ? stmt.getColumnNames().slice(0, MAX_COLUMNS) : []
-          const rows: string[][] = []
-          while (rows.length < MAX_ROWS && stmt.step()) rows.push(columns.map((_, i) => cell(stmt.get(i))))
-          if (columns.length) emit({ t: 'table', columns, rows }, rows.length * columns.length)
-          else {
-            const changed = db.changes(true) - before
-            if (changed) line('info', `${changed} ${changed === 1 ? 'row' : 'rows'} changed`)
-          }
+          runStatement(db, stmt)
         } catch (error) {
           throw { error, statement: statementCount, start }
         } finally {

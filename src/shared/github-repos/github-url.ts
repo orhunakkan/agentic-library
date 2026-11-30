@@ -90,7 +90,7 @@ export function parseRepoUrl(input: string): ParsedRepoUrl {
   return refuse('not_repository')
 }
 
-const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
+export const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
 
 export function githubBlobUrl(
   owner: string,

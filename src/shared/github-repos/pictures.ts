@@ -9,7 +9,8 @@ export const MAX_OFFLINE_PICTURE_BYTES = 30 * MB
 
 const PICTURE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg'])
 
-const extensionOf = (name: string) => {
+/** A file name's extension in lower case, or '' when it has none: a leading dot, as in `.gitignore`, starts none. */
+export const extensionOf = (name: string) => {
   const dot = name.lastIndexOf('.')
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }

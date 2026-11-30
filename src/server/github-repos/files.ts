@@ -7,7 +7,7 @@ import type {
   RepoFolder,
 } from '../../shared/github-repos/contract.ts'
 import type { RenderedMarkdown } from '../../shared/github-repos/md-node.ts'
-import { isPictureName, PICTURE_MAX_BYTES } from '../../shared/github-repos/pictures.ts'
+import { extensionOf, isPictureName, PICTURE_MAX_BYTES } from '../../shared/github-repos/pictures.ts'
 import { MB } from '../../shared/import/limits.ts'
 import type { ParsedTree, TreeEntry } from './github-parse.ts'
 import { highlight, languageFor, withinHighlightCaps } from './highlight.ts'
@@ -81,11 +81,6 @@ export function childrenOf(tree: RepoTree, folder: string): RepoEntry[] | null {
 export function readmeOf(entries: readonly RepoEntry[]): RepoEntry | null {
   const files = entries.filter((e) => e.kind === 'file' && README.test(e.name))
   return files.find((e) => e.name.toLowerCase() === 'readme.md') ?? files[0] ?? null
-}
-
-const extensionOf = (name: string) => {
-  const dot = name.lastIndexOf('.')
-  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
 
 const isMarkdownName = (name: string) => {

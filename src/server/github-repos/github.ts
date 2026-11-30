@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { encodePath } from '../../shared/github-repos/github-url.ts'
 import { KB, MB } from '../../shared/import/limits.ts'
 import { getConfig } from '../config.ts'
 import { fetchCapped, folioUserAgent } from '../outbound.ts'
@@ -38,7 +39,6 @@ export function limitedUntil(now = Date.now()): Date | null {
   return blockedUntil > now ? new Date(blockedUntil) : null
 }
 
-const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
 const repoPath = (owner: string, name: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`
 
 const sameHost = (base: string) => {
