@@ -204,7 +204,7 @@ const runsText = (runs: readonly Run[]) => runs.reduce((n, r) => n + ('text' in 
 function checkImage(value: Record<string, unknown>): ImageBlock {
   const block = shape(value, ['type', 'image', 'alt'], ['caption'])
   const pictureNumber = block.image
-  if (!isCount(pictureNumber, MAX_BOOK_IMAGES))
+  if (!isInt(pictureNumber, 0, MAX_BOOK_IMAGES))
     throw invalid(`image must be a picture number from 0 to ${MAX_BOOK_IMAGES}`)
   if (typeof block.alt !== 'string') throw invalid('alt must be text')
   const alt = cleanAlt(block.alt)
@@ -229,13 +229,14 @@ export interface BookUpload extends Omit<BookMetadata, 'cover'> {
   images: { count: number; bytes: number }
 }
 
-const isCount = (value: unknown, max: number): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
+/** Whether a parsed JSON value is a whole number from `min` to `max`. */
+export const isInt = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
 
 function checkImages(value: unknown): BookUpload['images'] {
   if (optional(value)) return { count: 0, bytes: 0 }
   const { count, bytes } = shape(value, ['count', 'bytes'])
-  if (!isCount(count, MAX_BOOK_IMAGES) || !isCount(bytes, MAX_BOOK_IMAGE_BYTES))
+  if (!isInt(count, 0, MAX_BOOK_IMAGES) || !isInt(bytes, 0, MAX_BOOK_IMAGE_BYTES))
     throw invalid(`images: at most ${MAX_BOOK_IMAGES} pictures and ${MAX_BOOK_IMAGE_BYTES} bytes`)
   if (bytes < count || bytes > count * MAX_IMAGE_BYTES) throw invalid('images: bytes do not fit the count')
   return { count, bytes }
@@ -262,8 +263,7 @@ export function checkDetails(book: Record<string, unknown>, now = new Date()): B
   let publishedYear: number | null = null
   if (!optional(book.publishedYear)) {
     const year = book.publishedYear
-    if (typeof year !== 'number' || !Number.isInteger(year) || year < 1 || year > now.getUTCFullYear() + 1)
-      throw invalid('publishedYear must be a year from 1 to next year')
+    if (!isInt(year, 1, now.getUTCFullYear() + 1)) throw invalid('publishedYear must be a year from 1 to next year')
     publishedYear = year
   }
   return { description, isbn, publisher, publishedYear }

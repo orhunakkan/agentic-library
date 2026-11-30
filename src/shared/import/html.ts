@@ -207,27 +207,26 @@ function codeOf(pre: HTMLElement): BookBlock {
   return lang ? { type: 'code', text: pre.text, lang } : { type: 'code', text: pre.text }
 }
 
-function listItems(list: HTMLElement, walk: Walk): ListItem[] {
-  const items: ListItem[] = []
-  for (const li of list.childNodes) {
-    if (tagOf(li) !== 'li') continue
-    let parts: (Run | ListBlock)[] = []
-    const rendered = () => parts.some((p) => !isText(p) || p.style || p.text)
-    for (const part of li.childNodes) {
-      const tag = tagOf(part)
-      if (tag === 'ul' || tag === 'ol') parts.push(listBlock(part as HTMLElement, walk))
-      else if (tag === 'p' || tag === 'div') {
-        if (rendered()) parts.push({ text: ' ' })
-        parts.push(...trimRuns(inlineRuns(part, walk)))
-      } else if (tag === 'pre') parts.push({ br: true }, { text: collapse(part.text).trim(), style: 'code' })
-      else parts.push(...inlineNode(part, walk))
-    }
-    parts = trimSequence(parts)
-    const runs = mergeText(parts.filter((p): p is Run => !('type' in p)))
-    const lists = parts.filter((p): p is ListBlock => 'type' in p)
-    items.push(lists.length ? { runs, lists } : { runs })
+function listItem(li: Node, walk: Walk): ListItem {
+  const parts: (Run | ListBlock)[] = []
+  const rendered = () => parts.some((p) => !isText(p) || p.style || p.text)
+  for (const part of li.childNodes) {
+    const tag = tagOf(part)
+    if (tag === 'ul' || tag === 'ol') parts.push(listBlock(part as HTMLElement, walk))
+    else if (tag === 'p' || tag === 'div') {
+      if (rendered()) parts.push({ text: ' ' })
+      parts.push(...trimRuns(inlineRuns(part, walk)))
+    } else if (tag === 'pre') parts.push({ br: true }, { text: collapse(part.text).trim(), style: 'code' })
+    else parts.push(...inlineNode(part, walk))
   }
-  return items
+  const trimmed = trimSequence(parts)
+  const runs = mergeText(trimmed.filter((p): p is Run => !('type' in p)))
+  const lists = trimmed.filter((p): p is ListBlock => 'type' in p)
+  return lists.length ? { runs, lists } : { runs }
+}
+
+function listItems(list: HTMLElement, walk: Walk): ListItem[] {
+  return list.childNodes.filter((li) => tagOf(li) === 'li').map((li) => listItem(li, walk))
 }
 
 function listBlock(el: HTMLElement, walk: Walk): ListBlock {

@@ -5,7 +5,6 @@ import {
   lazy,
   type ReactNode,
   Suspense,
-  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -108,7 +107,7 @@ export function BookImporter({
   onImported: (id: string, coverRefusal?: CoverRefusal) => Promise<void>
 }) {
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
-  const backToPicker = useCallback((error?: string) => setStage({ kind: 'pick', error }), [])
+  const backToPicker = (error?: string) => setStage({ kind: 'pick', error })
   const [picks] = useState(latestPick)
 
   const pdfBook = stage.kind === 'review' || stage.kind === 'saving' ? stage.pdf?.book : undefined

@@ -112,6 +112,20 @@ export interface FinishingBook {
   chapters: AudioChapter[]
 }
 
+interface ChapterColumns {
+  title: string
+  file_n: number
+  start_ms: number
+  duration_ms: number
+}
+
+const chapterOf = (chapter: ChapterColumns): AudioChapter => ({
+  title: chapter.title,
+  fileN: chapter.file_n,
+  startMs: chapter.start_ms,
+  durationMs: chapter.duration_ms,
+})
+
 export async function finishingBook(db: Db, userId: number, bookId: string): Promise<FinishingBook | null> {
   const [book] = await db`
     select 1 from user_books where id = ${bookId} and user_id = ${userId} and status = 'uploading' and format = 'audio'`
@@ -119,7 +133,7 @@ export async function finishingBook(db: Db, userId: number, bookId: string): Pro
   const [files, chapters] = await Promise.all([
     db<{ n: number; media_type: MediaType; bytes: string; received: string }[]>`
       select n, media_type, bytes, received from user_book_audio_files where book_id = ${bookId} order by n`,
-    db<{ title: string; file_n: number; start_ms: number; duration_ms: number }[]>`
+    db<ChapterColumns[]>`
       select title, file_n, start_ms, duration_ms from user_book_audio_chapters where book_id = ${bookId}
       order by position`,
   ])
@@ -130,12 +144,7 @@ export async function finishingBook(db: Db, userId: number, bookId: string): Pro
       bytes: Number(file.bytes),
       received: Number(file.received),
     })),
-    chapters: chapters.map((chapter) => ({
-      title: chapter.title,
-      fileN: chapter.file_n,
-      startMs: chapter.start_ms,
-      durationMs: chapter.duration_ms,
-    })),
+    chapters: chapters.map(chapterOf),
   }
 }
 
@@ -239,18 +248,12 @@ export async function loadAudiobook(db: Db, userId: number, bookId: string): Pro
 }
 
 export async function audiobookChapters(db: Db, userId: number, bookId: string): Promise<AudiobookChapterRow[]> {
-  const rows = await db<{ position: number; title: string; file_n: number; start_ms: number; duration_ms: number }[]>`
+  const rows = await db<({ position: number } & ChapterColumns)[]>`
     select c.position, c.title, c.file_n, c.start_ms, c.duration_ms
     from user_book_audio_chapters c join user_books b on b.id = c.book_id
     where c.book_id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format = 'audio'
     order by c.position`
-  return rows.map((chapter) => ({
-    position: chapter.position,
-    title: chapter.title,
-    fileN: chapter.file_n,
-    startMs: chapter.start_ms,
-    durationMs: chapter.duration_ms,
-  }))
+  return rows.map((chapter) => ({ position: chapter.position, ...chapterOf(chapter) }))
 }
 
 export async function readyAudioFile(

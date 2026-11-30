@@ -55,6 +55,8 @@ const audiobooks = signedInEndpoints<AudiobookErrorCode>({ maxBytes: MAX_START_R
 const { fail } = audiobooks
 const notFound = () => fail(404, 'not_found')
 const serverFull = () => fail(409, 'quota', { scope: 'server' })
+/** The answer to a chunk that doesn't start where the file's upload stands: the client resumes from `received`. */
+const resumeFrom = (received: number) => fail(409, 'offset', { received })
 
 export function parseFileNumber(value: string): number | null {
   if (!/^[1-9]\d{0,2}$/.test(value)) return null
@@ -104,9 +106,9 @@ export const handleAudioChunk = (request: Request, id: string, number: string, o
       const file = await uploadingFile(db, userId, id, fileNumber)
       if (!file) {
         const ready = await readyAudioFile(db, userId, id, fileNumber)
-        return ready ? fail(409, 'offset', { received: ready.bytes }) : notFound()
+        return ready ? resumeFrom(ready.bytes) : notFound()
       }
-      if (offset !== file.received) return fail(409, 'offset', { received: file.received })
+      if (offset !== file.received) return resumeFrom(file.received)
       if (offset + body.bytes.length > file.bytes) return fail(400, 'invalid')
       if ((await (options.freeBytes ?? diskFreeBytes)(root)) - body.bytes.length < MIN_FREE_BYTES_UPLOADING)
         return serverFull()
@@ -117,12 +119,12 @@ export const handleAudioChunk = (request: Request, id: string, number: string, o
       )
       if (written !== 'ok') {
         await rewindFile(db, userId, id, fileNumber, written.size)
-        return fail(409, 'offset', { received: Math.min(written.size, file.received) })
+        return resumeFrom(Math.min(written.size, file.received))
       }
       const received = await recordChunk(db, userId, id, fileNumber, offset, body.bytes.length)
       if (received === null) {
         const now = await uploadingFile(db, userId, id, fileNumber)
-        return now ? fail(409, 'offset', { received: now.received }) : notFound()
+        return now ? resumeFrom(now.received) : notFound()
       }
       return noStoreJson(200, { received })
     },

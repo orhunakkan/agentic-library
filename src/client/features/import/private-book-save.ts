@@ -66,17 +66,24 @@ async function must<P extends string>(step: Step<P>, failure: (problem: P) => Fa
     throw new Stop(answer.max === undefined ? failure(answer.problem) : { ...failure(answer.problem), max: answer.max })
 }
 
+/** The progress a save reports before it sends anything: at the first of the cover, pictures and chapters it has. */
+function firstProgress({ cover, pictures, chapters }: PrivateBookDraft): SaveProgress {
+  if (cover) return { stage: 'cover', done: 0, total: 1 }
+  if (pictures.length) return { stage: 'pictures', done: 0, total: pictures.length }
+  return { stage: 'chapters', done: 0, total: chapters.length }
+}
+
 export async function savePrivateBook<R extends { ok: false }>(
   draft: PrivateBookDraft,
   steps: PrivateBookSteps<R>,
   onProgress: (progress: SaveProgress) => void = () => {},
 ): Promise<PrivateBookResult<R>> {
   const { book, chapters, pictures, cover } = draft
-  const first: SaveProgress['stage'] = cover ? 'cover' : pictures.length ? 'pictures' : 'chapters'
+  const first = firstProgress(draft)
   const begin = (stage: SaveProgress['stage'], total: number) => {
-    if (stage !== first) onProgress({ stage, done: 0, total })
+    if (stage !== first.stage) onProgress({ stage, done: 0, total })
   }
-  onProgress({ stage: first, done: 0, total: cover ? 1 : pictures.length || chapters.length })
+  onProgress(first)
 
   const started = await steps.start({
     ...book,

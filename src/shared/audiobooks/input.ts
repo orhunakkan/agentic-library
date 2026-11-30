@@ -1,4 +1,4 @@
-import { AUTHOR_MAX, checkDetails, cleanText, LANGUAGE_TAG, TITLE_MAX } from '../import/blocks.ts'
+import { AUTHOR_MAX, checkDetails, cleanText, isInt, LANGUAGE_TAG, TITLE_MAX } from '../import/blocks.ts'
 import type { BookDetails } from '../import/details.ts'
 import { isObject, only } from '../lib/json-shape.ts'
 import { type AudioChapter, CHAPTER_TITLE_MAX, chaptersTile, cleanTitle } from './chapters.ts'
@@ -22,9 +22,6 @@ export interface AudiobookStart {
   chapters: AudioChapter[]
   cover: boolean
 }
-
-const isInt = (value: unknown, min: number, max: number): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
 
 function line(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null
