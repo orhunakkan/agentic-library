@@ -103,7 +103,9 @@ export function AccountMenu({
       <div
         className={cn(
           'absolute z-10 rounded-2xl border border-line bg-surface p-2 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.6)]',
-          up ? 'bottom-full left-0 mb-2 w-full min-w-56' : 'top-[calc(100%+10px)] right-0 w-60',
+          up
+            ? 'bottom-full left-0 mb-2 w-full min-w-56'
+            : 'top-[calc(100%+10px)] right-0 max-h-[calc(100dvh-var(--site-nav-h)-20px)] w-60 overflow-y-auto',
         )}
       >
         <p className="px-3 pt-1 pb-2 text-[13px] text-subtle">

@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
 import viteReact from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
@@ -8,7 +9,8 @@ import { TRACES_DIR } from './browser-traces.ts'
 export default defineConfig({
   /** The repo folder, so every path below means the same wherever Vitest is started from. */
   root: fileURLToPath(new URL('..', import.meta.url)),
-  plugins: [viteReact()],
+  /** Tailwind builds only the stylesheets a test imports, so a test that measures layout can load the app's CSS. */
+  plugins: [tailwindcss(), viteReact()],
   resolve: { tsconfigPaths: true },
   /**
    * Pre-bundle every dependency the tests reach before they start, so Vite never reloads the page mid-run. TanStack
