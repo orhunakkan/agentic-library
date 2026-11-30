@@ -81,4 +81,19 @@ describe('PageCanvas', () => {
     pointer('pointerup', 40, 10)
     expect(onStrokes).not.toHaveBeenCalled()
   })
+
+  it('fits the width it is given, inside any padding, and no wider than 900 pixels', async () => {
+    const canvas = <PageCanvas strokes={[]} pageColor="light" ink={null} onStrokes={vi.fn()} onErase={vi.fn()} />
+    mount(<div style={{ width: 500, padding: '0 40px', boxSizing: 'border-box' }}>{canvas}</div>)
+    await expect.poll(() => notePage.element().getBoundingClientRect().width).toBe(420)
+  })
+
+  it('stops at 900 pixels wide on a wide screen', async () => {
+    mount(
+      <div style={{ width: 1400 }}>
+        <PageCanvas strokes={[]} pageColor="light" ink={null} onStrokes={vi.fn()} onErase={vi.fn()} />
+      </div>,
+    )
+    await expect.poll(() => notePage.element().getBoundingClientRect().width).toBe(900)
+  })
 })

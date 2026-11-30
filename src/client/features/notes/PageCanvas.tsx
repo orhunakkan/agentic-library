@@ -78,6 +78,7 @@ export function PageCanvas({
   /** Called with each stretch of an eraser drag, as [x, y, …] in page units, and with null when the drag ends. */
   onErase: (path: number[] | null) => void
 }) {
+  const boxRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const baseRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
@@ -85,14 +86,14 @@ export function PageCanvas({
   const frameRequest = useRef(0)
   const [width, setWidth] = useState(0)
 
+  /** The page takes the width of the box around it, which has no padding, so its content width is all of it. */
   useLayoutEffect(() => {
-    const frame = frameRef.current
-    const parent = frame?.parentElement
-    if (!parent) return
-    const measure = () => setWidth(Math.min(MAX_PAGE_WIDTH, parent.clientWidth))
+    const box = boxRef.current
+    if (!box) return
+    const measure = () => setWidth(Math.min(MAX_PAGE_WIDTH, box.clientWidth))
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(parent)
+    observer.observe(box)
     return () => observer.disconnect()
   }, [])
 
@@ -192,21 +193,23 @@ export function PageCanvas({
 
   const height = (width * PAGE_HEIGHT) / PAGE_WIDTH
   return (
-    <div
-      ref={frameRef}
-      role="img"
-      aria-label="Note page"
-      data-strokes={strokes.length}
-      className="relative mx-auto overflow-hidden rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
-      style={{ width, height, cursor: ink ? 'crosshair' : 'cell', ...NO_SELECTION }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endPointer}
-      onPointerCancel={endPointer}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      <canvas ref={baseRef} className="absolute inset-0 size-full" aria-hidden />
-      <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
+    <div ref={boxRef} className="w-full">
+      <div
+        ref={frameRef}
+        role="img"
+        aria-label="Note page"
+        data-strokes={strokes.length}
+        className="relative mx-auto overflow-hidden rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
+        style={{ width, height, cursor: ink ? 'crosshair' : 'cell', ...NO_SELECTION }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endPointer}
+        onPointerCancel={endPointer}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <canvas ref={baseRef} className="absolute inset-0 size-full" aria-hidden />
+        <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
+      </div>
     </div>
   )
 }
