@@ -179,6 +179,7 @@ const SEAMS: Seam[] = [
       'src/server/speech/store.ts': 'defines usageSince over the speech usage table',
       'src/server/articles/pacing.ts': 'in-memory pacing of outbound fetches, not a quota on users',
       'src/server/github-repos/pacing.ts': 'in-memory pacing of outbound GitHub calls, not a quota on users',
+      'src/server/notes/pacing.ts': 'in-memory pacing of note saves: an audit row per auto-save would be too heavy',
     },
   },
   {

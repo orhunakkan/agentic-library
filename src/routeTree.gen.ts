@@ -54,7 +54,9 @@ import { Route as AccountHighlightsIdRouteImport } from './routes/account/highli
 import { Route as AccountHighlightsNewRouteImport } from './routes/account/highlights/new'
 import { Route as AccountLookupTranslateRouteImport } from './routes/account/lookup/translate'
 import { Route as AccountLookupWordRouteImport } from './routes/account/lookup/word'
+import { Route as AccountNotesIndexRouteImport } from './routes/account/notes/index'
 import { Route as AccountNotesNewRouteImport } from './routes/account/notes/new'
+import { Route as AccountNotesPageColorRouteImport } from './routes/account/notes/page-color'
 import { Route as AccountPasskeysNewRouteImport } from './routes/account/passkeys/new'
 import { Route as AccountPasskeysOptionsRouteImport } from './routes/account/passkeys/options'
 import { Route as AccountPromptsIndexRouteImport } from './routes/account/prompts/index'
@@ -84,6 +86,9 @@ import { Route as AccountBooksIdFinishRouteImport } from './routes/account/books
 import { Route as AccountBooksIdOpenLibraryRouteImport } from './routes/account/books/$id/open-library'
 import { Route as AccountHighlightsExportIndexRouteImport } from './routes/account/highlights/export/index'
 import { Route as AccountHighlightsExportBookRouteImport } from './routes/account/highlights/export/$book'
+import { Route as AccountNotesIdIndexRouteImport } from './routes/account/notes/$id/index'
+import { Route as AccountNotesIdDeleteRouteImport } from './routes/account/notes/$id/delete'
+import { Route as AccountNotesIdPageRouteImport } from './routes/account/notes/$id/page'
 import { Route as AccountReposIdIndexRouteImport } from './routes/account/repos/$id/index'
 import { Route as AccountReposIdOfflineRouteImport } from './routes/account/repos/$id/offline'
 import { Route as AccountReposIdRawRouteImport } from './routes/account/repos/$id/raw'
@@ -323,9 +328,19 @@ const AccountLookupWordRoute = AccountLookupWordRouteImport.update({
   path: '/account/lookup/word',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountNotesIndexRoute = AccountNotesIndexRouteImport.update({
+  id: '/account/notes/',
+  path: '/account/notes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountNotesNewRoute = AccountNotesNewRouteImport.update({
   id: '/account/notes/new',
   path: '/account/notes/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountNotesPageColorRoute = AccountNotesPageColorRouteImport.update({
+  id: '/account/notes/page-color',
+  path: '/account/notes/page-color',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountPasskeysNewRoute = AccountPasskeysNewRouteImport.update({
@@ -477,6 +492,21 @@ const AccountHighlightsExportBookRoute =
     path: '/account/highlights/export/$book',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AccountNotesIdIndexRoute = AccountNotesIdIndexRouteImport.update({
+  id: '/account/notes/$id/',
+  path: '/account/notes/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountNotesIdDeleteRoute = AccountNotesIdDeleteRouteImport.update({
+  id: '/account/notes/$id/delete',
+  path: '/account/notes/$id/delete',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountNotesIdPageRoute = AccountNotesIdPageRouteImport.update({
+  id: '/account/notes/$id/page',
+  path: '/account/notes/$id/page',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountReposIdIndexRoute = AccountReposIdIndexRouteImport.update({
   id: '/account/repos/$id/',
   path: '/account/repos/$id/',
@@ -584,6 +614,7 @@ export interface FileRoutesByFullPath {
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/notes/new': typeof AccountNotesNewRoute
+  '/account/notes/page-color': typeof AccountNotesPageColorRoute
   '/account/passkeys/new': typeof AccountPasskeysNewRoute
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
@@ -603,6 +634,7 @@ export interface FileRoutesByFullPath {
   '/account/books/': typeof AccountBooksIndexRoute
   '/account/flashcards/': typeof AccountFlashcardsIndexRoute
   '/account/highlights/': typeof AccountHighlightsIndexRoute
+  '/account/notes/': typeof AccountNotesIndexRoute
   '/account/prompts/': typeof AccountPromptsIndexRoute
   '/account/repos/': typeof AccountReposIndexRoute
   '/account/stats/': typeof AccountStatsIndexRoute
@@ -615,6 +647,8 @@ export interface FileRoutesByFullPath {
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
+  '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
+  '/account/notes/$id/page': typeof AccountNotesIdPageRoute
   '/account/repos/$id/offline': typeof AccountReposIdOfflineRoute
   '/account/repos/$id/raw': typeof AccountReposIdRawRoute
   '/account/shelves/$id/books': typeof AccountShelvesIdBooksRoute
@@ -623,6 +657,7 @@ export interface FileRoutesByFullPath {
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id/': typeof AccountBooksIdIndexRoute
   '/account/highlights/export/': typeof AccountHighlightsExportIndexRoute
+  '/account/notes/$id/': typeof AccountNotesIdIndexRoute
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
@@ -673,6 +708,7 @@ export interface FileRoutesByTo {
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/notes/new': typeof AccountNotesNewRoute
+  '/account/notes/page-color': typeof AccountNotesPageColorRoute
   '/account/passkeys/new': typeof AccountPasskeysNewRoute
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
@@ -692,6 +728,7 @@ export interface FileRoutesByTo {
   '/account/books': typeof AccountBooksIndexRoute
   '/account/flashcards': typeof AccountFlashcardsIndexRoute
   '/account/highlights': typeof AccountHighlightsIndexRoute
+  '/account/notes': typeof AccountNotesIndexRoute
   '/account/prompts': typeof AccountPromptsIndexRoute
   '/account/repos': typeof AccountReposIndexRoute
   '/account/stats': typeof AccountStatsIndexRoute
@@ -704,6 +741,8 @@ export interface FileRoutesByTo {
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
+  '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
+  '/account/notes/$id/page': typeof AccountNotesIdPageRoute
   '/account/repos/$id/offline': typeof AccountReposIdOfflineRoute
   '/account/repos/$id/raw': typeof AccountReposIdRawRoute
   '/account/shelves/$id/books': typeof AccountShelvesIdBooksRoute
@@ -712,6 +751,7 @@ export interface FileRoutesByTo {
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id': typeof AccountBooksIdIndexRoute
   '/account/highlights/export': typeof AccountHighlightsExportIndexRoute
+  '/account/notes/$id': typeof AccountNotesIdIndexRoute
   '/account/repos/$id': typeof AccountReposIdIndexRoute
   '/account/shelves/$id': typeof AccountShelvesIdIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
@@ -763,6 +803,7 @@ export interface FileRoutesById {
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/notes/new': typeof AccountNotesNewRoute
+  '/account/notes/page-color': typeof AccountNotesPageColorRoute
   '/account/passkeys/new': typeof AccountPasskeysNewRoute
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
@@ -782,6 +823,7 @@ export interface FileRoutesById {
   '/account/books/': typeof AccountBooksIndexRoute
   '/account/flashcards/': typeof AccountFlashcardsIndexRoute
   '/account/highlights/': typeof AccountHighlightsIndexRoute
+  '/account/notes/': typeof AccountNotesIndexRoute
   '/account/prompts/': typeof AccountPromptsIndexRoute
   '/account/repos/': typeof AccountReposIndexRoute
   '/account/stats/': typeof AccountStatsIndexRoute
@@ -794,6 +836,8 @@ export interface FileRoutesById {
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
+  '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
+  '/account/notes/$id/page': typeof AccountNotesIdPageRoute
   '/account/repos/$id/offline': typeof AccountReposIdOfflineRoute
   '/account/repos/$id/raw': typeof AccountReposIdRawRoute
   '/account/shelves/$id/books': typeof AccountShelvesIdBooksRoute
@@ -802,6 +846,7 @@ export interface FileRoutesById {
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id/': typeof AccountBooksIdIndexRoute
   '/account/highlights/export/': typeof AccountHighlightsExportIndexRoute
+  '/account/notes/$id/': typeof AccountNotesIdIndexRoute
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
@@ -854,6 +899,7 @@ export interface FileRouteTypes {
     | '/account/lookup/translate'
     | '/account/lookup/word'
     | '/account/notes/new'
+    | '/account/notes/page-color'
     | '/account/passkeys/new'
     | '/account/passkeys/options'
     | '/account/prompts/$id'
@@ -873,6 +919,7 @@ export interface FileRouteTypes {
     | '/account/books/'
     | '/account/flashcards/'
     | '/account/highlights/'
+    | '/account/notes/'
     | '/account/prompts/'
     | '/account/repos/'
     | '/account/stats/'
@@ -885,6 +932,8 @@ export interface FileRouteTypes {
     | '/account/books/$id/finish'
     | '/account/books/$id/open-library'
     | '/account/highlights/export/$book'
+    | '/account/notes/$id/delete'
+    | '/account/notes/$id/page'
     | '/account/repos/$id/offline'
     | '/account/repos/$id/raw'
     | '/account/shelves/$id/books'
@@ -893,6 +942,7 @@ export interface FileRouteTypes {
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id/'
     | '/account/highlights/export/'
+    | '/account/notes/$id/'
     | '/account/repos/$id/'
     | '/account/shelves/$id/'
     | '/account/books/$id/audio/$n'
@@ -943,6 +993,7 @@ export interface FileRouteTypes {
     | '/account/lookup/translate'
     | '/account/lookup/word'
     | '/account/notes/new'
+    | '/account/notes/page-color'
     | '/account/passkeys/new'
     | '/account/passkeys/options'
     | '/account/prompts/$id'
@@ -962,6 +1013,7 @@ export interface FileRouteTypes {
     | '/account/books'
     | '/account/flashcards'
     | '/account/highlights'
+    | '/account/notes'
     | '/account/prompts'
     | '/account/repos'
     | '/account/stats'
@@ -974,6 +1026,8 @@ export interface FileRouteTypes {
     | '/account/books/$id/finish'
     | '/account/books/$id/open-library'
     | '/account/highlights/export/$book'
+    | '/account/notes/$id/delete'
+    | '/account/notes/$id/page'
     | '/account/repos/$id/offline'
     | '/account/repos/$id/raw'
     | '/account/shelves/$id/books'
@@ -982,6 +1036,7 @@ export interface FileRouteTypes {
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id'
     | '/account/highlights/export'
+    | '/account/notes/$id'
     | '/account/repos/$id'
     | '/account/shelves/$id'
     | '/account/books/$id/audio/$n'
@@ -1032,6 +1087,7 @@ export interface FileRouteTypes {
     | '/account/lookup/translate'
     | '/account/lookup/word'
     | '/account/notes/new'
+    | '/account/notes/page-color'
     | '/account/passkeys/new'
     | '/account/passkeys/options'
     | '/account/prompts/$id'
@@ -1051,6 +1107,7 @@ export interface FileRouteTypes {
     | '/account/books/'
     | '/account/flashcards/'
     | '/account/highlights/'
+    | '/account/notes/'
     | '/account/prompts/'
     | '/account/repos/'
     | '/account/stats/'
@@ -1063,6 +1120,8 @@ export interface FileRouteTypes {
     | '/account/books/$id/finish'
     | '/account/books/$id/open-library'
     | '/account/highlights/export/$book'
+    | '/account/notes/$id/delete'
+    | '/account/notes/$id/page'
     | '/account/repos/$id/offline'
     | '/account/repos/$id/raw'
     | '/account/shelves/$id/books'
@@ -1071,6 +1130,7 @@ export interface FileRouteTypes {
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id/'
     | '/account/highlights/export/'
+    | '/account/notes/$id/'
     | '/account/repos/$id/'
     | '/account/shelves/$id/'
     | '/account/books/$id/audio/$n'
@@ -1122,6 +1182,7 @@ export interface RootRouteChildren {
   AccountLookupTranslateRoute: typeof AccountLookupTranslateRoute
   AccountLookupWordRoute: typeof AccountLookupWordRoute
   AccountNotesNewRoute: typeof AccountNotesNewRoute
+  AccountNotesPageColorRoute: typeof AccountNotesPageColorRoute
   AccountPasskeysNewRoute: typeof AccountPasskeysNewRoute
   AccountPasskeysOptionsRoute: typeof AccountPasskeysOptionsRoute
   AccountPromptsIdRoute: typeof AccountPromptsIdRoute
@@ -1141,6 +1202,7 @@ export interface RootRouteChildren {
   AccountBooksIndexRoute: typeof AccountBooksIndexRoute
   AccountFlashcardsIndexRoute: typeof AccountFlashcardsIndexRoute
   AccountHighlightsIndexRoute: typeof AccountHighlightsIndexRoute
+  AccountNotesIndexRoute: typeof AccountNotesIndexRoute
   AccountPromptsIndexRoute: typeof AccountPromptsIndexRoute
   AccountReposIndexRoute: typeof AccountReposIndexRoute
   AccountStatsIndexRoute: typeof AccountStatsIndexRoute
@@ -1153,6 +1215,8 @@ export interface RootRouteChildren {
   AccountBooksIdFinishRoute: typeof AccountBooksIdFinishRoute
   AccountBooksIdOpenLibraryRoute: typeof AccountBooksIdOpenLibraryRoute
   AccountHighlightsExportBookRoute: typeof AccountHighlightsExportBookRoute
+  AccountNotesIdDeleteRoute: typeof AccountNotesIdDeleteRoute
+  AccountNotesIdPageRoute: typeof AccountNotesIdPageRoute
   AccountReposIdOfflineRoute: typeof AccountReposIdOfflineRoute
   AccountReposIdRawRoute: typeof AccountReposIdRawRoute
   AccountShelvesIdBooksRoute: typeof AccountShelvesIdBooksRoute
@@ -1161,6 +1225,7 @@ export interface RootRouteChildren {
   ReadBookPartChar123NChar125Route: typeof ReadBookPartChar123NChar125Route
   AccountBooksIdIndexRoute: typeof AccountBooksIdIndexRoute
   AccountHighlightsExportIndexRoute: typeof AccountHighlightsExportIndexRoute
+  AccountNotesIdIndexRoute: typeof AccountNotesIdIndexRoute
   AccountReposIdIndexRoute: typeof AccountReposIdIndexRoute
   AccountShelvesIdIndexRoute: typeof AccountShelvesIdIndexRoute
   AccountBooksIdAudioNRoute: typeof AccountBooksIdAudioNRoute
@@ -1486,11 +1551,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountLookupWordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/notes/': {
+      id: '/account/notes/'
+      path: '/account/notes'
+      fullPath: '/account/notes/'
+      preLoaderRoute: typeof AccountNotesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/notes/new': {
       id: '/account/notes/new'
       path: '/account/notes/new'
       fullPath: '/account/notes/new'
       preLoaderRoute: typeof AccountNotesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/notes/page-color': {
+      id: '/account/notes/page-color'
+      path: '/account/notes/page-color'
+      fullPath: '/account/notes/page-color'
+      preLoaderRoute: typeof AccountNotesPageColorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/passkeys/new': {
@@ -1696,6 +1775,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountHighlightsExportBookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/notes/$id/': {
+      id: '/account/notes/$id/'
+      path: '/account/notes/$id'
+      fullPath: '/account/notes/$id/'
+      preLoaderRoute: typeof AccountNotesIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/notes/$id/delete': {
+      id: '/account/notes/$id/delete'
+      path: '/account/notes/$id/delete'
+      fullPath: '/account/notes/$id/delete'
+      preLoaderRoute: typeof AccountNotesIdDeleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/notes/$id/page': {
+      id: '/account/notes/$id/page'
+      path: '/account/notes/$id/page'
+      fullPath: '/account/notes/$id/page'
+      preLoaderRoute: typeof AccountNotesIdPageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/repos/$id/': {
       id: '/account/repos/$id/'
       path: '/account/repos/$id'
@@ -1826,6 +1926,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountLookupTranslateRoute: AccountLookupTranslateRoute,
   AccountLookupWordRoute: AccountLookupWordRoute,
   AccountNotesNewRoute: AccountNotesNewRoute,
+  AccountNotesPageColorRoute: AccountNotesPageColorRoute,
   AccountPasskeysNewRoute: AccountPasskeysNewRoute,
   AccountPasskeysOptionsRoute: AccountPasskeysOptionsRoute,
   AccountPromptsIdRoute: AccountPromptsIdRoute,
@@ -1845,6 +1946,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountBooksIndexRoute: AccountBooksIndexRoute,
   AccountFlashcardsIndexRoute: AccountFlashcardsIndexRoute,
   AccountHighlightsIndexRoute: AccountHighlightsIndexRoute,
+  AccountNotesIndexRoute: AccountNotesIndexRoute,
   AccountPromptsIndexRoute: AccountPromptsIndexRoute,
   AccountReposIndexRoute: AccountReposIndexRoute,
   AccountStatsIndexRoute: AccountStatsIndexRoute,
@@ -1857,6 +1959,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccountBooksIdFinishRoute: AccountBooksIdFinishRoute,
   AccountBooksIdOpenLibraryRoute: AccountBooksIdOpenLibraryRoute,
   AccountHighlightsExportBookRoute: AccountHighlightsExportBookRoute,
+  AccountNotesIdDeleteRoute: AccountNotesIdDeleteRoute,
+  AccountNotesIdPageRoute: AccountNotesIdPageRoute,
   AccountReposIdOfflineRoute: AccountReposIdOfflineRoute,
   AccountReposIdRawRoute: AccountReposIdRawRoute,
   AccountShelvesIdBooksRoute: AccountShelvesIdBooksRoute,
@@ -1865,6 +1969,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReadBookPartChar123NChar125Route: ReadBookPartChar123NChar125Route,
   AccountBooksIdIndexRoute: AccountBooksIdIndexRoute,
   AccountHighlightsExportIndexRoute: AccountHighlightsExportIndexRoute,
+  AccountNotesIdIndexRoute: AccountNotesIdIndexRoute,
   AccountReposIdIndexRoute: AccountReposIdIndexRoute,
   AccountShelvesIdIndexRoute: AccountShelvesIdIndexRoute,
   AccountBooksIdAudioNRoute: AccountBooksIdAudioNRoute,
