@@ -616,4 +616,26 @@ describe('NoteEditor', () => {
     await expect.poll(() => fetchSpy.mock.calls.length).toBe(2)
     expect(sent()[1]).toEqual({ path: `/account/notes/${id}`, body: { title: 'Late title' } })
   })
+
+  it('waits for a save still under way when React hid and showed the editor, then saves on its revision', async () => {
+    let answerFirst: (response: Response) => void = () => {}
+    fetchSpy
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerFirst = resolve)))
+      .mockImplementationOnce(async () => json(200, { revision: 5 }))
+    const controls: VisibilityControls = {}
+    await mountAt(`/account/notes/${NOTE_ID}`, <HideAndShow controls={controls} />, { viewer: { username: 'ada' } })
+    await expect.element(notePage).toBeVisible()
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+    controls.show?.(false)
+    await expect.poll(() => notePage.query()).toBeNull()
+    controls.show?.(true)
+    await expect.element(notePage).toBeVisible()
+    drawLine('pen', [0.2, 0.6], [0.4, 0.6])
+    await new Promise((resolve) => setTimeout(resolve, 1300))
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    answerFirst(json(200, { revision: 4 }))
+    await expect.poll(() => fetchSpy.mock.calls.length).toBe(2)
+    expect(sent()[1]?.body.revision).toBe(4)
+  })
 })

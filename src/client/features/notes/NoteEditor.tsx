@@ -118,6 +118,11 @@ export function NoteEditor({
    * effect again while keeping the component's state, as when it hides and shows it, and a disposed one never saves.
    */
   const autosaveRef = useRef<Autosave | null>(null)
+  /**
+   * The save under way, whichever scheduler started it: one made again after React re-ran the effect waits for it, so
+   * two saves never race on the same revision.
+   */
+  const underWay = useRef<Promise<unknown> | null>(null)
   /** A page whose save got no answer, and the revision it was sent on: it may have been stored all the same. */
   const unanswered = useRef<{ page: NotePage; revision: number } | null>(null)
   useEffect(() => {
@@ -127,42 +132,53 @@ export function NoteEditor({
         if (next === 'stopped') setStopped(autosave.problem)
       },
       save: async (): Promise<SaveResult> => {
-        const page: NotePage = { version: 1, strokes: [...strokesRef.current] }
-        const { id, revision } = savedRef.current
-        if (id === null) {
-          if (page.strokes.length === 0) return { ok: true }
-          const newId = newIdRef.current as string
-          const sentTitle = titleRef.current
-          const body = { id: newId, page, ...(sentTitle === null ? {} : { title: sentTitle }) }
-          const created = await createNote(body)
-          if (!created.ok) return created
-          /** A title given while the note was being made went with neither the create nor a rename, so it goes now. */
-          if (titleRef.current !== sentTitle) void renameNote(newId, titleRef.current)
-          savedRef.current = { id: newId, revision: created.value.revision }
-          setNoteId(newId)
-          setCreatedAt(new Date().toISOString())
-          onCreatedRef.current(newId)
-          if (!created.value.existed) return { ok: true }
-          /** A create sent before went through: the page drawn since is saved over what it stored. */
-          const saved = await saveNotePage(newId, page, created.value.revision)
-          if (!saved.ok) return saved
-          savedRef.current = { id: newId, revision: saved.value.revision }
-          return { ok: true }
-        }
-        let saved = await saveNotePage(id, page, revision)
-        if (!saved.ok && saved.problem === 'conflict' && unanswered.current?.revision === revision) {
-          const stored = await storedSince(id, revision, unanswered.current.page)
-          if (stored !== null) saved = await saveNotePage(id, page, stored)
-        }
-        if (!saved.ok) {
-          if (saved.problem === 'offline' || saved.problem === 'failed') unanswered.current = { page, revision }
-          return saved
-        }
-        unanswered.current = null
-        savedRef.current = { id, revision: saved.value.revision }
-        return { ok: true }
+        if (underWay.current) await underWay.current
+        const saving = savePage()
+        const settled = saving
+          .catch(() => undefined)
+          .then(() => {
+            if (underWay.current === settled) underWay.current = null
+          })
+        underWay.current = settled
+        return saving
       },
     })
+    async function savePage(): Promise<SaveResult> {
+      const page: NotePage = { version: 1, strokes: [...strokesRef.current] }
+      const { id, revision } = savedRef.current
+      if (id === null) {
+        if (page.strokes.length === 0) return { ok: true }
+        const newId = newIdRef.current as string
+        const sentTitle = titleRef.current
+        const body = { id: newId, page, ...(sentTitle === null ? {} : { title: sentTitle }) }
+        const created = await createNote(body)
+        if (!created.ok) return created
+        /** A title given while the note was being made went with neither the create nor a rename, so it goes now. */
+        if (titleRef.current !== sentTitle) void renameNote(newId, titleRef.current)
+        savedRef.current = { id: newId, revision: created.value.revision }
+        setNoteId(newId)
+        setCreatedAt(new Date().toISOString())
+        onCreatedRef.current(newId)
+        if (!created.value.existed) return { ok: true }
+        /** A create sent before went through: the page drawn since is saved over what it stored. */
+        const saved = await saveNotePage(newId, page, created.value.revision)
+        if (!saved.ok) return saved
+        savedRef.current = { id: newId, revision: saved.value.revision }
+        return { ok: true }
+      }
+      let saved = await saveNotePage(id, page, revision)
+      if (!saved.ok && saved.problem === 'conflict' && unanswered.current?.revision === revision) {
+        const stored = await storedSince(id, revision, unanswered.current.page)
+        if (stored !== null) saved = await saveNotePage(id, page, stored)
+      }
+      if (!saved.ok) {
+        if (saved.problem === 'offline' || saved.problem === 'failed') unanswered.current = { page, revision }
+        return saved
+      }
+      unanswered.current = null
+      savedRef.current = { id, revision: saved.value.revision }
+      return { ok: true }
+    }
     autosaveRef.current = autosave
     const saveWhenHidden = () => {
       if (document.visibilityState === 'hidden') autosave.flush()
