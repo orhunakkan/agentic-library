@@ -477,4 +477,39 @@ describe('NoteEditor', () => {
       document.documentElement.classList.remove('dark')
     }
   })
+
+  it('explains the limit when a new note is refused for being past the 1,000 an account keeps', async () => {
+    await openEditor()
+    fetchSpy.mockImplementation(async () => json(409, { error: 'quota', max: 1000 }))
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    const alert = page.getByRole('alert')
+    await expect.element(alert, { timeout: 3000 }).toBeVisible()
+    expect(alert.element().textContent).toContain('1,000 notes')
+    await expect.element(saveStatus).toHaveTextContent('Not saved')
+  })
+
+  it('stops drawing on a page at its point limit, says why, and lets the eraser make room', async () => {
+    const full: EditorNote = {
+      ...STORED,
+      page: {
+        version: 1,
+        strokes: Array.from({ length: 100 }, (_, i) => ({
+          tool: 'pen' as const,
+          color: 'ink' as const,
+          width: 'fine' as const,
+          points: Array.from({ length: 2000 }, (_, j) => [j % 2000, 20 + i * 29, 50]).flat(),
+        })),
+      },
+    }
+    await openEditor(full)
+    const notice = page.getByTestId('note-full')
+    await expect.element(notice).toBeVisible()
+    expect(notice.element().textContent).toContain('200,000 points')
+    drawLine('pen', [0.5, 0.995], [0.6, 0.995])
+    await expect.element(notePage).toHaveAttribute('data-strokes', '100')
+    await page.getByRole('button', { name: 'Eraser', exact: true }).click()
+    drawLine('mouse', [0.1, 0.0], [0.1, 0.02])
+    await expect.poll(() => Number(notePage.element().getAttribute('data-strokes'))).toBeLessThan(100)
+    expect(notice.query()).toBeNull()
+  })
 })

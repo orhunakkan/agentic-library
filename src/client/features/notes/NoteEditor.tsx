@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import type { EditorNote } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
+import { MAX_NOTES_PER_USER, MAX_POINTS_PER_NOTE, MAX_STROKES_PER_NOTE } from '~/shared/notes/limits'
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { Autosave, type SaveResult, type SaveStatus } from './autosave'
 import { ERASER_RADIUS, strokesHitBy } from './canvas/eraser'
@@ -11,8 +12,10 @@ import { DeleteNote } from './DeleteNote'
 import { addStrokes, canRedo, canUndo, eraseStrokes, type History, redo, startHistory, undo } from './history'
 import { NoteTitle } from './NoteTitle'
 import { noteName } from './note-dates'
+import type { NoteProblem } from './notes-client'
 import { createNote, renameNote, saveNotePage, setNotesPageColor } from './notes-client'
 import { PageCanvas } from './PageCanvas'
+import { isFull, pageRoom } from './room'
 import { Divider, PageColorPicker, Toolbar } from './Toolbar'
 import { INITIAL_TOOLS, inkOf, type ToolState } from './tools'
 import { useSiteDark } from './use-site-dark'
@@ -27,6 +30,22 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   conflict: 'Not saved',
   stopped: 'Not saved',
 }
+
+const count = (n: number) => n.toLocaleString('en-GB')
+
+/** Why saving stopped, for a refusal a retry can't fix. A conflict has its own notice, with its reload offer. */
+const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
+  quota: `You already have ${count(MAX_NOTES_PER_USER)} notes, the most one account can keep, so this one wasn’t saved. Delete a note you no longer need, then start this one again.`,
+  too_large: 'This note is larger than a note may be, so it wasn’t saved. Erase something, and it saves again.',
+  invalid: 'This note couldn’t be saved: the page wasn’t understood. Reload it to go on from its last saved version.',
+  not_found: 'This note was deleted, perhaps in another tab, so it can’t be saved.',
+  signed_out: 'You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one.',
+  limited: 'This note can’t be saved right now. Try again in a minute.',
+  offline: 'This note can’t be saved without a connection.',
+  failed: 'This note couldn’t be saved. Try again in a few minutes.',
+}
+
+const PAGE_FULL_TEXT = `This page is full: a note holds up to ${count(MAX_STROKES_PER_NOTE)} strokes and ${count(MAX_POINTS_PER_NOTE)} points. Erase something to keep drawing, or start a new note.`
 
 const LEAVE_QUESTION = 'This note has changes that aren’t saved yet. Leave anyway?'
 
@@ -49,6 +68,7 @@ export function NoteEditor({
   const [history, setHistory] = useState<History>(() => startHistory(note?.page.strokes ?? []))
   const [tools, setTools] = useState<ToolState>(INITIAL_TOOLS)
   const [status, setStatus] = useState<SaveStatus>('idle')
+  const [stopped, setStopped] = useState<NoteProblem | null>(null)
   /** The strokes the eraser has touched in the drag under way, hidden at once and taken off when the drag ends. */
   const erasing = useRef<ReadonlySet<number>>(NOTHING_ERASED)
   const [hidden, setHidden] = useState<ReadonlySet<number>>(NOTHING_ERASED)
@@ -75,7 +95,10 @@ export function NoteEditor({
   const autosaveRef = useRef<Autosave | null>(null)
   useEffect(() => {
     const autosave = new Autosave({
-      onStatus: setStatus,
+      onStatus: (next) => {
+        setStatus(next)
+        if (next === 'stopped') setStopped(autosave.problem)
+      },
       save: async (): Promise<SaveResult> => {
         const page: NotePage = { version: 1, strokes: [...strokesRef.current] }
         const { id, revision } = savedRef.current
@@ -167,6 +190,7 @@ export function NoteEditor({
 
   const name = title ?? (createdAt === null ? 'New note' : noteName({ title: null, createdAt }))
 
+  const room = pageRoom(history.strokes)
   const strokes = hidden.size === 0 ? history.strokes : history.strokes.filter((_, index) => !hidden.has(index))
   return (
     <main
@@ -209,6 +233,16 @@ export function NoteEditor({
           </Button>
         </Notice>
       )}
+      {status === 'stopped' && stopped !== null && stopped !== 'conflict' && (
+        <Notice kind="error" data-testid="note-not-saved">
+          {STOPPED_TEXT[stopped]}
+        </Notice>
+      )}
+      {isFull(room) && (
+        <Notice kind="warning" data-testid="note-full">
+          {PAGE_FULL_TEXT}
+        </Notice>
+      )}
       <div className="sticky top-[calc(var(--site-nav-h,0px)+8px)] z-10 my-4">
         <Toolbar
           tools={tools}
@@ -225,7 +259,14 @@ export function NoteEditor({
           <PageColorPicker choice={colorChoice} onChoose={chooseColor} />
         </Toolbar>
       </div>
-      <PageCanvas strokes={strokes} pageColor={pageColor} ink={inkOf(tools)} onStrokes={onStrokes} onErase={onErase} />
+      <PageCanvas
+        strokes={strokes}
+        pageColor={pageColor}
+        ink={inkOf(tools)}
+        room={room}
+        onStrokes={onStrokes}
+        onErase={onErase}
+      />
     </main>
   )
 }

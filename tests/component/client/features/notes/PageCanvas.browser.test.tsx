@@ -63,14 +63,14 @@ describe('PageCanvas', () => {
     expect(onStrokes).not.toHaveBeenCalled()
   })
 
-  it("doesn't start a stroke while it is disabled", async () => {
+  it("doesn't start a stroke when the page has no room", async () => {
     const onStrokes = vi.fn<(ended: Stroke[]) => void>()
     mount(
       <PageCanvas
         strokes={[]}
         pageColor="dark"
         ink={{ tool: 'pen', color: 'ink', width: 'fine' }}
-        disabled
+        room={{ strokes: 0, points: 0 }}
         onStrokes={onStrokes}
         onErase={vi.fn()}
       />,
@@ -95,5 +95,64 @@ describe('PageCanvas', () => {
       </div>,
     )
     await expect.poll(() => notePage.element().getBoundingClientRect().width).toBe(900)
+  })
+
+  it('ends a stroke once the page has no room for more points, and draws nothing on a full page', async () => {
+    const onStrokes = vi.fn<(ended: Stroke[]) => void>()
+    mount(
+      <PageCanvas
+        strokes={[]}
+        pageColor="light"
+        ink={{ tool: 'pen', color: 'ink', width: 'fine' }}
+        room={{ strokes: 5, points: 10 }}
+        onStrokes={onStrokes}
+        onErase={vi.fn()}
+      />,
+    )
+    await expect.element(notePage).toBeVisible()
+    pointer('pointerdown', 0, 0)
+    for (let i = 1; i < 30; i++) pointer('pointermove', i * 2, 0)
+    pointer('pointerup', 60, 0)
+    expect(onStrokes.mock.calls[0]?.[0]?.[0]?.points).toHaveLength(10 * 3)
+  })
+
+  it('splits a long stroke no further than the strokes the page has room for', async () => {
+    const onStrokes = vi.fn<(ended: Stroke[]) => void>()
+    mount(
+      <PageCanvas
+        strokes={[]}
+        pageColor="light"
+        ink={{ tool: 'pen', color: 'ink', width: 'fine' }}
+        room={{ strokes: 1, points: 100_000 }}
+        onStrokes={onStrokes}
+        onErase={vi.fn()}
+      />,
+    )
+    await expect.element(notePage).toBeVisible()
+    pointer('pointerdown', 0, 0)
+    for (let i = 1; i < 2500; i++) pointer('pointermove', (i % 50) * 2, Math.floor(i / 50) * 2)
+    pointer('pointerup', 0, 0)
+    const parts = onStrokes.mock.calls[0]?.[0] ?? []
+    expect(parts).toHaveLength(1)
+    expect(parts[0]?.points).toHaveLength(MAX_POINTS_PER_STROKE * 3)
+  })
+
+  it('still erases on a full page', async () => {
+    const onErase = vi.fn<(path: number[] | null) => void>()
+    const onStrokes = vi.fn<(ended: Stroke[]) => void>()
+    mount(
+      <PageCanvas
+        strokes={[]}
+        pageColor="light"
+        ink={null}
+        room={{ strokes: 0, points: 0 }}
+        onStrokes={onStrokes}
+        onErase={onErase}
+      />,
+    )
+    await expect.element(notePage).toBeVisible()
+    pointer('pointerdown', 10, 10)
+    pointer('pointerup', 10, 10)
+    expect(onErase).toHaveBeenCalledTimes(2)
   })
 })

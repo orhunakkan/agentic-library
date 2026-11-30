@@ -7,11 +7,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { Stroke } from '~/shared/notes/format'
+import { pointCount, type Stroke } from '~/shared/notes/format'
+import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import type { Ink, PageColor } from '~/shared/notes/palette'
 import { addPoint, isDrawingPointer, isStylusTouch, type PageBox, toPagePoint } from './canvas/input'
 import { drawStroke, renderPage } from './canvas/render'
+import { FULL_ROOM, isFull, type PageRoom } from './room'
 
 /** The ink the next stroke is drawn in. */
 export type StrokeInk = Ink & { width: Stroke['width'] }
@@ -35,7 +37,7 @@ const MAX_PAGE_WIDTH = 900
  * or erasing, from the last place it was.
  */
 type Live =
-  | { kind: 'draw'; pointerId: number; box: PageBox; ended: Stroke[]; stroke: Stroke }
+  | { kind: 'draw'; pointerId: number; box: PageBox; ended: Stroke[]; stroke: Stroke; points: number }
   | { kind: 'erase'; pointerId: number; box: PageBox; at: [number, number] }
 
 /** The canvas's size in its own pixels for a page `width` CSS pixels wide, sharp on a high-density screen. */
@@ -63,7 +65,7 @@ export function PageCanvas({
   strokes,
   pageColor,
   ink,
-  disabled = false,
+  room = FULL_ROOM,
   onStrokes,
   onErase,
 }: {
@@ -71,8 +73,8 @@ export function PageCanvas({
   pageColor: PageColor
   /** The ink of the next stroke, or null while the eraser is in hand. */
   ink: StrokeInk | null
-  /** True while the page can't take another stroke: it is full, or it can't be saved. */
-  disabled?: boolean
+  /** How much more ink the page can take: a stroke ends where it runs out, and none starts on a full page. */
+  room?: PageRoom
   /** Called with a stroke once it ends: in more than one part when it was split at its point limit. */
   onStrokes: (ended: Stroke[]) => void
   /** Called with each stretch of an eraser drag, as [x, y, …] in page units, and with null when the drag ends. */
@@ -141,7 +143,7 @@ export function PageCanvas({
   }, [])
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (disabled || liveRef.current || !isDrawingPointer(event)) return
+    if (liveRef.current || !isDrawingPointer(event) || (ink && isFull(room))) return
     if (event.pointerType === 'pen') event.preventDefault()
     const target = event.currentTarget
     try {
@@ -154,7 +156,8 @@ export function PageCanvas({
     const [x, y, pressure] = toPagePoint(event, box)
     const { pointerId } = event
     if (ink) {
-      liveRef.current = { kind: 'draw', pointerId, box, ended: [], stroke: { ...ink, points: [x, y, pressure] } }
+      const stroke = { ...ink, points: [x, y, pressure] }
+      liveRef.current = { kind: 'draw', pointerId, box, ended: [], stroke, points: 1 }
       scheduleDraw()
     } else {
       liveRef.current = { kind: 'erase', pointerId, box, at: [x, y] }
@@ -168,9 +171,13 @@ export function PageCanvas({
     for (const point of pointsOf(event.nativeEvent)) {
       const pagePoint = toPagePoint(point, live.box)
       if (live.kind === 'draw') {
+        const startsAnother = pointCount(live.stroke) >= MAX_POINTS_PER_STROKE
+        if (live.points >= room.points || (startsAnother && live.ended.length + 1 >= room.strokes)) break
+        const before = pointCount(live.stroke)
         const next = addPoint(live.stroke, pagePoint)
-        live.stroke = next.live
         if (next.ended) live.ended.push(next.ended)
+        if (next.ended || pointCount(next.live) > before) live.points++
+        live.stroke = next.live
       } else if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
         onErase([...live.at, pagePoint[0], pagePoint[1]])
         live.at = [pagePoint[0], pagePoint[1]]
