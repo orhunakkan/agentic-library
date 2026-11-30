@@ -1,0 +1,137 @@
+import { Highlighter, PenLine } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { cn } from '~/client/lib/cn'
+import { STROKE_WIDTHS, type StrokeWidth } from '~/shared/notes/format'
+import { HIGHLIGHTER_COLORS, type Ink, inkShade, type PageColor, PEN_COLORS } from '~/shared/notes/palette'
+import { chooseColor, chooseTool, chooseWidth, type ToolName, type ToolState } from './tools'
+
+const COLOR_NAMES: Record<Ink['color'], string> = {
+  ink: 'Ink',
+  red: 'Red',
+  blue: 'Blue',
+  green: 'Green',
+  yellow: 'Yellow',
+  pink: 'Pink',
+}
+
+const WIDTH_NAMES: Record<StrokeWidth, string> = { fine: 'Fine', medium: 'Medium', bold: 'Bold' }
+
+/** The dot that shows each width, in CSS pixels. */
+const WIDTH_DOTS: Record<StrokeWidth, number> = { fine: 4, medium: 7, bold: 11 }
+
+const TOOL_BUTTONS: { tool: ToolName; label: string; icon: ReactNode }[] = [
+  { tool: 'pen', label: 'Pen', icon: <PenLine className="size-[18px]" aria-hidden /> },
+  { tool: 'highlighter', label: 'Highlighter', icon: <Highlighter className="size-[18px]" aria-hidden /> },
+]
+
+/** One toolbar button: a 44 px target, marked pressed while its choice is the one in use. */
+export function ToolButton({
+  label,
+  pressed,
+  disabled,
+  onClick,
+  children,
+  testId,
+}: {
+  label: string
+  pressed?: boolean
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+  testId: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      data-testid={testId}
+      className={cn(
+        'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-panel hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent',
+        pressed && 'bg-panel text-ink ring-2 ring-accent/60',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+export const Divider = () => <span className="mx-1 h-6 w-px shrink-0 bg-line" aria-hidden />
+
+/** The drawing tools: pen or highlighter, the tool's colours, and the pen's widths. */
+export function Toolbar({
+  tools,
+  pageColor,
+  onTools,
+  children,
+}: {
+  tools: ToolState
+  pageColor: PageColor
+  onTools: (tools: ToolState) => void
+  /** More controls after the drawing tools, such as the eraser and undo. */
+  children?: ReactNode
+}) {
+  const swatches: Ink[] =
+    tools.tool === 'pen'
+      ? PEN_COLORS.map((color) => ({ tool: 'pen', color }))
+      : HIGHLIGHTER_COLORS.map((color) => ({ tool: 'highlighter', color }))
+  const current = tools.tool === 'pen' ? tools.pen.color : tools.highlighter.color
+  return (
+    <fieldset
+      aria-label="Drawing tools"
+      className="m-0 flex min-w-0 flex-wrap items-center gap-0.5 rounded-[22px] border border-line bg-surface px-2 py-1"
+    >
+      {TOOL_BUTTONS.map(({ tool, label, icon }) => (
+        <ToolButton
+          key={tool}
+          label={label}
+          pressed={tools.tool === tool}
+          onClick={() => onTools(chooseTool(tools, tool))}
+          testId="note-tool"
+        >
+          {icon}
+        </ToolButton>
+      ))}
+      <Divider />
+      {swatches.map((swatch) => (
+        <ToolButton
+          key={swatch.color}
+          label={COLOR_NAMES[swatch.color]}
+          pressed={current === swatch.color}
+          onClick={() => onTools(chooseColor(tools, swatch.color))}
+          testId="note-color"
+        >
+          <span
+            className="size-6 rounded-full border border-line"
+            style={{ background: inkShade(swatch, pageColor) }}
+            aria-hidden
+          />
+        </ToolButton>
+      ))}
+      {tools.tool === 'pen' && (
+        <>
+          <Divider />
+          {STROKE_WIDTHS.map((width) => (
+            <ToolButton
+              key={width}
+              label={WIDTH_NAMES[width]}
+              pressed={tools.pen.width === width}
+              onClick={() => onTools(chooseWidth(tools, width))}
+              testId="note-width"
+            >
+              <span
+                className="rounded-full bg-current"
+                style={{ width: WIDTH_DOTS[width], height: WIDTH_DOTS[width] }}
+                aria-hidden
+              />
+            </ToolButton>
+          ))}
+        </>
+      )}
+      {children}
+    </fieldset>
+  )
+}

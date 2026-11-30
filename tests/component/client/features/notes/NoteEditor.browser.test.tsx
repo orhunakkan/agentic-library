@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { NoteEditor } from '~/client/features/notes/NoteEditor'
+import { inkShade } from '~/shared/notes/palette'
 import { mount } from '../../../../support/client/mount'
 
 const notePage = page.getByRole('img', { name: 'Note page' })
@@ -52,6 +53,9 @@ function pixelAt(across: number, down: number): [number, number, number] {
   ).data
   return [red, green, blue]
 }
+
+const hex = (rgb: [number, number, number]) =>
+  `#${rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
 
 /** Sends a touchstart whose one touch reports `touchType`, as iPadOS Safari does, and returns it. */
 function touchStart(touchType: 'stylus' | 'direct') {
@@ -129,5 +133,27 @@ describe('NoteEditor', () => {
     pointerAt('pointermove', 'pen', 0.15, 0.1)
     pointerAt('pointercancel', 'pen', 0.15, 0.1)
     await expect.element(notePage).toHaveAttribute('data-strokes', '1')
+  })
+
+  it('draws each new stroke in the tool, colour and width chosen in the toolbar', async () => {
+    mount(<NoteEditor />)
+    await expect.element(notePage).toBeVisible()
+    await page.getByRole('button', { name: 'Red', exact: true }).click()
+    await page.getByRole('button', { name: 'Bold', exact: true }).click()
+    drawLine('pen', [0.2, 0.4], [0.6, 0.4])
+    await expect.poll(() => hex(pixelAt(0.4, 0.4))).toBe(inkShade({ tool: 'pen', color: 'red' }, 'light'))
+  })
+
+  it('draws the highlighter under the pen, even when it is drawn after', async () => {
+    mount(<NoteEditor />)
+    await expect.element(notePage).toBeVisible()
+    await page.getByRole('button', { name: 'Blue', exact: true }).click()
+    await page.getByRole('button', { name: 'Bold', exact: true }).click()
+    drawLine('pen', [0.5, 0.3], [0.5, 0.5])
+    await page.getByRole('button', { name: 'Highlighter', exact: true }).click()
+    drawLine('pen', [0.3, 0.4], [0.7, 0.4])
+    await expect.element(notePage).toHaveAttribute('data-strokes', '2')
+    await expect.poll(() => hex(pixelAt(0.5, 0.4))).toBe(inkShade({ tool: 'pen', color: 'blue' }, 'light'))
+    expect(hex(pixelAt(0.4, 0.4))).not.toBe(hex(pixelAt(0.4, 0.6)))
   })
 })
