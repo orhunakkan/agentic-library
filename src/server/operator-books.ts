@@ -44,6 +44,12 @@ function required(value: string, what: string): string {
 /** The shortest search text: enough to name a title or an author, never short enough to list every library. */
 export const MIN_SEARCH_LENGTH = 3
 
+function kindOf(row: { format: string | null; article_url: string | null }): BookKind {
+  if (row.format === 'audio') return 'audiobook'
+  if (row.article_url) return 'article'
+  return 'book'
+}
+
 /** Books, audiobooks and articles whose title or author contains `text`, ignoring case, across every account. */
 export async function findBooks(db: Db, text: string, reason: string, detail: object = {}): Promise<FoundBook[]> {
   const needle = required(text, 'the search text')
@@ -69,7 +75,7 @@ export async function findBooks(db: Db, text: string, reason: string, detail: ob
   return rows.map((row) => ({
     id: row.id,
     username: row.username,
-    kind: row.format === 'audio' ? 'audiobook' : row.article_url ? 'article' : 'book',
+    kind: kindOf(row),
     title: row.title,
     author: row.author,
     addedAt: row.created_at,

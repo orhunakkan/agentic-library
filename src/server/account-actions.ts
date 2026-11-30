@@ -59,7 +59,8 @@ export async function handleLogin(request: Request): Promise<Response> {
   if (!isSameOrigin(request.headers, getConfig().appOrigin)) return forbidden()
   const form = await readForm(request)
   const next = safeNext(form && formField(form, 'next'))
-  if (!form || !isDatabaseConfigured()) return loginError(form ? 'unavailable' : 'invalid', next)
+  if (!form) return loginError('invalid', next)
+  if (!isDatabaseConfigured()) return loginError('unavailable', next)
 
   const username = normalizeUsername(formField(form, 'username')).slice(0, 64)
   const password = formField(form, 'password')
@@ -177,13 +178,25 @@ interface ProviderKeyRules {
   ) => Promise<{ result: 'valid' | 'rejected' | 'permission' | 'unavailable'; status?: number }>
 }
 
+function anthropicKeyProblem(key: string): KeyShapeProblem | null {
+  if (isAnthropicKeyShape(key)) return null
+  if (isOpenAiKeyShape(key)) return 'openai'
+  return 'shape'
+}
+
+function openAiKeyProblem(key: string): KeyShapeProblem | null {
+  if (isOpenAiKeyShape(key)) return null
+  if (key.startsWith('sk-ant-')) return 'anthropic'
+  return 'shape'
+}
+
 const KEY_RULES: Record<Provider, ProviderKeyRules> = {
   anthropic: {
-    shape: (key) => (isAnthropicKeyShape(key) ? null : isOpenAiKeyShape(key) ? 'openai' : 'shape'),
+    shape: anthropicKeyProblem,
     check: (key, options) => checkAnthropicKey(key, getConfig().anthropicApiBase, options.fetch),
   },
   openai: {
-    shape: (key) => (isOpenAiKeyShape(key) ? null : key.startsWith('sk-ant-') ? 'anthropic' : 'shape'),
+    shape: openAiKeyProblem,
     check: (key, options) => checkOpenAiKey(key, getConfig().openAiApiBase, options.fetch),
   },
   elevenlabs: {

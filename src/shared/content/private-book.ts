@@ -65,7 +65,7 @@ export function privateCoverImage(id: string, cover: PrivateCoverMeta | null): C
     : null
 }
 
-/** A private book as the player shows it. */
+/** A private book as the player and the shelves show it. */
 export function privatePlayerBook(
   id: string,
   book: { title: string; author: string; cover: PrivateCoverMeta | null },
@@ -168,20 +168,13 @@ export function myShelf(
     tone: 'default',
     hue: PRIVATE_SHELF_HUE,
     hasAudio: books.some((b) => b.format === 'audio'),
-    books: books.map((book, i): ShelfBook => {
-      const image = privateCoverImage(book.id, book.cover)
-      return {
-        slug: privateBookSlug(book.id),
-        title: book.title,
-        author: book.author,
+    books: books.map(
+      (book, i): ShelfBook => ({
+        ...privatePlayerBook(book.id, book),
         order: i + 1,
-        href: privateBookHref(book.id),
-        coverUrl: coverUrlOf(image, book.title, book.author),
         hasAudio: book.format === 'audio',
-        cover: privateCover(book.title),
-        image,
-      }
-    }),
+      }),
+    ),
   }
 }
 
