@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { NoteListRow } from '~/shared/notes/contract'
-import { EMPTY_PAGE } from '~/shared/notes/format'
+import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import type { PageColor } from '~/shared/notes/palette'
 import { renderPage } from './canvas/render'
@@ -11,7 +11,7 @@ import { editedLine, noteName } from './note-dates'
 import { thumbnailPage } from './thumbnails'
 
 /** Draws `page` on a thumbnail canvas at its shown size, sharp on a high-density screen. */
-function drawThumbnail(canvas: HTMLCanvasElement, page: typeof EMPTY_PAGE, pageColor: PageColor): void {
+function drawThumbnail(canvas: HTMLCanvasElement, page: NotePage, pageColor: PageColor): void {
   const context = canvas.getContext('2d')
   if (!context) return
   const ratio = window.devicePixelRatio || 1

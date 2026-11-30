@@ -31,6 +31,9 @@ const AT_ONCE = 2
 
 const failure = (problem: ArticleFailure['problem']): SaveOutcome => ({ ok: false, failure: { problem } })
 
+/** What a refused request failed with: the failure it carries, or else just its problem. */
+const failureOf = (refusal: ArticleRefusal): ArticleFailure => refusal.failure ?? { problem: refusal.problem }
+
 async function inTwos(total: number, work: (i: number) => Promise<void>): Promise<void> {
   let next = 0
   const worker = async () => {
@@ -47,7 +50,7 @@ export async function saveArticle(
 ): Promise<SaveOutcome> {
   onProgress({ stage: 'fetching' })
   const page = await steps.fetchArticle(url)
-  if (!page.ok) return { ok: false, failure: page.failure ?? { problem: page.problem } }
+  if (!page.ok) return { ok: false, failure: failureOf(page) }
   const { fetch: fetchId, finalUrl, html } = page.value
 
   onProgress({ stage: 'reading' })
@@ -96,7 +99,7 @@ export async function saveArticle(
     { ...steps.upload, start: (start) => steps.startArticle({ ...start, article: fetchId }) },
   )
   if (saved.ok) return { ok: true, id: saved.id, failed, capped }
-  if (saved.at === 'start') return { ok: false, failure: saved.refused.failure ?? { problem: saved.refused.problem } }
+  if (saved.at === 'start') return { ok: false, failure: failureOf(saved.refused) }
   if (saved.at === 'chapter' && saved.problem === 'article-too-large')
     return { ok: false, failure: { problem: 'article_too_large', max: saved.max } }
   return failure(saved.at !== 'picture' && saved.problem === 'signed-out' ? 'signed_out' : 'failed')

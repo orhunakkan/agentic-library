@@ -12,7 +12,7 @@ import type { Shelf } from '../../shared/content/library.ts'
 import { chapterPageHref } from '../../shared/content/navigation.ts'
 import { myArticles } from '../../shared/content/private-book.ts'
 import { sniffImage } from '../../shared/import/image.ts'
-import { isObject } from '../../shared/lib/json-shape.ts'
+import { exactly, isObject } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther } from '../auth.ts'
@@ -53,7 +53,7 @@ function fetchOptions(extra: WebFetchOptions): WebFetchOptions {
 }
 
 function stringFields<K extends string>(value: unknown, keys: readonly K[]): Record<K, string> | null {
-  if (!isObject(value) || Object.keys(value).length !== keys.length) return null
+  if (!isObject(value) || !exactly(value, keys)) return null
   for (const key of keys) if (typeof value[key] !== 'string') return null
   return value as Record<K, string>
 }

@@ -43,7 +43,7 @@ export class Autosave {
   changed(): void {
     if (this.ended) return
     this.dirty = true
-    if (this.problem === null) this.options.onStatus('saving')
+    this.options.onStatus('saving')
     if (!this.inFlight && this.failures === 0) this.wait(SAVE_DELAY_MS)
   }
 

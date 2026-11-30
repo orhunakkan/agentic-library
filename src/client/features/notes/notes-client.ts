@@ -14,19 +14,7 @@ import {
 import { type NotePage, parseNotePage } from '~/shared/notes/format'
 import type { PageColorChoice } from '~/shared/notes/palette'
 
-/** Why a notes request didn't go through: a refusal's code, `offline` when it never arrived, or `failed`. */
-export type NoteProblem =
-  | 'signed_out'
-  | 'not_found'
-  | 'invalid'
-  | 'too_large'
-  | 'quota'
-  | 'conflict'
-  | 'limited'
-  | 'offline'
-  | 'failed'
-
-const PROBLEMS: readonly NoteProblem[] = [
+const PROBLEMS = [
   'signed_out',
   'not_found',
   'invalid',
@@ -36,7 +24,10 @@ const PROBLEMS: readonly NoteProblem[] = [
   'limited',
   'offline',
   'failed',
-]
+] as const
+
+/** Why a notes request didn't go through: a refusal's code, `offline` when it never arrived, or `failed`. */
+export type NoteProblem = (typeof PROBLEMS)[number]
 
 export type NoteResult<T> = ChangeResult<T, NoteProblem>
 

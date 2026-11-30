@@ -12,8 +12,6 @@ import { HIGHLIGHTER_COLORS, type HighlighterColor, PEN_COLORS, type PenColor } 
 export const STROKE_WIDTHS = ['fine', 'medium', 'bold'] as const
 export type StrokeWidth = (typeof STROKE_WIDTHS)[number]
 
-export type Tool = 'pen' | 'highlighter'
-
 interface StrokeBase {
   width: StrokeWidth
   /** Flat [x, y, pressure, x, y, pressure, …]: x and y are integers in page units, pressure an integer 0–100. */

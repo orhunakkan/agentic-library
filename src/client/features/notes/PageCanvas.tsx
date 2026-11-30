@@ -1,7 +1,6 @@
 import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -106,7 +105,7 @@ export function PageCanvas({
     renderPage(context, { version: 1, strokes: [...strokes] }, { pageColor, scale: sizeCanvas(canvas, width) })
   }, [strokes, pageColor, width])
 
-  const drawLive = useCallback(() => {
+  const drawLive = () => {
     frameRequest.current = 0
     const canvas = overlayRef.current
     const context = canvas?.getContext('2d')
@@ -119,11 +118,11 @@ export function PageCanvas({
     context.setTransform(scale, 0, 0, scale, 0, 0)
     for (const part of live.ended) drawStroke(context, part, pageColor)
     drawStroke(context, live.stroke, pageColor, false)
-  }, [pageColor, width])
+  }
 
-  const scheduleDraw = useCallback(() => {
+  const scheduleDraw = () => {
     if (!frameRequest.current) frameRequest.current = requestAnimationFrame(drawLive)
-  }, [drawLive])
+  }
 
   useEffect(() => () => cancelAnimationFrame(frameRequest.current), [])
 
