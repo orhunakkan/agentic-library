@@ -8,7 +8,7 @@ import {
 } from '../github-repos/pictures'
 import { isObject } from '../lib/json-shape'
 import { isUuid } from '../uuid'
-import { decodeHeader } from './summary'
+import { decodeHeader, isCount } from './summary'
 
 export const REPOS_CACHE = 'folio-repos-v1'
 export const REPO_COPY_VERSION = 1
@@ -76,9 +76,6 @@ export function repoKeyOf(pathname: string): RepoKey {
 }
 
 const isId = (value: unknown): value is string => typeof value === 'string' && isUuid(value)
-
-const isCount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
 export function summaryOf(copy: RepoCopy): RepoCopySummary {
   const { id, account, repo, commit, bytes, savedAt, picturesSkipped } = copy

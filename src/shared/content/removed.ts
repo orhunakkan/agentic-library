@@ -1,3 +1,4 @@
+import { naturalOrder } from '../lib/natural-order'
 import { type Library, type ShelfBook, toShelfBook } from './library'
 import type { Catalog } from './schema'
 
@@ -21,13 +22,11 @@ export function withoutRemoved(library: Library, removed: ReadonlySet<string>): 
   }
 }
 
-const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
-
 export function removedShelfBooks(catalog: Catalog, removed: ReadonlySet<string>): ShelfBook[] {
   return catalog.books
     .filter((b) => removed.has(b.slug))
     .map(toShelfBook)
-    .sort((a, b) => collator.compare(a.title, b.title))
+    .sort((a, b) => naturalOrder.compare(a.title, b.title))
 }
 
 export function catalogWithoutRemoved(catalog: Catalog, removed: ReadonlySet<string>): Catalog {

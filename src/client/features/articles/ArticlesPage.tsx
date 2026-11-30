@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
 import { AccountPage, Notice } from '~/client/features/account/ui'
+import { useMounted } from '~/client/lib/use-mounted'
 import type { ArticlesState } from '~/shared/articles/contract'
 import { ArticleCard } from './ArticleCard'
 import { articleProblemText, countText, DELETE_NOTE, EMPTY_TEXT, INTRO, NEEDS_JAVASCRIPT } from './article-messages'
@@ -22,8 +22,7 @@ export function ArticlesPage({
   initialUrl?: string
   notice?: ArticlesNotice
 }) {
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
+  const hydrated = useMounted()
   return (
     <AccountPage eyebrow="Account" title="Articles" titleTestId="articles-title" lead={INTRO}>
       {notice === 'deleted' && (

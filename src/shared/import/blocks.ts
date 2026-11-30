@@ -1,4 +1,4 @@
-import { isObject } from '../lib/json-shape.ts'
+import { isInt, isObject } from '../lib/json-shape.ts'
 import { isRunLang, type RunLang } from '../run-code/langs.ts'
 import { type BookDetails, CONTROL, cleanDescription } from './details.ts'
 import type { ImageInfo } from './image.ts'
@@ -228,10 +228,6 @@ export interface BookUpload extends Omit<BookMetadata, 'cover'> {
   chapterCount: number
   images: { count: number; bytes: number }
 }
-
-/** Whether a parsed JSON value is a whole number from `min` to `max`. */
-export const isInt = (value: unknown, min: number, max: number): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
 
 function checkImages(value: unknown): BookUpload['images'] {
   if (optional(value)) return { count: 0, bytes: 0 }

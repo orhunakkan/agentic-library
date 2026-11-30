@@ -1,4 +1,5 @@
 import { shortHash } from '../import/image'
+import { naturalOrder } from '../lib/natural-order'
 import { collectionHues, type Hue } from './hues'
 import type { BookMeta, Catalog, CollectionKind, CoverStyle, Tone } from './schema'
 
@@ -77,8 +78,6 @@ export function toShelfBook(book: BookMeta): ShelfBook {
   }
 }
 
-const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
-
 export function buildLibrary(catalog: Catalog): Library {
   const collections = [...catalog.collections].sort((a, b) => a.order - b.order)
   const collectionRank = new Map(collections.map((c, i) => [c.slug, i]))
@@ -105,7 +104,7 @@ export function buildLibrary(catalog: Catalog): Library {
     .sort(
       (a, b) =>
         (collectionRank.get(a.collectionSlug) ?? 0) - (collectionRank.get(b.collectionSlug) ?? 0) ||
-        collator.compare(a.title, b.title),
+        naturalOrder.compare(a.title, b.title),
     )
 
   return {

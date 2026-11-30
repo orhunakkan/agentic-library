@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
+import { useMounted } from '~/client/lib/use-mounted'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import type { ReviewResult } from '~/shared/flashcards/schedule'
 import { nextDueLine } from './dates'
@@ -25,8 +26,7 @@ export function ReviewSession({
   deleted: string[]
   onGraded: (card: FlashcardView) => void
 }) {
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
+  const hydrated = useMounted()
   const [queue, setQueue] = useState<ReviewQueue | null>(null)
   const [shown, setShown] = useState(false)
   const [sending, setSending] = useState<ReviewResult | null>(null)

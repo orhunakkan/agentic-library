@@ -1,6 +1,7 @@
 import { Link, useRouteContext } from '@tanstack/react-router'
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import { PageFrame } from '~/client/components/PageFrame'
 import { cn } from '~/client/lib/cn'
 
 export function AccountPage({
@@ -19,22 +20,10 @@ export function AccountPage({
   children: ReactNode
 }) {
   return (
-    <main
-      id="main"
-      className="mx-auto w-full max-w-[720px] px-4 pt-12 md:px-8 md:pt-16"
-      style={{ paddingBottom: 'calc(96px + var(--player-h))' }}
-    >
-      <p className="eyebrow text-accent">{eyebrow}</p>
-      <h1
-        className="mt-3 font-display text-[clamp(34px,4vw,48px)] leading-[1.05] font-bold tracking-[-0.03em] text-ink"
-        data-testid={titleTestId}
-      >
-        {title}
-      </h1>
-      {lead && <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-muted">{lead}</p>}
+    <PageFrame eyebrow={eyebrow} title={title} titleTestId={titleTestId} lead={lead}>
       {nav && <AccountNav />}
       {children}
-    </main>
+    </PageFrame>
   )
 }
 

@@ -2,7 +2,7 @@ import { createFileRoute, ErrorComponent, type ErrorComponentProps } from '@tans
 import { useEffect } from 'react'
 import { NotFound } from '~/client/components/NotFound'
 import { refreshCopy } from '~/client/features/offline/download'
-import { isNetworkFailure } from '~/client/features/offline/network'
+import { offlineFallback } from '~/client/features/offline/network'
 import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage'
 import { isOfflineMissing, readerPageFromCopy } from '~/client/features/offline/offline-reader'
 import { forgetGoneCopy } from '~/client/features/offline/reconcile'
@@ -28,7 +28,7 @@ export const Route = createFileRoute('/read/$book/$part/{-$n}')({
         offline: false,
       }
     } catch (error) {
-      if (typeof window === 'undefined' || !isNetworkFailure(error)) throw error
+      if (!offlineFallback(error)) throw error
       return readerPageFromCopy(params.book, params.part, params.n)
     }
   },

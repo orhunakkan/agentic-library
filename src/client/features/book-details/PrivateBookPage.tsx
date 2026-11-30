@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
 import { Search, X } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
@@ -27,6 +27,7 @@ import { AddToShelf } from '~/client/features/shelves/AddToShelf'
 import { cn } from '~/client/lib/cn'
 import { pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
+import { useMounted } from '~/client/lib/use-mounted'
 import { readTimeText } from '~/shared/articles/read-time'
 import { PRIVATE_SHELF_HUE } from '~/shared/content/hues'
 import {
@@ -564,8 +565,7 @@ export function CoverPrompt({ actions }: { actions: CoverActions }) {
 }
 
 export function PrivateBookPage({ page, notices, rating }: { page: Page; notices: PageNotice[]; rating: RatingState }) {
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
+  const hydrated = useMounted()
   const actions = useCoverActions(page)
   return (
     <main id="main" className="page-wrap pt-7" style={{ paddingBottom: 'var(--player-h)' }}>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { SiteContact } from '~/server/config'
 import { SITE_NAME, shortDate } from '~/shared/lib/site'
+import { PageFrame } from './PageFrame'
 
 export const legalLink = 'font-medium text-accent underline-offset-2 hover:underline'
 
@@ -30,29 +31,24 @@ export function LegalPage({
   children: ReactNode
 }) {
   return (
-    <main
-      id="main"
-      className="mx-auto w-full max-w-[720px] px-4 pt-12 md:px-8 md:pt-16"
-      style={{ paddingBottom: 'calc(96px + var(--player-h))' }}
+    <PageFrame
+      eyebrow={SITE_NAME}
+      title={title}
+      titleTestId={titleTestId}
+      lead={
+        <>
+          {lead}
+          {updated && (
+            <>
+              {' Last updated '}
+              <time dateTime={updated}>{shortDate(updated)}</time>.
+            </>
+          )}
+        </>
+      }
     >
-      <p className="eyebrow text-accent">{SITE_NAME}</p>
-      <h1
-        className="mt-3 font-display text-[clamp(34px,4vw,48px)] leading-[1.05] font-bold tracking-[-0.03em] text-ink"
-        data-testid={titleTestId}
-      >
-        {title}
-      </h1>
-      <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-muted">
-        {lead}
-        {updated && (
-          <>
-            {' Last updated '}
-            <time dateTime={updated}>{shortDate(updated)}</time>.
-          </>
-        )}
-      </p>
       {children}
-    </main>
+    </PageFrame>
   )
 }
 

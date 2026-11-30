@@ -19,7 +19,8 @@ export function encodeSummary(summary: OfflineSummary): string {
   return encodeURIComponent(JSON.stringify({ slug, title, author, owner, bytes, savedAt, start }))
 }
 
-const isCount = (value: unknown): value is number =>
+/** Whether a parsed value is a whole number, 0 or more, small enough to be exact: a size, a count or a time in ms. */
+export const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
 /** The object a summary header holds, as `encodeURIComponent(JSON.stringify(…))` wrote it; null when it holds none. */

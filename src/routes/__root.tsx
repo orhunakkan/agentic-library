@@ -9,7 +9,7 @@ import { SiteFooter } from '~/client/components/SiteFooter'
 import { ToastProvider } from '~/client/components/Toast'
 import { TopBar } from '~/client/components/TopBar'
 import { registerServiceWorker } from '~/client/features/install/service-worker'
-import { isNetworkFailure } from '~/client/features/offline/network'
+import { offlineFallback } from '~/client/features/offline/network'
 import { reconcileDownloads } from '~/client/features/offline/reconcile'
 import { readNav } from '~/client/features/offline/store'
 import { PlayerDock } from '~/client/features/player/PlayerDock'
@@ -32,8 +32,6 @@ const EMPTY_NAV: NavData = {
 
 const prerendering = () =>
   import.meta.env.SSR && typeof process !== 'undefined' && process.env.TSS_PRERENDERING === 'true'
-
-const offlineFallback = (error: unknown) => typeof window !== 'undefined' && isNetworkFailure(error)
 
 export const Route = createRootRoute({
   beforeLoad: async () => {

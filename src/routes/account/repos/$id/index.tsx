@@ -2,7 +2,7 @@ import { createFileRoute, ErrorComponent, type ErrorComponentProps, notFound, re
 import { useEffect } from 'react'
 import { NotFound } from '~/client/components/NotFound'
 import { RepoOffline, RepoUnavailable, RepoViewer } from '~/client/features/github-repos/RepoViewer'
-import { isNetworkFailure } from '~/client/features/offline/network'
+import { offlineFallback } from '~/client/features/offline/network'
 import { forgetGoneRepoCopy } from '~/client/features/offline/reconcile'
 import { isRepoOfflineMissing, repoViewFromCopy } from '~/client/features/offline/repo-reader'
 import { getRepoView } from '~/server/account-functions'
@@ -39,7 +39,7 @@ export const Route = createFileRoute('/account/repos/$id/')({
       if (state.state === 'not_found') throw notFound()
       return { ...state, offline: false, pictures: [] }
     } catch (error) {
-      if (typeof window === 'undefined' || !isNetworkFailure(error)) throw error
+      if (!offlineFallback(error)) throw error
       return repoViewFromCopy(params.id, deps.path)
     }
   },

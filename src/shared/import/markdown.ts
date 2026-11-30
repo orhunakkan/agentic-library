@@ -1,4 +1,5 @@
 import { Marked } from 'marked'
+import { naturalOrder } from '../lib/natural-order.ts'
 import type { DraftBook, SourceCover } from './blocks.ts'
 import { type BookDetails, cleanDescription, yearFrom } from './details.ts'
 import { bookToml, type ChapterLevel, chaptersOf, frontMatter, languageTag, titleFromFileName } from './detect.ts'
@@ -20,7 +21,6 @@ export class MarkdownError extends Error {
 
 const marked = new Marked({ gfm: true, async: false })
 const utf8 = new TextDecoder('utf-8')
-const natural = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
 const parseMarkdown = (markdown: string) => parseHtml(marked.parse(markdown) as string)
 
@@ -77,7 +77,7 @@ const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path)
 const COVER_NAMES = ['cover.jpg', 'cover.jpeg', 'cover.png']
 const MAX_ZIP_COVER_BYTES = 10 * MB
 const isHidden = (path: string) => path.split('/').some((part) => part.startsWith('.') || part === '__MACOSX')
-const shallowFirst = (a: string, b: string) => a.split('/').length - b.split('/').length || natural.compare(a, b)
+const shallowFirst = (a: string, b: string) => a.split('/').length - b.split('/').length || naturalOrder.compare(a, b)
 
 export function summaryOrder(summary: string, summaryPath: string, available: ReadonlySet<string>): string[] {
   const base = dirname(summaryPath)
@@ -102,7 +102,7 @@ export async function readMarkdownZip(file: Uint8Array, fileName: string, option
   const markdown = new Set(paths.filter((p) => isMarkdown(p) && p !== summaryPath))
   const order = summaryPath
     ? summaryOrder(await read(summaryPath), summaryPath, markdown)
-    : [...markdown].sort(natural.compare)
+    : [...markdown].sort(naturalOrder.compare)
   if (!order.length) throw new MarkdownError('The ZIP has no Markdown chapters')
 
   const tomlPath = shallowest('book.toml')

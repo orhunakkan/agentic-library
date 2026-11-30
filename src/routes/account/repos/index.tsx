@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { ReposPage } from '~/client/features/github-repos/ReposPage'
-import { isNetworkFailure } from '~/client/features/offline/network'
+import { offlineFallback } from '~/client/features/offline/network'
 import { reposFromCopies } from '~/client/features/offline/repo-reader'
 import { getRepos } from '~/server/account-functions'
 import { SITE_NAME } from '~/shared/lib/site'
@@ -15,7 +15,7 @@ export const Route = createFileRoute('/account/repos/')({
     try {
       return { ...(await getRepos()), offline: false }
     } catch (error) {
-      if (typeof window === 'undefined' || !isNetworkFailure(error)) throw error
+      if (!offlineFallback(error)) throw error
       return reposFromCopies()
     }
   },

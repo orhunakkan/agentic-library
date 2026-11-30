@@ -1,5 +1,6 @@
 import { hasPrivateSlugPrefix } from '../content/book-slug.ts'
 import { slugify } from '../import/slug.ts'
+import { naturalOrder } from '../lib/natural-order.ts'
 import { SITE_NAME } from '../lib/site.ts'
 import { groupByChapter, type HighlightView } from './group.ts'
 
@@ -122,13 +123,11 @@ export interface ExportAllBook extends ExportBook {
   highlights: readonly HighlightView[]
 }
 
-const byTitle = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
-
 function inTitleOrder(books: readonly ExportAllBook[]): ExportAllBook[] {
   return [...books].sort(
     (a, b) =>
       Number(a.removed) - Number(b.removed) ||
-      byTitle.compare(a.title, b.title) ||
+      naturalOrder.compare(a.title, b.title) ||
       (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0),
   )
 }

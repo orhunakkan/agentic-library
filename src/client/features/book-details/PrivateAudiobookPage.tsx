@@ -9,6 +9,7 @@ import { AddToShelf } from '~/client/features/shelves/AddToShelf'
 import { onSynced } from '~/client/features/sync/engine'
 import { cn } from '~/client/lib/cn'
 import { browserStorage } from '~/client/lib/storage-keys'
+import { useMounted } from '~/client/lib/use-mounted'
 import { formatLength } from '~/shared/audiobooks/chapters'
 import { MY_BOOKS_HREF, type PrivateAudiobookPage as Page } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
@@ -140,8 +141,7 @@ export function PrivateAudiobookPage({
   notices: PageNotice[]
   rating: RatingState
 }) {
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
+  const hydrated = useMounted()
   const actions = useCoverActions(page)
   return (
     <main id="main" className="page-wrap pt-7" style={{ paddingBottom: 'var(--player-h)' }}>

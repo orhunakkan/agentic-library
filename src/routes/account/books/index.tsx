@@ -1,10 +1,11 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { BookOpen, Headphones } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
 import { forgetUnlistedCopies } from '~/client/features/offline/reconcile'
+import { useMounted } from '~/client/lib/use-mounted'
 import { getMyBooksPage } from '~/server/account-functions'
 import { handleBooksForm } from '~/server/book-actions'
 import { formatLength } from '~/shared/audiobooks/chapters'
@@ -47,8 +48,7 @@ function BooksScreen() {
   const { books, articleIds, imageBytesUsed, audiobooks, audioBytesUsed, bookCount, limits } = Route.useLoaderData()
   const { status, error } = Route.useSearch()
   const navigate = useNavigate({ from: '/account/books/' })
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
+  const hydrated = useMounted()
   const listed = [...books.map((b) => b.id), ...articleIds].join(' ')
   useEffect(() => {
     void forgetUnlistedCopies(listed ? listed.split(' ') : [])

@@ -1,6 +1,6 @@
-import { AUTHOR_MAX, checkDetails, cleanText, isInt, LANGUAGE_TAG, TITLE_MAX } from '../import/blocks.ts'
+import { AUTHOR_MAX, checkDetails, cleanText, LANGUAGE_TAG, TITLE_MAX } from '../import/blocks.ts'
 import type { BookDetails } from '../import/details.ts'
-import { isObject, only } from '../lib/json-shape.ts'
+import { isInt, isObject, only } from '../lib/json-shape.ts'
 import { type AudioChapter, CHAPTER_TITLE_MAX, chaptersTile, cleanTitle } from './chapters.ts'
 import {
   type AudioFileType,

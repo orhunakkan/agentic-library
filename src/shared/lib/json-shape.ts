@@ -10,6 +10,10 @@ export const only = (value: Record<string, unknown>, keys: readonly string[]) =>
 export const exactly = (value: Record<string, unknown>, keys: readonly string[]) =>
   only(value, keys) && keys.every((k) => k in value)
 
+/** Whether a parsed JSON value is a whole number from `min` to `max`. */
+export const isInt = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+
 /** A value that is one of `options`, such as a member of an `as const` list of codes. */
 export const isOneOf = <T extends string>(value: unknown, options: readonly T[]): value is T =>
   typeof value === 'string' && (options as readonly string[]).includes(value)
