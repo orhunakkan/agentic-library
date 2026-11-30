@@ -182,11 +182,12 @@ export function confirmAddress(
 
 export function removeAddress(pool: Pool, userId: number, { pendingOnly }: { pendingOnly: boolean }): Promise<boolean> {
   return pool.begin(async (tx) => {
-    const tokens = pendingOnly
-      ? await tx`update email_tokens set used_at = now()
+    if (pendingOnly) {
+      const pending = await tx`update email_tokens set used_at = now()
           where user_id = ${userId} and purpose = 'verify' and used_at is null`
-      : await tx`update email_tokens set used_at = now() where user_id = ${userId} and used_at is null`
-    if (pendingOnly) return tokens.count > 0
+      return pending.count > 0
+    }
+    const tokens = await tx`update email_tokens set used_at = now() where user_id = ${userId} and used_at is null`
     const users = await tx`
       update users set email = null, email_verified_at = null, email_bounced_at = null
       where id = ${userId} and email is not null`

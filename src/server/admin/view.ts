@@ -2,11 +2,17 @@ import '@tanstack/react-start/server-only'
 import type { AdminUserView } from '~/shared/admin/users'
 import type { AdminUserRow } from './store.ts'
 
+function statusOf(row: AdminUserRow): AdminUserView['status'] {
+  if (row.disabledAt) return 'disabled'
+  if (row.lockedUntil) return 'locked'
+  return 'active'
+}
+
 export function toAdminUserView(row: AdminUserRow): AdminUserView {
   return {
     username: row.username,
     role: row.role,
-    status: row.disabledAt ? 'disabled' : row.lockedUntil ? 'locked' : 'active',
+    status: statusOf(row),
     lockedUntil: row.lockedUntil?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     lastActiveAt: row.lastActiveAt?.toISOString() ?? null,

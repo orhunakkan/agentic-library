@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type { AdminUserView, UserChange } from '~/shared/admin/users'
 import { endedDetail, endUserAccess } from '../access-tokens/store.ts'
-import { recordEvent } from '../audit.ts'
+import { type AuditEvent, recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp } from '../auth.ts'
 import { getDb } from '../db.ts'
 import { clearFailures } from '../login-attempts.ts'
@@ -61,7 +61,7 @@ async function apply(request: Request, admin: SessionUser, target: User, change:
   const db = getDb()
   const ip = requestIp(request)
   const by = { via: 'users page', by: admin.userId }
-  const audit = (event: Parameters<typeof recordEvent>[1], detail: object) =>
+  const audit = (event: AuditEvent, detail: object) =>
     recordEvent(db, event, { userId: target.id, ip, detail: { ...by, ...detail } })
 
   switch (change.intent) {

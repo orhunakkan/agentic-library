@@ -12,7 +12,6 @@ interface Target {
   id: number
   username: string
   role: Role
-  enabledAdmin: boolean
 }
 
 async function lockForChange(tx: Db, userId: number): Promise<{ target: Target; onlyAdmin: boolean } | null> {
@@ -24,7 +23,7 @@ async function lockForChange(tx: Db, userId: number): Promise<{ target: Target; 
   const enabledAdmin = row.role === 'admin' && row.disabled_at === null
   const others = admins.filter((a) => Number(a.id) !== userId).length
   return {
-    target: { id: Number(row.id), username: row.username, role: row.role, enabledAdmin },
+    target: { id: Number(row.id), username: row.username, role: row.role },
     onlyAdmin: enabledAdmin && others === 0,
   }
 }
