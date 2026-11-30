@@ -52,7 +52,7 @@ const ordered = (items: readonly AudioBookmarkItem[]) => [
 /** The reader's audio bookmarks in one book. */
 export class AudioBookmarkList extends OptimisticCollection<AudioBookmarkView, NewAudioBookmark, BookmarkProblem> {
   constructor(
-    readonly book: string,
+    book: string,
     private readonly deps: AudioDeps,
     state: AudioBookmarksState,
   ) {

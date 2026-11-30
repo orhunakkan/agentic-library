@@ -442,6 +442,16 @@ export function Reader({
       ),
     bookmarkCount: bookmarkCount(bookmarks, listening),
   })
+  const askPanelProps = {
+    view,
+    signedIn,
+    ask,
+    voice: askVoice,
+    currentHref: view.canonicalPath,
+    quote: askQuote,
+    onClearQuote: () => setAskQuote(null),
+    highlightPages,
+  }
 
   return (
     <div
@@ -605,18 +615,11 @@ export function Reader({
             className="sticky top-[var(--site-nav-h)] hidden h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[380px] shrink-0 flex-col border-l border-r-line bg-r-page min-[900px]:ask-open:flex embed:hidden!"
           >
             <AskPanel
-              view={view}
-              signedIn={signedIn}
-              ask={ask}
-              voice={askVoice}
+              {...askPanelProps}
               active={panelOpen}
               heading={<h2 className="font-display text-[16px] font-semibold">Ask this book</h2>}
               onClose={toggleAsk}
               textareaRef={askBox}
-              currentHref={view.canonicalPath}
-              quote={askQuote}
-              onClearQuote={() => setAskQuote(null)}
-              highlightPages={highlightPages}
             />
           </aside>
         )}
@@ -682,18 +685,11 @@ export function Reader({
       <FootnoteSheet tone={view.book.tone} footnote={footnote} onClose={() => setFootnoteAt(null)} />
       <AskSheet open={sheetOpen && !offline} onOpenChange={setAskSheetOpen} tone={view.book.tone}>
         <AskPanel
-          view={view}
-          signedIn={signedIn}
-          ask={ask}
-          voice={askVoice}
+          {...askPanelProps}
           active={sheetOpen}
           heading={<Drawer.Title className="font-display text-[16px] font-semibold">Ask this book</Drawer.Title>}
           onClose={() => setAskSheetOpen(false)}
           onNavigate={() => setAskSheetOpen(false)}
-          currentHref={view.canonicalPath}
-          quote={askQuote}
-          onClearQuote={() => setAskQuote(null)}
-          highlightPages={highlightPages}
         />
       </AskSheet>
     </div>

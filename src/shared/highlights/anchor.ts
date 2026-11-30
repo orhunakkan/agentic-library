@@ -36,6 +36,14 @@ function commonPrefix(a: string, b: string): number {
   return n
 }
 
+/** How much of the anchor's prefix and suffix still surround the passage where it occurs at `start` in `text`. */
+function contextScore(text: string, start: number, anchor: Anchor): number {
+  const end = start + anchor.exact.length
+  const before = text.slice(Math.max(0, start - anchor.prefix.length), start)
+  const after = text.slice(end, end + anchor.suffix.length)
+  return commonSuffix(before, anchor.prefix) + commonPrefix(after, anchor.suffix)
+}
+
 function occurrences(text: string, exact: string): number[] {
   const at: number[] = []
   for (let i = text.indexOf(exact); i >= 0; i = text.indexOf(exact, i + 1)) at.push(i)
@@ -81,13 +89,10 @@ export function resolve(anchor: Anchor, pages: readonly BookPage[]): Resolved {
     for (const pageIndex of tier) {
       const text = (pages[pageIndex] as BookPage).text
       for (const start of occurrences(text, anchor.exact)) {
-        const end = start + anchor.exact.length
-        const before = text.slice(Math.max(0, start - anchor.prefix.length), start)
-        const after = text.slice(end, end + anchor.suffix.length)
         const candidate = {
           pageIndex,
           start,
-          score: commonSuffix(before, anchor.prefix) + commonPrefix(after, anchor.suffix),
+          score: contextScore(text, start, anchor),
           distance: distance(pageIndex),
           offset: Math.abs(start - anchor.start),
         }

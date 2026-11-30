@@ -45,8 +45,9 @@ export function toolbarWidth(
   { passage, readAloud, lookup }: { passage: boolean; readAloud: boolean; lookup: boolean },
   viewportWidth: number,
 ) {
-  const extra = lookup ? 110 : 0
-  const widest = (passage ? (readAloud ? 660 : 460) : 280) + extra
+  let widest = 280
+  if (passage) widest = readAloud ? 660 : 460
+  if (lookup) widest += 110
   return Math.min(widest, viewportWidth - 2 * GAP)
 }
 
