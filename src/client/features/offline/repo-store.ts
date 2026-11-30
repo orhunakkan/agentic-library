@@ -10,6 +10,7 @@ import {
   REPOS_CACHE,
   type RepoCopy,
   type RepoCopySummary,
+  type RepoKey,
   repoCheckKey,
   repoCopyUrl,
   repoFileUrl,
@@ -80,7 +81,7 @@ export async function readRepoFile(
 }
 
 /** Deletes every key of copy `id` that `drop` picks: its entry, or the files of one of its commits. */
-async function removeKeys(cache: Cache, id: string, drop: (key: NonNullable<ReturnType<typeof repoKeyOf>>) => boolean) {
+async function removeKeys(cache: Cache, id: string, drop: (key: NonNullable<RepoKey>) => boolean) {
   for (const request of await cache.keys()) {
     const key = repoKeyOf(pathnameOf(request))
     if (key?.id === id && drop(key)) await cache.delete(request)
@@ -188,16 +189,20 @@ export async function removeRepoCopy(id: string, env: OfflineEnv = offlineEnv())
   await afterRemoval(env)
 }
 
+/** Whether a key in the repositories cache is no listed copy's: neither its entry nor a file of the commit it's at. */
+function isOrphan(key: RepoKey, commits: ReadonlyMap<string, string>): boolean {
+  if (!key) return true
+  if (key.kind === 'copy') return !commits.has(key.id)
+  return commits.get(key.id) !== key.commit
+}
+
 /** Deletes files no copy points to: a removed copy's, or a commit's that a closed tab left partway through an update. */
 export async function sweepRepoOrphans(env: OfflineEnv = offlineEnv()): Promise<void> {
   const cache = await reposCache(env)
   if (cache) {
     const commits = new Map((await listRepoCopies(env)).map((c) => [c.id, c.commit]))
     for (const request of await cache.keys()) {
-      const key = repoKeyOf(pathnameOf(request))
-      if (!key) await cache.delete(request)
-      else if (key.kind === 'copy' ? !commits.has(key.id) : commits.get(key.id) !== key.commit)
-        await cache.delete(request)
+      if (isOrphan(repoKeyOf(pathnameOf(request)), commits)) await cache.delete(request)
     }
   }
   await afterRemoval(env)

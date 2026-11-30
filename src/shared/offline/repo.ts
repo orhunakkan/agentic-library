@@ -8,6 +8,7 @@ import {
 } from '../github-repos/pictures'
 import { isObject } from '../lib/json-shape'
 import { isUuid } from '../uuid'
+import { decodeHeader } from './summary'
 
 export const REPOS_CACHE = 'folio-repos-v1'
 export const REPO_COPY_VERSION = 1
@@ -87,14 +88,8 @@ export function summaryOf(copy: RepoCopy): RepoCopySummary {
 export const encodeRepoSummary = (summary: RepoCopySummary) => encodeURIComponent(JSON.stringify(summary))
 
 export function decodeRepoSummary(value: string | null): RepoCopySummary | null {
-  if (!value) return null
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(decodeURIComponent(value))
-  } catch {
-    return null
-  }
-  if (!isObject(parsed)) return null
+  const parsed = decodeHeader(value)
+  if (!parsed) return null
   const { id, account, owner, name, commit, bytes, savedAt } = parsed
   if (!isId(id) || typeof account !== 'string' || account === '') return null
   if (typeof owner !== 'string' || typeof name !== 'string') return null

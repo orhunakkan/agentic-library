@@ -40,9 +40,14 @@ export function parseSearch(json: unknown): OpenLibraryMatch[] {
   return matches
 }
 
+/** A work's description, which Open Library gives as a string or as a `{ type, value }` text object. */
+function descriptionText(raw: unknown): string | null {
+  if (typeof raw === 'string') return raw
+  if (isObject(raw) && typeof raw.value === 'string') return raw.value
+  return null
+}
+
 export function parseWork(json: unknown): { description: string | null } {
   if (!isObject(json)) return { description: null }
-  const raw = json.description
-  const value = typeof raw === 'string' ? raw : isObject(raw) && typeof raw.value === 'string' ? raw.value : null
-  return { description: cleanDescription(value) }
+  return { description: cleanDescription(descriptionText(json.description)) }
 }

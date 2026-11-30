@@ -75,20 +75,20 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     first[group] ??= deps.now()
   }
 
+  /** When the next send is due: the earliest of each waiting group's first add plus its delay, or Infinity. */
+  const nextDue = () =>
+    Math.min(
+      ...GROUPS.map((group) => {
+        const since = first[group]
+        return since === null ? Number.POSITIVE_INFINITY : since + SEND_AFTER_MS[group]
+      }),
+    )
+
   const schedule = () => {
     cancelTimer()
     if (account === null || held.size === 0) return
-    let at: number
-    if (retryAt !== null) at = retryAt
-    else {
-      at = Math.min(
-        ...GROUPS.map((group) => {
-          const since = first[group]
-          return since === null ? Number.POSITIVE_INFINITY : since + SEND_AFTER_MS[group]
-        }),
-      )
-      if (!Number.isFinite(at)) return
-    }
+    const at = retryAt ?? nextDue()
+    if (!Number.isFinite(at)) return
     timer = deps.setTimer(
       () => {
         timer = null

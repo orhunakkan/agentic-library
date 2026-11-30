@@ -16,6 +16,21 @@ export interface ReconcileDeps {
   refreshAppCache: typeof refreshAppCache
 }
 
+/** Stamps the downloads of `username` as checked, and deletes another account's private books and repository copies. */
+async function keepOwnDownloads(username: string, env: OfflineEnv): Promise<void> {
+  const own: string[] = []
+  for (const download of await listDownloads(env)) {
+    if (!isPrivateBookSlug(download.slug)) continue
+    if (download.owner === username) own.push(download.slug)
+    else await removeDownload(download.slug, env)
+  }
+  for (const copy of await listRepoCopies(env)) {
+    if (copy.account === username) own.push(repoCheckKey(copy.id))
+    else await removeRepoCopy(copy.id, env)
+  }
+  stampChecked(own, env)
+}
+
 export async function reconcileDownloads(
   viewer: { username: string } | null,
   env: OfflineEnv = offlineEnv(),
@@ -24,19 +39,7 @@ export async function reconcileDownloads(
   try {
     if (!env.caches) return
     if (!viewer) await forgetPrivateDownloads(env)
-    else {
-      const own: string[] = []
-      for (const download of await listDownloads(env)) {
-        if (!isPrivateBookSlug(download.slug)) continue
-        if (download.owner === viewer.username) own.push(download.slug)
-        else await removeDownload(download.slug, env)
-      }
-      for (const copy of await listRepoCopies(env)) {
-        if (copy.account === viewer.username) own.push(repoCheckKey(copy.id))
-        else await removeRepoCopy(copy.id, env)
-      }
-      stampChecked(own, env)
-    }
+    else await keepOwnDownloads(viewer.username, env)
     await sweepOrphans(env)
     await sweepRepoOrphans(env)
     await deps.refreshAppCache({}, env)

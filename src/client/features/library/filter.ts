@@ -7,8 +7,8 @@ import { shelfFilter, shelfIdOf } from '~/shared/shelves/shelves'
 export type LibraryFilter = string
 
 export function resolveFilter(filter: LibraryFilter, readerShelves: readonly ShelfView[]): LibraryFilter {
-  const id = filter.startsWith('shelf-') ? shelfIdOf(filter) : undefined
-  if (id === undefined) return filter
+  if (!filter.startsWith('shelf-')) return filter
+  const id = shelfIdOf(filter)
   return id !== null && readerShelves.some((s) => s.id === id) ? filter : 'all'
 }
 

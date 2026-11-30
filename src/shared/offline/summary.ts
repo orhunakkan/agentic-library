@@ -22,15 +22,20 @@ export function encodeSummary(summary: OfflineSummary): string {
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
-export function decodeSummary(value: string | null): OfflineSummary | null {
+/** The object a summary header holds, as `encodeURIComponent(JSON.stringify(…))` wrote it; null when it holds none. */
+export function decodeHeader(value: string | null): Record<string, unknown> | null {
   if (!value) return null
-  let parsed: unknown
   try {
-    parsed = JSON.parse(decodeURIComponent(value))
+    const parsed: unknown = JSON.parse(decodeURIComponent(value))
+    return isObject(parsed) ? parsed : null
   } catch {
     return null
   }
-  if (!isObject(parsed)) return null
+}
+
+export function decodeSummary(value: string | null): OfflineSummary | null {
+  const parsed = decodeHeader(value)
+  if (!parsed) return null
   const { slug, title, author, owner, bytes, savedAt, start } = parsed
   if (!isOfflineSlug(slug) || typeof title !== 'string' || typeof author !== 'string') return null
   if (isPrivateBookSlug(slug) ? typeof owner !== 'string' : owner !== null) return null
