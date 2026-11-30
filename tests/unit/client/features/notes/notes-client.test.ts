@@ -28,10 +28,18 @@ function sent() {
 }
 
 describe('the notes client', () => {
-  it('creates a note from its first page and answers its id and revision', async () => {
-    fetchSpy.mockResolvedValue(json(201, { id: ID, revision: 1 }))
-    expect(await createNote({ page: PAGE })).toEqual({ ok: true, value: { id: ID, revision: 1 } })
-    expect(sent()).toEqual({ method: 'POST', path: '/account/notes', body: { page: PAGE } })
+  it('creates a note from its first page and answers its id and revision, and whether it existed already', async () => {
+    fetchSpy.mockResolvedValueOnce(json(201, { id: ID, revision: 1, existed: false }))
+    expect(await createNote({ id: ID, page: PAGE })).toEqual({
+      ok: true,
+      value: { id: ID, revision: 1, existed: false },
+    })
+    expect(sent()).toEqual({ method: 'POST', path: '/account/notes', body: { id: ID, page: PAGE } })
+    fetchSpy.mockResolvedValueOnce(json(200, { id: ID, revision: 3, existed: true }))
+    expect(await createNote({ id: ID, page: PAGE })).toEqual({
+      ok: true,
+      value: { id: ID, revision: 3, existed: true },
+    })
   })
 
   it('saves a page on its revision and answers the new one', async () => {
@@ -67,7 +75,9 @@ describe('the notes client', () => {
     expect(await readNote(ID)).toEqual({ ok: false, problem: 'failed' })
     fetchSpy.mockResolvedValueOnce(json(200, { title: 5, page: PAGE, revision: 3, updatedAt: 'x' }))
     expect(await readNote(ID)).toEqual({ ok: false, problem: 'failed' })
-    fetchSpy.mockResolvedValueOnce(json(201, { id: 7, revision: 1 }))
+    fetchSpy.mockResolvedValueOnce(json(201, { id: 7, revision: 1, existed: false }))
+    expect(await createNote({ page: PAGE })).toEqual({ ok: false, problem: 'failed' })
+    fetchSpy.mockResolvedValueOnce(json(201, { id: ID, revision: 1 }))
     expect(await createNote({ page: PAGE })).toEqual({ ok: false, problem: 'failed' })
     fetchSpy.mockResolvedValueOnce(json(200, { revision: '4' }))
     expect(await saveNotePage(ID, PAGE, 3)).toEqual({ ok: false, problem: 'failed' })

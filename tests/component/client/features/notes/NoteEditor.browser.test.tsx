@@ -259,14 +259,20 @@ describe('NoteEditor', () => {
 
   it('makes the note with its first stroke a second later, says so, and hands over its id for the address', async () => {
     const { onCreated } = await openEditor()
-    fetchSpy.mockResolvedValueOnce(json(201, { id: NOTE_ID, revision: 1 }))
+    fetchSpy.mockImplementationOnce(async (_path, init) =>
+      json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
+    )
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
     await expect.element(saveStatus).toHaveTextContent('Saving…')
     expect(fetchSpy).not.toHaveBeenCalled()
     await expect.element(saveStatus).toHaveTextContent('Saved')
-    expect(sent()).toEqual([{ path: '/account/notes', body: { page: expect.objectContaining({ version: 1 }) } }])
+    expect(sent()).toEqual([
+      { path: '/account/notes', body: { id: expect.any(String), page: expect.objectContaining({ version: 1 }) } },
+    ])
+    const id = sent()[0]?.body.id
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(sent()[0]?.body.page.strokes).toHaveLength(1)
-    expect(onCreated).toHaveBeenCalledWith(NOTE_ID)
+    expect(onCreated).toHaveBeenCalledWith(id)
   })
 
   it("stores nothing for a new note that hasn't been drawn on", async () => {
@@ -420,7 +426,7 @@ describe('NoteEditor', () => {
 
   it('sends a title given before the first stroke with the new note', async () => {
     await openEditor()
-    fetchSpy.mockResolvedValueOnce(json(201, { id: NOTE_ID, revision: 1 }))
+    fetchSpy.mockResolvedValueOnce(json(201, { id: NOTE_ID, revision: 1, existed: false }))
     await page.getByRole('button', { name: 'Rename note' }).click()
     await page.getByRole('textbox', { name: 'Title' }).fill('First thoughts')
     await page.getByRole('button', { name: 'Save title' }).click()
@@ -554,5 +560,24 @@ describe('NoteEditor', () => {
     drawLine('pen', [0.2, 0.5], [0.4, 0.5])
     await expect.element(page.getByRole('alert'), { timeout: 6000 }).toBeVisible()
     expect(page.getByRole('alert').element().textContent).toContain('changed in another tab')
+  })
+
+  it('makes one note, not two, when the answer to its create was lost, and saves the page drawn since on it', async () => {
+    const { onCreated } = await openEditor()
+    fetchSpy
+      .mockImplementationOnce(async () => {
+        throw new TypeError('Network connection lost')
+      })
+      .mockImplementationOnce(async (_path, init) =>
+        json(200, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: true }),
+      )
+      .mockImplementationOnce(async () => json(200, { revision: 2 }))
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    await expect.element(saveStatus, { timeout: 6000 }).toHaveTextContent('Saved')
+    const [first, second, third] = sent()
+    expect(second?.body.id).toBe(first?.body.id)
+    expect(third).toMatchObject({ path: `/account/notes/${first?.body.id}`, body: { revision: 1 } })
+    expect(third?.body.page.strokes).toHaveLength(1)
+    expect(onCreated).toHaveBeenCalledTimes(1)
   })
 })

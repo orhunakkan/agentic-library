@@ -15,10 +15,13 @@ describe('the notes endpoints', () => {
     expect(noteChange('a/b').path).toBe('/account/notes/a%2Fb')
   })
 
-  it('read a new note: a page, and a title or none', () => {
-    expect(NOTE_CREATE.parse({ page: PAGE })).toEqual({ title: null, page: PAGE })
-    expect(NOTE_CREATE.parse({ page: PAGE, title: '  Ideas ' })).toEqual({ title: 'Ideas', page: PAGE })
-    expect(NOTE_CREATE.parse({ page: PAGE, title: null })).toEqual({ title: null, page: PAGE })
+  it('read a new note: a page, a title or none, and the id the client chose for it or none', () => {
+    expect(NOTE_CREATE.parse({ page: PAGE })).toEqual({ id: null, title: null, page: PAGE })
+    expect(NOTE_CREATE.parse({ page: PAGE, title: '  Ideas ' })).toEqual({ id: null, title: 'Ideas', page: PAGE })
+    expect(NOTE_CREATE.parse({ page: PAGE, title: null })).toEqual({ id: null, title: null, page: PAGE })
+    expect(NOTE_CREATE.parse({ id: ID, page: PAGE })).toEqual({ id: ID, title: null, page: PAGE })
+    expect(NOTE_CREATE.parse({ id: 'not-a-uuid', page: PAGE })).toBeNull()
+    expect(NOTE_CREATE.parse({ id: 7, page: PAGE })).toBeNull()
     expect(NOTE_CREATE.parse({ page: PAGE, title: 'x'.repeat(101) })).toBeNull()
     expect(NOTE_CREATE.parse({ page: { version: 2, strokes: [] } })).toBeNull()
     expect(NOTE_CREATE.parse({ title: 'No page' })).toBeNull()

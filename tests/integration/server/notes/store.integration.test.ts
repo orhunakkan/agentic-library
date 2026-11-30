@@ -32,8 +32,8 @@ const pageWith = (...xs: number[]): NotePage => ({
 })
 
 async function note(userId: number, page: NotePage = pageWith(1), title: string | null = null) {
-  const created = await createNote(db(), userId, { title, page })
-  if (created === 'limit') throw new Error('limit')
+  const created = await createNote(db(), userId, { id: null, title, page })
+  if (typeof created === 'string') throw new Error(created)
   return created
 }
 
@@ -41,11 +41,30 @@ describe('the notes store', () => {
   it('creates a note at revision 1 and reads it back', async () => {
     const user = await newUser()
     const created = await note(user.id, pageWith(100, 200), 'Sketches')
-    expect(created.revision).toBe(1)
+    expect(created).toMatchObject({ revision: 1, existed: false })
     const stored = await getNote(db(), user.id, created.id)
     expect(stored).toMatchObject({ id: created.id, title: 'Sketches', page: pageWith(100, 200), revision: 1 })
     expect(stored?.createdAt).toBeInstanceOf(Date)
     expect(stored?.updatedAt).toBeInstanceOf(Date)
+  })
+
+  it('makes a note with the id the client chose, and answers the same note when the create comes again', async () => {
+    const [user, stranger] = [await newUser(), await newUser()]
+    const chosen = '6f1c0000-0000-4000-8000-0000000000c1'
+    expect(await createNote(db(), user.id, { id: chosen, title: null, page: pageWith(1) })).toEqual({
+      id: chosen,
+      revision: 1,
+      existed: false,
+    })
+    await saveNotePage(db(), user.id, chosen, pageWith(2), 1)
+    expect(await createNote(db(), user.id, { id: chosen, title: null, page: pageWith(9) })).toEqual({
+      id: chosen,
+      revision: 2,
+      existed: true,
+    })
+    expect(await createNote(db(), stranger.id, { id: chosen, title: null, page: pageWith(9) })).toBe('taken')
+    expect(await raw`select id from notes`).toHaveLength(1)
+    expect(await getNote(db(), user.id, chosen)).toMatchObject({ page: pageWith(2), revision: 2 })
   })
 
   it('refuses a note past 1,000, counted per account', async () => {
@@ -54,7 +73,7 @@ describe('the notes store', () => {
       insert into notes (user_id, page)
       select ${full.id}, '{"version":1,"strokes":[]}'::jsonb from generate_series(1, ${MAX_NOTES_PER_USER - 1})`
     await note(full.id)
-    expect(await createNote(db(), full.id, { title: null, page: pageWith(1) })).toBe('limit')
+    expect(await createNote(db(), full.id, { id: null, title: null, page: pageWith(1) })).toBe('limit')
     await note(other.id)
   })
 

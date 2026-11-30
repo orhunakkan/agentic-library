@@ -42,7 +42,8 @@ export const handleNoteCreate = (request: Request) =>
     if (limited) return limited
     const created = await createNote(db, session.userId, input)
     if (created === 'limit') return fail(409, 'quota', { max: MAX_NOTES_PER_USER })
-    return { status: 201, answer: created }
+    if (created === 'taken') return fail(409, 'conflict')
+    return { status: created.existed ? 200 : 201, answer: created }
   })
 
 export const handleNoteChange = (request: Request, id: string) =>

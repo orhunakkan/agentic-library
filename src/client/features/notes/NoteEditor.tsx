@@ -2,6 +2,7 @@ import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
+import { newSessionId } from '~/client/features/reading-stats/tracker'
 import type { EditorNote } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
 import { MAX_NOTES_PER_USER, MAX_POINTS_PER_NOTE, MAX_STROKES_PER_NOTE } from '~/shared/notes/limits'
@@ -93,6 +94,8 @@ export function NoteEditor({
   const strokesRef = useRef(history.strokes)
   strokesRef.current = history.strokes
   const savedRef = useRef({ id: note?.id ?? null, revision: note?.revision ?? 0 })
+  /** The id the note will have, chosen here so that a create sent again after a lost answer finds the same note. */
+  const newIdRef = useRef(note === null ? newSessionId() : null)
   /** A title given before the first stroke goes with the note when it is made. */
   const titleRef = useRef(title)
   titleRef.current = title
@@ -116,12 +119,19 @@ export function NoteEditor({
         const { id, revision } = savedRef.current
         if (id === null) {
           if (page.strokes.length === 0) return { ok: true }
-          const created = await createNote(titleRef.current === null ? { page } : { page, title: titleRef.current })
+          const newId = newIdRef.current as string
+          const body = { id: newId, page, ...(titleRef.current === null ? {} : { title: titleRef.current }) }
+          const created = await createNote(body)
           if (!created.ok) return created
-          savedRef.current = created.value
-          setNoteId(created.value.id)
+          savedRef.current = { id: newId, revision: created.value.revision }
+          setNoteId(newId)
           setCreatedAt(new Date().toISOString())
-          onCreatedRef.current(created.value.id)
+          onCreatedRef.current(newId)
+          if (!created.value.existed) return { ok: true }
+          /** A create sent before went through: the page drawn since is saved over what it stored. */
+          const saved = await saveNotePage(newId, page, created.value.revision)
+          if (!saved.ok) return saved
+          savedRef.current = { id: newId, revision: saved.value.revision }
           return { ok: true }
         }
         let saved = await saveNotePage(id, page, revision)

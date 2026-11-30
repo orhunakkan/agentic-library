@@ -80,8 +80,11 @@ const noContent = (body: unknown) => (body === null ? true : undefined)
 
 export function createNote(body: NoteCreateBody): Promise<NoteResult<NoteCreatedAnswer>> {
   return request(NOTE_CREATE.path, postJson(body), (answer) =>
-    isObject(answer) && typeof answer.id === 'string' && isRevision(answer.revision)
-      ? { id: answer.id, revision: answer.revision }
+    isObject(answer) &&
+    typeof answer.id === 'string' &&
+    isRevision(answer.revision) &&
+    typeof answer.existed === 'boolean'
+      ? { id: answer.id, revision: answer.revision, existed: answer.existed }
       : undefined,
   )
 }

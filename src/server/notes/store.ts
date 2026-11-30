@@ -39,25 +39,34 @@ const summaryOf = (raw: RawNote): NoteSummary => ({
 const pageJson = (db: Db, page: NotePage) => db.json(page as never)
 
 export interface NewNote {
+  /** The id the client chose, or null for the database to choose one. */
+  id: string | null
   title: string | null
   page: NotePage
 }
 
-/** Makes a note at revision 1, or refuses it when the account already has its 1,000, counted under the user-row lock. */
-export function createNote(
-  pool: Pool,
-  userId: number,
-  note: NewNote,
-): Promise<{ id: string; revision: number } | 'limit'> {
-  return pool.begin(async (tx): Promise<{ id: string; revision: number } | 'limit'> => {
+export type CreateResult = { id: string; revision: number; existed: boolean } | 'limit' | 'taken'
+
+/**
+ * Makes a note at revision 1, or refuses it when the account already has its 1,000, counted under the user-row lock.
+ * A create sent again with the same id answers the note it made the first time (`existed`); an id another account's
+ * note has is `'taken'`.
+ */
+export function createNote(pool: Pool, userId: number, note: NewNote): Promise<CreateResult> {
+  return pool.begin(async (tx): Promise<CreateResult> => {
     await tx`select id from users where id = ${userId} for update`
+    if (note.id !== null) {
+      const [made] = await tx<{ user_id: string; revision: number }[]>`
+        select user_id, revision from notes where id = ${note.id}`
+      if (made)
+        return Number(made.user_id) === userId ? { id: note.id, revision: made.revision, existed: true } : 'taken'
+    }
     const [created] = await tx<{ id: string; revision: number }[]>`
-      insert into notes (user_id, title, page)
-      select ${userId}, ${note.title}, ${pageJson(tx, note.page)}
+      insert into notes (id, user_id, title, page)
+      select coalesce(${note.id}::uuid, gen_random_uuid()), ${userId}, ${note.title}, ${pageJson(tx, note.page)}
       where (select count(*) from notes where user_id = ${userId}) < ${MAX_NOTES_PER_USER}
       returning id, revision`
-    if (!created) return 'limit'
-    return created
+    return created ? { ...created, existed: false } : 'limit'
   })
 }
 

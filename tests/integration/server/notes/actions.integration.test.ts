@@ -76,7 +76,7 @@ describe('the notes endpoints', () => {
   it('create, read, save, rename and delete a note', async () => {
     const { cookie } = await signedIn()
     const note = await created(cookie, { page: pageWith(1), title: 'Sketches' })
-    expect(note).toEqual({ id: expect.any(String), revision: 1 })
+    expect(note).toEqual({ id: expect.any(String), revision: 1, existed: false })
 
     const opened = await read(cookie, note.id)
     expect(opened.status).toBe(200)
@@ -105,6 +105,25 @@ describe('the notes endpoints', () => {
     expect(deleted.status).toBe(204)
     expect(await deleted.text()).toBe('')
     expect(await json(await read(cookie, note.id))).toEqual([404, { error: 'not_found' }])
+  })
+
+  it('answers the note it already made when a create with the same id comes again, and refuses another account’s id', async () => {
+    const { cookie } = await signedIn()
+    const other = await signedIn()
+    const chosen = '6f1c0000-0000-4000-8000-0000000000c2'
+    expect(await json(await create(cookie, { id: chosen, page: pageWith(1) }))).toEqual([
+      201,
+      { id: chosen, revision: 1, existed: false },
+    ])
+    expect(await json(await create(cookie, { id: chosen, page: pageWith(2) }))).toEqual([
+      200,
+      { id: chosen, revision: 1, existed: true },
+    ])
+    expect(await json(await create(other.cookie, { id: chosen, page: pageWith(3) }))).toEqual([
+      409,
+      { error: 'conflict' },
+    ])
+    expect(await raw`select 1 from notes`).toHaveLength(1)
   })
 
   it('refuses a save based on a stale revision with 409, and keeps the newer page', async () => {

@@ -1,5 +1,6 @@
 import { endpoint } from '../lib/endpoint.ts'
 import { exactly, isObject, isOneOf, only } from '../lib/json-shape.ts'
+import { isUuid } from '../uuid.ts'
 import { type NotePage, parseNotePage, parseNoteTitle } from './format.ts'
 import { PAGE_COLOR_CHOICES, type PageColorChoice } from './palette.ts'
 
@@ -20,6 +21,8 @@ export type NoteErrorAnswer =
   | { error: 'limited'; retryAt: string }
 
 export interface NoteCreateBody {
+  /** The id the client chose, so a create sent again after a lost answer finds the note it made instead of a second. */
+  id?: string
   title?: string | null
   page: NotePage
 }
@@ -29,6 +32,8 @@ export type NoteChangeBody = { page: NotePage; revision: number } | { title: str
 export interface NoteCreatedAnswer {
   id: string
   revision: number
+  /** True when the note was already made by this create, sent before; its revision may have moved on since. */
+  existed: boolean
 }
 
 export interface NoteSavedAnswer {
@@ -72,15 +77,18 @@ export type NotesListState = { kind: 'list'; notes: NoteListRow[]; pageColor: Pa
 export type NewNoteState = { kind: 'signed_out' } | { kind: 'new'; pageColor: PageColorChoice }
 
 export interface NoteCreateInput {
+  id: string | null
   title: string | null
   page: NotePage
 }
 
 export function parseNoteCreate(value: unknown): NoteCreateInput | null {
-  if (!isObject(value) || !only(value, ['title', 'page'])) return null
+  if (!isObject(value) || !only(value, ['id', 'title', 'page'])) return null
+  const { id } = value
+  if (id !== undefined && (typeof id !== 'string' || !isUuid(id))) return null
   const page = parseNotePage(value.page)
   const title = value.title === undefined ? null : parseNoteTitle(value.title)
-  return page && title !== undefined ? { title, page } : null
+  return page && title !== undefined ? { id: id ?? null, title, page } : null
 }
 
 export type NoteChangeInput =
