@@ -10,15 +10,21 @@ export function shellFor(pathname: string): Shell {
 
 export type MainItem = 'library' | 'listen' | 'my-books' | 'articles' | 'highlights' | 'notes' | 'stats' | 'repos'
 
-const isLibraryIndex = (pathname: string) => pathname === '/library' || pathname === '/library/'
+/** Whether `pathname` is the page at `path`, with or without a trailing slash. */
+const isPage = (pathname: string, path: string) => pathname === path || pathname === `${path}/`
+
+/** Whether `pathname` is the page at `path` or a page under it. */
+const isWithin = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`)
+
+const isLibraryIndex = (pathname: string) => isPage(pathname, '/library')
 
 export function activeMainItem(pathname: string, filter: string | undefined): MainItem | null {
-  if (pathname === '/account/books' || pathname.startsWith('/account/books/')) return 'my-books'
-  if (pathname === '/account/articles' || pathname === '/account/articles/') return 'articles'
-  if (pathname === '/account/highlights' || pathname === '/account/highlights/') return 'highlights'
-  if (pathname === '/account/notes' || pathname.startsWith('/account/notes/')) return 'notes'
-  if (pathname === '/account/stats' || pathname === '/account/stats/') return 'stats'
-  if (pathname === '/account/repos' || pathname.startsWith('/account/repos/')) return 'repos'
+  if (isWithin(pathname, '/account/books')) return 'my-books'
+  if (isPage(pathname, '/account/articles')) return 'articles'
+  if (isPage(pathname, '/account/highlights')) return 'highlights'
+  if (isWithin(pathname, '/account/notes')) return 'notes'
+  if (isPage(pathname, '/account/stats')) return 'stats'
+  if (isWithin(pathname, '/account/repos')) return 'repos'
   if (isLibraryIndex(pathname)) {
     if (filter === 'audio') return 'listen'
     return filter ? null : 'library'
