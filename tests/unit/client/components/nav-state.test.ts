@@ -58,6 +58,14 @@ describe('activeMainItem', () => {
     expect(activeMainItem('/account/api-keys', undefined)).toBeNull()
   })
 
+  it('marks Notes on the list, a new note and a stored one', () => {
+    expect(activeMainItem('/account/notes', undefined)).toBe('notes')
+    expect(activeMainItem('/account/notes/', undefined)).toBe('notes')
+    expect(activeMainItem('/account/notes/new', undefined)).toBe('notes')
+    expect(activeMainItem('/account/notes/6f1c0000-0000-4000-8000-0000000000aa', undefined)).toBe('notes')
+    expect(activeMainItem('/account/notesbook', undefined)).toBeNull()
+  })
+
   it('marks Highlights on /account/highlights, with or without a book', () => {
     expect(activeMainItem('/account/highlights', undefined)).toBe('highlights')
     expect(activeMainItem('/account/highlights/', undefined)).toBe('highlights')

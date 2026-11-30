@@ -58,6 +58,17 @@ export type NoteEditorState =
   | { kind: 'not_found' }
   | { kind: 'note'; note: EditorNote; pageColor: PageColorChoice }
 
+/** A note as the list shows it: everything but its page, which its thumbnail fetches when it scrolls into view. */
+export interface NoteListRow {
+  id: string
+  title: string | null
+  revision: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type NotesListState = { kind: 'list'; notes: NoteListRow[]; pageColor: PageColorChoice }
+
 export type NewNoteState = { kind: 'signed_out' } | { kind: 'new'; pageColor: PageColorChoice }
 
 export interface NoteCreateInput {

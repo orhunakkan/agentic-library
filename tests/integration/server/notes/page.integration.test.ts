@@ -1,12 +1,19 @@
 import { afterAll, describe, expect } from 'vitest'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { loadNewNote, loadNoteEditor, newNoteState, noteEditorState, noteIdInput } from '~/server/notes/page'
+import {
+  loadNewNote,
+  loadNoteEditor,
+  loadNotesList,
+  newNoteState,
+  noteEditorState,
+  noteIdInput,
+} from '~/server/notes/page'
 import { createNote, setNotesPageColor } from '~/server/notes/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import type { NotePage } from '~/shared/notes/format'
-import { it } from '../../../support/server/db-test'
+import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
 const db = () => getDb()
@@ -91,5 +98,27 @@ describe('the note editor pages', () => {
     expect(noteIdInput({ id: NOWHERE })).toEqual({ id: NOWHERE })
     expect(noteIdInput({ id: 7 })).toEqual({ id: '' })
     expect(noteIdInput(null)).toEqual({ id: '' })
+  })
+
+  it('list the reader’s notes newest-updated first, without their pages, in the account’s page colour', async () => {
+    const { user, request } = await signedIn()
+    const other = await signedIn()
+    const older = await createNote(db(), user.id, { title: 'Older', page: PAGE })
+    const newer = await createNote(db(), user.id, { title: null, page: PAGE })
+    await createNote(db(), other.user.id, { title: 'Not mine', page: PAGE })
+    if (older === 'limit' || newer === 'limit') throw new Error('limit')
+    await raw`update notes set updated_at = now() - interval '1 hour' where id = ${older.id}`
+    await setNotesPageColor(db(), user.id, 'dark')
+    expect(await loadNotesList(request)).toEqual({
+      kind: 'list',
+      pageColor: 'dark',
+      notes: [
+        { id: newer.id, title: null, revision: 1, createdAt: expect.any(String), updatedAt: expect.any(String) },
+        { id: older.id, title: 'Older', revision: 1, createdAt: expect.any(String), updatedAt: expect.any(String) },
+      ],
+    })
+    await expect(loadNotesList(signedOut())).rejects.toMatchObject({
+      options: { href: `/login?next=${encodeURIComponent('/account/notes')}` },
+    })
   })
 })

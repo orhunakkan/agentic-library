@@ -49,7 +49,7 @@ import { parseView } from './github-repos/input.ts'
 import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
 import { mailAvailable } from './mail/mail.ts'
-import { loadNewNote, loadNoteEditor, noteIdInput } from './notes/page.ts'
+import { loadNewNote, loadNoteEditor, loadNotesList, noteIdInput } from './notes/page.ts'
 import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating } from './ratings/store.ts'
@@ -336,3 +336,5 @@ export const getNewNote = createServerFn({ method: 'GET' }).handler(() => loadNe
 export const getNoteEditor = createServerFn({ method: 'GET' })
   .validator((data: { id: string }) => noteIdInput(data))
   .handler(({ data }) => loadNoteEditor(getRequest(), data.id))
+
+export const getNotesList = createServerFn({ method: 'GET' }).handler(() => loadNotesList(getRequest()))

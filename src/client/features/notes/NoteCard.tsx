@@ -1,0 +1,77 @@
+import { Link } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
+import type { NoteListRow } from '~/shared/notes/contract'
+import { EMPTY_PAGE } from '~/shared/notes/format'
+import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
+import type { PageColor } from '~/shared/notes/palette'
+import { renderPage } from './canvas/render'
+import { editedLine, noteName } from './note-dates'
+import { thumbnailPage } from './thumbnails'
+
+/** Draws `page` on a thumbnail canvas at its shown size, sharp on a high-density screen. */
+function drawThumbnail(canvas: HTMLCanvasElement, page: typeof EMPTY_PAGE, pageColor: PageColor): void {
+  const context = canvas.getContext('2d')
+  if (!context) return
+  const ratio = window.devicePixelRatio || 1
+  canvas.width = Math.round(canvas.clientWidth * ratio)
+  canvas.height = Math.round((canvas.clientWidth * ratio * PAGE_HEIGHT) / PAGE_WIDTH)
+  renderPage(context, page, { pageColor, scale: canvas.width / PAGE_WIDTH })
+}
+
+/**
+ * A note's thumbnail: a blank page at once, and the note's own page once the card scrolls into view, fetched once a
+ * revision and drawn with the editor's renderer, so it matches the page.
+ */
+function NoteThumbnail({ note, pageColor }: { note: NoteListRow; pageColor: PageColor }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    drawThumbnail(canvas, EMPTY_PAGE, pageColor)
+    let current = true
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      observer.disconnect()
+      void thumbnailPage(note.id, note.revision).then((page) => {
+        if (current && page) drawThumbnail(canvas, page, pageColor)
+      })
+    })
+    observer.observe(canvas)
+    return () => {
+      current = false
+      observer.disconnect()
+    }
+  }, [note.id, note.revision, pageColor])
+  return (
+    <canvas
+      ref={canvasRef}
+      className="block aspect-[210/297] w-full rounded-md shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
+      aria-hidden
+    />
+  )
+}
+
+/** One note in the list: its thumbnail, its title (or the day it was made), and when it was last edited. */
+export function NoteCard({ note, pageColor, now }: { note: NoteListRow; pageColor: PageColor; now: number }) {
+  return (
+    <li data-testid="note-card" data-key={note.id}>
+      <Link
+        to="/account/notes/$id"
+        params={{ id: note.id }}
+        className="group block rounded-xl p-2 transition hover:bg-panel/60"
+        data-testid="note-card-link"
+      >
+        <NoteThumbnail note={note} pageColor={pageColor} />
+        <span
+          className="mt-2 block truncate text-[14.5px] font-medium text-ink group-hover:text-accent"
+          suppressHydrationWarning
+        >
+          {noteName(note)}
+        </span>
+        <span className="block text-[13px] text-muted" suppressHydrationWarning>
+          {editedLine(note.updatedAt, now)}
+        </span>
+      </Link>
+    </li>
+  )
+}

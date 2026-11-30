@@ -1,10 +1,10 @@
 import '@tanstack/react-start/server-only'
 import { notFound, redirect } from '@tanstack/react-router'
 import { isObject } from '~/shared/lib/json-shape'
-import type { NewNoteState, NoteEditorState } from '~/shared/notes/contract'
+import type { NewNoteState, NoteEditorState, NotesListState } from '~/shared/notes/contract'
 import { loginHref, sessionForRequest } from '../auth.ts'
 import { getDb } from '../db.ts'
-import { getNote, getNotesPageColor } from './store.ts'
+import { getNote, getNotesPageColor, listNotes } from './store.ts'
 
 /** A stored note for the editor, with the page colour the account draws notes on. */
 export async function noteEditorState(request: Request, id: string): Promise<NoteEditorState> {
@@ -56,3 +56,22 @@ export async function loadNewNote(request: Request): Promise<Extract<NewNoteStat
 export const noteIdInput = (data: unknown): { id: string } => ({
   id: isObject(data) && typeof data.id === 'string' ? data.id : '',
 })
+
+/** The list's loader: the reader's notes, newest-updated first, and their page colour, or a redirect to sign in. */
+export async function loadNotesList(request: Request): Promise<NotesListState> {
+  const session = await sessionForRequest(request)
+  if (!session) throw redirect({ href: loginHref('/account/notes') })
+  const db = getDb()
+  const [notes, pageColor] = await Promise.all([listNotes(db, session.userId), getNotesPageColor(db, session.userId)])
+  return {
+    kind: 'list',
+    pageColor,
+    notes: notes.map((note) => ({
+      id: note.id,
+      title: note.title,
+      revision: note.revision,
+      createdAt: note.createdAt.toISOString(),
+      updatedAt: note.updatedAt.toISOString(),
+    })),
+  }
+}
