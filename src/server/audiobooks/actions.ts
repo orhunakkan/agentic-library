@@ -123,8 +123,8 @@ export const handleAudioChunk = (request: Request, id: string, number: string, o
       }
       const received = await recordChunk(db, userId, id, fileNumber, offset, body.bytes.length)
       if (received === null) {
-        const now = await uploadingFile(db, userId, id, fileNumber)
-        return now ? resumeFrom(now.received) : notFound()
+        const latest = await uploadingFile(db, userId, id, fileNumber)
+        return latest ? resumeFrom(latest.received) : notFound()
       }
       return noStoreJson(200, { received })
     },

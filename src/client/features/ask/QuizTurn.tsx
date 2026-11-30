@@ -26,7 +26,7 @@ export function QuizTurn({
 }) {
   const saves = useCardSaves(study.questions.length)
   const [said, setSaid] = useState('')
-  const result = score(study)
+  const quizScore = score(study)
   return (
     <li className="space-y-4">
       <p className="text-[13.5px] font-medium text-r-muted" data-testid="quiz-heading">
@@ -55,7 +55,7 @@ export function QuizTurn({
           }
         />
       ))}
-      {result.done && (
+      {quizScore.done && (
         <div className="flex flex-wrap items-center gap-3 text-[14.5px]">
           <p className="font-medium" data-testid="quiz-score">
             {scoreLine(study)}

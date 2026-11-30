@@ -53,7 +53,7 @@ export function BookmarksTab({
       </p>
     )
   }
-  const entry = (tabEntry: TabEntry, navigate?: () => void) => {
+  const renderEntry = (tabEntry: TabEntry, navigate?: () => void) => {
     if (tabEntry.kind === 'page') {
       const item = tabEntry.bookmark as BookmarkItem
       return <Entry key={item.key} item={item} api={api} current={view.canonicalPath} onNavigate={navigate} />
@@ -73,13 +73,13 @@ export function BookmarksTab({
   }
   return (
     <div className="space-y-6 px-2 pt-2 pb-4">
-      {found.length > 0 && <ul className="space-y-2">{found.map((e) => entry(e, onNavigate))}</ul>}
+      {found.length > 0 && <ul className="space-y-2">{found.map((e) => renderEntry(e, onNavigate))}</ul>}
       {missing.length > 0 && (
         <section aria-labelledby={`${id}-missing`}>
           <h3 id={`${id}-missing`} className="mb-2 px-1 text-[13px] font-semibold text-r-ink">
             Pages no longer found
           </h3>
-          <ul className="space-y-2">{missing.map((e) => entry(e))}</ul>
+          <ul className="space-y-2">{missing.map((e) => renderEntry(e))}</ul>
         </section>
       )}
     </div>

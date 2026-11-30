@@ -13,13 +13,15 @@ export function toAudioBookmarkView(
 ): AudioBookmarkView {
   const createdAt = row.createdAt.toISOString()
   if (row.kind === 'episode') {
-    const found = audio?.episodes.find((e) => e.id === row.episode)
+    const episode = audio?.episodes.find((e) => e.id === row.episode)
     return {
       kind: 'episode',
       id: row.id,
-      status: found ? 'ok' : 'missing',
+      status: episode ? 'ok' : 'missing',
       positionMs: row.positionMs,
-      episode: found ? { id: found.id, number: found.number, title: found.title, durationMs: found.durationMs } : null,
+      episode: episode
+        ? { id: episode.id, number: episode.number, title: episode.title, durationMs: episode.durationMs }
+        : null,
       createdAt,
     }
   }

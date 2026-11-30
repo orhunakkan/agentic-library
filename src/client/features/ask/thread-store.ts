@@ -61,22 +61,28 @@ function source(value: unknown): StudySource | null {
   return at && { position: at, label: value.label }
 }
 
-function question(value: unknown): ThreadQuestion | null {
-  if (!isObject(value) || !isString(value.question) || !isString(value.why) || !isIndex(value.answer)) return null
-  const { choices } = value
+function question(rawQuestion: unknown): ThreadQuestion | null {
+  if (
+    !isObject(rawQuestion) ||
+    !isString(rawQuestion.question) ||
+    !isString(rawQuestion.why) ||
+    !isIndex(rawQuestion.answer)
+  )
+    return null
+  const { choices } = rawQuestion
   if (!Array.isArray(choices) || choices.length !== 4 || !choices.every(isString)) return null
-  if (value.picked !== null && !isIndex(value.picked)) return null
-  const cited = citations(value.citations)
-  const from = source(value.source)
+  if (rawQuestion.picked !== null && !isIndex(rawQuestion.picked)) return null
+  const cited = citations(rawQuestion.citations)
+  const from = source(rawQuestion.source)
   if (!cited || !from) return null
   return {
-    question: value.question,
+    question: rawQuestion.question,
     choices: choices as ThreadQuestion['choices'],
-    answer: value.answer,
-    why: value.why,
+    answer: rawQuestion.answer,
+    why: rawQuestion.why,
     citations: cited,
     source: from,
-    picked: value.picked,
+    picked: rawQuestion.picked,
   }
 }
 

@@ -14,14 +14,14 @@ export function HighlightsPreview() {
         <span className="ml-1 rounded-full bg-panel px-2 py-0.5 text-[12.5px] text-body">{HIGHLIGHTS.count}</span>
       </p>
       <ul className="mt-4 flex flex-col gap-4">
-        {HIGHLIGHTS.items.map((h) => (
-          <li key={h.passage.text} className="flex gap-3">
-            <span className={cn('mt-1 w-1 shrink-0 self-stretch rounded-full', DOT[h.color])} />
+        {HIGHLIGHTS.items.map((highlight) => (
+          <li key={highlight.passage.text} className="flex gap-3">
+            <span className={cn('mt-1 w-1 shrink-0 self-stretch rounded-full', DOT[highlight.color])} />
             <div className="min-w-0">
-              <p className="line-clamp-3 font-serif text-[14.5px] leading-relaxed text-ink">{h.passage.text}</p>
-              {h.note && <p className="mt-1.5 text-body">{h.note}</p>}
+              <p className="line-clamp-3 font-serif text-[14.5px] leading-relaxed text-ink">{highlight.passage.text}</p>
+              {highlight.note && <p className="mt-1.5 text-body">{highlight.note}</p>}
               <p className="mt-2">
-                <Chip accent>{label(h.passage)}</Chip>
+                <Chip accent>{label(highlight.passage)}</Chip>
               </p>
             </div>
           </li>

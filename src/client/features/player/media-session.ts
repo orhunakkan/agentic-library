@@ -60,8 +60,8 @@ function playbackStateOf(now: NowPlaying): MediaSessionPlaybackState {
 }
 
 export function createLockScreen(nav: { mediaSession?: MediaSessionLike }, actions: LockScreenActions): LockScreen {
-  const ms = nav.mediaSession
-  if (!ms) return { update: () => {}, dispose: () => {} }
+  const mediaSession = nav.mediaSession
+  if (!mediaSession) return { update: () => {}, dispose: () => {} }
 
   let metadataKey: string | null = null
   let handlersFor: Screen['source'] | null = null
@@ -93,15 +93,15 @@ export function createLockScreen(nav: { mediaSession?: MediaSessionLike }, actio
   const setHandlers = (list: Handlers) => {
     for (const [action, handler] of list) {
       try {
-        ms.setActionHandler(action, handler)
+        mediaSession.setActionHandler(action, handler)
       } catch {}
     }
   }
 
   const reset = () => {
     if (handlersFor !== null) {
-      ms.metadata = null
-      ms.playbackState = 'none'
+      mediaSession.metadata = null
+      mediaSession.playbackState = 'none'
       setHandlers(ALL_ACTIONS.map((action) => [action, null]))
     }
     metadataKey = handlersFor = null
@@ -113,7 +113,7 @@ export function createLockScreen(nav: { mediaSession?: MediaSessionLike }, actio
       if (!screen) return reset()
       const key = JSON.stringify(screen.metadata)
       if (key !== metadataKey) {
-        ms.metadata = new MediaMetadata(screen.metadata)
+        mediaSession.metadata = new MediaMetadata(screen.metadata)
         metadataKey = key
       }
       if (handlersFor !== screen.source) {
@@ -121,7 +121,7 @@ export function createLockScreen(nav: { mediaSession?: MediaSessionLike }, actio
         handlersFor = screen.source
       }
       readAloudPlaying = now.source === 'read-aloud' && now.playing
-      ms.playbackState = playbackStateOf(now)
+      mediaSession.playbackState = playbackStateOf(now)
     },
     dispose: reset,
   }

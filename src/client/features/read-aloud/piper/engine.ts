@@ -54,28 +54,28 @@ export function createEngine(
 
   const ensureWorker = (): WorkerLike => {
     if (worker) return worker
-    const w = makeWorker()
-    w.onmessage = ({ data }) => {
-      if (w !== worker) return
-      if (data.type === 'ready') {
-        if (voice?.id === data.voice) voice.settle.resolve()
-      } else if (data.type === 'audio') {
-        jobs.get(data.id)?.resolve({ wav: data.wav, ms: data.ms })
-        jobs.delete(data.id)
-      } else if (data.id !== undefined) {
-        jobs.get(data.id)?.reject(new EngineError(data.code))
-        jobs.delete(data.id)
+    const started = makeWorker()
+    started.onmessage = ({ data: message }) => {
+      if (started !== worker) return
+      if (message.type === 'ready') {
+        if (voice?.id === message.voice) voice.settle.resolve()
+      } else if (message.type === 'audio') {
+        jobs.get(message.id)?.resolve({ wav: message.wav, ms: message.ms })
+        jobs.delete(message.id)
+      } else if (message.id !== undefined) {
+        jobs.get(message.id)?.reject(new EngineError(message.code))
+        jobs.delete(message.id)
       } else {
         const failed = voice
         voice = null
-        failed?.settle.reject(new EngineError(data.code))
+        failed?.settle.reject(new EngineError(message.code))
       }
     }
-    w.onerror = () => {
-      if (w === worker) stopWorker()
+    started.onerror = () => {
+      if (started === worker) stopWorker()
     }
-    worker = w
-    return w
+    worker = started
+    return started
   }
 
   return {

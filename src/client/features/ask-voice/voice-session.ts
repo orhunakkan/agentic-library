@@ -192,9 +192,9 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
       probe()
       if (state.elevenLabsNote) emit({ elevenLabsNote: false })
       aside().hush()
-      const go = (mode: Mode) => dispatch({ type: 'press', mode, consented: onlineAgreed(storage) })
-      if (state.mode) go(state.mode)
-      else ifLangUnchanged(recognition.mode(lang), go)
+      const pressWith = (mode: Mode) => dispatch({ type: 'press', mode, consented: onlineAgreed(storage) })
+      if (state.mode) pressWith(state.mode)
+      else ifLangUnchanged(recognition.mode(lang), pressWith)
     },
     probe,
     dispatch,

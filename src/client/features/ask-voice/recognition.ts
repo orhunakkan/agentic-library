@@ -102,7 +102,7 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
   const onlines = new Map<string, Promise<boolean>>()
   let open: { abort: () => void } | null = null
 
-  const ask = async (lang: string, processLocally: boolean): Promise<Availability | 'failed'> => {
+  const availability = async (lang: string, processLocally: boolean): Promise<Availability | 'failed'> => {
     try {
       return (await ctor.available?.({ langs: [lang], processLocally })) ?? 'failed'
     } catch {
@@ -110,9 +110,9 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
     }
   }
 
-  const resolve = async (lang: string): Promise<Mode> => {
+  const detectMode = async (lang: string): Promise<Mode> => {
     if (typeof ctor.available !== 'function') return 'online'
-    const local = await ask(lang, true)
+    const local = await availability(lang, true)
     if (local === 'available') return 'local'
     if (local === 'downloadable' || local === 'downloading') return 'downloadable'
     return (await online(lang)) ? 'online' : 'none'
@@ -121,11 +121,11 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
   const online = (lang: string) =>
     cachedFor(onlines, lang, () =>
       typeof ctor.available === 'function'
-        ? ask(lang, false).then((a) => a !== 'unavailable' && a !== 'failed')
+        ? availability(lang, false).then((a) => a !== 'unavailable' && a !== 'failed')
         : Promise.resolve(true),
     )
 
-  const mode = (lang: string) => cachedFor(modes, lang, () => resolve(lang))
+  const mode = (lang: string) => cachedFor(modes, lang, () => detectMode(lang))
 
   const install = (lang: string): Promise<boolean> => {
     if (typeof ctor.install !== 'function') return Promise.resolve(false)

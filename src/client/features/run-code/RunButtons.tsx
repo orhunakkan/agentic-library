@@ -14,13 +14,13 @@ export const RunCodeContext = createContext<RunCode | null>(null)
 export function RunOpenButton({
   lang,
   onOpen,
-  n: listingNumber,
+  listingNumber,
   tone,
   style,
 }: {
   lang: RunLang
   onOpen: (opener: HTMLButtonElement) => void
-  n: number
+  listingNumber: number
   tone: 'reader' | 'site'
   style?: React.CSSProperties
 }) {
@@ -46,7 +46,7 @@ export function RunOpenButton({
 }
 
 interface Placed {
-  n: number
+  listingNumber: number
   lang: RunLang
   top: number
   right: number
@@ -75,7 +75,7 @@ export function RunButtons({ path, html }: { path: string; html: string }) {
         listings.map((pre, i) => {
           const box = pre.getBoundingClientRect()
           return {
-            n: i + 1,
+            listingNumber: i + 1,
             lang: pre.dataset.lang as RunLang,
             top: box.top - base.top,
             right: base.right - box.right,
@@ -97,13 +97,18 @@ export function RunButtons({ path, html }: { path: string; html: string }) {
     <div ref={layer} data-run-layer className="pointer-events-none absolute inset-0 select-none">
       {placed.map((block) => (
         <RunOpenButton
-          key={block.n}
+          key={block.listingNumber}
           lang={block.lang}
-          n={block.n}
+          listingNumber={block.listingNumber}
           tone="reader"
           style={{ top: block.top + 6, right: block.right + 6 }}
           onOpen={(opener) =>
-            run.open({ lang: block.lang, code: block.pre.textContent ?? '', key: `${path}#${block.n}`, opener })
+            run.open({
+              lang: block.lang,
+              code: block.pre.textContent ?? '',
+              key: `${path}#${block.listingNumber}`,
+              opener,
+            })
           }
         />
       ))}

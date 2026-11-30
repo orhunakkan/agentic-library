@@ -37,7 +37,11 @@ export interface Notice {
   retry: boolean
 }
 
-function shared(problem: WordProblem | TranslateProblem, retryAt: Date | undefined, limitText: string): Notice | null {
+function commonNotice(
+  problem: WordProblem | TranslateProblem,
+  retryAt: Date | undefined,
+  limitText: string,
+): Notice | null {
   if (problem === 'not_found') return { text: 'This book is no longer available.', retry: false }
   if (problem === 'rate')
     return {
@@ -48,7 +52,7 @@ function shared(problem: WordProblem | TranslateProblem, retryAt: Date | undefin
 }
 
 export function wordNotice(source: WordSource, problem: Exclude<WordProblem, 'signed_out'>, retryAt?: Date): Notice {
-  const common = shared(problem, retryAt, 'You’ve looked up 300 words this hour.')
+  const common = commonNotice(problem, retryAt, 'You’ve looked up 300 words this hour.')
   if (common) return common
   if (problem === 'busy') return { text: `${SOURCE_NAME[source]} is busy. Try again in a moment.`, retry: true }
   return { text: `Couldn’t reach ${SOURCE_NAME[source]}.`, retry: true }
@@ -59,7 +63,7 @@ export function translateNotice(
   retryAt?: Date,
   provider: AiProvider = 'anthropic',
 ): Notice {
-  const common = shared(problem, retryAt, 'You’ve translated 120 times this hour.')
+  const common = commonNotice(problem, retryAt, 'You’ve translated 120 times this hour.')
   if (common) return common
   switch (problem) {
     case 'billing':

@@ -121,11 +121,11 @@ function blocksOf(items: readonly HtmlItem[], title: string): BookBlock[] {
   return blocks
 }
 
-export function draftArticle(result: ReadabilityResult | null, finalUrl: string): DraftResult {
-  if (!result?.content) return { ok: false, problem: 'no_article' }
+export function draftArticle(article: ReadabilityResult | null, finalUrl: string): DraftResult {
+  if (!article?.content) return { ok: false, problem: 'no_article' }
   const site = siteOf(finalUrl)
-  const title = capped(line(result.title) || line(result.pageTitle) || site, TITLE_MAX)
-  const root = parseHtml(result.content)
+  const title = capped(line(article.title) || line(article.pageTitle) || site, TITLE_MAX)
+  const root = parseHtml(article.content)
   const pictures = lookupOf(settlePictures(root, finalUrl))
   const items: HtmlItem[] = []
   walkHtml(root, items, { pictures: pictures.lookup })
@@ -133,18 +133,18 @@ export function draftArticle(result: ReadabilityResult | null, finalUrl: string)
   const characters = line(blocks.map(textOf).join(' ')).length
   if (characters < MIN_ARTICLE_CHARACTERS) return { ok: false, problem: 'no_article' }
 
-  const byline = line(result.byline).replace(/^by\s+/i, '')
-  const siteName = line(result.siteName)
-  const lang = line(result.lang)
+  const byline = line(article.byline).replace(/^by\s+/i, '')
+  const siteName = line(article.siteName)
+  const lang = line(article.lang)
   const book = finishDraft({
     title,
     author: capped(byline || siteName || site, AUTHOR_MAX),
     language: LANGUAGE_TAG.test(lang) ? lang : 'en',
     details: {
-      description: cleanDescription(result.excerpt),
+      description: cleanDescription(article.excerpt),
       isbn: null,
       publisher: capped(siteName || site, PUBLISHER_MAX),
-      publishedYear: yearFrom(result.publishedTime),
+      publishedYear: yearFrom(article.publishedTime),
     },
     cover: null,
     chapters: [{ title, blocks }],

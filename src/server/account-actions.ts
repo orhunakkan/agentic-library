@@ -97,7 +97,7 @@ export async function handleLogout(request: Request): Promise<Response> {
 export const handleAccount = (request: Request) =>
   signedInForm(request, { log: 'account', next: '/account' }, async ({ session, db, form }) => {
     const ip = requestIp(request)
-    const current = hashToken(readSessionToken(request.headers) as string)
+    const currentTokenHash = hashToken(readSessionToken(request.headers) as string)
     switch (formField(form, 'intent')) {
       case 'change-password': {
         const password = formField(form, 'password')
@@ -107,12 +107,16 @@ export const handleAccount = (request: Request) =>
         if (!(await checkCurrentPassword(db, session, formField(form, 'current'), ip, 'change password')))
           return seeOther('/account?error=current#password')
         await setPasswordHash(db, session.userId, await hashPassword(password))
-        const ended = await endUserAccess(db, session.userId, { keep: current, via: 'password change', ip })
+        const ended = await endUserAccess(db, session.userId, { keep: currentTokenHash, via: 'password change', ip })
         await recordEvent(db, 'password.changed', { userId: session.userId, ip, detail: endedDetail(ended) })
         return seeOther('/account?status=password-changed')
       }
       case 'revoke-others': {
-        const ended = await endUserAccess(db, session.userId, { keep: current, via: 'sign out everywhere', ip })
+        const ended = await endUserAccess(db, session.userId, {
+          keep: currentTokenHash,
+          via: 'sign out everywhere',
+          ip,
+        })
         await recordEvent(db, 'sessions.revoked', { userId: session.userId, ip, detail: endedDetail(ended) })
         return seeOther('/account?status=signed-out-others#sessions')
       }

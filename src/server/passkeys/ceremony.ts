@@ -72,7 +72,7 @@ export async function verifyRegistration(input: {
   challenge: string
 }): Promise<VerifiedRegistration | Refusal> {
   try {
-    const result = await verifyRegistrationResponse({
+    const verification = await verifyRegistrationResponse({
       response: input.credential,
       expectedChallenge: input.challenge,
       expectedOrigin: input.rp.origin,
@@ -80,8 +80,8 @@ export async function verifyRegistration(input: {
       requireUserVerification: true,
       supportedAlgorithmIDs: ALGORITHMS,
     })
-    if (!result.verified) return { ok: false, reason: 'invalid' }
-    const { credential, credentialBackedUp } = result.registrationInfo
+    if (!verification.verified) return { ok: false, reason: 'invalid' }
+    const { credential, credentialBackedUp } = verification.registrationInfo
     return {
       ok: true,
       credentialId: Buffer.from(credential.id, 'base64url'),
@@ -119,7 +119,7 @@ export async function verifyAuthentication(input: {
   stored: StoredCredential
 }): Promise<{ ok: true; signCount: number; backedUp: boolean } | Refusal> {
   try {
-    const result = await verifyAuthenticationResponse({
+    const verification = await verifyAuthenticationResponse({
       response: input.credential,
       expectedChallenge: input.challenge,
       expectedOrigin: input.rp.origin,
@@ -132,11 +132,11 @@ export async function verifyAuthentication(input: {
         transports: input.stored.transports,
       },
     })
-    if (!result.verified) return { ok: false, reason: 'signature' }
+    if (!verification.verified) return { ok: false, reason: 'signature' }
     return {
       ok: true,
-      signCount: result.authenticationInfo.newCounter,
-      backedUp: result.authenticationInfo.credentialBackedUp,
+      signCount: verification.authenticationInfo.newCounter,
+      backedUp: verification.authenticationInfo.credentialBackedUp,
     }
   } catch (error) {
     return { ok: false, reason: refusalReason(error) }

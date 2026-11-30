@@ -154,11 +154,11 @@ const REDUCED_VARIANTS = {
 }
 
 function useSwipe(onSwipe: (direction: Direction) => void) {
-  const touch = useRef<{ x: number; y: number; t: number } | null>(null)
+  const touch = useRef<{ x: number; y: number; at: number } | null>(null)
   return {
     onTouchStart: (e: React.TouchEvent) => {
       const t = e.touches[0]
-      touch.current = t ? { x: t.clientX, y: t.clientY, t: Date.now() } : null
+      touch.current = t ? { x: t.clientX, y: t.clientY, at: Date.now() } : null
     },
     onTouchEnd: (e: React.TouchEvent) => {
       const start = touch.current
@@ -167,7 +167,7 @@ function useSwipe(onSwipe: (direction: Direction) => void) {
       if (!start || !endTouch || window.getSelection()?.toString()) return
       const dx = endTouch.clientX - start.x
       const dy = endTouch.clientY - start.y
-      if (Math.abs(dx) >= 64 && Math.abs(dx) >= 1.5 * Math.abs(dy) && Date.now() - start.t <= 800)
+      if (Math.abs(dx) >= 64 && Math.abs(dx) >= 1.5 * Math.abs(dy) && Date.now() - start.at <= 800)
         onSwipe(dx < 0 ? 'next' : 'prev')
     },
   }

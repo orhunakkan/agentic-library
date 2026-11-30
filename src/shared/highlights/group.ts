@@ -46,14 +46,19 @@ export function groupByChapter(highlights: readonly HighlightView[]): {
 } {
   const chapters: ChapterGroup[] = []
   const missing: HighlightView[] = []
-  for (const h of inReadingOrder(highlights)) {
-    if (!h.place) {
-      missing.push(h)
+  for (const highlight of inReadingOrder(highlights)) {
+    if (!highlight.place) {
+      missing.push(highlight)
       continue
     }
     const last = chapters.at(-1)
-    if (last?.chapterIndex === h.place.chapterIndex) last.highlights.push(h)
-    else chapters.push({ chapterIndex: h.place.chapterIndex, chapterTitle: h.place.chapterTitle, highlights: [h] })
+    if (last?.chapterIndex === highlight.place.chapterIndex) last.highlights.push(highlight)
+    else
+      chapters.push({
+        chapterIndex: highlight.place.chapterIndex,
+        chapterTitle: highlight.place.chapterTitle,
+        highlights: [highlight],
+      })
   }
   return { chapters, missing }
 }

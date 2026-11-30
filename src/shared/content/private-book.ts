@@ -93,7 +93,7 @@ export interface PrivateBookInfo {
 }
 
 export function privateReaderContext(book: PrivateBookInfo): ReaderContext {
-  const page = privateBookHref(book.id)
+  const href = privateBookHref(book.id)
   const meta: BookMeta = {
     id: book.id,
     slug: privateBookSlug(book.id),
@@ -106,7 +106,7 @@ export function privateReaderContext(book: PrivateBookInfo): ReaderContext {
     kind: 'chapter',
     cover: privateCover(book.title),
     chapterCount: book.chapterCount,
-    source: { name: 'Imported by you', url: page, license: 'Private to your account' },
+    source: { name: 'Imported by you', url: href, license: 'Private to your account' },
   }
   const image = privateCoverImage(book.id, book.cover ?? null)
   return {
@@ -125,7 +125,7 @@ export function privateReaderContext(book: PrivateBookInfo): ReaderContext {
       ],
       books: [meta],
     },
-    bookHref: page,
+    bookHref: href,
     coverUrl: coverUrlOf(image, book.title, book.author),
     image,
   }

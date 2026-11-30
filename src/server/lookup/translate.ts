@@ -96,7 +96,7 @@ export function openAiTranslationOf(response: Pick<OpenAI.Responses.Response, 'o
   return { text: capped(text), refused: !text && parts.some((part) => part.type === 'refusal') }
 }
 
-export type TranslateErrorCode = 'key_rejected' | 'billing' | 'busy' | 'refused' | 'failed'
+export type TranslatorErrorCode = 'key_rejected' | 'billing' | 'busy' | 'refused' | 'failed'
 
 export interface TranslateUsage {
   servedBy: string | null
@@ -106,7 +106,7 @@ export interface TranslateUsage {
 
 export type TranslateOutcome =
   | ({ ok: true; translation: string } & TranslateUsage)
-  | ({ ok: false; code: TranslateErrorCode | 'stopped' } & TranslateUsage)
+  | ({ ok: false; code: TranslatorErrorCode | 'stopped' } & TranslateUsage)
 
 const NO_USAGE: TranslateUsage = { servedBy: null, inputTokens: 0, outputTokens: 0 }
 

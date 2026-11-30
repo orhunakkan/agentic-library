@@ -457,10 +457,10 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     const mine = session
     stopSpeaking()
     emit({ status: 'loading', problem: null })
-    const result = await getChapter(index)
+    const fetched = await getChapter(index)
     if (mine !== session) return
-    if (!result.ok) {
-      if (result.reason === 'not-found') {
+    if (!fetched.ok) {
+      if (fetched.reason === 'not-found') {
         close({ kind: 'unavailable' })
         return
       }
@@ -468,9 +468,9 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       emit({ status: 'error', problem: { kind: 'load-failed' } })
       return
     }
-    const { book, chapter } = result.data
+    const { book, chapter } = fetched.data
     const plan = planChapter(chapter, book.language)
-    current = { data: result.data, plan }
+    current = { data: fetched.data, plan }
     const start = first(plan)
     cursor = to.at === 'start' ? start : (atOffset(plan, to.at.pageIndex, to.at.offset) ?? start)
     if (!cursor) {
@@ -574,17 +574,17 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     const position = at.kind === 'saved' ? (saved?.position ?? null) : at.position
     const cloud = cloudVoicesFor(book)
     void (async () => {
-      const [voices, result, downloaded] = await Promise.all([
+      const [voices, fetched, downloaded] = await Promise.all([
         deps.loadVoices(),
         getChapter(chapter),
         downloadedVoices(),
       ])
       if (mine !== session) return
-      if (!result.ok) {
-        close(result.reason === 'not-found' ? { kind: 'unavailable' } : { kind: 'load-failed' })
+      if (!fetched.ok) {
+        close(fetched.reason === 'not-found' ? { kind: 'unavailable' } : { kind: 'load-failed' })
         return
       }
-      const language = result.data.book.language
+      const language = fetched.data.book.language
       const privateBook = isPrivateBookSlug(book)
       const resolved = resolveVoice({
         voices,
@@ -615,7 +615,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
         local: localFor(language),
       }
       if (downloaded.length > 0) void deps.voiceStore?.ensureEngine().catch(() => {})
-      const pages = result.data.chapter.pages
+      const pages = fetched.data.chapter.pages
       const pageIndex = position ? pages.findIndex((p) => samePosition(p.position, position)) : -1
       const page = pages[pageIndex]
       const savedHere =

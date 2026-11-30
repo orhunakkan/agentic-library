@@ -147,17 +147,17 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
             Footnotes
           </h2>
           <ol className="space-y-1.5 font-sans text-[14px] leading-snug text-r-muted">
-            {footnotes.map((fn, i) => (
-              <li key={fn.id}>
+            {footnotes.map((footnote, i) => (
+              <li key={footnote.id}>
                 <button
                   type="button"
                   data-testid="reader-footnote"
-                  data-key={fn.id}
-                  onClick={() => onFootnote(fn.id)}
+                  data-key={footnote.id}
+                  onClick={() => onFootnote(footnote.id)}
                   className="flex gap-2 text-left transition hover:text-r-ink"
                 >
                   <span className="font-semibold text-r-accent">{i + 1}.</span>
-                  <span className="line-clamp-2">{fn.content.map((c) => c.text).join('')}</span>
+                  <span className="line-clamp-2">{footnote.content.map((c) => c.text).join('')}</span>
                 </button>
               </li>
             ))}

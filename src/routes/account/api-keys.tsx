@@ -39,12 +39,12 @@ export const Route = createFileRoute('/account/api-keys')({
 })
 
 function ApiKeysScreen() {
-  const data = Route.useLoaderData()
+  const page = Route.useLoaderData()
   const { status, error, provider } = Route.useSearch()
-  const anthropic = data.keys.find((k) => k.provider === 'anthropic')
-  const openai = data.keys.find((k) => k.provider === 'openai')
-  const elevenlabs = data.keys.find((k) => k.provider === 'elevenlabs')
-  const saved = new Set(data.keys.filter((k) => k.saved).map((k) => k.provider))
+  const anthropic = page.keys.find((k) => k.provider === 'anthropic')
+  const openai = page.keys.find((k) => k.provider === 'openai')
+  const elevenlabs = page.keys.find((k) => k.provider === 'elevenlabs')
+  const saved = new Set(page.keys.filter((k) => k.saved).map((k) => k.provider))
   const notices = (here: Provider | undefined) =>
     provider === here ? <Notices status={status} error={error} provider={here} /> : null
   const invalid = (here: Provider) => provider === here && isKeyError(error)
@@ -68,7 +68,7 @@ function ApiKeysScreen() {
         </ProviderKey>
       )}
       <Section id="model" title="Model for agent features">
-        <ModelForm current={data.model} saved={saved} />
+        <ModelForm current={page.model} saved={saved} />
       </Section>
       {elevenlabs && (
         <ProviderKey
@@ -76,8 +76,8 @@ function ApiKeysScreen() {
           invalid={invalid('elevenlabs')}
           after={
             <>
-              {elevenlabs.saved && <UsageLine usage={data.speechUsage} model={data.speechModel} />}
-              <SpeechModelForm current={data.speechModel} />
+              {elevenlabs.saved && <UsageLine usage={page.speechUsage} model={page.speechModel} />}
+              <SpeechModelForm current={page.speechModel} />
             </>
           }
         >

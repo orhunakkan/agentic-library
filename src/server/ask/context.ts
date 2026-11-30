@@ -241,11 +241,11 @@ export function highlightsForAsk(
   wholeBook: boolean,
 ): AskHighlight[] {
   const inScope = inReadingOrder(highlights).filter(
-    (h) =>
-      h.status !== 'missing' &&
-      h.place !== null &&
-      h.place.chapterIndex === at.chapterIndex &&
-      (wholeBook || h.place.position <= at.pageIndex),
+    (highlight) =>
+      highlight.status !== 'missing' &&
+      highlight.place !== null &&
+      highlight.place.chapterIndex === at.chapterIndex &&
+      (wholeBook || highlight.place.position <= at.pageIndex),
   )
   const distance = (h: HighlightView) => Math.abs((h.place?.position ?? 0) - at.pageIndex)
   const nearest = new Set([...inScope].sort((a, b) => distance(a) - distance(b)).slice(0, ASK_HIGHLIGHTS_MAX))

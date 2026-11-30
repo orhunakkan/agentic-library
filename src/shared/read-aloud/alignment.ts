@@ -36,9 +36,9 @@ export function sayMap(pageText: string, start: number, end: number): SayMap {
 
 export function wordsFrom(map: SayMap, alignment: Alignment | null): SpokenWord[] {
   if (!alignment || alignment.characters.join('') !== map.say) return []
-  const entry: number[] = []
+  const entryOfChar: number[] = []
   alignment.characters.forEach((c, k) => {
-    for (let n = 0; n < c.length; n++) entry.push(k)
+    for (let n = 0; n < c.length; n++) entryOfChar.push(k)
   })
   const ms = (seconds: number | undefined) => Math.max(0, Math.round((seconds ?? 0) * 1000))
   const words: SpokenWord[] = []
@@ -51,8 +51,8 @@ export function wordsFrom(map: SayMap, alignment: Alignment | null): SpokenWord[
     words.push({
       start,
       end: end + 1,
-      t0: ms(alignment.starts[entry[first] ?? 0]),
-      t1: ms(alignment.ends[entry[last] ?? 0]),
+      t0: ms(alignment.starts[entryOfChar[first] ?? 0]),
+      t1: ms(alignment.ends[entryOfChar[last] ?? 0]),
     })
   }
   return words

@@ -101,13 +101,13 @@ export function bookmarkKind(now: NowPlaying): 'voice' | 'episode' | null {
 
 export function bookmarkPlay(
   now: NowPlaying,
-  item: AudioBookmarkView,
+  bookmark: AudioBookmarkView,
 ):
   | { source: 'read-aloud'; book: string; at: StartAt }
   | { source: 'audiobook'; episodeId: string; positionMs: number }
   | null {
-  if (item.kind === 'voice' && item.place && now.source === 'read-aloud') {
-    const { chapterIndex, chapter, page, start } = item.place
+  if (bookmark.kind === 'voice' && bookmark.place && now.source === 'read-aloud') {
+    const { chapterIndex, chapter, page, start } = bookmark.place
     const position = fromStored(chapter, page)
     return {
       source: 'read-aloud',
@@ -115,7 +115,7 @@ export function bookmarkPlay(
       at: { kind: 'offset', chapter: chapterIndex, position, offset: start },
     }
   }
-  if (item.kind === 'episode' && item.episode && now.source === 'audiobook')
-    return { source: 'audiobook', episodeId: item.episode.id, positionMs: item.positionMs }
+  if (bookmark.kind === 'episode' && bookmark.episode && now.source === 'audiobook')
+    return { source: 'audiobook', episodeId: bookmark.episode.id, positionMs: bookmark.positionMs }
   return null
 }

@@ -49,7 +49,7 @@ function renderNode(node: MdNode, context: Context): ReactNode {
           <CodeFence code={node.code} lang={node.lang} runnable />
           <RunOpenButton
             lang={lang}
-            n={fenceNumber}
+            listingNumber={fenceNumber}
             tone="site"
             onOpen={(opener) => run.open({ lang, code: codeText(node.code), key: `fence-${fenceNumber}`, opener })}
           />

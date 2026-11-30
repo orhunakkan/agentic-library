@@ -271,7 +271,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
 
   const chaptersOf = Map.groupBy(chapters, (c) => c.book_id)
   const audioChaptersOf = Map.groupBy(audioChapters, (c) => c.book_id)
-  const key = (r: { book_slug: string | null; user_book_id: string | null }) => ({
+  const bookKey = (r: { book_slug: string | null; user_book_id: string | null }) => ({
     slug: r.book_slug,
     userBookId: r.user_book_id,
   })
@@ -360,25 +360,25 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       createdAt: book.created_at,
       readyAt: book.ready_at,
     })),
-    highlights: highlights.map((h) => ({
-      ...key(h),
-      chapter: h.chapter,
-      page: h.page,
-      text: h.exact,
-      color: h.color,
-      note: h.note,
-      createdAt: h.created_at,
-      updatedAt: h.updated_at,
+    highlights: highlights.map((highlight) => ({
+      ...bookKey(highlight),
+      chapter: highlight.chapter,
+      page: highlight.page,
+      text: highlight.exact,
+      color: highlight.color,
+      note: highlight.note,
+      createdAt: highlight.created_at,
+      updatedAt: highlight.updated_at,
     })),
     bookmarks: bookmarks.map((bookmark) => ({
-      ...key(bookmark),
+      ...bookKey(bookmark),
       chapter: bookmark.chapter,
       page: bookmark.page,
       text: bookmark.exact,
       createdAt: bookmark.created_at,
     })),
     flashcards: flashcards.map((flashcard) => ({
-      ...key(flashcard),
+      ...bookKey(flashcard),
       front: flashcard.front,
       back: flashcard.back,
       chapter: flashcard.chapter,
@@ -388,7 +388,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       createdAt: flashcard.created_at,
     })),
     audioBookmarks: audioBookmarks.map((audioBookmark) => ({
-      ...key(audioBookmark),
+      ...bookKey(audioBookmark),
       kind: audioBookmark.kind,
       episode: audioBookmark.episode,
       positionMs: audioBookmark.position_ms,
@@ -398,14 +398,14 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       createdAt: audioBookmark.created_at,
     })),
     readingPlaces: readingPlaces.map((readingPlace) => ({
-      ...key(readingPlace),
+      ...bookKey(readingPlace),
       chapter: readingPlace.chapter,
       page: readingPlace.page,
       at: readingPlace.at,
       device: readingPlace.device,
     })),
     listeningPlaces: listeningPlaces.map((listeningPlace) => ({
-      ...key(listeningPlace),
+      ...bookKey(listeningPlace),
       kind: listeningPlace.kind,
       episode: listeningPlace.episode,
       positionMs: listeningPlace.position_ms,
@@ -418,10 +418,10 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       id: shelf.id,
       name: shelf.name,
       createdAt: shelf.created_at,
-      books: shelfBooks.filter((b) => b.shelf_id === shelf.id).map((b) => ({ ...key(b), addedAt: b.added_at })),
+      books: shelfBooks.filter((b) => b.shelf_id === shelf.id).map((b) => ({ ...bookKey(b), addedAt: b.added_at })),
     })),
     removedBooks: removedBooks.map((r) => ({ slug: r.book_slug, userBookId: null, removedAt: r.removed_at })),
-    ratings: ratings.map((r) => ({ ...key(r), stars: r.stars, ratedAt: r.rated_at })),
+    ratings: ratings.map((r) => ({ ...bookKey(r), stars: r.stars, ratedAt: r.rated_at })),
     askPrompts: askPrompts.map((askPrompt) => ({
       name: askPrompt.name,
       appliesTo: askPrompt.applies_to,
@@ -442,7 +442,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       readingSeconds: Number(r.reading),
       listeningSeconds: Number(r.listening),
     })),
-    finishedBooks: finishedBooks.map((f) => ({ ...key(f), finishedAt: f.finished_at })),
+    finishedBooks: finishedBooks.map((f) => ({ ...bookKey(f), finishedAt: f.finished_at })),
     readingGoals: readingGoals.map((g) => ({ fromDay: g.from_day, minutes: g.minutes, setAt: g.set_at })),
     activity,
   }

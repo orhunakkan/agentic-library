@@ -57,9 +57,9 @@ export function createOutbox(deps: OutboxDeps): Outbox {
   let account: string | null = null
   let epoch = 0
   const held = new Map<string, Held>()
-  const first: Record<Group, number | null> = { reading: null, settings: null, listening: null, time: null }
-  const clearFirst = () => {
-    for (const group of GROUPS) first[group] = null
+  const waitingSince: Record<Group, number | null> = { reading: null, settings: null, listening: null, time: null }
+  const clearWaiting = () => {
+    for (const group of GROUPS) waitingSince[group] = null
   }
   let failures = 0
   let retryAt: number | null = null
@@ -72,14 +72,14 @@ export function createOutbox(deps: OutboxDeps): Outbox {
   }
 
   const markWaiting = (group: Group) => {
-    first[group] ??= deps.now()
+    waitingSince[group] ??= deps.now()
   }
 
   /** When the next send is due: the earliest of each waiting group's first add plus its delay, or Infinity. */
   const nextDue = () =>
     Math.min(
       ...GROUPS.map((group) => {
-        const since = first[group]
+        const since = waitingSince[group]
         return since === null ? Number.POSITIVE_INFINITY : since + SEND_AFTER_MS[group]
       }),
     )
@@ -100,7 +100,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
 
   const reset = () => {
     held.clear()
-    clearFirst()
+    clearWaiting()
     failures = 0
     retryAt = null
     cancelTimer()
@@ -163,7 +163,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     if (account === null || held.size === 0) return
     const mine = epoch
     cancelTimer()
-    clearFirst()
+    clearWaiting()
     const out = batches()
     const sending = keepalive ? out.map(({ batch }) => deps.send(batch, { keepalive })) : null
     for (const [i, { batch, entries }] of out.entries()) {

@@ -89,8 +89,8 @@ export function createFolioDownloads(deps: FolioDownloadsDeps): FolioDownloads {
     local,
     download: async (id, lang) => {
       const voice = folioVoicesFor(lang, deps.locale).find((v) => v.id === id)
-      const entry = local(lang).voices.find((v) => v.id === id)
-      if (!voice || !entry || entry.state !== 'absent' || inFlight) return null
+      const localVoice = local(lang).voices.find((v) => v.id === id)
+      if (!voice || !localVoice || localVoice.state !== 'absent' || inFlight) return null
       const mine = { id, percent: 0, controller: new AbortController() }
       inFlight = mine
       deps.onChange()
@@ -105,7 +105,7 @@ export function createFolioDownloads(deps: FolioDownloadsDeps): FolioDownloads {
       )
       inFlight = null
       await refresh()
-      return { voice, outcome, bytes: entry.bytes }
+      return { voice, outcome, bytes: localVoice.bytes }
     },
     cancel: () => inFlight?.controller.abort(),
     remove: async (lang) => {

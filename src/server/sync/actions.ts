@@ -25,26 +25,38 @@ const sync = signedInEndpoints<SyncErrorCode>({
 async function checkListening(
   db: Db,
   userId: number,
-  item: ListeningWrite,
+  listeningWrite: ListeningWrite,
   cache: PlaceCache,
 ): Promise<ListeningItem | null> {
-  if (item.kind === 'episode') {
-    const episode = await resolveEpisode(db, userId, item.book, item.episode)
+  if (listeningWrite.kind === 'episode') {
+    const episode = await resolveEpisode(db, userId, listeningWrite.book, listeningWrite.episode)
     if (!episode) return null
-    const positionMs = item.positionMs === null ? null : Math.min(item.positionMs, episode.durationMs)
-    return { ref: refFor(item.book), kind: 'episode', episode: item.episode, positionMs, at: item.at }
+    const positionMs =
+      listeningWrite.positionMs === null ? null : Math.min(listeningWrite.positionMs, episode.durationMs)
+    return {
+      ref: refFor(listeningWrite.book),
+      kind: 'episode',
+      episode: listeningWrite.episode,
+      positionMs,
+      at: listeningWrite.at,
+    }
   }
-  if (item.position === null) {
-    const book = await bookFor(db, userId, item.book, cache)
-    return book && { ref: book.ref, kind: 'voice', place: null, at: item.at }
+  if (listeningWrite.position === null) {
+    const book = await bookFor(db, userId, listeningWrite.book, cache)
+    return book && { ref: book.ref, kind: 'voice', place: null, at: listeningWrite.at }
   }
-  const place = await resolvePlace(db, userId, item.book, item.position, cache)
+  const place = await resolvePlace(db, userId, listeningWrite.book, listeningWrite.position, cache)
   if (!place) return null
   return {
     ref: place.ref,
     kind: 'voice',
-    place: { chapterIndex: place.chapterIndex, chapter: place.chapter, page: place.page, offset: item.offset },
-    at: item.at,
+    place: {
+      chapterIndex: place.chapterIndex,
+      chapter: place.chapter,
+      page: place.page,
+      offset: listeningWrite.offset,
+    },
+    at: listeningWrite.at,
   }
 }
 

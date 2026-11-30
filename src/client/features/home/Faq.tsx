@@ -4,31 +4,36 @@ import type { ReactNode } from 'react'
 const link = 'font-medium text-accent hover:text-accent-strong hover:underline'
 
 /** The questions, in order. `sourceUrl` is null when the code isn't linked, as in `HomeFooter`. */
-function questions(sourceUrl: string | null): { q: string; a: ReactNode }[] {
+function questions(sourceUrl: string | null): { question: string; answer: ReactNode }[] {
   return [
     {
-      q: 'Do I need an account to read?',
-      a: 'Yes. Folio doesn’t come with books: you bring your own, and they’re kept in your account. An account is free, and it also gives you Ask the AI, audiobooks and articles, highlights, notes and flashcards, word lookup, running code, GitHub repositories, reading goals, shelves, offline reading, sync across devices and passkeys. The Sign in page says how to get one.',
+      question: 'Do I need an account to read?',
+      answer:
+        'Yes. Folio doesn’t come with books: you bring your own, and they’re kept in your account. An account is free, and it also gives you Ask the AI, audiobooks and articles, highlights, notes and flashcards, word lookup, running code, GitHub repositories, reading goals, shelves, offline reading, sync across devices and passkeys. The Sign in page says how to get one.',
     },
     {
-      q: 'What do the AI features cost?',
-      a: 'Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads.',
+      question: 'What do the AI features cost?',
+      answer:
+        'Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads.',
     },
     {
-      q: 'Are my own books private?',
-      a: 'Yes. Only you can open them. They never appear in the library, in search or in share links, and deleting one removes it at once.',
+      question: 'Are my own books private?',
+      answer:
+        'Yes. Only you can open them. They never appear in the library, in search or in share links, and deleting one removes it at once.',
     },
     {
-      q: 'Which voices does Read aloud use?',
-      a: 'Your device’s own voices, which are free and speak any language your device does. Or the Folio voice, a natural voice in many languages that’s downloaded once, sounds the same on every device and works offline. With your own ElevenLabs key, ElevenLabs voices can read too. Online voices are labelled, because they send the text to their maker to be spoken.',
+      question: 'Which voices does Read aloud use?',
+      answer:
+        'Your device’s own voices, which are free and speak any language your device does. Or the Folio voice, a natural voice in many languages that’s downloaded once, sounds the same on every device and works offline. With your own ElevenLabs key, ElevenLabs voices can read too. Online voices are labelled, because they send the text to their maker to be spoken.',
     },
     {
-      q: 'Does Folio work offline?',
-      a: 'With an account, download a book, or a GitHub repository you’ve added, to read it with no connection. Downloads are removed when you sign out.',
+      question: 'Does Folio work offline?',
+      answer:
+        'With an account, download a book, or a GitHub repository you’ve added, to read it with no connection. Downloads are removed when you sign out.',
     },
     {
-      q: 'Is Folio open source?',
-      a: sourceUrl ? (
+      question: 'Is Folio open source?',
+      answer: sourceUrl ? (
         <>
           Yes, under the MIT licence. Read the{' '}
           <a href={sourceUrl} rel="noopener" className={link} data-testid="faq-source-link">
@@ -53,7 +58,7 @@ export function Faq({ sourceUrl }: { sourceUrl: string | null }) {
         Questions
       </h2>
       <div className="mt-8 divide-y divide-line-soft border-y border-line-soft">
-        {questions(sourceUrl).map(({ q: question, a: answer }) => (
+        {questions(sourceUrl).map(({ question, answer }) => (
           <details key={question} className="group">
             <summary
               data-testid="faq-question"

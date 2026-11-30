@@ -40,7 +40,7 @@ const warm = (lang: RunLang) => lang === 'python' || lang === 'sql'
 export function useRunner(lang: RunLang) {
   const [state, setState] = useState<RunnerState>(IDLE)
   const frame = useRef<Frame | null>(null)
-  const current = useRef<CurrentRun | null>(null)
+  const currentRun = useRef<CurrentRun | null>(null)
 
   const removeFrame = useCallback(() => {
     frame.current?.el.remove()
@@ -49,9 +49,9 @@ export function useRunner(lang: RunLang) {
 
   const end = useCallback(
     (status: RunStatus, keepFrame = false, extra: Partial<RunnerState> = {}) => {
-      const run = current.current
+      const run = currentRun.current
       if (run?.timer) clearTimeout(run.timer)
-      current.current = null
+      currentRun.current = null
       if (!keepFrame) removeFrame()
       setState((s) => ({ ...s, ...extra, status, output: run?.output ?? s.output }))
     },
@@ -68,7 +68,7 @@ export function useRunner(lang: RunLang) {
         own.markReady()
         return
       }
-      const run = current.current
+      const run = currentRun.current
       if (!run || message.id !== run.id) return
       switch (message.kind) {
         case 'loading':
@@ -97,9 +97,9 @@ export function useRunner(lang: RunLang) {
     window.addEventListener('message', onMessage)
     return () => {
       window.removeEventListener('message', onMessage)
-      const run = current.current
+      const run = currentRun.current
       if (run?.timer) clearTimeout(run.timer)
-      current.current = null
+      currentRun.current = null
       removeFrame()
     }
   }, [lang, end, removeFrame])
@@ -124,15 +124,15 @@ export function useRunner(lang: RunLang) {
 
   const run = useCallback(
     async (code: string) => {
-      if (current.current) end('stopped')
+      if (currentRun.current) end('stopped')
       const id = crypto.randomUUID()
       const started: CurrentRun = { id, output: EMPTY_OUTPUT }
-      current.current = started
+      currentRun.current = started
       setState({ ...IDLE, status: 'running' })
       let source = code
       if (lang === 'typescript') {
         const result = await transpile(code).catch(() => null)
-        if (current.current !== started) return
+        if (currentRun.current !== started) return
         if (!result) return end('failed')
         if (!result.ok) {
           started.output = appendOutput(EMPTY_OUTPUT, [
@@ -149,7 +149,7 @@ export function useRunner(lang: RunLang) {
       }
       started.timer = setTimeout(() => end(warm(lang) ? 'engine_failed' : 'failed'), ENGINE_LOAD_LIMIT)
       await own.ready
-      if (current.current !== started || frame.current !== own) return
+      if (currentRun.current !== started || frame.current !== own) return
       own.el.contentWindow?.postMessage(
         {
           kind: 'run',
@@ -165,7 +165,7 @@ export function useRunner(lang: RunLang) {
   )
 
   const stop = useCallback(() => {
-    if (current.current) end('stopped')
+    if (currentRun.current) end('stopped')
   }, [end])
 
   const busy = state.status === 'running' || state.status === 'loading'

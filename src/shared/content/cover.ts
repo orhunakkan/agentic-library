@@ -12,24 +12,24 @@ export const escapeXml = (value: string) =>
 export function wrapTitle(title: string, maxChars: number): string[] {
   const words = title.split(/\s+/).filter(Boolean)
   const memo = new Map<string, { width: number; lines: string[] }>()
-  const solve = (i: number, k: number): { width: number; lines: string[] } => {
-    const key = `${i}:${k}`
+  const solve = (i: number, lineCount: number): { width: number; lines: string[] } => {
+    const key = `${i}:${lineCount}`
     const hit = memo.get(key)
     if (hit) return hit
-    let result = { width: Number.POSITIVE_INFINITY, lines: [] as string[] }
-    if (k === 1) {
+    let best = { width: Number.POSITIVE_INFINITY, lines: [] as string[] }
+    if (lineCount === 1) {
       const line = words.slice(i).join(' ')
-      result = { width: line.length, lines: [line] }
+      best = { width: line.length, lines: [line] }
     } else {
-      for (let j = i + 1; j <= words.length - (k - 1); j++) {
+      for (let j = i + 1; j <= words.length - (lineCount - 1); j++) {
         const line = words.slice(i, j).join(' ')
-        const rest = solve(j, k - 1)
+        const rest = solve(j, lineCount - 1)
         const width = Math.max(line.length, rest.width)
-        if (width < result.width) result = { width, lines: [line, ...rest.lines] }
+        if (width < best.width) best = { width, lines: [line, ...rest.lines] }
       }
     }
-    memo.set(key, result)
-    return result
+    memo.set(key, best)
+    return best
   }
   return words.length === 0 ? [] : solve(0, Math.min(greedyLineCount(words, maxChars), words.length)).lines
 }

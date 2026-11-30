@@ -304,17 +304,17 @@ function walk(node: Node, out: HtmlItem[], state: Walk, except = ''): void {
     if (tag === except) continue
     const heading = /^h([1-6])$/.exec(tag)
     if (heading)
-      withLifted((w) => ({
+      withLifted((lifting) => ({
         kind: 'heading',
         level: Number(heading[1]),
         title: collapse(el.text).trim(),
-        runs: trimRuns(inlineRuns(el, w)),
+        runs: trimRuns(inlineRuns(el, lifting)),
       }))
-    else if (tag === 'p') withLifted((w) => ({ type: 'paragraph', runs: trimRuns(inlineRuns(el, w)) }))
+    else if (tag === 'p') withLifted((lifting) => ({ type: 'paragraph', runs: trimRuns(inlineRuns(el, lifting)) }))
     else if (tag === 'pre') push(codeOf(el))
-    else if (tag === 'ul' || tag === 'ol') withLifted((w) => listBlock(el, w))
-    else if (tag === 'table') withLifted((w) => ({ type: 'table', ...tableRows(el, w) }))
-    else if (tag === 'blockquote') withLifted((w) => blockquote(el, w))
+    else if (tag === 'ul' || tag === 'ol') withLifted((lifting) => listBlock(el, lifting))
+    else if (tag === 'table') withLifted((lifting) => ({ type: 'table', ...tableRows(el, lifting) }))
+    else if (tag === 'blockquote') withLifted((lifting) => blockquote(el, lifting))
     else if (PICTURE.has(tag)) {
       if (state.pictures) blockPicture(el, out, state)
     } else if (!SKIP.has(tag)) walk(el, out, state)

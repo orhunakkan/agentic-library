@@ -60,9 +60,9 @@ export const handleUserChange = (request: Request, username: string) =>
 async function apply(request: Request, admin: SessionUser, target: User, change: UserChange): Promise<Response> {
   const db = getDb()
   const ip = requestIp(request)
-  const by = { via: 'users page', by: admin.userId }
+  const changedBy = { via: 'users page', by: admin.userId }
   const audit = (event: AuditEvent, detail: object) =>
-    recordEvent(db, event, { userId: target.id, ip, detail: { ...by, ...detail } })
+    recordEvent(db, event, { userId: target.id, ip, detail: { ...changedBy, ...detail } })
 
   switch (change.intent) {
     case 'reset-password': {
@@ -70,7 +70,7 @@ async function apply(request: Request, admin: SessionUser, target: User, change:
       const passwordHash = await hashPassword(password)
       await db.begin(async (tx) => {
         await setPasswordHash(tx, target.id, passwordHash)
-        await removePasskeysForReset(tx, target.id, { ip, detail: by })
+        await removePasskeysForReset(tx, target.id, { ip, detail: changedBy })
       })
       const ended = await endUserAccess(db, target.id, { via: 'admin', ip })
       const failuresCleared = await clearFailures(db, target.username)
@@ -103,7 +103,7 @@ async function apply(request: Request, admin: SessionUser, target: User, change:
       return rowOf(admin, target.username)
     }
     case 'delete': {
-      const result = await deleteAccount(db, target.id, { ip, detail: by })
+      const result = await deleteAccount(db, target.id, { ip, detail: changedBy })
       if (result === 'missing') return fail(404, 'not_found')
       if (result === 'last_admin') return fail(409, 'last_admin')
       return noStoreJson(200, { deleted: target.username })

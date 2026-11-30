@@ -34,22 +34,22 @@ export function ChaptersMenu() {
         <Menu.Positioner side="top" align="start" sideOffset={8} collisionPadding={12} className="z-[100]">
           <Menu.Popup ref={popupRef} aria-label="Chapters" className={chaptersPopup}>
             <Menu.RadioGroup value={current} onValueChange={(value: string) => player.toPart(value)}>
-              {items.map((item) => (
+              {items.map((part) => (
                 <Menu.RadioItem
-                  key={item.value}
-                  value={item.value}
+                  key={part.value}
+                  value={part.value}
                   closeOnClick
-                  label={item.label}
+                  label={part.label}
                   className={menuItem}
                   data-testid="player-chapter"
-                  data-key={item.value}
+                  data-key={part.value}
                 >
                   <span className="grid size-4 shrink-0 place-items-center self-start pt-1">
                     <Menu.RadioItemIndicator>
                       <Check className="size-4 text-accent" aria-hidden />
                     </Menu.RadioItemIndicator>
                   </span>
-                  <span className="min-w-0">{item.label}</span>
+                  <span className="min-w-0">{part.label}</span>
                 </Menu.RadioItem>
               ))}
             </Menu.RadioGroup>

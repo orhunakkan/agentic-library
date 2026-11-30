@@ -92,8 +92,8 @@ export function AudiobookImporter({
   async function upload(draft: AudiobookDraft, id: string, received: number[]) {
     const abort = new AbortController()
     controller.current = abort
-    const total = (bytes: number) => setStage({ kind: 'uploading', draft, id, sent: bytes })
-    total(sum(received))
+    const showSent = (bytes: number) => setStage({ kind: 'uploading', draft, id, sent: bytes })
+    showSent(sum(received))
     let result: UploadResult
     try {
       result = await uploadAll(
@@ -102,7 +102,7 @@ export function AudiobookImporter({
         (n, offset, bytes, signal) => sendChunk(id, n, offset, bytes, signal),
         {
           signal: abort.signal,
-          onProgress: total,
+          onProgress: showSent,
         },
       )
     } catch (error) {

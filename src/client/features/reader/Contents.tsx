@@ -153,14 +153,14 @@ export function TocPanel({
             className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6"
           >
             <ol>
-              {view.toc.map((entry, i) => {
+              {view.toc.map((chapter, i) => {
                 const current = i === view.chapterIndex
                 return (
-                  <li key={entry.id}>
+                  <li key={chapter.id}>
                     <AppLink
-                      href={entry.href}
+                      href={chapter.href}
                       data-testid="contents-chapter"
-                      data-key={entry.id}
+                      data-key={chapter.id}
                       preload={false}
                       aria-current={current ? 'page' : undefined}
                       className={cn(
@@ -171,11 +171,11 @@ export function TocPanel({
                       )}
                     >
                       <span className="w-5 shrink-0 text-[12px] leading-[21px] tabular">{pad2(i + 1)}</span>
-                      <span>{entry.title}</span>
+                      <span>{chapter.title}</span>
                     </AppLink>
-                    {current && entry.children.length > 0 && (
+                    {current && chapter.children.length > 0 && (
                       <ol className="mt-1 mb-2 ml-8 border-l border-r-line">
-                        {entry.children.map((child) => (
+                        {chapter.children.map((child) => (
                           <li key={child.id}>
                             <AppLink
                               href={child.href}

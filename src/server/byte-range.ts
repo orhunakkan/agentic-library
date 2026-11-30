@@ -11,21 +11,22 @@ export function parseRange(header: string, size: number): { start: number; end: 
 
 export function rangeResponse(request: Request, path: string, size: number, headers: Record<string, string>): Response {
   const head = request.method === 'HEAD'
-  const all = { ...headers, 'accept-ranges': 'bytes' }
+  const baseHeaders = { ...headers, 'accept-ranges': 'bytes' }
   const body = (start: number, end: number) =>
     head || size === 0 ? null : (Readable.toWeb(createReadStream(path, { start, end })) as ReadableStream<Uint8Array>)
   const rangeHeader = request.headers.get('range')
   if (rangeHeader && !head) {
     const range = parseRange(rangeHeader, size)
-    if (!range) return new Response(null, { status: 416, headers: { ...all, 'content-range': `bytes */${size}` } })
+    if (!range)
+      return new Response(null, { status: 416, headers: { ...baseHeaders, 'content-range': `bytes */${size}` } })
     return new Response(body(range.start, range.end), {
       status: 206,
       headers: {
-        ...all,
+        ...baseHeaders,
         'content-length': String(range.end - range.start + 1),
         'content-range': `bytes ${range.start}-${range.end}/${size}`,
       },
     })
   }
-  return new Response(body(0, size - 1), { headers: { ...all, 'content-length': String(size) } })
+  return new Response(body(0, size - 1), { headers: { ...baseHeaders, 'content-length': String(size) } })
 }

@@ -49,7 +49,7 @@ export const Route = createFileRoute('/account/highlights/')({
 })
 
 function HighlightsScreen() {
-  const data = Route.useLoaderData()
+  const page = Route.useLoaderData()
   const { status, error } = Route.useSearch()
   const notices = (
     <>
@@ -71,10 +71,10 @@ function HighlightsScreen() {
     </>
   )
 
-  return data.kind === 'book' ? (
-    <BookHighlights book={data.book} highlights={data.highlights} notices={notices} />
+  return page.kind === 'book' ? (
+    <BookHighlights book={page.book} highlights={page.highlights} notices={notices} />
   ) : (
-    <HighlightedBooks books={data.books} notices={notices} />
+    <HighlightedBooks books={page.books} notices={notices} />
   )
 }
 
@@ -224,49 +224,49 @@ const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-
 function HighlightList({ highlights, linked }: { highlights: HighlightView[]; linked: boolean }) {
   return (
     <ul className="divide-y divide-line">
-      {highlights.map((h) => (
+      {highlights.map((highlight) => (
         <li
-          key={h.id}
+          key={highlight.id}
           className="flex gap-3 py-4 first:pt-0 last:pb-0"
           data-testid="my-highlights-item"
-          data-key={h.id}
+          data-key={highlight.id}
         >
-          <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[h.color])} />
+          <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[highlight.color])} />
           <div className="min-w-0 flex-1 text-[14.5px]">
-            <span className="sr-only">{COLOR_NAMES[h.color]} highlight: </span>
+            <span className="sr-only">{COLOR_NAMES[highlight.color]} highlight: </span>
             <blockquote className="font-serif leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
-              {h.text}
+              {highlight.text}
             </blockquote>
-            {h.note && (
+            {highlight.note && (
               <p className="mt-2 leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]">
                 <span className="sr-only">Note: </span>
-                {h.note}
+                {highlight.note}
               </p>
             )}
-            {h.status === 'missing' && (
-              <p className="mt-2 text-[13.5px] text-muted" data-testid="my-highlights-missing" data-key={h.id}>
+            {highlight.status === 'missing' && (
+              <p className="mt-2 text-[13.5px] text-muted" data-testid="my-highlights-missing" data-key={highlight.id}>
                 This passage changed or moved, so it can’t be shown on the page.
               </p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-3">
-              {linked && h.place && (
+              {linked && highlight.place && (
                 <AppLink
-                  href={h.place.href}
+                  href={highlight.place.href}
                   preload={false}
                   data-testid="my-highlights-place"
-                  data-key={h.id}
+                  data-key={highlight.id}
                   className="inline-flex min-h-9 items-center rounded-full bg-accent/12 px-3 text-[13px] font-medium text-accent transition hover:bg-accent/20"
                 >
-                  {h.place.label}
+                  {highlight.place.label}
                 </AppLink>
               )}
               <form method="post" action="/account/highlights">
                 <input type="hidden" name="intent" value="delete" />
-                <input type="hidden" name="id" value={h.id} />
+                <input type="hidden" name="id" value={highlight.id} />
                 <button
                   type="submit"
                   data-testid="my-highlights-delete"
-                  data-key={h.id}
+                  data-key={highlight.id}
                   className="inline-flex min-h-9 items-center rounded-full px-3 text-[13px] text-red-700 transition hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
                 >
                   Delete<span className="sr-only"> this highlight</span>

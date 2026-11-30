@@ -46,7 +46,7 @@ export function HighlightsTab({
   const all = inReadingOrder(api.items) as HighlightItem[]
   const here = all.filter((h) => h.place?.pageHref === view.canonicalPath)
   const { chapters, missing } = groupByChapter(all.filter((h) => !here.includes(h)))
-  const entry = (highlight: HighlightView) => {
+  const renderEntry = (highlight: HighlightView) => {
     const item = highlight as HighlightItem
     return (
       <Entry
@@ -72,7 +72,7 @@ export function HighlightsTab({
           <h3 id={`${id}-here`} className="eyebrow mb-2 px-1 text-r-muted">
             On this page
           </h3>
-          <ul className="space-y-2">{here.map(entry)}</ul>
+          <ul className="space-y-2">{here.map(renderEntry)}</ul>
         </section>
       )}
       {chapters.map((chapter) => (
@@ -81,7 +81,7 @@ export function HighlightsTab({
             <span className="mr-1.5 text-r-muted tabular">{chapter.chapterIndex + 1}.</span>
             {chapter.chapterTitle}
           </h3>
-          <ul className="space-y-2">{chapter.highlights.map(entry)}</ul>
+          <ul className="space-y-2">{chapter.highlights.map(renderEntry)}</ul>
         </section>
       ))}
       {missing.length > 0 && (
@@ -89,7 +89,7 @@ export function HighlightsTab({
           <h3 id={`${id}-missing`} className="mb-2 px-1 text-[13px] font-semibold text-r-ink">
             Passages no longer found
           </h3>
-          <ul className="space-y-2">{missing.map(entry)}</ul>
+          <ul className="space-y-2">{missing.map(renderEntry)}</ul>
         </section>
       )}
       <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-r-line px-1 pt-4 text-[13.5px]">

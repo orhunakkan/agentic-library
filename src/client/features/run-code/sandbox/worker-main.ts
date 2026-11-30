@@ -340,9 +340,9 @@ export function workerMain(
     shim()
     begin(owner)
     const source = `${code}\n//# sourceURL=${SOURCE}`
-    let value: unknown
+    let completion: unknown
     try {
-      value = scope.eval(source)
+      completion = scope.eval(source)
     } catch (error) {
       if (!unparsable(error, code)) return fail(owner, error)
       const url = scope.URL.createObjectURL(new scope.Blob([source], { type: 'text/javascript' }))
@@ -354,9 +354,13 @@ export function workerMain(
         scope.URL.revokeObjectURL(url)
       }
     }
-    if (typeof value === 'object' && value !== null && typeof (value as { then?: unknown }).then === 'function') {
+    if (
+      typeof completion === 'object' &&
+      completion !== null &&
+      typeof (completion as { then?: unknown }).then === 'function'
+    ) {
       try {
-        await value
+        await completion
       } catch (error) {
         return fail(owner, error)
       }

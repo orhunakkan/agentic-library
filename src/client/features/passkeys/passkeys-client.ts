@@ -89,8 +89,11 @@ export function browserErrorName(error: unknown): string {
   return isObject(error) && typeof error.name === 'string' ? error.name : ''
 }
 
-const server = <P extends string>(code: P) => ({ ok: false as const, problem: { kind: 'server' as const, code } })
-const browser = (name: string) => ({ ok: false as const, problem: { kind: 'browser' as const, name } })
+const serverFailure = <P extends string>(code: P) => ({
+  ok: false as const,
+  problem: { kind: 'server' as const, code },
+})
+const browserFailure = (name: string) => ({ ok: false as const, problem: { kind: 'browser' as const, name } })
 
 async function prompt(ask: () => Promise<Credential | null>): Promise<{ credential: unknown } | { name: string }> {
   try {
@@ -106,11 +109,11 @@ export async function addPasskey(
   credentials: Credentials,
 ): Promise<CeremonyResult<PasskeyView, AddProblem>> {
   const started = await startAdding(password)
-  if (!started.ok) return server(started.problem)
+  if (!started.ok) return serverFailure(started.problem)
   const made = await prompt(() => credentials.create({ publicKey: creationOptions(started.value) }))
-  if ('name' in made) return browser(made.name)
+  if ('name' in made) return browserFailure(made.name)
   const finished = await finishAdding(registrationJSON(made.credential as Parameters<typeof registrationJSON>[0]))
-  return finished.ok ? finished : server(finished.problem)
+  return finished.ok ? finished : serverFailure(finished.problem)
 }
 
 export async function signInWithPasskey(
@@ -118,12 +121,12 @@ export async function signInWithPasskey(
   credentials: Credentials,
 ): Promise<CeremonyResult<string, SignInProblem>> {
   const started = await startSignIn()
-  if (!started.ok) return server(started.problem)
+  if (!started.ok) return serverFailure(started.problem)
   const picked = await prompt(() => credentials.get({ publicKey: requestOptions(started.value) }))
-  if ('name' in picked) return browser(picked.name)
+  if ('name' in picked) return browserFailure(picked.name)
   const finished = await finishSignIn(
     authenticationJSON(picked.credential as Parameters<typeof authenticationJSON>[0]),
     next,
   )
-  return finished.ok ? finished : server(finished.problem)
+  return finished.ok ? finished : serverFailure(finished.problem)
 }

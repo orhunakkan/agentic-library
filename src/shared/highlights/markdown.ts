@@ -49,7 +49,7 @@ export function frontMatter(fields: readonly (readonly [string, PropertyValue])[
 
 const TAGS = [slugify(SITE_NAME), 'highlights']
 
-function item(h: HighlightView, origin: string): string {
+function highlightBlock(h: HighlightView, origin: string): string {
   const parts = [quote(h.text)]
   if (h.note) parts.push(h.note)
   if (h.place) parts.push(`[${h.place.label}](${origin}${h.place.href})`)
@@ -78,7 +78,7 @@ function bookBody(highlights: readonly HighlightView[], origin: string, level: n
   for (const section of sections) {
     out.push(section.heading)
     for (const h of section.items) {
-      out.push(item(h, origin))
+      out.push(highlightBlock(h, origin))
       if (++written < total) out.push('---')
     }
   }

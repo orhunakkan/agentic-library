@@ -6,22 +6,22 @@ export interface SrcsetCandidate {
   density: number | null
 }
 
-export function parseSrcset(value: string): SrcsetCandidate[] {
+export function parseSrcset(srcset: string): SrcsetCandidate[] {
   const out: SrcsetCandidate[] = []
   let at = 0
-  while (at < value.length) {
-    while (at < value.length && /[\s,]/.test(value[at] as string)) at++
-    if (at >= value.length) break
+  while (at < srcset.length) {
+    while (at < srcset.length && /[\s,]/.test(srcset[at] as string)) at++
+    if (at >= srcset.length) break
     let end = at
-    while (end < value.length && !/\s/.test(value[end] as string)) end++
-    let url = value.slice(at, end)
+    while (end < srcset.length && !/\s/.test(srcset[end] as string)) end++
+    let url = srcset.slice(at, end)
     at = end
     let descriptors = ''
     if (url.endsWith(',')) url = url.replace(/,+$/, '')
     else {
-      const comma = value.indexOf(',', at)
-      descriptors = value.slice(at, comma === -1 ? value.length : comma)
-      at = comma === -1 ? value.length : comma + 1
+      const comma = srcset.indexOf(',', at)
+      descriptors = srcset.slice(at, comma === -1 ? srcset.length : comma)
+      at = comma === -1 ? srcset.length : comma + 1
     }
     if (!url) continue
     let width: number | null = null

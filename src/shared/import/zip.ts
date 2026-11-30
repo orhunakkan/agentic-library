@@ -18,7 +18,7 @@ export interface ZipOptions {
   maxTotalBytes?: number
 }
 
-const names = new TextDecoder('utf-8')
+const utf8 = new TextDecoder('utf-8')
 
 export function openZip(
   zip: Uint8Array,
@@ -62,7 +62,7 @@ export function openZip(
     const commentLength = u16(at + 32)
     const localAt = u32(at + 42)
     need(at + 46, nameLength)
-    const name = names.decode(zip.subarray(at + 46, at + 46 + nameLength))
+    const name = utf8.decode(zip.subarray(at + 46, at + 46 + nameLength))
     at += 46 + nameLength + extraLength + commentLength
     if (name.endsWith('/')) continue
 

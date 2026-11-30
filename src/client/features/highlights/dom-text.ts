@@ -24,10 +24,10 @@ export function offsetOf(lengths: readonly number[], index: number, offset: numb
 
 export function trimSpan(text: string, start: number, end: number): { start: number; end: number } | null {
   let trimmedStart = start
-  let e = end
-  while (trimmedStart < e && /\s/.test(text[trimmedStart] ?? '')) trimmedStart++
-  while (e > trimmedStart && /\s/.test(text[e - 1] ?? '')) e--
-  return e > trimmedStart ? { start: trimmedStart, end: e } : null
+  let trimmedEnd = end
+  while (trimmedStart < trimmedEnd && /\s/.test(text[trimmedStart] ?? '')) trimmedStart++
+  while (trimmedEnd > trimmedStart && /\s/.test(text[trimmedEnd - 1] ?? '')) trimmedEnd--
+  return trimmedEnd > trimmedStart ? { start: trimmedStart, end: trimmedEnd } : null
 }
 
 function textNodes(root: HTMLElement): Text[] {

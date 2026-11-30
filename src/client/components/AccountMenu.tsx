@@ -82,7 +82,7 @@ export function AccountMenu({
   }, [open])
 
   const up = placement === 'up'
-  const item =
+  const itemClass =
     'flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[15px] text-body transition hover:bg-panel hover:text-ink'
   return (
     <details ref={ref} className={cn('relative', className)} onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -110,13 +110,13 @@ export function AccountMenu({
           Signed in as <span className="font-medium text-ink">{viewer.username}</span>
         </p>
         {MENU_LINKS.map(({ to, label, icon: Icon, key }) => (
-          <Link key={to} to={to} className={item} data-testid="account-menu-link" data-key={key}>
+          <Link key={to} to={to} className={itemClass} data-testid="account-menu-link" data-key={key}>
             <Icon className="size-4" aria-hidden />
             {label}
           </Link>
         ))}
         <form method="post" action="/logout" className="mt-1 border-t border-line pt-1" onSubmit={signOutSubmit}>
-          <button type="submit" className={item} data-testid="account-sign-out">
+          <button type="submit" className={itemClass} data-testid="account-sign-out">
             <LogOut className="size-4" aria-hidden />
             Sign out
           </button>

@@ -33,9 +33,9 @@ export function frameMain(workerSource: string, scope: FrameScope): void {
   const tell = (message: unknown) => scope.parent.postMessage(message, '*')
   scope.addEventListener('message', (event) => {
     if (event.source !== scope.parent) return
-    const data = event.data as { kind?: unknown; id?: unknown }
-    if (data?.kind !== 'run' || typeof data.id !== 'string') return
-    current = data.id
+    const request = event.data as { kind?: unknown; id?: unknown }
+    if (request?.kind !== 'run' || typeof request.id !== 'string') return
+    current = request.id
     if (!worker) {
       try {
         const url = scope.URL.createObjectURL(new scope.Blob([workerSource], { type: 'text/javascript' }))
@@ -50,7 +50,7 @@ export function frameMain(workerSource: string, scope: FrameScope): void {
         tell({ kind: 'failed', id: current, reason: 'worker' })
       })
     }
-    worker.postMessage(data)
+    worker.postMessage(request)
   })
   tell({ kind: 'ready' })
 }

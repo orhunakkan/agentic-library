@@ -188,11 +188,11 @@ export function createTransport(deps: TransportDeps): Transport {
 
   const seek = (ms: number) => {
     if (!transportState.current) return
-    const w = windowOf(transportState.current)
-    const at = elementTime(ms, w)
+    const episodeWindow = windowOf(transportState.current)
+    const at = elementTime(ms, episodeWindow)
     ended = null
     audio.currentTime = at / 1000
-    set({ positionMs: timeInEpisode(at, w) })
+    set({ positionMs: timeInEpisode(at, episodeWindow) })
   }
 
   const step = (direction: 'prev' | 'next', autoplay = true) => {
