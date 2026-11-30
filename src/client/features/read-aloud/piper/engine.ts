@@ -44,6 +44,14 @@ export function createEngine(
     voice = null
   }
 
+  /** Lets the worker go and fails everything waiting on it; the next load or job starts a new worker. */
+  const stopWorker = () => {
+    const running = worker
+    worker = null
+    running?.terminate()
+    failAll('local_failed')
+  }
+
   const ensureWorker = (): WorkerLike => {
     if (worker) return worker
     const w = makeWorker()
@@ -64,10 +72,7 @@ export function createEngine(
       }
     }
     w.onerror = () => {
-      if (w !== worker) return
-      worker = null
-      w.terminate()
-      failAll('local_failed')
+      if (w === worker) stopWorker()
     }
     worker = w
     return w
@@ -99,11 +104,6 @@ export function createEngine(
       }
       worker?.postMessage({ type: 'cancel', ids: mine })
     },
-    terminate: () => {
-      const w = worker
-      worker = null
-      w?.terminate()
-      failAll('local_failed')
-    },
+    terminate: stopWorker,
   }
 }

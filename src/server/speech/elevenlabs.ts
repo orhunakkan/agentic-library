@@ -64,7 +64,8 @@ function detailCode(body: unknown): string | null {
   const detail = isObject(body) ? body.detail : null
   if (!isObject(detail)) return null
   const { code, status } = detail
-  return typeof code === 'string' ? code : typeof status === 'string' ? status : null
+  if (typeof code === 'string') return code
+  return typeof status === 'string' ? status : null
 }
 
 const BUSY = new Set(['rate_limit_exceeded', 'concurrent_limit_exceeded', 'system_busy'])
@@ -127,11 +128,9 @@ export async function listVoices(key: string, options: ElevenLabsOptions = {}): 
     if (response.status !== 200) {
       await response.body?.cancel().catch(() => {})
       const status = response.status
-      return {
-        ok: false,
-        code: status === 401 ? 'key_rejected' : status === 403 ? 'permission' : 'unavailable',
-        status,
-      }
+      if (status === 401) return { ok: false, code: 'key_rejected', status }
+      if (status === 403) return { ok: false, code: 'permission', status }
+      return { ok: false, code: 'unavailable', status }
     }
     const body = await jsonOf(response)
     const raw = isObject(body) ? body.voices : null

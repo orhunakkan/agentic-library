@@ -109,6 +109,8 @@ export function createTransport(deps: TransportDeps): Transport {
     deps.onState(state())
   }
   const finished = () => transportState.current !== null && ended === transportState.current.id
+  const isCurrentEpisode = (book: PlayerBook, episodeId: string) =>
+    transportState.current?.id === episodeId && transportState.book?.slug === book.slug
   const windowOf = (current: PlayerEpisode) => ({
     ...current,
     durationMs: transportState.durationMs || current.durationMs,
@@ -245,15 +247,14 @@ export function createTransport(deps: TransportDeps): Transport {
 
   return {
     play: (book, episodes, episodeId) => {
-      if (transportState.current?.id === episodeId && transportState.book?.slug === book.slug) return toggle()
+      if (isCurrentEpisode(book, episodeId)) return toggle()
       const episode = episodes.find((e) => e.id === episodeId)
       if (episode) load(book, episodes, episode)
     },
     playAt: (book, episodes, episodeId, ms) => {
       const episode = episodes.find((e) => e.id === episodeId)
       if (!episode) return
-      if (transportState.current?.id !== episodeId || transportState.book?.slug !== book.slug)
-        return load(book, episodes, episode, true, ms)
+      if (!isCurrentEpisode(book, episodeId)) return load(book, episodes, episode, true, ms)
       stopFade()
       seek(ms)
       void audio.play().catch(() => {})

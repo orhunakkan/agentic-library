@@ -96,7 +96,7 @@ export function chapterPageBlocks(html: string): SpeechPageText {
     current = null
   }
   addText(html.slice(at))
-  return { text, blocks: blocks.filter((b) => b.end > b.start) }
+  return { text, blocks }
 }
 
 export function pagedPageBlocks(blocks: readonly Block[]): SpeechPageText {
