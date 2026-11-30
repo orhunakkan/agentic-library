@@ -77,6 +77,7 @@ describe('GET /account/export', () => {
       role: 'member',
       aiModel: 'claude-haiku-5-5',
       speechModel: 'eleven_v4_turbo',
+      notesPageColor: 'dark',
       email: 'ada@example.com',
       emailBouncedAt: null,
     })
@@ -153,6 +154,14 @@ describe('GET /account/export', () => {
         position: 0,
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
+      },
+    ])
+    expect(data.notes).toEqual([
+      {
+        title: 'ada-mark note',
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+        page: { version: 1, strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }] },
       },
     ])
     expect(data.readingTime).toEqual([{ day: '2026-11-20', readingSeconds: 1234, listeningSeconds: 0 }])

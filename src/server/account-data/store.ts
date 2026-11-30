@@ -12,14 +12,15 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       password_changed_at: Date
       ai_model: string | null
       speech_model: string | null
+      notes_page_color: string | null
       email: string | null
       email_verified_at: Date | null
       email_bounced_at: Date | null
       time_zone: string | null
     }[]
   >`
-    select username, role, created_at, password_changed_at, ai_model, speech_model, email, email_verified_at, email_bounced_at,
-      time_zone
+    select username, role, created_at, password_changed_at, ai_model, speech_model, notes_page_color, email, email_verified_at,
+      email_bounced_at, time_zone
     from users where id = ${userId}`
   if (!account) return null
 
@@ -44,6 +45,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     removedBooks,
     ratings,
     askPrompts,
+    notes,
     speechUsage,
     readingTime,
     finishedBooks,
@@ -247,6 +249,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select name, applies_to, instruction, position, created_at, updated_at from ask_prompts
       where user_id = ${userId} order by position, created_at, id`,
+    db<{ title: string | null; page: unknown; created_at: Date; updated_at: Date }[]>`
+      select title, page, created_at, updated_at from notes where user_id = ${userId} order by created_at, id`,
     db<{ minute: Date; characters: number; requests: number }[]>`
       select minute, characters, requests from speech_usage where user_id = ${userId} order by minute`,
     db<{ day: string; reading: string; listening: string }[]>`
@@ -280,6 +284,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       passwordChangedAt: account.password_changed_at,
       aiModel: account.ai_model,
       speechModel: account.speech_model,
+      notesPageColor: account.notes_page_color,
       email: account.email,
       emailVerifiedAt: account.email_verified_at,
       emailBouncedAt: account.email_bounced_at,
@@ -424,6 +429,12 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       position: askPrompt.position,
       createdAt: askPrompt.created_at,
       updatedAt: askPrompt.updated_at,
+    })),
+    notes: notes.map((note) => ({
+      title: note.title,
+      page: note.page,
+      createdAt: note.created_at,
+      updatedAt: note.updated_at,
     })),
     speechUsage,
     readingTime: readingTime.map((r) => ({

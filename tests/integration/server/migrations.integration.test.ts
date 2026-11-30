@@ -38,6 +38,7 @@ describe('migrations', () => {
       'highlights',
       'listening_places',
       'login_attempts',
+      'notes',
       'passkey_challenges',
       'passkeys',
       'reader_settings',
@@ -218,6 +219,44 @@ describe('migrations', () => {
     expect(await columns('user_books')).toContain('starter')
     expect(await kept()).toEqual(before)
     expect(before.map((rows) => rows.length)).toEqual([2, 1, 1])
+  })
+
+  it('add notes and the page colour to the previous release’s users, keeping them as they were', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
+    try {
+      for (const m of readMigrations().filter((m) => m.name < '0030')) writeFileSync(join(dir, m.name), m.sql)
+      await migrate({ url: databaseUrl, dir })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('writer', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    const before = await sql`select id, username, password_hash, role, created_at from users order by id`
+
+    await migrate({ url: databaseUrl })
+    expect(await sql`select id, username, password_hash, role, created_at from users order by id`).toEqual(before)
+    const [color] = await sql<{ notes_page_color: string | null }[]>`select notes_page_color from users`
+    expect(color?.notes_page_color).toBeNull()
+    const setColor = (value: string | null) => sql`update users set notes_page_color = ${value} where id = ${userId}`
+    await setColor('light')
+    await setColor('dark')
+    await setColor(null)
+    await expect(setColor('sepia')).rejects.toThrow(/users_notes_page_color_check/)
+
+    const page = sql.json({ version: 1, strokes: [] })
+    const [note] = await sql<{ revision: number; title: string | null }[]>`
+      insert into notes (user_id, page) values (${userId}, ${page}) returning revision, title`
+    expect(note).toEqual({ revision: 1, title: null })
+    await expect(sql`insert into notes (user_id, page, title) values (${userId}, ${page}, '')`).rejects.toThrow(
+      /notes_title_check/,
+    )
+    const indexes = await sql<
+      { indexdef: string }[]
+    >`select indexdef from pg_indexes where indexname = 'notes_user_updated_idx'`
+    expect(indexes[0]?.indexdef).toMatch(/\(user_id, updated_at DESC\)/)
+    await sql`delete from users where id = ${userId}`
+    expect(await sql`select 1 from notes`).toHaveLength(0)
   })
 
   it('are idempotent', async () => {

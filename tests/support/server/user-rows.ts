@@ -110,7 +110,13 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`
     insert into speech_usage (user_id, minute, characters, requests)
     values (${userId}, date_trunc('minute', now()), 321, 3)`
-  await raw`update users set time_zone = 'Europe/Istanbul' where id = ${userId}`
+  await raw`
+    insert into notes (user_id, title, page)
+    values (${userId}, ${`${mark} note`}, ${raw.json({
+      version: 1,
+      strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }],
+    })})`
+  await raw`update users set time_zone = 'Europe/Istanbul', notes_page_color = 'dark' where id = ${userId}`
   await raw`
     insert into reading_time (user_id, id, kind, day, seconds)
     values (${userId}, gen_random_uuid(), 'reading', '2026-11-20', 1234)`
@@ -144,6 +150,7 @@ export const ROWS_PER_USER = {
   removed_books: 1,
   book_ratings: 2,
   ask_prompts: 1,
+  notes: 1,
   github_repos: 1,
   speech_usage: 1,
   reading_time: 1,

@@ -14,6 +14,7 @@ const rows = (): AccountRows => ({
     passwordChangedAt: at(1),
     aiModel: null,
     speechModel: 'eleven_v4',
+    notesPageColor: 'dark',
     email: 'ada@example.com',
     emailVerifiedAt: at(2),
     emailBouncedAt: null,
@@ -189,6 +190,15 @@ const rows = (): AccountRows => ({
       updatedAt: at(29),
     },
   ],
+  notes: [
+    {
+      title: 'Sketches',
+      page: { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50] }] },
+      createdAt: at(30),
+      updatedAt: at(31),
+    },
+    { title: null, page: { version: 1, strokes: [] }, createdAt: at(32), updatedAt: at(33) },
+  ],
   speechUsage: [{ minute: at(21), characters: 1234, requests: 12 }],
   readingTime: [
     { day: '2026-11-06', readingSeconds: 1800, listeningSeconds: 600 },
@@ -248,6 +258,7 @@ describe('toAccountExport', () => {
       'removedBooks',
       'ratings',
       'askPrompts',
+      'notes',
       'speechUsage',
       'readingTime',
       'finishedBooks',
@@ -261,6 +272,7 @@ describe('toAccountExport', () => {
       'passwordChangedAt',
       'aiModel',
       'speechModel',
+      'notesPageColor',
       'email',
       'emailVerifiedAt',
       'emailBouncedAt',
@@ -383,6 +395,20 @@ describe('toAccountExport', () => {
         updatedAt: at(29).toISOString(),
       },
     ])
+    expect(out.notes).toEqual([
+      {
+        title: 'Sketches',
+        createdAt: at(30).toISOString(),
+        updatedAt: at(31).toISOString(),
+        page: { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50] }] },
+      },
+      {
+        title: null,
+        createdAt: at(32).toISOString(),
+        updatedAt: at(33).toISOString(),
+        page: { version: 1, strokes: [] },
+      },
+    ])
     expect(keysOf(out.speechUsage[0])).toEqual(['minute', 'characters', 'requests'])
     expect(out.readingTime).toEqual([
       { day: '2026-11-06', readingSeconds: 1800, listeningSeconds: 600 },
@@ -454,6 +480,11 @@ describe('toAccountExport', () => {
     expect(
       toAccountExport({ ...rows(), account: { ...rows().account, speechModel: null } }, options).account.speechModel,
     ).toBe('eleven_v4_turbo')
+    expect(out.account.notesPageColor).toBe('dark')
+    expect(
+      toAccountExport({ ...rows(), account: { ...rows().account, notesPageColor: null } }, options).account
+        .notesPageColor,
+    ).toBe('auto')
     expect(out.speechUsage).toEqual([{ minute: '2026-11-06T12:21:00.000Z', characters: 1234, requests: 12 }])
     expect(out.sessions[0]?.device).toBe('Safari on iPhone')
     expect(out.apiKeys[0]).toMatchObject({ lastUsedAt: null, lastValidatedAt: '2026-11-06T12:06:00.000Z' })
@@ -489,6 +520,7 @@ describe('toAccountExport', () => {
         removedBooks: [],
         ratings: [],
         askPrompts: [],
+        notes: [],
         speechUsage: [],
         readingTime: [],
         finishedBooks: [],

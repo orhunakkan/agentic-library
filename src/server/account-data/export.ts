@@ -26,6 +26,7 @@ export const USER_TABLES: Record<string, string | null> = {
   removed_books: 'removedBooks',
   book_ratings: 'ratings',
   ask_prompts: 'askPrompts',
+  notes: 'notes',
   speech_usage: 'speechUsage',
   reading_time: 'readingTime',
   finished_books: 'finishedBooks',
@@ -48,6 +49,7 @@ export interface AccountRows {
     passwordChangedAt: Date
     aiModel: string | null
     speechModel: string | null
+    notesPageColor: string | null
     email: string | null
     emailVerifiedAt: Date | null
     emailBouncedAt: Date | null
@@ -154,6 +156,8 @@ export interface AccountRows {
     createdAt: Date
     updatedAt: Date
   }[]
+  /** Each note's page as stored, already checked by the notes parser when it was saved. */
+  notes: { title: string | null; page: unknown; createdAt: Date; updatedAt: Date }[]
   speechUsage: { minute: Date; characters: number; requests: number }[]
   readingTime: { day: string; readingSeconds: number; listeningSeconds: number }[]
   finishedBooks: (BookKey & { finishedAt: Date })[]
@@ -168,6 +172,9 @@ export interface ExportBook {
 
 const iso = (d: Date) => d.toISOString()
 const isoOrNull = (d: Date | null) => (d ? d.toISOString() : null)
+
+/** The stored page colour as the reader chose it: Light, Dark, or Auto for none. */
+const notesPageColorOf = (stored: string | null) => (stored === 'light' || stored === 'dark' ? stored : 'auto')
 
 const SETTINGS_KEYS = ['theme', 'font', 'leading', 'measure'] as const
 
@@ -194,6 +201,7 @@ export function toAccountExport(
       passwordChangedAt: iso(rows.account.passwordChangedAt),
       aiModel: resolveAiModel(rows.account.aiModel),
       speechModel: resolveSpeechModel(rows.account.speechModel),
+      notesPageColor: notesPageColorOf(rows.account.notesPageColor),
       email: rows.account.email,
       emailVerifiedAt: isoOrNull(rows.account.emailVerifiedAt),
       emailBouncedAt: isoOrNull(rows.account.emailBouncedAt),
@@ -335,6 +343,12 @@ export function toAccountExport(
       position: askPrompt.position,
       createdAt: iso(askPrompt.createdAt),
       updatedAt: iso(askPrompt.updatedAt),
+    })),
+    notes: rows.notes.map((note) => ({
+      title: note.title,
+      createdAt: iso(note.createdAt),
+      updatedAt: iso(note.updatedAt),
+      page: note.page,
     })),
     speechUsage: rows.speechUsage.map((u) => ({
       minute: iso(u.minute),
