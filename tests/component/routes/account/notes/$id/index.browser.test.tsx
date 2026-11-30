@@ -55,4 +55,34 @@ describe('the note page', () => {
     await expect.element(page.getByText('Not Found')).toBeVisible()
     expect(page.getByRole('img', { name: 'Note page' }).query()).toBeNull()
   })
+
+  it('opens a note afresh every time, never on the copy it loaded before, so an editor never starts on an old revision', async () => {
+    const router = await open()
+    await expect.element(page.getByRole('img', { name: 'Note page' })).toHaveAttribute('data-strokes', '1')
+    await router.navigate({ to: '/library' })
+    /** The note was saved since, with a second stroke, and loading it again takes a moment. */
+    server.getNoteEditor.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      return {
+        kind: 'note',
+        pageColor: 'light',
+        note: {
+          id: ID,
+          title: 'Ideas',
+          page: {
+            version: 1,
+            strokes: [
+              { tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] },
+              { tool: 'pen', color: 'ink', width: 'fine', points: [90, 90, 50] },
+            ],
+          },
+          revision: 3,
+          createdAt: '2026-11-20T10:00:00.000Z',
+          updatedAt: '2026-11-30T10:00:00.000Z',
+        },
+      }
+    })
+    await router.navigate({ to: '/account/notes/$id', params: { id: ID } })
+    expect(document.querySelector('[aria-label="Note page"]')?.getAttribute('data-strokes')).toBe('2')
+  })
 })

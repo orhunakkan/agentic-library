@@ -10,6 +10,13 @@ export const Route = createFileRoute('/account/notes/$id/')({
     if (!context.viewer) throw redirect({ to: '/login', search: { next: `/account/notes/${params.id}` } })
   },
   loader: ({ params }) => getNoteEditor({ data: { id: params.id } }),
+  /**
+   * The editor saves on the revision it opened, so it must never open on a copy loaded before: nothing is kept once the
+   * note is left, and a preload is never reused, so every visit waits for the stored note.
+   */
+  gcTime: 0,
+  preloadStaleTime: 0,
+  preloadGcTime: 0,
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.note.title ?? 'Note'} | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }],
   }),
