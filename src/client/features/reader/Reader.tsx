@@ -36,6 +36,7 @@ import { toStored } from '~/shared/content/position'
 import { labelOf, positionOf, type ReaderView } from '~/shared/content/reader-view'
 import { AskButton, IconButton, ReadAloudButton } from './ChromeButtons'
 import { ContentsDrawer, TocPanel, type TocTab } from './Contents'
+import { useChapterLinks } from './chapter-links'
 import { rememberReading } from './continue-reading'
 import * as navigation from './navigation-intent'
 import { type Direction, type OnRoot, Page, type PageRoot, type Turn, turnFor } from './Page'
@@ -106,6 +107,7 @@ export function Reader({
   const [editing, setEditing] = useState<Editing | null>(null)
   const [popover, setPopover] = useState<{ key: string; rect: DOMRect } | null>(null)
   const { picture, close: closePicture } = usePictureLinks(readingArea)
+  useChapterLinks(readingArea)
   const viewer = useRouteContext({ from: '__root__' }).viewer
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const runEdits = useRunEdits(view.book.slug)

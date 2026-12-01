@@ -1,5 +1,6 @@
 import { buildNavigation, chapterPageHref, type Navigation, pagedHref, pageLabel } from '~/shared/content/navigation'
 import { type PagePosition, readerParams } from '~/shared/content/position'
+import { escapeAttribute } from '~/shared/import/render'
 import { SITE_NAME } from '~/shared/lib/site'
 import { bookHref, type CoverImage, catalogCoverImage, coverUrlFor } from './library'
 import type {
@@ -150,15 +151,16 @@ function chapterView(ctx: ReaderContext, content: ChapterBook, part: string, n?:
   const book = bookInfo(ctx)
   const hrefs = (c: ChapterBook['chapters'][number]) =>
     c.pages.map((_, i) => chapterPageHref(content.slug, c.slug, i + 1))
+  const toc = content.chapters.map((c) => ({
+    id: c.id,
+    title: c.title,
+    href: chapterPageHref(content.slug, c.slug, 1),
+    children: [],
+  }))
 
   return {
     book,
-    toc: content.chapters.map((c) => ({
-      id: c.id,
-      title: c.title,
-      href: chapterPageHref(content.slug, c.slug, 1),
-      children: [],
-    })),
+    toc,
     chapterIndex,
     chapterTitle: chapter.title,
     isChapterStart: pageIndex === 0,
@@ -170,6 +172,17 @@ function chapterView(ctx: ReaderContext, content: ChapterBook, part: string, n?:
       chapterIndex,
       pageIndex,
     ),
-    page: { kind: 'chapter', html },
+    page: { kind: 'chapter', html: withChapterLinks(html, toc) },
   }
+}
+
+/**
+ * An imported book links to a chapter by its place (see renderRuns), so each link gets that chapter's address here.
+ * Only the renderer writes `<a data-chapter="…">`, since it escapes every `<` in a book's text.
+ */
+function withChapterLinks(html: string, toc: readonly TocEntry[]): string {
+  return html.replace(/<a data-chapter="(\d+)">/g, (link, place: string) => {
+    const href = toc[Number(place) - 1]?.href
+    return href ? `<a data-chapter="${place}" href="${escapeAttribute(href)}">` : link
+  })
 }

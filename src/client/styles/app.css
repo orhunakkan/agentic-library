@@ -427,6 +427,11 @@
   margin: 1.5em 0;
   text-align: center;
 }
+.prose-reader a[data-chapter][href] {
+  color: rgb(var(--r-accent));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .prose-reader :where(figure) > a {
   display: inline-block;
   max-width: 100%;

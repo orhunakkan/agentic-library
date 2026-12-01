@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildReaderView, firstReadingHref, labelOf, positionOf } from '~/shared/content/reader-view'
+import type { ChapterBook } from '~/shared/content/schema'
 import { chapterFixture, metaFor, pagedFixture } from '../../../fixtures/books'
 import { fixtureCatalog } from '../../../fixtures/catalog'
 
@@ -77,6 +78,29 @@ describe('buildReaderView — chapter books', () => {
 
   it('uses "<Chapter> | <site>" as the document title', () => {
     expect(buildReaderView(ctx('essays'), chapterFixture, 'self-reliance')?.documentTitle).toBe('Self-Reliance | Folio')
+  })
+
+  it('gives a link to a chapter by its place that chapter’s address, and a place past the last chapter none', () => {
+    const linked: ChapterBook = {
+      ...chapterFixture,
+      chapters: [
+        {
+          id: 'ch_1',
+          slug: 'history',
+          title: 'History',
+          pages: ['<p>See <a data-chapter="2"><em>Self</em>-Reliance</a> and <a data-chapter="3">more</a>.</p>'],
+        },
+        { id: 'ch_2', slug: 'self-reliance', title: 'Self-Reliance', pages: ['<p><a data-chapter="1">Back</a></p>'] },
+      ],
+    }
+    expect(buildReaderView(ctx('essays'), linked, 'history')?.page).toEqual({
+      kind: 'chapter',
+      html: '<p>See <a data-chapter="2" href="/read/essays/self-reliance"><em>Self</em>-Reliance</a> and <a data-chapter="3">more</a>.</p>',
+    })
+    expect(buildReaderView(ctx('essays'), linked, 'self-reliance')?.page).toEqual({
+      kind: 'chapter',
+      html: '<p><a data-chapter="1" href="/read/essays/history">Back</a></p>',
+    })
   })
 
   it('computes chapter-relative status', () => {

@@ -588,6 +588,32 @@ describe('Reader’s pictures', () => {
   })
 })
 
+describe('Reader’s links between chapters', () => {
+  /** An imported book whose second chapter links back to the first, as a list of questions links to its answers. */
+  const linked: ChapterBook = {
+    kind: 'chapter',
+    slug: 'essays',
+    chapters: [
+      { id: 'ch_1', slug: 'history', title: 'History', pages: ['<p>History page 1.</p>'] },
+      {
+        id: 'ch_2',
+        slug: 'self-reliance',
+        title: 'Self-Reliance',
+        pages: ['<p>Self-Reliance page 1. <a data-chapter="1">Back to History</a></p>'],
+      },
+    ],
+  }
+
+  it.each(SIZES)('opens the chapter a link in the text leads to, at %s width', async (_, { width, height }) => {
+    await page.viewport(width, height)
+    const router = await mountReader({ at: '/read/essays/self-reliance', content: linked })
+    await page.getByRole('link', { name: 'Back to History' }).click()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible()
+    await expect.element(page.getByText('History page 1.')).toBeVisible()
+    expect(router.state.location.pathname).toBe('/read/essays/history')
+  })
+})
+
 describe('Reader’s printed pages', () => {
   const at = '/read/confessions/7'
 
