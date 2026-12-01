@@ -2,7 +2,15 @@ import { Marked } from 'marked'
 import { naturalOrder } from '../lib/natural-order.ts'
 import type { DraftBook, SourceCover } from './blocks.ts'
 import { type BookDetails, cleanDescription, yearFrom } from './details.ts'
-import { bookToml, type ChapterLevel, chaptersOf, frontMatter, languageTag, titleFromFileName } from './detect.ts'
+import {
+  bookToml,
+  type ChapterLevel,
+  chaptersOf,
+  type FileStart,
+  frontMatter,
+  languageTag,
+  titleFromFileName,
+} from './detect.ts'
 import { type HtmlItem, parseHtml, walkHtml } from './html.ts'
 import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
@@ -24,10 +32,26 @@ const utf8 = new TextDecoder('utf-8')
 
 const parseMarkdown = (markdown: string) => parseHtml(marked.parse(markdown) as string)
 
-async function zipItems(markdown: string, items: HtmlItem[], pool: PicturePool, base: string, entry: ReadEntry) {
+async function zipItems(
+  markdown: string,
+  items: HtmlItem[],
+  pool: PicturePool,
+  base: string,
+  entry: ReadEntry,
+  chapterFiles: ReadonlySet<string>,
+) {
   const root = parseMarkdown(markdown)
   await pool.load(pictureSources(root), base, entry)
-  walkHtml(root, items, { pictures: pool.lookup(base), titleAsCaption: true })
+  const links = (href: string) => linkedPath(href, base, chapterFiles)
+  walkHtml(root, items, { pictures: pool.lookup(base), titleAsCaption: true, links })
+}
+
+/** The file of `available` that a relative link from the folder `base` leads to, ignoring any #fragment. */
+function linkedPath(href: string, base: string, available: ReadonlySet<string>): string | null {
+  const target = decodePath(href.split('#')[0] ?? '')
+  if (!target || /^[a-z][a-z0-9+.-]*:/i.test(target)) return null
+  const path = joinPath(base, target)
+  return available.has(path) ? path : null
 }
 
 function onlyH1(items: readonly HtmlItem[]): string | null {
@@ -50,9 +74,10 @@ function book(
   fields: Record<string, string>,
   fallbackTitle: string,
   cover: SourceCover | null = null,
+  starts: readonly FileStart[] = [],
 ): MarkdownBook {
   const title = fields.title?.trim() || onlyH1(items) || fallbackTitle
-  const { chapters, level } = chaptersOf(items, title)
+  const { chapters, level } = chaptersOf(items, title, undefined, starts)
   return {
     title,
     author: (fields.author ?? fields.authors ?? '').trim(),
@@ -83,10 +108,8 @@ export function summaryOrder(summary: string, summaryPath: string, available: Re
   const base = dirname(summaryPath)
   const order: string[] = []
   for (const match of summary.matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^"']*["'])?\s*\)/g)) {
-    const target = decodePath((match[1] ?? '').split('#')[0] ?? '')
-    if (!target || /^[a-z][a-z0-9+.-]*:/i.test(target)) continue
-    const path = joinPath(base, target)
-    if (available.has(path) && !order.includes(path)) order.push(path)
+    const path = linkedPath(match[1] ?? '', base, available)
+    if (path && !order.includes(path)) order.push(path)
   }
   return order
 }
@@ -110,14 +133,17 @@ export async function readMarkdownZip(file: Uint8Array, fileName: string, option
   const items: HtmlItem[] = []
   const pool = new PicturePool()
   const entry: ReadEntry = async (path) => (isHidden(path) ? null : (zip.get(path) ?? null))
+  const chapterFiles = new Set(order)
+  const starts: FileStart[] = []
   for (const [i, path] of order.entries()) {
     const parsed = frontMatter(await read(path))
     if (i === 0 && !Object.keys(fields).length) fields = parsed.fields
-    await zipItems(parsed.body, items, pool, dirname(path), entry)
+    starts.push({ at: items.length, key: path })
+    await zipItems(parsed.body, items, pool, dirname(path), entry, chapterFiles)
   }
 
   const cover = await zipCover(zip, paths, [summaryPath, tomlPath])
-  return book(items, pool, fields, titleFromFileName(fileName), cover)
+  return book(items, pool, fields, titleFromFileName(fileName), cover, starts)
 }
 
 async function zipCover(

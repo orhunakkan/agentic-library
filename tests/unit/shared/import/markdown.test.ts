@@ -161,6 +161,48 @@ describe('a ZIP of Markdown files', () => {
     const files = new Set(['a.md', 'b.md'])
     expect(summaryOrder('[x](b.md) [y](a.md) [z](b.md)', 'SUMMARY.md', files)).toEqual(['b.md', 'a.md'])
   })
+
+  it('keeps a link to another chapter’s file, and notes which files start each chapter', async () => {
+    const zip = makeZip([
+      { name: 'SUMMARY.md', data: '- [List](list.md)\n- [One](answers/one.md)\n- [Two](answers/two%20b.md)\n' },
+      {
+        name: 'list.md',
+        data: `# Questions\n\n1. [First?](answers/one.md)\n2. [**Second**?](<answers/two b.md#part>)\n3. [Web](https://example.com/list.md), [nowhere](gone.md), [summary](SUMMARY.md) and [here](#top)\n\n${words(120)}`,
+      },
+      { name: 'answers/one.md', data: `# First?\n\n${words(150)}\n\n[← Back to questions](../list.md#section)` },
+      { name: 'answers/two b.md', data: `# Second?\n\n${words(150)}` },
+    ])
+    const book = await readMarkdownZip(zip, 'links.zip')
+    expect(book.chapters.map((c) => [c.title, c.anchors])).toEqual([
+      ['Questions', ['list.md']],
+      ['First?', ['answers/one.md']],
+      ['Second?', ['answers/two b.md']],
+    ])
+    expect(book.chapters[0]?.blocks[0]).toEqual({
+      type: 'list',
+      ordered: true,
+      items: [
+        { runs: [{ text: 'First?', link: 'answers/one.md' }] },
+        {
+          runs: [
+            { text: 'Second', style: 'strong', link: 'answers/two b.md' },
+            { text: '?', link: 'answers/two b.md' },
+          ],
+        },
+        { runs: [{ text: 'Web, nowhere, summary and here' }] },
+      ],
+    })
+    expect(book.chapters[1]?.blocks.at(-1)).toEqual({
+      type: 'paragraph',
+      runs: [{ text: '← Back to questions', link: 'list.md' }],
+    })
+  })
+
+  it('keeps no links in a single Markdown file', () => {
+    const book = readMarkdownFile('# A\n\nSee [b](b.md).', 'a.md')
+    expect(book.chapters[0]?.blocks.at(-1)).toEqual({ type: 'paragraph', runs: [{ text: 'See b.' }] })
+    expect(book.chapters[0]?.anchors).toBeUndefined()
+  })
 })
 
 describe('pictures in Markdown', () => {

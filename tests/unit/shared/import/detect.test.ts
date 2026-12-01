@@ -113,6 +113,49 @@ describe('chapter level detection', () => {
   })
 })
 
+describe('where each file of a book lands', () => {
+  const start = (at: number, key: string) => ({ at, key })
+
+  it('puts a file in the chapter its heading starts, or in the one its text joins when it starts none', () => {
+    const items = [
+      heading(1, 'A'),
+      para(150),
+      para(10),
+      heading(1, 'B'),
+      para(150),
+      para(150),
+      heading(1, 'C'),
+      para(150),
+    ]
+    const starts = [start(0, 'a.md'), start(2, 'b.md'), start(5, 'more-b.md'), start(6, 'c.md'), start(8, 'last.md')]
+    const { chapters } = chaptersOf(items, 'Book', 1, starts)
+    expect(chapters.map((c) => [c.title, c.anchors])).toEqual([
+      ['A', ['a.md']],
+      ['B', ['b.md', 'more-b.md']],
+      ['C', ['c.md', 'last.md']],
+    ])
+  })
+
+  it('passes the files of a chapter with no text to the next chapter, or the last one at the end', () => {
+    const items = [heading(1, 'Part'), heading(1, 'A'), para(150), heading(1, 'B'), para(150), heading(1, 'End')]
+    const starts = [start(0, 'part.md'), start(1, 'a.md'), start(3, 'b.md'), start(5, 'end.md')]
+    const { chapters } = chaptersOf(items, 'Book', 1, starts)
+    expect(chapters.map((c) => [c.title, c.anchors])).toEqual([
+      ['A', ['part.md', 'a.md']],
+      ['B', ['b.md', 'end.md']],
+    ])
+  })
+
+  it('puts every file in a book that is one chapter', () => {
+    const { chapters, level } = chaptersOf([heading(2, 'Only'), para(10), para(10)], 'Book', undefined, [
+      start(0, 'a.md'),
+      start(2, 'b.md'),
+    ])
+    expect(level).toBeNull()
+    expect(chapters.map((c) => c.anchors)).toEqual([['a.md', 'b.md']])
+  })
+})
+
 describe('metadata', () => {
   it('reads YAML front matter and returns the body after it', () => {
     const { fields, body } = frontMatter('---\ntitle: "My Book"\nauthor: Ada\nlang: tr\n---\n# Start\n')

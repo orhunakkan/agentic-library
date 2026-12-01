@@ -26,6 +26,22 @@ describe('renderRuns', () => {
       ]),
     ).toBe('&lt;script&gt;&amp;<strong>"a"</strong><br><code>x&lt;y</code><sup>2</sup><sub>i</sub><em>e</em>')
   })
+
+  it('makes one link of the runs next to each other that lead to the same chapter, ended by a line break', () => {
+    expect(
+      renderRuns([
+        { text: 'See ' },
+        { text: 'fixtures', style: 'code', chapter: 2 },
+        { text: ' in <two>', chapter: 2 },
+        { text: 'three', chapter: 3 },
+        { br: true },
+        { text: 'and ', chapter: 3 },
+        { text: 'a draft’s link', link: 'four.md' },
+      ]),
+    ).toBe(
+      'See <a data-chapter="2"><code>fixtures</code> in &lt;two&gt;</a><a data-chapter="3">three</a><br><a data-chapter="3">and </a>a draft’s link',
+    )
+  })
 })
 
 describe('renderBlock', () => {

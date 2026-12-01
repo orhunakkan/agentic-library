@@ -8,6 +8,7 @@ import {
   UploadError,
 } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details'
+import { MAX_CHAPTERS } from '~/shared/import/limits'
 
 const code = (fn: () => unknown) => {
   try {
@@ -42,6 +43,20 @@ describe('checkChapterUpload', () => {
       runs: [{ text: 'a b c' }, { br: true }, { text: 'x', style: 'em' }],
     })
     expect(chapter.blocks[5]).toEqual({ type: 'code', text: 'line 1\n\tline 2' })
+  })
+
+  it('takes a link to a chapter by its place, from 1 to the most chapters a book has, but never a draft’s file', () => {
+    const run = (value: unknown) => () => checkBlock({ type: 'paragraph', runs: [value] })
+    expect(run({ text: 'To two', style: 'em', chapter: 2 })()).toEqual({
+      type: 'paragraph',
+      runs: [{ text: 'To two', style: 'em', chapter: 2 }],
+    })
+    expect(code(run({ text: 'x', chapter: MAX_CHAPTERS }))).toBe('accepted')
+    expect(code(run({ text: 'x', chapter: MAX_CHAPTERS + 1 }))).toBe('invalid')
+    expect(code(run({ text: 'x', chapter: 0 }))).toBe('invalid')
+    expect(code(run({ text: 'x', chapter: 1.5 }))).toBe('invalid')
+    expect(code(run({ text: 'x', chapter: '2' }))).toBe('invalid')
+    expect(code(run({ text: 'x', link: 'two.md' }))).toBe('invalid')
   })
 
   it('rejects unknown block types, styles and fields', () => {

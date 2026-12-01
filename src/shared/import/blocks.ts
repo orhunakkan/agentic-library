@@ -8,6 +8,7 @@ import {
   MAX_BOOK_IMAGE_BYTES,
   MAX_BOOK_IMAGES,
   MAX_CHAPTER_BLOCKS,
+  MAX_CHAPTERS,
   MAX_IMAGE_BYTES,
   PUBLISHER_MAX,
 } from './limits.ts'
@@ -15,7 +16,11 @@ import {
 export type InlineStyle = 'em' | 'strong' | 'code' | 'sup' | 'sub'
 export const INLINE_STYLES: readonly InlineStyle[] = ['em', 'strong', 'code', 'sup', 'sub']
 
-export type Run = { text: string; style?: InlineStyle } | { br: true }
+/**
+ * A run of text. In a draft, `link` names another file of the book, by its path in the source. Saving turns it into
+ * `chapter`, the 1-based place of the chapter that file starts in, which is what the server takes and renders.
+ */
+export type Run = { text: string; style?: InlineStyle; link?: string; chapter?: number } | { br: true }
 
 export interface ListBlock {
   type: 'list'
@@ -47,6 +52,8 @@ export interface ImageBlock {
 export interface DraftChapter {
   title: string
   blocks: BookBlock[]
+  /** The source files that start in this chapter, so a link to one of them leads here. */
+  anchors?: string[]
 }
 
 export interface SourceCover {
@@ -136,12 +143,16 @@ function checkRun(value: unknown): Run {
     if (run.br !== true) throw invalid('br must be true')
     return { br: true }
   }
-  const run = shape(value, ['text'], ['style'])
+  const run = shape(value, ['text'], ['style', 'chapter'])
   const text = string(run.text, RUN_TEXT_MAX, 'text')
-  if (run.style === undefined) return { text }
+  const chapter = run.chapter
+  if (chapter !== undefined && !isInt(chapter, 1, MAX_CHAPTERS))
+    throw invalid(`chapter must be from 1 to ${MAX_CHAPTERS}`)
+  const link = chapter === undefined ? {} : { chapter }
+  if (run.style === undefined) return { text, ...link }
   const style = INLINE_STYLES.find((s) => s === run.style)
   if (!style) throw invalid(`unknown style "${String(run.style)}"`)
-  return { text, style }
+  return { text, style, ...link }
 }
 
 const checkRuns = (value: unknown): Run[] => array(value, RUNS_MAX, 'runs').map(checkRun)

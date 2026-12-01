@@ -1,3 +1,4 @@
+import { isObject } from '../lib/json-shape.ts'
 import type { BookBlock, DraftBook, DraftChapter, SourceProblem } from './blocks.ts'
 import { chapterWords } from './detect.ts'
 import { readEpub } from './epub.ts'
@@ -73,12 +74,28 @@ export function mergeIntoPrevious(chapters: readonly DraftChapter[], index: numb
   const heading: BookBlock[] = chapter.title.trim()
     ? [{ type: 'heading', level: 3, runs: [{ text: chapter.title.trim() }] }]
     : []
-  const merged = { title: previous.title, blocks: [...previous.blocks, ...heading, ...chapter.blocks] }
+  const merged: DraftChapter = { title: previous.title, blocks: [...previous.blocks, ...heading, ...chapter.blocks] }
+  const anchors = [...(previous.anchors ?? []), ...(chapter.anchors ?? [])]
+  if (anchors.length) merged.anchors = anchors
   return [...chapters.slice(0, index - 1), merged, ...chapters.slice(index + 1)]
 }
 
-export function chapterRequest(chapter: DraftChapter): string {
-  return JSON.stringify({ title: chapter.title.trim(), blocks: chapter.blocks })
+/** The place, from 1, of the chapter each source file starts in, as the chapters will be saved. */
+export function chapterTargets(chapters: readonly DraftChapter[]): Map<string, number> {
+  return new Map(chapters.flatMap((c, i) => (c.anchors ?? []).map((key): [string, number] => [key, i + 1])))
+}
+
+/**
+ * The chapter as the server takes it. A link to a file becomes the place of its chapter in `targets`, and a link to a
+ * file no saved chapter starts keeps only its text.
+ */
+export function chapterRequest(chapter: DraftChapter, targets: ReadonlyMap<string, number> = new Map()): string {
+  return JSON.stringify({ title: chapter.title.trim(), blocks: chapter.blocks }, (_, value: unknown) => {
+    if (!isObject(value) || typeof value.link !== 'string') return value
+    const { link, ...run } = value
+    const chapterNumber = targets.get(link)
+    return chapterNumber === undefined ? run : { ...run, chapter: chapterNumber }
+  })
 }
 
 const bytesOf = (text: string) => new TextEncoder().encode(text).length
@@ -103,7 +120,9 @@ export function splitOversized(
         size += blockBytes
       }
     }
-    return parts.map((blocks, i) => ({ title: i === 0 ? chapter.title : `${chapter.title} (part ${i + 1})`, blocks }))
+    return parts.map((blocks, i) =>
+      i === 0 ? { ...chapter, blocks } : { title: `${chapter.title} (part ${i + 1})`, blocks },
+    )
   })
 }
 

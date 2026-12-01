@@ -72,14 +72,25 @@ function figureBlock(block: ImageBlock, context: RenderContext): Block | null {
   }
 }
 
+/**
+ * Runs next to each other that lead to the same chapter make one link. It names the chapter by its place, and the
+ * reader gives it the chapter's address, which is only known once every chapter is saved.
+ */
 export function renderRuns(runs: readonly Run[]): string {
   let html = ''
+  let open: number | undefined
   for (const run of runs) {
+    const chapter = 'br' in run ? undefined : run.chapter
+    if (chapter !== open) {
+      if (open !== undefined) html += '</a>'
+      if (chapter !== undefined) html += `<a data-chapter="${chapter}">`
+      open = chapter
+    }
     if ('br' in run) html += '<br>'
     else if (run.style) html += `<${run.style}>${escapeHtml(run.text)}</${run.style}>`
     else html += escapeHtml(run.text)
   }
-  return html
+  return open === undefined ? html : `${html}</a>`
 }
 
 function renderItem(item: ListItem): string {

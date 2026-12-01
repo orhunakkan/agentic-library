@@ -1,7 +1,7 @@
 import type { UploadProblem } from '~/client/features/book-details/details-client'
 import type { CoverSource } from '~/shared/content/private-book'
 import type { DraftChapter } from '~/shared/import/blocks'
-import { chapterRequest } from '~/shared/import/draft'
+import { chapterRequest, chapterTargets } from '~/shared/import/draft'
 import type { BookStart, ImportProblem, PictureProblem, Refusal } from './import-client'
 
 export type CoverFrom = Exclude<CoverSource, 'open-library'>
@@ -128,8 +128,9 @@ export async function savePrivateBook<R extends { ok: false }>(
 
     at = 'chapter'
     begin('chapters', chapters.length)
+    const targets = chapterTargets(chapters)
     for (const [i, chapter] of chapters.entries()) {
-      await must(steps.uploadChapter(id, i, chapterRequest(chapter)), (problem) => ({
+      await must(steps.uploadChapter(id, i, chapterRequest(chapter, targets)), (problem) => ({
         ok: false,
         at: 'chapter',
         problem,

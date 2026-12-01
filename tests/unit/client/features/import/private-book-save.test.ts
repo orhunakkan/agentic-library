@@ -98,6 +98,20 @@ describe('savePrivateBook', () => {
     )
   })
 
+  it('sends a link to another chapter’s file as that chapter’s place', async () => {
+    const { steps } = stepsOf()
+    const linked: DraftChapter[] = [
+      { title: 'List', blocks: [{ type: 'paragraph', runs: [{ text: 'To two', link: 'two.md' }] }] },
+      { title: 'Two', blocks: [para('b')], anchors: ['two.md'] },
+    ]
+    await run(draftOf({ chapters: linked, pictures: [], cover: null }), steps)
+    expect(steps.uploadChapter).toHaveBeenCalledWith(
+      'b1',
+      0,
+      '{"title":"List","blocks":[{"type":"paragraph","runs":[{"text":"To two","chapter":2}]}]}',
+    )
+  })
+
   it('passes a refused start back untouched, and asks nothing more', async () => {
     const refused: Refused = { ok: false, problem: 'quota', note: 'kept' }
     const { steps, calls } = stepsOf({ start: vi.fn(async () => refused) })

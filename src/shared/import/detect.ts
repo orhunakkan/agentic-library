@@ -7,24 +7,70 @@ export const MIN_MEDIAN_WORDS = 100
 
 export type ChapterLevel = 1 | 2 | 3
 
-function splitChapters(items: readonly HtmlItem[], level: ChapterLevel): DraftChapter[] {
+/** Where a source file starts among a book's items: just before item `at`, in the order the files were read. */
+export interface FileStart {
+  at: number
+  key: string
+}
+
+/**
+ * A file belongs to the first chapter that starts after it begins. A file that starts no chapter before the next
+ * file begins belongs to the chapter its text joined.
+ */
+function splitChapters(
+  items: readonly HtmlItem[],
+  level: ChapterLevel,
+  starts: readonly FileStart[] = [],
+): DraftChapter[] {
   const chapters: DraftChapter[] = []
-  for (const item of items) {
+  let waiting: string[] = []
+  let next = 0
+  const settle = () => {
+    const chapter = chapters.at(-1)
+    if (!chapter || !waiting.length) return
+    chapter.anchors = [...(chapter.anchors ?? []), ...waiting]
+    waiting = []
+  }
+  const arrive = (upTo: number) => {
+    if ((starts[next]?.at ?? Infinity) > upTo) return
+    settle()
+    for (let start = starts[next]; start && start.at <= upTo; start = starts[++next]) waiting.push(start.key)
+  }
+  for (const [i, item] of items.entries()) {
+    arrive(i)
     const current = chapters.at(-1)
     if (item.kind === 'block') {
       current?.blocks.push(item.block)
       continue
     }
-    if (item.level === level) chapters.push({ title: item.title, blocks: [] })
-    else if (item.level > level && current) {
+    if (item.level === level) {
+      chapters.push({ title: item.title, blocks: [] })
+      settle()
+    } else if (item.level > level && current) {
       const heading: BookBlock = { type: 'heading', level: item.level === level + 1 ? 3 : 4, runs: item.runs }
       if (renderBlock(heading)) current.blocks.push(heading)
     }
   }
-  return chapters.filter((c) => c.blocks.length)
+  arrive(Infinity)
+  settle()
+  return withText(chapters)
 }
 
-function singleChapter(items: readonly HtmlItem[], title: string): DraftChapter[] {
+/** Drops chapters with no text, passing their files to the next chapter kept, or the last one at the end. */
+function withText(chapters: readonly DraftChapter[]): DraftChapter[] {
+  const kept: DraftChapter[] = []
+  let carried: string[] = []
+  for (const chapter of chapters) {
+    const anchors = [...carried, ...(chapter.anchors ?? [])]
+    carried = chapter.blocks.length ? [] : anchors
+    if (chapter.blocks.length) kept.push(anchors.length ? { ...chapter, anchors } : chapter)
+  }
+  const last = kept.at(-1)
+  if (last && carried.length) last.anchors = [...(last.anchors ?? []), ...carried]
+  return kept
+}
+
+function singleChapter(items: readonly HtmlItem[], title: string, starts: readonly FileStart[] = []): DraftChapter[] {
   const top = items.reduce((least, item) => (item.kind === 'heading' && item.level < least ? item.level : least), 7)
   const blocks: BookBlock[] = []
   for (const item of items) {
@@ -34,7 +80,8 @@ function singleChapter(items: readonly HtmlItem[], title: string): DraftChapter[
       if (renderBlock(heading)) blocks.push(heading)
     }
   }
-  return blocks.length ? [{ title, blocks }] : []
+  if (!blocks.length) return []
+  return starts.length ? [{ title, blocks, anchors: starts.map((s) => s.key) }] : [{ title, blocks }]
 }
 
 export function chapterWords(chapter: DraftChapter): number {
@@ -60,11 +107,12 @@ export function chaptersOf(
   items: readonly HtmlItem[],
   title: string,
   level?: ChapterLevel,
+  starts: readonly FileStart[] = [],
 ): { chapters: DraftChapter[]; level: ChapterLevel | null } {
   const chosen = level ?? detectChapterLevel(items)
   return chosen
-    ? { chapters: splitChapters(items, chosen), level: chosen }
-    : { chapters: singleChapter(items, title), level: null }
+    ? { chapters: splitChapters(items, chosen, starts), level: chosen }
+    : { chapters: singleChapter(items, title, starts), level: null }
 }
 
 export function frontMatter(markdown: string): { fields: Record<string, string>; body: string } {

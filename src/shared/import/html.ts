@@ -36,6 +36,8 @@ export interface PictureLookup {
 export interface WalkOptions {
   pictures?: PictureLookup
   titleAsCaption?: boolean
+  /** Names the file of the book a link's address leads to, or null to keep only the link's text. */
+  links?: (href: string) => string | null
 }
 
 interface Walk extends WalkOptions {
@@ -69,7 +71,9 @@ function collapse(text: string): string {
   return text.replace(/\s+/g, ' ')
 }
 
-const isText = (run: Run | ListBlock): run is { text: string; style?: InlineStyle } => 'text' in run
+type TextRun = Extract<Run, { text: string }>
+
+const isText = (run: Run | ListBlock): run is TextRun => 'text' in run
 
 function mergeText(runs: Run[]): Run[] {
   const out: Run[] = []
@@ -77,14 +81,21 @@ function mergeText(runs: Run[]): Run[] {
     const last = out.at(-1)
     if ('text' in run && !run.style) {
       if (!run.text) continue
-      if (last && 'text' in last && !last.style) {
-        out[out.length - 1] = { text: last.text + run.text }
+      if (last && 'text' in last && !last.style && last.link === run.link) {
+        out[out.length - 1] = { ...last, text: last.text + run.text }
         continue
       }
     }
     out.push(run)
   }
   return out
+}
+
+function linked(anchor: HTMLElement, walk: Walk): Run[] {
+  const inner = inlineRuns(anchor, walk)
+  const href = anchor.getAttribute('href')?.trim()
+  const link = href && walk.links?.(href)
+  return link ? inner.map((run) => ('text' in run ? { ...run, link } : run)) : inner
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -160,10 +171,11 @@ function inlineNode(node: Node, walk: Walk): Run[] {
   }
   if (tag === 'br') return [{ br: true }]
   if (tag === 'code') return [{ text: collapse(node.text), style: 'code' }]
+  if (tag === 'a') return linked(node as HTMLElement, walk)
   const inner = inlineRuns(node, walk)
   const style = STYLES.get(tag)
   if (!style || !renderRuns(inner).trim()) return inner
-  return inner.map((run) => ('text' in run && !run.style ? { text: run.text, style } : run))
+  return inner.map((run) => ('text' in run && !run.style ? { ...run, style } : run))
 }
 
 function inlineRuns(node: Node, walk: Walk): Run[] {
@@ -195,7 +207,7 @@ function trimEdge<T extends Run | ListBlock>(item: T, edge: RegExp): T | null {
   if ('br' in item) return null
   if (!isText(item) || item.style) return item
   const text = item.text.replace(edge, '')
-  return text ? ({ text } as T) : null
+  return text ? ({ ...item, text } as T) : null
 }
 
 const trimRuns = (runs: Run[]): Run[] => trimSequence(runs)

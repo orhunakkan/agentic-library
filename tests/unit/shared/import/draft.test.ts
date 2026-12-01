@@ -5,6 +5,7 @@ import { NO_DETAILS } from '~/shared/import/details'
 import {
   BOOK_ROOM,
   chapterRequest,
+  chapterTargets,
   dropChapter,
   finishDraft,
   mergeIntoPrevious,
@@ -43,6 +44,62 @@ describe('editing a draft', () => {
 
   it('previews pages as the reader will show them', () => {
     expect(previewPages({ title: 'x', blocks: [para('<b>')] })).toEqual(['<p>&lt;b&gt;</p>'])
+  })
+
+  it('keeps the files a merged chapter starts, and gives a split chapter’s files to its first part', () => {
+    const linked: DraftChapter[] = [
+      { title: 'One', blocks: [para('a')], anchors: ['one.md'] },
+      { title: 'Two', blocks: [para('b')], anchors: ['two.md', 'more.md'] },
+    ]
+    expect(mergeIntoPrevious(linked, 1)[0]?.anchors).toEqual(['one.md', 'two.md', 'more.md'])
+    const big: DraftChapter = {
+      title: 'Big',
+      blocks: Array.from({ length: 40 }, (_, i) => para(`${i} ${words(100)}`)),
+      anchors: ['big.md'],
+    }
+    const parts = splitOversized([big], { maxBytes: 12_000 })
+    expect(parts[0]?.anchors).toEqual(['big.md'])
+    expect(parts.slice(1).map((p) => p.anchors)).toEqual(parts.slice(1).map(() => undefined))
+  })
+})
+
+describe('links between chapters', () => {
+  const linked: DraftChapter[] = [
+    {
+      title: 'List',
+      blocks: [
+        {
+          type: 'list',
+          ordered: true,
+          items: [{ runs: [{ text: 'Two', link: 'two.md' }, { text: ' and ' }, { text: 'gone', link: 'gone.md' }] }],
+        },
+      ],
+      anchors: ['list.md'],
+    },
+    { title: 'Two', blocks: [para('b')], anchors: ['one.md', 'two.md'] },
+  ]
+
+  it('numbers each chapter’s files by the chapter’s place, from 1', () => {
+    expect(chapterTargets(linked)).toEqual(
+      new Map([
+        ['list.md', 1],
+        ['one.md', 2],
+        ['two.md', 2],
+      ]),
+    )
+  })
+
+  it('saves a link as the place of its file’s chapter, keeps only the text of one to a file no chapter has, and leaves the files out', () => {
+    expect(JSON.parse(chapterRequest(linked[0] as DraftChapter, chapterTargets(linked)))).toEqual({
+      title: 'List',
+      blocks: [
+        {
+          type: 'list',
+          ordered: true,
+          items: [{ runs: [{ text: 'Two', chapter: 2 }, { text: ' and ' }, { text: 'gone' }] }],
+        },
+      ],
+    })
   })
 })
 
