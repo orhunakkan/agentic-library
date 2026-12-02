@@ -1,11 +1,17 @@
 import type { ChapterProblem } from '~/shared/import/draft'
-import { MAX_CHAPTERS } from '~/shared/import/limits'
+import { MAX_CHAPTERS, MAX_SOURCE_BYTES, MB } from '~/shared/import/limits'
 import type { ImportProblem, Refusal } from './import-client'
 import type { PrivateBookResult } from './private-book-save'
 
 /** What a reader at the book limit is told, whether they pick a book or an audiobook. */
 export const bookQuotaText = (max: number) =>
   `Your library holds up to ${max} book${max === 1 ? '' : 's'}. Delete one to import another.`
+
+/** What a reader is told about a book file over the importer's size limit, whether chosen or shared. */
+export const SOURCE_TOO_LARGE = `The file is larger than ${MAX_SOURCE_BYTES / MB} MB.`
+
+/** What a reader is told when a file shared to Folio was swept, or already taken, before the importer opened it. */
+export const SHARED_FILE_GONE = 'That shared file is no longer here. Share it again, or choose it below.'
 
 /** For a quota refusal that doesn't name its limit, which the server always does. */
 const LIBRARY_FULL = 'Your library is full. Delete a book to import another.'

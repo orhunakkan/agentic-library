@@ -1,0 +1,151 @@
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_SOURCE_BYTES } from '~/shared/import/limits'
+import { SHARE_CACHE, SHARE_NAME_HEADER, SHARE_SAVED_HEADER, sharedFileUrl } from '~/shared/share/stash'
+import { FakeCacheStorage } from '../../fixtures/cache-storage'
+
+const ORIGIN = 'https://folio.example'
+const SHARE_ID = '0b8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b'
+const SOURCE = readFileSync('public/sw.js', 'utf8')
+
+/** What the worker's fetch listener is handed, with what it answered, if it answered. */
+interface FetchEvent {
+  request: Request
+  preloadResponse: Promise<undefined>
+  respondWith: (answer: Response | Promise<Response>) => void
+}
+
+type Listener = (event: FetchEvent) => void
+
+let storage: FakeCacheStorage
+let network: ReturnType<typeof vi.fn<typeof fetch>>
+
+/**
+ * Runs the real `public/sw.js` in a context of its own, with stand-ins for the worker's globals: `self` with its
+ * origin, Cache Storage, a network that records every request, and a fixed `crypto.randomUUID`.
+ */
+function loadWorker(): Listener {
+  const listeners = new Map<string, Listener>()
+  const self = {
+    addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
+    location: { origin: ORIGIN },
+  }
+  runInNewContext(SOURCE, {
+    self,
+    caches: storage.api,
+    fetch: network,
+    crypto: { randomUUID: () => SHARE_ID },
+    Response,
+    Request,
+    URL,
+    URLSearchParams,
+  })
+  const fetchListener = listeners.get('fetch')
+  if (!fetchListener) throw new Error('sw.js has no fetch listener')
+  return fetchListener
+}
+
+/** Hands `request` to the worker, and gives back its answer, or null when it left the request to the network. */
+async function dispatch(request: Request): Promise<Response | null> {
+  let answer: Response | Promise<Response> | null = null
+  loadWorker()({ request, preloadResponse: Promise.resolve(undefined), respondWith: (given) => (answer = given) })
+  return answer && (await answer)
+}
+
+function share(fields: Record<string, string>, files: File[] = [], url = `${ORIGIN}/share`) {
+  const form = new FormData()
+  for (const [name, value] of Object.entries(fields)) form.append(name, value)
+  for (const file of files) form.append('files', file)
+  const request = new Request(url, { method: 'POST', body: new Blob(['multipart']) })
+  /** Hands back the very File objects, so a test can stand in for a size without making a 100 MB file. */
+  vi.spyOn(request, 'formData').mockResolvedValue(form)
+  return request
+}
+
+/** A file of `size` bytes, as far as anything but reading it can tell. */
+function sized(name: string, size: number, type = 'application/epub+zip') {
+  const file = new File(['book bytes'], name, { type })
+  Object.defineProperty(file, 'size', { value: size })
+  return file
+}
+
+const kept = () => storage.caches.get(SHARE_CACHE)?.paths() ?? []
+
+beforeEach(() => {
+  storage = new FakeCacheStorage()
+  network = vi.fn<typeof fetch>(async () => new Response('from the network'))
+})
+
+describe('the service worker, given a share', () => {
+  it('keeps a shared book file in the share cache and opens My books on it, sending nothing to the server', async () => {
+    const before = Date.now()
+    const answer = await dispatch(share({ title: 'Çalıkuşu' }, [new File(['book bytes'], 'Çalıkuşu.epub')]))
+    expect(answer?.status).toBe(303)
+    expect(answer?.headers.get('location')).toBe(`${ORIGIN}/account/books?shared=${SHARE_ID}`)
+    expect(kept()).toEqual([sharedFileUrl(SHARE_ID, 0)])
+    const stored = await (await storage.open(SHARE_CACHE)).match(sharedFileUrl(SHARE_ID, 0))
+    expect(await stored?.text()).toBe('book bytes')
+    expect(decodeURIComponent(stored?.headers.get(SHARE_NAME_HEADER) ?? '')).toBe('Çalıkuşu.epub')
+    const savedAt = Number(stored?.headers.get(SHARE_SAVED_HEADER))
+    expect(savedAt).toBeGreaterThanOrEqual(before)
+    expect(savedAt).toBeLessThanOrEqual(Date.now())
+    expect(network).not.toHaveBeenCalled()
+  })
+
+  it('keeps the file’s type when it has one', async () => {
+    await dispatch(share({}, [new File(['%PDF'], 'paper.pdf', { type: 'application/pdf' })]))
+    const stored = await (await storage.open(SHARE_CACHE)).match(sharedFileUrl(SHARE_ID, 0))
+    expect(stored?.headers.get('content-type')).toBe('application/pdf')
+  })
+
+  it('keeps only the first file that fits, since the importer takes one book', async () => {
+    const answer = await dispatch(
+      share({}, [sized('huge.epub', MAX_SOURCE_BYTES + 1), sized('fits.epub', MAX_SOURCE_BYTES), sized('third.md', 9)]),
+    )
+    expect(answer?.headers.get('location')).toBe(`${ORIGIN}/account/books?shared=${SHARE_ID}`)
+    expect(kept()).toEqual([sharedFileUrl(SHARE_ID, 0)])
+    const stored = await (await storage.open(SHARE_CACHE)).match(sharedFileUrl(SHARE_ID, 0))
+    expect(stored?.headers.get(SHARE_NAME_HEADER)).toBe('fits.epub')
+  })
+
+  it('keeps nothing and says so when every file is over the importer’s limit', async () => {
+    const answer = await dispatch(share({}, [sized('huge.epub', MAX_SOURCE_BYTES + 1)]))
+    expect(answer?.status).toBe(303)
+    expect(answer?.headers.get('location')).toBe(`${ORIGIN}/account/books?shared=too-large`)
+    expect(kept()).toEqual([])
+  })
+
+  it('sends a share with no file on to the share page, with its fields', async () => {
+    const answer = await dispatch(share({ title: 'A long read', text: 'See https://a.example/x', url: '' }))
+    expect(answer?.status).toBe(303)
+    const location = new URL(answer?.headers.get('location') ?? '')
+    expect(location.origin + location.pathname).toBe(`${ORIGIN}/share`)
+    expect(Object.fromEntries(location.searchParams)).toEqual({ title: 'A long read', text: 'See https://a.example/x' })
+    expect(await storage.has(SHARE_CACHE)).toBe(false)
+  })
+
+  it('cuts each field to 2,000 characters on the way', async () => {
+    const answer = await dispatch(share({ text: 'x'.repeat(5000) }))
+    const location = new URL(answer?.headers.get('location') ?? '')
+    expect(location.searchParams.get('text')).toHaveLength(2000)
+  })
+
+  it('sends an empty share to the share page as it is', async () => {
+    const answer = await dispatch(share({}))
+    expect(answer?.headers.get('location')).toBe(`${ORIGIN}/share`)
+  })
+
+  it('falls back to the share page when the share can’t be read', async () => {
+    const request = share({})
+    vi.mocked(request.formData).mockRejectedValue(new TypeError('not multipart'))
+    const answer = await dispatch(request)
+    expect(answer?.status).toBe(303)
+    expect(answer?.headers.get('location')).toBe(`${ORIGIN}/share`)
+  })
+
+  it('leaves other POSTs, and a POST to another site’s /share, to the network', async () => {
+    expect(await dispatch(share({}, [], `${ORIGIN}/account/books`))).toBeNull()
+    expect(await dispatch(share({}, [], 'https://elsewhere.example/share'))).toBeNull()
+  })
+})

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isAudioName, pickerAccept, pickRefusal, routePick } from '~/client/features/import/pick'
+import { webManifest } from '~/shared/pwa/manifest'
 
 const file = (name: string) => new File(['x'], name)
 
@@ -32,6 +33,12 @@ describe('isAudioName and pickerAccept', () => {
     expect(isAudioName('x.epub')).toBe(false)
     expect(pickerAccept(true)).toContain('.m4b,.mp3')
     expect(pickerAccept(false)).not.toContain('.mp3')
+  })
+
+  it('offers the same book files the installed app takes from the share sheet', () => {
+    const shared = webManifest().share_target.params.files.flatMap((f) => f.accept)
+    expect(pickerAccept(false)).toBe('.epub,.pdf,.md,.markdown,.zip')
+    expect(pickerAccept(false)).toBe(shared.filter((accept) => accept.startsWith('.')).join(','))
   })
 })
 

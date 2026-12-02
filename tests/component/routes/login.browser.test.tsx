@@ -6,6 +6,7 @@ import { Route } from '~/routes/login'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { offlineBookUrl } from '~/shared/offline/book'
 import { encodeSummary, SUMMARY_HEADER } from '~/shared/offline/summary'
+import { SHARE_CACHE, sharedFileUrl } from '~/shared/share/stash'
 import type { SignupMode } from '~/shared/signup/signup'
 import { BOOK_ID } from '../../fixtures/private-books'
 import { mountRoute, type TestRouteContext } from '../../support/client/router'
@@ -139,6 +140,7 @@ describe('the sign-in page’s notices', () => {
       start: `/read/${slug}`,
     })
     await cache.put(offlineBookUrl(slug), new Response('{}', { headers: { [SUMMARY_HEADER]: summary } }))
+    await (await caches.open(SHARE_CACHE)).put(sharedFileUrl(BOOK_ID, 0), new Response('book'))
     await openLogin('?status=account-deleted')
     await expect
       .element(page.getByRole('status'))
@@ -150,6 +152,7 @@ describe('the sign-in page’s notices', () => {
           (await caches.has(BOOKS_CACHE)) && (await (await caches.open(BOOKS_CACHE)).match(offlineBookUrl(slug))),
       )
       .toBeFalsy()
+    await expect.poll(() => caches.has(SHARE_CACHE)).toBe(false)
   })
 
   it('keeps what this browser holds when the account wasn’t deleted', async () => {

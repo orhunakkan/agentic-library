@@ -12,6 +12,7 @@ import {
 import { bookOfUrl } from '~/shared/offline/pictures'
 import { REPO_CHECK_PREFIX, REPOS_CACHE, repoKeyOf } from '~/shared/offline/repo'
 import { decodeSummary, encodeSummary, type OfflineSummary, SUMMARY_HEADER } from '~/shared/offline/summary'
+import { SHARE_CACHE } from '~/shared/share/stash'
 
 export const BOOKS_CACHE = 'folio-books-v1'
 export const APP_CACHE_PREFIX = 'folio-app-'
@@ -215,6 +216,16 @@ export async function forgetPrivateDownloads(env: OfflineEnv = offlineEnv()): Pr
   )
   forgetChecked([...slugs, ...stale], env)
   await afterRemoval(env)
+}
+
+/**
+ * Everything an account leaves in this browser's caches: its private downloads, and book files shared to Folio and
+ * not opened yet. Signing out and deleting the account call it. A signed-out page calls only forgetPrivateDownloads,
+ * so a file shared while signed out is still there once the reader signs in; the importer sweeps it after an hour.
+ */
+export async function forgetAccountFiles(env: OfflineEnv = offlineEnv()): Promise<void> {
+  await forgetPrivateDownloads(env)
+  await env.caches?.delete(SHARE_CACHE)
 }
 
 export async function sweepOrphans(env: OfflineEnv = offlineEnv()): Promise<void> {

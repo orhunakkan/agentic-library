@@ -1,3 +1,4 @@
+import { BOOK_FILE_ACCEPT } from '../import/book-files.ts'
 import { SITE_NAME, SITE_TAGLINE } from '../lib/site.ts'
 
 export const THEME_COLOR = '#0B0D17'
@@ -18,11 +19,15 @@ export const APP_ICONS: readonly ManifestIcon[] = [
 
 export const APPLE_TOUCH_ICON = { src: '/apple-touch-icon.png', size: 180 } as const
 
-/** Where the phone's share sheet sends what is shared to an installed Folio, and under which names. */
+/**
+ * Where the phone's share sheet sends what is shared to an installed Folio, and under which names. Files can only be
+ * shared by a multipart POST, which the service worker answers in the browser, so the file never reaches the server.
+ */
 export interface ShareTarget {
   action: string
-  method: 'GET'
-  params: { title: string; text: string; url: string }
+  method: 'POST'
+  enctype: 'multipart/form-data'
+  params: { title: string; text: string; url: string; files: { name: string; accept: string[] }[] }
 }
 
 export const SHARE_PATH = '/share'
@@ -59,6 +64,11 @@ export function webManifest(): WebAppManifest {
     theme_color: THEME_COLOR,
     categories: ['books', 'education'],
     icons: APP_ICONS.map((icon) => ({ ...icon })),
-    share_target: { action: SHARE_PATH, method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
+    share_target: {
+      action: SHARE_PATH,
+      method: 'POST',
+      enctype: 'multipart/form-data',
+      params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'files', accept: [...BOOK_FILE_ACCEPT] }] },
+    },
   }
 }

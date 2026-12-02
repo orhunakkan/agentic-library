@@ -42,7 +42,14 @@ import type { RenderContext } from '~/shared/import/render'
 import { formatBytes } from '~/shared/lib/format-bytes'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { BOOK_STEPS } from './import-client'
-import { BAD_ISBN, importSaveText, PICTURE_FAILED, SAVE_FAILED } from './import-problems'
+import {
+  BAD_ISBN,
+  importSaveText,
+  PICTURE_FAILED,
+  SAVE_FAILED,
+  SHARED_FILE_GONE,
+  SOURCE_TOO_LARGE,
+} from './import-problems'
 import { latestPick, type PickToken } from './latest-pick'
 import { PdfReading } from './PdfReading'
 import type { PdfBook, PdfProgress, PdfRead } from './pdf-open'
@@ -97,10 +104,16 @@ export function BookImporter({
   audioBytesUsed = 0,
   bookCount = 0,
   limits,
+  initialFile,
+  initialProblem,
   onImported,
 }: {
   imageBytesUsed: number
   bookCount?: number
+  /** A book file shared to Folio, which is picked once, as if it had been chosen. */
+  initialFile?: File
+  /** Why a file shared to Folio couldn't be given: swept or already taken, or too large to keep. */
+  initialProblem?: 'gone' | 'too-large'
   limits: InstanceLimits
   audiobooks?: boolean
   audioBytesUsed?: number
@@ -121,7 +134,7 @@ export function BookImporter({
   async function read(file: File) {
     const pick = picks.start()
     if (file.size > MAX_SOURCE_BYTES) {
-      setStage({ kind: 'pick', error: `The file is larger than ${MAX_SOURCE_BYTES / MB} MB.` })
+      setStage({ kind: 'pick', error: SOURCE_TOO_LARGE })
       return
     }
     try {
@@ -235,6 +248,15 @@ export function BookImporter({
     if (!audiobooks) return setStage({ kind: 'pick', error: problemText(problem('off')) })
     setStage({ kind: 'audio', files: route.files })
   }
+
+  const sharedTaken = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a shared file is picked once, when it arrives; a later pick is the reader's own.
+  useEffect(() => {
+    if (sharedTaken.current || (!initialFile && !initialProblem)) return
+    sharedTaken.current = true
+    if (initialFile) pick([initialFile])
+    else setStage({ kind: 'pick', error: initialProblem === 'gone' ? SHARED_FILE_GONE : SOURCE_TOO_LARGE })
+  }, [initialFile, initialProblem])
 
   if (stage.kind === 'pick') return <Picker error={stage.error} reading={null} audiobooks={audiobooks} onFiles={pick} />
   if (stage.kind === 'reading')

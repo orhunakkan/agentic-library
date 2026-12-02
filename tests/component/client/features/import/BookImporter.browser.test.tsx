@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import { type ComponentProps, StrictMode } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { problem, problemText } from '~/client/features/audiobook-import/audiobook-problems'
@@ -10,6 +10,7 @@ import {
   IMPORT_PROBLEM_TEXT,
   PICTURE_FAILED,
   SAVE_FAILED,
+  SHARED_FILE_GONE,
 } from '~/client/features/import/import-problems'
 import type { CoverRefusal } from '~/client/features/import/private-book-save'
 import { MAX_SOURCE_BYTES } from '~/shared/import/limits'
@@ -487,6 +488,56 @@ describe('BookImporter', () => {
 
       await expect.element(alert).toHaveTextContent(problemText({ code: 'type', type: null }))
       await expect.element(picker).toBeVisible()
+    })
+  })
+
+  describe('opened with a file shared to Folio', () => {
+    /** Strict mode runs effects twice, as development builds do, so a shared file must still be read once. */
+    function renderShared(props: Partial<ComponentProps<typeof BookImporter>>) {
+      const onImported = vi.fn<(id: string, coverRefusal?: CoverRefusal) => Promise<void>>(async () => {})
+      mount(
+        <StrictMode>
+          <BookImporter imageBytesUsed={0} limits={DEFAULT_LIMITS} onImported={onImported} {...props} />
+        </StrictMode>,
+      )
+    }
+
+    it('goes straight to the review of a shared EPUB, reading it once', async () => {
+      const file = await fieldNotes()
+      const arrayBuffer = vi.spyOn(file, 'arrayBuffer')
+      renderShared({ initialFile: file })
+      await expect.element(review).toBeVisible()
+      await expect.element(chapterTitle(1)).toBeVisible()
+      expect(arrayBuffer).toHaveBeenCalledTimes(1)
+      expect(sentPaths()).toEqual([])
+    })
+
+    it('refuses a shared file over 100 MB with the usual message', async () => {
+      const huge = new File(['x'], 'huge.epub', { type: 'application/epub+zip' })
+      Object.defineProperty(huge, 'size', { value: MAX_SOURCE_BYTES + 1 })
+      renderShared({ initialFile: huge })
+      await expect.element(alert).toHaveTextContent('The file is larger than 100 MB.')
+      await expect.element(picker).toBeVisible()
+    })
+
+    it('says the library is full when a file is shared at the book limit', async () => {
+      const file = await fieldNotes()
+      const arrayBuffer = vi.spyOn(file, 'arrayBuffer')
+      renderShared({ initialFile: file, bookCount: DEFAULT_LIMITS.books })
+      await expect.element(alert).toHaveTextContent(bookQuotaText(DEFAULT_LIMITS.books))
+      expect(arrayBuffer).not.toHaveBeenCalled()
+    })
+
+    it('says a shared file that is no longer kept is gone, over the picker', async () => {
+      renderShared({ initialProblem: 'gone' })
+      await expect.element(alert).toHaveTextContent(SHARED_FILE_GONE)
+      expect(SHARED_FILE_GONE).toBe('That shared file is no longer here. Share it again, or choose it below.')
+      await expect.element(picker).toBeVisible()
+    })
+
+    it('gives the usual over-100 MB message when every shared file was too large to keep', async () => {
+      renderShared({ initialProblem: 'too-large' })
+      await expect.element(alert).toHaveTextContent('The file is larger than 100 MB.')
     })
   })
 

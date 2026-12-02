@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BOOK_FILE_ACCEPT } from '~/shared/import/book-files'
 import { SITE_NAME, SITE_TAGLINE } from '~/shared/lib/site'
 import { APP_ICONS, THEME_COLOR, webManifest } from '~/shared/pwa/manifest'
 
@@ -20,7 +21,32 @@ describe('webManifest', () => {
       theme_color: THEME_COLOR,
       categories: ['books', 'education'],
       icons: APP_ICONS,
-      share_target: { action: '/share', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
+      share_target: {
+        action: '/share',
+        method: 'POST',
+        enctype: 'multipart/form-data',
+        params: {
+          title: 'title',
+          text: 'text',
+          url: 'url',
+          files: [
+            {
+              name: 'files',
+              accept: [
+                'application/epub+zip',
+                '.epub',
+                'application/pdf',
+                '.pdf',
+                'text/markdown',
+                '.md',
+                '.markdown',
+                'application/zip',
+                '.zip',
+              ],
+            },
+          ],
+        },
+      },
     })
     expect(manifest.name).toBe('Folio')
     expect(THEME_COLOR).toBe('#0B0D17')
@@ -32,6 +58,10 @@ describe('webManifest', () => {
 
   it('takes shares inside its own scope', () => {
     expect(manifest.share_target.action.startsWith(manifest.scope)).toBe(true)
+  })
+
+  it('takes shared files of the kinds the importer reads, by MIME type and by extension', () => {
+    expect(manifest.share_target.params.files.flatMap((f) => f.accept)).toEqual(BOOK_FILE_ACCEPT)
   })
 
   it('lists a 192 and a 512 for any purpose and a maskable 512, all PNGs at the root', () => {

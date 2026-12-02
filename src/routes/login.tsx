@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { LOGIN_ERROR_TEXT, loginSearch } from '~/client/features/account/sign-in-text'
 import { clearBrowserAccountData } from '~/client/features/account/sign-out'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
-import { forgetPrivateDownloads } from '~/client/features/offline/store'
+import { forgetAccountFiles } from '~/client/features/offline/store'
 import { PasskeySignIn } from '~/client/features/passkeys/PasskeySignIn'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { handleLogin } from '~/server/account-actions'
@@ -32,7 +32,7 @@ function LoginPage() {
   useEffect(() => {
     if (!deleted) return
     clearBrowserAccountData(browserStorage())
-    void forgetPrivateDownloads().catch(() => {})
+    void forgetAccountFiles().catch(() => {})
   }, [deleted])
   return (
     <AccountPage

@@ -1,3 +1,4 @@
+import { BOOK_FILE_EXTENSIONS } from '~/shared/import/book-files'
 import { bookQuotaText } from './import-problems'
 
 export type PickRoute = { kind: 'book'; file: File } | { kind: 'audio'; files: File[] } | { kind: 'mixed' } | null
@@ -15,8 +16,9 @@ export function routePick(files: readonly File[]): PickRoute {
   return { kind: 'audio', files: [...audio] }
 }
 
-export const pickerAccept = (audiobooks: boolean) =>
-  audiobooks ? '.epub,.pdf,.md,.markdown,.zip,.m4b,.mp3' : '.epub,.pdf,.md,.markdown,.zip'
+const BOOKS_ACCEPT = BOOK_FILE_EXTENSIONS.join(',')
+
+export const pickerAccept = (audiobooks: boolean) => (audiobooks ? `${BOOKS_ACCEPT},.m4b,.mp3` : BOOKS_ACCEPT)
 
 export function pickRefusal(kind: 'book' | 'audio' | 'mixed', bookCount: number, maxBooks: number): string | null {
   if (kind === 'mixed') return null

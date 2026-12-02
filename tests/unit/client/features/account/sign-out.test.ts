@@ -7,6 +7,9 @@ import {
 } from '~/client/features/account/sign-out'
 import { privateBookSlug } from '~/shared/content/book-slug'
 
+const store = vi.hoisted(() => ({ forgetAccountFiles: vi.fn(async () => {}) }))
+vi.mock('~/client/features/offline/store', () => store)
+
 const PRIVATE_1234 = privateBookSlug('12341234-0000-4000-8000-000000000000')
 
 function memoryStorage(entries: Record<string, string> = {}): Storage {
@@ -83,6 +86,12 @@ describe('beforeSignOut', () => {
     await beforeSignOut(failing, { flush: () => Promise.reject(new Error('offline')), enable }, forget)
     expect(failing.getItem(`read-aloud-pos:${PRIVATE_1234}`)).toBeNull()
     expect(enable).toHaveBeenCalledWith(null)
+  })
+
+  it('forgets the account’s files, shared files not yet opened included, unless told otherwise', async () => {
+    store.forgetAccountFiles.mockClear()
+    await beforeSignOut(browser(), { flush: async () => {}, enable: vi.fn() }, undefined, () => {})
+    expect(store.forgetAccountFiles).toHaveBeenCalledTimes(1)
   })
 })
 

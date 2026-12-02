@@ -1,15 +1,18 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { BookOpen, Headphones } from 'lucide-react'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
+import { takeSharedFile } from '~/client/features/import/shared-files'
 import { forgetUnlistedCopies } from '~/client/features/offline/reconcile'
 import { useMounted } from '~/client/lib/use-mounted'
 import { getMyBooksPage } from '~/server/account-functions'
 import { handleBooksForm } from '~/server/book-actions'
 import { formatLength } from '~/shared/audiobooks/chapters'
 import { SITE_NAME } from '~/shared/lib/site'
+import { SHARED_TOO_LARGE } from '~/shared/share/stash'
+import { isUuid } from '~/shared/uuid'
 
 const BookImporter = lazy(() =>
   import('~/client/features/import/BookImporter').then((m) => ({ default: m.BookImporter })),
@@ -18,7 +21,12 @@ const BookImporter = lazy(() =>
 interface BooksSearch {
   status?: 'imported' | 'deleted'
   error?: 'missing' | 'invalid' | 'unavailable'
+  /** A book file shared to Folio: the id the service worker kept it under, or `too-large` when it kept none. */
+  shared?: string
 }
+
+/** What the importer is handed from a share, once the shared file has been taken from where it was kept. */
+type SharedPick = { file: File } | { problem: 'gone' | 'too-large' }
 
 const STATUSES = ['imported', 'deleted'] as const
 const ERRORS = ['missing', 'invalid', 'unavailable'] as const
@@ -33,9 +41,14 @@ export const Route = createFileRoute('/account/books/')({
   validateSearch: (search: Record<string, unknown>): BooksSearch => ({
     status: STATUSES.find((s) => s === search.status),
     error: ERRORS.find((e) => e === search.error),
+    shared:
+      typeof search.shared === 'string' && (search.shared === SHARED_TOO_LARGE || isUuid(search.shared))
+        ? search.shared
+        : undefined,
   }),
-  beforeLoad: ({ context }) => {
-    if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account/books' } })
+  beforeLoad: ({ context, location }) => {
+    /** The whole address, so a share's id survives signing in. */
+    if (!context.viewer) throw redirect({ to: '/login', search: { next: location.href } })
   },
   loader: () => getMyBooksPage(),
   head: () => ({ meta: [{ title: `My books | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
@@ -46,9 +59,20 @@ export const Route = createFileRoute('/account/books/')({
 
 function BooksScreen() {
   const { books, articleIds, imageBytesUsed, audiobooks, audioBytesUsed, bookCount, limits } = Route.useLoaderData()
-  const { status, error } = Route.useSearch()
+  const { status, error, shared } = Route.useSearch()
   const navigate = useNavigate({ from: '/account/books/' })
   const hydrated = useMounted()
+  const [sharedPick, setSharedPick] = useState<SharedPick | null>(null)
+  const shareTaken = useRef(false)
+  useEffect(() => {
+    if (!hydrated || !shared || shareTaken.current) return
+    shareTaken.current = true
+    void (async () => {
+      const file = shared === SHARED_TOO_LARGE ? null : await takeSharedFile(shared)
+      setSharedPick(file ? { file } : { problem: shared === SHARED_TOO_LARGE ? 'too-large' : 'gone' })
+      await navigate({ search: ({ shared: _, ...rest }) => rest, replace: true })
+    })()
+  }, [hydrated, shared, navigate])
   const listed = [...books.map((b) => b.id), ...articleIds].join(' ')
   useEffect(() => {
     void forgetUnlistedCopies(listed ? listed.split(' ') : [])
@@ -104,6 +128,8 @@ function BooksScreen() {
                 audioBytesUsed={audioBytesUsed}
                 bookCount={bookCount}
                 limits={limits}
+                initialFile={sharedPick && 'file' in sharedPick ? sharedPick.file : undefined}
+                initialProblem={sharedPick && 'problem' in sharedPick ? sharedPick.problem : undefined}
                 onImported={imported}
               />
             </div>

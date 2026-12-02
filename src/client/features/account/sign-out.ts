@@ -1,5 +1,5 @@
 import { clearPrivateThreads } from '~/client/features/ask/thread-store'
-import { forgetPrivateDownloads } from '~/client/features/offline/store'
+import { forgetAccountFiles } from '~/client/features/offline/store'
 import { forgetPrivateEpisodes } from '~/client/features/player/position-store'
 import { clearPrivatePositions } from '~/client/features/read-aloud/position-store'
 import { clearPrivateReading } from '~/client/features/reader/continue-reading'
@@ -19,7 +19,7 @@ export function clearBrowserAccountData(storage: Storage | null): void {
 export async function beforeSignOut(
   storage: Storage | null,
   outbox: Pick<Outbox, 'flush' | 'enable'>,
-  forgetDownloads: () => Promise<void> = forgetPrivateDownloads,
+  forgetDownloads: () => Promise<void> = forgetAccountFiles,
   countTime: () => void = () => readingTime.tick(),
 ): Promise<void> {
   countTime()

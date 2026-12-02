@@ -4,6 +4,7 @@ import {
   CHECK_WINDOW_MS,
   CHECKED_KEY,
   clearAppCache,
+  forgetAccountFiles,
   forgetPrivateDownloads,
   hasDownloads,
   hasRepoCopies,
@@ -24,6 +25,7 @@ import {
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { OFFLINE_NAV_URL } from '~/shared/offline/book'
 import { REPOS_CACHE, repoCheckKey, repoCopyUrl } from '~/shared/offline/repo'
+import { SHARE_CACHE, sharedFileUrl } from '~/shared/share/stash'
 import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
 import {
   CATALOGUE_PICTURE,
@@ -206,11 +208,30 @@ describe('forgetPrivateDownloads', () => {
     expect(await readCopy('essays', env)).not.toBeNull()
   })
 
+  it('keeps a file shared while signed out, so it is still there once the reader signs in', async () => {
+    const shared = await storage.open(SHARE_CACHE)
+    await shared.put(sharedFileUrl('0b8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b', 0), new Response('book'))
+    await forgetPrivateDownloads(env)
+    expect(await storage.has(SHARE_CACHE)).toBe(true)
+  })
+
   it('does nothing harmful when nothing is downloaded', async () => {
     await forgetPrivateDownloads(env)
     await sweepOrphans(env)
     await clearAppCache(env)
     expect(await storage.keys()).toEqual([])
+  })
+})
+
+describe('forgetAccountFiles', () => {
+  it('removes private downloads and files shared to Folio and not yet opened, so the next account finds neither', async () => {
+    await saveBook(catalogueCopy(), {}, env)
+    await saveBook(privateCopy(), {}, env)
+    const shared = await storage.open(SHARE_CACHE)
+    await shared.put(sharedFileUrl('0b8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b', 0), new Response('book'))
+    await forgetAccountFiles(env)
+    expect(await storage.has(SHARE_CACHE)).toBe(false)
+    expect(books()?.paths()).toEqual([CATALOGUE_PICTURE, '/covers/essays.svg', '/offline/essays.json'].sort())
   })
 })
 

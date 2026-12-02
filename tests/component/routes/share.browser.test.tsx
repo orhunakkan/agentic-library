@@ -10,6 +10,7 @@ const server = vi.hoisted(() => ({ getArticles: vi.fn<() => Promise<ArticlesStat
 vi.mock('~/server/account-functions', () => server)
 /** The route files also serve POSTs; those handlers are server code, which never runs in the browser. */
 vi.mock('~/server/articles/actions', () => ({ handleArticlesForm: vi.fn() }))
+vi.mock('~/server/share', () => ({ handleSharePost: vi.fn() }))
 
 const READY: ArticlesState = {
   state: 'ready',
@@ -67,5 +68,13 @@ describe('the share page', () => {
   it('shows the same page when nothing was shared at all', async () => {
     await share('')
     await expect.element(page.getByTestId('share-no-link')).toBeVisible()
+  })
+
+  it('asks the reader to open Folio once when a share reached the server, and nothing else', async () => {
+    await share('?problem=no-worker')
+    await expect.element(page.getByText('Open Folio once, then share again.')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Open Folio' })).toHaveAttribute('href', '/library')
+    expect(page.getByTestId('share-no-link').query()).toBeNull()
+    expect(page.getByText(/What was shared had neither/).query()).toBeNull()
   })
 })

@@ -4,6 +4,13 @@ const REPOS = 'folio-repos-v1'
 const OFFLINE_URL = '/offline.html'
 const SHELL_URL = '/_shell.html'
 
+/** SHARE_CACHE and the headers in src/shared/share/stash.ts, which the importer reads a shared file back by. */
+const SHARE = 'folio-share-v1'
+/** MAX_SOURCE_BYTES in src/shared/import/limits.ts: the largest book file the importer reads. */
+const MAX_SHARED_BYTES = 100 * 1024 * 1024
+/** MAX_SHARED_FIELD in src/shared/share/shared-link.ts: the longest share field the share page looks at. */
+const MAX_SHARED_FIELD = 2000
+
 const BOOK_FILE = /^\/(images\/|covers\/|offline\/|account\/books\/[0-9a-f-]{36}\/(images\/\d+|cover)$)/
 
 self.addEventListener('install', (event) => {
@@ -83,10 +90,50 @@ async function signInPrompt(response) {
   })
 }
 
+const sitePage = (path) => Response.redirect(new URL(path, self.location.origin).href, 303)
+
+/**
+ * Answers a share to the installed Folio, as the manifest's share_target sends it: a multipart POST to /share. A book
+ * file is kept in the share cache, under a new id, for the importer to take, and never goes to the server. A share
+ * with no file goes on to the share page as a GET, which finds its link.
+ */
+async function takeShare(request) {
+  try {
+    const form = await request.formData()
+    const files = form.getAll('files').filter((entry) => typeof entry !== 'string')
+    if (files.length === 0) {
+      const query = new URLSearchParams()
+      for (const name of ['title', 'text', 'url']) {
+        const value = form.get(name)
+        if (typeof value === 'string' && value) query.set(name, value.slice(0, MAX_SHARED_FIELD))
+      }
+      const search = query.toString()
+      return sitePage(search ? `/share?${search}` : '/share')
+    }
+    /** The importer reads one book at a time, so only the first file it could read is kept. */
+    const file = files.find((entry) => entry.size <= MAX_SHARED_BYTES)
+    if (!file) return sitePage('/account/books?shared=too-large')
+    const id = crypto.randomUUID()
+    const headers = {
+      'content-type': file.type || 'application/octet-stream',
+      'x-folio-name': encodeURIComponent(file.name),
+      'x-folio-saved': String(Date.now()),
+    }
+    await (await caches.open(SHARE)).put(`/shared/${id}/0`, new Response(file, { headers }))
+    return sitePage(`/account/books?shared=${id}`)
+  } catch {
+    return sitePage('/share')
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
-  if (request.method !== 'GET') return
   const url = new URL(request.url)
+  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share') {
+    event.respondWith(takeShare(request))
+    return
+  }
+  if (request.method !== 'GET') return
 
   if (request.mode === 'navigate') {
     event.respondWith(
