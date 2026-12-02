@@ -17,6 +17,23 @@ export interface WordView {
   createdAt: string
 }
 
+/** A book with words on the Words page. */
+export interface WordBookSummary {
+  slug: string
+  title: string
+  /** The book is gone from the library: its words can still be deleted. */
+  removed: boolean
+  words: number
+  /** When a word of the book was last looked up. */
+  activeAt: string
+}
+
+/** One book's words, on its Words page. */
+export interface BookVocabulary {
+  book: { slug: string; title: string; href: string }
+  words: WordView[]
+}
+
 /** The body of `POST /account/vocabulary/new`. */
 export interface SaveWordRequest {
   book: string

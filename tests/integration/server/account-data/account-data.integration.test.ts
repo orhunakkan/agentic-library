@@ -187,6 +187,7 @@ describe('GET /account/export', () => {
     ])
     expect(data.readingGoals).toEqual([{ fromDay: '2026-11-01', minutes: 30, setAt: expect.any(String) }])
     expect(data.account.timeZone).toBe('Europe/Istanbul')
+    expect(data.account.saveWords).toBe(true)
     const [sessionId] = await raw<{ id: string }[]>`select id from reading_time where user_id = ${ada.userId}`
     expect(text).not.toContain(sessionId?.id ?? 'missing')
     expect(data.activity.map((e: { event: string }) => e.event)).toEqual([

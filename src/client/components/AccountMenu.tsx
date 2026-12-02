@@ -1,5 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import {
+  BookA,
   BookMarked,
   ChartNoAxesColumn,
   ChevronDown,
@@ -43,6 +44,7 @@ const MENU_LINKS = [
   { to: '/account/stats', label: 'Stats', icon: ChartNoAxesColumn, key: 'stats' },
   { to: '/account/repos', label: 'Repositories', icon: FolderGit2, key: 'repos' },
   { to: '/account/flashcards', label: 'Flashcards', icon: Layers, key: 'flashcards' },
+  { to: '/account/vocabulary', label: 'Words', icon: BookA, key: 'vocabulary' },
   { to: '/account/prompts', label: 'Prompts', icon: Sparkles, key: 'prompts' },
   { to: '/account/api-keys', label: 'API keys', icon: KeyRound, key: 'api-keys' },
 ] as const

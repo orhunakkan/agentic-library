@@ -49,6 +49,7 @@ export type AuditEvent =
   | 'repo.added'
   | 'repo.refreshed'
   | 'repo.removed'
+  | 'vocabulary.saving_changed'
 
 export async function recordEvent(
   db: Db,

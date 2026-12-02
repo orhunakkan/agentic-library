@@ -65,6 +65,7 @@ import { usageLast30Days } from './speech/store.ts'
 import { type ReadingPlaceState, readingPlaceState, syncState } from './sync/read.ts'
 import { countedBooks, listArticles, listBooks, listSearchEntries } from './user-books.ts'
 import { getAiModel, getSpeechModel } from './users.ts'
+import { bookVocabularyState, vocabularyBooksState } from './vocabulary/page.ts'
 
 export const getViewer = createServerFn({ method: 'GET' }).handler(() => viewerForRequest(getRequest()))
 
@@ -336,6 +337,24 @@ export const getBookFlashcards = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const state = await bookFlashcardsState(getRequest(), data.book)
     if (state.kind === 'signed_out') throw redirect({ href: loginHref(`/account/flashcards?book=${data.book}`) })
+    if (state.kind === 'not_found') throw notFound()
+    return state
+  })
+
+export const getVocabularyBooks = createServerFn({ method: 'GET' }).handler(async () => {
+  const state = await vocabularyBooksState(getRequest())
+  if (state.kind === 'signed_out') throw redirect({ href: loginHref('/account/vocabulary') })
+  return state
+})
+
+export const getBookVocabulary = createServerFn({ method: 'GET' })
+  .validator((data: { book: string }) => {
+    if (!isBookSlug(data?.book)) throw notFound()
+    return { book: data.book }
+  })
+  .handler(async ({ data }) => {
+    const state = await bookVocabularyState(getRequest(), data.book)
+    if (state.kind === 'signed_out') throw redirect({ href: loginHref(`/account/vocabulary?book=${data.book}`) })
     if (state.kind === 'not_found') throw notFound()
     return state
   })

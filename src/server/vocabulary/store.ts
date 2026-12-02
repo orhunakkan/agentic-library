@@ -97,6 +97,16 @@ export async function getSaveWords(db: Db, userId: number): Promise<boolean> {
   return row?.save_words ?? true
 }
 
+/** Turns saving lookups on or off, and answers what it was before. */
+export async function setSaveWords(db: Db, userId: number, on: boolean): Promise<boolean> {
+  const [row] = await db<{ previous: boolean }[]>`
+    update users u set save_words = ${on}
+    from (select save_words as previous from users where id = ${userId} for update) old
+    where u.id = ${userId}
+    returning old.previous`
+  return row?.previous ?? on
+}
+
 export async function deleteWord(db: Db, userId: number, id: string): Promise<boolean> {
   if (!isUuid(id)) return false
   const result = await db`delete from vocabulary_words where id = ${id} and user_id = ${userId}`

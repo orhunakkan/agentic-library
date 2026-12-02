@@ -19,6 +19,7 @@ const rows = (): AccountRows => ({
     emailVerifiedAt: at(2),
     emailBouncedAt: null,
     timeZone: 'Europe/Istanbul',
+    saveWords: false,
   },
   sessions: [
     {
@@ -295,6 +296,7 @@ describe('toAccountExport', () => {
       'emailVerifiedAt',
       'emailBouncedAt',
       'timeZone',
+      'saveWords',
     ])
     expect(keysOf(out.sessions[0])).toEqual(['device', 'ip', 'createdAt', 'lastSeenAt', 'expiresAt'])
     expect(keysOf(out.apiKeys[0])).toEqual(['provider', 'last4', 'createdAt', 'lastUsedAt', 'lastValidatedAt'])
@@ -453,6 +455,7 @@ describe('toAccountExport', () => {
     ])
     expect(out.readingGoals).toEqual([{ fromDay: '2026-11-01', minutes: 30, setAt: at(25).toISOString() }])
     expect(out.account.timeZone).toBe('Europe/Istanbul')
+    expect(out.account.saveWords).toBe(false)
     expect(keysOf(out.activity[0])).toEqual(['event', 'at', 'ip', 'detail'])
   })
 

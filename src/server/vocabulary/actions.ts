@@ -1,13 +1,16 @@
 import '@tanstack/react-start/server-only'
 import { pageIndexOf } from '~/shared/highlights/page-text'
 import { MAX_WORDS_PER_BOOK, MAX_WORDS_PER_USER } from '~/shared/vocabulary/limits'
+import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { primaryLanguage } from '../../shared/lookup/languages.ts'
 import { isUuid } from '../../shared/uuid.ts'
-import { noStoreJson } from '../auth.ts'
+import { recordEvent } from '../audit.ts'
+import { noStoreJson, requestIp, seeOther } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
-import { signedInEndpoints } from '../signed-in.ts'
+import { refFor } from '../books/ref.ts'
+import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { parseSaveWord, parseWordChange } from './input.ts'
-import { deleteWord, saveWord } from './store.ts'
+import { deleteBookWords, deleteWord, saveWord, setSaveWords } from './store.ts'
 import { toWordView } from './view.ts'
 
 const MAX_BODY_BYTES = 8 * 1024
@@ -57,3 +60,29 @@ export const handleWordChange = (request: Request, id: string) =>
       return (await deleteWord(db, session.userId, id)) ? noStoreJson(200, { deleted: true }) : fail(404, 'not_found')
     },
   )
+
+const PAGE = '/account/vocabulary'
+
+/** The Words page's form: delete a book's words, or turn saving lookups on or off. */
+export const handleVocabularyForm = (request: Request) =>
+  signedInForm(request, { log: 'vocabulary form', next: PAGE }, async ({ session, db, form }) => {
+    const { userId } = session
+    const intent = form.get('intent')
+    if (intent === 'delete-book') {
+      const slug = form.get('book')
+      if (!isBookSlug(slug)) return seeOther(`${PAGE}?error=invalid`)
+      const deleted = await deleteBookWords(db, userId, refFor(slug))
+      return seeOther(deleted ? `${PAGE}?status=deleted-book` : `${PAGE}?error=missing`)
+    }
+    const save = form.get('save')
+    if (intent !== 'save-words' || (save !== 'on' && save !== 'off')) return seeOther(`${PAGE}?error=invalid`)
+    const on = save === 'on'
+    const previous = await setSaveWords(db, userId, on)
+    if (previous !== on)
+      await recordEvent(db, 'vocabulary.saving_changed', {
+        userId,
+        ip: requestIp(request),
+        detail: { from: previous, to: on },
+      })
+    return seeOther(`${PAGE}?status=${on ? 'saving-on' : 'saving-off'}`)
+  })

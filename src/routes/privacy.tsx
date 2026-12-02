@@ -51,12 +51,13 @@ function PrivacyPage() {
         <p>
           Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you
           add one, the email address you confirmed. It also holds what you add: your own books, highlights, notes,
-          bookmarks, saved flashcards (the card’s text and the page it came from), the prompts you save for Ask the book
-          (each one’s name and text), the pages you write or draw in Notes (each one’s title and pen strokes, never an
-          image) and the page colour you chose for them, shelves, the stars you gave books (nobody else ever sees them,
-          and deleting a book you imported, or your account, deletes them), the books you removed from your library,
-          reading and listening places, reader settings and the AI and voice models you chose. An API key you save is
-          kept encrypted, and is never shown or sent back to your browser.
+          bookmarks, saved flashcards (the card’s text and the page it came from), words you look up in the dictionary,
+          with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the
+          book (each one’s name and text), the pages you write or draw in Notes (each one’s title and pen strokes, never
+          an image) and the page colour you chose for them, shelves, the stars you gave books (nobody else ever sees
+          them, and deleting a book you imported, or your account, deletes them), the books you removed from your
+          library, reading and listening places, reader settings and the AI and voice models you chose. An API key you
+          save is kept encrypted, and is never shown or sent back to your browser.
         </p>
         <p>
           If you add a passkey, Folio keeps its public key, its credential id, a name for it, when you added it and last

@@ -14,7 +14,8 @@ import { type BookRef, refFor } from '~/server/books/ref'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
-import { handleWordChange, handleWordSave } from '~/server/vocabulary/actions'
+import { handleVocabularyForm, handleWordChange, handleWordSave } from '~/server/vocabulary/actions'
+import { bookVocabularyState, vocabularyBooksState } from '~/server/vocabulary/page'
 import { bookWords, deleteBookWords, wordBooks } from '~/server/vocabulary/store'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
@@ -298,5 +299,141 @@ describe('the store', () => {
     expect(await raw`select book_slug from vocabulary_words`).toEqual([{ book_slug: 'pride-and-prejudice' }])
     await raw`delete from users where id = ${user.id}`
     expect(await raw`select 1 from vocabulary_words`).toHaveLength(0)
+  })
+})
+
+describe('POST /account/vocabulary, the form', () => {
+  const form = (cookie: string, body: string) =>
+    handleVocabularyForm(
+      new Request(`${origin}/account/vocabulary`, {
+        method: 'POST',
+        headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
+        body,
+      }),
+    )
+  const where = (response: Response) => [response.status, response.headers.get('location')]
+
+  it('deletes a book’s words, and answers a missing book or an unknown intent on the page', async () => {
+    const { cookie } = await signedIn()
+    await saved(cookie)
+    await saved(cookie, { term: 'vain' })
+    expect(where(await form(cookie, 'intent=delete-book&book=pride-and-prejudice'))).toEqual([
+      303,
+      '/account/vocabulary?status=deleted-book',
+    ])
+    expect((await raw`select 1 from vocabulary_words`).count).toBe(0)
+    expect(where(await form(cookie, 'intent=delete-book&book=pride-and-prejudice'))).toEqual([
+      303,
+      '/account/vocabulary?error=missing',
+    ])
+    expect(where(await form(cookie, 'intent=delete-book&book=Not%20a%20slug'))).toEqual([
+      303,
+      '/account/vocabulary?error=invalid',
+    ])
+    expect(where(await form(cookie, 'intent=other'))).toEqual([303, '/account/vocabulary?error=invalid'])
+  })
+
+  it('turns saving words off and on, recording each change once', async () => {
+    const { user, cookie } = await signedIn()
+    const saving = async () =>
+      (await raw<{ save_words: boolean }[]>`select save_words from users where id = ${user.id}`)[0]?.save_words
+    expect(where(await form(cookie, 'intent=save-words&save=off'))).toEqual([
+      303,
+      '/account/vocabulary?status=saving-off',
+    ])
+    expect(await saving()).toBe(false)
+    expect(where(await form(cookie, 'intent=save-words&save=off'))).toEqual([
+      303,
+      '/account/vocabulary?status=saving-off',
+    ])
+    expect(where(await form(cookie, 'intent=save-words&save=on'))).toEqual([
+      303,
+      '/account/vocabulary?status=saving-on',
+    ])
+    expect(await saving()).toBe(true)
+    expect(where(await form(cookie, 'intent=save-words&save=maybe'))).toEqual([
+      303,
+      '/account/vocabulary?error=invalid',
+    ])
+    expect(await raw`select event, detail from audit_events where user_id = ${user.id} order by id`).toEqual([
+      { event: 'vocabulary.saving_changed', detail: { from: true, to: false } },
+      { event: 'vocabulary.saving_changed', detail: { from: false, to: true } },
+    ])
+  })
+
+  it('sends a signed-out reader to sign in, and comes back to the page', async () => {
+    const response = await handleVocabularyForm(
+      new Request(`${origin}/account/vocabulary`, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'intent=save-words&save=off',
+      }),
+    )
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toMatch(/^\/login\?next=%2Faccount%2Fvocabulary/)
+  })
+})
+
+describe('the Words page reads', () => {
+  const pageRequest = (cookie: string | null) =>
+    new Request(`${origin}/account/vocabulary`, { headers: cookie ? { cookie } : {} })
+
+  it('lists every book with words, the latest looked up first, and whether words are saved', async () => {
+    const { user, cookie } = await signedIn()
+    const book = await privateBook(user.id, 'My Word Book')
+    await saved(cookie, { book: book.slug, term: 'ink', position: { chapter: 'only', page: 1 } })
+    await saved(cookie)
+    await saved(cookie, { term: 'vain' })
+    await raw`update vocabulary_words set last_looked_up_at = now() - interval '1 day' where term = 'ink'`
+    await raw`insert into vocabulary_words (user_id, book_slug, page, term, term_key, language, definition,
+      last_looked_up_at) values (${user.id}, 'gone-book', 1, 'old', 'old', 'en', 'd', now() - interval '2 days')`
+
+    expect(await vocabularyBooksState(pageRequest(cookie))).toEqual({
+      kind: 'all',
+      saveWords: true,
+      books: [
+        {
+          slug: 'pride-and-prejudice',
+          title: 'Pride and Prejudice',
+          removed: false,
+          words: 2,
+          activeAt: expect.any(String),
+        },
+        { slug: book.slug, title: 'My Word Book', removed: false, words: 1, activeAt: expect.any(String) },
+        {
+          slug: 'gone-book',
+          title: 'A book no longer in the library',
+          removed: true,
+          words: 1,
+          activeAt: expect.any(String),
+        },
+      ],
+    })
+    await raw`update users set save_words = false where id = ${user.id}`
+    expect(await vocabularyBooksState(pageRequest(cookie))).toMatchObject({ saveWords: false })
+    expect(await vocabularyBooksState(pageRequest(null))).toEqual({ kind: 'signed_out' })
+  })
+
+  it('gives one book’s words in the order they were saved, with a gone page’s source null, and a 404 for others', async () => {
+    const { cookie } = await signedIn()
+    const first = await saved(cookie)
+    await saved(cookie, { term: 'vain' })
+    await raw`update vocabulary_words set page = 999 where id = ${first.id}`
+    const state = await bookVocabularyState(pageRequest(cookie), 'pride-and-prejudice')
+    if (state.kind !== 'book') throw new Error(state.kind)
+    expect(state.book).toEqual({
+      slug: 'pride-and-prejudice',
+      title: 'Pride and Prejudice',
+      href: expect.stringMatching(/^\/library\/.+\/pride-and-prejudice$/),
+    })
+    expect(state.words.map((w) => [w.term, w.source])).toEqual([
+      ['proud', null],
+      ['vain', { pageHref: '/read/pride-and-prejudice/chapter-3/2', label: 'Ch. 3 · p. 2' }],
+    ])
+    expect(await bookVocabularyState(pageRequest(cookie), 'no-such-book')).toEqual({ kind: 'not_found' })
+    const owner = await signedIn()
+    const book = await privateBook(owner.user.id)
+    expect(await bookVocabularyState(pageRequest(cookie), book.slug)).toEqual({ kind: 'not_found' })
+    expect(await bookVocabularyState(pageRequest(null), 'pride-and-prejudice')).toEqual({ kind: 'signed_out' })
   })
 })

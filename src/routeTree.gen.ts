@@ -73,6 +73,7 @@ import { Route as AccountStatsGoalRouteImport } from './routes/account/stats/goa
 import { Route as AccountUsersIndexRouteImport } from './routes/account/users/index'
 import { Route as AccountUsersUsernameRouteImport } from './routes/account/users/$username'
 import { Route as AccountUsersNewRouteImport } from './routes/account/users/new'
+import { Route as AccountVocabularyIndexRouteImport } from './routes/account/vocabulary/index'
 import { Route as AccountVocabularyIdRouteImport } from './routes/account/vocabulary/$id'
 import { Route as AccountVocabularyNewRouteImport } from './routes/account/vocabulary/new'
 import { Route as ApiTokensIndexRouteImport } from './routes/api/tokens/index'
@@ -426,6 +427,11 @@ const AccountUsersNewRoute = AccountUsersNewRouteImport.update({
   path: '/account/users/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountVocabularyIndexRoute = AccountVocabularyIndexRouteImport.update({
+  id: '/account/vocabulary/',
+  path: '/account/vocabulary/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountVocabularyIdRoute = AccountVocabularyIdRouteImport.update({
   id: '/account/vocabulary/$id',
   path: '/account/vocabulary/$id',
@@ -660,6 +666,7 @@ export interface FileRoutesByFullPath {
   '/account/repos/': typeof AccountReposIndexRoute
   '/account/stats/': typeof AccountStatsIndexRoute
   '/account/users/': typeof AccountUsersIndexRoute
+  '/account/vocabulary/': typeof AccountVocabularyIndexRoute
   '/api/tokens/': typeof ApiTokensIndexRoute
   '/library/$series/': typeof LibrarySeriesIndexRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
@@ -757,6 +764,7 @@ export interface FileRoutesByTo {
   '/account/repos': typeof AccountReposIndexRoute
   '/account/stats': typeof AccountStatsIndexRoute
   '/account/users': typeof AccountUsersIndexRoute
+  '/account/vocabulary': typeof AccountVocabularyIndexRoute
   '/api/tokens': typeof ApiTokensIndexRoute
   '/library/$series': typeof LibrarySeriesIndexRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
@@ -855,6 +863,7 @@ export interface FileRoutesById {
   '/account/repos/': typeof AccountReposIndexRoute
   '/account/stats/': typeof AccountStatsIndexRoute
   '/account/users/': typeof AccountUsersIndexRoute
+  '/account/vocabulary/': typeof AccountVocabularyIndexRoute
   '/api/tokens/': typeof ApiTokensIndexRoute
   '/library/$series/': typeof LibrarySeriesIndexRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
@@ -954,6 +963,7 @@ export interface FileRouteTypes {
     | '/account/repos/'
     | '/account/stats/'
     | '/account/users/'
+    | '/account/vocabulary/'
     | '/api/tokens/'
     | '/library/$series/'
     | '/account/bookmarks/audio/$id'
@@ -1051,6 +1061,7 @@ export interface FileRouteTypes {
     | '/account/repos'
     | '/account/stats'
     | '/account/users'
+    | '/account/vocabulary'
     | '/api/tokens'
     | '/library/$series'
     | '/account/bookmarks/audio/$id'
@@ -1148,6 +1159,7 @@ export interface FileRouteTypes {
     | '/account/repos/'
     | '/account/stats/'
     | '/account/users/'
+    | '/account/vocabulary/'
     | '/api/tokens/'
     | '/library/$series/'
     | '/account/bookmarks/audio/$id'
@@ -1246,6 +1258,7 @@ export interface RootRouteChildren {
   AccountReposIndexRoute: typeof AccountReposIndexRoute
   AccountStatsIndexRoute: typeof AccountStatsIndexRoute
   AccountUsersIndexRoute: typeof AccountUsersIndexRoute
+  AccountVocabularyIndexRoute: typeof AccountVocabularyIndexRoute
   ApiTokensIndexRoute: typeof ApiTokensIndexRoute
   LibrarySeriesIndexRoute: typeof LibrarySeriesIndexRoute
   AccountBookmarksAudioIdRoute: typeof AccountBookmarksAudioIdRoute
@@ -1723,6 +1736,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountUsersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/vocabulary/': {
+      id: '/account/vocabulary/'
+      path: '/account/vocabulary'
+      fullPath: '/account/vocabulary/'
+      preLoaderRoute: typeof AccountVocabularyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/vocabulary/$id': {
       id: '/account/vocabulary/$id'
       path: '/account/vocabulary/$id'
@@ -2014,6 +2034,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountReposIndexRoute: AccountReposIndexRoute,
   AccountStatsIndexRoute: AccountStatsIndexRoute,
   AccountUsersIndexRoute: AccountUsersIndexRoute,
+  AccountVocabularyIndexRoute: AccountVocabularyIndexRoute,
   ApiTokensIndexRoute: ApiTokensIndexRoute,
   LibrarySeriesIndexRoute: LibrarySeriesIndexRoute,
   AccountBookmarksAudioIdRoute: AccountBookmarksAudioIdRoute,

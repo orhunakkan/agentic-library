@@ -55,6 +55,8 @@ export interface AccountRows {
     emailVerifiedAt: Date | null
     emailBouncedAt: Date | null
     timeZone: string | null
+    /** Whether dictionary lookups are saved to the reader's words. */
+    saveWords: boolean
   }
   sessions: { userAgent: string | null; ip: string | null; createdAt: Date; lastSeenAt: Date; expiresAt: Date }[]
   apiKeys: {
@@ -221,6 +223,7 @@ export function toAccountExport(
       emailVerifiedAt: isoOrNull(rows.account.emailVerifiedAt),
       emailBouncedAt: isoOrNull(rows.account.emailBouncedAt),
       timeZone: rows.account.timeZone,
+      saveWords: rows.account.saveWords,
     },
     sessions: rows.sessions.map((session) => ({
       device: describeDevice(session.userAgent),

@@ -17,10 +17,11 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       email_verified_at: Date | null
       email_bounced_at: Date | null
       time_zone: string | null
+      save_words: boolean
     }[]
   >`
     select username, role, created_at, password_changed_at, ai_model, speech_model, notes_page_color, email, email_verified_at,
-      email_bounced_at, time_zone
+      email_bounced_at, time_zone, save_words
     from users where id = ${userId}`
   if (!account) return null
 
@@ -310,6 +311,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       emailVerifiedAt: account.email_verified_at,
       emailBouncedAt: account.email_bounced_at,
       timeZone: account.time_zone,
+      saveWords: account.save_words,
     },
     sessions: sessions.map((session) => ({
       userAgent: session.user_agent,

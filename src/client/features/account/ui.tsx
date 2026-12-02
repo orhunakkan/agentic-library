@@ -32,6 +32,7 @@ const ACCOUNT_TABS = [
   { to: '/account/books', label: 'My books', exact: false, key: 'books' },
   { to: '/account/highlights', label: 'Highlights', exact: false, key: 'highlights' },
   { to: '/account/flashcards', label: 'Flashcards', exact: false, key: 'flashcards' },
+  { to: '/account/vocabulary', label: 'Words', exact: false, key: 'vocabulary' },
   { to: '/account/prompts', label: 'Prompts', exact: false, key: 'prompts' },
   { to: '/account/api-keys', label: 'API keys', exact: false, key: 'api-keys' },
 ] as const
