@@ -1,6 +1,11 @@
 import { type ChangeResult, post, readChange } from '~/client/lib/post'
 import { isObject } from '~/shared/lib/json-shape'
-import type { FinishedErrorCode, GoalErrorCode } from '~/shared/reading-stats/contract'
+import {
+  FINISHED_ERROR_CODES,
+  type FinishedErrorCode,
+  GOAL_ERROR_CODES,
+  type GoalErrorCode,
+} from '~/shared/reading-stats/contract'
 
 export type GoalProblem = GoalErrorCode
 export type FinishedProblem = FinishedErrorCode
@@ -42,14 +47,9 @@ const finishedOf = (body: Record<string, unknown>): FinishedAnswer | undefined =
     : undefined
 
 export function saveGoal(minutes: number, zone: string): Promise<ChangeResult<SavedGoal, GoalProblem>> {
-  return send('/account/stats/goal', { minutes, zone }, goalOf, ['invalid', 'signed_out', 'failed'])
+  return send('/account/stats/goal', { minutes, zone }, goalOf, GOAL_ERROR_CODES)
 }
 
 export function setFinished(book: string, finished: boolean): Promise<ChangeResult<FinishedAnswer, FinishedProblem>> {
-  return send('/account/stats/finished', { book, finished }, finishedOf, [
-    'invalid',
-    'signed_out',
-    'not_found',
-    'failed',
-  ])
+  return send('/account/stats/finished', { book, finished }, finishedOf, FINISHED_ERROR_CODES)
 }

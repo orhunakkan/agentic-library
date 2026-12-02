@@ -26,6 +26,7 @@ import {
   inBatches,
   type OfflineEnv,
   offlineEnv,
+  parseCached,
   siteUrl,
   stampChecked,
 } from './store'
@@ -55,13 +56,8 @@ export async function listRepoCopies(env: OfflineEnv = offlineEnv()): Promise<Re
 
 export async function readRepoCopy(id: string, env: OfflineEnv = offlineEnv()): Promise<RepoCopy | null> {
   const response = await (await reposCache(env))?.match(repoCopyUrl(id))
-  if (!response) return null
-  try {
-    const copy = parseRepoCopy(await response.json())
-    return copy?.id === id ? copy : null
-  } catch {
-    return null
-  }
+  const copy = await parseCached(response, parseRepoCopy)
+  return copy?.id === id ? copy : null
 }
 
 /** One file of a copy, as the server rendered it, or null when the copy doesn't hold it. */
@@ -71,13 +67,8 @@ export async function readRepoFile(
   env: OfflineEnv = offlineEnv(),
 ): Promise<RepoFile | null> {
   const response = await (await reposCache(env))?.match(repoFileUrl(copy.id, copy.commit, path))
-  if (!response) return null
-  try {
-    const file = parseRepoFile(await response.json())
-    return file?.path === path ? file : null
-  } catch {
-    return null
-  }
+  const file = await parseCached(response, parseRepoFile)
+  return file?.path === path ? file : null
 }
 
 /** Deletes every key of copy `id` that `drop` picks: its entry, or the files of one of its commits. */

@@ -77,6 +77,8 @@ export function repoKeyOf(pathname: string): RepoKey {
 
 const isId = (value: unknown): value is string => typeof value === 'string' && isUuid(value)
 
+const isCommit = (value: unknown): value is string => typeof value === 'string' && COMMIT.test(value)
+
 export function summaryOf(copy: RepoCopy): RepoCopySummary {
   const { id, account, repo, commit, bytes, savedAt, picturesSkipped } = copy
   return { id, account, owner: repo.owner, name: repo.name, commit, bytes, savedAt, picturesSkipped }
@@ -90,7 +92,7 @@ export function decodeRepoSummary(value: string | null): RepoCopySummary | null 
   const { id, account, owner, name, commit, bytes, savedAt } = parsed
   if (!isId(id) || typeof account !== 'string' || account === '') return null
   if (typeof owner !== 'string' || typeof name !== 'string') return null
-  if (typeof commit !== 'string' || !COMMIT.test(commit) || !isCount(bytes) || !isCount(savedAt)) return null
+  if (!isCommit(commit) || !isCount(bytes) || !isCount(savedAt)) return null
   return { id, account, owner, name, commit, bytes, savedAt, picturesSkipped: parsed.picturesSkipped === true }
 }
 
@@ -111,7 +113,7 @@ export function parseRepoCopy(value: unknown): RepoCopy | null {
   if (!isObject(value) || value.v !== REPO_COPY_VERSION) return null
   const { id, account, repo, folders, commit, bytes, savedAt } = value
   if (!isId(id) || typeof account !== 'string' || account === '') return null
-  if (typeof commit !== 'string' || !COMMIT.test(commit) || !isCount(bytes) || !isCount(savedAt)) return null
+  if (!isCommit(commit) || !isCount(bytes) || !isCount(savedAt)) return null
   if (!isObject(repo) || repo.id !== id || repo.commit !== commit) return null
   if (typeof repo.owner !== 'string' || typeof repo.name !== 'string') return null
   if (!Array.isArray(folders) || !folders.every(isFolder)) return null
@@ -141,20 +143,20 @@ const isPath = (value: unknown): value is string => typeof value === 'string' &&
 export function parseOfflinePlan(value: unknown, id: string): RepoOfflinePlan | null {
   if (!isObject(value)) return null
   const { repo, folders, files, bytes } = value
-  if (!isObject(repo) || repo.id !== id || typeof repo.commit !== 'string' || !COMMIT.test(repo.commit)) return null
+  if (!isObject(repo) || repo.id !== id || !isCommit(repo.commit)) return null
   if (typeof repo.owner !== 'string' || typeof repo.name !== 'string') return null
   if (!Array.isArray(folders) || !folders.every(isFolder)) return null
   if (!Array.isArray(files) || !files.every(isPath) || !isCount(bytes)) return null
   return value as unknown as RepoOfflinePlan
 }
 
-const isCountOrNull = (value: unknown) => value === null || isCount(value)
+const isCountOrNull = (value: unknown): value is number | null => value === null || isCount(value)
 
 export function parseTooLarge(value: unknown): RepoTooLarge | null {
   if (!isObject(value) || value.error !== 'too_large') return null
   const { files, bytes, maxFiles, maxBytes } = value
   if (!isCountOrNull(files) || !isCountOrNull(bytes) || !isCount(maxFiles) || !isCount(maxBytes)) return null
-  return { files: files as number | null, bytes: bytes as number | null, maxFiles, maxBytes }
+  return { files, bytes, maxFiles, maxBytes }
 }
 
 /** A batch's files, checked to be the paths it asked for, in their order. */

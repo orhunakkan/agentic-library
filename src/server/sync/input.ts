@@ -13,13 +13,12 @@ import {
   type TimeWrite,
 } from '~/shared/sync/sync'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
-import { exactly, isObject, only } from '../../shared/lib/json-shape.ts'
+import { exactly, isInt, isObject, only } from '../../shared/lib/json-shape.ts'
 
 const MAX_OFFSET = 1_000_000
 const MAX_POSITION_MS = 86_400_000
 
-const isCount = (value: unknown, max = Number.MAX_SAFE_INTEGER): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
+const isCount = (value: unknown, max = Number.MAX_SAFE_INTEGER): value is number => isInt(value, 0, max)
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

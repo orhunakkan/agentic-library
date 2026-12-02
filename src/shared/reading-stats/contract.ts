@@ -54,5 +54,8 @@ export type ReadingSummaryState =
   | { state: 'unavailable' }
   | { state: 'ready'; todaySeconds: number; goalMinutes: number; current: number; todayMet: boolean }
 
-export type GoalErrorCode = 'invalid' | 'signed_out' | 'failed'
-export type FinishedErrorCode = 'invalid' | 'signed_out' | 'not_found' | 'failed'
+export const GOAL_ERROR_CODES = ['invalid', 'signed_out', 'failed'] as const
+export type GoalErrorCode = (typeof GOAL_ERROR_CODES)[number]
+
+export const FINISHED_ERROR_CODES = ['invalid', 'signed_out', 'not_found', 'failed'] as const
+export type FinishedErrorCode = (typeof FINISHED_ERROR_CODES)[number]

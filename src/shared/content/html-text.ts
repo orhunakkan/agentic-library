@@ -74,15 +74,17 @@ const tidy = (text: string) =>
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 
+/** The children of `el` that are elements with one of `tags`. */
+const childElements = (el: Element, tags: readonly string[]) =>
+  el.children.filter((c): c is Element => typeof c !== 'string' && tags.includes(c.tag))
+
 function list(el: Element, depth: number): string {
   const indent = '  '.repeat(depth - 1)
-  const items = el.children.filter((c): c is Element => typeof c !== 'string' && c.tag === 'li')
+  const items = childElements(el, ['li'])
   return items
     .map((li, i) => {
       const marker = el.tag === 'ol' ? `${i + 1}.` : '-'
-      const nested = li.children.filter(
-        (c): c is Element => typeof c !== 'string' && (c.tag === 'ul' || c.tag === 'ol'),
-      )
+      const nested = childElements(li, ['ul', 'ol'])
       const own = tidy(inline(li.children.filter((c) => !nested.includes(c as Element)))).replace(
         /\n/g,
         `\n${indent}  `,
@@ -97,9 +99,7 @@ function rows(el: Element): string[] {
   for (const child of el.children) {
     if (typeof child === 'string') continue
     if (child.tag === 'tr') {
-      const cells = child.children.filter(
-        (c): c is Element => typeof c !== 'string' && (c.tag === 'td' || c.tag === 'th'),
-      )
+      const cells = childElements(child, ['td', 'th'])
       out.push(cells.map((c) => tidy(inline(c.children)).replace(/\s*\n\s*/g, ' ')).join('\t'))
     } else out.push(...rows(child))
   }

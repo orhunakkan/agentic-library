@@ -42,6 +42,19 @@ export async function existingCache(env: OfflineEnv, name: string): Promise<Cach
 
 const booksCache = (env: OfflineEnv) => existingCache(env, BOOKS_CACHE)
 
+/** A cached response's JSON as `parse` reads it; null when there's no response, or its body isn't JSON. */
+export async function parseCached<T>(
+  response: Response | undefined,
+  parse: (value: unknown) => T | null,
+): Promise<T | null> {
+  if (!response) return null
+  try {
+    return parse(await response.json())
+  } catch {
+    return null
+  }
+}
+
 const pathOf = (request: Request) => {
   const url = new URL(request.url)
   return { pathname: url.pathname, key: url.pathname + url.search }
@@ -94,13 +107,8 @@ export async function hasDownloads(env: OfflineEnv = offlineEnv()): Promise<bool
 
 export async function readCopy(slug: string, env: OfflineEnv = offlineEnv()): Promise<OfflineBook | null> {
   const response = await (await booksCache(env))?.match(offlineBookUrl(slug))
-  if (!response) return null
-  try {
-    const book = parseOfflineBook(await response.json())
-    return book?.slug === slug ? book : null
-  } catch {
-    return null
-  }
+  const book = await parseCached(response, parseOfflineBook)
+  return book?.slug === slug ? book : null
 }
 
 export function bookFiles(book: OfflineBook): string[] {
@@ -170,11 +178,7 @@ export async function saveNav(nav: unknown, env: OfflineEnv = offlineEnv()): Pro
 
 export async function readNav<T>(env: OfflineEnv = offlineEnv()): Promise<T | null> {
   const response = await (await booksCache(env))?.match(OFFLINE_NAV_URL)
-  try {
-    return response ? ((await response.json()) as T) : null
-  } catch {
-    return null
-  }
+  return parseCached(response, (nav) => nav as T)
 }
 
 export async function clearAppCache(env: OfflineEnv = offlineEnv()): Promise<void> {
@@ -200,21 +204,17 @@ export async function removeDownload(slug: string, env: OfflineEnv = offlineEnv(
 /** Deletes every download tied to an account: private books, and every repository copy, which always is. */
 export async function forgetPrivateDownloads(env: OfflineEnv = offlineEnv()): Promise<void> {
   const cache = await booksCache(env)
-  const slugs = new Set<string>()
   if (cache) {
     for (const request of await cache.keys()) {
       const slug = bookOfUrl(pathOf(request).pathname)
-      if (slug && isPrivateBookSlug(slug)) {
-        slugs.add(slug)
-        await cache.delete(request)
-      }
+      if (slug && isPrivateBookSlug(slug)) await cache.delete(request)
     }
   }
   await env.caches?.delete(REPOS_CACHE)
   const stale = Object.keys(readChecked(env.storage)).filter(
     (key) => key.startsWith(REPO_CHECK_PREFIX) || isPrivateBookSlug(key),
   )
-  forgetChecked([...slugs, ...stale], env)
+  forgetChecked(stale, env)
   await afterRemoval(env)
 }
 
