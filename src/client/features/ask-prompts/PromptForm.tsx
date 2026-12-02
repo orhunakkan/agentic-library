@@ -17,7 +17,7 @@ export interface PromptDraft {
   instruction: string
 }
 
-export const NAME_ID = 'field-prompt-name'
+const NAME_ID = 'field-prompt-name'
 
 export const EMPTY_DRAFT: PromptDraft = { name: '', appliesTo: 'pages', instruction: '' }
 

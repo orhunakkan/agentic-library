@@ -5,7 +5,7 @@ import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
 import { type AskPromptsState, type AskPromptView, MAX_ASK_PROMPTS } from '~/shared/ask-prompts/prompts'
 import { STARTER_PROMPTS } from '~/shared/ask-prompts/starters'
 import { PromptCard } from './PromptCard'
-import { EMPTY_DRAFT, NAME_ID, type PromptDraft, PromptForm } from './PromptForm'
+import { EMPTY_DRAFT, type PromptDraft, PromptForm } from './PromptForm'
 import {
   appliesToText,
   countText,
@@ -136,14 +136,7 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
           />
         </Section>
       )}
-      {prompts.length === 0 && (
-        <Starters
-          onUse={(starter) => {
-            setDraft((d) => ({ draft: starter, n: d.n + 1 }))
-            requestAnimationFrame(() => document.getElementById(NAME_ID)?.focus())
-          }}
-        />
-      )}
+      {prompts.length === 0 && <Starters onUse={(starter) => setDraft((d) => ({ draft: starter, n: d.n + 1 }))} />}
       {prompts.length > 0 && (
         <ul className="mt-6 flex flex-col gap-4" aria-label="Your prompts">
           {prompts.map((prompt, i) =>
