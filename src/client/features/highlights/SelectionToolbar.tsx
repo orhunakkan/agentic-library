@@ -115,13 +115,13 @@ function spotFor(
   }
   const tooLong = passage !== null && codePointCount(passage.text) > MAX_PASSAGE
   const rect = range.getBoundingClientRect()
-  const raw = selection.toString().trim()
-  const kind = canLookUp && !inCode(range) ? selectionKind(raw) : null
+  const selectedText = selection.toString().trim()
+  const kind = canLookUp && !inCode(range) ? selectionKind(selectedText) : null
   const lookup: LookupTarget | null = kind
     ? {
         kind,
-        text: raw,
-        term: kind === 'term' ? lookupTerm(raw) : null,
+        text: selectedText,
+        term: kind === 'term' ? lookupTerm(selectedText) : null,
         context: kind === 'term' && passage && root ? sentenceOf(range, root.el, lang) : null,
         path: root?.path ?? null,
         rect,
@@ -132,8 +132,8 @@ function spotFor(
     window.innerWidth,
   )
   const left = Math.min(Math.max(GAP, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - GAP)
-  const playerH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--player-h')) || 0
-  const top = toolbarTop(rect, { touch, viewportHeight: window.innerHeight, playerHeight: playerH })
+  const playerHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--player-h')) || 0
+  const top = toolbarTop(rect, { touch, viewportHeight: window.innerHeight, playerHeight })
   return { quote, lookup, passage, path, tooLong, top, left, width }
 }
 

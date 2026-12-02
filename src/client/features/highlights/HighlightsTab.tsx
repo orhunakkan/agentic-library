@@ -43,9 +43,9 @@ export function HighlightsTab({
       />
     )
 
-  const all = inReadingOrder(api.items)
-  const here = all.filter((h) => h.place?.pageHref === view.canonicalPath)
-  const { chapters, missing } = groupByChapter(all.filter((h) => !here.includes(h)))
+  const highlights = inReadingOrder(api.items)
+  const here = highlights.filter((h) => h.place?.pageHref === view.canonicalPath)
+  const { chapters, missing } = groupByChapter(highlights.filter((h) => !here.includes(h)))
   const renderEntry = (item: HighlightItem) => (
     <Entry
       key={item.key}
@@ -59,7 +59,7 @@ export function HighlightsTab({
 
   return (
     <div className="space-y-6 px-2 pt-2 pb-4">
-      {all.length === 0 && (
+      {highlights.length === 0 && (
         <p data-testid="highlights-empty" className={TAB_MESSAGE}>
           Select text on the page to highlight it or add a note.
         </p>

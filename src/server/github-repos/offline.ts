@@ -40,8 +40,8 @@ const offline = signedInEndpoints<RepoOfflineErrorCode, RepoOfflineRefusal>({ ma
 const { fail } = offline
 const notFound = () => fail(404, 'not_found')
 
-function githubFailure(problem: GitHubFailure): Response {
-  if (problem.problem === 'busy') return fail(503, 'busy', { retryAt: problem.retryAt?.toISOString() ?? null })
+function githubFailure(failure: GitHubFailure): Response {
+  if (failure.problem === 'busy') return fail(503, 'busy', { retryAt: failure.retryAt?.toISOString() ?? null })
   return fail(502, 'unavailable')
 }
 
@@ -90,18 +90,18 @@ export async function renderBatch(
 ): Promise<GitHubResult<RepoFile[]>> {
   const files: RepoFile[] = new Array(entries.length)
   let next = 0
-  let problem: GitHubFailure | null = null
+  let failure: GitHubFailure | null = null
   const worker = async () => {
-    while (!problem && next < entries.length) {
+    while (!failure && next < entries.length) {
       const index = next++
       const entry = entries[index] as TreeEntry
       const file = await renderFile(entry, 'preview', target, fetchRaw)
       if (file.ok) files[index] = file.value
-      else problem ??= file
+      else failure ??= file
     }
   }
   await Promise.all(Array.from({ length: Math.min(OFFLINE_RENDERS, entries.length) }, worker))
-  return problem ?? { ok: true, value: files }
+  return failure ?? { ok: true, value: files }
 }
 
 type Opened = { ok: true; row: RepoRow; tree: RepoTree } | { ok: false; response: Response }

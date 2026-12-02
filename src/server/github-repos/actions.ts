@@ -53,14 +53,14 @@ const repos = signedInEndpoints<RepoErrorCode>({ maxBytes: ACTION_BODY_BYTES })
 const { fail } = repos
 const notFound = () => fail(404, 'not_found')
 
-function githubFailure(problem: GitHubFailure): Response {
-  if (problem.problem === 'busy') return fail(503, 'busy', { retryAt: problem.retryAt?.toISOString() ?? null })
+function githubFailure(failure: GitHubFailure): Response {
+  if (failure.problem === 'busy') return fail(503, 'busy', { retryAt: failure.retryAt?.toISOString() ?? null })
   return fail(502, 'unavailable')
 }
 
-const readProblem = (problem: GitHubFailure): RepoReadProblem =>
-  problem.problem === 'busy'
-    ? { state: 'busy', retryAt: problem.retryAt?.toISOString() ?? null }
+const readProblem = (failure: GitHubFailure): RepoReadProblem =>
+  failure.problem === 'busy'
+    ? { state: 'busy', retryAt: failure.retryAt?.toISOString() ?? null }
     : { state: 'unavailable' }
 
 interface ResolvedRef {
