@@ -1,0 +1,60 @@
+# Folio and its Postgres, for running Folio yourself: put this file and a filled-in .env (from .env.example beside it)
+# in one folder, then run docker compose up -d. README.md, "Running with Docker", explains each step.
+#
+# This is not the root compose.yaml, which is the developers' test database. tests/repo/docs.test.ts checks that
+# Postgres here is pinned by ci.yml's digest and publishes no port, and that Folio listens on 127.0.0.1 unless
+# FOLIO_BIND says otherwise. The project name differs from the root file's, so the two never share containers.
+name: folio-selfhost
+services:
+  postgres:
+    image: postgres:18@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b # 18.x, the same digest as ci.yml
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: folio
+    # No published port: only Folio, on the compose network, reaches the database.
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d folio"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  folio:
+    image: ${FOLIO_IMAGE:-ghcr.io/orhunakkan/agentic-library:latest}
+    init: true
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # 127.0.0.1 by default, for a reverse proxy on this machine. Set FOLIO_BIND only to open it to other machines.
+    ports:
+      - "${FOLIO_BIND:-127.0.0.1}:${FOLIO_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/folio
+      KEK: ${KEK:?set KEK in .env (generate one with openssl rand -base64 32)}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      AUDIOBOOKS_DIR: /data/audiobooks
+      # Passed on only when .env sets them; otherwise Folio's defaults apply (see .env.example).
+      COOKIE_SECURE:
+      SIGNUP:
+      SITE_CONTACT:
+      MAIL_TRANSPORT:
+      MAIL_FROM:
+      RESEND_API_KEY:
+      FETCH_VOICES:
+      LIMIT_USER_AUDIO:
+      LIMIT_AUDIOBOOK_SIZE:
+      LIMIT_USER_PICTURES:
+      LIMIT_BOOKS:
+      LIMIT_ARTICLES:
+      LIMIT_ARTICLE_TEXT:
+    volumes:
+      - voices:/data/voices
+      - audiobooks:/data/audiobooks
+
+volumes:
+  postgres:
+  voices:
+  audiobooks:
