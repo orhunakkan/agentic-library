@@ -5,6 +5,7 @@ import type { LookupTarget } from '~/client/features/lookup/lookup-answers'
 import type { PageRoot } from '~/client/features/reader/Page'
 import { cn } from '~/client/lib/cn'
 import { MAX_PASSAGE } from '~/shared/highlights/limits'
+import { codePointCount } from '~/shared/lib/code-point-count'
 import { contextFor } from '~/shared/lookup/context'
 import { lookupTerm, selectionKind } from '~/shared/lookup/term'
 import { readPage, spanOf } from './dom-text'
@@ -112,7 +113,7 @@ function spotFor(
       path = root.path
     }
   }
-  const tooLong = passage !== null && [...passage.text].length > MAX_PASSAGE
+  const tooLong = passage !== null && codePointCount(passage.text) > MAX_PASSAGE
   const rect = range.getBoundingClientRect()
   const raw = selection.toString().trim()
   const kind = canLookUp && !inCode(range) ? selectionKind(raw) : null

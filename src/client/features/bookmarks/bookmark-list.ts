@@ -5,7 +5,13 @@ import {
   type NamedLoadAnswer,
   OptimisticCollection,
 } from '~/client/lib/optimistic-collection'
-import { type BookmarkPlace, type BookmarkView, onPage } from '~/shared/bookmarks/bookmarks'
+import {
+  type BookmarkPlace,
+  type BookmarkView,
+  MAX_BOOKMARKS_PER_BOOK,
+  MAX_BOOKMARKS_PER_USER,
+  onPage,
+} from '~/shared/bookmarks/bookmarks'
 import type { PagePosition } from '~/shared/content/position'
 import type { BookmarkProblem, BookmarkResult } from './bookmarks-client'
 
@@ -19,8 +25,8 @@ export interface NewBookmark {
 }
 
 export const PROBLEM_TEXT: Record<BookmarkProblem, string> = {
-  'quota-book': 'You’ve reached 1,000 bookmarks in this book.',
-  'quota-user': 'You’ve reached 10,000 bookmarks.',
+  'quota-book': `You’ve reached ${MAX_BOOKMARKS_PER_BOOK.toLocaleString('en-GB')} bookmarks in this book.`,
+  'quota-user': `You’ve reached ${MAX_BOOKMARKS_PER_USER.toLocaleString('en-GB')} bookmarks.`,
   signed_out: 'You’ve been signed out. Sign in to keep bookmarks.',
   not_found: 'That bookmark was already removed.',
   failed: 'Couldn’t save that. Try again.',

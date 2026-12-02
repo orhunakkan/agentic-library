@@ -5,7 +5,7 @@ import { TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
 import { cn } from '~/client/lib/cn'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { COLOR_NAMES } from '~/shared/highlights/colors'
-import { groupByChapter, type HighlightView, inReadingOrder } from '~/shared/highlights/group'
+import { groupByChapter, inReadingOrder } from '~/shared/highlights/group'
 import { SWATCH } from './HighlightPopover'
 import { NoteEditor } from './NoteEditor'
 import type { HighlightItem, HighlightsApi } from './use-highlights'
@@ -43,22 +43,19 @@ export function HighlightsTab({
       />
     )
 
-  const all = inReadingOrder(api.items) as HighlightItem[]
+  const all = inReadingOrder(api.items)
   const here = all.filter((h) => h.place?.pageHref === view.canonicalPath)
   const { chapters, missing } = groupByChapter(all.filter((h) => !here.includes(h)))
-  const renderEntry = (highlight: HighlightView) => {
-    const item = highlight as HighlightItem
-    return (
-      <Entry
-        key={item.key}
-        item={item}
-        api={api}
-        editing={editing?.key === item.key ? editing : null}
-        setEditing={setEditing}
-        onNavigate={onNavigate}
-      />
-    )
-  }
+  const renderEntry = (item: HighlightItem) => (
+    <Entry
+      key={item.key}
+      item={item}
+      api={api}
+      editing={editing?.key === item.key ? editing : null}
+      setEditing={setEditing}
+      onNavigate={onNavigate}
+    />
+  )
 
   return (
     <div className="space-y-6 px-2 pt-2 pb-4">

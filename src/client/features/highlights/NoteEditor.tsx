@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { MAX_NOTE, NOTE_COUNT_FROM } from '~/shared/highlights/limits'
+import { codePointCount } from '~/shared/lib/code-point-count'
 
 export function NoteEditor({
   initial,
@@ -16,7 +17,7 @@ export function NoteEditor({
   const box = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState(initial)
   const [saving, setSaving] = useState(false)
-  const count = [...text].length
+  const count = codePointCount(text)
   const over = count > MAX_NOTE
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: focus once, when it opens

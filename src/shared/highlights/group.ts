@@ -24,15 +24,15 @@ export interface HighlightView {
   updatedAt: string
 }
 
-export interface ChapterGroup {
+export interface ChapterGroup<T extends HighlightView> {
   chapterIndex: number
   chapterTitle: string
-  highlights: HighlightView[]
+  highlights: T[]
 }
 
 const byAge = (a: HighlightView, b: HighlightView) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
 
-export function inReadingOrder(highlights: readonly HighlightView[]): HighlightView[] {
+export function inReadingOrder<T extends HighlightView>(highlights: readonly T[]): T[] {
   return [...highlights].sort((a, b) => {
     if (a.place && b.place) return a.place.position - b.place.position || a.place.start - b.place.start || byAge(a, b)
     if (a.place || b.place) return a.place ? -1 : 1
@@ -40,12 +40,14 @@ export function inReadingOrder(highlights: readonly HighlightView[]): HighlightV
   })
 }
 
-export function groupByChapter(highlights: readonly HighlightView[]): {
-  chapters: ChapterGroup[]
-  missing: HighlightView[]
+export function groupByChapter<T extends HighlightView>(
+  highlights: readonly T[],
+): {
+  chapters: ChapterGroup<T>[]
+  missing: T[]
 } {
-  const chapters: ChapterGroup[] = []
-  const missing: HighlightView[] = []
+  const chapters: ChapterGroup<T>[] = []
+  const missing: T[] = []
   for (const highlight of inReadingOrder(highlights)) {
     if (!highlight.place) {
       missing.push(highlight)

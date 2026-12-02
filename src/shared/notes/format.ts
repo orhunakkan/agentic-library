@@ -1,3 +1,4 @@
+import { codePointCount } from '../lib/code-point-count.ts'
 import { exactly, isInt, isObject, isOneOf } from '../lib/json-shape.ts'
 import {
   MAX_POINTS_PER_NOTE,
@@ -102,5 +103,5 @@ export function parseNoteTitle(value: unknown): string | null | undefined {
     .replace(/\s+/gu, ' ')
     .trim()
   if (!title) return null
-  return [...title].length <= NOTE_TITLE_MAX ? title : undefined
+  return codePointCount(title) <= NOTE_TITLE_MAX ? title : undefined
 }

@@ -9,7 +9,7 @@ import type { ChangeResult } from '~/client/lib/post'
 import type { PagePosition } from '~/shared/content/position'
 import { DEFAULT_COLOR, type HighlightColor } from '~/shared/highlights/colors'
 import type { HighlightPlace, HighlightView } from '~/shared/highlights/group'
-import { MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
+import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
 import type { HighlightProblem, NewHighlightRequest } from './highlights-client'
 
 export type HighlightsState = CollectionSnapshot<HighlightView>['state']
@@ -17,7 +17,7 @@ export type HighlightsState = CollectionSnapshot<HighlightView>['state']
 export type HighlightItem = Entry<HighlightView>
 
 export const PROBLEM_TEXT: Record<HighlightProblem, string> = {
-  'quota-book': 'You’ve reached 1,000 highlights in this book.',
+  'quota-book': `You’ve reached ${MAX_HIGHLIGHTS_PER_BOOK.toLocaleString('en-GB')} highlights in this book.`,
   'quota-user': `You’ve reached ${MAX_HIGHLIGHTS_PER_USER.toLocaleString('en-GB')} highlights.`,
   stale: 'This page changed since it loaded. Reload it to highlight.',
   signed_out: 'You’ve been signed out. Sign in to keep highlights.',

@@ -1,8 +1,9 @@
-import { type ChangeResult, postChange } from '~/client/lib/post'
+import { type AnswerProblem, type ChangeResult, postChange } from '~/client/lib/post'
 import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import type { PagePosition } from '~/shared/content/position'
 
-export type BookmarkProblem = 'quota-book' | 'quota-user' | 'signed_out' | 'not_found' | 'failed'
+/** The problems `postChange` answers: a bookmark never goes stale. */
+export type BookmarkProblem = Exclude<AnswerProblem, 'stale'>
 
 export type BookmarkResult<T> = ChangeResult<T, BookmarkProblem>
 

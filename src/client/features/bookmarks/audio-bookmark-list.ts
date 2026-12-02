@@ -6,7 +6,14 @@ import {
   type NamedLoadAnswer,
   OptimisticCollection,
 } from '~/client/lib/optimistic-collection'
-import { type AudioBookmarkView, type EpisodeRef, inListeningOrder, type VoicePlace } from '~/shared/bookmarks/audio'
+import {
+  type AudioBookmarkView,
+  type EpisodeRef,
+  inListeningOrder,
+  MAX_AUDIO_BOOKMARKS_PER_BOOK,
+  MAX_AUDIO_BOOKMARKS_PER_USER,
+  type VoicePlace,
+} from '~/shared/bookmarks/audio'
 import type { AudioBookmarkRequest } from './audio-bookmarks-client'
 import type { BookmarkProblem, BookmarkResult } from './bookmarks-client'
 
@@ -28,8 +35,8 @@ export interface NewAudioBookmark {
 }
 
 export const AUDIO_PROBLEM_TEXT: Record<BookmarkProblem, string> = {
-  'quota-book': 'You’ve reached 1,000 audio bookmarks in this book.',
-  'quota-user': 'You’ve reached 10,000 audio bookmarks.',
+  'quota-book': `You’ve reached ${MAX_AUDIO_BOOKMARKS_PER_BOOK.toLocaleString('en-GB')} audio bookmarks in this book.`,
+  'quota-user': `You’ve reached ${MAX_AUDIO_BOOKMARKS_PER_USER.toLocaleString('en-GB')} audio bookmarks.`,
   signed_out: 'You’ve been signed out. Sign in to keep bookmarks.',
   not_found: 'That bookmark was already removed.',
   failed: 'Couldn’t save that. Try again.',
