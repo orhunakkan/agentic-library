@@ -34,7 +34,7 @@ const voices =
   (request, next) =>
     new URL(request.url).pathname.startsWith(VOICES_PREFIX) ? voiceResponse(request, dir) : next()
 
-async function startServer() {
+export async function startServer() {
   let voicesDir: string
   try {
     voicesDir = parseConfig(process.env).voicesDir

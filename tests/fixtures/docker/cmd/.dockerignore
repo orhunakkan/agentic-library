@@ -1,0 +1,4 @@
+# Keeps the history, local secrets and the host's node_modules out of the build context.
+.git
+.env
+node_modules

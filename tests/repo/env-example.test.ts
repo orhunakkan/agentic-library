@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  * Where the server and its operator scripts read settings. Tests, their helpers in `tests/support/` and stubs read
  * others, such as Vitest's `VITEST_POOL_ID`, which don't belong here.
  */
-const SETTING_SOURCES = ['src/server/**/*.ts', 'scripts/serve.ts', 'scripts/db/*.ts']
+const SETTING_SOURCES = ['src/server/**/*.ts', 'scripts/serve.ts', 'scripts/db/*.ts', 'scripts/docker/*.ts']
 /** `env.NAME` and `env['NAME']`, which is how the server reads settings, from process.env or the env it's given. */
 const READ = /\benv(?:\.([A-Z][A-Z0-9_]*)\b|\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\])/g
 const LISTED = /^#?\s*([A-Z][A-Z0-9_]*)=(.*)$/gm

@@ -1,0 +1,18 @@
+# What the image's build never needs: the history, local secrets and settings, the host's installs and builds (the
+# image makes its own), test output, and the tests themselves. tests/repo/docker.test.ts checks the first three.
+.git
+.env
+.env.*
+!.env.example
+node_modules
+dist
+.output
+.tanstack
+coverage
+.vitest
+.cache
+.mail
+.claude
+tests
+future-features
+db/local

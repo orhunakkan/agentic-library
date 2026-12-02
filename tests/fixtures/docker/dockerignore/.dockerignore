@@ -1,0 +1,4 @@
+# Lets .env through: only .env.local is listed.
+.git
+.env.local
+node_modules
