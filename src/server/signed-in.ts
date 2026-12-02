@@ -77,7 +77,7 @@ export type Group<C extends string> = { maxBytes: number; codes?: Codes<C> } & (
 )
 
 /** The gate's refusal of a token whose scope doesn't cover the group's, as RFC 6750 says. */
-function insufficientScope(needed: TokenScope): Response {
+export function insufficientScope(needed: TokenScope): Response {
   const response = noStoreJson(403, { error: 'insufficient_scope' })
   response.headers.set('www-authenticate', `Bearer error="insufficient_scope", scope="${needed}"`)
   return response

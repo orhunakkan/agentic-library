@@ -237,7 +237,8 @@ curl -X POST https://agenticlibrary.app/api/tokens -H 'content-type: application
 A token ends at the end of its lifetime, after 7 days without use, when you revoke it on the account page, or when you
 change your password or sign out everywhere else. An account has at most 10.
 
-**Scopes.** A `read` token (the default) reads and can't change anything. A `write` token can also change your shelves.
+**Scopes.** A `read` token (the default) reads, and can revoke itself but change nothing else. A `write` token can
+also change your shelves and revoke your other tokens.
 A token without the scope an endpoint needs gets `403` with `{"error":"insufficient_scope"}` and a
 `WWW-Authenticate: Bearer error="insufficient_scope"` header.
 

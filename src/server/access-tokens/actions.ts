@@ -9,9 +9,9 @@ import { markSucceeded } from '../login-attempts.ts'
 import { logError } from '../redact.ts'
 import { hashToken, newAccessToken } from '../security.ts'
 import { checkSignIn, finishSignIn } from '../sign-in.ts'
-import { signedInEndpoints } from '../signed-in.ts'
+import { insufficientScope, signedInEndpoints } from '../signed-in.ts'
 import { normalizeUsername } from '../users.ts'
-import { isTokenId, parseAccountTokenCreate, parseTokenCreate, parseTokenRevoke } from './input.ts'
+import { isTokenId, parseAccountTokenCreate, parseTokenCreate, parseTokenRevoke, scopeCovers } from './input.ts'
 import {
   createAccessToken,
   listAccessTokens,
@@ -143,9 +143,12 @@ export const handleTokenRevoke = (request: Request, id: string) =>
     request,
     {
       log: 'access token revoke',
-      before: ({ tokenId }) => {
+      /** A token may end itself on read scope; ending another token is a change, so it needs write. */
+      before: ({ tokenId, scope }) => {
         const target = id === 'current' ? tokenId : id
-        return target !== null && isTokenId(target) ? target : fail(404, 'not_found')
+        if (target === null || !isTokenId(target)) return fail(404, 'not_found')
+        if (scope !== null && target !== tokenId && !scopeCovers(scope, 'write')) return insufficientScope('write')
+        return target
       },
       parse: (value) => parseTokenRevoke(value) || null,
     },

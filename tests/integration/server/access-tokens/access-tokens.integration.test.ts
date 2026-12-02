@@ -567,13 +567,28 @@ describe('listing and revoking', () => {
     expect(await tokenRows()).toBe(0)
   })
 
+  it('lets a read token revoke only itself; revoking another token needs write', async () => {
+    await newUser()
+    const reader = await made()
+    const other = await made()
+    const writer = await made('ann', { scope: 'write' })
+    const refused = await revoke(other.id, { bearer: reader.token })
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toEqual({ error: 'insufficient_scope' })
+    expect(refused.headers.get('www-authenticate')).toBe('Bearer error="insufficient_scope", scope="write"')
+    expect(await tokenRows()).toBe(3)
+    expect((await revoke(other.id, { bearer: writer.token })).status).toBe(200)
+    expect((await revoke(reader.id, { bearer: reader.token })).status).toBe(200)
+    expect(await tokenRows()).toBe(1)
+  })
+
   it('answers 404 for current without a token, another account’s id and a malformed id, changing nothing', async () => {
     const ann = await newUser()
     const { cookie } = await withSession(ann.id)
     await made()
     await newUser('bob')
     const bobs = await made('bob')
-    const anns = await made()
+    const anns = await made('ann', { scope: 'write' })
     for (const [id, o] of [
       ['current', { cookie, from: origin }],
       [bobs.id, { bearer: anns.token }],
