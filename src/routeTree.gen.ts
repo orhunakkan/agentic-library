@@ -79,6 +79,8 @@ import { Route as AccountVocabularyIdRouteImport } from './routes/account/vocabu
 import { Route as AccountVocabularyNewRouteImport } from './routes/account/vocabulary/new'
 import { Route as ApiTokensIndexRouteImport } from './routes/api/tokens/index'
 import { Route as ApiTokensIdRouteImport } from './routes/api/tokens/$id'
+import { Route as ApiV1HighlightsRouteImport } from './routes/api/v1/highlights'
+import { Route as ApiV1ProgressRouteImport } from './routes/api/v1/progress'
 import { Route as ImagesSlugFileRouteImport } from './routes/images/$slug/$file'
 import { Route as LibrarySeriesIndexRouteImport } from './routes/library/$series/index'
 import { Route as LibrarySeriesBookRouteImport } from './routes/library/$series/$book'
@@ -460,6 +462,16 @@ const ApiTokensIdRoute = ApiTokensIdRouteImport.update({
   path: '/api/tokens/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1HighlightsRoute = ApiV1HighlightsRouteImport.update({
+  id: '/api/v1/highlights',
+  path: '/api/v1/highlights',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ProgressRoute = ApiV1ProgressRouteImport.update({
+  id: '/api/v1/progress',
+  path: '/api/v1/progress',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImagesSlugFileRoute = ImagesSlugFileRouteImport.update({
   id: '/images/$slug/$file',
   path: '/images/$slug/$file',
@@ -673,6 +685,8 @@ export interface FileRoutesByFullPath {
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
   '/account/vocabulary/new': typeof AccountVocabularyNewRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
+  '/api/v1/highlights': typeof ApiV1HighlightsRoute
+  '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
   '/read/$book/ask': typeof ReadBookAskRoute
@@ -774,6 +788,8 @@ export interface FileRoutesByTo {
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
   '/account/vocabulary/new': typeof AccountVocabularyNewRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
+  '/api/v1/highlights': typeof ApiV1HighlightsRoute
+  '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
   '/read/$book/ask': typeof ReadBookAskRoute
@@ -876,6 +892,8 @@ export interface FileRoutesById {
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
   '/account/vocabulary/new': typeof AccountVocabularyNewRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
+  '/api/v1/highlights': typeof ApiV1HighlightsRoute
+  '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
   '/read/$book/ask': typeof ReadBookAskRoute
@@ -979,6 +997,8 @@ export interface FileRouteTypes {
     | '/account/vocabulary/$id'
     | '/account/vocabulary/new'
     | '/api/tokens/$id'
+    | '/api/v1/highlights'
+    | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/library/$series/$book'
     | '/read/$book/ask'
@@ -1080,6 +1100,8 @@ export interface FileRouteTypes {
     | '/account/vocabulary/$id'
     | '/account/vocabulary/new'
     | '/api/tokens/$id'
+    | '/api/v1/highlights'
+    | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/library/$series/$book'
     | '/read/$book/ask'
@@ -1181,6 +1203,8 @@ export interface FileRouteTypes {
     | '/account/vocabulary/$id'
     | '/account/vocabulary/new'
     | '/api/tokens/$id'
+    | '/api/v1/highlights'
+    | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/library/$series/$book'
     | '/read/$book/ask'
@@ -1283,6 +1307,8 @@ export interface RootRouteChildren {
   AccountVocabularyIdRoute: typeof AccountVocabularyIdRoute
   AccountVocabularyNewRoute: typeof AccountVocabularyNewRoute
   ApiTokensIdRoute: typeof ApiTokensIdRoute
+  ApiV1HighlightsRoute: typeof ApiV1HighlightsRoute
+  ApiV1ProgressRoute: typeof ApiV1ProgressRoute
   ImagesSlugFileRoute: typeof ImagesSlugFileRoute
   LibrarySeriesBookRoute: typeof LibrarySeriesBookRoute
   ReadBookAskRoute: typeof ReadBookAskRoute
@@ -1817,6 +1843,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTokensIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/highlights': {
+      id: '/api/v1/highlights'
+      path: '/api/v1/highlights'
+      fullPath: '/api/v1/highlights'
+      preLoaderRoute: typeof ApiV1HighlightsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/progress': {
+      id: '/api/v1/progress'
+      path: '/api/v1/progress'
+      fullPath: '/api/v1/progress'
+      preLoaderRoute: typeof ApiV1ProgressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/images/$slug/$file': {
       id: '/images/$slug/$file'
       path: '/images/$slug/$file'
@@ -2083,6 +2123,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccountVocabularyIdRoute: AccountVocabularyIdRoute,
   AccountVocabularyNewRoute: AccountVocabularyNewRoute,
   ApiTokensIdRoute: ApiTokensIdRoute,
+  ApiV1HighlightsRoute: ApiV1HighlightsRoute,
+  ApiV1ProgressRoute: ApiV1ProgressRoute,
   ImagesSlugFileRoute: ImagesSlugFileRoute,
   LibrarySeriesBookRoute: LibrarySeriesBookRoute,
   ReadBookAskRoute: ReadBookAskRoute,

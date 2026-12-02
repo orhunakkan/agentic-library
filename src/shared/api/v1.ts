@@ -1,3 +1,5 @@
+import type { HighlightColor } from '../highlights/colors.ts'
+
 /**
  * The shapes the public API answers under /api/v1/. They are a contract with outside clients: a field may be added,
  * but none is renamed, removed or changed in meaning. A breaking change goes under /api/v2/.
@@ -58,3 +60,22 @@ export type ApiError =
   | 'limited'
   | 'unavailable'
   | 'failed'
+
+export interface ApiHighlight {
+  id: string
+  book: string
+  bookTitle: string
+  text: string
+  note: string | null
+  color: HighlightColor
+  chapterTitle: string | null
+  /** The page label the reader sees, null when the passage can't be found. */
+  label: string | null
+  /** Absolute link to the highlight in the reader, null when the passage can't be found. */
+  url: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** Where the reader is in one book. */
+export type ApiProgress = { book: string; bookTitle: string } & ApiPlace
