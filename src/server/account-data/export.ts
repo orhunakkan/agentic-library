@@ -103,6 +103,8 @@ export interface AccountRows {
       bytes: number
       files: number
       chapters: { title: string; durationMs: number }[]
+      /** The reader's ebook this audiobook is paired with, or null. */
+      ebookId: string | null
     } | null
     createdAt: Date
     readyAt: Date | null
@@ -271,6 +273,7 @@ export function toAccountExport(
         size: privateBook.audio.bytes,
         files: privateBook.audio.files,
         chapters: privateBook.audio.chapters.map((c) => ({ title: c.title, durationMs: c.durationMs })),
+        pairedWith: privateBook.audio.ebookId && privateBookSlug(privateBook.audio.ebookId),
       },
       createdAt: iso(privateBook.createdAt),
       readyAt: isoOrNull(privateBook.readyAt),

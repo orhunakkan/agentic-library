@@ -17,7 +17,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   languages that runs in your browser, sounds the same on every device and, once downloaded, works offline. Each
   sentence is marked as it’s spoken, the page turns by itself, and the reading carries on while you browse the library.
   With an account and your own ElevenLabs key, ElevenLabs voices can read too. With an account, import an M4B or MP3
-  audiobook and play it in the same player, with chapters, a sleep timer and listening bookmarks. Ask a question out
+  audiobook and play it in the same player, with chapters, a sleep timer and listening bookmarks. Pair the audiobook
+  with your own ebook of the same book to move between reading and listening from either one’s page. Ask a question out
   loud while you listen: the reading pauses, and you hear the answer.
 - **Remember.** With an account, highlight a passage in one of four colours and add a note to it. Highlights follow you
   to every device and gather on one page, and every book’s highlights export as one Markdown file. Bookmark the pages

@@ -88,6 +88,7 @@ const rows = (): AccountRows => ({
         bytes: 36000,
         files: 1,
         chapters: [{ title: 'Opening', durationMs: 9000, extra: 'dropped' } as { title: string; durationMs: number }],
+        ebookId: BOOK_ID,
       },
       createdAt: at(7),
       readyAt: at(8),
@@ -338,6 +339,7 @@ describe('toAccountExport', () => {
       size: 36000,
       files: 1,
       chapters: [{ title: 'Opening', durationMs: 9000 }],
+      pairedWith: privateBookSlug(BOOK_ID),
     })
     expect(keysOf(out.highlights[0])).toEqual([
       'book',
@@ -461,6 +463,13 @@ describe('toAccountExport', () => {
       ...out.finishedBooks,
     ].map((row) => keysOf(row.book))
     expect(everyBook.every((keys) => keys.join() === 'slug,title')).toBe(true)
+  })
+
+  it('gives an unpaired audiobook a null pairedWith', () => {
+    const unpaired = rows()
+    const audiobook = unpaired.privateBooks[1]
+    if (audiobook?.audio) audiobook.audio.ebookId = null
+    expect(toAccountExport(unpaired, options).privateBooks[1]?.audio?.pairedWith).toBeNull()
   })
 
   it('a private book no longer in the rows gets a null title', () => {

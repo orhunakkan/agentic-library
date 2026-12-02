@@ -61,6 +61,7 @@ describe('GET /account/export', () => {
   it('downloads every section of the account, none of another user’s rows, and no secret', async () => {
     const ada = await signedIn('ada')
     await userWithEveryRow(raw, 'bob')
+    await raw`update user_books set ebook_id = ${ada.bookId} where id = ${ada.audiobookId}`
     const response = await download(ada.cookie)
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8')
@@ -106,6 +107,7 @@ describe('GET /account/export', () => {
           size: 36000,
           files: 1,
           chapters: [{ title: 'ada-mark audio chapter', durationMs: 9000 }],
+          pairedWith: privateBookSlug(ada.bookId),
         },
       }),
     ])
