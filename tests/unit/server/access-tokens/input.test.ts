@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { isTokenId, parseAuthorization, parseTokenCreate, parseTokenRevoke } from '~/server/access-tokens/input'
+import {
+  isTokenId,
+  parseAccountTokenCreate,
+  parseAuthorization,
+  parseTokenCreate,
+  parseTokenRevoke,
+  scopeCovers,
+} from '~/server/access-tokens/input'
 import { privateHeaders } from '~/server/private-pages'
 import { redact } from '~/server/redact'
 import { hashToken, isWellFormedAccessToken, newAccessToken, newSessionToken } from '~/server/security'
@@ -104,6 +111,40 @@ describe('parseTokenCreate', () => {
     expect(parseTokenCreate({ username: 'ann', password: 'x'.repeat(1025) })).toBeNull()
     expect(parseTokenCreate({ username: 'ann', password: 'x'.repeat(1024) })).not.toBeNull()
     for (const body of [null, [], 'ann', 1]) expect(parseTokenCreate(body)).toBeNull()
+  })
+})
+
+describe('parseAccountTokenCreate', () => {
+  const base = { password: 'a long enough password' }
+
+  it('takes the current password with the same name, lifetime and scope rules, and no username', () => {
+    expect(parseAccountTokenCreate(base)).toEqual({ ...base, name: 'Access token', days: 30, scope: 'read' })
+    expect(parseAccountTokenCreate({ ...base, name: ' CLI ', expiresInDays: 7, scope: 'write' })).toEqual({
+      ...base,
+      name: 'CLI',
+      days: 7,
+      scope: 'write',
+    })
+  })
+
+  it('refuses a username, a bad field, a missing or overlong password and anything not an object', () => {
+    expect(parseAccountTokenCreate({ ...base, username: 'ann' })).toBeNull()
+    expect(parseAccountTokenCreate({ ...base, scope: 'admin' })).toBeNull()
+    expect(parseAccountTokenCreate({ ...base, expiresInDays: 31 })).toBeNull()
+    expect(parseAccountTokenCreate({ ...base, name: '' })).toBeNull()
+    expect(parseAccountTokenCreate({})).toBeNull()
+    expect(parseAccountTokenCreate({ password: 7 })).toBeNull()
+    expect(parseAccountTokenCreate({ password: 'x'.repeat(1025) })).toBeNull()
+    for (const body of [null, [], 'x', 1]) expect(parseAccountTokenCreate(body)).toBeNull()
+  })
+})
+
+describe('scopeCovers', () => {
+  it('lets write cover read, and read cover only read', () => {
+    expect(scopeCovers('write', 'write')).toBe(true)
+    expect(scopeCovers('write', 'read')).toBe(true)
+    expect(scopeCovers('read', 'read')).toBe(true)
+    expect(scopeCovers('read', 'write')).toBe(false)
   })
 })
 

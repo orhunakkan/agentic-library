@@ -54,16 +54,29 @@ function tokenScope(value: unknown): TokenScope | null {
   return value === 'read' || value === 'write' ? value : null
 }
 
-export function parseTokenCreate(value: unknown): TokenCreateInput | null {
-  if (!isObject(value) || !only(value, ['username', 'password', 'name', 'expiresInDays', 'scope'])) return null
-  const { username, password } = value
-  if (typeof username !== 'string' || username.length > USERNAME_FIELD_MAX) return null
+/** The fields both ways of making a token share: the current password, the name, the lifetime and the scope. */
+function tokenFields(value: Record<string, unknown>): Omit<TokenCreateInput, 'username'> | null {
+  const { password } = value
   if (typeof password !== 'string' || password.length > PASSWORD_FIELD_MAX) return null
   const name = tokenName(value.name)
   const days = tokenDays(value.expiresInDays)
   const scope = tokenScope(value.scope)
   if (name === null || days === null || scope === null) return null
-  return { username, password, name, days, scope }
+  return { password, name, days, scope }
+}
+
+export function parseTokenCreate(value: unknown): TokenCreateInput | null {
+  if (!isObject(value) || !only(value, ['username', 'password', 'name', 'expiresInDays', 'scope'])) return null
+  const { username } = value
+  if (typeof username !== 'string' || username.length > USERNAME_FIELD_MAX) return null
+  const fields = tokenFields(value)
+  return fields && { username, ...fields }
+}
+
+/** A token made on the account page: the reader is signed in, so it takes the current password and no username. */
+export function parseAccountTokenCreate(value: unknown): Omit<TokenCreateInput, 'username'> | null {
+  if (!isObject(value) || !only(value, ['password', 'name', 'expiresInDays', 'scope'])) return null
+  return tokenFields(value)
 }
 
 export function parseTokenRevoke(value: unknown): boolean {

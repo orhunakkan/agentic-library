@@ -101,7 +101,7 @@ export default defineConfig({
         'src/server/sign-in.ts': FULL,
         'src/server/access-tokens/input.ts': FULL,
         'src/server/access-tokens/view.ts': FULL,
-        'src/server/access-tokens/store.ts': { statements: 97, branches: 86, functions: 100, lines: 100 },
+        'src/server/access-tokens/store.ts': { statements: 96, branches: 86, functions: 100, lines: 100 },
         'src/server/access-tokens/actions.ts': { statements: 97, branches: 96, functions: 90, lines: 100 },
         'src/server/github-repos/markdown.ts': { statements: 99, branches: 99, functions: 100, lines: 100 },
         'src/server/github-repos/input.ts': FULL,

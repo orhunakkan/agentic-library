@@ -70,6 +70,7 @@ import { Route as AccountShelvesNewRouteImport } from './routes/account/shelves/
 import { Route as AccountStatsIndexRouteImport } from './routes/account/stats/index'
 import { Route as AccountStatsFinishedRouteImport } from './routes/account/stats/finished'
 import { Route as AccountStatsGoalRouteImport } from './routes/account/stats/goal'
+import { Route as AccountTokensNewRouteImport } from './routes/account/tokens/new'
 import { Route as AccountUsersIndexRouteImport } from './routes/account/users/index'
 import { Route as AccountUsersUsernameRouteImport } from './routes/account/users/$username'
 import { Route as AccountUsersNewRouteImport } from './routes/account/users/new'
@@ -412,6 +413,11 @@ const AccountStatsGoalRoute = AccountStatsGoalRouteImport.update({
   path: '/account/stats/goal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountTokensNewRoute = AccountTokensNewRouteImport.update({
+  id: '/account/tokens/new',
+  path: '/account/tokens/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountUsersIndexRoute = AccountUsersIndexRouteImport.update({
   id: '/account/users/',
   path: '/account/users/',
@@ -649,6 +655,7 @@ export interface FileRoutesByFullPath {
   '/account/shelves/new': typeof AccountShelvesNewRoute
   '/account/stats/finished': typeof AccountStatsFinishedRoute
   '/account/stats/goal': typeof AccountStatsGoalRoute
+  '/account/tokens/new': typeof AccountTokensNewRoute
   '/account/users/$username': typeof AccountUsersUsernameRoute
   '/account/users/new': typeof AccountUsersNewRoute
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
@@ -747,6 +754,7 @@ export interface FileRoutesByTo {
   '/account/shelves/new': typeof AccountShelvesNewRoute
   '/account/stats/finished': typeof AccountStatsFinishedRoute
   '/account/stats/goal': typeof AccountStatsGoalRoute
+  '/account/tokens/new': typeof AccountTokensNewRoute
   '/account/users/$username': typeof AccountUsersUsernameRoute
   '/account/users/new': typeof AccountUsersNewRoute
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
@@ -846,6 +854,7 @@ export interface FileRoutesById {
   '/account/shelves/new': typeof AccountShelvesNewRoute
   '/account/stats/finished': typeof AccountStatsFinishedRoute
   '/account/stats/goal': typeof AccountStatsGoalRoute
+  '/account/tokens/new': typeof AccountTokensNewRoute
   '/account/users/$username': typeof AccountUsersUsernameRoute
   '/account/users/new': typeof AccountUsersNewRoute
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
@@ -946,6 +955,7 @@ export interface FileRouteTypes {
     | '/account/shelves/new'
     | '/account/stats/finished'
     | '/account/stats/goal'
+    | '/account/tokens/new'
     | '/account/users/$username'
     | '/account/users/new'
     | '/account/vocabulary/$id'
@@ -1044,6 +1054,7 @@ export interface FileRouteTypes {
     | '/account/shelves/new'
     | '/account/stats/finished'
     | '/account/stats/goal'
+    | '/account/tokens/new'
     | '/account/users/$username'
     | '/account/users/new'
     | '/account/vocabulary/$id'
@@ -1142,6 +1153,7 @@ export interface FileRouteTypes {
     | '/account/shelves/new'
     | '/account/stats/finished'
     | '/account/stats/goal'
+    | '/account/tokens/new'
     | '/account/users/$username'
     | '/account/users/new'
     | '/account/vocabulary/$id'
@@ -1241,6 +1253,7 @@ export interface RootRouteChildren {
   AccountShelvesNewRoute: typeof AccountShelvesNewRoute
   AccountStatsFinishedRoute: typeof AccountStatsFinishedRoute
   AccountStatsGoalRoute: typeof AccountStatsGoalRoute
+  AccountTokensNewRoute: typeof AccountTokensNewRoute
   AccountUsersUsernameRoute: typeof AccountUsersUsernameRoute
   AccountUsersNewRoute: typeof AccountUsersNewRoute
   AccountVocabularyIdRoute: typeof AccountVocabularyIdRoute
@@ -1715,6 +1728,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountStatsGoalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/tokens/new': {
+      id: '/account/tokens/new'
+      path: '/account/tokens/new'
+      fullPath: '/account/tokens/new'
+      preLoaderRoute: typeof AccountTokensNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/users/': {
       id: '/account/users/'
       path: '/account/users'
@@ -2017,6 +2037,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountShelvesNewRoute: AccountShelvesNewRoute,
   AccountStatsFinishedRoute: AccountStatsFinishedRoute,
   AccountStatsGoalRoute: AccountStatsGoalRoute,
+  AccountTokensNewRoute: AccountTokensNewRoute,
   AccountUsersUsernameRoute: AccountUsersUsernameRoute,
   AccountUsersNewRoute: AccountUsersNewRoute,
   AccountVocabularyIdRoute: AccountVocabularyIdRoute,

@@ -174,6 +174,11 @@ describe('the account page’s notices', () => {
     await expect.element(scopes.nth(1)).toHaveTextContent('Read and write')
   })
 
+  it('offers to make a token in the Access tokens section', async () => {
+    await openAccount()
+    await expect.element(section('Access tokens').getByRole('button', { name: 'Make a token' })).toBeVisible()
+  })
+
   it('shows an error no section owns at the top of the page', async () => {
     await openAccount('?error=unavailable')
     await expect

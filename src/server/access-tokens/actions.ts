@@ -2,7 +2,8 @@ import '@tanstack/react-start/server-only'
 import { recordEvent } from '../audit.ts'
 import { forbidden, noStoreJson, requestIp } from '../auth.ts'
 import { getConfig } from '../config.ts'
-import { getDb, isDatabaseConfigured } from '../db.ts'
+import { recheckPassword } from '../current-password.ts'
+import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
 import { readJsonOr } from '../json-body.ts'
 import { markSucceeded } from '../login-attempts.ts'
 import { logError } from '../redact.ts'
@@ -10,7 +11,7 @@ import { hashToken, newAccessToken } from '../security.ts'
 import { checkSignIn, finishSignIn } from '../sign-in.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { normalizeUsername } from '../users.ts'
-import { isTokenId, parseTokenCreate, parseTokenRevoke } from './input.ts'
+import { isTokenId, parseAccountTokenCreate, parseTokenCreate, parseTokenRevoke } from './input.ts'
 import {
   createAccessToken,
   listAccessTokens,
@@ -32,6 +33,11 @@ export type TokenProblem =
   | 'not_found'
   | 'unavailable'
   | 'failed'
+
+/** Deletes ended tokens after the answer, logging a failure rather than failing the request. */
+function sweepSoon(db: Db): void {
+  void sweepAccessTokens(db).catch((error) => logError('access token sweep', error))
+}
 
 const tokens = signedInEndpoints<TokenProblem>({ via: 'api', scope: 'read', maxBytes: MAX_REVOKE_BYTES })
 const { fail } = tokens
@@ -70,7 +76,7 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
       ip,
       detail: { id: made.id, name: made.name, expiresAt: made.expiresAt.toISOString(), scope: made.scope },
     })
-    void sweepAccessTokens(db).catch((error) => logError('access token sweep', error))
+    sweepSoon(db)
     return noStoreJson(201, {
       token,
       tokenType: 'Bearer',
@@ -84,6 +90,47 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
     return fail(500, 'failed')
   }
 }
+
+/** Making a token on the account page: same-origin, with the session cookie alone, so a token can't make tokens. */
+const accountTokens = signedInEndpoints<TokenProblem>({ maxBytes: MAX_CREATE_BYTES })
+
+export const handleTokenCreateSignedIn = (request: Request) =>
+  accountTokens.post(
+    request,
+    { log: 'access token create (account page)', parse: parseAccountTokenCreate },
+    async ({ session, db, input }) => {
+      const ip = requestIp(request)
+      const check = await recheckPassword(db, session, input.password, ip, 'token')
+      if (check === 'locked') return accountTokens.fail(429, 'limited')
+      if (check === 'wrong') return accountTokens.fail(401, 'invalid_credentials')
+      const token = newAccessToken()
+      const made = await createAccessToken(db, {
+        userId: session.userId,
+        tokenHash: hashToken(token),
+        name: input.name,
+        days: input.days,
+        scope: input.scope,
+        ip,
+        userAgent: request.headers.get('user-agent') ?? '',
+      })
+      if (made === 'quota') return accountTokens.fail(409, 'quota', { max: MAX_ACCESS_TOKENS })
+      const expiresAt = made.expiresAt.toISOString()
+      await recordEvent(db, 'token.created', {
+        userId: session.userId,
+        ip,
+        detail: { id: made.id, name: made.name, expiresAt, scope: made.scope, via: 'account page' },
+      })
+      sweepSoon(db)
+      return noStoreJson(201, {
+        token,
+        tokenType: 'Bearer',
+        id: made.id,
+        name: made.name,
+        scope: made.scope,
+        expiresAt,
+      })
+    },
+  )
 
 export const handleTokenList = (request: Request) =>
   tokens.post(request, { log: 'access token list', body: 'none' }, async ({ session, db, tokenId }) => {

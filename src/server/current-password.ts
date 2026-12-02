@@ -8,15 +8,19 @@ import { findUserById } from './users.ts'
 
 const MAX_FIELD = 1024
 
-export type RecheckVia = 'change password' | 'delete account' | 'email' | 'passkey'
+export type RecheckVia = 'change password' | 'delete account' | 'email' | 'passkey' | 'token'
 
-export async function checkCurrentPassword(
+/**
+ * Checks a signed-in reader's password again before a change that needs it, counting towards the username's lock as
+ * a sign-in does. `locked` while the username is locked, whatever the password.
+ */
+export async function recheckPassword(
   db: Db,
   session: SessionUser,
   password: string,
   ip: string | null,
   via: RecheckVia,
-): Promise<boolean> {
+): Promise<'ok' | 'wrong' | 'locked'> {
   const attempt = await beginAttempt(db, { username: session.username, ip })
   if (await usernameLockedUntil(db, session.username, attempt)) {
     await discardAttempt(db, attempt)
@@ -25,10 +29,20 @@ export async function checkCurrentPassword(
       ip,
       detail: { username: session.username, reason: 'username locked', via },
     })
-    return false
+    return 'locked'
   }
   const user = await findUserById(db, session.userId)
-  if (!user || password.length > MAX_FIELD || !(await verifyPassword(password, user.passwordHash))) return false
+  if (!user || password.length > MAX_FIELD || !(await verifyPassword(password, user.passwordHash))) return 'wrong'
   await markSucceeded(db, attempt)
-  return true
+  return 'ok'
+}
+
+export async function checkCurrentPassword(
+  db: Db,
+  session: SessionUser,
+  password: string,
+  ip: string | null,
+  via: RecheckVia,
+): Promise<boolean> {
+  return (await recheckPassword(db, session, password, ip, via)) === 'ok'
 }

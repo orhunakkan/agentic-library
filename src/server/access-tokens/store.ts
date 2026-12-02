@@ -1,11 +1,13 @@
 import '@tanstack/react-start/server-only'
+import { MAX_ACCESS_TOKENS } from '../../shared/access-tokens/limits.ts'
 import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
 import { deleteUserSessions, SESSION_IDLE, type SessionUser } from '../sessions.ts'
 import type { Role } from '../users.ts'
 import type { TokenScope } from './input.ts'
 
-export const MAX_ACCESS_TOKENS = 10
+export { MAX_ACCESS_TOKENS }
+
 const TOUCH_EVERY = '10 minutes'
 
 export type RevokeVia =

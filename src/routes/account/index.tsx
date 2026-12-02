@@ -96,7 +96,11 @@ function AccountScreen() {
 
       <SessionsSection sessions={account.sessions} />
 
-      <AccessTokensSection tokens={account.accessTokens} revoked={status === 'token-revoked'} />
+      <AccessTokensSection
+        username={account.username}
+        tokens={account.accessTokens}
+        revoked={status === 'token-revoked'}
+      />
 
       <form method="post" action="/logout" className="mt-10" onSubmit={signOutSubmit}>
         <Button variant="secondary" data-testid="account-page-sign-out">

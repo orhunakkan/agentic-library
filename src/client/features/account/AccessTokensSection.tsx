@@ -1,3 +1,4 @@
+import { useRouter } from '@tanstack/react-router'
 import { KeySquare } from 'lucide-react'
 import { shortDate } from '~/shared/lib/site'
 import {
@@ -8,6 +9,7 @@ import {
   tokenScopeText,
   tokenUseText,
 } from './access-token-text'
+import { NewAccessToken } from './NewAccessToken'
 import { Button, Notice, Section } from './ui'
 
 export interface AccessTokenItem {
@@ -19,7 +21,16 @@ export interface AccessTokenItem {
   scope: 'read' | 'write'
 }
 
-export function AccessTokensSection({ tokens, revoked }: { tokens: AccessTokenItem[]; revoked: boolean }) {
+export function AccessTokensSection({
+  username,
+  tokens,
+  revoked,
+}: {
+  username?: string
+  tokens: AccessTokenItem[]
+  revoked: boolean
+}) {
+  const router = useRouter()
   return (
     <Section id="access-tokens" title="Access tokens">
       <p className="max-w-[60ch] text-[15px] leading-relaxed text-muted">{ACCESS_TOKENS_INTRO}</p>
@@ -70,6 +81,9 @@ export function AccessTokensSection({ tokens, revoked }: { tokens: AccessTokenIt
           ))}
         </ul>
       )}
+      <div className="mt-6 border-t border-line pt-6">
+        <NewAccessToken username={username} onMade={() => void router.invalidate()} />
+      </div>
     </Section>
   )
 }
