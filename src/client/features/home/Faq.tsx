@@ -19,7 +19,7 @@ function questions(sourceUrl: string | null): { question: string; answer: ReactN
     {
       question: 'Are my own books private?',
       answer:
-        'Yes. Only you can open them. They never appear in the library, in search or in share links, and deleting one removes it at once.',
+        'Yes. Only you can open them. Other readers never see them in their library, in search or in share links, and deleting one removes it at once.',
     },
     {
       question: 'Which voices does Read aloud use?',

@@ -19,12 +19,17 @@ import {
   deleteBook,
   finishImport,
   listBooks,
+  listSearchEntries,
   loadBookText,
   loadReaderBook,
+  MAX_OWN_SEARCH_ENTRIES,
   startImport,
   storeChapter,
   sweepStaleUploads,
 } from '~/server/user-books'
+import { privateBookSlug } from '~/shared/content/book-slug'
+import { chapterPageHref } from '~/shared/content/navigation'
+import { privateBookHref } from '~/shared/content/private-book'
 import { checkChapterUpload } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { MAX_BOOK_HTML_BYTES } from '~/shared/import/limits'
@@ -267,6 +272,123 @@ describe('owner isolation', () => {
     expect(await raw`select 1 from user_book_chapters where title = 'Bob was here'`).toHaveLength(0)
 
     expect(await loadBookText(db(), alice.id, bookId)).toHaveLength(2)
+  })
+})
+
+describe('the search palette’s entries', () => {
+  /** A book inserted directly, ready at `readyAt` unless still uploading, with a chapter row for each title. */
+  async function bookWith(
+    userId: number,
+    book: {
+      title: string
+      author: string
+      readyAt: string
+      kind?: 'book' | 'audiobook' | 'article'
+      status?: 'ready' | 'uploading'
+      chapters?: string[]
+    },
+  ) {
+    const chapters = book.chapters ?? []
+    const [row] = await raw<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, status, chapter_count, ready_at, format, article_url)
+      values (${userId}, ${book.title}, ${book.author}, 'en', ${book.status ?? 'ready'}, ${Math.max(1, chapters.length)},
+        ${book.readyAt}, ${book.kind === 'audiobook' ? 'audio' : null},
+        ${book.kind === 'article' ? 'https://example.org/article' : null})
+      returning id`
+    if (!row) throw new Error('no book')
+    for (const [position, title] of chapters.entries()) {
+      await raw`insert into user_book_chapters (book_id, position, slug, title, pages)
+        values (${row.id}, ${position}, ${`chapter-${position + 1}`}, ${title}, ${raw.json(['<p>text</p>'])})`
+    }
+    return row.id
+  }
+
+  const chapterHref = (bookId: string, n: number) => chapterPageHref(privateBookSlug(bookId), `chapter-${n}`, 1)
+
+  it('lists each ready book newest first, with its chapters in order after it', async () => {
+    const user = await newUser('reader')
+    const older = await bookWith(user.id, {
+      title: 'Emma',
+      author: 'Jane Austen',
+      readyAt: '2026-01-01T00:00:00Z',
+      chapters: ['Volume I', 'Volume II'],
+    })
+    const newer = await bookWith(user.id, {
+      title: 'Middlemarch',
+      author: 'George Eliot',
+      readyAt: '2026-02-01T00:00:00Z',
+      chapters: ['Prelude'],
+    })
+    expect(await listSearchEntries(db(), user.id)).toEqual([
+      { kind: 'book', title: 'Middlemarch', context: 'George Eliot', href: privateBookHref(newer) },
+      { kind: 'chapter', title: 'Prelude', context: 'Middlemarch', href: chapterHref(newer, 1) },
+      { kind: 'book', title: 'Emma', context: 'Jane Austen', href: privateBookHref(older) },
+      { kind: 'chapter', title: 'Volume I', context: 'Emma', href: chapterHref(older, 1) },
+      { kind: 'chapter', title: 'Volume II', context: 'Emma', href: chapterHref(older, 2) },
+    ])
+  })
+
+  it('lists an article and an audiobook as a book alone, without their chapters', async () => {
+    const user = await newUser('reader')
+    const article = await bookWith(user.id, {
+      title: 'On Reading',
+      author: 'Ada',
+      readyAt: '2026-02-01T00:00:00Z',
+      kind: 'article',
+      chapters: ['On Reading'],
+    })
+    const audiobook = await bookWith(user.id, {
+      title: 'Walden, read aloud',
+      author: 'Henry David Thoreau',
+      readyAt: '2026-01-01T00:00:00Z',
+      kind: 'audiobook',
+      /** An audiobook's chapters live with its audio; a stray text chapter row is still not listed. */
+      chapters: ['Economy'],
+    })
+    expect(await listSearchEntries(db(), user.id)).toEqual([
+      { kind: 'book', title: 'On Reading', context: 'Ada', href: privateBookHref(article) },
+      { kind: 'book', title: 'Walden, read aloud', context: 'Henry David Thoreau', href: privateBookHref(audiobook) },
+    ])
+  })
+
+  it('leaves out a book still uploading', async () => {
+    const user = await newUser('reader')
+    await bookWith(user.id, {
+      title: 'Half There',
+      author: 'Ada',
+      readyAt: '2026-01-01T00:00:00Z',
+      status: 'uploading',
+      chapters: ['One'],
+    })
+    expect(await listSearchEntries(db(), user.id)).toEqual([])
+  })
+
+  it('never lists another reader’s books', async () => {
+    const owner = await newUser('owner')
+    const other = await newUser('other')
+    await bookWith(owner.id, {
+      title: 'Private Notes',
+      author: 'Owner',
+      readyAt: '2026-01-01T00:00:00Z',
+      chapters: ['One'],
+    })
+    expect(await listSearchEntries(db(), other.id)).toEqual([])
+    expect(await listSearchEntries(db(), owner.id)).toHaveLength(2)
+  })
+
+  it(`stops at ${MAX_OWN_SEARCH_ENTRIES} entries`, async () => {
+    const user = await newUser('reader')
+    const [row] = await raw<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, status, chapter_count, ready_at)
+      values (${user.id}, 'Long Book', 'Ada', 'en', 'ready', 1000, now()) returning id`
+    if (!row) throw new Error('no book')
+    await raw`insert into user_book_chapters (book_id, position, slug, title, pages)
+      select ${row.id}, n, 'chapter-' || (n + 1), 'Chapter ' || (n + 1), '["<p>text</p>"]'::jsonb
+      from generate_series(0, ${MAX_OWN_SEARCH_ENTRIES + 99}) as n`
+    const entries = await listSearchEntries(db(), user.id)
+    expect(entries).toHaveLength(MAX_OWN_SEARCH_ENTRIES)
+    expect(entries[0]).toMatchObject({ kind: 'book', title: 'Long Book' })
+    expect(entries.at(-1)).toMatchObject({ kind: 'chapter', title: `Chapter ${MAX_OWN_SEARCH_ENTRIES - 1}` })
   })
 })
 

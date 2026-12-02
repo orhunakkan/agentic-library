@@ -1,12 +1,14 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { useRouter } from '@tanstack/react-router'
+import { useRouteContext, useRouter } from '@tanstack/react-router'
 import { BookOpen, CornerDownLeft, Layers, Search, TextQuote } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '~/client/lib/cn'
+import { getMySearchIndex } from '~/server/account-functions'
 import { getSearchIndex } from '~/server/functions'
+import type { SearchEntry } from '~/shared/content/search-index'
 import { matchesQuery } from '~/shared/lib/search'
 
-type Entry = Awaited<ReturnType<typeof getSearchIndex>>[number]
+type Entry = SearchEntry
 
 const PaletteContext = createContext<{ open: boolean; setOpen: (open: boolean) => void }>({
   open: false,
@@ -19,8 +21,16 @@ const KIND_ORDER: Record<Entry['kind'], number> = { book: 0, series: 1, chapter:
 const KIND_ICON = { book: BookOpen, series: Layers, chapter: TextQuote }
 const KIND_LABEL = { book: 'Book', series: 'Series', chapter: 'Chapter' }
 
+/** What the palette says it searches: the reader's own books too when signed in, the library's alone when not. */
+const wording = (signedIn: boolean) =>
+  signedIn
+    ? { title: 'Search your books, series and chapters', label: 'Search your books, series and chapters' }
+    : { title: 'Search the library', label: 'Search books, series and chapters' }
+
 export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const signedIn = useRouteContext({ from: '__root__' }).viewer != null
+  const words = wording(signedIn)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -41,8 +51,8 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-[90] bg-black/55 backdrop-blur-[3px] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
           <Dialog.Popup className="fixed top-[12vh] left-1/2 z-[91] w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_30px_60px_-30px_rgb(0_0_0/0.6)] transition duration-200 data-ending-style:scale-[.98] data-ending-style:opacity-0 data-starting-style:scale-[.98] data-starting-style:opacity-0">
-            <Dialog.Title className="sr-only">Search the library</Dialog.Title>
-            {open && <PaletteBody onClose={() => setOpen(false)} />}
+            <Dialog.Title className="sr-only">{words.title}</Dialog.Title>
+            {open && <PaletteBody signedIn={signedIn} label={words.label} onClose={() => setOpen(false)} />}
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
@@ -56,9 +66,11 @@ export function forgetSearchIndex() {
   indexPromise = undefined
 }
 
-function PaletteBody({ onClose }: { onClose: () => void }) {
+function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: string; onClose: () => void }) {
   const router = useRouter()
-  const [entries, setEntries] = useState<Entry[] | null>(null)
+  const [catalogue, setCatalogue] = useState<Entry[] | null>(null)
+  /** The reader's own books and chapters, asked for each time the palette opens; none signed out or when that fails. */
+  const [own, setOwn] = useState<Entry[] | null>(signedIn ? null : [])
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
@@ -66,11 +78,18 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     indexPromise ??= getSearchIndex()
     let live = true
-    indexPromise.then((e) => live && setEntries(e)).catch(() => (indexPromise = undefined))
+    indexPromise.then((e) => live && setCatalogue(e)).catch(() => (indexPromise = undefined))
+    if (signedIn) {
+      getMySearchIndex()
+        .then((e) => live && setOwn(e))
+        .catch(() => live && setOwn([]))
+    }
     return () => {
       live = false
     }
-  }, [])
+  }, [signedIn])
+
+  const entries = useMemo(() => (catalogue && own ? [...own, ...catalogue] : null), [catalogue, own])
 
   const results = useMemo(() => {
     if (!entries) return []
@@ -114,8 +133,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
               go(results[active])
             }
           }}
-          placeholder="Search books, series and chapters"
-          aria-label="Search books, series and chapters"
+          placeholder={label}
+          aria-label={label}
           role="combobox"
           data-testid="search-input"
           aria-expanded="true"

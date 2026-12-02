@@ -1,6 +1,9 @@
 import '@tanstack/react-start/server-only'
+import { privateBookHref, privateBookSlug } from '../shared/content/book-slug.ts'
+import { chapterPageHref } from '../shared/content/navigation.ts'
 import type { PrivateCoverMeta } from '../shared/content/private-book.ts'
 import type { ChapterBook } from '../shared/content/schema.ts'
+import type { SearchEntry } from '../shared/content/search-index.ts'
 import type { BookUpload } from '../shared/import/blocks.ts'
 import type { BookDetails } from '../shared/import/details.ts'
 import { MAX_BOOK_HTML_BYTES, STALE_UPLOAD_HOURS } from '../shared/import/limits.ts'
@@ -287,6 +290,43 @@ export async function listArticles(db: Db, userId: number): Promise<UserArticle[
     savedAt: article.ready_at,
     firstChapter: article.first_chapter ?? 'chapter-1',
   }))
+}
+
+/** The most entries the palette gets for one reader's own books and chapters, so a huge library stays a small answer. */
+export const MAX_OWN_SEARCH_ENTRIES = 5000
+
+/**
+ * What the ⌘K palette can find in the reader's own library: each ready book, article and audiobook, newest first, by
+ * its title with its author as the context, and after each imported text book its chapters by title. An article's
+ * one chapter repeats its title and an audiobook has no text, so they get the book entry alone.
+ */
+export async function listSearchEntries(db: Db, userId: number): Promise<SearchEntry[]> {
+  const rows = await db<
+    { id: string; title: string; author: string; chapter_slug: string | null; chapter_title: string | null }[]
+  >`
+    select b.id, b.title, b.author, c.slug as chapter_slug, c.title as chapter_title
+    from user_books b
+      left join user_book_chapters c on c.book_id = b.id and b.format is null and b.article_url is null
+    where b.user_id = ${userId} and b.status = 'ready'
+    order by b.ready_at desc, b.id, c.position
+    limit ${MAX_OWN_SEARCH_ENTRIES}`
+  const entries: SearchEntry[] = []
+  let previous: string | null = null
+  for (const row of rows) {
+    if (row.id !== previous) {
+      entries.push({ kind: 'book', title: row.title, context: row.author, href: privateBookHref(row.id) })
+      previous = row.id
+    }
+    if (row.chapter_slug !== null && row.chapter_title !== null) {
+      entries.push({
+        kind: 'chapter',
+        title: row.chapter_title,
+        context: row.title,
+        href: chapterPageHref(privateBookSlug(row.id), row.chapter_slug, 1),
+      })
+    }
+  }
+  return entries.slice(0, MAX_OWN_SEARCH_ENTRIES)
 }
 
 export async function deleteArticle(db: Db, userId: number, bookId: string): Promise<boolean> {

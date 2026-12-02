@@ -3,8 +3,9 @@ import { page } from 'vitest/browser'
 import { type NavData, SidebarContent } from '~/client/components/AppSidebar'
 import { mountAt } from '../../../support/client/router'
 
-/** The search button's palette loads its index from a server function, which never runs in the browser. */
+/** The search button's palette loads its indexes from server functions, which never run in the browser. */
 vi.mock('~/server/functions', () => ({ getSearchIndex: vi.fn() }))
+vi.mock('~/server/account-functions', () => ({ getMySearchIndex: vi.fn() }))
 
 const NAV = { stats: { audiobooks: 0 }, collections: [], featured: [] } as unknown as NavData
 const VIEWER = { username: 'ada', role: 'member' as const }

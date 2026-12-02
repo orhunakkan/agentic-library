@@ -7,6 +7,7 @@ import { collectionHues } from '~/shared/content/hues'
 import { bookHref, buildLibrary, seriesBooks, toShelfBook } from '~/shared/content/library'
 import { chapterPageHref, pagedHref } from '~/shared/content/navigation'
 import { catalogWithoutRemoved, removedShelfBooks, withoutRemoved } from '~/shared/content/removed'
+import type { SearchEntry } from '~/shared/content/search-index'
 import type { SpeechChapterData } from '~/shared/read-aloud/speech-text'
 import { readerOf } from './auth'
 import { openTextBook, type ReaderPage, type TextBook } from './books/book'
@@ -132,10 +133,10 @@ export const getSpeechChapter = createServerFn({ method: 'GET' })
   .validator((data: { book: string; chapter: number }) => speechInput(data))
   .handler(({ data }): Promise<SpeechChapterData> => loadSpeechChapterData(data.book, data.chapter))
 
-export const getSearchIndex = createServerFn({ method: 'GET' }).handler(async () => {
+export const getSearchIndex = createServerFn({ method: 'GET' }).handler(async (): Promise<SearchEntry[]> => {
   const [full, removed] = await Promise.all([loadCatalog(), libraryExclusionsFor(getRequest())])
   const catalog = catalogWithoutRemoved(full, removed)
-  const entries: { kind: 'book' | 'series' | 'chapter'; title: string; context: string; href: string }[] = []
+  const entries: SearchEntry[] = []
   for (const series of catalog.series) {
     const count = catalog.books.filter((b) => b.seriesSlug === series.slug).length
     entries.push({

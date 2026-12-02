@@ -15,6 +15,7 @@ import {
   privateCover,
   privateCoverImage,
 } from '~/shared/content/private-book'
+import type { SearchEntry } from '~/shared/content/search-index'
 import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github-repos/contract'
 import { costOf } from '~/shared/lib/speech-models'
 import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
@@ -62,7 +63,7 @@ import { type SignupPage, signupPage } from './signup/actions.ts'
 import { speechVoicesState } from './speech/actions.ts'
 import { usageLast30Days } from './speech/store.ts'
 import { type ReadingPlaceState, readingPlaceState, syncState } from './sync/read.ts'
-import { countedBooks, listArticles, listBooks, loadBookPage } from './user-books.ts'
+import { countedBooks, listArticles, listBooks, listSearchEntries, loadBookPage } from './user-books.ts'
 import { getAiModel, getSpeechModel } from './users.ts'
 
 export const getViewer = createServerFn({ method: 'GET' }).handler(() => viewerForRequest(getRequest()))
@@ -232,6 +233,17 @@ export const getMyShelf = createServerFn({ method: 'GET' }).handler(() =>
     },
     { signedOut: null, unavailable: null },
   ),
+)
+
+/**
+ * The ⌘K palette's entries for the signed-in reader's own books, articles and chapters, read fresh each time the palette
+ * opens; signed out, or with the database down, none.
+ */
+export const getMySearchIndex = createServerFn({ method: 'GET' }).handler(() =>
+  signedInRead(getRequest(), 'my search index', ({ session, db }) => listSearchEntries(db, session.userId), {
+    signedOut: [] as SearchEntry[],
+    unavailable: [] as SearchEntry[],
+  }),
 )
 
 export const getArticles = createServerFn({ method: 'GET' }).handler(

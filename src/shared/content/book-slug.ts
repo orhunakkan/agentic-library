@@ -37,3 +37,9 @@ export function refFor(slug: string): BookRef {
 }
 
 export const slugOf = (ref: BookRef): string => ref.slug ?? privateBookSlug(ref.userBookId)
+
+/** Where the reader's own books are listed, and so where each one's page sits under. */
+export const MY_BOOKS_HREF = '/account/books'
+
+/** A private book's page. */
+export const privateBookHref = (id: string) => `${MY_BOOKS_HREF}/${id}`

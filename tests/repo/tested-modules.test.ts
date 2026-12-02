@@ -6,6 +6,7 @@ const ALLOWLIST: Record<string, string> = {
   'src/server/functions.ts': 'server functions: TanStack Start turns them into RPC calls; no test runs it',
   'src/server/account-functions.ts': 'server functions for the account pages, called over RPC; no test runs it',
   'src/shared/content/schema.ts': 'types only; nothing to run',
+  'src/shared/content/search-index.ts': 'types only: the ⌘K palette’s entries; nothing to run',
   'src/server/books/catalogue.ts':
     'inside the books module: tested through openBook in books.integration.test.ts (#88)',
   'src/server/books/private.ts': 'inside the books module: tested through openBook in books.integration.test.ts (#88)',

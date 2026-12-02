@@ -4,14 +4,14 @@ import { formatLength } from '../audiobooks/chapters'
 import { type BookDetails, paragraphs } from '../import/details'
 import { shortHash } from '../import/image'
 import type { PlayerBook, PlayerEpisode } from './book-page'
-import { privateBookSlug } from './book-slug'
+import { MY_BOOKS_HREF, privateBookHref, privateBookSlug } from './book-slug'
 import { renderCoverSvg } from './cover'
 import { PRIVATE_SHELF_HUE } from './hues'
 import type { CoverImage, Shelf, ShelfBook } from './library'
 import type { ReaderContext } from './reader-view'
 import type { BookMeta, ChapterBook, CoverStyle } from './schema'
 
-export const MY_BOOKS_HREF = '/account/books'
+export { MY_BOOKS_HREF, privateBookHref }
 export const MY_SHELF = {
   slug: 'my-shelf',
   title: 'My shelf',
@@ -56,8 +56,6 @@ export interface PrivateCoverMeta {
   sha256: string
   source: CoverSource
 }
-
-export const privateBookHref = (id: string) => `${MY_BOOKS_HREF}/${id}`
 
 export function privateCoverImage(id: string, cover: PrivateCoverMeta | null): CoverImage | null {
   return cover

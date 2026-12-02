@@ -20,6 +20,8 @@ vi.mock('~/server/account-functions', () => ({
   getViewer: server.getViewer,
   /** A signed-in reader's sync asks for this once; nothing here is synced. */
   getSyncState: vi.fn(async (): Promise<SyncState> => ({ state: 'unavailable' })),
+  /** The search palette asks for the reader's own books when it opens. */
+  getMySearchIndex: vi.fn(async () => []),
 }))
 vi.mock('~/server/functions', () => ({
   getNavData: server.getNavData,

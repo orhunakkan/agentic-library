@@ -5,8 +5,9 @@ import type { RemovedBookErrorCode } from '~/shared/removed-books/contract'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 import { mountAt } from '../../../../support/client/router'
 
-/** The command palette's search index is a server function; nothing here searches, so it is never called. */
+/** The command palette's search indexes are server functions; nothing here searches, so they are never called. */
 vi.mock('~/server/functions', () => ({ getSearchIndex: vi.fn() }))
+vi.mock('~/server/account-functions', () => ({ getMySearchIndex: vi.fn() }))
 
 const BOOK_PAGE = '/library/poetry-of-the-spirit/the-prophet'
 
