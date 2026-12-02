@@ -124,18 +124,19 @@ export async function dueCards(db: Db, userId: number, book: BookRef, now: Date,
 
 /**
  * One page of the reader's cards, oldest first: ordered by `created_at`, then `id`, with `at`, the card's
- * `created_at` to the microsecond, for the cursor. Due cards only when `dueBy` is given. Answers up to `limit + 1`
- * rows, so the caller can tell there is more.
+ * `created_at` to the microsecond, for the cursor. Due cards only when `due`, by the database's clock, which set
+ * each card's `due_at`: a millisecond time from here would miss a card made in the same millisecond. Answers up to
+ * `limit + 1` rows, so the caller can tell there is more.
  */
 export async function cardsPage(
   db: Db,
   userId: number,
   {
     book,
-    dueBy,
+    due,
     cursor,
     limit,
-  }: { book: BookRef | null; dueBy: Date | null; cursor: { at: string; id: string } | null; limit: number },
+  }: { book: BookRef | null; due: boolean; cursor: { at: string; id: string } | null; limit: number },
 ): Promise<(CardRow & { at: string })[]> {
   const rows = await db<(Raw & { at: string })[]>`
     select ${db(COLUMNS)},
@@ -143,7 +144,7 @@ export async function cardsPage(
     from flashcards
     where user_id = ${userId}
       and ${book ? onBook(db, book) : db`true`}
-      and ${dueBy ? db`due_at <= ${dueBy}` : db`true`}
+      and ${due ? db`due_at <= now()` : db`true`}
       and ${cursor ? db`(created_at, id) > (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : db`true`}
     order by created_at, id
     limit ${limit + 1}`

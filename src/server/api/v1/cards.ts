@@ -16,7 +16,7 @@ import { type CardsQuery, parseCardsQuery } from './query.ts'
 export async function cardsData(db: Db, userId: number, query: CardsQuery): Promise<ApiPage<ApiCard>> {
   const rows = await cardsPage(db, userId, {
     book: query.book === null ? null : refFor(query.book),
-    dueBy: query.due ? new Date() : null,
+    due: query.due,
     cursor: query.cursor,
     limit: query.limit,
   })
