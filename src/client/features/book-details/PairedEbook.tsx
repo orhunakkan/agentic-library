@@ -72,23 +72,25 @@ function Choose({ choices }: { choices: PrivateAudiobookPage['ebookChoices'] }) 
   )
 }
 
+function Pairing({ page }: { page: PrivateAudiobookPage }) {
+  if (page.ebook) return <Paired ebook={page.ebook} />
+  if (page.ebookChoices.length) return <Choose choices={page.ebookChoices} />
+  return (
+    <p className="mt-4 text-[15px] text-muted">
+      <AppLink href={MY_BOOKS_HREF} preload={false} data-testid="audiobook-pair-import" className={link}>
+        Import this book’s EPUB, PDF or Markdown
+      </AppLink>{' '}
+      to pair it with this audiobook.
+    </p>
+  )
+}
+
 /** The audiobook page's pair: the ebook it is paired with, the reader's ebooks to pair it with, or how to add one. */
 export function PairedEbook({ page }: { page: PrivateAudiobookPage }) {
   return (
     <section aria-labelledby="pair-title" data-testid="audiobook-pair">
       <SectionTitle id="pair-title">Paired ebook</SectionTitle>
-      {page.ebook ? (
-        <Paired ebook={page.ebook} />
-      ) : page.ebookChoices.length ? (
-        <Choose choices={page.ebookChoices} />
-      ) : (
-        <p className="mt-4 text-[15px] text-muted">
-          <AppLink href={MY_BOOKS_HREF} preload={false} data-testid="audiobook-pair-import" className={link}>
-            Import this book’s EPUB, PDF or Markdown
-          </AppLink>{' '}
-          to pair it with this audiobook.
-        </p>
-      )}
+      <Pairing page={page} />
     </section>
   )
 }

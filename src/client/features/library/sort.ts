@@ -20,6 +20,12 @@ export function isLibrarySort(value: unknown): value is LibrarySort {
 const byTitle = (a: ShelfBook, b: ShelfBook) => naturalOrder.compare(a.title, b.title)
 const byAuthor = (a: ShelfBook, b: ShelfBook) => naturalOrder.compare(a.author, b.author) || byTitle(a, b)
 
+function compareFor(sort: Exclude<LibrarySort, 'shelf'>, recent: ReadonlyMap<string, number>) {
+  if (sort === 'title') return byTitle
+  if (sort === 'author') return byAuthor
+  return (a: ShelfBook, b: ShelfBook) => (recent.get(b.slug) ?? -1) - (recent.get(a.slug) ?? -1)
+}
+
 /**
  * Sorts the books inside each shelf and keeps the shelves in their order. Title and author sort by the name as written,
  * with ties left in shelf order. Recently read puts the books in `recent`, a book's slug to when it was last read,
@@ -31,11 +37,6 @@ export function sortShelves(
   recent: ReadonlyMap<string, number>,
 ): readonly Shelf[] {
   if (sort === 'shelf') return shelves
-  const compare =
-    sort === 'title'
-      ? byTitle
-      : sort === 'author'
-        ? byAuthor
-        : (a: ShelfBook, b: ShelfBook) => (recent.get(b.slug) ?? -1) - (recent.get(a.slug) ?? -1)
+  const compare = compareFor(sort, recent)
   return shelves.map((shelf) => ({ ...shelf, books: shelf.books.toSorted(compare) }))
 }
