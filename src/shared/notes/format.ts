@@ -1,4 +1,4 @@
-import { exactly, isObject, isOneOf } from '../lib/json-shape.ts'
+import { exactly, isInt, isObject, isOneOf } from '../lib/json-shape.ts'
 import {
   MAX_POINTS_PER_NOTE,
   MAX_POINTS_PER_STROKE,
@@ -38,16 +38,13 @@ export const pointCount = (stroke: Pick<Stroke, 'points'>): number => stroke.poi
 
 const STROKE_KEYS = ['tool', 'color', 'width', 'points'] as const
 
-const inRange = (value: unknown, max: number): boolean =>
-  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max
-
 /** Whether `points` is a non-empty flat list of whole points, each inside the page with a pressure in range. */
 function arePoints(points: unknown): points is number[] {
   if (!Array.isArray(points) || points.length === 0 || points.length % 3 !== 0) return false
   if (points.length / 3 > MAX_POINTS_PER_STROKE) return false
   for (let i = 0; i < points.length; i += 3) {
-    if (!inRange(points[i], PAGE_WIDTH) || !inRange(points[i + 1], PAGE_HEIGHT)) return false
-    if (!inRange(points[i + 2], MAX_PRESSURE)) return false
+    if (!isInt(points[i], 0, PAGE_WIDTH) || !isInt(points[i + 1], 0, PAGE_HEIGHT)) return false
+    if (!isInt(points[i + 2], 0, MAX_PRESSURE)) return false
   }
   return true
 }
