@@ -25,6 +25,7 @@ import {
   deleteHighlight,
   getHighlight,
   listForBook,
+  listForSearch,
   type NewHighlight,
   updateHighlight,
 } from '~/server/highlights/store'
@@ -202,6 +203,43 @@ describe('the store', () => {
       ['pride-and-prejudice', 2, 1],
     ])
     expect(await bookSummaries(db(), (await newUser()).id)).toEqual([])
+  })
+})
+
+describe('the rows to search (listForSearch)', () => {
+  it('lists only the reader’s own, newest changed first, with colour and note applied in SQL', async () => {
+    const [user, other] = [await newUser(), await newUser()]
+    const book = await privateBook(user.id)
+    const first = await created(user.id, PRIDE, { exact: 'one', color: 'yellow', note: 'a note' })
+    const second = await created(user.id, CODE_BOOK, { exact: 'two', color: 'green' })
+    await created(user.id, book, { exact: 'three', color: 'green', note: 'another' })
+    await created(other.id, PRIDE, { exact: 'not mine', color: 'green', note: 'theirs' })
+    await raw`update highlights set updated_at = now() + interval '2 minutes' where id = ${second.id}`
+    await raw`update highlights set updated_at = now() + interval '1 minute' where id = ${first.id}`
+    const listed = async (filter: { color?: 'green'; noted?: true }) =>
+      (await listForSearch(db(), user.id, filter)).map((h) => [h.exact, h.book.slug ?? h.book.userBookId])
+
+    expect(await listed({})).toEqual([
+      ['two', 'fixture-code-book'],
+      ['one', 'pride-and-prejudice'],
+      ['three', book.userBookId],
+    ])
+    expect(await listed({ color: 'green' })).toEqual([
+      ['two', 'fixture-code-book'],
+      ['three', book.userBookId],
+    ])
+    expect(await listed({ noted: true })).toEqual([
+      ['one', 'pride-and-prejudice'],
+      ['three', book.userBookId],
+    ])
+    expect(await listed({ color: 'green', noted: true })).toEqual([['three', book.userBookId]])
+    expect((await listForSearch(db(), user.id, {}))[1]).toMatchObject({
+      id: first.id,
+      color: 'yellow',
+      note: 'a note',
+      updatedAt: expect.any(Date),
+    })
+    expect(await listForSearch(db(), (await newUser()).id, {})).toEqual([])
   })
 })
 
@@ -488,6 +526,86 @@ describe('the endpoints', () => {
     expect(await shown({ noted: true })).toEqual([['A truth universally acknowledged', 'Of a good fortune'], 3])
     expect(await shown({ color: 'green', noted: true })).toEqual([['Of a good fortune'], 3])
     expect(await shown({ q: 'nothing like this' })).toEqual([[], 3])
+  })
+
+  it('searches every book from the main page: the reader’s own, newest changed first, naming each book', async () => {
+    const { user, cookie } = await signedIn()
+    const bob = await signedIn()
+    const book = await privateBook(user.id)
+    const gone = await privateBook(user.id)
+    const hidden = await privateBook(user.id)
+    const pride = await created(user.id, PRIDE, { exact: 'A truth universally acknowledged', color: 'yellow' })
+    const code = await created(user.id, CODE_BOOK, { exact: 'Some code', color: 'green', note: 'The truth of it' })
+    await created(user.id, book, { exact: 'Truth in my own notes', color: 'green' })
+    const removed = await created(user.id, refFor('gone-book'), { exact: 'A truth from a removed book', color: 'pink' })
+    await created(user.id, gone, { exact: 'A truth in a deleted book' })
+    await created(user.id, hidden, { exact: 'A truth in a book being uploaded again' })
+    await created(user.id, PRIDE, { exact: 'Nothing to find here' })
+    await created(bob.user.id, PRIDE, { exact: 'Bob’s truth', note: 'truth' })
+    await raw`update highlights set updated_at = now() + interval '2 minutes' where id = ${code.id}`
+    await raw`update highlights set updated_at = now() + interval '1 minute' where id = ${pride.id}`
+    await raw`update highlights set updated_at = now() - interval '1 minute' where id = ${removed.id}`
+    expect(await deleteBook(db(), user.id, gone.userBookId as string)).toBe(true)
+    await raw`update user_books set status = 'uploading' where id = ${hidden.userBookId}`
+
+    const found = await highlightsPage(cookie, undefined, { q: 'truth' })
+    if (found.kind !== 'search') throw new Error(found.kind)
+    expect(found.filter).toEqual({ q: 'truth' })
+    expect(found.more).toBe(false)
+    expect(found.hits.map((h) => [h.text, h.note, h.color, h.book])).toEqual([
+      [
+        'Some code',
+        'The truth of it',
+        'green',
+        { slug: 'fixture-code-book', title: expect.any(String), author: expect.any(String), removed: false },
+      ],
+      [
+        'A truth universally acknowledged',
+        null,
+        'yellow',
+        { slug: 'pride-and-prejudice', title: 'Pride and Prejudice', author: 'Jane Austen', removed: false },
+      ],
+      ['Truth in my own notes', null, 'green', { slug: slugOf(book), title: 'Notes', author: 'Ada', removed: false }],
+      [
+        'A truth from a removed book',
+        null,
+        'pink',
+        { slug: 'gone-book', title: 'A book no longer in the library', author: '', removed: true },
+      ],
+    ])
+    expect(found.hits[0]).toMatchObject({ id: code.id, updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) })
+
+    const green = await highlightsPage(cookie, undefined, { color: 'green', noted: true })
+    expect(green.kind === 'search' && green.hits.map((h) => h.text)).toEqual(['Some code'])
+    expect(await highlightsPage(bob.cookie, undefined, { q: 'acknowledged' })).toEqual({
+      kind: 'search',
+      filter: { q: 'acknowledged' },
+      hits: [],
+      more: false,
+    })
+    expect((await highlightsPage(cookie)).kind).toBe('all')
+  })
+
+  it('keeps the 100 most recently changed matches across books, and says there were more', async () => {
+    const { user, cookie } = await signedIn()
+    const fill = (book: BookRef, n: number, exact: string) => raw`
+      insert into highlights (user_id, book_slug, user_book_id, chapter, page, start_offset, end_offset, exact, color,
+        updated_at)
+      select ${user.id}, ${book.slug}, ${book.userBookId}, 'chapter-6', 1, 0, 1, ${exact}, 'yellow',
+        now() - make_interval(secs => i)
+      from generate_series(1, ${n}) as i`
+    await fill(PRIDE, 60, 'match')
+    await fill(CODE_BOOK, 40, 'match')
+    await fill(CODE_BOOK, 5, 'other')
+    const exactly = await highlightsPage(cookie, undefined, { q: 'match' })
+    expect(exactly.kind === 'search' && [exactly.hits.length, exactly.more]).toEqual([100, false])
+
+    const newest = await created(user.id, PRIDE, { exact: 'match' })
+    const over = await highlightsPage(cookie, undefined, { q: 'match' })
+    if (over.kind !== 'search') throw new Error(over.kind)
+    expect([over.hits.length, over.more, over.hits[0]?.id]).toEqual([100, true, newest.id])
+    const times = over.hits.map((h) => h.updatedAt)
+    expect(times).toEqual([...times].sort().reverse())
   })
 
   it('answers /account/highlights?book= with the owner’s private book only; anyone else gets a 404', async () => {

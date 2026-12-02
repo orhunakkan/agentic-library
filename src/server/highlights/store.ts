@@ -164,3 +164,48 @@ export async function bookSummaries(db: Db, userId: number): Promise<BookSummary
     updatedAt: bookSummary.updated_at,
   }))
 }
+
+export interface SearchRow {
+  id: string
+  book: BookRef
+  color: string
+  exact: string
+  note: string | null
+  updatedAt: Date
+}
+
+/**
+ * Every highlight of the reader's that a search across books looks through, newest changed first, with the colour
+ * and "has a note" filters applied here. The words are matched in Node, which folds accents as the other searches do.
+ */
+export async function listForSearch(
+  db: Db,
+  userId: number,
+  { color, noted }: { color?: string; noted?: true },
+): Promise<SearchRow[]> {
+  const rows = await db<
+    {
+      id: string
+      book_slug: string | null
+      user_book_id: string | null
+      color: string
+      exact: string
+      note: string | null
+      updated_at: Date
+    }[]
+  >`
+    select id, book_slug, user_book_id, color, exact, note, updated_at
+    from highlights
+    where user_id = ${userId}
+      ${color === undefined ? db`` : db`and color = ${color}`}
+      ${noted ? db`and note is not null` : db``}
+    order by updated_at desc, id`
+  return rows.map((row) => ({
+    id: row.id,
+    book: bookOf(row),
+    color: row.color,
+    exact: row.exact,
+    note: row.note,
+    updatedAt: row.updated_at,
+  }))
+}

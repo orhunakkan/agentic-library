@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/account/highlights/index'
-import type { HighlightsPageState } from '~/server/highlights/page'
-import { matchesHighlight, parseHighlightFilter } from '~/shared/highlights/filter'
+import type { HighlightHit, HighlightsPageState } from '~/server/highlights/page'
+import { privateBookSlug } from '~/shared/content/book-slug'
+import { isFiltering, matchesHighlight, parseHighlightFilter } from '~/shared/highlights/filter'
 import type { HighlightView } from '~/shared/highlights/group'
 import { mountRoute } from '../../../../support/client/router'
 
@@ -98,6 +99,13 @@ describe('filtering one book’s highlights', () => {
     await expect.element(items.first()).toMatchTextContent('It is a truth universally acknowledged')
     const asked = server.getHighlightsPage.mock.calls.map(([args]) => args.data.q)
     expect(asked).toEqual([undefined, 'TRUTH'])
+  })
+
+  it('sends the words at once on Enter, without waiting for the next key', async () => {
+    const router = await open()
+    await userEvent.type(search, 'wife{Enter}')
+    expect(router.state.location.search).toMatchObject({ q: 'wife' })
+    await expect.element(count).toHaveTextContent('Showing 1 of 3')
   })
 
   it('finds words in a note, ignoring accents', async () => {
@@ -202,5 +210,131 @@ describe('filtering one book’s highlights', () => {
     await open()
     await expect.element(page.getByTestId('my-highlights-empty')).toHaveTextContent('No highlights in this book.')
     expect(search.elements()).toHaveLength(0)
+  })
+})
+
+describe('searching every book from the main page', () => {
+  const PRIVATE = {
+    slug: privateBookSlug('6f1c0000-0000-4000-8000-0000000000bb'),
+    title: 'My notes',
+    author: 'Ada',
+    removed: false,
+  }
+  const GONE = { slug: 'gone-book', title: 'A book no longer in the library', author: '', removed: true }
+  const HITS: HighlightHit[] = [
+    {
+      id: '6f1c0000-0000-4000-8000-0000000000c1',
+      color: 'yellow',
+      text: 'It is a truth universally acknowledged',
+      note: 'The café opening',
+      updatedAt: '2026-11-29T10:00:00.000Z',
+      book: BOOK,
+    },
+    {
+      id: '6f1c0000-0000-4000-8000-0000000000c2',
+      color: 'green',
+      text: 'The truth in my own notes',
+      note: null,
+      updatedAt: '2026-11-28T10:00:00.000Z',
+      book: PRIVATE,
+    },
+    {
+      id: '6f1c0000-0000-4000-8000-0000000000c3',
+      color: 'pink',
+      text: 'A truth from a removed book',
+      note: null,
+      updatedAt: '2026-11-27T10:00:00.000Z',
+      book: GONE,
+    },
+  ]
+  const BOOKS = [
+    { ...BOOK, highlights: 1, notes: 1, updatedAt: '2026-11-29T10:00:00.000Z' },
+    { ...PRIVATE, highlights: 1, notes: 0, updatedAt: '2026-11-28T10:00:00.000Z' },
+  ]
+  let more = false
+
+  beforeEach(() => {
+    more = false
+    /** Searches as the server does, so the results follow the URL. */
+    server.getHighlightsPage.mockImplementation(async ({ data }) => {
+      const filter = parseHighlightFilter(data)
+      if (!isFiltering(filter)) return { kind: 'all', books: BOOKS }
+      return { kind: 'search', filter, hits: HITS.filter((hit) => matchesHighlight(filter, hit)), more }
+    })
+  })
+
+  const hits = page.getByTestId('my-highlights-hit')
+  const bookLinks = page.getByTestId('my-highlights-hit-book')
+
+  it('offers the filters above the list of books', async () => {
+    await open('')
+    await expect.element(search).toBeVisible()
+    expect(page.getByTestId('my-highlights-book').elements()).toHaveLength(2)
+    expect(hits.elements()).toHaveLength(0)
+    const form = search.element()
+    if (!(form instanceof HTMLInputElement) || !form.form) throw new Error('no search form')
+    expect([...new FormData(form.form).keys()]).toEqual(['q'])
+  })
+
+  it('lists the matches from every book as the reader types, each naming its book', async () => {
+    const router = await open('')
+    await userEvent.type(search, 'truth')
+    await expect.poll(() => router.state.location.search).toEqual({ q: 'truth' })
+    await expect.poll(() => hits.elements().length).toBe(3)
+    expect(page.getByTestId('my-highlights-book').elements()).toHaveLength(0)
+    await expect.element(hits.first()).toMatchTextContent('It is a truth universally acknowledged')
+    await expect.element(hits.first()).toMatchTextContent('The café opening')
+    await expect.element(hits.first()).toMatchTextContent('Pride and Prejudice')
+    await expect.element(hits.first()).toMatchTextContent('Jane Austen')
+    expect(page.getByTestId('my-highlights-delete').elements()).toHaveLength(0)
+    expect(page.getByTestId('my-highlights-more').elements()).toHaveLength(0)
+    await expect.element(page.getByTestId('my-highlights-count')).toHaveTextContent('3 highlights match.')
+  })
+
+  it('keeps the box focused and its text as the books give way to the matches', async () => {
+    const router = await open('')
+    await userEvent.type(search, 't')
+    await expect.poll(() => router.state.location.search).toEqual({ q: 't' })
+    await expect.poll(() => hits.elements().length).toBe(3)
+    await userEvent.keyboard('ruth')
+    await expect.poll(() => router.state.location.search).toEqual({ q: 'truth' })
+    await expect.element(search).toHaveValue('truth')
+  })
+
+  it('links each book to its own list with the same filter', async () => {
+    await open('?q=truth&color=yellow&noted=1')
+    await expect.poll(() => bookLinks.elements().length).toBe(1)
+    const href = new URL(bookLinks.first().element().getAttribute('href') ?? '', 'http://folio.test')
+    expect(href.pathname).toBe('/account/highlights')
+    expect(Object.fromEntries(href.searchParams)).toEqual({
+      book: BOOK.slug,
+      q: 'truth',
+      color: 'yellow',
+      noted: 'true',
+    })
+  })
+
+  it('names a removed book without a link', async () => {
+    await open('?q=removed')
+    await expect.poll(() => hits.elements().length).toBe(1)
+    await expect.element(hits.first()).toMatchTextContent('A book no longer in the library')
+    expect(bookLinks.elements()).toHaveLength(0)
+  })
+
+  it('says when there were more than it shows', async () => {
+    more = true
+    await open('?q=truth')
+    await expect
+      .element(page.getByTestId('my-highlights-more'))
+      .toHaveTextContent('Showing the 100 most recently changed matches. Add a word to narrow them.')
+  })
+
+  it('says nothing matches, and Clear filters goes back to the books', async () => {
+    const router = await open('?q=nothing')
+    await expect.element(page.getByTestId('my-highlights-no-match')).toMatchTextContent('No highlights match.')
+    await page.getByTestId('my-highlights-clear').click()
+    await expect.poll(() => router.state.location.search).toEqual({})
+    await expect.poll(() => page.getByTestId('my-highlights-book').elements().length).toBe(2)
+    await expect.element(search).toHaveValue('')
   })
 })

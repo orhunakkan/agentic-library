@@ -8,9 +8,10 @@ import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { cn } from '~/client/lib/cn'
 import { getHighlightsPage } from '~/server/account-functions'
 import { handleHighlightsForm } from '~/server/highlights/actions'
-import { COLOR_NAMES } from '~/shared/highlights/colors'
+import { COLOR_NAMES, type HighlightColor } from '~/shared/highlights/colors'
 import { type HighlightFilter, isFiltering, parseHighlightFilter } from '~/shared/highlights/filter'
 import { groupByChapter, type HighlightView } from '~/shared/highlights/group'
+import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
 import { SITE_NAME } from '~/shared/lib/site'
 
 interface HighlightsSearch extends HighlightFilter {
@@ -25,6 +26,7 @@ const STATUSES = ['deleted', 'deleted-book'] as const
 type HighlightsData = Awaited<ReturnType<typeof getHighlightsPage>>
 type BookData = Pick<Extract<HighlightsData, { kind: 'book' }>, 'book' | 'highlights' | 'total'>
 type AllData = Extract<HighlightsData, { kind: 'all' }>
+type SearchData = Extract<HighlightsData, { kind: 'search' }>
 
 const ERROR_TEXT: Record<NonNullable<HighlightsSearch['error']>, string> = {
   missing: 'That highlight wasn’t found. It may have been deleted already.',
@@ -86,7 +88,7 @@ function HighlightsScreen() {
       notices={notices}
     />
   ) : (
-    <HighlightedBooks books={page.books} notices={notices} />
+    <MainPage page={page} filter={filter} notices={notices} />
   )
 }
 
@@ -178,7 +180,20 @@ function BookHighlights({
   )
 }
 
-function HighlightedBooks({ books, notices }: { books: AllData['books']; notices: ReactNode }) {
+/**
+ * The main page: the books that have highlights, or with a filter the matches in every book. The filters stay at one
+ * place in the tree whichever list is under them, so the search box keeps its focus and text as the list changes.
+ */
+function MainPage({
+  page,
+  filter,
+  notices,
+}: {
+  page: AllData | SearchData
+  filter: HighlightFilter
+  notices: ReactNode
+}) {
+  const any = page.kind === 'search' || page.books.length > 0
   return (
     <AccountPage
       eyebrow="Account"
@@ -187,7 +202,7 @@ function HighlightedBooks({ books, notices }: { books: AllData['books']; notices
       lead="Everything you’ve highlighted, by book. Your highlights and notes are private to your account."
       nav
     >
-      {books.length > 0 && (
+      {any && (
         <div className="mt-5 text-[14.5px]">
           <a
             href="/account/highlights/export"
@@ -201,47 +216,110 @@ function HighlightedBooks({ books, notices }: { books: AllData['books']; notices
         </div>
       )}
       {notices}
-      <Section id="books" title="Your books">
-        {books.length === 0 ? (
-          <p className="text-[14.5px] text-muted" data-testid="my-highlights-empty">
-            No highlights yet. Select text while reading to highlight it.
-          </p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {books.map((book) => (
-              <li
-                key={book.slug}
-                className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
-                data-testid="my-highlights-book"
-                data-key={book.slug}
-              >
-                <Highlighter className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
-                <div className="min-w-0 flex-1 text-[14.5px]">
-                  {book.removed ? (
-                    <p className="font-medium text-ink">{book.title}</p>
-                  ) : (
-                    <Link
-                      to="/account/highlights"
-                      search={{ book: book.slug }}
-                      className="font-medium text-ink transition hover:text-accent"
-                      data-testid="my-highlights-book-link"
-                      data-key={book.slug}
-                    >
-                      {book.title}
-                    </Link>
-                  )}
-                  <p className="text-muted" data-testid="my-highlights-book-counts" data-key={book.slug}>
-                    {book.author && `${book.author} · `}
-                    {count(book.highlights, 'highlight', 'highlights')} · {count(book.notes, 'note', 'notes')} · changed{' '}
-                    <DateTime iso={book.updatedAt} />
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      {any && <HighlightFilters filter={filter} />}
+      {page.kind === 'search' ? (
+        <SearchResults hits={page.hits} more={page.more} filter={page.filter} />
+      ) : (
+        <HighlightedBooks books={page.books} />
+      )}
     </AccountPage>
+  )
+}
+
+function HighlightedBooks({ books }: { books: AllData['books'] }) {
+  return (
+    <Section id="books" title="Your books">
+      {books.length === 0 ? (
+        <p className="text-[14.5px] text-muted" data-testid="my-highlights-empty">
+          No highlights yet. Select text while reading to highlight it.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {books.map((book) => (
+            <li
+              key={book.slug}
+              className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
+              data-testid="my-highlights-book"
+              data-key={book.slug}
+            >
+              <Highlighter className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
+              <div className="min-w-0 flex-1 text-[14.5px]">
+                {book.removed ? (
+                  <p className="font-medium text-ink">{book.title}</p>
+                ) : (
+                  <Link
+                    to="/account/highlights"
+                    search={{ book: book.slug }}
+                    className="font-medium text-ink transition hover:text-accent"
+                    data-testid="my-highlights-book-link"
+                    data-key={book.slug}
+                  >
+                    {book.title}
+                  </Link>
+                )}
+                <p className="text-muted" data-testid="my-highlights-book-counts" data-key={book.slug}>
+                  {book.author && `${book.author} · `}
+                  {count(book.highlights, 'highlight', 'highlights')} · {count(book.notes, 'note', 'notes')} · changed{' '}
+                  <DateTime iso={book.updatedAt} />
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  )
+}
+
+/**
+ * The matches in every book, newest changed first. Each names its book and links to that book's list with the same
+ * filter, where each highlight links to its place in the reader and can be deleted.
+ */
+function SearchResults({ hits, more, filter }: Pick<SearchData, 'hits' | 'more' | 'filter'>) {
+  if (hits.length === 0) return <NoMatch />
+  return (
+    <Section id="matches" title="Matching highlights">
+      <p
+        className="mb-4 text-[14px] text-subtle"
+        aria-live="polite"
+        data-testid={more ? 'my-highlights-more' : 'my-highlights-count'}
+      >
+        {more
+          ? `Showing the ${MAX_SEARCH_HITS} most recently changed matches. Add a word to narrow them.`
+          : `${count(hits.length, 'highlight matches', 'highlights match')}.`}
+      </p>
+      <ul className="divide-y divide-line">
+        {hits.map((hit) => (
+          <li
+            key={hit.id}
+            className="flex gap-3 py-4 first:pt-0 last:pb-0"
+            data-testid="my-highlights-hit"
+            data-key={hit.id}
+          >
+            <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[hit.color])} />
+            <div className="min-w-0 flex-1 text-[14.5px]">
+              <HighlightBody color={hit.color} text={hit.text} note={hit.note} />
+              <p className="mt-2 text-[13.5px] text-muted">
+                {hit.book.removed ? (
+                  <span className="font-medium text-ink">{hit.book.title}</span>
+                ) : (
+                  <Link
+                    to="/account/highlights"
+                    search={{ book: hit.book.slug, ...filter }}
+                    className="font-medium text-accent underline-offset-2 hover:underline"
+                    data-testid="my-highlights-hit-book"
+                    data-key={hit.id}
+                  >
+                    {hit.book.title}
+                  </Link>
+                )}
+                {hit.book.author && ` · ${hit.book.author}`} · changed <DateTime iso={hit.updatedAt} />
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Section>
   )
 }
 
@@ -261,6 +339,24 @@ function NoMatch({ book }: { book?: string }) {
         Clear filters
       </Link>
     </p>
+  )
+}
+
+/** A highlight's colour for screen readers, its passage, and its note. */
+function HighlightBody({ color, text, note }: { color: HighlightColor; text: string; note: string | null }) {
+  return (
+    <>
+      <span className="sr-only">{COLOR_NAMES[color]} highlight: </span>
+      <blockquote className="font-serif leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
+        {text}
+      </blockquote>
+      {note && (
+        <p className="mt-2 leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]">
+          <span className="sr-only">Note: </span>
+          {note}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -284,16 +380,7 @@ function HighlightList({
         >
           <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[highlight.color])} />
           <div className="min-w-0 flex-1 text-[14.5px]">
-            <span className="sr-only">{COLOR_NAMES[highlight.color]} highlight: </span>
-            <blockquote className="font-serif leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
-              {highlight.text}
-            </blockquote>
-            {highlight.note && (
-              <p className="mt-2 leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]">
-                <span className="sr-only">Note: </span>
-                {highlight.note}
-              </p>
-            )}
+            <HighlightBody color={highlight.color} text={highlight.text} note={highlight.note} />
             {highlight.status === 'missing' && (
               <p className="mt-2 text-[13.5px] text-muted" data-testid="my-highlights-missing" data-key={highlight.id}>
                 This passage changed or moved, so it can’t be shown on the page.
