@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { ipEventTimes, recordEvent } from '../audit.ts'
+import { ipOverLimit, recordEvent } from '../audit.ts'
 import { forbidden, loginHref, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, type Pool } from '../db.ts'
@@ -7,7 +7,7 @@ import { formField, readForm } from '../json-body.ts'
 import { afterAnswer, mailAvailable, sendMail } from '../mail/mail.ts'
 import { addressChangedNotice, confirmMessage, passwordResetNotice, resetMessage } from '../mail/messages.ts'
 import { hashPassword, passwordProblem } from '../passwords.ts'
-import { EMAIL_VERIFY_LIMIT, overLimit, RESET_ACCOUNT_LIMIT, RESET_IP_LIMIT } from '../rate-limit.ts'
+import { EMAIL_VERIFY_LIMIT, RESET_ACCOUNT_LIMIT, RESET_IP_LIMIT } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
 import { hashToken, isSameOrigin, isWellFormedToken } from '../security.ts'
 import type { SessionUser } from '../sessions.ts'
@@ -201,12 +201,8 @@ export async function handleForgotPassword(request: Request): Promise<Response> 
   if (!input || input.length > 254) return seeOther('/forgot-password?error=invalid')
   const ip = requestIp(request)
   try {
-    if (ip) {
-      const now = new Date()
-      const since = new Date(now.getTime() - RESET_IP_LIMIT.windowMs)
-      const times = await ipEventTimes(getDb(), ip, 'password.reset_requested', since)
-      if (overLimit(times, RESET_IP_LIMIT, now)) return seeOther('/forgot-password?error=limited')
-    }
+    if (ip && (await ipOverLimit(getDb(), ip, 'password.reset_requested', RESET_IP_LIMIT)))
+      return seeOther('/forgot-password?error=limited')
   } catch (error) {
     logError('forgot password', error)
     return seeOther('/forgot-password?error=unavailable')

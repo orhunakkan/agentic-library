@@ -1,4 +1,5 @@
 import { isBookSlug } from '../../shared/content/book-slug.ts'
+import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 import type { WordSource } from '../../shared/lookup/contract.ts'
 import { isTranslateLanguage, type TranslateLanguage } from '../../shared/lookup/languages.ts'
@@ -21,12 +22,10 @@ export interface TranslateInput {
   to: TranslateLanguage
 }
 
-const length = (text: string) => [...text].length
-
 export function parseWordInput(value: unknown): WordInput | null {
   if (!isObject(value) || !only(value, ['book', 'term', 'source'])) return null
   const { book, term, source } = value
-  if (!isBookSlug(book) || typeof term !== 'string' || length(term) > RAW_TERM_MAX) return null
+  if (!isBookSlug(book) || typeof term !== 'string' || codePointCount(term) > RAW_TERM_MAX) return null
   if (source !== 'dictionary' && source !== 'wikipedia') return null
   const normalised = lookupTerm(clean(term))
   return normalised ? { book, term: normalised, source } : null
@@ -38,10 +37,10 @@ export function parseTranslateInput(value: unknown): TranslateInput | null {
   if (!isBookSlug(book) || !isTranslateLanguage(to) || typeof value.text !== 'string') return null
   const text = clean(value.text)
   const collapsed = collapse(text)
-  if (!collapsed || length(collapsed) > PASSAGE_MAX) return null
+  if (!collapsed || codePointCount(collapsed) > PASSAGE_MAX) return null
   if (value.context !== undefined && typeof value.context !== 'string') return null
   const context = typeof value.context === 'string' ? collapse(clean(value.context)) : ''
-  if (length(context) > PASSAGE_MAX) return null
+  if (codePointCount(context) > PASSAGE_MAX) return null
   const term = lookupTerm(text)
   return term
     ? { book, text: term, kind: 'term', context: context || null, to }

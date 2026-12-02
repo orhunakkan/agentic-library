@@ -1,5 +1,6 @@
 import type { AskEvent } from '~/shared/ask/events'
 import type { PagePosition } from '~/shared/content/position'
+import { codePointCount } from '~/shared/lib/code-point-count'
 import { isObject } from '~/shared/lib/json-shape'
 import { plainAnswer } from './answer-format'
 import type { ThreadTurn } from './thread-store'
@@ -31,15 +32,13 @@ export type AskProblem =
   | 'needs_claude'
   | 'failed'
 
-const length = (text: string) => [...text].length
-
 export function historyFor(turns: readonly ThreadTurn[]): { role: 'user' | 'assistant'; text: string }[] {
   const plain = turns
     .map((t) => ({ role: t.role, text: plainAnswer(t.text).trim() }))
     .filter((t) => t.text)
     .slice(-HISTORY_TURNS)
-  let total = plain.reduce((n, t) => n + length(t.text), 0)
-  while (plain.length > 1 && total > HISTORY_CHARS) total -= length(plain.shift()?.text ?? '')
+  let total = plain.reduce((n, t) => n + codePointCount(t.text), 0)
+  while (plain.length > 1 && total > HISTORY_CHARS) total -= codePointCount(plain.shift()?.text ?? '')
   const only = plain[0]
   if (plain.length === 1 && only && total > HISTORY_CHARS) only.text = [...only.text].slice(-HISTORY_CHARS).join('')
   return plain

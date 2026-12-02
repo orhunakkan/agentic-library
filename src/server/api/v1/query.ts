@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { isBookSlug } from '../../../shared/content/book-slug.ts'
-import { type Cursor, decodeCursor } from '../cursor.ts'
+import type { Cursor } from '../../db.ts'
+import { decodeCursor } from '../cursor.ts'
 
 const DEFAULT_LIMIT = 100
 const MAX_LIMIT = 200

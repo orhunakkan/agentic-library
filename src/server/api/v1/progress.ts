@@ -1,11 +1,9 @@
 import '@tanstack/react-start/server-only'
 import { READ_LIMITS, type ReadingPlace } from '~/shared/sync/sync'
 import type { ApiPage, ApiPlace, ApiProgress } from '../../../shared/api/v1.ts'
-import { slugOf } from '../../books/ref.ts'
 import type { Db } from '../../db.ts'
-import { newPlaceCache, preloadBooks } from '../../sync/places.ts'
-import { toPlace } from '../../sync/read.ts'
-import { listReading, type ReadingRow } from '../../sync/store.ts'
+import { readingPlaces } from '../../sync/read.ts'
+import { listReading } from '../../sync/store.ts'
 import { absolute, apiRead, fail } from './gate.ts'
 
 /**
@@ -29,23 +27,6 @@ export function toApiPlace(place: ReadingPlace): ApiPlace {
     at: new Date(place.at).toISOString(),
     device: place.device,
   }
-}
-
-/** The places these rows name, in order, each resolved in its book; one the reader can no longer open is left out. */
-export async function readingPlaces(db: Db, userId: number, rows: readonly ReadingRow[]): Promise<ReadingPlace[]> {
-  const cache = newPlaceCache()
-  await preloadBooks(
-    db,
-    userId,
-    rows.map((row) => slugOf(row.ref)),
-    cache,
-  )
-  const places: ReadingPlace[] = []
-  for (const row of rows) {
-    const place = await toPlace(db, userId, row, cache)
-    if (place) places.push(place)
-  }
-  return places
 }
 
 export const handleProgress = (request: Request) =>

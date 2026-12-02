@@ -43,6 +43,26 @@ export async function readAnswer<T>(response: Response, pick: (body: Record<stri
 }
 
 /**
+ * Posts a change and reads its answer as `readAnswer` does, for the features whose changes never go stale: a `stale`
+ * refusal, or a request that never arrived, is `failed`. `pick` also gets the status, which tells a new row (201) from
+ * one already there.
+ */
+export async function postChange<T>(
+  path: string,
+  body: unknown,
+  pick: (body: Record<string, unknown>, status: number) => T | undefined,
+): Promise<ChangeResult<T, Exclude<AnswerProblem, 'stale'>>> {
+  try {
+    const response = await post(path, body)
+    const result = await readAnswer(response, (b) => pick(b, response.status))
+    if (result.ok) return result
+    return { ok: false, problem: result.problem === 'stale' ? 'failed' : result.problem }
+  } catch {
+    return { ok: false, problem: 'failed' }
+  }
+}
+
+/**
  * Reads the answer to a change whose refusals are a feature's own `codes`: the value `pick` finds in a success, or
  * the code refused with. A success without the value, or any other refusal, is `failed`.
  */

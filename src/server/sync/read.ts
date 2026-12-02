@@ -36,6 +36,23 @@ export async function toPlace(
   )
 }
 
+/** The places these rows name, in order, each resolved in its book; one the reader can no longer open is left out. */
+export async function readingPlaces(db: Db, userId: number, rows: readonly ReadingRow[]): Promise<ReadingPlace[]> {
+  const cache = newPlaceCache()
+  await preloadBooks(
+    db,
+    userId,
+    rows.map((row) => slugOf(row.ref)),
+    cache,
+  )
+  const places: ReadingPlace[] = []
+  for (const row of rows) {
+    const place = await toPlace(db, userId, row, cache)
+    if (place) places.push(place)
+  }
+  return places
+}
+
 function toListening(listeningRow: ListeningRow): ListeningPlace {
   const common = { book: slugOf(listeningRow.ref), at: listeningRow.at.getTime(), device: listeningRow.device }
   if (listeningRow.kind === 'episode')
@@ -54,18 +71,7 @@ export function syncState(request: Request): Promise<SyncState> {
       listListening(db, userId, READ_LIMITS.listening),
       getSettings(db, userId),
     ])
-    const cache = newPlaceCache()
-    await preloadBooks(
-      db,
-      userId,
-      rows.map((r) => slugOf(r.ref)),
-      cache,
-    )
-    const reading: ReadingPlace[] = []
-    for (const row of rows) {
-      const place = await toPlace(db, userId, row, cache)
-      if (place) reading.push(place)
-    }
+    const reading = await readingPlaces(db, userId, rows)
     const values = settings && parseSyncedSettings(settings.settings)
     return {
       state: 'ready',

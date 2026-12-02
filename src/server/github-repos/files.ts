@@ -9,7 +9,7 @@ import type {
 import type { RenderedMarkdown } from '../../shared/github-repos/md-node.ts'
 import { extensionOf, isPictureName, PICTURE_MAX_BYTES } from '../../shared/github-repos/pictures.ts'
 import { MB } from '../../shared/import/limits.ts'
-import { naturalOrder } from '../../shared/lib/natural-order.ts'
+import { compareCodeUnits, naturalOrder } from '../../shared/lib/natural-order.ts'
 import type { ParsedTree, TreeEntry } from './github-parse.ts'
 import { highlight, languageFor, withinHighlightCaps } from './highlight.ts'
 import { renderMarkdown, resolvePath } from './markdown.ts'
@@ -72,7 +72,7 @@ export function childrenOf(tree: RepoTree, folder: string): RepoEntry[] | null {
     .sort((a, b) => {
       const folders = Number(b.kind === 'folder') - Number(a.kind === 'folder')
       if (folders) return folders
-      return naturalOrder.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+      return naturalOrder.compare(a.name, b.name) || compareCodeUnits(a.name, b.name)
     })
 }
 

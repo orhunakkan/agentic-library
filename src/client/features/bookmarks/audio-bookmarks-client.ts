@@ -1,6 +1,7 @@
+import { postChange } from '~/client/lib/post'
 import type { AudioBookmarkView } from '~/shared/bookmarks/audio'
 import type { PagePosition } from '~/shared/content/position'
-import { type BookmarkResult, createdOf, deletedOf, send } from './bookmarks-client'
+import { type BookmarkResult, createdOf, deletedOf } from './bookmarks-client'
 
 export type AudioBookmarkRequest =
   | { book: string; kind: 'voice'; position: PagePosition; offset: number }
@@ -9,9 +10,9 @@ export type AudioBookmarkRequest =
 export function createAudioBookmark(
   request: AudioBookmarkRequest,
 ): Promise<BookmarkResult<{ bookmark: AudioBookmarkView; created: boolean }>> {
-  return send('/account/bookmarks/audio/new', request, createdOf<AudioBookmarkView>)
+  return postChange('/account/bookmarks/audio/new', request, createdOf<AudioBookmarkView>)
 }
 
 export function deleteAudioBookmark(id: string): Promise<BookmarkResult<true>> {
-  return send(`/account/bookmarks/audio/${encodeURIComponent(id)}`, { intent: 'delete' }, deletedOf)
+  return postChange(`/account/bookmarks/audio/${encodeURIComponent(id)}`, { intent: 'delete' }, deletedOf)
 }

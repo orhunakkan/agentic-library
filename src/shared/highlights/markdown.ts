@@ -1,6 +1,6 @@
 import { hasPrivateSlugPrefix } from '../content/book-slug.ts'
 import { slugify } from '../import/slug.ts'
-import { naturalOrder } from '../lib/natural-order.ts'
+import { compareCodeUnits, naturalOrder } from '../lib/natural-order.ts'
 import { SITE_NAME } from '../lib/site.ts'
 import { groupByChapter, type HighlightView } from './group.ts'
 
@@ -128,7 +128,7 @@ function inTitleOrder(books: readonly ExportAllBook[]): ExportAllBook[] {
     (a, b) =>
       Number(a.removed) - Number(b.removed) ||
       naturalOrder.compare(a.title, b.title) ||
-      (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0),
+      compareCodeUnits(a.slug, b.slug),
   )
 }
 

@@ -10,10 +10,11 @@ import { highlightCounts } from '../../highlights/feed.ts'
 import { listFinished } from '../../reading-stats/store.ts'
 import { listRemoved } from '../../removed-books/store.ts'
 import { catalogueBooks } from '../../repository.ts'
+import { readingPlaces } from '../../sync/read.ts'
 import { listReading } from '../../sync/store.ts'
 import { listArticles, listBooks } from '../../user-books.ts'
 import { absolute, apiRead, fail } from './gate.ts'
-import { readingPlaces, toApiPlace } from './progress.ts'
+import { toApiPlace } from './progress.ts'
 
 /** The most reading places read for one answer: one per book, far more than a reader's library holds. */
 const MAX_PLACES = 10_000

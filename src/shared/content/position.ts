@@ -1,4 +1,4 @@
-import { isObject, only } from '../lib/json-shape.ts'
+import { isInt, isObject, only } from '../lib/json-shape.ts'
 import type { CollectionKind } from './schema.ts'
 
 /** Where in a book someone is: a page of a chapter, or a printed page. */
@@ -29,8 +29,7 @@ const PAGE_MAX = 100_000
 const CHAPTER_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const CHAPTER_SLUG_MAX = 200
 
-const isPage = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= PAGE_MAX
+const isPage = (value: unknown): value is number => isInt(value, 1, PAGE_MAX)
 
 /** Reads a position from a request body, refusing any other shape. */
 export function parsePosition(value: unknown): PagePosition | null {

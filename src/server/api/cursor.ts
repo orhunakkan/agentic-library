@@ -1,15 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
-
-/**
- * Where a page of a keyset-ordered list ended: the last row's time and id. The time keeps Postgres's microseconds, so
- * the next page starts exactly after that row, never repeating one that shares its millisecond.
- */
-export interface Cursor {
-  at: string
-  id: string
-}
+import type { Cursor } from '../db.ts'
 
 const MAX_CURSOR = 500
 const BASE64URL = /^[A-Za-z0-9_-]+$/

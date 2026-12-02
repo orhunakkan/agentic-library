@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import type { HighlightView } from '~/shared/highlights/group'
 import { openedPages } from '../books/opened.ts'
 import { type BookRef, slugOf } from '../books/ref.ts'
-import type { Db } from '../db.ts'
+import type { Cursor, Db } from '../db.ts'
 import { bookSummaries, changedSince, highlightsPage } from './store.ts'
 import { toView } from './view.ts'
 
@@ -21,7 +21,7 @@ export interface FeedHighlight {
 export interface HighlightsFeed {
   items: FeedHighlight[]
   /** Where the next page starts, or null when this one is the last. */
-  next: { at: string; id: string } | null
+  next: Cursor | null
 }
 
 /**
@@ -32,7 +32,7 @@ export interface HighlightsFeed {
 export async function highlightsFeed(
   db: Db,
   userId: number,
-  query: { book: BookRef | null; after: string | null; cursor: { at: string; id: string } | null; limit: number },
+  query: { book: BookRef | null; after: string | null; cursor: Cursor | null; limit: number },
 ): Promise<HighlightsFeed> {
   const rows = await highlightsPage(db, userId, query)
   const page = rows.slice(0, query.limit)
@@ -69,7 +69,7 @@ export interface SettledChange {
 export async function settledChanges(
   db: Db,
   userId: number,
-  query: { cursor: { at: string; id: string } | null; now: Date | null; settleSeconds: number; limit: number },
+  query: { cursor: Cursor | null; now: Date | null; settleSeconds: number; limit: number },
 ): Promise<SettledChange[]> {
   const rows = await changedSince(db, userId, query)
   const books = await openedPages(

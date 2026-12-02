@@ -1,6 +1,7 @@
 import { isPromptId } from '~/shared/ask-prompts/prompts'
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { cleanText } from '~/shared/import/blocks'
+import { codePointCount } from '~/shared/lib/code-point-count'
 import { isObject, isOneOf, only } from '~/shared/lib/json-shape'
 
 export const QUESTION_MAX = 2_000
@@ -35,8 +36,6 @@ export interface AskInput {
   spoken: boolean
 }
 
-const length = (text: string) => [...text].length
-
 export const clean = (text: string) => cleanText(text, true).trim()
 
 function history(value: unknown): AskTurn[] | null {
@@ -48,7 +47,7 @@ function history(value: unknown): AskTurn[] | null {
     if ((turn.role !== 'user' && turn.role !== 'assistant') || typeof turn.text !== 'string') return null
     const text = clean(turn.text)
     if (!text) return null
-    total += length(text)
+    total += codePointCount(text)
     turns.push({ role: turn.role, text })
   }
   return total <= HISTORY_CHARS_MAX ? turns : null
@@ -63,10 +62,10 @@ export function parseAskInput(value: unknown): AskInput | null {
   const where = parsePosition(value.position)
   if (!where || typeof value.wholeBook !== 'boolean' || typeof value.question !== 'string') return null
   const question = clean(value.question)
-  if (!question || length(question) > QUESTION_MAX) return null
+  if (!question || codePointCount(question) > QUESTION_MAX) return null
   if (value.quote !== null && value.quote !== undefined && typeof value.quote !== 'string') return null
   const quote = typeof value.quote === 'string' ? clean(value.quote) : ''
-  if (length(quote) > QUOTE_MAX) return null
+  if (codePointCount(quote) > QUOTE_MAX) return null
   const turns = history(value.history ?? [])
   if (!turns) return null
   if (value.highlights !== undefined && typeof value.highlights !== 'boolean') return null

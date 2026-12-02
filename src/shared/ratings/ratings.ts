@@ -1,3 +1,5 @@
+import { isInt } from '../lib/json-shape.ts'
+
 export const MIN_STARS = 1
 export const MAX_STARS = 5
 
@@ -6,7 +8,7 @@ export type Stars = 1 | 2 | 3 | 4 | 5
 export const STAR_VALUES: readonly Stars[] = [1, 2, 3, 4, 5]
 
 export function isStars(value: unknown): value is Stars {
-  return typeof value === 'number' && Number.isInteger(value) && value >= MIN_STARS && value <= MAX_STARS
+  return isInt(value, MIN_STARS, MAX_STARS)
 }
 
 export interface RatingBody {

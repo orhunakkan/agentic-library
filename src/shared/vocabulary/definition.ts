@@ -1,7 +1,6 @@
+import { codePointCount } from '../lib/code-point-count.ts'
 import type { DictionaryEntry } from '../lookup/contract.ts'
 import { DEFINITION_MAX } from './limits.ts'
-
-const length = (text: string) => [...text].length
 
 /** The first `max` characters of `text`, the last one an ellipsis when it had to be cut. */
 function cut(text: string, max: number): string {
@@ -27,7 +26,7 @@ export function definitionText(entry: DictionaryEntry): string {
   let text = cut(first.text, DEFINITION_MAX)
   for (const piece of rest) {
     const next = `${text}${piece.joint}${piece.text}`
-    if (length(next) > DEFINITION_MAX) break
+    if (codePointCount(next) > DEFINITION_MAX) break
     text = next
   }
   return text

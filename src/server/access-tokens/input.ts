@@ -1,4 +1,4 @@
-import { isObject, only } from '../../shared/lib/json-shape.ts'
+import { isInt, isObject, only } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { isWellFormedAccessToken } from '../security.ts'
 
@@ -46,7 +46,7 @@ function tokenName(value: unknown): string | null {
 
 function tokenDays(value: unknown): number | null {
   if (value === undefined) return MAX_TOKEN_DAYS
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_TOKEN_DAYS ? value : null
+  return isInt(value, 1, MAX_TOKEN_DAYS) ? value : null
 }
 
 function tokenScope(value: unknown): TokenScope | null {

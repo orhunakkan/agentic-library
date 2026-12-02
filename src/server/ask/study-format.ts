@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { randomInt } from 'node:crypto'
 import { type CitationLink, citationMarker, cleanModelText } from '~/shared/ask/events'
+import { codePointCount } from '~/shared/lib/code-point-count'
 
 export const QUIZ_COUNT = 5
 export const QUIZ_MIN = 3
@@ -43,8 +44,6 @@ export interface ReadCard {
 export type StudyRead = { questions: ReadQuestion[] } | { cards: ReadCard[] }
 
 export type Rng = (n: number) => number
-
-const chars = (text: string) => [...text].length
 
 type Field = 'question' | 'answer' | 'why' | 'front' | 'back' | 'A' | 'B' | 'C' | 'D'
 
@@ -109,7 +108,7 @@ function answerIndex(value: string): 0 | 1 | 2 | 3 | null {
 }
 
 const within = (text: string | undefined, max: number): text is string =>
-  text !== undefined && text.length > 0 && chars(text) <= max
+  text !== undefined && text.length > 0 && codePointCount(text) <= max
 
 const withMarkers = (text: string, citations: readonly StudyCitation[]) =>
   `${text}${citations.map((_, i) => citationMarker(i)).join('')}`

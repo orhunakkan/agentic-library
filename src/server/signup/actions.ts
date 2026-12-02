@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type { SignupMode } from '../../shared/signup/signup.ts'
 import { startSession } from '../account-actions.ts'
-import { ipEventTimes, recordEvent } from '../audit.ts'
+import { ipOverLimit, recordEvent } from '../audit.ts'
 import { forbidden, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
@@ -9,7 +9,7 @@ import { readForm } from '../json-body.ts'
 import { afterAnswer, sendMail } from '../mail/mail.ts'
 import { signupMessage } from '../mail/messages.ts'
 import { hashPassword, passwordProblem } from '../passwords.ts'
-import { overLimit, SIGNUP_DAILY_LIMIT, SIGNUP_IP_LIMIT } from '../rate-limit.ts'
+import { SIGNUP_DAILY_LIMIT, SIGNUP_IP_LIMIT } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
 import { hashToken, isSameOrigin, isWellFormedToken } from '../security.ts'
 import { parseSignupFinish, parseSignupRequest, usernameProblem } from './input.ts'
@@ -75,11 +75,7 @@ async function handleRequest(request: Request, form: FormData | null): Promise<R
     }
     if (!input?.email) return seeOther('/signup?error=invalid')
     const db = getDb()
-    if (ip) {
-      const now = new Date()
-      const times = await ipEventTimes(db, ip, 'signup.requested', new Date(now.getTime() - SIGNUP_IP_LIMIT.windowMs))
-      if (overLimit(times, SIGNUP_IP_LIMIT, now)) return seeOther('/signup?error=limited')
-    }
+    if (ip && (await ipOverLimit(db, ip, 'signup.requested', SIGNUP_IP_LIMIT))) return seeOther('/signup?error=limited')
     if ((await dailySignupCount(db)) >= SIGNUP_DAILY_LIMIT.max) return seeOther('/signup?error=busy')
     const { email } = input
     signupWork.start(() => requestLink(email, ip))

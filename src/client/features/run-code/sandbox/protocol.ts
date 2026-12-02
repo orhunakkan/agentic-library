@@ -1,4 +1,4 @@
-import { isObject } from '~/shared/lib/json-shape'
+import { isInt, isObject } from '~/shared/lib/json-shape'
 import type { RunLang } from '~/shared/run-code/langs'
 
 export const MAX_RUN_CODE = 100_000
@@ -60,8 +60,6 @@ function hasKeys(value: Fields, required: readonly string[], optional: readonly 
 
 const isText = (value: unknown, max = MAX_TEXT): value is string => typeof value === 'string' && value.length <= max
 const isId = (value: unknown): value is string => isText(value, MAX_ID) && value.length > 0
-const isCount = (value: unknown, max: number): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
 const isTextRow = (value: unknown, max: number): value is string[] =>
   Array.isArray(value) && value.length <= max && value.every((cell) => isText(cell))
 
@@ -73,7 +71,7 @@ function isEntry(value: unknown): value is OutputEntry {
         hasKeys(value, ['t', 'level', 'text', 'indent']) &&
         LEVELS.includes(value.level as string) &&
         isText(value.text) &&
-        isCount(value.indent, MAX_INDENT)
+        isInt(value.indent, 0, MAX_INDENT)
       )
     case 'table':
       return (
@@ -92,7 +90,7 @@ function isEntry(value: unknown): value is OutputEntry {
 
 function isRunError(value: unknown): value is RunError {
   if (!isObject(value) || !hasKeys(value, ['message'], ['line']) || !isText(value.message)) return false
-  return value.line === undefined || (isCount(value.line, 10_000_000) && value.line > 0)
+  return value.line === undefined || isInt(value.line, 1, 10_000_000)
 }
 
 export function parseFrameMessage(value: unknown): FrameMessage | null {

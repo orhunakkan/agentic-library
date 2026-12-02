@@ -3,7 +3,8 @@ import { type HighlightColor, isHighlightColor } from '~/shared/highlights/color
 import { MAX_NOTE, MAX_PASSAGE } from '~/shared/highlights/limits'
 import { cleanText } from '~/shared/import/blocks'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
-import { isObject, only } from '../../shared/lib/json-shape.ts'
+import { codePointCount } from '../../shared/lib/code-point-count.ts'
+import { isInt, isObject, only } from '../../shared/lib/json-shape.ts'
 
 const OFFSET_MAX = 10_000_000
 
@@ -19,16 +20,13 @@ export interface CreateInput {
 
 export type UpdateInput = { intent: 'update'; color?: HighlightColor; note?: string | null } | { intent: 'delete' }
 
-const length = (text: string) => [...text].length
-
-const isOffset = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= OFFSET_MAX
+const isOffset = (value: unknown): value is number => isInt(value, 0, OFFSET_MAX)
 
 function note(value: unknown): string | null | undefined {
   if (value === null || value === undefined) return null
   if (typeof value !== 'string') return undefined
   const text = cleanText(value, true).trim()
-  if (length(text) > MAX_NOTE) return undefined
+  if (codePointCount(text) > MAX_NOTE) return undefined
   return text || null
 }
 
@@ -37,7 +35,7 @@ export function parseCreate(value: unknown): CreateInput | null {
   const position = parsePosition(value.position)
   const { book, start, end, text, color } = value
   if (!isBookSlug(book) || !position || !isOffset(start) || !isOffset(end) || start >= end) return null
-  if (typeof text !== 'string' || !text || !text.isWellFormed() || length(text) > MAX_PASSAGE) return null
+  if (typeof text !== 'string' || !text || !text.isWellFormed() || codePointCount(text) > MAX_PASSAGE) return null
   if (!isHighlightColor(color)) return null
   const cleaned = note(value.note)
   if (cleaned === undefined) return null

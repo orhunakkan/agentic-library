@@ -7,6 +7,7 @@ import {
   sortUsers,
 } from '~/shared/admin/users'
 import { isOneOf } from '~/shared/lib/json-shape'
+import { compareCodeUnits } from '~/shared/lib/natural-order'
 import type * as client from './admin-client'
 import { type AdminResult, type ChangedUser, changeFor, doneText, problemText } from './admin-client'
 
@@ -46,7 +47,7 @@ export type UsersRequests = Pick<
 >
 
 const newestFirst = (invites: readonly InviteView[]) =>
-  [...invites].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+  [...invites].sort((a, b) => compareCodeUnits(b.createdAt, a.createdAt))
 
 const failure = (problem: AdminProblem, on: 'add' | 'change'): Message => ({
   text: problemText(problem, on),

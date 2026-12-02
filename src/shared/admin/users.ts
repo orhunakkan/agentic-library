@@ -1,3 +1,5 @@
+import { compareCodeUnits } from '../lib/natural-order.ts'
+
 export type AdminRole = 'admin' | 'member'
 
 export type EmailStatus = 'confirmed' | 'bounced' | 'none'
@@ -63,7 +65,7 @@ export function rowActions(view: AdminUserView): RowAction[] {
 }
 
 export function sortUsers(users: readonly AdminUserView[]): AdminUserView[] {
-  return [...users].sort((a, b) => (a.username < b.username ? -1 : a.username > b.username ? 1 : 0))
+  return [...users].sort((a, b) => compareCodeUnits(a.username, b.username))
 }
 
 export interface InviteView {

@@ -1,5 +1,6 @@
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
+import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 import { collapse, lookupTerm, PASSAGE_MAX } from '../../shared/lookup/term.ts'
 import { DEFINITION_MAX } from '../../shared/vocabulary/limits.ts'
@@ -19,13 +20,11 @@ export interface SaveWordInput {
 const LANGUAGE = /^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/i
 const LANGUAGE_MAX = 35
 
-const length = (text: string) => [...text].length
-
 /** Cleaned text of at most `max` characters: `''` when blank, null when not text or too long. */
 function text(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null
   const cleaned = collapse(clean(value))
-  return length(cleaned) <= max ? cleaned : null
+  return codePointCount(cleaned) <= max ? cleaned : null
 }
 
 const term = (value: unknown) => (typeof value === 'string' ? lookupTerm(clean(value)) : null)

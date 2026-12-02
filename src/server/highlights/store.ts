@@ -3,7 +3,7 @@ import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '../../shared/h
 import { isUuid } from '../../shared/uuid.ts'
 import { type Capped, type CappedRaw, insertCapped, onBook } from '../books/book.ts'
 import { type BookRef, bookOf } from '../books/ref.ts'
-import type { Db, Pool } from '../db.ts'
+import type { Cursor, Db, Pool } from '../db.ts'
 
 export const isHighlightId = isUuid
 
@@ -143,7 +143,7 @@ type PagedRaw = RawWithBook & { at: string }
 const toPaged = (row: PagedRaw): PagedHighlight => ({ ...toRow(row), book: bookOf(row), at: row.at })
 
 /** The rows after `cursor` in the order a page is walked, `updated_at` then `id`; every row when there is none. */
-const afterCursor = (db: Db, cursor: { at: string; id: string } | null) =>
+const afterCursor = (db: Db, cursor: Cursor | null) =>
   cursor ? db`(updated_at, id) > (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : db`true`
 
 /**
@@ -155,12 +155,7 @@ const afterCursor = (db: Db, cursor: { at: string; id: string } | null) =>
 export async function highlightsPage(
   db: Db,
   userId: number,
-  {
-    book,
-    after,
-    cursor,
-    limit,
-  }: { book: BookRef | null; after: string | null; cursor: { at: string; id: string } | null; limit: number },
+  { book, after, cursor, limit }: { book: BookRef | null; after: string | null; cursor: Cursor | null; limit: number },
 ): Promise<PagedHighlight[]> {
   const rows = await db<PagedRaw[]>`
     select ${db(WITH_BOOK)},
@@ -189,7 +184,7 @@ export async function changedSince(
     now,
     settleSeconds,
     limit,
-  }: { cursor: { at: string; id: string } | null; now: Date | null; settleSeconds: number; limit: number },
+  }: { cursor: Cursor | null; now: Date | null; settleSeconds: number; limit: number },
 ): Promise<PagedHighlight[]> {
   const rows = await db<PagedRaw[]>`
     select ${db(WITH_BOOK)},
