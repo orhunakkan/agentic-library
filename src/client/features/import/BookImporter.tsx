@@ -133,10 +133,7 @@ export function BookImporter({
 
   async function read(file: File) {
     const pick = picks.start()
-    if (file.size > MAX_SOURCE_BYTES) {
-      setStage({ kind: 'pick', error: SOURCE_TOO_LARGE })
-      return
-    }
+    if (file.size > MAX_SOURCE_BYTES) return backToPicker(SOURCE_TOO_LARGE)
     try {
       if (sourceKind(file.name) === 'pdf') {
         await readPdf(file, pick)
@@ -147,8 +144,8 @@ export function BookImporter({
       if (picks.isCurrent(pick)) setStage({ kind: 'review', draft, fileName: file.name })
     } catch (error) {
       if (!picks.isCurrent(pick)) return
-      if (isAbort(error)) return setStage({ kind: 'pick' })
-      setStage({ kind: 'pick', error: error instanceof ImportError ? error.message : 'This file couldn’t be read.' })
+      if (isAbort(error)) return backToPicker()
+      backToPicker(error instanceof ImportError ? error.message : 'This file couldn’t be read.')
     }
   }
 
@@ -157,7 +154,7 @@ export function BookImporter({
     const cancel = () => {
       controller.abort()
       picks.invalidate()
-      setStage({ kind: 'pick' })
+      backToPicker()
     }
     setStage({ kind: 'reading', fileName: file.name, cancel })
     const { openPdf } = await import('./pdf-open')
@@ -240,12 +237,12 @@ export function BookImporter({
     const refused = pickRefusal(route.kind, bookCount, limits.books)
     if (refused) {
       picks.invalidate()
-      return setStage({ kind: 'pick', error: refused })
+      return backToPicker(refused)
     }
     if (route.kind === 'book') return void read(route.file)
     picks.invalidate()
-    if (route.kind === 'mixed') return setStage({ kind: 'pick', error: problemText(problem('mixed')) })
-    if (!audiobooks) return setStage({ kind: 'pick', error: problemText(problem('off')) })
+    if (route.kind === 'mixed') return backToPicker(problemText(problem('mixed')))
+    if (!audiobooks) return backToPicker(problemText(problem('off')))
     setStage({ kind: 'audio', files: route.files })
   }
 
@@ -255,7 +252,7 @@ export function BookImporter({
     if (sharedTaken.current || (!initialFile && !initialProblem)) return
     sharedTaken.current = true
     if (initialFile) pick([initialFile])
-    else setStage({ kind: 'pick', error: initialProblem === 'gone' ? SHARED_FILE_GONE : SOURCE_TOO_LARGE })
+    else backToPicker(initialProblem === 'gone' ? SHARED_FILE_GONE : SOURCE_TOO_LARGE)
   }, [initialFile, initialProblem])
 
   if (stage.kind === 'pick') return <Picker error={stage.error} reading={null} audiobooks={audiobooks} onFiles={pick} />
@@ -315,7 +312,7 @@ export function BookImporter({
       onSave={(draft, cover, plan, pictures) => save(draft, stage.fileName, cover, plan, pictures)}
       onCancel={() => {
         picks.invalidate()
-        setStage({ kind: 'pick' })
+        backToPicker()
       }}
     />
   )

@@ -27,6 +27,14 @@ export const MY_ARTICLES = {
   description: 'Web articles you saved. Only you can see them.',
 } as const
 
+/** A private shelf's fields as a series, filed under a collection with the shelf's own slug. */
+const shelfSeries = (shelf: typeof MY_SHELF | typeof MY_ARTICLES) => ({
+  slug: shelf.slug,
+  title: shelf.title,
+  description: shelf.description,
+  collectionSlug: shelf.slug,
+})
+
 const COVERS: CoverStyle[] = [
   { background: ['#1d2a4f', '#3c5aa6'], ink: '#e8eefc', motif: 'rings' },
   { background: ['#3b1f2b', '#8a3b52'], ink: '#fbe9ef', motif: 'arch' },
@@ -114,14 +122,7 @@ export function privateReaderContext(book: PrivateBookInfo): ReaderContext {
       collections: [
         { slug: MY_SHELF.slug, title: MY_SHELF.title, tagline: '', kind: 'chapter', tone: 'default', order: 0 },
       ],
-      series: [
-        {
-          slug: MY_SHELF.slug,
-          title: MY_SHELF.title,
-          description: MY_SHELF.description,
-          collectionSlug: MY_SHELF.slug,
-        },
-      ],
+      series: [shelfSeries(MY_SHELF)],
       books: [meta],
     },
     bookHref: href,
@@ -159,10 +160,7 @@ export function myShelf(
   }[],
 ): Shelf {
   return {
-    slug: MY_SHELF.slug,
-    title: MY_SHELF.title,
-    description: MY_SHELF.description,
-    collectionSlug: MY_SHELF.slug,
+    ...shelfSeries(MY_SHELF),
     kind: 'chapter',
     tone: 'default',
     hue: PRIVATE_SHELF_HUE,
@@ -180,13 +178,7 @@ export function myShelf(
 export function myArticles(
   articles: readonly { id: string; title: string; author: string; cover: PrivateCoverMeta | null }[],
 ): Shelf {
-  return {
-    ...myShelf(articles),
-    slug: MY_ARTICLES.slug,
-    title: MY_ARTICLES.title,
-    description: MY_ARTICLES.description,
-    collectionSlug: MY_ARTICLES.slug,
-  }
+  return { ...myShelf(articles), ...shelfSeries(MY_ARTICLES) }
 }
 
 const openLibraryWorkUrl = (work: string) => `https://openlibrary.org/works/${work}`

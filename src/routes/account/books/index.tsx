@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
+import type { CoverRefusal } from '~/client/features/import/private-book-save'
 import { takeSharedFile } from '~/client/features/import/shared-files'
 import { forgetUnlistedCopies } from '~/client/features/offline/reconcile'
 import { useMounted } from '~/client/lib/use-mounted'
@@ -79,7 +80,7 @@ function BooksScreen() {
     void forgetUnlistedCopies(listed ? listed.split(' ') : [])
   }, [listed])
 
-  const imported = (id: string, cover?: 'type' | 'small' | 'unavailable') =>
+  const imported = (id: string, cover?: CoverRefusal) =>
     navigate({
       to: '/account/books/$id',
       params: { id },
