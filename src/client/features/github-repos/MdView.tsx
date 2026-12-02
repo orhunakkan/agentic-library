@@ -26,6 +26,20 @@ interface Context {
   fences: { count: number }
 }
 
+function PicturePlaceholder({ alt, note, testId }: { alt: string; note: string; testId: string }) {
+  return (
+    <span
+      className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-dashed border-line px-2 py-1 align-middle text-[13px] text-muted"
+      data-testid={testId}
+    >
+      <ImageOff className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate">
+        {alt || 'Picture'} <span className="text-subtle">({note})</span>
+      </span>
+    </span>
+  )
+}
+
 function render(nodes: readonly MdNode[], context: Context): ReactNode {
   // biome-ignore lint/suspicious/noArrayIndexKey: a rendered file's nodes are fixed for its render; their order is their identity.
   return nodes.map((node, i) => <Fragment key={i}>{renderNode(node, context)}</Fragment>)
@@ -97,17 +111,7 @@ function renderNode(node: MdNode, context: Context): ReactNode {
     case 'img': {
       const size = { width: node.width, height: node.height, align: node.align }
       if (node.source.kind === 'repo' && !context.pictureShows(node.source.path))
-        return (
-          <span
-            className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-dashed border-line px-2 py-1 align-middle text-[13px] text-muted"
-            data-testid="repo-offline-picture"
-          >
-            <ImageOff className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">
-              {node.alt || 'Picture'} <span className="text-subtle">({PICTURES_OFFLINE_TEXT})</span>
-            </span>
-          </span>
-        )
+        return <PicturePlaceholder alt={node.alt} note={PICTURES_OFFLINE_TEXT} testId="repo-offline-picture" />
       if (node.source.kind === 'repo')
         return (
           <img
@@ -129,17 +133,7 @@ function renderNode(node: MdNode, context: Context): ReactNode {
             {...size}
           />
         )
-      return (
-        <span
-          className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-dashed border-line px-2 py-1 align-middle text-[13px] text-muted"
-          data-testid="repo-external-image"
-        >
-          <ImageOff className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">
-            {node.alt || 'Picture'} <span className="text-subtle">({node.source.host})</span>
-          </span>
-        </span>
-      )
+      return <PicturePlaceholder alt={node.alt} note={node.source.host} testId="repo-external-image" />
     }
     case 'el': {
       if (!isMdTag(node.tag)) return render(node.c, context)

@@ -3,6 +3,7 @@ import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { type BundledLanguage, bundledLanguages } from 'shiki/langs'
 import type { CodeTokens } from '../../shared/github-repos/md-node.ts'
+import { extensionOf } from '../../shared/github-repos/pictures.ts'
 import { KB } from '../../shared/import/limits.ts'
 
 export const HIGHLIGHT_MAX_BYTES = 256 * KB
@@ -82,9 +83,8 @@ export function languageFor(fileName: string): string | null {
   const named = BY_NAME.get(name) ?? (name.startsWith('.env.') ? 'dotenv' : undefined)
   if (named) return named
   if (name.startsWith('dockerfile.')) return 'docker'
-  const dot = name.lastIndexOf('.')
-  if (dot <= 0) return null
-  const extension = name.slice(dot + 1)
+  const extension = extensionOf(name)
+  if (!extension) return null
   if (isBundled(extension)) return extension
   return BY_EXTENSION.get(extension) ?? null
 }

@@ -22,7 +22,6 @@ export const LINK_MODE = '120000'
 const README = /^readme\.(md|markdown)$/i
 
 export interface RepoTree {
-  sha: string
   complete: boolean
   byPath: Map<string, TreeEntry>
   folders: Map<string, TreeEntry[]>
@@ -44,7 +43,7 @@ function addEntries(tree: RepoTree, entries: readonly TreeEntry[]): void {
 
 export function buildTree(parsed: ParsedTree, rootOnly = false): RepoTree {
   const complete = !parsed.truncated && !rootOnly
-  const tree: RepoTree = { sha: parsed.sha, complete, byPath: new Map(), folders: new Map([['', []]]) }
+  const tree: RepoTree = { complete, byPath: new Map(), folders: new Map([['', []]]) }
   addEntries(tree, parsed.entries)
   return tree
 }

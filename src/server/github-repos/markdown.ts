@@ -113,7 +113,7 @@ const SCHEME = /^([a-z][a-z0-9+.-]*):/i
 
 type Address =
   | { kind: 'absolute'; url: URL }
-  | { kind: 'relative'; path: string; query: string; fragment: string | null }
+  | { kind: 'relative'; path: string; fragment: string | null }
   | { kind: 'refused' }
 
 function absoluteAddress(url: string): Address {
@@ -136,7 +136,7 @@ function readAddress(raw: string): Address {
   const encodedPath = queryStart === -1 ? beforeHash : beforeHash.slice(0, queryStart)
   const path = safeDecode(encodedPath)
   if (path === null) return { kind: 'refused' }
-  return { kind: 'relative', path, query: queryStart === -1 ? '' : beforeHash.slice(queryStart), fragment }
+  return { kind: 'relative', path, fragment }
 }
 
 const anchorId = (fragment: string) => `user-content-${safeDecode(fragment) ?? fragment}`
@@ -206,7 +206,7 @@ export function readFrontMatter(markdown: string): { fields: FrontMatterField[];
   const finish = () => {
     if (!current) return
     const { key, first, more } = current
-    const single = more.length === 0 && first !== '' && first !== '|' && first !== '>' && !/^[|>][-+]?$/.test(first)
+    const single = more.length === 0 && first !== '' && !/^[|>][-+]?$/.test(first)
     fields.push(
       single
         ? { key, value: unquote(first), yaml: false }
