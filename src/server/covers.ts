@@ -4,6 +4,7 @@ import { renderCoverSvg } from '~/shared/content/cover'
 import { catalogCoverImage } from '~/shared/content/library'
 import type { BookMeta } from '~/shared/content/schema'
 import { catalogueBook, coverFile } from './repository'
+import { IMMUTABLE_CACHE_CONTROL } from './static-cache'
 
 export interface CoverSources {
   book(slug: string): Promise<BookMeta | undefined>
@@ -53,7 +54,7 @@ export async function serveCover(file: string, sources: CoverSources = defaultSo
     headers: {
       'content-type': book.coverImage.type,
       'content-length': String(bytes.length),
-      'cache-control': 'public, max-age=31536000, immutable',
+      'cache-control': IMMUTABLE_CACHE_CONTROL,
       'x-content-type-options': 'nosniff',
     },
   })

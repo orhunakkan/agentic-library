@@ -17,6 +17,7 @@ import { PlayerProvider } from '~/client/features/player/PlayerProvider'
 import { useReadingTime } from '~/client/features/reading-stats/reading-time'
 import { useSync } from '~/client/features/sync/use-sync'
 import { BOOT_SCRIPT } from '~/client/lib/boot-script'
+import { isEmbedded } from '~/client/lib/embed'
 import appCss from '~/client/styles/app.css?url'
 import { getViewer } from '~/server/account-functions'
 import { getNavData } from '~/server/functions'
@@ -90,7 +91,7 @@ function RootComponent() {
     void registerServiceWorker({
       nav: navigator,
       prod: import.meta.env.PROD,
-      embedded: document.documentElement.dataset.embed === 'on',
+      embedded: isEmbedded(),
     })
   }, [])
   useEffect(() => {

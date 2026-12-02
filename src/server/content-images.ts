@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { isCatalogueBookSlug } from '~/shared/content/book-slug'
 import { catalogueBook, contentImageFile } from './repository'
+import { IMMUTABLE_CACHE_CONTROL } from './static-cache'
 
 export interface ContentImageSources {
   isBook(slug: string): Promise<boolean>
@@ -34,7 +35,7 @@ export async function serveContentImage(
     headers: {
       'content-type': TYPES[match[1] as string] as string,
       'content-length': String(bytes.length),
-      'cache-control': 'public, max-age=31536000, immutable',
+      'cache-control': IMMUTABLE_CACHE_CONTROL,
       'x-content-type-options': 'nosniff',
     },
   })

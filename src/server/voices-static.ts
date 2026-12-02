@@ -2,9 +2,10 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FOLIO_VOICES, type FolioVoiceFile, filesOfVoice, voiceFileName } from '../shared/read-aloud/folio-voices.ts'
 import { rangeResponse } from './byte-range.ts'
+import { IMMUTABLE_CACHE_CONTROL } from './static-cache.ts'
 
 export const VOICES_PREFIX = '/voices/'
-export const VOICE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+export const VOICE_CACHE_CONTROL = IMMUTABLE_CACHE_CONTROL
 
 const TYPES = {
   onnx: 'application/octet-stream',

@@ -1,10 +1,11 @@
-import { type ChangeResult, postChange } from '~/client/lib/post'
+import { type AnswerProblem, type ChangeResult, postChange } from '~/client/lib/post'
 import type { PagePosition } from '~/shared/content/position'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import type { CardOrigin } from '~/shared/flashcards/limits'
 import type { ReviewResult } from '~/shared/flashcards/schedule'
 
-export type FlashcardProblem = 'quota-book' | 'quota-user' | 'signed_out' | 'not_found' | 'failed'
+/** The problems `postChange` answers: a flashcard never goes stale. */
+export type FlashcardProblem = Exclude<AnswerProblem, 'stale'>
 
 export type FlashcardResult<T> = ChangeResult<T, FlashcardProblem>
 

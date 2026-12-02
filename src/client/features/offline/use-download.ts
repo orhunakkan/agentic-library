@@ -1,5 +1,6 @@
 import { useRouteContext } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isEmbedded } from '~/client/lib/embed'
 import { type DownloadResult, downloadBook } from './download'
 import { listDownloads, removeDownload } from './store'
 
@@ -19,7 +20,7 @@ export function useDownload(slug: string, nav: unknown) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the viewer's name is what should trigger the read.
   useEffect(() => {
     shown.current = slug
-    if (typeof caches === 'undefined' || document.documentElement.dataset.embed === 'on') return
+    if (typeof caches === 'undefined' || isEmbedded()) return
     void listDownloads()
       .then((list) => {
         const found = list.find((d) => d.slug === slug)

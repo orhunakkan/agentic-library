@@ -1,5 +1,5 @@
 import { timeOfDay } from '~/client/lib/format'
-import type { ArticleUrlProblem, WebFetchProblem } from '~/shared/articles/contract'
+import { type ArticleUrlProblem, MAX_ARTICLE_PICTURES, type WebFetchProblem } from '~/shared/articles/contract'
 import { readTimeText } from '~/shared/articles/read-time'
 import { formatBytes } from '~/shared/lib/format-bytes'
 
@@ -98,8 +98,8 @@ const pictures = (n: number) => `${n} picture${n === 1 ? '' : 's'}`
 export function savedText(failed: number, capped: number): string {
   if (!failed && !capped) return 'Saved.'
   if (!capped) return `Saved, without ${pictures(failed)} that couldn’t be fetched.`
-  if (!failed) return `Saved, without ${pictures(capped)} past the 40 an article keeps.`
-  return `Saved, without ${pictures(failed + capped)}: ${failed} couldn’t be fetched, and ${capped} were past the 40 an article keeps.`
+  if (!failed) return `Saved, without ${pictures(capped)} past the ${MAX_ARTICLE_PICTURES} an article keeps.`
+  return `Saved, without ${pictures(failed + capped)}: ${failed} couldn’t be fetched, and ${capped} were past the ${MAX_ARTICLE_PICTURES} an article keeps.`
 }
 
 export const cardLine = (site: string, words: number) => `From ${site} · ${readTimeText(words)}`

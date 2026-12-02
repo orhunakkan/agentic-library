@@ -1,3 +1,4 @@
+import { isEmbedded } from '~/client/lib/embed'
 import { setFinished } from './stats-client'
 import { finishedToast } from './stats-copy'
 
@@ -9,7 +10,7 @@ export async function noteFinished(
   { signedIn, toast }: { signedIn: boolean; toast: (message: string) => void },
 ): Promise<void> {
   if (!signedIn || noted.has(book)) return
-  if (document.documentElement.dataset.embed === 'on' || !navigator.onLine) return
+  if (isEmbedded() || !navigator.onLine) return
   noted.add(book)
   const result = await setFinished(book, true)
   if (!result.ok) {

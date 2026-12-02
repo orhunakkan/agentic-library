@@ -1,5 +1,6 @@
 import { useRouteContext } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isEmbedded } from '~/client/lib/embed'
 import { downloadRepo, problemOf, type RepoDownloadProblem, type RepoDownloadResult } from './repo-download'
 import { listRepoCopies, removeRepoCopy } from './repo-store'
 
@@ -36,7 +37,7 @@ export function useRepoDownload(id: string, nav: unknown) {
 
   useEffect(() => {
     shown.current = id
-    if (typeof caches === 'undefined' || document.documentElement.dataset.embed === 'on' || !account) return
+    if (typeof caches === 'undefined' || isEmbedded() || !account) return
     void listRepoCopies()
       .then((list) => {
         const found = list.find((c) => c.id === id && c.account === account)

@@ -29,6 +29,7 @@ import { RunCodeContext } from '~/client/features/run-code/RunButtons'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
 import { runAccess } from '~/client/features/run-code/run-access'
 import { ReadElsewhere } from '~/client/features/sync/ReadElsewhere'
+import { isEmbedded } from '~/client/lib/embed'
 import { useMediaQuery } from '~/client/lib/use-media-query'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import type { NavTarget } from '~/shared/content/navigation'
@@ -51,7 +52,7 @@ import { useReaderPrefs } from './use-reader-prefs'
 
 function useEmbedded(): boolean {
   const [embedded, setEmbedded] = useState(false)
-  useEffect(() => setEmbedded(document.documentElement.getAttribute('data-embed') === 'on'), [])
+  useEffect(() => setEmbedded(isEmbedded()), [])
   return embedded
 }
 

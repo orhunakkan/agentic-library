@@ -1,5 +1,8 @@
 import { RUN_CODE_PREFIX } from '../shared/run-code/engines.ts'
 
+/** For a file whose path changes whenever its bytes do, so a browser may keep it a year without asking again. */
+export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+
 const NO_CACHE = new Set(['/sw.js', '/offline.html', '/_shell.html', '/app-files.json'])
 
 export function cacheControlFor(pathname: string): string | null {
@@ -10,7 +13,7 @@ export function headersFor(pathname: string): Record<string, string> | null {
   if (!pathname.startsWith(RUN_CODE_PREFIX)) return null
   const headers: Record<string, string> = {
     'access-control-allow-origin': '*',
-    'cache-control': 'public, max-age=31536000, immutable',
+    'cache-control': IMMUTABLE_CACHE_CONTROL,
     'x-content-type-options': 'nosniff',
   }
   if (pathname.endsWith('.wasm')) headers['content-type'] = 'application/wasm'

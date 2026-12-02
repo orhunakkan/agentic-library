@@ -2,6 +2,7 @@ import { timeOfDay } from '~/client/lib/format'
 import type { RepoErrorCode, RepoFileNotice, RepoUrlProblem, RepoView } from '~/shared/github-repos/contract'
 import { MAX_REPOS } from '~/shared/github-repos/contract'
 import type { RepoTooLarge } from '~/shared/github-repos/offline'
+import { MAX_OFFLINE_PICTURE_BYTES, MAX_OFFLINE_PICTURES } from '~/shared/github-repos/pictures'
 import { formatBytes } from '~/shared/lib/format-bytes'
 
 export type RepoProblem = RepoUrlProblem | Exclude<RepoErrorCode, 'invalid'>
@@ -125,8 +126,7 @@ export const OFFLINE_MISSING_TEXT = 'This repository isn’t downloaded on this 
 export const OFFLINE_LIST_TEXT = 'You’re offline. These repositories are downloaded on this device.'
 export const OFFLINE_EMPTY_LIST_TEXT = 'No repository is downloaded on this device.'
 
-export const PICTURES_SKIPPED_TEXT =
-  'This download has no pictures: the repository has more than 200 of them, or more than 30 MB. They show when you’re online.'
+export const PICTURES_SKIPPED_TEXT = `This download has no pictures: the repository has more than ${MAX_OFFLINE_PICTURES} of them, or more than ${formatBytes(MAX_OFFLINE_PICTURE_BYTES)}. They show when you’re online.`
 
 export const UPDATE_DOWNLOAD_TEXT = 'Update download'
 export const DOWNLOAD_UPDATED_TOAST = 'Download updated.'

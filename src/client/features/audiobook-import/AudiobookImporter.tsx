@@ -1,4 +1,3 @@
-import { LoaderCircle } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { uploadCover } from '~/client/features/book-details/details-client'
@@ -6,6 +5,7 @@ import { CoverAndDetails, LanguageField, type ReviewCover } from '~/client/featu
 import { discardUpload } from '~/client/features/import/import-client'
 import { plural } from '~/client/features/import/pdf-reading'
 import { type CoverRefusal, refusalOf } from '~/client/features/import/private-book-save'
+import { StatusLine } from '~/client/features/import/StatusLine'
 import { formatLength } from '~/shared/audiobooks/chapters'
 import { fileSize } from '~/shared/content/private-book'
 import { isBadIsbn } from '~/shared/import/isbn'
@@ -164,14 +164,9 @@ export function AudiobookImporter({
   if (stage.kind === 'reading')
     return (
       <div className="mt-4 grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-line px-5 py-10">
-        <p
-          role="status"
-          className="flex items-center gap-2 text-[15px] text-ink"
-          data-testid="audiobook-import-reading"
-        >
-          <LoaderCircle className="size-5 animate-spin" aria-hidden />
+        <StatusLine testId="audiobook-import-reading">
           Reading the files… {stage.done.toLocaleString('en-GB')} of {stage.total.toLocaleString('en-GB')}
-        </p>
+        </StatusLine>
         <Button type="button" variant="secondary" onClick={() => onCancel()} data-testid="audiobook-import-cancel">
           Cancel
         </Button>
@@ -192,16 +187,7 @@ export function AudiobookImporter({
         />
       )
     if (stage.kind === 'checking')
-      return (
-        <p
-          role="status"
-          className="flex items-center gap-2 text-[15px] text-ink"
-          data-testid="audiobook-import-checking"
-        >
-          <LoaderCircle className="size-5 animate-spin" aria-hidden />
-          Checking the audiobook…
-        </p>
-      )
+      return <StatusLine testId="audiobook-import-checking">Checking the audiobook…</StatusLine>
     return null
   }
 
@@ -241,14 +227,9 @@ function UploadProgress({
           {problemText({ code: 'stopped' })}
         </Notice>
       ) : (
-        <p
-          role="status"
-          className="flex items-center gap-2 text-[15px] text-ink"
-          data-testid="audiobook-import-uploading"
-        >
-          <LoaderCircle className="size-5 animate-spin" aria-hidden />
+        <StatusLine testId="audiobook-import-uploading">
           Uploading… {fileSize(sent)} of {fileSize(total)}
-        </p>
+        </StatusLine>
       )}
       <progress
         aria-label="Uploading the audiobook"

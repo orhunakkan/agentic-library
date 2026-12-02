@@ -1,7 +1,8 @@
-import { type ChangeResult, postChange } from '~/client/lib/post'
+import { type AnswerProblem, type ChangeResult, postChange } from '~/client/lib/post'
 import type { SaveWordRequest, WordView } from '~/shared/vocabulary/contract'
 
-export type VocabularyProblem = 'quota-book' | 'quota-user' | 'signed_out' | 'not_found' | 'failed'
+/** The problems `postChange` answers: a saved word never goes stale. */
+export type VocabularyProblem = Exclude<AnswerProblem, 'stale'>
 
 export type VocabularyResult<T> = ChangeResult<T, VocabularyProblem>
 

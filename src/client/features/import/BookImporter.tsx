@@ -63,6 +63,7 @@ import {
   type SaveProgress,
   savePrivateBook,
 } from './private-book-save'
+import { StatusLine } from './StatusLine'
 
 const AudiobookImporter = lazy(() =>
   import('~/client/features/audiobook-import/AudiobookImporter').then((m) => ({ default: m.AudiobookImporter })),
@@ -346,20 +347,11 @@ function ReadingStatus({ reading }: { reading: Reading }) {
   useEffect(() => {
     if (progress?.stage === 'reading') setLastPage(progress)
   }, [progress])
-  if (!cancel)
-    return (
-      <p role="status" className="flex items-center gap-2 text-[15px] text-ink" data-testid="import-reading">
-        <LoaderCircle className="size-5 animate-spin" aria-hidden />
-        Reading the file…
-      </p>
-    )
+  if (!cancel) return <StatusLine testId="import-reading">Reading the file…</StatusLine>
   const shown = drawing && showDrawing ? progress : (lastPage ?? progress)
   return (
     <div className="grid w-full max-w-[360px] justify-items-center gap-3">
-      <p role="status" className="flex items-center gap-2 text-[15px] text-ink" data-testid="import-reading">
-        <LoaderCircle className="size-5 animate-spin" aria-hidden />
-        {progressText(shown)}
-      </p>
+      <StatusLine testId="import-reading">{progressText(shown)}</StatusLine>
       <progress
         aria-label="Reading the PDF"
         max={shown?.total || 1}

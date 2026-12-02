@@ -1,4 +1,3 @@
-import { LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
 import { shownStyles } from '~/shared/import/pdf/styles'
@@ -14,6 +13,7 @@ import {
   shareText,
   withKind,
 } from './pdf-reading'
+import { StatusLine } from './StatusLine'
 
 const REREAD_WARNING = 'Reading the PDF again undoes your chapter changes.'
 
@@ -170,10 +170,7 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
 
       {rereading && (
         <div className="absolute inset-0 grid place-items-center rounded-xl bg-surface/80">
-          <p role="status" className="flex items-center gap-2 text-[15px] text-ink" data-testid="pdf-rereading">
-            <LoaderCircle className="size-5 animate-spin" aria-hidden />
-            Reading again…
-          </p>
+          <StatusLine testId="pdf-rereading">Reading again…</StatusLine>
         </div>
       )}
 

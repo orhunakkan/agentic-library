@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isEmbedded } from '~/client/lib/embed'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { getSyncState } from '~/server/account-functions'
 import { createSync, type Sync } from './engine'
@@ -23,7 +24,7 @@ function appSync(): Sync {
 export function useSync(username: string | null): void {
   useEffect(() => {
     const sync = appSync()
-    if (username === null || document.documentElement.dataset.embed === 'on') {
+    if (username === null || isEmbedded()) {
       sync.stop()
       return
     }

@@ -2,6 +2,7 @@ import { ArrowRight, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { visitOf } from '~/client/features/reader/continue-reading'
+import { isEmbedded } from '~/client/lib/embed'
 import { getReadingPlace } from '~/server/account-functions'
 import type { ReaderView } from '~/shared/content/reader-view'
 import type { ReadingPlace } from '~/shared/sync/sync'
@@ -31,7 +32,7 @@ export function ReadElsewhere({
   const book = view.book.slug
 
   useEffect(() => {
-    if (!signedIn || embedded || document.documentElement.dataset.embed === 'on') {
+    if (!signedIn || embedded || isEmbedded()) {
       setShown(null)
       return
     }

@@ -2,6 +2,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { shellFor } from '~/client/components/nav-state'
 import { deviceZone, syncOutbox } from '~/client/features/sync/outbox'
+import { isEmbedded } from '~/client/lib/embed'
 import { TICK_MS } from '~/shared/reading-stats/contract'
 import { createTracker, newSessionId } from './tracker'
 
@@ -49,7 +50,7 @@ export function useReadingTime(username: string | null): void {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
 
   useEffect(() => {
-    const on = username !== null && document.documentElement.dataset.embed !== 'on'
+    const on = username !== null && !isEmbedded()
     tracker.setAccount(on ? username : null)
     counting = on
     keepTicking()
