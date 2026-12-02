@@ -49,6 +49,11 @@ export const LEADING_OPTIONS: { value: Leading; label: string }[] = [
   { value: 'normal', label: 'Normal' },
   { value: 'relaxed', label: 'Relaxed' },
 ]
+export const MEASURE_OPTIONS: { value: Measure; label: string }[] = [
+  { value: 'narrow', label: 'Narrow' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'wide', label: 'Wide' },
+]
 export const LAYOUT_OPTIONS: { value: ReaderLayout; label: string }[] = [
   { value: 'pages', label: 'Pages' },
   { value: 'scroll', label: 'Scroll' },

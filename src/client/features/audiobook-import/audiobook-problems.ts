@@ -2,30 +2,29 @@ import type { OtherAudio } from '~/shared/audiobooks/sniff'
 import { formatBytes } from '~/shared/lib/format-bytes'
 import { bookQuotaText } from '../import/import-problems'
 
+/** The problems that carry nothing but their code, as `problem` makes them. */
+type PlainCode =
+  | 'mixed'
+  | 'drm'
+  | 'aax'
+  | 'files'
+  | 'chapters'
+  | 'long'
+  | 'off'
+  | 'server-full'
+  | 'rate'
+  | 'signed-out'
+  | 'interrupted'
+  | 'invalid'
+  | 'stopped'
+  | 'failed'
+
 export type AudiobookProblem =
-  | {
-      code:
-        | 'mixed'
-        | 'drm'
-        | 'aax'
-        | 'files'
-        | 'chapters'
-        | 'long'
-        | 'off'
-        | 'server-full'
-        | 'rate'
-        | 'signed-out'
-        | 'interrupted'
-        | 'invalid'
-        | 'stopped'
-        | 'failed'
-    }
+  | { code: PlainCode }
   | { code: 'books' | 'large' | 'room'; max: number }
   | { code: 'type'; type: OtherAudio | null }
   | { code: 'unreadable'; reason: string }
   | { code: 'server-unreadable'; reason: string }
-
-export type ProblemCode = AudiobookProblem['code']
 
 const sentence = (reason: string) => `${reason.trim().replace(/[.\s]+$/, '')}.`
 
@@ -74,10 +73,6 @@ export function problemText(problem: AudiobookProblem): string {
   }
 }
 
-export const problem = (
-  code: Exclude<ProblemCode, 'type' | 'unreadable' | 'server-unreadable' | 'books' | 'large' | 'room'>,
-): AudiobookProblem => ({
-  code,
-})
+export const problem = (code: PlainCode): AudiobookProblem => ({ code })
 
 export const isResumable = (p: AudiobookProblem) => p.code === 'stopped'

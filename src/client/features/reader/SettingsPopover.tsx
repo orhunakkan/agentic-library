@@ -9,7 +9,7 @@ import {
   FONT_OPTIONS as FONTS,
   LAYOUT_OPTIONS as LAYOUTS,
   LEADING_OPTIONS as LEADINGS,
-  type Measure,
+  MEASURE_OPTIONS as MEASURES,
   type ReaderPrefs,
   stepFontSize,
   THEME_OPTIONS as THEMES,
@@ -26,12 +26,6 @@ interface Props {
   onClosed?: () => void
   trigger: React.ReactElement
 }
-
-const MEASURES: { value: Measure; label: string }[] = [
-  { value: 'narrow', label: 'Narrow' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'wide', label: 'Wide' },
-]
 
 export function SettingsPopover({
   tone,
