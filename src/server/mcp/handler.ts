@@ -4,7 +4,7 @@ import type { ApiError } from '../../shared/api/v1.ts'
 import { parseAuthorization } from '../access-tokens/input.ts'
 import { takeApiRead } from '../api/pacing.ts'
 import { limited } from '../api/v1/gate.ts'
-import { NO_STORE, noStoreJson } from '../auth.ts'
+import { NO_STORE, noStoreJson, requestIp } from '../auth.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { folioServer } from './tools.ts'
@@ -34,7 +34,12 @@ const methodNotAllowed = () =>
  * to the token's reader, with no session id. Only a personal access token gets in. The session cookie doesn't, so a
  * page can't drive an agent's endpoint with the reader's cookie, and every question asked here names its token.
  */
-export function handleMcp(request: Request): Promise<Response> {
+export interface McpOptions {
+  /** Stands in for the AI provider's API in tests. */
+  fetch?: typeof fetch
+}
+
+export function handleMcp(request: Request, options: McpOptions = {}): Promise<Response> {
   if (parseAuthorization(request.headers.get('authorization')).kind === 'none') return Promise.resolve(signedOut())
   const isPost = request.method === 'POST'
   return gate.post(
@@ -49,9 +54,10 @@ export function handleMcp(request: Request): Promise<Response> {
       /** MCP dropped JSON-RPC batches in 2025-06-18; the SDK still runs them, and each would be a call unpaced. */
       parse: (value) => (Array.isArray(value) ? null : value),
     },
-    async ({ session, db, input }) => {
+    async ({ session, db, tokenId, input }) => {
       if (!isPost) return methodNotAllowed()
-      const mcp = createMcpHandler(() => folioServer({ db, userId: session.userId }), {
+      const reader = { db, userId: session.userId, tokenId, ip: requestIp(request), fetch: options.fetch }
+      const mcp = createMcpHandler(() => folioServer(reader), {
         onerror: (error) => logError('mcp', error),
       })
       const response = await mcp.fetch(request, { parsedBody: input })

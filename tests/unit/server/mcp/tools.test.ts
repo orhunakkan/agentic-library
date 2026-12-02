@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { encodeCursor } from '~/server/api/cursor'
 import { getConfig } from '~/server/config'
 import {
+  askInput,
+  askResult,
   bookInput,
   cardsInput,
   cardsQueryOf,
@@ -76,6 +78,98 @@ describe('searchHitsOf', () => {
         },
       ],
     })
+  })
+})
+
+describe('askInput', () => {
+  it('takes a book and a question of 1 to 2,000 characters', () => {
+    expect(askInput.safeParse({ book: 'pride-and-prejudice', question: 'Why is Darcy proud?' }).success).toBe(true)
+    expect(askInput.safeParse({ book: 'pride-and-prejudice', question: 'x'.repeat(2_000) }).success).toBe(true)
+  })
+
+  it('refuses a blank question, one over 2,000 characters, and anything that would widen what Ask reads', () => {
+    for (const bad of [
+      { book: 'pride-and-prejudice', question: ' ' },
+      { book: 'pride-and-prejudice', question: 'x'.repeat(2_001) },
+      { book: 'pride-and-prejudice', question: 'Why?', wholeBook: true },
+      { book: 'pride-and-prejudice', question: 'Why?', position: { chapter: 'chapter-61', page: 1 } },
+    ])
+      expect(askInput.safeParse(bad).success, JSON.stringify(bad).slice(0, 80)).toBe(false)
+  })
+})
+
+describe('askResult', () => {
+  const origin = getConfig().appOrigin
+
+  it('answers the text, then each cited page as a label: url line', () => {
+    const citations = [
+      { label: 'Ch. 3 · p. 2', url: `${origin}/read/pride-and-prejudice/chapter-3/2`, citedText: 'He was proud' },
+      { label: 'Ch. 3 · p. 3', url: `${origin}/read/pride-and-prejudice/chapter-3/3`, citedText: 'Disagreeable' },
+    ]
+    const result = askResult({ ok: true, text: 'Because of his rank.', citations })
+    expect(result.isError).toBeUndefined()
+    expect(result.content).toEqual([
+      {
+        type: 'text',
+        text: `Because of his rank.\n\nCited pages:\nCh. 3 · p. 2: ${origin}/read/pride-and-prejudice/chapter-3/2\nCh. 3 · p. 3: ${origin}/read/pride-and-prejudice/chapter-3/3`,
+      },
+    ])
+    expect(result.structuredContent).toEqual({ text: 'Because of his rank.', citations })
+  })
+
+  it('answers the text alone when nothing is cited', () => {
+    expect(askResult({ ok: true, text: 'Because.', citations: [] }).content).toEqual([
+      { type: 'text', text: 'Because.' },
+    ])
+  })
+
+  const refusal = (over: Partial<Extract<Parameters<typeof askResult>[0], { ok: false }>>) =>
+    askResult({ ok: false, refusal: 'failed', provider: null, ...over })
+
+  it('says what to do with no key, no saved place, or the hour’s questions spent', () => {
+    expect(refusal({ refusal: 'no_key', provider: 'anthropic' })).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'Save an Anthropic or OpenAI key in Folio under API keys first.' }],
+    })
+    expect(refusal({ refusal: 'no_place' }).content).toEqual([
+      { type: 'text', text: 'Open this book in Folio first. Ask only reads up to your place.' },
+    ])
+    expect(refusal({ refusal: 'limit', retryAt: new Date('2026-12-02T14:05:31.250Z') }).content).toEqual([
+      { type: 'text', text: 'You’ve asked 60 questions this hour. Try again after 2026-12-02T14:05:32Z.' },
+    ])
+  })
+
+  it('says what the provider’s failure means as the Ask panel does, naming the provider', () => {
+    const text = (over: Parameters<typeof refusal>[0]) => refusal(over).content[0]
+    expect(text({ refusal: 'key_rejected', provider: 'anthropic' })).toEqual({
+      type: 'text',
+      text: 'Anthropic rejected your API key. Update it on the API keys page in Folio.',
+    })
+    expect(text({ refusal: 'key_rejected', provider: 'openai' })).toMatchObject({
+      text: expect.stringMatching(/^OpenAI rejected/),
+    })
+    expect(text({ refusal: 'billing', provider: 'anthropic' })).toMatchObject({
+      text: 'Anthropic couldn’t bill your account. Check your plan or credits in the Claude Console.',
+    })
+    expect(text({ refusal: 'billing', provider: 'openai' })).toMatchObject({
+      text: 'OpenAI couldn’t bill your account. Check your billing and credits on the OpenAI platform.',
+    })
+    expect(text({ refusal: 'busy', provider: 'openai' })).toMatchObject({
+      text: 'OpenAI is busy. Try again in a moment.',
+    })
+    expect(text({ refusal: 'too_long', provider: 'anthropic' })).toMatchObject({
+      text: 'This book is too long for Ask for now.',
+    })
+    expect(text({ refusal: 'refusal', provider: 'anthropic' })).toMatchObject({
+      text: 'Claude couldn’t answer that question.',
+    })
+    expect(text({ refusal: 'refusal', provider: 'openai' })).toMatchObject({
+      text: 'GPT couldn’t answer that question.',
+    })
+    expect(text({ refusal: 'failed', provider: 'anthropic' })).toMatchObject({
+      text: 'Couldn’t get an answer. Try again.',
+    })
+    expect(text({ refusal: 'not_found' })).toMatchObject({ text: NO_BOOK })
   })
 })
 

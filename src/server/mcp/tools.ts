@@ -3,6 +3,7 @@ import { type CallToolResult, McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { BookSearchHit } from '../../shared/content/book-search.ts'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
+import type { AiProvider } from '../../shared/lib/ai-models.ts'
 import { decodeCursor } from '../api/cursor.ts'
 import { bookData, booksData } from '../api/v1/books.ts'
 import { cardsData } from '../api/v1/cards.ts'
@@ -17,8 +18,11 @@ import {
   parseHighlightsQuery,
   timeOf,
 } from '../api/v1/query.ts'
+import { type AgentAnswer, type AgentRefusal, askForAgent } from '../ask/collect.ts'
+import { QUESTION_MAX } from '../ask/input.ts'
 import { openBook } from '../books/book.ts'
-import type { Db } from '../db.ts'
+import type { Pool } from '../db.ts'
+import { ASK_LIMIT } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
 import { listRemoved } from '../removed-books/store.ts'
 
@@ -27,12 +31,18 @@ export const MCP_SERVER_VERSION = '1.0.0'
 
 export const NO_BOOK = 'No book with that id in this library.'
 const NO_TEXT = 'That book is an audiobook, with no text to search.'
+const NO_TEXT_TO_ASK = 'That book is an audiobook, with no text to ask about.'
 const FAILED = 'Folio couldn’t answer that just now. Try again in a moment.'
 
-/** Who the tools act for: the signed-in reader, and the database to read. */
+/** Who the tools act for: the token's reader, the database, and what ask_book records and calls with. */
 export interface McpReader {
-  db: Db
+  db: Pool
   userId: number
+  /** The access token the request came with, recorded with each question. */
+  tokenId: string | null
+  ip: string | null
+  /** Stands in for the provider's API in tests. */
+  fetch?: typeof fetch
 }
 
 const bookId = z
@@ -58,6 +68,16 @@ export const searchInput = z.strictObject({
     .max(QUERY_MAX)
     .refine((value) => value.trim() !== '', 'Give a word or phrase to find.')
     .describe('The words to find, 1 to 120 characters. Each word matches the start of a word in the book.'),
+})
+
+export const askInput = z.strictObject({
+  book: bookId,
+  question: z
+    .string()
+    .min(1)
+    .max(QUESTION_MAX)
+    .refine((value) => value.trim() !== '', 'Ask a question.')
+    .describe('The question about the book, 1 to 2,000 characters.'),
 })
 
 export const highlightsInput = z.strictObject({
@@ -124,6 +144,47 @@ export function searchHitsOf(hits: readonly BookSearchHit[]): { hits: McpSearchH
   }
 }
 
+const PROVIDER_NAME: Record<AiProvider, string> = { anthropic: 'Anthropic', openai: 'OpenAI' }
+const MODEL_NAME: Record<AiProvider, string> = { anthropic: 'Claude', openai: 'GPT' }
+const BILLING: Record<AiProvider, string> = {
+  anthropic: 'Check your plan or credits in the Claude Console.',
+  openai: 'Check your billing and credits on the OpenAI platform.',
+}
+const TRY_AGAIN = 'Couldn’t get an answer. Try again.'
+
+/** A time to try again, to the second and never early, as an agent can read it. */
+const retryTime = (at: Date) => `${new Date(Math.ceil(at.getTime() / 1000) * 1000).toISOString().slice(0, 19)}Z`
+
+/** What a refused question means and what to do, as the reader's Ask panel says it. */
+function refusalText(answer: Extract<AgentAnswer, { ok: false }>): string {
+  const provider = answer.provider ?? 'anthropic'
+  const texts: Record<AgentRefusal, string> = {
+    not_found: NO_BOOK,
+    no_place: 'Open this book in Folio first. Ask only reads up to your place.',
+    no_key: 'Save an Anthropic or OpenAI key in Folio under API keys first.',
+    limit: `You’ve asked ${ASK_LIMIT.max} questions this hour.${answer.retryAt ? ` Try again after ${retryTime(answer.retryAt)}.` : ''}`,
+    too_long: `This book is too long for Ask${provider === 'openai' ? ' on OpenAI' : ''} for now.`,
+    key_rejected: `${PROVIDER_NAME[provider]} rejected your API key. Update it on the API keys page in Folio.`,
+    billing: `${PROVIDER_NAME[provider]} couldn’t bill your account. ${BILLING[provider]}`,
+    busy: `${PROVIDER_NAME[provider]} is busy. Try again in a moment.`,
+    refusal: `${MODEL_NAME[provider]} couldn’t answer that question.`,
+    failed: TRY_AGAIN,
+    invalid: TRY_AGAIN,
+    no_prompt: TRY_AGAIN,
+    needs_claude: TRY_AGAIN,
+    too_little: TRY_AGAIN,
+  }
+  return texts[answer.refusal]
+}
+
+/** An answer as the agent reads it: the text, then each cited page as a `label: url` line; or what to do instead. */
+export function askResult(answer: AgentAnswer): CallToolResult {
+  if (!answer.ok) return toolError(refusalText(answer))
+  const cited = answer.citations.map((citation) => `${citation.label}: ${citation.url}`)
+  const text = cited.length ? `${answer.text}\n\nCited pages:\n${cited.join('\n')}` : answer.text
+  return { content: [{ type: 'text', text }], structuredContent: { text: answer.text, citations: answer.citations } }
+}
+
 /** A tool's data, as JSON text for any client and as structured content for those that read it. */
 export function jsonResult(data: object): CallToolResult & { structuredContent: object } {
   return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: { ...data } }
@@ -154,7 +215,7 @@ const READ_ONLY = { readOnlyHint: true } as const
 
 /** A new server with every tool bound to one reader. Each request gets its own, so nothing is kept between calls. */
 export function folioServer(reader: McpReader): McpServer {
-  const { db, userId } = reader
+  const { db, userId, tokenId, ip } = reader
   const server = new McpServer({ name: 'folio', version: MCP_SERVER_VERSION })
 
   server.registerTool(
@@ -256,6 +317,31 @@ export function folioServer(reader: McpReader): McpServer {
         if (!opened) return toolError(NO_BOOK)
         if (opened.format !== 'text') return toolError(NO_TEXT)
         return jsonResult(searchHitsOf(await opened.search(query)))
+      }),
+  )
+
+  server.registerTool(
+    'ask_book',
+    {
+      title: 'Ask about a book',
+      description: `Asks a question about one of the reader’s books, as Folio’s Ask does, and answers with the pages it cites. It reads the book only up to the reader’s saved place in Folio, never past it, so the answer gives nothing away; the reader has to have opened the book in Folio. Each call uses the reader’s own AI key (Anthropic or OpenAI, for the model they chose) and counts against their ${ASK_LIMIT.max} questions an hour.`,
+      inputSchema: askInput,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    ({ book, question }, ctx) =>
+      guarded('ask_book', async () => {
+        const opened = await openBook(db, userId, book)
+        if (opened?.format === 'audio') return toolError(NO_TEXT_TO_ASK)
+        return askResult(
+          await askForAgent(db, userId, {
+            slug: book,
+            question,
+            signal: ctx.mcpReq.signal,
+            ip,
+            tokenId,
+            fetch: reader.fetch,
+          }),
+        )
       }),
   )
 

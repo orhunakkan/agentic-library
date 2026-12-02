@@ -9,7 +9,7 @@ import { findPrompt } from '../ask-prompts/store.ts'
 import { NO_STORE, requestIp } from '../auth.ts'
 import { openTextBook, type TextBook } from '../books/book.ts'
 import { getConfig } from '../config.ts'
-import type { Db } from '../db.ts'
+import type { Db, Pool } from '../db.ts'
 import { resolvedHighlights } from '../highlights/resolve.ts'
 import { OpenAiResponseError, openAiClient, openAiErrorCode } from '../openai.ts'
 import { take } from '../quota.ts'
@@ -32,7 +32,7 @@ import {
   SYSTEM_PROMPT,
   studyScope,
 } from './context.ts'
-import { type AskAction, isStudyAction, parseAskInput } from './input.ts'
+import { type AskAction, type AskInput, isStudyAction, parseAskInput } from './input.ts'
 import { openAiEventMapper, openAiInput, openAiUsage } from './openai-stream.ts'
 import { type AskErrorCode, type AskEvent, askErrorCode, encodeEvent, eventMapper, studyEvent } from './stream.ts'
 import type { StudyBlock } from './study-format.ts'
@@ -119,93 +119,152 @@ export interface AskOptions {
   fetch?: typeof fetch
 }
 
-async function askedBook({ session, db }: Gate, slug: string) {
-  const found = await openTextBook(db, session.userId, slug)
-  if (!found) return refuse(404, 'not_found')
-  return { found, text: textOf(await found.content()) }
+/** The book a question is about, with its text as Ask reads it. */
+export interface AskBook {
+  found: TextBook
+  text: BookText
 }
 
-function parseQuestion(value: unknown, book: { text: BookText }) {
+/** Opens a book to ask about: one with text the reader can open, or null. */
+export async function openAskBook(db: Db, userId: number, slug: string): Promise<AskBook | null> {
+  const found = await openTextBook(db, userId, slug)
+  return found && { found, text: textOf(await found.content()) }
+}
+
+async function askedBook({ session, db }: Gate, slug: string) {
+  return (await openAskBook(db, session.userId, slug)) ?? refuse(404, 'not_found')
+}
+
+function parseQuestion(value: unknown, book: AskBook) {
   const input = parseAskInput(value)
   if (!input) return null
   const pageIndex = pageIndexAt(book.text, input.position)
   return pageIndex === null ? null : { input, pageIndex }
 }
 
+/** Why a question was refused before any call to the provider. */
+export type AskPrepRefusal =
+  | { refusal: 'no_prompt' | 'invalid' | 'needs_claude' | 'too_little' | 'no_key' | 'too_long'; provider: AiProvider }
+  | { refusal: 'limit'; provider: AiProvider; retryAt: Date }
+
+/** A question ready to send: everything `answer` needs but where its events go. */
+export type AskJob = Omit<AnswerJob, 'signal' | 'send' | 'fetch'>
+
+export interface AskPrep {
+  book: AskBook
+  input: AskInput
+  pageIndex: number
+  ip: string | null
+  /** Added to the question's `book.asked` audit detail. */
+  detail: Record<string, unknown>
+}
+
+const REFUSAL_STATUS = {
+  no_prompt: 404,
+  invalid: 400,
+  needs_claude: 409,
+  too_little: 422,
+  no_key: 409,
+  too_long: 413,
+  limit: 429,
+} as const satisfies Record<AskPrepRefusal['refusal'], number>
+
+/**
+ * Readies a question about a book, from the reader's saved prompt to the quota: it checks the model and the key,
+ * builds the context up to `pageIndex` (or the whole book), and takes one unit of the reader's Ask quota, recorded as
+ * `book.asked`. It answers a refusal, or the job for `answer` to run.
+ */
+export async function prepareAsk(
+  db: Pool,
+  userId: number,
+  { book: { found, text }, input, pageIndex, ip, detail }: AskPrep,
+): Promise<AskPrepRefusal | { refusal: null; job: AskJob }> {
+  const prompt = input.prompt ? await findPrompt(db, userId, input.prompt) : null
+  const model = await getAiModel(db, userId)
+  const provider = providerOf(model)
+  const refused = (refusal: Exclude<AskPrepRefusal['refusal'], 'limit'>) => ({ refusal, provider })
+  if (input.prompt && !prompt) return refused('no_prompt')
+  if (prompt && (prompt.appliesTo === 'passage') !== (input.quote !== null)) return refused('invalid')
+  if (isStudyAction(input.action) && !canStudyWith(model)) return refused('needs_claude')
+  const scope = isStudyAction(input.action) ? studyScope(text, pageIndex) : null
+  if (scope && scope.chars < STUDY_MIN_CHARS) return refused('too_little')
+
+  if (!(await hasKey(db, userId, provider))) return refused('no_key')
+
+  const built = buildContext(text, pageIndex, { bookTitle: found.title, wholeBook: input.wholeBook })
+  if (!built.ok) return refused('too_long')
+  const highlights = input.highlights ? await readerHighlights(db, userId, found, text, pageIndex, input.wholeBook) : []
+
+  const ask = ASK_REQUESTS[provider](
+    model,
+    askMessages({
+      context: built.context,
+      wholeBook: input.wholeBook,
+      where: describePosition(text, pageIndex),
+      question: prompt ? prompt.name : input.question,
+      quote: input.quote,
+      history: input.history,
+      highlights,
+      action: input.action,
+      scope,
+      prompt: prompt && { instruction: prompt.instruction },
+    }),
+  )
+
+  const action = prompt ? 'prompt' : input.action
+  const taken = await take(db, userId, 'ask', {
+    ip,
+    detail: {
+      book: found.slug,
+      model,
+      provider,
+      wholeBook: input.wholeBook,
+      highlights: highlights.length,
+      action,
+      ...detail,
+    },
+  })
+  if (!taken.ok) return { refusal: 'limit', provider, retryAt: taken.retryAt }
+
+  return {
+    refusal: null,
+    job: {
+      db,
+      userId,
+      settle: taken.settle,
+      action,
+      study: scope && {
+        scope,
+        sourceOf: (index: number | null) => {
+          const at = index ?? pageIndex
+          return { position: positionAt(text, at), label: text.pages[at]?.label ?? '' }
+        },
+      },
+      request: ask,
+      context: built.context,
+    },
+  }
+}
+
 export const handleAsk = (request: Request, slug: string, options: AskOptions = {}) =>
   asks.post(
     request,
     { log: 'ask', before: (gate) => askedBook(gate, slug), parse: parseQuestion },
-    async ({ session, db, pre: { found, text }, input: { input, pageIndex } }) => {
-      const { userId } = session
-      const prompt = input.prompt ? await findPrompt(db, userId, input.prompt) : null
-      if (input.prompt && !prompt) return refuse(404, 'no_prompt')
-      if (prompt && (prompt.appliesTo === 'passage') !== (input.quote !== null)) return refuse(400, 'invalid')
-      const model = await getAiModel(db, userId)
-      const provider = providerOf(model)
-      if (isStudyAction(input.action) && !canStudyWith(model)) return refuse(409, 'needs_claude')
-      const scope = isStudyAction(input.action) ? studyScope(text, pageIndex) : null
-      if (scope && scope.chars < STUDY_MIN_CHARS) return refuse(422, 'too_little')
-
-      if (!(await hasKey(db, userId, provider))) return refuse(409, 'no_key')
-
-      const built = buildContext(text, pageIndex, { bookTitle: found.title, wholeBook: input.wholeBook })
-      if (!built.ok) return refuse(413, 'too_long')
-      const highlights = input.highlights
-        ? await readerHighlights(db, userId, found, text, pageIndex, input.wholeBook)
-        : []
-
-      const ask = ASK_REQUESTS[provider](
-        model,
-        askMessages({
-          context: built.context,
-          wholeBook: input.wholeBook,
-          where: describePosition(text, pageIndex),
-          question: prompt ? prompt.name : input.question,
-          quote: input.quote,
-          history: input.history,
-          highlights,
-          action: input.action,
-          scope,
-          prompt: prompt && { instruction: prompt.instruction },
-        }),
-      )
-
-      const action = prompt ? 'prompt' : input.action
-      const taken = await take(db, userId, 'ask', {
+    async ({ session, db, pre, input: { input, pageIndex } }) => {
+      const prepared = await prepareAsk(db, session.userId, {
+        book: pre,
+        input,
+        pageIndex,
         ip: requestIp(request),
-        detail: {
-          book: slug,
-          model,
-          provider,
-          wholeBook: input.wholeBook,
-          highlights: highlights.length,
-          action,
-          ...(input.spoken ? { spoken: true } : {}),
-        },
+        detail: input.spoken ? { spoken: true } : {},
       })
-      if (!taken.ok) return refuse(429, 'limit', { retryAt: taken.retryAt.toISOString() })
-
-      return answerResponse(request, {
-        db,
-        userId,
-        settle: taken.settle,
-        action,
-        study: scope && {
-          scope,
-          sourceOf: (index: number | null) => {
-            const at = index ?? pageIndex
-            return { position: positionAt(text, at), label: text.pages[at]?.label ?? '' }
-          },
-        },
-        request: ask,
-        context: built.context,
-        fetch: options.fetch,
-      })
+      if (prepared.refusal === 'limit') return refuse(429, 'limit', { retryAt: prepared.retryAt.toISOString() })
+      if (prepared.refusal !== null) return refuse(REFUSAL_STATUS[prepared.refusal], prepared.refusal)
+      return answerResponse(request, { ...prepared.job, fetch: options.fetch })
     },
   )
 
-interface AnswerJob {
+export interface AnswerJob {
   db: Db
   userId: number
   /** Adds the outcome to this question's reservation. */
@@ -324,7 +383,8 @@ const gpt: Runner<AskRequest & { provider: 'openai' }> = {
 
 const RUNNERS: { [P in AiProvider]: Runner<AskRequest & { provider: P }> } = { anthropic: claude, openai: gpt }
 
-async function answer(job: AnswerJob): Promise<void> {
+/** Asks the provider and sends each event of the answer, then settles the question's audit with the outcome. */
+export async function answer(job: AnswerJob): Promise<void> {
   const runner = RUNNERS[job.request.provider] as Runner<AskRequest>
   const meter: Meter = { inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0 }
   let items: number | null = null

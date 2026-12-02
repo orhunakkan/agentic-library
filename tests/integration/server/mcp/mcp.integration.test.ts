@@ -6,6 +6,7 @@ import { handleCards } from '~/server/api/v1/cards'
 import { handleHighlights } from '~/server/api/v1/highlights'
 import { handleNotes } from '~/server/api/v1/notes'
 import { handleProgress } from '~/server/api/v1/progress'
+import { saveKey } from '~/server/api-keys'
 import { refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
 import { handleMcp } from '~/server/mcp/handler'
@@ -13,6 +14,7 @@ import { NO_BOOK } from '~/server/mcp/tools'
 import { API_READ_LIMIT } from '~/server/rate-limit'
 import { saveBatch } from '~/server/sync/store'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import { anthropicStub } from '../../../stubs/anthropic-stub'
 import { apiReader, get, origin, read } from '../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
@@ -32,14 +34,19 @@ const LIST_TOOLS = [
   'list_cards',
   'list_notes',
   'search_book',
+  'ask_book',
 ]
+
+/** Anthropic's stub, standing in for the provider ask_book calls. */
+const providerFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  anthropicStub(new Request(input, init))) as typeof fetch
 
 /** A `fetch` that hands each request straight to `handleMcp`, with these headers added. */
 function through(headers: Record<string, string>): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init)
     for (const [name, value] of Object.entries(headers)) request.headers.set(name, value)
-    return handleMcp(request)
+    return handleMcp(request, { fetch: providerFetch })
   }
 }
 
@@ -104,6 +111,7 @@ describe('the MCP server at /api/mcp', () => {
     expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(LIST_TOOLS))
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint, tool.name).toBe(true)
+      expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'ask_book' ? true : undefined)
       expect(tool.description?.length, tool.name).toBeGreaterThan(40)
     }
     await client.close()
@@ -268,6 +276,56 @@ describe('the MCP server at /api/mcp', () => {
     expect(await call(client, 'search_book', { book: theirs, query: 'once' })).toEqual({
       isError: true,
       content: [{ type: 'text', text: NO_BOOK }],
+    })
+  })
+
+  it('ask_book answers from the book up to the reader’s saved place on their key, citing pages with absolute links', async () => {
+    const { user, token } = await apiReader()
+    await saveKey(getDb(), user.id, 'anthropic', `sk-ant-test-valid-${'x'.repeat(16)}0000`)
+    await saveBatch(getDb(), user.id, 'Phone', {
+      reading: [{ ref: refFor('pride-and-prejudice'), chapter: 'chapter-3', page: 2, at: Date.now() }],
+      listening: [],
+      settings: null,
+    })
+    const client = await connect(token)
+    const answer = await call(client, 'ask_book', { book: 'pride-and-prejudice', question: 'Why is Darcy proud?' })
+    expect(answer.isError).toBeFalsy()
+    expect(answer.content[0]?.text).toMatch(/^I can see \d+ pages of the book\. Your page says so\./)
+    expect(answer.content[0]?.text).toContain(
+      `\n\nCited pages:\nCh. 3 · p. 2: ${origin}/read/pride-and-prejudice/chapter-3/2`,
+    )
+    const [audit] = await raw<{ detail: Record<string, unknown> }[]>`
+      select detail from audit_events where event = 'book.asked' and user_id = ${user.id}`
+    const [tokenRow] = await raw<{ id: string }[]>`select id from access_tokens where user_id = ${user.id}`
+    expect(audit?.detail).toMatchObject({ via: 'mcp', tokenId: tokenRow?.id, wholeBook: false, stop: 'end_turn' })
+    const { tools } = await client.listTools()
+    expect(tools.find((tool) => tool.name === 'ask_book')?.annotations).toEqual({
+      readOnlyHint: true,
+      openWorldHint: true,
+    })
+  })
+
+  it('ask_book says what to do with no saved place or no key, and answers an audiobook as having no text', async () => {
+    const { user, token } = await apiReader()
+    const audio = privateBookSlug(await readyAudiobook(raw, user.id))
+    const client = await connect(token)
+    const question = 'Why is Darcy proud?'
+    expect(await call(client, 'ask_book', { book: 'pride-and-prejudice', question })).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'Open this book in Folio first. Ask only reads up to your place.' }],
+    })
+    await saveBatch(getDb(), user.id, 'Phone', {
+      reading: [{ ref: refFor('pride-and-prejudice'), chapter: 'chapter-1', page: 1, at: Date.now() }],
+      listening: [],
+      settings: null,
+    })
+    expect(await call(client, 'ask_book', { book: 'pride-and-prejudice', question })).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'Save an Anthropic or OpenAI key in Folio under API keys first.' }],
+    })
+    expect(await call(client, 'ask_book', { book: audio, question })).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'That book is an audiobook, with no text to ask about.' }],
     })
   })
 
