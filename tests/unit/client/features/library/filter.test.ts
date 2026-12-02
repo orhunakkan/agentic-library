@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { countBooks, filterShelves, resolveFilter, shelfRowFor } from '~/client/features/library/filter'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { buildLibrary } from '~/shared/content/library'
-import { myShelf } from '~/shared/content/private-book'
+import { myArticles, myShelf } from '~/shared/content/private-book'
+import type { Catalog } from '~/shared/content/schema'
 import type { ShelfView } from '~/shared/shelves/contract'
 import { shelfFilter } from '~/shared/shelves/shelves'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
@@ -40,8 +41,72 @@ describe('filterShelves', () => {
     expect(filterShelves(shelves, 'walden', 'all').map((s) => s.slug)).toEqual(['walden'])
   })
 
-  it('does not search descriptions or authors', () => {
+  it('does not search descriptions', () => {
     expect(countBooks(filterShelves(shelves, 'woods', 'all'))).toBe(0)
+  })
+})
+
+describe('filterShelves by author', () => {
+  const AUTHORS: Record<string, string> = {
+    walden: 'Henry David Thoreau',
+    essays: 'Ralph Waldo Emerson',
+    'representative-men': 'Ralph Waldo Emerson',
+    confessions: 'Al-Ghazzali',
+    rumi: 'Reynold A. Nicholson',
+    meditations: 'Marc Aurèle',
+  }
+  const catalog: Catalog = {
+    ...fixtureCatalog,
+    books: fixtureCatalog.books.map((book) => ({ ...book, author: AUTHORS[book.slug] ?? book.author })),
+  }
+  const mine = myShelf([
+    { id: '0b5e0000-0000-4000-8000-000000000001', title: 'Emma', author: 'Jane Austen', cover: null },
+    { id: '0b5e0000-0000-4000-8000-000000000002', title: 'Persuasion', author: 'Jane Austen', cover: null },
+    { id: '0b5e0000-0000-4000-8000-000000000003', title: 'Middlemarch', author: 'George Eliot', cover: null },
+  ])
+  const articles = myArticles([
+    { id: '0b5e0000-0000-4000-8000-000000000004', title: 'On Reading', author: 'Ada Lovelace', cover: null },
+  ])
+  const all = [mine, articles, ...buildLibrary(catalog).shelves]
+
+  it('finds a catalogue book by its author', () => {
+    expect(slugs(filterShelves(all, 'thoreau', 'all'))).toEqual(['walden'])
+  })
+
+  it('finds every catalogue book by an author across a shelf', () => {
+    expect(slugs(filterShelves(all, 'waldo', 'all'))).toEqual(['essays', 'representative-men'])
+  })
+
+  it('finds the reader’s own books and articles by their author', () => {
+    expect(slugs(filterShelves(all, 'jane austen', 'all'))).toEqual([
+      privateBookSlug('0b5e0000-0000-4000-8000-000000000001'),
+      privateBookSlug('0b5e0000-0000-4000-8000-000000000002'),
+    ])
+    expect(slugs(filterShelves(all, 'lovelace', 'all'))).toEqual([
+      privateBookSlug('0b5e0000-0000-4000-8000-000000000004'),
+    ])
+  })
+
+  it('finds an author with an accent when the query has none', () => {
+    expect(slugs(filterShelves(all, 'aurele', 'all'))).toEqual(['meditations'])
+  })
+
+  it('combines words from the title and the author', () => {
+    expect(slugs(filterShelves(all, 'austen emma', 'all'))).toEqual([
+      privateBookSlug('0b5e0000-0000-4000-8000-000000000001'),
+    ])
+  })
+
+  it('finds a book on a reader’s shelf by its author', () => {
+    const shelf: ShelfView = {
+      id: '6f1c0000-0000-4000-8000-000000000000',
+      name: 'To read',
+      books: ['walden', privateBookSlug('0b5e0000-0000-4000-8000-000000000003'), 'essays'],
+    }
+    expect(slugs(filterShelves(all, 'eliot', shelfFilter(shelf.id), [shelf]))).toEqual([
+      privateBookSlug('0b5e0000-0000-4000-8000-000000000003'),
+    ])
+    expect(slugs(filterShelves(all, 'emerson', shelfFilter(shelf.id), [shelf]))).toEqual(['essays'])
   })
 })
 

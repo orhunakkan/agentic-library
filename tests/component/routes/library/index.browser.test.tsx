@@ -105,6 +105,29 @@ describe('the library page', () => {
     expect(router.state.location.search).toEqual({})
   })
 
+  it('finds an author’s books, in the catalogue and on the reader’s own shelf', async () => {
+    const catalog: Catalog = {
+      ...fixtureCatalog,
+      books: fixtureCatalog.books.map((book) =>
+        book.slug === 'walden' ? { ...book, author: 'Henry David Thoreau' } : book,
+      ),
+    }
+    server.getLibrary.mockResolvedValue(libraryOf(catalog))
+    server.getMyShelf.mockResolvedValue(
+      myShelf([
+        { id: BOOK_ID, title: 'Cape Cod', author: 'Henry D. Thoreau', cover: null },
+        { id: '1b7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', title: 'The Voyage Out', author: 'Virginia Woolf', cover: null },
+      ]),
+    )
+    await openLibrary(SIGNED_IN)
+    await expect.element(search).toHaveAttribute('placeholder', 'Title, author or series')
+    await userEvent.fill(search, 'thoreau')
+    await expect.element(count).toHaveTextContent('Showing 2 books')
+    await expect.element(page.getByRole('link', { name: /Cape Cod/ })).toBeVisible()
+    await expect.element(page.getByRole('link', { name: /Walden.*Thoreau/ })).toBeVisible()
+    expect(page.getByRole('link', { name: /The Voyage Out/ }).query()).toBeNull()
+  })
+
   it('finds every book in a series whose name matches', async () => {
     await openLibrary(SIGNED_OUT, '?q=emerson')
     await expect.element(search).toHaveValue('emerson')

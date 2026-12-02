@@ -300,7 +300,7 @@ function SearchBox({ query, onChange }: { query: string; onChange: (query: strin
         value={query}
         maxLength={QUERY_MAX}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Book title or series"
+        placeholder="Title, author or series"
         aria-label="Search books"
         className="h-12 w-full rounded-[14px] border border-line bg-surface pr-24 pl-[46px] text-[15px] text-ink outline-none transition placeholder:text-subtle focus:border-accent focus:ring-4 focus:ring-accent/15 [&::-webkit-search-cancel-button]:hidden"
       />

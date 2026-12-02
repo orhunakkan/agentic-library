@@ -17,7 +17,7 @@ export function shelfRowFor(shelf: ShelfView, allShelves: readonly Shelf[], quer
   for (const row of allShelves) for (const book of row.books) found.set(book.slug, { book, series: row.title })
   const books = shelf.books.flatMap((slug) => {
     const hit = found.get(slug)
-    return hit && matchesQuery(query, [hit.book.title, hit.series]) ? [hit.book] : []
+    return hit && matchesQuery(query, [hit.book.title, hit.book.author, hit.series]) ? [hit.book] : []
   })
   return {
     slug: shelfFilter(shelf.id),
@@ -48,7 +48,8 @@ export function filterShelves(
     if (filter !== 'all' && filter !== 'audio' && shelf.collectionSlug !== filter) return []
     const seriesMatches = query.trim() !== '' && matchesQuery(query, [shelf.title])
     const books = shelf.books.filter(
-      (book) => (filter !== 'audio' || book.hasAudio) && (seriesMatches || matchesQuery(query, [book.title])),
+      (book) =>
+        (filter !== 'audio' || book.hasAudio) && (seriesMatches || matchesQuery(query, [book.title, book.author])),
     )
     return books.length > 0 ? [{ ...shelf, books }] : []
   })
