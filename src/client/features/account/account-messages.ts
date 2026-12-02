@@ -76,7 +76,15 @@ export function accountErrorText(error: AccountError, reason: PasswordReason | u
   }
 }
 
-export const API_KEY_STATUSES = ['saved', 'deleted', 'model-saved', 'speech-model-saved'] as const
+export const API_KEY_STATUSES = [
+  'saved',
+  'deleted',
+  'model-saved',
+  'speech-model-saved',
+  'readwise-sent',
+  'readwise-nothing',
+  'readwise-running',
+] as const
 export type ApiKeyStatus = (typeof API_KEY_STATUSES)[number]
 
 export const API_KEY_ERRORS = [
@@ -89,6 +97,8 @@ export const API_KEY_ERRORS = [
   'limit',
   'invalid',
   'failed',
+  'readwise-refused',
+  'readwise-busy',
 ] as const
 export type ApiKeyError = (typeof API_KEY_ERRORS)[number]
 
@@ -98,6 +108,8 @@ const COMMON_KEY_ERRORS: Record<Exclude<ApiKeyError, 'shape' | 'anthropic' | 'op
   limit: 'Too many key changes in the last hour. Try again later.',
   invalid: 'That request wasn’t understood. Try again.',
   failed: 'Something went wrong. Try again in a few minutes.',
+  'readwise-refused': 'Readwise refused your token. Save a new one.',
+  'readwise-busy': 'Readwise isn’t taking highlights right now. Folio will try again later.',
 }
 
 const ELEVENLABS_PERMISSION =
@@ -149,6 +161,9 @@ export const API_KEY_STATUS_TEXT: Record<ApiKeyStatus, string> = {
   deleted: 'Key deleted.',
   'model-saved': 'Model saved.',
   'speech-model-saved': 'Voice model saved.',
+  'readwise-sent': 'Your waiting highlights were sent to Readwise.',
+  'readwise-nothing': 'Nothing was waiting to go to Readwise.',
+  'readwise-running': 'Folio is already sending your highlights to Readwise.',
 }
 
 const KEY_PROVIDERS = ['anthropic', 'openai', 'elevenlabs', 'readwise'] as const satisfies readonly Provider[]
@@ -170,6 +185,27 @@ export const apiKeysSearch = (search: Record<string, unknown>): ApiKeysSearch =>
 /** True for the errors that are about the key typed, which mark its field as invalid. */
 export const isKeyError = (error: ApiKeyError | undefined) =>
   error === 'shape' || error === 'anthropic' || error === 'openai' || error === 'rejected' || error === 'permission'
+
+const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
+
+/** How many highlights Readwise has taken, the start of the Readwise section's status line. */
+export const readwiseSentText = (sent: number): string =>
+  sent === 0 ? 'No highlights sent to Readwise yet.' : `${count(sent, 'highlight', 'highlights')} sent to Readwise`
+
+/** How many highlights changed since Readwise last took one, or null when none did. */
+export const readwiseWaitingText = (waiting: number): string | null =>
+  waiting === 0 ? null : `${count(waiting, 'highlight is', 'highlights are')} waiting to be sent.`
+
+/** Why sending stopped: a refused token, which waits for a new one, or a 429 or an outage, which Folio waits out. */
+export function readwiseProblemText(status: {
+  paused: boolean
+  lastError: 'busy' | 'unavailable' | null
+}): string | null {
+  if (status.paused) return 'Readwise refused your token. Save a new one.'
+  if (status.lastError === 'busy') return 'Readwise is busy.'
+  if (status.lastError === 'unavailable') return 'Readwise didn’t answer.'
+  return null
+}
 
 /** What read aloud spent on the ElevenLabs key in the last 30 days, at `model`'s pay-as-you-go price. */
 export function speechUsageText(usage: { characters: number; cost: number }, model: SpeechModelId): string {

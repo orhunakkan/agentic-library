@@ -55,6 +55,7 @@ import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating } from './ratings/store.ts'
 import { statsState, summaryState } from './reading-stats/read.ts'
+import { readwiseStatus } from './readwise/sync.ts'
 import { hashToken } from './security.ts'
 import { listSessions } from './sessions.ts'
 import { shelvesState } from './shelves/actions.ts'
@@ -141,15 +142,17 @@ export const getUsersPage = createServerFn({ method: 'GET' }).handler(async () =
 
 export const getApiKeysPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session } = await requireSession('/account/api-keys')
-  const [saved, model, speechModel, speechCharacters] = await Promise.all([
+  const [saved, model, speechModel, speechCharacters, readwise] = await Promise.all([
     getKeyStatuses(getDb(), session.userId),
     getAiModel(getDb(), session.userId),
     getSpeechModel(getDb(), session.userId),
     usageLast30Days(getDb(), session.userId),
+    readwiseStatus(getDb(), session.userId),
   ])
   return {
     model,
     speechModel,
+    readwise,
     speechUsage: { characters: speechCharacters, cost: costOf(speechModel, speechCharacters) },
     keys: PROVIDERS.map((provider) => {
       const key = saved.find((k) => k.provider === provider)

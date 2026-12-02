@@ -9,6 +9,8 @@ vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
+/** Pushing to Readwise is the schedule's own test's; here, only that each write asks for one. */
+vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), catchUpReadwise: vi.fn() }))
 
 import { type BookRef, refFor, slugOf } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
@@ -30,6 +32,7 @@ import {
   type NewHighlight,
   updateHighlight,
 } from '~/server/highlights/store'
+import { catchUpReadwise, scheduleReadwisePush } from '~/server/readwise/schedule'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
@@ -399,6 +402,21 @@ describe('the endpoints', () => {
   const open = (cookie: string | null, id: string) =>
     handleOpen(new Request(`${origin}/account/highlights/${id}`, { headers: cookie ? { cookie } : {} }), id)
 
+  it('asks for a Readwise push after a highlight is made or changed, and not after a refusal or a delete', async () => {
+    const { user, cookie } = await signedIn()
+    vi.mocked(scheduleReadwisePush).mockClear()
+    const { highlight } = (await (await create(cookie)).json()) as { highlight: HighlightView }
+    expect(scheduleReadwisePush).toHaveBeenCalledExactlyOnceWith(user.id)
+    vi.mocked(scheduleReadwisePush).mockClear()
+    expect((await change(cookie, highlight.id, { intent: 'update', note: 'Again.' })).status).toBe(200)
+    expect(scheduleReadwisePush).toHaveBeenCalledExactlyOnceWith(user.id)
+    vi.mocked(scheduleReadwisePush).mockClear()
+    await create(cookie, { text: 'not the passage' })
+    await change(cookie, '6f1c0000-0000-4000-8000-000000000000', { intent: 'update', note: 'x' })
+    await change(cookie, highlight.id, { intent: 'delete' })
+    expect(scheduleReadwisePush).not.toHaveBeenCalled()
+  })
+
   it('opens a highlight by its link: in the reader when signed in, through sign-in when not', async () => {
     const { cookie } = await signedIn()
     const { highlight } = (await (await create(cookie)).json()) as { highlight: HighlightView }
@@ -557,6 +575,16 @@ describe('the endpoints', () => {
       book,
       filter,
     )
+
+  it('asks to catch up with Readwise when the Highlights page loads for a signed-in reader', async () => {
+    const { user, cookie } = await signedIn()
+    vi.mocked(catchUpReadwise).mockClear()
+    await highlightsPage(null)
+    expect(catchUpReadwise).not.toHaveBeenCalled()
+    await highlightsPage(cookie)
+    await highlightsPage(cookie, 'pride-and-prejudice')
+    expect(vi.mocked(catchUpReadwise).mock.calls).toEqual([[user.id], [user.id]])
+  })
 
   it('narrows one book’s highlights by words, colour and note, and still counts them all', async () => {
     const { user, cookie } = await signedIn()

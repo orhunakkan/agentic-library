@@ -1,4 +1,8 @@
 import { afterAll, describe, expect, vi } from 'vitest'
+
+/** Pushing to Readwise later is the schedule's own test's; here, only that saving a token asks for one. */
+vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), catchUpReadwise: vi.fn() }))
+
 import { handleAccount, handleApiKeys } from '~/server/account-actions'
 import { deleteKey, getKeyStatuses, rotateKeys, saveKey, withApiKey } from '~/server/api-keys'
 import { recordEvent } from '~/server/audit'
@@ -16,6 +20,7 @@ import {
 } from '~/server/login-attempts'
 import { hashPassword } from '~/server/passwords'
 import { API_KEY_LIMIT } from '~/server/rate-limit'
+import { scheduleReadwisePush } from '~/server/readwise/schedule'
 import { hashToken, newSessionToken } from '~/server/security'
 import {
   createSession,
@@ -639,6 +644,74 @@ describe('the key form posts', () => {
     await save(cookie, 'openai', openAiKey())
     await post(cookie, { intent: 'delete', provider: 'openai' })
     expect(await raw`select paused from readwise_sync where user_id = ${user.id}`).toEqual([{ paused: 'key_rejected' }])
+  })
+
+  it('asks for a push of every highlight when a Readwise token is saved, and for no other key', async () => {
+    const { user, cookie } = await signedIn()
+    vi.mocked(scheduleReadwisePush).mockClear()
+    await save(cookie, 'openai', openAiKey())
+    await save(cookie, 'readwise', readwiseKey(STUB_READWISE_KEYS.rejected))
+    expect(scheduleReadwisePush).not.toHaveBeenCalled()
+    await save(cookie, 'readwise', readwiseKey())
+    expect(scheduleReadwisePush).toHaveBeenCalledExactlyOnceWith(user.id)
+  })
+
+  describe('Send now', () => {
+    const sendNow = (cookie: string) => post(cookie, { intent: 'readwise-send', provider: 'readwise' })
+    const aged = (userId: number, count: number) => raw`
+      insert into highlights (user_id, book_slug, chapter, page, start_offset, end_offset, exact, color, updated_at)
+      select ${userId}, 'pride-and-prejudice', 'chapter-1', 1, 0, 5, 'x' || n, 'yellow', now() - interval '1 hour'
+      from generate_series(1, ${count}) as n`
+
+    it('sends what is waiting at once, and says so, or that nothing was', async () => {
+      const { user, cookie } = await signedIn()
+      await saveKey(db(), user.id, 'readwise', readwiseKey())
+      await aged(user.id, 3)
+      const sent = await sendNow(cookie)
+      expect(sent.headers.get('location')).toBe(at('status=readwise-sent&provider=readwise', 'readwise'))
+      expect(await raw`select sent from readwise_sync where user_id = ${user.id}`).toEqual([{ sent: 3 }])
+      const nothing = await sendNow(cookie)
+      expect(nothing.headers.get('location')).toBe(at('status=readwise-nothing&provider=readwise', 'readwise'))
+    })
+
+    it('says another push is already running', async () => {
+      const { user, cookie } = await signedIn()
+      await saveKey(db(), user.id, 'readwise', readwiseKey())
+      await raw`insert into readwise_sync (user_id, running_since) values (${user.id}, now())`
+      const running = await sendNow(cookie)
+      expect(running.headers.get('location')).toBe(at('status=readwise-running&provider=readwise', 'readwise'))
+    })
+
+    it('says Readwise refused the token', async () => {
+      const refused = await signedIn()
+      await saveKey(db(), refused.user.id, 'readwise', readwiseKey(STUB_READWISE_KEYS.rejected))
+      await aged(refused.user.id, 1)
+      expect((await sendNow(refused.cookie)).headers.get('location')).toBe(
+        at('error=readwise-refused&provider=readwise', 'readwise'),
+      )
+      expect((await sendNow(refused.cookie)).headers.get('location')).toBe(
+        at('error=readwise-refused&provider=readwise', 'readwise'),
+      )
+    })
+
+    it('says Readwise is busy, and still is while Folio waits', async () => {
+      const busy = await signedIn()
+      await saveKey(db(), busy.user.id, 'readwise', readwiseKey(STUB_READWISE_KEYS.busy))
+      await aged(busy.user.id, 1)
+      expect((await sendNow(busy.cookie)).headers.get('location')).toBe(
+        at('error=readwise-busy&provider=readwise', 'readwise'),
+      )
+      expect((await sendNow(busy.cookie)).headers.get('location')).toBe(
+        at('error=readwise-busy&provider=readwise', 'readwise'),
+      )
+    })
+
+    it('refuses with no token saved, or for another provider', async () => {
+      const { cookie } = await signedIn()
+      expect((await sendNow(cookie)).headers.get('location')).toBe(at('error=invalid&provider=readwise', 'readwise'))
+      const other = await post(cookie, { intent: 'readwise-send', provider: 'openai' })
+      expect(other.headers.get('location')).toBe(at('error=invalid&provider=openai', 'openai'))
+    })
   })
 
   it('refuses a Readwise token that isn’t letters and digits before asking Readwise', async () => {

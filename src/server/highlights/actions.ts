@@ -7,6 +7,7 @@ import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { noStoreJson, seeOther } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
 import { refFor, slugOf } from '../books/ref.ts'
+import { scheduleReadwisePush } from '../readwise/schedule.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { parseCreate, parseUpdate } from './input.ts'
 import {
@@ -52,6 +53,7 @@ export const handleCreate = (request: Request) =>
       if (result === 'missing') return fail(404, 'not_found')
       if (result === 'limit-book') return fail(409, 'quota', { scope: 'book', max: MAX_HIGHLIGHTS_PER_BOOK })
       if (result === 'limit-user') return fail(409, 'quota', { scope: 'user', max: MAX_HIGHLIGHTS_PER_USER })
+      scheduleReadwisePush(userId)
       return noStoreJson(201, { highlight: toView(result.row, pages) })
     },
   )
@@ -71,6 +73,7 @@ export const handleChange = (request: Request, id: string) =>
       }
       const row = await updateHighlight(db, userId, id, { color: input.color, note: input.note })
       if (!row) return fail(404, 'not_found')
+      scheduleReadwisePush(userId)
       const book = await openTextBook(db, userId, slugOf(row.book))
       return noStoreJson(200, { highlight: toView(row, (await book?.pages()) ?? null) })
     },

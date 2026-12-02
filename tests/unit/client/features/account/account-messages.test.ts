@@ -16,6 +16,9 @@ import {
   isPageError,
   isPasswordError,
   newAddressHeading,
+  readwiseProblemText,
+  readwiseSentText,
+  readwiseWaitingText,
   savedNoticeFor,
   speechUsageText,
 } from '~/client/features/account/account-messages'
@@ -67,6 +70,9 @@ describe('/account/api-keys messages', () => {
       deleted: 'Key deleted.',
       'model-saved': 'Model saved.',
       'speech-model-saved': 'Voice model saved.',
+      'readwise-sent': 'Your waiting highlights were sent to Readwise.',
+      'readwise-nothing': 'Nothing was waiting to go to Readwise.',
+      'readwise-running': 'Folio is already sending your highlights to Readwise.',
     })
   })
 
@@ -81,6 +87,8 @@ describe('/account/api-keys messages', () => {
       limit: 'Too many key changes in the last hour. Try again later.',
       invalid: 'That request wasn’t understood. Try again.',
       failed: 'Something went wrong. Try again in a few minutes.',
+      'readwise-refused': 'Readwise refused your token. Save a new one.',
+      'readwise-busy': 'Readwise isn’t taking highlights right now. Folio will try again later.',
     }
     expect(Object.fromEntries(API_KEY_ERRORS.map((e) => [e, apiKeyErrorText(e, 'anthropic')]))).toEqual(anthropic)
     expect(Object.fromEntries(API_KEY_ERRORS.map((e) => [e, apiKeyErrorText(e, undefined)]))).toEqual(anthropic)
@@ -97,6 +105,8 @@ describe('/account/api-keys messages', () => {
       limit: 'Too many key changes in the last hour. Try again later.',
       invalid: 'That request wasn’t understood. Try again.',
       failed: 'Something went wrong. Try again in a few minutes.',
+      'readwise-refused': 'Readwise refused your token. Save a new one.',
+      'readwise-busy': 'Readwise isn’t taking highlights right now. Folio will try again later.',
     })
   })
 
@@ -111,6 +121,8 @@ describe('/account/api-keys messages', () => {
       limit: 'Too many key changes in the last hour. Try again later.',
       invalid: 'That request wasn’t understood. Try again.',
       failed: 'Something went wrong. Try again in a few minutes.',
+      'readwise-refused': 'Readwise refused your token. Save a new one.',
+      'readwise-busy': 'Readwise isn’t taking highlights right now. Folio will try again later.',
     })
   })
 
@@ -126,6 +138,8 @@ describe('/account/api-keys messages', () => {
       limit: 'Too many key changes in the last hour. Try again later.',
       invalid: 'That request wasn’t understood. Try again.',
       failed: 'Something went wrong. Try again in a few minutes.',
+      'readwise-refused': 'Readwise refused your token. Save a new one.',
+      'readwise-busy': 'Readwise isn’t taking highlights right now. Folio will try again later.',
     })
   })
 })
@@ -234,5 +248,30 @@ describe('the email section', () => {
     expect(newAddressHeading({ confirmed, bounced: false, pending })).toBe('Change address')
     expect(newAddressHeading({ confirmed: null, bounced: false, pending })).toBe('Use a different address')
     expect(newAddressHeading({ confirmed: null, bounced: false, pending: null })).toBeNull()
+  })
+})
+
+describe('the Readwise status line', () => {
+  const STATUS = { sent: 0, waiting: 0, paused: false, lastError: null }
+
+  it('says how many highlights went to Readwise', () => {
+    expect(readwiseSentText(0)).toBe('No highlights sent to Readwise yet.')
+    expect(readwiseSentText(1)).toBe('1 highlight sent to Readwise')
+    expect(readwiseSentText(12_345)).toBe('12,345 highlights sent to Readwise')
+  })
+
+  it('says how many are waiting, or nothing when none are', () => {
+    expect(readwiseWaitingText(0)).toBeNull()
+    expect(readwiseWaitingText(1)).toBe('1 highlight is waiting to be sent.')
+    expect(readwiseWaitingText(2_000)).toBe('2,000 highlights are waiting to be sent.')
+  })
+
+  it('says why sending stopped, a refused token first', () => {
+    expect(readwiseProblemText(STATUS)).toBeNull()
+    expect(readwiseProblemText({ ...STATUS, paused: true, lastError: 'busy' })).toBe(
+      'Readwise refused your token. Save a new one.',
+    )
+    expect(readwiseProblemText({ ...STATUS, lastError: 'busy' })).toBe('Readwise is busy.')
+    expect(readwiseProblemText({ ...STATUS, lastError: 'unavailable' })).toBe('Readwise didn’t answer.')
   })
 })

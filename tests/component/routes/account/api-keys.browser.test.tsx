@@ -10,6 +10,14 @@ interface ApiKeysPage {
   model: AiModelId
   speechModel: SpeechModelId
   speechUsage: { characters: number; cost: number }
+  readwise: {
+    sent: number
+    lastSentAt: string | null
+    waiting: number
+    paused: boolean
+    lastError: 'busy' | 'unavailable' | null
+    nextAttemptAt: string | null
+  } | null
   keys: {
     provider: 'anthropic' | 'openai' | 'elevenlabs' | 'readwise'
     saved: { last4: string; createdAt: string; lastUsedAt: string | null } | null
@@ -27,6 +35,7 @@ const NO_KEYS: ApiKeysPage = {
   model: 'claude-opus-5-5',
   speechModel: 'eleven_v4_turbo',
   speechUsage: { characters: 0, cost: 0 },
+  readwise: null,
   keys: [
     { provider: 'anthropic', saved: null },
     { provider: 'openai', saved: null },
@@ -186,6 +195,89 @@ describe('the Readwise section', () => {
     await expect.element(readwise.getByRole('button', { name: 'Delete' })).toBeVisible()
     await userEvent.click(readwise.getByText('Replace'))
     await expect.element(readwise.getByLabelText('New Readwise access token')).toBeVisible()
+  })
+
+  const SYNC = {
+    sent: 250,
+    lastSentAt: '2026-03-15T10:00:00Z',
+    waiting: 3,
+    paused: false,
+    lastError: null,
+    nextAttemptAt: null,
+  } as const
+
+  it('says how many highlights went and when, how many wait, and offers Send now', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ readwise: SAVED }, { readwise: SYNC }))
+    await openPage()
+    const status = readwise.getByTestId('readwise-status')
+    await expect
+      .element(status.getByText(/^250 highlights sent to Readwise, last 15 Mar 2026, \d\d:\d\d\.$/))
+      .toBeVisible()
+    await expect.element(status.getByText('3 highlights are waiting to be sent.')).toBeVisible()
+    await expect.element(readwise.getByRole('button', { name: 'Send now' })).toBeVisible()
+  })
+
+  it('says nothing has gone yet, and nothing about waiting when nothing is', async () => {
+    server.getApiKeysPage.mockResolvedValue(
+      withKeys({ readwise: SAVED }, { readwise: { ...SYNC, sent: 0, lastSentAt: null, waiting: 0 } }),
+    )
+    await openPage()
+    await expect
+      .element(readwise.getByTestId('readwise-status'))
+      .toHaveTextContent('No highlights sent to Readwise yet.')
+  })
+
+  it('says a refused token stopped sending', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ readwise: SAVED }, { readwise: { ...SYNC, paused: true } }))
+    await openPage()
+    await expect.element(readwise.getByText('Readwise refused your token. Save a new one.')).toBeVisible()
+  })
+
+  it('says when Folio tries again after Readwise was busy or didn’t answer', async () => {
+    server.getApiKeysPage.mockResolvedValue(
+      withKeys(
+        { readwise: SAVED },
+        { readwise: { ...SYNC, lastError: 'busy', nextAttemptAt: '2026-03-15T10:05:00Z' } },
+      ),
+    )
+    await openPage()
+    await expect
+      .element(readwise.getByText(/^Readwise is busy\. Folio will try again after 15 Mar 2026, \d\d:\d\d\.$/))
+      .toBeVisible()
+  })
+
+  it('says Folio tries again with the next highlight once a wait is over', async () => {
+    server.getApiKeysPage.mockResolvedValue(
+      withKeys({ readwise: SAVED }, { readwise: { ...SYNC, lastError: 'unavailable' } }),
+    )
+    await openPage()
+    await expect
+      .element(readwise.getByText(/^Readwise didn’t answer\./))
+      .toHaveTextContent('Readwise didn’t answer. Folio will try again with your next highlight, or when you send now.')
+  })
+
+  it('shows no status line or Send now without a token', async () => {
+    await openPage()
+    expect(readwise.getByTestId('readwise-status').query()).toBeNull()
+    expect(readwise.getByRole('button', { name: 'Send now' }).query()).toBeNull()
+  })
+
+  it('says what Send now did, in the Readwise section', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ readwise: SAVED }, { readwise: SYNC }))
+    await openPage('?status=readwise-sent&provider=readwise')
+    await expect
+      .element(readwise.getByRole('status'))
+      .toHaveTextContent('Your waiting highlights were sent to Readwise.')
+  })
+
+  it('says why Send now couldn’t send, without marking the token field', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ readwise: SAVED }, { readwise: SYNC }))
+    await openPage('?error=readwise-busy&provider=readwise')
+    await expect
+      .element(readwise.getByRole('alert'))
+      .toHaveTextContent('Readwise isn’t taking highlights right now. Folio will try again later.')
+    await userEvent.click(readwise.getByText('Replace'))
+    await expect.element(readwise.getByLabelText('New Readwise access token')).not.toHaveAttribute('aria-invalid')
   })
 
   it('explains a token that doesn’t look right, or that Readwise refused', async () => {

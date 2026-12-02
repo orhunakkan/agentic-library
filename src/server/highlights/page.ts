@@ -5,6 +5,7 @@ import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
 import { sessionForRequest } from '../auth.ts'
 import { labelRows } from '../books/book.ts'
 import { type Db, getDb } from '../db.ts'
+import { catchUpReadwise } from '../readwise/schedule.ts'
 import { type BookHighlights, highlightsFor } from './resolve.ts'
 import { bookSummaries, listForSearch } from './store.ts'
 
@@ -47,6 +48,7 @@ export async function highlightsPageState(
 ): Promise<HighlightsPageState> {
   const session = await sessionForRequest(request)
   if (!session) return { kind: 'signed_out' }
+  catchUpReadwise(session.userId)
   const db = getDb()
   if (book) {
     const found = await highlightsFor(db, session.userId, book)

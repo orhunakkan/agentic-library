@@ -29,6 +29,8 @@ import { removePasskey } from './passkeys/store.ts'
 import { hashPassword, passwordProblem } from './passwords.ts'
 import { take } from './quota.ts'
 import { checkReadwiseKey, readwiseKeyProblem } from './readwise/client.ts'
+import { type PushResult, pushPending } from './readwise/push.ts'
+import { scheduleReadwisePush } from './readwise/schedule.ts'
 import { readwiseTokenDeleted, readwiseTokenSaved } from './readwise/sync.ts'
 import { logError } from './redact.ts'
 import { hashToken, isSameOrigin, newSessionToken } from './security.ts'
@@ -215,6 +217,25 @@ const KEY_RULES: Record<Provider, ProviderKeyRules> = {
   },
 }
 
+/** What the Readwise section says after Send now: what was sent, or why nothing could be. */
+function sendNowQuery({ outcome, sent }: PushResult): string {
+  switch (outcome) {
+    case 'sent':
+      return sent > 0 ? 'status=readwise-sent' : 'status=readwise-nothing'
+    case 'running':
+      return 'status=readwise-running'
+    case 'busy':
+    case 'waiting':
+    case 'unavailable':
+      return 'error=readwise-busy'
+    case 'key_rejected':
+    case 'paused':
+      return 'error=readwise-refused'
+    case 'no_key':
+      return 'error=invalid'
+  }
+}
+
 export function handleApiKeys(request: Request, options: ApiKeysOptions = {}): Promise<Response> {
   const page = '/account/api-keys'
   const back = (provider: string, query: string) => seeOther(`${page}?${query}&provider=${provider}#${provider}`)
@@ -231,6 +252,8 @@ export function handleApiKeys(request: Request, options: ApiKeysOptions = {}): P
     if (intent === 'speech-model') return saveSpeechModel(db, session.userId, ip, formField(form, 'model'))
     const provider = formField(form, 'provider')
     if (!isOneOf(provider, PROVIDERS)) return seeOther(`${page}?error=invalid`)
+    if (intent === 'readwise-send' && provider === 'readwise')
+      return back(provider, sendNowQuery(await pushPending(db, session.userId, { fetch: options.fetch })))
     if (intent !== 'save' && intent !== 'delete') return back(provider, 'error=invalid')
     const rules = KEY_RULES[provider]
     const key = formField(form, 'key').trim()
@@ -253,7 +276,10 @@ export function handleApiKeys(request: Request, options: ApiKeysOptions = {}): P
       return back(provider, `error=${check.result}`)
     }
     await saveKey(db, session.userId, provider, key)
-    if (provider === 'readwise') await readwiseTokenSaved(db, session.userId)
+    if (provider === 'readwise') {
+      await readwiseTokenSaved(db, session.userId)
+      scheduleReadwisePush(session.userId)
+    }
     return back(provider, 'status=saved')
   })
 }

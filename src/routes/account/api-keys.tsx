@@ -7,6 +7,9 @@ import {
   apiKeyErrorText,
   apiKeysSearch,
   isKeyError,
+  readwiseProblemText,
+  readwiseSentText,
+  readwiseWaitingText,
   speechUsageText,
 } from '~/client/features/account/account-messages'
 import { AccountPage, Button, DateTime, Notice, Section, TextField } from '~/client/features/account/ui'
@@ -106,7 +109,11 @@ function ApiKeysScreen() {
         </ProviderKey>
       )}
       {readwise && (
-        <ProviderKey entry={readwise} invalid={invalid('readwise')}>
+        <ProviderKey
+          entry={readwise}
+          invalid={invalid('readwise')}
+          after={readwise.saved && page.readwise && <ReadwiseSending status={page.readwise} />}
+        >
           {notices('readwise')}
         </ProviderKey>
       )}
@@ -266,6 +273,49 @@ function UsageLine({ usage, model }: { usage: PageData['speechUsage']; model: Sp
     <p className="mt-5 text-[14.5px] leading-relaxed text-muted" data-testid="speech-usage">
       {speechUsageText(usage, model)}
     </p>
+  )
+}
+
+/** The Readwise section's status line, from the last pushes, and Send now, which pushes at once. */
+function ReadwiseSending({ status }: { status: NonNullable<PageData['readwise']> }) {
+  const waiting = readwiseWaitingText(status.waiting)
+  const problem = readwiseProblemText(status)
+  return (
+    <div className="mt-6 space-y-4 border-t border-line pt-6">
+      <div className="space-y-1 text-[14.5px] leading-relaxed text-muted" data-testid="readwise-status">
+        <p>
+          {readwiseSentText(status.sent)}
+          {status.lastSentAt && (
+            <>
+              , last <DateTime iso={status.lastSentAt} />
+            </>
+          )}
+          {status.sent > 0 && '.'}
+        </p>
+        {waiting && <p>{waiting}</p>}
+        {problem && (
+          <p className="text-ink">
+            {problem}
+            {!status.paused &&
+              (status.nextAttemptAt ? (
+                <>
+                  {' '}
+                  Folio will try again after <DateTime iso={status.nextAttemptAt} />.
+                </>
+              ) : (
+                ' Folio will try again with your next highlight, or when you send now.'
+              ))}
+          </p>
+        )}
+      </div>
+      <form method="post" action="/account/api-keys">
+        <input type="hidden" name="intent" value="readwise-send" />
+        <input type="hidden" name="provider" value="readwise" />
+        <Button variant="secondary" data-testid="api-keys-readwise-send">
+          Send now
+        </Button>
+      </form>
+    </div>
   )
 }
 
