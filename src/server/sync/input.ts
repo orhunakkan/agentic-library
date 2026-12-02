@@ -62,8 +62,7 @@ function timeItem(value: unknown, now: number): TimeWrite | null {
   if (!isObject(value) || !exactly(value, ['id', 'kind', 'day', 'seconds', 'at'])) return null
   if (typeof value.id !== 'string' || !UUID.test(value.id)) return null
   if (value.kind !== 'reading' && value.kind !== 'listening') return null
-  if (!isDay(value.day) || !isCount(value.seconds, MAX_SESSION_SECONDS) || value.seconds < 1 || !isCount(value.at))
-    return null
+  if (!isDay(value.day) || !isInt(value.seconds, 1, MAX_SESSION_SECONDS) || !isCount(value.at)) return null
   return {
     id: value.id.toLowerCase(),
     kind: value.kind,
