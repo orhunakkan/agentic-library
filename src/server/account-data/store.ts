@@ -53,7 +53,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     readingTime,
     finishedBooks,
     readingGoals,
-    readwiseSync,
+    [readwiseSync],
     activity,
   ] = await Promise.all([
     db<{ user_agent: string | null; ip: string | null; created_at: Date; last_seen_at: Date; expires_at: Date }[]>`
@@ -497,14 +497,14 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     })),
     finishedBooks: finishedBooks.map((f) => ({ ...bookKey(f), finishedAt: f.finished_at })),
     readingGoals: readingGoals.map((g) => ({ fromDay: g.from_day, minutes: g.minutes, setAt: g.set_at })),
-    readwiseSync: readwiseSync[0]
+    readwiseSync: readwiseSync
       ? {
-          sent: readwiseSync[0].sent,
-          sentThroughAt: readwiseSync[0].sent_through_at,
-          lastSentAt: readwiseSync[0].last_sent_at,
-          paused: readwiseSync[0].paused,
-          lastError: readwiseSync[0].last_error,
-          nextAttemptAt: readwiseSync[0].next_attempt_at,
+          sent: readwiseSync.sent,
+          sentThroughAt: readwiseSync.sent_through_at,
+          lastSentAt: readwiseSync.last_sent_at,
+          paused: readwiseSync.paused,
+          lastError: readwiseSync.last_error,
+          nextAttemptAt: readwiseSync.next_attempt_at,
         }
       : null,
     activity,

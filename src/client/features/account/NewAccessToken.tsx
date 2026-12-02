@@ -2,10 +2,15 @@ import { KeySquare } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { ShownOnce } from '~/client/features/admin/PasswordPanel'
 import { type ChangeResult, post, readChange } from '~/client/lib/post'
-import { NEW_TOKEN_SHOWN_ONCE, type NewTokenProblem, newTokenProblemText, tokenScopeText } from './access-token-text'
+import {
+  NEW_TOKEN_REFUSALS,
+  NEW_TOKEN_SHOWN_ONCE,
+  type NewTokenProblem,
+  newTokenProblemText,
+  tokenScopeText,
+} from './access-token-text'
 import { Button, Notice, TextField } from './ui'
 
-const PROBLEMS = ['invalid_credentials', 'limited', 'quota', 'invalid', 'signed_out'] as const
 const SCOPES = ['read', 'write'] as const
 
 const field = (form: FormData, name: string) => {
@@ -40,7 +45,7 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
       result = await readChange(
         response,
         (answer) => (typeof answer.token === 'string' ? answer.token : undefined),
-        PROBLEMS,
+        NEW_TOKEN_REFUSALS,
       )
     } catch {
       result = null

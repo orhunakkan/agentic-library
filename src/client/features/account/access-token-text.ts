@@ -9,14 +9,11 @@ export const ACCESS_TOKENS_INTRO =
 
 export const NEW_TOKEN_SHOWN_ONCE = 'Copy it now. Folio won’t show it again.'
 
-export type NewTokenProblem =
-  | 'invalid_credentials'
-  | 'limited'
-  | 'quota'
-  | 'invalid'
-  | 'signed_out'
-  | 'network'
-  | 'failed'
+/** The server's refusals of a new token that the form tells apart; any other is `failed`. */
+export const NEW_TOKEN_REFUSALS = ['invalid_credentials', 'limited', 'quota', 'invalid', 'signed_out'] as const
+
+/** Why no token was made: a refusal's code, `network` when the request never arrived, or `failed`. */
+export type NewTokenProblem = (typeof NEW_TOKEN_REFUSALS)[number] | 'network' | 'failed'
 
 const NEW_TOKEN_TEXT: Record<NewTokenProblem, string> = {
   invalid_credentials: 'Your password is incorrect.',
