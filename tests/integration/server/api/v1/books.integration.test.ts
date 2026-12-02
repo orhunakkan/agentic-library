@@ -184,7 +184,10 @@ describe('GET /api/v1/books', () => {
     expect(body.error).toBe('limited')
     const wait = Date.parse(body.retryAt) - Date.now()
     expect(wait).toBeGreaterThan(API_READ_LIMIT.windowMs - 60_000)
-    expect(Number(limited.headers.get('retry-after'))).toBe(Math.ceil(wait / 1000))
+    /** The server worked it out a moment before this test did, so it can be one second more. */
+    const retryAfter = Number(limited.headers.get('retry-after'))
+    expect(retryAfter - Math.ceil(wait / 1000)).toBeGreaterThanOrEqual(0)
+    expect(retryAfter - Math.ceil(wait / 1000)).toBeLessThanOrEqual(1)
     expect(limited.headers.get('cache-control')).toBe('private, no-store')
   })
 })

@@ -101,7 +101,7 @@ describe('GET /api/v1/highlights', () => {
     })
   })
 
-  it('answers only highlights changed after updatedAfter, and an edited one moves to the end', async () => {
+  it('answers only highlights changed after updatedAfter, an edited one moving to the end, and nothing new when asked again with the newest updatedAt seen', async () => {
     const { user, token } = await apiReader()
     await bulk(user.id, 3)
     const [oldest] = await raw<{ id: string }[]>`select id from highlights order by updated_at, id limit 1`
@@ -113,7 +113,8 @@ describe('GET /api/v1/highlights', () => {
     const all = await page(token)
     expect(all.items.at(-1)?.id).toBe(oldest?.id)
     expect(all.items.at(-1)?.updatedAt).toBe('2026-06-01T00:00:00.000Z')
-    expect((await page(token, '?updatedAfter=2026-06-01T00:00:00.001Z')).items).toEqual([])
+    const seen = all.items.at(-1)?.updatedAt ?? ''
+    expect((await page(token, `?updatedAfter=${seen}`)).items).toEqual([])
   })
 
   it('pages rows that share a time by id, so none repeats or goes missing', async () => {

@@ -140,7 +140,9 @@ export type PagedHighlight = HighlightRow & { book: BookRef; at: string }
 
 /**
  * One page of the reader's highlights, oldest change first: ordered by `updated_at`, then `id`, so a client can sync
- * with `after` and walk the pages from a cursor. Answers up to `limit + 1` rows, so the caller can tell there is more.
+ * with `after` and walk the pages from a cursor. `after` is compared to the millisecond, as the API shows times, so
+ * asking again with the newest time seen doesn't answer that highlight again. Answers up to `limit + 1` rows, so the
+ * caller can tell there is more.
  */
 export async function highlightsPage(
   db: Db,
@@ -158,7 +160,7 @@ export async function highlightsPage(
     from highlights
     where user_id = ${userId}
       and ${book ? onBook(db, book) : db`true`}
-      and ${after ? db`updated_at > ${after}::timestamptz` : db`true`}
+      and ${after ? db`date_trunc('milliseconds', updated_at) > ${after}::timestamptz` : db`true`}
       and ${cursor ? db`(updated_at, id) > (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : db`true`}
     order by updated_at, id
     limit ${limit + 1}`
