@@ -1,4 +1,3 @@
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { afterAll, beforeEach, describe, expect } from 'vitest'
 import { resetApiPacing, takeApiRead } from '~/server/api/pacing'
 import { handleBook, handleBooks } from '~/server/api/v1/books'
@@ -41,22 +40,71 @@ const LIST_TOOLS = [
 const providerFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
   anthropicStub(new Request(input, init))) as typeof fetch
 
-/** A `fetch` that hands each request straight to `handleMcp`, with these headers added. */
-function through(headers: Record<string, string>): typeof fetch {
-  return async (input, init) => {
-    const request = new Request(input, init)
-    for (const [name, value] of Object.entries(headers)) request.headers.set(name, value)
-    return handleMcp(request, { fetch: providerFetch })
-  }
+const INITIALIZE = {
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'initialize',
+  params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'raw', version: '1' } },
 }
 
-/** The SDK's own client, connected to the handler with the reader's token, as Claude Code connects. */
-async function connect(token: string): Promise<Client> {
-  const client = new Client({ name: 'folio tests', version: '1.0.0' })
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(MCP_URL), { fetch: through({ authorization: `Bearer ${token}` }) }),
+/** A JSON-RPC message posted as a client would, with whatever headers the test gives. */
+function post(body: unknown, headers: Record<string, string> = {}): Promise<Response> {
+  return handleMcp(
+    new Request(MCP_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }),
+    { fetch: providerFetch },
   )
-  return client
+}
+
+/** The JSON-RPC message in an answer, sent as JSON or as the data of a server-sent event. */
+function messageOf(body: string): { result?: unknown; error?: unknown } {
+  const events = body
+    .split('\n')
+    .filter((line) => line.startsWith('data: '))
+    .map((line) => line.slice('data: '.length))
+  return JSON.parse(events.at(-1) ?? body) as { result?: unknown; error?: unknown }
+}
+
+interface McpTool {
+  name: string
+  description?: string
+  annotations?: { readOnlyHint?: boolean; openWorldHint?: boolean }
+}
+
+/** What the tests ask of an MCP client: the server's name, its tools, and a tool call. */
+interface Client {
+  serverName: string
+  listTools: () => Promise<{ tools: McpTool[] }>
+  callTool: (call: { name: string; arguments: Record<string, unknown> }) => Promise<unknown>
+}
+
+/**
+ * A client as Claude Code connects: the 2025-06-18 handshake with the reader's token, then each request posted to
+ * the handler on its own, as JSON-RPC. The SDK's own client isn't used, as it brings cross-spawn for its stdio
+ * transport.
+ */
+async function connect(token: string): Promise<Client> {
+  const authorization = `Bearer ${token}`
+  let id = 1
+  const send = async (method: string, params: Record<string, unknown>) => {
+    id += 1
+    const response = await post({ jsonrpc: '2.0', id, method, params }, { authorization })
+    expect(response.status, method).toBe(200)
+    const message = messageOf(await response.text())
+    expect(message.error, method).toBeUndefined()
+    return message.result
+  }
+  const initialized = (await send('initialize', INITIALIZE.params)) as { serverInfo: { name: string } }
+  const ack = await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, { authorization })
+  expect(ack.status).toBe(202)
+  return {
+    serverName: initialized.serverInfo.name,
+    listTools: async () => (await send('tools/list', {})) as { tools: McpTool[] },
+    callTool: (call) => send('tools/call', call),
+  }
 }
 
 interface ToolAnswer {
@@ -84,29 +132,11 @@ async function api(response: Promise<Response>): Promise<unknown> {
   return body
 }
 
-const INITIALIZE = {
-  jsonrpc: '2.0',
-  id: 1,
-  method: 'initialize',
-  params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'raw', version: '1' } },
-}
-
-/** A JSON-RPC message posted as a client would, with whatever headers the test gives. */
-function post(body: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  return handleMcp(
-    new Request(MCP_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
-      body: typeof body === 'string' ? body : JSON.stringify(body),
-    }),
-  )
-}
-
 describe('the MCP server at /api/mcp', () => {
   it('connects with a read token and lists the read-only tools', async () => {
     const { token } = await apiReader('read')
     const client = await connect(token)
-    expect(client.getServerVersion()?.name).toBe('folio')
+    expect(client.serverName).toBe('folio')
     const { tools } = await client.listTools()
     expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(LIST_TOOLS))
     for (const tool of tools) {
@@ -114,7 +144,6 @@ describe('the MCP server at /api/mcp', () => {
       expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'ask_book' ? true : undefined)
       expect(tool.description?.length, tool.name).toBeGreaterThan(40)
     }
-    await client.close()
   })
 
   it('takes a write token too, since write covers read', async () => {
