@@ -40,7 +40,7 @@ export async function bookVocabularyState(request: Request, slug: string): Promi
   const [words, pages] = await Promise.all([bookWords(db, session.userId, book.ref), book.pages()])
   return {
     kind: 'book',
-    book: { slug, title: book.title, href: book.href },
+    book: { slug, title: book.title, href: book.href, language: book.language },
     words: words.map((w) => toWordView(w, pages)),
   }
 }

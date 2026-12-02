@@ -33,7 +33,7 @@ const POND = word(2, {
   lookups: 1,
 })
 const BOOK: BookVocabulary = {
-  book: { slug: 'walden', title: 'Walden', href: '/library/walden/walden' },
+  book: { slug: 'walden', title: 'Walden', href: '/library/walden/walden', language: 'en' },
   words: [SAUNTERING, POND],
 }
 
@@ -135,6 +135,7 @@ describe('BookVocabularyPage', () => {
     /** The definition and the count are plain text; the sentence is a quote. */
     await expect.element(sauntering.getByText('Verb: To stroll in a leisurely way.')).toBeVisible()
     await expect.element(sauntering.getByRole('blockquote')).toHaveTextContent(SAUNTERING.sentence ?? '')
+    await expect.element(sauntering.getByRole('blockquote')).toHaveAttribute('lang', 'en')
     await expect
       .element(sauntering.getByRole('link', { name: 'From Ch. 1 · p. 2' }))
       .toHaveAttribute('href', '/read/walden/walking/2')

@@ -183,6 +183,13 @@ describe('POST /account/vocabulary/new', () => {
     expect(await raw`select term_key from vocabulary_words`).toEqual([{ term_key: 'istanbul' }])
   })
 
+  it('keeps a 60-character term whose key lower-cases longer, as an İ does outside Turkish', async () => {
+    const { cookie } = await signedIn()
+    const term = `İ${'a'.repeat(59)}`
+    expect((await save(cookie, { term })).status).toBe(201)
+    expect(await raw`select char_length(term_key) as n from vocabulary_words`).toEqual([{ n: 61 }])
+  })
+
   it('saves a word on the reader’s own private book, and is a 404 on another reader’s', async () => {
     const owner = await signedIn()
     const book = await privateBook(owner.user.id)
@@ -192,6 +199,15 @@ describe('POST /account/vocabulary/new', () => {
     expect(await answer(await save(other.cookie, { book: book.slug, position: { chapter: 'only', page: 1 } }))).toEqual(
       [404, 'not_found'],
     )
+  })
+
+  it('saves nothing while the reader has saving turned off, whatever an open tab still thinks', async () => {
+    const { user, cookie } = await signedIn()
+    await raw`update users set save_words = false where id = ${user.id}`
+    expect(await answer(await save(cookie))).toEqual([409, 'off'])
+    expect(await raw`select 1 from vocabulary_words`).toHaveLength(0)
+    await raw`update users set save_words = true where id = ${user.id}`
+    expect((await save(cookie)).status).toBe(201)
   })
 
   it('maps every refusal to its status and code', async () => {
@@ -428,6 +444,7 @@ describe('the Words page reads', () => {
       slug: 'pride-and-prejudice',
       title: 'Pride and Prejudice',
       href: expect.stringMatching(/^\/library\/.+\/pride-and-prejudice$/),
+      language: 'en-GB',
     })
     expect(state.words.map((w) => [w.term, w.source])).toEqual([
       ['proud', null],
@@ -551,6 +568,19 @@ describe('making flashcards from words', () => {
         303,
         `${PAGE}&status=cards-made&made=0`,
       ])
+    })
+
+    it('links a word to a card the book already has with its front, without counting it as made', async () => {
+      const { user, cookie } = await signedIn()
+      await saved(cookie, { term: 'civil', sentence: undefined })
+      await raw`insert into flashcards (user_id, book_slug, chapter, page, front, back, origin)
+        values (${user.id}, 'pride-and-prejudice', 'chapter-1', 1, 'civil', 'From Ask.', 'flashcards')`
+      expect(where(await form(cookie, 'intent=cards-book&book=pride-and-prejudice'))).toEqual([
+        303,
+        `${PAGE}&status=cards-made&made=0`,
+      ])
+      expect(await raw`select 1 from vocabulary_words where card_id is null`).toHaveLength(0)
+      expect((await raw`select 1 from flashcards`).count).toBe(1)
     })
 
     it('stops at the first cap, keeping the cards made before it', async () => {

@@ -30,7 +30,8 @@ export interface WordBookSummary {
 
 /** One book's words, on its Words page. */
 export interface BookVocabulary {
-  book: { slug: string; title: string; href: string }
+  /** `language` is the book's own, which its sentences are in. */
+  book: { slug: string; title: string; href: string; language: string }
   words: WordView[]
 }
 

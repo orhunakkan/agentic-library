@@ -1,5 +1,8 @@
+import type { PagePosition } from '~/shared/content/position'
 import type { TranslateAnswer, TranslateRequest, WordAnswer, WordRequest, WordSource } from '~/shared/lookup/contract'
 import type { TranslateLanguage } from '~/shared/lookup/languages'
+import type { SaveWordRequest } from '~/shared/vocabulary/contract'
+import { definitionText, entryLemma } from '~/shared/vocabulary/definition'
 import { type LookupResult, lookUpWord, type TranslateProblem, translate, type WordProblem } from './lookup-client'
 
 export interface LookupTarget {
@@ -56,6 +59,31 @@ export function nextRequest(view: CardView): NextRequest | null {
     key: translateKey(to, text),
     kind: 'translate',
     request: { book: view.book, text, ...(context ? { context } : {}), to },
+  }
+}
+
+/**
+ * The word to save for a card's answer: a dictionary entry found, with its definition, the lemma it names, the
+ * sentence the word was selected in and the page. Null for any other answer, which is never saved.
+ */
+export function wordToSave(
+  book: string,
+  answer: WordAnswer,
+  target: LookupTarget,
+  position: PagePosition,
+): SaveWordRequest | null {
+  if (answer.state !== 'found' || answer.source !== 'dictionary') return null
+  const definition = definitionText(answer)
+  if (!definition) return null
+  const lemma = entryLemma(answer)
+  return {
+    book,
+    term: answer.term,
+    position,
+    ...(target.context ? { sentence: target.context } : {}),
+    ...(lemma ? { lemma } : {}),
+    language: answer.language,
+    definition,
   }
 }
 

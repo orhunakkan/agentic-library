@@ -3,7 +3,6 @@ import { deleteWord, saveWord } from '~/client/features/vocabulary/vocabulary-cl
 import { getAskSetup } from '~/server/account-functions'
 import type { PagePosition } from '~/shared/content/position'
 import { defaultTarget } from '~/shared/lookup/languages'
-import { definitionText, entryLemma } from '~/shared/vocabulary/definition'
 import {
   AnswerStore,
   type CardAction,
@@ -14,6 +13,7 @@ import {
   nextRequest,
 } from './lookup-answers'
 import { readTarget } from './lookup-prefs'
+import { isRemoved, type SavedState, saveAnswered, saveDue, savedFor, type WordSave, withState } from './word-save'
 
 export type { Loaded, LookupTab, LookupTarget } from './lookup-answers'
 
@@ -23,7 +23,7 @@ export type Setup = Awaited<ReturnType<typeof getAskSetup>>
 export interface SavedWord {
   /** The term the card opened on, which the save is for. */
   term: string
-  state: 'saved' | 'removing' | 'removed'
+  state: SavedState
   /** Deletes the word; false when that failed and it is still saved. */
   remove: () => Promise<boolean>
 }
@@ -37,11 +37,6 @@ export interface LookupState extends CardState {
   saved: SavedWord | null
   open: (target: LookupTarget, position: PagePosition) => void
 }
-
-/** Saving the open card's word: one save per card opened, whatever the reader looks up in it next. */
-type WordSave =
-  | { target: LookupTarget; state: 'saving' | 'failed' }
-  | { target: LookupTarget; state: SavedWord['state']; id: string }
 
 export function useLookup({ book, lang, signedIn }: { book: string; lang: string; signedIn: boolean }): LookupState {
   const [card, dispatch] = useReducer(cardReducer, CLOSED)
@@ -66,51 +61,26 @@ export function useLookup({ book, lang, signedIn }: { book: string; lang: string
 
   const { target } = card
   const saveWords = signedIn && setup?.signedIn === true && setup.saveWords
-  const opened = store.word('dictionary', lang, target?.term ?? null)
+  const answer = store.word('dictionary', lang, target?.term ?? null)
   useEffect(() => {
-    const at = position.current
-    if (!target || !at || !saveWords || save?.target === target) return
-    if (opened?.status !== 'done' || !opened.ok) return
-    const entry = opened.value
-    if (entry.state !== 'found' || entry.source !== 'dictionary') return
-    const lemma = entryLemma(entry)
-    setSave({ target, state: 'saving' })
-    void saveWord({
-      book,
-      term: entry.term,
-      position: at,
-      ...(target.context ? { sentence: target.context } : {}),
-      ...(lemma ? { lemma } : {}),
-      language: entry.language,
-      definition: definitionText(entry),
-    }).then((result) =>
-      setSave((current) =>
-        current?.target !== target
-          ? current
-          : result.ok
-            ? { target, state: 'saved', id: result.value.word.id }
-            : { target, state: 'failed' },
-      ),
-    )
-  }, [book, target, saveWords, save, opened])
+    const due = saveDue(save, { book, target, position: position.current, saveWords, answer })
+    if (!due) return
+    setSave({ target: due.target, state: 'saving' })
+    void saveWord(due.word).then((result) => setSave((current) => saveAnswered(current, due.target, result)))
+  }, [book, target, saveWords, save, answer])
 
-  const shown = save && save.target === target && 'id' in save ? save : null
-  const saved: SavedWord | null = shown
-    ? {
-        term: shown.target.term ?? '',
-        state: shown.state,
-        remove: async () => {
-          if (shown.state !== 'saved') return false
-          const update = (state: SavedWord['state']) =>
-            setSave((current) => (current?.target === shown.target ? { ...shown, state } : current))
-          update('removing')
-          const result = await deleteWord(shown.id)
-          const removed = result.ok || result.problem === 'not_found'
-          update(removed ? 'removed' : 'saved')
-          return removed
-        },
-      }
-    : null
+  const shown = savedFor(save, target)
+  const saved: SavedWord | null = shown && {
+    term: shown.target.term ?? '',
+    state: shown.state,
+    remove: async () => {
+      if (shown.state !== 'saved') return false
+      setSave((current) => withState(current, shown, 'removing'))
+      const removed = isRemoved(await deleteWord(shown.id))
+      setSave((current) => withState(current, shown, removed ? 'removed' : 'saved'))
+      return removed
+    },
+  }
 
   const open = (target: LookupTarget, at: PagePosition) => {
     position.current = at

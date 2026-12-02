@@ -18,7 +18,7 @@ vi.mock('~/server/vocabulary/actions', () => ({ handleVocabularyForm: vi.fn() })
 
 const WALDEN: Book = {
   kind: 'book',
-  book: { slug: 'walden', title: 'Walden', href: '/library/walden/walden' },
+  book: { slug: 'walden', title: 'Walden', href: '/library/walden/walden', language: 'en' },
   words: [
     {
       id: '6f1c0000-0000-4000-8000-000000000001',

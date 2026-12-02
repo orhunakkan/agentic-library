@@ -36,7 +36,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   and turning or scrolling pages. With an account, your theme, font, line spacing and column width follow you to every
   device.
 - **And everything around the reading**, with an account:
-  - **Look up any word** in Wiktionary and Wikipedia, or have the AI translate it or explain it in context.
+  - **Look up any word** in Wiktionary and Wikipedia, or have the AI translate it or explain it in context. The words
+    you look up in the dictionary gather on a Words page, by book, with the sentence you met them in, and turn into
+    flashcards. Saving them can be turned off there.
   - **Run the code in a book**: JavaScript, TypeScript, Python and SQL code blocks run in your browser.
   - **Read GitHub repositories**: browse public repositories as they were at the last refresh. Folio never changes
     anything on GitHub.

@@ -10,7 +10,9 @@ import {
   translateKey,
   translationText,
   wordKey,
+  wordToSave,
 } from '~/client/features/lookup/lookup-answers'
+import type { WordAnswer } from '~/shared/lookup/contract'
 
 const rect = {} as DOMRect
 const TERM: LookupTarget = {
@@ -163,5 +165,58 @@ describe('AnswerStore.send', () => {
     })
     expect(requests.translate).toHaveBeenCalledOnce()
     await vi.waitFor(() => expect(store.translation('tr', 'chaise')).toMatchObject({ ok: true }))
+  })
+})
+
+describe('wordToSave', () => {
+  const POSITION = { chapter: 'chapter-1', page: 2 }
+  const found = (definitions: { text: string; lemma?: string }[]): WordAnswer => ({
+    state: 'found',
+    source: 'dictionary',
+    term: 'chaise',
+    language: 'fr',
+    languageName: 'French',
+    otherLanguage: true,
+    senses: [{ partOfSpeech: 'Noun', definitions }],
+    url: 'https://en.wiktionary.org/wiki/chaise',
+  })
+
+  it('saves a found dictionary word with its definition, lemma, sentence and page', () => {
+    expect(
+      wordToSave('pride-and-prejudice', found([{ text: 'Plural of chair.', lemma: 'chair' }]), TERM, POSITION),
+    ).toEqual({
+      book: 'pride-and-prejudice',
+      term: 'chaise',
+      position: POSITION,
+      sentence: 'In a chaise and four.',
+      lemma: 'chair',
+      language: 'fr',
+      definition: 'Noun: Plural of chair.',
+    })
+  })
+
+  it('leaves out a sentence and a lemma it doesn’t have', () => {
+    const saved = wordToSave('b', found([{ text: 'A carriage.' }]), { ...TERM, context: null }, POSITION)
+    expect(saved).toEqual({
+      book: 'b',
+      term: 'chaise',
+      position: POSITION,
+      language: 'fr',
+      definition: 'Noun: A carriage.',
+    })
+  })
+
+  it('saves nothing from Wikipedia, a word not found, or an entry with no definition', () => {
+    const wikipedia: WordAnswer = {
+      state: 'found',
+      source: 'wikipedia',
+      title: 'T',
+      description: null,
+      extract: 'E',
+      url: 'u',
+    }
+    expect(wordToSave('b', wikipedia, TERM, POSITION)).toBeNull()
+    expect(wordToSave('b', { state: 'not-found' }, TERM, POSITION)).toBeNull()
+    expect(wordToSave('b', found([]), TERM, POSITION)).toBeNull()
   })
 })

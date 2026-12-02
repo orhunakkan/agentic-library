@@ -229,7 +229,14 @@ export function BookVocabularyPage({
         ) : (
           <ul className="divide-y divide-line">
             {words.map((word) => (
-              <WordItem key={word.id} word={word} bookSlug={slug} onDeleted={() => remove(word.id)} onCard={replace} />
+              <WordItem
+                key={word.id}
+                word={word}
+                bookSlug={slug}
+                bookLanguage={data.book.language}
+                onDeleted={() => remove(word.id)}
+                onCard={replace}
+              />
             ))}
           </ul>
         )}
@@ -289,11 +296,13 @@ function WordCard({ word, bookSlug, onCard }: { word: WordView; bookSlug: string
 function WordItem({
   word,
   bookSlug,
+  bookLanguage,
   onDeleted,
   onCard,
 }: {
   word: WordView
   bookSlug: string
+  bookLanguage: string
   onDeleted: () => void
   onCard: (word: WordView) => void
 }) {
@@ -313,7 +322,10 @@ function WordItem({
       </h3>
       <p className="mt-1 leading-relaxed text-muted [overflow-wrap:anywhere]">{word.definition}</p>
       {word.sentence && (
-        <blockquote className="mt-2 border-l-2 border-line pl-3 font-serif leading-relaxed text-ink [overflow-wrap:anywhere]">
+        <blockquote
+          lang={bookLanguage}
+          className="mt-2 border-l-2 border-line pl-3 font-serif leading-relaxed text-ink [overflow-wrap:anywhere]"
+        >
           {word.sentence}
         </blockquote>
       )}

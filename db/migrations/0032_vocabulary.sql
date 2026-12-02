@@ -15,7 +15,8 @@ create table vocabulary_words (
   chapter text check (char_length(chapter) between 1 and 200),
   page integer not null check (page between 1 and 100000),
   term text not null check (char_length(term) between 1 and 60),
-  term_key text not null check (char_length(term_key) between 1 and 60),
+  -- Lower-casing can lengthen a term (an İ outside Turkish becomes i and a combining dot), so the key has more room.
+  term_key text not null check (char_length(term_key) between 1 and 120),
   lemma text check (char_length(lemma) between 1 and 60),
   -- The dictionary entry's language code, which may differ from the book's.
   language text not null check (char_length(language) between 1 and 35),

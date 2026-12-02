@@ -13,12 +13,22 @@ import type { Pool } from '../db.ts'
 import { toCardView } from '../flashcards/view.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { parseSaveWord, parseWordChange } from './input.ts'
-import { bookWords, cardForWord, deleteBookWords, deleteWord, getWord, saveWord, setSaveWords } from './store.ts'
+import {
+  bookWords,
+  cardForWord,
+  deleteBookWords,
+  deleteWord,
+  getSaveWords,
+  getWord,
+  saveWord,
+  setSaveWords,
+} from './store.ts'
 import { toWordView } from './view.ts'
 
 const MAX_BODY_BYTES = 8 * 1024
 
-export type VocabularyErrorCode = 'signed_out' | 'not_found' | 'invalid' | 'quota' | 'failed'
+/** `off`: the reader turned saving words off, which a tab opened before then may not know yet. */
+export type VocabularyErrorCode = 'signed_out' | 'not_found' | 'invalid' | 'quota' | 'off' | 'failed'
 
 const words = signedInEndpoints<VocabularyErrorCode>({ maxBytes: MAX_BODY_BYTES })
 const { fail } = words
@@ -31,6 +41,7 @@ export const handleWordSave = (request: Request) =>
     const { userId } = session
     const book = await openTextBook(db, userId, input.book)
     if (!book) return fail(404, 'not_found')
+    if (!(await getSaveWords(db, userId))) return fail(409, 'off')
     const pages = await book.pages()
     const page = pages[pageIndexOf(pages, input.position)]
     if (!page) return fail(400, 'invalid')
@@ -95,7 +106,7 @@ async function makeBookCards(db: Pool, userId: number, slug: string): Promise<st
     if (result === 'missing') return `${PAGE}?error=missing`
     if (typeof result === 'string')
       return `${back}&error=quota&scope=${result === 'limit-book' ? 'book' : 'user'}&made=${made}`
-    made++
+    if (result.created) made++
   }
   return `${back}&status=cards-made&made=${made}`
 }
