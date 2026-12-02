@@ -20,7 +20,9 @@ export const INLINE_STYLES: readonly InlineStyle[] = ['em', 'strong', 'code', 's
  * A run of text. In a draft, `link` names another file of the book, by its path in the source. Saving turns it into
  * `chapter`, the 1-based place of the chapter that file starts in, which is what the server takes and renders.
  */
-export type Run = { text: string; style?: InlineStyle; link?: string; chapter?: number } | { br: true }
+export type TextRun = { text: string; style?: InlineStyle; link?: string; chapter?: number }
+
+export type Run = TextRun | { br: true }
 
 export interface ListBlock {
   type: 'list'

@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { type ArticlesNotice, ArticlesPage } from '~/client/features/articles/ArticlesPage'
 import { getArticles } from '~/server/account-functions'
 import { handleArticlesForm } from '~/server/articles/actions'
+import { MAX_ARTICLE_URL_LENGTH } from '~/shared/articles/contract'
 import { SITE_NAME } from '~/shared/lib/site'
 import { isUuid } from '~/shared/uuid'
 
@@ -17,7 +18,7 @@ const ERRORS = ['missing', 'invalid', 'unavailable'] as const
 
 export const Route = createFileRoute('/account/articles/')({
   validateSearch: (search: Record<string, unknown>): ArticlesSearch => ({
-    url: typeof search.url === 'string' && search.url.length <= 2000 ? search.url : undefined,
+    url: typeof search.url === 'string' && search.url.length <= MAX_ARTICLE_URL_LENGTH ? search.url : undefined,
     shared: typeof search.shared === 'string' && isUuid(search.shared) ? search.shared : undefined,
     status: search.status === 'deleted' ? 'deleted' : undefined,
     error: ERRORS.find((e) => e === search.error),

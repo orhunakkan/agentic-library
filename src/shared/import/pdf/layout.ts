@@ -5,7 +5,7 @@ import {
   LIST_DEPTH_MAX,
   type ListBlock,
   type ListItem,
-  type Run,
+  type TextRun,
 } from '../blocks.ts'
 import { readingOrder } from './columns.ts'
 import { pageLines, removeFurniture } from './lines.ts'
@@ -55,8 +55,6 @@ type Element =
   | { type: 'title'; text: string; page: number; y: number }
   | { type: 'block'; block: BookBlock; page: number; y: number }
   | { type: 'note'; runs: TextRun[]; page: number; y: number }
-
-type TextRun = Exclude<Run, { br: true }>
 
 const BULLET = /^\s*([•◦▪‣∙●○■□–*])(\s+|$)/u
 const NUMBERED = /^\s*(\d{1,3}[.)]|[a-z][.)]|\((?:[ivxlc]{1,6}|\d{1,3}|[a-z])\))(\s+|$)/

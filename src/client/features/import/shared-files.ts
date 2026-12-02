@@ -45,12 +45,12 @@ async function sweep(cache: Cache, now: number, id?: string): Promise<void> {
  * The entry at `path` of share `id`, if it is still fresh. Taking it deletes the share's entries whatever it finds,
  * and sweeps every share older than SHARE_MAX_AGE_MS, so a share is kept only until it is opened, or for an hour.
  */
-async function takeShare(id: string, path: (id: string) => string, env: ShareEnv): Promise<Response | null> {
+async function takeShare(id: string, path: string, env: ShareEnv): Promise<Response | null> {
   if (!isUuid(id)) return null
   const cache = await shareCache(env)
   if (!cache) return null
   const now = env.now()
-  const stored = await cache.match(path(id))
+  const stored = await cache.match(path)
   /** Read before the sweep deletes it. */
   const kept = stored && isFresh(stored, now) ? new Response(await stored.blob(), { headers: stored.headers }) : null
   await sweep(cache, now, id)
@@ -59,7 +59,7 @@ async function takeShare(id: string, path: (id: string) => string, env: ShareEnv
 
 /** The book file shared to Folio as share `id`, as the service worker stored it, or null when it isn't there any more. */
 export async function takeSharedFile(id: string, env: ShareEnv = offlineEnv()): Promise<File | null> {
-  const stored = await takeShare(id, (shareId) => sharedFileUrl(shareId, 0), env)
+  const stored = await takeShare(id, sharedFileUrl(id, 0), env)
   if (!stored) return null
   return new File([await stored.blob()], fileName(stored.headers.get(SHARE_NAME_HEADER)), {
     type: stored.headers.get('content-type') ?? '',
@@ -71,7 +71,7 @@ export async function takeSharedFile(id: string, env: ShareEnv = offlineEnv()): 
  * be saved without a click. A link from another site has no mark.
  */
 export async function takeSharedLink(id: string, env: ShareEnv = offlineEnv()): Promise<boolean> {
-  return (await takeShare(id, sharedLinkUrl, env)) !== null
+  return (await takeShare(id, sharedLinkUrl(id), env)) !== null
 }
 
 /** Deletes every share older than SHARE_MAX_AGE_MS, which the reader never opened. Every page load calls it. */

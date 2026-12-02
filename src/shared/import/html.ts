@@ -8,6 +8,7 @@ import {
   type ListBlock,
   type ListItem,
   type Run,
+  type TextRun,
 } from './blocks.ts'
 import { IMAGE_MIN_SIDE, INLINE_IMAGE_MIN_WIDTH } from './limits.ts'
 import { hasText, renderBlock, renderRuns } from './render.ts'
@@ -70,8 +71,6 @@ function tagOf(node: Node): string {
 function collapse(text: string): string {
   return text.replace(/\s+/g, ' ')
 }
-
-type TextRun = Extract<Run, { text: string }>
 
 const isText = (run: Run | ListBlock): run is TextRun => 'text' in run
 
