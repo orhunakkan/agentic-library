@@ -31,7 +31,7 @@ function compareFor(sort: Exclude<LibrarySort, 'shelf'>, recent: ReadonlyMap<str
  * with ties left in shelf order. Recently read puts the books in `recent`, a book's slug to when it was last read,
  * first, newest first, then the books never read in shelf order.
  */
-export function sortShelves(
+export function sortShelfBooks(
   shelves: readonly Shelf[],
   sort: LibrarySort,
   recent: ReadonlyMap<string, number>,

@@ -11,7 +11,7 @@ export type Pool = Sql
  * Where a page of a keyset-ordered list ended: the last row's time and id. The time keeps Postgres's microseconds, so
  * the next page starts exactly after that row, never repeating one that shares its millisecond.
  */
-export interface Cursor {
+export interface PageCursor {
   at: string
   id: string
 }

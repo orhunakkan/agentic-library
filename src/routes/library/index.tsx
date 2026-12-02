@@ -16,7 +16,7 @@ import {
   privateShelfHref,
 } from '~/client/features/library/library-view'
 import { QUERY_MAX, queryOf, textForQuery } from '~/client/features/library/search-text'
-import { LIBRARY_SORTS, type LibrarySort, SORT_LABELS, sortShelves } from '~/client/features/library/sort'
+import { LIBRARY_SORTS, type LibrarySort, SORT_LABELS, sortShelfBooks } from '~/client/features/library/sort'
 import { readRecent } from '~/client/features/reader/continue-reading'
 import { LibraryStatsCard } from '~/client/features/reading-stats/LibraryStatsCard'
 import { RemovedBooks } from '~/client/features/removed-books/RemovedBooks'
@@ -91,7 +91,7 @@ function LibraryPage() {
     })
   }, [])
   const shelves = useMemo(
-    () => sortShelves(filterShelves(allShelves, deferredQuery, filter, readerShelves.shelves), sort, recent),
+    () => sortShelfBooks(filterShelves(allShelves, deferredQuery, filter, readerShelves.shelves), sort, recent),
     [allShelves, deferredQuery, filter, readerShelves.shelves, sort, recent],
   )
   const pressedShelf = readerShelves.shelves.find((s) => s.id === shelfIdOf(filter))

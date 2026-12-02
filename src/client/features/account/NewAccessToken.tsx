@@ -39,21 +39,21 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
       scope: field(form, 'scope'),
       password: field(form, 'current'),
     }
-    let result: ChangeResult<string, NewTokenProblem> | null
+    let made: ChangeResult<string, NewTokenProblem> | null
     try {
       const response = await post('/account/tokens/new', body)
-      result = await readChange(
+      made = await readChange(
         response,
         (answer) => (typeof answer.token === 'string' ? answer.token : undefined),
         NEW_TOKEN_REFUSALS,
       )
     } catch {
-      result = null
+      made = null
     }
     setBusy(false)
-    if (!result) return setProblem('network')
-    if (!result.ok) return setProblem(result.problem)
-    setToken(result.value)
+    if (!made) return setProblem('network')
+    if (!made.ok) return setProblem(made.problem)
+    setToken(made.value)
     onMade()
   }
 

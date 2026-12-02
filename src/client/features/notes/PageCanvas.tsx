@@ -170,12 +170,12 @@ export function PageCanvas({
     for (const point of pointsOf(event.nativeEvent)) {
       const pagePoint = toPagePoint(point, live.box)
       if (live.kind === 'draw') {
-        const before = pointCount(live.stroke)
-        const startsAnother = before >= MAX_POINTS_PER_STROKE
+        const pointsBefore = pointCount(live.stroke)
+        const startsAnother = pointsBefore >= MAX_POINTS_PER_STROKE
         if (live.points >= room.points || (startsAnother && live.ended.length + 1 >= room.strokes)) break
         const next = addPoint(live.stroke, pagePoint)
         if (next.ended) live.ended.push(next.ended)
-        if (next.ended || pointCount(next.live) > before) live.points++
+        if (next.ended || pointCount(next.live) > pointsBefore) live.points++
         live.stroke = next.live
       } else if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
         onErase([...live.at, pagePoint[0], pagePoint[1]])

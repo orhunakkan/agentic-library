@@ -1,18 +1,18 @@
 import '@tanstack/react-start/server-only'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
-import type { Cursor } from '../db.ts'
+import type { PageCursor } from '../db.ts'
 
 const MAX_CURSOR = 500
 const BASE64URL = /^[A-Za-z0-9_-]+$/
 const UTC_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?Z$/
 
-export function encodeCursor(cursor: Cursor): string {
+export function encodeCursor(cursor: PageCursor): string {
   return Buffer.from(JSON.stringify({ at: cursor.at, id: cursor.id })).toString('base64url')
 }
 
 /** The cursor a page answered with, or null for anything else. */
-export function decodeCursor(value: string): Cursor | null {
+export function decodeCursor(value: string): PageCursor | null {
   if (value.length > MAX_CURSOR || !BASE64URL.test(value)) return null
   let parsed: unknown
   try {

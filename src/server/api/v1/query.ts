@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { isBookSlug } from '../../../shared/content/book-slug.ts'
-import type { Cursor } from '../../db.ts'
+import type { PageCursor } from '../../db.ts'
 import { decodeCursor } from '../cursor.ts'
 
 const DEFAULT_LIMIT = 100
@@ -12,14 +12,14 @@ const ISO_TIME = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,6})?(Z|[+-]\d\d:\d\d)
 export interface HighlightsQuery {
   book: string | null
   updatedAfter: string | null
-  cursor: Cursor | null
+  cursor: PageCursor | null
   limit: number
 }
 
 export interface CardsQuery {
   book: string | null
   due: boolean
-  cursor: Cursor | null
+  cursor: PageCursor | null
   limit: number
 }
 
@@ -43,7 +43,7 @@ function limitOf(value: string | undefined): number | null {
 const bookOf = (value: string | undefined): string | null | false =>
   value === undefined ? null : isBookSlug(value) ? value : false
 
-const cursorOf = (value: string | undefined): Cursor | null | false =>
+const cursorOf = (value: string | undefined): PageCursor | null | false =>
   value === undefined ? null : (decodeCursor(value) ?? false)
 
 function dueOf(value: string | undefined): boolean | null {

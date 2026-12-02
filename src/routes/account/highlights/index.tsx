@@ -193,7 +193,7 @@ function MainPage({
   filter: HighlightFilter
   notices: ReactNode
 }) {
-  const any = page.kind === 'search' || page.books.length > 0
+  const hasHighlights = page.kind === 'search' || page.books.length > 0
   const offerReadwise = page.kind === 'all' && !page.readwise
   return (
     <AccountPage
@@ -203,9 +203,9 @@ function MainPage({
       lead="Everything you’ve highlighted, by book. Your highlights and notes are private to your account."
       nav
     >
-      {(any || offerReadwise) && (
+      {(hasHighlights || offerReadwise) && (
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[14.5px]">
-          {any && (
+          {hasHighlights && (
             <a
               href="/account/highlights/export"
               download
@@ -230,7 +230,7 @@ function MainPage({
         </div>
       )}
       {notices}
-      {any && <HighlightFilters filter={filter} />}
+      {hasHighlights && <HighlightFilters filter={filter} />}
       {page.kind === 'search' ? (
         <SearchResults hits={page.hits} more={page.more} filter={page.filter} />
       ) : (

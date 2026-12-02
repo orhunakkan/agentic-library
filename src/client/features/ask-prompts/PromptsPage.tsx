@@ -90,10 +90,14 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
   const toast = useToast()
   const [editing, setEditing] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<AskPromptView | null>(null)
-  const [status, setStatus] = useState<{ status: PromptStatus; name: string; n: number } | null>(null)
-  const [draft, setDraft] = useState<{ draft: PromptDraft; n: number }>({ draft: EMPTY_DRAFT, n: 0 })
+  const [status, setStatus] = useState<{ status: PromptStatus; name: string; reportCount: number } | null>(null)
+  const [draft, setDraft] = useState<{ draft: PromptDraft; starterUses: number }>({
+    draft: EMPTY_DRAFT,
+    starterUses: 0,
+  })
 
-  const report = (next: PromptStatus, name: string) => setStatus((s) => ({ status: next, name, n: (s?.n ?? 0) + 1 }))
+  const report = (next: PromptStatus, name: string) =>
+    setStatus((s) => ({ status: next, name, reportCount: (s?.reportCount ?? 0) + 1 }))
   const refused = (problem: PromptProblem) => toast(promptProblemText(problem))
 
   const onMove = async (prompt: AskPromptView, direction: 'up' | 'down') => {
@@ -116,27 +120,29 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
       <p className="mt-8 text-[14px] font-medium text-muted" data-testid="prompts-count">
         {countText(prompts.length)}
       </p>
-      <p className="sr-only" role="status" aria-live="polite" data-testid="prompts-status" key={status?.n}>
+      <p className="sr-only" role="status" aria-live="polite" data-testid="prompts-status" key={status?.reportCount}>
         {status ? statusText(status.status, status.name) : ''}
       </p>
       {!full && editing === null && (
         <Section id="new-prompt" title="New prompt">
           <PromptForm
-            key={draft.n}
+            key={draft.starterUses}
             initial={draft.draft}
-            focusName={draft.n > 0}
+            focusName={draft.starterUses > 0}
             onSave={async (fields) => {
               const result = await create(fields)
               if (result.ok) {
                 report('saved', result.value.name)
-                setDraft({ draft: EMPTY_DRAFT, n: 0 })
+                setDraft({ draft: EMPTY_DRAFT, starterUses: 0 })
               }
               return result
             }}
           />
         </Section>
       )}
-      {prompts.length === 0 && <Starters onUse={(starter) => setDraft((d) => ({ draft: starter, n: d.n + 1 }))} />}
+      {prompts.length === 0 && (
+        <Starters onUse={(starter) => setDraft((d) => ({ draft: starter, starterUses: d.starterUses + 1 }))} />
+      )}
       {prompts.length > 0 && (
         <ul className="mt-6 flex flex-col gap-4" aria-label="Your prompts">
           {prompts.map((prompt, i) =>

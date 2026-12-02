@@ -4,7 +4,7 @@ import { nextReview, type ReviewResult } from '~/shared/flashcards/schedule'
 import { isUuid } from '../../shared/uuid.ts'
 import { type Capped, type CappedRaw, insertCapped, onBook } from '../books/book.ts'
 import { type BookRef, bookOf } from '../books/ref.ts'
-import type { Cursor, Db, Pool } from '../db.ts'
+import type { Db, PageCursor, Pool } from '../db.ts'
 
 export interface CardRow {
   id: string
@@ -131,7 +131,7 @@ export async function dueCards(db: Db, userId: number, book: BookRef, now: Date,
 export async function cardsPage(
   db: Db,
   userId: number,
-  { book, due, cursor, limit }: { book: BookRef | null; due: boolean; cursor: Cursor | null; limit: number },
+  { book, due, cursor, limit }: { book: BookRef | null; due: boolean; cursor: PageCursor | null; limit: number },
 ): Promise<(CardRow & { at: string })[]> {
   const rows = await db<(Raw & { at: string })[]>`
     select ${db(COLUMNS)},

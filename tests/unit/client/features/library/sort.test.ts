@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isLibrarySort, LIBRARY_SORTS, SORT_LABELS, sortShelves } from '~/client/features/library/sort'
+import { isLibrarySort, LIBRARY_SORTS, SORT_LABELS, sortShelfBooks } from '~/client/features/library/sort'
 import type { Shelf, ShelfBook } from '~/shared/content/library'
 
 const book = (slug: string, title: string, author: string): ShelfBook => ({
@@ -50,18 +50,18 @@ describe('LIBRARY_SORTS', () => {
 describe('sortShelves', () => {
   it('leaves the shelves as they are in shelf order', () => {
     const shelves = [series, other]
-    expect(sortShelves(shelves, 'shelf', NONE)).toBe(shelves)
+    expect(sortShelfBooks(shelves, 'shelf', NONE)).toBe(shelves)
   })
 
   it('sorts the books inside each shelf by title, keeping the shelves in their order', () => {
-    expect(slugsOf(sortShelves([series, other], 'title', NONE))).toEqual([
+    expect(slugsOf(sortShelfBooks([series, other], 'title', NONE))).toEqual([
       ['emma', 'essays', 'walden'],
       ['aeneid', 'persuasion'],
     ])
   })
 
   it('does not change the shelves it was given', () => {
-    sortShelves([series], 'title', NONE)
+    sortShelfBooks([series], 'title', NONE)
     expect(slugsOf([series])).toEqual([['walden', 'essays', 'emma']])
   })
 
@@ -71,13 +71,13 @@ describe('sortShelves', () => {
       book('walden', 'Walden', 'Henry David Thoreau'),
       book('emma', 'Emma', 'Jane Austen'),
     ])
-    expect(slugsOf(sortShelves([austen], 'author', NONE))).toEqual([['walden', 'emma', 'persuasion']])
+    expect(slugsOf(sortShelfBooks([austen], 'author', NONE))).toEqual([['walden', 'emma', 'persuasion']])
   })
 
   it('keeps shelf order for books with the same author and title', () => {
     const twins = shelf('twins', [book('b', 'Poems', 'Anon'), book('a', 'Poems', 'Anon'), book('c', 'Odes', 'Anon')])
-    expect(slugsOf(sortShelves([twins], 'author', NONE))).toEqual([['c', 'b', 'a']])
-    expect(slugsOf(sortShelves([twins], 'title', NONE))).toEqual([['c', 'b', 'a']])
+    expect(slugsOf(sortShelfBooks([twins], 'author', NONE))).toEqual([['c', 'b', 'a']])
+    expect(slugsOf(sortShelfBooks([twins], 'title', NONE))).toEqual([['c', 'b', 'a']])
   })
 
   it('puts numbers in titles in their order, "Book 2" before "Book 10"', () => {
@@ -86,7 +86,7 @@ describe('sortShelves', () => {
       book('two', 'Book 2', 'A'),
       book('one', 'Book 1', 'A'),
     ])
-    expect(slugsOf(sortShelves([numbered], 'title', NONE))).toEqual([['one', 'two', 'ten']])
+    expect(slugsOf(sortShelfBooks([numbered], 'title', NONE))).toEqual([['one', 'two', 'ten']])
   })
 
   it('sorts accented and lower-case names among the others, not after them', () => {
@@ -96,7 +96,7 @@ describe('sortShelves', () => {
       book('emile', 'Germinal', 'Émile Zola'),
       book('dumas', 'Twenty Years After', 'Alexandre Dumas'),
     ])
-    expect(slugsOf(sortShelves([accents], 'author', NONE))).toEqual([['dumas', 'emile', 'eco', 'zola']])
+    expect(slugsOf(sortShelfBooks([accents], 'author', NONE))).toEqual([['dumas', 'emile', 'eco', 'zola']])
   })
 
   it('puts the books read most recently first, then the unread ones in shelf order', () => {
@@ -106,13 +106,13 @@ describe('sortShelves', () => {
       ['aeneid', 200],
       ['not-in-the-library', 400],
     ])
-    expect(slugsOf(sortShelves([series, other], 'recent', recent))).toEqual([
+    expect(slugsOf(sortShelfBooks([series, other], 'recent', recent))).toEqual([
       ['walden', 'emma', 'essays'],
       ['aeneid', 'persuasion'],
     ])
   })
 
   it('leaves a shelf in its order when none of its books has been read', () => {
-    expect(slugsOf(sortShelves([series], 'recent', NONE))).toEqual([['walden', 'essays', 'emma']])
+    expect(slugsOf(sortShelfBooks([series], 'recent', NONE))).toEqual([['walden', 'essays', 'emma']])
   })
 })
