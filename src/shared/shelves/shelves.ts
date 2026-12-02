@@ -21,7 +21,7 @@ export function cleanShelfName(raw: string): string | null {
     .replace(/\p{Cc}/gu, '')
     .replace(/ {2,}/g, ' ')
     .trim()
-  if (codePointCount(name) < 1 || codePointCount(name) > SHELF_NAME_MAX) return null
+  if (!name || codePointCount(name) > SHELF_NAME_MAX) return null
   const key = shelfNameKey(name)
   return key && codePointCount(key) <= SHELF_KEY_MAX ? name : null
 }

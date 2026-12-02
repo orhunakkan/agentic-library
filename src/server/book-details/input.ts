@@ -2,6 +2,7 @@ import { AUTHOR_MAX, cleanText, TITLE_MAX } from '../../shared/import/blocks.ts'
 import { type BookDetails, cleanDescription } from '../../shared/import/details.ts'
 import { normalizeIsbn } from '../../shared/import/isbn.ts'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '../../shared/import/limits.ts'
+import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 
 export type DetailsForm =
@@ -30,7 +31,7 @@ export function parseDetailsForm(form: FormData, now = new Date()): DetailsForm 
   const [rawTitle, rawAuthor, rawDescription, rawIsbn, rawPublisher, rawYear] = fields as string[]
   const title = line(rawTitle ?? '')
   const author = line(rawAuthor ?? '')
-  if (!title || !author || [...title].length > TITLE_MAX || [...author].length > AUTHOR_MAX)
+  if (!title || !author || codePointCount(title) > TITLE_MAX || codePointCount(author) > AUTHOR_MAX)
     return { problem: 'invalid' }
 
   const description = cleanDescription(rawDescription, { cap: false })
@@ -39,7 +40,7 @@ export function parseDetailsForm(form: FormData, now = new Date()): DetailsForm 
   const isbn = isbnText ? normalizeIsbn(isbnText) : null
   if (isbnText && !isbn) return { problem: 'invalid-isbn' }
   const publisher = line(rawPublisher ?? '') || null
-  if (publisher && [...publisher].length > PUBLISHER_MAX) return { problem: 'invalid' }
+  if (publisher && codePointCount(publisher) > PUBLISHER_MAX) return { problem: 'invalid' }
   const yearText = (rawYear ?? '').trim()
   let publishedYear: number | null = null
   if (yearText) {
@@ -60,7 +61,7 @@ export function parseLookup(value: unknown): LookupQuery | null {
   if (isbn13) return { by: 'isbn', isbn: isbn13 }
   const t = typeof title === 'string' ? line(title) : ''
   const a = typeof author === 'string' ? line(author) : ''
-  if (!t || [...t].length > TITLE_MAX || [...a].length > AUTHOR_MAX) return null
+  if (!t || codePointCount(t) > TITLE_MAX || codePointCount(a) > AUTHOR_MAX) return null
   return { by: 'title', title: t, author: a }
 }
 
