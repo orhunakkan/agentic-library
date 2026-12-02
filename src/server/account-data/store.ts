@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import type { TokenScope } from '../access-tokens/input.ts'
 import type { Db } from '../db.ts'
 import { SESSION_IDLE } from '../sessions.ts'
 import type { AccountRows } from './export.ts'
@@ -75,6 +76,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     db<
       {
         name: string
+        scope: TokenScope
         created_at: Date
         last_used_at: Date | null
         expires_at: Date
@@ -82,7 +84,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         user_agent: string | null
       }[]
     >`
-      select name, created_at, last_used_at, expires_at, host(ip) as ip, user_agent from access_tokens
+      select name, scope, created_at, last_used_at, expires_at, host(ip) as ip, user_agent from access_tokens
       where user_id = ${userId} and expires_at > now()
         and coalesce(last_used_at, created_at) > now() - ${SESSION_IDLE}::interval
       order by created_at, id`,
@@ -336,6 +338,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     })),
     accessTokens: accessTokens.map((accessToken) => ({
       name: accessToken.name,
+      scope: accessToken.scope,
       createdAt: accessToken.created_at,
       lastUsedAt: accessToken.last_used_at,
       expiresAt: accessToken.expires_at,

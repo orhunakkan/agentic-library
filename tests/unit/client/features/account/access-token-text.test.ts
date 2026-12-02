@@ -4,6 +4,7 @@ import {
   ACCESS_TOKENS_EMPTY,
   ACCESS_TOKENS_INTRO,
   tokenExpiryText,
+  tokenScopeText,
   tokenUseText,
 } from '~/client/features/account/access-token-text'
 
@@ -19,6 +20,11 @@ describe('the Access tokens section’s copy', () => {
 
   it('says when it expires', () => {
     expect(tokenExpiryText({ expiresAt: '2026-12-18T09:00:00.000Z' })).toBe('Expires 18 Dec 2026')
+  })
+
+  it('says what the token may do', () => {
+    expect(tokenScopeText('read')).toBe('Read only')
+    expect(tokenScopeText('write')).toBe('Read and write')
   })
 
   it('has its fixed sentences', () => {

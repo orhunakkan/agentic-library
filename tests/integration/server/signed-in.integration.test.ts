@@ -9,6 +9,7 @@ vi.mock('~/server/db.ts', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb), isDatabaseConfigured: vi.fn(actual.isDatabaseConfigured) }
 })
 
+import type { TokenScope } from '~/server/access-tokens/input.ts'
 import { createAccessToken } from '~/server/access-tokens/store.ts'
 import { noStoreJson, seeOther, sessionForRequest as sessionLookup } from '~/server/auth.ts'
 import { hashToken, newAccessToken, newSessionToken } from '~/server/security.ts'
@@ -313,13 +314,14 @@ describe('failures', () => {
 })
 
 describe('access tokens', () => {
-  const api = signedInEndpoints<Snake>({ via: 'api', maxBytes: 64 })
+  const api = signedInEndpoints<Snake>({ via: 'api', scope: 'read', maxBytes: 64 })
+  const writes = signedInEndpoints<Snake>({ via: 'api', scope: 'write', maxBytes: 64 })
   const handle = (request: Request) =>
     api.post(request, { log: 'dummy' }, async ({ session, via, tokenId }) =>
       noStoreJson(200, { user: session.username, via, tokenId }),
     )
 
-  async function withToken() {
+  async function withToken(scope: TokenScope = 'read') {
     const { user, cookie } = await signedIn()
     const token = newAccessToken()
     const row = await createAccessToken(getDb(), {
@@ -327,6 +329,7 @@ describe('access tokens', () => {
       tokenHash: hashToken(token),
       name: 'cli',
       days: 30,
+      scope,
       ip: null,
       userAgent: 'test',
     })
@@ -349,6 +352,30 @@ describe('access tokens', () => {
       snake.post(request, { log: 'dummy' }, async ({ via, tokenId }) => noStoreJson(200, { via, tokenId }))
     expect(await answer(await cookieOnly(req({ cookie })))).toEqual([200, { via: 'cookie', tokenId: null }])
     expect((await cookieOnly(req({ headers: bearer }))).status).toBe(401)
+  })
+
+  it('hands the work the token’s scope, and null for the cookie', async () => {
+    const { cookie, token } = await withToken('write')
+    const scoped = (request: Request) =>
+      api.post(request, { log: 'dummy' }, async ({ scope }) => noStoreJson(200, { scope }))
+    expect(await answer(await scoped(req({ from: null, headers: { authorization: `Bearer ${token}` } })))).toEqual([
+      200,
+      { scope: 'write' },
+    ])
+    expect(await answer(await scoped(req({ cookie })))).toEqual([200, { scope: null }])
+  })
+
+  it('refuses a token whose scope doesn’t cover the group’s with 403 insufficient_scope, before the body', async () => {
+    const { cookie, token } = await withToken('read')
+    const work = vi.fn(async () => noStoreJson(200, {}))
+    const write = (request: Request) => writes.post(request, { log: 'dummy' }, work)
+    const refused = await write(req({ from: null, headers: { authorization: `Bearer ${token}` }, body: '{' }))
+    expect(await answer(refused)).toEqual([403, { error: 'insufficient_scope' }])
+    expect(refused.headers.get('www-authenticate')).toBe('Bearer error="insufficient_scope", scope="write"')
+    expect(work).not.toHaveBeenCalled()
+    expect((await write(req({ cookie }))).status).toBe(200)
+    const writer = await withToken('write')
+    expect((await write(req({ from: null, headers: { authorization: `Bearer ${writer.token}` } }))).status).toBe(200)
   })
 
   it('refuses a bearer request from another origin with 403', async () => {

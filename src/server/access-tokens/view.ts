@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import type { TokenScope } from './input.ts'
 import type { AccessTokenRow } from './store.ts'
 
 export interface AccessTokenView {
@@ -7,6 +8,7 @@ export interface AccessTokenView {
   createdAt: string
   lastUsedAt: string | null
   expiresAt: string
+  scope: TokenScope
   current: boolean
 }
 
@@ -17,6 +19,7 @@ export function toAccessTokenView(row: AccessTokenRow, currentId: string | null 
     createdAt: row.createdAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
     expiresAt: row.expiresAt.toISOString(),
+    scope: row.scope,
     current: row.id === currentId,
   }
 }

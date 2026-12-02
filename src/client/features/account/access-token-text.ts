@@ -13,6 +13,11 @@ export function tokenUseText(token: { createdAt: string; lastUsedAt: string | nu
   return `Created ${shortDate(token.createdAt)} · ${used}`
 }
 
+/** What a token may do, as the account page names its scope. */
+export function tokenScopeText(scope: 'read' | 'write'): string {
+  return scope === 'write' ? 'Read and write' : 'Read only'
+}
+
 export function tokenExpiryText(token: { expiresAt: string }): string {
   return `Expires ${shortDate(token.expiresAt)}`
 }

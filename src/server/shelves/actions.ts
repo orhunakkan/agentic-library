@@ -19,7 +19,11 @@ import { type Catalogue, toShelfView, toShelfViews } from './view.ts'
 
 const MAX_BODY_BYTES = 2 * 1024
 
-const shelves = signedInEndpoints<ShelfErrorCode, ShelfErrorAnswer>({ via: 'api', maxBytes: MAX_BODY_BYTES })
+const shelves = signedInEndpoints<ShelfErrorCode, ShelfErrorAnswer>({
+  via: 'api',
+  scope: 'write',
+  maxBytes: MAX_BODY_BYTES,
+})
 const { fail } = shelves
 
 const LIMIT_SHELVES = () => fail(409, 'quota', { scope: 'shelves', max: MAX_SHELVES_PER_USER })

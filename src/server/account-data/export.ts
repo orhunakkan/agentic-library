@@ -1,6 +1,7 @@
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import { resolveAiModel } from '../../shared/lib/ai-models.ts'
 import { resolveSpeechModel } from '../../shared/lib/speech-models.ts'
+import type { TokenScope } from '../access-tokens/input.ts'
 import { describeDevice } from '../device.ts'
 
 export const USER_TABLES: Record<string, string | null> = {
@@ -69,6 +70,7 @@ export interface AccountRows {
   passkeys: { name: string; createdAt: Date; lastUsedAt: Date | null; backedUp: boolean; transports: string[] }[]
   accessTokens: {
     name: string
+    scope: TokenScope
     createdAt: Date
     lastUsedAt: Date | null
     expiresAt: Date
@@ -248,6 +250,7 @@ export function toAccountExport(
     })),
     accessTokens: rows.accessTokens.map((accessToken) => ({
       name: accessToken.name,
+      scope: accessToken.scope,
       device: describeDevice(accessToken.userAgent),
       ip: accessToken.ip,
       createdAt: iso(accessToken.createdAt),

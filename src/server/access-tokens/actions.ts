@@ -33,7 +33,7 @@ export type TokenProblem =
   | 'unavailable'
   | 'failed'
 
-const tokens = signedInEndpoints<TokenProblem>({ via: 'api', maxBytes: MAX_REVOKE_BYTES })
+const tokens = signedInEndpoints<TokenProblem>({ via: 'api', scope: 'read', maxBytes: MAX_REVOKE_BYTES })
 const { fail } = tokens
 
 export async function handleTokenCreate(request: Request): Promise<Response> {
@@ -56,6 +56,7 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
       tokenHash: hashToken(token),
       name: input.name,
       days: input.days,
+      scope: input.scope,
       ip,
       userAgent: request.headers.get('user-agent') ?? '',
     })
@@ -67,7 +68,7 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
     await recordEvent(db, 'token.created', {
       userId: check.user.id,
       ip,
-      detail: { id: made.id, name: made.name, expiresAt: made.expiresAt.toISOString() },
+      detail: { id: made.id, name: made.name, expiresAt: made.expiresAt.toISOString(), scope: made.scope },
     })
     void sweepAccessTokens(db).catch((error) => logError('access token sweep', error))
     return noStoreJson(201, {
@@ -76,6 +77,7 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
       expiresAt: made.expiresAt.toISOString(),
       id: made.id,
       name: made.name,
+      scope: made.scope,
     })
   } catch (error) {
     logError('access token create', error)

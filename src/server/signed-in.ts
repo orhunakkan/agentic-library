@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { Endpoint, ErrorAnswer } from '../shared/lib/endpoint.ts'
+import { scopeCovers, type TokenScope } from './access-tokens/input.ts'
 import {
   type ApiCaller,
   apiCaller,
@@ -40,14 +41,17 @@ export interface Gate {
   db: Pool
   via: 'cookie' | 'token'
   tokenId: string | null
+  /** The token's scope, or null for the cookie. */
+  scope: TokenScope | null
 }
 
-function gateFor(session: SessionUser, via: Gate['via'], tokenId: string | null): Gate {
+function gateFor(session: SessionUser, via: Gate['via'], tokenId: string | null, scope: TokenScope | null): Gate {
   let db: Pool | undefined
   return {
     session,
     via,
     tokenId,
+    scope,
     get db() {
       db ??= getDb()
       return db
@@ -63,10 +67,20 @@ export interface HandlerSpec<B extends Body, P, I> {
   parse?: (value: BodyValue<B>, pre: P) => I | null | Response
 }
 
-export interface Group<C extends string> {
-  via?: 'cookie' | 'api'
-  maxBytes: number
-  codes?: Codes<C>
+/**
+ * A group of endpoints. Cookie groups are same-origin and take the session cookie alone. API groups also take a
+ * bearer token, and name the scope a token needs: a token whose scope doesn't cover it is refused by the gate.
+ */
+export type Group<C extends string> = { maxBytes: number; codes?: Codes<C> } & (
+  | { via?: 'cookie'; scope?: never }
+  | { via: 'api'; scope: TokenScope }
+)
+
+/** The gate's refusal of a token whose scope doesn't cover the group's, as RFC 6750 says. */
+function insufficientScope(needed: TokenScope): Response {
+  const response = noStoreJson(403, { error: 'insufficient_scope' })
+  response.headers.set('www-authenticate', `Bearer error="insufficient_scope", scope="${needed}"`)
+  return response
 }
 
 type Grouping<C extends string> = Group<C> & (SnakeCode extends C ? unknown : { codes: Codes<C> })
@@ -96,9 +110,14 @@ export function signedInEndpoints<C extends string, E extends ErrorAnswer = { er
     noStoreJson(status, { error, ...extra })
 
   async function caller(request: Request, signedOut: () => Response): Promise<ApiCaller> {
-    if (group.via === 'api') return apiCaller(request, signedOut)
-    const who = await signedInCaller(request, signedOut)
-    return who.ok ? { ...who, via: 'cookie', tokenId: null } : who
+    if (group.via !== 'api') {
+      const who = await signedInCaller(request, signedOut)
+      return who.ok ? { ...who, via: 'cookie', tokenId: null, scope: null } : who
+    }
+    const who = await apiCaller(request, signedOut)
+    if (who.ok && who.scope !== null && !scopeCovers(who.scope, group.scope))
+      return { ok: false, response: insufficientScope(group.scope) }
+    return who
   }
 
   async function readBody(request: Request, body: Body): Promise<{ value: unknown } | Response> {
@@ -126,7 +145,7 @@ export function signedInEndpoints<C extends string, E extends ErrorAnswer = { er
     const who = await caller(request, signedOut)
     if (!who.ok) return who.response
     try {
-      const gate = gateFor(who.session, who.via, who.tokenId)
+      const gate = gateFor(who.session, who.via, who.tokenId, who.scope)
       const pre = spec.before ? await spec.before(gate) : (undefined as P)
       if (pre instanceof Response) return pre
       const body = await readBody(request, spec.body ?? { json: group.maxBytes })
@@ -175,7 +194,7 @@ export async function signedInForm(
   if (!who.ok) return who.response
   let form: FormData | null = null
   try {
-    const gate = gateFor(who.session, 'cookie', null)
+    const gate = gateFor(who.session, 'cookie', null, null)
     const refused = spec.before?.(gate)
     if (refused) return refused
     form = await readForm(request, MAX_FORM_BYTES)
@@ -199,7 +218,7 @@ export async function signedInRead<R, S = { state: 'signed_out' }, U = { state: 
   try {
     const session = await sessionForRequest(request)
     if (!session) return signedOut
-    return await work(gateFor(session, 'cookie', null))
+    return await work(gateFor(session, 'cookie', null, null))
   } catch (error) {
     logError(log, error)
     return unavailable

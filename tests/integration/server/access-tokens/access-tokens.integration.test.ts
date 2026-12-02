@@ -94,6 +94,7 @@ interface Made {
   expiresAt: string
   id: string
   name: string
+  scope: string
 }
 
 async function made(username = 'ann', extra: object = {}): Promise<Made> {
@@ -138,10 +139,11 @@ describe('making a token', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store')
     expect(response.headers.get('access-control-allow-origin')).toBeNull()
     const body = (await response.json()) as Made
-    expect(Object.keys(body)).toEqual(['token', 'tokenType', 'expiresAt', 'id', 'name'])
+    expect(Object.keys(body)).toEqual(['token', 'tokenType', 'expiresAt', 'id', 'name', 'scope'])
     expect(body.token).toMatch(/^folio_at_[A-Za-z0-9_-]{43}$/)
     expect(body.tokenType).toBe('Bearer')
     expect(body.name).toBe('API tests')
+    expect(body.scope).toBe('read')
 
     const [row] = await raw<{ token_hash: Buffer; user_id: string; ip: string; user_agent: string }[]>`
       select token_hash, user_id, host(ip) as ip, user_agent from access_tokens`
@@ -264,7 +266,9 @@ describe('making a token', () => {
     await me({ bearer: token.token })
     await revoke('current', { bearer: token.token })
     expect(await events('login.succeeded')).toEqual([{ via: 'token' }])
-    expect(await events('token.created')).toEqual([{ id: token.id, name: 'CI', expiresAt: token.expiresAt }])
+    expect(await events('token.created')).toEqual([
+      { id: token.id, name: 'CI', expiresAt: token.expiresAt, scope: 'read' },
+    ])
     expect(await events('token.revoked')).toEqual([{ id: token.id, via: 'self' }])
     const all = JSON.stringify(await raw`select * from audit_events`)
     expect(all).not.toContain('folio_at_')
@@ -278,7 +282,7 @@ describe('making a token', () => {
 describe('using a token', () => {
   it('works on GET /api/me and the shelves endpoints', async () => {
     await newUser()
-    const { token } = await made()
+    const { token } = await made('ann', { scope: 'write' })
     const shelf = await handleShelfCreate(req('/account/shelves/new', { body: { name: 'To read' }, bearer: token }))
     expect(shelf.status).toBe(201)
     const { id } = ((await shelf.json()) as { shelf: { id: string } }).shelf
@@ -431,7 +435,7 @@ describe('the rules', () => {
 
   it('takes a bearer request without an Origin, and the cookie from the app’s own', async () => {
     const ann = await newUser()
-    const { token } = await made()
+    const { token } = await made('ann', { scope: 'write' })
     const { cookie } = await withSession(ann.id)
     const shelf = (o: Options) => handleShelfCreate(req('/account/shelves/new', { body: { name: 'x' }, ...o }))
     expect((await shelf({ bearer: token, from: null })).status).toBe(201)
@@ -468,6 +472,59 @@ describe('the rules', () => {
   })
 })
 
+describe('scopes', () => {
+  const shelf = (bearer: string) => handleShelfCreate(req('/account/shelves/new', { body: { name: 'x' }, bearer }))
+
+  it('lets a read token read, and refuses it a write with 403 insufficient_scope and the RFC 6750 header', async () => {
+    await newUser()
+    const { token } = await made('ann', { scope: 'read' })
+    expect((await me({ bearer: token })).status).toBe(200)
+    expect((await list({ bearer: token })).status).toBe(200)
+    const refused = await shelf(token)
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toEqual({ error: 'insufficient_scope' })
+    expect(refused.headers.get('www-authenticate')).toBe('Bearer error="insufficient_scope", scope="write"')
+    expect(refused.headers.get('cache-control')).toBe('private, no-store')
+    expect((await raw`select 1 from shelves`).count).toBe(0)
+  })
+
+  it('lets a write token write', async () => {
+    await newUser()
+    const { token } = await made('ann', { scope: 'write' })
+    expect((await shelf(token)).status).toBe(201)
+    expect((await me({ bearer: token })).status).toBe(200)
+  })
+
+  it('lets a token the migration made write keep writing shelves', async () => {
+    const ann = await newUser()
+    const token = newAccessToken()
+    await raw`
+      insert into access_tokens (user_id, token_hash, name, expires_at, scope)
+      values (${ann.id}, ${hashToken(token)}, 'old script', now() + interval '1 day', 'write')`
+    expect((await shelf(token)).status).toBe(201)
+  })
+
+  it('lists each token with its scope', async () => {
+    await newUser()
+    await made('ann', { scope: 'write', name: 'writer' })
+    const { token } = await made('ann', { name: 'reader' })
+    const { tokens } = (await (await list({ bearer: token })).json()) as {
+      tokens: { name: string; scope: string }[]
+    }
+    expect(tokens.map(({ name, scope }) => ({ name, scope }))).toEqual([
+      { name: 'reader', scope: 'read' },
+      { name: 'writer', scope: 'write' },
+    ])
+  })
+
+  it('leaves the cookie to the gate it always had', async () => {
+    const ann = await newUser()
+    const { cookie } = await withSession(ann.id)
+    const created = await handleShelfCreate(req('/account/shelves/new', { body: { name: 'x' }, cookie, from: origin }))
+    expect(created.status).toBe(201)
+  })
+})
+
 describe('listing and revoking', () => {
   it('lists the account’s live tokens, newest first, marking the one in use, never the token', async () => {
     const ann = await newUser()
@@ -482,7 +539,15 @@ describe('listing and revoking', () => {
       [two.id, false],
       [one.id, true],
     ])
-    expect(Object.keys(tokens[0] ?? {})).toEqual(['id', 'name', 'createdAt', 'lastUsedAt', 'expiresAt', 'current'])
+    expect(Object.keys(tokens[0] ?? {})).toEqual([
+      'id',
+      'name',
+      'createdAt',
+      'lastUsedAt',
+      'expiresAt',
+      'scope',
+      'current',
+    ])
     expect(JSON.stringify(tokens)).not.toContain('folio_at_')
     const { cookie } = await withSession(ann.id)
     const byCookie = (await (await list({ cookie })).json()) as { tokens: { current: boolean }[] }
@@ -677,6 +742,7 @@ describe('your data', () => {
     expect(rows?.accessTokens).toEqual([
       {
         name: 'CI',
+        scope: 'read',
         createdAt: expect.any(Date),
         lastUsedAt: null,
         expiresAt: new Date(token.expiresAt),

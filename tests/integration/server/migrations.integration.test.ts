@@ -291,6 +291,31 @@ describe('migrations', () => {
     expect(await sql`select ebook_id from user_books`).toEqual([{ ebook_id: null }])
   })
 
+  it('make the previous release’s access tokens write tokens, and a new one read only', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
+    try {
+      for (const m of readMigrations().filter((m) => m.name < '0033')) writeFileSync(join(dir, m.name), m.sql)
+      await migrate({ url: databaseUrl, dir })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('scripter', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    const insert = (name: string, hash: Buffer) => sql`
+      insert into access_tokens (user_id, token_hash, name, expires_at)
+      values (${userId}, ${hash}, ${name}, now() + interval '1 day')`
+    await insert('old', Buffer.alloc(32, 1))
+
+    await migrate({ url: databaseUrl })
+    await insert('new', Buffer.alloc(32, 2))
+    expect(await sql`select name, scope from access_tokens order by name`).toEqual([
+      { name: 'new', scope: 'read' },
+      { name: 'old', scope: 'write' },
+    ])
+    await expect(sql`update access_tokens set scope = 'admin'`).rejects.toThrow(/access_tokens_scope_check/)
+  })
+
   it('are idempotent', async () => {
     await migrate({ url: databaseUrl })
     expect(await migrate({ url: databaseUrl })).toEqual([])

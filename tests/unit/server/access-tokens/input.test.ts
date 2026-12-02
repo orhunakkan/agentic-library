@@ -68,7 +68,15 @@ describe('parseTokenCreate', () => {
   const base = { username: 'ann', password: 'a long enough password' }
 
   it('defaults the name and the lifetime', () => {
-    expect(parseTokenCreate(base)).toEqual({ ...base, name: 'Access token', days: 30 })
+    expect(parseTokenCreate(base)).toEqual({ ...base, name: 'Access token', days: 30, scope: 'read' })
+  })
+
+  it('takes a read or write scope, read when there is none', () => {
+    expect(parseTokenCreate({ ...base, scope: 'read' })?.scope).toBe('read')
+    expect(parseTokenCreate({ ...base, scope: 'write' })?.scope).toBe('write')
+    expect(parseTokenCreate(base)?.scope).toBe('read')
+    for (const scope of ['all', 'Read', 'WRITE', '', null, 1, ['read']])
+      expect(parseTokenCreate({ ...base, scope }), String(scope)).toBeNull()
   })
 
   it('trims the name and keeps it to 1–60 characters without control characters', () => {

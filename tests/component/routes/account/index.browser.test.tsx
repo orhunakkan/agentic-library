@@ -154,6 +154,26 @@ describe('the account page’s notices', () => {
     expect(page.getByTestId('account-saved').query()).toBeNull()
   })
 
+  it('says what each access token may do', async () => {
+    const token = {
+      id: '0b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+      name: 'Reader script',
+      createdAt: '2026-03-01T09:00:00Z',
+      lastUsedAt: null,
+      expiresAt: '2026-03-31T09:00:00Z',
+      current: false,
+    }
+    await openAccount('', {
+      accessTokens: [
+        { ...token, scope: 'read' },
+        { ...token, id: '1b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f', name: 'Shelf script', scope: 'write' },
+      ],
+    })
+    const scopes = section('Access tokens').getByTestId('account-token-scope')
+    await expect.element(scopes.nth(0)).toHaveTextContent('Read only')
+    await expect.element(scopes.nth(1)).toHaveTextContent('Read and write')
+  })
+
   it('shows an error no section owns at the top of the page', async () => {
     await openAccount('?error=unavailable')
     await expect

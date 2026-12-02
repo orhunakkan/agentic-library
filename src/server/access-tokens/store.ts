@@ -3,6 +3,7 @@ import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
 import { deleteUserSessions, SESSION_IDLE, type SessionUser } from '../sessions.ts'
 import type { Role } from '../users.ts'
+import type { TokenScope } from './input.ts'
 
 export const MAX_ACCESS_TOKENS = 10
 const TOUCH_EVERY = '10 minutes'
@@ -22,6 +23,7 @@ export interface AccessTokenRow {
   createdAt: Date
   lastUsedAt: Date | null
   expiresAt: Date
+  scope: TokenScope
 }
 
 interface Raw {
@@ -30,6 +32,7 @@ interface Raw {
   created_at: Date
   last_used_at: Date | null
   expires_at: Date
+  scope: TokenScope
 }
 
 const toRow = (accessToken: Raw): AccessTokenRow => ({
@@ -38,10 +41,12 @@ const toRow = (accessToken: Raw): AccessTokenRow => ({
   createdAt: accessToken.created_at,
   lastUsedAt: accessToken.last_used_at,
   expiresAt: accessToken.expires_at,
+  scope: accessToken.scope,
 })
 
 export interface TokenUser extends SessionUser {
   tokenId: string
+  scope: TokenScope
 }
 
 export async function createAccessToken(
@@ -51,9 +56,18 @@ export async function createAccessToken(
     tokenHash,
     name,
     days,
+    scope,
     ip,
     userAgent,
-  }: { userId: number; tokenHash: Buffer; name: string; days: number; ip: string | null; userAgent: string },
+  }: {
+    userId: number
+    tokenHash: Buffer
+    name: string
+    days: number
+    scope: TokenScope
+    ip: string | null
+    userAgent: string
+  },
 ): Promise<AccessTokenRow | 'quota'> {
   return pool.begin(async (tx) => {
     await tx`select id from users where id = ${userId} for update`
@@ -64,10 +78,10 @@ export async function createAccessToken(
     const [count] = await tx<{ n: string }[]>`select count(*) as n from access_tokens where user_id = ${userId}`
     if (Number(count?.n ?? 0) >= MAX_ACCESS_TOKENS) return 'quota' as const
     const [row] = await tx<Raw[]>`
-      insert into access_tokens (user_id, token_hash, name, expires_at, ip, user_agent)
-      values (${userId}, ${tokenHash}, ${name}, now() + make_interval(days => ${days}), ${ip},
+      insert into access_tokens (user_id, token_hash, name, expires_at, scope, ip, user_agent)
+      values (${userId}, ${tokenHash}, ${name}, now() + make_interval(days => ${days}), ${scope}, ${ip},
         ${userAgent.slice(0, 300)})
-      returning id, name, created_at, last_used_at, expires_at`
+      returning id, name, created_at, last_used_at, expires_at, scope`
     if (!row) throw new Error('insert returned no row')
     return toRow(row)
   })
@@ -81,11 +95,12 @@ export async function findAccessToken(db: Db, tokenHash: Buffer): Promise<TokenU
       username: string
       role: Role
       expires_at: Date
+      scope: TokenScope
       ended: boolean
       stale: boolean
     }[]
   >`
-    select t.id, t.user_id, u.username, u.role, t.expires_at,
+    select t.id, t.user_id, u.username, u.role, t.expires_at, t.scope,
       (t.expires_at <= now() or coalesce(t.last_used_at, t.created_at) <= now() - ${SESSION_IDLE}::interval
         or u.disabled_at is not null) as ended,
       (t.last_used_at is null or t.last_used_at <= now() - ${TOUCH_EVERY}::interval) as stale
@@ -103,12 +118,13 @@ export async function findAccessToken(db: Db, tokenHash: Buffer): Promise<TokenU
     username: row.username,
     role: row.role,
     expiresAt: row.expires_at,
+    scope: row.scope,
   }
 }
 
 export async function listAccessTokens(db: Db, userId: number): Promise<AccessTokenRow[]> {
   const rows = await db<Raw[]>`
-    select id, name, created_at, last_used_at, expires_at from access_tokens
+    select id, name, created_at, last_used_at, expires_at, scope from access_tokens
     where user_id = ${userId} and expires_at > now()
       and coalesce(last_used_at, created_at) > now() - ${SESSION_IDLE}::interval
     order by created_at desc, id`

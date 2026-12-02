@@ -35,6 +35,7 @@ const rows = (): AccountRows => ({
   accessTokens: [
     {
       name: 'API tests',
+      scope: 'read',
       createdAt: at(7),
       lastUsedAt: null,
       expiresAt: at(8),
@@ -308,9 +309,18 @@ describe('toAccountExport', () => {
       backedUp: true,
       transports: ['internal'],
     })
-    expect(keysOf(out.accessTokens[0])).toEqual(['name', 'device', 'ip', 'createdAt', 'lastUsedAt', 'expiresAt'])
+    expect(keysOf(out.accessTokens[0])).toEqual([
+      'name',
+      'scope',
+      'device',
+      'ip',
+      'createdAt',
+      'lastUsedAt',
+      'expiresAt',
+    ])
     expect(out.accessTokens[0]).toEqual({
       name: 'API tests',
+      scope: 'read',
       device: 'Safari on iPhone',
       ip: '203.0.113.6',
       createdAt: at(7).toISOString(),

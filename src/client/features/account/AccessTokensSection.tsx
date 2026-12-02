@@ -5,6 +5,7 @@ import {
   ACCESS_TOKENS_EMPTY,
   ACCESS_TOKENS_INTRO,
   tokenExpiryText,
+  tokenScopeText,
   tokenUseText,
 } from './access-token-text'
 import { Button, Notice, Section } from './ui'
@@ -15,6 +16,7 @@ export interface AccessTokenItem {
   createdAt: string
   lastUsedAt: string | null
   expiresAt: string
+  scope: 'read' | 'write'
 }
 
 export function AccessTokensSection({ tokens, revoked }: { tokens: AccessTokenItem[]; revoked: boolean }) {
@@ -44,6 +46,9 @@ export function AccessTokensSection({ tokens, revoked }: { tokens: AccessTokenIt
                 <div className="min-w-0">
                   <p className="font-medium break-words text-ink" data-testid="account-token-name">
                     {token.name}
+                  </p>
+                  <p className="text-muted" data-testid="account-token-scope">
+                    {tokenScopeText(token.scope)}
                   </p>
                   <p className="text-muted">{tokenUseText(token)}</p>
                   <p className="text-muted">{tokenExpiryText(token)}</p>

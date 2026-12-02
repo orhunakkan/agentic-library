@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { parseAuthorization } from './access-tokens/input.ts'
+import { parseAuthorization, type TokenScope } from './access-tokens/input.ts'
 import { findAccessToken, type TokenUser } from './access-tokens/store.ts'
 import { getConfig } from './config.ts'
 import { type Db, getDb, isDatabaseConfigured } from './db.ts'
@@ -102,8 +102,9 @@ function tokenForRequest(request: Request, token: string): Promise<TokenUser | n
   return lookup
 }
 
+/** A caller the API let in: by the cookie (no scope, it reaches everything) or by a token, with that token's scope. */
 export type ApiCaller =
-  | { ok: true; session: SessionUser; via: 'cookie' | 'token'; tokenId: string | null }
+  | { ok: true; session: SessionUser; via: 'cookie' | 'token'; tokenId: string | null; scope: TokenScope | null }
   | { ok: false; response: Response }
 
 function challenged(response: Response, invalidToken: boolean): Response {
@@ -119,7 +120,7 @@ export async function apiCaller(request: Request, signedOut: () => Response): Pr
       return { ok: false, response: forbidden() }
     const session = await sessionForRequest(request)
     return session
-      ? { ok: true, session, via: 'cookie', tokenId: null }
+      ? { ok: true, session, via: 'cookie', tokenId: null, scope: null }
       : { ok: false, response: challenged(signedOut(), false) }
   }
   const origin = request.headers.get('origin')
@@ -127,12 +128,12 @@ export async function apiCaller(request: Request, signedOut: () => Response): Pr
   if (auth.kind === 'invalid') return { ok: false, response: challenged(signedOut(), auth.bearer) }
   const user = await tokenForRequest(request, auth.token)
   if (!user) return { ok: false, response: challenged(signedOut(), true) }
-  const { tokenId, ...session } = user
-  return { ok: true, session, via: 'token', tokenId }
+  const { tokenId, scope, ...session } = user
+  return { ok: true, session, via: 'token', tokenId, scope }
 }
 
 export function handleMe(request: Request): Promise<Response> {
-  return signedInEndpoints({ via: 'api', maxBytes: 0 }).post(
+  return signedInEndpoints({ via: 'api', scope: 'read', maxBytes: 0 }).post(
     request,
     { log: 'me', body: 'none' },
     async ({ session: { username, role }, via }) => noStoreJson(200, { username, role, via }),

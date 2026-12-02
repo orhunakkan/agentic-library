@@ -8,6 +8,16 @@ const MAX_TOKEN_DAYS = 30
 const USERNAME_FIELD_MAX = 64
 const PASSWORD_FIELD_MAX = 1024
 
+/** What a token may do: `read` reaches the read endpoints, `write` those and the writes too. */
+export type TokenScope = 'read' | 'write'
+
+const DEFAULT_TOKEN_SCOPE: TokenScope = 'read'
+
+/** Whether a token of scope `held` may reach an endpoint that needs `needed`: `write` covers `read`. */
+export function scopeCovers(held: TokenScope, needed: TokenScope): boolean {
+  return held === 'write' || needed === 'read'
+}
+
 export type Authorization = { kind: 'none' } | { kind: 'bearer'; token: string } | { kind: 'invalid'; bearer: boolean }
 
 export function parseAuthorization(value: string | null): Authorization {
@@ -22,6 +32,7 @@ export interface TokenCreateInput {
   password: string
   name: string
   days: number
+  scope: TokenScope
 }
 
 function tokenName(value: unknown): string | null {
@@ -38,15 +49,21 @@ function tokenDays(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_TOKEN_DAYS ? value : null
 }
 
+function tokenScope(value: unknown): TokenScope | null {
+  if (value === undefined) return DEFAULT_TOKEN_SCOPE
+  return value === 'read' || value === 'write' ? value : null
+}
+
 export function parseTokenCreate(value: unknown): TokenCreateInput | null {
-  if (!isObject(value) || !only(value, ['username', 'password', 'name', 'expiresInDays'])) return null
+  if (!isObject(value) || !only(value, ['username', 'password', 'name', 'expiresInDays', 'scope'])) return null
   const { username, password } = value
   if (typeof username !== 'string' || username.length > USERNAME_FIELD_MAX) return null
   if (typeof password !== 'string' || password.length > PASSWORD_FIELD_MAX) return null
   const name = tokenName(value.name)
   const days = tokenDays(value.expiresInDays)
-  if (name === null || days === null) return null
-  return { username, password, name, days }
+  const scope = tokenScope(value.scope)
+  if (name === null || days === null || scope === null) return null
+  return { username, password, name, days, scope }
 }
 
 export function parseTokenRevoke(value: unknown): boolean {
