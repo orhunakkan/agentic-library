@@ -1,12 +1,14 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { BookOpen, Headphones, Pause, Play, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { BookOpen, Headphones, Pause, Play } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
-import { bookTab, hitCountText, hitPlace } from '~/client/features/library/book-page-text'
+import { bookTab } from '~/client/features/library/book-page-text'
+import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearch'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
 import { StartOrContinue } from '~/client/features/library/StartOrContinue'
+import { useInBookSearch } from '~/client/features/library/use-in-book-search'
 import { DownloadButton } from '~/client/features/offline/DownloadButton'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { BookRating } from '~/client/features/ratings/BookRating'
@@ -15,8 +17,7 @@ import { AddToShelf } from '~/client/features/shelves/AddToShelf'
 import { cn } from '~/client/lib/cn'
 import { formatDuration, pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
-import { getBookPage, searchInBook } from '~/server/functions'
-import type { BookSearchHit } from '~/shared/content/book-search'
+import { getBookPage } from '~/server/functions'
 import { catalogCoverImage } from '~/shared/content/library'
 import { matchesQuery } from '~/shared/lib/search'
 import { SITE_NAME } from '~/shared/lib/site'
@@ -280,32 +281,7 @@ function Contents() {
           Contents
         </h2>
         <span className="h-px flex-1 bg-line" aria-hidden />
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle"
-            aria-hidden
-          />
-          <input
-            type="search"
-            data-testid="book-search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search in book"
-            aria-label="Search in book"
-            className="h-12 w-full rounded-[14px] border border-line bg-surface pr-11 pl-10 text-[15px] text-ink outline-none transition placeholder:text-subtle focus:border-accent focus:ring-4 focus:ring-accent/15 [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              data-testid="book-search-clear"
-              aria-label="Clear"
-              className="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 place-items-center rounded-[10px] text-subtle hover:bg-panel hover:text-ink"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
+        <InBookSearchBox query={query} onQuery={setQuery} />
       </div>
 
       {chapters.length > 0 ? (
@@ -335,69 +311,6 @@ function Contents() {
 
       {hits && <TextHits hits={hits} paged={page.kind === 'paged'} />}
     </section>
-  )
-}
-
-function useInBookSearch(book: string, query: string): BookSearchHit[] | null {
-  const [hits, setHits] = useState<BookSearchHit[] | null>(null)
-
-  useEffect(() => {
-    if (query.length < 2) {
-      setHits(null)
-      return
-    }
-    let live = true
-    const timer = setTimeout(() => {
-      searchInBook({ data: { book, q: query } })
-        .then((r) => live && setHits(r))
-        .catch(() => live && setHits([]))
-    }, 220)
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [query, book])
-
-  return hits
-}
-
-function TextHits({ hits, paged }: { hits: BookSearchHit[]; paged: boolean }) {
-  return (
-    <div className="mt-10" aria-live="polite" data-testid="book-text-hits">
-      <h3 className="eyebrow text-subtle" data-testid="book-hit-count">
-        {hitCountText(hits.length)}
-      </h3>
-      <ul className="mt-3 space-y-2">
-        {hits.map((hit) => (
-          <li key={hit.href}>
-            <AppLink
-              href={hit.href}
-              preload={false}
-              data-testid="book-hit"
-              data-key={hit.href}
-              className="block rounded-2xl border border-line bg-surface p-4 transition hover:border-accent-line"
-            >
-              <span className="text-[12.5px] font-medium text-accent">
-                {hitPlace(hit.chapterTitle, hit.page, paged)}
-              </span>
-              <span className="mt-1 block text-[15px] leading-relaxed text-body">
-                {hit.snippet.map((part, i) =>
-                  part.hit ? (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: snippet parts are static per result.
-                    <mark key={i} className="rounded-sm bg-hue-amber/30 px-0.5 text-ink">
-                      {part.text}
-                    </mark>
-                  ) : (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: snippet parts are static per result.
-                    <span key={i}>{part.text}</span>
-                  ),
-                )}
-              </span>
-            </AppLink>
-          </li>
-        ))}
-      </ul>
-    </div>
   )
 }
 

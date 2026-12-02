@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
 import { Search, X } from 'lucide-react'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
@@ -19,8 +19,10 @@ import { type Applied, uploadCover } from '~/client/features/book-details/detail
 import { LookupPanel } from '~/client/features/book-details/LookupPanel'
 import { appliedText } from '~/client/features/book-details/lookup-problems'
 import type { PageNotice } from '~/client/features/book-details/page-notices'
+import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearch'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
 import { StartOrContinue } from '~/client/features/library/StartOrContinue'
+import { useInBookSearch } from '~/client/features/library/use-in-book-search'
 import { DownloadButton } from '~/client/features/offline/DownloadButton'
 import { BookRating } from '~/client/features/ratings/BookRating'
 import { AddToShelf } from '~/client/features/shelves/AddToShelf'
@@ -38,6 +40,7 @@ import {
 } from '~/shared/content/private-book'
 import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
+import { matchesQuery } from '~/shared/lib/search'
 import type { RatingState } from '~/shared/ratings/ratings'
 
 export type DetailsPage = Omit<Page, 'startHref' | 'toc'>
@@ -224,27 +227,44 @@ export function About({ page }: { page: DetailsPage }) {
 }
 
 function Contents({ page }: { page: Page }) {
+  const [query, setQuery] = useState('')
+  const chapters = useMemo(() => page.toc.filter((c) => matchesQuery(query, [c.title])), [page.toc, query])
+  const trimmed = query.trim()
+  const hits = useInBookSearch(page.slug, trimmed)
   return (
     <section aria-labelledby="toc-title">
-      <SectionTitle id="toc-title">Contents</SectionTitle>
-      <ol className="mt-4">
-        {page.toc.map((chapter) => (
-          <li key={chapter.href}>
-            <AppLink
-              href={chapter.href}
-              preload={false}
-              data-testid="private-book-chapter"
-              data-key={chapter.number}
-              className="group -mx-3 flex items-baseline gap-5 rounded-xl border-b border-line-soft px-3 py-3.5 transition hover:bg-panel"
-            >
-              <span className="w-7 shrink-0 text-[14px] text-subtle tabular">{pad2(chapter.number)}</span>
-              <span className="min-w-0 font-sans text-[16px] break-words text-ink transition group-hover:text-accent md:text-[17px]">
-                {chapter.title}
-              </span>
-            </AppLink>
-          </li>
-        ))}
-      </ol>
+      <div className="flex flex-wrap items-center gap-4">
+        <h2 id="toc-title" className="eyebrow text-ink">
+          Contents
+        </h2>
+        <span className="h-px flex-1 bg-line" aria-hidden />
+        <InBookSearchBox query={query} onQuery={setQuery} />
+      </div>
+      {chapters.length > 0 ? (
+        <ol className="mt-4">
+          {chapters.map((chapter) => (
+            <li key={chapter.href}>
+              <AppLink
+                href={chapter.href}
+                preload={false}
+                data-testid="private-book-chapter"
+                data-key={chapter.number}
+                className="group -mx-3 flex items-baseline gap-5 rounded-xl border-b border-line-soft px-3 py-3.5 transition hover:bg-panel"
+              >
+                <span className="w-7 shrink-0 text-[14px] text-subtle tabular">{pad2(chapter.number)}</span>
+                <span className="min-w-0 font-sans text-[16px] break-words text-ink transition group-hover:text-accent md:text-[17px]">
+                  {chapter.title}
+                </span>
+              </AppLink>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mt-8 break-words text-muted" data-testid="private-book-no-chapters">
+          No chapters match “{trimmed}”.
+        </p>
+      )}
+      {hits && <TextHits hits={hits} paged={false} />}
     </section>
   )
 }

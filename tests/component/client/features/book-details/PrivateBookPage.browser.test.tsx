@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { Applied, LookupMatch, UploadedCover } from '~/client/features/book-details/details-client'
 import { Route } from '~/routes/account/books/$id/index'
+import type { BookSearchHit } from '~/shared/content/book-search'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateBookPage } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
@@ -19,8 +20,11 @@ const server = vi.hoisted(() => ({
 }))
 vi.mock('~/server/account-functions', () => server)
 vi.mock('~/server/book-details/actions', () => ({ handleBookForm: vi.fn() }))
-/** Read aloud fetches a chapter's text through this one; nothing here reads aloud. */
-vi.mock('~/server/functions', () => ({ getSpeechChapter: vi.fn() }))
+/** The in-book search asks the server for text hits; read aloud fetches a chapter's text, unused here. */
+const functions = vi.hoisted(() => ({
+  searchInBook: vi.fn<(input: { data: { book: string; q: string } }) => Promise<BookSearchHit[]>>(),
+}))
+vi.mock('~/server/functions', () => ({ searchInBook: functions.searchInBook, getSpeechChapter: vi.fn() }))
 
 const READY: RatingState = { state: 'ready', stars: null }
 const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
@@ -49,6 +53,7 @@ const posted = (path: string) => fetchSpy.mock.calls.filter(([input]) => String(
 beforeEach(() => {
   localStorage.clear()
   server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
+  functions.searchInBook.mockResolvedValue([])
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 })
 
@@ -369,5 +374,71 @@ describe('a saved article’s page', () => {
     await expect.element(page.getByRole('heading', { name: 'Delete this article' })).toBeVisible()
     expect(page.getByRole('complementary', { name: 'No cover yet' }).query()).toBeNull()
     expect(findButton.query()).toBeNull()
+  })
+})
+
+describe('the private book page’s search', () => {
+  const contents = page.getByRole('region', { name: 'Contents' })
+  const searchBox = contents.getByRole('searchbox', { name: 'Search in book' })
+  /** The matches heading and list are announced as they change, but have no role of their own. */
+  const hits = page.getByTestId('book-text-hits')
+  const THAMES_HIT: BookSearchHit = {
+    href: `/read/${SLUG}/chapter-1/2`,
+    chapterTitle: 'The Thames',
+    page: 2,
+    snippet: [
+      { text: 'As the streets that lead from the Strand to the ', hit: false },
+      { text: 'Embankment', hit: true },
+      { text: ' are very narrow…', hit: false },
+    ],
+  }
+
+  it('narrows the contents to the chapters whose titles match, and says when none do', async () => {
+    await openBook()
+    await userEvent.fill(searchBox, 'thames')
+    await expect.element(contents.getByRole('link', { name: '01The Thames' })).toBeVisible()
+    expect(contents.getByRole('link', { name: '02The Euphrosyne' }).query()).toBeNull()
+    await userEvent.fill(searchBox, 'embankment')
+    await expect.element(contents.getByText('No chapters match “embankment”.')).toBeVisible()
+    await userEvent.click(contents.getByRole('button', { name: 'Clear' }))
+    await expect.element(searchBox).toHaveValue('')
+    await expect.element(contents.getByRole('link', { name: '02The Euphrosyne' })).toBeVisible()
+  })
+
+  it('searches the book’s text, and each match opens the reader at its page', async () => {
+    functions.searchInBook.mockResolvedValue([THAMES_HIT])
+    await openBook()
+    await userEvent.fill(searchBox, 'embankment')
+    await expect.element(hits.getByRole('heading', { level: 3 })).toHaveTextContent('In the text · 1 match')
+    expect(functions.searchInBook).toHaveBeenCalledWith({ data: { book: SLUG, q: 'embankment' } })
+    const hit = hits.getByRole('link')
+    await expect.element(hit).toHaveAttribute('href', `/read/${SLUG}/chapter-1/2`)
+    await expect.element(hit.getByText('The Thames · page 2')).toBeVisible()
+    await expect.element(hit.getByText('Embankment', { exact: true })).toHaveProperty('tagName', 'MARK')
+  })
+
+  it('asks nothing for one character', async () => {
+    await openBook()
+    await userEvent.fill(searchBox, 't')
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(functions.searchInBook).not.toHaveBeenCalled()
+    expect(hits.query()).toBeNull()
+  })
+
+  it('shows no matches when the search fails', async () => {
+    functions.searchInBook.mockRejectedValue(new TypeError('Failed to fetch'))
+    await openBook()
+    await userEvent.fill(searchBox, 'embankment')
+    await expect.element(hits.getByRole('heading', { level: 3 })).toHaveTextContent('In the text · 0 matches')
+    expect(hits.getByRole('link').query()).toBeNull()
+  })
+
+  it('searches a saved article the same way', async () => {
+    functions.searchInBook.mockResolvedValue([THAMES_HIT])
+    await openBook(
+      privateBook({ title: 'On Reading', articleUrl: 'https://example.com/on-reading', articleWords: 900 }),
+    )
+    await userEvent.fill(searchBox, 'embankment')
+    await expect.element(hits.getByRole('link')).toHaveAttribute('href', `/read/${SLUG}/chapter-1/2`)
   })
 })
