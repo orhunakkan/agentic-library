@@ -314,7 +314,9 @@ jobs:
 
   request-dev-deploy:
     name: Request the dev deploy
-    needs: [checks, integration, component, changed-lines, image, image-arm64]
+    # Last, after publish-image too: the poller refuses a request whose run failed, and a run that fails after the
+    # request leaves it refused. Re-running a failed job re-runs this one after it, which asks again.
+    needs: [checks, integration, component, changed-lines, image, image-arm64, publish-image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
