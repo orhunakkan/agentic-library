@@ -79,8 +79,10 @@ function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-6">
           <li>your sessions, with their device, IP address and last activity, until they end (30 days at most);</li>
           <li>
-            the access tokens you make for scripts or test clients, with the name you gave each, the device and IP
-            address that made it and when it was last used, until it ends (30 days at most), never the token itself;
+            the access tokens you make for scripts, apps or AI agents, with the name you gave each, whether it can only
+            read or also change things, the device and IP address that made it and when it was last used, until it ends
+            (30 days at most), never the token itself. A token can read your books’ details, your reading progress,
+            highlights, notes and flashcards until it ends or you revoke it;
           </li>
           <li>sign-in attempts, with the IP address, for 30 days;</li>
           <li>

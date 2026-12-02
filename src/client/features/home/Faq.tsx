@@ -32,6 +32,11 @@ function questions(sourceUrl: string | null): { question: string; answer: ReactN
         'With an account, download a book, or a GitHub repository you’ve added, to read it with no connection. Downloads are removed when you sign out.',
     },
     {
+      question: 'Can a script or an AI agent use my library?',
+      answer:
+        'Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. A read-only token can’t change anything, and you can revoke a token at any time.',
+    },
+    {
       question: 'Is Folio open source?',
       answer: sourceUrl ? (
         <>

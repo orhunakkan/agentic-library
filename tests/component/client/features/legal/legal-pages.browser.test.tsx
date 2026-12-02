@@ -133,6 +133,16 @@ describe('Privacy', () => {
       .toMatchTextContent('deleted when you sign out')
   })
 
+  it('says what an access token can read, and until when', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    await expect
+      .element(main.getByText(/the access tokens you make for scripts, apps or AI agents/))
+      .toMatchTextContent(
+        'A token can read your books’ details, your reading progress, highlights, notes and flashcards until it ends or you revoke it',
+      )
+  })
+
   it('says searches and removals for notices are logged with the reason', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

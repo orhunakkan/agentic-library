@@ -120,6 +120,14 @@ describe.each([
     await expect.element(answer).toMatchTextContent('a GitHub repository you’ve added')
   })
 
+  it('answers whether a script or an AI agent can use the library, with a token and an account', async () => {
+    await mountHome(viewer)
+    await openQuestion('Can a script or an AI agent use my library?')
+    const answer = faq.getByText(/^Yes, through Folio’s API\./)
+    await expect.element(answer).toMatchTextContent('access token on your account page')
+    await expect.element(answer).toMatchTextContent('A read-only token can’t change anything')
+  })
+
   it('links the source code from the open-source question', async () => {
     await mountHome(viewer, SOURCE)
     await openQuestion('Is Folio open source?')

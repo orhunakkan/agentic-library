@@ -48,6 +48,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     are removed when you sign out.
   - **Pick up on any device**: Folio offers the place you reached on another device.
   - **Sign in with a passkey.**
+  - **Use the API**: a script, an app or an AI agent can read your books, progress, highlights, notes and flashcards
+    with a token you make on the account page. A read-only token can't change anything. See [API](#api).
 - **Install it as an app** on your home screen or desktop, with or without an account.
 - **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, and translating or explaining a
   word) runs on the reader’s own Anthropic or OpenAI key, and ElevenLabs voices on their own ElevenLabs key, which they
@@ -216,6 +218,72 @@ Then:
 - `SIGNUP=open` needs mail (`MAIL_TRANSPORT`), and in production `SITE_CONTACT` too.
 - `/third-party-licenses.txt` lists the licences of the code sent to browsers. `pnpm build` writes it, and names your
   source in it when `SOURCE_URL` is set for the build as well.
+
+## API
+
+Folio has a read-only JSON API under `/api/v1/` for scripts, apps and AI agents. It answers for one account: the
+books, reading progress, highlights, handwritten notes and flashcards of whoever the token belongs to. Reading needs an
+account, as in the app.
+
+**Make a token.** On the account page, under Access tokens, choose **Make a token**: give it a name, a lifetime of 1 to
+30 days and a scope, and confirm with your password. The token (`folio_at_…`) is shown once, so copy it then. A script
+can also make one with `POST /api/tokens` and the username and password in a JSON body:
+
+```sh
+curl -X POST https://agenticlibrary.app/api/tokens -H 'content-type: application/json' \
+  -d '{"username":"you","password":"…","name":"My script","expiresInDays":30,"scope":"read"}'
+```
+
+A token ends at the end of its lifetime, after 7 days without use, when you revoke it on the account page, or when you
+change your password or sign out everywhere else. An account has at most 10.
+
+**Scopes.** A `read` token (the default) reads and can't change anything. A `write` token can also change your shelves.
+A token without the scope an endpoint needs gets `403` with `{"error":"insufficient_scope"}` and a
+`WWW-Authenticate: Bearer error="insufficient_scope"` header.
+
+**Sending it.** Put the token in the `Authorization` header: `Authorization: Bearer folio_at_…`. Without one, or with
+one that has ended, the answer is `401` with a `WWW-Authenticate` header. The API also answers to the session cookie,
+for trying it in the browser you're signed in with.
+
+**Pacing.** Each account can make 600 reads an hour, by token and cookie together. Past that, the answer is `429` with
+`{"error":"limited","retryAt":"…"}` and a `Retry-After` header in seconds.
+
+**Endpoints.** Every answer is JSON. A list is `{ "items": [...], "next": ... }`, where `next` is the cursor for the
+next page, or `null` on the last. Links in answers are absolute. A parameter an endpoint doesn't take, or a bad value,
+is `400` with `{"error":"invalid"}`. The shapes are in [src/shared/api/v1.ts](src/shared/api/v1.ts).
+
+| Endpoint | Answers | Query |
+|---|---|---|
+| `GET /api/v1/books` | Your own books, audiobooks and articles, newest first, then the library's books you haven't removed: each with where you are, when you finished it, and how many highlights and cards it has | none |
+| `GET /api/v1/books/<book>` | One book, with its chapters. A book that isn't yours, isn't ready or doesn't exist is `404` | none |
+| `GET /api/v1/progress` | Where you are in each book, newest first, up to 50 | none |
+| `GET /api/v1/highlights` | Your highlights with their notes, oldest change first | `book` (a book slug), `updatedAfter` (an ISO time), `cursor`, `limit` (1 to 200, 100 by default) |
+| `GET /api/v1/cards` | Your flashcards, oldest first | `book`, `due=true` for the cards due now, `cursor`, `limit` (1 to 200, 100 by default) |
+| `GET /api/v1/notes` | Your handwritten notes, newest change first, without their pages | none |
+| `GET /api/v1/notes/<id>` | One note, with its pages of strokes | none |
+
+A book is named by its slug: `u-` and an id for your own, the library's slug otherwise, as in
+`pride-and-prejudice`.
+
+```sh
+TOKEN=folio_at_…
+curl -H "Authorization: Bearer $TOKEN" https://agenticlibrary.app/api/v1/books
+curl -H "Authorization: Bearer $TOKEN" https://agenticlibrary.app/api/v1/books/pride-and-prejudice
+curl -H "Authorization: Bearer $TOKEN" https://agenticlibrary.app/api/v1/progress
+curl -H "Authorization: Bearer $TOKEN" "https://agenticlibrary.app/api/v1/highlights?limit=2"
+curl -H "Authorization: Bearer $TOKEN" "https://agenticlibrary.app/api/v1/highlights?limit=2&cursor=<next>"
+curl -H "Authorization: Bearer $TOKEN" "https://agenticlibrary.app/api/v1/highlights?updatedAfter=2026-12-01T00:00:00Z"
+curl -H "Authorization: Bearer $TOKEN" "https://agenticlibrary.app/api/v1/cards?due=true"
+curl -H "Authorization: Bearer $TOKEN" https://agenticlibrary.app/api/v1/notes
+curl -H "Authorization: Bearer $TOKEN" https://agenticlibrary.app/api/v1/notes/<id>
+```
+
+To keep a copy of your highlights in step, save the newest `updatedAt` you've seen and ask with `updatedAfter` next
+time, following `next` until it's `null`. A deleted highlight or card doesn't show up as a change, so re-read the full
+list now and then to notice deletions.
+
+The shapes under `/api/v1/` won't change in a way that breaks a client: fields may be added, but none is renamed,
+removed or given a new meaning. A breaking change gets `/api/v2/`.
 
 ## Contributing
 
