@@ -1,0 +1,308 @@
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { afterAll, beforeEach, describe, expect } from 'vitest'
+import { resetApiPacing, takeApiRead } from '~/server/api/pacing'
+import { handleBook, handleBooks } from '~/server/api/v1/books'
+import { handleCards } from '~/server/api/v1/cards'
+import { handleHighlights } from '~/server/api/v1/highlights'
+import { handleNotes } from '~/server/api/v1/notes'
+import { handleProgress } from '~/server/api/v1/progress'
+import { refFor } from '~/server/books/ref'
+import { closeDb, getDb } from '~/server/db'
+import { handleMcp } from '~/server/mcp/handler'
+import { NO_BOOK } from '~/server/mcp/tools'
+import { API_READ_LIMIT } from '~/server/rate-limit'
+import { saveBatch } from '~/server/sync/store'
+import { privateBookSlug } from '~/shared/content/book-slug'
+import { apiReader, get, origin, read } from '../../../support/server/api'
+import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
+import { it, raw } from '../../../support/server/db-test'
+
+afterAll(async () => {
+  await closeDb()
+})
+
+beforeEach(resetApiPacing)
+
+const MCP_URL = `${origin}/api/mcp`
+const LIST_TOOLS = ['list_books', 'get_book', 'get_reading_progress', 'list_highlights', 'list_cards', 'list_notes']
+
+/** A `fetch` that hands each request straight to `handleMcp`, with these headers added. */
+function through(headers: Record<string, string>): typeof fetch {
+  return async (input, init) => {
+    const request = new Request(input, init)
+    for (const [name, value] of Object.entries(headers)) request.headers.set(name, value)
+    return handleMcp(request)
+  }
+}
+
+/** The SDK's own client, connected to the handler with the reader's token, as Claude Code connects. */
+async function connect(token: string): Promise<Client> {
+  const client = new Client({ name: 'folio tests', version: '1.0.0' })
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(MCP_URL), { fetch: through({ authorization: `Bearer ${token}` }) }),
+  )
+  return client
+}
+
+interface ToolAnswer {
+  isError?: boolean
+  content: { type: string; text?: string }[]
+  structuredContent?: Record<string, unknown>
+}
+
+async function call(client: Client, name: string, args: Record<string, unknown> = {}): Promise<ToolAnswer> {
+  return (await client.callTool({ name, arguments: args })) as ToolAnswer
+}
+
+/** The tool's structured content, after checking it answered and its text is the same data as JSON. */
+async function data(client: Client, name: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const answer = await call(client, name, args)
+  expect(answer.isError, JSON.stringify(answer.content)).toBeFalsy()
+  expect(JSON.parse(answer.content[0]?.text ?? '')).toEqual(answer.structuredContent)
+  return answer.structuredContent
+}
+
+/** What the public API answers the same reader for the same read. */
+async function api(response: Promise<Response>): Promise<unknown> {
+  const [status, body] = await read(await response)
+  expect(status).toBe(200)
+  return body
+}
+
+const INITIALIZE = {
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'initialize',
+  params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'raw', version: '1' } },
+}
+
+/** A JSON-RPC message posted as a client would, with whatever headers the test gives. */
+function post(body: unknown, headers: Record<string, string> = {}): Promise<Response> {
+  return handleMcp(
+    new Request(MCP_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }),
+  )
+}
+
+describe('the MCP server at /api/mcp', () => {
+  it('connects with a read token and lists the read-only tools', async () => {
+    const { token } = await apiReader('read')
+    const client = await connect(token)
+    expect(client.getServerVersion()?.name).toBe('folio')
+    const { tools } = await client.listTools()
+    expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(LIST_TOOLS))
+    for (const tool of tools) {
+      expect(tool.annotations?.readOnlyHint, tool.name).toBe(true)
+      expect(tool.description?.length, tool.name).toBeGreaterThan(40)
+    }
+    await client.close()
+  })
+
+  it('takes a write token too, since write covers read', async () => {
+    const { token } = await apiReader('write')
+    const client = await connect(token)
+    expect((await client.listTools()).tools.length).toBeGreaterThanOrEqual(LIST_TOOLS.length)
+  })
+
+  it('list_books answers the reader’s books as /api/v1/books does, and none of another reader’s', async () => {
+    const { user, token } = await apiReader()
+    const mine = await readyEbook(raw, user.id, { title: 'Mine' })
+    const other = await apiReader()
+    const theirs = await readyEbook(raw, other.user.id, { title: 'Theirs' })
+    const client = await connect(token)
+    const books = (await data(client, 'list_books')) as { items: { book: string }[] }
+    expect(books).toEqual(await api(handleBooks(get('/api/v1/books', { bearer: token }))))
+    expect(books.items.map((item) => item.book)).toContain(privateBookSlug(mine))
+    expect(books.items.map((item) => item.book)).not.toContain(privateBookSlug(theirs))
+  })
+
+  it('get_book answers one book with its chapters as /api/v1/books/<book> does', async () => {
+    const { user, token } = await apiReader()
+    const mine = privateBookSlug(await readyEbook(raw, user.id, { title: 'Mine' }))
+    const client = await connect(token)
+    expect(await data(client, 'get_book', { book: mine })).toEqual(
+      await api(handleBook(get(`/api/v1/books/${mine}`, { bearer: token }), mine)),
+    )
+    expect(await data(client, 'get_book', { book: 'pride-and-prejudice' })).toMatchObject({
+      title: 'Pride and Prejudice',
+      chapters: expect.arrayContaining([{ title: 'Chapter 1', url: `${origin}/read/pride-and-prejudice/chapter-1` }]),
+    })
+  })
+
+  it('answers a tool error, not a crash, for another reader’s book, a missing one and one that is no id', async () => {
+    const { token } = await apiReader()
+    const other = await apiReader()
+    const theirs = privateBookSlug(await readyEbook(raw, other.user.id, { title: 'Theirs' }))
+    const client = await connect(token)
+    const noBook = { isError: true, content: [{ type: 'text', text: NO_BOOK }] }
+    expect(await call(client, 'get_book', { book: theirs })).toEqual(noBook)
+    expect(await call(client, 'get_book', { book: 'no-such-book' })).toEqual(noBook)
+    expect(await call(client, 'list_highlights', { book: theirs })).toEqual(noBook)
+    expect(await call(client, 'list_cards', { book: theirs })).toEqual(noBook)
+    const bad = await call(client, 'get_book', { book: 'Not A Book' })
+    expect(bad.isError).toBe(true)
+    expect(bad.content[0]?.text).toContain('Not a book id')
+  })
+
+  it('get_reading_progress answers where the reader is, as /api/v1/progress does', async () => {
+    const { user, token } = await apiReader()
+    await saveBatch(getDb(), user.id, 'Laptop', {
+      reading: [{ ref: refFor('pride-and-prejudice'), chapter: 'chapter-3', page: 2, at: Date.now() }],
+      listening: [],
+      settings: null,
+    })
+    const client = await connect(token)
+    const progress = await data(client, 'get_reading_progress')
+    expect(progress).toEqual(await api(handleProgress(get('/api/v1/progress', { bearer: token }))))
+    expect(progress).toMatchObject({ items: [{ book: 'pride-and-prejudice', label: 'Ch. 3 · p. 2' }] })
+  })
+
+  it('list_highlights pages one book’s highlights as /api/v1/highlights does, and leaves out another reader’s', async () => {
+    const { user, token } = await apiReader()
+    const other = await apiReader()
+    for (const [userId, book] of [
+      [user.id, 'pride-and-prejudice'],
+      [user.id, 'pride-and-prejudice'],
+      [user.id, 'the-prophet'],
+      [other.user.id, 'pride-and-prejudice'],
+    ] as const)
+      await raw`
+        insert into highlights (user_id, book_slug, chapter, page, start_offset, end_offset, exact, prefix, suffix, color)
+        values (${userId}, ${book}, 'chapter-1', 1, 0, 4, 'Text', '', '', 'yellow')`
+    const client = await connect(token)
+    const first = (await data(client, 'list_highlights', { book: 'pride-and-prejudice', limit: 1 })) as {
+      items: { book: string }[]
+      next: string | null
+    }
+    expect(first).toEqual(
+      await api(handleHighlights(get('/api/v1/highlights?book=pride-and-prejudice&limit=1', { bearer: token }))),
+    )
+    expect(first.items).toHaveLength(1)
+    const second = (await data(client, 'list_highlights', {
+      book: 'pride-and-prejudice',
+      limit: 1,
+      cursor: first.next,
+    })) as { items: unknown[]; next: string | null }
+    expect(second.items).toHaveLength(1)
+    expect(second.next).toBeNull()
+    expect(((await data(client, 'list_highlights')) as { items: unknown[] }).items).toHaveLength(3)
+    expect(
+      await data(client, 'list_highlights', { updatedAfter: new Date(Date.now() + 60_000).toISOString() }),
+    ).toEqual({ items: [], next: null })
+  })
+
+  it('list_cards answers the reader’s cards, or only those due, as /api/v1/cards does', async () => {
+    const { user, token } = await apiReader()
+    await raw`
+      insert into flashcards (user_id, book_slug, chapter, page, front, back, origin, due_at)
+      values (${user.id}, 'pride-and-prejudice', 'chapter-1', 1, 'Due', 'Now', 'flashcards', now() - interval '1 day'),
+        (${user.id}, 'pride-and-prejudice', 'chapter-1', 1, 'Later', 'Soon', 'flashcards', now() + interval '3 days')`
+    const client = await connect(token)
+    expect(await data(client, 'list_cards')).toEqual(await api(handleCards(get('/api/v1/cards', { bearer: token }))))
+    const due = (await data(client, 'list_cards', { due: true })) as { items: { front: string }[] }
+    expect(due.items.map((card) => card.front)).toEqual(['Due'])
+  })
+
+  it('list_notes answers titles, dates and links, with no handwriting', async () => {
+    const { user, token } = await apiReader()
+    await raw`
+      insert into notes (user_id, title, page)
+      values (${user.id}, 'Margins', ${raw.json({ version: 1, strokes: [] } as never)})`
+    const client = await connect(token)
+    const notes = (await data(client, 'list_notes')) as { items: Record<string, unknown>[] }
+    expect(notes).toEqual(await api(handleNotes(get('/api/v1/notes', { bearer: token }))))
+    expect(notes.items).toHaveLength(1)
+    expect(notes.items[0]?.title).toBe('Margins')
+    expect(notes.items[0]).not.toHaveProperty('pages')
+    expect(JSON.stringify(notes)).not.toContain('strokes')
+  })
+
+  it('answers a plain tool error, not the error’s own text, when a tool fails', async () => {
+    const { user, token } = await apiReader()
+    const broken = await readyEbook(raw, user.id, { title: 'Broken' })
+    await raw`update user_book_chapters set pages = ${raw.json([42, { not: 'a page' }] as never)} where book_id = ${broken}`
+    const client = await connect(token)
+    expect(await call(client, 'get_book', { book: privateBookSlug(broken) })).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'Folio couldn’t answer that just now. Try again in a moment.' }],
+    })
+  })
+
+  it('answers 400 to a body that is JSON but no JSON-RPC message', async () => {
+    const { token } = await apiReader()
+    expect((await post({ hello: 'there' }, { authorization: `Bearer ${token}` })).status).toBe(400)
+  })
+
+  it('answers 401 with a Bearer challenge with no token, even with a session cookie', async () => {
+    const { cookie } = await apiReader()
+    for (const headers of [{}, { cookie, origin }] as Record<string, string>[]) {
+      const response = await post(INITIALIZE, headers)
+      expect(await read(response)).toEqual([401, { error: 'signed_out' }])
+      expect(response.headers.get('www-authenticate')).toBe('Bearer')
+    }
+  })
+
+  it('answers 401 invalid_token for a token it doesn’t know or one that isn’t a Folio token', async () => {
+    for (const authorization of [`Bearer folio_at_${'b'.repeat(43)}`, 'Bearer nope']) {
+      const response = await post(INITIALIZE, { authorization })
+      expect(response.status).toBe(401)
+      expect(response.headers.get('www-authenticate')).toBe('Bearer error="invalid_token"')
+    }
+  })
+
+  it('answers 403 to a request from another site’s page, even with a good token', async () => {
+    const { token } = await apiReader()
+    const response = await post(INITIALIZE, { authorization: `Bearer ${token}`, origin: 'https://evil.example' })
+    expect(response.status).toBe(403)
+  })
+
+  it('answers 429 with Retry-After once the reader is over the API’s pacing, each request counting', async () => {
+    const { user, token } = await apiReader()
+    for (let i = 0; i < API_READ_LIMIT.max - 1; i++) takeApiRead(user.id)
+    expect((await post(INITIALIZE, { authorization: `Bearer ${token}` })).status).toBe(200)
+    const limited = await post(INITIALIZE, { authorization: `Bearer ${token}` })
+    expect(limited.status).toBe(429)
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(((await limited.json()) as { error: string }).error).toBe('limited')
+  })
+
+  it('answers 405 to GET and DELETE, as a server without sessions does, once the token is checked', async () => {
+    const { token } = await apiReader()
+    for (const method of ['GET', 'DELETE']) {
+      const signedOut = await handleMcp(new Request(MCP_URL, { method }))
+      expect(signedOut.status, method).toBe(401)
+      const response = await handleMcp(new Request(MCP_URL, { method, headers: { authorization: `Bearer ${token}` } }))
+      expect(response.status, method).toBe(405)
+      expect(response.headers.get('allow')).toBe('POST')
+    }
+  })
+
+  it('refuses a body over 64 KB with 413, and one that isn’t JSON with 415', async () => {
+    const { token } = await apiReader()
+    const authorization = `Bearer ${token}`
+    const big = { ...INITIALIZE, params: { ...INITIALIZE.params, padding: 'x'.repeat(64 * 1024) } }
+    expect((await post(big, { authorization })).status).toBe(413)
+    expect((await post('hello', { authorization, 'content-type': 'text/plain' })).status).toBe(415)
+  })
+
+  it('refuses a JSON-RPC batch with 400, so one paced request can’t carry many tool calls', async () => {
+    const { token } = await apiReader()
+    const calls = [1, 2].map((id) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'list_books' } }))
+    expect(await read(await post(calls, { authorization: `Bearer ${token}` }))).toEqual([400, { error: 'invalid' }])
+  })
+
+  it('answers each request on its own, keeping no session between them', async () => {
+    const { user, token } = await apiReader()
+    const audio = privateBookSlug(await readyAudiobook(raw, user.id))
+    const response = await post(
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'get_book', arguments: { book: audio } } },
+      { authorization: `Bearer ${token}` },
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get('mcp-session-id')).toBeNull()
+    expect(await response.text()).toContain('"kind\\":\\"audiobook\\"')
+  })
+})

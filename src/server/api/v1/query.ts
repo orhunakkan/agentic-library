@@ -46,7 +46,7 @@ const cursorOf = (value: string | undefined): Cursor | null | false =>
   value === undefined ? null : (decodeCursor(value) ?? false)
 
 /** A time as UTC ISO, or false when it isn't an ISO time with an offset that names a real moment. */
-function timeOf(value: string | undefined): string | null | false {
+export function timeOf(value: string | undefined): string | null | false {
   if (value === undefined) return null
   const match = ISO_TIME.exec(value)
   if (!match) return false

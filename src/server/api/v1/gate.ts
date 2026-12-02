@@ -11,7 +11,7 @@ const reads = signedInEndpoints<ApiError>({ via: 'api', scope: 'read', maxBytes:
 export const { fail } = reads
 
 /** Over the pacing limit: 429 limited, saying when to try again in the body and in Retry-After. */
-function limited(retryAt: Date): Response {
+export function limited(retryAt: Date): Response {
   const seconds = Math.max(1, Math.ceil((retryAt.getTime() - Date.now()) / 1000))
   return Response.json(
     { error: 'limited', retryAt: retryAt.toISOString() },

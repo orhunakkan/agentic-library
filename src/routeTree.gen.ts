@@ -29,6 +29,7 @@ import { Route as AccountExportRouteImport } from './routes/account/export'
 import { Route as AccountRatingsRouteImport } from './routes/account/ratings'
 import { Route as AccountRemovedBooksRouteImport } from './routes/account/removed-books'
 import { Route as AccountSyncRouteImport } from './routes/account/sync'
+import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as CoversFileRouteImport } from './routes/covers/$file'
 import { Route as LibraryIndexRouteImport } from './routes/library/index'
@@ -212,6 +213,11 @@ const AccountRemovedBooksRoute = AccountRemovedBooksRouteImport.update({
 const AccountSyncRoute = AccountSyncRouteImport.update({
   id: '/account/sync',
   path: '/account/sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpRoute = ApiMcpRouteImport.update({
+  id: '/api/mcp',
+  path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMeRoute = ApiMeRouteImport.update({
@@ -663,6 +669,7 @@ export interface FileRoutesByFullPath {
   '/account/ratings': typeof AccountRatingsRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
   '/mail/events': typeof MailEventsRoute
@@ -769,6 +776,7 @@ export interface FileRoutesByTo {
   '/account/ratings': typeof AccountRatingsRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
   '/mail/events': typeof MailEventsRoute
@@ -876,6 +884,7 @@ export interface FileRoutesById {
   '/account/ratings': typeof AccountRatingsRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
   '/mail/events': typeof MailEventsRoute
@@ -984,6 +993,7 @@ export interface FileRouteTypes {
     | '/account/ratings'
     | '/account/removed-books'
     | '/account/sync'
+    | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
     | '/mail/events'
@@ -1090,6 +1100,7 @@ export interface FileRouteTypes {
     | '/account/ratings'
     | '/account/removed-books'
     | '/account/sync'
+    | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
     | '/mail/events'
@@ -1196,6 +1207,7 @@ export interface FileRouteTypes {
     | '/account/ratings'
     | '/account/removed-books'
     | '/account/sync'
+    | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
     | '/mail/events'
@@ -1303,6 +1315,7 @@ export interface RootRouteChildren {
   AccountRatingsRoute: typeof AccountRatingsRoute
   AccountRemovedBooksRoute: typeof AccountRemovedBooksRoute
   AccountSyncRoute: typeof AccountSyncRoute
+  ApiMcpRoute: typeof ApiMcpRoute
   ApiMeRoute: typeof ApiMeRoute
   CoversFileRoute: typeof CoversFileRoute
   MailEventsRoute: typeof MailEventsRoute
@@ -1530,6 +1543,13 @@ declare module '@tanstack/react-router' {
       path: '/account/sync'
       fullPath: '/account/sync'
       preLoaderRoute: typeof AccountSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp': {
+      id: '/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/api/mcp'
+      preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/me': {
@@ -2143,6 +2163,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRatingsRoute: AccountRatingsRoute,
   AccountRemovedBooksRoute: AccountRemovedBooksRoute,
   AccountSyncRoute: AccountSyncRoute,
+  ApiMcpRoute: ApiMcpRoute,
   ApiMeRoute: ApiMeRoute,
   CoversFileRoute: CoversFileRoute,
   MailEventsRoute: MailEventsRoute,
