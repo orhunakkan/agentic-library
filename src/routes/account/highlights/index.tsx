@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
-import { Download, Highlighter } from 'lucide-react'
+import { Download, Highlighter, Send } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
@@ -202,17 +202,30 @@ function MainPage({
       lead="Everything you’ve highlighted, by book. Your highlights and notes are private to your account."
       nav
     >
-      {any && (
-        <div className="mt-5 text-[14.5px]">
-          <a
-            href="/account/highlights/export"
-            download
-            data-testid="my-highlights-export-all"
-            className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
-          >
-            <Download className="size-4" aria-hidden />
-            Export all as Markdown
-          </a>
+      {(any || (page.kind === 'all' && !page.readwise)) && (
+        <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[14.5px]">
+          {any && (
+            <a
+              href="/account/highlights/export"
+              download
+              data-testid="my-highlights-export-all"
+              className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
+            >
+              <Download className="size-4" aria-hidden />
+              Export all as Markdown
+            </a>
+          )}
+          {page.kind === 'all' && !page.readwise && (
+            <Link
+              to="/account/api-keys"
+              hash="readwise"
+              data-testid="my-highlights-readwise"
+              className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
+            >
+              <Send className="size-4" aria-hidden />
+              Send your highlights to Readwise
+            </Link>
+          )}
         </div>
       )}
       {notices}

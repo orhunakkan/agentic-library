@@ -37,6 +37,11 @@ function questions(sourceUrl: string | null): { question: string; answer: ReactN
         'Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at /api/mcp with the token, to search your books and ask about them on your own AI key, only up to your place. A read-only token can’t change anything, and you can revoke a token at any time.',
     },
     {
+      question: 'Can my highlights go to Readwise, Obsidian or Notion?',
+      answer:
+        'Yes, through Readwise. Save your Readwise access token under API keys on your account page, and Folio sends your highlights and their notes to your Readwise account, then each new or edited one shortly after. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it.',
+    },
+    {
       question: 'Is Folio open source?',
       answer: sourceUrl ? (
         <>

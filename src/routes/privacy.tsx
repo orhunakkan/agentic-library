@@ -156,6 +156,14 @@ function PrivacyPage() {
           under your own agreement with ElevenLabs. Folio never picks one for you.
         </p>
         <p>
+          If you save a Readwise access token, Folio’s server sends your highlights, their notes, and each book’s title
+          and author to Readwise on that token, with when you made each highlight, its place in the book, a saved
+          article’s address and a link back to the highlight in Folio. It sends the ones you have when you save the
+          token, then each new or changed one shortly after. Readwise’s own terms then apply. Folio keeps how many it
+          has sent and when, which is in your data’s download. Removing the token stops it; highlights already sent stay
+          in Readwise until you delete them there.
+        </p>
+        <p>
           If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your
           device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft)
           receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by

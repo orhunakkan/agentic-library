@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import { type HighlightColor, knownColor } from '~/shared/highlights/colors'
 import { type HighlightFilter, isFiltering, matchesHighlight } from '~/shared/highlights/filter'
 import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
+import { hasKey } from '../api-keys.ts'
 import { sessionForRequest } from '../auth.ts'
 import { labelRows } from '../books/book.ts'
 import { type Db, getDb } from '../db.ts'
@@ -33,7 +34,7 @@ export type HighlightsPageState =
   | { kind: 'signed_out' }
   | { kind: 'not_found' }
   | ({ kind: 'book'; total: number } & BookHighlights)
-  | { kind: 'all'; books: HighlightsSummary[] }
+  | { kind: 'all'; books: HighlightsSummary[]; readwise: boolean }
   | { kind: 'search'; filter: HighlightFilter; hits: HighlightHit[]; more: boolean }
 
 /**
@@ -62,7 +63,7 @@ export async function highlightsPageState(
     const { highlights, notes, updatedAt } = row
     return { slug, title, author, removed, highlights, notes, updatedAt: updatedAt.toISOString() }
   })
-  return { kind: 'all', books }
+  return { kind: 'all', books, readwise: await hasKey(db, session.userId, 'readwise') }
 }
 
 /**

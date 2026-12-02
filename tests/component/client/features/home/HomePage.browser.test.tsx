@@ -83,6 +83,7 @@ describe.each([
       'Run the code in a book',
       'Read GitHub repositories',
       'Connect an AI agent',
+      'Send highlights to Readwise',
       'Reading goals and streaks',
       'Shelves and ratings',
       'Read offline',
@@ -105,6 +106,7 @@ describe.each([
     await expect.element(tile('Read offline')).toMatchTextContent('a GitHub repository you’ve added')
     await expect.element(tile('Connect an AI agent')).toMatchTextContent('access token')
     await expect.element(tile('Connect an AI agent')).toMatchTextContent('only up to your place')
+    await expect.element(tile('Send highlights to Readwise')).toMatchTextContent('Obsidian, Notion and others')
   })
 
   it('says reading needs an account, since Folio doesn’t come with books, and what else it adds', async () => {
@@ -131,6 +133,14 @@ describe.each([
     await expect.element(answer).toMatchTextContent('A read-only token can’t change anything')
     await expect.element(answer).toMatchTextContent('Folio’s MCP server at /api/mcp')
     await expect.element(answer).toMatchTextContent('on your own AI key, only up to your place')
+  })
+
+  it('answers whether highlights can go to Readwise, and on to other apps', async () => {
+    await mountHome(viewer)
+    await openQuestion('Can my highlights go to Readwise, Obsidian or Notion?')
+    const answer = faq.getByText(/^Yes, through Readwise\./)
+    await expect.element(answer).toMatchTextContent('Readwise access token')
+    await expect.element(answer).toMatchTextContent('Obsidian, Notion and others')
   })
 
   it('links the source code from the open-source question', async () => {

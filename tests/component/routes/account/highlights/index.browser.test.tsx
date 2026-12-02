@@ -252,13 +252,15 @@ describe('searching every book from the main page', () => {
     { ...PRIVATE, highlights: 1, notes: 0, updatedAt: '2026-11-28T10:00:00.000Z' },
   ]
   let more = false
+  let readwise = false
 
   beforeEach(() => {
     more = false
+    readwise = false
     /** Searches as the server does, so the results follow the URL. */
     server.getHighlightsPage.mockImplementation(async ({ data }) => {
       const filter = parseHighlightFilter(data)
-      if (!isFiltering(filter)) return { kind: 'all', books: BOOKS }
+      if (!isFiltering(filter)) return { kind: 'all', books: BOOKS, readwise }
       return { kind: 'search', filter, hits: HITS.filter((hit) => matchesHighlight(filter, hit)), more }
     })
   })
@@ -274,6 +276,20 @@ describe('searching every book from the main page', () => {
     const form = search.element()
     if (!(form instanceof HTMLInputElement) || !form.form) throw new Error('no search form')
     expect([...new FormData(form.form).keys()]).toEqual(['q'])
+  })
+
+  it('points a reader with no Readwise token to the Readwise section', async () => {
+    await open('')
+    await expect
+      .element(page.getByRole('link', { name: 'Send your highlights to Readwise' }))
+      .toHaveAttribute('href', '/account/api-keys#readwise')
+  })
+
+  it('doesn’t point a reader who already has a Readwise token to it', async () => {
+    readwise = true
+    await open('')
+    await expect.element(page.getByTestId('my-highlights-book').first()).toBeVisible()
+    expect(page.getByRole('link', { name: 'Send your highlights to Readwise' }).query()).toBeNull()
   })
 
   it('lists the matches from every book as the reader types, each naming its book', async () => {

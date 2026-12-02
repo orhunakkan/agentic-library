@@ -576,6 +576,15 @@ describe('the endpoints', () => {
       filter,
     )
 
+  it('says on the list of books whether the reader has a Readwise token saved', async () => {
+    const { user, cookie } = await signedIn()
+    expect(await highlightsPage(cookie)).toMatchObject({ kind: 'all', readwise: false })
+    await raw`
+      insert into api_keys (user_id, provider, ciphertext, iv, auth_tag, kek_id, last4)
+      values (${user.id}, 'readwise', ${Buffer.alloc(1)}, ${Buffer.alloc(12)}, ${Buffer.alloc(16)}, 1, 'abcd')`
+    expect(await highlightsPage(cookie)).toMatchObject({ kind: 'all', readwise: true })
+  })
+
   it('asks to catch up with Readwise when the Highlights page loads for a signed-in reader', async () => {
     const { user, cookie } = await signedIn()
     vi.mocked(catchUpReadwise).mockClear()
@@ -717,7 +726,7 @@ describe('the endpoints', () => {
       ['pride-and-prejudice', 'Pride and Prejudice', false, 1],
       [slug, 'Notes', false, 1],
     ])
-    expect(await highlightsPage(bob.cookie)).toEqual({ kind: 'all', books: [] })
+    expect(await highlightsPage(bob.cookie)).toEqual({ kind: 'all', books: [], readwise: false })
   })
 
   it('exports Markdown as an attachment for a plain member, and sends a signed-out visitor to sign in', async () => {

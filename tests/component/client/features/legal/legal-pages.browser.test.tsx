@@ -152,6 +152,16 @@ describe('Privacy', () => {
     await expect.element(tokens).toMatchTextContent('Revoking the token ends it')
   })
 
+  it('says what goes to Readwise with a saved token, that its terms then apply, and what removing it does', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const readwise = main.getByText(/If you save a Readwise access token/)
+    await expect.element(readwise).toMatchTextContent('your highlights, their notes, and each book’s title and author')
+    await expect.element(readwise).toMatchTextContent('Readwise’s own terms then apply')
+    await expect.element(readwise).toMatchTextContent('Removing the token stops it')
+    await expect.element(readwise).toMatchTextContent('highlights already sent stay in Readwise')
+  })
+
   it('says searches and removals for notices are logged with the reason', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

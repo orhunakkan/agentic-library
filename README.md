@@ -53,6 +53,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Connect an AI agent**: an agent such as Claude Code connects to Folio's MCP server with the same token, to
     read your library, search your books and ask about them on your own AI key, only up to your place. See
     [Use Folio from an AI agent](#use-folio-from-an-ai-agent).
+  - **Send highlights to Readwise**: save your Readwise access token, and Folio sends your highlights and notes to
+    your Readwise account, the ones you have and then each new or edited one shortly after. From Readwise they can go
+    on to Obsidian, Notion and others.
 - **Install it as an app** on your home screen or desktop, with or without an account.
 - **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, and translating or explaining a
   word) runs on the reader’s own Anthropic or OpenAI key, and ElevenLabs voices on their own ElevenLabs key, which they

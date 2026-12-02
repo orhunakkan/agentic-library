@@ -8,6 +8,7 @@ import {
   type LucideIcon,
   MonitorDown,
   MonitorSmartphone,
+  Send,
   SquareTerminal,
   WifiOff,
 } from 'lucide-react'
@@ -47,6 +48,12 @@ const TILES: readonly Tile[] = [
     hue: 'pink',
     title: 'Connect an AI agent',
     text: 'Give an agent such as Claude Code an access token, and it reads your library over MCP and asks about a book only up to your place.',
+  },
+  {
+    icon: Send,
+    hue: 'lime',
+    title: 'Send highlights to Readwise',
+    text: 'Save your Readwise token, and your highlights and notes go to Readwise, and from there to Obsidian, Notion and others.',
   },
   {
     icon: Flame,
