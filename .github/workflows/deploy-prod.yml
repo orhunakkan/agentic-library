@@ -75,9 +75,15 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          if ! docker buildx imagetools inspect "$image:sha-$SHA" > /dev/null 2>&1; then
-            echo "::warning::There's no $image:sha-$SHA, so latest stays where it was. Commits from before CI published images have none."
-            exit 0
+          # Only a missing tag is let through. Any other failure, such as a login or network error, fails the step.
+          if ! found=$(docker buildx imagetools inspect "$image:sha-$SHA" 2>&1 > /dev/null); then
+            case "$found" in
+              *"not found"*)
+                echo "::warning::There's no $image:sha-$SHA, so latest stays where it was. Commits from before CI published images have none."
+                exit 0
+                ;;
+              *) echo "$found" >&2; exit 1 ;;
+            esac
           fi
           docker buildx imagetools create -t "$image:latest" "$image:sha-$SHA"
           echo "Pointed $image:latest at sha-$SHA" >> "$GITHUB_STEP_SUMMARY"

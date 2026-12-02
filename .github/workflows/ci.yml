@@ -175,6 +175,7 @@ jobs:
             coverage/lcov-unit/lcov.info coverage/lcov-server/lcov.info coverage/lcov-browser/lcov.info |
             tee -a "$GITHUB_STEP_SUMMARY"
 
+  # image-arm64 below repeats this job for arm64, so change the two together.
   image:
     name: Container image
     runs-on: ubuntu-24.04
@@ -202,7 +203,10 @@ jobs:
           compose exec -T folio node scripts/db/users.ts list
       - name: Show the containers' logs
         if: failure()
-        run: docker compose -f selfhost/compose.yaml --env-file "$RUNNER_TEMP/selfhost.env" logs
+        run: |
+          if [ -f "$RUNNER_TEMP/selfhost.env" ]; then
+            docker compose -f selfhost/compose.yaml --env-file "$RUNNER_TEMP/selfhost.env" logs
+          fi
       # Only main's images are published, by the publish job, which can't build: it holds a write token.
       - name: Save the image for the publish job
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -218,8 +222,8 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-  # The same as the image job, on GitHub's arm64 runner, for a Raspberry Pi or an ARM server. Two jobs, not a matrix:
-  # the workflow test refuses an expression in runs-on.
+  # The same as the image job, on GitHub's arm64 runner, for a Raspberry Pi or an ARM server, so change the two
+  # together. Two jobs, not a matrix: the workflow test refuses an expression in runs-on.
   image-arm64:
     name: Container image (arm64)
     runs-on: ubuntu-24.04-arm
@@ -247,7 +251,10 @@ jobs:
           compose exec -T folio node scripts/db/users.ts list
       - name: Show the containers' logs
         if: failure()
-        run: docker compose -f selfhost/compose.yaml --env-file "$RUNNER_TEMP/selfhost.env" logs
+        run: |
+          if [ -f "$RUNNER_TEMP/selfhost.env" ]; then
+            docker compose -f selfhost/compose.yaml --env-file "$RUNNER_TEMP/selfhost.env" logs
+          fi
       # Only main's images are published, by the publish job, which can't build: it holds a write token.
       - name: Save the image for the publish job
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -273,10 +280,9 @@ jobs:
       actions: read # to download the images the image jobs built and tested
       contents: read
       packages: write # to push them to ghcr.io
-    concurrency:
-      # One at a time, never cancelled, so the main tag follows the order commits reach main.
-      group: publish-image
-      cancel-in-progress: false
+    # No concurrency group: a group keeps one run waiting and cancels the one before it, and a cancelled run would leave
+    # its commit with no image and a CI run that deploy-prod refuses. Instead, main moves only while this commit is
+    # still main's newest, so an older commit that finishes late never takes it back.
     steps:
       # No checkout and no action: this job holds a write token, so it runs only these lines, never repo code. The
       # images are the ones the image jobs built and smoke-tested, not new builds. Each is pushed under its own
@@ -295,9 +301,16 @@ jobs:
             docker tag folio:ci "$image:sha-$GITHUB_SHA-$arch"
             docker push "$image:sha-$GITHUB_SHA-$arch"
           done
-          docker buildx imagetools create -t "$image:sha-$GITHUB_SHA" -t "$image:main" \
+          docker buildx imagetools create -t "$image:sha-$GITHUB_SHA" \
             "$image:sha-$GITHUB_SHA-amd64" "$image:sha-$GITHUB_SHA-arm64"
-          echo "Published $image:sha-$GITHUB_SHA and $image:main, for amd64 and arm64" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published $image:sha-$GITHUB_SHA, for amd64 and arm64" >> "$GITHUB_STEP_SUMMARY"
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          if [ "$newest" = identical ]; then
+            docker buildx imagetools create -t "$image:main" "$image:sha-$GITHUB_SHA"
+            echo "Pointed $image:main at it" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "main has moved on since $GITHUB_SHA, so $image:main stays for its newer commit" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   request-dev-deploy:
     name: Request the dev deploy

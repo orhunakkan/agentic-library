@@ -93,7 +93,8 @@ function dockerProblems(dockerfile: string, dockerignore: string): string[] {
     report('cmd', `the CMD is ${JSON.stringify(command ?? null)}, not ${JSON.stringify(CMD)}`)
 
   const ignored = new Set(ignoredBy(dockerignore))
-  for (const name of MUST_IGNORE) if (!ignored.has(name)) report('dockerignore', `.dockerignore doesn't list ${name}`)
+  for (const name of MUST_IGNORE)
+    if (!ignored.has(name) && !ignored.has(`**/${name}`)) report('dockerignore', `.dockerignore doesn't list ${name}`)
   return problems
 }
 
@@ -161,6 +162,10 @@ describe('forms a line-by-line check would miss', () => {
       'CMD ["node", \\\n  "scripts/docker/start.ts"]',
     )
     expect(dockerProblems(continued, IGNORE)).toEqual([])
+  })
+
+  it('accepts a .dockerignore that leaves the names out at any depth, with **/', () => {
+    expect(dockerProblems(image(''), '**/.env\n**/.env.*\n.git\n**/node_modules\n')).toEqual([])
   })
 
   it('reads a .dockerignore with comments and leading slashes', () => {

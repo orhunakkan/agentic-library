@@ -31,10 +31,12 @@ ARG SOURCE_URL
 LABEL org.opencontainers.image.source="$SOURCE_URL" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.description="Folio, a self-hosted library for reading, listening and asking about books"
+# SOURCE_URL also gives the footers their "Source code" link, to the code this image was built from. Unset, no link.
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
-    VOICES_DIR=/data/voices
+    VOICES_DIR=/data/voices \
+    SOURCE_URL=$SOURCE_URL
 # Node runs scripts/**/*.ts straight from source, and they import src/ and db/ by relative path. The app's files stay
 # owned by root, so the server can't change them.
 COPY --from=deps /app/node_modules ./node_modules

@@ -1,9 +1,10 @@
 # What the image's build never needs: the history, local secrets and settings, the host's installs and builds (the
 # image makes its own), test output, and the tests themselves. tests/repo/docker.test.ts checks the first three.
+# Settings files are left out at any depth, so a filled-in selfhost/.env stays out of the build too.
 .git
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 node_modules
 dist
 .output
