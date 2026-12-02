@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { notFound } from '@tanstack/react-router'
 import { getRequest } from '@tanstack/react-start/server'
+import { isInt } from '~/shared/lib/json-shape'
 import type { SpeechChapterData } from '~/shared/read-aloud/speech-text'
 import { readerOf } from './auth.ts'
 import { openTextBook } from './books/book.ts'
@@ -8,8 +9,7 @@ import { openTextBook } from './books/book.ts'
 export function speechInput(data: { book?: unknown; chapter?: unknown }): { book: string; chapter: number } {
   const { book, chapter } = data
   if (typeof book !== 'string' || book.length === 0 || book.length > 200) throw new Error('Invalid book')
-  if (typeof chapter !== 'number' || !Number.isInteger(chapter) || chapter < 0 || chapter > 100_000)
-    throw new Error('Invalid chapter')
+  if (!isInt(chapter, 0, 100_000)) throw new Error('Invalid chapter')
   return { book, chapter }
 }
 

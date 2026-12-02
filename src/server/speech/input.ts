@@ -1,6 +1,6 @@
 import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { type PagePosition, parsePosition } from '../../shared/content/position.ts'
-import { isObject, only } from '../../shared/lib/json-shape.ts'
+import { isInt, isObject, only } from '../../shared/lib/json-shape.ts'
 import { type SpeechFormat, VOICE_ID } from '../../shared/read-aloud/cloud.ts'
 
 const MAX_INDEX = 100_000
@@ -10,8 +10,7 @@ export type SpeakInput = { book: string; chapter: number; voice: string; format:
   | { kind: 'intro' }
 )
 
-const isIndex = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_INDEX
+const isIndex = (value: unknown): value is number => isInt(value, 0, MAX_INDEX)
 
 export function parseSpeakInput(value: unknown): SpeakInput | null {
   if (!isObject(value)) return null
