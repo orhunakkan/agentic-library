@@ -1,5 +1,6 @@
 import {
   BookA,
+  Bot,
   Fingerprint,
   Flame,
   FolderGit2,
@@ -40,6 +41,12 @@ const TILES: readonly Tile[] = [
     hue: 'lime',
     title: 'Read GitHub repositories',
     text: 'Browse public repositories as they were at the last refresh. Folio never changes anything on GitHub.',
+  },
+  {
+    icon: Bot,
+    hue: 'pink',
+    title: 'Connect an AI agent',
+    text: 'Give an agent such as Claude Code an access token, and it reads your library over MCP and asks about a book only up to your place.',
   },
   {
     icon: Flame,

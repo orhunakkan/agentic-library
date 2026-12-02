@@ -82,7 +82,10 @@ function PrivacyPage() {
             the access tokens you make for scripts, apps or AI agents, with the name you gave each, whether it can only
             read or also change things, the device and IP address that made it and when it was last used, until it ends
             (30 days at most), never the token itself. A token can read your books’ details, your reading progress,
-            highlights, notes and flashcards until it ends or you revoke it;
+            highlights, notes and flashcards until it ends or you revoke it. An AI agent connected with it to Folio’s
+            MCP server sees the same, can search your books, and can ask questions about a book on your own AI key, up
+            to your place in it. Each question counts toward your hourly limit and is logged as one you asked, with the
+            token that asked it. Revoking the token ends it;
           </li>
           <li>sign-in attempts, with the IP address, for 30 days;</li>
           <li>

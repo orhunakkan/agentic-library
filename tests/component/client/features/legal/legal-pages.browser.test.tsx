@@ -143,6 +143,15 @@ describe('Privacy', () => {
       )
   })
 
+  it('says an AI agent with a token sees what the API shows and can ask on the reader’s key, until it is revoked', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const tokens = main.getByText(/the access tokens you make for scripts, apps or AI agents/)
+    await expect.element(tokens).toMatchTextContent('Folio’s MCP server sees the same')
+    await expect.element(tokens).toMatchTextContent('ask questions about a book on your own AI key')
+    await expect.element(tokens).toMatchTextContent('Revoking the token ends it')
+  })
+
   it('says searches and removals for notices are logged with the reason', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

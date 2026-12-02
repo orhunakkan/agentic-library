@@ -50,6 +50,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Sign in with a passkey.**
   - **Use the API**: a script, an app or an AI agent can read your books, progress, highlights, notes and flashcards
     with a token you make on the account page. A read-only token can't change anything. See [API](#api).
+  - **Connect an AI agent**: an agent such as Claude Code connects to Folio's MCP server with the same token, to
+    read your library, search your books and ask about them on your own AI key, only up to your place. See
+    [Use Folio from an AI agent](#use-folio-from-an-ai-agent).
 - **Install it as an app** on your home screen or desktop, with or without an account.
 - **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, and translating or explaining a
   word) runs on the reader’s own Anthropic or OpenAI key, and ElevenLabs voices on their own ElevenLabs key, which they
@@ -285,6 +288,59 @@ list now and then to notice deletions.
 
 The shapes under `/api/v1/` won't change in a way that breaks a client: fields may be added, but none is renamed,
 removed or given a new meaning. A breaking change gets `/api/v2/`.
+
+## Use Folio from an AI agent
+
+Folio serves an [MCP](https://modelcontextprotocol.io) server at `/api/mcp`, so an AI agent can read your library and
+ask about your books. It uses the Streamable HTTP transport and the same access tokens as the [API](#api), and it
+only reads: no tool changes anything in Folio.
+
+**Connect.** Make a read-only token on the account page (see [API](#api)), then add the server to your agent. For
+Claude Code:
+
+```sh
+claude mcp add --transport http folio https://<your Folio>/api/mcp --header "Authorization: Bearer folio_at_…"
+```
+
+Other clients that take a remote MCP server by URL take the same address and header. Most read a config like this one,
+though the key names differ a little from client to client:
+
+```json
+{
+  "mcpServers": {
+    "folio": {
+      "type": "http",
+      "url": "https://<your Folio>/api/mcp",
+      "headers": { "Authorization": "Bearer folio_at_…" }
+    }
+  }
+}
+```
+
+The server takes only a token, not the session cookie, and keeps no session between requests. Each request counts
+toward the API's 600 reads an hour, and the answers to a missing or ended token, a request from another site's page
+and too many requests are the API's: `401`, `403` and `429`. claude.ai's custom connectors need OAuth, which the server
+doesn't offer yet.
+
+**Tools.** Each answers for the token's account only, with absolute links: the list and search tools as JSON,
+`ask_book` as text. A book that isn't yours is a tool error the agent can read, not a failure.
+
+| Tool | Does | Input |
+|---|---|---|
+| `list_books` | Your books, as `GET /api/v1/books` answers them | none |
+| `get_book` | One book with its chapters and your place | `book` |
+| `get_reading_progress` | Where you are in each book | none |
+| `list_highlights` | Your highlights with their notes, oldest change first | `book`, `updatedAfter`, `cursor`, `limit` |
+| `list_cards` | Your flashcards, oldest first | `book`, `due`, `cursor`, `limit` |
+| `list_notes` | Your handwritten notes' titles, dates and links, without the handwriting | none |
+| `search_book` | Up to 40 places in a book that match the words, as the reader's search finds them | `book`, `query` |
+| `ask_book` | An answer to a question about a book, with the pages it cites | `book`, `question` |
+
+`search_book` searches the whole book, as the reader's search does, so a hit can come from past your place.
+`ask_book` is Ask the book: it runs on your own Anthropic or OpenAI key and the model you chose, and counts toward the
+same 60 questions an hour as the Ask panel, so a token can spend them on your key until you revoke it. It reads the book only up to your saved place in Folio, never past it, so open the book in Folio
+first; with no saved place it says so instead of guessing. Each question is recorded in your activity log, which your
+data's download includes, with the token that asked it. Revoking the token ends the agent's access.
 
 ## Contributing
 

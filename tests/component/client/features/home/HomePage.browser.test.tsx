@@ -70,7 +70,7 @@ describe.each([
     await expect.element(featureRow('Read your way')).not.toMatchTextContent('with an account')
   })
 
-  it('shows the nine smaller features in order, after the rows', async () => {
+  it('shows the ten smaller features in order, after the rows', async () => {
     await mountHome(viewer)
     await expect.element(more).toBeVisible()
     expect(
@@ -82,6 +82,7 @@ describe.each([
       'Look up any word',
       'Run the code in a book',
       'Read GitHub repositories',
+      'Connect an AI agent',
       'Reading goals and streaks',
       'Shelves and ratings',
       'Read offline',
@@ -102,6 +103,8 @@ describe.each([
       .element(tile('Install it as an app'))
       .toMatchTextContent('On Android, the installed app is in the share menu, for links and book files.')
     await expect.element(tile('Read offline')).toMatchTextContent('a GitHub repository you’ve added')
+    await expect.element(tile('Connect an AI agent')).toMatchTextContent('access token')
+    await expect.element(tile('Connect an AI agent')).toMatchTextContent('only up to your place')
   })
 
   it('says reading needs an account, since Folio doesn’t come with books, and what else it adds', async () => {
@@ -126,6 +129,8 @@ describe.each([
     const answer = faq.getByText(/^Yes, through Folio’s API\./)
     await expect.element(answer).toMatchTextContent('access token on your account page')
     await expect.element(answer).toMatchTextContent('A read-only token can’t change anything')
+    await expect.element(answer).toMatchTextContent('Folio’s MCP server at /api/mcp')
+    await expect.element(answer).toMatchTextContent('on your own AI key, only up to your place')
   })
 
   it('links the source code from the open-source question', async () => {
