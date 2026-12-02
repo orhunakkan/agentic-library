@@ -115,9 +115,60 @@ Sizes take a unit (`KB`, `MB` or `GB`) and are binary, so `1GB` is 1024³ bytes.
 so `LIMIT_USER_AUDIO=1` can’t mean one byte. `LIMIT_AUDIOBOOK_SIZE` can’t be larger than `LIMIT_USER_AUDIO`, and
 `LIMIT_ARTICLE_TEXT` can’t be larger than `8MB`.
 
-## Running in production
+## Running with Docker
 
-There’s no production container yet, so Folio runs from source, with Node 26:
+Folio’s image, `ghcr.io/orhunakkan/agentic-library`, is built for amd64 and arm64, so it runs on a Raspberry Pi or an ARM
+server too. [selfhost/compose.yaml](selfhost/compose.yaml) runs it beside Postgres. On a machine with Docker and its
+Compose plugin, in an empty folder:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/orhunakkan/agentic-library/main/selfhost/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/orhunakkan/agentic-library/main/selfhost/.env.example
+```
+
+Fill in the first three settings in `.env`:
+
+- `POSTGRES_PASSWORD`: generate one with `openssl rand -hex 32`.
+- `KEK`: generate one with `openssl rand -base64 32`, and keep it. Readers’ saved API keys can’t be read without it.
+- `APP_ORIGIN`: the address readers open, such as `https://books.example.com`. Left empty, it’s
+  `http://localhost:3000`.
+
+Then start Folio, wait until it answers (the first start applies the migrations), and create the first admin, whose
+password is printed once:
+
+```sh
+docker compose up -d --wait
+docker compose exec folio node scripts/db/users.ts create <name> --role admin
+```
+
+Folio answers at http://localhost:3000, on this machine only.
+
+- **HTTPS.** Put a reverse proxy that terminates TLS in front of Folio, and set `APP_ORIGIN` to its `https://` origin.
+  Folio listens on `127.0.0.1`, for a proxy on the same machine. Set `FOLIO_BIND` (to `0.0.0.0`, say) only if the proxy
+  is on another host, and `FOLIO_PORT` if port 3000 is taken.
+- **Plain HTTP.** The sign-in cookie needs HTTPS. Browsers count `http://localhost` as secure, so signing in works
+  there. From another machine over plain `http://`, signing in needs `COOKIE_SECURE=false` in `.env`. Use that only to
+  try Folio out.
+- **Voices.** On the first start, Folio downloads its voices in the background, about 1.3 GB, once, into the `voices`
+  volume. The site works meanwhile, and read aloud uses the device’s voices until they arrive. A failed download is
+  tried again at the next start. `FETCH_VOICES=false` turns the download off.
+- **Audiobooks.** Uploads are on, and the audio is kept in the `audiobooks` volume.
+- **Settings.** [selfhost/.env.example](selfhost/.env.example) lists the settings the compose file passes on, such as
+  `SIGNUP`, `SITE_CONTACT`, mail and the [limits](#limits).
+- **Upgrades.** `docker compose pull && docker compose up -d`. The migrations run on every start.
+- **Backups.** `docker compose exec postgres pg_dump -U postgres folio > folio.sql` saves the database, and
+  `docker compose cp folio:/data/audiobooks ./audiobooks` copies the audiobooks out. The voices can be downloaded
+  again.
+- **Tags.** `latest` is what agenticlibrary.app runs in production, `main` is every commit that passed CI, and
+  `sha-<commit>` is one exact build. Set `FOLIO_IMAGE` in `.env` to choose another, such as
+  `ghcr.io/orhunakkan/agentic-library:main`.
+
+The scripts under [Accounts and books](#accounts-and-books) run in the container the same way:
+`docker compose exec folio node scripts/db/users.ts list`.
+
+## Running from source
+
+Folio runs from source with Node 26:
 
 ```sh
 pnpm install --frozen-lockfile

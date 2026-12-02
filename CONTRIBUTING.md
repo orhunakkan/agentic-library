@@ -68,6 +68,7 @@ integration tests run eight files at once, each against its own `agentic_w<n>_te
 | `pnpm lint:fix` | Apply Biome’s fixes and formatting |
 | `pnpm db:migrate` | Apply the migrations in `db/migrations/` |
 | `docker compose down -v` | Stop the local Postgres and delete both databases, to start again from nothing |
+| `docker build -t folio:local .` | Build the production image, to check a change to the `Dockerfile` |
 
 ## Code standards
 
