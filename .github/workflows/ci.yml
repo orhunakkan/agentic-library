@@ -6,10 +6,10 @@ name: CI
 #
 # The three gate jobs run side by side, so a run takes as long as the slowest one. Each keeps its lcov.info as an
 # artifact, and the changed-line coverage job then judges the change on all three at once, since a line one suite
-# doesn't run may be one another suite does. Beside them, the container image job builds the production image and
-# smoke-tests it through selfhost/compose.yaml. These jobs' names (Lint, types, unit tests, build, audit; Integration
-# tests; Component tests; Changed-line coverage; Container image) are the required checks in
-# .github/rulesets/main-changes.json, so rename them together.
+# doesn't run may be one another suite does. Beside them, the two container image jobs build the production image for
+# amd64 and arm64 and smoke-test it through selfhost/compose.yaml. These jobs' names (Lint, types, unit tests, build,
+# audit; Integration tests; Component tests; Changed-line coverage; Container image; Container image (arm64)) are the
+# required checks in .github/rulesets/main-changes.json, so rename them together.
 
 on:
   push:
@@ -218,42 +218,90 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  # The same as the image job, on GitHub's arm64 runner, for a Raspberry Pi or an ARM server. Two jobs, not a matrix:
+  # the workflow test refuses an expression in runs-on.
+  image-arm64:
+    name: Container image (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build --build-arg SOURCE_URL="https://github.com/$GITHUB_REPOSITORY" -t folio:ci .
+      # The settings go in an env file, as a self-hoster's .env does, so the log step below can read the compose file
+      # too. The password and key are new for every run and thrown away with the runner.
+      - name: Start it with selfhost/compose.yaml, and check it answers
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"
+            echo "KEK=$(openssl rand -base64 32)"
+            echo "FOLIO_IMAGE=folio:ci"
+            echo "FETCH_VOICES=false"
+          } > "$RUNNER_TEMP/selfhost.env"
+          compose() { docker compose -f selfhost/compose.yaml --env-file "$RUNNER_TEMP/selfhost.env" "$@"; }
+          compose up -d --wait
+          curl --fail --silent --show-error http://127.0.0.1:3000/healthz && echo
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/login
+          compose exec -T folio node scripts/db/users.ts list
+      - name: Show the containers' logs
+        if: failure()
+        run: docker compose -f selfhost/compose.yaml --env-file "$RUNNER_TEMP/selfhost.env" logs
+      # Only main's images are published, by the publish job, which can't build: it holds a write token.
+      - name: Save the image for the publish job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: docker save folio:ci | gzip > image-arm64.tar.gz
+      - name: Keep the image for the publish job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-arm64
+          path: image-arm64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
   publish-image:
     name: Publish the image
-    needs: [checks, integration, component, changed-lines, image]
+    needs: [checks, integration, component, changed-lines, image, image-arm64]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      actions: read # to download the image the image job built and tested
+      actions: read # to download the images the image jobs built and tested
       contents: read
-      packages: write # to push it to ghcr.io
+      packages: write # to push them to ghcr.io
     concurrency:
       # One at a time, never cancelled, so the main tag follows the order commits reach main.
       group: publish-image
       cancel-in-progress: false
     steps:
-      # No checkout and no action: this job holds a write token, so it runs only these lines, never repo code. The image
-      # is the one the image job built and smoke-tested, not a new build.
-      - name: Push the tested image to ghcr.io as sha-<commit> and main
+      # No checkout and no action: this job holds a write token, so it runs only these lines, never repo code. The
+      # images are the ones the image jobs built and smoke-tested, not new builds. Each is pushed under its own
+      # architecture's tag, then sha-<commit> and main become one multi-arch tag over both.
+      - name: Push the tested images to ghcr.io as sha-<commit> and main, for amd64 and arm64
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n image-amd64
-          docker load --input image-amd64.tar.gz
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          for tag in "sha-$GITHUB_SHA" main; do
-            docker tag folio:ci "$image:$tag"
-            docker push "$image:$tag"
+          for arch in amd64 arm64; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "image-$arch"
+            docker load --input "image-$arch.tar.gz"
+            docker tag folio:ci "$image:sha-$GITHUB_SHA-$arch"
+            docker push "$image:sha-$GITHUB_SHA-$arch"
           done
-          echo "Published $image:sha-$GITHUB_SHA and $image:main" >> "$GITHUB_STEP_SUMMARY"
+          docker buildx imagetools create -t "$image:sha-$GITHUB_SHA" -t "$image:main" \
+            "$image:sha-$GITHUB_SHA-amd64" "$image:sha-$GITHUB_SHA-arm64"
+          echo "Published $image:sha-$GITHUB_SHA and $image:main, for amd64 and arm64" >> "$GITHUB_STEP_SUMMARY"
 
   request-dev-deploy:
     name: Request the dev deploy
-    needs: [checks, integration, component, changed-lines, image]
+    needs: [checks, integration, component, changed-lines, image, image-arm64]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

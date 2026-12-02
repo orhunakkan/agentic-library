@@ -17,7 +17,7 @@ const FIXTURES = 'tests/fixtures/workflows'
 /** Events that never run a fork's input with a write token. */
 const TRIGGERS = new Set(['push', 'pull_request', 'workflow_dispatch'])
 /** Labels a job may run on. Anything else, including an expression, could reach a self-hosted runner. */
-const HOSTED_LABELS = new Set(['ubuntu-24.04'])
+const HOSTED_LABELS = new Set(['ubuntu-24.04', 'ubuntu-24.04-arm'])
 /**
  * The only write permissions, and the jobs allowed them, as `file:job`. `deployments` creates a deployment for the
  * server to validate. `packages` pushes the container image to ghcr.io: the image job builds it from repo code, so it
@@ -212,6 +212,17 @@ describe('forms that a line-by-line check would miss', () => {
     expect(rulesOf(workflow(`${CHECKOUT_STEP}      - {uses: actions/setup-node@${'4'.repeat(40)}}\n`))).toEqual([
       'action-pin',
     ])
+  })
+
+  it('accepts the GitHub-hosted arm64 label, and refuses an expression or a self-hosted label', () => {
+    const runsOn = (label: string) =>
+      workflowProblems(
+        'probe.yml',
+        `name: Probe\non: push\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: ${label}\n    timeout-minutes: 5\n    steps:\n      - run: echo ok\n`,
+      )
+    expect(runsOn('ubuntu-24.04-arm')).toEqual([])
+    for (const label of [`"\${{ matrix.runner }}"`, 'self-hosted', 'ubuntu-latest'])
+      expect(rulesOf(runsOn(label)), label).toEqual(['runner'])
   })
 
   it('checks a job-level reusable workflow', () => {

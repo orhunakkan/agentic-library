@@ -211,6 +211,7 @@ describe('the desired state', () => {
       'Component tests',
       'Changed-line coverage',
       'Container image',
+      'Container image (arm64)',
     ]) {
       expect(ci, name).toContain(`name: ${name}\n`)
       expect(changes, name).toContain(`{"context":"${name}","integration_id":15368}`)
