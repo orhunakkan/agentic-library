@@ -23,12 +23,15 @@ const isCardsNotice = (notice: VocabularyNotice | CardsNotice | undefined): noti
   notice === 'cards-made' || notice === 'quota'
 
 export const Route = createFileRoute('/account/vocabulary/')({
-  validateSearch: (search: Record<string, unknown>): VocabularySearch => ({
-    book: typeof search.book === 'string' && search.book ? search.book : undefined,
-    status: NOTICES.find((n) => n === search.status || n === search.error),
-    made: Number.isSafeInteger(Number(search.made)) && Number(search.made) > 0 ? Number(search.made) : undefined,
-    scope: search.scope === 'book' || search.scope === 'user' ? search.scope : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): VocabularySearch => {
+    const made = Number(search.made)
+    return {
+      book: typeof search.book === 'string' && search.book ? search.book : undefined,
+      status: NOTICES.find((n) => n === search.status || n === search.error),
+      made: Number.isSafeInteger(made) && made > 0 ? made : undefined,
+      scope: search.scope === 'book' || search.scope === 'user' ? search.scope : undefined,
+    }
+  },
   beforeLoad: ({ context, search }) => {
     const next = search.book ? `/account/vocabulary?book=${search.book}` : '/account/vocabulary'
     if (!context.viewer) throw redirect({ to: '/login', search: { next } })

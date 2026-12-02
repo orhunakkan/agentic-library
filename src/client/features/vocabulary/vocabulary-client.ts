@@ -23,13 +23,16 @@ async function send<T>(
 const wordOf = (body: Record<string, unknown>) =>
   body.word && typeof body.word === 'object' ? (body.word as WordView) : undefined
 
+/** The word a save or a card answers with, and whether that word, or the card, was there already. */
+function savedWordOf(body: Record<string, unknown>) {
+  const word = wordOf(body)
+  return word ? { word, existed: body.existed === true } : undefined
+}
+
 const wordPath = (id: string) => `/account/vocabulary/${encodeURIComponent(id)}`
 
 export function saveWord(request: SaveWordRequest): Promise<VocabularyResult<{ word: WordView; existed: boolean }>> {
-  return send('/account/vocabulary/new', request, (b) => {
-    const word = wordOf(b)
-    return word ? { word, existed: b.existed === true } : undefined
-  })
+  return send('/account/vocabulary/new', request, savedWordOf)
 }
 
 export function deleteWord(id: string): Promise<VocabularyResult<true>> {
@@ -38,8 +41,5 @@ export function deleteWord(id: string): Promise<VocabularyResult<true>> {
 
 /** Makes the word's flashcard, or answers the one it has (`existed`); the word comes back with its card's id. */
 export function makeCard(id: string): Promise<VocabularyResult<{ word: WordView; existed: boolean }>> {
-  return send(wordPath(id), { card: true }, (b) => {
-    const word = wordOf(b)
-    return word ? { word, existed: b.existed === true } : undefined
-  })
+  return send(wordPath(id), { card: true }, savedWordOf)
 }
