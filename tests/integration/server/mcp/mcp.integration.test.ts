@@ -24,7 +24,15 @@ afterAll(async () => {
 beforeEach(resetApiPacing)
 
 const MCP_URL = `${origin}/api/mcp`
-const LIST_TOOLS = ['list_books', 'get_book', 'get_reading_progress', 'list_highlights', 'list_cards', 'list_notes']
+const LIST_TOOLS = [
+  'list_books',
+  'get_book',
+  'get_reading_progress',
+  'list_highlights',
+  'list_cards',
+  'list_notes',
+  'search_book',
+]
 
 /** A `fetch` that hands each request straight to `handleMcp`, with these headers added. */
 function through(headers: Record<string, string>): typeof fetch {
@@ -218,6 +226,49 @@ describe('the MCP server at /api/mcp', () => {
     expect(notes.items[0]?.title).toBe('Margins')
     expect(notes.items[0]).not.toHaveProperty('pages')
     expect(JSON.stringify(notes)).not.toContain('strokes')
+  })
+
+  it('search_book finds a word anywhere in a catalogue book, up to 40 hits, each with text and an absolute link', async () => {
+    const { token } = await apiReader()
+    const client = await connect(token)
+    const { hits } = (await data(client, 'search_book', { book: 'pride-and-prejudice', query: 'Netherfield' })) as {
+      hits: { chapterTitle: string; page: number; snippet: string; url: string }[]
+    }
+    expect(hits).toHaveLength(40)
+    expect(hits[0]).toEqual({
+      chapterTitle: 'Chapter 1',
+      page: expect.any(Number),
+      snippet: expect.stringContaining('Netherfield'),
+      url: expect.stringMatching(new RegExp(`^${origin}/read/pride-and-prejudice/chapter-1`)),
+    })
+  })
+
+  it('search_book searches the reader’s own book, and says the hits can be past their place', async () => {
+    const { user, token } = await apiReader()
+    const mine = privateBookSlug(await readyEbook(raw, user.id, { title: 'Mine' }))
+    const client = await connect(token)
+    expect(await data(client, 'search_book', { book: mine, query: 'once' })).toEqual({
+      hits: [{ chapterTitle: 'Chapter one', page: 1, snippet: 'Once.', url: `${origin}/read/${mine}/one` }],
+    })
+    expect(await data(client, 'search_book', { book: mine, query: 'nowhere' })).toEqual({ hits: [] })
+    const { tools } = await client.listTools()
+    expect(tools.find((tool) => tool.name === 'search_book')?.description).toMatch(/past.*place/i)
+  })
+
+  it('search_book answers a tool error for an audiobook, and for a book that isn’t the reader’s', async () => {
+    const { user, token } = await apiReader()
+    const audio = privateBookSlug(await readyAudiobook(raw, user.id))
+    const other = await apiReader()
+    const theirs = privateBookSlug(await readyEbook(raw, other.user.id, { title: 'Theirs' }))
+    const client = await connect(token)
+    expect(await call(client, 'search_book', { book: audio, query: 'once' })).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'That book is an audiobook, with no text to search.' }],
+    })
+    expect(await call(client, 'search_book', { book: theirs, query: 'once' })).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: NO_BOOK }],
+    })
   })
 
   it('answers a plain tool error, not the error’s own text, when a tool fails', async () => {

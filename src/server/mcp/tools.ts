@@ -1,10 +1,12 @@
 import '@tanstack/react-start/server-only'
 import { type CallToolResult, McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
+import type { BookSearchHit } from '../../shared/content/book-search.ts'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { decodeCursor } from '../api/cursor.ts'
 import { bookData, booksData } from '../api/v1/books.ts'
 import { cardsData } from '../api/v1/cards.ts'
+import { absolute } from '../api/v1/gate.ts'
 import { highlightsData } from '../api/v1/highlights.ts'
 import { notesData } from '../api/v1/notes.ts'
 import { progressData } from '../api/v1/progress.ts'
@@ -24,6 +26,7 @@ import { listRemoved } from '../removed-books/store.ts'
 export const MCP_SERVER_VERSION = '1.0.0'
 
 export const NO_BOOK = 'No book with that id in this library.'
+const NO_TEXT = 'That book is an audiobook, with no text to search.'
 const FAILED = 'Folio couldn’t answer that just now. Try again in a moment.'
 
 /** Who the tools act for: the signed-in reader, and the database to read. */
@@ -43,6 +46,19 @@ const cursor = z
 const limit = z.int().min(1).max(200).describe('How many to answer, 1 to 200. 100 when left out.')
 
 export const bookInput = z.strictObject({ book: bookId })
+
+/** The longest search the reader's in-book search takes. */
+const QUERY_MAX = 120
+
+export const searchInput = z.strictObject({
+  book: bookId,
+  query: z
+    .string()
+    .min(1)
+    .max(QUERY_MAX)
+    .refine((value) => value.trim() !== '', 'Give a word or phrase to find.')
+    .describe('The words to find, 1 to 120 characters. Each word matches the start of a word in the book.'),
+})
 
 export const highlightsInput = z.strictObject({
   book: bookId.optional().describe('Only this book’s highlights.'),
@@ -87,6 +103,25 @@ export function cardsQueryOf(input: CardsInput): CardsQuery {
   const query = parseCardsQuery(paramsOf(input))
   if (!query) throw new Error('cards input the schema took but the API refused')
   return query
+}
+
+/** One place a search found, for an agent: the snippet as plain text, and a link it can open. */
+export interface McpSearchHit {
+  chapterTitle: string
+  page: number
+  snippet: string
+  url: string
+}
+
+export function searchHitsOf(hits: readonly BookSearchHit[]): { hits: McpSearchHit[] } {
+  return {
+    hits: hits.map((hit) => ({
+      chapterTitle: hit.chapterTitle,
+      page: hit.page,
+      snippet: hit.snippet.map((part) => part.text).join(''),
+      url: absolute(hit.href),
+    })),
+  }
 }
 
 /** A tool's data, as JSON text for any client and as structured content for those that read it. */
@@ -204,6 +239,24 @@ export function folioServer(reader: McpReader): McpServer {
       annotations: READ_ONLY,
     },
     () => guarded('list_notes', async () => jsonResult(await notesData(db, userId))),
+  )
+
+  server.registerTool(
+    'search_book',
+    {
+      title: 'Search a book',
+      description:
+        'Finds words in one of the reader’s books, as Folio’s in-book search does, and answers up to 40 places with the chapter, page, a snippet and a link. Hits come from anywhere in the book, including pages past the reader’s place, so a snippet can give away what happens later.',
+      inputSchema: searchInput,
+      annotations: READ_ONLY,
+    },
+    ({ book, query }) =>
+      guarded('search_book', async () => {
+        const opened = await openBook(db, userId, book)
+        if (!opened) return toolError(NO_BOOK)
+        if (opened.format !== 'text') return toolError(NO_TEXT)
+        return jsonResult(searchHitsOf(await opened.search(query)))
+      }),
   )
 
   return server

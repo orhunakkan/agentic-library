@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { encodeCursor } from '~/server/api/cursor'
+import { getConfig } from '~/server/config'
 import {
   bookInput,
   cardsInput,
@@ -8,6 +9,8 @@ import {
   highlightsQueryOf,
   jsonResult,
   NO_BOOK,
+  searchHitsOf,
+  searchInput,
   toolError,
 } from '~/server/mcp/tools'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -27,6 +30,52 @@ describe('bookInput', () => {
     expect(bookInput.safeParse({ book: 'u-not-a-uuid' }).success).toBe(false)
     expect(bookInput.safeParse({ book: 7 }).success).toBe(false)
     expect(bookInput.safeParse({ book: 'pride-and-prejudice', page: 2 }).success).toBe(false)
+  })
+})
+
+describe('searchInput', () => {
+  it('takes a book and a query of 1 to 120 characters', () => {
+    expect(searchInput.safeParse({ book: 'pride-and-prejudice', query: 'Netherfield' }).success).toBe(true)
+    expect(searchInput.safeParse({ book: 'pride-and-prejudice', query: 'x'.repeat(120) }).success).toBe(true)
+  })
+
+  it('refuses an empty or blank query, one over 120 characters, and a missing book', () => {
+    for (const bad of [
+      { book: 'pride-and-prejudice', query: '' },
+      { book: 'pride-and-prejudice', query: '   ' },
+      { book: 'pride-and-prejudice', query: 'x'.repeat(121) },
+      { query: 'Netherfield' },
+      { book: 'pride-and-prejudice' },
+    ])
+      expect(searchInput.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
+  })
+})
+
+describe('searchHitsOf', () => {
+  it('joins each snippet’s parts into text and makes its link absolute', () => {
+    expect(
+      searchHitsOf([
+        {
+          href: '/read/pride-and-prejudice/chapter-1/2',
+          chapterTitle: 'Chapter 1',
+          page: 2,
+          snippet: [
+            { text: '… let at last, ', hit: false },
+            { text: 'Netherfield', hit: true },
+            { text: ' Park is let…', hit: false },
+          ],
+        },
+      ]),
+    ).toEqual({
+      hits: [
+        {
+          chapterTitle: 'Chapter 1',
+          page: 2,
+          snippet: '… let at last, Netherfield Park is let…',
+          url: `${getConfig().appOrigin}/read/pride-and-prejudice/chapter-1/2`,
+        },
+      ],
+    })
   })
 })
 
