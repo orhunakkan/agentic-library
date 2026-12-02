@@ -6,7 +6,9 @@ import { fetchCapped, folioUserAgent } from '../outbound.ts'
 import { type ParsedTree, parseCommitSha, parseRateLimit, parseRepo, parseTree, type RepoInfo } from './github-parse.ts'
 
 export type GitHubProblem = 'not-found' | 'empty' | 'busy' | 'unavailable' | 'too-large'
-export type GitHubResult<T> = { ok: true; value: T } | { ok: false; problem: GitHubProblem; retryAt?: Date }
+/** A GitHub request that failed, with the time to try again when GitHub gave one. */
+export type GitHubFailure = { ok: false; problem: GitHubProblem; retryAt?: Date }
+export type GitHubResult<T> = { ok: true; value: T } | GitHubFailure
 
 export interface GitHubOptions {
   fetch?: typeof fetch

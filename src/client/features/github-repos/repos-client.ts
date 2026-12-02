@@ -1,5 +1,5 @@
 import { type ChangeResult, post } from '~/client/lib/post'
-import type { RepoUrlProblem, RepoView } from '~/shared/github-repos/contract'
+import { REPO_URL_PROBLEMS, type RepoView } from '~/shared/github-repos/contract'
 import type { RepoProblem } from './repo-messages'
 
 export interface RepoFailure {
@@ -10,7 +10,6 @@ export interface RepoFailure {
 
 export type RepoResult<T> = ChangeResult<T, RepoProblem> & { failure?: RepoFailure }
 
-const URL_PROBLEMS: readonly RepoUrlProblem[] = ['empty', 'too_long', 'not_url', 'not_github', 'not_repository']
 const CODES: readonly RepoProblem[] = [
   'signed_out',
   'not_found',
@@ -35,7 +34,7 @@ export async function readRepoAnswer<T>(
     return value === undefined ? failed({ problem: 'failed' }) : { ok: true, value }
   }
   const { error, reason } = body
-  if (error === 'invalid') return failed({ problem: URL_PROBLEMS.find((p) => p === reason) ?? 'failed' })
+  if (error === 'invalid') return failed({ problem: REPO_URL_PROBLEMS.find((p) => p === reason) ?? 'failed' })
   const problem = CODES.find((c) => c === error) ?? 'failed'
   if (problem === 'exists' && typeof body.id === 'string') return failed({ problem, existingId: body.id })
   if (problem === 'busy') return failed({ problem, retryAt: typeof body.retryAt === 'string' ? body.retryAt : null })

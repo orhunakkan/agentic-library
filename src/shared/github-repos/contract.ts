@@ -4,7 +4,8 @@ export const MAX_REPOS = 25
 
 export const MAX_REPO_URL_LENGTH = 500
 
-export type RepoUrlProblem = 'empty' | 'too_long' | 'not_url' | 'not_github' | 'not_repository'
+export const REPO_URL_PROBLEMS = ['empty', 'too_long', 'not_url', 'not_github', 'not_repository'] as const
+export type RepoUrlProblem = (typeof REPO_URL_PROBLEMS)[number]
 
 export type RepoErrorCode =
   | 'signed_out'

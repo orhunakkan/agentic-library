@@ -18,13 +18,12 @@ import {
   childrenOf,
   classifyEntry,
   type RawFetch,
-  type RenderProblem,
   type RenderTarget,
   type RepoTree,
   readmeOf,
   renderFile,
 } from './files.ts'
-import { type GitHubOptions, type GitHubProblem, getRaw } from './github.ts'
+import { type GitHubFailure, type GitHubOptions, type GitHubResult, getRaw } from './github.ts'
 import type { TreeEntry } from './github-parse.ts'
 import { isRepoId } from './input.ts'
 import { takeView } from './pacing.ts'
@@ -41,9 +40,7 @@ const offline = signedInEndpoints<RepoOfflineErrorCode, RepoOfflineRefusal>({ ma
 const { fail } = offline
 const notFound = () => fail(404, 'not_found')
 
-type Problem = { ok: false; problem: GitHubProblem | string; retryAt?: Date }
-
-function githubFailure(problem: Problem): Response {
+function githubFailure(problem: GitHubFailure): Response {
   if (problem.problem === 'busy') return fail(503, 'busy', { retryAt: problem.retryAt?.toISOString() ?? null })
   return fail(502, 'unavailable')
 }
@@ -90,10 +87,10 @@ export async function renderBatch(
   entries: readonly TreeEntry[],
   target: RenderTarget,
   fetchRaw: RawFetch,
-): Promise<{ ok: true; value: RepoFile[] } | RenderProblem> {
+): Promise<GitHubResult<RepoFile[]>> {
   const files: RepoFile[] = new Array(entries.length)
   let next = 0
-  let problem: RenderProblem | null = null
+  let problem: GitHubFailure | null = null
   const worker = async () => {
     while (!problem && next < entries.length) {
       const index = next++

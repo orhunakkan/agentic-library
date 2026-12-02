@@ -20,8 +20,8 @@ import { logError } from '../redact.ts'
 import { signedInEndpoints, signedInRead } from '../signed-in.ts'
 import { childrenOf, LINK_MODE, parentOf, type RawFetch, type RenderTarget, renderFile, renderFolder } from './files.ts'
 import {
+  type GitHubFailure,
   type GitHubOptions,
-  type GitHubProblem,
   type GitHubResult,
   getRaw,
   getRepo,
@@ -53,14 +53,12 @@ const repos = signedInEndpoints<RepoErrorCode>({ maxBytes: ACTION_BODY_BYTES })
 const { fail } = repos
 const notFound = () => fail(404, 'not_found')
 
-type Problem = { ok: false; problem: GitHubProblem; retryAt?: Date }
-
-function githubFailure(problem: Problem): Response {
+function githubFailure(problem: GitHubFailure): Response {
   if (problem.problem === 'busy') return fail(503, 'busy', { retryAt: problem.retryAt?.toISOString() ?? null })
   return fail(502, 'unavailable')
 }
 
-const readProblem = (problem: Problem): RepoReadProblem =>
+const readProblem = (problem: GitHubFailure): RepoReadProblem =>
   problem.problem === 'busy'
     ? { state: 'busy', retryAt: problem.retryAt?.toISOString() ?? null }
     : { state: 'unavailable' }
@@ -166,10 +164,7 @@ export const handleRepoAdd = (request: Request, options: GitHubOptions = {}) =>
     },
   )
 
-type Refreshed =
-  | { ok: true; row: RepoRow; changed: boolean }
-  | { ok: false; problem: 'limited' }
-  | (Problem & { problem: 'busy' | 'unavailable' | 'too-large' | 'not-found' | 'empty' })
+type Refreshed = { ok: true; row: RepoRow; changed: boolean } | { ok: false; problem: 'limited' } | GitHubFailure
 
 function refToResolve(row: RepoRow, defaultBranch: string): string {
   if (row.ref === null) return defaultBranch
@@ -197,7 +192,7 @@ async function refreshRepo(
     await taken.settle({ changed: false, gone: true })
     return { ok: true, row: marked, changed: false }
   }
-  const failed = async (failure: Problem & Refreshed): Promise<Refreshed> => {
+  const failed = async (failure: GitHubFailure): Promise<Refreshed> => {
     await taken.settle({ problem: failure.problem })
     return failure
   }
@@ -326,12 +321,12 @@ async function targetOf(
   const entries = folder.ok ? childrenOf(tree, path) : null
   if (entries) {
     const rendered = await renderFolder(path, entries, target, fetchRaw)
-    return rendered.ok ? { ok: true, value: { kind: 'folder', folder: rendered.value } } : (rendered as Problem)
+    return rendered.ok ? { ok: true, value: { kind: 'folder', folder: rendered.value } } : rendered
   }
   const entry = tree.byPath.get(path)
   if (!entry || entry.type === 'tree') return { ok: true, value: { kind: 'missing' } }
   const file = await renderFile(entry, isPictureName(entry.path) ? 'preview' : view, target, fetchRaw)
-  if (!file.ok) return file.problem === 'not-found' ? { ok: true, value: { kind: 'missing' } } : (file as Problem)
+  if (!file.ok) return file.problem === 'not-found' ? { ok: true, value: { kind: 'missing' } } : file
   return { ok: true, value: { kind: 'file', file: file.value } }
 }
 

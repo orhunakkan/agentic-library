@@ -10,6 +10,7 @@ import type { RenderedMarkdown } from '../../shared/github-repos/md-node.ts'
 import { extensionOf, isPictureName, PICTURE_MAX_BYTES } from '../../shared/github-repos/pictures.ts'
 import { MB } from '../../shared/import/limits.ts'
 import { compareCodeUnits, naturalOrder } from '../../shared/lib/natural-order.ts'
+import type { GitHubResult } from './github.ts'
 import type { ParsedTree, TreeEntry } from './github-parse.ts'
 import { highlight, languageFor, withinHighlightCaps } from './highlight.ts'
 import { renderMarkdown, resolvePath } from './markdown.ts'
@@ -131,10 +132,7 @@ export function lineCount(text: string): number {
   return lines
 }
 
-export type RawFetch = (
-  path: string,
-  maxBytes: number,
-) => Promise<{ ok: true; value: Uint8Array } | { ok: false; problem: string; retryAt?: Date }>
+export type RawFetch = (path: string, maxBytes: number) => Promise<GitHubResult<Uint8Array>>
 
 export interface RenderTarget {
   owner: string
@@ -194,19 +192,25 @@ function renderMarkdownFor(text: string, path: string, target: RenderTarget): Pr
   })
 }
 
-export type RenderProblem = { ok: false; problem: string; retryAt?: Date }
+/** An entry as the viewer shows it, with its content and, for text, its line count. */
+const fileOf = (entry: TreeEntry, content: RepoFileContent, lines: number | null = null): RepoFile => ({
+  path: entry.path,
+  name: nameOf(entry.path),
+  size: entry.size ?? 0,
+  lines,
+  content,
+})
 
 export async function renderFile(
   entry: TreeEntry,
   view: 'preview' | 'code',
   target: RenderTarget,
   fetchRaw: RawFetch,
-): Promise<{ ok: true; value: RepoFile } | RenderProblem> {
+): Promise<GitHubResult<RepoFile>> {
   const name = nameOf(entry.path)
-  const base = { path: entry.path, name, size: entry.size ?? 0 }
   const notice = (content: RepoFileContent): { ok: true; value: RepoFile } => ({
     ok: true,
-    value: { ...base, lines: null, content },
+    value: fileOf(entry, content),
   })
   const kind = classifyEntry(entry)
   if (kind.kind === 'submodule') return notice({ kind: 'notice', notice: 'submodule' })
@@ -235,31 +239,28 @@ async function fileFromBytes(
   target: RenderTarget,
 ): Promise<RepoFile> {
   const name = nameOf(entry.path)
-  const base = { path: entry.path, name, size: entry.size ?? 0 }
   if (kind === 'link') {
     const link = new TextDecoder('utf-8').decode(bytes).trim()
     const resolved = resolveLink(entry.path, link)
     const targetPath = resolved !== null && target.tree.byPath.has(resolved) ? resolved : null
-    return { ...base, lines: null, content: { kind: 'notice', notice: 'link', target: link, targetPath } }
+    return fileOf(entry, { kind: 'notice', notice: 'link', target: link, targetPath })
   }
   const content = classifyContent(bytes, name)
-  if (content.kind === 'lfs') return { ...base, lines: null, content: { kind: 'notice', notice: 'lfs' } }
-  if (content.kind === 'binary')
-    return { ...base, lines: null, content: { kind: 'notice', notice: 'binary', size: bytes.length } }
+  if (content.kind === 'lfs') return fileOf(entry, { kind: 'notice', notice: 'lfs' })
+  if (content.kind === 'binary') return fileOf(entry, { kind: 'notice', notice: 'binary', size: bytes.length })
   const lines = lineCount(content.text)
   if (content.kind === 'markdown' && view === 'preview') {
     const markdown = await renderMarkdownFor(content.text, entry.path, target)
-    return { ...base, lines, content: { kind: 'markdown', view: 'preview', markdown } }
+    return fileOf(entry, { kind: 'markdown', view: 'preview', markdown }, lines)
   }
   const lang = content.kind === 'markdown' ? 'markdown' : languageFor(name)
   const code = await highlight(content.text, lang)
   const capped = lang !== null && !withinHighlightCaps(content.text)
-  return {
-    ...base,
+  return fileOf(
+    entry,
+    content.kind === 'markdown' ? { kind: 'markdown', view: 'code', code, capped } : { kind: 'code', code, capped },
     lines,
-    content:
-      content.kind === 'markdown' ? { kind: 'markdown', view: 'code', code, capped } : { kind: 'code', code, capped },
-  }
+  )
 }
 
 export function resolveLink(linkPath: string, target: string): string | null {
@@ -272,7 +273,7 @@ export async function renderFolder(
   entries: RepoEntry[],
   target: RenderTarget,
   fetchRaw: RawFetch,
-): Promise<{ ok: true; value: RepoFolder } | RenderProblem> {
+): Promise<GitHubResult<RepoFolder>> {
   const readme = readmeOf(entries)
   const entry = readme ? target.tree.byPath.get(readme.path) : undefined
   if (!entry) return { ok: true, value: { path: folder, entries, readme: null } }
