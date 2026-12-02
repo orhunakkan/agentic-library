@@ -6,7 +6,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { ShelvesState } from '~/shared/shelves/contract'
-import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { BOOK_ID, EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute } from '../../../../support/client/router'
 
@@ -132,5 +132,95 @@ describe('the private audiobook page', () => {
     await expect.element(departure).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(main.getByRole('button', { name: /listening|Listen/ }))
     expect(playing).toHaveLength(1)
+  })
+})
+
+describe('the private audiobook page’s paired ebook', () => {
+  const pairRegion = page.getByRole('region', { name: 'Paired ebook' })
+
+  it('names the paired ebook above the chapters, links it, and unpairs through a form', async () => {
+    await openAudiobook(
+      privateAudiobook({ pair: { ebook: { id: EBOOK_ID, title: 'The Waves', author: 'V. Woolf' }, choices: [] } }),
+    )
+    await expect.element(pairRegion).toBeVisible()
+    expect(pairRegion.element().textContent).toContain('Paired with The Waves by V. Woolf')
+    await expect
+      .element(pairRegion.getByRole('link', { name: 'Read' }))
+      .toHaveAttribute('href', `/account/books/${EBOOK_ID}`)
+    const unpair = pairRegion.getByRole('button', { name: 'Unpair' })
+    await expect.element(unpair).toBeVisible()
+    const form = unpair.element().closest('form')
+    expect(form?.getAttribute('method')).toBe('post')
+    expect(form && Object.fromEntries(new FormData(form))).toEqual({ intent: 'unpair' })
+    expect(pairRegion.getByRole('combobox').query()).toBeNull()
+    const sections = [...main.element().querySelectorAll('section')].map((s) => s.getAttribute('aria-labelledby'))
+    expect(sections.indexOf('pair-title')).toBeLessThan(sections.indexOf('chapters-title'))
+    expect(sections.indexOf('pair-title')).toBeGreaterThan(-1)
+  })
+
+  it('offers the reader’s ebooks, best first with the suggested one chosen, and pairs through a form', async () => {
+    await openAudiobook(
+      privateAudiobook({
+        pair: {
+          ebook: null,
+          choices: [
+            { id: BOOK_ID, title: 'Orlando', author: 'Virginia Woolf' },
+            { id: EBOOK_ID, title: 'The Waves: A Novel', author: 'Virginia Woolf' },
+          ],
+        },
+      }),
+    )
+    await expect
+      .element(pairRegion.getByText('Pair it with the ebook to switch between reading and listening.'))
+      .toBeVisible()
+    const select = pairRegion.getByRole('combobox', { name: 'Ebook' })
+    await expect.element(select).toHaveValue(EBOOK_ID)
+    const options = [...(select.element() as HTMLSelectElement).options].map((o) => [o.value, o.text])
+    expect(options).toEqual([
+      [EBOOK_ID, 'The Waves: A Novel · Virginia Woolf'],
+      [BOOK_ID, 'Orlando · Virginia Woolf'],
+    ])
+    const pair = pairRegion.getByRole('button', { name: 'Pair' })
+    const form = pair.element().closest('form')
+    expect(form?.getAttribute('method')).toBe('post')
+    expect(form && Object.fromEntries(new FormData(form))).toEqual({ intent: 'pair', ebook: EBOOK_ID })
+    await userEvent.selectOptions(select, BOOK_ID)
+    expect(form && Object.fromEntries(new FormData(form))).toEqual({ intent: 'pair', ebook: BOOK_ID })
+  })
+
+  it('chooses nothing ahead when no title matches', async () => {
+    await openAudiobook(
+      privateAudiobook({
+        pair: {
+          ebook: null,
+          choices: [
+            { id: BOOK_ID, title: 'Orlando', author: 'Someone' },
+            { id: EBOOK_ID, title: 'Apple', author: 'Someone' },
+          ],
+        },
+      }),
+    )
+    const select = pairRegion.getByRole('combobox', { name: 'Ebook' })
+    await expect.element(select).toHaveValue('')
+    await expect.element(select.getByRole('option', { name: 'Choose an ebook' })).toBeInTheDocument()
+  })
+
+  it('says to import the ebook when the reader has none to pair', async () => {
+    await openAudiobook()
+    await expect.element(pairRegion).toBeVisible()
+    expect(pairRegion.element().textContent).toContain(
+      'Import this book’s EPUB, PDF or Markdown to pair it with this audiobook.',
+    )
+    await expect
+      .element(pairRegion.getByRole('link', { name: 'Import this book’s EPUB, PDF or Markdown' }))
+      .toHaveAttribute('href', '/account/books')
+    expect(pairRegion.getByRole('combobox').query()).toBeNull()
+  })
+
+  it('says a pair was refused because the ebook is taken', async () => {
+    await openAudiobook(privateAudiobook(), '?error=taken')
+    await expect
+      .element(main.getByRole('alert'))
+      .toHaveTextContent('That ebook is already paired with another audiobook. Unpair it there first.')
   })
 })

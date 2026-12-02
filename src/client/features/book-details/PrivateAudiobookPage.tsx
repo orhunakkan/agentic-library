@@ -11,8 +11,9 @@ import { cn } from '~/client/lib/cn'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { useMounted } from '~/client/lib/use-mounted'
 import { formatLength } from '~/shared/audiobooks/chapters'
-import { MY_BOOKS_HREF, type PrivateAudiobookPage as Page } from '~/shared/content/private-book'
+import { type AudiobookPlayer, MY_BOOKS_HREF, type PrivateAudiobookPage as Page } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
+import { PairedEbook } from './PairedEbook'
 import {
   About,
   BookHeader,
@@ -24,31 +25,42 @@ import {
 } from './PrivateBookPage'
 import type { PageNotice } from './page-notices'
 
-function useContinueEpisode(page: Page): string | null {
+/** The chapter of a private audiobook the listener was last in, from this device or a synced one, or null. */
+export function useContinueEpisode(audio: AudiobookPlayer): string | null {
   const player = usePlayer()
   const [episode, setEpisode] = useState<string | null>(null)
-  const ids = page.player.episodes.map((e) => e.id).join(' ')
-  const playing = player.book?.slug === page.slug ? player.current?.id : undefined
+  const { slug } = audio.book
+  const ids = audio.episodes.map((e) => e.id).join(' ')
+  const playing = player.book?.slug === slug ? player.current?.id : undefined
   // biome-ignore lint/correctness/useExhaustiveDependencies: `playing` isn't read inside; a new chapter playing is the cue to read the stored positions again.
   useEffect(() => {
-    const read = () => setEpisode(continueEpisode(browserStorage(), page.slug, ids.split(' ')))
+    const read = () => setEpisode(continueEpisode(browserStorage(), slug, ids.split(' ')))
     read()
     return onSynced((kinds) => {
       if (kinds.includes('listening')) read()
     })
-  }, [page.slug, ids, playing])
+  }, [slug, ids, playing])
   return episode
 }
 
-function Header({ page, rating }: { page: Page; rating: RatingState }) {
+/**
+ * Plays a private audiobook from the chapter the listener was last in, or its first, unless that chapter is playing
+ * already. For its own page's Listen, and its paired ebook's.
+ */
+export function useListen(audio: AudiobookPlayer): { resume: string | null; listen: () => void } {
   const player = usePlayer()
-  const resume = useContinueEpisode(page)
-  const { book, episodes } = page.player
+  const resume = useContinueEpisode(audio)
+  const { book, episodes } = audio
   const listen = () => {
     const id = resume ?? episodes[0]?.id
-    if (id && !(player.book?.slug === page.slug && player.current?.id === id && player.playing))
+    if (id && !(player.book?.slug === book.slug && player.current?.id === id && player.playing))
       player.play(book, episodes, id)
   }
+  return { resume, listen }
+}
+
+function Header({ page, rating }: { page: Page; rating: RatingState }) {
+  const { resume, listen } = useListen(page.player)
   return (
     <BookHeader
       page={page}
@@ -155,6 +167,7 @@ export function PrivateAudiobookPage({
       {hydrated && !page.image && <CoverPrompt actions={actions} />}
       <div className="grid gap-12 py-12">
         <About page={page} />
+        <PairedEbook page={page} />
         <Chapters page={page} />
         <CoverAndDetails page={page} actions={hydrated ? actions : null} />
       </div>

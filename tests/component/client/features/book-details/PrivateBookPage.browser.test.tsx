@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { Applied, LookupMatch, UploadedCover } from '~/client/features/book-details/details-client'
+import { writeEpisode } from '~/client/features/player/position-store'
 import { Route } from '~/routes/account/books/$id/index'
 import type { BookSearchHit } from '~/shared/content/book-search'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -8,9 +9,9 @@ import type { PrivateBookPage } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
-import { BOOK_ID, privateBook } from '../../../../fixtures/private-books'
+import { AUDIOBOOK_ID, BOOK_ID, PAIRED_AUDIOBOOK, privateBook } from '../../../../fixtures/private-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
-import { withPlayer } from '../../../../support/client/player'
+import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
 /** The page's loader and the shelf picker's list are server functions; the page's POST is server code too. */
@@ -440,5 +441,40 @@ describe('the private book page’s search', () => {
     )
     await userEvent.fill(searchBox, 'embankment')
     await expect.element(hits.getByRole('link')).toHaveAttribute('href', `/read/${SLUG}/chapter-1/2`)
+  })
+})
+
+describe('the private book page’s paired audiobook', () => {
+  const listen = main.getByRole('button', { name: 'Listen' })
+
+  it('plays the paired audiobook from its first chapter on Listen, and links its page under the facts', async () => {
+    const played = playAtOnce()
+    await openBook(privateBook({ audiobook: PAIRED_AUDIOBOOK }))
+    const link = main.getByRole('link', { name: 'The Voyage Out (Unabridged)' })
+    await expect.element(link).toHaveAttribute('href', `/account/books/${AUDIOBOOK_ID}`)
+    await expect.element(page.getByTestId('private-book-audiobook').getByRole('term')).toHaveTextContent('Audiobook')
+    await userEvent.click(listen)
+    await vi.waitFor(() => expect(played).toEqual([`/account/books/${AUDIOBOOK_ID}/audio/1`]))
+  })
+
+  it('plays on from the chapter the listener was last in', async () => {
+    const played = playAtOnce()
+    writeEpisode(localStorage, privateBookSlug(AUDIOBOOK_ID), '2', 30_000, Date.now())
+    await openBook(privateBook({ audiobook: PAIRED_AUDIOBOOK }))
+    await userEvent.click(listen)
+    await vi.waitFor(() => expect(played).toEqual([`/account/books/${AUDIOBOOK_ID}/audio/2`]))
+  })
+
+  it('has no Listen without a paired audiobook, and never on an article', async () => {
+    await openBook()
+    await expect.element(title).toHaveTextContent('The Voyage Out')
+    expect(listen.query()).toBeNull()
+    expect(page.getByTestId('private-book-audiobook').query()).toBeNull()
+    document.body.replaceChildren()
+    await openBook(
+      privateBook({ articleUrl: 'https://news.example/a', articleWords: 900, audiobook: PAIRED_AUDIOBOOK }),
+    )
+    await expect.element(title).toHaveTextContent('The Voyage Out')
+    expect(listen.query()).toBeNull()
   })
 })

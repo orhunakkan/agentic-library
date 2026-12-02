@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
-import { Search, X } from 'lucide-react'
+import { Headphones, Search, X } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
@@ -18,6 +18,7 @@ import { drawCover } from '~/client/features/book-details/cover-image'
 import { type Applied, uploadCover } from '~/client/features/book-details/details-client'
 import { LookupPanel } from '~/client/features/book-details/LookupPanel'
 import { appliedText } from '~/client/features/book-details/lookup-problems'
+import { useListen } from '~/client/features/book-details/PrivateAudiobookPage'
 import type { PageNotice } from '~/client/features/book-details/page-notices'
 import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearch'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
@@ -34,6 +35,7 @@ import { readTimeText } from '~/shared/articles/read-time'
 import { PRIVATE_SHELF_HUE } from '~/shared/content/hues'
 import {
   ARTICLES_HREF,
+  type AudiobookPlayer,
   MY_BOOKS_HREF,
   type PrivateBookPage as Page,
   type PrivateBookFact,
@@ -43,7 +45,7 @@ import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
 import { matchesQuery } from '~/shared/lib/search'
 import type { RatingState } from '~/shared/ratings/ratings'
 
-export type DetailsPage = Omit<Page, 'startHref' | 'toc'>
+export type DetailsPage = Omit<Page, 'startHref' | 'toc' | 'audiobook'>
 
 const languageName = (tag: string) => {
   try {
@@ -74,12 +76,14 @@ export function BookHeader({
   eyebrow,
   titleTestId,
   narrator,
+  audiobook,
   children,
 }: {
   page: DetailsPage
   eyebrow: string
   titleTestId: string
   narrator?: string | null
+  audiobook?: { title: string; href: string } | null
   children: ReactNode
 }) {
   const colors = HUE_CLASSES[PRIVATE_SHELF_HUE]
@@ -152,6 +156,16 @@ export function BookHeader({
             </dd>
           </div>
         ))}
+        {audiobook && (
+          <div className="rounded-2xl bg-surface/70 p-5" data-testid="private-book-audiobook">
+            <dt className="text-[13px] text-subtle">Audiobook</dt>
+            <dd className="mt-1 font-display text-[18px] font-semibold break-words text-ink">
+              <AppLink href={audiobook.href} data-testid="private-book-audiobook-link" className={link}>
+                {audiobook.title}
+              </AppLink>
+            </dd>
+          </div>
+        )}
       </dl>
     </section>
   )
@@ -174,11 +188,35 @@ function ArticleLine({ article }: { article: NonNullable<Page['article']> }) {
   )
 }
 
+/** Plays the ebook's paired audiobook from where the listener left it; it needs JavaScript, so it waits for it. */
+function ListenButton({ audio }: { audio: AudiobookPlayer }) {
+  const hydrated = useMounted()
+  const { listen } = useListen(audio)
+  if (!hydrated) return null
+  return (
+    <button
+      type="button"
+      onClick={listen}
+      data-testid="private-book-listen"
+      className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5 hover:bg-panel active:scale-[.98]"
+    >
+      <Headphones className="size-[18px]" aria-hidden />
+      Listen
+    </button>
+  )
+}
+
 function Header({ page, rating }: { page: Page; rating: RatingState }) {
   return (
-    <BookHeader page={page} eyebrow={page.article ? 'Article' : 'My shelf'} titleTestId="private-book-title">
+    <BookHeader
+      page={page}
+      eyebrow={page.article ? 'Article' : 'My shelf'}
+      titleTestId="private-book-title"
+      audiobook={page.audiobook}
+    >
       <StartOrContinue slug={page.slug} startHref={page.startHref}>
         <ReadAloudButton slug={page.slug} />
+        {page.audiobook && <ListenButton audio={page.audiobook.player} />}
         <AddToShelf slug={page.slug} />
         <DownloadButton slug={page.slug} title={page.title} />
       </StartOrContinue>

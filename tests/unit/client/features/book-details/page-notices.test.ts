@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { bookSearch, noticesFor } from '~/client/features/book-details/page-notices'
 
 describe('bookSearch', () => {
+  it('keeps the pair’s statuses and errors', () => {
+    expect(bookSearch({ status: 'paired', error: 'taken' })).toMatchObject({ status: 'paired', error: 'taken' })
+    expect(bookSearch({ status: 'unpaired', error: 'not-ebook' })).toMatchObject({
+      status: 'unpaired',
+      error: 'not-ebook',
+    })
+  })
+
   it('keeps a status, an error and a cover problem the page knows', () => {
     expect(bookSearch({ status: 'saved', error: 'too-long', cover: 'small' })).toEqual({
       status: 'saved',
@@ -47,6 +55,32 @@ describe('noticesFor', () => {
       'private-audiobook-saved',
       'private-audiobook-error',
     ])
+  })
+
+  it('says an audiobook was paired or unpaired', () => {
+    expect(noticesFor({ status: 'paired' }, true)).toEqual([
+      {
+        kind: 'success',
+        text: 'Paired. Each book’s page now links to the other.',
+        testId: 'private-audiobook-paired',
+      },
+    ])
+    expect(noticesFor({ status: 'unpaired' }, true)).toEqual([
+      { kind: 'success', text: 'Unpaired. The two books are separate again.', testId: 'private-audiobook-unpaired' },
+    ])
+  })
+
+  it('says why a pair was refused', () => {
+    expect(noticesFor({ error: 'not-ebook' }, true)).toEqual([
+      {
+        kind: 'error',
+        text: 'That book can’t be paired. Choose one of your own ebooks that has finished importing, not an article.',
+        testId: 'private-audiobook-error',
+      },
+    ])
+    expect(noticesFor({ error: 'taken' }, true)[0]?.text).toBe(
+      'That ebook is already paired with another audiobook. Unpair it there first.',
+    )
   })
 
   it('says why the cover was left out of an import', () => {

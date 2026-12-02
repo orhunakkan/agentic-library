@@ -7,6 +7,7 @@ import {
   myArticles,
   myShelf,
   partialChapterBook,
+  privateAudiobookPlayer,
   privateBookHref,
   privateCover,
   privateCoverImage,
@@ -219,6 +220,67 @@ describe('buildPrivateBookPage', () => {
   })
 })
 
+describe('the ebook page’s paired audiobook', () => {
+  const base = {
+    id: ID,
+    title: 'Notes',
+    author: 'Ada',
+    language: 'en',
+    details: NO_DETAILS,
+    cover: null,
+    openLibraryWork: null,
+    readyAt: new Date('2026-11-05T10:00:00Z'),
+    chapters: [{ slug: 'one', title: 'One', pageCount: 1 }],
+  }
+  const AUDIO_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+  const audiobook = {
+    id: AUDIO_ID,
+    title: 'Notes, read',
+    author: 'Ada',
+    cover: COVER,
+    chapters: [{ position: 1, title: 'Opening', fileN: 2, startMs: 5_000, durationMs: 120_000 }],
+  }
+
+  it('has none unless one is paired', () => {
+    expect(buildPrivateBookPage(base).audiobook).toBeNull()
+  })
+
+  it('names the audiobook, links its page and plays it as its own page would', () => {
+    expect(buildPrivateBookPage(base, audiobook).audiobook).toEqual({
+      id: AUDIO_ID,
+      title: 'Notes, read',
+      href: `/account/books/${AUDIO_ID}`,
+      player: privateAudiobookPlayer(audiobook),
+    })
+    expect(privateAudiobookPlayer(audiobook)).toEqual({
+      book: {
+        slug: privateBookSlug(AUDIO_ID),
+        title: 'Notes, read',
+        author: 'Ada',
+        href: `/account/books/${AUDIO_ID}`,
+        coverUrl: `/account/books/${AUDIO_ID}/cover?v=abcdef12`,
+        cover: privateCover('Notes, read'),
+        image: { src: `/account/books/${AUDIO_ID}/cover?v=abcdef12`, width: 600, height: 900 },
+      },
+      episodes: [
+        {
+          id: '1',
+          title: 'Opening',
+          number: 1,
+          durationMs: 120_000,
+          audioUrl: `/account/books/${AUDIO_ID}/audio/2`,
+          startMs: 5_000,
+          pageHref: null,
+        },
+      ],
+    })
+  })
+
+  it('is always null for an article', () => {
+    expect(buildPrivateBookPage({ ...base, articleUrl: 'https://a.test/' }, audiobook).audiobook).toBeNull()
+  })
+})
+
 describe('fileSize', () => {
   it('says KB under a megabyte, one decimal under 10 MB, and whole MB above', () => {
     expect(fileSize(200)).toBe('1 KB')
@@ -288,6 +350,39 @@ describe('buildPrivateAudiobookPage', () => {
         startMs: 120_000,
         pageHref: null,
       },
+    ])
+  })
+
+  it('plays through the same player as the ebook’s page', () => {
+    expect(buildPrivateAudiobookPage(base).player).toEqual(privateAudiobookPlayer(base))
+  })
+
+  const EBOOK_ID = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+
+  it('has no ebook and no choices unless given them', () => {
+    expect(buildPrivateAudiobookPage(base)).toMatchObject({ ebook: null, ebookChoices: [] })
+  })
+
+  it('names its paired ebook with a link, and offers no choices while paired', () => {
+    const page = buildPrivateAudiobookPage(base, {
+      ebook: { id: EBOOK_ID, title: 'Heard', author: 'Ada' },
+      choices: [{ id: ID, title: 'Other', author: 'B' }],
+    })
+    expect(page.ebook).toEqual({ id: EBOOK_ID, title: 'Heard', author: 'Ada', href: `/account/books/${EBOOK_ID}` })
+    expect(page.ebookChoices).toEqual([])
+  })
+
+  it('ranks the choices while unpaired, suggesting the same title', () => {
+    const page = buildPrivateAudiobookPage(base, {
+      ebook: null,
+      choices: [
+        { id: ID, title: 'Apple', author: 'B' },
+        { id: EBOOK_ID, title: 'Heard: A Novel', author: 'C' },
+      ],
+    })
+    expect(page.ebookChoices).toEqual([
+      { id: EBOOK_ID, title: 'Heard: A Novel', author: 'C', suggested: true },
+      { id: ID, title: 'Apple', author: 'B', suggested: false },
     ])
   })
 

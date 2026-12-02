@@ -42,7 +42,12 @@ describe('pairing an audiobook with an ebook', () => {
 
     expect(await pairAudiobook(db(), userId, audiobookId, ebookId)).toBe('ok')
     expect(await pairedEbook(db(), userId, audiobookId)).toEqual({ id: ebookId, title: 'Heard', author: 'Ada' })
-    expect(await pairedAudiobook(db(), userId, ebookId)).toEqual({ id: audiobookId, title: 'Heard', author: 'Ada' })
+    expect(await pairedAudiobook(db(), userId, ebookId)).toEqual({
+      id: audiobookId,
+      title: 'Heard',
+      author: 'Ada',
+      cover: null,
+    })
 
     expect(await unpairAudiobook(db(), userId, audiobookId)).toBe(true)
     expect(await pairedEbook(db(), userId, audiobookId)).toBeNull()

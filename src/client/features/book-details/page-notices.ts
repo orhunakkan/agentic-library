@@ -5,8 +5,8 @@ export interface PageNotice {
   testId: string
 }
 
-const STATUSES = ['imported', 'saved', 'cover-removed'] as const
-const ERRORS = ['invalid', 'invalid-isbn', 'too-long', 'missing', 'unavailable'] as const
+const STATUSES = ['imported', 'saved', 'cover-removed', 'paired', 'unpaired'] as const
+const ERRORS = ['invalid', 'invalid-isbn', 'too-long', 'missing', 'not-ebook', 'taken', 'unavailable'] as const
 const COVER_PROBLEMS = ['type', 'small', 'large', 'unavailable'] as const
 
 /** What a form's redirect back to the page says happened, in its query string. */
@@ -27,6 +27,8 @@ const STATUS_TEXT: Record<NonNullable<BookSearch['status']>, string> = {
   imported: 'Book imported. It’s on your shelf.',
   saved: 'Details saved.',
   'cover-removed': 'The generated cover is back.',
+  paired: 'Paired. Each book’s page now links to the other.',
+  unpaired: 'Unpaired. The two books are separate again.',
 }
 
 const ERROR_TEXT: Record<NonNullable<BookSearch['error']>, string> = {
@@ -34,6 +36,8 @@ const ERROR_TEXT: Record<NonNullable<BookSearch['error']>, string> = {
   'invalid-isbn': 'That ISBN isn’t valid. Check it, or leave it empty.',
   'too-long': 'The description is over 4,000 characters. Shorten it, then save again.',
   missing: 'That book wasn’t found. It may have been deleted already.',
+  'not-ebook': 'That book can’t be paired. Choose one of your own ebooks that has finished importing, not an article.',
+  taken: 'That ebook is already paired with another audiobook. Unpair it there first.',
   unavailable: 'Something went wrong. Try again in a few minutes.',
 }
 

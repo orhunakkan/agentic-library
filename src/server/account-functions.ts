@@ -6,8 +6,6 @@ import type { AskPromptsState } from '~/shared/ask-prompts/prompts'
 import { isBookSlug, privateBookSlug, refFor } from '~/shared/content/book-slug'
 import { chapterPageHref } from '~/shared/content/navigation'
 import {
-  buildPrivateAudiobookPage,
-  buildPrivateBookPage,
   myShelf,
   type PrivateAudiobookPage,
   type PrivateBookPage,
@@ -36,8 +34,9 @@ import { articlesState, myArticlesState } from './articles/actions.ts'
 import { type AskSetup, askSetup } from './ask/setup.ts'
 import { askPromptsState } from './ask-prompts/actions.ts'
 import { audiobooksOn } from './audiobooks/files.ts'
-import { audioBytesUsed, loadAudiobook } from './audiobooks/store.ts'
+import { audioBytesUsed } from './audiobooks/store.ts'
 import { loginHref, readSessionToken, sessionForRequest, viewerForRequest } from './auth.ts'
+import { loadPrivateBookPage } from './book-details/page.ts'
 import { imageBytesUsed } from './book-images/store.ts'
 import { type AudioBookmarksState, audioBookmarksState } from './bookmarks/audio-actions.ts'
 import { bookBookmarksState } from './bookmarks/read.ts'
@@ -64,7 +63,7 @@ import { type SignupPage, signupPage } from './signup/actions.ts'
 import { speechVoicesState } from './speech/actions.ts'
 import { usageLast30Days } from './speech/store.ts'
 import { type ReadingPlaceState, readingPlaceState, syncState } from './sync/read.ts'
-import { countedBooks, listArticles, listBooks, listSearchEntries, loadBookPage } from './user-books.ts'
+import { countedBooks, listArticles, listBooks, listSearchEntries } from './user-books.ts'
 import { getAiModel, getSpeechModel } from './users.ts'
 
 export const getViewer = createServerFn({ method: 'GET' }).handler(() => viewerForRequest(getRequest()))
@@ -213,14 +212,11 @@ export const getPrivateBookPage = createServerFn({ method: 'GET' })
       const { session } = await requireSession(privateBookHref(data.id))
       if (!isUuid(data.id)) throw notFound()
       const [book, stars] = await Promise.all([
-        loadBookPage(getDb(), session.userId, data.id),
+        loadPrivateBookPage(getDb(), session.userId, data.id),
         getRating(getDb(), session.userId, refFor(privateBookSlug(data.id))),
       ])
-      const rating: RatingState = { state: 'ready', stars }
-      if (book) return { format: 'text', page: buildPrivateBookPage(book), rating }
-      const audiobook = await loadAudiobook(getDb(), session.userId, data.id)
-      if (!audiobook) throw notFound()
-      return { format: 'audio', page: buildPrivateAudiobookPage(audiobook), rating }
+      if (!book) throw notFound()
+      return { ...book, rating: { state: 'ready', stars } }
     },
   )
 

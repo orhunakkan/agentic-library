@@ -1,6 +1,7 @@
 import { chapterPageHref } from '~/shared/content/navigation'
 import { siteOf } from '../articles/contract'
 import { formatLength } from '../audiobooks/chapters'
+import { type RankedChoice, rankEbookChoices } from '../audiobooks/pairing'
 import { type BookDetails, paragraphs } from '../import/details'
 import { shortHash } from '../import/image'
 import type { PlayerBook, PlayerEpisode } from './book-page'
@@ -213,6 +214,27 @@ export interface PrivateBookPage {
   toc: { number: number; title: string; href: string }[]
   openLibraryUrl: string | null
   article?: { url: string; site: string; words: number; savedAt: string } | null
+  /** The reader's audiobook paired with this ebook, to listen to from its page; always null for an article. */
+  audiobook: PairedAudiobook | null
+}
+
+/** One of the reader's own books, named on the page of the book it is paired with. */
+export interface PairedBookInfo {
+  id: string
+  title: string
+  author: string
+}
+
+export interface PairedAudiobook {
+  id: string
+  title: string
+  href: string
+  player: AudiobookPlayer
+}
+
+export interface AudiobookPlayer {
+  book: PlayerBook
+  episodes: PlayerEpisode[]
 }
 
 export interface PrivateBookPageInput {
@@ -240,7 +262,7 @@ function detailFacts(details: BookDetails): PrivateBookFact[] {
 
 const showsMore = (about: readonly string[]) => about.length > 1 || (about[0]?.length ?? 0) > 400
 
-type PageHeader = Omit<PrivateBookPage, 'facts' | 'startHref' | 'toc'>
+type PageHeader = Omit<PrivateBookPage, 'facts' | 'startHref' | 'toc' | 'audiobook'>
 
 function pageHeader(
   book: Omit<PrivateBookPageInput, 'readyAt' | 'chapters' | 'imageCount' | 'articleUrl' | 'articleWords'>,
@@ -262,7 +284,10 @@ function pageHeader(
   }
 }
 
-export function buildPrivateBookPage(book: PrivateBookPageInput): PrivateBookPage {
+export function buildPrivateBookPage(
+  book: PrivateBookPageInput,
+  audiobook: AudiobookPlayerInput | null = null,
+): PrivateBookPage {
   const header = pageHeader(book)
   const { slug } = header
   const article = book.articleUrl
@@ -284,6 +309,15 @@ export function buildPrivateBookPage(book: PrivateBookPageInput): PrivateBookPag
   return {
     ...header,
     article,
+    audiobook:
+      audiobook && !article
+        ? {
+            id: audiobook.id,
+            title: audiobook.title,
+            href: privateBookHref(audiobook.id),
+            player: privateAudiobookPlayer(audiobook),
+          }
+        : null,
     facts,
     startHref: first ? chapterPageHref(slug, first.slug, 1) : `/read/${slug}`,
     toc: book.chapters.map((c, i) => ({ number: i + 1, title: c.title, href: chapterPageHref(slug, c.slug, 1) })),
@@ -307,10 +341,48 @@ export interface PrivateAudiobookPageInput extends Omit<PrivateBookPageInput, 'c
   chapters: readonly AudiobookChapterInput[]
 }
 
-export interface PrivateAudiobookPage extends Omit<PrivateBookPage, 'startHref' | 'toc'> {
+export interface PrivateAudiobookPage extends Omit<PrivateBookPage, 'startHref' | 'toc' | 'audiobook'> {
   narrator: string | null
-  player: { book: PlayerBook; episodes: PlayerEpisode[] }
+  player: AudiobookPlayer
+  /** The reader's ebook this audiobook is paired with, or null. */
+  ebook: (PairedBookInfo & { href: string }) | null
+  /** The reader's ebooks it could pair with, best match first; empty while it is paired. */
+  ebookChoices: RankedChoice<PairedBookInfo>[]
 }
+
+/** What the player needs of a private audiobook: the book and its chapters. */
+export interface AudiobookPlayerInput {
+  id: string
+  title: string
+  author: string
+  cover: PrivateCoverMeta | null
+  chapters: readonly AudiobookChapterInput[]
+}
+
+/** A private audiobook as the player plays it, from its own page or its paired ebook's. */
+export function privateAudiobookPlayer(book: AudiobookPlayerInput): AudiobookPlayer {
+  const href = privateBookHref(book.id)
+  return {
+    book: privatePlayerBook(book.id, book),
+    episodes: book.chapters.map((chapter) => ({
+      id: String(chapter.position),
+      title: chapter.title,
+      number: chapter.position,
+      durationMs: chapter.durationMs,
+      audioUrl: `${href}/audio/${chapter.fileN}`,
+      startMs: chapter.startMs,
+      pageHref: null,
+    })),
+  }
+}
+
+/** An audiobook's pair: its ebook, or the reader's ebooks it could pair with. */
+export interface AudiobookPair {
+  ebook: PairedBookInfo | null
+  choices: readonly PairedBookInfo[]
+}
+
+const UNPAIRED: AudiobookPair = { ebook: null, choices: [] }
 
 export function fileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -318,7 +390,10 @@ export function fileSize(bytes: number): string {
   return `${mb.toFixed(mb < 10 ? 1 : 0).replace(/\.0$/, '')} MB`
 }
 
-export function buildPrivateAudiobookPage(book: PrivateAudiobookPageInput): PrivateAudiobookPage {
+export function buildPrivateAudiobookPage(
+  book: PrivateAudiobookPageInput,
+  pair: AudiobookPair = UNPAIRED,
+): PrivateAudiobookPage {
   const header = pageHeader(book)
   const files =
     book.type === 'mp4'
@@ -332,22 +407,12 @@ export function buildPrivateAudiobookPage(book: PrivateAudiobookPageInput): Priv
     { label: 'Imported', value: book.readyAt.toISOString(), format: 'date' },
     ...detailFacts(book.details),
   ]
-  const href = privateBookHref(book.id)
   return {
     ...header,
     narrator: book.narrator,
     facts,
-    player: {
-      book: privatePlayerBook(book.id, book),
-      episodes: book.chapters.map((chapter) => ({
-        id: String(chapter.position),
-        title: chapter.title,
-        number: chapter.position,
-        durationMs: chapter.durationMs,
-        audioUrl: `${href}/audio/${chapter.fileN}`,
-        startMs: chapter.startMs,
-        pageHref: null,
-      })),
-    },
+    player: privateAudiobookPlayer(book),
+    ebook: pair.ebook && { ...pair.ebook, href: privateBookHref(pair.ebook.id) },
+    ebookChoices: pair.ebook ? [] : rankEbookChoices(book, pair.choices),
   }
 }

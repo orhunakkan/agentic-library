@@ -1,5 +1,8 @@
 import '@tanstack/react-start/server-only'
+import type { PrivateCoverMeta } from '../../shared/content/private-book.ts'
+import { type CoverColumns, coverMetaOf } from '../book-details/store.ts'
 import type { Db, Pool } from '../db.ts'
+import { COVER_COLUMNS } from '../user-books.ts'
 
 /** One side of an audiobook and ebook pair, as the other side's page names it. */
 export interface PairedBook {
@@ -53,14 +56,19 @@ export async function pairedEbook(db: Db, userId: number, audiobookId: string): 
   return row ?? null
 }
 
-/** The ready audiobook paired with the reader's ready ebook, or null. */
-export async function pairedAudiobook(db: Db, userId: number, ebookId: string): Promise<PairedBook | null> {
-  const [row] = await db<PairedBook[]>`
-    select a.id, a.title, a.author
+/** The ready audiobook paired with the reader's ready ebook, with its cover for the player, or null. */
+export async function pairedAudiobook(
+  db: Db,
+  userId: number,
+  ebookId: string,
+): Promise<(PairedBook & { cover: PrivateCoverMeta | null }) | null> {
+  const [row] = await db<(PairedBook & CoverColumns)[]>`
+    select a.id, a.title, a.author, ${db.unsafe(COVER_COLUMNS)}
     from user_books a join user_books e on e.id = a.ebook_id and e.user_id = a.user_id
+      left join user_book_covers k on k.book_id = a.id
     where e.id = ${ebookId} and e.user_id = ${userId} and e.status = 'ready'
       and a.status = 'ready' and a.format = 'audio'`
-  return row ?? null
+  return row ? { id: row.id, title: row.title, author: row.author, cover: coverMetaOf(row) } : null
 }
 
 /** The reader's ready text books that aren't articles and no audiobook has yet, by title. */
