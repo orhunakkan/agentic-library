@@ -29,11 +29,12 @@ export async function cardsData(db: Db, userId: number, query: CardsQuery): Prom
   const last = page.at(-1)
   return {
     items: page.map((row) => {
-      const book = books.get(slugOf(row.book))
+      const slug = slugOf(row.book)
+      const book = books.get(slug)
       const view = toCardView(row, book?.pages ?? null)
       return {
         id: row.id,
-        book: slugOf(row.book),
+        book: slug,
         bookTitle: book?.title ?? '',
         front: row.front,
         back: row.back,
