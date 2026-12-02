@@ -4,12 +4,28 @@ import { QUERY_MAX } from '~/client/features/library/search-text'
 
 describe('librarySearch', () => {
   it('keeps the search and the filter', () => {
-    expect(librarySearch({ q: 'walden', filter: 'classics' })).toEqual({ q: 'walden', filter: 'classics' })
+    expect(librarySearch({ q: 'walden', filter: 'classics' })).toEqual({
+      q: 'walden',
+      filter: 'classics',
+      sort: undefined,
+    })
   })
 
   it('drops an empty search, the All filter, and values that aren’t text', () => {
-    expect(librarySearch({ q: '', filter: 'all' })).toEqual({ q: undefined, filter: undefined })
-    expect(librarySearch({ q: 7, filter: ['audio'] })).toEqual({ q: undefined, filter: undefined })
+    expect(librarySearch({ q: '', filter: 'all' })).toEqual({ q: undefined, filter: undefined, sort: undefined })
+    expect(librarySearch({ q: 7, filter: ['audio'] })).toEqual({ q: undefined, filter: undefined, sort: undefined })
+  })
+
+  it('keeps a sort the menu offers, but not shelf order, which is the default', () => {
+    expect(librarySearch({ sort: 'title' })).toEqual({ q: undefined, filter: undefined, sort: 'title' })
+    expect(librarySearch({ sort: 'recent' }).sort).toBe('recent')
+    expect(librarySearch({ sort: 'author' }).sort).toBe('author')
+    expect(librarySearch({ sort: 'shelf' }).sort).toBeUndefined()
+  })
+
+  it('drops a sort the menu doesn’t offer', () => {
+    expect(librarySearch({ sort: 'progress' }).sort).toBeUndefined()
+    expect(librarySearch({ sort: ['title'] }).sort).toBeUndefined()
   })
 
   it('cuts a long search to the box’s limit', () => {

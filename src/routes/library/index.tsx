@@ -16,11 +16,14 @@ import {
   privateShelfHref,
 } from '~/client/features/library/library-view'
 import { QUERY_MAX, queryOf, textForQuery } from '~/client/features/library/search-text'
+import { LIBRARY_SORTS, type LibrarySort, SORT_LABELS, sortShelves } from '~/client/features/library/sort'
+import { readRecent } from '~/client/features/reader/continue-reading'
 import { LibraryStatsCard } from '~/client/features/reading-stats/LibraryStatsCard'
 import { RemovedBooks } from '~/client/features/removed-books/RemovedBooks'
 import { ShelfActions } from '~/client/features/shelves/ShelfActions'
 import type { ShelfItem } from '~/client/features/shelves/shelf-store'
 import { type ShelvesApi, useShelves } from '~/client/features/shelves/use-shelves'
+import { onSynced } from '~/client/features/sync/engine'
 import { cn } from '~/client/lib/cn'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { getMyArticles, getMyShelf, getShelves } from '~/server/account-functions'
@@ -59,7 +62,7 @@ export const Route = createFileRoute('/library/')({
 function LibraryPage() {
   const library = Route.useLoaderData()
   const signedIn = Route.useRouteContext().viewer !== null
-  const { q: urlQuery, filter: asked = 'all' } = Route.useSearch()
+  const { q: urlQuery, filter: asked = 'all', sort = 'shelf' } = Route.useSearch()
   const navigate = useNavigate({ from: '/library/' })
   const router = useRouter()
   const [text, setText] = useState(urlQuery ?? '')
@@ -75,9 +78,21 @@ function LibraryPage() {
     ],
     [library.myShelf, library.myArticles, library.shelves],
   )
+  /**
+   * When each book was last read, here or on a synced device. It reads browser storage, so it starts empty, as on the
+   * server, and is read after mount and after each sync that brings in reading: "Recently read" applies on hydration.
+   */
+  const [recent, setRecent] = useState<ReadonlyMap<string, number>>(() => new Map())
+  useEffect(() => {
+    const read = () => setRecent(new Map(readRecent().map((entry) => [entry.bookSlug, entry.at])))
+    read()
+    return onSynced((kinds) => {
+      if (kinds.includes('reading')) read()
+    })
+  }, [])
   const shelves = useMemo(
-    () => filterShelves(allShelves, deferredQuery, filter, readerShelves.shelves),
-    [allShelves, deferredQuery, filter, readerShelves.shelves],
+    () => sortShelves(filterShelves(allShelves, deferredQuery, filter, readerShelves.shelves), sort, recent),
+    [allShelves, deferredQuery, filter, readerShelves.shelves, sort, recent],
   )
   const pressedShelf = readerShelves.shelves.find((s) => s.id === shelfIdOf(filter))
   const shown = countBooks(shelves)
@@ -150,6 +165,8 @@ function LibraryPage() {
         filter={filter}
         shown={shown}
         onSelect={(next) => setSearch({ filter: next })}
+        sort={sort}
+        onSort={(next) => setSearch({ sort: next === 'shelf' ? undefined : next })}
       />
 
       {browsing && (
@@ -330,12 +347,16 @@ function FilterChips({
   filter,
   shown,
   onSelect,
+  sort,
+  onSort,
 }: {
   chips: FilterChip[]
   shelfChips: FilterChip[]
   filter: string
   shown: number
   onSelect: (filter: string | undefined) => void
+  sort: LibrarySort
+  onSort: (sort: LibrarySort) => void
 }) {
   const chip = (filterChip: FilterChip) => {
     const active = filter === filterChip.value
@@ -363,13 +384,29 @@ function FilterChips({
   return (
     <fieldset aria-label="Filter books" className="mt-5 flex min-w-0 flex-wrap items-center gap-2">
       {chips.map(chip)}
-      <p
-        className="w-full pt-1 text-[14px] text-subtle sm:ml-auto sm:w-auto sm:pt-0"
-        aria-live="polite"
-        data-testid="library-count"
-      >
-        Showing {shown} {shown === 1 ? 'book' : 'books'}
-      </p>
+      <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 pt-1 sm:ml-auto sm:w-auto sm:pt-0">
+        <p className="text-[14px] text-subtle" aria-live="polite" data-testid="library-count">
+          Showing {shown} {shown === 1 ? 'book' : 'books'}
+        </p>
+        <label className="flex items-center gap-2 text-[14px] text-subtle">
+          Sort
+          <select
+            data-testid="library-sort"
+            value={sort}
+            onChange={(e) => {
+              const next = LIBRARY_SORTS.find((s) => s === e.target.value)
+              if (next) onSort(next)
+            }}
+            className="h-11 rounded-full border border-line bg-surface px-4 text-[14px] font-semibold text-body outline-none transition hover:border-accent-line hover:text-ink focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent/15"
+          >
+            {LIBRARY_SORTS.map((option) => (
+              <option key={option} value={option}>
+                {SORT_LABELS[option]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {shelfChips.length > 0 && (
         <>
           <span aria-hidden className="basis-full" />

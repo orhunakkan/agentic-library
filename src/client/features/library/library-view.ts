@@ -1,18 +1,24 @@
 import { queryOf } from '~/client/features/library/search-text'
+import { isLibrarySort, type LibrarySort } from '~/client/features/library/sort'
 import type { CollectionSummary, Shelf } from '~/shared/content/library'
 import { ARTICLES_HREF, MY_BOOKS_HREF } from '~/shared/content/private-book'
 
-/** The library page's query string: what's typed in the search box, and the filter chip pressed. */
+/** The library page's query string: what's typed in the search box, the filter chip pressed, and the sort chosen. */
 export interface LibrarySearch {
   q?: string
   filter?: string
+  sort?: LibrarySort
 }
 
-/** Keeps a search of at most `QUERY_MAX` characters and any filter but `all`, which is the page's default. */
+/**
+ * Keeps a search of at most `QUERY_MAX` characters, any filter but `all`, and a sort the menu offers but `shelf`; `all`
+ * and `shelf` are the page's defaults.
+ */
 export function librarySearch(search: Record<string, unknown>): LibrarySearch {
   return {
     q: typeof search.q === 'string' ? queryOf(search.q) : undefined,
     filter: typeof search.filter === 'string' && search.filter !== 'all' ? search.filter : undefined,
+    sort: isLibrarySort(search.sort) && search.sort !== 'shelf' ? search.sort : undefined,
   }
 }
 

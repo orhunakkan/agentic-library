@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import { isLibrarySort, LIBRARY_SORTS, SORT_LABELS, sortShelves } from '~/client/features/library/sort'
+import type { Shelf, ShelfBook } from '~/shared/content/library'
+
+const book = (slug: string, title: string, author: string): ShelfBook => ({
+  slug,
+  title,
+  author,
+  order: 0,
+  href: `/library/s/${slug}`,
+  coverUrl: '',
+  hasAudio: false,
+  cover: { background: ['#000000', '#111111'], ink: '#ffffff', motif: 'arch' },
+  image: null,
+})
+
+const shelf = (slug: string, books: ShelfBook[]): Shelf => ({
+  slug,
+  title: slug,
+  description: '',
+  collectionSlug: slug,
+  kind: 'chapter',
+  tone: 'default',
+  hue: 'violet',
+  hasAudio: false,
+  books,
+})
+
+const slugsOf = (shelves: readonly Shelf[]) => shelves.map((s) => s.books.map((b) => b.slug))
+const NONE: ReadonlyMap<string, number> = new Map()
+
+const series = shelf('series', [
+  book('walden', 'Walden', 'Henry David Thoreau'),
+  book('essays', 'Essays', 'Ralph Waldo Emerson'),
+  book('emma', 'Emma', 'Jane Austen'),
+])
+const other = shelf('other', [book('persuasion', 'Persuasion', 'Jane Austen'), book('aeneid', 'Aeneid', 'Virgil')])
+
+describe('LIBRARY_SORTS', () => {
+  it('lists shelf order, recently read, title and author, each with its label', () => {
+    expect(LIBRARY_SORTS.map((sort) => SORT_LABELS[sort])).toEqual(['Shelf order', 'Recently read', 'Title', 'Author'])
+  })
+
+  it('knows its own values and nothing else', () => {
+    for (const sort of LIBRARY_SORTS) expect(isLibrarySort(sort)).toBe(true)
+    for (const value of ['', 'progress', 'Title', 7, undefined]) expect(isLibrarySort(value)).toBe(false)
+  })
+})
+
+describe('sortShelves', () => {
+  it('leaves the shelves as they are in shelf order', () => {
+    const shelves = [series, other]
+    expect(sortShelves(shelves, 'shelf', NONE)).toBe(shelves)
+  })
+
+  it('sorts the books inside each shelf by title, keeping the shelves in their order', () => {
+    expect(slugsOf(sortShelves([series, other], 'title', NONE))).toEqual([
+      ['emma', 'essays', 'walden'],
+      ['aeneid', 'persuasion'],
+    ])
+  })
+
+  it('does not change the shelves it was given', () => {
+    sortShelves([series], 'title', NONE)
+    expect(slugsOf([series])).toEqual([['walden', 'essays', 'emma']])
+  })
+
+  it('sorts by author as the name is written, then by title', () => {
+    const austen = shelf('austen', [
+      book('persuasion', 'Persuasion', 'Jane Austen'),
+      book('walden', 'Walden', 'Henry David Thoreau'),
+      book('emma', 'Emma', 'Jane Austen'),
+    ])
+    expect(slugsOf(sortShelves([austen], 'author', NONE))).toEqual([['walden', 'emma', 'persuasion']])
+  })
+
+  it('keeps shelf order for books with the same author and title', () => {
+    const twins = shelf('twins', [book('b', 'Poems', 'Anon'), book('a', 'Poems', 'Anon'), book('c', 'Odes', 'Anon')])
+    expect(slugsOf(sortShelves([twins], 'author', NONE))).toEqual([['c', 'b', 'a']])
+    expect(slugsOf(sortShelves([twins], 'title', NONE))).toEqual([['c', 'b', 'a']])
+  })
+
+  it('puts numbers in titles in their order, "Book 2" before "Book 10"', () => {
+    const numbered = shelf('numbered', [
+      book('ten', 'Book 10', 'A'),
+      book('two', 'Book 2', 'A'),
+      book('one', 'Book 1', 'A'),
+    ])
+    expect(slugsOf(sortShelves([numbered], 'title', NONE))).toEqual([['one', 'two', 'ten']])
+  })
+
+  it('sorts accented and lower-case names among the others, not after them', () => {
+    const accents = shelf('accents', [
+      book('zola', 'Nana', 'Zola'),
+      book('eco', 'Baudolino', 'umberto Eco'),
+      book('emile', 'Germinal', 'Émile Zola'),
+      book('dumas', 'Twenty Years After', 'Alexandre Dumas'),
+    ])
+    expect(slugsOf(sortShelves([accents], 'author', NONE))).toEqual([['dumas', 'emile', 'eco', 'zola']])
+  })
+
+  it('puts the books read most recently first, then the unread ones in shelf order', () => {
+    const recent = new Map([
+      ['emma', 100],
+      ['walden', 300],
+      ['aeneid', 200],
+      ['not-in-the-library', 400],
+    ])
+    expect(slugsOf(sortShelves([series, other], 'recent', recent))).toEqual([
+      ['walden', 'emma', 'essays'],
+      ['aeneid', 'persuasion'],
+    ])
+  })
+
+  it('leaves a shelf in its order when none of its books has been read', () => {
+    expect(slugsOf(sortShelves([series], 'recent', NONE))).toEqual([['walden', 'essays', 'emma']])
+  })
+})

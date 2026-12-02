@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import type { SyncKind } from '~/client/features/sync/engine'
 import { Route } from '~/routes/library/index'
 import { buildLibrary } from '~/shared/content/library'
 import { myArticles, myShelf } from '~/shared/content/private-book'
@@ -26,6 +27,18 @@ vi.mock('~/server/account-functions', () => ({
   getMyArticles: server.getMyArticles,
   getShelves: server.getShelves,
   getReadingSummary: server.getReadingSummary,
+}))
+
+/** Who listens for a sync's changes, so a test can bring one in as the sync engine would. */
+const synced = vi.hoisted(() => ({ listeners: new Set<(kinds: readonly SyncKind[]) => void>() }))
+vi.mock('~/client/features/sync/engine', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/client/features/sync/engine')>()),
+  onSynced: (listener: (kinds: readonly SyncKind[]) => void) => {
+    synced.listeners.add(listener)
+    return () => {
+      synced.listeners.delete(listener)
+    }
+  },
 }))
 
 const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
@@ -63,6 +76,38 @@ const count = page.getByTestId('library-count')
 /** Each shelf is a region named by its heading; the cards above the shelves are regions too, so find shelves by id. */
 const shelves = page.getByTestId('library-shelf')
 const chip = (name: string) => filters.getByRole('button', { name, exact: true })
+const sortMenu = page.getByRole('combobox', { name: 'Sort' })
+/** The slugs of the books on the shelf named `name`, in the order the page shows them. */
+const booksOn = (name: string) =>
+  page
+    .getByRole('region', { name })
+    .getByTestId('book-card')
+    .elements()
+    .map((card) => card.getAttribute('data-key'))
+
+/** The fixture catalogue with Emerson's two books given titles and authors whose orders differ from the shelf's. */
+const SORTABLE: Catalog = {
+  ...fixtureCatalog,
+  books: fixtureCatalog.books.map((book) =>
+    book.slug === 'essays'
+      ? { ...book, title: 'The Essays', author: 'Ralph Waldo Emerson' }
+      : book.slug === 'representative-men'
+        ? { ...book, author: 'Waldo Emerson' }
+        : book,
+  ),
+}
+
+/** Stores the reader's recent reading as the reader does, a book's slug to when it was last read. */
+function readRecently(books: Record<string, number>) {
+  const entries = Object.entries(books).map(([bookSlug, at]) => ({
+    bookSlug,
+    bookTitle: bookSlug,
+    chapterTitle: 'One',
+    href: `/read/${bookSlug}`,
+    at,
+  }))
+  localStorage.setItem('recent-reading', JSON.stringify(entries))
+}
 
 describe('the library page', () => {
   it('shows every shelf, its counts and the filters, to a visitor who is signed out', async () => {
@@ -193,6 +238,59 @@ describe('the library page', () => {
     await openLibrary(SIGNED_IN)
     await expect.element(page.getByText('Your library is empty.')).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Import a book' })).toHaveAttribute('href', '/account/books')
+  })
+})
+
+describe('the library’s Sort menu', () => {
+  beforeEach(() => {
+    server.getLibrary.mockResolvedValue(libraryOf(SORTABLE))
+  })
+
+  it('starts in shelf order, and offers recently read, title and author', async () => {
+    await openLibrary()
+    await expect.element(sortMenu).toHaveDisplayValue('Shelf order')
+    expect(
+      sortMenu
+        .getByRole('option')
+        .elements()
+        .map((option) => option.textContent),
+    ).toEqual(['Shelf order', 'Recently read', 'Title', 'Author'])
+    expect(booksOn('Emerson')).toEqual(['essays', 'representative-men'])
+  })
+
+  it('reorders the books in each shelf, and keeps the sort in the address', async () => {
+    const router = await openLibrary()
+    await userEvent.selectOptions(sortMenu, 'Title')
+    await expect.poll(() => booksOn('Emerson')).toEqual(['representative-men', 'essays'])
+    expect(router.state.location.search).toEqual({ sort: 'title' })
+    await userEvent.selectOptions(sortMenu, 'Author')
+    await expect.poll(() => booksOn('Emerson')).toEqual(['essays', 'representative-men'])
+    expect(router.state.location.search).toEqual({ sort: 'author' })
+    await userEvent.selectOptions(sortMenu, 'Shelf order')
+    await expect.poll(() => router.state.location.search).toEqual({})
+    expect(booksOn('Emerson')).toEqual(['essays', 'representative-men'])
+  })
+
+  it('starts sorted when the address names a sort', async () => {
+    await openLibrary(SIGNED_OUT, '?sort=title')
+    await expect.element(sortMenu).toHaveDisplayValue('Title')
+    await expect.poll(() => booksOn('Emerson')).toEqual(['representative-men', 'essays'])
+  })
+
+  it('sorts the books found by a search', async () => {
+    await openLibrary(SIGNED_OUT, '?q=emerson&sort=title')
+    await expect.element(count).toHaveTextContent('Showing 2 books')
+    await expect.poll(() => booksOn('Emerson')).toEqual(['representative-men', 'essays'])
+  })
+
+  it('puts the books read most recently first, and follows a sync from another device', async () => {
+    readRecently({ essays: 100, 'representative-men': 200 })
+    await openLibrary(SIGNED_IN, '?sort=recent')
+    await expect.element(sortMenu).toHaveDisplayValue('Recently read')
+    await expect.poll(() => booksOn('Emerson')).toEqual(['representative-men', 'essays'])
+    readRecently({ essays: 300, 'representative-men': 200 })
+    for (const listener of synced.listeners) listener(['reading'])
+    await expect.poll(() => booksOn('Emerson')).toEqual(['essays', 'representative-men'])
   })
 })
 
