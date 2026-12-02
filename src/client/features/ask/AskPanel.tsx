@@ -9,6 +9,7 @@ import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
 import { pageOf } from '~/shared/content/position'
 import { labelOf, positionOf, type ReaderView } from '~/shared/content/reader-view'
 import { type AiProvider, aiModelName, canStudyWith, providerName } from '~/shared/lib/ai-models'
+import { codePointCount } from '~/shared/lib/code-point-count'
 import { MicButton, switchRoot, switchThumb } from '../ask-voice/MicButton'
 import type { AskVoice } from '../ask-voice/use-ask-voice'
 import { VoiceNotices } from '../ask-voice/VoiceNotices'
@@ -566,7 +567,7 @@ function QuestionBox({
   const id = useId()
   const fitting = promptsFor(prompts, quote !== null)
   const quick = ask.thread.turns.length > 0
-  const count = [...question].length
+  const count = codePointCount(question)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
   useEffect(() => {

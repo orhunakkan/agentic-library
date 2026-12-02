@@ -3,6 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import type { CitationLink, StudySpan } from '~/shared/ask/events'
 import type { PagePosition } from '~/shared/content/position'
 import { type HighlightView, inReadingOrder } from '~/shared/highlights/group'
+import { codePointCount } from '~/shared/lib/code-point-count'
 import type { BookText, PageText } from './book-text'
 import type { AskAction } from './input'
 import { CARDS_COUNT, QUIZ_COUNT, type StudyCitation } from './study-format'
@@ -225,14 +226,11 @@ export interface AskHighlight {
   note: string | null
 }
 
-const cutChars = (text: string, max: number) => {
+function cutChars(text: string, max: number): string {
   const chars = [...text]
-  return chars.length <= max
-    ? text
-    : `${chars
-        .slice(0, max - 1)
-        .join('')
-        .trimEnd()}…`
+  if (chars.length <= max) return text
+  const head = chars.slice(0, max - 1).join('')
+  return `${head.trimEnd()}…`
 }
 
 export function highlightsForAsk(
@@ -248,7 +246,7 @@ export function highlightsForAsk(
       (wholeBook || highlight.place.position <= at.pageIndex),
   )
   const distance = (h: HighlightView) => Math.abs((h.place?.position ?? 0) - at.pageIndex)
-  const nearest = new Set([...inScope].sort((a, b) => distance(a) - distance(b)).slice(0, ASK_HIGHLIGHTS_MAX))
+  const nearest = new Set(inScope.toSorted((a, b) => distance(a) - distance(b)).slice(0, ASK_HIGHLIGHTS_MAX))
   const picked = inScope
     .filter((h) => nearest.has(h))
     .map((h) => ({
@@ -256,7 +254,7 @@ export function highlightsForAsk(
       text: cutChars(h.text, ASK_HIGHLIGHT_CHARS),
       note: h.note === null ? null : cutChars(h.note, ASK_HIGHLIGHT_CHARS),
     }))
-  const size = (h: AskHighlight) => [...h.text].length + [...(h.note ?? '')].length
+  const size = (h: AskHighlight) => codePointCount(h.text) + codePointCount(h.note ?? '')
   let total = picked.reduce((n, h) => n + size(h), 0)
   while (picked.length && total > ASK_HIGHLIGHTS_TOTAL) total -= size(picked.shift() as AskHighlight)
   return picked

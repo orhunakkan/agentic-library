@@ -1,4 +1,5 @@
 import { FRONT_MAX } from '../flashcards/limits.ts'
+import { codePointCount } from '../lib/code-point-count.ts'
 
 const ELLIPSIS = '…'
 
@@ -33,6 +34,6 @@ export function wordCard(word: { term: string; sentence: string | null; definiti
   back: string
 } {
   if (!word.sentence) return { front: word.term, back: word.definition }
-  const frame = [...`${word.term} — “”`].length
+  const frame = codePointCount(`${word.term} — “”`)
   return { front: `${word.term} — “${around(word.sentence, word.term, FRONT_MAX - frame)}”`, back: word.definition }
 }
