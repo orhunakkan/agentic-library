@@ -1,4 +1,5 @@
 import { QUESTION_MAX } from '~/client/features/ask/ask-client'
+import { isOneOf } from '~/shared/lib/json-shape'
 
 export type VoiceErrorCode =
   | 'no-speech'
@@ -23,7 +24,7 @@ const BROWSER_CODES: readonly VoiceErrorCode[] = [
   'language-not-supported',
 ]
 
-export const voiceErrorCode = (code: string): VoiceErrorCode => BROWSER_CODES.find((c) => c === code) ?? 'failed'
+export const voiceErrorCode = (code: string): VoiceErrorCode => (isOneOf(code, BROWSER_CODES) ? code : 'failed')
 
 export type Vendor = 'Google' | 'Microsoft' | 'Apple' | null
 
