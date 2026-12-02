@@ -98,6 +98,9 @@ describe.each([
     await mountHome(viewer)
     await expect.element(more.getByText('With your account.', { exact: true })).toBeVisible()
     await expect.element(tile('Install it as an app')).not.toMatchTextContent('No account needed')
+    await expect
+      .element(tile('Install it as an app'))
+      .toMatchTextContent('On Android, the installed app is in the share menu, for links and book files.')
     await expect.element(tile('Read offline')).toMatchTextContent('a GitHub repository you’ve added')
   })
 

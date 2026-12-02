@@ -5,6 +5,7 @@ import {
   canRetry,
   cardLine,
   countText,
+  INTRO,
   progressText,
   savedText,
 } from '~/client/features/articles/article-messages'
@@ -65,6 +66,11 @@ describe('articleProblemText', () => {
 })
 
 describe('the page’s lines', () => {
+  it('tells an Android reader about the share menu', () => {
+    expect(INTRO).toMatch(
+      / On Android, you can also share a page to Folio from the share menu once Folio is installed\.$/,
+    )
+  })
   it('offers Retry only where it may work', () => {
     expect(canRetry('unavailable')).toBe(true)
     expect(canRetry('failed')).toBe(true)

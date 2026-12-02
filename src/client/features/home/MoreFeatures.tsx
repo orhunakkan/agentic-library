@@ -63,7 +63,7 @@ const TILES: readonly Tile[] = [
     icon: MonitorDown,
     hue: 'cyan',
     title: 'Install it as an app',
-    text: 'Add Folio to your home screen or desktop.',
+    text: 'Add Folio to your home screen or desktop. On Android, the installed app is in the share menu, for links and book files.',
   },
   {
     icon: MonitorSmartphone,

@@ -17,7 +17,7 @@ export type ArticleProblem =
   | 'failed'
 
 export const INTRO =
-  'Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you.'
+  'Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. On Android, you can also share a page to Folio from the share menu once Folio is installed.'
 export const EMPTY_TEXT = 'You haven’t saved an article yet.'
 export const NEEDS_JAVASCRIPT = 'Saving articles needs JavaScript.'
 export const DELETE_NOTE = 'Deleted articles are removed at once. Nightly backups keep a copy for up to 14 days.'
