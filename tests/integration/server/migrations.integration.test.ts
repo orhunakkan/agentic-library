@@ -59,6 +59,7 @@ describe('migrations', () => {
       'user_book_images',
       'user_books',
       'users',
+      'vocabulary_words',
     ])
   })
 

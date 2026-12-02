@@ -73,6 +73,8 @@ import { Route as AccountStatsGoalRouteImport } from './routes/account/stats/goa
 import { Route as AccountUsersIndexRouteImport } from './routes/account/users/index'
 import { Route as AccountUsersUsernameRouteImport } from './routes/account/users/$username'
 import { Route as AccountUsersNewRouteImport } from './routes/account/users/new'
+import { Route as AccountVocabularyIdRouteImport } from './routes/account/vocabulary/$id'
+import { Route as AccountVocabularyNewRouteImport } from './routes/account/vocabulary/new'
 import { Route as ApiTokensIndexRouteImport } from './routes/api/tokens/index'
 import { Route as ApiTokensIdRouteImport } from './routes/api/tokens/$id'
 import { Route as ImagesSlugFileRouteImport } from './routes/images/$slug/$file'
@@ -424,6 +426,16 @@ const AccountUsersNewRoute = AccountUsersNewRouteImport.update({
   path: '/account/users/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountVocabularyIdRoute = AccountVocabularyIdRouteImport.update({
+  id: '/account/vocabulary/$id',
+  path: '/account/vocabulary/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountVocabularyNewRoute = AccountVocabularyNewRouteImport.update({
+  id: '/account/vocabulary/new',
+  path: '/account/vocabulary/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTokensIndexRoute = ApiTokensIndexRouteImport.update({
   id: '/api/tokens/',
   path: '/api/tokens/',
@@ -633,6 +645,8 @@ export interface FileRoutesByFullPath {
   '/account/stats/goal': typeof AccountStatsGoalRoute
   '/account/users/$username': typeof AccountUsersUsernameRoute
   '/account/users/new': typeof AccountUsersNewRoute
+  '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
+  '/account/vocabulary/new': typeof AccountVocabularyNewRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
@@ -728,6 +742,8 @@ export interface FileRoutesByTo {
   '/account/stats/goal': typeof AccountStatsGoalRoute
   '/account/users/$username': typeof AccountUsersUsernameRoute
   '/account/users/new': typeof AccountUsersNewRoute
+  '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
+  '/account/vocabulary/new': typeof AccountVocabularyNewRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
@@ -824,6 +840,8 @@ export interface FileRoutesById {
   '/account/stats/goal': typeof AccountStatsGoalRoute
   '/account/users/$username': typeof AccountUsersUsernameRoute
   '/account/users/new': typeof AccountUsersNewRoute
+  '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
+  '/account/vocabulary/new': typeof AccountVocabularyNewRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
@@ -921,6 +939,8 @@ export interface FileRouteTypes {
     | '/account/stats/goal'
     | '/account/users/$username'
     | '/account/users/new'
+    | '/account/vocabulary/$id'
+    | '/account/vocabulary/new'
     | '/api/tokens/$id'
     | '/images/$slug/$file'
     | '/library/$series/$book'
@@ -1016,6 +1036,8 @@ export interface FileRouteTypes {
     | '/account/stats/goal'
     | '/account/users/$username'
     | '/account/users/new'
+    | '/account/vocabulary/$id'
+    | '/account/vocabulary/new'
     | '/api/tokens/$id'
     | '/images/$slug/$file'
     | '/library/$series/$book'
@@ -1111,6 +1133,8 @@ export interface FileRouteTypes {
     | '/account/stats/goal'
     | '/account/users/$username'
     | '/account/users/new'
+    | '/account/vocabulary/$id'
+    | '/account/vocabulary/new'
     | '/api/tokens/$id'
     | '/images/$slug/$file'
     | '/library/$series/$book'
@@ -1207,6 +1231,8 @@ export interface RootRouteChildren {
   AccountStatsGoalRoute: typeof AccountStatsGoalRoute
   AccountUsersUsernameRoute: typeof AccountUsersUsernameRoute
   AccountUsersNewRoute: typeof AccountUsersNewRoute
+  AccountVocabularyIdRoute: typeof AccountVocabularyIdRoute
+  AccountVocabularyNewRoute: typeof AccountVocabularyNewRoute
   ApiTokensIdRoute: typeof ApiTokensIdRoute
   ImagesSlugFileRoute: typeof ImagesSlugFileRoute
   LibrarySeriesBookRoute: typeof LibrarySeriesBookRoute
@@ -1697,6 +1723,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountUsersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/vocabulary/$id': {
+      id: '/account/vocabulary/$id'
+      path: '/account/vocabulary/$id'
+      fullPath: '/account/vocabulary/$id'
+      preLoaderRoute: typeof AccountVocabularyIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/vocabulary/new': {
+      id: '/account/vocabulary/new'
+      path: '/account/vocabulary/new'
+      fullPath: '/account/vocabulary/new'
+      preLoaderRoute: typeof AccountVocabularyNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tokens/': {
       id: '/api/tokens/'
       path: '/api/tokens'
@@ -1959,6 +1999,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccountStatsGoalRoute: AccountStatsGoalRoute,
   AccountUsersUsernameRoute: AccountUsersUsernameRoute,
   AccountUsersNewRoute: AccountUsersNewRoute,
+  AccountVocabularyIdRoute: AccountVocabularyIdRoute,
+  AccountVocabularyNewRoute: AccountVocabularyNewRoute,
   ApiTokensIdRoute: ApiTokensIdRoute,
   ImagesSlugFileRoute: ImagesSlugFileRoute,
   LibrarySeriesBookRoute: LibrarySeriesBookRoute,

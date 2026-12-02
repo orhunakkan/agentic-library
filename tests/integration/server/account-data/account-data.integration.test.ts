@@ -131,6 +131,21 @@ describe('GET /account/export', () => {
         createdAt: expect.any(String),
       },
     ])
+    expect(data.vocabulary).toEqual([
+      {
+        book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' },
+        term: 'mark',
+        lemma: null,
+        language: 'en',
+        sentence: 'ada-mark sentence',
+        definition: 'ada-mark definition',
+        chapter: 'one',
+        page: 1,
+        lookups: 1,
+        createdAt: expect.any(String),
+        lastLookedUpAt: expect.any(String),
+      },
+    ])
     expect(data.audioBookmarks[0]).toMatchObject({ kind: 'episode', positionMs: 61000 })
     expect(data.readingPlaces[0]).toMatchObject({ page: 3, device: 'Safari on Mac' })
     expect(data.listeningPlaces[0]).toMatchObject({ kind: 'voice', chapter: 'one' })

@@ -132,6 +132,22 @@ const rows = (): AccountRows => ({
       createdAt: at(12),
     },
   ],
+  vocabulary: [
+    {
+      slug: null,
+      userBookId: BOOK_ID,
+      term: 'proud',
+      lemma: 'pride',
+      language: 'en',
+      sentence: 'He was proud.',
+      definition: 'Adjective: Feeling pride.',
+      chapter: 'one',
+      page: 2,
+      lookups: 3,
+      createdAt: at(12),
+      lastLookedUpAt: at(13),
+    },
+  ],
   audioBookmarks: [
     {
       slug: 'fixture-audio-book',
@@ -252,6 +268,7 @@ describe('toAccountExport', () => {
       'highlights',
       'bookmarks',
       'flashcards',
+      'vocabulary',
       'audioBookmarks',
       'readingPlaces',
       'listeningPlaces',
@@ -362,6 +379,21 @@ describe('toAccountExport', () => {
       dueAt: at(20).toISOString(),
       createdAt: at(12).toISOString(),
     })
+    expect(out.vocabulary).toEqual([
+      {
+        book: { slug: privateBookSlug(BOOK_ID), title: expect.any(String) },
+        term: 'proud',
+        lemma: 'pride',
+        language: 'en',
+        sentence: 'He was proud.',
+        definition: 'Adjective: Feeling pride.',
+        chapter: 'one',
+        page: 2,
+        lookups: 3,
+        createdAt: at(12).toISOString(),
+        lastLookedUpAt: at(13).toISOString(),
+      },
+    ])
     expect(keysOf(out.audioBookmarks[0])).toEqual([
       'book',
       'kind',
@@ -522,6 +554,7 @@ describe('toAccountExport', () => {
         highlights: [],
         bookmarks: [],
         flashcards: [],
+        vocabulary: [],
         audioBookmarks: [],
         readingPlaces: [],
         listeningPlaces: [],

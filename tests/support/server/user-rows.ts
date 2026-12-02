@@ -79,6 +79,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into flashcards (user_id, book_slug, chapter, page, front, back, origin)
     values (${userId}, 'pride-and-prejudice', 'chapter-1', 1, ${`${mark} card front`}, ${`${mark} card back`}, 'quiz')`
   await raw`
+    insert into vocabulary_words (user_id, user_book_id, chapter, page, term, term_key, language, sentence, definition)
+    values (${userId}, ${bookId}, 'one', 1, 'mark', 'mark', 'en', ${`${mark} sentence`}, ${`${mark} definition`})`
+  await raw`
     insert into audio_bookmarks (user_id, book_slug, kind, episode, position_ms)
     values (${userId}, 'fixture-audio-book', 'episode', 'episode-1', 61000)`
   await raw`
@@ -141,6 +144,7 @@ export const ROWS_PER_USER = {
   highlights: 1,
   bookmarks: 1,
   flashcards: 1,
+  vocabulary_words: 1,
   audio_bookmarks: 1,
   reading_places: 1,
   listening_places: 1,

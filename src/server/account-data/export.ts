@@ -17,6 +17,7 @@ export const USER_TABLES: Record<string, string | null> = {
   highlights: 'highlights',
   bookmarks: 'bookmarks',
   flashcards: 'flashcards',
+  vocabulary_words: 'vocabulary',
   audio_bookmarks: 'audioBookmarks',
   reading_places: 'readingPlaces',
   listening_places: 'listeningPlaces',
@@ -127,6 +128,18 @@ export interface AccountRows {
     box: number
     dueAt: Date
     createdAt: Date
+  })[]
+  vocabulary: (BookKey & {
+    term: string
+    lemma: string | null
+    language: string
+    sentence: string | null
+    definition: string
+    chapter: string | null
+    page: number
+    lookups: number
+    createdAt: Date
+    lastLookedUpAt: Date
   })[]
   audioBookmarks: (BookKey & {
     kind: string
@@ -304,6 +317,19 @@ export function toAccountExport(
       box: flashcard.box,
       dueAt: iso(flashcard.dueAt),
       createdAt: iso(flashcard.createdAt),
+    })),
+    vocabulary: rows.vocabulary.map((word) => ({
+      book: book(word),
+      term: word.term,
+      lemma: word.lemma,
+      language: word.language,
+      sentence: word.sentence,
+      definition: word.definition,
+      chapter: word.chapter,
+      page: word.page,
+      lookups: word.lookups,
+      createdAt: iso(word.createdAt),
+      lastLookedUpAt: iso(word.lastLookedUpAt),
     })),
     audioBookmarks: rows.audioBookmarks.map((audioBookmark) => ({
       book: book(audioBookmark),

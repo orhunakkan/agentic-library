@@ -37,6 +37,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     highlights,
     bookmarks,
     flashcards,
+    vocabulary,
     audioBookmarks,
     readingPlaces,
     listeningPlaces,
@@ -186,6 +187,25 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select book_slug, user_book_id, front, back, chapter, page, box, due_at, created_at from flashcards
       where user_id = ${userId} order by created_at, id`,
+    db<
+      {
+        book_slug: string | null
+        user_book_id: string | null
+        term: string
+        lemma: string | null
+        language: string
+        sentence: string | null
+        definition: string
+        chapter: string | null
+        page: number
+        lookups: number
+        created_at: Date
+        last_looked_up_at: Date
+      }[]
+    >`
+      select book_slug, user_book_id, term, lemma, language, sentence, definition, chapter, page, lookups, created_at,
+        last_looked_up_at
+      from vocabulary_words where user_id = ${userId} order by created_at, id`,
     db<
       {
         book_slug: string | null
@@ -388,6 +408,19 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       box: flashcard.box,
       dueAt: flashcard.due_at,
       createdAt: flashcard.created_at,
+    })),
+    vocabulary: vocabulary.map((word) => ({
+      ...bookKey(word),
+      term: word.term,
+      lemma: word.lemma,
+      language: word.language,
+      sentence: word.sentence,
+      definition: word.definition,
+      chapter: word.chapter,
+      page: word.page,
+      lookups: word.lookups,
+      createdAt: word.created_at,
+      lastLookedUpAt: word.last_looked_up_at,
     })),
     audioBookmarks: audioBookmarks.map((audioBookmark) => ({
       ...bookKey(audioBookmark),

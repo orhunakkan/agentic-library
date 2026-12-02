@@ -245,6 +245,20 @@ export interface CappedColumns {
     reviewed_at: Date | null
     created_at: Date
   }
+  vocabulary_words: KeyColumns & {
+    chapter: string | null
+    page: number
+    term: string
+    term_key: string
+    lemma: string | null
+    language: string
+    sentence: string | null
+    definition: string
+    card_id: string | null
+    lookups: number
+    created_at: Date
+    last_looked_up_at: Date
+  }
 }
 
 /** The tables of things a reader keeps many of in a book, each capped per book and per reader by fixed caps. */
