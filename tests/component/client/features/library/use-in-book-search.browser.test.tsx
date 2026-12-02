@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { useInBookSearch } from '~/client/features/library/use-in-book-search'
-import type { BookSearchHit } from '~/shared/content/book-search'
+import { BOOKS_CACHE } from '~/client/features/offline/store'
+import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
+import { offlineBookUrl } from '~/shared/offline/book'
+import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { mountHook } from '../../../../support/client/mount'
 
 /** The server's in-book search; each test says what it answers. */
@@ -65,6 +68,23 @@ describe('useInBookSearch', () => {
     server.searchInBook.mockRejectedValue(new TypeError('Failed to fetch'))
     const search = mountHook(useSearch, { slug: 'essays', query: 'history' })
     await vi.waitFor(() => expect(search.current).toEqual([]))
+  })
+
+  it('searches a copy downloaded to this device, without asking the server', async () => {
+    const copy = catalogueCopy()
+    await (await caches.open(BOOKS_CACHE)).put(offlineBookUrl('essays'), Response.json(copy))
+    onTestFinished(() => caches.delete(BOOKS_CACHE).then(() => undefined))
+    const search = mountHook(useSearch, { slug: 'essays', query: 's1' })
+    await vi.waitFor(() => expect(search.current).toEqual(searchBook(copy.content, 's1')))
+    expect(search.current).toHaveLength(1)
+    expect(server.searchInBook).not.toHaveBeenCalled()
+  })
+
+  it('asks the server when this browser’s downloads can’t be read', async () => {
+    vi.stubGlobal('caches', { has: () => Promise.reject(new DOMException('Blocked', 'SecurityError')) })
+    const search = mountHook(useSearch, { slug: 'essays', query: 's1' })
+    await vi.waitFor(() => expect(search.current).toEqual([hitFor('s1')]))
+    expect(server.searchInBook).toHaveBeenCalledWith({ data: { book: 'essays', q: 's1' } })
   })
 
   it('clears its hits when the query drops under two characters', async () => {

@@ -47,6 +47,8 @@ interface TabProps {
   highlightCount: number
   bookmarks: React.ReactNode | null
   bookmarkCount: number
+  /** Whether the reader is open from this device's copy, with no connection, so search reads only that copy. */
+  offline?: boolean
 }
 
 const tabClass =
@@ -80,6 +82,7 @@ export function TocPanel({
   highlightCount,
   bookmarks,
   bookmarkCount,
+  offline,
 }: { view: ReaderView; onCollapse?: () => void; onClose?: () => void } & TabProps) {
   const listRef = useRef<HTMLElement>(null)
   const tab = highlights === null ? 'contents' : chosen
@@ -148,7 +151,7 @@ export function TocPanel({
           </Tabs.List>
         )}
         <Tabs.Panel value="contents" className="flex min-h-0 flex-1 flex-col outline-none">
-          <ReaderSearch slug={view.book.slug} paged={view.page.kind === 'paged'} onNavigate={onClose}>
+          <ReaderSearch slug={view.book.slug} paged={view.page.kind === 'paged'} offline={offline} onNavigate={onClose}>
             <nav
               ref={listRef}
               aria-label="Contents"

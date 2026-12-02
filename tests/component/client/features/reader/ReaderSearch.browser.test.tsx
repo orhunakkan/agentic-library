@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { BOOKS_CACHE } from '~/client/features/offline/store'
 import { ReaderSearch } from '~/client/features/reader/ReaderSearch'
 import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
+import { offlineBookUrl } from '~/shared/offline/book'
 import { chapterFixture, pagedFixture } from '../../../../fixtures/books'
+import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { mountAt } from '../../../../support/client/router'
 
 /** The server's in-book search, answered from the fixture books by the same code the server runs. */
@@ -17,12 +20,12 @@ const hits = page.getByTestId('reader-search-hit')
 const count = page.getByTestId('reader-search-count')
 
 /** The search over a stand-in chapter list, as the Contents tab puts it, at the start of the essays. */
-async function mountSearch({ paged = false, onNavigate = vi.fn() } = {}) {
+async function mountSearch({ paged = false, offline = false, onNavigate = vi.fn() } = {}) {
   const content = paged ? pagedFixture : chapterFixture
   server.searchInBook.mockImplementation(async ({ data }) => searchBook(content, data.q))
   const router = await mountAt(
     paged ? '/read/confessions/7' : '/read/essays/history',
-    <ReaderSearch slug={content.slug} paged={paged} onNavigate={onNavigate}>
+    <ReaderSearch slug={content.slug} paged={paged} offline={offline} onNavigate={onNavigate}>
       <ol aria-label="Chapters">
         <li>History</li>
       </ol>
@@ -95,5 +98,22 @@ describe('ReaderSearch', () => {
     await hits.click()
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/read/essays/self-reliance'))
     expect(onNavigate).toHaveBeenCalledTimes(1)
+  })
+
+  it('searches the copy on this device when the reader is offline', async () => {
+    const copy = catalogueCopy()
+    await (await caches.open(BOOKS_CACHE)).put(offlineBookUrl('essays'), Response.json(copy))
+    onTestFinished(() => caches.delete(BOOKS_CACHE).then(() => undefined))
+    await mountSearch({ offline: true })
+    await userEvent.fill(searchBox, 's1')
+    await expect.element(hits).toHaveAttribute('href', '/read/essays/self-reliance')
+    expect(server.searchInBook).not.toHaveBeenCalled()
+  })
+
+  it('says search needs a connection when the reader is offline with no copy of the book', async () => {
+    await mountSearch({ offline: true })
+    await expect.element(page.getByText('Search needs a connection for this book.')).toBeVisible()
+    expect(searchBox.query()).toBeNull()
+    await expect.element(chapterList).toBeVisible()
   })
 })

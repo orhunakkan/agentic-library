@@ -1,59 +1,93 @@
 import { Search, X } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { hitCountText, hitPlace } from '~/client/features/library/book-page-text'
 import { HitSnippet } from '~/client/features/library/InBookSearch'
 import { useInBookSearch } from '~/client/features/library/use-in-book-search'
+import { searchCopy } from '~/client/features/offline/search-copy'
+
+/**
+ * Whether the reader, offline, has no copy of book `slug` it may search. The reader only opens offline from a copy,
+ * so this is a guard. An empty search finds nothing, but answers null only without a copy, and reads the copy ahead
+ * of the reader's first search.
+ */
+function useNoCopyOffline(slug: string, offline: boolean): boolean {
+  const [noCopy, setNoCopy] = useState(false)
+  useEffect(() => {
+    if (!offline) {
+      setNoCopy(false)
+      return
+    }
+    let live = true
+    searchCopy(slug, '')
+      .then((found) => live && setNoCopy(found === null))
+      .catch(() => live && setNoCopy(true))
+    return () => {
+      live = false
+    }
+  }, [slug, offline])
+  return noCopy
+}
 
 /**
  * The search box at the top of the reader's Contents tab. From two characters its matches take the place of the
  * chapter list, `children`, which stays mounted and keeps its scroll while hidden. A match opens its page and calls
- * `onNavigate`, so the phone's drawer closes.
+ * `onNavigate`, so the phone's drawer closes. Offline, it searches the copy on this device, and says search needs a
+ * connection when there is none.
  */
 export function ReaderSearch({
   slug,
   paged,
+  offline = false,
   onNavigate,
   children,
 }: {
   slug: string
   paged: boolean
+  offline?: boolean
   onNavigate?: () => void
   children: ReactNode
 }) {
   const [query, setQuery] = useState('')
-  const trimmed = query.trim()
+  const noCopy = useNoCopyOffline(slug, offline)
+  const trimmed = noCopy ? '' : query.trim()
   const hits = useInBookSearch(slug, trimmed)
   const searching = trimmed.length >= 2
 
   return (
     <>
-      <div className="relative mx-3 mb-2">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-r-muted"
-          aria-hidden
-        />
-        <input
-          type="search"
-          data-testid="reader-search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search in book"
-          aria-label="Search in book"
-          className="h-11 w-full rounded-xl border border-r-line bg-r-paper pr-11 pl-9 text-[14px] text-r-ink outline-none transition placeholder:text-r-muted focus:border-r-accent focus:ring-2 focus:ring-r-accent/25 [&::-webkit-search-cancel-button]:hidden"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery('')}
-            data-testid="reader-search-clear"
-            aria-label="Clear search"
-            className="absolute top-1/2 right-0.5 grid size-10 -translate-y-1/2 place-items-center rounded-[10px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
-          >
-            <X className="size-3.5" />
-          </button>
-        )}
-      </div>
+      {noCopy ? (
+        <p className="mx-3 mb-2 px-2 py-2 text-[13px] text-r-muted" data-testid="reader-search-offline">
+          Search needs a connection for this book.
+        </p>
+      ) : (
+        <div className="relative mx-3 mb-2">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-r-muted"
+            aria-hidden
+          />
+          <input
+            type="search"
+            data-testid="reader-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search in book"
+            aria-label="Search in book"
+            className="h-11 w-full rounded-xl border border-r-line bg-r-paper pr-11 pl-9 text-[14px] text-r-ink outline-none transition placeholder:text-r-muted focus:border-r-accent focus:ring-2 focus:ring-r-accent/25 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              data-testid="reader-search-clear"
+              aria-label="Clear search"
+              className="absolute top-1/2 right-0.5 grid size-10 -translate-y-1/2 place-items-center rounded-[10px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+      )}
       <div hidden={searching} className="flex min-h-0 flex-1 flex-col">
         {children}
       </div>

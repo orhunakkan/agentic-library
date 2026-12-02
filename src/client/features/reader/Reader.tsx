@@ -443,6 +443,7 @@ export function Reader({
         />
       ),
     bookmarkCount: bookmarkCount(bookmarks, listening),
+    offline,
   })
   const askPanelProps = {
     view,
