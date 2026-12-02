@@ -66,6 +66,10 @@ describe('toReadwiseHighlight', () => {
     expect(toReadwiseHighlight(view(), { ...BOOK, author: '' }, ORIGIN)).not.toHaveProperty('author')
   })
 
+  it('leaves out an empty title, as for a book Folio can no longer name', () => {
+    expect(toReadwiseHighlight(view(), { ...BOOK, title: '' }, ORIGIN)).not.toHaveProperty('title')
+  })
+
   it('files a saved article under articles, with its address', () => {
     const article = { title: 'On reading', author: 'A. Writer', articleUrl: 'https://blog.example/on-reading' }
     const highlight = toReadwiseHighlight(view(), article, ORIGIN)

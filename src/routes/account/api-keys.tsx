@@ -300,7 +300,8 @@ function ReadwiseSending({ status }: { status: NonNullable<PageData['readwise']>
               (status.nextAttemptAt ? (
                 <>
                   {' '}
-                  Folio will try again after <DateTime iso={status.nextAttemptAt} />.
+                  Folio can send again after <DateTime iso={status.nextAttemptAt} />, with your next highlight or when
+                  you send now.
                 </>
               ) : (
                 ' Folio will try again with your next highlight, or when you send now.'

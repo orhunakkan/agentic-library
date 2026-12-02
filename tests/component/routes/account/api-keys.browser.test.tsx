@@ -242,7 +242,11 @@ describe('the Readwise section', () => {
     )
     await openPage()
     await expect
-      .element(readwise.getByText(/^Readwise is busy\. Folio will try again after 15 Mar 2026, \d\d:\d\d\.$/))
+      .element(
+        readwise.getByText(
+          /^Readwise is busy\. Folio can send again after 15 Mar 2026, \d\d:\d\d, with your next highlight or when you send now\.$/,
+        ),
+      )
       .toBeVisible()
   })
 

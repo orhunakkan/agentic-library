@@ -15,7 +15,7 @@ export interface ReadwiseBook {
 /** One highlight in the body of Readwise's highlight create call. The colour isn't sent: the call doesn't take one. */
 export interface ReadwiseHighlight {
   text: string
-  title: string
+  title?: string
   author?: string
   note?: string
   category: 'books' | 'articles'
@@ -37,7 +37,7 @@ export const readwiseHighlightUrl = (origin: string, id: string) => `${origin}/a
 export function toReadwiseHighlight(view: HighlightView, book: ReadwiseBook, origin: string): ReadwiseHighlight {
   return {
     text: view.text,
-    title: book.title.slice(0, MAX_TITLE),
+    ...(book.title ? { title: book.title.slice(0, MAX_TITLE) } : {}),
     ...(book.author ? { author: book.author.slice(0, MAX_AUTHOR) } : {}),
     ...(view.note ? { note: view.note } : {}),
     ...(book.articleUrl ? { category: 'articles', source_url: book.articleUrl } : { category: 'books' }),
