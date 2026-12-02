@@ -202,7 +202,7 @@ describe('the desired state', () => {
     ])
   })
 
-  it('requires the four CI gate jobs as checks, from the GitHub Actions app, with only the admin bypass on main-changes', () => {
+  it('requires the CI gate jobs as checks, from the GitHub Actions app, with only the admin bypass on main-changes', () => {
     const ci = readFileSync(new URL('../../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
     const changes = JSON.stringify(RULESETS['main-changes'])
     for (const name of [
@@ -210,6 +210,7 @@ describe('the desired state', () => {
       'Integration tests',
       'Component tests',
       'Changed-line coverage',
+      'Container image',
     ]) {
       expect(ci, name).toContain(`name: ${name}\n`)
       expect(changes, name).toContain(`{"context":"${name}","integration_id":15368}`)

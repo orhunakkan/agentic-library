@@ -74,6 +74,10 @@
               {
                 "context": "Changed-line coverage",
                 "integration_id": 15368
+              },
+              {
+                "context": "Container image",
+                "integration_id": 15368
               }
             ]
           }

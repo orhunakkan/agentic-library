@@ -29,7 +29,8 @@
           { "context": "Lint, types, unit tests, build, audit", "integration_id": 15368 },
           { "context": "Integration tests", "integration_id": 15368 },
           { "context": "Component tests", "integration_id": 15368 },
-          { "context": "Changed-line coverage", "integration_id": 15368 }
+          { "context": "Changed-line coverage", "integration_id": 15368 },
+          { "context": "Container image", "integration_id": 15368 }
         ]
       }
     }
