@@ -135,7 +135,10 @@ describe('ciStateOf', () => {
       ]),
     ).toBe('pending')
     expect(ciStateOf([{ status: 'completed', conclusion: 'cancelled' }])).toBe('failed')
-    expect(ciStateOf([])).toBe('failed')
+  })
+
+  it('waits when GitHub lists no run for the commit yet, as its filtered run list can lag behind a running one', () => {
+    expect(ciStateOf([])).toBe('pending')
   })
 })
 

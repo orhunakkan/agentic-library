@@ -22,7 +22,8 @@ export interface ShaFacts {
   relationToMain: RelationToMain
   /**
    * The `ci.yml` runs triggered by a push to main with this head: `passed` when one concluded `success`, `pending`
-   * when none has yet but one is still running (the dev request comes from inside that run), else `failed`.
+   * when none has yet but one is still running (the dev request comes from inside that run) or none is listed yet,
+   * else `failed`.
    */
   ci: CiState
   /** This server deployed the commit to dev, by its own record, which no status on GitHub can fake. */
@@ -87,10 +88,15 @@ export function decide(environment: Environment, waiting: readonly WaitingReques
   return [...superseded, verdict(environment, newest, facts)]
 }
 
-/** The CI state from the `ci.yml` push runs on main for one head, each with its `status` and `conclusion`. */
+/**
+ * The CI state from the `ci.yml` push runs on main for one head, each with its `status` and `conclusion`. No run at
+ * all is `pending`, not `failed`: GitHub's filtered run list can leave out a run that is still going (it refused
+ * 0d4b5b1's dev request from inside that commit's own run), and waiting never deploys anything. A request for a
+ * commit that never gets a run waits until a newer request supersedes it.
+ */
 export function ciStateOf(runs: readonly { status: unknown; conclusion: unknown }[]): CiState {
   if (runs.some((run) => run.conclusion === 'success')) return 'passed'
-  return runs.some((run) => run.status !== 'completed') ? 'pending' : 'failed'
+  return runs.length === 0 || runs.some((run) => run.status !== 'completed') ? 'pending' : 'failed'
 }
 
 /** One line of the server's own record: a deploy that the deploy script finished successfully. */
