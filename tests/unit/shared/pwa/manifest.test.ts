@@ -20,6 +20,7 @@ describe('webManifest', () => {
       theme_color: THEME_COLOR,
       categories: ['books', 'education'],
       icons: APP_ICONS,
+      share_target: { action: '/share', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
     })
     expect(manifest.name).toBe('Folio')
     expect(THEME_COLOR).toBe('#0B0D17')
@@ -27,6 +28,10 @@ describe('webManifest', () => {
 
   it('opens inside its own scope', () => {
     expect(manifest.start_url.startsWith(manifest.scope)).toBe(true)
+  })
+
+  it('takes shares inside its own scope', () => {
+    expect(manifest.share_target.action.startsWith(manifest.scope)).toBe(true)
   })
 
   it('lists a 192 and a 512 for any purpose and a maskable 512, all PNGs at the root', () => {

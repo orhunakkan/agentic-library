@@ -20,6 +20,7 @@ import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ShareRouteImport } from './routes/share'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountIndexRouteImport } from './routes/account/index'
@@ -155,6 +156,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareRoute = ShareRouteImport.update({
+  id: '/share',
+  path: '/share',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -583,6 +589,7 @@ export interface FileRoutesByFullPath {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/account/api-keys': typeof AccountApiKeysRoute
@@ -677,6 +684,7 @@ export interface FileRoutesByTo {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/account/api-keys': typeof AccountApiKeysRoute
@@ -772,6 +780,7 @@ export interface FileRoutesById {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/account/api-keys': typeof AccountApiKeysRoute
@@ -868,6 +877,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/privacy'
     | '/reset-password'
+    | '/share'
     | '/signup'
     | '/terms'
     | '/account/api-keys'
@@ -962,6 +972,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/privacy'
     | '/reset-password'
+    | '/share'
     | '/signup'
     | '/terms'
     | '/account/api-keys'
@@ -1056,6 +1067,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/privacy'
     | '/reset-password'
+    | '/share'
     | '/signup'
     | '/terms'
     | '/account/api-keys'
@@ -1151,6 +1163,7 @@ export interface RootRouteChildren {
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ShareRoute: typeof ShareRoute
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
   AccountApiKeysRoute: typeof AccountApiKeysRoute
@@ -1311,6 +1324,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share': {
+      id: '/share'
+      path: '/share'
+      fullPath: '/share'
+      preLoaderRoute: typeof ShareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -1895,6 +1915,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ShareRoute: ShareRoute,
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
   AccountApiKeysRoute: AccountApiKeysRoute,

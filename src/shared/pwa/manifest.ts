@@ -18,6 +18,15 @@ export const APP_ICONS: readonly ManifestIcon[] = [
 
 export const APPLE_TOUCH_ICON = { src: '/apple-touch-icon.png', size: 180 } as const
 
+/** Where the phone's share sheet sends what is shared to an installed Folio, and under which names. */
+export interface ShareTarget {
+  action: string
+  method: 'GET'
+  params: { title: string; text: string; url: string }
+}
+
+export const SHARE_PATH = '/share'
+
 export interface WebAppManifest {
   id: string
   name: string
@@ -32,6 +41,7 @@ export interface WebAppManifest {
   theme_color: string
   categories: string[]
   icons: ManifestIcon[]
+  share_target: ShareTarget
 }
 
 export function webManifest(): WebAppManifest {
@@ -49,5 +59,6 @@ export function webManifest(): WebAppManifest {
     theme_color: THEME_COLOR,
     categories: ['books', 'education'],
     icons: APP_ICONS.map((icon) => ({ ...icon })),
+    share_target: { action: SHARE_PATH, method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
   }
 }

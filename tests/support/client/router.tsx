@@ -92,8 +92,26 @@ export async function mountRoute(
     wrap = (children) => children,
   }: { url?: string; context?: TestRouteContext; wrap?: (children: ReactNode) => ReactNode } = {},
 ): Promise<AnyRouter> {
+  return mountRoutes([{ route, path }], nav, { url, context, wrap })
+}
+
+/**
+ * Renders several of the app's own file routes under one stand-in root, as `mountRoute` does for one, so a test can
+ * follow a redirect from one route to another. `url` is the address to open.
+ */
+export async function mountRoutes(
+  routes: readonly { route: AnyRoute; path: string }[],
+  nav: TestNavData,
+  {
+    url,
+    context = {},
+    wrap = (children) => children,
+  }: { url: string; context?: TestRouteContext; wrap?: (children: ReactNode) => ReactNode },
+): Promise<AnyRouter> {
   const root = createRootRouteWithContext<TestRouteContext>()({ loader: () => nav, component: () => wrap(<Outlet />) })
   /** The generated tree attaches each file route this way; its types only fit inside that tree. */
-  const attached = route.update({ id: path, path, getParentRoute: () => root } as never)
-  return (await mountRouter(root.addChildren([attached]), url, context)).router
+  const attached = routes.map(({ route, path }) =>
+    route.update({ id: path, path, getParentRoute: () => root } as never),
+  )
+  return (await mountRouter(root.addChildren(attached), url, context)).router
 }

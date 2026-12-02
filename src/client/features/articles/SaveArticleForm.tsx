@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { discardUpload, finishBook, uploadChapter, uploadPicture } from '~/client/features/import/import-client'
@@ -40,6 +40,7 @@ const link = 'font-semibold underline underline-offset-2'
 
 export function SaveArticleForm({
   initialUrl = '',
+  autoSave = false,
   max,
   testHosts,
   imageBytesUsed,
@@ -47,6 +48,8 @@ export function SaveArticleForm({
   articles,
 }: {
   initialUrl?: string
+  /** Saves `initialUrl` once on mount without a click, as when the page was opened from the phone's share sheet. */
+  autoSave?: boolean
   max: number
   testHosts: readonly string[]
   imageBytesUsed: number
@@ -85,6 +88,16 @@ export function SaveArticleForm({
       setState({ kind: 'error', failure: { problem: 'failed' } })
     }
   }
+
+  const autoSaved = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a share is saved once, on mount, with the address it brought; a later submit adds nothing.
+  useEffect(() => {
+    if (!autoSave || !initialUrl || autoSaved.current) return
+    autoSaved.current = true
+    void submit()
+    /** Takes the shared address out of the page's, so a reload doesn't save it again. */
+    void router.navigate({ to: '/account/articles', replace: true })
+  }, [autoSave, initialUrl, router])
 
   const failure = state.kind === 'error' ? state.failure : null
   return (
