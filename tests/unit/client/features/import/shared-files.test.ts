@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { takeSharedFile } from '~/client/features/import/shared-files'
+import { sweepSharedFiles, takeSharedFile, takeSharedLink } from '~/client/features/import/shared-files'
 import {
   SHARE_CACHE,
   SHARE_MAX_AGE_MS,
   SHARE_NAME_HEADER,
   SHARE_SAVED_HEADER,
   sharedFileUrl,
+  sharedLinkUrl,
 } from '~/shared/share/stash'
 import { FakeCacheStorage } from '../../../../fixtures/cache-storage'
 
@@ -95,5 +96,51 @@ describe('takeSharedFile', () => {
     )
     const file = await takeSharedFile(ID, env())
     expect(file?.name).toBe('shared-book')
+  })
+})
+
+/** Marks a link share the way the service worker does. */
+async function mark(id: string, savedAt = NOW) {
+  const cache = await storage.open(SHARE_CACHE)
+  await cache.put(sharedLinkUrl(id), new Response(null, { headers: { [SHARE_SAVED_HEADER]: String(savedAt) } }))
+}
+
+describe('takeSharedLink', () => {
+  it('says a share the service worker marked is real, once, and deletes the mark', async () => {
+    await mark(ID)
+    expect(await takeSharedLink(ID, env())).toBe(true)
+    expect(kept()).toEqual([])
+    expect(await takeSharedLink(ID, env())).toBe(false)
+  })
+
+  it('says no for an id with no mark, one that isn’t a UUID, or a mark older than an hour', async () => {
+    expect(await takeSharedLink(ID, env())).toBe(false)
+    await mark(OTHER)
+    expect(await takeSharedLink('../x', env())).toBe(false)
+    await mark(ID, NOW - SHARE_MAX_AGE_MS - 1)
+    expect(await takeSharedLink(ID, env())).toBe(false)
+    expect(kept()).toEqual([sharedLinkUrl(OTHER)])
+  })
+
+  it('doesn’t take a shared file’s entry as a link’s mark', async () => {
+    await stash(ID, 'field-notes.epub')
+    expect(await takeSharedLink(ID, env())).toBe(false)
+  })
+})
+
+describe('sweepSharedFiles', () => {
+  it('deletes every share older than an hour and keeps the rest', async () => {
+    await stash(ID, 'old.epub', NOW - SHARE_MAX_AGE_MS - 1)
+    await mark(OTHER, NOW - SHARE_MAX_AGE_MS - 1)
+    const fresh = '2dac7b30-5e4f-4081-acbd-3e4f5a6b7c8d'
+    await stash(fresh, 'fresh.epub')
+    await sweepSharedFiles(env())
+    expect(kept()).toEqual([sharedFileUrl(fresh, 0)])
+  })
+
+  it('makes no cache when there is none, and does nothing without Cache Storage', async () => {
+    await sweepSharedFiles(env())
+    expect(await storage.has(SHARE_CACHE)).toBe(false)
+    await sweepSharedFiles({ caches: null, now: () => NOW })
   })
 })

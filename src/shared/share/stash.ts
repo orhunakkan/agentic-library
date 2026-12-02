@@ -20,3 +20,10 @@ export const SHARED_TOO_LARGE = 'too-large'
 export const sharedPrefix = (id: string) => `/shared/${id}/`
 
 export const sharedFileUrl = (id: string, index: number) => `${sharedPrefix(id)}${index}`
+
+/**
+ * The service worker's mark that share `id` really came from the share sheet. Only Folio's own worker and pages can
+ * write Cache Storage, so a link from another site can't carry one, and only a share with a mark is saved without a
+ * click.
+ */
+export const sharedLinkUrl = (id: string) => `${sharedPrefix(id)}link`

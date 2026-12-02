@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_SOURCE_BYTES } from '~/shared/import/limits'
-import { SHARE_CACHE, SHARE_NAME_HEADER, SHARE_SAVED_HEADER, sharedFileUrl } from '~/shared/share/stash'
+import {
+  SHARE_CACHE,
+  SHARE_MAX_AGE_MS,
+  SHARE_NAME_HEADER,
+  SHARE_SAVED_HEADER,
+  sharedFileUrl,
+  sharedLinkUrl,
+} from '~/shared/share/stash'
 import { FakeCacheStorage } from '../../fixtures/cache-storage'
 
 const ORIGIN = 'https://folio.example'
@@ -116,13 +123,44 @@ describe('the service worker, given a share', () => {
     expect(kept()).toEqual([])
   })
 
-  it('sends a share with no file on to the share page, with its fields', async () => {
+  it('sends a share with no file on to the share page, with its fields and the mark that it is a real share', async () => {
     const answer = await dispatch(share({ title: 'A long read', text: 'See https://a.example/x', url: '' }))
     expect(answer?.status).toBe(303)
     const location = new URL(answer?.headers.get('location') ?? '')
     expect(location.origin + location.pathname).toBe(`${ORIGIN}/share`)
-    expect(Object.fromEntries(location.searchParams)).toEqual({ title: 'A long read', text: 'See https://a.example/x' })
-    expect(await storage.has(SHARE_CACHE)).toBe(false)
+    expect(Object.fromEntries(location.searchParams)).toEqual({
+      title: 'A long read',
+      text: 'See https://a.example/x',
+      share: SHARE_ID,
+    })
+    expect(kept()).toEqual([sharedLinkUrl(SHARE_ID)])
+    const mark = await (await storage.open(SHARE_CACHE)).match(sharedLinkUrl(SHARE_ID))
+    expect(Number(mark?.headers.get(SHARE_SAVED_HEADER))).toBeGreaterThan(0)
+  })
+
+  it('still sends a link share on, unmarked, when the mark can’t be kept', async () => {
+    vi.spyOn(storage, 'open').mockRejectedValue(new DOMException('quota', 'QuotaExceededError'))
+    const answer = await dispatch(share({ url: 'https://a.example/x' }))
+    expect(answer?.headers.get('location')).toBe(`${ORIGIN}/share?url=https%3A%2F%2Fa.example%2Fx`)
+  })
+
+  it('sweeps shares older than an hour whenever a new one comes in', async () => {
+    const cache = await storage.open(SHARE_CACHE)
+    const old = '1c9b6a2f-4d3e-4f70-9bac-2d3e4f5a6b7c'
+    const saved = (at: number) => new Response('x', { headers: { [SHARE_SAVED_HEADER]: String(at) } })
+    await cache.put(sharedFileUrl(old, 0), saved(Date.now() - SHARE_MAX_AGE_MS - 1000))
+    await cache.put(sharedLinkUrl('2dac7b30-5e4f-4081-acbd-3e4f5a6b7c8d'), new Response('no time'))
+    const recent = '3ebd8c41-6f50-4192-bdce-4f5a6b7c8d9e'
+    await cache.put(sharedFileUrl(recent, 0), saved(Date.now() - 1000))
+    await dispatch(share({}, [new File(['book'], 'new.epub')]))
+    expect(kept()).toEqual([sharedFileUrl(recent, 0), sharedFileUrl(SHARE_ID, 0)].sort())
+  })
+
+  it('keeps a file whose name isn’t well-formed text, under a name that is', async () => {
+    const answer = await dispatch(share({}, [new File(['book'], 'broken\uD800.epub')]))
+    expect(answer?.headers.get('location')).toBe(`${ORIGIN}/account/books?shared=${SHARE_ID}`)
+    const stored = await (await storage.open(SHARE_CACHE)).match(sharedFileUrl(SHARE_ID, 0))
+    expect(decodeURIComponent(stored?.headers.get(SHARE_NAME_HEADER) ?? '')).toBe('broken\uFFFD.epub')
   })
 
   it('cuts each field to 2,000 characters on the way', async () => {
@@ -131,9 +169,9 @@ describe('the service worker, given a share', () => {
     expect(location.searchParams.get('text')).toHaveLength(2000)
   })
 
-  it('sends an empty share to the share page as it is', async () => {
+  it('sends an empty share to the share page, with only its mark', async () => {
     const answer = await dispatch(share({}))
-    expect(answer?.headers.get('location')).toBe(`${ORIGIN}/share`)
+    expect(answer?.headers.get('location')).toBe(`${ORIGIN}/share?share=${SHARE_ID}`)
   })
 
   it('falls back to the share page when the share can’t be read', async () => {

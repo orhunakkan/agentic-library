@@ -4,6 +4,7 @@ import { Route as ArticlesRoute } from '~/routes/account/articles/index'
 import { Route as ShareRoute } from '~/routes/share'
 import type { ArticlesState } from '~/shared/articles/contract'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { SHARE_CACHE, SHARE_SAVED_HEADER, sharedLinkUrl } from '~/shared/share/stash'
 import { mountRoutes } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({ getArticles: vi.fn<() => Promise<ArticlesState>>() }))
@@ -23,7 +24,10 @@ const READY: ArticlesState = {
 
 let posted: string[]
 
-beforeEach(() => {
+const SHARE_ID = '0b8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b'
+
+beforeEach(async () => {
+  await caches.delete(SHARE_CACHE)
   server.getArticles.mockResolvedValue(READY)
   posted = []
   /** The save's fetch never answers, so the page stays on its first step. */
@@ -45,13 +49,34 @@ const share = (query: string) =>
 
 describe('the share page', () => {
   it('takes an address shared in text to Articles, fills the field and starts the save', async () => {
-    const query = new URLSearchParams({ title: 'A long read', text: 'A long read https://a.example/story worth it' })
+    /** The service worker's mark that the share came from the share sheet. */
+    await (await caches.open(SHARE_CACHE)).put(
+      sharedLinkUrl(SHARE_ID),
+      new Response(null, { headers: { [SHARE_SAVED_HEADER]: String(Date.now()) } }),
+    )
+    const query = new URLSearchParams({
+      title: 'A long read',
+      text: 'A long read https://a.example/story worth it',
+      share: SHARE_ID,
+    })
     const router = await share(`?${query}`)
     await expect.element(page.getByTestId('articles-title')).toHaveTextContent('Articles')
     await expect.element(page.getByRole('textbox', { name: 'Article address' })).toHaveValue('https://a.example/story')
     await expect.element(page.getByTestId('articles-progress')).toHaveTextContent('Fetching the page…')
     expect(posted).toEqual(['/account/articles/fetch'])
     await vi.waitFor(() => expect(router.state.location.href).toBe('/account/articles'))
+  })
+
+  it('only fills the field for a link with no share mark, as from another site', async () => {
+    await share(`?${new URLSearchParams({ url: 'https://a.example/story', share: SHARE_ID })}`)
+    await expect.element(page.getByRole('textbox', { name: 'Article address' })).toHaveValue('https://a.example/story')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(posted).toEqual([])
+  })
+
+  it('finds a link in text the address bar would read as JSON', async () => {
+    await share(`?${new URLSearchParams({ text: '["https://a.example/story"]' })}`)
+    await expect.element(page.getByRole('textbox', { name: 'Article address' })).toHaveValue('https://a.example/story')
   })
 
   it('says so, with a way to Articles, when what was shared had no link', async () => {

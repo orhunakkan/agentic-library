@@ -16,12 +16,12 @@ const NOTICE_TEXT: Record<Exclude<ArticlesNotice, 'deleted'>, string> = {
 export function ArticlesPage({
   state,
   initialUrl,
-  autoSave = false,
+  shareId,
   notice,
 }: {
   state: ArticlesState
   initialUrl?: string
-  autoSave?: boolean
+  shareId?: string
   notice?: ArticlesNotice
 }) {
   const hydrated = useMounted()
@@ -42,7 +42,7 @@ export function ArticlesPage({
           {hydrated ? (
             <SaveArticleForm
               initialUrl={initialUrl}
-              autoSave={autoSave}
+              shareId={shareId}
               max={state.max}
               testHosts={state.testHosts}
               imageBytesUsed={state.imageBytesUsed}

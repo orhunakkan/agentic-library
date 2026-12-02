@@ -65,6 +65,14 @@ describe('My books opened from a share', () => {
     await vi.waitFor(() => expect(router.state.location.href).toBe('/account/books'))
   })
 
+  it('says the shared file is gone when it can’t be read back', async () => {
+    await stash(SHARE_ID)
+    vi.spyOn(caches, 'has').mockRejectedValue(new DOMException('blocked', 'SecurityError'))
+    const router = await open(`?shared=${SHARE_ID}`)
+    await expect.element(pickError).toHaveTextContent(SHARED_FILE_GONE)
+    expect(router.state.location.href).toBe('/account/books')
+  })
+
   it('says the file was too large when none was kept', async () => {
     await open('?shared=too-large')
     await expect.element(pickError).toHaveTextContent('The file is larger than 100 MB.')

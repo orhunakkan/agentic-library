@@ -67,11 +67,12 @@ function BooksScreen() {
   useEffect(() => {
     if (!hydrated || !shared || shareTaken.current) return
     shareTaken.current = true
-    void (async () => {
-      const file = shared === SHARED_TOO_LARGE ? null : await takeSharedFile(shared)
-      setSharedPick(file ? { file } : { problem: shared === SHARED_TOO_LARGE ? 'too-large' : 'gone' })
-      await navigate({ search: ({ shared: _, ...rest }) => rest, replace: true })
-    })()
+    /** First, so leaving the page while a large file is read back can't bring the reader here again. */
+    void navigate({ search: ({ shared: _, ...rest }) => rest, replace: true })
+    if (shared === SHARED_TOO_LARGE) return setSharedPick({ problem: 'too-large' })
+    void takeSharedFile(shared)
+      .catch(() => null)
+      .then((file) => setSharedPick(file ? { file } : { problem: 'gone' }))
   }, [hydrated, shared, navigate])
   const listed = [...books.map((b) => b.id), ...articleIds].join(' ')
   useEffect(() => {

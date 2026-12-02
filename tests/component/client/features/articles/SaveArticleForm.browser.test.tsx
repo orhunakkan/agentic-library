@@ -1,4 +1,3 @@
-import { StrictMode } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { SaveArticleForm } from '~/client/features/articles/SaveArticleForm'
@@ -6,6 +5,7 @@ import { FOLIO_DOMAIN } from '~/shared/articles/article-url'
 import type { ArticleErrorCode, ArticleView } from '~/shared/articles/contract'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { SHARE_CACHE, SHARE_SAVED_HEADER, sharedLinkUrl } from '~/shared/share/stash'
 import blogHtml from '../../../../fixtures/articles/blog.html?raw'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 import { mountAt } from '../../../../support/client/router'
@@ -59,23 +59,22 @@ beforeEach(() => {
 })
 
 function mountForm(
-  props: { articles?: ArticleView[]; initialUrl?: string; max?: number; autoSave?: boolean; at?: string } = {},
+  props: { articles?: ArticleView[]; initialUrl?: string; max?: number; shareId?: string; at?: string } = {},
 ) {
   return mountAt(
     props.at ?? '/account/articles',
-    /** Strict mode runs effects twice, as development builds do, so a save started on mount must still start once. */
-    <StrictMode>
-      <SaveArticleForm
-        initialUrl={props.initialUrl}
-        autoSave={props.autoSave}
-        max={props.max ?? 500}
-        testHosts={[]}
-        imageBytesUsed={0}
-        limits={DEFAULT_LIMITS}
-        articles={props.articles ?? []}
-      />
-    </StrictMode>,
+    <SaveArticleForm
+      initialUrl={props.initialUrl}
+      shareId={props.shareId}
+      max={props.max ?? 500}
+      testHosts={[]}
+      imageBytesUsed={0}
+      limits={DEFAULT_LIMITS}
+      articles={props.articles ?? []}
+    />,
     { viewer: { username: 'ada' } },
+    /** Strict mode runs effects twice, as development builds can, so a save started on mount must still start once. */
+    { strict: true },
   )
 }
 
@@ -148,21 +147,48 @@ describe('SaveArticleForm', () => {
 })
 
 describe('SaveArticleForm opened from a share', () => {
-  const sharedAt = `/account/articles?url=${encodeURIComponent(ARTICLE_URL)}&shared=1`
+  const SHARE_ID = '0b8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b'
+  const sharedAt = `/account/articles?url=${encodeURIComponent(ARTICLE_URL)}&shared=${SHARE_ID}`
 
-  it('saves the address at once, posting it once, and takes the share out of the page’s address', async () => {
+  /** Marks the share as the service worker does when the share sheet sends it. */
+  async function markShare() {
+    const cache = await caches.open(SHARE_CACHE)
+    await cache.put(
+      sharedLinkUrl(SHARE_ID),
+      new Response(null, { headers: { [SHARE_SAVED_HEADER]: String(Date.now()) } }),
+    )
+  }
+
+  beforeEach(async () => {
+    await caches.delete(SHARE_CACHE)
+  })
+
+  it('saves a marked share at once, posting it once, and takes the share out of the page’s address', async () => {
+    await markShare()
     serverSaves()
-    const router = await mountForm({ initialUrl: ARTICLE_URL, autoSave: true, at: sharedAt })
+    const router = await mountForm({ initialUrl: ARTICLE_URL, shareId: SHARE_ID, at: sharedAt })
     await expect.element(progress).toHaveTextContent('Saved, without 2 pictures that couldn’t be fetched. Read it')
     expect(posted().filter((p) => p === '/account/articles/fetch')).toHaveLength(1)
     expect(router.state.location.href).toBe('/account/articles')
+    expect(await (await caches.open(SHARE_CACHE)).match(sharedLinkUrl(SHARE_ID))).toBeUndefined()
   })
 
   it('takes the share out of the address as soon as the save starts, so a reload doesn’t save again', async () => {
+    await markShare()
     serverSaves(() => new Promise<Response>(() => {}))
-    const router = await mountForm({ initialUrl: ARTICLE_URL, autoSave: true, at: sharedAt })
+    const router = await mountForm({ initialUrl: ARTICLE_URL, shareId: SHARE_ID, at: sharedAt })
     await expect.element(progress).toHaveTextContent('Fetching the page…')
     await vi.waitFor(() => expect(router.state.location.href).toBe('/account/articles'))
+  })
+
+  it('only fills the field for a share with no mark, as a link from another site would be', async () => {
+    serverSaves()
+    const router = await mountForm({ initialUrl: ARTICLE_URL, shareId: SHARE_ID, at: sharedAt })
+    await vi.waitFor(() => expect(router.state.location.href).toBe('/account/articles'))
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await expect.element(field).toHaveValue(ARTICLE_URL)
+    await expect.element(progress).toBeEmptyDOMElement()
   })
 
   it('sends nothing until Save is pressed when the page wasn’t opened from a share', async () => {
@@ -175,14 +201,16 @@ describe('SaveArticleForm opened from a share', () => {
   })
 
   it('says why a shared address can’t be saved', async () => {
-    await mountForm({ initialUrl: `https://${FOLIO_DOMAIN}/library`, autoSave: true, at: sharedAt })
+    await markShare()
+    await mountForm({ initialUrl: `https://${FOLIO_DOMAIN}/library`, shareId: SHARE_ID, at: sharedAt })
     await expect.element(alert).toHaveTextContent('That’s a Folio address. Open it in Folio instead.')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('shows the already-saved message, with its link, for an address saved before', async () => {
+    await markShare()
     serverSaves(() => refusal(409, { error: 'exists', id: SAVED_ID }))
-    await mountForm({ initialUrl: ARTICLE_URL, autoSave: true, articles: [SAVED_ARTICLE], at: sharedAt })
+    await mountForm({ initialUrl: ARTICLE_URL, shareId: SHARE_ID, articles: [SAVED_ARTICLE], at: sharedAt })
     await expect.element(alert).toHaveTextContent('You’ve already saved this article. Read it')
     await expect.element(alert.getByRole('link', { name: 'Read it' })).toHaveAttribute('href', SAVED_ARTICLE.readHref)
   })

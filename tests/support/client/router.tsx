@@ -8,8 +8,13 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { type ReactNode, StrictMode } from 'react'
 import { hookElement, type Mounted, type MountedHook, mount } from './mount'
+
+/** How to mount: `strict` puts the whole tree in React's strict mode, which runs every effect twice on mount. */
+export interface MountOptions {
+  strict?: boolean
+}
 
 /** What the app's root route puts in its context, as far as the components under test read it. */
 export interface TestRouteContext {
@@ -28,18 +33,24 @@ export interface TestRouteContext {
  * Every path matches, so `<Link>`, `useRouter`, `useRouterState` and `useRouteContext({ from: '__root__' })` work
  * as they do in the app. Resolves once the router has loaded and the component is on the page.
  */
-export async function mountAt(url: string, ui: ReactNode, context: TestRouteContext = {}): Promise<AnyRouter> {
-  return (await mountRouterAt(url, ui, context)).router
+export async function mountAt(
+  url: string,
+  ui: ReactNode,
+  context: TestRouteContext = {},
+  options: MountOptions = {},
+): Promise<AnyRouter> {
+  return (await mountRouterAt(url, ui, context, options)).router
 }
 
 async function mountRouterAt(
   url: string,
   ui: ReactNode,
   context: TestRouteContext,
+  options: MountOptions = {},
 ): Promise<{ router: AnyRouter; mounted: Mounted }> {
   const root = createRootRouteWithContext<TestRouteContext>()()
   const anyPath = createRoute({ getParentRoute: () => root, path: '$', component: () => ui })
-  return mountRouter(root.addChildren([anyPath]), url, context)
+  return mountRouter(root.addChildren([anyPath]), url, context, options)
 }
 
 /** Loads a router for `routeTree` on memory history at `url`, then puts it on the page. */
@@ -47,10 +58,12 @@ async function mountRouter(
   routeTree: AnyRoute,
   url: string,
   context: TestRouteContext,
+  { strict = false }: MountOptions = {},
 ): Promise<{ router: AnyRouter; mounted: Mounted }> {
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }), context })
   await router.load()
-  return { router, mounted: mount(<RouterProvider router={router} />) }
+  const app = <RouterProvider router={router} />
+  return { router, mounted: mount(strict ? <StrictMode>{app}</StrictMode> : app) }
 }
 
 /**

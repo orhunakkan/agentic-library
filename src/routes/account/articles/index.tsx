@@ -3,11 +3,12 @@ import { type ArticlesNotice, ArticlesPage } from '~/client/features/articles/Ar
 import { getArticles } from '~/server/account-functions'
 import { handleArticlesForm } from '~/server/articles/actions'
 import { SITE_NAME } from '~/shared/lib/site'
+import { isUuid } from '~/shared/uuid'
 
 interface ArticlesSearch {
   url?: string
-  /** Set when the page was opened from the phone's share sheet, which saves `url` without a click. */
-  shared?: true
+  /** The share the page was opened from, which saves `url` without a click if the service worker marked it. */
+  shared?: string
   status?: 'deleted'
   error?: Exclude<ArticlesNotice, 'deleted'>
 }
@@ -17,7 +18,7 @@ const ERRORS = ['missing', 'invalid', 'unavailable'] as const
 export const Route = createFileRoute('/account/articles/')({
   validateSearch: (search: Record<string, unknown>): ArticlesSearch => ({
     url: typeof search.url === 'string' && search.url.length <= 2000 ? search.url : undefined,
-    shared: search.shared === true || search.shared === 1 ? true : undefined,
+    shared: typeof search.shared === 'string' && isUuid(search.shared) ? search.shared : undefined,
     status: search.status === 'deleted' ? 'deleted' : undefined,
     error: ERRORS.find((e) => e === search.error),
   }),
@@ -34,7 +35,5 @@ export const Route = createFileRoute('/account/articles/')({
 
 function ArticlesScreen() {
   const { url, shared, status, error } = Route.useSearch()
-  return (
-    <ArticlesPage state={Route.useLoaderData()} initialUrl={url} autoSave={shared === true} notice={status ?? error} />
-  )
+  return <ArticlesPage state={Route.useLoaderData()} initialUrl={url} shareId={shared} notice={status ?? error} />
 }

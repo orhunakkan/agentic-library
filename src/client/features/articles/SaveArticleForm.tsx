@@ -4,6 +4,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { discardUpload, finishBook, uploadChapter, uploadPicture } from '~/client/features/import/import-client'
 import { drawPicture } from '~/client/features/import/picture-draw'
+import { takeSharedLink } from '~/client/features/import/shared-files'
 import { parseArticleUrl } from '~/shared/articles/article-url'
 import type { ArticleView } from '~/shared/articles/contract'
 import { privateBookHref } from '~/shared/content/private-book'
@@ -40,7 +41,7 @@ const link = 'font-semibold underline underline-offset-2'
 
 export function SaveArticleForm({
   initialUrl = '',
-  autoSave = false,
+  shareId,
   max,
   testHosts,
   imageBytesUsed,
@@ -48,8 +49,11 @@ export function SaveArticleForm({
   articles,
 }: {
   initialUrl?: string
-  /** Saves `initialUrl` once on mount without a click, as when the page was opened from the phone's share sheet. */
-  autoSave?: boolean
+  /**
+   * The share the page was opened from. When the service worker marked it as coming from the share sheet, `initialUrl`
+   * is saved once on mount without a click; otherwise it only fills the field, as a link from another site would.
+   */
+  shareId?: string
   max: number
   testHosts: readonly string[]
   imageBytesUsed: number
@@ -92,12 +96,16 @@ export function SaveArticleForm({
   const autoSaved = useRef(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: a share is saved once, on mount, with the address it brought; a later submit adds nothing.
   useEffect(() => {
-    if (!autoSave || !initialUrl || autoSaved.current) return
+    if (!shareId || !initialUrl || autoSaved.current) return
     autoSaved.current = true
-    void submit()
-    /** Takes the shared address out of the page's, so a reload doesn't save it again. */
+    /** Takes the share out of the page's address, so a reload doesn't save it again. */
     void router.navigate({ to: '/account/articles', replace: true })
-  }, [autoSave, initialUrl, router])
+    void takeSharedLink(shareId)
+      .catch(() => false)
+      .then((marked) => {
+        if (marked) void submit()
+      })
+  }, [shareId, initialUrl, router])
 
   const failure = state.kind === 'error' ? state.failure : null
   return (

@@ -92,20 +92,44 @@ async function signInPrompt(response) {
 
 const sitePage = (path) => Response.redirect(new URL(path, self.location.origin).href, 303)
 
+/** Deletes the shares older than an hour, SHARE_MAX_AGE_MS in src/shared/share/stash.ts, that nobody opened. */
+async function sweepShares(cache, now) {
+  for (const request of await cache.keys()) {
+    const savedAt = Number((await cache.match(request))?.headers.get('x-folio-saved'))
+    if (!(savedAt > 0 && now - savedAt <= 60 * 60 * 1000)) await cache.delete(request)
+  }
+}
+
+/** Opens the share cache with the old shares swept, and keeps `response` at `path` in it. */
+async function keepShare(path, response) {
+  const cache = await caches.open(SHARE)
+  await sweepShares(cache, Date.now())
+  await cache.put(path, response)
+}
+
 /**
  * Answers a share to the installed Folio, as the manifest's share_target sends it: a multipart POST to /share. A book
  * file is kept in the share cache, under a new id, for the importer to take, and never goes to the server. A share
- * with no file goes on to the share page as a GET, which finds its link.
+ * with no file goes on to the share page as a GET, which finds its link, with a mark in the share cache that it came
+ * from the share sheet: only a marked link is saved without a click, so a link from another site can't save one.
  */
 async function takeShare(request) {
   try {
     const form = await request.formData()
     const files = form.getAll('files').filter((entry) => typeof entry !== 'string')
+    const id = crypto.randomUUID()
+    const saved = { 'x-folio-saved': String(Date.now()) }
     if (files.length === 0) {
       const query = new URLSearchParams()
       for (const name of ['title', 'text', 'url']) {
         const value = form.get(name)
         if (typeof value === 'string' && value) query.set(name, value.slice(0, MAX_SHARED_FIELD))
+      }
+      try {
+        await keepShare(`/shared/${id}/link`, new Response(null, { headers: saved }))
+        query.set('share', id)
+      } catch {
+        /** Without its mark the link still fills the Articles field, and Save takes one press. */
       }
       const search = query.toString()
       return sitePage(search ? `/share?${search}` : '/share')
@@ -113,13 +137,12 @@ async function takeShare(request) {
     /** The importer reads one book at a time, so only the first file it could read is kept. */
     const file = files.find((entry) => entry.size <= MAX_SHARED_BYTES)
     if (!file) return sitePage('/account/books?shared=too-large')
-    const id = crypto.randomUUID()
     const headers = {
+      ...saved,
       'content-type': file.type || 'application/octet-stream',
       'x-folio-name': encodeURIComponent(file.name),
-      'x-folio-saved': String(Date.now()),
     }
-    await (await caches.open(SHARE)).put(`/shared/${id}/0`, new Response(file, { headers }))
+    await keepShare(`/shared/${id}/0`, new Response(file, { headers }))
     return sitePage(`/account/books?shared=${id}`)
   } catch {
     return sitePage('/share')

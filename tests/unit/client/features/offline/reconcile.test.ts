@@ -9,6 +9,7 @@ import {
 import { readRepoCopy, saveRepoCopy } from '~/client/features/offline/repo-store'
 import { type OfflineEnv, readChecked, readCopy, saveBook } from '~/client/features/offline/store'
 import { REPOS_CACHE, repoCheckKey, repoFileUrl } from '~/shared/offline/repo'
+import { SHARE_CACHE, SHARE_MAX_AGE_MS, SHARE_SAVED_HEADER, sharedFileUrl } from '~/shared/share/stash'
 import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
 import { catalogueCopy, fileServer, PRIVATE_ID, PRIVATE_SLUG, privateCopy } from '../../../../fixtures/offline-books'
 import {
@@ -43,6 +44,20 @@ describe('reconcileDownloads', () => {
     await reconcileDownloads(null, env, d)
     expect(await slugs()).toEqual(['essays', undefined])
     expect(d.refreshAppCache).toHaveBeenCalledOnce()
+  })
+
+  it('sweeps files shared over an hour ago and never opened, signed in or out, and keeps newer ones', async () => {
+    now = 10 * SHARE_MAX_AGE_MS
+    const shared = await storage.open(SHARE_CACHE)
+    const put = (id: string, savedAt: number) =>
+      shared.put(sharedFileUrl(id, 0), new Response('book', { headers: { [SHARE_SAVED_HEADER]: String(savedAt) } }))
+    await put('0b8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b', now - SHARE_MAX_AGE_MS - 1)
+    await put('1c9b6a2f-4d3e-4f70-9bac-2d3e4f5a6b7c', now - 1000)
+    await reconcileDownloads(null, env, deps())
+    expect(shared.paths()).toEqual([sharedFileUrl('1c9b6a2f-4d3e-4f70-9bac-2d3e4f5a6b7c', 0)])
+    now += SHARE_MAX_AGE_MS
+    await reconcileDownloads({ username: 'ada' }, env, deps())
+    expect(shared.paths()).toEqual([])
   })
 
   it('a null viewer from a database outage deletes them the same way', async () => {

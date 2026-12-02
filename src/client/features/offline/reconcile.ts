@@ -1,3 +1,4 @@
+import { sweepSharedFiles } from '~/client/features/import/shared-files'
 import { isPrivateBookSlug, privateBookSlug } from '~/shared/content/book-slug'
 import { repoCheckKey } from '~/shared/offline/repo'
 import { refreshAppCache } from './app-cache'
@@ -42,6 +43,7 @@ export async function reconcileDownloads(
     else await keepOwnDownloads(viewer.username, env)
     await sweepOrphans(env)
     await sweepRepoOrphans(env)
+    await sweepSharedFiles(env)
     await deps.refreshAppCache({}, env)
   } catch {}
 }
