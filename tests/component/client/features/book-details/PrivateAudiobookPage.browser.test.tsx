@@ -145,7 +145,7 @@ describe('the private audiobook page’s paired ebook', () => {
     await expect.element(pairRegion).toBeVisible()
     expect(pairRegion.element().textContent).toContain('Paired with The Waves by V. Woolf')
     await expect
-      .element(pairRegion.getByRole('link', { name: 'Read' }))
+      .element(pairRegion.getByRole('link', { name: 'Read The Waves' }))
       .toHaveAttribute('href', `/account/books/${EBOOK_ID}`)
     const unpair = pairRegion.getByRole('button', { name: 'Unpair' })
     await expect.element(unpair).toBeVisible()

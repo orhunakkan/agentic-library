@@ -89,6 +89,18 @@ describe('pairing an audiobook with an ebook', () => {
     expect(await ebookIdOf(audiobookId)).toBeNull()
   })
 
+  it('refuses an ebook deleted while it is being paired, rather than failing', async () => {
+    const { userId, audiobookId, ebookId } = await reader()
+    let pairing: Promise<string> | undefined
+    await raw.begin(async (tx) => {
+      await tx`delete from user_books where id = ${ebookId}`
+      pairing = pairAudiobook(db(), userId, audiobookId, ebookId)
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    })
+    await expect(pairing).resolves.toBe('not_ebook')
+    expect(await ebookIdOf(audiobookId)).toBeNull()
+  })
+
   it('refuses an ebook another audiobook has, and leaves that pair as it was', async () => {
     const { userId, audiobookId, ebookId } = await reader()
     const second = await readyAudiobook(raw, userId)

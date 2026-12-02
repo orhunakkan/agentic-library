@@ -1,5 +1,5 @@
 /** Words an audiobook's or an edition's title ends with that don't name the book itself. */
-const TRAILING = /\s*(\(unabridged\)|a novel|audiobook)$/
+const TRAILING = /(^|\s)(\(unabridged\)|a novel|audiobook)$/
 
 const plain = (text: string) =>
   text

@@ -18,6 +18,7 @@ function Paired({ ebook }: { ebook: NonNullable<PrivateAudiobookPage['ebook']> }
       <div className="mt-4 flex flex-wrap gap-3">
         <AppLink
           href={ebook.href}
+          aria-label={`Read ${ebook.title}`}
           data-testid="audiobook-pair-read"
           className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
         >

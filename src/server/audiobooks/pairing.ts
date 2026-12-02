@@ -26,9 +26,11 @@ export function pairAudiobook(pool: Pool, userId: number, audiobookId: string, e
       select 1 from user_books
       where id = ${audiobookId} and user_id = ${userId} and status = 'ready' and format = 'audio'`
     if (!audiobook.length) return 'missing'
+    /** Locked so a delete in another tab waits, and then this sees the ebook gone, instead of failing the key. */
     const ebook = await tx`
       select 1 from user_books
-      where id = ${ebookId} and user_id = ${userId} and status = 'ready' and format is null and article_url is null`
+      where id = ${ebookId} and user_id = ${userId} and status = 'ready' and format is null and article_url is null
+      for key share`
     if (!ebook.length) return 'not_ebook'
     const holder = await tx`
       select 1 from user_books where ebook_id = ${ebookId} and user_id = ${userId} and id <> ${audiobookId}`

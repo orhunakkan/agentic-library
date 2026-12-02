@@ -6,8 +6,8 @@ const INVALID = { problem: 'invalid' } as const
 
 /** The book form's pair and unpair posts: `intent`, and for a pair the ebook's id. Anything else is invalid. */
 export function parsePairForm(form: FormData): PairForm {
+  /** A pair has exactly its two fields and an unpair its one, so a repeated or extra field fails the count. */
   const names = [...form.keys()]
-  if (new Set(names).size !== names.length) return INVALID
   const intent = form.get('intent')
   const ebook = form.get('ebook')
   if (intent === 'unpair') return names.length === 1 ? { intent } : INVALID

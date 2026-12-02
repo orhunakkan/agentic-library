@@ -26,6 +26,11 @@ describe('pairingKey', () => {
     expect(pairingKey('Audiobook Stories')).toBe('audiobook stories')
     expect(pairingKey('A Novel Idea')).toBe('a novel idea')
   })
+
+  it('drops them only as whole words', () => {
+    expect(pairingKey('Panama Novel')).toBe('panama novel')
+    expect(pairingKey('Myaudiobook')).toBe('myaudiobook')
+  })
 })
 
 describe('rankEbookChoices', () => {

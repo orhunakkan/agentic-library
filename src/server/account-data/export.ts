@@ -273,7 +273,7 @@ export function toAccountExport(
         size: privateBook.audio.bytes,
         files: privateBook.audio.files,
         chapters: privateBook.audio.chapters.map((c) => ({ title: c.title, durationMs: c.durationMs })),
-        pairedWith: privateBook.audio.ebookId && privateBookSlug(privateBook.audio.ebookId),
+        pairedWith: privateBook.audio.ebookId === null ? null : privateBookSlug(privateBook.audio.ebookId),
       },
       createdAt: iso(privateBook.createdAt),
       readyAt: isoOrNull(privateBook.readyAt),
