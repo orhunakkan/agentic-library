@@ -138,6 +138,14 @@ export async function deleteForBook(db: Db, userId: number, book: BookRef): Prom
 /** A row of a highlights page: the highlight, its book, and its `updated_at` to the microsecond, for the cursor. */
 export type PagedHighlight = HighlightRow & { book: BookRef; at: string }
 
+type PagedRaw = RawWithBook & { at: string }
+
+const toPaged = (row: PagedRaw): PagedHighlight => ({ ...toRow(row), book: bookOf(row), at: row.at })
+
+/** The rows after `cursor` in the order a page is walked, `updated_at` then `id`; every row when there is none. */
+const afterCursor = (db: Db, cursor: { at: string; id: string } | null) =>
+  cursor ? db`(updated_at, id) > (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : db`true`
+
 /**
  * One page of the reader's highlights, oldest change first: ordered by `updated_at`, then `id`, so a client can sync
  * with `after` and walk the pages from a cursor. `after` is compared to the millisecond, as the API shows times, so
@@ -154,17 +162,17 @@ export async function highlightsPage(
     limit,
   }: { book: BookRef | null; after: string | null; cursor: { at: string; id: string } | null; limit: number },
 ): Promise<PagedHighlight[]> {
-  const rows = await db<(RawWithBook & { at: string })[]>`
+  const rows = await db<PagedRaw[]>`
     select ${db(WITH_BOOK)},
       to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at
     from highlights
     where user_id = ${userId}
       and ${book ? onBook(db, book) : db`true`}
       and ${after ? db`date_trunc('milliseconds', updated_at) > ${after}::timestamptz` : db`true`}
-      and ${cursor ? db`(updated_at, id) > (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : db`true`}
+      and ${afterCursor(db, cursor)}
     order by updated_at, id
     limit ${limit + 1}`
-  return rows.map((row) => ({ ...toRow(row), book: bookOf(row), at: row.at }))
+  return rows.map(toPaged)
 }
 
 /**
@@ -183,16 +191,16 @@ export async function changedSince(
     limit,
   }: { cursor: { at: string; id: string } | null; now: Date | null; settleSeconds: number; limit: number },
 ): Promise<PagedHighlight[]> {
-  const rows = await db<(RawWithBook & { at: string })[]>`
+  const rows = await db<PagedRaw[]>`
     select ${db(WITH_BOOK)},
       to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at
     from highlights
     where user_id = ${userId}
-      and ${cursor ? db`(updated_at, id) > (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : db`true`}
+      and ${afterCursor(db, cursor)}
       and updated_at <= coalesce(${now}::timestamptz, now()) - make_interval(secs => ${settleSeconds})
     order by updated_at, id
     limit ${limit}`
-  return rows.map((row) => ({ ...toRow(row), book: bookOf(row), at: row.at }))
+  return rows.map(toPaged)
 }
 
 export interface BookSummary {

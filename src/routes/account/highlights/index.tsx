@@ -194,6 +194,7 @@ function MainPage({
   notices: ReactNode
 }) {
   const any = page.kind === 'search' || page.books.length > 0
+  const offerReadwise = page.kind === 'all' && !page.readwise
   return (
     <AccountPage
       eyebrow="Account"
@@ -202,7 +203,7 @@ function MainPage({
       lead="Everything you’ve highlighted, by book. Your highlights and notes are private to your account."
       nav
     >
-      {(any || (page.kind === 'all' && !page.readwise)) && (
+      {(any || offerReadwise) && (
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[14.5px]">
           {any && (
             <a
@@ -215,7 +216,7 @@ function MainPage({
               Export all as Markdown
             </a>
           )}
-          {page.kind === 'all' && !page.readwise && (
+          {offerReadwise && (
             <Link
               to="/account/api-keys"
               hash="readwise"

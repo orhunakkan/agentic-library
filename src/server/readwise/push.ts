@@ -5,7 +5,7 @@ import type { Db } from '../db.ts'
 import { type SettledChange, settledChanges } from '../highlights/feed.ts'
 import { logError } from '../redact.ts'
 import { articleUrls } from '../user-books.ts'
-import { type ReadwiseOptions, readwiseAuth, readwiseBase, retryAfterSeconds } from './client.ts'
+import { callReadwise, type ReadwiseOptions, retryAfterSeconds } from './client.ts'
 import { type ReadwiseHighlight, toReadwiseHighlight } from './payload.ts'
 
 /** Readwise takes up to 240 requests a minute; 100 batches of 100, one after another, send a reader's 10,000. */
@@ -110,17 +110,20 @@ async function pushBatches(
 
 type SendAnswer = { ok: true } | { ok: false; status: number | null; retryAfter: string | null }
 
-/** Posts one batch to Readwise's highlight create call. Its answer's body isn't needed, so it is never read. */
+/** Posts one batch to Readwise's highlight create call. */
 async function send(key: string, highlights: ReadwiseHighlight[], options: ReadwiseOptions): Promise<SendAnswer> {
   try {
-    const response = await (options.fetch ?? fetch)(`${readwiseBase(options)}/api/v2/highlights/`, {
-      method: 'POST',
-      headers: { ...readwiseAuth(key), 'content-type': 'application/json' },
-      body: JSON.stringify({ highlights }),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-      redirect: 'error',
-    })
-    await response.body?.cancel().catch(() => {})
+    const response = await callReadwise(
+      key,
+      '/api/v2/highlights/',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ highlights }),
+        timeoutMs: SEND_TIMEOUT_MS,
+      },
+      options,
+    )
     if (response.ok) return { ok: true }
     return { ok: false, status: response.status, retryAfter: response.headers.get('retry-after') }
   } catch {

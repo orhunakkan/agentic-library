@@ -10,10 +10,31 @@ export interface ReadwiseOptions {
   base?: string
 }
 
-export const readwiseBase = (options: ReadwiseOptions) => options.base ?? getConfig().readwiseApiBase
+const readwiseBase = (options: ReadwiseOptions) => options.base ?? getConfig().readwiseApiBase
 
 /** The `Authorization` header Readwise asks for: `Token <token>`. */
-export const readwiseAuth = (key: string) => ({ authorization: `Token ${key}` })
+const readwiseAuth = (key: string) => ({ authorization: `Token ${key}` })
+
+/**
+ * Calls Readwise at `path` with the reader's token, refusing redirects and giving up after `timeoutMs`. Folio needs
+ * only the answer's status and headers, so its body is never read.
+ */
+export async function callReadwise(
+  key: string,
+  path: string,
+  request: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs: number },
+  options: ReadwiseOptions,
+): Promise<Response> {
+  const { timeoutMs, headers, ...init } = request
+  const response = await (options.fetch ?? fetch)(`${readwiseBase(options)}${path}`, {
+    ...init,
+    headers: { ...readwiseAuth(key), ...headers },
+    signal: AbortSignal.timeout(timeoutMs),
+    redirect: 'error',
+  })
+  await response.body?.cancel().catch(() => {})
+  return response
+}
 
 /**
  * Readwise doesn't document its tokens' format, so this only refuses what can't be one: anything but 20 to 100 letters
@@ -43,12 +64,7 @@ export async function checkReadwiseKey(
   options: ReadwiseOptions = {},
 ): Promise<{ result: ReadwiseKeyCheck; status?: number }> {
   try {
-    const response = await (options.fetch ?? fetch)(`${readwiseBase(options)}/api/v2/auth/`, {
-      headers: readwiseAuth(key),
-      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
-      redirect: 'error',
-    })
-    await response.body?.cancel().catch(() => {})
+    const response = await callReadwise(key, '/api/v2/auth/', { timeoutMs: CHECK_TIMEOUT_MS }, options)
     if (response.status === 204) return { result: 'valid', status: 204 }
     if (response.status === 401 || response.status === 403) return { result: 'rejected', status: response.status }
     return { result: 'unavailable', status: response.status }

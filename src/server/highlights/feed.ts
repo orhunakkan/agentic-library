@@ -3,7 +3,7 @@ import type { HighlightView } from '~/shared/highlights/group'
 import { openedPages } from '../books/opened.ts'
 import { type BookRef, slugOf } from '../books/ref.ts'
 import type { Db } from '../db.ts'
-import { bookSummaries, changedSince, highlightsPage, type PagedHighlight } from './store.ts'
+import { bookSummaries, changedSince, highlightsPage } from './store.ts'
 import { toView } from './view.ts'
 
 /** How many highlights the reader has in each book, by book slug: for the public API's book list. */
@@ -41,7 +41,7 @@ export async function highlightsFeed(
     userId,
     page.map((row) => row.book),
   )
-  const last: PagedHighlight | undefined = page.at(-1)
+  const last = page.at(-1)
   return {
     items: page.map((row) => {
       const book = books.get(slugOf(row.book))

@@ -3,7 +3,7 @@ import { NotebookPen, Search } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { cn } from '~/client/lib/cn'
-import { COLOR_NAMES, HIGHLIGHT_COLORS, type HighlightColor } from '~/shared/highlights/colors'
+import { COLOR_NAMES, HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
 import { HIGHLIGHT_QUERY_MAX, type HighlightFilter, parseHighlightFilter } from '~/shared/highlights/filter'
 
 const ACTION = '/account/highlights'
@@ -121,7 +121,7 @@ export function HighlightFilters({ filter, book }: { filter: HighlightFilter; bo
         >
           All
         </Chip>
-        {HIGHLIGHT_COLORS.map((color: HighlightColor) => (
+        {HIGHLIGHT_COLORS.map((color) => (
           <Chip
             key={color}
             form={colorForm}
