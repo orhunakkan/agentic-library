@@ -6,6 +6,7 @@ import { PlayerProvider } from '~/client/features/player/PlayerProvider'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
 import type { ReaderPage } from '~/server/books/book'
+import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
 import { readerParams } from '~/shared/content/position'
 import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
 import type { BookContent, ChapterBook, PagedBook } from '~/shared/content/schema'
@@ -21,7 +22,11 @@ import { mountAt } from '../../../../support/client/router'
 const getReaderPage = vi.hoisted(() =>
   vi.fn<(options: { data: { book: string; part: string; n?: string } }) => Promise<ReaderPage>>(),
 )
-vi.mock('~/server/functions', () => ({ getReaderPage, getSpeechChapter: vi.fn() }))
+/** The Contents tab's search asks the server for the text's matches, answered from the book each test mounts. */
+const searchInBook = vi.hoisted(() =>
+  vi.fn<(options: { data: { book: string; q: string } }) => Promise<BookSearchHit[]>>(),
+)
+vi.mock('~/server/functions', () => ({ getReaderPage, searchInBook, getSpeechChapter: vi.fn() }))
 vi.mock('~/server/account-functions', () => ({
   getAskSetup: vi.fn(),
   getAudioBookmarks: vi.fn(),
@@ -125,8 +130,9 @@ function RoutedReader({ content, offline }: { content: BookContent; offline: boo
   return <Reader view={view} signedIn={false} offline={offline} />
 }
 
-/** Answers the scroll layout's page loads from `content`, as the server would. */
+/** Answers the scroll layout's page loads and the text search from `content`, as the server would. */
 function serve(content: BookContent) {
+  searchInBook.mockImplementation(async ({ data }) => searchBook(content, data.q))
   getReaderPage.mockImplementation(async ({ data }) => {
     const view = viewAt(content, `/read/${data.book}/${data.part}${data.n ? `/${data.n}` : ''}`)
     if (!view) throw new Error('Not found')
@@ -272,6 +278,36 @@ function swipe(dx: number, dy = 0) {
   article.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(200, 300)] }))
   article.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [touch(200 + dx, 300 + dy)] }))
 }
+
+describe('Reader’s search in the Contents tab', () => {
+  it('searches the book from the drawer at phone width, and a match opens its page and closes the drawer', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    const router = await mountReader()
+    await phoneContentsButton.click()
+    const search = contentsDrawer.getByRole('searchbox', { name: 'Search in book' })
+    await userEvent.fill(search, 's1')
+    const hit = contentsDrawer.getByTestId('reader-search-hit')
+    await expect.element(hit.getByText('Self-Reliance · page 1')).toBeVisible()
+    expect(searchInBook).toHaveBeenCalledWith({ data: { book: 'essays', q: 's1' } })
+    /**
+     * Without the app's CSS, which raises the drawer over the layer Base UI lays across the page behind it, that layer
+     * takes the pointer, so the match is opened from the keyboard.
+     */
+    hit.element().focus()
+    await userEvent.keyboard('{Enter}')
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/read/essays/self-reliance'))
+    await expect.element(contentsDrawer).not.toBeInTheDocument()
+  })
+
+  it('searches the book from the docked contents panel at desktop width', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader()
+    const panel = page.getByRole('complementary', { name: 'Book contents panel' })
+    await userEvent.fill(panel.getByRole('searchbox', { name: 'Search in book' }), 's1')
+    await expect.element(panel.getByTestId('reader-search-count')).toHaveTextContent('In the text · 1 match')
+    await expect.element(panel.getByTestId('reader-search-hit')).toHaveAttribute('href', '/read/essays/self-reliance')
+  })
+})
 
 describe('Reader at desktop width', () => {
   it('docks Ask this book beside the page instead of opening a sheet', async () => {

@@ -6,6 +6,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { cn } from '~/client/lib/cn'
 import { pad2 } from '~/client/lib/format'
 import type { ReaderView } from '~/shared/content/reader-view'
+import { ReaderSearch } from './ReaderSearch'
 
 export type TocTab = 'contents' | 'highlights' | 'bookmarks'
 
@@ -147,60 +148,62 @@ export function TocPanel({
           </Tabs.List>
         )}
         <Tabs.Panel value="contents" className="flex min-h-0 flex-1 flex-col outline-none">
-          <nav
-            ref={listRef}
-            aria-label="Contents"
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6"
-          >
-            <ol>
-              {view.toc.map((chapter, i) => {
-                const current = i === view.chapterIndex
-                return (
-                  <li key={chapter.id}>
-                    <AppLink
-                      href={chapter.href}
-                      data-testid="contents-chapter"
-                      data-key={chapter.id}
-                      preload={false}
-                      aria-current={current ? 'page' : undefined}
-                      className={cn(
-                        'flex gap-3 rounded-r-md border-l-2 py-2 pr-2 pl-3 text-[14px] leading-snug transition',
-                        current
-                          ? 'border-r-accent bg-r-paper font-medium text-r-ink shadow-sm'
-                          : 'border-transparent text-r-muted hover:text-r-ink',
+          <ReaderSearch slug={view.book.slug} paged={view.page.kind === 'paged'} onNavigate={onClose}>
+            <nav
+              ref={listRef}
+              aria-label="Contents"
+              className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6"
+            >
+              <ol>
+                {view.toc.map((chapter, i) => {
+                  const current = i === view.chapterIndex
+                  return (
+                    <li key={chapter.id}>
+                      <AppLink
+                        href={chapter.href}
+                        data-testid="contents-chapter"
+                        data-key={chapter.id}
+                        preload={false}
+                        aria-current={current ? 'page' : undefined}
+                        className={cn(
+                          'flex gap-3 rounded-r-md border-l-2 py-2 pr-2 pl-3 text-[14px] leading-snug transition',
+                          current
+                            ? 'border-r-accent bg-r-paper font-medium text-r-ink shadow-sm'
+                            : 'border-transparent text-r-muted hover:text-r-ink',
+                        )}
+                      >
+                        <span className="w-5 shrink-0 text-[12px] leading-[21px] tabular">{pad2(i + 1)}</span>
+                        <span>{chapter.title}</span>
+                      </AppLink>
+                      {current && chapter.children.length > 0 && (
+                        <ol className="mt-1 mb-2 ml-8 border-l border-r-line">
+                          {chapter.children.map((child) => (
+                            <li key={child.id}>
+                              <AppLink
+                                href={child.href}
+                                data-testid="contents-section"
+                                data-key={child.id}
+                                preload={false}
+                                data-active-leaf={child.onPage}
+                                className={cn(
+                                  '-ml-px block border-l-2 py-1.5 pr-2 pl-3 text-[13px] leading-snug transition',
+                                  child.onPage
+                                    ? 'border-r-accent font-medium text-r-accent'
+                                    : 'border-transparent text-r-muted hover:text-r-ink',
+                                )}
+                              >
+                                {child.title}
+                              </AppLink>
+                            </li>
+                          ))}
+                        </ol>
                       )}
-                    >
-                      <span className="w-5 shrink-0 text-[12px] leading-[21px] tabular">{pad2(i + 1)}</span>
-                      <span>{chapter.title}</span>
-                    </AppLink>
-                    {current && chapter.children.length > 0 && (
-                      <ol className="mt-1 mb-2 ml-8 border-l border-r-line">
-                        {chapter.children.map((child) => (
-                          <li key={child.id}>
-                            <AppLink
-                              href={child.href}
-                              data-testid="contents-section"
-                              data-key={child.id}
-                              preload={false}
-                              data-active-leaf={child.onPage}
-                              className={cn(
-                                '-ml-px block border-l-2 py-1.5 pr-2 pl-3 text-[13px] leading-snug transition',
-                                child.onPage
-                                  ? 'border-r-accent font-medium text-r-accent'
-                                  : 'border-transparent text-r-muted hover:text-r-ink',
-                              )}
-                            >
-                              {child.title}
-                            </AppLink>
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                  </li>
-                )
-              })}
-            </ol>
-          </nav>
+                    </li>
+                  )
+                })}
+              </ol>
+            </nav>
+          </ReaderSearch>
         </Tabs.Panel>
         {highlights !== null && (
           <Tabs.Panel
