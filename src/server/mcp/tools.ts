@@ -216,7 +216,14 @@ const READ_ONLY = { readOnlyHint: true } as const
 /** A new server with every tool bound to one reader. Each request gets its own, so nothing is kept between calls. */
 export function folioServer(reader: McpReader): McpServer {
   const { db, userId, tokenId, ip } = reader
-  const server = new McpServer({ name: 'folio', version: MCP_SERVER_VERSION })
+  /**
+   * The tools never change while a server runs, so it says so: the SDK otherwise offers tool-list notifications, and
+   * a 2026-07-28 `subscriptions/listen` for them would hold its stream open with nothing ever to send.
+   */
+  const server = new McpServer(
+    { name: 'folio', version: MCP_SERVER_VERSION },
+    { capabilities: { tools: { listChanged: false } } },
+  )
 
   server.registerTool(
     'list_books',

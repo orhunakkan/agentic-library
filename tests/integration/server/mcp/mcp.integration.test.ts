@@ -403,6 +403,33 @@ describe('the MCP server at /api/mcp', () => {
     expect(await read(await post(calls, { authorization: `Bearer ${token}` }))).toEqual([400, { error: 'invalid' }])
   })
 
+  it('ends a subscriptions/listen stream at once, since the server sends no notifications', async () => {
+    const { token } = await apiReader()
+    const listen = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'subscriptions/listen',
+      params: {
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientInfo': { name: 'raw', version: '1' },
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+        notifications: { toolsListChanged: true, promptsListChanged: true, resourcesListChanged: true },
+      },
+    }
+    const response = await post(listen, {
+      authorization: `Bearer ${token}`,
+      'mcp-protocol-version': '2026-07-28',
+      'mcp-method': 'subscriptions/listen',
+    })
+    expect(response.status).toBe(200)
+    const held = new Promise<string>((resolve) => setTimeout(() => resolve('still open'), 2_000))
+    const body = await Promise.race([response.text(), held])
+    expect(body).not.toBe('still open')
+    expect(body).toContain('"notifications":{}')
+  })
+
   it('answers each request on its own, keeping no session between them', async () => {
     const { user, token } = await apiReader()
     const audio = privateBookSlug(await readyAudiobook(raw, user.id))
