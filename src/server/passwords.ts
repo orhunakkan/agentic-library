@@ -1,4 +1,5 @@
 import { argon2, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
+import { codePointCount } from '../shared/lib/code-point-count.ts'
 
 export interface Argon2Params {
   memory: number
@@ -17,7 +18,7 @@ export type PasswordProblem = 'short' | 'long' | 'username'
 
 export function passwordProblem(password: string, username: string): PasswordProblem | null {
   const normalized = password.normalize('NFC')
-  const length = [...normalized].length
+  const length = codePointCount(normalized)
   if (length < PASSWORD_MIN) return 'short'
   if (length > PASSWORD_MAX) return 'long'
   if (normalized.toLowerCase() === username.toLowerCase()) return 'username'

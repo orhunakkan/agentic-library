@@ -10,7 +10,7 @@ import {
   tokenUseText,
 } from './access-token-text'
 import { NewAccessToken } from './NewAccessToken'
-import { Button, Notice, Section } from './ui'
+import { Button, mutedText, Notice, Section } from './ui'
 
 export interface AccessTokenItem {
   id: string
@@ -33,7 +33,7 @@ export function AccessTokensSection({
   const router = useRouter()
   return (
     <Section id="access-tokens" title="Access tokens">
-      <p className="max-w-[60ch] text-[15px] leading-relaxed text-muted">{ACCESS_TOKENS_INTRO}</p>
+      <p className={mutedText}>{ACCESS_TOKENS_INTRO}</p>
       {revoked && (
         <Notice kind="success" data-testid="account-token-revoked">
           {ACCESS_TOKEN_REVOKED}

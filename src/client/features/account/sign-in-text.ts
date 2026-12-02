@@ -6,6 +6,16 @@ import { type PasswordReason, parseReason } from './password-text'
 export const tokenOf = (search: Record<string, unknown>): string | undefined =>
   typeof search.token === 'string' && search.token.length <= 100 ? search.token : undefined
 
+/** What the sign-up, reset-password and confirm-email pages say about a link that no longer works. */
+export const LINK_INVALID_TEXT = 'This link has expired or was already used.'
+
+/** What the forgot- and reset-password pages say when this server can't send mail. */
+export const RESET_OFF_TEXT =
+  'Password reset by email isn’t set up on this server. Ask the site’s owner to reset your password.'
+
+/** What the forgot- and reset-password pages say when asking for a link, or using one, fails. */
+export const RESET_UNAVAILABLE_TEXT = 'Password reset isn’t working right now. Try again in a few minutes.'
+
 const LOGIN_STATUSES = ['account-deleted', 'password-reset'] as const
 const LOGIN_ERRORS = ['invalid', 'unavailable'] as const
 
@@ -44,7 +54,7 @@ export const forgotSearch = (search: Record<string, unknown>): ForgotSearch => (
 export const FORGOT_ERROR_TEXT: Record<NonNullable<ForgotSearch['error']>, string> = {
   invalid: 'Enter your username or email address.',
   limited: 'Too many reset requests from this network. Try again in an hour.',
-  unavailable: 'Password reset isn’t working right now. Try again in a few minutes.',
+  unavailable: RESET_UNAVAILABLE_TEXT,
 }
 
 const RESET_ERRORS = ['mismatch', 'policy', 'unavailable'] as const

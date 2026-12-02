@@ -87,6 +87,9 @@ export function Section({
   )
 }
 
+/** The classes of a section's explanatory paragraph: muted text, no wider than 60 characters. */
+export const mutedText = 'max-w-[60ch] text-[15px] leading-relaxed text-muted'
+
 const NOTICE_ICONS = { error: CircleAlert, warning: TriangleAlert, success: CircleCheck }
 
 export function Notice({

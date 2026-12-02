@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { confirmSignInHref, tokenOf } from '~/client/features/account/sign-in-text'
+import { confirmSignInHref, LINK_INVALID_TEXT, tokenOf } from '~/client/features/account/sign-in-text'
 import { AccountPage, Button, Notice } from '~/client/features/account/ui'
 import { getConfirmPage } from '~/server/account-functions'
 import { handleConfirmEmail } from '~/server/email/actions'
@@ -40,7 +40,7 @@ function ConfirmEmailPage() {
       {page.state === 'invalid' && (
         <>
           <Notice kind="error" data-testid="confirm-email-invalid">
-            This link has expired or was already used.
+            {LINK_INVALID_TEXT}
           </Notice>
           <p className="mt-6 text-[15px]">
             <Link to="/account" hash="email" className={linkClass} data-testid="confirm-email-account-link">

@@ -17,7 +17,7 @@ import {
 } from '~/client/features/account/account-messages'
 import { StorageSection } from '~/client/features/account/StorageSection'
 import { signOutSubmit } from '~/client/features/account/sign-out'
-import { AccountPage, Button, DateTime, Notice, Section, TextField } from '~/client/features/account/ui'
+import { AccountPage, Button, DateTime, mutedText, Notice, Section, TextField } from '~/client/features/account/ui'
 import { PasskeysSection } from '~/client/features/passkeys/PasskeysSection'
 import { handleAccount } from '~/server/account-actions'
 import { getAccountPage } from '~/server/account-functions'
@@ -114,8 +114,6 @@ function AccountScreen() {
     </AccountPage>
   )
 }
-
-const mutedText = 'max-w-[60ch] text-[15px] leading-relaxed text-muted'
 
 function EmailSection({
   username,

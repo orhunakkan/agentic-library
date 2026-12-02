@@ -1,3 +1,4 @@
+import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 import { isReservedSignupName, USERNAME_PATTERN } from '../../shared/signup/signup.ts'
 import { parseEmail } from '../email/input.ts'
@@ -50,7 +51,7 @@ export function parseInviteNote(value: unknown): string | null | 'invalid' {
     .join('')
     .trim()
   if (!text) return null
-  return [...text].length > MAX_NOTE ? 'invalid' : text
+  return codePointCount(text) > MAX_NOTE ? 'invalid' : text
 }
 
 export function parseNewInvite(value: unknown): { note: string | null } | null {

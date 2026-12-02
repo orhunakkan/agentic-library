@@ -1,11 +1,11 @@
 import type { AccountStorage } from '~/shared/limits/limits'
 import { OVER_LIMIT_TEXT, STORAGE_INTRO, storageLines } from './storage-text'
-import { Section } from './ui'
+import { mutedText, Section } from './ui'
 
 export function StorageSection({ storage }: { storage: AccountStorage }) {
   return (
     <Section id="storage" title="Storage">
-      <p className="max-w-[60ch] text-[15px] leading-relaxed text-muted">{STORAGE_INTRO}</p>
+      <p className={mutedText}>{STORAGE_INTRO}</p>
       <ul className="mt-5 space-y-5">
         {storageLines(storage).map((line) => (
           <li key={line.key} className="space-y-1.5" data-testid={`account-storage-${line.key}`}>

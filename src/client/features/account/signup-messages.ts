@@ -7,14 +7,14 @@ import {
   type SignupRequestError,
 } from '~/shared/signup/signup'
 import { newPasswordText, type PasswordReason, parseReason } from './password-text'
-import { tokenOf } from './sign-in-text'
+import { LINK_INVALID_TEXT, tokenOf } from './sign-in-text'
 
 export const SIGNUP_SENT_TEXT =
   'Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours.'
 
 export const SIGNUP_CLOSED_TEXT = 'Sign-up is closed on this server. Accounts are created by the site’s owner.'
 export const SIGNUP_UNAVAILABLE_TEXT = 'Sign-up isn’t working right now. Try again in a few minutes.'
-export const SIGNUP_LINK_INVALID_TEXT = 'This link has expired or was already used.'
+export const SIGNUP_LINK_INVALID_TEXT = LINK_INVALID_TEXT
 
 const REQUEST_ERRORS: Record<SignupRequestError, string> = {
   invalid: 'Enter an email address, like name@example.com.',

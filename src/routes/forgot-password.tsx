@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { FORGOT_ERROR_TEXT, forgotSearch } from '~/client/features/account/sign-in-text'
+import { FORGOT_ERROR_TEXT, forgotSearch, RESET_OFF_TEXT } from '~/client/features/account/sign-in-text'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { getSignInAvailable } from '~/server/account-functions'
 import { handleForgotPassword } from '~/server/email/actions'
@@ -21,7 +21,7 @@ function ForgotPasswordPage() {
     return (
       <AccountPage eyebrow="Account" title="Reset your password" titleTestId="forgot-password-title">
         <Notice kind="error" data-testid="forgot-password-off">
-          Password reset by email isn’t set up on this server. Ask the site’s owner to reset your password.
+          {RESET_OFF_TEXT}
         </Notice>
         <BackToSignIn />
       </AccountPage>

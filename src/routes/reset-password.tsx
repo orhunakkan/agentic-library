@@ -1,6 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { newPasswordText } from '~/client/features/account/password-text'
-import { resetFieldError, resetSearch } from '~/client/features/account/sign-in-text'
+import {
+  LINK_INVALID_TEXT,
+  RESET_OFF_TEXT,
+  RESET_UNAVAILABLE_TEXT,
+  resetFieldError,
+  resetSearch,
+} from '~/client/features/account/sign-in-text'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { getResetPage } from '~/server/account-functions'
 import { handleResetPassword } from '~/server/email/actions'
@@ -29,18 +35,18 @@ function ResetPasswordPage() {
     <AccountPage eyebrow="Account" title="Choose a new password" titleTestId="reset-password-title">
       {page.state === 'off' && (
         <Notice kind="error" data-testid="reset-password-off">
-          Password reset by email isn’t set up on this server. Ask the site’s owner to reset your password.
+          {RESET_OFF_TEXT}
         </Notice>
       )}
       {(page.state === 'unavailable' || error === 'unavailable') && (
         <Notice kind="error" data-testid="reset-password-unavailable">
-          Password reset isn’t working right now. Try again in a few minutes.
+          {RESET_UNAVAILABLE_TEXT}
         </Notice>
       )}
       {page.state === 'invalid' && (
         <>
           <Notice kind="error" data-testid="reset-password-invalid">
-            This link has expired or was already used.
+            {LINK_INVALID_TEXT}
           </Notice>
           <p className="mt-6 text-[15px]">
             <Link

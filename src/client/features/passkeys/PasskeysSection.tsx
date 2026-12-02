@@ -2,12 +2,10 @@ import { KeyRound } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { shortDate } from '~/shared/lib/site'
 import type { PasskeyView } from '~/shared/passkeys/passkeys'
-import { Button, Notice, Section, TextField } from '../account/ui'
+import { Button, mutedText, Notice, Section, TextField } from '../account/ui'
 import { addProblemText, QUOTA_TEXT } from './passkey-problems'
 import { addPasskey } from './passkeys-client'
 import { canUsePasskeys } from './support'
-
-const mutedText = 'max-w-[60ch] text-[15px] leading-relaxed text-muted'
 
 export function PasskeysSection({
   username,
