@@ -120,25 +120,40 @@ describe('decide', () => {
 })
 
 describe('ciStateOf', () => {
+  /** A `ci.yml` run as GitHub lists it: by default a push to main of SHA_A. */
+  const run = (status: string, conclusion: string | null, head: Partial<Record<string, string>> = {}) => ({
+    id: 1,
+    head_sha: SHA_A,
+    event: 'push',
+    head_branch: 'main',
+    status,
+    conclusion,
+    ...head,
+  })
+
   it('passes when a run succeeded, waits while one is still running, and fails otherwise', () => {
-    expect(
-      ciStateOf([
-        { status: 'completed', conclusion: 'failure' },
-        { status: 'completed', conclusion: 'success' },
-      ]),
-    ).toBe('passed')
-    expect(ciStateOf([{ status: 'in_progress', conclusion: null }])).toBe('pending')
-    expect(
-      ciStateOf([
-        { status: 'queued', conclusion: null },
-        { status: 'completed', conclusion: 'failure' },
-      ]),
-    ).toBe('pending')
-    expect(ciStateOf([{ status: 'completed', conclusion: 'cancelled' }])).toBe('failed')
+    expect(ciStateOf(SHA_A, [run('completed', 'failure'), run('completed', 'success')])).toBe('passed')
+    expect(ciStateOf(SHA_A, [run('in_progress', null)])).toBe('pending')
+    expect(ciStateOf(SHA_A, [run('queued', null), run('completed', 'failure')])).toBe('pending')
+    expect(ciStateOf(SHA_A, [run('completed', 'cancelled')])).toBe('failed')
   })
 
   it('waits when GitHub lists no run for the commit yet, as its filtered run list can lag behind a running one', () => {
-    expect(ciStateOf([])).toBe('pending')
+    expect(ciStateOf(SHA_A, [])).toBe('pending')
+  })
+
+  it('counts only the commit’s runs from a push to main, as the newest runs are read unfiltered', () => {
+    const others = [
+      run('completed', 'success', { head_sha: SHA_B }),
+      run('completed', 'success', { event: 'pull_request' }),
+      run('completed', 'success', { head_branch: 'feature' }),
+    ]
+    expect(ciStateOf(SHA_A, others)).toBe('pending')
+    expect(ciStateOf(SHA_A, [...others, run('completed', 'failure')])).toBe('failed')
+    expect(ciStateOf(SHA_A, [run('in_progress', null, { head_sha: SHA_B }), run('completed', 'failure')])).toBe(
+      'failed',
+    )
+    expect(ciStateOf(SHA_A, [...others, run('completed', 'success')])).toBe('passed')
   })
 })
 

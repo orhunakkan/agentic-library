@@ -127,12 +127,20 @@ async function factsAbout(call: Call, repo: string, environment: Environment, sh
   const status = isRecord(compare) ? compare.status : null
   const relationToMain: RelationToMain =
     status === 'identical' || status === 'behind' || status === 'ahead' || status === 'diverged' ? status : null
-  const query = new URLSearchParams({ head_sha: sha, event: 'push', branch: 'main', per_page: '20' })
-  const runs = await call('GET', `/repos/${repo}/actions/workflows/ci.yml/runs?${query}`)
-  const ci = ciStateOf(
-    records(isRecord(runs) ? runs.workflow_runs : null).map(({ status, conclusion }) => ({ status, conclusion })),
-  )
+  const ci = ciStateOf(sha, [
+    ...(await ciRuns(call, repo, { per_page: '100' })),
+    ...(await ciRuns(call, repo, { head_sha: sha, event: 'push', branch: 'main', per_page: '20' })),
+  ])
   return { sha, relationToMain, ci, ...recordFacts(readRecord(), environment, sha) }
+}
+
+/**
+ * One page of `ci.yml` runs, newest first. Unfiltered, it holds the newest runs as they are now. Filtered, it goes
+ * through GitHub's search index, which can leave out recent runs, so ciStateOf picks out the commit's runs itself.
+ */
+async function ciRuns(call: Call, repo: string, query: Record<string, string>) {
+  const runs = await call('GET', `/repos/${repo}/actions/workflows/ci.yml/runs?${new URLSearchParams(query)}`)
+  return records(isRecord(runs) ? runs.workflow_runs : null)
 }
 
 function describe(environment: Environment, action: Action): string {

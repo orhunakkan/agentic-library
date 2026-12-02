@@ -50,10 +50,14 @@ jobs:
             *) refuse "$SHA isn't on main" ;;
           esac
 
-          # No status filter: GitHub's status=success leaves recent runs out. Each run's conclusion is read instead,
-          # as the server's poller does.
-          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=20" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
-          if [ "$passed" -eq 0 ]; then refuse "CI hasn't passed for $SHA on main"; fi
+          # GitHub's run filters (head_sha, event, branch, status) go through a search index that lags behind the runs:
+          # it still listed no run for 275c1f4 ten minutes after that run passed. So the newest runs are read
+          # unfiltered, the filtered list covers older commits, and each run is matched here, as the server's poller
+          # does.
+          passed='[.workflow_runs[] | select(.head_sha == env.SHA and .event == "push" and .head_branch == "main" and .conclusion == "success")] | length'
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?per_page=100" --jq "$passed")
+          older=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=20" --jq "$passed")
+          if [ $((newest + older)) -eq 0 ]; then refuse "CI hasn't passed for $SHA on main"; fi
 
           tested=no
           for deployment in $(gh api "repos/$GITHUB_REPOSITORY/deployments?sha=$SHA&environment=dev" --jq '.[].id'); do

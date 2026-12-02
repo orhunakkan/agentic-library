@@ -21,9 +21,9 @@ export interface ShaFacts {
   sha: string
   relationToMain: RelationToMain
   /**
-   * The `ci.yml` runs triggered by a push to main with this head: `passed` when one concluded `success`, `pending`
-   * when none has yet but one is still running (the dev request comes from inside that run) or none is listed yet,
-   * else `failed`.
+   * The `ci.yml` runs triggered by a push to main with this head, from ciStateOf: `passed` when one concluded
+   * `success`, `pending` when none has yet but one is still running (the dev request comes from inside that run) or
+   * none is listed yet, else `failed`.
    */
   ci: CiState
   /** This server deployed the commit to dev, by its own record, which no status on GitHub can fake. */
@@ -89,12 +89,17 @@ export function decide(environment: Environment, waiting: readonly WaitingReques
 }
 
 /**
- * The CI state from the `ci.yml` push runs on main for one head, each with its `status` and `conclusion`. No run at
- * all is `pending`, not `failed`: GitHub's filtered run list can leave out a run that is still going (it refused
- * 0d4b5b1's dev request from inside that commit's own run), and waiting never deploys anything. A request for a
- * commit that never gets a run waits until a newer request supersedes it.
+ * The CI state of commit `sha` from `ci.yml` runs as GitHub lists them. Only runs triggered by a push to main with
+ * this head count, and they are picked out here, not by GitHub's run filters (`head_sha`, `event`, `branch`,
+ * `status`). Those filters go through a search index that lags behind the runs: on 2026-12-02 it still listed no run
+ * for 275c1f4 ten minutes after that run passed. So the poller reads the newest runs unfiltered, and adds the
+ * filtered list for older commits.
+ *
+ * No run at all is `pending`, not `failed`, in case a run is listed in neither, and waiting never deploys anything. A
+ * request for a commit that never gets a run waits until a newer request supersedes it.
  */
-export function ciStateOf(runs: readonly { status: unknown; conclusion: unknown }[]): CiState {
+export function ciStateOf(sha: string, listed: readonly Readonly<Record<string, unknown>>[]): CiState {
+  const runs = listed.filter((run) => run.head_sha === sha && run.event === 'push' && run.head_branch === 'main')
   if (runs.some((run) => run.conclusion === 'success')) return 'passed'
   return runs.length === 0 || runs.some((run) => run.status !== 'completed') ? 'pending' : 'failed'
 }

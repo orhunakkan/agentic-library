@@ -3,16 +3,21 @@ import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
 /**
- * The production promotion's check that CI passed for the commit. GitHub's runs API leaves recent runs out when the
- * list is filtered with `status=success`: on 2026-12-02 a run that had passed seven minutes before was missing from
- * it, though the same list without the filter showed it completed with success, so both promotions of that commit
- * were refused. The check lists the commit's runs as the server's poller does, and reads each run's conclusion.
+ * The production promotion's check that CI passed for the commit. GitHub's run filters (`head_sha`, `event`,
+ * `branch`, `status` and the like) go through a search index that lags behind the runs themselves. On 2026-12-02,
+ * `status=success` left out a run that had passed seven minutes before, so both promotions of 8717112 were refused.
+ * Later that day, `head_sha` still listed no run for 275c1f4 ten minutes after its run passed, so its promotion was
+ * refused too. The check therefore reads the newest runs without any filter and matches each run itself, as the
+ * server's poller does.
  */
 
 interface Step {
   name?: string
   run?: string
 }
+
+/** The query parameters that send GitHub's runs list through its search index. */
+const SEARCH_PARAMETERS = ['actor', 'branch', 'check_suite_id', 'created', 'event', 'head_sha', 'status']
 
 function promotionScript(): string {
   const workflow: unknown = parse(readFileSync('.github/workflows/deploy-prod.yml', 'utf8'))
@@ -22,19 +27,28 @@ function promotionScript(): string {
   return step.run
 }
 
+/** The query string of each CI runs list the promotion step reads. */
+function runQueries(): string[] {
+  return [...promotionScript().matchAll(/actions\/workflows\/ci\.yml\/runs\?([^"\s]*)/g)].map((match) => match[1] ?? '')
+}
+
+const isSearch = (query: string) => SEARCH_PARAMETERS.some((name) => new URLSearchParams(query).has(name))
+
 describe('the production promotion’s CI check', () => {
-  it('lists the commit’s runs on main without GitHub’s status filter, which misses recent runs', () => {
-    const query = promotionScript()
-      .split('\n')
-      .find((line) => line.includes('actions/workflows/ci.yml/runs'))
-    expect(query).toContain('head_sha=$SHA&event=push&branch=main')
-    expect(query).not.toMatch(/[?&]status=/)
+  it('reads the newest CI runs without a search filter, which can leave out a run that has passed', () => {
+    expect(runQueries().filter((query) => !isSearch(query))).not.toEqual([])
   })
 
-  it('counts only runs that completed with success', () => {
-    const query = promotionScript()
-      .split('\n')
-      .find((line) => line.includes('actions/workflows/ci.yml/runs'))
-    expect(query).toContain(`select(.conclusion == "success")`)
+  it('never filters on status, which misses recent runs for longest', () => {
+    expect(runQueries()).not.toEqual([])
+    for (const query of runQueries()) expect(new URLSearchParams(query).has('status')).toBe(false)
+  })
+
+  it('counts only runs of the commit, pushed to main, that completed with success', () => {
+    const script = promotionScript()
+    expect(script).toContain('.head_sha == env.SHA')
+    expect(script).toContain('.event == "push"')
+    expect(script).toContain('.head_branch == "main"')
+    expect(script).toContain('.conclusion == "success"')
   })
 })
