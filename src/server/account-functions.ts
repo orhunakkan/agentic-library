@@ -17,6 +17,7 @@ import {
 } from '~/shared/content/private-book'
 import type { SearchEntry } from '~/shared/content/search-index'
 import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github-repos/contract'
+import { parseHighlightFilter } from '~/shared/highlights/filter'
 import { costOf } from '~/shared/lib/speech-models'
 import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
 import type { RatingState } from '~/shared/ratings/ratings'
@@ -312,12 +313,12 @@ export const getReadingPlace = createServerFn({ method: 'GET' })
   .handler(({ data }): Promise<ReadingPlaceState> => readingPlaceState(getRequest(), data.book))
 
 export const getHighlightsPage = createServerFn({ method: 'GET' })
-  .validator((data: { book?: string }) => {
+  .validator((data: { book?: string; q?: string; color?: string; noted?: true }) => {
     if (data?.book !== undefined && !isBookSlug(data.book)) throw notFound()
-    return { book: data?.book }
+    return { book: data?.book, filter: parseHighlightFilter({ q: data?.q, color: data?.color, noted: data?.noted }) }
   })
   .handler(async ({ data }) => {
-    const state = await highlightsPageState(getRequest(), data.book)
+    const state = await highlightsPageState(getRequest(), data.book, data.filter)
     if (state.kind === 'signed_out') {
       throw redirect({ href: loginHref(data.book ? `/account/highlights?book=${data.book}` : '/account/highlights') })
     }

@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { contextAt } from '~/shared/highlights/anchor'
+import { parseHighlightFilter } from '~/shared/highlights/filter'
 import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
 import { pageIndexOf } from '~/shared/highlights/page-text'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
@@ -85,7 +86,16 @@ export const handleHighlightsForm = (request: Request) =>
     if (intent === 'delete' && typeof id === 'string' && isHighlightId(id)) {
       const row = await getHighlight(db, session.userId, id)
       if (!row || !(await deleteHighlight(db, session.userId, id))) return seeOther(`${PAGE}?error=missing`)
-      return seeOther(`${PAGE}?book=${encodeURIComponent(slugOf(row.book))}&status=deleted`)
+      const back = new URLSearchParams({ book: slugOf(row.book), status: 'deleted' })
+      const { q, color, noted } = parseHighlightFilter({
+        q: form.get('q'),
+        color: form.get('color'),
+        noted: form.get('noted'),
+      })
+      if (q) back.set('q', q)
+      if (color) back.set('color', color)
+      if (noted) back.set('noted', '1')
+      return seeOther(`${PAGE}?${back}`)
     }
     if (intent === 'delete-book' && isBookSlug(slug)) {
       const deleted = await deleteForBook(db, session.userId, refFor(slug))

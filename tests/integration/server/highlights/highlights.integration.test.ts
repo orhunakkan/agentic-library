@@ -32,6 +32,7 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import type { ChapterBook } from '~/shared/content/schema'
+import type { HighlightFilter } from '~/shared/highlights/filter'
 import type { HighlightView } from '~/shared/highlights/group'
 import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
 import { bookPages } from '~/shared/highlights/page-text'
@@ -454,11 +455,40 @@ describe('the endpoints', () => {
     expect(own.headers.get('content-disposition')).toBe('attachment; filename="notes-highlights.md"')
   })
 
-  const highlightsPage = (cookie: string | null, book?: string) =>
+  const highlightsPage = (cookie: string | null, book?: string, filter: HighlightFilter = {}) =>
     highlightsPageState(
       new Request(`${origin}/account/highlights${book ? `?book=${book}` : ''}`, { headers: cookie ? { cookie } : {} }),
       book,
+      filter,
     )
+
+  it('narrows one book’s highlights by words, colour and note, and still counts them all', async () => {
+    const { user, cookie } = await signedIn()
+    await created(user.id, PRIDE, {
+      exact: 'A truth universally acknowledged',
+      color: 'yellow',
+      note: 'The café scene',
+    })
+    await created(user.id, PRIDE, { exact: 'A single man in possession', color: 'green' })
+    await created(user.id, PRIDE, { exact: 'Of a good fortune', color: 'green', note: 'Money' })
+    await created(user.id, CODE_BOOK, { exact: 'A truth in another book', color: 'yellow' })
+    const shown = async (filter: HighlightFilter) => {
+      const state = await highlightsPage(cookie, 'pride-and-prejudice', filter)
+      if (state.kind !== 'book') throw new Error(state.kind)
+      return [state.highlights.map((h) => h.text).sort(), state.total]
+    }
+
+    expect(await shown({})).toEqual([
+      ['A single man in possession', 'A truth universally acknowledged', 'Of a good fortune'],
+      3,
+    ])
+    expect(await shown({ q: 'TRUTH' })).toEqual([['A truth universally acknowledged'], 3])
+    expect(await shown({ q: 'cafe' })).toEqual([['A truth universally acknowledged'], 3])
+    expect(await shown({ color: 'green' })).toEqual([['A single man in possession', 'Of a good fortune'], 3])
+    expect(await shown({ noted: true })).toEqual([['A truth universally acknowledged', 'Of a good fortune'], 3])
+    expect(await shown({ color: 'green', noted: true })).toEqual([['Of a good fortune'], 3])
+    expect(await shown({ q: 'nothing like this' })).toEqual([[], 3])
+  })
 
   it('answers /account/highlights?book= with the owner’s private book only; anyone else gets a 404', async () => {
     const alice = await signedIn()
@@ -642,6 +672,18 @@ describe('the endpoints', () => {
       '/account/highlights?book=pride-and-prejudice&status=deleted',
     )
     expect(await listForBook(db(), user.id, PRIDE)).toHaveLength(1)
+    const [kept] = await listForBook(db(), user.id, PRIDE)
+    const second = await created(user.id, PRIDE)
+    expect(
+      (await form({ intent: 'delete', id: second.id, q: '  café au lait ', color: 'pink', noted: '1' })).headers.get(
+        'location',
+      ),
+    ).toBe('/account/highlights?book=pride-and-prejudice&status=deleted&q=caf%C3%A9+au+lait&color=pink&noted=1')
+    const third = await created(user.id, PRIDE)
+    expect(
+      (await form({ intent: 'delete', id: third.id, q: '', color: 'purple', noted: 'no' })).headers.get('location'),
+    ).toBe('/account/highlights?book=pride-and-prejudice&status=deleted')
+    expect((await listForBook(db(), user.id, PRIDE)).map((h) => h.id)).toEqual([kept?.id])
     expect((await form({ intent: 'delete-book', book: 'pride-and-prejudice' })).headers.get('location')).toBe(
       '/account/highlights?status=deleted-book',
     )
