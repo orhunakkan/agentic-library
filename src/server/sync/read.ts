@@ -13,7 +13,13 @@ import { signedInRead } from '../signed-in.ts'
 import { bookFor, newPlaceCache, type PlaceCache, placeForRead, preloadBooks } from './places.ts'
 import { getSettings, type ListeningRow, listListening, listReading, type ReadingRow, readingFor } from './store.ts'
 
-async function toPlace(db: Db, userId: number, row: ReadingRow, cache: PlaceCache): Promise<ReadingPlace | null> {
+/** A reading row as the place the reader sees: the page's label and link, resolved in its book; null when the book is gone. */
+export async function toPlace(
+  db: Db,
+  userId: number,
+  row: ReadingRow,
+  cache: PlaceCache,
+): Promise<ReadingPlace | null> {
   const slug = slugOf(row.ref)
   const place = await placeForRead(db, userId, slug, row.chapter, row.page, cache)
   return (

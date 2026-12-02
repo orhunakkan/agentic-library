@@ -35,6 +35,7 @@ export interface UserArticle {
   id: string
   title: string
   author: string
+  language: string
   cover: PrivateCoverMeta | null
   url: string
   words: number
@@ -269,13 +270,14 @@ export async function listArticles(db: Db, userId: number): Promise<UserArticle[
       id: string
       title: string
       author: string
+      language: string
       article_url: string
       article_words: number | null
       ready_at: Date
       first_chapter: string | null
     } & CoverColumns)[]
   >`
-    select b.id, b.title, b.author, b.article_url, b.article_words, b.ready_at, ${db.unsafe(COVER_COLUMNS)},
+    select b.id, b.title, b.author, b.language, b.article_url, b.article_words, b.ready_at, ${db.unsafe(COVER_COLUMNS)},
       (select c.slug from user_book_chapters c where c.book_id = b.id and c.position = 0) as first_chapter
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.user_id = ${userId} and b.status = 'ready' and b.article_url is not null
@@ -284,6 +286,7 @@ export async function listArticles(db: Db, userId: number): Promise<UserArticle[
     id: article.id,
     title: article.title,
     author: article.author,
+    language: article.language,
     cover: coverMetaOf(article),
     url: article.article_url,
     words: article.article_words ?? 0,

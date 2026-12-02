@@ -1,0 +1,55 @@
+import type { TokenScope } from '~/server/access-tokens/input'
+import { createAccessToken } from '~/server/access-tokens/store'
+import { getConfig } from '~/server/config'
+import { getDb } from '~/server/db'
+import { hashToken, newAccessToken, newSessionToken } from '~/server/security'
+import { createSession } from '~/server/sessions'
+import type { User } from '~/server/users'
+import { PASSWORD_HASH } from './user-rows'
+import { testUser } from './users'
+
+/** The public API's tests' shared setup: a reader with a token and a session, and GET requests made as them. */
+
+export const origin = getConfig().appOrigin
+const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+
+export interface ApiReader {
+  user: User
+  token: string
+  cookie: string
+}
+
+let readers = 0
+
+/** A reader with a bearer token of `scope` and a session cookie. */
+export async function apiReader(scope: TokenScope = 'read'): Promise<ApiReader> {
+  readers += 1
+  const user = await testUser(getDb(), `reader${readers}`, PASSWORD_HASH)
+  const token = newAccessToken()
+  const made = await createAccessToken(getDb(), {
+    userId: user.id,
+    tokenHash: hashToken(token),
+    name: 'api tests',
+    days: 1,
+    scope,
+    ip: null,
+    userAgent: 'api tests',
+  })
+  if (made === 'quota') throw new Error('quota')
+  const session = newSessionToken()
+  await createSession(getDb(), { tokenHash: hashToken(session), userId: user.id, ip: null, userAgent: 'api tests' })
+  return { user, token, cookie: `${cookieName}=${session}` }
+}
+
+/** A GET to `path` on the app, with a bearer token, a cookie, both or neither. */
+export function get(path: string, { bearer, cookie }: { bearer?: string; cookie?: string } = {}): Request {
+  const headers: Record<string, string> = {}
+  if (bearer) headers.authorization = `Bearer ${bearer}`
+  if (cookie) headers.cookie = cookie
+  return new Request(`${origin}${path}`, { headers })
+}
+
+/** A response's status and JSON body. */
+export async function read(response: Response): Promise<[number, unknown]> {
+  return [response.status, await response.json()]
+}
