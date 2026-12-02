@@ -218,6 +218,39 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  publish-image:
+    name: Publish the image
+    needs: [checks, integration, component, changed-lines, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read # to download the image the image job built and tested
+      contents: read
+      packages: write # to push it to ghcr.io
+    concurrency:
+      # One at a time, never cancelled, so the main tag follows the order commits reach main.
+      group: publish-image
+      cancel-in-progress: false
+    steps:
+      # No checkout and no action: this job holds a write token, so it runs only these lines, never repo code. The image
+      # is the one the image job built and smoke-tested, not a new build.
+      - name: Push the tested image to ghcr.io as sha-<commit> and main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n image-amd64
+          docker load --input image-amd64.tar.gz
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          for tag in "sha-$GITHUB_SHA" main; do
+            docker tag folio:ci "$image:$tag"
+            docker push "$image:$tag"
+          done
+          echo "Published $image:sha-$GITHUB_SHA and $image:main" >> "$GITHUB_STEP_SUMMARY"
+
   request-dev-deploy:
     name: Request the dev deploy
     needs: [checks, integration, component, changed-lines, image]

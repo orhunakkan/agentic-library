@@ -19,12 +19,16 @@ const TRIGGERS = new Set(['push', 'pull_request', 'workflow_dispatch'])
 /** Labels a job may run on. Anything else, including an expression, could reach a self-hosted runner. */
 const HOSTED_LABELS = new Set(['ubuntu-24.04'])
 /**
- * The only write permissions, and the jobs allowed them, as `file:job`: each creates a deployment for the server to
- * validate. Such a job may run only its own shell steps, never a checkout or an action, so no repo code gets its token.
+ * The only write permissions, and the jobs allowed them, as `file:job`. `deployments` creates a deployment for the
+ * server to validate. `packages` pushes the container image to ghcr.io: the image job builds it from repo code, so it
+ * can't hold a write token, and only publish-image, which runs no repo code, pushes the finished image; deploy-prod
+ * then points `:latest` at the promoted commit's image. Such a job may run only its own shell steps, never a checkout
+ * or an action, so no repo code gets its token.
  */
 const WRITE_ALLOWLIST: Readonly<Record<string, readonly string[]>> = {
   'ci.yml:request-dev-deploy': ['deployments'],
-  'deploy-prod.yml:deploy-prod': ['deployments'],
+  'ci.yml:publish-image': ['packages'],
+  'deploy-prod.yml:deploy-prod': ['deployments', 'packages'],
 }
 
 const PINNED_ACTION = /^[\w.-]+\/[\w.-]+(\/[\w./-]+)?@[0-9a-f]{40}$/
@@ -255,5 +259,21 @@ describe('forms that a line-by-line check would miss', () => {
     expect(deployJob('ci.yml', '      - run: echo deploy\n')).toEqual([])
     expect(rulesOf(deployJob('other.yml', '      - run: echo deploy\n'))).toEqual(['permissions'])
     expect(rulesOf(deployJob('ci.yml', `${CHECKOUT_STEP}      - run: pnpm install\n`))).toEqual(['permissions'])
+  })
+
+  it('allows packages: write only to the publish job and the production promotion, with no action or checkout', () => {
+    const job = (file: string, name: string, scopes: string, steps = '      - run: docker push example\n') =>
+      workflowProblems(
+        file,
+        `name: Probe\non: push\npermissions:\n  contents: read\njobs:\n  ${name}:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    permissions:\n${scopes}    steps:\n${steps}`,
+      )
+    const packages = '      packages: write\n'
+    expect(job('ci.yml', 'publish-image', `      actions: read\n${packages}`)).toEqual([])
+    expect(job('deploy-prod.yml', 'deploy-prod', `      deployments: write\n${packages}`)).toEqual([])
+    expect(rulesOf(job('ci.yml', 'request-dev-deploy', packages))).toEqual(['permissions'])
+    expect(rulesOf(job('ci.yml', 'publish-image', '      deployments: write\n'))).toEqual(['permissions'])
+    expect(rulesOf(job('ci.yml', 'publish-image', packages, `${CHECKOUT_STEP}      - run: docker build .\n`))).toEqual([
+      'permissions',
+    ])
   })
 })
