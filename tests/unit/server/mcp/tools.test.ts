@@ -170,6 +170,9 @@ describe('askResult', () => {
       text: 'Couldn’t get an answer. Try again.',
     })
     expect(text({ refusal: 'not_found' })).toMatchObject({ text: NO_BOOK })
+    expect(text({ refusal: 'invalid' })).toMatchObject({
+      text: 'Ask the question in words, in 2,000 characters at most.',
+    })
   })
 })
 

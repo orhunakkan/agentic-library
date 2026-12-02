@@ -25,20 +25,18 @@ function signedOut(): Response {
   return response
 }
 
-/** GET opens a server-to-client stream and DELETE ends a session; a server without sessions has neither. */
-const methodNotAllowed = () =>
-  new Response(null, { status: 405, headers: { allow: 'POST', 'cache-control': NO_STORE } })
-
-/**
- * Serves Folio's MCP server over Streamable HTTP, stateless: each POST is answered on its own by a fresh server bound
- * to the token's reader, with no session id. Only a personal access token gets in. The session cookie doesn't, so a
- * page can't drive an agent's endpoint with the reader's cookie, and every question asked here names its token.
- */
 export interface McpOptions {
   /** Stands in for the AI provider's API in tests. */
   fetch?: typeof fetch
 }
 
+/**
+ * Serves Folio's MCP server over Streamable HTTP, stateless: each POST is answered on its own by a fresh server bound
+ * to the token's reader, with no session id. Only a personal access token gets in. The session cookie doesn't, so a
+ * page can't drive an agent's endpoint with the reader's cookie, and every question asked here names its token.
+ * GET (a server-to-client stream) and DELETE (ending a session) reach the SDK too, which answers them 405, as a
+ * server without sessions does.
+ */
 export function handleMcp(request: Request, options: McpOptions = {}): Promise<Response> {
   if (parseAuthorization(request.headers.get('authorization')).kind === 'none') return Promise.resolve(signedOut())
   const isPost = request.method === 'POST'
@@ -55,7 +53,6 @@ export function handleMcp(request: Request, options: McpOptions = {}): Promise<R
       parse: (value) => (Array.isArray(value) ? null : value),
     },
     async ({ session, db, tokenId, input }) => {
-      if (!isPost) return methodNotAllowed()
       const reader = { db, userId: session.userId, tokenId, ip: requestIp(request), fetch: options.fetch }
       const mcp = createMcpHandler(() => folioServer(reader), {
         onerror: (error) => logError('mcp', error),

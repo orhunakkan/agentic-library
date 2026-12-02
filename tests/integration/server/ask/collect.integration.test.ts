@@ -86,10 +86,13 @@ describe('askForAgent', () => {
     })
     const pages = (await (await openTextBook(null, null, 'pride-and-prejudice'))?.pages()) ?? []
     const atPlace = pages.find((page) => page.chapterSlug === 'chapter-3' && page.page === 2)
+    const nextPage = pages.find((page) => page.chapterSlug === 'chapter-3' && page.page === 3)
     const nextChapter = pages.find((page) => page.chapterSlug === 'chapter-4' && page.page === 1)
     expect(sent).toHaveLength(1)
     expect(sent[0]).toContain(JSON.stringify(atPlace?.text.slice(0, 60)).slice(1, -1))
-    expect(sent[0]).not.toContain(JSON.stringify(nextChapter?.text.slice(0, 60)).slice(1, -1))
+    expect(nextPage).toBeDefined()
+    for (const later of [nextPage, nextChapter])
+      expect(sent[0]).not.toContain(JSON.stringify(later?.text.slice(0, 60)).slice(1, -1))
     expect(Number(/I can see (\d+) pages/.exec(answer.ok ? answer.text : '')?.[1])).toBeLessThan(216)
   })
 

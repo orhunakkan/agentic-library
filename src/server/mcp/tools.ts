@@ -169,7 +169,7 @@ function refusalText(answer: Extract<AgentAnswer, { ok: false }>): string {
     busy: `${PROVIDER_NAME[provider]} is busy. Try again in a moment.`,
     refusal: `${MODEL_NAME[provider]} couldn’t answer that question.`,
     failed: TRY_AGAIN,
-    invalid: TRY_AGAIN,
+    invalid: 'Ask the question in words, in 2,000 characters at most.',
     no_prompt: TRY_AGAIN,
     needs_claude: TRY_AGAIN,
     too_little: TRY_AGAIN,
