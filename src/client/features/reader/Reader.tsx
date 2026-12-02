@@ -595,7 +595,7 @@ export function Reader({
                   ? undefined
                   : (selected) => {
                       document.getSelection()?.removeAllRanges()
-                      lookup.open(selected)
+                      lookup.open(selected, positionOf((selected.path ? viewFor(selected.path) : null) ?? view))
                     }
               }
             />

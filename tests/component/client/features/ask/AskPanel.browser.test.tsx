@@ -35,6 +35,7 @@ const CLAUDE: AskSetup = {
   model: 'claude-opus-5-5',
   provider: 'anthropic',
   prompts: [],
+  saveWords: true,
 }
 const GPT: AskSetup = {
   ...CLAUDE,

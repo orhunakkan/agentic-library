@@ -13,11 +13,19 @@ import {
 } from '~/client/features/lookup/lookup-answers'
 
 const rect = {} as DOMRect
-const TERM: LookupTarget = { kind: 'term', text: 'chaise,', term: 'chaise', context: 'In a chaise and four.', rect }
+const TERM: LookupTarget = {
+  kind: 'term',
+  text: 'chaise,',
+  term: 'chaise',
+  context: 'In a chaise and four.',
+  path: '/read/pride-and-prejudice/chapter-1/2',
+  rect,
+}
 const PASSAGE: LookupTarget = {
   kind: 'passage',
   text: 'It is a truth.\n\nUniversally.',
   term: null,
+  path: null,
   context: null,
   rect,
 }

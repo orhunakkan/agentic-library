@@ -31,7 +31,7 @@ import {
   wordNotice,
 } from './lookup-messages'
 import { writeTarget } from './lookup-prefs'
-import type { Loaded, LookupState, LookupTab, Setup } from './use-lookup'
+import type { Loaded, LookupState, LookupTab, SavedWord, Setup } from './use-lookup'
 
 /** The provider the reader's chosen model uses, and so the one their text goes to; Anthropic until known. */
 const providerFor = (setup: Setup | null): AiProvider => (setup?.signedIn ? setup.provider : 'anthropic')
@@ -130,14 +130,46 @@ function Credit({ source, href, label }: { source: WordSource; href: string; lab
   )
 }
 
+/** Under a dictionary answer the card saved: that it is in the reader's words, with Remove, or that it was removed. */
+function SavedLine({ saved }: { saved: SavedWord }) {
+  const toast = useToast()
+  const remove = async () => {
+    if (!(await saved.remove())) toast('Couldn’t remove the word')
+  }
+  return (
+    <div
+      data-testid="lookup-word-saved"
+      className="mt-3 flex flex-wrap items-center justify-between gap-x-4 text-[13px] text-r-muted"
+    >
+      <span role="status">{saved.state === 'removed' ? 'Removed from your words.' : 'Saved to your words'}</span>
+      {saved.state !== 'removed' && (
+        <button
+          type="button"
+          data-testid="lookup-word-remove"
+          disabled={saved.state === 'removing'}
+          onClick={remove}
+          className={cn(
+            textLink,
+            'inline-flex min-h-11 cursor-pointer items-center disabled:cursor-not-allowed disabled:opacity-45',
+          )}
+        >
+          Remove
+        </button>
+      )}
+    </div>
+  )
+}
+
 function DictionaryAnswer({
   entry,
   bookLang,
   onLemma,
+  saved,
 }: {
   entry: DictionaryEntry
   bookLang: string
   onLemma: (lemma: string) => void
+  saved: SavedWord | null
 }) {
   return (
     <div data-testid="lookup-answer">
@@ -178,6 +210,7 @@ function DictionaryAnswer({
           </section>
         ))}
       </div>
+      {saved && <SavedLine saved={saved} />}
       <Credit source="dictionary" href={entry.url} label="Open in Wiktionary" />
     </div>
   )
@@ -188,6 +221,7 @@ function WordPanel({
   loaded,
   term,
   bookLang,
+  saved,
   onLemma,
   onRetry,
   currentHref,
@@ -196,6 +230,7 @@ function WordPanel({
   loaded: Loaded<WordAnswer, WordProblem> | null
   term: string
   bookLang: string
+  saved: SavedWord | null
   onLemma: (lemma: string) => void
   onRetry: () => void
   currentHref: string
@@ -242,7 +277,15 @@ function WordPanel({
         </External>
       </div>
     )
-  if (answer.source === 'dictionary') return <DictionaryAnswer entry={answer} bookLang={bookLang} onLemma={onLemma} />
+  if (answer.source === 'dictionary')
+    return (
+      <DictionaryAnswer
+        entry={answer}
+        bookLang={bookLang}
+        onLemma={onLemma}
+        saved={saved?.term === term ? saved : null}
+      />
+    )
   return (
     <div data-testid="lookup-answer" lang={primaryLanguage(bookLang)}>
       <h3 className="font-semibold">{answer.title}</h3>
@@ -480,6 +523,7 @@ function CardBody({
         loaded={lookup.store.word(source, lookup.lang, term)}
         term={term ?? ''}
         bookLang={bookLang}
+        saved={lookup.saved}
         onLemma={(lemma) => lookup.dispatch({ type: 'lemma', lemma })}
         onRetry={() => lookup.store.retry()}
         currentHref={currentHref}

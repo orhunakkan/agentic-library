@@ -7,6 +7,8 @@ export interface LookupTarget {
   text: string
   term: string | null
   context: string | null
+  /** The canonical path of the page the selection is on, or null when it isn't on a page. */
+  path: string | null
   rect: DOMRect
 }
 

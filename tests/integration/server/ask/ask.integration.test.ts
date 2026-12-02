@@ -958,3 +958,13 @@ describe('Ask on a GPT model', () => {
     expect(await stats()).toBe(before + 1)
   })
 })
+
+describe('the setup the lookup card reads', () => {
+  it('says whether the reader’s lookups are saved to their words: on until they turn it off', async () => {
+    const { user, cookie } = await reader()
+    const setup = () => askSetup(new Request(`${origin}/read/pride-and-prejudice`, { headers: { cookie } }))
+    expect(await setup()).toMatchObject({ signedIn: true, saveWords: true })
+    await raw`update users set save_words = false where id = ${user.id}`
+    expect(await setup()).toMatchObject({ signedIn: true, saveWords: false })
+  })
+})

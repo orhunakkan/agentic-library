@@ -21,6 +21,7 @@ import type {
   WordAnswer,
   WordErrorCode,
 } from '~/shared/lookup/contract'
+import type { WordView } from '~/shared/vocabulary/contract'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 import { mountAt } from '../../../../support/client/router'
 
@@ -33,6 +34,11 @@ const BOOK = 'essays'
 const HREF = '/read/essays/history/2'
 const WORD_URL = '/account/lookup/word'
 const TRANSLATE_URL = '/account/lookup/translate'
+const SAVE_URL = '/account/vocabulary/new'
+const WORD_ID = '6f1c0000-0000-4000-8000-00000000000b'
+const REMOVE_URL = `/account/vocabulary/${WORD_ID}`
+/** The page the card was opened on, as the Reader works it out from the target's path. */
+const POSITION = { chapter: 'history', page: 2 }
 
 const CLAUDE: Setup = {
   signedIn: true,
@@ -41,15 +47,28 @@ const CLAUDE: Setup = {
   model: 'claude-opus-5-5',
   provider: 'anthropic',
   prompts: [],
+  saveWords: true,
 }
 
 const CONTEXT = 'It was pure serendipity that we met.'
-const TERM: Omit<LookupTarget, 'rect'> = { kind: 'term', text: 'serendipity', term: 'serendipity', context: CONTEXT }
+const TERM: Omit<LookupTarget, 'rect'> = {
+  kind: 'term',
+  text: 'serendipity',
+  term: 'serendipity',
+  context: CONTEXT,
+  path: HREF,
+}
 const PASSAGE_TEXT =
   'There is one mind common to all individual men. Every man is an inlet to the same and to all of the same. ' +
   'He that is once admitted to the right of reason is made a freeman of the whole estate. What Plato has thought, ' +
   'he may think; what a saint has felt, he may feel; what at any time has befallen any man, he can understand.'
-const PASSAGE: Omit<LookupTarget, 'rect'> = { kind: 'passage', text: PASSAGE_TEXT, term: null, context: null }
+const PASSAGE: Omit<LookupTarget, 'rect'> = {
+  kind: 'passage',
+  text: PASSAGE_TEXT,
+  term: null,
+  context: null,
+  path: HREF,
+}
 
 const DICTIONARY: DictionaryEntry = {
   state: 'found',
@@ -82,8 +101,27 @@ type Reply = (request: Sent) => Response | Promise<Response>
 
 const wordReply: Reply = (request) => wordJson(200, request.source === 'wikipedia' ? WIKIPEDIA : DICTIONARY)
 const translateReply: Reply = () => translateJson(200, { translation: 'sérendipité', model: 'claude-opus-5-5' })
-/** How the stand-in server answers each lookup route; a test swaps one to answer otherwise. */
-const replies: { word: Reply; translate: Reply } = { word: wordReply, translate: translateReply }
+const SAVED_WORD: WordView = {
+  id: WORD_ID,
+  term: 'serendipity',
+  lemma: null,
+  language: 'en',
+  sentence: CONTEXT,
+  definition: 'Noun: A happy accident.; Luck in finding things.',
+  source: { pageHref: HREF, label: 'Ch. 1 · p. 2' },
+  cardId: null,
+  lookups: 1,
+  createdAt: '2026-12-02T10:00:00.000Z',
+}
+const saveReply: Reply = () => json(201, { word: SAVED_WORD, existed: false })
+const removeReply: Reply = () => json(200, { deleted: true })
+/** How the stand-in server answers each route; a test swaps one to answer otherwise. */
+const replies: { word: Reply; translate: Reply; save: Reply; remove: Reply } = {
+  word: wordReply,
+  translate: translateReply,
+  save: saveReply,
+  remove: removeReply,
+}
 
 function sentBody(init: RequestInit | undefined): Sent {
   const parsed: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
@@ -101,11 +139,15 @@ beforeEach(() => {
   setupMock.getAskSetup.mockResolvedValue(CLAUDE)
   replies.word = wordReply
   replies.translate = translateReply
+  replies.save = saveReply
+  replies.remove = removeReply
   /** A reader whose browser speaks the book's language, so Translate starts with no language chosen. */
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-GB'])
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     if (input === WORD_URL) return replies.word(sentBody(init))
     if (input === TRANSLATE_URL) return replies.translate(sentBody(init))
+    if (input === SAVE_URL) return replies.save(sentBody(init))
+    if (input === REMOVE_URL) return replies.remove(sentBody(init))
     throw new Error(`No answer was set up for ${String(input)}`)
   })
   return forget
@@ -130,7 +172,7 @@ function Harness({
       <main id="reader-content" tabIndex={-1}>
         <button
           type="button"
-          onClick={(e) => lookup.open({ ...target, rect: e.currentTarget.getBoundingClientRect() })}
+          onClick={(e) => lookup.open({ ...target, rect: e.currentTarget.getBoundingClientRect() }, POSITION)}
         >
           Look up
         </button>
@@ -282,7 +324,7 @@ describe('LookupCard', () => {
               senses: [{ partOfSpeech: 'Verb', definitions: [{ text: 'simple past of run', lemma: 'run' }] }],
             },
       )
-    await openCard({ target: { kind: 'term', text: 'ran', term: 'ran', context: 'He ran home.' } })
+    await openCard({ target: { kind: 'term', text: 'ran', term: 'ran', context: 'He ran home.', path: HREF } })
     const lemma = card('ran').getByRole('button', { name: 'Look up “run”' })
     await expect.element(lemma).toBeVisible()
     await lemma.click()
@@ -312,7 +354,7 @@ describe('LookupCard', () => {
 
   it('links to Wikipedia’s choices when the title is ambiguous', async () => {
     replies.word = () => wordJson(200, { state: 'ambiguous', title: 'Run', url: 'https://en.wikipedia.org/wiki/Run' })
-    await openCard({ target: { kind: 'term', text: 'run', term: 'run', context: null } })
+    await openCard({ target: { kind: 'term', text: 'run', term: 'run', context: null, path: HREF } })
     await card('run').getByRole('tab', { name: 'Wikipedia' }).click()
     /** The ambiguous line is plain text in the panel. */
     await expect.element(panel.getByText('“Run” can mean several things on Wikipedia.')).toBeVisible()
@@ -392,6 +434,85 @@ describe('LookupCard', () => {
       replies.translate = translateReply
       await retry.click()
       await expect.element(panel.getByText('sérendipité')).toBeVisible()
+    })
+  })
+
+  describe('saving the word', () => {
+    const saved = page.getByTestId('lookup-word-saved')
+    /** The line's words are a status, beside the Remove button. */
+    const said = saved.getByRole('status')
+
+    it('saves a found word with its sentence and page, says so, and Remove deletes it', async () => {
+      await openCard()
+      await expect.element(panel.getByRole('heading', { name: 'Noun' })).toBeVisible()
+      await expect.element(said).toHaveTextContent('Saved to your words')
+      expect(sentTo(SAVE_URL)).toEqual([
+        {
+          book: BOOK,
+          term: 'serendipity',
+          position: POSITION,
+          sentence: CONTEXT,
+          language: 'en',
+          definition: 'Noun: A happy accident.; Luck in finding things.',
+        },
+      ])
+
+      await saved.getByRole('button', { name: 'Remove' }).click()
+      await expect.element(said).toHaveTextContent('Removed from your words.')
+      await expect.element(saved.getByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
+      expect(sentTo(REMOVE_URL)).toEqual([{ delete: true }])
+    })
+
+    it('keeps the word and says so when Remove fails', async () => {
+      replies.remove = () => json(500, { error: 'failed' })
+      await openCard()
+      await saved.getByRole('button', { name: 'Remove' }).click()
+      await expect.element(page.getByTestId('toast')).toHaveTextContent('Couldn’t remove the word')
+      await expect.element(said).toHaveTextContent('Saved to your words')
+    })
+
+    it('shows the definition and no saved line when saving fails', async () => {
+      replies.save = () => json(500, { error: 'failed' })
+      await openCard()
+      await expect.element(panel.getByText('A happy accident.')).toBeVisible()
+      await vi.waitFor(() => expect(sentTo(SAVE_URL)).toHaveLength(1))
+      await expect.element(saved).not.toBeInTheDocument()
+    })
+
+    it('shows no saved line under the lemma the reader opens next', async () => {
+      replies.word = (request) =>
+        wordJson(
+          200,
+          request.term === 'run'
+            ? { ...DICTIONARY, term: 'run', senses: [{ partOfSpeech: 'Verb', definitions: [{ text: 'To move.' }] }] }
+            : {
+                ...DICTIONARY,
+                term: 'ran',
+                senses: [{ partOfSpeech: 'Verb', definitions: [{ text: 'simple past of run', lemma: 'run' }] }],
+              },
+        )
+      await openCard({ target: { kind: 'term', text: 'ran', term: 'ran', context: 'He ran home.', path: HREF } })
+      await expect.element(saved).toBeVisible()
+      await card('ran').getByRole('button', { name: 'Look up “run”' }).click()
+      await expect.element(panel.getByText('To move.')).toBeVisible()
+      await expect.element(saved).not.toBeInTheDocument()
+      expect(sentTo(SAVE_URL).map((request) => [request.term, request.lemma])).toEqual([['ran', 'run']])
+    })
+
+    it('saves nothing from Wikipedia', async () => {
+      replies.word = (request) => wordJson(200, request.source === 'wikipedia' ? WIKIPEDIA : { state: 'not-found' })
+      await openCard()
+      await tab('Wikipedia').click()
+      await expect.element(panel.getByText(WIKIPEDIA.extract)).toBeVisible()
+      await expect.element(saved).not.toBeInTheDocument()
+      expect(sentTo(SAVE_URL)).toEqual([])
+    })
+
+    it('saves nothing from a passage it translates', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      await openCard({ target: PASSAGE })
+      await expect.element(card('Translate passage').getByText('sérendipité')).toBeVisible()
+      expect(sentTo(SAVE_URL)).toEqual([])
     })
   })
 

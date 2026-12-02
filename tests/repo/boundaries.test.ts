@@ -20,6 +20,7 @@ const AGREEMENT_TESTS = [
   'tests/integration/server/reading-stats/stats-client.integration.test.ts',
   'tests/integration/server/removed-books/removed-books-client.integration.test.ts',
   'tests/integration/server/shelves/shelves-client.integration.test.ts',
+  'tests/integration/server/vocabulary/vocabulary-client.integration.test.ts',
 ]
 
 /**

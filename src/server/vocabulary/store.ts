@@ -91,6 +91,12 @@ export async function saveWord(pool: Pool, userId: number, book: BookRef, word: 
   return counted ? { row: toRow(counted), created: false } : 'missing'
 }
 
+/** Whether the reader's dictionary lookups are saved to their words: on until they turn it off. */
+export async function getSaveWords(db: Db, userId: number): Promise<boolean> {
+  const [row] = await db<{ save_words: boolean }[]>`select save_words from users where id = ${userId}`
+  return row?.save_words ?? true
+}
+
 export async function deleteWord(db: Db, userId: number, id: string): Promise<boolean> {
   if (!isUuid(id)) return false
   const result = await db`delete from vocabulary_words where id = ${id} and user_id = ${userId}`

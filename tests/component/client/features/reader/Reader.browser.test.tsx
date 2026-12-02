@@ -27,7 +27,8 @@ const searchInBook = vi.hoisted(() =>
   vi.fn<(options: { data: { book: string; q: string } }) => Promise<BookSearchHit[]>>(),
 )
 vi.mock('~/server/functions', () => ({ getReaderPage, searchInBook, getSpeechChapter: vi.fn() }))
-vi.mock('~/server/account-functions', () => ({
+/** What a signed-in reader loads; only the Look up tests sign in, and answer the setup the lookup card reads. */
+const account = vi.hoisted(() => ({
   getAskSetup: vi.fn(),
   getAudioBookmarks: vi.fn(),
   getBookBookmarks: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('~/server/account-functions', () => ({
   getReadingPlace: vi.fn(),
   getSpeechVoices: vi.fn(),
 }))
+vi.mock('~/server/account-functions', () => account)
 
 const PHONE = { width: 390, height: 844 }
 const DESKTOP = { width: 1280, height: 800 }
@@ -123,11 +125,11 @@ function viewAt(content: BookContent, href: string): ReaderView | null {
 }
 
 /** The reader route in small: the page at the router's address, so turning a page shows the next one. */
-function RoutedReader({ content, offline }: { content: BookContent; offline: boolean }) {
+function RoutedReader({ content, offline, signedIn }: { content: BookContent; offline: boolean; signedIn: boolean }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const view = viewAt(content, pathname)
   if (!view) return <p>No such page</p>
-  return <Reader view={view} signedIn={false} offline={offline} />
+  return <Reader view={view} signedIn={signedIn} offline={offline} />
 }
 
 /** Answers the scroll layout's page loads and the text search from `content`, as the server would. */
@@ -149,17 +151,19 @@ async function mountReader({
   at = '/read/essays/history',
   content = chapterFixture,
   offline = false,
+  signedIn = false,
 }: {
   at?: string
   content?: BookContent
   offline?: boolean
+  signedIn?: boolean
 } = {}) {
   serve(content)
   const router = await mountAt(
     at,
     <ToastProvider>
       <PlayerProvider>
-        <RoutedReader content={content} offline={offline} />
+        <RoutedReader content={content} offline={offline} signedIn={signedIn} />
       </PlayerProvider>
     </ToastProvider>,
   )
@@ -551,7 +555,7 @@ describe.each(SIZES)('Reader in the scroll layout at %s width', (size, { width, 
       '/read/essays/history',
       <ToastProvider>
         <PlayerProvider>
-          <RoutedReader content={longEssays} offline={false} />
+          <RoutedReader content={longEssays} offline={false} signedIn={false} />
         </PlayerProvider>
       </ToastProvider>,
     )
@@ -954,5 +958,72 @@ describe('Reader’s fullscreen', () => {
     document.dispatchEvent(new Event('fullscreenchange'))
     await expect.element(exit).not.toBeInTheDocument()
     expect(sessionStorage.getItem('reader-fullscreen')).toBeNull()
+  })
+})
+
+describe('Reader’s Look up, signed in', () => {
+  const SAVE_URL = '/account/vocabulary/new'
+
+  beforeEach(() => {
+    for (const load of [
+      account.getAudioBookmarks,
+      account.getBookBookmarks,
+      account.getBookHighlights,
+      account.getReadingPlace,
+      account.getSpeechVoices,
+    ])
+      load.mockRejectedValue(new Error('Not needed here'))
+    account.getAskSetup.mockResolvedValue({
+      signedIn: true,
+      hasKey: false,
+      keys: { anthropic: false, openai: false },
+      model: 'claude-opus-5-5',
+      provider: 'anthropic',
+      prompts: [],
+      saveWords: true,
+    })
+  })
+
+  it('saves a word at the page it was selected on, not the page in the address', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    savePrefs({ layout: 'scroll' })
+    keepBarsOnScreen()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+      if (input === '/account/lookup/word')
+        return json({
+          state: 'found',
+          source: 'dictionary',
+          term: 'paragraph',
+          language: 'en',
+          languageName: 'English',
+          otherLanguage: false,
+          senses: [{ partOfSpeech: 'Noun', definitions: [{ text: 'A passage of text.' }] }],
+          url: 'https://en.wiktionary.org/wiki/paragraph',
+        })
+      return new Response('{}', { status: 404 })
+    })
+    const router = await mountReader({ content: longEssays, signedIn: true })
+    await expect
+      .poll(
+        () => {
+          window.scrollTo({ top: document.documentElement.scrollHeight })
+          return router.state.location.pathname
+        },
+        { timeout: 5000 },
+      )
+      .toMatch(/^\/read\/essays\/history\/[23]$/)
+    await expect.element(page.getByRole('article', { name: 'Page 1 of 3' })).toBeInTheDocument()
+
+    select('paragraph')
+    await page.getByRole('button', { name: 'Look up', exact: true }).click()
+
+    const saves = () => fetchSpy.mock.calls.filter(([input]) => input === SAVE_URL)
+    await expect.poll(() => saves().length).toBe(1)
+    expect(JSON.parse(String(saves()[0]?.[1]?.body))).toMatchObject({
+      term: 'paragraph',
+      position: { chapter: 'history', page: 1 },
+      sentence: 'History page 1, paragraph 1.',
+    })
   })
 })

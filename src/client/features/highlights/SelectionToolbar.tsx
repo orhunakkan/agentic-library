@@ -122,6 +122,7 @@ function spotFor(
         text: raw,
         term: kind === 'term' ? lookupTerm(raw) : null,
         context: kind === 'term' && passage && root ? sentenceOf(range, root.el, lang) : null,
+        path: root?.path ?? null,
         rect,
       }
     : null

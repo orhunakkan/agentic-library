@@ -8,6 +8,7 @@ import { sessionForRequest } from '../auth.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
 import { logError } from '../redact.ts'
 import { getAiModel } from '../users.ts'
+import { getSaveWords } from '../vocabulary/store.ts'
 
 export type AskSetup =
   | { signedIn: false }
@@ -19,6 +20,8 @@ export type AskSetup =
       model: AiModelId
       provider: AiProvider
       prompts: AskPromptChoice[]
+      /** Whether the lookup card saves the words the reader looks up in the dictionary. */
+      saveWords: boolean
     }
 
 export async function askSetup(request: Request): Promise<AskSetup> {
@@ -27,10 +30,11 @@ export async function askSetup(request: Request): Promise<AskSetup> {
     const session = await sessionForRequest(request)
     if (!session) return { signedIn: false }
     const db = getDb()
-    const [saved, model, prompts] = await Promise.all([
+    const [saved, model, prompts, saveWords] = await Promise.all([
       getKeyStatuses(db, session.userId),
       getAiModel(db, session.userId),
       listPrompts(db, session.userId),
+      getSaveWords(db, session.userId),
     ])
     const keys = {
       anthropic: saved.some((k) => k.provider === 'anthropic'),
@@ -44,6 +48,7 @@ export async function askSetup(request: Request): Promise<AskSetup> {
       model,
       provider,
       prompts: prompts.map(toPromptChoice),
+      saveWords,
     }
   } catch (error) {
     logError('ask setup', error)

@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { SelectionToolbar } from '~/client/features/highlights/SelectionToolbar'
+import type { LookupTarget } from '~/client/features/lookup/lookup-answers'
 import type { PageRoot } from '~/client/features/reader/Page'
 import { mount } from '../../../../support/client/mount'
 
@@ -16,7 +17,15 @@ const WORD = 'nonconformist'
 const ACTIONS = ['Highlight', 'Note', 'Ask about this', 'Explain', 'Look up', 'Read aloud from here']
 
 /** A page of the book with the toolbar over it, the way the Reader mounts it, with its line `offsetTop` px down. */
-function ReadingPage({ offsetTop, align }: { offsetTop: number; align: 'left' | 'center' | 'right' }) {
+function ReadingPage({
+  offsetTop,
+  align,
+  onLookUp = vi.fn(),
+}: {
+  offsetTop: number
+  align: 'left' | 'center' | 'right'
+  onLookUp?: (target: LookupTarget) => void
+}) {
   const area = useRef<HTMLDivElement>(null)
   const rootOf = useCallback((node: Node): PageRoot | null => {
     const el = area.current
@@ -37,7 +46,7 @@ function ReadingPage({ offsetTop, align }: { offsetTop: number; align: 'left' | 
         onHighlight={vi.fn()}
         onReadAloud={vi.fn()}
         lang="en"
-        onLookUp={vi.fn()}
+        onLookUp={onLookUp}
       />
     </>
   )
@@ -110,6 +119,24 @@ describe('SelectionToolbar at desktop width', () => {
     expect(box.width).toBe(770)
     expect(box.bottom).toBeLessThanOrEqual(selected.top)
     expectOnScreen(box)
+  })
+})
+
+describe('SelectionToolbar’s Look up', () => {
+  it('hands over the word, its sentence and the path of the page it is on', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    const onLookUp = vi.fn<(target: LookupTarget) => void>()
+    mount(<ReadingPage offsetTop={400} align="left" onLookUp={onLookUp} />)
+    selectWord()
+    await toolbar.getByRole('button', { name: 'Look up' }).click()
+    expect(onLookUp).toHaveBeenCalledWith({
+      kind: 'term',
+      text: WORD,
+      term: WORD,
+      context: SENTENCE,
+      path: PAGE_PATH,
+      rect: expect.any(DOMRect),
+    })
   })
 })
 
