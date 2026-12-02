@@ -50,7 +50,9 @@ jobs:
             *) refuse "$SHA isn't on main" ;;
           esac
 
-          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&status=success" --jq .total_count)
+          # No status filter: GitHub's status=success leaves recent runs out. Each run's conclusion is read instead,
+          # as the server's poller does.
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=20" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
           if [ "$passed" -eq 0 ]; then refuse "CI hasn't passed for $SHA on main"; fi
 
           tested=no
