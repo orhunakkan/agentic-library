@@ -105,6 +105,8 @@ const ELEVENLABS_PERMISSION =
 
 const ANTHROPIC_SHAPE = 'That doesn’t look like an Anthropic API key. Keys start with sk-ant- and have no spaces.'
 const IN_ANTHROPIC = 'That’s an Anthropic key. Paste it in the Anthropic section above.'
+const READWISE_SHAPE = 'That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token.'
+const READWISE_REFUSED = 'Readwise refused this token. Copy a new one from readwise.io/access_token.'
 
 /** Each section's own sentences; anything not here is said the same way everywhere. */
 const PROVIDER_KEY_ERRORS: Record<Provider, Partial<Record<ApiKeyError, string>>> = {
@@ -124,6 +126,14 @@ const PROVIDER_KEY_ERRORS: Record<Provider, Partial<Record<ApiKeyError, string>>
     openai: 'That doesn’t look like an ElevenLabs API key.',
     permission: ELEVENLABS_PERMISSION,
   },
+  readwise: {
+    shape: READWISE_SHAPE,
+    anthropic: READWISE_SHAPE,
+    openai: READWISE_SHAPE,
+    rejected: READWISE_REFUSED,
+    permission: READWISE_REFUSED,
+    unavailable: 'Couldn’t check the token with Readwise, try again.',
+  },
 }
 
 export function apiKeyErrorText(error: ApiKeyError, provider: Provider | undefined): string {
@@ -141,7 +151,7 @@ export const API_KEY_STATUS_TEXT: Record<ApiKeyStatus, string> = {
   'speech-model-saved': 'Voice model saved.',
 }
 
-const KEY_PROVIDERS = ['anthropic', 'openai', 'elevenlabs'] as const satisfies readonly Provider[]
+const KEY_PROVIDERS = ['anthropic', 'openai', 'elevenlabs', 'readwise'] as const satisfies readonly Provider[]
 
 /** What a form on the API keys page posted back: what happened, what went wrong, and in which provider's section. */
 export interface ApiKeysSearch {

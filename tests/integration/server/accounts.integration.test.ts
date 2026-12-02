@@ -37,6 +37,7 @@ import {
 import { anthropicStub } from '../../stubs/anthropic-stub'
 import { elevenLabsKey, elevenLabsStub, STUB_ELEVENLABS_KEYS } from '../../stubs/elevenlabs-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../stubs/openai-stub'
+import { readwiseKey, readwiseStub, STUB_READWISE_KEYS } from '../../stubs/readwise-stub'
 import { it, raw } from '../../support/server/db-test'
 import { spend } from '../../support/server/quota'
 import { testUser } from '../../support/server/users'
@@ -424,6 +425,7 @@ describe('the key form posts', () => {
     const url = String(input instanceof Request ? input.url : input)
     if (url.includes('elevenlabs')) return elevenLabsStub(new Request(url, init))
     if (url.includes('openai')) return openAiStub(new Request(url, init))
+    if (url.includes('readwise')) return readwiseStub(new Request(url, init))
     return anthropicStub(new Request(url, init))
   }) as typeof fetch
   const post = (cookie: string, body: Record<string, string>, fetchFn: typeof fetch = stubs) =>
@@ -584,6 +586,67 @@ describe('the key form posts', () => {
     }) as typeof fetch
     await post(cookie, { intent: 'save', provider: 'openai', key: openAiKey('7777') }, asked)
     expect(seen).toEqual([`${getConfig().openAiApiBase}/v1/models Bearer ${openAiKey('7777')}`])
+  })
+
+  it('saves, replaces and deletes a Readwise token Readwise accepts, sealed like the AI keys', async () => {
+    const { user, cookie } = await signedIn()
+    const seen: string[] = []
+    const asked = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(`${String(input)} ${new Headers(init?.headers).get('authorization')}`)
+      return stubs(input, init)
+    }) as typeof fetch
+    const saved = await post(
+      cookie,
+      { intent: 'save', provider: 'readwise', key: `  ${readwiseKey('', '1')}  ` },
+      asked,
+    )
+    expect(saved.headers.get('location')).toBe(at('status=saved&provider=readwise', 'readwise'))
+    expect(seen).toEqual([`${getConfig().readwiseApiBase}/api/v2/auth/ Token ${readwiseKey('', '1')}`])
+    const [sealed] = await raw<{ ciphertext: Buffer }[]>`
+      select ciphertext from api_keys where user_id = ${user.id} and provider = 'readwise'`
+    expect(sealed?.ciphertext.toString('utf8')).not.toContain(readwiseKey('', '1'))
+
+    const replaced = await save(cookie, 'readwise', readwiseKey('', '2'))
+    expect(replaced.headers.get('location')).toBe(at('status=saved&provider=readwise', 'readwise'))
+    expect(await withApiKey(user.id, 'readwise', async (k) => k)).toBe(readwiseKey('', '2'))
+
+    const deleted = await post(cookie, { intent: 'delete', provider: 'readwise' })
+    expect(deleted.headers.get('location')).toBe(at('status=deleted&provider=readwise', 'readwise'))
+    expect(await getKeyStatuses(db(), user.id)).toEqual([])
+    expect((await keyEvents(user.id)).map((e) => [e.event, e.detail])).toEqual([
+      ['api_key.saved', { provider: 'readwise' }],
+      ['api_key.saved', { provider: 'readwise' }],
+      ['api_key.deleted', { provider: 'readwise' }],
+    ])
+  })
+
+  it('refuses a Readwise token that isn’t letters and digits before asking Readwise', async () => {
+    const { user, cookie } = await signedIn()
+    const asked = vi.fn(stubs)
+    for (const key of ['short1234', 'a token with spaces inside it, long', 'x'.repeat(101), openAiKey()]) {
+      const response = await post(cookie, { intent: 'save', provider: 'readwise', key }, asked)
+      expect(response.headers.get('location'), key).toBe(at('error=shape&provider=readwise', 'readwise'))
+    }
+    expect(asked).not.toHaveBeenCalled()
+    expect(await getKeyStatuses(db(), user.id)).toEqual([])
+  })
+
+  it('maps what Readwise says about a token: 401 rejected, anything else try again', async () => {
+    const { user, cookie } = await signedIn()
+    const rejected = await save(cookie, 'readwise', readwiseKey(STUB_READWISE_KEYS.rejected))
+    expect(rejected.headers.get('location')).toBe(at('error=rejected&provider=readwise', 'readwise'))
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const down = await save(cookie, 'readwise', readwiseKey(STUB_READWISE_KEYS.down))
+    expect(down.headers.get('location')).toBe(at('error=unavailable&provider=readwise', 'readwise'))
+    const logged = errors.mock.calls.join(' ')
+    errors.mockRestore()
+    expect(logged).toContain('readwise check failed with status 502')
+    expect(logged).not.toContain(readwiseKey(STUB_READWISE_KEYS.down))
+    expect(await getKeyStatuses(db(), user.id)).toEqual([])
+    expect((await keyEvents(user.id)).map((e) => [e.event, e.detail])).toEqual([
+      ['api_key.rejected', { provider: 'readwise', outcome: 'rejected' }],
+      ['api_key.rejected', { provider: 'readwise', outcome: 'unavailable' }],
+    ])
   })
 
   it('lets a plain member with no grant save an Anthropic, an OpenAI and an ElevenLabs key, and delete one', async () => {

@@ -22,7 +22,27 @@ import {
   speechModelDescription,
 } from '~/shared/lib/speech-models'
 
-const PROVIDER_NAMES: Record<Provider, string> = { anthropic: 'Anthropic', openai: 'OpenAI', elevenlabs: 'ElevenLabs' }
+const PROVIDER_NAMES: Record<Provider, string> = {
+  anthropic: 'Anthropic',
+  openai: 'OpenAI',
+  elevenlabs: 'ElevenLabs',
+  readwise: 'Readwise',
+}
+
+/** What each provider calls the secret a reader pastes: Readwise calls it an access token. */
+const KEY_NOUN: Record<Provider, string> = {
+  anthropic: 'API key',
+  openai: 'API key',
+  elevenlabs: 'API key',
+  readwise: 'access token',
+}
+
+const SAVE_LABEL: Record<Provider, string> = {
+  anthropic: 'Save',
+  openai: 'Save',
+  elevenlabs: 'Save key',
+  readwise: 'Save token',
+}
 
 type PageData = Awaited<ReturnType<typeof getApiKeysPage>>
 type KeyEntry = PageData['keys'][number]
@@ -44,6 +64,7 @@ function ApiKeysScreen() {
   const anthropic = page.keys.find((k) => k.provider === 'anthropic')
   const openai = page.keys.find((k) => k.provider === 'openai')
   const elevenlabs = page.keys.find((k) => k.provider === 'elevenlabs')
+  const readwise = page.keys.find((k) => k.provider === 'readwise')
   const saved = new Set(page.keys.filter((k) => k.saved).map((k) => k.provider))
   const notices = (here: Provider | undefined) =>
     provider === here ? <Notices status={status} error={error} provider={here} /> : null
@@ -53,7 +74,7 @@ function ApiKeysScreen() {
       eyebrow="Account"
       title="API keys"
       titleTestId="api-keys-title"
-      lead="Save your own API keys for the agent features and for read aloud’s voices. Each is checked with the provider, stored encrypted, and never shown again in full."
+      lead="Save your own API keys for the agent features and for read aloud’s voices, and a Readwise token to send your highlights there. Each is checked with the provider, stored encrypted, and never shown again in full."
       nav
     >
       {notices(undefined)}
@@ -82,6 +103,11 @@ function ApiKeysScreen() {
           }
         >
           {notices('elevenlabs')}
+        </ProviderKey>
+      )}
+      {readwise && (
+        <ProviderKey entry={readwise} invalid={invalid('readwise')}>
+          {notices('readwise')}
         </ProviderKey>
       )}
     </AccountPage>
@@ -255,6 +281,13 @@ const ABOUT: Record<Provider, ReactNode> = {
       ElevenLabs voices read books aloud in Read aloud, on your key.
     </p>
   ),
+  readwise: (
+    <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
+      With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones you
+      have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian, Notion
+      and others. Removing the token stops it.
+    </p>
+  ),
 }
 
 const NOTE: Record<Provider, ReactNode> = {
@@ -268,6 +301,21 @@ const NOTE: Record<Provider, ReactNode> = {
     <p className="text-[13.5px] leading-relaxed text-muted">
       Create a key in ElevenLabs under Developers → API keys. It needs Text to Speech and Voices (read). On ElevenLabs’
       free plan, what it speaks is for your own non-commercial use.
+    </p>
+  ),
+  readwise: (
+    <p className="text-[13.5px] leading-relaxed text-muted">
+      Copy your token from{' '}
+      <a
+        href="https://readwise.io/access_token"
+        rel="noopener noreferrer"
+        target="_blank"
+        className="font-medium text-accent underline-offset-2 hover:underline"
+        data-testid="api-keys-readwise-token-link"
+      >
+        readwise.io/access_token
+      </a>{' '}
+      while signed in to Readwise.
     </p>
   ),
 }
@@ -292,7 +340,7 @@ function ProviderKey({
       ) : (
         <>
           {ABOUT[entry.provider]}
-          <KeyForm provider={entry.provider} label={`${name} API key`} invalid={invalid} />
+          <KeyForm provider={entry.provider} label={`${name} ${KEY_NOUN[entry.provider]}`} invalid={invalid} />
         </>
       )}
       {after}
@@ -340,7 +388,7 @@ function SavedKey({
           >
             Replace
           </summary>
-          <KeyForm provider={provider} label={`New ${name} API key`} invalid={invalid} />
+          <KeyForm provider={provider} label={`New ${name} ${KEY_NOUN[provider]}`} invalid={invalid} />
         </details>
         <DeleteKeyForm provider={provider} />
       </div>
@@ -348,7 +396,7 @@ function SavedKey({
   )
 }
 
-const KEY_PREFIX: Record<Provider, string> = { anthropic: 'sk-ant-', openai: 'sk-', elevenlabs: '' }
+const KEY_PREFIX: Record<Provider, string> = { anthropic: 'sk-ant-', openai: 'sk-', elevenlabs: '', readwise: '' }
 
 function DeleteKeyForm({ provider }: { provider: Provider }) {
   return (
@@ -366,6 +414,7 @@ const PLACEHOLDER: Record<Provider, string> = {
   anthropic: 'sk-ant-…',
   openai: 'sk-…',
   elevenlabs: 'Your ElevenLabs API key',
+  readwise: 'Your Readwise access token',
 }
 
 function KeyForm({ provider, label, invalid }: { provider: Provider; label: string; invalid: boolean }) {
@@ -390,7 +439,7 @@ function KeyForm({ provider, label, invalid }: { provider: Provider; label: stri
       />
       {NOTE[provider]}
       <Button data-testid="api-keys-save" data-key={provider}>
-        {provider === 'elevenlabs' ? 'Save key' : 'Save'}
+        {SAVE_LABEL[provider]}
       </Button>
     </form>
   )

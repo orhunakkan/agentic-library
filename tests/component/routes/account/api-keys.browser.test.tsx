@@ -11,7 +11,7 @@ interface ApiKeysPage {
   speechModel: SpeechModelId
   speechUsage: { characters: number; cost: number }
   keys: {
-    provider: 'anthropic' | 'openai' | 'elevenlabs'
+    provider: 'anthropic' | 'openai' | 'elevenlabs' | 'readwise'
     saved: { last4: string; createdAt: string; lastUsedAt: string | null } | null
   }[]
 }
@@ -31,6 +31,7 @@ const NO_KEYS: ApiKeysPage = {
     { provider: 'anthropic', saved: null },
     { provider: 'openai', saved: null },
     { provider: 'elevenlabs', saved: null },
+    { provider: 'readwise', saved: null },
   ],
 }
 
@@ -38,7 +39,7 @@ const SAVED = { last4: 'abcd', createdAt: '2026-03-14T09:30:00Z', lastUsedAt: nu
 
 /** The page with `saved` keys for the providers named, and `rest` of the answer changed. */
 function withKeys(
-  saved: Partial<Record<'anthropic' | 'openai' | 'elevenlabs', ApiKeysPage['keys'][number]['saved']>>,
+  saved: Partial<Record<'anthropic' | 'openai' | 'elevenlabs' | 'readwise', ApiKeysPage['keys'][number]['saved']>>,
   rest: Partial<ApiKeysPage> = {},
 ): ApiKeysPage {
   return { ...NO_KEYS, ...rest, keys: NO_KEYS.keys.map((k) => ({ ...k, saved: saved[k.provider] ?? null })) }
@@ -55,6 +56,7 @@ const section = (name: string) => page.getByRole('region', { name, exact: true }
 const anthropic = section('Anthropic')
 const openai = section('OpenAI')
 const elevenlabs = section('ElevenLabs')
+const readwise = section('Readwise')
 const modelSection = section('Model for agent features')
 
 describe('the API keys page', () => {
@@ -152,6 +154,53 @@ describe('the API keys page', () => {
     server.getApiKeysPage.mockResolvedValue(withKeys({ elevenlabs: SAVED }))
     await openPage()
     await expect.element(elevenlabs.getByText('Read aloud hasn’t used this key in the last 30 days.')).toBeVisible()
+  })
+})
+
+describe('the Readwise section', () => {
+  it('comes after ElevenLabs, says what Folio sends and where the token comes from', async () => {
+    await openPage()
+    const sections = [...document.querySelectorAll('section[id]')].map((s) => s.id)
+    expect(sections.indexOf('readwise')).toBe(sections.indexOf('elevenlabs') + 1)
+    const field = readwise.getByLabelText('Readwise access token')
+    await expect.element(field).toHaveAttribute('type', 'password')
+    await expect
+      .element(readwise.getByRole('link', { name: 'readwise.io/access_token' }))
+      .toHaveAttribute('href', 'https://readwise.io/access_token')
+    await expect
+      .element(readwise.getByText(/sends your highlights and their notes to your Readwise account/))
+      .toBeVisible()
+    await expect.element(readwise.getByText(/Removing the token stops it/)).toBeVisible()
+    await expect.element(readwise.getByRole('button', { name: 'Save token' })).toBeVisible()
+  })
+
+  it('isn’t offered as a model’s provider', async () => {
+    await openPage()
+    await expect.element(modelSection.getByText(/Readwise/)).not.toBeInTheDocument()
+  })
+
+  it('shows a saved token by its last four characters, with Replace and Delete', async () => {
+    server.getApiKeysPage.mockResolvedValue(withKeys({ readwise: SAVED }))
+    await openPage()
+    await expect.element(readwise.getByText('…abcd')).toBeVisible()
+    await expect.element(readwise.getByRole('button', { name: 'Delete' })).toBeVisible()
+    await userEvent.click(readwise.getByText('Replace'))
+    await expect.element(readwise.getByLabelText('New Readwise access token')).toBeVisible()
+  })
+
+  it('explains a token that doesn’t look right, or that Readwise refused', async () => {
+    await openPage('?error=shape&provider=readwise')
+    await expect
+      .element(readwise.getByRole('alert'))
+      .toHaveTextContent('That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token.')
+    await expect.element(readwise.getByLabelText('Readwise access token')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('says Readwise refused a token', async () => {
+    await openPage('?error=rejected&provider=readwise')
+    await expect
+      .element(readwise.getByRole('alert'))
+      .toHaveTextContent('Readwise refused this token. Copy a new one from readwise.io/access_token.')
   })
 })
 

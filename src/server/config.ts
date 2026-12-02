@@ -22,6 +22,7 @@ export interface Config {
   anthropicApiBase: string
   openAiApiBase: string
   elevenLabsApiBase: string
+  readwiseApiBase: string
   openLibraryBase: string
   openLibraryCoversBase: string
   openLibraryContact: string | null
@@ -293,6 +294,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     anthropicApiBase: (env.ANTHROPIC_API_BASE?.trim() || 'https://api.anthropic.com').replace(/\/+$/, ''),
     openAiApiBase: parseBase(env.OPENAI_API_BASE, 'https://api.openai.com', 'OPENAI_API_BASE'),
     elevenLabsApiBase: parseBase(env.ELEVENLABS_API_BASE, 'https://api.elevenlabs.io', 'ELEVENLABS_API_BASE'),
+    readwiseApiBase: parseBase(env.READWISE_API_BASE, 'https://readwise.io', 'READWISE_API_BASE'),
     openLibraryBase: parseBase(env.OPEN_LIBRARY_BASE, 'https://openlibrary.org', 'OPEN_LIBRARY_BASE'),
     openLibraryCoversBase: parseBase(
       env.OPEN_LIBRARY_COVERS_BASE,

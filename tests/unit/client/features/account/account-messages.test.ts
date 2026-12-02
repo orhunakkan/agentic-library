@@ -113,9 +113,28 @@ describe('/account/api-keys messages', () => {
       failed: 'Something went wrong. Try again in a few minutes.',
     })
   })
+
+  it('has a sentence for every error in the Readwise section, about a token rather than a key', () => {
+    const readwiseShape = 'That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token.'
+    expect(Object.fromEntries(API_KEY_ERRORS.map((e) => [e, apiKeyErrorText(e, 'readwise')]))).toEqual({
+      shape: readwiseShape,
+      anthropic: readwiseShape,
+      openai: readwiseShape,
+      rejected: 'Readwise refused this token. Copy a new one from readwise.io/access_token.',
+      permission: 'Readwise refused this token. Copy a new one from readwise.io/access_token.',
+      unavailable: 'Couldn’t check the token with Readwise, try again.',
+      limit: 'Too many key changes in the last hour. Try again later.',
+      invalid: 'That request wasn’t understood. Try again.',
+      failed: 'Something went wrong. Try again in a few minutes.',
+    })
+  })
 })
 
 describe('apiKeysSearch', () => {
+  it('keeps the Readwise section as a provider', () => {
+    expect(apiKeysSearch({ status: 'saved', provider: 'readwise' }).provider).toBe('readwise')
+  })
+
   it('keeps a status, an error and a provider the page knows', () => {
     expect(apiKeysSearch({ status: 'saved', error: 'limit', provider: 'elevenlabs' })).toEqual({
       status: 'saved',

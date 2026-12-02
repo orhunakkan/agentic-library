@@ -3,8 +3,9 @@ import { getConfig, type Kek } from './config.ts'
 import { type Db, getDb } from './db.ts'
 import { associatedData, open, seal } from './key-crypto.ts'
 
-export type Provider = 'anthropic' | 'elevenlabs' | 'openai'
-export const PROVIDERS: readonly Provider[] = ['anthropic', 'openai', 'elevenlabs']
+/** Whose key a row holds: the AI providers', ElevenLabs' for read aloud, or Readwise's, where highlights are sent. */
+export type Provider = 'anthropic' | 'elevenlabs' | 'openai' | 'readwise'
+export const PROVIDERS: readonly Provider[] = ['anthropic', 'openai', 'elevenlabs', 'readwise']
 
 export interface ApiKeyStatus {
   provider: Provider

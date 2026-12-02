@@ -28,6 +28,7 @@ import { parsePasskeyId } from './passkeys/input.ts'
 import { removePasskey } from './passkeys/store.ts'
 import { hashPassword, passwordProblem } from './passwords.ts'
 import { take } from './quota.ts'
+import { checkReadwiseKey, readwiseKeyProblem } from './readwise/client.ts'
 import { logError } from './redact.ts'
 import { hashToken, isSameOrigin, newSessionToken } from './security.ts'
 import { createSession, deleteSession } from './sessions.ts'
@@ -206,6 +207,10 @@ const KEY_RULES: Record<Provider, ProviderKeyRules> = {
   elevenlabs: {
     shape: elevenLabsKeyProblem,
     check: (key, options) => checkElevenLabsKey(key, { fetch: options.fetch }),
+  },
+  readwise: {
+    shape: readwiseKeyProblem,
+    check: (key, options) => checkReadwiseKey(key, { fetch: options.fetch }),
   },
 }
 

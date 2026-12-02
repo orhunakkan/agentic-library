@@ -28,6 +28,7 @@ describe('parseConfig', () => {
     expect(config.anthropicApiBase).toBe('https://api.anthropic.com')
     expect(config.openAiApiBase).toBe('https://api.openai.com')
     expect(config.elevenLabsApiBase).toBe('https://api.elevenlabs.io')
+    expect(config.readwiseApiBase).toBe('https://readwise.io')
   })
 
   it('stops production when a required value is missing', () => {
@@ -73,6 +74,7 @@ describe('parseConfig', () => {
         ANTHROPIC_API_BASE: 'http://127.0.0.1:3100/test-anthropic/',
         ELEVENLABS_API_BASE: 'http://127.0.0.1:3100/test-elevenlabs//',
         OPENAI_API_BASE: 'http://127.0.0.1:3100/test-openai/',
+        READWISE_API_BASE: 'http://127.0.0.1:3100/test-readwise/',
       },
       noFiles,
     )
@@ -80,6 +82,8 @@ describe('parseConfig', () => {
     expect(config.anthropicApiBase).toBe('http://127.0.0.1:3100/test-anthropic')
     expect(config.elevenLabsApiBase).toBe('http://127.0.0.1:3100/test-elevenlabs')
     expect(config.openAiApiBase).toBe('http://127.0.0.1:3100/test-openai')
+    expect(config.readwiseApiBase).toBe('http://127.0.0.1:3100/test-readwise')
+    expect(() => parseConfig({ READWISE_API_BASE: 'ftp://readwise.example' }, noFiles)).toThrow(/READWISE_API_BASE/)
     expect(() => parseConfig({ OPENAI_API_BASE: 'ftp://openai.example' }, noFiles)).toThrow(/OPENAI_API_BASE/)
     expect(() => parseConfig({ ELEVENLABS_API_BASE: 'ftp://elevenlabs.example' }, noFiles)).toThrow(
       /ELEVENLABS_API_BASE/,
