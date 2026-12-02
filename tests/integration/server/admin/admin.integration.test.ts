@@ -40,7 +40,7 @@ const count = async (table: string) =>
   Number((await raw<{ n: string }[]>`select count(*) as n from ${raw(table)}`)[0]?.n)
 
 describe('the foreign keys to users and user_books', () => {
-  it('all cascade, except the audit trail’s, which keeps its rows', async () => {
+  it('all cascade, except the audit trail’s, which keeps its rows, and an audiobook’s ebook, which unpairs', async () => {
     const keys = await raw<{ table: string; references: string; rule: string }[]>`
       select con.conrelid::regclass::text as table, con.confrelid::regclass::text as references,
         case con.confdeltype when 'c' then 'cascade' when 'n' then 'set null' else con.confdeltype::text end as rule
@@ -62,7 +62,8 @@ describe('the foreign keys to users and user_books', () => {
         .map((k) => `${k.table} ${k.rule}`)
         .sort(),
     ).toEqual(expected)
-    expect(keys.filter((k) => k.references === 'user_books').every((k) => k.rule === 'cascade')).toBe(true)
+    const toBooks = keys.filter((k) => k.references === 'user_books').map((k) => `${k.table} ${k.rule}`)
+    expect(toBooks.filter((k) => !k.endsWith(' cascade'))).toEqual(['user_books set null'])
   })
 })
 

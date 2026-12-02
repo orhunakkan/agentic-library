@@ -259,6 +259,37 @@ describe('migrations', () => {
     expect(await sql`select 1 from notes`).toHaveLength(0)
   })
 
+  it('bring the previous release’s books and audiobooks through unpaired, and let an audiobook pair', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
+    try {
+      for (const m of readMigrations().filter((m) => m.name < '0031')) writeFileSync(join(dir, m.name), m.sql)
+      await migrate({ url: databaseUrl, dir })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    await sql`
+      insert into user_books (user_id, title, author, language, chapter_count, status, format)
+      values (${userId}, 'A book', 'a', 'en', 1, 'ready', null), (${userId}, 'Heard', 'a', 'en', 1, 'ready', 'audio')`
+    const kept = () => sql`select id, user_id, title, status, format from user_books order by title`
+    const before = await kept()
+
+    await migrate({ url: databaseUrl })
+    expect(await kept()).toEqual(before)
+    const rows = await sql<{ title: string; ebook_id: string | null }[]>`
+      select title, ebook_id from user_books order by title`
+    expect(rows).toEqual([
+      { title: 'A book', ebook_id: null },
+      { title: 'Heard', ebook_id: null },
+    ])
+    await sql`
+      update user_books set ebook_id = (select id from user_books where title = 'A book') where title = 'Heard'`
+    await sql`delete from user_books where title = 'A book'`
+    expect(await sql`select ebook_id from user_books`).toEqual([{ ebook_id: null }])
+  })
+
   it('are idempotent', async () => {
     await migrate({ url: databaseUrl })
     expect(await migrate({ url: databaseUrl })).toEqual([])

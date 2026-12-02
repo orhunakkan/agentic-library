@@ -20,3 +20,28 @@ export async function readyAudiobook(raw: Sql, userId: number, lengths: readonly
   }
   return id
 }
+
+export interface EbookRow {
+  title?: string
+  author?: string
+  uploading?: boolean
+  articleUrl?: string | null
+}
+
+/** A text book of one chapter, ready unless asked otherwise, or an article when given its address. */
+export async function readyEbook(
+  raw: Sql,
+  userId: number,
+  { title = 'Read', author = 'Ada', uploading = false, articleUrl = null }: EbookRow = {},
+) {
+  const [book] = await raw<{ id: string }[]>`
+    insert into user_books (user_id, title, author, language, status, chapter_count, ready_at, article_url)
+    values (${userId}, ${title}, ${author}, 'en', ${uploading ? 'uploading' : 'ready'}, 1, ${uploading ? null : new Date()},
+      ${articleUrl})
+    returning id`
+  const id = book?.id as string
+  await raw`
+    insert into user_book_chapters (book_id, position, slug, title, pages)
+    values (${id}, 0, 'one', 'Chapter one', ${raw.json(['<p>Once.</p>'])})`
+  return id
+}

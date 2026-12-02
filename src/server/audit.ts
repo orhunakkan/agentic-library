@@ -29,6 +29,7 @@ export type AuditEvent =
   | 'book.details_changed'
   | 'book.cover_changed'
   | 'book.looked_up'
+  | 'book.paired'
   | 'word.looked_up'
   | 'word.translated'
   | 'email.verification_sent'

@@ -4,6 +4,8 @@ import { checkCoverImage } from '../../shared/import/image.ts'
 import { MAX_COVER_BYTES } from '../../shared/import/limits.ts'
 import { isObject, isOneOf } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
+import { parsePairForm } from '../audiobooks/pair-input.ts'
+import { pairAudiobook, unpairAudiobook } from '../audiobooks/pairing.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
@@ -107,15 +109,31 @@ export async function handleCoverGet(request: Request, id: string): Promise<Resp
   }
 }
 
+const PAIR_ERRORS = { missing: 'missing', not_ebook: 'not-ebook', taken: 'taken' } as const
+
 export function handleBookForm(request: Request, id: string): Promise<Response> {
   const page = `/account/books/${id}`
   const back = (query: string) => seeOther(`${page}?${query}`)
   const before = () =>
     isUuid(id) ? undefined : new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
   return signedInForm(request, { log: 'book details form', next: page, before }, async ({ session, db, form }) => {
+    const audit = { userId: session.userId, ip: requestIp(request) }
+    const intent = form.get('intent')
+    if (intent === 'pair' || intent === 'unpair') {
+      const pair = parsePairForm(form)
+      if ('problem' in pair) return back(`error=${pair.problem}`)
+      if (pair.intent === 'unpair') {
+        if (!(await unpairAudiobook(db, session.userId, id))) return back('error=missing')
+        await recordEvent(db, 'book.paired', { ...audit, detail: { bookId: id, ebookId: null } })
+        return back('status=unpaired')
+      }
+      const paired = await pairAudiobook(db, session.userId, id, pair.ebook)
+      if (paired !== 'ok') return back(`error=${PAIR_ERRORS[paired]}`)
+      await recordEvent(db, 'book.paired', { ...audit, detail: { bookId: id, ebookId: pair.ebook } })
+      return back('status=paired')
+    }
     const input = parseDetailsForm(form)
     if ('problem' in input) return back(`error=${input.problem}`)
-    const audit = { userId: session.userId, ip: requestIp(request) }
     if (input.intent === 'remove-cover') {
       if (!(await removeCover(db, session.userId, id))) return back('error=missing')
       await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId: id, source: 'generated' } })
