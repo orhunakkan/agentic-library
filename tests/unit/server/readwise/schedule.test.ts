@@ -42,13 +42,25 @@ describe('scheduleReadwisePush', () => {
     expect(PUSH_DELAY_MS).toBe(15_000)
   })
 
-  it('runs once for a burst of calls for one reader', async () => {
+  it('shares one push among the calls for one reader before it starts', async () => {
     scheduleReadwisePush(7)
     await vi.advanceTimersByTimeAsync(5_000)
     scheduleReadwisePush(7)
     scheduleReadwisePush(7)
     await vi.advanceTimersByTimeAsync(PUSH_DELAY_MS)
     expect(push.pushPending).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs once more after a burst whose later writes hadn’t settled by its push, so none is left waiting', async () => {
+    scheduleReadwisePush(7)
+    await vi.advanceTimersByTimeAsync(7_000)
+    scheduleReadwisePush(7)
+    await vi.advanceTimersByTimeAsync(PUSH_DELAY_MS - 7_000)
+    expect(push.pushPending).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(PUSH_DELAY_MS)
+    expect(push.pushPending).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(PUSH_DELAY_MS * 2)
+    expect(push.pushPending).toHaveBeenCalledTimes(2)
   })
 
   it('runs once for each reader', async () => {
