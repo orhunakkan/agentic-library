@@ -1,7 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { HighlightView } from '~/shared/highlights/group'
-import type { BookPage } from '~/shared/highlights/page-text'
-import { labelsFor, openTextBook } from '../books/book.ts'
+import { openedPages } from '../books/opened.ts'
 import { type BookRef, slugOf } from '../books/ref.ts'
 import type { Db } from '../db.ts'
 import { bookSummaries, highlightsPage, type PagedHighlight } from './store.ts'
@@ -25,27 +24,6 @@ export interface HighlightsFeed {
   next: { at: string; id: string } | null
 }
 
-interface FeedBook {
-  title: string
-  pages: readonly BookPage[] | null
-}
-
-/** Each book in the page, opened once: its title and its pages, or no pages when the reader can no longer open it. */
-async function feedBooks(db: Db, userId: number, refs: readonly BookRef[]): Promise<Map<string, FeedBook>> {
-  const books = new Map<string, FeedBook>()
-  const gone: BookRef[] = []
-  for (const ref of refs) {
-    const slug = slugOf(ref)
-    if (books.has(slug)) continue
-    const book = await openTextBook(db, userId, slug)
-    if (book) books.set(slug, { title: book.title, pages: await book.pages() })
-    else gone.push(ref)
-  }
-  const labels = gone.length ? await labelsFor(db, userId, gone) : new Map()
-  for (const ref of gone) books.set(slugOf(ref), { title: labels.get(slugOf(ref))?.title ?? '', pages: null })
-  return books
-}
-
 /**
  * One page of the reader's highlights, oldest change first, each resolved in its book as the Highlights page resolves
  * it (`toView` over the book's pages), so links and labels match. A highlight on a book the reader can no longer open
@@ -58,7 +36,7 @@ export async function highlightsFeed(
 ): Promise<HighlightsFeed> {
   const rows = await highlightsPage(db, userId, query)
   const page = rows.slice(0, query.limit)
-  const books = await feedBooks(
+  const books = await openedPages(
     db,
     userId,
     page.map((row) => row.book),

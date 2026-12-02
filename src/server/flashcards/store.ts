@@ -122,6 +122,34 @@ export async function dueCards(db: Db, userId: number, book: BookRef, now: Date,
   return rows.map(toRow)
 }
 
+/**
+ * One page of the reader's cards, oldest first: ordered by `created_at`, then `id`, with `at`, the card's
+ * `created_at` to the microsecond, for the cursor. Due cards only when `dueBy` is given. Answers up to `limit + 1`
+ * rows, so the caller can tell there is more.
+ */
+export async function cardsPage(
+  db: Db,
+  userId: number,
+  {
+    book,
+    dueBy,
+    cursor,
+    limit,
+  }: { book: BookRef | null; dueBy: Date | null; cursor: { at: string; id: string } | null; limit: number },
+): Promise<(CardRow & { at: string })[]> {
+  const rows = await db<(Raw & { at: string })[]>`
+    select ${db(COLUMNS)},
+      to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at
+    from flashcards
+    where user_id = ${userId}
+      and ${book ? onBook(db, book) : db`true`}
+      and ${dueBy ? db`due_at <= ${dueBy}` : db`true`}
+      and ${cursor ? db`(created_at, id) > (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : db`true`}
+    order by created_at, id
+    limit ${limit + 1}`
+  return rows.map((row) => ({ ...toRow(row), at: row.at }))
+}
+
 export interface CardBook {
   book: BookRef
   cards: number

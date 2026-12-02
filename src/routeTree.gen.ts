@@ -79,6 +79,7 @@ import { Route as AccountVocabularyIdRouteImport } from './routes/account/vocabu
 import { Route as AccountVocabularyNewRouteImport } from './routes/account/vocabulary/new'
 import { Route as ApiTokensIndexRouteImport } from './routes/api/tokens/index'
 import { Route as ApiTokensIdRouteImport } from './routes/api/tokens/$id'
+import { Route as ApiV1CardsRouteImport } from './routes/api/v1/cards'
 import { Route as ApiV1HighlightsRouteImport } from './routes/api/v1/highlights'
 import { Route as ApiV1ProgressRouteImport } from './routes/api/v1/progress'
 import { Route as ImagesSlugFileRouteImport } from './routes/images/$slug/$file'
@@ -105,6 +106,8 @@ import { Route as AccountUsersInvitesIdRouteImport } from './routes/account/user
 import { Route as AccountUsersInvitesNewRouteImport } from './routes/account/users/invites/new'
 import { Route as ApiV1BooksIndexRouteImport } from './routes/api/v1/books/index'
 import { Route as ApiV1BooksBookRouteImport } from './routes/api/v1/books/$book'
+import { Route as ApiV1NotesIndexRouteImport } from './routes/api/v1/notes/index'
+import { Route as ApiV1NotesIdRouteImport } from './routes/api/v1/notes/$id'
 import { Route as ReadBookPartChar123NChar125RouteImport } from './routes/read/$book/$part/{-$n}'
 import { Route as AccountBooksIdAudioNRouteImport } from './routes/account/books/$id/audio/$n'
 import { Route as AccountBooksIdAudioFinishRouteImport } from './routes/account/books/$id/audio/finish'
@@ -462,6 +465,11 @@ const ApiTokensIdRoute = ApiTokensIdRouteImport.update({
   path: '/api/tokens/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1CardsRoute = ApiV1CardsRouteImport.update({
+  id: '/api/v1/cards',
+  path: '/api/v1/cards',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1HighlightsRoute = ApiV1HighlightsRouteImport.update({
   id: '/api/v1/highlights',
   path: '/api/v1/highlights',
@@ -596,6 +604,16 @@ const ApiV1BooksBookRoute = ApiV1BooksBookRouteImport.update({
   path: '/api/v1/books/$book',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1NotesIndexRoute = ApiV1NotesIndexRouteImport.update({
+  id: '/api/v1/notes/',
+  path: '/api/v1/notes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1NotesIdRoute = ApiV1NotesIdRouteImport.update({
+  id: '/api/v1/notes/$id',
+  path: '/api/v1/notes/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReadBookPartChar123NChar125Route =
   ReadBookPartChar123NChar125RouteImport.update({
     id: '/read/$book/$part/{-$n}',
@@ -685,6 +703,7 @@ export interface FileRoutesByFullPath {
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
   '/account/vocabulary/new': typeof AccountVocabularyNewRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
+  '/api/v1/cards': typeof ApiV1CardsRoute
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
@@ -716,6 +735,7 @@ export interface FileRoutesByFullPath {
   '/account/users/invites/$id': typeof AccountUsersInvitesIdRoute
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
+  '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id/': typeof AccountBooksIdIndexRoute
   '/account/highlights/export/': typeof AccountHighlightsExportIndexRoute
@@ -723,6 +743,7 @@ export interface FileRoutesByFullPath {
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
+  '/api/v1/notes/': typeof ApiV1NotesIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
@@ -788,6 +809,7 @@ export interface FileRoutesByTo {
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
   '/account/vocabulary/new': typeof AccountVocabularyNewRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
+  '/api/v1/cards': typeof ApiV1CardsRoute
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
@@ -819,6 +841,7 @@ export interface FileRoutesByTo {
   '/account/users/invites/$id': typeof AccountUsersInvitesIdRoute
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
+  '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id': typeof AccountBooksIdIndexRoute
   '/account/highlights/export': typeof AccountHighlightsExportIndexRoute
@@ -826,6 +849,7 @@ export interface FileRoutesByTo {
   '/account/repos/$id': typeof AccountReposIdIndexRoute
   '/account/shelves/$id': typeof AccountShelvesIdIndexRoute
   '/api/v1/books': typeof ApiV1BooksIndexRoute
+  '/api/v1/notes': typeof ApiV1NotesIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
@@ -892,6 +916,7 @@ export interface FileRoutesById {
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
   '/account/vocabulary/new': typeof AccountVocabularyNewRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
+  '/api/v1/cards': typeof ApiV1CardsRoute
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
@@ -923,6 +948,7 @@ export interface FileRoutesById {
   '/account/users/invites/$id': typeof AccountUsersInvitesIdRoute
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
+  '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id/': typeof AccountBooksIdIndexRoute
   '/account/highlights/export/': typeof AccountHighlightsExportIndexRoute
@@ -930,6 +956,7 @@ export interface FileRoutesById {
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
+  '/api/v1/notes/': typeof ApiV1NotesIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
@@ -997,6 +1024,7 @@ export interface FileRouteTypes {
     | '/account/vocabulary/$id'
     | '/account/vocabulary/new'
     | '/api/tokens/$id'
+    | '/api/v1/cards'
     | '/api/v1/highlights'
     | '/api/v1/progress'
     | '/images/$slug/$file'
@@ -1028,6 +1056,7 @@ export interface FileRouteTypes {
     | '/account/users/invites/$id'
     | '/account/users/invites/new'
     | '/api/v1/books/$book'
+    | '/api/v1/notes/$id'
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id/'
     | '/account/highlights/export/'
@@ -1035,6 +1064,7 @@ export interface FileRouteTypes {
     | '/account/repos/$id/'
     | '/account/shelves/$id/'
     | '/api/v1/books/'
+    | '/api/v1/notes/'
     | '/account/books/$id/audio/$n'
     | '/account/books/$id/audio/finish'
     | '/account/books/$id/chapters/$position'
@@ -1100,6 +1130,7 @@ export interface FileRouteTypes {
     | '/account/vocabulary/$id'
     | '/account/vocabulary/new'
     | '/api/tokens/$id'
+    | '/api/v1/cards'
     | '/api/v1/highlights'
     | '/api/v1/progress'
     | '/images/$slug/$file'
@@ -1131,6 +1162,7 @@ export interface FileRouteTypes {
     | '/account/users/invites/$id'
     | '/account/users/invites/new'
     | '/api/v1/books/$book'
+    | '/api/v1/notes/$id'
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id'
     | '/account/highlights/export'
@@ -1138,6 +1170,7 @@ export interface FileRouteTypes {
     | '/account/repos/$id'
     | '/account/shelves/$id'
     | '/api/v1/books'
+    | '/api/v1/notes'
     | '/account/books/$id/audio/$n'
     | '/account/books/$id/audio/finish'
     | '/account/books/$id/chapters/$position'
@@ -1203,6 +1236,7 @@ export interface FileRouteTypes {
     | '/account/vocabulary/$id'
     | '/account/vocabulary/new'
     | '/api/tokens/$id'
+    | '/api/v1/cards'
     | '/api/v1/highlights'
     | '/api/v1/progress'
     | '/images/$slug/$file'
@@ -1234,6 +1268,7 @@ export interface FileRouteTypes {
     | '/account/users/invites/$id'
     | '/account/users/invites/new'
     | '/api/v1/books/$book'
+    | '/api/v1/notes/$id'
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id/'
     | '/account/highlights/export/'
@@ -1241,6 +1276,7 @@ export interface FileRouteTypes {
     | '/account/repos/$id/'
     | '/account/shelves/$id/'
     | '/api/v1/books/'
+    | '/api/v1/notes/'
     | '/account/books/$id/audio/$n'
     | '/account/books/$id/audio/finish'
     | '/account/books/$id/chapters/$position'
@@ -1307,6 +1343,7 @@ export interface RootRouteChildren {
   AccountVocabularyIdRoute: typeof AccountVocabularyIdRoute
   AccountVocabularyNewRoute: typeof AccountVocabularyNewRoute
   ApiTokensIdRoute: typeof ApiTokensIdRoute
+  ApiV1CardsRoute: typeof ApiV1CardsRoute
   ApiV1HighlightsRoute: typeof ApiV1HighlightsRoute
   ApiV1ProgressRoute: typeof ApiV1ProgressRoute
   ImagesSlugFileRoute: typeof ImagesSlugFileRoute
@@ -1338,6 +1375,7 @@ export interface RootRouteChildren {
   AccountUsersInvitesIdRoute: typeof AccountUsersInvitesIdRoute
   AccountUsersInvitesNewRoute: typeof AccountUsersInvitesNewRoute
   ApiV1BooksBookRoute: typeof ApiV1BooksBookRoute
+  ApiV1NotesIdRoute: typeof ApiV1NotesIdRoute
   ReadBookPartChar123NChar125Route: typeof ReadBookPartChar123NChar125Route
   AccountBooksIdIndexRoute: typeof AccountBooksIdIndexRoute
   AccountHighlightsExportIndexRoute: typeof AccountHighlightsExportIndexRoute
@@ -1345,6 +1383,7 @@ export interface RootRouteChildren {
   AccountReposIdIndexRoute: typeof AccountReposIdIndexRoute
   AccountShelvesIdIndexRoute: typeof AccountShelvesIdIndexRoute
   ApiV1BooksIndexRoute: typeof ApiV1BooksIndexRoute
+  ApiV1NotesIndexRoute: typeof ApiV1NotesIndexRoute
   AccountBooksIdAudioNRoute: typeof AccountBooksIdAudioNRoute
   AccountBooksIdAudioFinishRoute: typeof AccountBooksIdAudioFinishRoute
   AccountBooksIdChaptersPositionRoute: typeof AccountBooksIdChaptersPositionRoute
@@ -1843,6 +1882,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTokensIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/cards': {
+      id: '/api/v1/cards'
+      path: '/api/v1/cards'
+      fullPath: '/api/v1/cards'
+      preLoaderRoute: typeof ApiV1CardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/highlights': {
       id: '/api/v1/highlights'
       path: '/api/v1/highlights'
@@ -2025,6 +2071,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1BooksBookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/notes/': {
+      id: '/api/v1/notes/'
+      path: '/api/v1/notes'
+      fullPath: '/api/v1/notes/'
+      preLoaderRoute: typeof ApiV1NotesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/notes/$id': {
+      id: '/api/v1/notes/$id'
+      path: '/api/v1/notes/$id'
+      fullPath: '/api/v1/notes/$id'
+      preLoaderRoute: typeof ApiV1NotesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/read/$book/$part/{-$n}': {
       id: '/read/$book/$part/{-$n}'
       path: '/read/$book/$part/{-$n}'
@@ -2123,6 +2183,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountVocabularyIdRoute: AccountVocabularyIdRoute,
   AccountVocabularyNewRoute: AccountVocabularyNewRoute,
   ApiTokensIdRoute: ApiTokensIdRoute,
+  ApiV1CardsRoute: ApiV1CardsRoute,
   ApiV1HighlightsRoute: ApiV1HighlightsRoute,
   ApiV1ProgressRoute: ApiV1ProgressRoute,
   ImagesSlugFileRoute: ImagesSlugFileRoute,
@@ -2154,6 +2215,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountUsersInvitesIdRoute: AccountUsersInvitesIdRoute,
   AccountUsersInvitesNewRoute: AccountUsersInvitesNewRoute,
   ApiV1BooksBookRoute: ApiV1BooksBookRoute,
+  ApiV1NotesIdRoute: ApiV1NotesIdRoute,
   ReadBookPartChar123NChar125Route: ReadBookPartChar123NChar125Route,
   AccountBooksIdIndexRoute: AccountBooksIdIndexRoute,
   AccountHighlightsExportIndexRoute: AccountHighlightsExportIndexRoute,
@@ -2161,6 +2223,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountReposIdIndexRoute: AccountReposIdIndexRoute,
   AccountShelvesIdIndexRoute: AccountShelvesIdIndexRoute,
   ApiV1BooksIndexRoute: ApiV1BooksIndexRoute,
+  ApiV1NotesIndexRoute: ApiV1NotesIndexRoute,
   AccountBooksIdAudioNRoute: AccountBooksIdAudioNRoute,
   AccountBooksIdAudioFinishRoute: AccountBooksIdAudioFinishRoute,
   AccountBooksIdChaptersPositionRoute: AccountBooksIdChaptersPositionRoute,

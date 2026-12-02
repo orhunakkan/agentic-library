@@ -1,4 +1,5 @@
 import type { HighlightColor } from '../highlights/colors.ts'
+import type { NotePage } from '../notes/format.ts'
 
 /**
  * The shapes the public API answers under /api/v1/. They are a contract with outside clients: a field may be added,
@@ -79,3 +80,33 @@ export interface ApiHighlight {
 
 /** Where the reader is in one book. */
 export type ApiProgress = { book: string; bookTitle: string } & ApiPlace
+
+export interface ApiCard {
+  id: string
+  book: string
+  bookTitle: string
+  front: string
+  back: string
+  /** The Leitner box, 0 (new or forgotten) to 5. */
+  box: number
+  dueAt: string
+  reviewedAt: string | null
+  createdAt: string
+  /** Absolute link to the page the card came from, null when it can't be found. */
+  url: string | null
+}
+
+export interface ApiNote {
+  id: string
+  title: string | null
+  revision: number
+  createdAt: string
+  updatedAt: string
+  /** Absolute link to the note in Folio. */
+  url: string
+}
+
+/** One note with its pages in order. A note has one page for now; the list is ready for more. */
+export interface ApiNoteDetail extends ApiNote {
+  pages: NotePage[]
+}
