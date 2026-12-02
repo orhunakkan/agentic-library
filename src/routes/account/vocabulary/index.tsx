@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import {
   BookVocabularyPage,
+  type CardsNotice,
   VOCABULARY_NOTICES,
   VocabularyBooksPage,
   type VocabularyNotice,
@@ -11,13 +12,22 @@ import { SITE_NAME } from '~/shared/lib/site'
 
 interface VocabularySearch {
   book?: string
-  status?: VocabularyNotice
+  status?: VocabularyNotice | CardsNotice
+  /** After "Make cards for all": how many cards it made, and the flashcard cap it stopped at. */
+  made?: number
+  scope?: 'book' | 'user'
 }
+
+const NOTICES: readonly (VocabularyNotice | CardsNotice)[] = [...VOCABULARY_NOTICES, 'cards-made', 'quota']
+const isCardsNotice = (notice: VocabularyNotice | CardsNotice | undefined): notice is CardsNotice =>
+  notice === 'cards-made' || notice === 'quota'
 
 export const Route = createFileRoute('/account/vocabulary/')({
   validateSearch: (search: Record<string, unknown>): VocabularySearch => ({
     book: typeof search.book === 'string' && search.book ? search.book : undefined,
-    status: VOCABULARY_NOTICES.find((n) => n === search.status || n === search.error),
+    status: NOTICES.find((n) => n === search.status || n === search.error),
+    made: Number.isSafeInteger(Number(search.made)) && Number(search.made) > 0 ? Number(search.made) : undefined,
+    scope: search.scope === 'book' || search.scope === 'user' ? search.scope : undefined,
   }),
   beforeLoad: ({ context, search }) => {
     const next = search.book ? `/account/vocabulary?book=${search.book}` : '/account/vocabulary'
@@ -33,10 +43,20 @@ export const Route = createFileRoute('/account/vocabulary/')({
 
 function VocabularyScreen() {
   const data = Route.useLoaderData()
-  const { status } = Route.useSearch()
+  const { status, made, scope } = Route.useSearch()
   return data.kind === 'book' ? (
-    <BookVocabularyPage key={data.book.slug} data={data} />
+    <BookVocabularyPage
+      key={data.book.slug}
+      data={data}
+      notice={isCardsNotice(status) ? status : undefined}
+      made={made}
+      scope={scope}
+    />
   ) : (
-    <VocabularyBooksPage books={data.books} saveWords={data.saveWords} notice={status} />
+    <VocabularyBooksPage
+      books={data.books}
+      saveWords={data.saveWords}
+      notice={isCardsNotice(status) ? undefined : status}
+    />
   )
 }

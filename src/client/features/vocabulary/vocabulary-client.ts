@@ -35,3 +35,11 @@ export function saveWord(request: SaveWordRequest): Promise<VocabularyResult<{ w
 export function deleteWord(id: string): Promise<VocabularyResult<true>> {
   return send(wordPath(id), { delete: true }, (b) => (b.deleted === true ? true : undefined))
 }
+
+/** Makes the word's flashcard, or answers the one it has (`existed`); the word comes back with its card's id. */
+export function makeCard(id: string): Promise<VocabularyResult<{ word: WordView; existed: boolean }>> {
+  return send(wordPath(id), { card: true }, (b) => {
+    const word = wordOf(b)
+    return word ? { word, existed: b.existed === true } : undefined
+  })
+}

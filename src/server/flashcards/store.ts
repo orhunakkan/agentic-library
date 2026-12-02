@@ -88,6 +88,12 @@ export function reviewCard(
   })
 }
 
+export async function getCard(db: Db, userId: number, id: string): Promise<CardRow | null> {
+  if (!isUuid(id)) return null
+  const [row] = await db<Raw[]>`select ${db(COLUMNS)} from flashcards where id = ${id} and user_id = ${userId}`
+  return row ? toRow(row) : null
+}
+
 export async function deleteCard(db: Db, userId: number, id: string): Promise<boolean> {
   if (!isUuid(id)) return false
   const result = await db`delete from flashcards where id = ${id} and user_id = ${userId}`

@@ -7,12 +7,13 @@ vi.mock('~/server/db', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
 
-import { deleteWord, saveWord } from '~/client/features/vocabulary/vocabulary-client'
+import { deleteWord, makeCard, saveWord } from '~/client/features/vocabulary/vocabulary-client'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb, type Pool } from '~/server/db'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { handleWordChange, handleWordSave } from '~/server/vocabulary/actions'
+import { MAX_CARDS_PER_BOOK } from '~/shared/flashcards/limits'
 import type { SaveWordRequest } from '~/shared/vocabulary/contract'
 import { MAX_WORDS_PER_BOOK } from '~/shared/vocabulary/limits'
 
@@ -70,6 +71,28 @@ describe('the vocabulary client against the real handlers', () => {
     expect(await deleteWord(first.value.word.id)).toEqual({ ok: true, value: true })
     expect(await deleteWord(first.value.word.id)).toEqual({ ok: false, problem: 'not_found' })
     expect(await deleteWord(NOWHERE)).toEqual({ ok: false, problem: 'not_found' })
+  })
+
+  it('makes a card from a word, answers the same card again, and reads the cap as quota-book', async () => {
+    const { user } = await signedIn()
+    const saved = await saveWord(word())
+    if (!saved.ok) throw new Error(saved.problem)
+    const { id } = saved.value.word
+    const made = await makeCard(id)
+    expect(made).toEqual({
+      ok: true,
+      value: { existed: false, word: expect.objectContaining({ id, cardId: expect.any(String) }) },
+    })
+    expect(await makeCard(id)).toEqual(made.ok ? { ok: true, value: { ...made.value, existed: true } } : null)
+    expect(await makeCard(NOWHERE)).toEqual({ ok: false, problem: 'not_found' })
+
+    const other = await saveWord(word({ term: 'vain' }))
+    if (!other.ok) throw new Error(other.problem)
+    await raw`
+      insert into flashcards (user_id, book_slug, chapter, page, front, back, origin)
+      select ${user.id}, 'pride-and-prejudice', 'chapter-1', 1, 'card ' || g, 'b', 'quiz'
+      from generate_series(1, ${MAX_CARDS_PER_BOOK}) g`
+    expect(await makeCard(other.value.word.id)).toEqual({ ok: false, problem: 'quota-book' })
   })
 
   it('reads every refusal as its problem', async () => {

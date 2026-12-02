@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { MAX_CARDS_PER_BOOK, MAX_CARDS_PER_USER } from '~/shared/flashcards/limits'
 import { pageIndexOf } from '~/shared/highlights/page-text'
 import { MAX_WORDS_PER_BOOK, MAX_WORDS_PER_USER } from '~/shared/vocabulary/limits'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
@@ -7,10 +8,12 @@ import { isUuid } from '../../shared/uuid.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
-import { refFor } from '../books/ref.ts'
+import { refFor, slugOf } from '../books/ref.ts'
+import type { Pool } from '../db.ts'
+import { toCardView } from '../flashcards/view.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { parseSaveWord, parseWordChange } from './input.ts'
-import { deleteBookWords, deleteWord, saveWord, setSaveWords } from './store.ts'
+import { bookWords, cardForWord, deleteBookWords, deleteWord, getWord, saveWord, setSaveWords } from './store.ts'
 import { toWordView } from './view.ts'
 
 const MAX_BODY_BYTES = 8 * 1024
@@ -56,18 +59,56 @@ export const handleWordChange = (request: Request, id: string) =>
       parse: parseWordChange,
     },
     async ({ session, db, input: change }) => {
-      if (!('delete' in change)) return fail(400, 'invalid')
-      return (await deleteWord(db, session.userId, id)) ? noStoreJson(200, { deleted: true }) : fail(404, 'not_found')
+      const { userId } = session
+      if ('delete' in change)
+        return (await deleteWord(db, userId, id)) ? noStoreJson(200, { deleted: true }) : fail(404, 'not_found')
+      const word = await getWord(db, userId, id)
+      const book = word && (await openTextBook(db, userId, slugOf(word.book)))
+      if (!word || !book) return fail(404, 'not_found')
+      const made = await cardForWord(db, userId, word)
+      if (made === 'missing') return fail(404, 'not_found')
+      if (made === 'limit-book') return fail(409, 'quota', { scope: 'book', max: MAX_CARDS_PER_BOOK })
+      if (made === 'limit-user') return fail(409, 'quota', { scope: 'user', max: MAX_CARDS_PER_USER })
+      const pages = await book.pages()
+      return noStoreJson(made.created ? 201 : 200, {
+        word: toWordView(made.word, pages),
+        card: toCardView(made.card, pages),
+        existed: !made.created,
+      })
     },
   )
 
 const PAGE = '/account/vocabulary'
 
-/** The Words page's form: delete a book's words, or turn saving lookups on or off. */
+/**
+ * Makes a card for each of the book's words that has none, in the order they were saved, and stops at the first
+ * flashcard cap. Answers the page to go back to.
+ */
+async function makeBookCards(db: Pool, userId: number, slug: string): Promise<string> {
+  const book = await openTextBook(db, userId, slug)
+  if (!book) return `${PAGE}?error=missing`
+  const back = `${PAGE}?book=${slug}`
+  let made = 0
+  for (const word of await bookWords(db, userId, book.ref)) {
+    if (word.cardId) continue
+    const result = await cardForWord(db, userId, word)
+    if (result === 'missing') return `${PAGE}?error=missing`
+    if (typeof result === 'string')
+      return `${back}&error=quota&scope=${result === 'limit-book' ? 'book' : 'user'}&made=${made}`
+    made++
+  }
+  return `${back}&status=cards-made&made=${made}`
+}
+
+/** The Words page's form: delete a book's words or make cards of them, or turn saving lookups on or off. */
 export const handleVocabularyForm = (request: Request) =>
   signedInForm(request, { log: 'vocabulary form', next: PAGE }, async ({ session, db, form }) => {
     const { userId } = session
     const intent = form.get('intent')
+    if (intent === 'cards-book') {
+      const slug = form.get('book')
+      return seeOther(isBookSlug(slug) ? await makeBookCards(db, userId, slug) : `${PAGE}?error=invalid`)
+    }
     if (intent === 'delete-book') {
       const slug = form.get('book')
       if (!isBookSlug(slug)) return seeOther(`${PAGE}?error=invalid`)

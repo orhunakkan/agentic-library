@@ -3,9 +3,10 @@ import { BookA } from 'lucide-react'
 import { useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, Notice, Section } from '~/client/features/account/ui'
+import { saveProblemText } from '~/client/features/flashcards/flashcard-problems'
 import { cn } from '~/client/lib/cn'
 import type { BookVocabulary, WordBookSummary, WordView } from '~/shared/vocabulary/contract'
-import { deleteWord } from './vocabulary-client'
+import { deleteWord, makeCard, type VocabularyProblem } from './vocabulary-client'
 
 export const VOCABULARY_NOTICES = [
   'deleted-book',
@@ -17,6 +18,9 @@ export const VOCABULARY_NOTICES = [
 ] as const
 
 export type VocabularyNotice = (typeof VOCABULARY_NOTICES)[number]
+
+/** What making every card of a book came to, on the book's page. */
+export type CardsNotice = 'cards-made' | 'quota'
 
 const NOTICE_TEXT: Record<VocabularyNotice, string> = {
   'deleted-book': 'Deleted every word in that book.',
@@ -148,9 +152,41 @@ export function VocabularyBooksPage({
   )
 }
 
-export function BookVocabularyPage({ data }: { data: BookVocabulary }) {
+/** The notice after "Make cards for all": how many cards it made, or the flashcard cap it stopped at. */
+function CardsMade({ notice, made, scope }: { notice: CardsNotice; made: number; scope?: 'book' | 'user' }) {
+  const cards = count(made, 'flashcard', 'flashcards')
+  if (notice === 'quota')
+    return (
+      <Notice kind="error" data-testid="vocabulary-cards-error">
+        {made > 0 && `Made ${cards} first. `}
+        {saveProblemText(scope === 'user' ? 'quota-user' : 'quota-book')}
+      </Notice>
+    )
+  return (
+    <Notice kind="success" data-testid="vocabulary-cards-made">
+      {made === 0
+        ? 'Every word already has a card.'
+        : `Made ${cards}. Review ${made === 1 ? 'it' : 'them'} on the Flashcards page.`}
+    </Notice>
+  )
+}
+
+export function BookVocabularyPage({
+  data,
+  notice,
+  made = 0,
+  scope,
+}: {
+  data: BookVocabulary
+  notice?: CardsNotice
+  made?: number
+  scope?: 'book' | 'user'
+}) {
   const [words, setWords] = useState<WordView[]>(data.words)
   const remove = (id: string) => setWords((all) => all.filter((w) => w.id !== id))
+  const replace = (word: WordView) => setWords((all) => all.map((w) => (w.id === word.id ? word : w)))
+  const without = words.filter((w) => w.cardId === null).length
+  const slug = data.book.slug
   return (
     <AccountPage
       eyebrow="Account"
@@ -166,7 +202,8 @@ export function BookVocabularyPage({ data }: { data: BookVocabulary }) {
         </AppLink>
       }
     >
-      <div className="mt-5 text-[14.5px]">
+      {notice && <CardsMade notice={notice} made={made} scope={scope} />}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-[14.5px]">
         <Link
           to={PAGE}
           data-testid="vocabulary-all-books"
@@ -174,6 +211,15 @@ export function BookVocabularyPage({ data }: { data: BookVocabulary }) {
         >
           ← All books
         </Link>
+        {without > 0 && (
+          <form method="post" action={PAGE}>
+            <input type="hidden" name="intent" value="cards-book" />
+            <input type="hidden" name="book" value={slug} />
+            <Button variant="secondary" data-testid="vocabulary-cards-book">
+              Make cards for all ({without.toLocaleString('en-GB')})
+            </Button>
+          </form>
+        )}
       </div>
       <Section id="words" title={`Words (${words.length.toLocaleString('en-GB')})`} titleTestId="vocabulary-word-count">
         {words.length === 0 ? (
@@ -183,7 +229,7 @@ export function BookVocabularyPage({ data }: { data: BookVocabulary }) {
         ) : (
           <ul className="divide-y divide-line">
             {words.map((word) => (
-              <WordItem key={word.id} word={word} onDeleted={() => remove(word.id)} />
+              <WordItem key={word.id} word={word} bookSlug={slug} onDeleted={() => remove(word.id)} onCard={replace} />
             ))}
           </ul>
         )}
@@ -198,7 +244,59 @@ const danger = `${small} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hov
 
 const lookedUp = (n: number) => (n === 1 ? 'Looked up once' : `Looked up ${n.toLocaleString('en-GB')} times`)
 
-function WordItem({ word, onDeleted }: { word: WordView; onDeleted: () => void }) {
+/** "Make card" for a word without one, or "Card made" linking to the book's flashcards. */
+function WordCard({ word, bookSlug, onCard }: { word: WordView; bookSlug: string; onCard: (word: WordView) => void }) {
+  const [state, setState] = useState<'idle' | 'making' | VocabularyProblem>('idle')
+  const make = async () => {
+    setState('making')
+    const result = await makeCard(word.id)
+    if (result.ok) onCard(result.value.word)
+    setState(result.ok ? 'idle' : result.problem)
+  }
+  if (word.cardId)
+    return (
+      <Link
+        to="/account/flashcards"
+        search={{ book: bookSlug }}
+        data-testid="vocabulary-word-card"
+        data-key={word.id}
+        className="text-accent underline-offset-2 hover:underline"
+      >
+        Card made<span className="sr-only"> for {word.term}</span>
+      </Link>
+    )
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void make()}
+        disabled={state === 'making'}
+        className={`${small} text-accent hover:bg-accent/12`}
+        data-testid="vocabulary-word-make-card"
+        data-key={word.id}
+      >
+        Make card<span className="sr-only"> for {word.term}</span>
+      </button>
+      {state !== 'idle' && state !== 'making' && (
+        <span role="alert" className="basis-full text-ink" data-testid="vocabulary-word-card-error" data-key={word.id}>
+          {saveProblemText(state)}
+        </span>
+      )}
+    </>
+  )
+}
+
+function WordItem({
+  word,
+  bookSlug,
+  onDeleted,
+  onCard,
+}: {
+  word: WordView
+  bookSlug: string
+  onDeleted: () => void
+  onCard: (word: WordView) => void
+}) {
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
   const remove = async () => {
@@ -234,6 +332,7 @@ function WordItem({ word, onDeleted }: { word: WordView; onDeleted: () => void }
         <span data-testid="vocabulary-word-lookups" data-key={word.id}>
           {lookedUp(word.lookups)}
         </span>
+        <WordCard word={word} bookSlug={bookSlug} onCard={onCard} />
         {confirming ? (
           <span className="inline-flex flex-wrap items-center gap-2">
             <span className="text-ink">Delete this word?</span>

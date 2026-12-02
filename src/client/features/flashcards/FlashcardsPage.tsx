@@ -24,7 +24,7 @@ export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSumm
       eyebrow="Account"
       title="Flashcards"
       titleTestId="flashcards-title"
-      lead="Cards you saved from Ask’s quizzes and flashcards, by book. Review the ones that are due."
+      lead="Cards you saved from Ask’s quizzes and flashcards, or made from your words, by book. Review the ones that are due."
       nav
     >
       {notice && (
@@ -38,7 +38,8 @@ export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSumm
       <Section id="books" title="Your books">
         {books.length === 0 ? (
           <p className="text-[14.5px] text-muted" data-testid="flashcards-empty">
-            No flashcards yet. In a book, open Ask and press Make flashcards, or save a quiz question as a card.
+            No flashcards yet. In a book, open Ask and press Make flashcards, or save a quiz question as a card. You can
+            also make cards from the words you look up, on the Words page.
           </p>
         ) : (
           <ul className="divide-y divide-line">

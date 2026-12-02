@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
+import { saveProblemText } from '~/client/features/flashcards/flashcard-problems'
 import { BookVocabularyPage, VocabularyBooksPage } from '~/client/features/vocabulary/VocabularyPage'
 import type { BookVocabulary, WordBookSummary, WordView } from '~/shared/vocabulary/contract'
 import { mountAt } from '../../../../support/client/router'
@@ -178,5 +179,63 @@ describe('BookVocabularyPage', () => {
     await wordItem('pond').getByRole('button', { name: 'Delete this word' }).click()
     await wordItem('pond').getByRole('button', { name: 'Delete', exact: true }).click()
     await expect.element(allWords.getByText('No words left in this book.')).toBeVisible()
+  })
+})
+
+describe('BookVocabularyPage’s flashcards', () => {
+  const allWords = page.getByRole('region', { name: /^Words/ })
+  const wordItem = (term: string) => allWords.getByRole('listitem').filter({ hasText: term })
+  const CARD_ID = '6f1c0000-0000-4000-8000-0000000000c1'
+
+  it('makes a card for a word, then links to the book’s flashcards', async () => {
+    fetchSpy.mockResolvedValue(json(201, { word: { ...SAUNTERING, cardId: CARD_ID }, card: {}, existed: false }))
+    await mountAt('/account/vocabulary', <BookVocabularyPage data={BOOK} />)
+    const sauntering = wordItem('sauntering')
+    await sauntering.getByRole('button', { name: 'Make card for sauntering' }).click()
+    await expect
+      .element(sauntering.getByRole('link', { name: 'Card made for sauntering' }))
+      .toHaveAttribute('href', '/account/flashcards?book=walden')
+    await expect.element(sauntering.getByRole('button', { name: /^Make card/ })).not.toBeInTheDocument()
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `/account/vocabulary/${SAUNTERING.id}`,
+      expect.objectContaining({ body: JSON.stringify({ card: true }) }),
+    )
+  })
+
+  it('says why a card wasn’t made, with the message other cards give', async () => {
+    fetchSpy.mockResolvedValue(json(409, { error: 'quota', scope: 'user', max: 10_000 }))
+    await mountAt('/account/vocabulary', <BookVocabularyPage data={BOOK} />)
+    const pond = wordItem('pond')
+    await pond.getByRole('button', { name: 'Make card for pond' }).click()
+    await expect.element(pond.getByRole('alert')).toHaveTextContent(saveProblemText('quota-user'))
+    await expect.element(pond.getByRole('button', { name: 'Make card for pond' })).toBeEnabled()
+  })
+
+  it('offers cards for every word without one, as a form, and not when each has one', async () => {
+    const carded = { ...BOOK, words: [{ ...SAUNTERING, cardId: CARD_ID }, POND] }
+    await mountAt('/account/vocabulary', <BookVocabularyPage data={carded} />)
+    const all = page.getByRole('button', { name: 'Make cards for all (1)' })
+    const form = (all.element() as HTMLButtonElement).form
+    expect(form?.getAttribute('method')).toBe('post')
+    expect(form?.getAttribute('action')).toBe('/account/vocabulary')
+    expect(Object.fromEntries(new FormData(form ?? undefined))).toEqual({ intent: 'cards-book', book: 'walden' })
+    await expect.element(wordItem('sauntering').getByRole('link', { name: 'Card made for sauntering' })).toBeVisible()
+  })
+
+  it('hides Make cards for all when every word has a card', async () => {
+    const carded = { ...BOOK, words: [{ ...SAUNTERING, cardId: CARD_ID }] }
+    await mountAt('/account/vocabulary', <BookVocabularyPage data={carded} />)
+    await expect.element(page.getByRole('button', { name: /^Make cards for all/ })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [{ notice: 'cards-made', made: 2 }, 'status', 'Made 2 flashcards. Review them on the Flashcards page.'],
+    [{ notice: 'cards-made', made: 1 }, 'status', 'Made 1 flashcard. Review it on the Flashcards page.'],
+    [{ notice: 'cards-made', made: 0 }, 'status', 'Every word already has a card.'],
+    [{ notice: 'quota', made: 0, scope: 'book' }, 'alert', saveProblemText('quota-book')],
+    [{ notice: 'quota', made: 3, scope: 'user' }, 'alert', `Made 3 flashcards first. ${saveProblemText('quota-user')}`],
+  ] as const)('says what making every card came to: %o', async (props, role, text) => {
+    await mountAt('/account/vocabulary', <BookVocabularyPage data={BOOK} {...props} />)
+    await expect.element(page.getByRole(role)).toHaveTextContent(text)
   })
 })

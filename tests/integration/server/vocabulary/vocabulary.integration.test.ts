@@ -11,12 +11,15 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { type BookRef, refFor } from '~/server/books/ref'
+import { bookFlashcardsState } from '~/server/flashcards/page'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import { handleVocabularyForm, handleWordChange, handleWordSave } from '~/server/vocabulary/actions'
 import { bookVocabularyState, vocabularyBooksState } from '~/server/vocabulary/page'
 import { bookWords, deleteBookWords, wordBooks } from '~/server/vocabulary/store'
+import type { FlashcardView } from '~/shared/flashcards/contract'
+import { MAX_CARDS_PER_BOOK, MAX_CARDS_PER_USER } from '~/shared/flashcards/limits'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { WordView } from '~/shared/vocabulary/contract'
@@ -244,7 +247,7 @@ describe('POST /account/vocabulary/<id>', () => {
     expect(await answer(await change(owner.cookie, 'not-a-uuid', { delete: true }))).toEqual([404, 'not_found'])
     expect(await answer(await change(null, word.id, { delete: true }))).toEqual([401, 'signed_out'])
     expect(await answer(await change(owner.cookie, word.id, { intent: 'delete' }))).toEqual([400, 'invalid'])
-    expect(await answer(await change(owner.cookie, word.id, { card: true }))).toEqual([400, 'invalid'])
+    expect(await answer(await change(other.cookie, word.id, { card: true }))).toEqual([404, 'not_found'])
   })
 })
 
@@ -435,5 +438,143 @@ describe('the Words page reads', () => {
     const book = await privateBook(owner.user.id)
     expect(await bookVocabularyState(pageRequest(cookie), book.slug)).toEqual({ kind: 'not_found' })
     expect(await bookVocabularyState(pageRequest(null), 'pride-and-prejudice')).toEqual({ kind: 'signed_out' })
+  })
+})
+
+describe('making flashcards from words', () => {
+  const cardOf = async (response: Response) =>
+    (await response.json()) as { word: WordView; card: FlashcardView; existed: boolean }
+  const flashcards = async (cookie: string) => {
+    const state = await bookFlashcardsState(
+      new Request(`${origin}/account/flashcards`, { headers: { cookie } }),
+      'pride-and-prejudice',
+    )
+    if (state.kind !== 'book') throw new Error(state.kind)
+    return state
+  }
+  const fillCards = (userId: number, n: number, slug = 'pride-and-prejudice') => raw`
+    insert into flashcards (user_id, book_slug, chapter, page, front, back, origin)
+    select ${userId}, ${slug} || case when ${slug} = 'pride-and-prejudice' then '' else '-' || (g / ${MAX_CARDS_PER_BOOK}) end,
+      'chapter-1', 1, 'card ' || g, 'b', 'quiz'
+    from generate_series(1, ${n}) g`
+
+  it('makes a card at the word’s page that the Flashcards page reviews, and a word with a card answers it', async () => {
+    const { cookie } = await signedIn()
+    const word = await saved(cookie)
+    const made = await change(cookie, word.id, { card: true })
+    expect(made.status).toBe(201)
+    const body = await cardOf(made)
+    expect(body.existed).toBe(false)
+    expect(body.card).toMatchObject({
+      front: 'proud — “He was the proudest, most disagreeable man in the world.”',
+      back: 'Adjective: Feeling pride.',
+      source: { pageHref: '/read/pride-and-prejudice/chapter-3/2', label: 'Ch. 3 · p. 2' },
+      box: 0,
+    })
+    expect(body.word).toEqual({ ...word, cardId: body.card.id })
+    expect(await raw`select origin from flashcards`).toEqual([{ origin: 'vocabulary' }])
+    const page = await flashcards(cookie)
+    expect(page.cards.map((c) => c.id)).toEqual([body.card.id])
+    expect(page.due.map((c) => c.id)).toEqual([body.card.id])
+
+    const again = await change(cookie, word.id, { card: true })
+    expect(again.status).toBe(200)
+    expect(await cardOf(again)).toEqual({ ...body, existed: true })
+    expect((await raw`select 1 from flashcards`).count).toBe(1)
+  })
+
+  it('lets a word make a new card once its card is deleted on the Flashcards page', async () => {
+    const { cookie } = await signedIn()
+    const word = await saved(cookie)
+    const first = (await cardOf(await change(cookie, word.id, { card: true }))).card
+    await raw`delete from flashcards where id = ${first.id}`
+    expect(await raw`select card_id from vocabulary_words`).toEqual([{ card_id: null }])
+    const second = await change(cookie, word.id, { card: true })
+    expect(second.status).toBe(201)
+    expect((await cardOf(second)).card.id).not.toBe(first.id)
+  })
+
+  it('answers the flashcard caps as saving a card from Ask does', async () => {
+    const { user, cookie } = await signedIn()
+    const word = await saved(cookie)
+    await fillCards(user.id, MAX_CARDS_PER_BOOK)
+    const full = await change(cookie, word.id, { card: true })
+    expect([full.status, await full.json()]).toEqual([409, { error: 'quota', scope: 'book', max: MAX_CARDS_PER_BOOK }])
+    expect(await raw`select card_id from vocabulary_words`).toEqual([{ card_id: null }])
+
+    const other = await signedIn()
+    const otherWord = await saved(other.cookie)
+    await fillCards(other.user.id, MAX_CARDS_PER_USER, 'book')
+    const all = await change(other.cookie, otherWord.id, { card: true })
+    expect([all.status, await all.json()]).toEqual([409, { error: 'quota', scope: 'user', max: MAX_CARDS_PER_USER }])
+  })
+
+  it('is a 404 for a word on a book that is gone from the library', async () => {
+    const { user, cookie } = await signedIn()
+    const [gone] = await raw<{ id: string }[]>`
+      insert into vocabulary_words (user_id, book_slug, page, term, term_key, language, definition)
+      values (${user.id}, 'gone-book', 1, 'old', 'old', 'en', 'd') returning id`
+    expect(await answer(await change(cookie, gone?.id ?? '', { card: true }))).toEqual([404, 'not_found'])
+  })
+
+  describe('the form’s cards-book', () => {
+    const form = (cookie: string, body: string) =>
+      handleVocabularyForm(
+        new Request(`${origin}/account/vocabulary`, {
+          method: 'POST',
+          headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
+          body,
+        }),
+      )
+    const where = (response: Response) => [response.status, response.headers.get('location')]
+    const PAGE = '/account/vocabulary?book=pride-and-prejudice'
+
+    it('makes a card for each word without one, in the order they were saved', async () => {
+      const { cookie } = await signedIn()
+      const first = await saved(cookie, { term: 'proud' })
+      await saved(cookie, { term: 'vain', sentence: 'Vanity and pride are different things.' })
+      await saved(cookie, { term: 'civil', sentence: undefined })
+      await change(cookie, first.id, { card: true })
+      expect(where(await form(cookie, 'intent=cards-book&book=pride-and-prejudice'))).toEqual([
+        303,
+        `${PAGE}&status=cards-made&made=2`,
+      ])
+      expect(
+        (await raw<{ front: string }[]>`select front from flashcards order by created_at, id`).map((c) => c.front),
+      ).toEqual([
+        'proud — “He was the proudest, most disagreeable man in the world.”',
+        'vain — “Vanity and pride are different things.”',
+        'civil',
+      ])
+      expect(await raw`select 1 from vocabulary_words where card_id is null`).toHaveLength(0)
+      expect(where(await form(cookie, 'intent=cards-book&book=pride-and-prejudice'))).toEqual([
+        303,
+        `${PAGE}&status=cards-made&made=0`,
+      ])
+    })
+
+    it('stops at the first cap, keeping the cards made before it', async () => {
+      const { user, cookie } = await signedIn()
+      await saved(cookie, { term: 'proud' })
+      await saved(cookie, { term: 'vain' })
+      await saved(cookie, { term: 'civil' })
+      await fillCards(user.id, MAX_CARDS_PER_BOOK - 1)
+      expect(where(await form(cookie, 'intent=cards-book&book=pride-and-prejudice'))).toEqual([
+        303,
+        `${PAGE}&error=quota&scope=book&made=1`,
+      ])
+      expect(await raw`select term from vocabulary_words where card_id is not null`).toEqual([{ term: 'proud' }])
+    })
+
+    it('answers a book that isn’t the reader’s, or no book, on the page', async () => {
+      const { cookie } = await signedIn()
+      const owner = await signedIn()
+      const book = await privateBook(owner.user.id)
+      expect(where(await form(cookie, `intent=cards-book&book=${book.slug}`))).toEqual([
+        303,
+        '/account/vocabulary?error=missing',
+      ])
+      expect(where(await form(cookie, 'intent=cards-book'))).toEqual([303, '/account/vocabulary?error=invalid'])
+    })
   })
 })
