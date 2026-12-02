@@ -1,6 +1,5 @@
 import '@tanstack/react-start/server-only'
-import type { ReadingPlace } from '~/shared/sync/sync'
-import type { ApiBook, ApiBookDetail, ApiPage, ApiPlace } from '../../../shared/api/v1.ts'
+import type { ApiBook, ApiBookDetail, ApiPage } from '../../../shared/api/v1.ts'
 import { isBookSlug, privateBookHref, privateBookSlug } from '../../../shared/content/book-slug.ts'
 import { bookHref } from '../../../shared/content/library.ts'
 import { openBook } from '../../books/book.ts'
@@ -11,11 +10,10 @@ import { highlightCounts } from '../../highlights/feed.ts'
 import { listFinished } from '../../reading-stats/store.ts'
 import { listRemoved } from '../../removed-books/store.ts'
 import { catalogueBooks } from '../../repository.ts'
-import { newPlaceCache, preloadBooks } from '../../sync/places.ts'
-import { toPlace } from '../../sync/read.ts'
 import { listReading } from '../../sync/store.ts'
 import { listArticles, listBooks } from '../../user-books.ts'
 import { absolute, apiRead, fail } from './gate.ts'
+import { readingPlaces, toApiPlace } from './progress.ts'
 
 /** The most reading places read for one answer: one per book, far more than a reader's library holds. */
 const MAX_PLACES = 10_000
@@ -72,16 +70,6 @@ async function catalogueEntries(exclusions: ReadonlySet<string>): Promise<Entry[
     }))
 }
 
-function toApiPlace(place: ReadingPlace): ApiPlace {
-  return {
-    label: place.label,
-    chapterTitle: place.chapterTitle,
-    url: absolute(place.href),
-    at: new Date(place.at).toISOString(),
-    device: place.device,
-  }
-}
-
 /** Adds each book's place, when it was finished, and its highlight and card counts. */
 async function withProgress(db: Db, userId: number, entries: readonly Entry[]): Promise<ApiBook[]> {
   const wanted = new Set(entries.map((entry) => entry.book))
@@ -94,18 +82,7 @@ async function withProgress(db: Db, userId: number, entries: readonly Entry[]): 
   const cardCounts = new Map(cards.map((cardBook) => [slugOf(cardBook.book), cardBook.cards]))
   const finishedAt = new Map(finished.map((row) => [slugOf(row.ref), iso(row.finishedAt)]))
   const rows = reading.filter((row) => wanted.has(slugOf(row.ref)))
-  const cache = newPlaceCache()
-  await preloadBooks(
-    db,
-    userId,
-    rows.map((row) => slugOf(row.ref)),
-    cache,
-  )
-  const places = new Map<string, ApiPlace>()
-  for (const row of rows) {
-    const place = await toPlace(db, userId, row, cache)
-    if (place) places.set(place.book, toApiPlace(place))
-  }
+  const places = new Map((await readingPlaces(db, userId, rows)).map((place) => [place.book, toApiPlace(place)]))
   return entries.map((entry) => ({
     ...entry,
     place: places.get(entry.book) ?? null,
@@ -119,7 +96,8 @@ async function withProgress(db: Db, userId: number, entries: readonly Entry[]): 
  * The reader's books: their own books, audiobooks and articles, newest first, then the catalogue books they haven't
  * removed. Not paged, since a reader's own books are bounded by their storage; `next` is always null.
  */
-export async function booksData(db: Db, userId: number, exclusions: ReadonlySet<string>): Promise<ApiPage<ApiBook>> {
+export async function booksData(db: Db, userId: number): Promise<ApiPage<ApiBook>> {
+  const exclusions = new Set(await listRemoved(db, userId))
   const [mine, catalogue] = await Promise.all([mineEntries(db, userId), catalogueEntries(exclusions)])
   return { items: await withProgress(db, userId, [...mine, ...catalogue]), next: null }
 }
@@ -142,9 +120,7 @@ export async function bookData(db: Db, userId: number, slug: string): Promise<Ap
 }
 
 export const handleBooks = (request: Request) =>
-  apiRead(request, 'api books', async ({ session, db }) =>
-    booksData(db, session.userId, new Set(await listRemoved(db, session.userId))),
-  )
+  apiRead(request, 'api books', async ({ session, db }) => booksData(db, session.userId))
 
 export const handleBook = (request: Request, slug: string) =>
   apiRead(request, 'api book', async ({ session, db }) => {

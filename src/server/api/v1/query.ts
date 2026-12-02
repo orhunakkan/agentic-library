@@ -45,6 +45,12 @@ const bookOf = (value: string | undefined): string | null | false =>
 const cursorOf = (value: string | undefined): Cursor | null | false =>
   value === undefined ? null : (decodeCursor(value) ?? false)
 
+function dueOf(value: string | undefined): boolean | null {
+  if (value === undefined || value === 'false') return false
+  if (value === 'true') return true
+  return null
+}
+
 /** A time as UTC ISO, or false when it isn't an ISO time with an offset that names a real moment. */
 export function timeOf(value: string | undefined): string | null | false {
   if (value === undefined) return null
@@ -80,7 +86,7 @@ export function parseCardsQuery(params: URLSearchParams): CardsQuery | null {
   const book = bookOf(values.book)
   const cursor = cursorOf(values.cursor)
   const limit = limitOf(values.limit)
-  const due = values.due === undefined || values.due === 'false' ? false : values.due === 'true' ? true : null
+  const due = dueOf(values.due)
   if (book === false || cursor === false || limit === null || due === null) return null
   return { book, due, cursor, limit }
 }

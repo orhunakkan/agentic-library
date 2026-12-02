@@ -24,7 +24,6 @@ import { openBook } from '../books/book.ts'
 import type { Pool } from '../db.ts'
 import { ASK_LIMIT } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
-import { listRemoved } from '../removed-books/store.ts'
 
 /** The version of the tools this server offers, which an agent sees when it connects. */
 export const MCP_SERVER_VERSION = '1.0.0'
@@ -233,10 +232,7 @@ export function folioServer(reader: McpReader): McpServer {
         'The reader’s books in Folio: their own books, audiobooks and saved articles, newest first, then the catalogue books they keep. Each has its id (`book`), title, author, kind, where the reader is, when they finished it, and how many highlights and cards it has.',
       annotations: READ_ONLY,
     },
-    () =>
-      guarded('list_books', async () =>
-        jsonResult(await booksData(db, userId, new Set(await listRemoved(db, userId)))),
-      ),
+    () => guarded('list_books', async () => jsonResult(await booksData(db, userId))),
   )
 
   server.registerTool(

@@ -11,12 +11,18 @@ const reads = signedInEndpoints<ApiError>({ via: 'api', scope: 'read', maxBytes:
 export const { fail } = reads
 
 /** Over the pacing limit: 429 limited, saying when to try again in the body and in Retry-After. */
-export function limited(retryAt: Date): Response {
+function limited(retryAt: Date): Response {
   const seconds = Math.max(1, Math.ceil((retryAt.getTime() - Date.now()) / 1000))
   return Response.json(
     { error: 'limited', retryAt: retryAt.toISOString() },
     { status: 429, headers: { 'cache-control': NO_STORE, 'retry-after': String(seconds) } },
   )
+}
+
+/** Paces a read, as a gate's `before`: counts it for the reader, or refuses it when they are over the limit. */
+export function paceRead({ session }: Pick<Gate, 'session'>): Response | undefined {
+  const retryAt = takeApiRead(session.userId)
+  return retryAt ? limited(retryAt) : undefined
 }
 
 /** What a read's work gets: the gate, and the request's URL for its query. */
@@ -28,21 +34,10 @@ export function apiRead(
   log: string,
   work: (ctx: ReadContext) => Promise<object | Response>,
 ): Promise<Response> {
-  return reads.post(
-    request,
-    {
-      log,
-      body: 'none',
-      before: ({ session }) => {
-        const retryAt = takeApiRead(session.userId)
-        return retryAt ? limited(retryAt) : undefined
-      },
-    },
-    async ({ session, db }) => {
-      const answer = await work({ session, db, url: new URL(request.url) })
-      return answer instanceof Response ? answer : noStoreJson(200, answer)
-    },
-  )
+  return reads.post(request, { log, body: 'none', before: paceRead }, async ({ session, db }) => {
+    const answer = await work({ session, db, url: new URL(request.url) })
+    return answer instanceof Response ? answer : noStoreJson(200, answer)
+  })
 }
 
 /** A path in the app made absolute, so a client outside the browser can open it. */

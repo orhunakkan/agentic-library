@@ -2,8 +2,7 @@ import '@tanstack/react-start/server-only'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import type { ApiError } from '../../shared/api/v1.ts'
 import { parseAuthorization } from '../access-tokens/input.ts'
-import { takeApiRead } from '../api/pacing.ts'
-import { limited } from '../api/v1/gate.ts'
+import { paceRead } from '../api/v1/gate.ts'
 import { NO_STORE, noStoreJson, requestIp } from '../auth.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints } from '../signed-in.ts'
@@ -45,10 +44,7 @@ export function handleMcp(request: Request, options: McpOptions = {}): Promise<R
     {
       log: 'mcp',
       body: isPost ? { json: MCP_MAX_BODY_BYTES } : 'none',
-      before: ({ session }) => {
-        const retryAt = takeApiRead(session.userId)
-        return retryAt ? limited(retryAt) : undefined
-      },
+      before: paceRead,
       /** MCP dropped JSON-RPC batches in 2025-06-18; the SDK still runs them, and each would be a call unpaced. */
       parse: (value) => (Array.isArray(value) ? null : value),
     },
