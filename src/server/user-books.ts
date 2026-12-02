@@ -295,6 +295,15 @@ export async function listArticles(db: Db, userId: number): Promise<UserArticle[
   }))
 }
 
+/** The address of each of the reader's saved articles among `ids`, by book id; a book or someone else's is left out. */
+export async function articleUrls(db: Db, userId: number, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map()
+  const rows = await db<{ id: string; article_url: string }[]>`
+    select id, article_url from user_books
+    where id = any(${[...ids]}::uuid[]) and user_id = ${userId} and article_url is not null`
+  return new Map(rows.map((row) => [row.id, row.article_url]))
+}
+
 /** The most entries the palette gets for one reader's own books and chapters, so a huge library stays a small answer. */
 export const MAX_OWN_SEARCH_ENTRIES = 5000
 

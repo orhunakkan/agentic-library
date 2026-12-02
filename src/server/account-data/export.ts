@@ -33,6 +33,7 @@ export const USER_TABLES: Record<string, string | null> = {
   reading_time: 'readingTime',
   finished_books: 'finishedBooks',
   reading_goals: 'readingGoals',
+  readwise_sync: 'readwiseSync',
 }
 
 export const EXPORT_FORMAT = 'folio-account'
@@ -181,6 +182,15 @@ export interface AccountRows {
   readingTime: { day: string; readingSeconds: number; listeningSeconds: number }[]
   finishedBooks: (BookKey & { finishedAt: Date })[]
   readingGoals: { fromDay: string; minutes: number; setAt: Date }[]
+  /** How far Folio has sent the reader's highlights to Readwise; null when it never has. */
+  readwiseSync: {
+    sent: number
+    sentThroughAt: Date | null
+    lastSentAt: Date | null
+    paused: string | null
+    lastError: string | null
+    nextAttemptAt: Date | null
+  } | null
   activity: { event: string; at: Date; ip: string | null; detail: unknown }[]
 }
 
@@ -397,6 +407,14 @@ export function toAccountExport(
     })),
     finishedBooks: rows.finishedBooks.map((f) => ({ book: book(f), finishedAt: iso(f.finishedAt) })),
     readingGoals: rows.readingGoals.map((g) => ({ fromDay: g.fromDay, minutes: g.minutes, setAt: iso(g.setAt) })),
+    readwiseSync: rows.readwiseSync && {
+      sent: rows.readwiseSync.sent,
+      sentThroughAt: isoOrNull(rows.readwiseSync.sentThroughAt),
+      lastSentAt: isoOrNull(rows.readwiseSync.lastSentAt),
+      paused: rows.readwiseSync.paused,
+      lastError: rows.readwiseSync.lastError,
+      nextAttemptAt: isoOrNull(rows.readwiseSync.nextAttemptAt),
+    },
     activity: [...rows.activity]
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .map((e) => ({ event: e.event, at: iso(e.at), ip: e.ip, detail: e.detail })),

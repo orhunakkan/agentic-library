@@ -29,6 +29,7 @@ import { removePasskey } from './passkeys/store.ts'
 import { hashPassword, passwordProblem } from './passwords.ts'
 import { take } from './quota.ts'
 import { checkReadwiseKey, readwiseKeyProblem } from './readwise/client.ts'
+import { readwiseTokenDeleted, readwiseTokenSaved } from './readwise/sync.ts'
 import { logError } from './redact.ts'
 import { hashToken, isSameOrigin, newSessionToken } from './security.ts'
 import { createSession, deleteSession } from './sessions.ts'
@@ -241,6 +242,7 @@ export function handleApiKeys(request: Request, options: ApiKeysOptions = {}): P
 
     if (intent === 'delete') {
       if (!(await deleteKey(db, session.userId, provider))) await taken.settle({ deleted: false })
+      if (provider === 'readwise') await readwiseTokenDeleted(db, session.userId)
       return back(provider, 'status=deleted')
     }
     const check = await rules.check(key, options)
@@ -251,6 +253,7 @@ export function handleApiKeys(request: Request, options: ApiKeysOptions = {}): P
       return back(provider, `error=${check.result}`)
     }
     await saveKey(db, session.userId, provider, key)
+    if (provider === 'readwise') await readwiseTokenSaved(db, session.userId)
     return back(provider, 'status=saved')
   })
 }

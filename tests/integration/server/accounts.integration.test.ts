@@ -620,6 +620,27 @@ describe('the key form posts', () => {
     ])
   })
 
+  it('clears a pause and a wait when a new Readwise token is saved, and forgets how far it got when it is deleted', async () => {
+    const { user, cookie } = await signedIn()
+    await raw`
+      insert into readwise_sync (user_id, sent, paused, last_error, next_attempt_at)
+      values (${user.id}, 5, 'key_rejected', 'busy', now() + interval '1 hour')`
+    await save(cookie, 'readwise', readwiseKey())
+    expect(
+      await raw`select sent, paused, last_error, next_attempt_at from readwise_sync where user_id = ${user.id}`,
+    ).toEqual([{ sent: 5, paused: null, last_error: null, next_attempt_at: null }])
+    await post(cookie, { intent: 'delete', provider: 'readwise' })
+    expect(await raw`select 1 from readwise_sync where user_id = ${user.id}`).toEqual([])
+  })
+
+  it('leaves the Readwise sync alone when another provider’s key is saved or deleted', async () => {
+    const { user, cookie } = await signedIn()
+    await raw`insert into readwise_sync (user_id, paused) values (${user.id}, 'key_rejected')`
+    await save(cookie, 'openai', openAiKey())
+    await post(cookie, { intent: 'delete', provider: 'openai' })
+    expect(await raw`select paused from readwise_sync where user_id = ${user.id}`).toEqual([{ paused: 'key_rejected' }])
+  })
+
   it('refuses a Readwise token that isn’t letters and digits before asking Readwise', async () => {
     const { user, cookie } = await signedIn()
     const asked = vi.fn(stubs)

@@ -21,6 +21,20 @@ export const readwiseAuth = (key: string) => ({ authorization: `Token ${key}` })
  */
 export const readwiseKeyProblem = (key: string): 'shape' | null => (/^[A-Za-z0-9]{20,100}$/.test(key) ? null : 'shape')
 
+const DEFAULT_RETRY_AFTER = 60
+const MAX_RETRY_AFTER = 24 * 60 * 60
+
+/**
+ * How long a 429's `Retry-After` asks Folio to wait, in seconds: a number of seconds or an HTTP date. A missing,
+ * unreadable or past value waits a minute, and no value waits longer than a day.
+ */
+export function retryAfterSeconds(header: string | null, nowMs: number): number {
+  const text = header?.trim() ?? ''
+  const seconds = /^\d+$/.test(text) ? Number(text) : Math.ceil((Date.parse(text) - nowMs) / 1000)
+  if (!Number.isFinite(seconds) || seconds <= 0) return DEFAULT_RETRY_AFTER
+  return Math.min(seconds, MAX_RETRY_AFTER)
+}
+
 export type ReadwiseKeyCheck = 'valid' | 'rejected' | 'unavailable'
 
 /** Asks Readwise's auth endpoint about `key`: it answers 204 for a good token. */

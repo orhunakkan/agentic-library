@@ -225,6 +225,14 @@ const rows = (): AccountRows => ({
   ],
   finishedBooks: [{ slug: 'pride-and-prejudice', userBookId: null, finishedAt: at(24) }],
   readingGoals: [{ fromDay: '2026-11-01', minutes: 30, setAt: at(25) }],
+  readwiseSync: {
+    sent: 12,
+    sentThroughAt: at(26),
+    lastSentAt: at(27),
+    paused: null,
+    lastError: 'busy',
+    nextAttemptAt: at(28),
+  },
   activity: [
     { event: 'login.succeeded', at: at(18), ip: '203.0.113.5', detail: {} },
     { event: 'logout', at: at(20), ip: null, detail: {} },
@@ -283,6 +291,7 @@ describe('toAccountExport', () => {
       'readingTime',
       'finishedBooks',
       'readingGoals',
+      'readwiseSync',
       'activity',
     ])
     expect(keysOf(out.account)).toEqual([
@@ -464,6 +473,14 @@ describe('toAccountExport', () => {
       { book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' }, finishedAt: at(24).toISOString() },
     ])
     expect(out.readingGoals).toEqual([{ fromDay: '2026-11-01', minutes: 30, setAt: at(25).toISOString() }])
+    expect(out.readwiseSync).toEqual({
+      sent: 12,
+      sentThroughAt: at(26).toISOString(),
+      lastSentAt: at(27).toISOString(),
+      paused: null,
+      lastError: 'busy',
+      nextAttemptAt: at(28).toISOString(),
+    })
     expect(out.account.timeZone).toBe('Europe/Istanbul')
     expect(out.account.saveWords).toBe(false)
     expect(keysOf(out.activity[0])).toEqual(['event', 'at', 'ip', 'detail'])
@@ -580,11 +597,13 @@ describe('toAccountExport', () => {
         readingTime: [],
         finishedBooks: [],
         readingGoals: [],
+        readwiseSync: null,
         activity: [],
       },
       options,
     )
     expect(empty.highlights).toEqual([])
+    expect(empty.readwiseSync).toBeNull()
     expect(empty.account.username).toBe('ada')
   })
 })

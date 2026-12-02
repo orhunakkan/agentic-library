@@ -32,9 +32,10 @@ describe('openedPages', () => {
       privateBookSlug(theirs),
     ])
     expect(books.get('pride-and-prejudice')?.title).toBe('Pride and Prejudice')
+    expect(books.get('pride-and-prejudice')?.author).toBe('Jane Austen')
     expect(books.get('pride-and-prejudice')?.pages?.[0]?.href).toBe('/read/pride-and-prejudice/chapter-1')
     expect(books.get(privateBookSlug(mine))).toMatchObject({ title: 'Mine', pages: [{ chapterTitle: 'Chapter one' }] })
-    expect(books.get('gone-book')).toEqual({ title: 'A book no longer in the library', pages: null })
-    expect(books.get(privateBookSlug(theirs))).toEqual({ title: '', pages: null })
+    expect(books.get('gone-book')).toEqual({ title: 'A book no longer in the library', author: '', pages: null })
+    expect(books.get(privateBookSlug(theirs))).toEqual({ title: '', author: '', pages: null })
   })
 })

@@ -15,6 +15,7 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb, type Pool } from '~/server/db'
 import { handleChange, handleCreate, handleHighlightsForm } from '~/server/highlights/actions'
 import { handleExport, handleExportAll } from '~/server/highlights/export'
+import { handleOpen } from '~/server/highlights/open'
 import { highlightsPageState } from '~/server/highlights/page'
 import { bookHighlightsState } from '~/server/highlights/read'
 import { highlightsFor } from '~/server/highlights/resolve'
@@ -393,6 +394,63 @@ describe('the endpoints', () => {
     const deleted = await change(cookie, highlight.id, { intent: 'delete' })
     expect([deleted.status, await deleted.json()]).toEqual([200, { ok: true }])
     expect(await answer(await change(cookie, highlight.id, { intent: 'delete' }))).toEqual([404, 'not_found'])
+  })
+
+  const open = (cookie: string | null, id: string) =>
+    handleOpen(new Request(`${origin}/account/highlights/${id}`, { headers: cookie ? { cookie } : {} }), id)
+
+  it('opens a highlight by its link: in the reader when signed in, through sign-in when not', async () => {
+    const { cookie } = await signedIn()
+    const { highlight } = (await (await create(cookie)).json()) as { highlight: HighlightView }
+    const opened = await open(cookie, highlight.id)
+    expect(opened.status).toBe(303)
+    expect(opened.headers.get('location')).toBe(highlight.place?.href)
+    expect(opened.headers.get('cache-control')).toBe('private, no-store')
+
+    const signedOut = await open(null, highlight.id)
+    expect(signedOut.status).toBe(302)
+    expect(signedOut.headers.get('location')).toBe(
+      `/login?next=${encodeURIComponent(`/account/highlights/${highlight.id}`)}`,
+    )
+  })
+
+  it('answers 404 for someone else’s highlight, a deleted one, and an id that isn’t one', async () => {
+    const alice = await signedIn()
+    const bob = await signedIn()
+    const { highlight } = (await (await create(alice.cookie)).json()) as { highlight: HighlightView }
+    expect((await open(bob.cookie, highlight.id)).status).toBe(404)
+    await change(alice.cookie, highlight.id, { intent: 'delete' })
+    expect((await open(alice.cookie, highlight.id)).status).toBe(404)
+    expect((await open(alice.cookie, 'not-a-uuid')).status).toBe(404)
+    expect((await open(null, 'not-a-uuid')).status).toBe(404)
+  })
+
+  it('sends a highlight it can no longer place to its book’s highlights', async () => {
+    const { user, cookie } = await signedIn()
+    const [gone] = await raw<{ id: string }[]>`
+      insert into highlights (user_id, book_slug, chapter, page, start_offset, end_offset, exact, color)
+      values (${user.id}, 'a-book-since-removed', 'chapter-1', 1, 0, 1, 'x', 'yellow') returning id`
+    const opened = await open(cookie, gone?.id ?? '')
+    expect([opened.status, opened.headers.get('location')]).toEqual([
+      303,
+      '/account/highlights?book=a-book-since-removed',
+    ])
+  })
+
+  it('answers 500 when the database fails, saying nothing of why', async () => {
+    const { cookie } = await signedIn()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const broken = (() => {
+      throw new Error('the database went away')
+    }) as unknown as Pool
+    try {
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      const failed = await open(cookie, '6f1c0000-0000-4000-8000-000000000000')
+      expect([failed.status, await failed.text()]).toEqual([500, 'Something went wrong. Try again in a few minutes.'])
+      expect(String(errors.mock.calls[0]?.[0])).toMatch(/^\[highlight link\] /)
+    } finally {
+      errors.mockRestore()
+    }
   })
 
   it('maps every refusal to its status and code', async () => {

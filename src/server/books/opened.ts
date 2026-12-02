@@ -4,9 +4,10 @@ import type { Db } from '../db.ts'
 import { labelsFor, openTextBook } from './book.ts'
 import { type BookRef, slugOf } from './ref.ts'
 
-/** A book a list of rows names: its title, and its pages, or null when the reader can no longer open it. */
+/** A book a list of rows names: its title and author, and its pages, or null when the reader can no longer open it. */
 export interface OpenedPages {
   title: string
+  author: string
   pages: readonly BookPage[] | null
 }
 
@@ -21,15 +22,18 @@ export async function openedPages(db: Db, userId: number, refs: readonly BookRef
     const slug = slugOf(ref)
     if (books.has(slug)) continue
     const book = await openTextBook(db, userId, slug)
-    if (book) books.set(slug, { title: book.title, pages: await book.pages() })
+    if (book) books.set(slug, { title: book.title, author: book.author, pages: await book.pages() })
     else {
-      books.set(slug, { title: '', pages: null })
+      books.set(slug, { title: '', author: '', pages: null })
       gone.push(ref)
     }
   }
   if (gone.length) {
     const labels = await labelsFor(db, userId, gone)
-    for (const ref of gone) books.set(slugOf(ref), { title: labels.get(slugOf(ref))?.title ?? '', pages: null })
+    for (const ref of gone) {
+      const label = labels.get(slugOf(ref))
+      books.set(slugOf(ref), { title: label?.title ?? '', author: label?.author ?? '', pages: null })
+    }
   }
   return books
 }

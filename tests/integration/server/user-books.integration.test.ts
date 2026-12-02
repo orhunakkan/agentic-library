@@ -14,6 +14,7 @@ import { closeDb, getDb } from '~/server/db'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import {
+  articleUrls,
   countedArticles,
   countedBooks,
   deleteBook,
@@ -272,6 +273,21 @@ describe('owner isolation', () => {
     expect(await raw`select 1 from user_book_chapters where title = 'Bob was here'`).toHaveLength(0)
 
     expect(await loadBookText(db(), alice.id, bookId)).toHaveLength(2)
+  })
+})
+
+describe('articleUrls', () => {
+  it('maps each of the reader’s saved articles among the ids to its address, and leaves out books and others’ articles', async () => {
+    const { user: alice, bookId } = await userWithBook('alice')
+    const bob = await newUser('bob')
+    const article = (userId: number, url: string) => raw<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count, status, ready_at, article_url)
+      values (${userId}, 'Saved', 'A. Writer', 'en', 1, 'ready', now(), ${url}) returning id`
+    const [mine] = await article(alice.id, 'https://news.test/mine')
+    const [theirs] = await article(bob.id, 'https://news.test/theirs')
+    const ids = [mine?.id ?? '', theirs?.id ?? '', bookId]
+    expect(await articleUrls(db(), alice.id, ids)).toEqual(new Map([[mine?.id, 'https://news.test/mine']]))
+    expect(await articleUrls(db(), alice.id, [])).toEqual(new Map())
   })
 })
 

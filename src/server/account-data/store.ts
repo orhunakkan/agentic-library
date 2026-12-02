@@ -53,6 +53,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     readingTime,
     finishedBooks,
     readingGoals,
+    readwiseSync,
     activity,
   ] = await Promise.all([
     db<{ user_agent: string | null; ip: string | null; created_at: Date; last_seen_at: Date; expires_at: Date }[]>`
@@ -288,6 +289,18 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     db<{ from_day: string; minutes: number; set_at: Date }[]>`
       select from_day::text as from_day, minutes, set_at from reading_goals
       where user_id = ${userId} order by from_day desc`,
+    db<
+      {
+        sent: number
+        sent_through_at: Date | null
+        last_sent_at: Date | null
+        paused: string | null
+        last_error: string | null
+        next_attempt_at: Date | null
+      }[]
+    >`
+      select sent, sent_through_at, last_sent_at, paused, last_error, next_attempt_at from readwise_sync
+      where user_id = ${userId}`,
     db<{ event: string; at: Date; ip: string | null; detail: unknown }[]>`
       select event, at, host(ip) as ip, detail from audit_events
       where user_id = ${userId} order by at desc, id desc`,
@@ -484,6 +497,16 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     })),
     finishedBooks: finishedBooks.map((f) => ({ ...bookKey(f), finishedAt: f.finished_at })),
     readingGoals: readingGoals.map((g) => ({ fromDay: g.from_day, minutes: g.minutes, setAt: g.set_at })),
+    readwiseSync: readwiseSync[0]
+      ? {
+          sent: readwiseSync[0].sent,
+          sentThroughAt: readwiseSync[0].sent_through_at,
+          lastSentAt: readwiseSync[0].last_sent_at,
+          paused: readwiseSync[0].paused,
+          lastError: readwiseSync[0].last_error,
+          nextAttemptAt: readwiseSync[0].next_attempt_at,
+        }
+      : null,
     activity,
   }
 }

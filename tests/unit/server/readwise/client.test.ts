@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkReadwiseKey, readwiseKeyProblem } from '~/server/readwise/client'
+import { checkReadwiseKey, readwiseKeyProblem, retryAfterSeconds } from '~/server/readwise/client'
 import { readwiseKey, readwiseStub, STUB_READWISE_KEYS } from '../../../stubs/readwise-stub'
 
 const BASE = 'https://readwise.test'
@@ -72,5 +72,29 @@ describe('checkReadwiseKey', () => {
     expect((await check(readwiseKey())).result).toBe('valid')
     expect((await check(readwiseKey(STUB_READWISE_KEYS.rejected))).result).toBe('rejected')
     expect((await check(readwiseKey(STUB_READWISE_KEYS.down))).result).toBe('unavailable')
+  })
+})
+
+describe('retryAfterSeconds', () => {
+  const NOW = Date.parse('2026-12-02T10:00:00Z')
+
+  it('reads a number of seconds', () => {
+    expect(retryAfterSeconds('120', NOW)).toBe(120)
+    expect(retryAfterSeconds(' 5 ', NOW)).toBe(5)
+  })
+
+  it('reads an HTTP date as the seconds until it', () => {
+    expect(retryAfterSeconds('Wed, 02 Dec 2026 10:03:00 GMT', NOW)).toBe(180)
+  })
+
+  it('waits 60 seconds when the header is missing, unreadable or in the past', () => {
+    expect(retryAfterSeconds(null, NOW)).toBe(60)
+    expect(retryAfterSeconds('soon', NOW)).toBe(60)
+    expect(retryAfterSeconds('0', NOW)).toBe(60)
+    expect(retryAfterSeconds('Wed, 02 Dec 2026 09:00:00 GMT', NOW)).toBe(60)
+  })
+
+  it('waits a day at most', () => {
+    expect(retryAfterSeconds('9999999', NOW)).toBe(24 * 60 * 60)
   })
 })

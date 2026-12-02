@@ -186,6 +186,14 @@ describe('GET /account/export', () => {
       { book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' }, finishedAt: expect.any(String) },
     ])
     expect(data.readingGoals).toEqual([{ fromDay: '2026-11-01', minutes: 30, setAt: expect.any(String) }])
+    expect(data.readwiseSync).toEqual({
+      sent: 7,
+      sentThroughAt: null,
+      lastSentAt: expect.any(String),
+      paused: null,
+      lastError: null,
+      nextAttemptAt: null,
+    })
     expect(data.account.timeZone).toBe('Europe/Istanbul')
     expect(data.account.saveWords).toBe(true)
     const [sessionId] = await raw<{ id: string }[]>`select id from reading_time where user_id = ${ada.userId}`

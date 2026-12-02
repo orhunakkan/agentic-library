@@ -3,7 +3,7 @@ import type { HighlightView } from '~/shared/highlights/group'
 import { openedPages } from '../books/opened.ts'
 import { type BookRef, slugOf } from '../books/ref.ts'
 import type { Db } from '../db.ts'
-import { bookSummaries, highlightsPage, type PagedHighlight } from './store.ts'
+import { bookSummaries, changedSince, highlightsPage, type PagedHighlight } from './store.ts'
 import { toView } from './view.ts'
 
 /** How many highlights the reader has in each book, by book slug: for the public API's book list. */
@@ -49,4 +49,42 @@ export async function highlightsFeed(
     }),
     next: rows.length > query.limit && last ? { at: last.at, id: last.id } : null,
   }
+}
+
+/** A highlight changed since a cursor, resolved as the feed resolves it, with its book's title and author. */
+export interface SettledChange {
+  book: BookRef
+  bookTitle: string
+  bookAuthor: string
+  view: HighlightView
+  /** Its `updated_at` to the microsecond, for the next cursor. */
+  at: string
+}
+
+/**
+ * The reader's highlights changed after `cursor` that have settled for `settleSeconds` (see `changedSince`), oldest
+ * change first, each book opened once. A highlight on a book the reader can no longer open keeps its text, with its
+ * book's last known name and no place.
+ */
+export async function settledChanges(
+  db: Db,
+  userId: number,
+  query: { cursor: { at: string; id: string } | null; now: Date | null; settleSeconds: number; limit: number },
+): Promise<SettledChange[]> {
+  const rows = await changedSince(db, userId, query)
+  const books = await openedPages(
+    db,
+    userId,
+    rows.map((row) => row.book),
+  )
+  return rows.map((row) => {
+    const book = books.get(slugOf(row.book))
+    return {
+      book: row.book,
+      bookTitle: book?.title ?? '',
+      bookAuthor: book?.author ?? '',
+      view: toView(row, book?.pages ?? null),
+      at: row.at,
+    }
+  })
 }

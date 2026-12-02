@@ -125,6 +125,7 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     values (${userId}, gen_random_uuid(), 'reading', '2026-11-20', 1234)`
   await raw`insert into finished_books (user_id, user_book_id) values (${userId}, ${bookId})`
   await raw`insert into reading_goals (user_id, from_day, minutes) values (${userId}, '2026-11-01', 30)`
+  await raw`insert into readwise_sync (user_id, sent, last_sent_at) values (${userId}, 7, now())`
 
   return { userId, username, bookId, audiobookId, shelfId }
 }
@@ -160,4 +161,5 @@ export const ROWS_PER_USER = {
   reading_time: 1,
   finished_books: 1,
   reading_goals: 1,
+  readwise_sync: 1,
 } as const

@@ -167,6 +167,34 @@ export async function highlightsPage(
   return rows.map((row) => ({ ...toRow(row), book: bookOf(row), at: row.at }))
 }
 
+/**
+ * The reader's highlights changed after `cursor`, oldest change first, up to `limit`, leaving out any changed less than
+ * `settleSeconds` before `now` (the database's clock when null). A write's `updated_at` is when its transaction began,
+ * so one that commits late can carry a time before a highlight already sent; waiting until a change has settled keeps
+ * it from slipping behind the cursor. `at` is `updated_at` to the microsecond, to store as the next cursor.
+ */
+export async function changedSince(
+  db: Db,
+  userId: number,
+  {
+    cursor,
+    now,
+    settleSeconds,
+    limit,
+  }: { cursor: { at: string; id: string } | null; now: Date | null; settleSeconds: number; limit: number },
+): Promise<PagedHighlight[]> {
+  const rows = await db<(RawWithBook & { at: string })[]>`
+    select ${db(WITH_BOOK)},
+      to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at
+    from highlights
+    where user_id = ${userId}
+      and ${cursor ? db`(updated_at, id) > (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : db`true`}
+      and updated_at <= coalesce(${now}::timestamptz, now()) - make_interval(secs => ${settleSeconds})
+    order by updated_at, id
+    limit ${limit}`
+  return rows.map((row) => ({ ...toRow(row), book: bookOf(row), at: row.at }))
+}
+
 export interface BookSummary {
   book: BookRef
   highlights: number

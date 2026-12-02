@@ -45,6 +45,7 @@ describe('migrations', () => {
       'reading_goals',
       'reading_places',
       'reading_time',
+      'readwise_sync',
       'removed_books',
       'schema_migrations',
       'sessions',
@@ -63,7 +64,7 @@ describe('migrations', () => {
     ])
   })
 
-  it('take ElevenLabs and OpenAI keys beside Anthropic ones, and no other provider', async () => {
+  it('take ElevenLabs, OpenAI and Readwise keys beside Anthropic ones, and no other provider', async () => {
     await migrate({ url: databaseUrl })
     const [user] = await sql<{ id: string }[]>`
       insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
@@ -73,6 +74,7 @@ describe('migrations', () => {
     await key('anthropic')
     await key('elevenlabs')
     await key('openai')
+    await key('readwise')
     await expect(key('gemini')).rejects.toThrow(/api_keys_provider_check/)
   })
 
