@@ -17,6 +17,7 @@ import {
   voiceChoiceKey,
   writePosition,
 } from '~/client/features/read-aloud/position-store'
+import { repoSpeechData, repoSpeechKey } from '~/client/features/read-aloud/repo-speech'
 import type { Speaker, SpeakHandlers, SpeakOptions, SpeakProblem } from '~/client/features/read-aloud/speaker'
 import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -1371,5 +1372,35 @@ describe('the Folio voice', () => {
       const picked = await aside.voiceFor(bookInfo.language, c.slug !== undefined)
       expect(picked.voice?.voiceURI, JSON.stringify(c)).toBe(t.readAloud.state().voice?.voiceURI)
     }
+  })
+})
+
+describe('a repository file', () => {
+  const KEY = repoSpeechKey('7d4c1e2a-3b5f-4a6d-8e9f-0a1b2c3d4e5f', 'README.md')
+  const data = repoSpeechData(
+    { id: '7d4c1e2a-3b5f-4a6d-8e9f-0a1b2c3d4e5f', owner: 'folio-test', name: 'sample' },
+    'README.md',
+    { text: 'One. Two.', blocks: [{ start: 0, end: 9, kind: 'text' }] },
+    'en-US',
+  )
+  const fetch = async (slug: string): Promise<FetchResult> =>
+    slug === KEY ? { ok: true, data } : { ok: false, reason: 'not-found' }
+
+  it('is read through without keeping a place, and asks for no cloud voices', async () => {
+    const onSaved = vi.fn()
+    const t = setup({ fetch, onSaved, cloud: async () => ({ state: 'signed_out' }) })
+    await t.start({ kind: 'page', chapter: 0, position: { chapter: 'file', page: 1 } }, KEY)
+    expect(t.texts()).toEqual(['One.'])
+    t.tick(10_000)
+    t.readAloud.pause()
+    t.readAloud.toggle()
+    await flush()
+    await t.end()
+    await t.end()
+    expect(t.state().status).toBe('ended')
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(t.storage.getItem(positionKey(KEY))).toBeNull()
+    expect(t.cloudLoads).toEqual([])
+    expect(t.state().cloudVoices).toBe('off')
   })
 })

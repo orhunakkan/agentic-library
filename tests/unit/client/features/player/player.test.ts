@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPlayer, type ReadAloudFactory } from '~/client/features/player/player'
 import type { FetchResult } from '~/client/features/read-aloud/controller'
+import { repoSpeechData, repoSpeechKey } from '~/client/features/read-aloud/repo-speech'
 import type { Speaker, SpeakHandlers } from '~/client/features/read-aloud/speaker'
 import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import type { PlayerBook, PlayerEpisode } from '~/shared/content/book-page'
@@ -336,5 +337,32 @@ describe('moving within what plays', () => {
     await flush()
     expect(t.player.state().readAloud).toMatchObject({ following: true, chapter: { index: 1 } })
     expect(t.said.at(-1)).toBe('Three.')
+  })
+})
+
+describe('a repository file read aloud', () => {
+  it('never reaches the sync outbox, as it pauses or ends, while a book does', async () => {
+    const key = repoSpeechKey('7d4c1e2a-3b5f-4a6d-8e9f-0a1b2c3d4e5f', 'README.md')
+    const data = repoSpeechData(
+      { id: '7d4c1e2a-3b5f-4a6d-8e9f-0a1b2c3d4e5f', owner: 'folio-test', name: 'sample' },
+      'README.md',
+      { text: 'One. Two.', blocks: [{ start: 0, end: 9, kind: 'text' }] },
+      'en',
+    )
+    const t = setup({ fetch: async () => ({ ok: true, data }) })
+    t.player.readAloud.start(key, { kind: 'page', chapter: 0, position: { chapter: 'file', page: 1 } })
+    await flush()
+    t.player.readAloud.pause()
+    t.player.readAloud.toggle()
+    await t.end()
+    await t.end()
+    expect(t.said).toEqual(['One.', 'One.', 'Two.'])
+    expect(t.deps.queue).not.toHaveBeenCalled()
+    expect(t.deps.onBookFinished).not.toHaveBeenCalled()
+
+    const book = setup()
+    await book.readAloud()
+    book.player.readAloud.pause()
+    expect(book.deps.queue).toHaveBeenCalledWith(expect.objectContaining({ book: 'essays', kind: 'voice' }))
   })
 })

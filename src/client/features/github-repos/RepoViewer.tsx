@@ -22,6 +22,7 @@ import { MdView } from './MdView'
 import { EXPLAIN_QUESTION, RepoAsk, type RepoAskOpen } from './RepoAsk'
 import { RepoDownload } from './RepoDownload'
 import { type EditingNote, RepoHighlightsTab } from './RepoHighlightsTab'
+import { ListenButton, useRepoListen } from './RepoListen'
 import { RepoMarks } from './RepoMarks'
 import { type PanelTab, RepoPanel } from './RepoPanel'
 import { RefLine, VersionLine } from './ReposPage'
@@ -458,6 +459,14 @@ export function RepoViewer({
     [],
   )
   const shown = data.target.kind === 'file' ? data.target.file : null
+  const previewed = useMemo(
+    () =>
+      shown?.content.kind === 'markdown' && shown.content.view === 'preview'
+        ? { path: shown.path, markdown: shown.content.markdown }
+        : null,
+    [shown],
+  )
+  const listen = useRepoListen(repo, previewed, body)
   const file = shown && {
     path: shown.path,
     preview: shown.content.kind === 'markdown' && shown.content.view === 'preview',
@@ -593,8 +602,9 @@ export function RepoViewer({
             </div>
           </aside>
           <div className="min-w-0">
-            <div className="mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <Breadcrumbs repo={repo} path={path} />
+              {listen && <ListenButton playing={listen.playing} onListen={listen.listen} />}
             </div>
             <RunCodeContext.Provider value={runCode}>
               <div ref={body}>
@@ -612,6 +622,7 @@ export function RepoViewer({
                 explainDisabled={false}
                 onNote={openNote}
                 onPlaced={onPlaced}
+                onReadAloud={listen && previewed ? listen.listenFrom : undefined}
               />
             )}
           </div>

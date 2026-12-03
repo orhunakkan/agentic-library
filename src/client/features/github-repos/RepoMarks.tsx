@@ -39,6 +39,7 @@ export function RepoMarks({
   explainDisabled,
   onNote,
   onPlaced,
+  onReadAloud,
 }: {
   repo: RepoView
   body: RefObject<HTMLDivElement | null>
@@ -49,6 +50,8 @@ export function RepoMarks({
   explainDisabled: boolean
   onNote: (key: string) => void
   onPlaced: (path: string, placed: ReadonlyMap<string, Placed>) => void
+  /** Reads the preview aloud from an offset in its text; left out where read aloud can't run. */
+  onReadAloud?: (offset: number) => void
 }) {
   const toast = useToast()
   const [popover, setPopover] = useState<{ key: string; rect: DOMRect } | null>(null)
@@ -151,6 +154,7 @@ export function RepoMarks({
         onExplain={onExplain}
         explainDisabled={explainDisabled}
         onHighlight={highlight}
+        onReadAloud={onReadAloud}
         lang="en"
       />
       <HighlightPopover

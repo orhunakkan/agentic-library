@@ -8,6 +8,7 @@ import {
 } from '~/client/features/read-aloud/controller'
 import type { DownloadNotice } from '~/client/features/read-aloud/messages'
 import { voiceItem } from '~/client/features/read-aloud/position-store'
+import { isRepoSpeechKey } from '~/client/features/read-aloud/repo-speech'
 import type { OutboxItem } from '~/client/features/sync/outbox'
 import type { AudioBookmarkView } from '~/shared/bookmarks/audio'
 import { createArbiter } from './arbitration'
@@ -192,6 +193,8 @@ export function createPlayer(deps: PlayerDeps): Player {
         changed(true)
       },
       onSaved: (book, saved) => {
+        /** A repository file keeps no place: the server would refuse it, and the outbox drops a refused batch. */
+        if (isRepoSpeechKey(book)) return
         deps.queue(voiceItem(deps.storage, book, saved, Date.now()))
         if (saved === null) deps.onBookFinished({ slug: book, title: controller.state().book?.title ?? book })
       },

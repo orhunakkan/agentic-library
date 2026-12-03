@@ -12,6 +12,7 @@ import { createEngine, type WorkerLike } from './piper/engine'
 import { ENGINE_FILES, ENGINE_URLS, WORKER_URL } from './piper/engine-files'
 import { canRunPiper } from './piper/support'
 import { createVoiceStore } from './piper/voice-store'
+import { withRepoSpeech } from './repo-speech'
 import { createSpeaker, type UtteranceLike } from './speaker'
 import { loadCloudVoices, speak } from './speech-client'
 import { loadVoices } from './voices'
@@ -52,7 +53,7 @@ export function browserReadAloud(element: HTMLAudioElement | null): ReadAloudFac
       controller: {
         speaker,
         loadVoices: voices,
-        fetchChapter,
+        fetchChapter: withRepoSpeech(fetchChapter),
         locale: navigator.language,
         ...(localSpeaker && voiceStore ? { localSpeaker, voiceStore } : {}),
         ...(cloudSpeaker

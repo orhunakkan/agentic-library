@@ -1,19 +1,7 @@
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
-import type { AudioBookmarkItem } from '~/client/features/bookmarks/audio-bookmark-list'
 import { audioSource, followAudioCopies, prepareAudioSources } from '~/client/features/offline/audio-sources'
-import type { Aside } from '~/client/features/read-aloud/aside'
 import { browserReadAloud } from '~/client/features/read-aloud/browser-read-aloud'
-import type { ReadAloudState } from '~/client/features/read-aloud/controller'
 import { noticeMessage, problemMessage } from '~/client/features/read-aloud/messages'
 import { noteFinished } from '~/client/features/reading-stats/finish'
 import { readingTime } from '~/client/features/reading-stats/reading-time'
@@ -21,34 +9,10 @@ import { syncOutbox } from '~/client/features/sync/outbox'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { createLockScreen } from './media-session'
-import type { NowPlaying } from './now-playing'
-import { type AudiobookControls, createPlayer, type PlayerState, type ReadAloudControls } from './player'
-import type { Sleep, SleepChoice } from './sleep'
-import type { TransportState } from './transport'
+import { createPlayer, type PlayerState } from './player'
+import { type PlayerApi, PlayerContext, type ReadAloudApi } from './player-context'
 
-export type ReadAloudApi = ReadAloudControls & ReadAloudState & { supported: boolean; aside: Aside }
-
-interface PlayerApi extends TransportState, AudiobookControls {
-  now: NowPlaying
-  toPart: (value: string) => void
-  playBookmark: (item: AudioBookmarkItem) => void
-  expanded: boolean
-  setExpanded: (expanded: boolean) => void
-  focusBookmarks: boolean
-  setFocusBookmarks: (focus: boolean) => void
-  readAloud: ReadAloudApi
-  sleep: Sleep
-  sleepChoice: SleepChoice
-  setSleep: (choice: SleepChoice) => void
-}
-
-const PlayerContext = createContext<PlayerApi | null>(null)
-
-export function usePlayer(): PlayerApi {
-  const api = useContext(PlayerContext)
-  if (!api) throw new Error('usePlayer outside PlayerProvider')
-  return api
-}
+export { type ReadAloudApi, usePlayer, usePlayerIfAny } from './player-context'
 
 export const PLAYER_HEIGHT = 74
 

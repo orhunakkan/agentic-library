@@ -1,0 +1,153 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { ToastProvider } from '~/client/components/Toast'
+import { RepoViewer } from '~/client/features/github-repos/RepoViewer'
+import { PlayerProvider } from '~/client/features/player/PlayerProvider'
+import type { ReadAloudParts } from '~/client/features/player/player'
+import { repoSpeechKey, withRepoSpeech } from '~/client/features/read-aloud/repo-speech'
+import type { RepoViewState } from '~/shared/github-repos/contract'
+import { OLD_COMMIT, REPO_ID, repoView } from '../../../../fixtures/offline-repos'
+import { deviceVoice, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
+import { mountAt } from '../../../../support/client/router'
+
+const speech = vi.hoisted(() => ({ current: null as FakeSpeech | null }))
+
+/** The browser's speech, faked, with the chapter fetch wrapped as the app wraps it for repository files. */
+vi.mock('~/client/features/read-aloud/browser-read-aloud', () => ({
+  browserReadAloud: () => (): ReadAloudParts | null => {
+    const parts = speech.current?.parts
+    return parts
+      ? { ...parts, controller: { ...parts.controller, fetchChapter: withRepoSpeech(parts.controller.fetchChapter) } }
+      : null
+  },
+}))
+vi.mock('~/server/account-functions', () => ({
+  getAskSetup: vi.fn(async () => ({ signedIn: false })),
+  getRepoHighlights: vi.fn(async () => ({ state: 'ready', highlights: [] })),
+  getRepoFolder: vi.fn(),
+  getAudioBookmarks: vi.fn(),
+}))
+
+type Ready = Extract<RepoViewState, { state: 'ready' }>
+
+const GUIDE: Ready = {
+  state: 'ready',
+  repo: repoView({ commit: OLD_COMMIT }),
+  folders: [{ path: '', entries: [{ name: 'docs', path: 'docs', kind: 'folder', size: null }] }],
+  target: {
+    kind: 'file',
+    file: {
+      path: 'docs/guide.md',
+      name: 'guide.md',
+      size: 60,
+      lines: 5,
+      content: {
+        kind: 'markdown',
+        view: 'preview',
+        markdown: {
+          frontMatter: [],
+          externalImages: 0,
+          nodes: [
+            { t: 'el', tag: 'h1', c: [{ t: 'text', v: 'Guide' }] },
+            { t: 'text', v: '\n' },
+            { t: 'el', tag: 'p', c: [{ t: 'text', v: 'Install the tools first. Then run the tests.' }] },
+          ],
+        },
+      },
+    },
+  },
+  refreshed: null,
+}
+
+async function open(data: Ready = GUIDE, offline: { pictures: string[] } | null = null) {
+  await mountAt(
+    `/account/repos/${REPO_ID}?path=docs/guide.md`,
+    <ToastProvider>
+      <PlayerProvider>
+        <RepoViewer data={data} path="docs/guide.md" offline={offline} />
+      </PlayerProvider>
+    </ToastProvider>,
+    { viewer: { username: 'ada' } },
+  )
+}
+
+/** What is marked as being read, as its text. */
+const marked = () => [...(CSS.highlights.get('ra-sentence') ?? [])].map((r) => String(r))
+
+/** Selects `phrase` in the preview, as a reader would by dragging over it. */
+function select(phrase: string) {
+  const root = document.querySelector('[data-testid="repo-file"] .repo-md') as HTMLElement
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const start = node.textContent?.indexOf(phrase) ?? -1
+    if (start < 0) continue
+    const range = document.createRange()
+    range.setStart(node, start)
+    range.setEnd(node, start + phrase.length)
+    document.getSelection()?.removeAllRanges()
+    document.getSelection()?.addRange(range)
+    return
+  }
+  throw new Error(`“${phrase}” isn’t in the preview`)
+}
+
+beforeEach(async () => {
+  speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })
+  CSS.highlights.clear()
+  localStorage.clear()
+  await page.viewport(1280, 900)
+})
+
+describe('Listening to a repository’s Markdown file', () => {
+  it('starts at the top with the device’s voice, marking each sentence, and keeps no place', async () => {
+    await open()
+    await userEvent.click(page.getByTestId('repo-listen'))
+    await expect.poll(() => speech.current?.said).toEqual(['Guide'])
+    expect(speech.current?.lastVoice()).toBe('Samantha')
+    await expect.poll(marked).toEqual(['Guide'])
+    speech.current?.finish()
+    await expect.poll(() => speech.current?.said.at(-1)).toBe('Install the tools first.')
+    await expect.poll(marked).toEqual(['Install the tools first.'])
+    await expect.element(page.getByTestId('repo-listen')).toHaveTextContent('Pause')
+    await userEvent.click(page.getByTestId('repo-listen'))
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('read-aloud-pos:'))).toEqual([])
+    expect(localStorage.getItem(`read-aloud-pos:${repoSpeechKey(REPO_ID, 'docs/guide.md')}`)).toBeNull()
+  })
+
+  it('reads from a selection', async () => {
+    await open()
+    select('Then run')
+    await userEvent.click(page.getByTestId('selection-read-aloud'))
+    await expect.poll(() => speech.current?.said).toEqual(['Then run the tests.'])
+    await expect.poll(marked).toEqual(['Then run the tests.'])
+  })
+
+  it('reads the open file offline too, from what the page shows', async () => {
+    await open(GUIDE, { pictures: [] })
+    await userEvent.click(page.getByTestId('repo-listen'))
+    await expect.poll(() => speech.current?.said).toEqual(['Guide'])
+  })
+
+  it('offers no Listen in a code view', async () => {
+    const code: Ready = {
+      ...GUIDE,
+      target: {
+        kind: 'file',
+        file: {
+          path: 'src/index.ts',
+          name: 'index.ts',
+          size: 20,
+          lines: 1,
+          content: {
+            kind: 'code',
+            code: { palette: [], lines: [[['const a = 1', 0, 0]]], highlighted: false },
+            capped: false,
+          },
+        },
+      },
+    }
+    await open(code)
+    await expect.element(page.getByTestId('repo-title')).toBeVisible()
+    await expect.element(page.getByTestId('repo-listen')).not.toBeInTheDocument()
+  })
+})
