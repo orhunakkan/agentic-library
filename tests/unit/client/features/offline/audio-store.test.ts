@@ -190,6 +190,14 @@ describe('audioWritable', () => {
     expect(await (await audioFile(BOOK_ID, 1, env))?.text()).toBe('n')
   })
 
+  it('refuses to carry on past the bytes the file holds, which would leave zeros in the gap', async () => {
+    const file = files[0] as (typeof files)[0]
+    await expect(audioWritable(BOOK_ID, file, 4, env)).rejects.toThrow()
+    await opfs.put(`${FOLDER}/1.mp3`, 'ab')
+    await expect(audioWritable(BOOK_ID, file, 4, env)).rejects.toThrow(/holds 2 bytes/)
+    expect(opfs.files()).toEqual({ [`${FOLDER}/1.mp3`]: 2 })
+  })
+
   it('throws where there’s no file system', async () => {
     await expect(
       audioWritable(BOOK_ID, files[0] as (typeof files)[0], 0, { ...env, files: undefined }),

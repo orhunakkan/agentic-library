@@ -65,7 +65,10 @@ async function fetchFrom(href: string, file: AudiobookFile, at: number, run: Fil
   if (response.status === 200) written = 0
   else if (response.status !== 206 || !startsAt(response, at)) throw new Refused(`${href}: ${response.status}`)
   const body = response.body ?? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() })
-  const writable = await audioWritable(run.id, file, written, env)
+  /** A file that can't be carried on from `written`, gone or short, won't be by asking again. */
+  const writable = await audioWritable(run.id, file, written, env).catch((error: unknown) => {
+    throw written > 0 ? new Refused(String(error)) : error
+  })
   const writer = writable.getWriter()
   const reader = body.getReader()
   try {

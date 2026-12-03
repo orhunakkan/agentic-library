@@ -74,8 +74,8 @@ export class FakeWritable extends WritableStream<unknown> {
     opfs.open.add(swap)
   }
 
+  /** As in browsers, a seek past the end is allowed, and the next write fills the gap with zeros. */
   async seek(position: number): Promise<void> {
-    if (position > this.swap.data.length) throw new DOMException('Past the end', 'InvalidStateError')
     this.swap.position = position
   }
 

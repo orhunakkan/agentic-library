@@ -105,7 +105,9 @@ export async function audioFile(id: string, n: number, env: OfflineEnv = offline
 
 /**
  * A stream that writes `file` of audiobook `id`, from byte `at`: from the start, or after the bytes already written,
- * which it keeps. The file changes only once the stream closes.
+ * which it keeps. The file changes only once the stream closes. It refuses to start past the bytes the file holds, as
+ * when another tab's sign-out deleted it: the browser would fill the gap with zeros, and the file would pass its size
+ * check with a hole in it.
  */
 export async function audioWritable(
   id: string,
@@ -115,7 +117,9 @@ export async function audioWritable(
 ): Promise<FileSystemWritableFileStream> {
   const folder = await bookFolder(id, env, true)
   if (!folder) throw new Error('This browser can’t keep files')
-  const handle = await folder.getFileHandle(audioFileName(file), { create: true })
+  const handle = await folder.getFileHandle(audioFileName(file), { create: at === 0 })
+  const held = at > 0 ? (await handle.getFile()).size : 0
+  if (held < at) throw new Error(`${audioFileName(file)} holds ${held} bytes, not the ${at} to carry on from`)
   const writable = await handle.createWritable({ keepExistingData: at > 0 })
   if (at > 0) await writable.seek(at)
   return writable

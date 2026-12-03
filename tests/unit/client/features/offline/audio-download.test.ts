@@ -315,6 +315,18 @@ describe('downloadAudiobook', () => {
     await keptWhole()
   })
 
+  it('fails, asking no more, when a broken file is gone by the time it carries on', async () => {
+    const server = audioServer({ 2: [{ breakAfter: 5 }] })
+    const fetcher: typeof fetch = async (input, init) => {
+      if (new Headers(init?.headers).has('range'))
+        await opfs.root.getDirectoryHandle('folio-audio').then((root) => root.removeEntry(BOOK_ID, { recursive: true }))
+      return server.fetcher(input, init)
+    }
+    expect((await download(fetcher)).result).toBe('failed')
+    expect(server.asked.filter(({ n }) => n === 2)).toHaveLength(2)
+    await leftNothing()
+  })
+
   it('downloads again over a whole copy that another account kept', async () => {
     const server = audioServer()
     expect((await download(server.fetcher, { account: 'grace' })).result).toBe('ok')
