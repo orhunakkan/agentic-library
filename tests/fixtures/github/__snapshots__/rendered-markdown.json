@@ -1,0 +1,1195 @@
+{
+  "folio-test/sample@1111111:README.md": {
+    "frontMatter": [
+      {
+        "key": "title",
+        "value": "Sample repository",
+        "yaml": false
+      },
+      {
+        "key": "tags",
+        "value": "  - fixture\n  - test",
+        "yaml": true
+      }
+    ],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Sample repository"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-sample-repository"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "alert",
+        "kind": "note",
+        "c": [
+          {
+            "t": "el",
+            "tag": "p",
+            "c": [
+              {
+                "t": "text",
+                "v": "This repository is a fixture for Folio's tests."
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "\n"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "table",
+        "c": [
+          {
+            "t": "el",
+            "tag": "thead",
+            "c": [
+              {
+                "t": "el",
+                "tag": "tr",
+                "c": [
+                  {
+                    "t": "el",
+                    "tag": "th",
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "Name"
+                      }
+                    ]
+                  },
+                  {
+                    "t": "el",
+                    "tag": "th",
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "Kind"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "el",
+            "tag": "tbody",
+            "c": [
+              {
+                "t": "el",
+                "tag": "tr",
+                "c": [
+                  {
+                    "t": "el",
+                    "tag": "td",
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "guide"
+                      }
+                    ]
+                  },
+                  {
+                    "t": "el",
+                    "tag": "td",
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "Markdown"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "el",
+                "tag": "tr",
+                "c": [
+                  {
+                    "t": "el",
+                    "tag": "td",
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "index"
+                      }
+                    ]
+                  },
+                  {
+                    "t": "el",
+                    "tag": "td",
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "TypeScript"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "p",
+        "c": [
+          {
+            "t": "img",
+            "source": {
+              "kind": "repo",
+              "path": "docs/img/logo.png"
+            },
+            "alt": "The Folio logo"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "p",
+        "c": [
+          {
+            "t": "img",
+            "source": {
+              "kind": "external",
+              "src": "https://img.shields.io/badge/build-passing-green",
+              "host": "img.shields.io"
+            },
+            "alt": "Build passing"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "p",
+        "c": [
+          {
+            "t": "text",
+            "v": "Read the "
+          },
+          {
+            "t": "link",
+            "to": {
+              "kind": "repo",
+              "path": "docs/guide.md",
+              "anchor": "user-content-install"
+            },
+            "c": [
+              {
+                "t": "text",
+                "v": "guide"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": " to start. 🚀"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 1
+  },
+  "folio-test/sample@1111111:docs/guide.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Guide"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-guide"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "p",
+        "c": [
+          {
+            "t": "text",
+            "v": "Back to the "
+          },
+          {
+            "t": "link",
+            "to": {
+              "kind": "repo",
+              "path": "README.md",
+              "anchor": null
+            },
+            "c": [
+              {
+                "t": "text",
+                "v": "README"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "."
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "h2",
+        "c": [
+          {
+            "t": "text",
+            "v": "Install"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-install"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "p",
+        "c": [
+          {
+            "t": "text",
+            "v": "Run "
+          },
+          {
+            "t": "el",
+            "tag": "code",
+            "c": [
+              {
+                "t": "text",
+                "v": "pnpm install"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": ", then:"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "code",
+        "lang": "ts",
+        "code": {
+          "palette": [
+            [
+              "#CF222E",
+              "#FF7B72"
+            ],
+            [
+              "#1F2328",
+              "#E6EDF3"
+            ],
+            [
+              "#0550AE",
+              "#79C0FF"
+            ],
+            [
+              "#0A3069",
+              "#A5D6FF"
+            ]
+          ],
+          "lines": [
+            [
+              [
+                "export",
+                0,
+                0
+              ],
+              [
+                " ",
+                1,
+                0
+              ],
+              [
+                "const",
+                0,
+                0
+              ],
+              [
+                " ",
+                1,
+                0
+              ],
+              [
+                "greeting",
+                2,
+                0
+              ],
+              [
+                ":",
+                0,
+                0
+              ],
+              [
+                " ",
+                1,
+                0
+              ],
+              [
+                "string",
+                2,
+                0
+              ],
+              [
+                " ",
+                1,
+                0
+              ],
+              [
+                "=",
+                0,
+                0
+              ],
+              [
+                " ",
+                1,
+                0
+              ],
+              [
+                "'hello'",
+                3,
+                0
+              ]
+            ]
+          ],
+          "highlighted": true
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/moving@3333333:README.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Moving"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-moving"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "p",
+        "c": [
+          {
+            "t": "text",
+            "v": "The first commit."
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/moving@4444444:README.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Moving"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-moving"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "p",
+        "c": [
+          {
+            "t": "text",
+            "v": "The second commit."
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/moving@4444444:CHANGELOG.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Changelog"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-changelog"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "ul",
+        "c": [
+          {
+            "t": "text",
+            "v": "\n"
+          },
+          {
+            "t": "el",
+            "tag": "li",
+            "c": [
+              {
+                "t": "text",
+                "v": "The second commit."
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "\n"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/new-name@5555555:README.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Renamed"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-renamed"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/private-repo@6666666:README.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Secret"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-secret"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/limited@7777777:README.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Limited"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-limited"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/huge@8888888:README.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Huge"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-huge"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/huge@8888888:deep/a/b.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "B"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-b"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/bulky@9999999:README.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Bulky"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-bulky"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/oversized@aaaaaaa:README.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Oversized"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-oversized"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "folio-test/oversized@aaaaaaa:deep/a/b.md": {
+    "frontMatter": [],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "B"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-b"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 0
+  },
+  "renderer README": {
+    "frontMatter": [
+      {
+        "key": "name",
+        "value": "sample",
+        "yaml": false
+      },
+      {
+        "key": "description",
+        "value": "A repository Folio renders.",
+        "yaml": false
+      }
+    ],
+    "nodes": [
+      {
+        "t": "el",
+        "tag": "h1",
+        "c": [
+          {
+            "t": "text",
+            "v": "Sample 🚀"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-sample-rocket"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "p",
+        "c": [
+          {
+            "t": "img",
+            "source": {
+              "kind": "repo",
+              "path": "docs/img/logo.png"
+            },
+            "alt": "logo"
+          },
+          {
+            "t": "text",
+            "v": " "
+          },
+          {
+            "t": "img",
+            "source": {
+              "kind": "external",
+              "src": "https://img.shields.io/badge/ok-green",
+              "host": "img.shields.io"
+            },
+            "alt": "badge"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "p",
+        "c": [
+          {
+            "t": "text",
+            "v": "Read the "
+          },
+          {
+            "t": "link",
+            "to": {
+              "kind": "repo",
+              "path": "docs/guide.md",
+              "anchor": "user-content-install"
+            },
+            "c": [
+              {
+                "t": "text",
+                "v": "guide"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": ", the "
+          },
+          {
+            "t": "link",
+            "to": {
+              "kind": "repo",
+              "path": "src/index.ts",
+              "anchor": null
+            },
+            "c": [
+              {
+                "t": "text",
+                "v": "code"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": " or "
+          },
+          {
+            "t": "link",
+            "to": {
+              "kind": "external",
+              "href": "https://example.com/"
+            },
+            "c": [
+              {
+                "t": "text",
+                "v": "the web"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "."
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "alert",
+        "kind": "note",
+        "c": [
+          {
+            "t": "el",
+            "tag": "p",
+            "c": [
+              {
+                "t": "text",
+                "v": "Useful information."
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "\n"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "h2",
+        "c": [
+          {
+            "t": "text",
+            "v": "Steps"
+          }
+        ],
+        "attrs": {
+          "id": "user-content-steps"
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "ol",
+        "c": [
+          {
+            "t": "text",
+            "v": "\n"
+          },
+          {
+            "t": "el",
+            "tag": "li",
+            "c": [
+              {
+                "t": "text",
+                "v": "First"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "\n"
+          },
+          {
+            "t": "el",
+            "tag": "li",
+            "c": [
+              {
+                "t": "text",
+                "v": "Second"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "\n"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "ul",
+        "c": [
+          {
+            "t": "text",
+            "v": "\n"
+          },
+          {
+            "t": "el",
+            "tag": "li",
+            "c": [
+              {
+                "t": "task",
+                "checked": true
+              },
+              {
+                "t": "text",
+                "v": " done"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "\n"
+          },
+          {
+            "t": "el",
+            "tag": "li",
+            "c": [
+              {
+                "t": "task",
+                "checked": false
+              },
+              {
+                "t": "text",
+                "v": " todo"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "\n"
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "table",
+        "c": [
+          {
+            "t": "el",
+            "tag": "thead",
+            "c": [
+              {
+                "t": "el",
+                "tag": "tr",
+                "c": [
+                  {
+                    "t": "el",
+                    "tag": "th",
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "Left"
+                      }
+                    ],
+                    "attrs": {
+                      "align": "left"
+                    }
+                  },
+                  {
+                    "t": "el",
+                    "tag": "th",
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "Centre"
+                      }
+                    ],
+                    "attrs": {
+                      "align": "center"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "el",
+            "tag": "tbody",
+            "c": [
+              {
+                "t": "el",
+                "tag": "tr",
+                "c": [
+                  {
+                    "t": "el",
+                    "tag": "td",
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "a"
+                      }
+                    ],
+                    "attrs": {
+                      "align": "left"
+                    }
+                  },
+                  {
+                    "t": "el",
+                    "tag": "td",
+                    "c": [
+                      {
+                        "t": "el",
+                        "tag": "del",
+                        "c": [
+                          {
+                            "t": "text",
+                            "v": "b"
+                          }
+                        ]
+                      }
+                    ],
+                    "attrs": {
+                      "align": "center"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "code",
+        "lang": "ts",
+        "code": {
+          "palette": [
+            [
+              "#CF222E",
+              "#FF7B72"
+            ],
+            [
+              "#1F2328",
+              "#E6EDF3"
+            ],
+            [
+              "#0550AE",
+              "#79C0FF"
+            ]
+          ],
+          "lines": [
+            [
+              [
+                "const",
+                0,
+                0
+              ],
+              [
+                " ",
+                1,
+                0
+              ],
+              [
+                "answer",
+                2,
+                0
+              ],
+              [
+                ":",
+                0,
+                0
+              ],
+              [
+                " ",
+                1,
+                0
+              ],
+              [
+                "number",
+                2,
+                0
+              ],
+              [
+                " ",
+                1,
+                0
+              ],
+              [
+                "=",
+                0,
+                0
+              ],
+              [
+                " ",
+                1,
+                0
+              ],
+              [
+                "42",
+                2,
+                0
+              ]
+            ]
+          ],
+          "highlighted": true
+        }
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      },
+      {
+        "t": "el",
+        "tag": "details",
+        "c": [
+          {
+            "t": "el",
+            "tag": "summary",
+            "c": [
+              {
+                "t": "text",
+                "v": "More"
+              }
+            ]
+          },
+          {
+            "t": "text",
+            "v": "Hidden "
+          },
+          {
+            "t": "text",
+            "v": "text."
+          }
+        ]
+      },
+      {
+        "t": "text",
+        "v": "\n"
+      }
+    ],
+    "externalImages": 1
+  }
+}

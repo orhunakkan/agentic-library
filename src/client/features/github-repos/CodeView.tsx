@@ -30,10 +30,6 @@ function Runs({ code, line }: { code: CodeTokens; line: CodeTokens['lines'][numb
   })
 }
 
-export function codeText(code: CodeTokens): string {
-  return code.lines.map((line) => line.map(([text]) => text).join('')).join('\n')
-}
-
 export function CodeLines({ code, 'data-testid': testId }: { code: CodeTokens; 'data-testid': string }) {
   const gutter = `${Math.max(3, String(code.lines.length).length)}ch`
   return (

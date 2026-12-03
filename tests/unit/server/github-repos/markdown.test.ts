@@ -8,8 +8,9 @@ import {
   renderMarkdown,
   resolvePath,
 } from '~/server/github-repos/markdown.ts'
-import { isMdTag, type MdNode, type MdTag } from '~/shared/github-repos/md-node'
+import { isMdTag, type MdNode, type MdTag, type RenderedMarkdown } from '~/shared/github-repos/md-node'
 import { XSS_CORPUS } from '../../../fixtures/xss-corpus'
+import { FIXTURE_REPOS } from '../../../stubs/github/fixture'
 
 const FILES = new Set(['README.md', 'docs/guide.md', 'docs/img/logo.png', 'assets/badge.svg', 'src/index.ts'])
 const FOLDERS = new Set(['docs', 'docs/img', 'assets', 'src'])
@@ -500,45 +501,80 @@ describe('the rest of the walker', () => {
   })
 })
 
-describe('a whole README', () => {
-  /** A README that uses most of what the renderer handles, so a change to any of it shows in one reviewable diff. */
-  const README = [
-    '---',
-    'name: sample',
-    'description: A repository Folio renders.',
-    '---',
-    '',
-    '# Sample :rocket:',
-    '',
-    '![logo](docs/img/logo.png) ![badge](https://img.shields.io/badge/ok-green)',
-    '',
-    'Read the [guide](docs/guide.md#install), the [code](./src/index.ts) or [the web](https://example.com).',
-    '',
-    '> [!NOTE]',
-    '> Useful information.',
-    '',
-    '## Steps',
-    '',
-    '1. First',
-    '2. Second',
-    '',
-    '- [x] done',
-    '- [ ] todo',
-    '',
-    '| Left | Centre |',
-    '| :--- | :----: |',
-    '| a    | ~~b~~  |',
-    '',
-    '```ts',
-    'const answer: number = 42',
-    '```',
-    '',
-    '<details><summary>More</summary>Hidden <script>alert(1)</script>text.</details>',
-    '',
-  ].join('\n')
+/** A README that uses most of what the renderer handles, so a change to any of it shows in one reviewable diff. */
+const README = [
+  '---',
+  'name: sample',
+  'description: A repository Folio renders.',
+  '---',
+  '',
+  '# Sample :rocket:',
+  '',
+  '![logo](docs/img/logo.png) ![badge](https://img.shields.io/badge/ok-green)',
+  '',
+  'Read the [guide](docs/guide.md#install), the [code](./src/index.ts) or [the web](https://example.com).',
+  '',
+  '> [!NOTE]',
+  '> Useful information.',
+  '',
+  '## Steps',
+  '',
+  '1. First',
+  '2. Second',
+  '',
+  '- [x] done',
+  '- [ ] todo',
+  '',
+  '| Left | Centre |',
+  '| :--- | :----: |',
+  '| a    | ~~b~~  |',
+  '',
+  '```ts',
+  'const answer: number = 42',
+  '```',
+  '',
+  '<details><summary>More</summary>Hidden <script>alert(1)</script>text.</details>',
+  '',
+].join('\n')
 
+describe('a whole README', () => {
   it('renders the same tree as the snapshot; review its diff when the renderer changes on purpose', async () => {
     const rendered = await renderMarkdown(README, context())
     await expect(`${JSON.stringify(rendered, null, 2)}\n`).toMatchFileSnapshot('./__snapshots__/readme.json')
+  })
+})
+
+describe('the GitHub stub’s Markdown files', () => {
+  it('render as the stored file, which the MdView browser test draws; update it with -u when the renderer changes', async () => {
+    const rendered: Record<string, RenderedMarkdown> = {}
+    for (const repo of FIXTURE_REPOS) {
+      for (const commit of repo.commits) {
+        const paths = Object.keys(commit.files)
+        /** Every folder above a file: `docs/img/logo.png` gives `docs` and `docs/img`. */
+        const folders = new Set(
+          paths.flatMap((path) =>
+            path
+              .split('/')
+              .slice(0, -1)
+              .map((_, i, parts) => parts.slice(0, i + 1).join('/')),
+          ),
+        )
+        for (const path of paths.filter((p) => p.endsWith('.md'))) {
+          const content = commit.files[path]?.content
+          if (typeof content !== 'string') continue
+          rendered[`${repo.owner}/${repo.name}@${commit.sha.slice(0, 7)}:${path}`] = await renderMarkdown(content, {
+            owner: repo.owner,
+            name: repo.name,
+            folder: path.split('/').slice(0, -1).join('/'),
+            kindOf: (p) => (commit.files[p] ? 'file' : folders.has(p) ? 'folder' : null),
+          })
+        }
+      }
+    }
+    rendered['renderer README'] = await renderMarkdown(README, context())
+    expect(Object.keys(rendered).length).toBeGreaterThan(5)
+    await expect(`${JSON.stringify(rendered, null, 2)}\n`).toMatchFileSnapshot(
+      '../../../fixtures/github/__snapshots__/rendered-markdown.json',
+    )
   })
 })

@@ -4,8 +4,9 @@ import { AppLink } from '~/client/components/AppLink'
 import { type RunCode, RunCodeContext, RunOpenButton } from '~/client/features/run-code/RunButtons'
 import type { AlertKind, FrontMatterField, MdNode } from '~/shared/github-repos/md-node'
 import { isMdTag } from '~/shared/github-repos/md-node'
+import { codeText } from '~/shared/github-repos/md-text'
 import { fenceLang } from '~/shared/run-code/langs'
-import { CodeFence, codeText } from './CodeView'
+import { CodeFence } from './CodeView'
 import { PICTURES_OFFLINE_TEXT } from './repo-messages'
 import { repoHref, repoRawHref } from './repos-client'
 
@@ -17,6 +18,10 @@ const ALERT_TITLE: Record<AlertKind, string> = {
   caution: 'Caution',
 }
 
+/**
+ * The parts drawn here that aren't the file's own text are marked `data-highlight-skip`, so `readPage` of the view
+ * reads what `mdText` gives: the front matter table, alert titles, picture placeholders and run buttons.
+ */
 interface Context {
   repoId: string
   showExternal: boolean
@@ -31,6 +36,7 @@ function PicturePlaceholder({ alt, note, testId }: { alt: string; note: string; 
     <span
       className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-dashed border-line px-2 py-1 align-middle text-[13px] text-muted"
       data-testid={testId}
+      data-highlight-skip
     >
       <ImageOff className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate">
@@ -61,19 +67,23 @@ function renderNode(node: MdNode, context: Context): ReactNode {
       return (
         <div className="relative">
           <CodeFence code={node.code} lang={node.lang} runnable />
-          <RunOpenButton
-            lang={lang}
-            listingNumber={fenceNumber}
-            tone="site"
-            onOpen={(opener) => run.open({ lang, code: codeText(node.code), key: `fence-${fenceNumber}`, opener })}
-          />
+          <span data-highlight-skip>
+            <RunOpenButton
+              lang={lang}
+              listingNumber={fenceNumber}
+              tone="site"
+              onOpen={(opener) => run.open({ lang, code: codeText(node.code), key: `fence-${fenceNumber}`, opener })}
+            />
+          </span>
         </div>
       )
     }
     case 'alert':
       return (
         <div className="repo-alert" data-kind={node.kind}>
-          <p className="repo-alert-title">{ALERT_TITLE[node.kind]}</p>
+          <p className="repo-alert-title" data-highlight-skip>
+            {ALERT_TITLE[node.kind]}
+          </p>
           {render(node.c, context)}
         </div>
       )
@@ -156,7 +166,7 @@ function renderNode(node: MdNode, context: Context): ReactNode {
 
 function FrontMatter({ fields }: { fields: readonly FrontMatterField[] }) {
   return (
-    <table data-testid="repo-front-matter">
+    <table data-testid="repo-front-matter" data-highlight-skip>
       <tbody>
         {fields.map((field) => (
           <tr key={field.key}>
