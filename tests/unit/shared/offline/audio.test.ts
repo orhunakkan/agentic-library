@@ -60,6 +60,7 @@ describe('the names', () => {
     expect(audioKeyOf(offlineAudioUrl(BOOK_ID))).toEqual({ kind: 'copy', id: BOOK_ID })
     expect(audioKeyOf(`/account/books/${BOOK_ID}/cover`)).toEqual({ kind: 'cover', id: BOOK_ID })
     expect(audioKeyOf('/offline-audio/nav.json')).toBeNull()
+    expect(audioKeyOf(`/account/books/${'-'.repeat(36)}/cover`)).toBeNull()
     expect(audioKeyOf(`/offline-audio/${BOOK_ID}/1.json`)).toBeNull()
     expect(audioKeyOf(`/account/books/${BOOK_ID}/audio/1`)).toBeNull()
     expect(audioKeyOf('/offline/u-x.json')).toBeNull()
@@ -127,6 +128,11 @@ describe('parseOfflineAudiobook', () => {
     const episodes = (v: Record<string, unknown>) =>
       ((v.page as Record<string, unknown>).player as { episodes: unknown[] }).episodes
     expect(parseOfflineAudiobook(stored((v) => ((episodes(v)[1] as { audioUrl: string }).audioUrl += '0')))).toBeNull()
+    expect(
+      parseOfflineAudiobook(
+        stored((v) => ((episodes(v)[1] as { audioUrl: string }).audioUrl = `/account/books/${BOOK_ID}/audio/01`)),
+      ),
+    ).toBeNull()
     expect(
       parseOfflineAudiobook(
         stored((v) => ((episodes(v)[0] as { audioUrl: string }).audioUrl = 'https://example.com/a.mp3')),

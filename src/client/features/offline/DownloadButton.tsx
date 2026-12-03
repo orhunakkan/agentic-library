@@ -7,9 +7,9 @@ import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import { formatBytes } from '~/shared/lib/format-bytes'
 import { useDownload } from './use-download'
 
-const SECONDARY =
+export const SECONDARY =
   'inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5 hover:bg-panel active:scale-[.98]'
-const TEXT_BUTTON =
+export const TEXT_BUTTON =
   'rounded-md text-[14.5px] font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-current'
 
 export function DownloadButton({ slug, title }: { slug: string; title: string }) {

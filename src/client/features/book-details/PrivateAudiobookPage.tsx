@@ -2,6 +2,7 @@ import { Pause, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BackLink } from '~/client/components/BackLink'
 import { Notice } from '~/client/features/account/ui'
+import { AudioDownloadButton } from '~/client/features/offline/AudioDownloadButton'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { continueEpisode } from '~/client/features/player/position-store'
 import { BookRating } from '~/client/features/ratings/BookRating'
@@ -79,6 +80,7 @@ function Header({ page, rating }: { page: Page; rating: RatingState }) {
           {resume ? 'Continue listening' : 'Listen'}
         </button>
         <AddToShelf slug={page.slug} />
+        <AudioDownloadButton page={page} />
       </div>
       <BookRating slug={page.slug} rating={rating} />
     </BookHeader>

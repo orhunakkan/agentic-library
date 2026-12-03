@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   audioFile,
   audioWritable,
+  canKeepAudio,
   holdingAudio,
   listAudioCopies,
   readAudioCopy,
@@ -9,7 +10,7 @@ import {
   saveAudioCopy,
   sweepAudioOrphans,
 } from '~/client/features/offline/audio-store'
-import { type OfflineEnv, readChecked } from '~/client/features/offline/store'
+import { type OfflineEnv, readChecked, removeDownload, saveBook } from '~/client/features/offline/store'
 import {
   AUDIO_CACHE,
   AUDIO_SUMMARY_HEADER,
@@ -18,6 +19,7 @@ import {
   offlineAudioUrl,
 } from '~/shared/offline/audio'
 import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
+import { catalogueCopy, fileServer } from '../../../../fixtures/offline-books'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { FakeOpfs } from '../../../../support/client/opfs'
 
@@ -106,8 +108,9 @@ describe('reading copies', () => {
     ])
   })
 
-  it('skips an entry whose summary is broken', async () => {
+  it('skips an entry whose summary is broken or missing', async () => {
     const cache = await caches.open(AUDIO_CACHE)
+    await cache.put(offlineAudioUrl(OTHER_ID), new Response('{}'))
     await cache.put(offlineAudioUrl(BOOK_ID), new Response('{}', { headers: { [AUDIO_SUMMARY_HEADER]: 'nope' } }))
     expect(await listAudioCopies(env)).toEqual([])
     expect(await readAudioCopy(BOOK_ID, env)).toBeNull()
@@ -124,6 +127,30 @@ describe('reading copies', () => {
     expect(await audioFile(OTHER_ID, 2, env)).toBeNull()
     expect(await audioFile(BOOK_ID, 1, { ...env, files: undefined })).toBeNull()
     expect(await audioFile(BOOK_ID, 1, { ...env, files: async () => null })).toBeNull()
+  })
+})
+
+describe('canKeepAudio', () => {
+  it('needs both Cache Storage and a file system it can write', async () => {
+    expect(await canKeepAudio(env)).toBe(true)
+    expect(await canKeepAudio({ ...env, caches: null })).toBe(false)
+    expect(await canKeepAudio({ ...env, files: async () => null })).toBe(false)
+    expect(await canKeepAudio({ ...env, files: undefined })).toBe(false)
+  })
+})
+
+describe('a file system that answers oddly', () => {
+  it('throws what isn’t a missing file, such as a file where the folder should be', async () => {
+    await opfs.put(`folio-audio/${BOOK_ID}`, 'not a folder')
+    await expect(audioFile(BOOK_ID, 1, env)).rejects.toThrow(/is a file/)
+  })
+
+  it('runs a download without a lock, and sweeps, where the browser has no Web Locks', async () => {
+    vi.stubGlobal('navigator', {})
+    expect(await holdingAudio(BOOK_ID, async () => 'ran')).toBe('ran')
+    await opfs.put(`${FOLDER}/1.mp3`, 'half')
+    await sweepAudioOrphans(env)
+    expect(opfs.files()).toEqual({})
   })
 })
 
@@ -162,6 +189,18 @@ describe('removeAudioCopy', () => {
     expect(readChecked(env.storage)).toEqual({})
   })
 
+  it('keeps the app’s files while a book is downloaded, and drops them with the last download', async () => {
+    caches.fetcher = fileServer().fetcher
+    await writeAll()
+    await saveAudioCopy({ id: BOOK_ID, account: 'ada', page }, env)
+    await saveBook(catalogueCopy(), {}, env)
+    await caches.open('folio-app-abc')
+    await removeAudioCopy(BOOK_ID, env)
+    expect(await caches.has('folio-app-abc')).toBe(true)
+    await removeDownload('essays', env)
+    expect(await caches.has('folio-app-abc')).toBe(false)
+  })
+
   it('leaves the other copies alone, and does nothing for a copy that isn’t here', async () => {
     await writeAll()
     await saveAudioCopy({ id: BOOK_ID, account: 'ada', page }, env)
@@ -194,6 +233,13 @@ describe('sweepAudioOrphans', () => {
     expect(await listAudioCopies(env)).toEqual([])
     expect(audioKeys()).toEqual([])
     expect(opfs.folders()).toEqual(['folio-audio'])
+  })
+
+  it('deletes a stray cover where no audiobook was ever downloaded', async () => {
+    await (await caches.open(AUDIO_CACHE)).put(COVER, new Response('png'))
+    await sweepAudioOrphans(env)
+    expect(audioKeys()).toEqual([])
+    expect(opfs.folders()).toEqual([])
   })
 
   it('leaves a folder alone while its download holds the lock', async () => {

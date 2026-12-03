@@ -2,6 +2,7 @@ import { browserStorage } from '~/client/lib/storage-keys'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import { firstReadingHref } from '~/shared/content/reader-view'
 import { isObject } from '~/shared/lib/json-shape'
+import { AUDIO_CACHE, audioKeyOf } from '~/shared/offline/audio'
 import {
   OFFLINE_NAV_URL,
   type OfflineBook,
@@ -128,9 +129,16 @@ export async function hasRepoCopies(env: OfflineEnv = offlineEnv()): Promise<boo
   return (await cache.keys()).some((request) => repoKeyOf(pathOf(request).pathname)?.kind === 'copy')
 }
 
-/** Whether this browser holds any download, a book or a repository, and so needs the app's files offline. */
+/** Whether this browser holds a downloaded audiobook: a copy entry in the audio cache. */
+async function hasAudioCopies(env: OfflineEnv): Promise<boolean> {
+  const cache = await existingCache(env, AUDIO_CACHE)
+  if (!cache) return false
+  return (await cache.keys()).some((request) => audioKeyOf(pathOf(request).pathname)?.kind === 'copy')
+}
+
+/** Whether this browser holds any download, a book, a repository or an audiobook, and so needs the app's files offline. */
 export async function hasDownloads(env: OfflineEnv = offlineEnv()): Promise<boolean> {
-  return (await listDownloads(env)).length > 0 || (await hasRepoCopies(env))
+  return (await listDownloads(env)).length > 0 || (await hasRepoCopies(env)) || (await hasAudioCopies(env))
 }
 
 export async function readCopy(slug: string, env: OfflineEnv = offlineEnv()): Promise<OfflineBook | null> {
@@ -214,11 +222,12 @@ export async function clearAppCache(env: OfflineEnv = offlineEnv()): Promise<voi
   for (const name of await env.caches.keys()) if (name.startsWith(APP_CACHE_PREFIX)) await env.caches.delete(name)
 }
 
-/** Once the last download of either kind is gone, drops both download caches and the app's files. */
+/** Once the last download of any kind is gone, drops every download cache and the app's files. */
 export async function afterRemoval(env: OfflineEnv) {
   if (await hasDownloads(env)) return
   await env.caches?.delete(BOOKS_CACHE)
   await env.caches?.delete(REPOS_CACHE)
+  await env.caches?.delete(AUDIO_CACHE)
   await clearAppCache(env)
 }
 

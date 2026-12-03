@@ -24,6 +24,7 @@ import {
   sweepOrphans,
 } from '~/client/features/offline/store'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import { AUDIO_CACHE, offlineAudioUrl } from '~/shared/offline/audio'
 import { OFFLINE_NAV_URL } from '~/shared/offline/book'
 import { REPOS_CACHE, repoCheckKey, repoCopyUrl } from '~/shared/offline/repo'
 import { SHARE_CACHE, sharedFileUrl } from '~/shared/share/stash'
@@ -38,6 +39,7 @@ import {
   privateCopy,
 } from '../../../../fixtures/offline-books'
 import { REPO_ID } from '../../../../fixtures/offline-repos'
+import { BOOK_ID } from '../../../../fixtures/private-books'
 
 let storage: FakeCacheStorage
 let env: OfflineEnv
@@ -167,6 +169,34 @@ describe('removeDownload', () => {
     expect(await hasDownloads(env)).toBe(true)
     expect(await storage.has('folio-app-abc')).toBe(true)
     expect(await readNav(env)).toEqual({ stats: {} })
+  })
+
+  it('with the last book, keeps the app files and the sidebar’s data while an audiobook is downloaded', async () => {
+    await saveBook(catalogueCopy(), {}, env)
+    await saveNav({ stats: {} }, env)
+    await storage.open('folio-app-abc')
+    await (await storage.open(AUDIO_CACHE)).put(offlineAudioUrl(BOOK_ID), Response.json({}))
+    await removeDownload('essays', env)
+    expect(await listDownloads(env)).toEqual([])
+    expect(await hasDownloads(env)).toBe(true)
+    expect(await storage.has('folio-app-abc')).toBe(true)
+    expect(await storage.has(AUDIO_CACHE)).toBe(true)
+    expect(await readNav(env)).toEqual({ stats: {} })
+  })
+
+  it('counts an audiobook copy’s entry as a download, and not its cover alone', async () => {
+    const audio = await storage.open(AUDIO_CACHE)
+    await audio.put(`/account/books/${BOOK_ID}/cover?v=1`, new Response('png'))
+    expect(await hasDownloads(env)).toBe(false)
+    await audio.put(offlineAudioUrl(BOOK_ID), Response.json({}))
+    expect(await hasDownloads(env)).toBe(true)
+  })
+
+  it('with the last download gone, deletes the audio cache too', async () => {
+    await saveBook(catalogueCopy(), {}, env)
+    await (await storage.open(AUDIO_CACHE)).put(`/account/books/${BOOK_ID}/cover?v=1`, new Response('png'))
+    await removeDownload('essays', env)
+    expect(await storage.has(AUDIO_CACHE)).toBe(false)
   })
 
   it('counts a repository copy’s entry as a download, and not its files alone', async () => {

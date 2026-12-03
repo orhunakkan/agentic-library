@@ -31,37 +31,34 @@ const pathnameOf = (request: Request) => new URL(request.url).pathname
 
 const isNotFound = (error: unknown) => error instanceof DOMException && error.name === 'NotFoundError'
 
-/** The folder of every downloaded audiobook's files, made when `create` says so; null when there's none. */
-async function audioRoot(env: OfflineEnv, create: boolean): Promise<FileSystemDirectoryHandle | null> {
-  const root = await env.files?.()
-  if (!root) return null
+/** What `lookup` finds, or null when it isn't there; any other failure is thrown. */
+async function orNone<T>(lookup: Promise<T>): Promise<T | null> {
   try {
-    return await root.getDirectoryHandle(AUDIO_FOLDER, { create })
+    return await lookup
   } catch (error) {
     if (isNotFound(error)) return null
     throw error
   }
+}
+
+/** The folder of every downloaded audiobook's files, made when `create` says so; null when there's none. */
+async function audioRoot(env: OfflineEnv, create: boolean): Promise<FileSystemDirectoryHandle | null> {
+  const root = await env.files?.()
+  return root ? orNone(root.getDirectoryHandle(AUDIO_FOLDER, { create })) : null
 }
 
 /** Audiobook `id`'s folder of files, made when `create` says so; null when there's none. */
 async function bookFolder(id: string, env: OfflineEnv, create: boolean): Promise<FileSystemDirectoryHandle | null> {
   const root = await audioRoot(env, create)
-  if (!root) return null
-  try {
-    return await root.getDirectoryHandle(id, { create })
-  } catch (error) {
-    if (isNotFound(error)) return null
-    throw error
-  }
+  return root ? orNone(root.getDirectoryHandle(id, { create })) : null
 }
 
-async function fileIn(folder: FileSystemDirectoryHandle, name: string): Promise<File | null> {
-  try {
-    return await (await folder.getFileHandle(name)).getFile()
-  } catch (error) {
-    if (isNotFound(error)) return null
-    throw error
-  }
+const fileIn = async (folder: FileSystemDirectoryHandle, name: string) =>
+  (await orNone(folder.getFileHandle(name)))?.getFile() ?? null
+
+/** Whether this browser can keep an audiobook: Cache Storage for its page, and files it can write in OPFS. */
+export async function canKeepAudio(env: OfflineEnv = offlineEnv()): Promise<boolean> {
+  return env.caches !== null && (await env.files?.()) != null
 }
 
 /** The name of the lock a download holds, so a sweep in this tab or another leaves its folder alone. */
@@ -75,9 +72,10 @@ export function holdingAudio<T>(id: string, task: () => Promise<T>): Promise<T> 
   return locks ? locks.request(lockName(id), task) : task()
 }
 
-async function downloading(): Promise<Set<string>> {
+/** The names of the locks held now: a download's, while it writes. */
+async function heldLocks(): Promise<Set<string | undefined>> {
   const held = (await webLocks()?.query())?.held ?? []
-  return new Set(held.map((lock) => lock.name ?? ''))
+  return new Set(held.map((lock) => lock.name))
 }
 
 export async function listAudioCopies(env: OfflineEnv = offlineEnv()): Promise<AudioCopySummary[]> {
@@ -184,11 +182,7 @@ async function removeKeys(cache: Cache | null, id: string) {
 }
 
 async function removeFolder(root: FileSystemDirectoryHandle | null, id: string) {
-  try {
-    await root?.removeEntry(id, { recursive: true })
-  } catch (error) {
-    if (!isNotFound(error)) throw error
-  }
+  await orNone(root?.removeEntry(id, { recursive: true }) ?? Promise.resolve())
 }
 
 /** Deletes audiobook `id`'s files and entry, without looking at what downloads are left. */
@@ -208,8 +202,7 @@ export async function removeAudioCopy(id: string, env: OfflineEnv = offlineEnv()
  * folder with no entry, unless its download is still going; and a cover with no entry.
  */
 export async function sweepAudioOrphans(env: OfflineEnv = offlineEnv()): Promise<void> {
-  const root = await audioRoot(env, false)
-  if (!env.caches || !(await env.files?.())) return
+  if (!(await canKeepAudio(env))) return
   const kept = new Set<string>()
   for (const summary of await listAudioCopies(env)) {
     const copy = await readAudioCopy(summary.id, env)
@@ -222,11 +215,10 @@ export async function sweepAudioOrphans(env: OfflineEnv = offlineEnv()): Promise
     const key = audioKeyOf(pathnameOf(request))
     if (!key || !kept.has(key.id)) await cache?.delete(request)
   }
-  if (root) {
-    const busy = await downloading()
-    const names: string[] = []
-    for await (const [name] of root) names.push(name)
-    for (const name of names) if (!kept.has(name) && !busy.has(lockName(name))) await removeFolder(root, name)
-  }
+  const root = await audioRoot(env, false)
+  const busy = await heldLocks()
+  const names: string[] = []
+  for await (const [name] of root ?? []) names.push(name)
+  for (const name of names) if (!kept.has(name) && !busy.has(lockName(name))) await removeFolder(root, name)
   await afterRemoval(env)
 }

@@ -75,6 +75,11 @@ describe('the private audiobook page', () => {
       .toBeVisible()
   })
 
+  it('offers the audiobook for download with its size, beside Listen', async () => {
+    await openAudiobook()
+    await expect.element(main.getByTestId('audio-download-offline')).toHaveTextContent('Download for offline · 30 MB')
+  })
+
   it('leaves out the narrator line when the file names none', async () => {
     await openAudiobook(privateAudiobook({ narrator: null }))
     await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('The Waves')
