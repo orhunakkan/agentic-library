@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { TAB_MESSAGE } from '~/client/features/reader/TabNotice'
 import { cn } from '~/client/lib/cn'
@@ -11,6 +11,9 @@ import { groupEntries, latestNote } from './xray-view'
 const chapterLabel = (chapter: number, title: string) => `Chapter ${chapter + 1}${title ? `: ${title}` : ''}`
 
 type Mentions = { state: 'loading' } | { state: 'ready'; mentions: XrayMention[] } | { state: 'failed' }
+
+/** An entry's mentions, with the page they were found up to. */
+type Found = Mentions & { at: string }
 
 /** The pages up to the reader's that name an entry, fetched when it is first opened. */
 function MentionList({ mentions, onNavigate }: { mentions: Mentions; onNavigate?: () => void }) {
@@ -59,25 +62,38 @@ function Entry({
   entry,
   book,
   position,
+  positionKey,
   onNavigate,
 }: {
   entry: XrayEntry
   book: string
   position: () => PagePosition
+  positionKey: string
   onNavigate?: () => void
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const [mentions, setMentions] = useState<Mentions | null>(null)
+  const [found, setFound] = useState<Found | null>(null)
   const latest = latestNote(entry)
-  const toggle = () => {
-    setOpen(!open)
-    if (open || (mentions && mentions.state !== 'failed')) return
-    setMentions({ state: 'loading' })
-    void xrayMentions(book, position(), entry.name).then((result) =>
-      setMentions(result.ok ? { state: 'ready', mentions: result.value } : { state: 'failed' }),
-    )
-  }
+  const fresh = found !== null && found.at === positionKey && found.state !== 'failed'
+
+  /** Finds the mentions when the entry opens, and again when the reader's page changes while it is open. */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `fresh` decides; `found` itself would refetch forever.
+  useEffect(() => {
+    if (!open || fresh) return
+    let current = true
+    setFound({ state: 'loading', at: positionKey })
+    void xrayMentions(book, position(), entry.name).then((result) => {
+      if (!current) return
+      setFound(
+        result.ok ? { state: 'ready', mentions: result.value, at: positionKey } : { state: 'failed', at: positionKey },
+      )
+    })
+    return () => {
+      current = false
+    }
+  }, [open, positionKey, book, entry.name])
+  const toggle = () => setOpen(!open)
   return (
     <li data-testid="xray-entry" className="rounded-xl bg-r-paper/60">
       <button
@@ -114,7 +130,7 @@ function Entry({
           </ol>
           <section aria-label={`Mentions of ${entry.name}`} className="space-y-1.5">
             <h4 className="text-[11.5px] font-semibold tracking-wide text-r-muted uppercase">Mentions</h4>
-            {mentions && <MentionList mentions={mentions} onNavigate={onNavigate} />}
+            {found && <MentionList mentions={found} onNavigate={onNavigate} />}
           </section>
         </div>
       )}
@@ -127,12 +143,15 @@ export function XrayIndex({
   entries,
   book,
   position,
+  positionKey,
   onNavigate,
 }: {
   entries: readonly XrayEntry[]
   book: string
   /** The reader's page when an entry is opened, as its mentions stop there. */
   position: () => PagePosition
+  /** Changes with the reader's page, so open entries find their mentions again. */
+  positionKey: string
   onNavigate?: () => void
 }) {
   const id = useId()
@@ -163,7 +182,14 @@ export function XrayIndex({
           </h3>
           <ul className="space-y-1.5">
             {group.entries.map((entry) => (
-              <Entry key={entry.name} entry={entry} book={book} position={position} onNavigate={onNavigate} />
+              <Entry
+                key={entry.name}
+                entry={entry}
+                book={book}
+                position={position}
+                positionKey={positionKey}
+                onNavigate={onNavigate}
+              />
             ))}
           </ul>
         </section>

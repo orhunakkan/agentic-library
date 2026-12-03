@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { type Locator, page, userEvent } from 'vitest/browser'
 import { XrayTab } from '~/client/features/xray/XrayTab'
@@ -11,6 +12,33 @@ import { mountAt } from '../../../../support/client/router'
 const builtView = buildReaderView({ meta: metaFor('essays'), catalog: fixtureCatalog }, chapterFixture, 'history', '2')
 if (!builtView) throw new Error('The essays fixture has no page 2 of History')
 const VIEW = builtView
+/** History's page `n`; page 1 has no number in its address. */
+const pageView = (n: number) => {
+  const view = buildReaderView(
+    { meta: metaFor('essays'), catalog: fixtureCatalog },
+    chapterFixture,
+    'history',
+    n === 1 ? undefined : String(n),
+  )
+  if (!view) throw new Error(`The essays fixture has no page ${n} of History`)
+  return view
+}
+
+/** The tab with buttons that turn the reader's page, as the docked panel stays open while they read. */
+function Turning() {
+  const [view, setView] = useState(VIEW)
+  return (
+    <>
+      <button type="button" onClick={() => setView(pageView(1))}>
+        Back a page
+      </button>
+      <button type="button" onClick={() => setView(pageView(3))}>
+        On a page
+      </button>
+      <XrayTab view={view} signedIn />
+    </>
+  )
+}
 const PATH = `/account/xray/${VIEW.book.slug}`
 
 const json = (status: number, body: XrayState | XrayMentionsAnswer | XrayRefusal) =>
@@ -233,6 +261,42 @@ describe('XrayTab', () => {
       .element(page.getByTestId('xray-current'))
       .toHaveTextContent('This chapter is built. Its entries appear when you finish it again.')
     await expect.element(page.getByTestId('xray-build-current')).not.toBeInTheDocument()
+  })
+
+  it('follows the reader’s page with the tab open, without reloading the list', async () => {
+    const addedHere = { tokens: 1_800, builtTo: 'Ch. 1 · p. 2', upToDate: true, builtWhole: false }
+    fetchSpy.mockResolvedValueOnce(json(200, state({ ...BUILT, current: addedHere })))
+    fetchSpy.mockResolvedValueOnce(json(200, state({ ...BUILT, current: { ...addedHere, upToDate: false } })))
+    await mountAt(VIEW.canonicalPath, <Turning />)
+    await expect.element(page.getByTestId('xray-build-current')).not.toBeInTheDocument()
+    await page.getByRole('button', { name: 'On a page' }).click()
+    await expect.element(page.getByTestId('xray-build-current')).toBeVisible()
+    await expect.element(page.getByTestId('xray-loading')).not.toBeInTheDocument()
+    expect(actions()).toEqual([
+      [PATH, 'view'],
+      [PATH, 'view'],
+    ])
+    expect(JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body)).position).toEqual(positionOf(pageView(3)))
+  })
+
+  it('finds an open entry’s mentions again when the reader turns back a page', async () => {
+    const onPage2 = { href: '/read/essays/history/2', label: 'Ch. 1 · p. 2', snippet: [{ text: 'Darcy', hit: true }] }
+    /** Answers by what is asked: the state, or mentions up to the page asked about, page 2 naming Darcy. */
+    fetchSpy.mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body))
+      if (body.action !== 'mentions') return json(200, BUILT)
+      return json(200, { mentions: body.position.page >= 2 ? [onPage2] : [] })
+    })
+    await mountAt(VIEW.canonicalPath, <Turning />)
+    await page.getByTestId('xray-entry-toggle').first().click()
+    await expect.poll(() => page.getByTestId('xray-mention').elements().length).toBe(1)
+    await page.getByRole('button', { name: 'Back a page' }).click()
+    await expect.poll(() => page.getByTestId('xray-mention').elements().length).toBe(0)
+    const mentionsAsked = fetchSpy.mock.calls
+      .map(([, init]) => JSON.parse(String(init?.body)))
+      .filter((body) => body.action === 'mentions')
+      .map((body) => body.position)
+    expect(mentionsAsked).toEqual([positionOf(VIEW), positionOf(pageView(1))])
   })
 
   it('deletes the book’s X-Ray only after a confirm step', async () => {

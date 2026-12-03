@@ -19,7 +19,8 @@ type Loaded = { state: 'loading' } | { state: 'failed'; problem: XrayProblem } |
 
 /**
  * The tab's X-Ray: loaded when the tab opens and again when the reader's chapter changes, built on request in a loop
- * the reader can stop, and deleted on request. The hook lives beside the tab, not in a .ts file of its own, so the
+ * the reader can stop, and deleted on request. A page turned with the tab open refreshes it quietly, since what it may
+ * show stops at the page. The hook lives beside the tab, not in a .ts file of its own, so the
  * unit coverage floor counts only the logic it calls, which the unit tests cover.
  */
 function useXray(view: ReaderView, signedIn: boolean) {
@@ -33,19 +34,29 @@ function useXray(view: ReaderView, signedIn: boolean) {
   position.current = positionOf(view)
   const stopper = useRef<AbortController | null>(null)
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reload per chapter, not per page; `attempt` retries.
+  /** What the last load was for: a new chapter, book or attempt shows "Loading"; a new page only refreshes. */
+  const lastLoad = useRef<string | null>(null)
+  const busy = useRef(false)
+  busy.current = progress !== null || adding
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page is in canonicalPath; `attempt` retries.
   useEffect(() => {
     if (!signedIn) return
+    const key = `${book}:${view.chapterIndex}:${attempt}`
+    const quiet = lastLoad.current === key
+    if (quiet && busy.current) return
+    lastLoad.current = key
     let current = true
-    setLoaded({ state: 'loading' })
+    if (!quiet) setLoaded({ state: 'loading' })
     void loadXray(book, position.current).then((result) => {
       if (!current) return
-      setLoaded(result.ok ? { state: 'ready', data: result.value } : { state: 'failed', problem: result.problem })
+      if (result.ok) setLoaded({ state: 'ready', data: result.value })
+      else if (!quiet) setLoaded({ state: 'failed', problem: result.problem })
     })
     return () => {
       current = false
     }
-  }, [book, signedIn, view.chapterIndex, attempt])
+  }, [book, signedIn, view.chapterIndex, view.canonicalPath, attempt])
 
   useEffect(() => () => stopper.current?.abort(), [])
 
@@ -92,6 +103,7 @@ function useXray(view: ReaderView, signedIn: boolean) {
     adding,
     ended,
     position: () => position.current,
+    positionKey: view.canonicalPath,
     retry: () => setAttempt((n) => n + 1),
     build,
     buildCurrent,
@@ -286,7 +298,13 @@ export function XrayTab({
         ))
       )}
       {data.entries.length > 0 && (
-        <XrayIndex entries={data.entries} book={view.book.slug} position={xray.position} onNavigate={onNavigate} />
+        <XrayIndex
+          entries={data.entries}
+          book={view.book.slug}
+          position={xray.position}
+          positionKey={xray.positionKey}
+          onNavigate={onNavigate}
+        />
       )}
       <CurrentChapter data={data} canAdd={canBuild} adding={adding} onAdd={() => void xray.buildCurrent()} />
       {!fresh && (
