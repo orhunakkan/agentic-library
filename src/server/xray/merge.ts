@@ -50,3 +50,15 @@ export function knownNames(entries: readonly XrayEntry[]): string[] {
     .flatMap((entry) => [entry.name, ...entry.aliases])
     .slice(0, KNOWN_NAMES_MAX)
 }
+
+/** The first names that fit in `maxChars`, each counted with the line break it is sent with. */
+export function namesWithin(names: readonly string[], maxChars: number): string[] {
+  const kept: string[] = []
+  let chars = 0
+  for (const name of names) {
+    chars += name.length + 1
+    if (chars > maxChars) break
+    kept.push(name)
+  }
+  return kept
+}

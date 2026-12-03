@@ -293,6 +293,22 @@ describe('POST /account/xray/<book>', () => {
       expect(stub.seen.at(-1)?.body).toMatchObject({ model: 'stub-llama' })
     })
 
+    it('sends a small endpoint only the known names that fit a tenth of its context', async () => {
+      config.aiEndpointPrivate = true
+      const { user, cookie } = await reader({ withKey: null })
+      await saveEndpoint(db(), user.id, { baseUrl: stub.base, model: 'stub-llama', contextTokens: 4_000 })
+      await setAiModel(db(), user.id, 'compatible')
+      const book = await importNovel(user.id)
+      await post(book.slug, cookie, { position: at(2), action: 'build' })
+      const many = Array.from({ length: 300 }, (_, i) => ({ name: `Name ${i}`, kind: 'term', aliases: [], note: 'n' }))
+      await raw`update xray_chapters set entries = ${raw.json(many)} where user_id = ${user.id}`
+      await post(book.slug, cookie, { position: at(3), action: 'build' })
+      const sent = stub.seen.at(-1)?.body as { messages: { role: string; content: string }[] }
+      const known = /<known-names>\n([\s\S]*?)\n<\/known-names>/.exec(sent.messages[1]?.content ?? '')?.[1] ?? ''
+      expect(known).toContain('Name 0')
+      expect(known.length).toBeLessThanOrEqual(1_000)
+    })
+
     it('asks an endpoint that can’t follow a schema for any JSON object instead', async () => {
       config.aiEndpointPrivate = true
       const { user, cookie } = await reader({ withKey: null })

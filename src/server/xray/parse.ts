@@ -13,7 +13,7 @@ function nameOf(value: string): string | null {
   return name && [...name].length <= NAME_MAX ? name : null
 }
 
-/** One entry as the model wrote it, trimmed, or null when a field is missing, of the wrong type, or the name too long. */
+/** One entry as the model wrote it, trimmed; null when a field is missing or the wrong type, or the name too long. */
 function entryOf(item: unknown): XrayChapterEntry | null {
   if (!isObject(item) || !isText(item.name) || !isText(item.note) || !isOneOf(item.kind, XRAY_KINDS)) return null
   if (!Array.isArray(item.aliases) || !item.aliases.every(isText)) return null

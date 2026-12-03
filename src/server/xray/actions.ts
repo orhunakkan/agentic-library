@@ -22,14 +22,18 @@ import { take } from '../quota.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
 import { getAiModel } from '../users.ts'
 import { extractChapter, type XrayTarget } from './extract.ts'
-import { knownNames, mergeChapters } from './merge.ts'
+import { knownNames, mergeChapters, namesWithin } from './merge.ts'
 import { chapterHash, chapterParts, chapterText } from './parts.ts'
 import { type ChapterRow, chapterRows, deleteBookXray, saveChapter } from './store.ts'
 
 const MAX_BODY_BYTES = 4 * 1024
 
-/** The share of a reader's endpoint's context one part may fill, leaving room for the prompt and the answer. */
+/**
+ * The shares of a reader's endpoint's context one part of a chapter and the known names may fill: with a quarter for
+ * the answer, what is left holds the prompt.
+ */
 const ENDPOINT_PART_SHARE = 0.5
+const ENDPOINT_NAMES_SHARE = 0.1
 
 /** The most of an entry's names and aliases its mentions are searched for. */
 const MENTION_NAMES_MAX = 10
@@ -130,6 +134,12 @@ async function stateOf(
   return { status: 200, answer: { entries, built, missing, chapter, estimate, current, canBuild, stopped } }
 }
 
+/** The known names sent with a chapter: all of them, or for a reader's endpoint those that fit its share. */
+function namesFor(target: XrayTarget, names: string[]): string[] {
+  if (target.provider !== 'compatible') return names
+  return namesWithin(names, Math.floor(target.endpoint.contextTokens * ENDPOINT_NAMES_SHARE * CHARS_PER_TOKEN))
+}
+
 /** The most characters of a chapter one call sends: a reader's endpoint gets parts that fit half its context. */
 const partChars = (target: XrayTarget) =>
   target.provider === 'compatible'
@@ -151,9 +161,10 @@ interface Todo {
 }
 
 /**
- * Builds chapters in order, on one decrypted key, each with the names the chapters before it found. Each chapter takes a unit of the reader's X-Ray quota first, recorded as
- * `book.xray_built` and settled with its tokens or its error. It stops at the limit or the first error, keeping what it
- * built, and answers why it stopped, or null when it didn't.
+ * Builds chapters in order, on one decrypted key, each with the names the chapters before it found. Each chapter
+ * takes a unit of the reader's X-Ray quota first, recorded as `book.xray_built` and settled with its tokens or its
+ * error. It stops at the limit or the first error, keeping what it built, and answers why it stopped, or null when it
+ * didn't.
  */
 async function build(job: BuildJob, todo: readonly Todo[]): Promise<XrayState['stopped']> {
   const { place, target } = job
@@ -176,7 +187,7 @@ async function build(job: BuildJob, todo: readonly Todo[]): Promise<XrayState['s
           bookTitle: found.title,
           chapterTitle: (text.chapters[chapterIndex] as ChapterText).title,
           chapterNumber: chapterIndex + 1,
-          knownNames: knownNames(mergeChapters(before.map((row) => asChapter(text, row)))),
+          knownNames: namesFor(target, knownNames(mergeChapters(before.map((row) => asChapter(text, row))))),
           parts: chapterParts(text, chapterIndex, to, partChars(target)),
           signal: job.signal,
         },
@@ -253,9 +264,9 @@ async function openedBook({ session, db }: Gate, slug: string) {
 }
 
 /**
- * The X-Ray endpoint for one book: `view` answers the index up to the reader's page, `build` builds up to three
- * missing chapters, or with `scope: 'current'` the reader's chapter up to their page, and answers the same, `mentions` answers where an entry is named up to the page, and `delete`
- * deletes the book's index.
+ * The X-Ray endpoint for one book. `view` answers the index up to the reader's page. `build` builds up to three missing
+ * chapters, or with `scope: 'current'` the reader's chapter up to their page, and answers the same. `mentions` answers
+ * where an entry is named up to the page, and `delete` deletes the book's index.
  */
 export const handleXray = (request: Request, slug: string, options: XrayOptions = {}) =>
   xrays.serve(

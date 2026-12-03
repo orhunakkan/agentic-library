@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { knownNames, mergeChapters } from '~/server/xray/merge'
+import { knownNames, mergeChapters, namesWithin } from '~/server/xray/merge'
 import type { XrayChapterEntry, XrayKind } from '~/shared/xray/contract'
 import { KNOWN_NAMES_MAX } from '~/shared/xray/limits'
 
@@ -110,5 +110,13 @@ describe('knownNames', () => {
     )
     const merged = mergeChapters([{ chapterIndex: 0, chapterTitle: 'One', entries }])
     expect(knownNames(merged)).toHaveLength(KNOWN_NAMES_MAX)
+  })
+})
+
+describe('namesWithin', () => {
+  it('keeps names in order while they and a line break each fit in the characters given', () => {
+    expect(namesWithin(['Jane', 'Bingley', 'Kitty'], 13)).toEqual(['Jane', 'Bingley'])
+    expect(namesWithin(['Jane', 'Bingley', 'Kitty'], 100)).toEqual(['Jane', 'Bingley', 'Kitty'])
+    expect(namesWithin(['Jane'], 3)).toEqual([])
   })
 })
