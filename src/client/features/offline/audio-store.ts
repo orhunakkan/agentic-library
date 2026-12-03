@@ -86,6 +86,13 @@ export async function readAudioCopy(id: string, env: OfflineEnv = offlineEnv()):
   return copy?.id === id ? copy : null
 }
 
+/** Audiobook `id`'s copy when its entry is here and every file it names is too, at its size; else null. */
+export async function readWholeAudioCopy(id: string, env: OfflineEnv = offlineEnv()): Promise<OfflineAudiobook | null> {
+  const copy = await readAudioCopy(id, env)
+  const folder = copy && (await bookFolder(id, env, false))
+  return folder && !(await firstMissing(folder, copy.files)) ? copy : null
+}
+
 /** File `n` of audiobook `id`, from this device, or null when it isn't here. */
 export async function audioFile(id: string, n: number, env: OfflineEnv = offlineEnv()): Promise<File | null> {
   const folder = await bookFolder(id, env, false)
@@ -200,9 +207,7 @@ export async function sweepAudioOrphans(env: OfflineEnv = offlineEnv()): Promise
   const kept = await audioDownloadsRunning()
   for (const summary of await listAudioCopies(env)) {
     if (kept.has(summary.id)) continue
-    const copy = await readAudioCopy(summary.id, env)
-    const folder = await bookFolder(summary.id, env, false)
-    if (copy && folder && !(await firstMissing(folder, copy.files))) kept.add(summary.id)
+    if (await readWholeAudioCopy(summary.id, env)) kept.add(summary.id)
     else await dropAudioCopy(summary.id, env)
   }
   const cache = await audioCache(env)

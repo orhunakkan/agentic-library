@@ -4,7 +4,7 @@ import { MB } from '~/shared/import/limits'
 import { AUDIO_CACHE, type OfflineAudiobook } from '~/shared/offline/audio'
 import { planAppCache, refreshAppCache } from './app-cache'
 import { holdingAudio } from './audio-locks'
-import { audioWritable, dropAudioCopy, saveAudioCopy } from './audio-store'
+import { audioWritable, dropAudioCopy, readWholeAudioCopy, saveAudioCopy } from './audio-store'
 import { askPersistOnce, type DownloadOptions, defaultStorageManager, hasRoom } from './download'
 import { addFiles, afterRemoval, type OfflineEnv, offlineEnv, saveNav } from './store'
 
@@ -123,7 +123,13 @@ export async function downloadAudiobook(
   const bytes = page.files.reduce((sum, file) => sum + file.bytes, 0)
   if (!env.caches || !(await env.files?.())) return { result: 'unavailable' }
   if (!(await hasRoom(bytes, manager))) return { result: 'no_room', bytes }
-  const outcome = await holdingAudio(page.id, async (): Promise<AudioDownloadResult> => {
+  const run = async (): Promise<AudioDownloadResult> => {
+    /** Another download of this book, in this tab or another, may have kept it whole while this one waited. */
+    const kept = await readWholeAudioCopy(page.id, env)
+    if (kept?.account === account) {
+      onProgress?.(100)
+      return { result: 'ok', copy: kept }
+    }
     let done = 0
     const report = () => onProgress?.(Math.min(100, Math.floor((done * 100) / Math.max(1, bytes))))
     try {
@@ -152,7 +158,14 @@ export async function downloadAudiobook(
       if (isQuotaError(error)) return { result: 'no_room', bytes }
       return { result: 'failed' }
     }
-  })
+  }
+  let outcome: AudioDownloadResult
+  try {
+    outcome = await holdingAudio(page.id, run, signal)
+  } catch {
+    /** Cancelled while it waited for another download of this book to end: it wrote nothing, so has nothing to undo. */
+    return { result: 'cancelled' }
+  }
   /** Once the lock is let go, so this download no longer counts as one: with nothing else kept, the caches go too. */
   if (outcome.result !== 'ok') await afterRemoval(env).catch(() => {})
   return outcome

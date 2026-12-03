@@ -9,10 +9,13 @@ export const audioLockName = (id: string) => `${PREFIX}${id}`
 
 const webLocks = (): LockManager | null => globalThis.navigator?.locks ?? null
 
-/** Runs `task` holding audiobook `id`'s download lock, where the browser has locks. */
-export function holdingAudio<T>(id: string, task: () => Promise<T>): Promise<T> {
+/**
+ * Runs `task` holding audiobook `id`'s download lock, where the browser has locks, once any other download of it ends.
+ * Aborting `signal` while it waits rejects with the abort's reason, and `task` never runs.
+ */
+export function holdingAudio<T>(id: string, task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   const locks = webLocks()
-  return locks ? locks.request(audioLockName(id), task) : task()
+  return locks ? locks.request(audioLockName(id), signal ? { signal } : {}, task) : task()
 }
 
 /** The ids of the audiobooks downloading now, in any tab. */

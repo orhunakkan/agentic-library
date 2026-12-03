@@ -120,14 +120,14 @@ function heldServer() {
   const waiting = new Promise<void>((resolve) => {
     reached = resolve
   })
-  const held: typeof fetch = async (input, init) => {
+  const held = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (String(input).endsWith('/audio/2')) {
       reached()
       await released
     }
     return fetcher(input, init)
-  }
-  return { fetcher: held, waiting, release }
+  })
+  return { fetcher: held as typeof fetch, waiting, release }
 }
 
 describe('downloadAudiobook', () => {
@@ -299,6 +299,50 @@ describe('downloadAudiobook', () => {
     expect((await downloading).result).toBe('ok')
     expect(caches.caches.get(AUDIO_CACHE)?.paths()).toContain(page.image?.src)
     expect(await appCaches()).toEqual([`${APP_CACHE_PREFIX}${MANIFEST.build}`])
+  })
+
+  it('lets a second download of the same book, queued behind the first, end with its copy and fetch no audio', async () => {
+    const server = heldServer()
+    const first = download(server.fetcher)
+    await server.waiting
+    const second = download(server.fetcher)
+    server.release()
+    expect((await first).result).toBe('ok')
+    const audioAsked = () => vi.mocked(server.fetcher).mock.calls.filter(([url]) => /\/audio\//.test(String(url)))
+    const before = audioAsked().length
+    expect((await second).result).toBe('ok')
+    expect(audioAsked()).toHaveLength(before)
+    await keptWhole()
+  })
+
+  it('downloads again over a whole copy that another account kept', async () => {
+    const server = audioServer()
+    expect((await download(server.fetcher, { account: 'grace' })).result).toBe('ok')
+    const result = await download(server.fetcher)
+    expect(result).toMatchObject({ result: 'ok', copy: { account: 'ada' } })
+    expect(server.asked).toHaveLength(6)
+  })
+
+  it('cancelled while queued behind another download of the book, leaves that one’s copy whole', async () => {
+    const server = heldServer()
+    const first = download(server.fetcher)
+    await server.waiting
+    const controller = new AbortController()
+    const second = download(server.fetcher, { signal: controller.signal })
+    let settled = false
+    void second.then(() => {
+      settled = true
+    })
+    controller.abort()
+    try {
+      await vi.waitFor(() => expect(settled).toBe(true))
+    } finally {
+      server.release()
+    }
+    expect((await second).result).toBe('cancelled')
+    expect((await first).result).toBe('ok')
+    expect(await readAudioCopy(BOOK_ID, env)).not.toBeNull()
+    await keptWhole()
   })
 
   it('keeps a book with no cover, and lists the copy', async () => {
