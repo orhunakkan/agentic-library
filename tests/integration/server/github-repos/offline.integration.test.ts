@@ -209,7 +209,7 @@ describe('both endpoints', () => {
     const { cookie } = await signedIn()
     const repo = await added(cookie)
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const busy = { fetch: (async () => new Response('slow down', { status: 429 })) as unknown as typeof fetch }
+    const busy = { fetch: (async () => new Response('slow down', { status: 429 })) as typeof fetch }
     const response = await planOf(cookie, repo.id, busy)
     expect(response.status).toBe(503)
     const refusal = (await response.json()) as { error: string; retryAt: string | null }

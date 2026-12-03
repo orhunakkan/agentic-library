@@ -8,7 +8,7 @@ import {
   renderMarkdown,
   resolvePath,
 } from '~/server/github-repos/markdown.ts'
-import { isMdTag, type MdNode } from '~/shared/github-repos/md-node'
+import { isMdTag, type MdNode, type MdTag } from '~/shared/github-repos/md-node'
 import { XSS_CORPUS } from '../../../fixtures/xss-corpus'
 
 const FILES = new Set(['README.md', 'docs/guide.md', 'docs/img/logo.png', 'assets/badge.svg', 'src/index.ts'])
@@ -74,11 +74,10 @@ function expectSafe(nodes: readonly MdNode[]) {
 const links = (nodes: readonly MdNode[]) => [...all(nodes)].filter((n) => n.t === 'link')
 const images = (nodes: readonly MdNode[]) => [...all(nodes)].filter((n) => n.t === 'img')
 const tags = (nodes: readonly MdNode[]) => [...all(nodes)].flatMap((n) => (n.t === 'el' ? [n.tag] : []))
+const findTag = (nodes: readonly MdNode[], tag: MdTag) => [...all(nodes)].find((n) => n.t === 'el' && n.tag === tag)
 
 describe('the XSS corpus', () => {
-  const corpus = XSS_CORPUS
-
-  it.each(corpus)('%s ends up as nothing that can run', async (_name, payload) => {
+  it.each(XSS_CORPUS)('%s ends up as nothing that can run', async (_name, payload) => {
     const nodes = await render(payload)
     expectSafe(nodes)
     for (const link of links(nodes)) expect(link.t === 'link' && link.to.kind).not.toBe('external')
@@ -115,8 +114,7 @@ describe('GFM', () => {
   it('renders tables with their alignment', async () => {
     const nodes = await render('| a | b |\n|:-:|--:|\n| 1 | 2 |\n')
     expect(tags(nodes)).toEqual(['table', 'thead', 'tr', 'th', 'th', 'tbody', 'tr', 'td', 'td'])
-    const th = [...all(nodes)].find((n) => n.t === 'el' && n.tag === 'th')
-    expect(th).toMatchObject({ attrs: { align: 'center' } })
+    expect(findTag(nodes, 'th')).toMatchObject({ attrs: { align: 'center' } })
   })
 
   it('renders task lists as checkboxes', async () => {
@@ -349,7 +347,7 @@ describe('HTML GitHub keeps', () => {
   it('keeps <details> open and its summary, and makes the paragraph around it a div', async () => {
     const nodes = await render('Before <details open><summary>More</summary>Hidden</details>')
     expect(tags(nodes)).toEqual(['div', 'details', 'summary'])
-    expect([...all(nodes)].find((n) => n.t === 'el' && n.tag === 'details')).toMatchObject({ attrs: { open: true } })
+    expect(findTag(nodes, 'details')).toMatchObject({ attrs: { open: true } })
   })
 
   it('keeps only the <img> of a <picture>', async () => {
@@ -362,17 +360,15 @@ describe('HTML GitHub keeps', () => {
   it('keeps align on a centred block, and drops classes and ids', async () => {
     const nodes = await render('<div align="center" class="x" id="y"><h1 align="CENTER">Title</h1></div>')
     expect(nodes[0]).toMatchObject({ t: 'el', tag: 'div', attrs: { align: 'center' } })
-    expect([...all(nodes)].find((n) => n.t === 'el' && n.tag === 'h1')).toMatchObject({
-      attrs: { align: 'center', id: 'user-content-title' },
-    })
+    expect(findTag(nodes, 'h1')).toMatchObject({ attrs: { align: 'center', id: 'user-content-title' } })
   })
 
   it('keeps spans of 1 to 100 and an ordered list’s start', async () => {
     const nodes = await render(
       '<table><tr><td colspan="2" rowspan="101">a</td></tr></table>\n\n<ol start="3"><li>c</li></ol>',
     )
-    expect([...all(nodes)].find((n) => n.t === 'el' && n.tag === 'td')).toMatchObject({ attrs: { colSpan: 2 } })
-    expect([...all(nodes)].find((n) => n.t === 'el' && n.tag === 'ol')).toMatchObject({ attrs: { start: 3 } })
+    expect(findTag(nodes, 'td')).toMatchObject({ attrs: { colSpan: 2 } })
+    expect(findTag(nodes, 'ol')).toMatchObject({ attrs: { start: 3 } })
   })
 
   it('puts the rows of a table written without a tbody into one, and drops stray text', async () => {
@@ -436,7 +432,7 @@ describe('the rest of the walker', () => {
     expect(nodes[0]).toMatchObject({ t: 'el', tag: 'p', attrs: { title: 'Para' } })
     expect(links(nodes)[0]).toMatchObject({ title: 'X' })
     expect(images(nodes)[0]).toMatchObject({ height: 20, title: 'Pic' })
-    expect([...all(nodes)].find((n) => n.t === 'el' && n.tag === 'td')).toMatchObject({ attrs: { rowSpan: 3 } })
+    expect(findTag(nodes, 'td')).toMatchObject({ attrs: { rowSpan: 3 } })
   })
 
   it('drops a picture without a source, keeping its alt text', async () => {

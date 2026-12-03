@@ -81,8 +81,9 @@ describe('fetchPage', () => {
 
   it('follows 5 redirects and refuses a 6th', async () => {
     handler = (req, res) => {
-      const n = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('n') ?? 0)
-      const stop = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('stop'))
+      const params = new URL(req.url ?? '/', 'http://x').searchParams
+      const n = Number(params.get('n') ?? 0)
+      const stop = Number(params.get('stop'))
       if (n < stop) {
         res.writeHead(n % 2 ? 301 : 302, { location: `/r?n=${n + 1}&stop=${stop}` })
         res.end()
@@ -228,8 +229,7 @@ describe('fetchPage', () => {
       ok: false,
       problem: 'unavailable',
     })
-    const late = console.error as unknown as { mock: { calls: string[][] } }
-    expect(late.mock.calls.at(-1)?.[0]).toContain('(timed out)')
+    expect(vi.mocked(console.error).mock.calls.at(-1)?.[0]).toContain('(timed out)')
   })
 
   it('stops when the reader goes away', async () => {
@@ -301,7 +301,7 @@ describe('fetchPage', () => {
       res.end()
     }
     await fetchPage('http://secret-site.test/private-path', options())
-    const logged = (console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls.flat().join('\n')
+    const logged = vi.mocked(console.error).mock.calls.flat().join('\n')
     expect(logged).toContain('unavailable (500)')
     expect(logged).not.toContain('secret-site')
     expect(logged).not.toContain('private-path')

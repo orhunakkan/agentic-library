@@ -50,7 +50,7 @@ function fakeWorker(load: (url: string) => Promise<unknown> = nodeLoad) {
     send({ kind: 'run', id, lang, code, engineBase })
     return finished.then(() => messages.slice(from).filter((m) => 'id' in m && m.id === id))
   }
-  return { messages, listeners, revoked, run, send, scope }
+  return { messages, listeners, revoked, run, send }
 }
 
 const entriesOf = (messages: FrameMessage[]): OutputEntry[] =>

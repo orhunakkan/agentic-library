@@ -430,7 +430,7 @@ describe('saving an article', () => {
 
   it('works on the store directly, with and without an article', async () => {
     const { user } = await signedIn()
-    const book = { ...META, details: { description: null, isbn: null, publisher: null, publishedYear: null } }
+    const book = { ...META, details: NO_DETAILS }
     const article = await startImport(db(), user.id, book, new Date(), DEFAULT_LIMITS, { url: 'https://a.test/x' })
     if (!article.ok) throw new Error('refused')
     await storeChapter(
@@ -522,16 +522,7 @@ describe('POST /account/articles (Delete)', () => {
 
   it('deletes no book, and no other reader’s article', async () => {
     const { user, cookie } = await signedIn()
-    const book = await startImport(
-      db(),
-      user.id,
-      {
-        ...META,
-        details: { description: null, isbn: null, publisher: null, publishedYear: null },
-      },
-      new Date(),
-      DEFAULT_LIMITS,
-    )
+    const book = await startImport(db(), user.id, { ...META, details: NO_DETAILS }, new Date(), DEFAULT_LIMITS)
     if (!book.ok) throw new Error('refused')
     expect(where(await form(cookie, { intent: 'delete', id: book.id }))).toEqual([
       303,

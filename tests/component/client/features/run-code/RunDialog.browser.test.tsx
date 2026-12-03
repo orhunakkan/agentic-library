@@ -142,7 +142,7 @@ describe('RunDialog', () => {
 
   it('makes the page behind it unreachable while it is open', async () => {
     await openDialog()
-    const outside = page.getByRole('button', { name: 'Outside the dialog' }).element() as HTMLButtonElement
+    const outside = page.getByRole('button', { name: 'Outside the dialog' }).element()
     outside.focus()
     expect(document.activeElement).not.toBe(outside)
   })

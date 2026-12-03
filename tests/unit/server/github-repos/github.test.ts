@@ -42,6 +42,8 @@ const json =
   () =>
     Response.json(body, { status, headers })
 
+const plain = (body: BodyInit | null, init?: ResponseInit) => () => new Response(body, init)
+
 beforeEach(resetGitHub)
 
 describe('requests', () => {
@@ -55,12 +57,7 @@ describe('requests', () => {
   })
 
   it('answer a repository GitHub doesn’t answer with 200 or with its shape as unavailable', async () => {
-    expect(
-      await getRepoById(
-        1,
-        answering(() => new Response(null, { status: 304 })),
-      ),
-    ).toEqual({
+    expect(await getRepoById(1, answering(plain(null, { status: 304 })))).toEqual({
       ok: false,
       problem: 'unavailable',
     })
@@ -69,12 +66,7 @@ describe('requests', () => {
       problem: 'unavailable',
     })
     expect(await getRepoById(1, answering(json({ id: 1 })))).toEqual({ ok: false, problem: 'not-found' })
-    expect(
-      await getRepoById(
-        1,
-        answering(() => new Response('not json')),
-      ),
-    ).toEqual({
+    expect(await getRepoById(1, answering(plain('not json')))).toEqual({
       ok: false,
       problem: 'unavailable',
     })
@@ -101,46 +93,27 @@ describe('requests', () => {
 
 describe('resolveRef', () => {
   it('reads the SHA, keeps the ETag, and answers a 304 from it', async () => {
-    const first = answering(() => new Response(SHA, { headers: { etag: `"${SHA}"` } }))
+    const first = answering(plain(SHA, { headers: { etag: `"${SHA}"` } }))
     expect(await resolveRef('o', 'r', 'feature/x', { fetch: first.fetch })).toEqual({ ok: true, value: SHA })
     expect(first.asked[0]?.url).toBe('https://api.github.test/repos/o/r/commits/feature/x')
-    const second = answering(() => new Response(null, { status: 304 }))
+    const second = answering(plain(null, { status: 304 }))
     expect(await resolveRef('o', 'r', 'feature/x', { fetch: second.fetch })).toEqual({ ok: true, value: SHA })
     expect(second.asked[0]?.headers.get('if-none-match')).toBe(`"${SHA}"`)
   })
 
   it('without an ETag asks unconditionally next time', async () => {
-    await resolveRef(
-      'o',
-      'r',
-      'main',
-      answering(() => new Response(SHA)),
-    )
-    const next = answering(() => new Response(SHA))
+    await resolveRef('o', 'r', 'main', answering(plain(SHA)))
+    const next = answering(plain(SHA))
     await resolveRef('o', 'r', 'main', next)
     expect(next.asked[0]?.headers.get('if-none-match')).toBeNull()
   })
 
   it('answers what isn’t a SHA, or a 304 it has no ETag for, as unavailable', async () => {
-    expect(
-      await resolveRef(
-        'o',
-        'r',
-        'main',
-        answering(() => new Response('{"message":"x"}')),
-      ),
-    ).toEqual({
+    expect(await resolveRef('o', 'r', 'main', answering(plain('{"message":"x"}')))).toEqual({
       ok: false,
       problem: 'unavailable',
     })
-    expect(
-      await resolveRef(
-        'o',
-        'r',
-        'dev',
-        answering(() => new Response(null, { status: 304 })),
-      ),
-    ).toEqual({
+    expect(await resolveRef('o', 'r', 'dev', answering(plain(null, { status: 304 })))).toEqual({
       ok: false,
       problem: 'unavailable',
     })
@@ -148,14 +121,7 @@ describe('resolveRef', () => {
 
   it('passes a failure through', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(
-      await resolveRef(
-        'o',
-        'r',
-        'main',
-        answering(() => new Response('x', { status: 500 })),
-      ),
-    ).toEqual({
+    expect(await resolveRef('o', 'r', 'main', answering(plain('x', { status: 500 })))).toEqual({
       ok: false,
       problem: 'unavailable',
     })
@@ -186,20 +152,11 @@ describe('getTree', () => {
 
 describe('getRaw', () => {
   it('reads a file’s bytes with each segment encoded, and passes a failure through', async () => {
-    const ok = answering(() => new Response('hello'))
+    const ok = answering(plain('hello'))
     const read = await getRaw('o', 'r', SHA, 'docs/My Notes#1.md', 100, ok)
     expect(read.ok && Buffer.from(read.value).toString()).toBe('hello')
     expect(ok.asked[0]?.url).toBe(`https://raw.github.test/o/r/${SHA}/docs/My%20Notes%231.md`)
-    expect(
-      await getRaw(
-        'o',
-        'r',
-        SHA,
-        'x',
-        100,
-        answering(() => new Response('', { status: 404 })),
-      ),
-    ).toEqual({
+    expect(await getRaw('o', 'r', SHA, 'x', 100, answering(plain('', { status: 404 })))).toEqual({
       ok: false,
       problem: 'not-found',
     })
@@ -213,22 +170,10 @@ describe('getRaw', () => {
     const slow = (async () => {
       await gate
       return new Response('x')
-    }) as unknown as typeof fetch
+    }) as typeof fetch
     const waiting = Array.from({ length: MAX_IN_FLIGHT }, () => getRaw('o', 'r', SHA, 'a', 10, { fetch: slow }))
     expect(requestsInFlight()).toBe(MAX_IN_FLIGHT)
-    expect(
-      await getRaw(
-        'o',
-        'r',
-        SHA,
-        'a',
-        10,
-        answering(() => new Response('x')),
-      ),
-    ).toEqual({
-      ok: false,
-      problem: 'busy',
-    })
+    expect(await getRaw('o', 'r', SHA, 'a', 10, answering(plain('x')))).toEqual({ ok: false, problem: 'busy' })
     expect(await getRepo('o', 'r', answering(json({})))).toEqual({ ok: false, problem: 'busy' })
     release()
     await Promise.all(waiting)

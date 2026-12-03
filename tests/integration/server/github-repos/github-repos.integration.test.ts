@@ -28,7 +28,7 @@ import { EMPTY_COMMIT } from '~/server/github-repos/view'
 import { REPO_ADD_LIMIT, REPO_REFRESH_LIMIT, REPO_VIEW_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
-import type { RepoFile, RepoView, RepoViewState } from '~/shared/github-repos/contract'
+import type { RepoView, RepoViewState } from '~/shared/github-repos/contract'
 import { MAX_REPOS } from '~/shared/github-repos/contract'
 import { MOVING_FIRST, MOVING_SECOND, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
@@ -81,7 +81,7 @@ const view = (cookie: string | null, id: string, path = '', mode: 'preview' | 'c
 const file = async (cookie: string, id: string, path: string, mode: 'preview' | 'code' = 'preview') => {
   const state = await view(cookie, id, path, mode)
   if (state.state !== 'ready' || state.target.kind !== 'file') throw new Error(JSON.stringify(state))
-  return state.target.file as RepoFile
+  return state.target.file
 }
 
 const answer = async (response: Response) => [
@@ -512,7 +512,7 @@ describe('reading', () => {
   it('answers busy when GitHub is, and limited past 600 views an hour', async () => {
     const { user, cookie } = await signedIn()
     const { repo } = await added(cookie)
-    const busy = (async () => new Response('slow down', { status: 429 })) as unknown as typeof fetch
+    const busy = (async () => new Response('slow down', { status: 429 })) as typeof fetch
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const state = await repoViewState(get('/', cookie), repo.id, '', 'preview', { fetch: busy })
     expect(state).toMatchObject({ state: 'busy' })
@@ -531,7 +531,7 @@ describe('reading', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const broken = (async () => {
       throw new Error('database down')
-    }) as unknown as typeof fetch
+    }) as typeof fetch
     const failing = await repoViewState(get('/', cookie), repo.id, 'README.md', 'preview', { fetch: broken })
     expect(failing).toEqual({ state: 'unavailable' })
   })
@@ -624,7 +624,7 @@ describe('bookkeeping', () => {
     await act(cookie, repo.id, 'refresh')
     const down = (async () => {
       throw new TypeError('fetch failed')
-    }) as unknown as typeof fetch
+    }) as typeof fetch
     resetTrees()
     await repoViewState(get('/', cookie), repo.id, 'README.md', 'preview', { fetch: down })
     await handleRepoAdd(post('/account/repos/new', cookie, { url: 'https://github.com/folio-test/sample' }), {
