@@ -27,7 +27,7 @@ async function freeRoom(): Promise<number | null> {
  * Downloads one of the reader's audiobooks to this browser, to listen to with no connection. It always says how big
  * the download is, and asks first from `LARGE_AUDIO_BYTES`. Hidden where the browser can't keep the files.
  */
-export function AudioDownloadButton({ page }: { page: PrivateAudiobookPage }) {
+export function AudioDownloadButton({ page, offline = false }: { page: PrivateAudiobookPage; offline?: boolean }) {
   const nav = useLoaderData({ from: '__root__' })
   const { state, download, cancel, remove } = useAudioDownload(page, nav)
   const { offer } = useInstall()
@@ -50,6 +50,8 @@ export function AudioDownloadButton({ page }: { page: PrivateAudiobookPage }) {
     el.focus()
   })
 
+  /** Offline the page opened from the copy, so it is downloaded; removing it waits for a connection to check with. */
+  if (offline) return <Downloaded bytes={page.audioBytes} />
   if (state.kind === 'unavailable') return null
 
   const size = formatBytes(page.audioBytes)
@@ -151,13 +153,7 @@ export function AudioDownloadButton({ page }: { page: PrivateAudiobookPage }) {
   return (
     <>
       <div className="inline-flex h-12 items-center gap-4">
-        <span
-          className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink"
-          data-testid="audio-download-done"
-        >
-          <CircleCheck className="size-[18px] text-accent" aria-hidden />
-          Downloaded · {formatBytes(state.bytes)}
-        </span>
+        <Downloaded bytes={state.bytes} />
         <button
           ref={refs.remove}
           type="button"
@@ -181,5 +177,17 @@ export function AudioDownloadButton({ page }: { page: PrivateAudiobookPage }) {
         )}
       </div>
     </>
+  )
+}
+
+function Downloaded({ bytes }: { bytes: number }) {
+  return (
+    <span
+      className="inline-flex h-12 items-center gap-2 text-[15px] font-semibold text-ink"
+      data-testid="audio-download-done"
+    >
+      <CircleCheck className="size-[18px] text-accent" aria-hidden />
+      Downloaded · {formatBytes(bytes)}
+    </span>
   )
 }

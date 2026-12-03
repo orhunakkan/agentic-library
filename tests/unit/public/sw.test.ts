@@ -189,3 +189,43 @@ describe('the service worker, given a share', () => {
     expect(await dispatch(share({}, [], 'https://elsewhere.example/share'))).toBeNull()
   })
 })
+
+describe('the service worker, offline, given a downloaded audiobook', () => {
+  const BOOK = '0b7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d'
+  const COVER = `${ORIGIN}/account/books/${BOOK}/cover?v=abcdef12`
+
+  /** A page load, which `new Request` can't make, as the browser hands the worker one. */
+  function navigation(path: string) {
+    const request = new Request(`${ORIGIN}${path}`)
+    Object.defineProperty(request, 'mode', { value: 'navigate' })
+    return request
+  }
+
+  beforeEach(async () => {
+    network.mockRejectedValue(new TypeError('Failed to fetch'))
+    /** The worker looks these up by path, as the fake cache keeps a path: under its own stand-in origin. */
+    await (await storage.open('folio-app-aaaaaaaaaaaa')).put('/_shell.html', new Response('the app shell'))
+    await (await storage.open('folio-offline-v2')).put('/offline.html', new Response('the offline page'))
+  })
+
+  it('opens the audiobook’s page in the app shell when its copy is kept', async () => {
+    await (await storage.open('folio-audio-v1')).put(`/offline-audio/${BOOK}.json`, Response.json({}))
+    expect(await (await dispatch(navigation(`/account/books/${BOOK}`)))?.text()).toBe('the app shell')
+    expect(await (await dispatch(navigation(`/account/books/${BOOK}/`)))?.text()).toBe('the app shell')
+  })
+
+  it('shows the offline page for an audiobook with no copy kept', async () => {
+    await (await storage.open('folio-audio-v1')).put(COVER, new Response('png'))
+    expect(await (await dispatch(navigation(`/account/books/${BOOK}`)))?.text()).toBe('the offline page')
+  })
+
+  it('answers the cover from the audio cache when the network is down', async () => {
+    await (await storage.open('folio-audio-v1')).put(COVER, new Response('png'))
+    expect(await (await dispatch(new Request(COVER)))?.text()).toBe('png')
+  })
+
+  it('leaves a range request for the audio to the network, since the player plays the file on the device', async () => {
+    const request = new Request(`${ORIGIN}/account/books/${BOOK}/audio/1`, { headers: { range: 'bytes=0-' } })
+    expect(await dispatch(request)).toBeNull()
+  })
+})

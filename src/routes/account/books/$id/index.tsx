@@ -1,7 +1,10 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, ErrorComponent, type ErrorComponentProps, redirect } from '@tanstack/react-router'
 import { PrivateAudiobookPage } from '~/client/features/book-details/PrivateAudiobookPage'
 import { PrivateBookPage } from '~/client/features/book-details/PrivateBookPage'
 import { bookSearch, noticesFor } from '~/client/features/book-details/page-notices'
+import { audiobookPageFromCopy, isAudioOfflineMissing } from '~/client/features/offline/audio-reader'
+import { offlineFallback } from '~/client/features/offline/network'
+import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage'
 import { getPrivateBookPage } from '~/server/account-functions'
 import { handleBookForm } from '~/server/book-details/actions'
 import { SITE_NAME } from '~/shared/lib/site'
@@ -9,21 +12,53 @@ import { SITE_NAME } from '~/shared/lib/site'
 export const Route = createFileRoute('/account/books/$id/')({
   validateSearch: bookSearch,
   beforeLoad: ({ context, params }) => {
-    if (!context.viewer) throw redirect({ to: '/login', search: { next: `/account/books/${params.id}` } })
+    /**
+     * Offline there's no viewer to check: the root says so, or the page started from the prerendered app shell, whose
+     * context is the prerender's. The loader then opens this device's copy of the audiobook, if it has one.
+     */
+    if (!context.viewer && !context.offline && !context.shell)
+      throw redirect({ to: '/login', search: { next: `/account/books/${params.id}` } })
   },
-  loader: ({ params }) => getPrivateBookPage({ data: { id: params.id } }),
+  loader: async ({ params }) => {
+    try {
+      return { ...(await getPrivateBookPage({ data: { id: params.id } })), offline: false }
+    } catch (error) {
+      if (!offlineFallback(error)) throw error
+      return audiobookPageFromCopy(params.id)
+    }
+  },
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.page.title ?? 'My book'} | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }],
   }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request, params }) => handleBookForm(request, params.id) } },
   component: BookScreen,
+  errorComponent: BookError,
 })
 
 function BookScreen() {
   const data = Route.useLoaderData()
   const search = Route.useSearch()
   if (data.format === 'audio')
-    return <PrivateAudiobookPage page={data.page} notices={noticesFor(search, true)} rating={data.rating} />
+    return (
+      <PrivateAudiobookPage
+        page={data.page}
+        notices={noticesFor(search, true)}
+        rating={data.rating}
+        offline={data.offline}
+      />
+    )
   return <PrivateBookPage page={data.page} notices={noticesFor(search, false)} rating={data.rating} />
+}
+
+function BookError(props: ErrorComponentProps) {
+  if (!isAudioOfflineMissing(props.error)) return <ErrorComponent {...props} />
+  return (
+    <OfflineMissingPage
+      title="You’re offline"
+      text="This audiobook isn’t downloaded on this device."
+      downloadsLabel="Downloads"
+      testId="audiobook-offline"
+    />
+  )
 }

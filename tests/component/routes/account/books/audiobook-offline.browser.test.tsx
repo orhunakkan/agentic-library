@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { Route } from '~/routes/account/books/$id/index'
+import type { PrivateAudiobookPage } from '~/shared/content/private-book'
+import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
+import { playAtOnce, withPlayer } from '../../../../support/client/player'
+import { mountRoute } from '../../../../support/client/router'
+
+/**
+ * Offline, the page's server function fails as a fetch does with no network, and the page opens from the copy kept
+ * for real in Chromium's OPFS and Cache Storage. Its chapters play from the files on the device.
+ */
+const server = vi.hoisted(() => ({
+  getPrivateBookPage: vi.fn(async (): Promise<unknown> => Promise.reject(new TypeError('Failed to fetch'))),
+  getShelves: vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
+}))
+vi.mock('~/server/account-functions', () => server)
+/** The route file also serves the page's POST; that handler is server code, which never runs in the browser. */
+vi.mock('~/server/book-details/actions', () => ({ handleBookForm: vi.fn() }))
+/** Read aloud fetches a chapter's text through this one; nothing here reads aloud. */
+vi.mock('~/server/functions', () => ({ getSpeechChapter: vi.fn() }))
+
+/** The fixture audiobook, its two chapters in one small M4B. */
+const BOOK: PrivateAudiobookPage = privateAudiobook({
+  files: [{ n: 1, bytes: 4096, mediaType: 'audio/mp4' }],
+  audioBytes: 4096,
+})
+
+beforeEach(async () => {
+  await clearAudioCopies()
+  localStorage.clear()
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+  playAtOnce()
+})
+
+const open = (context: { offline: boolean; shell?: boolean }) =>
+  mountRoute(
+    Route,
+    '/account/books/$id/',
+    { sourceUrl: null },
+    { url: `/account/books/${BOOK_ID}`, context: { viewer: null, ...context }, wrap: (c) => withPlayer(c, false) },
+  )
+
+const main = page.getByRole('main')
+const audioSrc = () => (page.getByTestId('audio-element').element() as HTMLAudioElement).getAttribute('src')
+
+describe('a downloaded audiobook’s page offline', () => {
+  it('opens from the copy, with the Offline chip and none of the controls that need the server', async () => {
+    await keepAudioCopy(BOOK)
+    await open({ offline: true })
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('The Waves')
+    await expect.element(page.getByTestId('private-audiobook-offline')).toHaveTextContent('Offline')
+    await expect.element(main.getByTestId('audio-download-done')).toHaveTextContent('Downloaded · 4 KB')
+    expect(main.getByTestId('audio-download-remove').query()).toBeNull()
+    expect(main.getByTestId('book-add-to-shelf').query()).toBeNull()
+    expect(main.getByTestId('book-rating').query()).toBeNull()
+    expect(main.getByTestId('book-rating-unavailable').query()).toBeNull()
+    expect(main.getByRole('heading', { name: 'Cover and details' }).query()).toBeNull()
+    expect(main.getByTestId('cover-prompt').query()).toBeNull()
+    expect(main.getByTestId('private-book-delete').query()).toBeNull()
+    expect(main.getByTestId('audiobook-pair').query()).toBeNull()
+  })
+
+  it('plays each chapter from the files on this device', async () => {
+    await keepAudioCopy(BOOK)
+    await open({ offline: true })
+    await userEvent.click(main.getByRole('button', { name: 'Listen' }))
+    await expect.poll(audioSrc).toMatch(/^blob:/)
+    const chapters = page.getByRole('region', { name: 'Chapters' })
+    await userEvent.click(chapters.getByRole('button', { name: /At Sea/ }))
+    await expect.element(chapters.getByRole('button', { name: /At Sea/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(audioSrc()).toMatch(/^blob:/)
+  })
+
+  it('opens from the copy when the page starts from the offline app shell, without sending it to sign in', async () => {
+    await keepAudioCopy(BOOK)
+    const router = await open({ offline: false, shell: true })
+    await expect.element(page.getByTestId('private-audiobook-offline')).toBeVisible()
+    expect(router.state.location.pathname).toBe(`/account/books/${BOOK_ID}`)
+  })
+
+  it('says the audiobook isn’t downloaded here when there’s no copy', async () => {
+    await open({ offline: true })
+    await expect.element(page.getByTestId('audiobook-offline-title')).toHaveTextContent('You’re offline')
+    await expect.element(page.getByText('This audiobook isn’t downloaded on this device.')).toBeVisible()
+    await expect.element(page.getByTestId('audiobook-offline-downloads')).toHaveAttribute('href', '/offline.html')
+  })
+
+  it('still sends a signed-out reader to sign in when online', async () => {
+    const router = await open({ offline: false })
+    await expect.poll(() => router.state.location.pathname).toBe('/login')
+  })
+})

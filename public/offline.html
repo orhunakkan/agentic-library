@@ -130,6 +130,11 @@
         <p>These open without a connection.</p>
         <ul id="repos-list"></ul>
       </section>
+      <section id="audiobooks" aria-labelledby="audiobooks-heading" hidden>
+        <h2 id="audiobooks-heading">Downloaded audiobooks</h2>
+        <p>These play without a connection.</p>
+        <ul id="audiobooks-list"></ul>
+      </section>
     </main>
     <script>
       ;(async () => {
@@ -217,6 +222,48 @@
             list.append(item)
           }
           document.getElementById('repos').hidden = false
+        } catch {
+        }
+      })()
+      ;(async () => {
+        try {
+          if (typeof caches === 'undefined' || !(await caches.has('folio-audio-v1'))) return
+          const cache = await caches.open('folio-audio-v1')
+          let checked = {}
+          try {
+            checked = JSON.parse(localStorage.getItem('offline-checked') || 'null') || {}
+          } catch {
+          }
+          const audiobooks = []
+          for (const request of await cache.keys()) {
+            const id = /^\/offline-audio\/([0-9a-f-]{36})\.json$/.exec(new URL(request.url).pathname)?.[1]
+            if (!id) continue
+            let summary
+            try {
+              summary = JSON.parse(decodeURIComponent((await cache.match(request)).headers.get('x-folio-audio')))
+            } catch {
+              continue
+            }
+            if (!summary || summary.id !== id || typeof summary.title !== 'string' || typeof summary.author !== 'string')
+              continue
+            const at = checked[`audio:${id}`]
+            if (!(typeof at === 'number' && Date.now() - at <= 30 * 24 * 60 * 60 * 1000)) continue
+            audiobooks.push(summary)
+          }
+          if (audiobooks.length === 0) return
+          audiobooks.sort((a, b) => b.savedAt - a.savedAt)
+          const list = document.getElementById('audiobooks-list')
+          for (const audiobook of audiobooks) {
+            const item = document.createElement('li')
+            const link = document.createElement('a')
+            link.href = `/account/books/${audiobook.id}`
+            link.textContent = audiobook.title
+            const author = document.createElement('p')
+            author.textContent = audiobook.author
+            item.append(link, author)
+            list.append(item)
+          }
+          document.getElementById('audiobooks').hidden = false
         } catch {
         }
       })()

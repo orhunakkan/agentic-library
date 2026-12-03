@@ -1,4 +1,4 @@
-import { Pause, Play } from 'lucide-react'
+import { CloudOff, Pause, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BackLink } from '~/client/components/BackLink'
 import { Notice } from '~/client/features/account/ui'
@@ -60,7 +60,7 @@ export function useListen(audio: AudiobookPlayer): { resume: string | null; list
   return { resume, listen }
 }
 
-function Header({ page, rating }: { page: Page; rating: RatingState }) {
+function Header({ page, rating, offline }: { page: Page; rating: RatingState; offline: boolean }) {
   const { resume, listen } = useListen(page.player)
   return (
     <BookHeader
@@ -69,6 +69,15 @@ function Header({ page, rating }: { page: Page; rating: RatingState }) {
       titleTestId="private-audiobook-title"
       narrator={page.narrator}
     >
+      {offline && (
+        <span
+          className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-inset px-3 text-[13px] font-medium text-muted"
+          data-testid="private-audiobook-offline"
+        >
+          <CloudOff className="size-4" aria-hidden />
+          Offline
+        </span>
+      )}
       <div className="mt-7 flex flex-wrap gap-3">
         <button
           type="button"
@@ -79,10 +88,10 @@ function Header({ page, rating }: { page: Page; rating: RatingState }) {
           <Play className="size-4" fill="currentColor" aria-hidden />
           {resume ? 'Continue listening' : 'Listen'}
         </button>
-        <AddToShelf slug={page.slug} />
-        <AudioDownloadButton page={page} />
+        {!offline && <AddToShelf slug={page.slug} />}
+        <AudioDownloadButton page={page} offline={offline} />
       </div>
-      <BookRating slug={page.slug} rating={rating} />
+      {!offline && <BookRating slug={page.slug} rating={rating} />}
     </BookHeader>
   )
 }
@@ -146,14 +155,20 @@ function Chapters({ page }: { page: Page }) {
   )
 }
 
+/**
+ * A private audiobook's page. Offline, opened from this device's copy, it keeps what plays from the device, Listen and
+ * the chapters, and leaves out what needs the server: rating, shelves, pairing, the cover and details, and deleting.
+ */
 export function PrivateAudiobookPage({
   page,
   notices,
   rating,
+  offline = false,
 }: {
   page: Page
   notices: PageNotice[]
   rating: RatingState
+  offline?: boolean
 }) {
   const hydrated = useMounted()
   const actions = useCoverActions(page)
@@ -165,18 +180,20 @@ export function PrivateAudiobookPage({
           {n.text}
         </Notice>
       ))}
-      <Header page={page} rating={rating} />
-      {hydrated && !page.image && <CoverPrompt actions={actions} />}
+      <Header page={page} rating={rating} offline={offline} />
+      {hydrated && !offline && !page.image && <CoverPrompt actions={actions} />}
       <div className="grid gap-12 py-12">
         <About page={page} />
-        <PairedEbook page={page} />
+        {!offline && <PairedEbook page={page} />}
         <Chapters page={page} />
-        <CoverAndDetails page={page} actions={hydrated ? actions : null} />
+        {!offline && <CoverAndDetails page={page} actions={hydrated ? actions : null} />}
       </div>
-      <DeleteBook
-        page={page}
-        text="Deleted audiobooks are removed at once, file and all. Audiobook files aren’t in Folio’s backups, so keep your own copy."
-      />
+      {!offline && (
+        <DeleteBook
+          page={page}
+          text="Deleted audiobooks are removed at once, file and all. Audiobook files aren’t in Folio’s backups, so keep your own copy."
+        />
+      )}
     </main>
   )
 }

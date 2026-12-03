@@ -1,6 +1,8 @@
 const CACHE = 'folio-offline-v2'
 const BOOKS = 'folio-books-v1'
 const REPOS = 'folio-repos-v1'
+/** AUDIO_CACHE in src/shared/offline/audio.ts: each downloaded audiobook's page data and cover; its audio is in OPFS. */
+const AUDIO = 'folio-audio-v1'
 const OFFLINE_URL = '/offline.html'
 const SHELL_URL = '/_shell.html'
 
@@ -38,6 +40,7 @@ const REPO_PAGE = new RegExp(`^/account/repos/(${UUID})/?$`)
 const REPO_PICTURE = new RegExp(`^/account/repos/(${UUID})/raw$`)
 const REPO_LIST = /^\/account\/repos\/?$/
 const REPO_COPY = new RegExp(`^/offline-repos/${UUID}\\.json$`)
+const AUDIOBOOK_PAGE = new RegExp(`^/account/books/(${UUID})/?$`)
 
 /**
  * A picture of a downloaded repository, from the commit its copy is at: each commit's pictures sit under a prefix of
@@ -60,8 +63,8 @@ async function keptPicture(url) {
 }
 
 /**
- * The key of the download a page opens from: a book's copy, or a repository's, or null for any other page. The list
- * of repositories opens from any repository's copy, so its key is null.
+ * The key of the download a page opens from: a book's copy, a repository's or an audiobook's, or null for any other
+ * page. The list of repositories opens from any repository's copy, so its key is null.
  */
 function downloadFor(url) {
   const slug = /^\/read\/([^/]+)\//.exec(url.pathname)?.[1]
@@ -69,6 +72,17 @@ function downloadFor(url) {
   const repo = REPO_PAGE.exec(url.pathname)?.[1]
   if (repo) return { cache: REPOS, key: `/offline-repos/${repo}.json` }
   if (REPO_LIST.test(url.pathname)) return { cache: REPOS, key: null }
+  const audiobook = AUDIOBOOK_PAGE.exec(url.pathname)?.[1]
+  if (audiobook) return { cache: AUDIO, key: `/offline-audio/${audiobook}.json` }
+  return null
+}
+
+/** A book file kept with a download: a book's picture or cover, or a downloaded audiobook's cover. */
+async function keptBookFile(request) {
+  for (const name of [BOOKS, AUDIO]) {
+    const kept = (await caches.has(name)) && (await (await caches.open(name)).match(request))
+    if (kept) return kept
+  }
   return null
 }
 
@@ -201,8 +215,7 @@ self.addEventListener('fetch', (event) => {
         try {
           return await fetch(request)
         } catch (error) {
-          const books = (await caches.has(BOOKS)) ? await caches.open(BOOKS) : null
-          const kept = books && (await books.match(request))
+          const kept = await keptBookFile(request)
           if (kept) return kept
           throw error
         }
