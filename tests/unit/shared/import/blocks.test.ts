@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ALT_MAX,
   checkBlock,
   checkBookUpload,
   checkChapterUpload,
@@ -12,6 +13,7 @@ import {
 } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details'
 import { MAX_CHAPTERS } from '~/shared/import/limits'
+import { MATH_TEXT_MAX } from '~/shared/import/math'
 
 const code = (fn: () => unknown) => {
   try {
@@ -283,5 +285,35 @@ describe('note runs', () => {
     expect(code(paragraph({ note: '1', body: [[{ text: 'x' }]], href: '#n1' }))).toBe('invalid')
     expect(code(paragraph({ note: '1' }))).toBe('invalid')
     expect(code(paragraph({ note: '1', body: 'x' }))).toBe('invalid')
+  })
+})
+
+describe('maths runs', () => {
+  const paragraph = (run: unknown) => () => checkBlock({ type: 'paragraph', runs: [{ text: 'So' }, run] })
+  const x = [{ tag: 'mi', children: ['x'] }]
+
+  it('takes a formula, with display, the book’s alt text and the Markdown TeX when given', () => {
+    expect(paragraph({ math: x, display: true, alt: ' x\nsquared ', tex: 'x^2\n' })()).toEqual({
+      type: 'paragraph',
+      runs: [{ text: 'So' }, { math: x, display: true, alt: 'x squared', tex: 'x^2\n' }],
+    })
+    expect(paragraph({ math: x })()).toEqual({ type: 'paragraph', runs: [{ text: 'So' }, { math: x }] })
+  })
+
+  it('takes a formula inside a note', () => {
+    expect(code(paragraph({ note: '1', body: [[{ text: 'See ' }, { math: x }]] }))).toBe('accepted')
+  })
+
+  it('rejects an element or attribute outside the allowlist, and a bad display', () => {
+    expect(code(paragraph({ math: [{ tag: 'script', children: ['x'] }] }))).toBe('invalid')
+    expect(code(paragraph({ math: [{ tag: 'mi', attrs: { href: 'x' }, children: [] }] }))).toBe('invalid')
+    expect(code(paragraph({ math: x, display: false }))).toBe('invalid')
+    expect(code(paragraph({ math: x, style: 'x' }))).toBe('invalid')
+  })
+
+  it('caps the alt text at 1,000 characters and the TeX at the formula’s text cap', () => {
+    expect(code(paragraph({ math: x, alt: 'a'.repeat(ALT_MAX + 1) }))).toBe('too-long')
+    expect(code(paragraph({ math: x, tex: 'a'.repeat(MATH_TEXT_MAX + 1) }))).toBe('too-long')
+    expect(code(paragraph({ math: [{ tag: 'mi', children: ['x'.repeat(MATH_TEXT_MAX + 1)] }] }))).toBe('too-long')
   })
 })

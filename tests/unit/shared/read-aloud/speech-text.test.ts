@@ -114,6 +114,19 @@ describe('chapterPageBlocks', () => {
     ])
   })
 
+  it('marks a formula as maths to say by its alt text, or as an equation, keeping its text in place', () => {
+    const html =
+      '<p>So <math alttext="x squared"><msup><mi>x</mi><mn>2</mn></msup></math> grows.</p><p><math display="block"><mi>y</mi></math></p>'
+    const page = chapterPageBlocks(html)
+    expect(page.text).toBe(chapterPageText(html))
+    expect(page.blocks.map((b) => [page.text.slice(b.start, b.end), b.kind, b.say])).toEqual([
+      ['So ', 'text', undefined],
+      ['x2', 'math', 'x squared'],
+      [' grows.', 'text', undefined],
+      ['y', 'math', 'equation'],
+    ])
+  })
+
   it('reads text outside any block as prose, and gives nothing for an empty page', () => {
     expect(spans(chapterPageBlocks('loose'))).toEqual([['loose', 'text']])
     expect(chapterPageBlocks('')).toEqual({ text: '', blocks: [] })

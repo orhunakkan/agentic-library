@@ -59,3 +59,21 @@ describe('htmlTextBlocks', () => {
     expect(htmlTextBlocks('<p> </p>\n<p>Kept</p>\n')).toEqual(['Kept'])
   })
 })
+
+describe('htmlTextBlocks: maths', () => {
+  it('gives a formula as its TeX, between $ signs, or $$ for display', () => {
+    expect(
+      htmlTextBlocks(
+        '<p>So <math data-tex="x^{2} &lt; y"><mi>x</mi></math> holds.</p><p><math display="block" data-tex="\\frac{a}{b}"><mfrac><mi>a</mi><mi>b</mi></mfrac></math></p>',
+      ),
+    ).toEqual(['So $x^{2} < y$ holds.', '$$\\frac{a}{b}$$'])
+  })
+
+  it('gives a formula without TeX as its alt text, or else its text', () => {
+    expect(
+      htmlTextBlocks(
+        '<p>A <math alttext="x squared"><msup><mi>x</mi><mn>2</mn></msup></math>, then <math><mi>y</mi></math>.</p>',
+      ),
+    ).toEqual(['A x squared, then y.'])
+  })
+})

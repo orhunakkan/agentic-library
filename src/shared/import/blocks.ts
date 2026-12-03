@@ -12,6 +12,7 @@ import {
   MAX_IMAGE_BYTES,
   PUBLISHER_MAX,
 } from './limits.ts'
+import { checkMath, MATH_TEXT_MAX, type MathChild } from './math.ts'
 
 export type InlineStyle = 'em' | 'strong' | 'code' | 'sup' | 'sub'
 export const INLINE_STYLES: readonly InlineStyle[] = ['em', 'strong', 'code', 'sup', 'sub']
@@ -31,7 +32,17 @@ export interface NoteRun {
   body: Run[][]
 }
 
-export type Run = TextRun | { br: true } | NoteRun
+/**
+ * A formula. `alt` is the book's own `alttext`, and `tex` the TeX a Markdown book wrote it in, which Ask is given.
+ */
+export interface MathRun {
+  math: MathChild[]
+  display?: true
+  alt?: string
+  tex?: string
+}
+
+export type Run = TextRun | { br: true } | NoteRun | MathRun
 
 export interface ListBlock {
   type: 'list'
@@ -157,6 +168,7 @@ function checkRun(value: unknown, inNote = false): Run {
     if (run.br !== true) throw invalid('br must be true')
     return { br: true }
   }
+  if (isObject(value) && 'math' in value) return checkMathRun(value)
   if (isObject(value) && 'note' in value) {
     if (inNote) throw invalid('a note cannot hold another note')
     return checkNote(value)
@@ -171,6 +183,23 @@ function checkRun(value: unknown, inNote = false): Run {
   const style = INLINE_STYLES.find((s) => s === run.style)
   if (!style) throw invalid(`unknown style "${String(run.style)}"`)
   return { text, style, ...link }
+}
+
+function checkMathRun(value: Record<string, unknown>): MathRun {
+  const run = shape(value, ['math'], ['display', 'alt', 'tex'])
+  const out: MathRun = { math: checkMath(run.math) }
+  if (run.display !== undefined) {
+    if (run.display !== true) throw invalid('display must be true')
+    out.display = true
+  }
+  if (run.alt !== undefined) {
+    if (typeof run.alt !== 'string') throw invalid('alt must be text')
+    const alt = cleanAlt(run.alt)
+    if (alt.length > ALT_MAX) throw new UploadError('too-long', `alt: longer than ${ALT_MAX} characters`)
+    if (alt) out.alt = alt
+  }
+  if (run.tex !== undefined) out.tex = string(run.tex, MATH_TEXT_MAX, 'tex', true)
+  return out
 }
 
 function checkNote(value: Record<string, unknown>): NoteRun {

@@ -5,16 +5,23 @@ import type { PagePosition } from '../content/position.ts'
 import type { Block, BookContent } from '../content/schema.ts'
 import { pagedBlockText } from '../highlights/page-text.ts'
 
-/** `skip` is text read aloud passes over: a note's marker and the list of notes at a page's end. */
-export type SpeechBlockKind = 'text' | 'heading' | 'code' | 'skip'
+/**
+ * `skip` is text read aloud passes over: a note's marker and the list of notes at a page's end. `math` is a formula,
+ * said as its `say`.
+ */
+export type SpeechBlockKind = 'text' | 'heading' | 'code' | 'skip' | 'math'
 
 export interface SpeechBlock {
   start: number
   end: number
   kind: SpeechBlockKind
-  /** The block carries on the sentence of the block just before it, in the same element, across a skipped marker. */
+  /** The block carries on the sentence of the block just before it, in the same element, across a marker or formula. */
   joins?: true
+  /** What read aloud says for a formula: the book's alt text, or "equation". */
+  say?: string
 }
+
+export const MATH_SAY = 'equation'
 
 export interface SpeechPageText {
   text: string
@@ -65,11 +72,18 @@ function skipStart(tag: string, name: string): boolean {
   return name === 'aside' && /\sclass="notes"/.test(tag)
 }
 
+/** What a formula is said as: its `alttext` when the book gave one, else "equation". */
+function formulaSay(tag: string): string {
+  const alt = /\salttext="([^"]*)"/.exec(tag)?.[1]
+  return (alt && decodeEntities(alt).replace(/\s+/g, ' ').trim()) || MATH_SAY
+}
+
 export function chapterPageBlocks(html: string): SpeechPageText {
   let text = ''
   const blocks: SpeechBlock[] = []
   const open: { tag: string; id: number }[] = []
   const skipping: string[] = []
+  let formula: string | null = null
   let nextId = 0
   let current: { block: SpeechBlock; id: number } | null = null
   /** The element the last text was in, and whether a line break came after it. */
@@ -84,10 +98,12 @@ export function chapterPageBlocks(html: string): SpeechPageText {
     const id = owner?.id ?? -1
     if (current && current.id === id && current.block.end === start) current.block.end = text.length
     else {
-      const kind = skipping.length ? 'skip' : kindOf(owner?.tag ?? 'p')
+      const kind = skipping.length ? 'skip' : formula !== null ? 'math' : kindOf(owner?.tag ?? 'p')
       const block: SpeechBlock = { start, end: text.length, kind }
+      if (kind === 'math') block.say = formula ?? MATH_SAY
       const before = blocks.at(-1)
-      const marker = kind === 'skip' || before?.kind === 'skip'
+      const inline = (k: SpeechBlockKind | undefined) => k === 'skip' || k === 'math'
+      const marker = inline(kind) || inline(before?.kind)
       if (marker && before && last.id === id && !last.broken && before.end === start) block.joins = true
       blocks.push(block)
       current = { block, id }
@@ -106,6 +122,10 @@ export function chapterPageBlocks(html: string): SpeechPageText {
       current = null
       last.broken = true
       continue
+    }
+    if (name === 'math') {
+      formula = tag?.[1] ? null : formulaSay(m[0])
+      current = null
     }
     if (tag?.[1] ? skipping.at(-1) === name : skipStart(m[0], name)) {
       if (tag?.[1]) skipping.pop()

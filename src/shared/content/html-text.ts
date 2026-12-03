@@ -27,6 +27,8 @@ export function htmlParagraphs(html: string): string[] {
 interface Element {
   tag: string
   children: Node[]
+  /** A formula's `display`, `alttext` and `data-tex`, the only attributes kept. */
+  attrs?: Record<string, string>
 }
 type Node = Element | string
 
@@ -35,10 +37,10 @@ const VOID = new Set(['br'])
 function parse(html: string): Node[] {
   const root: Element = { tag: '', children: [] }
   const stack: Element[] = [root]
-  for (const match of html.matchAll(/<(\/?)([a-z][a-z0-9]*)\b[^>]*>|([^<]+|<)/gi)) {
+  for (const match of html.matchAll(/<(\/?)([a-z][a-z0-9]*)\b([^>]*)>|([^<]+|<)/gi)) {
     const top = stack.at(-1) as Element
-    if (match[3] !== undefined) {
-      top.children.push(decodeEntities(match[3]))
+    if (match[4] !== undefined) {
+      top.children.push(decodeEntities(match[4]))
       continue
     }
     const tag = (match[2] as string).toLowerCase()
@@ -48,12 +50,28 @@ function parse(html: string): Node[] {
     } else if (VOID.has(tag)) {
       top.children.push({ tag, children: [] })
     } else {
-      const el: Element = { tag, children: [] }
+      const el: Element =
+        tag === 'math' ? { tag, children: [], attrs: mathAttrs(match[3] ?? '') } : { tag, children: [] }
       top.children.push(el)
       stack.push(el)
     }
   }
   return root.children
+}
+
+function mathAttrs(source: string): Record<string, string> {
+  const attrs: Record<string, string> = {}
+  for (const [, name, value] of source.matchAll(/\s(display|alttext|data-tex)="([^"]*)"/g))
+    if (name && value !== undefined) attrs[name] = decodeEntities(value)
+  return attrs
+}
+
+/** A formula as Ask reads it: its TeX between `$` signs (`$$` for display), else the book's alt text, else its text. */
+function mathText(el: Element): string {
+  const tex = el.attrs?.['data-tex']
+  const fence = el.attrs?.display === 'block' ? '$$' : '$'
+  if (tex) return fence + tex + fence
+  return el.attrs?.alttext || inline(el.children)
 }
 
 function inline(nodes: readonly Node[]): string {
@@ -62,6 +80,7 @@ function inline(nodes: readonly Node[]): string {
     if (typeof node === 'string') out += node
     else if (node.tag === 'br') out += '\n'
     else if (node.tag === 'code') out += `\`${inline(node.children)}\``
+    else if (node.tag === 'math') out += mathText(node)
     else if (node.tag === 'ul' || node.tag === 'ol') out += `\n${list(node, 1)}`
     else out += inline(node.children)
   }

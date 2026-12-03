@@ -1,6 +1,7 @@
 import type { RunLang } from '../run-code/langs.ts'
-import type { BookBlock, ImageBlock, ListBlock, ListItem, Run } from './blocks.ts'
+import type { BookBlock, ImageBlock, ListBlock, ListItem, MathRun, Run } from './blocks.ts'
 import { pageWeight } from './image.ts'
+import { renderMath } from './math.ts'
 
 export interface Block {
   html: string
@@ -27,10 +28,19 @@ export function escapeAttribute(text: string): string {
   return escapeHtml(text).replace(/"/g, '&quot;')
 }
 
+const CHARACTERS_PER_MATH_WORD = 8
+
+/** A formula weighs one word per 8 characters of its text, so a page of equations isn't too long. */
 function countWords(html: string): number {
-  const text = html.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, 'x')
+  let formulas = 0
+  const prose = html.replace(/<math\b[^>]*>([\s\S]*?)<\/math>/g, (_, inner: string) => {
+    const length = inner.replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, 'x').length
+    formulas += Math.ceil(length / CHARACTERS_PER_MATH_WORD)
+    return ' '
+  })
+  const text = prose.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, 'x')
   const m = text.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)
-  return m ? m.length : 0
+  return (m ? m.length : 0) + formulas
 }
 
 export const hasText = (html: string): boolean => Boolean(html.replace(/<[^>]+>/g, '').trim())
@@ -98,6 +108,7 @@ export function renderRuns(runs: readonly Run[], notes?: string[]): string {
       open = chapter
     }
     if ('br' in run) html += '<br>'
+    else if ('math' in run) html += mathHtml(run)
     else if ('note' in run) {
       html += `<sup class="note-ref"><button type="button" data-note aria-label="Note ${escapeAttribute(run.note)}">${escapeHtml(run.note)}</button></sup>`
       notes?.push(run.body.map((paragraph) => `<p>${renderRuns(paragraph)}</p>`).join(''))
@@ -105,6 +116,13 @@ export function renderRuns(runs: readonly Run[], notes?: string[]): string {
     else html += escapeHtml(run.text)
   }
   return open === undefined ? html : `${html}</a>`
+}
+
+function mathHtml(run: MathRun): string {
+  const display = run.display ? ' display="block"' : ''
+  const alt = run.alt ? ` alttext="${escapeAttribute(run.alt)}"` : ''
+  const tex = run.tex ? ` data-tex="${escapeAttribute(run.tex)}"` : ''
+  return `<math${display}${alt}${tex}>${renderMath(run.math)}</math>`
 }
 
 function renderItem(item: ListItem, notes: string[]): string {

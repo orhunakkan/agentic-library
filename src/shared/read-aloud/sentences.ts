@@ -114,12 +114,21 @@ export function cutLong(text: string, start: number, end: number, max = MAX_UTTE
 /** Runs of whitespace become one space, and the ends are trimmed. */
 export const collapse = (text: string) => text.replace(/\s+/g, ' ').trim()
 
-/** A run of blocks read as one: a block and those that join it across skipped markers, which `gaps` holds. */
+/**
+ * A run of blocks read as one: a block and those that join it across markers and formulas. `gaps` holds the markers,
+ * said as nothing, and the formulas, said as their `say`.
+ */
 interface Reading {
   start: number
   end: number
-  kind: Exclude<SpeechBlock['kind'], 'skip' | 'code'> | null
-  gaps: [number, number][]
+  kind: 'text' | 'heading' | null
+  gaps: Gap[]
+}
+
+interface Gap {
+  start: number
+  end: number
+  say: string
 }
 
 /** Groups a page's text and heading blocks with the blocks that join them; a code block stands alone. */
@@ -132,7 +141,7 @@ function readings(blocks: readonly SpeechBlock[]): (Reading | SpeechBlock)[] {
       reading = null
       continue
     }
-    const kind = block.kind === 'skip' ? null : block.kind
+    const kind = block.kind === 'skip' || block.kind === 'math' ? null : block.kind
     if (reading && block.joins && (kind === null || reading.kind === null || reading.kind === kind)) {
       reading.end = block.end
       reading.kind ??= kind
@@ -140,19 +149,27 @@ function readings(blocks: readonly SpeechBlock[]): (Reading | SpeechBlock)[] {
       reading = { start: block.start, end: block.end, kind, gaps: [] }
       out.push(reading)
     }
-    if (block.kind === 'skip') reading.gaps.push([block.start, block.end])
+    if (block.kind === 'skip') reading.gaps.push({ start: block.start, end: block.end, say: '' })
+    if (block.kind === 'math') {
+      reading.gaps.push({ start: block.start, end: block.end, say: block.say ?? '' })
+      reading.kind ??= 'text'
+    }
   }
   return out
 }
 
-/** The text of `body` from `start` to `end`, leaving out the `gaps`, which are in order and count from 0. */
-function withoutGaps(body: string, start: number, end: number, gaps: readonly [number, number][]): string {
+/**
+ * What is said for `body` from `start` to `end`: its text, with each gap said as its `say` where the gap starts in
+ * that stretch. The gaps are in order and count from 0.
+ */
+function spoken(body: string, start: number, end: number, gaps: readonly Gap[]): string {
   let out = ''
   let at = start
-  for (const [gapStart, gapEnd] of gaps) {
-    if (gapEnd <= at || gapStart >= end) continue
-    out += body.slice(at, Math.max(at, gapStart))
-    at = Math.min(end, gapEnd)
+  for (const gap of gaps) {
+    if (gap.end <= at || gap.start >= end) continue
+    out += body.slice(at, Math.max(at, gap.start))
+    if (gap.say && gap.start >= start) out += ` ${gap.say} `
+    at = Math.min(end, gap.end)
   }
   return out + body.slice(at, end)
 }
@@ -162,13 +179,15 @@ function readingUtterances(page: SpeechPageText, reading: Reading, lang: string,
   if (reading.kind === null) return out
   const offset = reading.start
   const body = page.text.slice(reading.start, reading.end)
-  const gaps = reading.gaps.map(([a, b]): [number, number] => [a - offset, b - offset])
+  const gaps = reading.gaps.map((gap) => ({ ...gap, start: gap.start - offset, end: gap.end - offset }))
+  /** Markers become spaces and formulas digits, so a sentence is found around them and a formula is never trimmed. */
   let spaced = body
-  for (const [a, b] of gaps) spaced = spaced.slice(0, a) + ' '.repeat(b - a) + spaced.slice(b)
+  for (const { start, end, say } of gaps)
+    spaced = spaced.slice(0, start) + (say ? '0' : ' ').repeat(end - start) + spaced.slice(end)
   for (const [a, b] of sentenceSpans(spaced, lang, { intl })) {
     for (const [s, e] of cutLong(spaced, a, b)) {
       if (!HAS_WORD.test(spaced.slice(s, e))) continue
-      const say = collapse(withoutGaps(body, s, e, gaps))
+      const say = collapse(spoken(body, s, e, gaps))
       out.push({ start: offset + s, end: offset + e, say, kind: reading.kind })
     }
   }

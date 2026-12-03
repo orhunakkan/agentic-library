@@ -148,6 +148,18 @@ describe('utterances', () => {
     ).toEqual(['One', 'Two'])
   })
 
+  it('says a formula by its alt text, or as an equation, inside the sentence it sits in', () => {
+    const page = chapterPageBlocks(
+      '<p><math alttext="E equals m c squared"><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math> is famous.</p>' +
+        '<p><math display="block"><mfrac><mi>a</mi><mi>b</mi></mfrac></math></p>',
+    )
+    const list = utterances(page, 'en')
+    expect(list.map((u) => [u.say, page.text.slice(u.start, u.end), u.kind])).toEqual([
+      ['E equals m c squared is famous.', 'E=mc2 is famous.', 'text'],
+      ['equation', 'ab', 'text'],
+    ])
+  })
+
   it('reads a list item and a table cell each on its own', () => {
     expect(said('<ul><li>One</li><li>Two</li></ul><table><tr><td>a</td><td>1</td></tr></table>')).toEqual([
       'One',

@@ -231,3 +231,28 @@ describe('notes', () => {
     ])
   })
 })
+
+describe('maths', () => {
+  const x2 = [
+    {
+      tag: 'msup' as const,
+      children: [
+        { tag: 'mi' as const, children: ['x'] },
+        { tag: 'mn' as const, children: ['2'] },
+      ],
+    },
+  ]
+
+  it('writes a formula with its display, alt text and TeX only when set, escaped', () => {
+    expect(renderRuns([{ math: x2 }])).toBe('<math><msup><mi>x</mi><mn>2</mn></msup></math>')
+    expect(renderRuns([{ math: x2, display: true, alt: 'x "squared"', tex: 'x^2 < y' }])).toBe(
+      '<math display="block" alttext="x &quot;squared&quot;" data-tex="x^2 &lt; y"><msup><mi>x</mi><mn>2</mn></msup></math>',
+    )
+  })
+
+  it('counts a formula as one word per 8 characters of its text', () => {
+    const long = [{ tag: 'mi' as const, children: ['abcdefghijklmnopq'] }]
+    expect(renderBlock({ type: 'paragraph', runs: [{ text: 'Two words' }, { math: long }] })?.words).toBe(5)
+    expect(renderBlock({ type: 'paragraph', runs: [{ math: x2 }] })?.words).toBe(1)
+  })
+})
