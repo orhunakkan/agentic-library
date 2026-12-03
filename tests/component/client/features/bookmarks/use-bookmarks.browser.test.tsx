@@ -4,9 +4,16 @@ import { page } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { type LoadAnswer, PROBLEM_TEXT } from '~/client/features/bookmarks/bookmark-list'
 import { useBookmarks } from '~/client/features/bookmarks/use-bookmarks'
+import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
+import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
+import { BOOKS_CACHE } from '~/client/features/offline/store'
 import type { BookmarkErrorCode } from '~/server/bookmarks/actions'
 import { type BookmarkView, MAX_BOOKMARKS_PER_BOOK } from '~/shared/bookmarks/bookmarks'
 import type { ReaderView } from '~/shared/content/reader-view'
+import { buildReaderView } from '~/shared/content/reader-view'
+import type { HighlightView } from '~/shared/highlights/group'
+import { offlineBookUrl } from '~/shared/offline/book'
+import { catalogueCopy } from '../../../../fixtures/offline-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 import { mountHook } from '../../../../support/client/mount'
 
@@ -93,6 +100,7 @@ interface Props {
   book: string
   signedIn: boolean
   embedded: boolean
+  offline?: { account: string } | null
 }
 
 const signedInTo = (book: string): Props => ({ book, signedIn: true, embedded: false })
@@ -104,6 +112,30 @@ const withToasts = (children: ReactNode) => <ToastProvider>{children}</ToastProv
 const mountBookmarks = (props: Props) => mountHook(useBookmarksOf, props, withToasts)
 
 const ids = (items: readonly { id: string }[]) => items.map((item) => item.id)
+
+/** A downloaded book with its highlights and bookmarks kept as Ada's, and changes queued offline, all in this browser. */
+const OFFLINE_TEXT = 'There is one mind common to all individual men.'
+const offlineCopy = catalogueCopy({
+  content: {
+    kind: 'chapter',
+    slug: 'essays',
+    chapters: [
+      { id: 'ch_1', slug: 'history', title: 'History', pages: ['<p>Intro.</p>', `<p>${OFFLINE_TEXT}</p>`] },
+      { id: 'ch_2', slug: 'self-reliance', title: 'Self-Reliance', pages: ['<p>Trust thyself.</p>'] },
+    ],
+  },
+})
+
+async function keepOffline(marks: { highlights?: HighlightView[]; bookmarks?: BookmarkView[] }) {
+  await (await caches.open(BOOKS_CACHE)).put(offlineBookUrl('essays'), Response.json(offlineCopy))
+  await saveMarks({ account: 'ada', book: 'essays', highlights: [], bookmarks: [], ...marks })
+}
+
+async function forgetOffline() {
+  await caches.delete(BOOKS_CACHE)
+  await caches.delete(MARKS_CACHE)
+  pendingChanges.forget()
+}
 
 /**
  * Waits until every promise callback already queued has run, so an answer the hook should ignore has had its chance
@@ -233,5 +265,64 @@ describe('useBookmarks', () => {
     hook.unmount()
     returnAfterAMinute()
     expect(server.getBookBookmarks).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('useBookmarks offline', () => {
+  beforeEach(forgetOffline)
+
+  const offlineAs = (account: string): Props => ({
+    book: 'essays',
+    signedIn: false,
+    embedded: false,
+    offline: { account },
+  })
+
+  const pageOf = (part: string, n?: string) => {
+    const view = buildReaderView(offlineCopy.context, offlineCopy.content, part, n)
+    if (!view) throw new Error('fixture page missing')
+    return view
+  }
+
+  const kept = (id: string): BookmarkView => ({
+    ...bookmark(id, 1),
+    place: {
+      chapterIndex: 0,
+      chapterTitle: 'History',
+      chapter: 'history',
+      page: 2,
+      pageHref: '/read/essays/history/2',
+      label: 'Ch. 1 · p. 2',
+      position: 1,
+    },
+  })
+
+  it('loads the snapshot kept with the download, with the changes queued offline laid over it', async () => {
+    await keepOffline({ bookmarks: [kept('b1')] })
+    pendingChanges.add('ada', {
+      kind: 'bookmark-delete',
+      id: 'b1',
+      book: 'essays',
+      page: '/read/essays/history/2',
+      at: 1,
+    })
+    const hook = mountBookmarks(offlineAs('ada'))
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+    expect(hook.current.items).toEqual([])
+    expect(server.getBookBookmarks).not.toHaveBeenCalled()
+  })
+
+  it('bookmarks a page into the queue, shown at once, and sends nothing', async () => {
+    await keepOffline({})
+    const hook = mountBookmarks(offlineAs('ada'))
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+    const page = pageOf('self-reliance')
+    hook.current.toggle(page)
+    await vi.waitFor(() => expect(hook.current.onPage(page.canonicalPath).map((b) => b.pending)).toEqual([false]))
+    const queued = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null')
+    expect(queued.changes).toMatchObject([
+      { kind: 'bookmark-create', book: 'essays', position: { chapter: 'self-reliance', page: 1 } },
+    ])
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

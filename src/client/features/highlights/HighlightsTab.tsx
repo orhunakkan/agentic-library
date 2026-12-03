@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
-import { TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
+import { SavedLaterNote, TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
 import { cn } from '~/client/lib/cn'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { COLOR_NAMES } from '~/shared/highlights/colors'
@@ -22,13 +22,17 @@ export function HighlightsTab({
   setEditing,
   onNavigate,
   offline = false,
+  savedLater = false,
 }: {
   api: HighlightsApi
   view: ReaderView
   editing: Editing | null
   setEditing: (editing: Editing | null) => void
   onNavigate?: () => void
+  /** Offline with nothing kept on this device: the tab says the list comes back with the connection. */
   offline?: boolean
+  /** Offline with the list kept on this device: changes wait to be sent, and the tab says so. */
+  savedLater?: boolean
 }) {
   const id = useId()
   if (offline || api.state !== 'ready')
@@ -59,6 +63,7 @@ export function HighlightsTab({
 
   return (
     <div className="space-y-6 px-2 pt-2 pb-4">
+      {savedLater && <SavedLaterNote name="highlights" />}
       {highlights.length === 0 && (
         <p data-testid="highlights-empty" className={TAB_MESSAGE}>
           Select text on the page to highlight it or add a note.

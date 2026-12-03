@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
+import { offlineHighlightDeps } from '~/client/features/offline/offline-marks'
 import { reloadOnReturn } from '~/client/lib/optimistic-collection'
 import { getBookHighlights } from '~/server/account-functions'
 import type { HighlightColor } from '~/shared/highlights/colors'
@@ -8,26 +9,37 @@ import * as client from './highlights-client'
 
 export type { HighlightItem, NewHighlight } from './highlight-list'
 
-export function useHighlights(book: string, { signedIn, embedded }: { signedIn: boolean; embedded: boolean }) {
+/**
+ * The reader's highlights in `book`. Offline, for the account whose highlights are kept with the download (`offline`),
+ * the list reads that snapshot and queues its changes to send later.
+ */
+export function useHighlights(
+  book: string,
+  {
+    signedIn: online,
+    embedded,
+    offline = null,
+  }: { signedIn: boolean; embedded: boolean; offline?: { account: string } | null },
+) {
   const toast = useToast()
   const toastRef = useRef(toast)
   toastRef.current = toast
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one list per book; signedIn and embedded only pick its first state, and the effect below follows their changes
-  const list = useMemo(
-    () =>
-      new HighlightList(
-        book,
-        {
-          load: (slug) => getBookHighlights({ data: { book: slug } }),
+  const account = offline?.account ?? null
+  const signedIn = online || account !== null
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one list per book and offline account; signedIn and embedded only pick its first state, and the effect below follows their changes
+  const list = useMemo(() => {
+    const say = (text: string) => toastRef.current(text)
+    const deps = account
+      ? offlineHighlightDeps(book, account, say)
+      : {
+          load: (slug: string) => getBookHighlights({ data: { book: slug } }),
           create: client.createHighlight,
           update: client.updateHighlight,
           remove: client.deleteHighlight,
-          toast: (text) => toastRef.current(text),
-        },
-        embedded ? 'off' : signedIn ? 'loading' : 'signed_out',
-      ),
-    [book],
-  )
+          toast: say,
+        }
+    return new HighlightList(book, deps, embedded ? 'off' : signedIn ? 'loading' : 'signed_out')
+  }, [book, account])
   const { state, items, color } = useSyncExternalStore(list.subscribe, list.getSnapshot, list.getSnapshot)
 
   useEffect(() => list.start({ signedIn, embedded }), [list, signedIn, embedded])

@@ -32,8 +32,9 @@ export function HighlightPopover({
   onClose: () => void
   onColor: (color: HighlightColor) => void
   onNote: () => void
-  onAsk: () => void
-  onExplain: () => void
+  /** Left out where Ask can't run, such as offline: the popover then offers neither Ask nor Explain. */
+  onAsk?: () => void
+  onExplain?: () => void
   explainDisabled: boolean
   onCopy: () => void
   onDelete: () => void
@@ -103,24 +104,28 @@ export function HighlightPopover({
                     <NotebookPen className="size-4 text-r-muted" aria-hidden />
                     {item.note ? 'Edit note' : 'Add note'}
                   </button>
-                  <button type="button" data-testid="highlight-popover-ask" onClick={onAsk} className={action}>
-                    <MessagesSquare className="size-4 text-r-muted" aria-hidden />
-                    Ask about this
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="highlight-popover-explain"
-                    onClick={onExplain}
-                    disabled={explainDisabled}
-                    title={explainDisabled ? 'Wait for the current answer to finish' : undefined}
-                    className={cn(
-                      action,
-                      'disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent',
-                    )}
-                  >
-                    <Lightbulb className="size-4 text-r-muted" aria-hidden />
-                    Explain
-                  </button>
+                  {onAsk && (
+                    <button type="button" data-testid="highlight-popover-ask" onClick={onAsk} className={action}>
+                      <MessagesSquare className="size-4 text-r-muted" aria-hidden />
+                      Ask about this
+                    </button>
+                  )}
+                  {onExplain && (
+                    <button
+                      type="button"
+                      data-testid="highlight-popover-explain"
+                      onClick={onExplain}
+                      disabled={explainDisabled}
+                      title={explainDisabled ? 'Wait for the current answer to finish' : undefined}
+                      className={cn(
+                        action,
+                        'disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent',
+                      )}
+                    >
+                      <Lightbulb className="size-4 text-r-muted" aria-hidden />
+                      Explain
+                    </button>
+                  )}
                   <button type="button" data-testid="highlight-popover-copy" onClick={onCopy} className={action}>
                     <Copy className="size-4 text-r-muted" aria-hidden />
                     Copy

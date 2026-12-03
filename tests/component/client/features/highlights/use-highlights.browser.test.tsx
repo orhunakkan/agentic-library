@@ -4,9 +4,15 @@ import { page } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { type HighlightLoadAnswer, PROBLEM_TEXT } from '~/client/features/highlights/highlight-list'
 import { useHighlights } from '~/client/features/highlights/use-highlights'
+import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
+import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
+import { BOOKS_CACHE } from '~/client/features/offline/store'
 import type { HighlightErrorCode } from '~/server/highlights/actions'
+import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import type { HighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
+import { offlineBookUrl } from '~/shared/offline/book'
+import { catalogueCopy } from '../../../../fixtures/offline-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 import { mountHook } from '../../../../support/client/mount'
 
@@ -62,6 +68,7 @@ interface Props {
   book: string
   signedIn: boolean
   embedded: boolean
+  offline?: { account: string } | null
 }
 
 const signedInTo = (book: string): Props => ({ book, signedIn: true, embedded: false })
@@ -73,6 +80,30 @@ const withToasts = (children: ReactNode) => <ToastProvider>{children}</ToastProv
 const mountHighlights = (props: Props) => mountHook(useHighlightsOf, props, withToasts)
 
 const ids = (items: readonly { id: string }[]) => items.map((item) => item.id)
+
+/** A downloaded book with its highlights and bookmarks kept as Ada's, and changes queued offline, all in this browser. */
+const OFFLINE_TEXT = 'There is one mind common to all individual men.'
+const offlineCopy = catalogueCopy({
+  content: {
+    kind: 'chapter',
+    slug: 'essays',
+    chapters: [
+      { id: 'ch_1', slug: 'history', title: 'History', pages: ['<p>Intro.</p>', `<p>${OFFLINE_TEXT}</p>`] },
+      { id: 'ch_2', slug: 'self-reliance', title: 'Self-Reliance', pages: ['<p>Trust thyself.</p>'] },
+    ],
+  },
+})
+
+async function keepOffline(marks: { highlights?: HighlightView[]; bookmarks?: BookmarkView[] }) {
+  await (await caches.open(BOOKS_CACHE)).put(offlineBookUrl('essays'), Response.json(offlineCopy))
+  await saveMarks({ account: 'ada', book: 'essays', highlights: [], bookmarks: [], ...marks })
+}
+
+async function forgetOffline() {
+  await caches.delete(BOOKS_CACHE)
+  await caches.delete(MARKS_CACHE)
+  pendingChanges.forget()
+}
 
 /**
  * Waits until every promise callback already queued has run, so an answer the hook should ignore has had its chance
@@ -208,5 +239,73 @@ describe('useHighlights', () => {
     returnAfterAMinute()
     expect(server.getBookHighlights).toHaveBeenCalledOnce()
     expect(hook.current.state).toBe('signed_out')
+  })
+})
+
+describe('useHighlights offline', () => {
+  beforeEach(forgetOffline)
+
+  const offlineAs = (account: string): Props => ({
+    book: 'essays',
+    signedIn: false,
+    embedded: false,
+    offline: { account },
+  })
+
+  const onPage = (id: string, color: HighlightColor = 'yellow'): HighlightView => ({
+    ...highlight(id, color),
+    text: 'one mind',
+    place: {
+      chapterIndex: 0,
+      chapterTitle: 'History',
+      chapter: 'history',
+      page: 2,
+      pageHref: '/read/essays/history/2',
+      href: `/read/essays/history/2#highlight-${id}`,
+      label: 'Ch. 1 · p. 2',
+      position: 1,
+      start: 9,
+      end: 17,
+    },
+  })
+
+  it('loads the snapshot kept with the download, with the changes queued offline laid over it', async () => {
+    await keepOffline({ highlights: [onPage('h1'), onPage('h2')] })
+    pendingChanges.add('ada', { kind: 'highlight-update', id: 'h1', book: 'essays', change: { color: 'pink' }, at: 1 })
+    pendingChanges.add('ada', { kind: 'highlight-delete', id: 'h2', book: 'essays', at: 2 })
+    const hook = mountHighlights(offlineAs('ada'))
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+    expect(hook.current.items.map((h) => [h.id, h.color])).toEqual([['h1', 'pink']])
+    expect(server.getBookHighlights).not.toHaveBeenCalled()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('puts a new highlight in the queue, shown at once under the id it will keep, and sends nothing', async () => {
+    await keepOffline({})
+    const hook = mountHighlights(offlineAs('ada'))
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+    hook.current.create({
+      position: { chapter: 'history', page: 2 },
+      start: 9,
+      end: 17,
+      text: 'one mind',
+      place: {
+        chapterIndex: 0,
+        chapterTitle: 'History',
+        chapter: 'history',
+        page: 2,
+        pageHref: '/read/essays/history/2',
+        label: 'Ch. 1 · p. 2',
+        position: 1,
+        start: 9,
+        end: 17,
+      },
+    })
+    await vi.waitFor(() => expect(hook.current.items.map((h) => h.pending)).toEqual([false]))
+    const [shown] = hook.current.items
+    const queued = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null')
+    expect(queued.account).toBe('ada')
+    expect(queued.changes).toMatchObject([{ kind: 'highlight-create', id: shown?.id, view: { text: 'one mind' } }])
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

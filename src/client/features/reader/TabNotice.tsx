@@ -3,6 +3,15 @@ import type { CollectionState } from '~/client/lib/optimistic-collection'
 
 export const TAB_MESSAGE = 'px-2 py-4 text-[14px] leading-relaxed text-r-muted'
 
+/** The line atop a list read offline, whose changes wait in this browser until the connection is back. */
+export function SavedLaterNote({ name }: { name: 'bookmarks' | 'highlights' }) {
+  return (
+    <p data-testid={`${name}-saved-later`} className="px-1 text-[13px] leading-relaxed text-r-muted">
+      Offline. Changes are saved when you’re back online.
+    </p>
+  )
+}
+
 export function TabNotice({
   name,
   state,

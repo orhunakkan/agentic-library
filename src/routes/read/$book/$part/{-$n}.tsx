@@ -26,6 +26,7 @@ export const Route = createFileRoute('/read/$book/$part/{-$n}')({
       return {
         ...(await getReaderPage({ data: { book: params.book, part: params.part, n: params.n } })),
         offline: false,
+        offlineAccount: null,
       }
     } catch (error) {
       if (!offlineFallback(error)) throw error
@@ -54,12 +55,19 @@ export const Route = createFileRoute('/read/$book/$part/{-$n}')({
 })
 
 function ReaderRoute() {
-  const { view, offline, offlineVersion } = Route.useLoaderData()
+  const { view, offline, offlineVersion, offlineAccount } = Route.useLoaderData()
   const { viewer } = Route.useRouteContext()
   useEffect(() => {
     if (!offline) void refreshIfOld(view.book.slug, offlineVersion)
   }, [view.book.slug, offline, offlineVersion])
-  return <Reader view={view} signedIn={viewer !== null && !offline} offline={offline} />
+  return (
+    <Reader
+      view={view}
+      signedIn={viewer !== null && !offline}
+      offline={offline}
+      offlineAccount={offline ? offlineAccount : null}
+    />
+  )
 }
 
 function ReaderNotFound() {

@@ -62,10 +62,16 @@ export function Reader({
   view,
   signedIn,
   offline = false,
+  offlineAccount = null,
 }: {
   view: ReaderView
   signedIn: boolean
   offline?: boolean
+  /**
+   * Offline, the account whose highlights and bookmarks are kept with this download: the reader can highlight and
+   * bookmark, and the changes wait to be sent. Null shows neither offline.
+   */
+  offlineAccount?: string | null
 }) {
   const router = useRouter()
   const toast = useToast()
@@ -104,8 +110,11 @@ export function Reader({
   const reduce = useReducedMotion()
 
   const embedded = useEmbedded()
-  const highlights = useHighlights(view.book.slug, { signedIn, embedded })
-  const bookmarks = useBookmarks(view.book.slug, { signedIn, embedded })
+  /** Highlights and bookmarks offline, from the copy's snapshot, with changes queued to send later. */
+  const keptAs = offline && offlineAccount !== null ? { account: offlineAccount } : null
+  const marksOffline = keptAs !== null
+  const highlights = useHighlights(view.book.slug, { signedIn, embedded, offline: keptAs })
+  const bookmarks = useBookmarks(view.book.slug, { signedIn, embedded, offline: keptAs })
   const lookup = useLookup({ book: view.book.slug, lang: view.book.language, signedIn })
   const audioBookmarks = useAudioBookmarks(view.book.slug)
   const listening = embedded ? null : audioBookmarks
@@ -223,7 +232,7 @@ export function Reader({
   }
   const openBookmarks = () => showTocTab('bookmarks')
   const ribbonFor = (page: ReaderView) =>
-    offline || bookmarks.state === 'off' ? null : (
+    (offline && !marksOffline) || bookmarks.state === 'off' ? null : (
       <BookmarkRibbon
         pressed={bookmarks.onPage(page.canonicalPath).length > 0}
         state={bookmarks.state}
@@ -444,7 +453,8 @@ export function Reader({
           editing={editing}
           setEditing={setEditing}
           onNavigate={onNavigate}
-          offline={offline}
+          offline={offline && !marksOffline}
+          savedLater={marksOffline}
         />
       ),
     highlightCount: highlights.items.length,
@@ -456,7 +466,8 @@ export function Reader({
           canPlay={canReadAloud}
           view={view}
           onNavigate={onNavigate}
-          offline={offline}
+          offline={offline && !marksOffline}
+          savedLater={marksOffline}
         />
       ),
     bookmarkCount: bookmarkCount(bookmarks, listening),
@@ -596,19 +607,19 @@ export function Reader({
               />
             )}
           </RunCodeContext.Provider>
-          {!offline && (
+          {(!offline || marksOffline) && (
             <SelectionToolbar
               area={readingArea}
               rootOf={rootOf}
               highlighting={!embedded}
-              onAsk={askAbout}
-              onExplain={explain}
+              onAsk={offline ? undefined : askAbout}
+              onExplain={offline ? undefined : explain}
               explainDisabled={ask.busy}
               onHighlight={highlightSelection}
               onReadAloud={canReadAloud ? readAloudFrom : undefined}
               lang={view.book.language}
               onLookUp={
-                embedded
+                embedded || offline
                   ? undefined
                   : (selected) => {
                       document.getSelection()?.removeAllRanges()
@@ -663,16 +674,24 @@ export function Reader({
           setPopover(null)
           if (popoverItem) openHighlights({ key: popoverItem.key, focus: true })
         }}
-        onAsk={() => {
-          const quote = popoverQuote()
-          setPopover(null)
-          if (quote) askAbout(quote)
-        }}
-        onExplain={() => {
-          const quote = popoverQuote()
-          setPopover(null)
-          if (quote) explain(quote)
-        }}
+        onAsk={
+          offline
+            ? undefined
+            : () => {
+                const quote = popoverQuote()
+                setPopover(null)
+                if (quote) askAbout(quote)
+              }
+        }
+        onExplain={
+          offline
+            ? undefined
+            : () => {
+                const quote = popoverQuote()
+                setPopover(null)
+                if (quote) explain(quote)
+              }
+        }
         explainDisabled={ask.busy}
         onCopy={async () => {
           const text = popoverItem?.text ?? ''

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { saveMarks } from '~/client/features/offline/marks-store'
 import {
   isOfflineMissing,
   OfflineMissing,
@@ -6,6 +7,7 @@ import {
   speechFromCopy,
 } from '~/client/features/offline/offline-reader'
 import { BOOKS_CACHE, CHECK_WINDOW_MS, type OfflineEnv, readCopy, saveBook } from '~/client/features/offline/store'
+import { ACCOUNT_KEY } from '~/client/features/sync/local'
 import { partialChapterBook } from '~/shared/content/private-book'
 import { buildReaderView } from '~/shared/content/reader-view'
 import { speechChapter } from '~/shared/read-aloud/speech-text'
@@ -30,7 +32,14 @@ describe('readerPageFromCopy', () => {
     await saveBook(copy, {}, env)
     const page = await readerPageFromCopy('essays', 'history', '2', env)
     const server = buildReaderView({ meta: copy.context.meta, catalog: fixtureCatalog }, copy.content, 'history', '2')
-    expect(page).toEqual({ view: server, cover: copy.cover, audio: null, offlineVersion: copy.version, offline: true })
+    expect(page).toEqual({
+      view: server,
+      cover: copy.cover,
+      audio: null,
+      offlineVersion: copy.version,
+      offline: true,
+      offlineAccount: null,
+    })
   })
 
   it('gives the server’s view of a private page, which it builds from that page alone', async () => {
@@ -45,6 +54,18 @@ describe('readerPageFromCopy', () => {
       html: chapters[0]?.pages[1] ?? null,
     })
     expect(page.view).toEqual(buildReaderView(copy.context, partial, 'morning', '2'))
+  })
+
+  it('lets the device’s account highlight offline when the book’s snapshot is that account’s, and no one else', async () => {
+    await saveBook(catalogueCopy(), {}, env)
+    const page = () => readerPageFromCopy('essays', 'history', '2', env).then((p) => p.offlineAccount)
+    expect(await page()).toBeNull()
+    await saveMarks({ account: 'ada', book: 'essays', highlights: [], bookmarks: [] }, env)
+    expect(await page()).toBeNull()
+    env.storage?.setItem(ACCOUNT_KEY, 'bea')
+    expect(await page()).toBeNull()
+    env.storage?.setItem(ACCOUNT_KEY, 'ada')
+    expect(await page()).toBe('ada')
   })
 
   it('is OfflineMissing for no copy, an unreadable copy and a page the book lacks', async () => {

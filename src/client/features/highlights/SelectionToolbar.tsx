@@ -86,6 +86,7 @@ function spotFor(
   {
     rootOf,
     highlighting,
+    canAsk,
     canReadAloud,
     canLookUp,
     lang,
@@ -93,6 +94,7 @@ function spotFor(
   }: {
     rootOf: (node: Node) => PageRoot | null
     highlighting: boolean
+    canAsk: boolean
     canReadAloud: boolean
     canLookUp: boolean
     lang: string
@@ -127,6 +129,7 @@ function spotFor(
         rect,
       }
     : null
+  if (!canAsk && !passage && !lookup) return null
   const width = toolbarWidth(
     { passage: passage !== null, readAloud: canReadAloud, lookup: lookup !== null },
     window.innerWidth,
@@ -152,8 +155,9 @@ export function SelectionToolbar({
   area: RefObject<HTMLElement | null>
   rootOf: (node: Node) => PageRoot | null
   highlighting: boolean
-  onAsk: (quote: string) => void
-  onExplain: (quote: string) => void
+  /** Left out where Ask can't run, such as offline: the toolbar then offers neither Ask nor Explain. */
+  onAsk?: (quote: string) => void
+  onExplain?: (quote: string) => void
   explainDisabled: boolean
   onHighlight: (passage: Selected, withNote: boolean, path: string) => void
   onReadAloud?: (start: number, path: string) => void
@@ -161,6 +165,7 @@ export function SelectionToolbar({
   onLookUp?: (selection: LookupTarget) => void
 }) {
   const [spot, setSpot] = useState<Spot | null>(null)
+  const canAsk = onAsk !== undefined
   const canReadAloud = onReadAloud !== undefined
   const canLookUp = onLookUp !== undefined
 
@@ -169,7 +174,15 @@ export function SelectionToolbar({
     const touch = window.matchMedia('(pointer: coarse)').matches
     const place = () =>
       setSpot(
-        spotFor(area.current, document.getSelection(), { rootOf, highlighting, canReadAloud, canLookUp, lang, touch }),
+        spotFor(area.current, document.getSelection(), {
+          rootOf,
+          highlighting,
+          canAsk,
+          canReadAloud,
+          canLookUp,
+          lang,
+          touch,
+        }),
       )
     const onChange = () => {
       window.clearTimeout(timer)
@@ -184,7 +197,7 @@ export function SelectionToolbar({
       window.removeEventListener('scroll', onChange, { capture: true })
       window.removeEventListener('resize', onChange)
     }
-  }, [area, rootOf, highlighting, canReadAloud, canLookUp, lang])
+  }, [area, rootOf, highlighting, canAsk, canReadAloud, canLookUp, lang])
 
   if (!spot) return null
   const button =
@@ -234,36 +247,40 @@ export function SelectionToolbar({
           </button>
         </>
       )}
-      <button
-        type="button"
-        onMouseDown={keep}
-        data-testid="selection-ask"
-        onClick={() => {
-          onAsk(spot.quote)
-          setSpot(null)
-        }}
-        className={cn(button, 'whitespace-nowrap')}
-      >
-        <MessagesSquare className="size-4 shrink-0 text-r-accent" aria-hidden />
-        <span>
-          Ask<span className="max-[559px]:sr-only"> about this</span>
-        </span>
-      </button>
-      <button
-        type="button"
-        onMouseDown={keep}
-        disabled={explainDisabled}
-        title={explainDisabled ? 'Wait for the current answer to finish' : 'Explain'}
-        data-testid="selection-explain"
-        onClick={() => {
-          onExplain(spot.quote)
-          setSpot(null)
-        }}
-        className={cn(button, 'whitespace-nowrap')}
-      >
-        <Lightbulb className="size-4 shrink-0 text-r-accent" aria-hidden />
-        <span className="max-[419px]:sr-only">Explain</span>
-      </button>
+      {onAsk && onExplain && (
+        <>
+          <button
+            type="button"
+            onMouseDown={keep}
+            data-testid="selection-ask"
+            onClick={() => {
+              onAsk(spot.quote)
+              setSpot(null)
+            }}
+            className={cn(button, 'whitespace-nowrap')}
+          >
+            <MessagesSquare className="size-4 shrink-0 text-r-accent" aria-hidden />
+            <span>
+              Ask<span className="max-[559px]:sr-only"> about this</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onMouseDown={keep}
+            disabled={explainDisabled}
+            title={explainDisabled ? 'Wait for the current answer to finish' : 'Explain'}
+            data-testid="selection-explain"
+            onClick={() => {
+              onExplain(spot.quote)
+              setSpot(null)
+            }}
+            className={cn(button, 'whitespace-nowrap')}
+          >
+            <Lightbulb className="size-4 shrink-0 text-r-accent" aria-hidden />
+            <span className="max-[419px]:sr-only">Explain</span>
+          </button>
+        </>
+      )}
       {spot.lookup && onLookUp && (
         <button
           type="button"

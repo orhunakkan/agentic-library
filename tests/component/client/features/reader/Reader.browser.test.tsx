@@ -1,6 +1,9 @@
 import { useRouterState } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
+import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
+import { BOOKS_CACHE } from '~/client/features/offline/store'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
 import type { ReaderPage } from '~/server/books/book'
@@ -8,8 +11,10 @@ import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
 import { readerParams } from '~/shared/content/position'
 import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
 import type { BookContent, ChapterBook, PagedBook } from '~/shared/content/schema'
+import { offlineBookUrl } from '~/shared/offline/book'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { withPlayer } from '../../../../support/client/player'
 import { mountAt } from '../../../../support/client/router'
 
@@ -124,11 +129,21 @@ function viewAt(content: BookContent, href: string): ReaderView | null {
 }
 
 /** The reader route in small: the page at the router's address, so turning a page shows the next one. */
-function RoutedReader({ content, offline, signedIn }: { content: BookContent; offline: boolean; signedIn: boolean }) {
+function RoutedReader({
+  content,
+  offline,
+  signedIn,
+  offlineAccount = null,
+}: {
+  content: BookContent
+  offline: boolean
+  signedIn: boolean
+  offlineAccount?: string | null
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const view = viewAt(content, pathname)
   if (!view) return <p>No such page</p>
-  return <Reader view={view} signedIn={signedIn} offline={offline} />
+  return <Reader view={view} signedIn={signedIn} offline={offline} offlineAccount={offlineAccount} />
 }
 
 /** Answers the scroll layout's page loads and the text search from `content`, as the server would. */
@@ -151,16 +166,21 @@ async function mountReader({
   content = chapterFixture,
   offline = false,
   signedIn = false,
+  offlineAccount = null,
 }: {
   at?: string
   content?: BookContent
   offline?: boolean
   signedIn?: boolean
+  offlineAccount?: string | null
 } = {}) {
   serve(content)
   const router = await mountAt(
     at,
-    withPlayer(<RoutedReader content={content} offline={offline} signedIn={signedIn} />, false),
+    withPlayer(
+      <RoutedReader content={content} offline={offline} signedIn={signedIn} offlineAccount={offlineAccount} />,
+      false,
+    ),
   )
   await expect.element(page.getByRole('navigation', { name: 'Page navigation' })).toBeInTheDocument()
   return router
@@ -840,6 +860,95 @@ describe('Reader’s actions on a selected passage, signed out', () => {
     const where = size === 'phone' ? contentsDrawer : page.getByRole('complementary', { name: 'Book contents panel' })
     await expect.element(where.getByRole('tab', { name: /Highlights/ })).toHaveAttribute('aria-selected', 'true')
     await expect.element(where.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  })
+})
+
+describe('Reader offline, with the book’s highlights and bookmarks kept on this device', () => {
+  /** The long essays downloaded here, with Ada's highlights and bookmarks kept with them, and nothing queued. */
+  async function keepOffline() {
+    const copy = catalogueCopy({ content: longEssays })
+    await (await caches.open(BOOKS_CACHE)).put(offlineBookUrl('essays'), Response.json(copy))
+    await saveMarks({ account: 'ada', book: 'essays', highlights: [], bookmarks: [] })
+  }
+
+  beforeEach(async () => {
+    await caches.delete(BOOKS_CACHE)
+    await caches.delete(MARKS_CACHE)
+    pendingChanges.forget()
+    CSS.highlights.clear()
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+  })
+
+  const queued = () => JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null')?.changes ?? []
+
+  it('offers Highlight on a selection, and not Ask, Explain or Look up, which need the connection', async () => {
+    await keepOffline()
+    await mountReader({ content: longEssays, offline: true, offlineAccount: 'ada' })
+    select(passage)
+    await expect.element(page.getByRole('button', { name: 'Highlight', exact: true })).toBeVisible()
+    await expect.element(page.getByTestId('selection-ask')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('selection-explain')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('selection-look-up')).not.toBeInTheDocument()
+  })
+
+  it('paints a new highlight on the page at once and keeps it in the queue', async () => {
+    await keepOffline()
+    await mountReader({ content: longEssays, offline: true, offlineAccount: 'ada' })
+    select(passage)
+    await page.getByRole('button', { name: 'Highlight', exact: true }).click()
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-yellow')?.size).toBe(1))
+    await vi.waitFor(() => expect(queued()).toMatchObject([{ kind: 'highlight-create', view: { text: passage } }]))
+    const panel = page.getByRole('complementary', { name: 'Book contents panel' })
+    await panel.getByRole('tab', { name: /Highlights/ }).click()
+    await expect.element(panel.getByText('Offline. Changes are saved when you’re back online.')).toBeVisible()
+    await expect.element(panel.getByText(passage)).toBeVisible()
+  })
+
+  it('toggles a bookmark on the page with the ribbon, and lists it with a line saying it is saved later', async () => {
+    await keepOffline()
+    await mountReader({ content: longEssays, offline: true, offlineAccount: 'ada' })
+    const ribbon = page.getByRole('button', { name: 'Bookmark this page' })
+    await expect.element(ribbon).toBeEnabled()
+    await ribbon.click()
+    await expect.element(ribbon).toHaveAttribute('aria-pressed', 'true')
+    await vi.waitFor(() => expect(queued()).toMatchObject([{ kind: 'bookmark-create', book: 'essays' }]))
+    const panel = page.getByRole('complementary', { name: 'Book contents panel' })
+    await panel.getByRole('tab', { name: /Bookmarks/ }).click()
+    await expect.element(panel.getByText('Offline. Changes are saved when you’re back online.')).toBeVisible()
+    await ribbon.click()
+    await expect.element(ribbon).toHaveAttribute('aria-pressed', 'false')
+    await vi.waitFor(() => expect(queued()).toEqual([]))
+  })
+
+  it('lets the highlight’s popover recolour and delete it, without Ask or Explain', async () => {
+    await keepOffline()
+    await mountReader({ content: longEssays, offline: true, offlineAccount: 'ada' })
+    select(passage)
+    await page.getByRole('button', { name: 'Highlight', exact: true }).click()
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-yellow')?.size).toBe(1))
+    await vi.waitFor(() => expect(queued()).toHaveLength(1))
+    select(passage)
+    await page.getByRole('button', { name: 'Highlight', exact: true }).click()
+    const popover = page.getByTestId('highlight-popover')
+    await expect.element(popover).toBeVisible()
+    await expect.element(page.getByTestId('highlight-popover-ask')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('highlight-popover-explain')).not.toBeInTheDocument()
+    /** Browser tests load no CSS, so the popover sits off-screen: its controls are pressed through the DOM. */
+    const press = (locator: ReturnType<typeof page.getByTestId>) => (locator.element() as HTMLElement).click()
+    press(popover.getByTitle('Green'))
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size).toBe(1))
+    await vi.waitFor(() => expect(queued()).toMatchObject([{ kind: 'highlight-create', view: { color: 'green' } }]))
+    press(page.getByTestId('highlight-popover-delete'))
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size ?? 0).toBe(0))
+    await vi.waitFor(() => expect(queued()).toEqual([]))
+  })
+
+  it('shows neither without a snapshot of this account’s, as before', async () => {
+    await mountReader({ content: longEssays, offline: true, offlineAccount: null })
+    await expect.element(page.getByRole('button', { name: 'Bookmark this page' })).not.toBeInTheDocument()
+    select(passage)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await expect.element(page.getByTestId('selection-toolbar')).not.toBeInTheDocument()
   })
 })
 

@@ -2,7 +2,7 @@ import { Headphones, Play, X } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
-import { TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
+import { SavedLaterNote, TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
 import { type TabEntry, tabOrder } from '~/shared/bookmarks/audio'
 import type { BookmarkPlace } from '~/shared/bookmarks/bookmarks'
 import { fromStored } from '~/shared/content/position'
@@ -21,13 +21,17 @@ export function BookmarksTab({
   view,
   onNavigate,
   offline = false,
+  savedLater = false,
 }: {
   api: BookmarksApi
   audio: AudioBookmarksApi | null
   canPlay: boolean
   view: ReaderView
   onNavigate?: () => void
+  /** Offline with nothing kept on this device: the tab says the list comes back with the connection. */
   offline?: boolean
+  /** Offline with the list kept on this device: changes wait to be sent, and the tab says so. */
+  savedLater?: boolean
 }) {
   const id = useId()
   if (offline || api.state !== 'ready')
@@ -45,12 +49,16 @@ export function BookmarksTab({
   const all = tabOrder(api.items, audio?.items ?? [])
   const found = all.filter((e) => e.bookmark.place)
   const missing = all.filter((e) => !e.bookmark.place)
+  const note = savedLater && <SavedLaterNote name="bookmarks" />
   if (all.length === 0) {
     return (
-      <p data-testid="bookmarks-empty" className={TAB_MESSAGE}>
-        No bookmarks yet. Press the ribbon at the top of a page to bookmark it, or Bookmark in the player to mark a
-        moment while listening.
-      </p>
+      <>
+        {note && <div className="px-2 pt-2">{note}</div>}
+        <p data-testid="bookmarks-empty" className={TAB_MESSAGE}>
+          No bookmarks yet. Press the ribbon at the top of a page to bookmark it, or Bookmark in the player to mark a
+          moment while listening.
+        </p>
+      </>
     )
   }
   const renderEntry = (tabEntry: TabEntry, navigate?: () => void) => {
@@ -73,6 +81,7 @@ export function BookmarksTab({
   }
   return (
     <div className="space-y-6 px-2 pt-2 pb-4">
+      {note}
       {found.length > 0 && <ul className="space-y-2">{found.map((e) => renderEntry(e, onNavigate))}</ul>}
       {missing.length > 0 && (
         <section aria-labelledby={`${id}-missing`}>
