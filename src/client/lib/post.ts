@@ -1,8 +1,11 @@
 /** What a change sent to a JSON endpoint came to: its value, or the problem that stopped it. */
 export type ChangeResult<T, P extends string> = { ok: true; value: T } | { ok: false; problem: P }
 
-/** The problems `readAnswer` knows, for the features that read their answers with it. */
-export type AnswerProblem = 'quota-book' | 'quota-user' | 'stale' | 'signed_out' | 'not_found' | 'failed'
+/**
+ * The problems `readAnswer` knows, for the features that read their answers with it. `invalid` is a request the
+ * server will never take, such as a page the book no longer has, so sending it again is no use.
+ */
+export type AnswerProblem = 'quota-book' | 'quota-user' | 'stale' | 'signed_out' | 'not_found' | 'invalid' | 'failed'
 
 export function post(path: string, body: unknown): Promise<Response> {
   return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -38,7 +41,9 @@ export async function readAnswer<T>(response: Response, pick: (body: Record<stri
     return value === undefined ? fail('failed') : ({ ok: true, value } as const)
   }
   if (body.error === 'quota') return fail(body.scope === 'user' ? 'quota-user' : 'quota-book')
-  if (body.error === 'stale' || body.error === 'signed_out' || body.error === 'not_found') return fail(body.error)
+  if (body.error === 'stale' || body.error === 'signed_out' || body.error === 'not_found' || body.error === 'invalid') {
+    return fail(body.error)
+  }
   return fail('failed')
 }
 

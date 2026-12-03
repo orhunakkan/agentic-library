@@ -30,7 +30,8 @@ const SEND_AFTER_MS: Record<Group, number> = {
   time: 60_000,
 }
 const GROUPS = Object.keys(SEND_AFTER_MS) as Group[]
-const RETRY_MS = [10_000, 30_000, 60_000, 300_000] as const
+/** How long to wait before sending again after each failure in a row; the last wait repeats. */
+export const RETRY_MS = [10_000, 30_000, 60_000, 300_000] as const
 
 export interface OutboxDeps {
   send: (batch: SyncBatch, options: { keepalive: boolean }) => Promise<SendResult>

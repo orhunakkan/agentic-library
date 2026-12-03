@@ -37,14 +37,14 @@ describe('createBookmark', () => {
     expect(await createBookmark(request)).toEqual({ ok: false, problem: 'signed_out' })
     answer(404, { error: 'not_found' })
     expect(await createBookmark(request)).toEqual({ ok: false, problem: 'not_found' })
+    answer(400, { error: 'invalid' })
+    expect(await createBookmark(request)).toEqual({ ok: false, problem: 'invalid' })
   })
 
   it('treats stale, other codes, a body without a bookmark and a network error as failures', async () => {
     answer(409, { error: 'stale' })
     expect(await createBookmark(request)).toEqual({ ok: false, problem: 'failed' })
     answer(403, { error: 'forbidden' })
-    expect(await createBookmark(request)).toEqual({ ok: false, problem: 'failed' })
-    answer(400, { error: 'invalid' })
     expect(await createBookmark(request)).toEqual({ ok: false, problem: 'failed' })
     answer(403, 'Forbidden')
     expect(await createBookmark(request)).toEqual({ ok: false, problem: 'failed' })

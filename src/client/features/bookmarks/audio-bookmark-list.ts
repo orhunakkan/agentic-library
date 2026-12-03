@@ -39,6 +39,7 @@ export const AUDIO_PROBLEM_TEXT: Record<BookmarkProblem, string> = {
   'quota-user': `You’ve reached ${MAX_AUDIO_BOOKMARKS_PER_USER.toLocaleString('en-GB')} audio bookmarks.`,
   signed_out: 'You’ve been signed out. Sign in to keep bookmarks.',
   not_found: 'That bookmark was already removed.',
+  invalid: 'Couldn’t bookmark that place.',
   failed: 'Couldn’t save that. Try again.',
 }
 

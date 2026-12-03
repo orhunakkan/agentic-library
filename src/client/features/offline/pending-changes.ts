@@ -1,0 +1,387 @@
+import type { BookmarkProblem, BookmarkResult } from '~/client/features/bookmarks/bookmarks-client'
+import type { HighlightProblem, NewHighlightRequest } from '~/client/features/highlights/highlights-client'
+import { RETRY_MS } from '~/client/features/sync/outbox'
+import type { ChangeResult } from '~/client/lib/post'
+import { browserStorage, readItem, writeItem } from '~/client/lib/storage-keys'
+import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
+import { type PagePosition, parsePosition } from '~/shared/content/position'
+import { type HighlightColor, isHighlightColor } from '~/shared/highlights/colors'
+import type { HighlightView } from '~/shared/highlights/group'
+import { isObject } from '~/shared/lib/json-shape'
+
+/** Where the queue is kept in `localStorage`. */
+export const PENDING_KEY = 'offline-changes'
+
+/** The most changes the queue holds; past it, a change made offline is refused. */
+export const MAX_PENDING_CHANGES = 500
+
+export const QUEUE_FULL_TEXT = 'Too many changes are waiting to be saved. Go online to save them.'
+
+export type HighlightChange = { color?: HighlightColor; note?: string | null }
+
+/**
+ * A change made offline, waiting to be sent. `view` is what the reader saw, so the list can show it offline. A
+ * highlight's id is made in the browser; a bookmark made offline is shown under `key` until the server gives it an
+ * id. A bookmark delete keeps the bookmark's page (`page`, its href), so bookmarking that page again cancels it.
+ */
+export type PendingChange =
+  | {
+      kind: 'highlight-create'
+      id: string
+      book: string
+      request: NewHighlightRequest
+      view: HighlightView
+      at: number
+    }
+  | { kind: 'highlight-update'; id: string; book: string; change: HighlightChange; at: number }
+  | { kind: 'highlight-delete'; id: string; book: string; at: number }
+  | { kind: 'bookmark-create'; key: string; book: string; position: PagePosition; view: BookmarkView; at: number }
+  | { kind: 'bookmark-delete'; id: string; book: string; page: string | null; at: number }
+
+interface Stored {
+  v: 1
+  account: string
+  changes: PendingChange[]
+}
+
+/** What adding a change came to: kept, refused as too many, or the queued delete of bookmark `restored` cancelled. */
+export type AddAnswer = 'ok' | 'full' | { restored: string }
+
+/** The clients the queue sends with: the ones the reader uses online. */
+export interface PendingSenders {
+  createHighlight: (request: NewHighlightRequest) => Promise<ChangeResult<HighlightView, HighlightProblem>>
+  updateHighlight: (id: string, change: HighlightChange) => Promise<ChangeResult<HighlightView, HighlightProblem>>
+  deleteHighlight: (id: string) => Promise<ChangeResult<true, HighlightProblem>>
+  createBookmark: (request: {
+    book: string
+    position: PagePosition
+  }) => Promise<BookmarkResult<{ bookmark: BookmarkView; created: boolean }>>
+  deleteBookmark: (id: string) => Promise<BookmarkResult<true>>
+}
+
+export type PendingProblem = HighlightProblem | BookmarkProblem
+
+export interface Refusal {
+  change: PendingChange
+  problem: PendingProblem
+}
+
+/**
+ * What a drain came to: how many changes the server took, which it refused, how many are still queued (whoever they
+ * belong to), and when to try again.
+ */
+export interface DrainAnswer {
+  sent: number
+  refused: Refusal[]
+  left: number
+  /** How long to wait before draining again, after a send that failed; null otherwise. */
+  retryInMs: number | null
+}
+
+/** One book's changes still waiting, as a list lays them over the book's snapshot. */
+export interface PendingMarks {
+  highlights: { created: HighlightView[]; changed: Map<string, HighlightChange>; deleted: Set<string> }
+  bookmarks: { created: BookmarkView[]; deleted: Set<string> }
+}
+
+export interface PendingQueue {
+  /** The account the queued changes were made as, or null when none are queued. */
+  account: () => string | null
+  add: (account: string, change: PendingChange) => AddAnswer
+  pendingFor: (book: string, account: string) => PendingMarks
+  count: () => number
+  forget: () => void
+  drain: (account: string, senders: PendingSenders) => Promise<DrainAnswer>
+}
+
+const isString = (value: unknown): value is string => typeof value === 'string'
+const isNote = (value: unknown): value is string | null => value === null || typeof value === 'string'
+const isStatus = (value: unknown) => value === 'ok' || value === 'moved' || value === 'missing'
+
+const isHighlightRequest = (value: unknown): value is NewHighlightRequest =>
+  isObject(value) &&
+  isString(value.book) &&
+  parsePosition(value.position) !== null &&
+  Number.isInteger(value.start) &&
+  Number.isInteger(value.end) &&
+  isString(value.text) &&
+  isHighlightColor(value.color) &&
+  (value.note === undefined || isNote(value.note))
+
+const isHighlightView = (value: unknown): value is HighlightView =>
+  isObject(value) &&
+  isString(value.id) &&
+  isHighlightColor(value.color) &&
+  isNote(value.note) &&
+  isString(value.text) &&
+  isStatus(value.status) &&
+  (value.place === null || (isObject(value.place) && isString(value.place.pageHref))) &&
+  isString(value.createdAt) &&
+  isString(value.updatedAt)
+
+const isBookmarkView = (value: unknown): value is BookmarkView =>
+  isObject(value) &&
+  isString(value.id) &&
+  isStatus(value.status) &&
+  isString(value.opening) &&
+  (value.place === null || (isObject(value.place) && isString(value.place.pageHref))) &&
+  isString(value.createdAt)
+
+const isHighlightChange = (value: unknown): value is HighlightChange =>
+  isObject(value) &&
+  (value.color === undefined || isHighlightColor(value.color)) &&
+  (value.note === undefined || isNote(value.note))
+
+function isChange(value: unknown): value is PendingChange {
+  if (!isObject(value) || !isString(value.book) || typeof value.at !== 'number') return false
+  switch (value.kind) {
+    case 'highlight-create':
+      return isString(value.id) && isHighlightRequest(value.request) && isHighlightView(value.view)
+    case 'highlight-update':
+      return isString(value.id) && isHighlightChange(value.change)
+    case 'highlight-delete':
+      return isString(value.id)
+    case 'bookmark-create':
+      return isString(value.key) && parsePosition(value.position) !== null && isBookmarkView(value.view)
+    case 'bookmark-delete':
+      return isString(value.id) && isNote(value.page)
+    default:
+      return false
+  }
+}
+
+/** The stored queue, checked; null when there is none or it isn't one. A change of a shape it doesn't know is left out. */
+function parseStored(text: string | null): Stored | null {
+  if (text === null) return null
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (!isObject(value) || value.v !== 1 || !isString(value.account) || !Array.isArray(value.changes)) return null
+  return { v: 1, account: value.account, changes: value.changes.filter(isChange) }
+}
+
+/** The id a change is about: a bookmark made offline goes by its key. */
+const subjectOf = (change: PendingChange) => (change.kind === 'bookmark-create' ? change.key : change.id)
+
+const isSame = (a: PendingChange, b: PendingChange) =>
+  a.kind === b.kind && subjectOf(a) === subjectOf(b) && a.at === b.at
+
+const merged = (a: HighlightChange, b: HighlightChange): HighlightChange => ({ ...a, ...b })
+
+/**
+ * `changes` with `change` folded in, and what that came to. `sending` is a change on its way to the server, which is
+ * never folded into or dropped, since the server may already have it.
+ */
+function fold(
+  changes: readonly PendingChange[],
+  change: PendingChange,
+  sending: PendingChange | null,
+): { changes: PendingChange[]; answer: 'ok' | { restored: string } } {
+  const open = (queued: PendingChange) => sending === null || !isSame(queued, sending)
+  const out = [...changes]
+  const indexOf = (match: (queued: PendingChange) => boolean) =>
+    out.findIndex((queued) => queued.book === change.book && open(queued) && match(queued))
+
+  if (change.kind === 'highlight-update') {
+    const created = indexOf((queued) => queued.kind === 'highlight-create' && queued.id === change.id)
+    const creating = out[created]
+    if (creating?.kind === 'highlight-create') {
+      const { color, note } = merged({ color: creating.request.color, note: creating.request.note }, change.change)
+      const updatedAt = new Date(change.at).toISOString()
+      out[created] = {
+        ...creating,
+        request: { ...creating.request, color: color ?? creating.request.color, note: note ?? null },
+        view: { ...creating.view, color: color ?? creating.view.color, note: note ?? null, updatedAt },
+      }
+      return { changes: out, answer: 'ok' }
+    }
+    const updated = indexOf((queued) => queued.kind === 'highlight-update' && queued.id === change.id)
+    const updating = out[updated]
+    if (updating?.kind === 'highlight-update') {
+      out[updated] = { ...updating, change: merged(updating.change, change.change), at: change.at }
+      return { changes: out, answer: 'ok' }
+    }
+  }
+
+  if (change.kind === 'highlight-delete') {
+    const created = indexOf((queued) => queued.kind === 'highlight-create' && queued.id === change.id)
+    if (created >= 0) {
+      out.splice(created, 1)
+      return { changes: out, answer: 'ok' }
+    }
+    const kept = out.filter(
+      (queued) => !(queued.kind === 'highlight-update' && queued.id === change.id && open(queued)),
+    )
+    return { changes: [...kept, change], answer: 'ok' }
+  }
+
+  if (change.kind === 'bookmark-delete') {
+    const created = indexOf((queued) => queued.kind === 'bookmark-create' && queued.key === change.id)
+    if (created >= 0) {
+      out.splice(created, 1)
+      return { changes: out, answer: 'ok' }
+    }
+  }
+
+  if (change.kind === 'bookmark-create') {
+    const page = change.view.place?.pageHref
+    const deleted = indexOf((queued) => queued.kind === 'bookmark-delete' && page !== undefined && queued.page === page)
+    const deleting = out[deleted]
+    if (deleting?.kind === 'bookmark-delete') {
+      out.splice(deleted, 1)
+      return { changes: out, answer: { restored: deleting.id } }
+    }
+  }
+
+  return { changes: [...out, change], answer: 'ok' }
+}
+
+type Sent = ChangeResult<unknown, PendingProblem>
+
+function send(change: PendingChange, senders: PendingSenders): Promise<Sent> {
+  switch (change.kind) {
+    case 'highlight-create':
+      return senders.createHighlight({ ...change.request, id: change.id })
+    case 'highlight-update':
+      return senders.updateHighlight(change.id, change.change)
+    case 'highlight-delete':
+      return senders.deleteHighlight(change.id)
+    case 'bookmark-create':
+      return senders.createBookmark({ book: change.book, position: change.position })
+    case 'bookmark-delete':
+      return senders.deleteBookmark(change.id)
+  }
+}
+
+/**
+ * What a send came to: done, refused for good, worth trying again, or stopped because the reader was signed out.
+ * Not finding what an update or delete is about means it's already gone; not finding a create's book is a refusal.
+ */
+function outcomeOf(change: PendingChange, result: Sent): 'done' | 'refused' | 'retry' | 'stop' {
+  if (result.ok) return 'done'
+  if (result.problem === 'failed') return 'retry'
+  if (result.problem === 'signed_out') return 'stop'
+  if (result.problem === 'not_found' && !change.kind.endsWith('-create')) return 'done'
+  return 'refused'
+}
+
+/**
+ * The changes made offline, kept in `localStorage` so they outlive the tab, and sent once the same account is back
+ * online. Every call reads the stored queue afresh, so another page's changes are never lost.
+ */
+export function createPendingChanges(storage: () => Storage | null): PendingQueue {
+  let sending: PendingChange | null = null
+  let failures = 0
+  let running: Promise<unknown> = Promise.resolve()
+
+  const read = () => parseStored(readItem(storage(), PENDING_KEY))
+
+  const forget = () => {
+    try {
+      storage()?.removeItem(PENDING_KEY)
+    } catch {}
+  }
+
+  const write = (account: string, changes: PendingChange[]) => {
+    if (changes.length === 0) {
+      forget()
+      return true
+    }
+    const stored: Stored = { v: 1, account, changes }
+    return writeItem(storage(), PENDING_KEY, JSON.stringify(stored))
+  }
+
+  const add = (account: string, change: PendingChange): AddAnswer => {
+    const there = read()
+    const changes = there?.account === account ? there.changes : []
+    const next = fold(changes, change, sending)
+    if (next.changes.length > MAX_PENDING_CHANGES) return 'full'
+    return write(account, next.changes) ? next.answer : 'full'
+  }
+
+  /** Takes the change sent off the queue, and gives a bookmark made offline its id in any delete queued for it. */
+  const settle = (account: string, sent: PendingChange, result: Sent) => {
+    const there = read()
+    if (there?.account !== account) return
+    const serverId =
+      sent.kind === 'bookmark-create' && result.ok ? (result.value as { bookmark: BookmarkView }).bookmark.id : null
+    const changes = there.changes.flatMap((queued): PendingChange[] => {
+      if (isSame(queued, sent)) return []
+      if (serverId !== null && queued.kind === 'bookmark-delete' && queued.id === subjectOf(sent)) {
+        return [{ ...queued, id: serverId }]
+      }
+      return [queued]
+    })
+    write(account, changes)
+  }
+
+  const drainNow = async (account: string, senders: PendingSenders): Promise<DrainAnswer> => {
+    const answer: DrainAnswer = { sent: 0, refused: [], left: 0, retryInMs: null }
+    for (;;) {
+      const there = read()
+      const next = there?.account === account ? there.changes[0] : undefined
+      if (!next) break
+      sending = next
+      let result: Sent
+      try {
+        result = await send(next, senders)
+      } finally {
+        sending = null
+      }
+      const outcome = outcomeOf(next, result)
+      if (outcome === 'stop') break
+      if (outcome === 'retry') {
+        answer.retryInMs = RETRY_MS[Math.min(failures, RETRY_MS.length - 1)] ?? null
+        failures++
+        break
+      }
+      failures = 0
+      settle(account, next, result)
+      if (outcome === 'done') answer.sent++
+      else if (!result.ok) answer.refused.push({ change: next, problem: result.problem })
+    }
+    answer.left = read()?.changes.length ?? 0
+    return answer
+  }
+
+  const drain = (account: string, senders: PendingSenders): Promise<DrainAnswer> => {
+    const draining = running.then(() => drainNow(account, senders))
+    running = draining.catch(() => {})
+    return draining
+  }
+
+  const pendingFor = (book: string, account: string): PendingMarks => {
+    const marks: PendingMarks = {
+      highlights: { created: [], changed: new Map(), deleted: new Set() },
+      bookmarks: { created: [], deleted: new Set() },
+    }
+    const there = read()
+    if (there?.account !== account) return marks
+    for (const change of there.changes) {
+      if (change.book !== book) continue
+      if (change.kind === 'highlight-create') marks.highlights.created.push(change.view)
+      else if (change.kind === 'highlight-update') {
+        const before = marks.highlights.changed.get(change.id) ?? {}
+        marks.highlights.changed.set(change.id, merged(before, change.change))
+      } else if (change.kind === 'highlight-delete') marks.highlights.deleted.add(change.id)
+      else if (change.kind === 'bookmark-create') marks.bookmarks.created.push(change.view)
+      else marks.bookmarks.deleted.add(change.id)
+    }
+    return marks
+  }
+
+  return {
+    account: () => read()?.account ?? null,
+    add,
+    pendingFor,
+    count: () => read()?.changes.length ?? 0,
+    forget,
+    drain,
+  }
+}
+
+/** This browser's queue of changes made offline. */
+export const pendingChanges: PendingQueue = createPendingChanges(browserStorage)

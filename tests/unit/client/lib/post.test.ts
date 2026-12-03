@@ -32,13 +32,13 @@ describe('readAnswer', () => {
       ok: false,
       problem: 'quota-user',
     })
-    for (const code of ['stale', 'signed_out', 'not_found'] as const) {
+    for (const code of ['stale', 'signed_out', 'not_found', 'invalid'] as const) {
       expect(await readAnswer(reply(400, { error: code }), pick)).toEqual({ ok: false, problem: code })
     }
   })
 
   it('treats anything else as a failure: other codes, a 403 page, a body without the value', async () => {
-    expect(await readAnswer(reply(400, { error: 'invalid' }), pick)).toEqual({ ok: false, problem: 'failed' })
+    expect(await readAnswer(reply(400, { error: 'other' }), pick)).toEqual({ ok: false, problem: 'failed' })
     expect(await readAnswer(reply(500, { error: 'failed' }), pick)).toEqual({ ok: false, problem: 'failed' })
     expect(await readAnswer(reply(403, 'Forbidden'), pick)).toEqual({ ok: false, problem: 'failed' })
     expect(await readAnswer(reply(200, {}), pick)).toEqual({ ok: false, problem: 'failed' })

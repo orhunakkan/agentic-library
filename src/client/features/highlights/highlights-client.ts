@@ -6,6 +6,8 @@ import type { HighlightView } from '~/shared/highlights/group'
 export type HighlightProblem = AnswerProblem
 
 export interface NewHighlightRequest {
+  /** The id the browser made for it, so sending it again can't make a second highlight. */
+  id?: string
   book: string
   position: PagePosition
   start: number

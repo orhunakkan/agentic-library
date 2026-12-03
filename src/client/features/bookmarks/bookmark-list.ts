@@ -29,6 +29,7 @@ export const PROBLEM_TEXT: Record<BookmarkProblem, string> = {
   'quota-user': `You’ve reached ${MAX_BOOKMARKS_PER_USER.toLocaleString('en-GB')} bookmarks.`,
   signed_out: 'You’ve been signed out. Sign in to keep bookmarks.',
   not_found: 'That bookmark was already removed.',
+  invalid: 'Couldn’t bookmark that page.',
   failed: 'Couldn’t save that. Try again.',
 }
 

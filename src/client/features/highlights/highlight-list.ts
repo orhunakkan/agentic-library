@@ -22,6 +22,7 @@ export const PROBLEM_TEXT: Record<HighlightProblem, string> = {
   stale: 'This page changed since it loaded. Reload it to highlight.',
   signed_out: 'You’ve been signed out. Sign in to keep highlights.',
   not_found: 'That highlight was already deleted.',
+  invalid: 'Couldn’t highlight that passage.',
   failed: 'Couldn’t save that. Try again.',
 }
 

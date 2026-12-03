@@ -63,7 +63,7 @@ describe('createAudioBookmark', () => {
     answer(404, { error: 'not_found' })
     expect(await createAudioBookmark(voice)).toEqual({ ok: false, problem: 'not_found' })
     answer(400, { error: 'invalid' })
-    expect(await createAudioBookmark(voice)).toEqual({ ok: false, problem: 'failed' })
+    expect(await createAudioBookmark(voice)).toEqual({ ok: false, problem: 'invalid' })
     answer(201, { nothing: true })
     expect(await createAudioBookmark(voice)).toEqual({ ok: false, problem: 'failed' })
     vi.stubGlobal(
