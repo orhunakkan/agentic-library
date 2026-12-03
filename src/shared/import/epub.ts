@@ -1,7 +1,7 @@
-import type { DraftBook, SourceCover } from './blocks.ts'
+import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
 import { cleanDescription, yearFrom } from './details.ts'
 import { type ChapterLevel, chaptersOf, languageTag, titleFromFileName } from './detect.ts'
-import { type HtmlItem, parseHtml, walkHtml } from './html.ts'
+import { epubTypes, type HtmlItem, isNoteElement, noteParagraphs, parseHtml, walkHtml } from './html.ts'
 import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
 import { MB, PUBLISHER_MAX } from './limits.ts'
@@ -61,14 +61,19 @@ export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Pro
     .querySelectorAll('spine itemref')
     .map((ref) => must(hrefs.get(ref.getAttribute('idref')), `spine item ${ref.getAttribute('idref')}`))
 
+  const files: SpineFile[] = []
+  for (const href of spine) {
+    const path = joinPath(dirname(opfPath), href)
+    files.push({ path, body: must(parseHtml(await text(path)).querySelector('body'), `<body> in ${href}`) })
+  }
+  const notes = collectNotes(files)
+
   const items: HtmlItem[] = []
   const pool = new PicturePool()
   const readEntry: ReadEntry = async (path) => find(path) ?? null
-  for (const href of spine) {
-    const path = joinPath(dirname(opfPath), href)
-    const body = must(parseHtml(await text(path)).querySelector('body'), `<body> in ${href}`)
+  for (const { path, body } of files) {
     await pool.load(pictureSources(body), dirname(path), readEntry)
-    walkHtml(body, items, { pictures: pool.lookup(dirname(path)) })
+    walkHtml(body, items, { pictures: pool.lookup(dirname(path)), notes: (href) => notes(targetOf(href, path)) })
   }
 
   const dc = (name: string) => opf.getElementsByTagName(`dc:${name}`)[0]?.text.replace(/\s+/g, ' ').trim() || null
@@ -103,6 +108,111 @@ export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Pro
     pictures: pool.pictures,
     chapterLevel,
   }
+}
+
+type Element = ReturnType<typeof parseHtml>
+
+interface SpineFile {
+  path: string
+  body: Element
+}
+
+/** Where a link's address leads, as `<spine file path>#<id>`, resolved against the file it is in. */
+function targetOf(href: string, from: string): string {
+  const hash = href.indexOf('#')
+  if (hash < 0 || /^[a-z][a-z0-9+.-]*:/i.test(href)) return ''
+  const file = decodePath(href.slice(0, hash))
+  return `${file ? joinPath(dirname(from), file) : from}#${decodePath(href.slice(hash + 1))}`
+}
+
+const NOTE_LISTS = ['endnotes', 'footnotes', 'rearnotes']
+
+/** Whether an element is a note: typed as one, or an item with an id in a list of notes. */
+function typedNote(el: Element): boolean {
+  if (isNoteElement(el)) return true
+  if (el.rawTagName?.toLowerCase() !== 'li') return false
+  for (let up = el.parentNode; up; up = up.parentNode) {
+    if (epubTypes(up).some((t) => NOTE_LISTS.includes(t)) || up.getAttribute?.('role') === 'doc-endnotes') return true
+  }
+  return false
+}
+
+const isReference = (anchor: Element) =>
+  epubTypes(anchor).includes('noteref') || anchor.getAttribute('role') === 'doc-noteref'
+
+const isBacklink = (anchor: Element) =>
+  epubTypes(anchor).includes('backlink') || anchor.getAttribute('role') === 'doc-backlink'
+
+/**
+ * Finds every note of the book: elements typed as notes, and whatever element a typed reference names. A note is an
+ * id's element, or the block around an id on an inline element, as in `<p><a id="n1">1</a> Text</p>`. Back links
+ * inside notes, to a reference or typed as one, are taken out of the page, so a "Notes" chapter reads without them.
+ * Gives, for a link's target, the note's paragraphs, cut to the caps the server takes.
+ */
+function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] | null {
+  const byId = new Map<string, Element>()
+  for (const { path, body } of files)
+    for (const el of body.querySelectorAll('[id]')) byId.set(`${path}#${el.getAttribute('id')}`, el)
+
+  const notes = new Map<string, Element>()
+  for (const [key, el] of byId) if (typedNote(el)) notes.set(key, el)
+  const anchors = files.flatMap(({ path, body }) =>
+    body
+      .querySelectorAll('a[href]')
+      .map((anchor) => ({ anchor, target: targetOf(anchor.getAttribute('href') ?? '', path), path })),
+  )
+  for (const { anchor, target } of anchors) {
+    const el = isReference(anchor) && !notes.has(target) ? byId.get(target) : undefined
+    if (!el) continue
+    const tag = el.rawTagName?.toLowerCase()
+    const block = (tag === 'a' || tag === 'span' || tag === 'sup') && el.parentNode ? el.parentNode : el
+    notes.set(target, block)
+  }
+
+  const references = new Set<string>()
+  for (const { anchor, target, path } of anchors) {
+    if (!notes.has(target)) continue
+    for (const el of [anchor, anchor.parentNode]) {
+      const id = el?.getAttribute?.('id')
+      if (id) references.add(`${path}#${id}`)
+    }
+  }
+  const noteFiles = new Map<Element, string>()
+  for (const [key, el] of notes) noteFiles.set(el, key.slice(0, key.lastIndexOf('#')))
+  for (const [el, path] of noteFiles)
+    for (const anchor of el.querySelectorAll('a[href]'))
+      if (isBacklink(anchor) || references.has(targetOf(anchor.getAttribute('href') ?? '', path))) anchor.remove()
+
+  const bodies = new Map<Element, Run[][]>()
+  return (target) => {
+    const el = notes.get(target)
+    if (!el) return null
+    let body = bodies.get(el)
+    if (!body) {
+      body = capped(noteParagraphs(el))
+      bodies.set(el, body)
+    }
+    return body.length ? body : null
+  }
+}
+
+/** A note's paragraphs, cut to the most paragraphs and text the server takes in one note. */
+function capped(paragraphs: readonly Run[][]): Run[][] {
+  let left = NOTE_TEXT_MAX
+  const out: Run[][] = []
+  for (const paragraph of paragraphs.slice(0, NOTE_PARAGRAPHS_MAX)) {
+    if (left <= 0) break
+    const runs: Run[] = []
+    for (const run of paragraph) {
+      if (!('text' in run)) runs.push(run)
+      else if (left > 0) {
+        runs.push(run.text.length > left ? { ...run, text: run.text.slice(0, left) } : run)
+        left -= Math.min(left, run.text.length)
+      }
+    }
+    out.push(runs)
+  }
+  return out
 }
 
 async function epubCover(entry: ZipEntry | undefined): Promise<SourceCover | null> {

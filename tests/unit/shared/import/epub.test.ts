@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { checkBlock, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX } from '~/shared/import/blocks'
 import { chapterNumber, readEpub } from '~/shared/import/epub'
 import { renderBlocks } from '~/shared/import/render'
 import { makeEpub, words } from '../../../fixtures/zip'
@@ -216,5 +217,137 @@ describe('readEpub: pictures', () => {
     )
     expect(book.pictures).toEqual([])
     expect(book.chapters.every((c) => c.blocks.every((b) => b.type === 'paragraph'))).toBe(true)
+  })
+})
+
+describe('readEpub: notes', () => {
+  const runsOf = (book: Awaited<ReturnType<typeof readEpub>>) =>
+    book.chapters.flatMap((c) => c.blocks).flatMap((b) => (b.type === 'paragraph' ? [b.runs] : []))
+  const noteRuns = (book: Awaited<ReturnType<typeof readEpub>>) =>
+    runsOf(book)
+      .flat()
+      .filter((r) => 'note' in r)
+
+  it('keeps a footnote in an aside of the same file with its reference, and out of the text', async () => {
+    const book = await readEpub(
+      makeEpub({
+        files: [
+          {
+            name: 'one.xhtml',
+            body:
+              '<h2>One</h2><p>Said<a id="r1" epub:type="noteref" href="#n1">1</a> once.</p>' +
+              '<aside epub:type="footnote" id="n1"><p><a href="#r1">1.</a> A <em>footnote</em>.</p><p>More.</p></aside>',
+          },
+        ],
+      }),
+    )
+    expect(runsOf(book)).toEqual([
+      [
+        { text: 'Said' },
+        { note: '1', body: [[{ text: 'A ' }, { text: 'footnote', style: 'em' }, { text: '.' }], [{ text: 'More.' }]] },
+        { text: ' once.' },
+      ],
+    ])
+  })
+
+  it('opens an endnote in another file from its reference, and keeps the Notes chapter as text without back links', async () => {
+    const book = await readEpub(
+      makeEpub({
+        files: [
+          {
+            name: 'text/one.xhtml',
+            body: `<h2>One</h2><p>Said<a href="../notes/notes.xhtml#en1">1</a>.</p><p>${words(200)}</p>`,
+          },
+          { name: 'text/two.xhtml', body: `<h2>Two</h2><p>${words(200)}</p>` },
+          {
+            name: 'notes/notes.xhtml',
+            body:
+              '<h2>Notes</h2><section epub:type="endnotes"><ol>' +
+              '<li id="en1"><p>The endnote. <a epub:type="backlink" href="../text/one.xhtml#r1">↩</a></p></li>' +
+              `</ol></section><p>${words(200)}</p>`,
+          },
+        ],
+      }),
+    )
+    expect(noteRuns(book)).toEqual([{ note: '1', body: [[{ text: 'The endnote.' }]] }])
+    const notes = book.chapters.find((c) => c.title === 'Notes')
+    expect(notes?.blocks[0]).toEqual({ type: 'list', ordered: true, items: [{ runs: [{ text: 'The endnote.' }] }] })
+  })
+
+  it('takes a reference marked only by role="doc-noteref", and its note by role', async () => {
+    const book = await readEpub(
+      makeEpub({
+        files: [
+          {
+            name: 'one.xhtml',
+            body: '<p>Said<a role="doc-noteref" href="#n1">*</a>.</p><div role="doc-footnote" id="n1">Starred.</div>',
+          },
+        ],
+      }),
+    )
+    expect(noteRuns(book)).toEqual([{ note: '*', body: [[{ text: 'Starred.' }]] }])
+  })
+
+  it('reads the note a noteref names even when the note itself is untyped', async () => {
+    const book = await readEpub(
+      makeEpub({
+        files: [
+          {
+            name: 'one.xhtml',
+            body:
+              '<p>Said<sup id="r1"><a epub:type="noteref" href="#n1">1</a></sup>.</p>' +
+              '<p class="note"><a id="n1" href="#r1">1</a> Untyped note.</p>',
+          },
+        ],
+      }),
+    )
+    expect(noteRuns(book)).toEqual([{ note: '1', body: [[{ text: 'Untyped note.' }]] }])
+  })
+
+  it('drops back links by role, and by pointing at the reference', async () => {
+    const book = await readEpub(
+      makeEpub({
+        files: [
+          {
+            name: 'one.xhtml',
+            body:
+              '<p>A<a id="ra" href="#na">a</a> b<a id="rb" href="#nb">b</a>.</p>' +
+              '<aside epub:type="footnote" id="na"><p>First <a role="doc-backlink" href="#somewhere">back</a></p></aside>' +
+              '<aside epub:type="footnote" id="nb"><p>Second <a href="one.xhtml#rb">back</a></p></aside>',
+          },
+        ],
+      }),
+    )
+    expect(noteRuns(book)).toEqual([
+      { note: 'a', body: [[{ text: 'First' }]] },
+      { note: 'b', body: [[{ text: 'Second' }]] },
+    ])
+  })
+
+  it('keeps a reference to an unknown id as plain text', async () => {
+    const book = await readEpub(
+      makeEpub({ files: [{ name: 'one.xhtml', body: '<p>Said<a epub:type="noteref" href="#gone">3</a>.</p>' }] }),
+    )
+    expect(runsOf(book)).toEqual([[{ text: 'Said3.' }]])
+  })
+
+  it('cuts a note over the caps at import, rather than fail the upload', async () => {
+    const paragraphs = Array.from({ length: NOTE_PARAGRAPHS_MAX + 5 }, (_, i) => `<p>${i} ${'x'.repeat(1000)}</p>`)
+    const book = await readEpub(
+      makeEpub({
+        files: [
+          {
+            name: 'one.xhtml',
+            body: `<p>Said<a href="#n1">1</a>.</p><aside epub:type="endnote" id="n1">${paragraphs.join('')}</aside>`,
+          },
+        ],
+      }),
+    )
+    const [note] = noteRuns(book)
+    const body = note && 'body' in note ? note.body : []
+    const length = body.flat().reduce((n, r) => n + ('text' in r ? r.text.length : 0), 0)
+    expect(body.length).toBeLessThanOrEqual(NOTE_PARAGRAPHS_MAX)
+    expect(length).toBe(NOTE_TEXT_MAX)
+    expect(() => checkBlock({ type: 'paragraph', runs: [note] })).not.toThrow()
   })
 })

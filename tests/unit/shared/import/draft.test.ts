@@ -287,3 +287,39 @@ describe('planPictures', () => {
     )
   })
 })
+
+describe('notes in a draft', () => {
+  const noted = (n: number): BookBlock => ({
+    type: 'paragraph',
+    runs: [
+      { text: `Said ${n}` },
+      { note: `${n}`, body: [[{ text: `Note ${n} ` }, { text: 'see two', link: 'two.md' }]] },
+    ],
+  })
+
+  it('keeps each note with its reference when chapters merge, drop or split', () => {
+    const draft: DraftChapter[] = [
+      { title: 'One', blocks: [noted(1)] },
+      { title: 'Two', blocks: [noted(2)] },
+      { title: 'Three', blocks: [noted(3)] },
+    ]
+    expect(mergeIntoPrevious(draft, 1)[0]?.blocks).toEqual([
+      noted(1),
+      { type: 'heading', level: 3, runs: [{ text: 'Two' }] },
+      noted(2),
+    ])
+    expect(dropChapter(draft, 0).map((c) => c.blocks)).toEqual([[noted(2)], [noted(3)]])
+    const big: DraftChapter = { title: 'Big', blocks: Array.from({ length: 40 }, (_, i) => noted(i)) }
+    const parts = splitOversized([big], { maxBytes: 2_000 })
+    expect(parts.length).toBeGreaterThan(1)
+    expect(parts.flatMap((p) => p.blocks)).toEqual(big.blocks)
+  })
+
+  it('saves a link inside a note as the place of its file’s chapter', () => {
+    const request = JSON.parse(chapterRequest({ title: 'One', blocks: [noted(1)] }, new Map([['two.md', 2]])))
+    expect(request.blocks[0].runs[1]).toEqual({
+      note: '1',
+      body: [[{ text: 'Note 1 ' }, { text: 'see two', chapter: 2 }]],
+    })
+  })
+})

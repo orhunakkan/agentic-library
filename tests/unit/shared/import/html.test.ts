@@ -1,6 +1,14 @@
-import { parse } from 'node-html-parser'
+import { type HTMLElement, parse } from 'node-html-parser'
 import { describe, expect, it } from 'vitest'
-import { type HtmlItem, type PictureLookup, parseHtml, type WalkOptions, walkHtml } from '~/shared/import/html'
+import type { Run } from '~/shared/import/blocks'
+import {
+  type HtmlItem,
+  noteParagraphs,
+  type PictureLookup,
+  parseHtml,
+  type WalkOptions,
+  walkHtml,
+} from '~/shared/import/html'
 import { renderBlock, renderRuns } from '~/shared/import/render'
 
 function sanitise(html: string): string {
@@ -343,5 +351,70 @@ describe('walkHtml: elements named like Object.prototype properties', () => {
     const items: HtmlItem[] = []
     walkHtml(parse('<p>a <constructor>b</constructor></p>', { preserveTagNesting: true }), items)
     expect(items).toEqual([{ kind: 'block', block: { type: 'paragraph', runs: [{ text: 'a b' }] } }])
+  })
+})
+
+describe('walkHtml: notes', () => {
+  const body: Run[][] = [[{ text: 'The note.' }]]
+  const blocks = (html: string, options: WalkOptions = {}) => {
+    const items: HtmlItem[] = []
+    walkHtml(parseHtml(html), items, options)
+    return items.map((item) => (item.kind === 'block' ? item.block : { heading: item.title }))
+  }
+  const notes = (known: Record<string, Run[][]>) => (href: string) => known[href] ?? null
+
+  it('turns a reference to a note into a note run carrying the note, and leaves the note’s aside out', () => {
+    const html =
+      '<p>Said<a epub:type="noteref" href="#n1"><sup>1</sup></a>.</p>' +
+      '<aside epub:type="footnote" id="n1"><p>The note.</p></aside><p>After.</p>'
+    expect(blocks(html, { notes: notes({ '#n1': body }) })).toEqual([
+      { type: 'paragraph', runs: [{ text: 'Said' }, { note: '1', body }, { text: '.' }] },
+      { type: 'paragraph', runs: [{ text: 'After.' }] },
+    ])
+  })
+
+  it('leaves out an aside with a note’s role, and a pull quote, but walks a sidebar aside as text', () => {
+    const html =
+      '<aside role="doc-footnote" id="n2"><p>Footnote.</p></aside>' +
+      '<aside epub:type="pullquote"><p>Repeated.</p></aside><aside role="doc-pullquote"><p>Again.</p></aside>' +
+      '<aside epub:type="sidebar"><h3>Aside</h3><p>Sidebar text.</p></aside><aside><p>Plain aside.</p></aside>'
+    expect(blocks(html)).toEqual([
+      { heading: 'Aside' },
+      { type: 'paragraph', runs: [{ text: 'Sidebar text.' }] },
+      { type: 'paragraph', runs: [{ text: 'Plain aside.' }] },
+    ])
+  })
+
+  it('keeps a reference whose note is unknown as plain text', () => {
+    expect(blocks('<p>Said<a epub:type="noteref" href="#gone">2</a>.</p>', { notes: notes({}) })).toEqual([
+      { type: 'paragraph', runs: [{ text: 'Said2.' }] },
+    ])
+  })
+
+  it('cuts a marker to 16 characters, and marks a reference with no text with *', () => {
+    const runs = (html: string) => {
+      const [block] = blocks(html, { notes: notes({ '#n': body }) })
+      return block && 'runs' in block ? block.runs : []
+    }
+    expect(runs(`<p>a<a href="#n">${'x'.repeat(20)}</a></p>`)).toContainEqual({ note: 'x'.repeat(16), body })
+    expect(runs('<p>a<a href="#n"><img src="star.png"/></a></p>')).toContainEqual({ note: '*', body })
+  })
+})
+
+describe('noteParagraphs', () => {
+  const paragraphs = (html: string) => noteParagraphs(parseHtml(html).firstChild as HTMLElement)
+
+  it('reads a note’s paragraphs, or the note as one paragraph when it has none', () => {
+    expect(paragraphs('<aside><p>One <em>a</em>.</p><p> Two </p><p> </p></aside>')).toEqual([
+      [{ text: 'One ' }, { text: 'a', style: 'em' }, { text: '.' }],
+      [{ text: 'Two' }],
+    ])
+    expect(paragraphs('<li>Just <b>this</b></li>')).toEqual([[{ text: 'Just ' }, { text: 'this', style: 'strong' }]])
+  })
+
+  it('reads no pictures, and keeps a reference inside a note as its text', () => {
+    expect(
+      paragraphs('<div><p>See<a epub:type="noteref" href="#n9">9</a> <img src="x.png" alt="pic"/></p></div>'),
+    ).toEqual([[{ text: 'See9' }]])
   })
 })

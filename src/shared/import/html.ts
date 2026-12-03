@@ -7,13 +7,14 @@ import {
   type InlineStyle,
   type ListBlock,
   type ListItem,
+  NOTE_MARK_MAX,
   type Run,
   type TextRun,
 } from './blocks.ts'
 import { IMAGE_MIN_SIDE, INLINE_IMAGE_MIN_WIDTH } from './limits.ts'
 import { hasText, renderBlock, renderRuns } from './render.ts'
 
-const SKIP = new Set(['hr', 'nav', 'script', 'noscript', 'style', 'math', 'aside', 'iframe', 'object', 'embed'])
+const SKIP = new Set(['hr', 'nav', 'script', 'noscript', 'style', 'math', 'iframe', 'object', 'embed'])
 const PICTURE = new Set(['img', 'figure', 'svg'])
 const STYLES = new Map<string, InlineStyle>([
   ['strong', 'strong'],
@@ -39,6 +40,8 @@ export interface WalkOptions {
   titleAsCaption?: boolean
   /** Names the file of the book a link's address leads to, or null to keep only the link's text. */
   links?: (href: string) => string | null
+  /** The paragraphs of the note a link's address leads to, or null when it leads to no note. */
+  notes?: (href: string) => Run[][] | null
 }
 
 interface Walk extends WalkOptions {
@@ -90,9 +93,33 @@ function mergeText(runs: Run[]): Run[] {
   return out
 }
 
+/** The tokens of an element's `epub:type`, such as `footnote` or `noteref`. */
+export function epubTypes(el: HTMLElement): string[] {
+  return (el.getAttribute('epub:type') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
+}
+
+const NOTE_TYPES = ['footnote', 'endnote', 'rearnote', 'note']
+const NOTE_ROLES = ['doc-footnote', 'doc-endnote']
+
+/** Whether an element is a note by its `epub:type` or `role`, as an EPUB 3 footnote's `<aside>` is. */
+export function isNoteElement(el: HTMLElement): boolean {
+  return epubTypes(el).some((t) => NOTE_TYPES.includes(t)) || NOTE_ROLES.includes(el.getAttribute('role') ?? '')
+}
+
+/** An aside left out of the text: a note, which opens from its reference, or a pull quote, which repeats the text. */
+function asideLeftOut(el: HTMLElement): boolean {
+  return isNoteElement(el) || epubTypes(el).includes('pullquote') || el.getAttribute('role') === 'doc-pullquote'
+}
+
+function noteMark(anchor: HTMLElement): string {
+  return collapse(anchor.text).trim().slice(0, NOTE_MARK_MAX).trim() || '*'
+}
+
 function linked(anchor: HTMLElement, walk: Walk): Run[] {
-  const inner = inlineRuns(anchor, walk)
   const href = anchor.getAttribute('href')?.trim()
+  const body = href && walk.notes?.(href)
+  if (body) return [{ note: noteMark(anchor), body }]
+  const inner = inlineRuns(anchor, walk)
   const link = href && walk.links?.(href)
   return link ? inner.map((run) => ('text' in run ? { ...run, link } : run)) : inner
 }
@@ -159,7 +186,7 @@ function inlineNode(node: Node, walk: Walk): Run[] {
   if (node instanceof TextNode) return [{ text: collapse(node.text) }]
   if (node.nodeType !== NodeType.ELEMENT_NODE) return []
   const tag = tagOf(node)
-  if (SKIP.has(tag)) return []
+  if (SKIP.has(tag) || (tag === 'aside' && asideLeftOut(node as HTMLElement))) return []
   if (PICTURE.has(tag)) {
     if (!walk.pictures) return []
     if (tag !== 'figure') return inlinePicture(node as HTMLElement, walk)
@@ -328,8 +355,20 @@ function walk(node: Node, out: HtmlItem[], state: Walk, except = ''): void {
     else if (tag === 'blockquote') withLifted((lifting) => blockquote(el, lifting))
     else if (PICTURE.has(tag)) {
       if (state.pictures) blockPicture(el, out, state)
-    } else if (!SKIP.has(tag)) walk(el, out, state)
+    } else if (!SKIP.has(tag) && !(tag === 'aside' && asideLeftOut(el))) walk(el, out, state)
   }
+}
+
+/**
+ * A note's paragraphs, read with the inline walker and no pictures: each `<p>` in it, or the whole note as one
+ * paragraph when it has none. A reference inside a note keeps only its text, as a note never holds another.
+ */
+export function noteParagraphs(note: HTMLElement): Run[][] {
+  const state: Walk = { lifted: null }
+  const paragraphs = note.querySelectorAll('p')
+  return (paragraphs.length ? paragraphs : [note])
+    .map((p) => trimRuns(inlineRuns(p, state)))
+    .filter((runs) => hasText(renderRuns(runs)))
 }
 
 function blockPicture(el: HTMLElement, out: HtmlItem[], state: Walk): void {
