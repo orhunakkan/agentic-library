@@ -14,8 +14,11 @@ const HEADER = ['#separator:tab', '#html:false', '#notetype:Basic', '#deck colum
 
 const TAG = 'folio'
 
-/** A field as one column: wrapped in double quotes, with its own quotes doubled, when it holds a tab, a line break or a quote. */
-const field = (text: string) => (/[\t\r\n"]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text)
+/**
+ * A field as one column: wrapped in double quotes, with its own quotes doubled, when it holds a tab, a line break or a
+ * quote, or starts with `#`, which Anki's reader takes for a comment line and skips.
+ */
+const field = (text: string) => (/[\t\r\n"]|^#/.test(text) ? `"${text.replaceAll('"', '""')}"` : text)
 
 /** The book's deck, under Folio's. A `::` in the title would make a sub-deck, so it's kept as one colon. */
 const deck = (title: string) => `Folio::${title.replace(/:{2,}/g, ':')}`

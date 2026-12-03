@@ -49,6 +49,13 @@ describe('toAnkiText', () => {
     )
   })
 
+  it('quotes a field that starts with #, which Anki would read as a comment line and skip', () => {
+    const [line] = toAnkiText([{ title: 'C', cards: [{ front: '#include does what?', back: '# of files: one' }] }])
+      .split('\n')
+      .slice(HEADER.length)
+    expect(line).toBe('"#include does what?"\t"# of files: one"\tFolio::C\tfolio')
+  })
+
   it('leaves plain fields, even with commas, colons and semicolons, unquoted', () => {
     const [line] = toAnkiText([{ title: 'Essays', cards: [{ front: 'Why, then?', back: 'Because: reasons; more' }] }])
       .split('\n')
