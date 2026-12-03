@@ -108,6 +108,13 @@ function nextReads(body: Body): string[] | null {
   return wantedReads(question)[rounds] ?? null
 }
 
+/** A question that says "then fail" is refused once a file has been read, as a provider can refuse any round. */
+function failsAfterReading(body: Body): boolean {
+  const items = itemsOf(body)
+  const question = items.findLast((i) => i.role === 'user' && typeof i.content === 'string')?.content
+  return String(question).includes('then fail') && items.some((i) => i.type === 'function_call_output')
+}
+
 /** A round that calls read_file for each path, after its reasoning and a line of text. */
 function readEvents(body: Body, paths: string[]): StubEvent[] {
   const model = String(body.model)
@@ -358,6 +365,7 @@ async function responses(request: Request): Promise<Response> {
   }
   if (translating) return translation(body, ending)
   if (indexing) return xray(body, ending)
+  if (failsAfterReading(body)) return apiError(429, 'requests', 'rate_limit_exceeded', 'Rate limit reached.')
   const reads = nextReads(body)
   if (reads) return sseResponse(readEvents(body, reads), 0, request.signal, () => stats.aborted++)
   return sseResponse(

@@ -424,6 +424,21 @@ describe('reading files when the answer needs them', () => {
     ])
   })
 
+  it('meters each GPT round once, when a later round is refused before it streams', async () => {
+    const { user, cookie } = await reader({ key: 'openai' })
+    const id = await saved(user.id)
+    const { fetch } = providers()
+    const question = 'Read it, then fail. read: src/index.ts'
+    const streamed = await events(await ask(id, cookie, body({ path: null, question }), fetch))
+    expect(streamed.at(-1)).toEqual({ type: 'error', code: 'busy' })
+    expect(await askedDetail(user.id)).toMatchObject({
+      inputTokens: 200,
+      cacheReadTokens: 1_000,
+      outputTokens: 20,
+      error: 'busy',
+    })
+  })
+
   it('reads a file GPT asks for, sending back its encrypted reasoning and calls', async () => {
     const { user, cookie } = await reader({ key: 'openai' })
     const id = await saved(user.id)

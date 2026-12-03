@@ -572,7 +572,6 @@ const toolChoice = (tools: AskTools, round: number): Anthropic.Beta.BetaToolChoi
  */
 const gpt: Runner<AskRequest & { provider: 'openai' }> = {
   async run(job, { params }, apiKey, meter) {
-    const mapper = openAiEventMapper()
     const out = collector(job)
     const rounds = roundsSender(out.send)
     const client = openAiClient({
@@ -584,6 +583,8 @@ const gpt: Runner<AskRequest & { provider: 'openai' }> = {
     const { tools } = job
     let input = params.input
     for (let round = 1; ; round++) {
+      /** Each round's own: a round refused before it streams must not meter the last one's usage again. */
+      const mapper = openAiEventMapper()
       const sent = tools
         ? {
             ...params,
