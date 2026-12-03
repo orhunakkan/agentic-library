@@ -120,8 +120,9 @@ export function PasskeysSection({
   return (
     <Section id="passkeys" title="Passkeys">
       <p className={mutedText}>
-        Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your
-        password keeps working.
+        {confirmation
+          ? 'Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key.'
+          : 'Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.'}
       </p>
       {status && (
         <Notice kind="success" data-testid="passkey-saved">

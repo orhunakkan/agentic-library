@@ -52,6 +52,8 @@ describe('PasskeysSection', () => {
         confirmation={{ name: 'Keycloak', confirmed: false }}
       />,
     )
+    await expect.element(section.getByText(/or a security key\.$/)).toBeVisible()
+    expect(section.getByText(/password keeps working/).query()).toBeNull()
     const confirm = section.getByRole('button', { name: 'Confirm with Keycloak' })
     await expect.element(confirm).toBeVisible()
     expect(Object.fromEntries(new FormData(confirm.element().closest('form') ?? undefined))).toEqual({
