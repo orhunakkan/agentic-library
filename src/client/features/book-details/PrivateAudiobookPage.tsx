@@ -68,6 +68,7 @@ function Header({ page, rating, offline }: { page: Page; rating: RatingState; of
       eyebrow="My shelf · Audiobook"
       titleTestId="private-audiobook-title"
       narrator={page.narrator}
+      editable={!offline}
     >
       {offline && (
         <span

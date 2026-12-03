@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/account/books/$id/index'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
+import { NO_DETAILS } from '~/shared/import/details'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { audioFolderOf, clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
@@ -62,6 +63,13 @@ describe('a downloaded audiobook’s page offline', () => {
     expect(main.getByTestId('cover-prompt').query()).toBeNull()
     expect(main.getByTestId('private-book-delete').query()).toBeNull()
     expect(main.getByTestId('audiobook-pair').query()).toBeNull()
+  })
+
+  it('offers no way to add a description, which needs the server', async () => {
+    await keepAudioCopy(privateAudiobook({ details: NO_DETAILS, files: BOOK.files, audioBytes: BOOK.audioBytes }))
+    await open({ offline: true })
+    await expect.element(page.getByTestId('private-audiobook-offline')).toBeVisible()
+    expect(main.getByTestId('private-book-add-description').query()).toBeNull()
   })
 
   it('plays each chapter from the files on this device', async () => {

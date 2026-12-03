@@ -77,6 +77,7 @@ export function BookHeader({
   titleTestId,
   narrator,
   audiobook,
+  editable = true,
   children,
 }: {
   page: DetailsPage
@@ -84,6 +85,8 @@ export function BookHeader({
   titleTestId: string
   narrator?: string | null
   audiobook?: { title: string; href: string } | null
+  /** False on a page opened offline from its copy, which can't save an edit, so it offers none. */
+  editable?: boolean
   children: ReactNode
 }) {
   const colors = HUE_CLASSES[PRIVATE_SHELF_HUE]
@@ -133,12 +136,14 @@ export function BookHeader({
             )}
           </>
         ) : (
-          <p className="mt-4 text-[16px] text-subtle">
-            No description yet.{' '}
-            <a href="#details" className={link} data-testid="private-book-add-description">
-              Add one
-            </a>
-          </p>
+          editable && (
+            <p className="mt-4 text-[16px] text-subtle">
+              No description yet.{' '}
+              <a href="#details" className={link} data-testid="private-book-add-description">
+                Add one
+              </a>
+            </p>
+          )
         )}
         {children}
       </div>
