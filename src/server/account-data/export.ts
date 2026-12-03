@@ -13,7 +13,7 @@ export const USER_TABLES: Record<string, string | null> = {
   access_tokens: 'accessTokens',
   github_repos: 'githubRepos',
   passkey_challenges: null,
-  user_identities: null,
+  user_identities: 'identities',
   oidc_states: null,
   audit_events: 'activity',
   user_books: 'privateBooks',
@@ -71,6 +71,7 @@ export interface AccountRows {
     lastValidatedAt: Date | null
   }[]
   passkeys: { name: string; createdAt: Date; lastUsedAt: Date | null; backedUp: boolean; transports: string[] }[]
+  identities: { issuer: string; subject: string; email: string | null; createdAt: Date; lastUsedAt: Date | null }[]
   accessTokens: {
     name: string
     scope: TokenScope
@@ -259,6 +260,13 @@ export function toAccountExport(
       lastUsedAt: isoOrNull(passkey.lastUsedAt),
       backedUp: passkey.backedUp,
       transports: passkey.transports,
+    })),
+    identities: rows.identities.map((identity) => ({
+      issuer: identity.issuer,
+      subject: identity.subject,
+      email: identity.email,
+      createdAt: iso(identity.createdAt),
+      lastUsedAt: isoOrNull(identity.lastUsedAt),
     })),
     accessTokens: rows.accessTokens.map((accessToken) => ({
       name: accessToken.name,

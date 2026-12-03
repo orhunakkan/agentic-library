@@ -12,6 +12,8 @@ export const ACCOUNT_STATUSES = [
   'passkey-removed',
   'token-revoked',
   'welcome',
+  'sso-linked',
+  'sso-unlinked',
 ] as const
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number]
 
@@ -25,6 +27,10 @@ export const EMAIL_ERROR_CODES = [
 ] as const
 export type EmailError = (typeof EMAIL_ERROR_CODES)[number]
 
+/** The errors the Single sign-on section shows itself. */
+export const SSO_ERROR_CODES = ['sso-taken', 'sso-failed'] as const
+export type SsoError = (typeof SSO_ERROR_CODES)[number]
+
 export const ACCOUNT_ERRORS = [
   'mismatch',
   'policy',
@@ -34,6 +40,7 @@ export const ACCOUNT_ERRORS = [
   'invalid',
   'unavailable',
   ...EMAIL_ERROR_CODES,
+  ...SSO_ERROR_CODES,
 ] as const
 export type AccountError = (typeof ACCOUNT_ERRORS)[number]
 
@@ -44,6 +51,16 @@ export const ACCOUNT_STATUS_TEXT: Record<Exclude<AccountStatus, 'welcome' | 'tok
   'email-confirmed': 'Your email address is confirmed.',
   'email-removed': 'Your email address has been removed.',
   'passkey-removed': 'Passkey removed.',
+  'sso-linked': 'Single sign-on is linked. You can sign in with it now.',
+  'sso-unlinked': 'Single sign-on is unlinked.',
+}
+
+/** Said in both places a link can end: the sign-in page and the account page. */
+export const SSO_TAKEN_TEXT = 'That single sign-on account is already linked to another Folio account.'
+
+export const SSO_ERRORS: Record<SsoError, string> = {
+  'sso-taken': SSO_TAKEN_TEXT,
+  'sso-failed': 'Single sign-on didn’t work. Try again.',
 }
 
 export const EMAIL_ERRORS: Record<EmailError, string> = {
@@ -57,8 +74,11 @@ export const EMAIL_ERRORS: Record<EmailError, string> = {
 
 export const isEmailError = (error: AccountError | undefined): error is EmailError => isOneOf(error, EMAIL_ERROR_CODES)
 
+export const isSsoError = (error: AccountError | undefined): error is SsoError => isOneOf(error, SSO_ERROR_CODES)
+
 export function accountErrorText(error: AccountError, reason: PasswordReason | undefined): string {
   if (isEmailError(error)) return EMAIL_ERRORS[error]
+  if (isSsoError(error)) return SSO_ERRORS[error]
   switch (error) {
     case 'mismatch':
     case 'policy':
@@ -238,11 +258,14 @@ export const isDeleteError = (error: AccountError | undefined): error is 'delete
 
 /** An error no section shows, which the page shows at its top. */
 export const isPageError = (error: AccountError | undefined): error is AccountError =>
-  error !== undefined && !isPasswordError(error) && !isDeleteError(error) && !isEmailError(error)
+  error !== undefined && !isPasswordError(error) && !isDeleteError(error) && !isEmailError(error) && !isSsoError(error)
+
+/** The statuses their own sections say, where they happened. */
+const SAID_IN_SECTION: readonly AccountStatus[] = ['passkey-removed', 'sso-linked', 'sso-unlinked']
 
 /** The statuses the page's green notice says; the others are said where they happened, or not at all. */
 export const savedNoticeFor = (status: AccountStatus | undefined): keyof typeof ACCOUNT_STATUS_TEXT | null =>
-  status && status !== 'welcome' && status !== 'passkey-removed' && status !== 'token-revoked' ? status : null
+  status && status !== 'welcome' && status !== 'token-revoked' && !SAID_IN_SECTION.includes(status) ? status : null
 
 /** The account's email addresses, as the Email section reads them. */
 export interface EmailAddresses {

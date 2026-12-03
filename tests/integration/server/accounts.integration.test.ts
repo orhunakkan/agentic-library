@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, vi } from 'vitest'
 
 /** Pushing to Readwise later is the schedule's own test's; here, only that saving a token asks for one. */
 vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), catchUpReadwise: vi.fn() }))
@@ -6,7 +6,7 @@ vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), ca
 import { handleAccount, handleApiKeys } from '~/server/account-actions'
 import { deleteKey, getKeyStatuses, rotateKeys, saveKey, withApiKey } from '~/server/api-keys'
 import { recordEvent } from '~/server/audit'
-import { getConfig, type Kek, kekId } from '~/server/config'
+import { type Config, getConfig, type Kek, kekId } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import {
   beginAttempt,
@@ -18,6 +18,7 @@ import {
   sweepAttempts,
   usernameLockedUntil,
 } from '~/server/login-attempts'
+import { identitiesOf, linkIdentity } from '~/server/oidc/store'
 import { hashPassword } from '~/server/passwords'
 import { API_KEY_LIMIT } from '~/server/rate-limit'
 import { scheduleReadwisePush } from '~/server/readwise/schedule'
@@ -911,5 +912,54 @@ describe('deleting your own account', () => {
     const [event] = await raw<{ user_id: string | null; detail: unknown }[]>`
       select user_id, detail from audit_events where event = 'user.deleted'`
     expect(event).toEqual({ user_id: null, detail: { username: 'leaver', role: 'member', via: 'account page' } })
+  })
+})
+
+describe('unlinking single sign-on', () => {
+  const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+  const ISSUER = 'https://id.example.org'
+
+  beforeEach(() => {
+    config.oidc = { issuer: ISSUER, clientId: 'folio', clientSecret: null, name: 'Authentik', allowHttp: false }
+  })
+  afterEach(() => {
+    config.oidc = null
+  })
+
+  const unlink = (cookie: string) =>
+    handleAccount(
+      new Request(`${origin}/account`, {
+        method: 'POST',
+        headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ intent: 'sso-unlink' }),
+      }),
+    )
+
+  it('removes the account’s identity from the provider, and records it', async () => {
+    const { user, cookie } = await signedIn()
+    await linkIdentity(db(), { userId: user.id, issuer: `${ISSUER}/`, subject: 'sub', email: 'r@id.example.org' })
+    const response = await unlink(cookie)
+    expect([response.status, response.headers.get('location')]).toEqual([303, '/account?status=sso-unlinked#sso'])
+    expect(await identitiesOf(db(), user.id)).toEqual([])
+    const events = await raw<{ user_id: string; detail: unknown }[]>`
+      select user_id, detail from audit_events where event = 'identity.unlinked'`
+    expect(events).toEqual([{ user_id: String(user.id), detail: { issuer: `${ISSUER}/`, via: 'account' } }])
+  })
+
+  it('leaves another account’s identity, and records nothing when there was none', async () => {
+    const { cookie } = await signedIn()
+    const other = await newUser('other')
+    await linkIdentity(db(), { userId: other.id, issuer: ISSUER, subject: 'sub', email: null })
+    expect((await unlink(cookie)).headers.get('location')).toBe('/account?status=sso-unlinked#sso')
+    expect(await identitiesOf(db(), other.id)).toHaveLength(1)
+    expect(await raw`select 1 from audit_events where event = 'identity.unlinked'`).toHaveLength(0)
+  })
+
+  it('is not understood while single sign-on is off', async () => {
+    config.oidc = null
+    const { user, cookie } = await signedIn()
+    await linkIdentity(db(), { userId: user.id, issuer: ISSUER, subject: 'sub', email: null })
+    expect((await unlink(cookie)).headers.get('location')).toBe('/account?error=invalid')
+    expect(await identitiesOf(db(), user.id)).toHaveLength(1)
   })
 })

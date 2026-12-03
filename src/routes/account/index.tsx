@@ -15,6 +15,7 @@ import {
   newAddressHeading,
   savedNoticeFor,
 } from '~/client/features/account/account-messages'
+import { SsoSection } from '~/client/features/account/SsoSection'
 import { StorageSection } from '~/client/features/account/StorageSection'
 import { signOutSubmit } from '~/client/features/account/sign-out'
 import { AccountPage, Button, DateTime, mutedText, Notice, Section, TextField } from '~/client/features/account/ui'
@@ -93,6 +94,8 @@ function AccountScreen() {
         max={account.passkeyMax}
         removed={status === 'passkey-removed' ? ACCOUNT_STATUS_TEXT['passkey-removed'] : null}
       />
+
+      {account.sso && <SsoSection sso={account.sso} status={status} error={error} />}
 
       <SessionsSection sessions={account.sessions} />
 

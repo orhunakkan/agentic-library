@@ -1,4 +1,5 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { LogIn } from 'lucide-react'
 import { useEffect } from 'react'
 import { LOGIN_ERROR_TEXT, loginSearch } from '~/client/features/account/sign-in-text'
 import { clearBrowserAccountData } from '~/client/features/account/sign-out'
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/login')({
 })
 
 function LoginPage() {
-  const { signIn: available, mail, signup } = Route.useLoaderData()
+  const { signIn: available, mail, signup, sso } = Route.useLoaderData()
   const footer = signInFooter(signup, mail)
   const { next, error, status } = Route.useSearch()
   const errorId = error ? 'login-error' : undefined
@@ -100,6 +101,16 @@ function LoginPage() {
         <Button data-testid="sign-in">Sign in</Button>
       </form>
       {available && <PasskeySignIn next={next} />}
+      {available && sso && (
+        <form method="post" action="/oidc/start" className="mt-4 max-w-[420px]">
+          <input type="hidden" name="intent" value="sign-in" />
+          <input type="hidden" name="next" value={next ?? ''} />
+          <Button variant="secondary" data-testid="sign-in-sso" className="w-full sm:w-auto">
+            <LogIn className="size-4" aria-hidden />
+            Sign in with {sso.name}
+          </Button>
+        </form>
+      )}
       <p className="mt-8 text-[14px] text-muted">
         {footer.text}
         {footer.link && (

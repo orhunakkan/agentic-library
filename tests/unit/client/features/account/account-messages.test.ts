@@ -15,10 +15,12 @@ import {
   isKeyError,
   isPageError,
   isPasswordError,
+  isSsoError,
   newAddressHeading,
   readwiseProblemText,
   readwiseSentText,
   readwiseWaitingText,
+  SSO_ERROR_CODES,
   savedNoticeFor,
   speechUsageText,
 } from '~/client/features/account/account-messages'
@@ -32,6 +34,8 @@ describe('/account messages', () => {
       'email-confirmed': 'Your email address is confirmed.',
       'email-removed': 'Your email address has been removed.',
       'passkey-removed': 'Passkey removed.',
+      'sso-linked': 'Single sign-on is linked. You can sign in with it now.',
+      'sso-unlinked': 'Single sign-on is unlinked.',
     })
   })
 
@@ -50,6 +54,8 @@ describe('/account messages', () => {
       'email-limit': 'You’ve asked for 5 links in the last hour. Try again later.',
       'email-busy': 'Folio can’t send more mail right now. Try again later.',
       'email-failed': 'The email couldn’t be sent. Try again in a few minutes.',
+      'sso-taken': 'That single sign-on account is already linked to another Folio account.',
+      'sso-failed': 'Single sign-on didn’t work. Try again.',
     })
   })
 
@@ -60,6 +66,11 @@ describe('/account messages', () => {
   it('tells the Email section’s errors from the rest', () => {
     expect(ACCOUNT_ERRORS.filter(isEmailError)).toEqual([...EMAIL_ERROR_CODES])
     expect(isEmailError(undefined)).toBe(false)
+  })
+
+  it('tells the Single sign-on section’s errors from the rest', () => {
+    expect(ACCOUNT_ERRORS.filter(isSsoError)).toEqual([...SSO_ERROR_CODES])
+    expect(isSsoError(undefined)).toBe(false)
   })
 })
 
@@ -206,9 +217,11 @@ describe('accountSearch', () => {
 })
 
 describe('where the account page shows an error', () => {
-  it('shows each error in exactly one place: password, delete, email or the top of the page', () => {
+  it('shows each error in exactly one place: password, delete, email, single sign-on or the top of the page', () => {
     const placeOf = (error: (typeof ACCOUNT_ERRORS)[number]) =>
-      [isPasswordError(error), isDeleteError(error), isEmailError(error), isPageError(error)].filter(Boolean).length
+      [isPasswordError(error), isDeleteError(error), isEmailError(error), isSsoError(error), isPageError(error)].filter(
+        Boolean,
+      ).length
     expect(ACCOUNT_ERRORS.map(placeOf)).toEqual(ACCOUNT_ERRORS.map(() => 1))
   })
 
@@ -227,6 +240,8 @@ describe('savedNoticeFor', () => {
     expect(savedNoticeFor('welcome')).toBeNull()
     expect(savedNoticeFor('passkey-removed')).toBeNull()
     expect(savedNoticeFor('token-revoked')).toBeNull()
+    expect(savedNoticeFor('sso-linked')).toBeNull()
+    expect(savedNoticeFor('sso-unlinked')).toBeNull()
     expect(savedNoticeFor(undefined)).toBeNull()
   })
 })

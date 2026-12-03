@@ -162,6 +162,18 @@ describe('Privacy', () => {
     await expect.element(readwise).toMatchTextContent('highlights already sent stay in Readwise')
   })
 
+  it('says what linking single sign-on keeps, and that the provider’s tokens aren’t kept', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const sso = main.getByText(/If you link single sign-on/)
+    await expect
+      .element(sso)
+      .toMatchTextContent(
+        'the provider’s address, the id it gives your account and the email it shared, and when you linked it and last used it',
+      )
+    await expect.element(sso).toMatchTextContent('never the provider’s tokens')
+  })
+
   it('says searches and removals for notices are logged with the reason', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

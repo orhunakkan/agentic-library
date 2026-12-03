@@ -32,6 +32,15 @@ const rows = (): AccountRows => ({
   ],
   apiKeys: [{ provider: 'anthropic', last4: 'ab12', createdAt: at(5), lastUsedAt: null, lastValidatedAt: at(6) }],
   passkeys: [{ name: 'Chrome on macOS', createdAt: at(7), lastUsedAt: null, backedUp: true, transports: ['internal'] }],
+  identities: [
+    {
+      issuer: 'https://id.example.org',
+      subject: 'sub-ada',
+      email: 'ada@id.example.org',
+      createdAt: at(7),
+      lastUsedAt: at(8),
+    },
+  ],
   accessTokens: [
     {
       name: 'API tests',
@@ -271,6 +280,7 @@ describe('toAccountExport', () => {
       'sessions',
       'apiKeys',
       'passkeys',
+      'identities',
       'accessTokens',
       'githubRepos',
       'readerSettings',
@@ -318,6 +328,15 @@ describe('toAccountExport', () => {
       backedUp: true,
       transports: ['internal'],
     })
+    expect(out.identities).toEqual([
+      {
+        issuer: 'https://id.example.org',
+        subject: 'sub-ada',
+        email: 'ada@id.example.org',
+        createdAt: at(7).toISOString(),
+        lastUsedAt: at(8).toISOString(),
+      },
+    ])
     expect(keysOf(out.accessTokens[0])).toEqual([
       'name',
       'scope',
@@ -577,6 +596,7 @@ describe('toAccountExport', () => {
         sessions: [],
         apiKeys: [],
         passkeys: [],
+        identities: [],
         accessTokens: [],
         githubRepos: [],
         readerSettings: null,

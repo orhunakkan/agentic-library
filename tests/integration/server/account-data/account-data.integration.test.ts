@@ -87,6 +87,15 @@ describe('GET /account/export', () => {
     expect(JSON.stringify(data)).not.toContain('ada-pending@example.com')
     expect(data.sessions.map((s: { device: string }) => s.device)).toEqual(['Safari on macOS', 'Unknown device'])
     expect(data.apiKeys).toEqual([expect.objectContaining({ provider: 'anthropic', last4: 'ab12' })])
+    expect(data.identities).toEqual([
+      {
+        issuer: 'https://id.example.org',
+        subject: 'ada-subject',
+        email: 'ada@id.example.org',
+        createdAt: expect.any(String),
+        lastUsedAt: null,
+      },
+    ])
     expect(data.readerSettings).toEqual({ theme: 'dark', font: 'literata', leading: 'normal', measure: 'normal' })
     expect(data.privateBooks).toEqual([
       expect.objectContaining({

@@ -16,6 +16,7 @@ interface SignInAvailable {
   signIn: boolean
   mail: boolean
   signup: SignupMode
+  sso: { name: string } | null
 }
 
 const server = vi.hoisted(() => ({ getSignInAvailable: vi.fn<() => Promise<SignInAvailable>>() }))
@@ -24,7 +25,7 @@ vi.mock('~/server/account-functions', () => server)
 vi.mock('~/server/account-actions', () => ({ handleLogin: vi.fn() }))
 
 const SIGNED_OUT: TestRouteContext = { viewer: null }
-const OPEN: SignInAvailable = { signIn: true, mail: true, signup: 'open' }
+const OPEN: SignInAvailable = { signIn: true, mail: true, signup: 'open', sso: null }
 
 beforeEach(async () => {
   localStorage.clear()
@@ -75,7 +76,7 @@ describe('the sign-in page', () => {
   })
 
   it('says sign-in isn’t available on a server with no database, with no passkey button', async () => {
-    await openLogin('', { signIn: false, mail: false, signup: 'off' })
+    await openLogin('', { signIn: false, mail: false, signup: 'off', sso: null })
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('The database isn’t configured on this server, so signing in isn’t available.')
@@ -90,12 +91,44 @@ describe('the sign-in page', () => {
   })
 
   it('says accounts are by invitation, with no sign-up link', async () => {
-    await openLogin('', { signIn: true, mail: true, signup: 'invite' })
+    await openLogin('', { signIn: true, mail: true, signup: 'invite', sso: null })
     await expect
       .element(page.getByText('Accounts are by invitation: the site’s owner sends you a link to create one.'))
       .toBeVisible()
     expect(page.getByRole('link', { name: 'Create an account' }).query()).toBeNull()
   })
+})
+
+describe('single sign-on on the sign-in page', () => {
+  const ssoButton = page.getByRole('button', { name: 'Sign in with Authentik' })
+
+  it('isn’t offered unless the server has it', async () => {
+    await openLogin()
+    await expect.element(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeVisible()
+    expect(page.getByTestId('sign-in-sso').query()).toBeNull()
+  })
+
+  it('posts to the provider’s start, with where to go after', async () => {
+    await openLogin('?next=%2Faccount%2Fbooks', { ...OPEN, sso: { name: 'Authentik' } })
+    await expect.element(ssoButton).toBeVisible()
+    await expect.element(page.getByTestId('sign-in-sso')).toHaveTextContent('Sign in with Authentik')
+    const form = ssoButton.element().closest('form')
+    expect([form?.getAttribute('method'), form?.getAttribute('action')]).toEqual(['post', '/oidc/start'])
+    expect(Object.fromEntries(new FormData(form ?? undefined))).toEqual({ intent: 'sign-in', next: '/account/books' })
+  })
+
+  const said = {
+    'sso-unlinked':
+      'No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page.',
+    'sso-failed': 'Single sign-on didn’t work. Try again, or sign in another way.',
+    'sso-taken': 'That single sign-on account is already linked to another Folio account.',
+  }
+  for (const [error, text] of Object.entries(said))
+    it(`says why single sign-on didn’t sign the reader in: ${error}`, async () => {
+      await openLogin(`?error=${error}`, { ...OPEN, sso: { name: 'Authentik' } })
+      await expect.element(page.getByRole('alert')).toHaveTextContent(text)
+      await expect.element(username).not.toHaveAttribute('aria-invalid')
+    })
 })
 
 describe('the sign-in page’s notices', () => {

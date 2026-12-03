@@ -51,6 +51,8 @@ import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
 import { mailAvailable } from './mail/mail.ts'
 import { loadNewNote, loadNoteEditor, loadNotesList, noteIdInput } from './notes/page.ts'
+import { identitiesOf } from './oidc/store.ts'
+import { signInSso, ssoView } from './oidc/view.ts'
 import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating } from './ratings/store.ts'
@@ -74,6 +76,7 @@ export const getSignInAvailable = createServerFn({ method: 'GET' }).handler(() =
   signIn: isDatabaseConfigured(),
   mail: mailAvailable(),
   signup: isDatabaseConfigured() ? getConfig().signup : ('off' as const),
+  sso: isDatabaseConfigured() ? signInSso(getConfig().oidc) : null,
 }))
 
 async function requireSession(next: string) {
@@ -86,11 +89,12 @@ async function requireSession(next: string) {
 
 export const getAccountPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session, tokenHash } = await requireSession('/account')
-  const [sessions, email, passkeys, accessTokens] = await Promise.all([
+  const [sessions, email, passkeys, accessTokens, identities] = await Promise.all([
     listSessions(getDb(), session.userId, tokenHash),
     emailSection(session.userId),
     listPasskeys(getDb(), session.userId),
     listAccessTokens(getDb(), session.userId),
+    identitiesOf(getDb(), session.userId),
   ])
   return {
     username: session.username,
@@ -105,6 +109,7 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
     },
     passkeys: passkeys.map(toPasskeyView),
     passkeyMax: MAX_PASSKEYS,
+    sso: ssoView(getConfig().oidc, identities),
     sessions: sessions.map((sessionInfo) => ({
       current: sessionInfo.current,
       device: describeDevice(sessionInfo.userAgent),

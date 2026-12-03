@@ -35,6 +35,7 @@ const ACCOUNT: AccountAnswer = {
   email: { confirmed: null, bounced: false, pending: null },
   passkeys: [],
   passkeyMax: 10,
+  sso: null,
   sessions: [THIS_DEVICE],
   accessTokens: [],
   storage: {
@@ -102,6 +103,26 @@ describe('the account page', () => {
     await expect.element(sessions.getByRole('listitem')).toHaveLength(2)
     await expect.element(sessions.getByText(/^Safari on iPhone/)).toBeVisible()
     await expect.element(sessions.getByRole('button', { name: 'Sign out everywhere else' })).toBeVisible()
+  })
+
+  it('has no single sign-on section while the server has none', async () => {
+    await openAccount()
+    await expect.element(section('Passkeys')).toBeVisible()
+    expect(section('Single sign-on').query()).toBeNull()
+  })
+
+  it('shows single sign-on between Passkeys and Sessions, with its own notices', async () => {
+    await openAccount('?status=sso-linked', {
+      sso: { name: 'Authentik', identity: { email: null, createdAt: '2026-11-01T10:00:00Z', lastUsedAt: null } },
+    })
+    const sso = section('Single sign-on')
+    await expect
+      .element(sso.getByTestId('account-sso-status'))
+      .toHaveTextContent('Single sign-on is linked. You can sign in with it now.')
+    expect(main.getByTestId('account-saved').query()).toBeNull()
+    const order = [...document.querySelectorAll('section')].map((s) => s.id)
+    expect(order.indexOf('sso')).toBe(order.indexOf('passkeys') + 1)
+    expect(order.indexOf('sessions')).toBe(order.indexOf('sso') + 1)
   })
 })
 

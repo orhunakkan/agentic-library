@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type { TokenScope } from '../access-tokens/input.ts'
 import type { Db } from '../db.ts'
+import { identitiesOf } from '../oidc/store.ts'
 import { SESSION_IDLE } from '../sessions.ts'
 import type { AccountRows } from './export.ts'
 
@@ -30,6 +31,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     sessions,
     apiKeys,
     passkeys,
+    identities,
     accessTokens,
     githubRepos,
     settings,
@@ -74,6 +76,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     db<{ name: string; created_at: Date; last_used_at: Date | null; backed_up: boolean; transports: string[] }[]>`
       select name, created_at, last_used_at, backed_up, transports from passkeys
       where user_id = ${userId} order by created_at, id`,
+    identitiesOf(db, userId),
     db<
       {
         name: string
@@ -348,6 +351,13 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       lastUsedAt: passkey.last_used_at,
       backedUp: passkey.backed_up,
       transports: passkey.transports,
+    })),
+    identities: identities.map(({ issuer, subject, email, createdAt, lastUsedAt }) => ({
+      issuer,
+      subject,
+      email,
+      createdAt,
+      lastUsedAt,
     })),
     accessTokens: accessTokens.map((accessToken) => ({
       name: accessToken.name,

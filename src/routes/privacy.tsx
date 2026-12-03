@@ -65,6 +65,11 @@ function PrivacyPage() {
           device, which only tells Folio it checked them. Resetting your password removes every passkey.
         </p>
         <p>
+          If you link single sign-on, on a server that offers it, Folio keeps the provider’s address, the id it gives
+          your account and the email it shared, and when you linked it and last used it: never the provider’s tokens.
+          Unlinking it, or deleting your account, removes them.
+        </p>
+        <p>
           If you add GitHub repositories, Folio keeps which ones (their owner, name and the branch or tag you named),
           when you added and last opened each, and which commit it shows you. It never keeps a repository’s files: they
           come from GitHub each time, and are held only in the server’s memory for a while.
@@ -183,8 +188,9 @@ function PrivacyPage() {
             account page
           </Link>{' '}
           you can download everything your account holds, change or remove your email address, add or remove passkeys,
-          sign out other devices, and delete your account. Deleting it removes everything in it at once. The activity
-          log keeps a record of the deletion, with your username, until that record is a year old.
+          link or unlink single sign-on, sign out other devices, and delete your account. Deleting it removes everything
+          in it at once. The activity log keeps a record of the deletion, with your username, until that record is a
+          year old.
         </p>
         <p>
           Folio has no backups yet, so a deletion can’t be undone. Once nightly backups run, they keep a copy for up to

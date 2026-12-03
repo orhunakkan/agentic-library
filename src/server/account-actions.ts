@@ -23,6 +23,8 @@ import { checkCurrentPassword } from './current-password.ts'
 import { type Db, getDb, isDatabaseConfigured } from './db.ts'
 import { handleEmailForm } from './email/actions.ts'
 import { formField, readForm } from './json-body.ts'
+import { identitiesOf, unlinkIdentity } from './oidc/store.ts'
+import { providerIdentity } from './oidc/view.ts'
 import { checkOpenAiKey, isOpenAiKeyShape } from './openai.ts'
 import { parsePasskeyId } from './passkeys/input.ts'
 import { removePasskey } from './passkeys/store.ts'
@@ -142,6 +144,18 @@ export const handleAccount = (request: Request) =>
         if (id && (await removePasskey(db, session.userId, id)))
           await recordEvent(db, 'passkey.removed', { userId: session.userId, ip, detail: { via: 'account' } })
         return seeOther('/account?status=passkey-removed#passkeys')
+      }
+      case 'sso-unlink': {
+        const oidc = getConfig().oidc
+        if (!oidc) return seeOther('/account?error=invalid')
+        const linked = providerIdentity(oidc, await identitiesOf(db, session.userId))
+        if (linked && (await unlinkIdentity(db, session.userId, linked.issuer)))
+          await recordEvent(db, 'identity.unlinked', {
+            userId: session.userId,
+            ip,
+            detail: { issuer: linked.issuer, via: 'account' },
+          })
+        return seeOther('/account?status=sso-unlinked#sso')
       }
       case 'email-add':
       case 'email-resend':

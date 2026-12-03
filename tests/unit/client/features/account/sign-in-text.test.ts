@@ -41,7 +41,15 @@ describe('loginSearch', () => {
     expect(LOGIN_ERROR_TEXT).toEqual({
       invalid: 'Username or password is incorrect.',
       unavailable: 'Signing in isn’t working right now. Try again in a few minutes.',
+      'sso-unlinked':
+        'No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page.',
+      'sso-failed': 'Single sign-on didn’t work. Try again, or sign in another way.',
+      'sso-taken': 'That single sign-on account is already linked to another Folio account.',
     })
+  })
+
+  it('keeps the single sign-on errors', () => {
+    for (const error of ['sso-unlinked', 'sso-failed', 'sso-taken']) expect(loginSearch({ error }).error).toBe(error)
   })
 })
 
