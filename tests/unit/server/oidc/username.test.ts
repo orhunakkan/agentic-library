@@ -14,6 +14,12 @@ const takenOnly =
     taken.includes(name)
 
 describe('usernameFromClaims', () => {
+  it('passes over names signup keeps back, such as the Users page’s new and an admin-looking one', async () => {
+    expect(await usernameFromClaims(claims({ preferredUsername: 'new' }), free)).toBe('new-2')
+    expect(await usernameFromClaims(claims({ preferredUsername: 'Admin' }), free)).toBe('admin-2')
+    expect(await usernameFromClaims(claims({ email: 'support@y.test' }), free)).toBe('support-2')
+  })
+
   it('uses preferred_username first, then the email’s local part, then the name', async () => {
     expect(await usernameFromClaims(claims({ preferredUsername: 'ada', email: 'x@y.test', name: 'Z' }), free)).toBe(
       'ada',

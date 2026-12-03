@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto'
+import { isReservedSignupName } from '../../shared/signup/signup.ts'
 
 const MAX = 32
 const MIN = 3
@@ -21,12 +22,14 @@ const randomTail = () => Array.from({ length: 6 }, () => RANDOM_LETTERS[randomIn
 
 /**
  * A username for an account single sign-on makes: from `preferred_username`, else the email's local part, else the
- * name, else `reader`. On a clash it tries `-2` up to `-99`, then `reader-` and 6 random characters.
+ * name, else `reader`. On a clash it tries `-2` up to `-99`, then `reader-` and 6 random characters. A name signup
+ * keeps back, such as `new` (the Users page's own path) or `admin`, counts as a clash.
  */
 export async function usernameFromClaims(
   claims: { preferredUsername: string | null; email: string | null; name: string | null },
-  isTaken: (username: string) => Promise<boolean>,
+  isTakenInDb: (username: string) => Promise<boolean>,
 ): Promise<string> {
+  const isTaken = async (name: string) => isReservedSignupName(name) || (await isTakenInDb(name))
   const localPart = claims.email?.split('@')[0] ?? null
   const base = padded([claims.preferredUsername, localPart, claims.name].map(cleaned).find(Boolean) ?? '')
   if (!(await isTaken(base))) return base
