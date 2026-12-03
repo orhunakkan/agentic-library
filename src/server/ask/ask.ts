@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
+import { toResponseInputItems } from 'openai/lib/responses/ResponseInputItems'
 import type { BookContent } from '~/shared/content/schema'
 import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
 import { compatibleClient, compatibleErrorCode, endpointFailure } from '../ai-endpoint/client.ts'
@@ -376,6 +377,50 @@ export interface AnswerJob {
   signal: AbortSignal
   fetch: typeof fetch | undefined
   send: (event: AskEvent) => void
+  /** Tools the model may call, and how to answer them; null or missing for a book. */
+  tools?: AskTools | null
+}
+
+/**
+ * Tools a question's model may call. Each runner calls the model again with the answers until it stops asking, for
+ * at most `maxRounds` calls; the last, and every call once `done`, lets it call no tool, so the question ends in an
+ * answer. Answers are plain text, so citations stay on the first message's documents.
+ */
+export interface AskTools {
+  claude: Anthropic.Beta.BetaToolUnion[]
+  openai: OpenAI.Responses.Tool[]
+  maxRounds: number
+  /** No call can be answered with data any more. */
+  readonly done: boolean
+  /** What to answer one call, in words. */
+  call: (name: string, input: unknown) => Promise<string>
+  /** Added to the question's settled audit detail. */
+  detail: () => object
+}
+
+/** Whether the model may call a tool in round `round` (from 1): none on the last round, or once the tools are done. */
+const mayCall = (tools: AskTools, round: number) => !tools.done && round < tools.maxRounds
+
+/**
+ * Sends a runner's events on, with a paragraph break before the first text of a round when an earlier round
+ * already wrote text, so the reader sees one answer.
+ */
+function roundsSender(send: (event: AskEvent) => void) {
+  let wrote = false
+  let newRound = false
+  return {
+    send(event: AskEvent) {
+      if (event.type === 'text') {
+        if (newRound && wrote) send({ type: 'text', text: '\n\n' })
+        newRound = false
+        wrote = true
+      }
+      send(event)
+    },
+    nextRound() {
+      newRound = true
+    },
+  }
 }
 
 /** Streams the answer to a question as Ask's events, one JSON line each, stopping the provider if the reader leaves. */
@@ -458,6 +503,17 @@ interface Runner<R extends AskRequest> {
   errorCode: (error: unknown) => Exclude<AskErrorCode, 'bad_format'> | null
 }
 
+const emptyMeter = (): Meter => ({ inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0 })
+
+/** Adds one round's usage to the question's: a question with tools calls the model more than once. */
+function addRound(meter: Meter, round: Meter) {
+  if (round.servedBy) meter.servedBy = round.servedBy
+  meter.inputTokens += round.inputTokens
+  meter.cacheReadTokens += round.cacheReadTokens
+  meter.cacheWriteTokens += round.cacheWriteTokens
+  meter.outputTokens += round.outputTokens
+}
+
 function meterClaude(meter: Meter, message: Anthropic.Beta.BetaMessage | undefined) {
   if (!message) return
   meter.servedBy = message.model
@@ -467,45 +523,103 @@ function meterClaude(meter: Meter, message: Anthropic.Beta.BetaMessage | undefin
   meter.outputTokens = message.usage.output_tokens ?? 0
 }
 
+/**
+ * Claude, streamed. With tools, while it stops to use them, it runs each call, adds its turn (thinking included,
+ * unchanged) and a tool_result per call, and streams again; text from every round reaches the reader. The first
+ * message's documents keep their indices, so citations map as they do without tools.
+ */
 const claude: Runner<AskRequest & { provider: 'anthropic' }> = {
   async run(job, { params }, apiKey, meter) {
     const mapper = eventMapper(job.context, { collect: job.study !== null })
     const client = anthropicClient({ apiKey, apiBase: getConfig().anthropicApiBase, fetch: job.fetch })
-    const stream = client.beta.messages.stream(params, { signal: job.signal })
-    let message: Anthropic.Beta.BetaMessage
-    try {
-      for await (const event of stream) for (const out of mapper.map(event)) job.send(out)
-      message = await stream.finalMessage()
-    } finally {
-      meterClaude(meter, stream.currentMessage)
+    const out = roundsSender(job.send)
+    const { tools } = job
+    let messages = params.messages
+    for (let round = 1; ; round++) {
+      const sent = tools ? { ...params, messages, tools: tools.claude, tool_choice: toolChoice(tools, round) } : params
+      const stream = client.beta.messages.stream(sent, { signal: job.signal })
+      const spent = emptyMeter()
+      let message: Anthropic.Beta.BetaMessage | undefined
+      try {
+        for await (const event of stream) for (const mapped of mapper.map(event)) out.send(mapped)
+        message = await stream.finalMessage()
+      } finally {
+        meterClaude(spent, message ?? stream.currentMessage)
+        addRound(meter, spent)
+      }
+      const calls = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use')
+      if (!tools || message.stop_reason !== 'tool_use' || !calls.length || round >= tools.maxRounds) {
+        const read = job.study ? readStudy(mapper.blocks, job.study.kind) : null
+        return { stop: message.stop_reason ?? mapper.stop ?? 'end_turn', read }
+      }
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = []
+      for (const call of calls)
+        results.push({ type: 'tool_result', tool_use_id: call.id, content: await tools.call(call.name, call.input) })
+      messages = [...messages, { role: 'assistant', content: message.content }, { role: 'user', content: results }]
+      out.nextRound()
     }
-    meterClaude(meter, message)
-    const read = job.study ? readStudy(mapper.blocks, job.study.kind) : null
-    return { stop: message.stop_reason ?? mapper.stop ?? 'end_turn', read }
   },
   errorCode: askErrorCode,
 }
 
+const toolChoice = (tools: AskTools, round: number): Anthropic.Beta.BetaToolChoice =>
+  mayCall(tools, round) ? { type: 'auto' } : { type: 'none' }
+
+/**
+ * GPT through the Responses API. With tools, while it calls functions, it appends the response's whole output
+ * (reasoning items, which carry their encrypted content when nothing is stored, and the calls) and a
+ * function_call_output per call to the input, and calls again, still storing nothing.
+ */
 const gpt: Runner<AskRequest & { provider: 'openai' }> = {
   async run(job, { params }, apiKey, meter) {
     const mapper = openAiEventMapper()
     const out = collector(job)
+    const rounds = roundsSender(out.send)
     const client = openAiClient({
       apiKey,
       apiBase: getConfig().openAiApiBase,
       timeoutMs: OPENAI_TIMEOUT_MS,
       fetch: job.fetch,
     })
-    try {
-      const stream = await client.responses.create({ ...params, stream: true }, { signal: job.signal })
-      for await (const event of stream) for (const mapped of mapper.map(event)) out.send(mapped)
-    } finally {
-      const response = mapper.response
-      if (response) Object.assign(meter, { servedBy: response.model }, openAiUsage(response.usage))
+    const { tools } = job
+    let input = params.input
+    for (let round = 1; ; round++) {
+      const sent = tools
+        ? {
+            ...params,
+            input,
+            tools: tools.openai,
+            tool_choice: mayCall(tools, round) ? ('auto' as const) : ('none' as const),
+          }
+        : params
+      try {
+        const stream = await client.responses.create({ ...sent, stream: true }, { signal: job.signal })
+        for await (const event of stream) for (const mapped of mapper.map(event)) rounds.send(mapped)
+      } finally {
+        const response = mapper.response
+        if (response) addRound(meter, { servedBy: response.model, ...openAiUsage(response.usage) })
+      }
+      const stop = mapper.stop()
+      if (stop === null) throw new OpenAiResponseError(null)
+      const output = mapper.response?.output ?? []
+      const calls = output.filter(
+        (item): item is OpenAI.Responses.ResponseFunctionToolCall => item.type === 'function_call',
+      )
+      if (!tools || stop !== 'end_turn' || !calls.length || round >= tools.maxRounds) return { stop, read: out.read() }
+      const answers: OpenAI.Responses.ResponseInputItem[] = []
+      for (const call of calls)
+        answers.push({
+          type: 'function_call_output',
+          call_id: call.call_id,
+          output: await tools.call(call.name, call.arguments),
+        })
+      input = [
+        ...(typeof input === 'string' ? [{ role: 'user' as const, content: input }] : (input ?? [])),
+        ...toResponseInputItems(output),
+        ...answers,
+      ]
+      rounds.nextRound()
     }
-    const stop = mapper.stop()
-    if (stop === null) throw new OpenAiResponseError(null)
-    return { stop, read: out.read() }
   },
   errorCode: openAiErrorCode,
 }
@@ -563,7 +677,7 @@ const RUNNERS: { [P in AiProvider]: Runner<AskRequest & { provider: P }> } = {
 /** Asks the provider and sends each event of the answer, then settles the question's audit with the outcome. */
 export async function answer(job: AnswerJob): Promise<void> {
   const runner = RUNNERS[job.request.provider] as Runner<AskRequest>
-  const meter: Meter = { inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0 }
+  const meter = emptyMeter()
   let items: number | null = null
   let outcome: { stop: string } | { error: AskErrorCode | 'stopped' } | { stop: string; error: 'bad_format' }
   try {
@@ -594,6 +708,7 @@ export async function answer(job: AnswerJob): Promise<void> {
       cacheWriteTokens: meter.cacheWriteTokens,
       outputTokens: meter.outputTokens,
       items,
+      ...job.tools?.detail(),
       ...outcome,
     })
   } catch (error) {

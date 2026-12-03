@@ -330,3 +330,121 @@ describe('an answer', () => {
     expect(await askedDetail(user.id)).toMatchObject({ repo: id, provider: 'openai', model: 'gpt-6-luna' })
   })
 })
+
+describe('reading files when the answer needs them', () => {
+  type Sent = { messages: { role: string; content: unknown }[]; tool_choice?: { type: string } }
+  /** The text of each tool_result in the last message of a request to Claude. */
+  const toolResults = (sent: Record<string, unknown> | undefined) => {
+    const content = (sent as Sent | undefined)?.messages.at(-1)?.content
+    return Array.isArray(content) ? content.map((b: { content: string }) => b.content) : []
+  }
+  const textOf = (streamed: Event[]) =>
+    streamed
+      .filter((e) => e.type === 'text')
+      .map((e) => e.text)
+      .join('')
+
+  it('reads a file Claude asks for at the pinned commit, streams every round’s text, and counts the read', async () => {
+    const { user, cookie } = await reader()
+    const id = await saved(user.id)
+    const { sent, fetch } = providers()
+    const streamed = await events(
+      await ask(id, cookie, body({ path: null, question: 'What is add? read: src/index.ts' }), fetch),
+    )
+    expect(streamed.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    expect(textOf(streamed)).toMatch(/^Reading src\/index\.ts\.\n\nI can see/)
+    expect(sent).toHaveLength(2)
+    expect((sent[0] as Sent).tool_choice).toEqual({ type: 'auto' })
+    const [result] = toolResults(sent[1])
+    expect(result).toMatch(/^<file path="src\/index.ts">\n\/\/ The entry point\.\nexport function add/)
+    expect(githubStubState.requests.filter((r) => r.endsWith('/src/index.ts'))).toEqual([
+      expect.stringContaining(SAMPLE_COMMIT),
+    ])
+    expect(streamed).toContainEqual(
+      expect.objectContaining({
+        type: 'citation',
+        pageHref: `/account/repos/${id}?path=README.md`,
+        label: 'README.md',
+      }),
+    )
+    expect(await askedDetail(user.id)).toMatchObject({ repo: id, reads: 1 })
+  })
+
+  it('tells the model in words when a path isn’t a file, and answers', async () => {
+    const { user, cookie } = await reader()
+    const id = await saved(user.id)
+    const { sent, fetch } = providers()
+    const streamed = await events(await ask(id, cookie, body({ question: 'Where? read: src/missing.ts docs' }), fetch))
+    expect(streamed.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    expect(toolResults(sent[1])).toEqual([
+      'src/missing.ts isn’t a file in this repository at this commit.',
+      'docs isn’t a file in this repository at this commit.',
+    ])
+    expect(await askedDetail(user.id)).toMatchObject({ reads: 0 })
+  })
+
+  it('reads at most 8 files, then answers the rest in words and lets Claude call no more tools', async () => {
+    const { user, cookie } = await reader()
+    const id = await saved(user.id)
+    const { sent, fetch } = providers()
+    const question =
+      'Everything. read: README.md docs/guide.md src/index.ts examples/hello.js notes.txt | src/data.bin models/weights.bin latest assets/huge.bin docs/img/logo.png'
+    const streamed = await events(await ask(id, cookie, body({ path: null, question }), fetch))
+    expect(streamed.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    expect(sent.map((s) => (s as Sent).tool_choice?.type)).toEqual(['auto', 'auto', 'none'])
+    expect(toolResults(sent[2])).toEqual([
+      'src/data.bin can’t be read: it is not text.',
+      'models/weights.bin can’t be read: it is not text.',
+      'latest can’t be read: it is a symbolic link.',
+      'No more files can be read for this question: the limit is 8. Answer with what you have.',
+      'No more files can be read for this question: the limit is 8. Answer with what you have.',
+    ])
+    expect(await askedDetail(user.id)).toMatchObject({ reads: 8 })
+  })
+
+  it('makes at most 9 model calls, the last with no tools to call', async () => {
+    const { user, cookie } = await reader()
+    const id = await saved(user.id)
+    const { sent, fetch } = providers()
+    const question = `Keep looking. read: ${Array.from({ length: 12 }, (_, i) => `nowhere${i}.ts`).join(' | ')}`
+    const streamed = await events(await ask(id, cookie, body({ path: null, question }), fetch))
+    expect(streamed.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    expect(sent).toHaveLength(9)
+    expect((sent[8] as Sent).tool_choice).toEqual({ type: 'none' })
+  })
+
+  it('tells the model when the view pacing refuses a read', async () => {
+    const { user, cookie } = await reader()
+    const id = await saved(user.id)
+    for (let i = 0; i < REPO_VIEW_LIMIT.max - 2; i++) takeView(user.id)
+    const { sent, fetch } = providers()
+    await events(await ask(id, cookie, body({ path: null, question: 'Read it. read: src/index.ts' }), fetch))
+    expect(toolResults(sent[1])).toEqual([
+      'No more files can be read for now: the reader has opened as many repository files as Folio allows this hour. Answer with what you have.',
+    ])
+  })
+
+  it('reads a file GPT asks for, sending back its encrypted reasoning and calls', async () => {
+    const { user, cookie } = await reader({ key: 'openai' })
+    const id = await saved(user.id)
+    const { sent, fetch } = providers()
+    const streamed = await events(
+      await ask(id, cookie, body({ path: null, question: 'What is add? read: src/index.ts' }), fetch),
+    )
+    expect(streamed.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    expect(textOf(streamed)).toMatch(/^Reading src\/index\.ts\.\n\nGPT can see/)
+    expect(sent).toHaveLength(2)
+    const second = sent[1] as { store: boolean; tool_choice: string; input: { type?: string; output?: string }[] }
+    expect(second.store).toBe(false)
+    expect(second.input.map((i) => i.type ?? 'message')).toEqual([
+      'message',
+      'message',
+      'reasoning',
+      'message',
+      'function_call',
+      'function_call_output',
+    ])
+    expect(second.input.at(-1)?.output).toMatch(/^<file path="src\/index.ts">/)
+    expect(await askedDetail(user.id)).toMatchObject({ provider: 'openai', reads: 1 })
+  })
+})

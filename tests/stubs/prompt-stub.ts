@@ -119,3 +119,15 @@ export function xrayJson(message: unknown): string {
     ],
   })
 }
+
+/**
+ * The files a repository question asks the stubs to read, one round per group: "read: a b | c" reads a and b in the
+ * first round, together, and c in the second. Tests ask for reads this way, as a model decides them.
+ */
+export function wantedReads(question: unknown): string[][] {
+  const line = /read: ([^\n]+)/.exec(asText(question))?.[1] ?? ''
+  return line
+    .split('|')
+    .map((group) => group.trim().split(/\s+/).filter(Boolean))
+    .filter((group) => group.length)
+}

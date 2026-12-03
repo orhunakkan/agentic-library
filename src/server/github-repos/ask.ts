@@ -8,8 +8,9 @@ import { take } from '../quota.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
 import { getAiModel } from '../users.ts'
 import { githubFailure } from './actions.ts'
-import { loadRepoAsk, repoAskMessages, repoContext } from './ask-context.ts'
+import { fileReader, loadRepoAsk, repoAskMessages, repoContext } from './ask-context.ts'
 import { parseRepoAskInput } from './ask-input.ts'
+import { repoTools } from './ask-tools.ts'
 import type { GitHubOptions } from './github.ts'
 import { isRepoId } from './input.ts'
 import { findRepo, type RepoRow } from './store.ts'
@@ -50,6 +51,7 @@ async function askedRepo({ session, db }: Gate, id: string): Promise<RepoRow | R
  * Answers a question about a saved repository, read at its pinned commit: its tree as text, and its README and the
  * file (or folder's README) the reader has open as cited documents. It runs on the reader's own Anthropic or OpenAI
  * key, as book Ask does, and takes one unit of the Ask quota; each file fetched from GitHub takes a repository view.
+ * The model may read other files with the read_file tool (`ask-tools.ts`), each a repository view too.
  * A reader whose chosen model is their own endpoint is refused as no_key: Ask about a repository needs Claude or GPT.
  */
 export const handleRepoAsk = (request: Request, id: string, options: RepoAskOptions = {}) =>
@@ -95,6 +97,7 @@ export const handleRepoAsk = (request: Request, id: string, options: RepoAskOpti
         request: modelRequest(provider, model, messages, PROMPTS),
         context,
         fetch: options.fetch,
+        tools: repoTools(fileReader(row, userId, loaded.tree, options.github)),
       })
     },
   )

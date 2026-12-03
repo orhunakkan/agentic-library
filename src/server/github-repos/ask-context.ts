@@ -284,3 +284,17 @@ export async function loadRepoAsk(
   }
   return { ok: true, tree, listing: treeListing(tree), sources, open }
 }
+
+/**
+ * Reads files for Ask's read_file tool, at the row's pinned commit: a path must be a file in the tree, whose folders
+ * are opened as needed; each fetch takes a repository view, as `readRepoFile` does.
+ */
+export function fileReader(row: RepoRow, userId: number, tree: RepoTree, options: GitHubOptions = {}) {
+  return async (path: string, maxChars: number): Promise<FileRead | { ok: false; missing: true }> => {
+    const folder = await loadFolder(treeKey(row), tree, parentOf(path), options)
+    if (!folder.ok && folder.problem !== 'missing') return folder
+    const entry = tree.byPath.get(path)
+    if (entry?.type !== 'blob') return { ok: false, missing: true }
+    return readRepoFile(row, userId, entry, maxChars, options)
+  }
+}

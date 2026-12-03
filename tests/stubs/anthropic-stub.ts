@@ -1,4 +1,12 @@
-import { isXrayPrompt, requestKind, sentBesidesTheBook, translated, translationAsk, xrayJson } from './prompt-stub.ts'
+import {
+  isXrayPrompt,
+  requestKind,
+  sentBesidesTheBook,
+  translated,
+  translationAsk,
+  wantedReads,
+  xrayJson,
+} from './prompt-stub.ts'
 import { type StubEvent, sseResponse } from './sse-stub.ts'
 
 export const STUB_KEYS = {
@@ -51,7 +59,100 @@ function shapeProblem(request: Request, body: Record<string, unknown>): string |
   if ('temperature' in body || 'top_p' in body || 'top_k' in body) return 'sampling parameters'
   const docs = documents(body)
   if (!docs.length || docs.some((d) => d.source.type !== 'content' || d.citations?.enabled !== true)) return 'documents'
+  return 'tools' in body ? toolsProblem(body) : null
+}
+
+type StubBlock = { type: string; id?: string; tool_use_id?: string; signature?: string; content?: unknown }
+type StubMessage = { role: string; content: unknown }
+
+const messagesOf = (body: Record<string, unknown>) => (body.messages as StubMessage[] | undefined) ?? []
+const blocksOf = (message: StubMessage | undefined): StubBlock[] =>
+  Array.isArray(message?.content) ? (message.content as StubBlock[]) : []
+
+/**
+ * Why a request with tools isn't one Claude takes: the one strict read_file tool, auto or none as the choice, and each
+ * tool round sent back whole: the assistant's turn with its thinking, then a tool_result for every tool_use in it.
+ */
+function toolsProblem(body: Record<string, unknown>): string | null {
+  const tools = body.tools as { name?: string; strict?: boolean; input_schema?: { required?: string[] } }[]
+  if (tools.length !== 1 || tools[0]?.name !== 'read_file' || tools[0].strict !== true) return 'tools'
+  if (JSON.stringify(tools[0].input_schema?.required) !== '["path"]') return 'tool schema'
+  const choice = (body.tool_choice as { type?: string } | undefined)?.type
+  if (choice !== 'auto' && choice !== 'none') return 'tool_choice'
+  const messages = messagesOf(body)
+  for (const [i, message] of messages.entries()) {
+    if (message.role !== 'assistant') continue
+    const uses = blocksOf(message).filter((b) => b.type === 'tool_use')
+    if (!uses.length) continue
+    if (!blocksOf(message).some((b) => b.type === 'thinking' && b.signature === 'stub')) return 'thinking not sent back'
+    const results = blocksOf(messages[i + 1]).filter((b) => b.type === 'tool_result')
+    if (results.map((r) => r.tool_use_id).join() !== uses.map((u) => u.id).join()) return 'tool results'
+    if (results.some((r) => typeof r.content !== 'string')) return 'tool result content'
+  }
   return null
+}
+
+/** The repository question in a request: its last user message written as text, not tool results. */
+const questionOf = (body: Record<string, unknown>) =>
+  messagesOf(body).findLast((m) => m.role === 'user' && typeof m.content === 'string')?.content
+
+/** A round that reads the next group of files the question asks for, with a line of text before it. */
+function readEvents(model: string, round: number, paths: string[]): StubEvent[] {
+  const usage = { input_tokens: 100, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+  const thinking = [
+    { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'stub' } },
+    blockStop(0),
+  ]
+  const uses = paths.flatMap((path, i): StubEvent[] => [
+    {
+      type: 'content_block_start',
+      index: i + 2,
+      content_block: { type: 'tool_use', id: `toolu_stub_${round}_${i}`, name: 'read_file', input: {} },
+    },
+    {
+      type: 'content_block_delta',
+      index: i + 2,
+      delta: { type: 'input_json_delta', partial_json: JSON.stringify({ path }) },
+    },
+    blockStop(i + 2),
+  ])
+  return [
+    {
+      type: 'message_start',
+      message: {
+        id: `msg_stub_${round}`,
+        type: 'message',
+        role: 'assistant',
+        model,
+        content: [],
+        stop_reason: null,
+        stop_sequence: null,
+        stop_details: null,
+        usage,
+      },
+    },
+    ...thinking,
+    textBlockStart(1),
+    textDelta(1, `Reading ${paths.join(' and ')}.`),
+    blockStop(1),
+    ...uses,
+    {
+      type: 'message_delta',
+      delta: { stop_reason: 'tool_use', stop_sequence: null, stop_details: null },
+      usage: { ...usage, output_tokens: 20 },
+    },
+    { type: 'message_stop' },
+  ]
+}
+
+/** The next group of reads a repository question wants, while the request lets Claude call a tool. */
+function nextReads(body: Record<string, unknown>): string[] | null {
+  if (!('tools' in body) || (body.tool_choice as { type?: string }).type !== 'auto') return null
+  const rounds = messagesOf(body).filter(
+    (m) => m.role === 'assistant' && blocksOf(m).some((b) => b.type === 'tool_use'),
+  )
+  return wantedReads(questionOf(body))[rounds.length] ?? null
 }
 
 const firstContent = (body: Record<string, unknown>) =>
@@ -298,6 +399,14 @@ async function messages(request: Request): Promise<Response> {
   if (xray)
     return sseResponse(
       xrayEvents(String(body.model), ending, lastContent(body)),
+      0,
+      request.signal,
+      () => stats.aborted++,
+    )
+  const reads = nextReads(body)
+  if (reads)
+    return sseResponse(
+      readEvents(String(body.model), messagesOf(body).length, reads),
       0,
       request.signal,
       () => stats.aborted++,

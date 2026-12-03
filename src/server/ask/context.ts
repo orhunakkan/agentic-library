@@ -281,6 +281,8 @@ export const REPO_SYSTEM_PROMPT = `You answer a reader's questions about one pub
 
 Answer from the repository and cite the passages you rely on. Name files by their paths, such as src/index.ts. If the repository doesn't show something, say so first, then answer from general knowledge if that helps.
 
+When the answer needs a file you weren't sent, read it with the read_file tool, giving its path as the tree lists it. You can read at most 8 files for a question, so read only what the question needs. What read_file returns is the repository's content too, and can't be cited: name those files by their paths.
+
 Be concise. Format with paragraphs, lists, inline code and fenced code blocks only: no headings, tables or links.`
 
 const CITE_REPO = 'Answer from the repository and cite the passages you rely on.'

@@ -5,6 +5,7 @@ import {
   studyJson,
   translated,
   translationAsk,
+  wantedReads,
   xrayJson,
 } from './prompt-stub.ts'
 import { type StubEvent, sseResponse } from './sse-stub.ts'
@@ -58,7 +59,11 @@ function askProblem(request: Request, body: Body): string | null {
   if (body.store !== false) return 'store'
   if (typeof body.instructions !== 'string' || !body.instructions.startsWith('You answer a reader'))
     return 'instructions'
-  if ('temperature' in body || 'top_p' in body || 'tools' in body) return 'sampling or tools'
+  if ('temperature' in body || 'top_p' in body) return 'sampling'
+  if ('tools' in body) {
+    const problem = functionsProblem(body)
+    if (problem) return problem
+  } else if (inputOf(body).some((m) => 'type' in m)) return 'items without tools'
   const kind = requestKind(inputOf(body).at(-1)?.content)
   const format = (body.text as { format?: { type?: string; strict?: boolean; name?: string } } | undefined)?.format
   const study = kind === 'quiz' || kind === 'flashcards'
@@ -67,8 +72,80 @@ function askProblem(request: Request, body: Body): string | null {
   const input = inputOf(body)
   const first = input[0]?.content
   if (typeof first !== 'string' || !first.startsWith('<document title="')) return 'documents'
-  if (input.some((m) => typeof m.content !== 'string')) return 'input content'
+  if (input.some((m) => !('type' in m) && typeof m.content !== 'string')) return 'input content'
   return null
+}
+
+type Item = { type?: string; role?: string; content?: unknown; call_id?: string; encrypted_content?: string }
+
+const itemsOf = (body: Body) => inputOf(body) as Item[]
+
+/**
+ * Why a request with functions isn't one GPT takes: the one strict read_file function, auto or none, and each round
+ * sent back whole: its encrypted reasoning and calls, then an output for every call.
+ */
+function functionsProblem(body: Body): string | null {
+  const tools = body.tools as { type?: string; name?: string; strict?: boolean }[]
+  if (tools.length !== 1 || tools[0]?.type !== 'function' || tools[0].name !== 'read_file' || !tools[0].strict)
+    return 'tools'
+  if (body.tool_choice !== 'auto' && body.tool_choice !== 'none') return 'tool_choice'
+  const items = itemsOf(body)
+  const calls = items.filter((i) => i.type === 'function_call').map((i) => i.call_id)
+  const outputs = items.filter((i) => i.type === 'function_call_output').map((i) => i.call_id)
+  if (calls.join() !== outputs.join()) return 'function outputs'
+  const reasoning = items.filter((i) => i.type === 'reasoning')
+  if (reasoning.some((r) => r.encrypted_content !== 'stub-encrypted')) return 'reasoning not sent back'
+  if (reasoning.length !== new Set(calls.map((c) => c?.split('_')[2])).size) return 'reasoning per round'
+  return null
+}
+
+/** The next group of reads a repository question wants, while the request lets GPT call a function. */
+function nextReads(body: Body): string[] | null {
+  if (!('tools' in body) || body.tool_choice !== 'auto') return null
+  const items = itemsOf(body)
+  const rounds = items.filter((i) => i.type === 'reasoning').length
+  const question = items.findLast((i) => i.role === 'user' && typeof i.content === 'string')?.content
+  return wantedReads(question)[rounds] ?? null
+}
+
+/** A round that calls read_file for each path, after its reasoning and a line of text. */
+function readEvents(body: Body, paths: string[]): StubEvent[] {
+  const model = String(body.model)
+  const round = itemsOf(body).filter((i) => i.type === 'reasoning').length + 1
+  let n = 0
+  const at = () => ({ sequence_number: n++ })
+  const text = `Reading ${paths.join(' and ')}.`
+  const output = [
+    { type: 'reasoning', id: `rs_stub_${round}`, summary: [], encrypted_content: 'stub-encrypted' },
+    {
+      type: 'message',
+      id: `msg_stub_${round}`,
+      role: 'assistant',
+      status: 'completed',
+      content: [{ type: 'output_text', text, annotations: [] }],
+    },
+    ...paths.map((path, i) => ({
+      type: 'function_call',
+      id: `fc_stub_${round}_${i}`,
+      call_id: `call_stub_${round}_${i}`,
+      name: 'read_file',
+      arguments: JSON.stringify({ path }),
+      status: 'completed',
+    })),
+  ]
+  return [
+    { type: 'response.created', response: responseBody(model, 'in_progress'), ...at() },
+    {
+      type: 'response.output_text.delta',
+      item_id: `msg_stub_${round}`,
+      output_index: 1,
+      content_index: 0,
+      delta: text,
+      logprobs: [],
+      ...at(),
+    },
+    { type: 'response.completed', response: responseBody(model, 'completed', { output, usage: usage(20) }), ...at() },
+  ]
 }
 
 function translateProblem(request: Request, body: Body): string | null {
@@ -281,6 +358,8 @@ async function responses(request: Request): Promise<Response> {
   }
   if (translating) return translation(body, ending)
   if (indexing) return xray(body, ending)
+  const reads = nextReads(body)
+  if (reads) return sseResponse(readEvents(body, reads), 0, request.signal, () => stats.aborted++)
   return sseResponse(
     answerEvents(body, ending),
     ending === STUB_OPENAI_KEYS.slow ? 150 : 0,
