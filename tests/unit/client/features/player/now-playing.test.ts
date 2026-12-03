@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  bookmarkKind,
-  bookmarkPlay,
-  momentOf,
-  type NowPlaying,
-  nowPlaying,
-  partsOf,
-} from '~/client/features/player/now-playing'
+import { bookmarkKind, bookmarkPlay, momentOf, nowPlaying, partsOf } from '~/client/features/player/now-playing'
 import type { TransportState } from '~/client/features/player/transport'
 import type { ReadAloudState } from '~/client/features/read-aloud/controller'
 import type { PlayerBook, PlayerEpisode } from '~/shared/content/book-page'
@@ -207,8 +200,7 @@ describe('bookmarks', () => {
   })
 
   it('plays nothing found nowhere, or of the other source', () => {
-    const now: NowPlaying = speechNow
-    expect(bookmarkPlay(now, { ...voiceMark, place: null })).toBeNull()
+    expect(bookmarkPlay(speechNow, { ...voiceMark, place: null })).toBeNull()
     expect(bookmarkPlay(audioNow, { ...episodeMark, episode: null })).toBeNull()
     expect(bookmarkPlay(audioNow, voiceMark)).toBeNull()
     expect(bookmarkPlay(speechNow, { ...episodeMark, episode: ep })).toBeNull()

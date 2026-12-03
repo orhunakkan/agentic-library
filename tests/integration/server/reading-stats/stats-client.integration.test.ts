@@ -47,7 +47,7 @@ async function signedIn(signedOut = false) {
     if (found.state !== 'ready') throw new Error(found.state)
     return found
   }
-  return { user, state }
+  return { state }
 }
 
 /** Breaks the database for the next request: the session lookup gets the real one, the handler a broken one. */

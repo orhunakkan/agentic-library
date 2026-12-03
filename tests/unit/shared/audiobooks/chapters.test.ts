@@ -80,7 +80,8 @@ describe('buildChapters', () => {
         { title: 'Part 3', fileN: 1, startMs: 2 * HOUR, durationMs: 10 * MIN },
       ],
     })
-    expect(buildChapters([file(30 * MIN)]).ok && buildChapters([file(30 * MIN)])).toMatchObject({
+    const short = buildChapters([file(30 * MIN)])
+    expect(short.ok && short).toMatchObject({
       chapters: [{ title: 'Part 1', durationMs: 30 * MIN }],
     })
   })

@@ -34,6 +34,9 @@ vi.mock('~/server/account-functions', () => ({
 
 const SIGNED_OUT: TestRouteContext = { viewer: null }
 const NO_NETWORK = () => Promise.reject(new TypeError('Failed to fetch'))
+const NOT_FOUND = async () => {
+  throw notFound()
+}
 
 /** The reader page the server sends for `content` at `part`, with `offlineVersion` as the copy it would download. */
 function readerPage(content: ChapterBook, part: string, offlineVersion = ''): ReaderPage {
@@ -127,9 +130,7 @@ describe('the reader route', () => {
 
   it('shows the not-found page for a page the book hasn’t', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    server.getReaderPage.mockImplementation(async () => {
-      throw notFound()
-    })
+    server.getReaderPage.mockImplementation(NOT_FOUND)
     await openReader('/read/essays/nowhere')
     await expect.element(page.getByRole('heading', { level: 1, name: 'This page isn’t on our shelves' })).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Back to the library' })).toHaveAttribute('href', '/library')
@@ -139,9 +140,7 @@ describe('the reader route', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const copy = privateCopy('ada', { pictures: [] })
     await keepCopy(copy)
-    server.getReaderPage.mockImplementation(async () => {
-      throw notFound()
-    })
+    server.getReaderPage.mockImplementation(NOT_FOUND)
     await openReader(`/read/${copy.slug}/chapter-1`, { viewer: { username: 'ada' } })
     await expect.element(page.getByRole('heading', { name: 'This page isn’t on our shelves' })).toBeVisible()
     await expect.poll(() => kept(copy.slug)).toBeUndefined()
@@ -150,9 +149,7 @@ describe('the reader route', () => {
   it('keeps a catalogue book’s copy when the server says a page isn’t there', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     await keepCopy(catalogueCopy({ pictures: [] }))
-    server.getReaderPage.mockImplementation(async () => {
-      throw notFound()
-    })
+    server.getReaderPage.mockImplementation(NOT_FOUND)
     await openReader('/read/essays/nowhere')
     await expect.element(page.getByRole('heading', { name: 'This page isn’t on our shelves' })).toBeVisible()
     await new Promise((resolve) => setTimeout(resolve, 100))

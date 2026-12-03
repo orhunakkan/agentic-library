@@ -97,6 +97,11 @@ const addTime = (userId: number, items: ReturnType<typeof session>[], zone: stri
 const setGoalRow = (userId: number, fromDay: string, minutes: number) =>
   raw`insert into reading_goals (user_id, from_day, minutes) values (${userId}, ${fromDay}::date, ${minutes})`
 
+/** A pool that throws when it's queried, as a database that went away would. */
+const broken = (() => {
+  throw new Error('the database went away')
+}) as unknown as Pool
+
 describe('the store', () => {
   it('marks a book finished once, takes the mark off, and keeps each reader’s to themselves', async () => {
     const ada = await newUser()
@@ -259,9 +264,6 @@ describe('statsState', () => {
   it('says unavailable when the database fails, logged as reading stats read', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
       vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
@@ -310,9 +312,6 @@ describe('POST /account/stats/goal', () => {
   it('answers 500 failed when the database fails, logged without the body', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
       vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
@@ -389,9 +388,6 @@ describe('POST /account/stats/finished', () => {
   it('answers 500 failed when the database fails, logged as finished book', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
       vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)

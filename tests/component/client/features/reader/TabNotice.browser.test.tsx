@@ -8,12 +8,12 @@ import { mountAt } from '../../../../support/client/router'
  * The Reader test shows these notices to a reader who is signed out or offline. Loading and failing need a signed-in
  * reader, whose Reader would load every other collection too, so those two states are tested on the notice alone.
  */
-async function mountNotice(state: CollectionState, { offline = false, name = 'highlights' as const } = {}) {
+async function mountNotice(state: CollectionState, { offline = false } = {}) {
   const onRetry = vi.fn()
   await mountAt(
     '/read/essays/history',
     <TabNotice
-      name={name}
+      name="highlights"
       state={state}
       offline={offline}
       signInText="Sign in to highlight passages."

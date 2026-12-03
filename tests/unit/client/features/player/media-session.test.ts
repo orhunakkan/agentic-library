@@ -78,7 +78,7 @@ function fakeSession() {
   const press = (action: MediaSessionAction, details: Partial<MediaSessionActionDetails> = {}) =>
     handlers.get(action)?.({ action, ...details } as MediaSessionActionDetails)
   const offered = () => [...handlers].filter(([, h]) => h).map(([a]) => a)
-  return { ms, handlers, press, offered }
+  return { ms, press, offered }
 }
 
 function actions(): LockScreenActions {

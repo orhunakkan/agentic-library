@@ -1,8 +1,6 @@
 import { useRouterState } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { ToastProvider } from '~/client/components/Toast'
-import { PlayerProvider } from '~/client/features/player/PlayerProvider'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
 import type { ReaderPage } from '~/server/books/book'
@@ -12,6 +10,7 @@ import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
 import type { BookContent, ChapterBook, PagedBook } from '~/shared/content/schema'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { withPlayer } from '../../../../support/client/player'
 import { mountAt } from '../../../../support/client/router'
 
 /**
@@ -161,11 +160,7 @@ async function mountReader({
   serve(content)
   const router = await mountAt(
     at,
-    <ToastProvider>
-      <PlayerProvider>
-        <RoutedReader content={content} offline={offline} signedIn={signedIn} />
-      </PlayerProvider>
-    </ToastProvider>,
+    withPlayer(<RoutedReader content={content} offline={offline} signedIn={signedIn} />, false),
   )
   await expect.element(page.getByRole('navigation', { name: 'Page navigation' })).toBeInTheDocument()
   return router
@@ -553,11 +548,7 @@ describe.each(SIZES)('Reader in the scroll layout at %s width', (size, { width, 
     )
     const router = await mountAt(
       '/read/essays/history',
-      <ToastProvider>
-        <PlayerProvider>
-          <RoutedReader content={longEssays} offline={false} signedIn={false} />
-        </PlayerProvider>
-      </ToastProvider>,
+      withPlayer(<RoutedReader content={longEssays} offline={false} signedIn={false} />, false),
     )
     await expect.element(article('Page 1 of 3')).toBeVisible()
     window.scrollTo({ top: document.documentElement.scrollHeight })

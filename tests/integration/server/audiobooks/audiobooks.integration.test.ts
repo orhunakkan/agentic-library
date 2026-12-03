@@ -205,11 +205,7 @@ async function imported(cookie: string, body: unknown = m4bStart(), files: Uint8
 describe('POST /account/books/new-audiobook', () => {
   it('lets a plain member with no grant start, upload, finish and play an audiobook', async () => {
     const { cookie } = await signedIn()
-    const id = await started(cookie)
-    const half = Math.floor(M4B.length / 2)
-    expect((await chunk(cookie, id, '1', 0, M4B.subarray(0, half))).status).toBe(200)
-    expect((await chunk(cookie, id, '1', half, M4B.subarray(half))).status).toBe(200)
-    expect(await answer(await finish(cookie, id))).toEqual([200, { ok: true }])
+    const id = await imported(cookie)
     expect((await fetchAudio(cookie, id, '1')).status).toBe(200)
   })
 

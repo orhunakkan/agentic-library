@@ -287,7 +287,7 @@ describe('a whole file', () => {
 })
 
 describe('saving where an episode is', () => {
-  const stored = (storage: Storage, b = book, id = 'e1') =>
+  const stored = (storage: Storage, b = book, id = 'e1'): unknown =>
     JSON.parse(storage.getItem(episodeKey(b.slug, id)) ?? 'null')
 
   it('saves as it plays, each time it has moved 5 seconds', () => {
