@@ -292,6 +292,123 @@ describe('POST /account/xray/<book>', () => {
       expect(built.built).toEqual([0])
       expect(stub.seen.at(-1)?.body).toMatchObject({ model: 'stub-llama' })
     })
+
+    it('asks an endpoint that can’t follow a schema for any JSON object instead', async () => {
+      config.aiEndpointPrivate = true
+      const { user, cookie } = await reader({ withKey: null })
+      await saveEndpoint(db(), user.id, { baseUrl: stub.base, model: 'stub-object-only', contextTokens: 8_000 })
+      await setAiModel(db(), user.id, 'compatible')
+      const book = await importNovel(user.id)
+      const built = await state(await post(book.slug, cookie, { position: at(2), action: 'build' }))
+      expect(built).toMatchObject({ built: [0], stopped: null })
+      expect(stub.seen.at(-1)?.body).toMatchObject({ response_format: { type: 'json_object' } })
+    })
+  })
+
+  describe('the chapter the reader is in, up to their page', () => {
+    it('estimates it, builds it up to the page only, and shows it at that page', async () => {
+      const { user, cookie } = await reader()
+      const book = await importNovel(user.id)
+      const view = await state(await post(book.slug, cookie, { position: at(2, 1), action: 'view' }))
+      expect(view.current).toEqual({ tokens: expect.any(Number), builtTo: null, upToDate: false })
+      expect(view.current.tokens).toBeGreaterThan(0)
+      const { sent, fetch, text } = capturing()
+      const built = await state(
+        await post(book.slug, cookie, { position: at(2, 1), action: 'build', scope: 'current' }, fetch),
+      )
+      expect(sent).toHaveLength(1)
+      expect(text()).toContain('Text of chapter 2.')
+      expect(text()).not.toContain('page two of chapter 2')
+      expect(text()).not.toContain('Text of chapter 1.')
+      expect(names(built)).toContain('Person of chapter 2')
+      expect(built).toMatchObject({ built: [], missing: [0], current: { upToDate: true } })
+      expect(built.current.builtTo).toEqual(expect.any(String))
+      const [row] = await raw<{ chapter_index: number; to_page: number }[]>`
+        select chapter_index, to_page from xray_chapters where user_id = ${user.id}`
+      expect(row).toEqual({ chapter_index: 1, to_page: 2 })
+      const later = await state(await post(book.slug, cookie, { position: at(2, 2), action: 'view' }))
+      expect(names(later)).toContain('Person of chapter 2')
+      expect(later.current).toMatchObject({ upToDate: false })
+    })
+
+    it('hides it after the reader goes back before the page it stopped at', async () => {
+      const { user, cookie } = await reader()
+      const book = await importNovel(user.id)
+      await post(book.slug, cookie, { position: at(2, 2), action: 'build', scope: 'current' }, capturing().fetch)
+      const back = await state(await post(book.slug, cookie, { position: at(2, 1), action: 'view' }))
+      expect(names(back)).not.toContain('Person of chapter 2')
+      expect(back.current).toEqual(expect.objectContaining({ builtTo: null, upToDate: false }))
+    })
+
+    it('is replaced by a later build of the chapter up to a later page', async () => {
+      const { user, cookie } = await reader()
+      const book = await importNovel(user.id)
+      await post(book.slug, cookie, { position: at(2, 1), action: 'build', scope: 'current' }, capturing().fetch)
+      const again = capturing()
+      await post(book.slug, cookie, { position: at(2, 2), action: 'build', scope: 'current' }, again.fetch)
+      expect(again.text()).toContain('page two of chapter 2')
+      const rows = await raw<{ to_page: number }[]>`select to_page from xray_chapters where user_id = ${user.id}`
+      expect(rows).toEqual([{ to_page: 3 }])
+    })
+
+    it('is replaced by the whole chapter once the reader moves on and builds it', async () => {
+      const { user, cookie } = await reader()
+      const book = await importNovel(user.id)
+      await post(book.slug, cookie, { position: at(2, 1), action: 'build', scope: 'current' }, capturing().fetch)
+      const moved = await state(await post(book.slug, cookie, { position: at(3, 1), action: 'view' }))
+      expect(moved).toMatchObject({ built: [], missing: [0, 1] })
+      expect(names(moved)).toContain('Person of chapter 2')
+      const { text, fetch } = capturing()
+      const whole = await state(await post(book.slug, cookie, { position: at(3, 1), action: 'build' }, fetch))
+      expect(whole).toMatchObject({ built: [0, 1], missing: [] })
+      expect(text()).toContain('page two of chapter 2')
+      const rows = await raw<{ chapter_index: number; to_page: number | null }[]>`
+        select chapter_index, to_page from xray_chapters where user_id = ${user.id} order by chapter_index`
+      expect(rows).toEqual([
+        { chapter_index: 0, to_page: null },
+        { chapter_index: 1, to_page: null },
+      ])
+    })
+
+    it('records the build with its page, and stops at the hourly limit', async () => {
+      const { user, cookie } = await reader()
+      const book = await importNovel(user.id)
+      await post(book.slug, cookie, { position: at(2, 1), action: 'build', scope: 'current' }, capturing().fetch)
+      const [audit] = await raw<{ detail: Record<string, unknown> }[]>`
+        select detail from audit_events where event = 'book.xray_built' and user_id = ${user.id}`
+      expect(audit?.detail).toMatchObject({ chapter: 1, toPage: 2, inputTokens: 1_500 })
+      await spend(db(), user.id, 'xray', XRAY_LIMIT.max - 1)
+      const limited = await state(
+        await post(book.slug, cookie, { position: at(2, 2), action: 'build', scope: 'current' }, capturing().fetch),
+      )
+      expect(limited.stopped).toMatchObject({ error: 'rate' })
+    })
+  })
+
+  it('makes no call when no chapter is missing', async () => {
+    const { user, cookie } = await reader()
+    const book = await importNovel(user.id)
+    const { sent, fetch } = capturing()
+    const built = await state(await post(book.slug, cookie, { position: at(1, 2), action: 'build' }, fetch))
+    expect(built).toMatchObject({ built: [], missing: [], stopped: null })
+    expect(sent).toHaveLength(0)
+  })
+
+  it('stops with failed when the model declines a chapter', async () => {
+    const { user, cookie } = await reader({ withKey: claudeKey(STUB_KEYS.refusal) })
+    const book = await importNovel(user.id)
+    const built = await state(await post(book.slug, cookie, { position: at(2), action: 'build' }, capturing().fetch))
+    expect(built).toMatchObject({ built: [], stopped: { error: 'failed' } })
+  })
+
+  it('can’t build for a reader who chose their own endpoint and has none saved', async () => {
+    const { user, cookie } = await reader()
+    await setAiModel(db(), user.id, 'compatible')
+    const book = await importNovel(user.id)
+    const view = await state(await post(book.slug, cookie, { position: at(2), action: 'view' }))
+    expect(view).toMatchObject({ canBuild: false, estimate: { provider: 'compatible', modelName: 'Your endpoint' } })
+    const response = await post(book.slug, cookie, { position: at(2), action: 'build' })
+    expect([response.status, await response.json()]).toEqual([409, { error: 'no_key' }])
   })
 
   it('can’t build without a key for the model’s provider', async () => {

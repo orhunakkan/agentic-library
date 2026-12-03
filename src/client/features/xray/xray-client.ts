@@ -66,6 +66,15 @@ function isStopped(value: unknown): boolean {
   )
 }
 
+function isCurrent(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    isCount(value.tokens) &&
+    (value.builtTo === null || isText(value.builtTo)) &&
+    typeof value.upToDate === 'boolean'
+  )
+}
+
 /** Whether an answer is a whole X-Ray state, every field of the shape the tab reads. */
 function isState(value: unknown): value is XrayState {
   return (
@@ -75,6 +84,7 @@ function isState(value: unknown): value is XrayState {
     isList(value.missing, isCount) &&
     isCount(value.chapter) &&
     isEstimate(value.estimate) &&
+    isCurrent(value.current) &&
     typeof value.canBuild === 'boolean' &&
     isStopped(value.stopped)
   )
@@ -125,6 +135,10 @@ export const loadXray = (book: string, position: PagePosition) => send(book, { p
 /** Builds the next missing chapters, up to three, and answers the state after them. */
 export const buildXray = (book: string, position: PagePosition, signal?: AbortSignal) =>
   send(book, { position, action: 'build' }, stateOf, signal)
+
+/** Builds the reader's chapter up to their page, and answers the state after. */
+export const buildCurrentXray = (book: string, position: PagePosition) =>
+  send(book, { position, action: 'build', scope: 'current' }, stateOf)
 
 /** Deletes the book's X-Ray, and answers the state after. */
 export const deleteXray = (book: string, position: PagePosition) => send(book, { position, action: 'delete' }, stateOf)

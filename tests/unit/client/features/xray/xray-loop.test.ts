@@ -8,6 +8,7 @@ const state = (missing: number[], over: Partial<XrayState> = {}): XrayState => (
   missing,
   chapter: 5,
   estimate: { chapters: missing.length, tokens: 100, provider: 'anthropic', model: 'm', modelName: 'M' },
+  current: { tokens: 10, builtTo: null, upToDate: false },
   canBuild: true,
   stopped: null,
   ...over,

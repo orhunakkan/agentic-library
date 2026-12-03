@@ -53,6 +53,7 @@ const state = (over: Partial<XrayState> = {}): XrayState => ({
     model: 'claude-haiku-5-5',
     modelName: 'Claude Haiku 5.5',
   },
+  current: { tokens: 1_800, builtTo: null, upToDate: false },
   canBuild: true,
   stopped: null,
   ...over,
@@ -183,12 +184,41 @@ describe('XrayTab', () => {
     expect(actions().at(-1)).toEqual([PATH, 'build'])
   })
 
-  it('says the chapter the reader is in shows once they finish it', async () => {
+  it('offers to add the chapter the reader is in, up to their page, with its estimate', async () => {
     fetchSpy.mockResolvedValueOnce(json(200, BUILT))
+    fetchSpy.mockResolvedValueOnce(
+      json(
+        200,
+        state({
+          ...BUILT,
+          entries: [...BUILT.entries],
+          current: { tokens: 1_800, builtTo: 'Ch. 1 · p. 2', upToDate: true },
+        }),
+      ),
+    )
     await mountTab()
+    const add = page.getByTestId('xray-build-current')
+    await expect.element(add).toHaveTextContent('Add this chapter up to your page')
+    await expect.poll(() => textOf(page.getByTestId('xray-current'))).toContain('about 1,800 tokens')
+    await add.click()
+    await expect.element(add).not.toBeInTheDocument()
     await expect
       .element(page.getByTestId('xray-current'))
-      .toHaveTextContent('Entries from this chapter appear when you finish it.')
+      .toHaveTextContent('This chapter is in X-Ray up to Ch. 1 · p. 2, the page you’re on.')
+    expect(fetchSpy.mock.calls.at(-1)?.[1]?.body).toBe(
+      JSON.stringify({ position: positionOf(VIEW), action: 'build', scope: 'current' }),
+    )
+  })
+
+  it('says how far the chapter is added when the reader has read on, and offers to add the rest', async () => {
+    fetchSpy.mockResolvedValueOnce(
+      json(200, state({ ...BUILT, current: { tokens: 900, builtTo: 'Ch. 1 · p. 1', upToDate: false } })),
+    )
+    await mountTab()
+    await expect
+      .poll(() => textOf(page.getByTestId('xray-current')))
+      .toContain('This chapter is in X-Ray up to Ch. 1 · p. 1.')
+    await expect.element(page.getByTestId('xray-build-current')).toBeVisible()
   })
 
   it('deletes the book’s X-Ray only after a confirm step', async () => {

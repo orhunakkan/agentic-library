@@ -42,7 +42,8 @@ export type XrayAction = 'view' | 'build' | 'mentions' | 'delete'
 
 /** The body the X-Ray tab posts: always the reader's page, since what X-Ray shows stops there. */
 export type XrayBody =
-  | { position: PagePosition; action: 'view' | 'build' | 'delete' }
+  | { position: PagePosition; action: 'view' | 'delete' }
+  | { position: PagePosition; action: 'build'; scope?: 'current' }
   | { position: PagePosition; action: 'mentions'; name: string }
 
 /** What building the missing chapters would send: how many, about how many tokens, and to which model. */
@@ -77,6 +78,15 @@ export interface XrayState {
   /** The reader's chapter, from 0. */
   chapter: number
   estimate: XrayEstimate
+  /** The reader's chapter up to their page, which they may add before finishing it. */
+  current: {
+    /** About how many tokens adding it sends. */
+    tokens: number
+    /** The label of the page it is added up to, when it is added and shown; null when it isn't. */
+    builtTo: string | null
+    /** Whether it is added up to the reader's page, so there is nothing more to add. */
+    upToDate: boolean
+  }
   /** False when the reader has no key, or no endpoint, for their model's provider. */
   canBuild: boolean
   /** Why the last build stopped early, with when to try again after the hourly limit; null when it didn't. */
@@ -100,12 +110,19 @@ export type XrayRefusal = { error: Exclude<XrayErrorCode, 'rate'> } | { error: '
 
 const ACTIONS = ['view', 'build', 'mentions', 'delete'] as const satisfies readonly XrayAction[]
 
-/** The X-Ray body, checked: a page position, a known action, and for mentions a name of at most NAME_MAX. */
+/**
+ * The X-Ray body, checked: a page position, a known action, for a build of the current chapter `scope: 'current'`, and
+ * for mentions a name of at most NAME_MAX.
+ */
 export function parseXrayBody(value: unknown): XrayBody | null {
-  if (!isObject(value) || !only(value, ['position', 'action', 'name'])) return null
+  if (!isObject(value) || !only(value, ['position', 'action', 'name', 'scope'])) return null
   const position = parsePosition(value.position)
   if (!position || !isOneOf(value.action, ACTIONS)) return null
-  if (value.action !== 'mentions') return value.name === undefined ? { position, action: value.action } : null
+  if (value.scope !== undefined && (value.action !== 'build' || value.scope !== 'current')) return null
+  if (value.action !== 'mentions' && value.name !== undefined) return null
+  if (value.action === 'build')
+    return value.scope === 'current' ? { position, action: 'build', scope: 'current' } : { position, action: 'build' }
+  if (value.action !== 'mentions') return { position, action: value.action }
   if (typeof value.name !== 'string') return null
   const name = value.name.replace(/\s+/g, ' ').trim()
   return name && codePointCount(name) <= NAME_MAX ? { position, action: 'mentions', name } : null

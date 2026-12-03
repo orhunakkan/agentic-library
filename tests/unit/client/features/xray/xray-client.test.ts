@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildXray, deleteXray, loadXray, xrayMentions } from '~/client/features/xray/xray-client'
+import { buildCurrentXray, buildXray, deleteXray, loadXray, xrayMentions } from '~/client/features/xray/xray-client'
 import type { XrayState } from '~/shared/xray/contract'
 
 const position = { chapter: 'chapter-3', page: 2 }
@@ -23,6 +23,7 @@ const STATE: XrayState = {
     model: 'claude-haiku-5-5',
     modelName: 'Claude Haiku 5.5',
   },
+  current: { tokens: 300, builtTo: null, upToDate: false },
   canBuild: true,
   stopped: null,
 }
@@ -51,6 +52,8 @@ describe('the X-Ray calls', () => {
     expect(fetch.mock.calls[1]?.[1]?.body).toBe(JSON.stringify({ position, action: 'build' }))
     await deleteXray('pride', position)
     expect(fetch.mock.calls[2]?.[1]?.body).toBe(JSON.stringify({ position, action: 'delete' }))
+    await buildCurrentXray('pride', position)
+    expect(fetch.mock.calls[3]?.[1]?.body).toBe(JSON.stringify({ position, action: 'build', scope: 'current' }))
   })
 
   it('pass the signal on, so Stop can abort a build', async () => {
@@ -70,6 +73,7 @@ describe('the X-Ray calls', () => {
     ['a state without its lists', { ...STATE, built: 'all' }],
     ['entries of the wrong shape', { ...STATE, entries: [{ name: 'Darcy' }] }],
     ['no estimate', { ...STATE, estimate: null }],
+    ['no current chapter', { ...STATE, current: { tokens: 3 } }],
     ['not JSON', 'Bad gateway'],
   ])('answer failed for %s', async (_, body) => {
     answer(200, body)

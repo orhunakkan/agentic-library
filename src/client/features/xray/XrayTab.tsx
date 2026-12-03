@@ -5,7 +5,7 @@ import type { PagePosition } from '~/shared/content/position'
 import { positionOf, type ReaderView } from '~/shared/content/reader-view'
 import type { XrayEstimate, XrayState } from '~/shared/xray/contract'
 import { XrayIndex } from './XrayIndex'
-import { buildXray, deleteXray, loadXray, type XrayProblem } from './xray-client'
+import { buildCurrentXray, buildXray, deleteXray, loadXray, type XrayProblem } from './xray-client'
 import { type BuildEnd, runBuild } from './xray-loop'
 import { chaptersLabel, xrayProblemText } from './xray-view'
 
@@ -28,6 +28,7 @@ function useXray(view: ReaderView, signedIn: boolean) {
   const [attempt, setAttempt] = useState(0)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [ended, setEnded] = useState<BuildEnd | null>(null)
+  const [adding, setAdding] = useState(false)
   const position = useRef<PagePosition>(positionOf(view))
   position.current = positionOf(view)
   const stopper = useRef<AbortController | null>(null)
@@ -65,6 +66,19 @@ function useXray(view: ReaderView, signedIn: boolean) {
     setEnded(end)
   }
 
+  /** Adds the reader's chapter up to their page: one request, which the reader started, so it isn't a loop. */
+  async function buildCurrent() {
+    setEnded(null)
+    setAdding(true)
+    const result = await buildCurrentXray(book, position.current)
+    setAdding(false)
+    if (!result.ok) setEnded({ problem: result.problem, retryAt: null })
+    else {
+      show(result.value)
+      if (result.value.stopped) setEnded({ problem: result.value.stopped.error, retryAt: result.value.stopped.retryAt })
+    }
+  }
+
   async function remove() {
     setEnded(null)
     const result = await deleteXray(book, position.current)
@@ -75,10 +89,12 @@ function useXray(view: ReaderView, signedIn: boolean) {
   return {
     loaded,
     progress,
+    adding,
     ended,
     position: () => position.current,
     retry: () => setAttempt((n) => n + 1),
     build,
+    buildCurrent,
     stop: () => stopper.current?.abort(),
     remove,
   }
@@ -135,6 +151,49 @@ function DeleteXray({ onDelete }: { onDelete: () => void }) {
   )
 }
 
+/**
+ * The reader's chapter: added only when they ask, one call each time, since it changes with every page they turn.
+ */
+function CurrentChapter({
+  data,
+  canAdd,
+  adding,
+  onAdd,
+}: {
+  data: XrayState
+  canAdd: boolean
+  adding: boolean
+  onAdd: () => void
+}) {
+  const { current } = data
+  if (current.tokens === 0) return null
+  const added = current.builtTo
+    ? current.upToDate
+      ? `This chapter is in X-Ray up to ${current.builtTo}, the page you’re on.`
+      : `This chapter is in X-Ray up to ${current.builtTo}.`
+    : 'Entries from this chapter appear when you finish it, or add it now up to your page.'
+  return (
+    <div className="space-y-2 rounded-xl bg-r-paper/60 px-3 py-2.5">
+      <p data-testid="xray-current" className="text-[13px] leading-relaxed text-r-muted">
+        {added}
+        {canAdd && !current.upToDate && ` Adding it sends about ${current.tokens.toLocaleString('en-US')} tokens.`}
+      </p>
+      {adding ? (
+        <p data-testid="xray-adding" role="status" className="text-[13.5px] font-medium">
+          Adding this chapter…
+        </p>
+      ) : (
+        canAdd &&
+        !current.upToDate && (
+          <button type="button" data-testid="xray-build-current" onClick={onAdd} className={secondary}>
+            Add this chapter up to your page
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
 export function XrayTab({
   view,
   signedIn,
@@ -154,7 +213,7 @@ export function XrayTab({
         </Link>
       </div>
     )
-  const { loaded, progress, ended } = xray
+  const { loaded, progress, adding, ended } = xray
   if (loaded.state === 'loading')
     return (
       <p data-testid="xray-loading" className={TAB_MESSAGE}>
@@ -173,8 +232,8 @@ export function XrayTab({
 
   const { data } = loaded
   const provider = data.estimate.provider
-  const fresh = data.built.length === 0
-  const canBuild = data.canBuild && !progress
+  const fresh = data.built.length === 0 && data.entries.length === 0 && data.current.builtTo === null
+  const canBuild = data.canBuild && !progress && !adding
   return (
     <div className="space-y-5 px-2 pt-2 pb-4">
       {fresh && (
@@ -227,11 +286,9 @@ export function XrayTab({
       {data.entries.length > 0 && (
         <XrayIndex entries={data.entries} book={view.book.slug} position={xray.position} onNavigate={onNavigate} />
       )}
+      <CurrentChapter data={data} canAdd={canBuild} adding={adding} onAdd={() => void xray.buildCurrent()} />
       {!fresh && (
-        <div className="space-y-3 border-t border-r-line px-1 pt-4">
-          <p data-testid="xray-current" className="text-[13px] leading-relaxed text-r-muted">
-            Entries from this chapter appear when you finish it.
-          </p>
+        <div className="border-t border-r-line px-1 pt-4">
           <DeleteXray onDelete={() => void xray.remove()} />
         </div>
       )}

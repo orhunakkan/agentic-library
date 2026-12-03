@@ -14,7 +14,7 @@ import { BUILD_CHAPTERS_PER_REQUEST, MENTIONS_MAX, PART_CHARS_MAX } from '~/shar
 import { getEndpoint } from '../ai-endpoint/store.ts'
 import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
 import { type AskBook, openAskBook } from '../ask/ask.ts'
-import type { BookText } from '../ask/book-text.ts'
+import type { BookText, ChapterText, PageText } from '../ask/book-text.ts'
 import { CHARS_PER_TOKEN, MAX_BOOK_TOKENS, pageIndexAt } from '../ask/context.ts'
 import { requestIp } from '../auth.ts'
 import type { Pool } from '../db.ts'
@@ -73,33 +73,36 @@ interface Place {
 }
 
 /** The reader's chapter, from 0. */
-const chapterAt = (text: BookText, pageIndex: number) => text.pages[pageIndex]?.chapterIndex ?? 0
+const chapterAt = (text: BookText, pageIndex: number) => (text.pages[pageIndex] as PageText).chapterIndex
 
 /** A chapter's entries as the merge reads them, with its title. */
 const asChapter = (text: BookText, row: ChapterRow) => ({
   chapterIndex: row.chapterIndex,
-  chapterTitle: text.chapters[row.chapterIndex]?.title ?? '',
+  chapterTitle: (text.chapters[row.chapterIndex] as ChapterText).title,
   entries: row.entries,
 })
 
+/** Whether a row was built from the book's text as it is now: its hash matches, up to the page it stopped at. */
+const isCurrent = (text: BookText, row: ChapterRow) =>
+  row.chapterIndex < text.chapters.length &&
+  row.textHash === chapterHash(text, row.chapterIndex, row.toPage ?? undefined)
+
 /**
  * The index as the reader may see it at their page. A whole-chapter row counts as built while its hash matches the
- * book's text; its entries show only for the chapters before the reader's. The finished chapters with text and no
- * such row are missing.
+ * book's text; its entries show only for the chapters before the reader's. A row built up to a page shows while that
+ * page is at or before the reader's. The finished chapters with text and no whole row are missing.
  */
 function visibleIndex(text: BookText, pageIndex: number, rows: readonly ChapterRow[]) {
   const chapter = chapterAt(text, pageIndex)
-  const current = rows.filter(
-    (row) =>
-      row.toPage === null &&
-      row.chapterIndex < text.chapters.length &&
-      row.textHash === chapterHash(text, row.chapterIndex),
-  )
-  const built = current.map((row) => row.chapterIndex)
+  const current = rows.filter((row) => isCurrent(text, row))
+  const whole = current.filter((row) => row.toPage === null)
+  const partial = current.filter((row) => row.toPage !== null && row.toPage <= pageIndex)
+  const built = whole.map((row) => row.chapterIndex)
   const missing: number[] = []
   for (let i = 0; i < chapter; i++) if (!built.includes(i) && chapterText(text, i)) missing.push(i)
-  const shown = current.filter((row) => row.chapterIndex < chapter)
-  return { chapter, built, missing, shown, entries: mergeChapters(shown.map((row) => asChapter(text, row))) }
+  const shown = [...whole.filter((row) => row.chapterIndex < chapter), ...partial]
+  const entries = mergeChapters(shown.map((row) => asChapter(text, row)))
+  return { chapter, built, missing, shown, entries, upToPage: partial.find((row) => row.chapterIndex === chapter) }
 }
 
 async function stateOf(
@@ -117,8 +120,13 @@ async function stateOf(
     modelName: who.modelName,
   }
   const canBuild = who.target !== null && (await canUse(db, userId, who.provider))
-  const { chapter, built, missing, entries } = index
-  return { status: 200, answer: { entries, built, missing, chapter, estimate, canBuild, stopped } }
+  const { chapter, built, missing, entries, upToPage } = index
+  const current = {
+    tokens: tokensOf(chapterText(book.text, chapter, pageIndex).length),
+    builtTo: upToPage ? (book.text.pages[upToPage.toPage as number] as PageText).label : null,
+    upToDate: upToPage?.toPage === pageIndex,
+  }
+  return { status: 200, answer: { entries, built, missing, chapter, estimate, current, canBuild, stopped } }
 }
 
 /** The most characters of a chapter one call sends: a reader's endpoint gets parts that fit half its context. */
@@ -135,34 +143,40 @@ interface BuildJob {
   fetch: typeof fetch | undefined
 }
 
+/** A chapter to build: the whole of it, or (with `toPage`) its pages up to that page index. */
+interface Todo {
+  chapterIndex: number
+  toPage: number | null
+}
+
 /**
- * Builds the first BUILD_CHAPTERS_PER_REQUEST missing chapters in order, on one decrypted key, each with the names
- * the chapters before it found. Each chapter takes a unit of the reader's X-Ray quota first, recorded as
+ * Builds chapters in order, on one decrypted key, each with the names the chapters before it found. Each chapter takes a unit of the reader's X-Ray quota first, recorded as
  * `book.xray_built` and settled with its tokens or its error. It stops at the limit or the first error, keeping what it
  * built, and answers why it stopped, or null when it didn't.
  */
-async function build(job: BuildJob, todo: readonly number[]): Promise<XrayState['stopped']> {
+async function build(job: BuildJob, todo: readonly Todo[]): Promise<XrayState['stopped']> {
   const { place, target } = job
   const { db, userId, book } = place
   const { found, text } = book
   let rows = await chapterRows(db, userId, found.ref)
   const model = target.provider === 'compatible' ? target.endpoint.model : target.model
   const run = async (apiKey: string | null): Promise<XrayState['stopped']> => {
-    for (const chapterIndex of todo) {
+    for (const { chapterIndex, toPage } of todo) {
+      const to = toPage ?? undefined
       const taken = await take(db, userId, 'xray', {
         ip: job.ip,
-        detail: { book: found.slug, chapter: chapterIndex, model },
+        detail: { book: found.slug, chapter: chapterIndex, model, ...(toPage === null ? {} : { toPage }) },
       })
       if (!taken.ok) return { error: 'rate', retryAt: taken.retryAt.toISOString() }
-      const before = visibleIndex(text, text.chapters[chapterIndex]?.firstPage ?? 0, rows).shown
+      const before = visibleIndex(text, (text.chapters[chapterIndex] as ChapterText).firstPage, rows).shown
       const result = await extractChapter(
         {
           target,
           bookTitle: found.title,
-          chapterTitle: text.chapters[chapterIndex]?.title ?? '',
+          chapterTitle: (text.chapters[chapterIndex] as ChapterText).title,
           chapterNumber: chapterIndex + 1,
           knownNames: knownNames(mergeChapters(before.map((row) => asChapter(text, row)))),
-          parts: chapterParts(text, chapterIndex, undefined, partChars(target)),
+          parts: chapterParts(text, chapterIndex, to, partChars(target)),
           signal: job.signal,
         },
         apiKey,
@@ -174,8 +188,8 @@ async function build(job: BuildJob, todo: readonly number[]): Promise<XrayState[
       }
       const row = {
         chapterIndex,
-        toPage: null,
-        textHash: chapterHash(text, chapterIndex),
+        toPage,
+        textHash: chapterHash(text, chapterIndex, to),
         model: result.model,
         entries: result.entries,
       }
@@ -221,7 +235,7 @@ async function mentionsOf(place: Place, name: string): Promise<XrayMention[] | n
       if (at === undefined || hits.has(hit.href)) continue
       hits.set(hit.href, {
         href: hit.href,
-        label: book.text.pages[at]?.label ?? '',
+        label: (book.text.pages[at] as PageText).label,
         snippet: hit.snippet,
         pageIndex: at,
       })
@@ -239,7 +253,7 @@ async function openedBook({ session, db }: Gate, slug: string) {
 
 /**
  * The X-Ray endpoint for one book: `view` answers the index up to the reader's page, `build` builds up to three
- * missing chapters and answers the same, `mentions` answers where an entry is named up to the page, and `delete`
+ * missing chapters, or with `scope: 'current'` the reader's chapter up to their page, and answers the same, `mentions` answers where an entry is named up to the page, and `delete`
  * deletes the book's index.
  */
 export const handleXray = (request: Request, slug: string, options: XrayOptions = {}) =>
@@ -266,7 +280,15 @@ export const handleXray = (request: Request, slug: string, options: XrayOptions 
           if (!who.target || !(await canUse(db, session.userId, who.provider))) return fail(409, 'no_key')
           if (tooLong(pre.text)) return fail(413, 'too_long')
           const rows = await chapterRows(db, session.userId, pre.found.ref)
-          const todo = visibleIndex(pre.text, pageIndex, rows).missing.slice(0, BUILD_CHAPTERS_PER_REQUEST)
+          const chapter = chapterAt(pre.text, pageIndex)
+          const todo: Todo[] =
+            input.scope === 'current'
+              ? chapterText(pre.text, chapter, pageIndex)
+                ? [{ chapterIndex: chapter, toPage: pageIndex }]
+                : []
+              : visibleIndex(pre.text, pageIndex, rows)
+                  .missing.slice(0, BUILD_CHAPTERS_PER_REQUEST)
+                  .map((chapterIndex) => ({ chapterIndex, toPage: null }))
           const stopped = todo.length
             ? await build(
                 { place, target: who.target, ip: requestIp(request), signal: request.signal, fetch: options.fetch },
