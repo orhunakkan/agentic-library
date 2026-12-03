@@ -15,6 +15,7 @@ import { REPO_CHECK_PREFIX, REPOS_CACHE, repoKeyOf } from '~/shared/offline/repo
 import { decodeSummary, encodeSummary, type OfflineSummary, SUMMARY_HEADER } from '~/shared/offline/summary'
 import { SHARE_CACHE } from '~/shared/share/stash'
 import { announceAudioChange } from './audio-changes'
+import { audioDownloadsRunning } from './audio-locks'
 
 export const BOOKS_CACHE = 'folio-books-v1'
 export const APP_CACHE_PREFIX = 'folio-app-'
@@ -137,9 +138,17 @@ async function hasAudioCopies(env: OfflineEnv): Promise<boolean> {
   return (await cache.keys()).some((request) => audioKeyOf(pathOf(request).pathname)?.kind === 'copy')
 }
 
-/** Whether this browser holds any download, a book, a repository or an audiobook, and so needs the app's files offline. */
+/**
+ * Whether this browser holds any download, a book, a repository or an audiobook, and so needs the app's files offline.
+ * An audiobook still downloading, in any tab, counts: it has no entry until it ends, and needs the app's files then.
+ */
 export async function hasDownloads(env: OfflineEnv = offlineEnv()): Promise<boolean> {
-  return (await listDownloads(env)).length > 0 || (await hasRepoCopies(env)) || (await hasAudioCopies(env))
+  return (
+    (await listDownloads(env)).length > 0 ||
+    (await hasRepoCopies(env)) ||
+    (await hasAudioCopies(env)) ||
+    (await audioDownloadsRunning()).size > 0
+  )
 }
 
 export async function readCopy(slug: string, env: OfflineEnv = offlineEnv()): Promise<OfflineBook | null> {

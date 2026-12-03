@@ -16,6 +16,7 @@ import {
   summaryOfAudio,
 } from '~/shared/offline/audio'
 import { announceAudioChange } from './audio-changes'
+import { audioDownloadsRunning } from './audio-locks'
 import {
   afterRemoval,
   checkedLately,
@@ -61,23 +62,6 @@ const fileIn = async (folder: FileSystemDirectoryHandle, name: string) =>
 /** Whether this browser can keep an audiobook: Cache Storage for its page, and files it can write in OPFS. */
 export async function canKeepAudio(env: OfflineEnv = offlineEnv()): Promise<boolean> {
   return env.caches !== null && (await env.files?.()) != null
-}
-
-/** The name of the lock a download holds, so a sweep in this tab or another leaves its folder alone. */
-const lockName = (id: string) => `folio-audio:${id}`
-
-const webLocks = (): LockManager | null => globalThis.navigator?.locks ?? null
-
-/** Runs `task` holding audiobook `id`'s download lock, where the browser has locks. */
-export function holdingAudio<T>(id: string, task: () => Promise<T>): Promise<T> {
-  const locks = webLocks()
-  return locks ? locks.request(lockName(id), task) : task()
-}
-
-/** The names of the locks held now: a download's, while it writes. */
-async function heldLocks(): Promise<Set<string | undefined>> {
-  const held = (await webLocks()?.query())?.held ?? []
-  return new Set(held.map((lock) => lock.name))
 }
 
 export async function listAudioCopies(env: OfflineEnv = offlineEnv()): Promise<AudioCopySummary[]> {
@@ -208,13 +192,14 @@ export async function removeAudioCopy(id: string, env: OfflineEnv = offlineEnv()
 }
 
 /**
- * Deletes what no whole copy holds: a copy's entry whose files are missing or the wrong size, with its folder; a
- * folder with no entry, unless its download is still going; and a cover with no entry.
+ * Deletes what no whole copy holds: a copy's entry whose files are missing or the wrong size, with its folder; and a
+ * folder or a cover with no entry. A download still going has no entry yet, so its folder and cover are left alone.
  */
 export async function sweepAudioOrphans(env: OfflineEnv = offlineEnv()): Promise<void> {
   if (!(await canKeepAudio(env))) return
-  const kept = new Set<string>()
+  const kept = await audioDownloadsRunning()
   for (const summary of await listAudioCopies(env)) {
+    if (kept.has(summary.id)) continue
     const copy = await readAudioCopy(summary.id, env)
     const folder = await bookFolder(summary.id, env, false)
     if (copy && folder && !(await firstMissing(folder, copy.files))) kept.add(summary.id)
@@ -226,9 +211,8 @@ export async function sweepAudioOrphans(env: OfflineEnv = offlineEnv()): Promise
     if (!key || !kept.has(key.id)) await cache?.delete(request)
   }
   const root = await audioRoot(env, false)
-  const busy = await heldLocks()
   const names: string[] = []
   for await (const [name] of root ?? []) names.push(name)
-  for (const name of names) if (!kept.has(name) && !busy.has(lockName(name))) await removeFolder(root, name)
+  for (const name of names) if (!kept.has(name)) await removeFolder(root, name)
   await afterRemoval(env)
 }

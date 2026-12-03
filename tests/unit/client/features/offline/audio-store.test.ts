@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { onAudioCopiesChanged } from '~/client/features/offline/audio-changes'
+import { holdingAudio } from '~/client/features/offline/audio-locks'
 import {
   audioFile,
   audioWritable,
   canKeepAudio,
-  holdingAudio,
   listAudioCopies,
   readAudioCopy,
   removeAudioCopy,
@@ -253,6 +253,16 @@ describe('sweepAudioOrphans', () => {
     expect(await listAudioCopies(env)).toEqual([])
     expect(audioKeys()).toEqual([])
     expect(opfs.folders()).toEqual(['folio-audio'])
+  })
+
+  it('leaves a copy, its cover and its folder alone while a download of it holds the lock', async () => {
+    await writeAll()
+    await saveAudioCopy({ id: BOOK_ID, account: 'ada', page }, env)
+    await (await caches.open(AUDIO_CACHE)).put(COVER, new Response('png'))
+    await opfs.put(`${FOLDER}/3.mp3`, 'being rewritten')
+    await holdingAudio(BOOK_ID, () => sweepAudioOrphans(env))
+    expect(audioKeys()).toEqual([COVER, offlineAudioUrl(BOOK_ID)].sort())
+    expect(opfs.folders()).toEqual(['folio-audio', FOLDER])
   })
 
   it('deletes a stray cover where no audiobook was ever downloaded', async () => {

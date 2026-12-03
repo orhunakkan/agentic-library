@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUDIO_RETRIES, downloadAudiobook, LARGE_AUDIO_BYTES } from '~/client/features/offline/audio-download'
-import { audioFile, listAudioCopies, readAudioCopy } from '~/client/features/offline/audio-store'
-import { type OfflineEnv, readNav } from '~/client/features/offline/store'
+import { audioFile, listAudioCopies, readAudioCopy, sweepAudioOrphans } from '~/client/features/offline/audio-store'
+import { APP_CACHE_PREFIX, type OfflineEnv, readNav } from '~/client/features/offline/store'
 import { AUDIO_CACHE, offlineAudioUrl } from '~/shared/offline/audio'
 import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
@@ -104,6 +104,30 @@ const leftNothing = async () => {
   expect(opfs.files()).toEqual({})
   expect(await readAudioCopy(BOOK_ID, env)).toBeNull()
   expect(caches.caches.get(AUDIO_CACHE)?.paths() ?? []).toEqual([])
+  expect(await appCaches()).toEqual([])
+}
+
+const appCaches = async () => (await caches.api.keys()).filter((name) => name.startsWith(APP_CACHE_PREFIX))
+
+/** The server, with file 2's answer held until `release()`, so a test can act while a download is partway. */
+function heldServer() {
+  const { fetcher } = audioServer()
+  let release: () => void = () => {}
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let reached: () => void = () => {}
+  const waiting = new Promise<void>((resolve) => {
+    reached = resolve
+  })
+  const held: typeof fetch = async (input, init) => {
+    if (String(input).endsWith('/audio/2')) {
+      reached()
+      await released
+    }
+    return fetcher(input, init)
+  }
+  return { fetcher: held, waiting, release }
 }
 
 describe('downloadAudiobook', () => {
@@ -264,6 +288,17 @@ describe('downloadAudiobook', () => {
     env = { ...env, files: async () => opfs.api, caches: null }
     expect(await download(fetcher)).toEqual({ result: 'unavailable' })
     expect(asked).toEqual([])
+  })
+
+  it('keeps its cover and the app’s files through a sweep that runs partway, as another tab’s page load does', async () => {
+    const server = heldServer()
+    const downloading = download(server.fetcher)
+    await server.waiting
+    await sweepAudioOrphans(env)
+    server.release()
+    expect((await downloading).result).toBe('ok')
+    expect(caches.caches.get(AUDIO_CACHE)?.paths()).toContain(page.image?.src)
+    expect(await appCaches()).toEqual([`${APP_CACHE_PREFIX}${MANIFEST.build}`])
   })
 
   it('keeps a book with no cover, and lists the copy', async () => {

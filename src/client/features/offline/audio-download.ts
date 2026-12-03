@@ -3,7 +3,8 @@ import type { AudiobookFile, PrivateAudiobookPage } from '~/shared/content/priva
 import { MB } from '~/shared/import/limits'
 import { AUDIO_CACHE, type OfflineAudiobook } from '~/shared/offline/audio'
 import { planAppCache, refreshAppCache } from './app-cache'
-import { audioWritable, dropAudioCopy, holdingAudio, saveAudioCopy } from './audio-store'
+import { holdingAudio } from './audio-locks'
+import { audioWritable, dropAudioCopy, saveAudioCopy } from './audio-store'
 import { askPersistOnce, type DownloadOptions, defaultStorageManager, hasRoom } from './download'
 import { addFiles, afterRemoval, type OfflineEnv, offlineEnv, saveNav } from './store'
 
@@ -122,7 +123,7 @@ export async function downloadAudiobook(
   const bytes = page.files.reduce((sum, file) => sum + file.bytes, 0)
   if (!env.caches || !(await env.files?.())) return { result: 'unavailable' }
   if (!(await hasRoom(bytes, manager))) return { result: 'no_room', bytes }
-  return holdingAudio(page.id, async (): Promise<AudioDownloadResult> => {
+  const outcome = await holdingAudio(page.id, async (): Promise<AudioDownloadResult> => {
     let done = 0
     const report = () => onProgress?.(Math.min(100, Math.floor((done * 100) / Math.max(1, bytes))))
     try {
@@ -146,12 +147,13 @@ export async function downloadAudiobook(
       onProgress?.(100)
       return { result: 'ok', copy }
     } catch (error) {
-      await dropAudioCopy(page.id, env)
-        .then(() => afterRemoval(env))
-        .catch(() => {})
+      await dropAudioCopy(page.id, env).catch(() => {})
       if (signal?.aborted) return { result: 'cancelled' }
       if (isQuotaError(error)) return { result: 'no_room', bytes }
       return { result: 'failed' }
     }
   })
+  /** Once the lock is let go, so this download no longer counts as one: with nothing else kept, the caches go too. */
+  if (outcome.result !== 'ok') await afterRemoval(env).catch(() => {})
+  return outcome
 }

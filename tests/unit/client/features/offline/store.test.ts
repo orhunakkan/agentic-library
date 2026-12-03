@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { onAudioCopiesChanged } from '~/client/features/offline/audio-changes'
+import { holdingAudio } from '~/client/features/offline/audio-locks'
 import {
   BOOKS_CACHE,
   CHECK_WINDOW_MS,
@@ -192,6 +193,10 @@ describe('removeDownload', () => {
     expect(await hasDownloads(env)).toBe(false)
     await audio.put(offlineAudioUrl(BOOK_ID), Response.json({}))
     expect(await hasDownloads(env)).toBe(true)
+  })
+
+  it('counts an audiobook still downloading, which has no entry yet', async () => {
+    expect(await holdingAudio(BOOK_ID, () => hasDownloads(env))).toBe(true)
   })
 
   it('with the last download gone, deletes the audio cache too', async () => {
