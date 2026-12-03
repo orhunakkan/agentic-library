@@ -65,6 +65,10 @@ export async function checkSignIn(
     await verifyPassword(password, await dummyHash())
     return fail(user?.id ?? null, user ? 'disabled' : 'unknown user')
   }
+  if (user.passwordHash === null) {
+    await verifyPassword(password, await dummyHash())
+    return fail(user.id, 'no password')
+  }
   if (!(await verifyPassword(password, user.passwordHash))) return fail(user.id, 'wrong password')
 
   if (needsRehash(user.passwordHash)) await setPasswordHash(db, user.id, await hashPassword(password), false)

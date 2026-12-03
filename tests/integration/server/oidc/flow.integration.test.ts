@@ -36,6 +36,8 @@ const OIDC: OidcConfig = {
   clientSecret: null,
   name: 'Stub ID',
   allowHttp: false,
+  linkByEmail: false,
+  newAccounts: false,
 }
 
 beforeEach(() => {
@@ -404,5 +406,139 @@ describe('when the database fails', () => {
     expect((await start({ intent: 'sign-in' })).headers.get('location')).toBe('/login?error=unavailable')
     vi.mocked(getDb).mockReturnValueOnce(brokenPool)
     expect((await callback(trip.query, trip.stateCookie)).headers.get('location')).toBe('/login?error=unavailable')
+  })
+})
+
+describe('a first sign-in that no account is linked to', () => {
+  async function withEmail(username: string, email: string | null, verified = true) {
+    const user = await createUser(getDb(), username, 'hash', 'member')
+    await raw`
+      update users set email = ${email}, email_verified_at = ${verified ? new Date() : null} where id = ${user.id}`
+    return user
+  }
+
+  async function signInAs(claims: typeof oidcStubState.claims) {
+    oidcStubState.claims = claims
+    const trip = await toProvider({ intent: 'sign-in', next: '/library/1' })
+    return callback(trip.query, trip.stateCookie)
+  }
+
+  const verified = { sub: 'sub-new', email: 'Ada@Example.org', email_verified: true }
+
+  describe('with OIDC_LINK_BY_EMAIL', () => {
+    beforeEach(() => {
+      config.oidc = { ...OIDC, linkByEmail: true }
+    })
+
+    it('links the one enabled account whose confirmed address matches the verified email, and signs in', async () => {
+      const ada = await withEmail('ada', 'ada@example.org')
+      const response = await signInAs(verified)
+      expect(response.headers.get('location')).toBe('/library/1')
+      expect(setCookie(response, sessionName)).toBeDefined()
+      expect(await findIdentity(getDb(), STUB_ISSUER, 'sub-new')).toMatchObject({ userId: ada.id })
+      expect(await events('identity.linked')).toEqual([
+        { userId: ada.id, detail: { issuer: STUB_ISSUER, email: 'Ada@Example.org', via: 'email' } },
+      ])
+      expect(await events('login.succeeded')).toEqual([{ userId: ada.id, detail: { via: 'oidc' } }])
+    })
+
+    it('doesn’t trust an email the provider hasn’t verified', async () => {
+      await withEmail('ada', 'ada@example.org')
+      for (const email_verified of [false, 'true', undefined]) {
+        const response = await signInAs({ ...verified, email_verified })
+        expect(response.headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+      }
+      expect(await raw`select 1 from user_identities`).toHaveLength(0)
+    })
+
+    it('links neither of two accounts that share the address', async () => {
+      await withEmail('ada', 'ada@example.org')
+      await withEmail('bea', 'ADA@example.org')
+      expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+      expect(await raw`select 1 from user_identities`).toHaveLength(0)
+    })
+
+    it('links neither, even when one of two sharing the address already has an identity here', async () => {
+      const ada = await withEmail('ada', 'ada@example.org')
+      await withEmail('bea', 'ada@example.org')
+      await linkIdentity(getDb(), { userId: ada.id, issuer: STUB_ISSUER, subject: 'ada-sub', email: null })
+      expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+      expect(await raw`select 1 from user_identities`).toHaveLength(1)
+    })
+
+    it('doesn’t link an account that already has another identity from this provider', async () => {
+      const ada = await withEmail('ada', 'ada@example.org')
+      await linkIdentity(getDb(), { userId: ada.id, issuer: STUB_ISSUER, subject: 'ada-sub', email: null })
+      expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+    })
+
+    it('doesn’t link a disabled account, or one whose address isn’t confirmed', async () => {
+      const ada = await withEmail('ada', 'ada@example.org')
+      await raw`update users set disabled_at = now() where id = ${ada.id}`
+      await withEmail('bea', 'bea@example.org', false)
+      expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+      const bea = { ...verified, email: 'bea@example.org' }
+      expect((await signInAs(bea)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+    })
+  })
+
+  it('doesn’t link by email unless the operator turned it on', async () => {
+    await withEmail('ada', 'ada@example.org')
+    expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+  })
+
+  describe('with OIDC_NEW_ACCOUNTS', () => {
+    beforeEach(() => {
+      config.oidc = { ...OIDC, newAccounts: true }
+    })
+
+    it('makes a member with no password, the verified email confirmed, links it and signs in', async () => {
+      const response = await signInAs({ ...verified, preferred_username: 'Ada.L' })
+      expect(response.headers.get('location')).toBe('/account?status=welcome')
+      const session = setCookie(response, sessionName)?.split('=')[1] ?? ''
+      const user = await findSession(getDb(), hashToken(session))
+      expect(user).toMatchObject({ username: 'ada-l', role: 'member' })
+      const [row] = await raw<{ password_hash: string | null; email: string | null; verified: boolean }[]>`
+        select password_hash, email, email_verified_at is not null as verified from users`
+      expect(row).toEqual({ password_hash: null, email: 'Ada@example.org', verified: true })
+      expect(await findIdentity(getDb(), STUB_ISSUER, 'sub-new')).toMatchObject({ username: 'ada-l' })
+      expect(await events('user.created')).toEqual([
+        { userId: user?.userId ?? 0, detail: { via: 'oidc', role: 'member', issuer: STUB_ISSUER } },
+      ])
+      expect(await events('login.succeeded')).toEqual([{ userId: user?.userId ?? 0, detail: { via: 'oidc' } }])
+    })
+
+    it('keeps no email the provider hasn’t verified', async () => {
+      await signInAs({ ...verified, email_verified: false })
+      expect(await raw`select username, email, email_verified_at from users`).toEqual([
+        { username: 'ada', email: null, email_verified_at: null },
+      ])
+    })
+
+    it('takes another username when the claim’s is taken', async () => {
+      await createUser(getDb(), 'ada', 'hash', 'member')
+      await signInAs({ sub: 'sub-new', preferred_username: 'ada' })
+      expect(await findIdentity(getDb(), STUB_ISSUER, 'sub-new')).toMatchObject({ username: 'ada-2' })
+    })
+
+    it('signs the same identity in to the account it made, the second time', async () => {
+      await signInAs(verified)
+      await raw`delete from oidc_states`
+      expect((await signInAs(verified)).headers.get('location')).toBe('/library/1')
+      expect(await raw`select 1 from users`).toHaveLength(1)
+    })
+
+    it('links by email first, when that is on too', async () => {
+      config.oidc = { ...OIDC, newAccounts: true, linkByEmail: true }
+      const ada = await withEmail('ada', 'ada@example.org')
+      expect((await signInAs(verified)).headers.get('location')).toBe('/library/1')
+      expect(await findIdentity(getDb(), STUB_ISSUER, 'sub-new')).toMatchObject({ userId: ada.id })
+      expect(await raw`select 1 from users`).toHaveLength(1)
+    })
+  })
+
+  it('makes no account unless the operator turned it on', async () => {
+    expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+    expect(await raw`select 1 from users`).toHaveLength(0)
   })
 })

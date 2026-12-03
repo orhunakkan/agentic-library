@@ -542,7 +542,18 @@ describe('single sign-on settings', () => {
       clientSecret: null,
       name: 'single sign-on',
       allowHttp: false,
+      linkByEmail: false,
+      newAccounts: false,
     })
+  })
+
+  it('link by email and make new accounts only when told to, with true or false', () => {
+    const on = parseConfig({ ...ISSUER, OIDC_LINK_BY_EMAIL: 'true', OIDC_NEW_ACCOUNTS: ' TRUE ' }, noFiles)
+    expect(on.oidc).toMatchObject({ linkByEmail: true, newAccounts: true })
+    const off = parseConfig({ ...ISSUER, OIDC_LINK_BY_EMAIL: 'false', OIDC_NEW_ACCOUNTS: '' }, noFiles)
+    expect(off.oidc).toMatchObject({ linkByEmail: false, newAccounts: false })
+    for (const name of ['OIDC_LINK_BY_EMAIL', 'OIDC_NEW_ACCOUNTS'])
+      expect(() => parseConfig({ ...ISSUER, [name]: 'yes' }, noFiles), name).toThrow(`${name} must be true or false`)
   })
 
   it('read the secret from the variable, or from the oidc_client_secret credential first, and the name', () => {
@@ -595,7 +606,13 @@ describe('single sign-on settings', () => {
   })
 
   it('stop the server when a client setting is given without OIDC_ISSUER, naming it', () => {
-    for (const env of [{ OIDC_CLIENT_ID: 'folio' }, { OIDC_CLIENT_SECRET: 's3cret' }, { OIDC_NAME: 'Authentik' }]) {
+    for (const env of [
+      { OIDC_CLIENT_ID: 'folio' },
+      { OIDC_CLIENT_SECRET: 's3cret' },
+      { OIDC_NAME: 'Authentik' },
+      { OIDC_LINK_BY_EMAIL: 'true' },
+      { OIDC_NEW_ACCOUNTS: 'false' },
+    ]) {
       const [name] = Object.keys(env)
       expect(() => parseConfig(env, noFiles), name).toThrow(ConfigError)
       expect(() => parseConfig(env, noFiles), name).toThrow(`${name} is set, but OIDC_ISSUER is missing`)

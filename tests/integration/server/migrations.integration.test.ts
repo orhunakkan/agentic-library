@@ -312,6 +312,18 @@ describe('migrations', () => {
     expect(await sql`select 1 from user_identities`).toHaveLength(0)
   })
 
+  it('let an account have no password, keeping the previous release’s hashes', async () => {
+    await migrateBefore('0037')
+    await sql`insert into users (username, password_hash, role) values ('reader', 'the-hash', 'member')`
+    const kept = () => sql`select id, username, password_hash from users order by id`
+    const before = await kept()
+
+    await migrate({ url: databaseUrl })
+    expect(await kept()).toEqual(before)
+    await sql`insert into users (username, password_hash, role) values ('ssoonly', null, 'member')`
+    expect(await sql`select password_hash from users where username = 'ssoonly'`).toEqual([{ password_hash: null }])
+  })
+
   it('are idempotent', async () => {
     await migrate({ url: databaseUrl })
     expect(await migrate({ url: databaseUrl })).toEqual([])

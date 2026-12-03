@@ -55,6 +55,10 @@ export interface OidcConfig {
   name: string
   /** True only for an http://localhost or http://127.0.0.1 issuer outside production, such as a local Keycloak. */
   allowHttp: boolean
+  /** Whether a first sign-in links the one enabled account whose confirmed email matches the verified claim. */
+  linkByEmail: boolean
+  /** Whether a first sign-in that links no account makes a new member, with no password. */
+  newAccounts: boolean
 }
 
 export interface SiteContact {
@@ -364,6 +368,14 @@ function parseOidcText(value: string | null | undefined, name: string, max: numb
   return text
 }
 
+/** true or false, any case; null when unset or empty. */
+function parseSwitch(value: string | undefined, name: string): boolean | null {
+  const text = value?.trim().toLowerCase()
+  if (!text) return null
+  if (text !== 'true' && text !== 'false') throw new ConfigError(`${name} must be true or false, got "${value}"`)
+  return text === 'true'
+}
+
 /**
  * Single sign-on, off unless OIDC_ISSUER is set. The redirect URI is always `<APP_ORIGIN>/oidc/callback`, so it isn't
  * a setting.
@@ -376,14 +388,29 @@ export function parseOidc(
   const secret = parseOidcText(credential('oidc_client_secret') ?? env.OIDC_CLIENT_SECRET, 'OIDC_CLIENT_SECRET', 500)
   const clientId = parseOidcText(env.OIDC_CLIENT_ID, 'OIDC_CLIENT_ID', 255)
   const name = parseOidcText(env.OIDC_NAME, 'OIDC_NAME', 40)
+  const linkByEmail = parseSwitch(env.OIDC_LINK_BY_EMAIL, 'OIDC_LINK_BY_EMAIL')
+  const newAccounts = parseSwitch(env.OIDC_NEW_ACCOUNTS, 'OIDC_NEW_ACCOUNTS')
   const issuerText = env.OIDC_ISSUER?.trim()
   if (!issuerText) {
-    const given = [clientId && 'OIDC_CLIENT_ID', secret && 'OIDC_CLIENT_SECRET', name && 'OIDC_NAME'].find(Boolean)
+    const given = [
+      clientId && 'OIDC_CLIENT_ID',
+      secret && 'OIDC_CLIENT_SECRET',
+      name && 'OIDC_NAME',
+      linkByEmail !== null && 'OIDC_LINK_BY_EMAIL',
+      newAccounts !== null && 'OIDC_NEW_ACCOUNTS',
+    ].find(Boolean)
     if (given) throw new ConfigError(`${given} is set, but OIDC_ISSUER is missing`)
     return null
   }
   if (!clientId) throw new ConfigError('OIDC_CLIENT_ID is required when OIDC_ISSUER is set')
-  return { ...parseIssuer(issuerText, production), clientId, clientSecret: secret, name: name ?? 'single sign-on' }
+  return {
+    ...parseIssuer(issuerText, production),
+    clientId,
+    clientSecret: secret,
+    name: name ?? 'single sign-on',
+    linkByEmail: linkByEmail ?? false,
+    newAccounts: newAccounts ?? false,
+  }
 }
 
 function parseAudiobooksDir(value: string | undefined): string | null {

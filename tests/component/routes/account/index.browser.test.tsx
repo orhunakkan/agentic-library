@@ -32,6 +32,7 @@ const PHONE = {
 const ACCOUNT: AccountAnswer = {
   username: 'ada',
   role: 'member',
+  hasPassword: true,
   email: { confirmed: null, bounced: false, pending: null },
   passkeys: [],
   passkeyMax: 10,
@@ -309,6 +310,15 @@ describe('the account page’s password and delete sections', () => {
       .toHaveAccessibleDescription('At least 15 characters. A few unrelated words make a good one.')
     await expect.element(password.getByLabelText('Repeat new password')).toBeVisible()
     await expect.element(password.getByText('Changing it signs out every other session.')).toBeVisible()
+  })
+
+  it('says an account with no password signs in with single sign-on only, with no form to change one', async () => {
+    await openAccount('', { hasPassword: false })
+    const passwordless = section('Password')
+    await expect.element(passwordless.getByText('Signs in with single sign-on only.')).toBeVisible()
+    expect(passwordless.getByLabelText('Current password').query()).toBeNull()
+    expect(passwordless.getByLabelText('New password').query()).toBeNull()
+    expect(password.query()).toBeNull()
   })
 
   it('marks the current password when it was wrong', async () => {

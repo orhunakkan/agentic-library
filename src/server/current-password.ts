@@ -32,7 +32,8 @@ export async function recheckPassword(
     return 'locked'
   }
   const user = await findUserById(db, session.userId)
-  if (!user || password.length > MAX_FIELD || !(await verifyPassword(password, user.passwordHash))) return 'wrong'
+  if (!user?.passwordHash || password.length > MAX_FIELD || !(await verifyPassword(password, user.passwordHash)))
+    return 'wrong'
   await markSucceeded(db, attempt)
   return 'ok'
 }

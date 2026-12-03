@@ -3,7 +3,15 @@ import type { OidcConfig } from '~/server/config'
 import { oidcClient, redirectUri } from '~/server/oidc/client'
 
 const ISSUER = 'https://idp.unit'
-const CONFIG: OidcConfig = { issuer: ISSUER, clientId: 'folio', clientSecret: null, name: 'Unit', allowHttp: false }
+const CONFIG: OidcConfig = {
+  issuer: ISSUER,
+  clientId: 'folio',
+  clientSecret: null,
+  name: 'Unit',
+  allowHttp: false,
+  linkByEmail: false,
+  newAccounts: false,
+}
 
 /** Discovery for `issuer`, the one document `oidcClient` asks for. */
 const metadata = (issuer: string) => ({

@@ -27,7 +27,7 @@ import { identitiesOf, unlinkIdentity } from './oidc/store.ts'
 import { providerIdentity } from './oidc/view.ts'
 import { checkOpenAiKey, isOpenAiKeyShape } from './openai.ts'
 import { parsePasskeyId } from './passkeys/input.ts'
-import { removePasskey } from './passkeys/store.ts'
+import { countPasskeys, removePasskey } from './passkeys/store.ts'
 import { hashPassword, passwordProblem } from './passwords.ts'
 import { take } from './quota.ts'
 import { checkReadwiseKey, readwiseKeyProblem } from './readwise/client.ts'
@@ -40,7 +40,7 @@ import { createSession, deleteSession } from './sessions.ts'
 import { checkSignIn, finishSignIn } from './sign-in.ts'
 import { signedInForm } from './signed-in.ts'
 import { checkKey as checkElevenLabsKey, elevenLabsKeyProblem } from './speech/elevenlabs.ts'
-import { normalizeUsername, setAiModel, setPasswordHash, setSpeechModel } from './users.ts'
+import { findUserById, normalizeUsername, setAiModel, setPasswordHash, setSpeechModel } from './users.ts'
 
 function loginError(code: 'invalid' | 'unavailable', next: string) {
   const query = new URLSearchParams({ error: code })
@@ -149,6 +149,7 @@ export const handleAccount = (request: Request) =>
         const oidc = getConfig().oidc
         if (!oidc) return seeOther('/account?error=invalid')
         const linked = providerIdentity(oidc, await identitiesOf(db, session.userId))
+        if (linked && (await isLastWayIn(db, session.userId))) return seeOther('/account?error=sso-last-way-in#sso')
         if (linked && (await unlinkIdentity(db, session.userId, linked.issuer)))
           await recordEvent(db, 'identity.unlinked', {
             userId: session.userId,
@@ -167,6 +168,12 @@ export const handleAccount = (request: Request) =>
         return seeOther('/account?error=invalid')
     }
   })
+
+/** Whether single sign-on is the account's only way in: it has no password and no passkey. */
+async function isLastWayIn(db: Db, userId: number): Promise<boolean> {
+  const user = await findUserById(db, userId)
+  return user?.passwordHash === null && (await countPasskeys(db, userId)) === 0
+}
 
 async function saveModel(db: Db, userId: number, ip: string | null, value: string): Promise<Response> {
   if (!isAiModel(value)) return seeOther('/account/api-keys?error=invalid#model')

@@ -67,7 +67,7 @@ import { speechVoicesState } from './speech/actions.ts'
 import { usageLast30Days } from './speech/store.ts'
 import { type ReadingPlaceState, readingPlaceState, syncState } from './sync/read.ts'
 import { countedBooks, listArticles, listBooks, listSearchEntries } from './user-books.ts'
-import { getAiModel, getSpeechModel } from './users.ts'
+import { findUserById, getAiModel, getSpeechModel } from './users.ts'
 import { bookVocabularyState, vocabularyBooksState } from './vocabulary/page.ts'
 
 export const getViewer = createServerFn({ method: 'GET' }).handler(() => viewerForRequest(getRequest()))
@@ -89,7 +89,8 @@ async function requireSession(next: string) {
 
 export const getAccountPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session, tokenHash } = await requireSession('/account')
-  const [sessions, email, passkeys, accessTokens, identities] = await Promise.all([
+  const [user, sessions, email, passkeys, accessTokens, identities] = await Promise.all([
+    findUserById(getDb(), session.userId),
     listSessions(getDb(), session.userId, tokenHash),
     emailSection(session.userId),
     listPasskeys(getDb(), session.userId),
@@ -99,6 +100,7 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
   return {
     username: session.username,
     role: session.role,
+    hasPassword: Boolean(user?.passwordHash),
     email: email && {
       confirmed: email.confirmed && {
         email: email.confirmed.email,

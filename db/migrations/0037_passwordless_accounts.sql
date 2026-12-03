@@ -1,0 +1,11 @@
+-- Accounts without a password (src/server/oidc/): an account that single sign-on made on its first sign-in has no
+-- password, and users.password_hash is null for it. A null hash means the account signs in only by single sign-on or
+-- a passkey. Setting a password (a reset link, the Users page, pnpm db:users set-password) gives it one, as it would
+-- change any other account's.
+--
+-- Code reads a null hash as "no password": a password sign-in to the account is refused, and so is a password check
+-- before a change, which the account confirms at its provider instead.
+--
+-- Backwards-compatible: the previous release only writes hashes, and reads them only to check a password. During a
+-- rollback a password check on a password-less account fails closed.
+alter table users alter column password_hash drop not null;

@@ -9,6 +9,8 @@ const OIDC: OidcConfig = {
   clientSecret: null,
   name: 'Authentik',
   allowHttp: false,
+  linkByEmail: false,
+  newAccounts: false,
 }
 const identity = (issuer: string, overrides: Partial<Identity> = {}): Identity => ({
   id: '1',

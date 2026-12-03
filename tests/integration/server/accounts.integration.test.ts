@@ -920,7 +920,15 @@ describe('unlinking single sign-on', () => {
   const ISSUER = 'https://id.example.org'
 
   beforeEach(() => {
-    config.oidc = { issuer: ISSUER, clientId: 'folio', clientSecret: null, name: 'Authentik', allowHttp: false }
+    config.oidc = {
+      issuer: ISSUER,
+      clientId: 'folio',
+      clientSecret: null,
+      name: 'Authentik',
+      allowHttp: false,
+      linkByEmail: false,
+      newAccounts: false,
+    }
   })
   afterEach(() => {
     config.oidc = null
@@ -953,6 +961,22 @@ describe('unlinking single sign-on', () => {
     expect((await unlink(cookie)).headers.get('location')).toBe('/account?status=sso-unlinked#sso')
     expect(await identitiesOf(db(), other.id)).toHaveLength(1)
     expect(await raw`select 1 from audit_events where event = 'identity.unlinked'`).toHaveLength(0)
+  })
+
+  it('refuses to unlink the only way into an account with no password and no passkey', async () => {
+    const user = await testUser(db(), 'ssoonly', null)
+    const token = newSessionToken()
+    await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
+    const cookie = `${cookieName}=${token}`
+    await linkIdentity(db(), { userId: user.id, issuer: ISSUER, subject: 'sub', email: null })
+    expect((await unlink(cookie)).headers.get('location')).toBe('/account?error=sso-last-way-in#sso')
+    expect(await identitiesOf(db(), user.id)).toHaveLength(1)
+
+    await raw`
+      insert into passkeys (user_id, credential_id, public_key, backed_up, name)
+      values (${user.id}, '\\x01', '\\x00', false, 'Phone')`
+    expect((await unlink(cookie)).headers.get('location')).toBe('/account?status=sso-unlinked#sso')
+    expect(await identitiesOf(db(), user.id)).toHaveLength(0)
   })
 
   it('is not understood while single sign-on is off', async () => {

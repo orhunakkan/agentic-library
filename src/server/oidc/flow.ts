@@ -7,7 +7,8 @@ import { startSession } from '../account-actions.ts'
 import { recordEvent } from '../audit.ts'
 import { forbidden, loginHref, NO_STORE, readCookie, requestIp, sessionForRequest } from '../auth.ts'
 import { getConfig, type OidcConfig } from '../config.ts'
-import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
+import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
+import { parseEmail } from '../email/input.ts'
 import { formField, readForm } from '../json-body.ts'
 import { beginAttempt, discardAttempt, ipBlockedUntil } from '../login-attempts.ts'
 import { OIDC_START_LIMIT, overLimit } from '../rate-limit.ts'
@@ -15,9 +16,12 @@ import { logError } from '../redact.ts'
 import { isSameOrigin } from '../security.ts'
 import type { SessionUser } from '../sessions.ts'
 import { finishSignIn } from '../sign-in.ts'
+import { findUserByUsername } from '../users.ts'
 import { needsUserInfo, type OidcClaims, readClaims } from './claims.ts'
 import { type OidcOptions, oidcClient, redirectUri } from './client.ts'
 import {
+  accountForEmail,
+  createSsoAccount,
   findIdentity,
   linkIdentity,
   makeState,
@@ -27,6 +31,7 @@ import {
   takeState,
   touchIdentity,
 } from './store.ts'
+import { usernameFromClaims } from './username.ts'
 
 /**
  * Signing in, and linking an account, through the OpenID Connect provider. `POST /oidc/start` sends the browser to the
@@ -198,7 +203,7 @@ async function exchange(oidc: OidcConfig, options: OidcOptions, callbackUrl: URL
 }
 
 interface Trip {
-  db: Db
+  db: Pool
   request: Request
   ip: string | null
   taken: TakenState
@@ -206,7 +211,7 @@ interface Trip {
   finish: () => Promise<Exchange>
 }
 
-async function signInBack({ db, request, ip, taken, clear, finish }: Trip): Promise<Response> {
+async function signInBack({ db, request, ip, taken, clear, finish }: Trip, oidc: OidcConfig): Promise<Response> {
   const attempt = await beginAttempt(db, { username: '', ip })
   if (await ipBlockedUntil(db, ip, attempt)) {
     await discardAttempt(db, attempt)
@@ -229,13 +234,61 @@ async function signInBack({ db, request, ip, taken, clear, finish }: Trip): Prom
     }
     return refuse('exchange', 'sso-failed')
   }
-  const identity = await findIdentity(db, exchanged.issuer, exchanged.claims.subject)
+  const { issuer, claims } = exchanged
+  const linked = await findIdentity(db, issuer, claims.subject)
+  const first = linked ? null : await firstSignIn(db, oidc, exchanged, ip)
+  const identity = first ? await findIdentity(db, issuer, claims.subject) : linked
   if (!identity) return refuse('unlinked', 'sso-unlinked')
   if (identity.disabled) return refuse('disabled', 'sso-failed', identity)
   const cookie = await startSession(db, request, identity.userId)
   await finishSignIn(db, { attempt, userId: identity.userId, ip, via: 'oidc' })
   await touchIdentity(db, identity.id)
-  return redirect(safeNext(taken.next), [clear, cookie])
+  return redirect(first === 'created' ? '/account?status=welcome' : safeNext(taken.next), [clear, cookie])
+}
+
+/** Tries to make a new account's username unique this many times before giving up, if others keep taking it. */
+const USERNAME_TRIES = 3
+
+/**
+ * A first sign-in with an identity no account is linked to. With OIDC_LINK_BY_EMAIL, a verified email links the one
+ * account it matches; with OIDC_NEW_ACCOUNTS, a new member is made. Null when neither applies, so the sign-in is
+ * refused.
+ */
+async function firstSignIn(
+  db: Pool,
+  oidc: OidcConfig,
+  { issuer, claims }: { issuer: string; claims: OidcClaims },
+  ip: string | null,
+): Promise<'linked' | 'created' | null> {
+  const verifiedEmail = claims.emailVerified ? parseEmail(claims.email) : null
+  if (oidc.linkByEmail && verifiedEmail) {
+    const match = await accountForEmail(db, verifiedEmail, issuer)
+    const linked =
+      match && (await linkIdentity(db, { userId: match.userId, issuer, subject: claims.subject, email: claims.email }))
+    if (match && linked === 'linked') {
+      await recordEvent(db, 'identity.linked', {
+        userId: match.userId,
+        ip,
+        detail: { issuer, email: claims.email, via: 'email' },
+      })
+      return 'linked'
+    }
+  }
+  if (!oidc.newAccounts) return null
+  for (let i = 0; i < USERNAME_TRIES; i++) {
+    const username = await usernameFromClaims(claims, async (name) => (await findUserByUsername(db, name)) !== null)
+    const created = await createSsoAccount(db, {
+      username,
+      email: verifiedEmail,
+      issuer,
+      subject: claims.subject,
+      shownEmail: claims.email,
+      ip,
+    })
+    if (created === 'identity-taken') return null
+    if (created !== 'username-taken') return 'created'
+  }
+  return null
 }
 
 async function linkBack({ db, ip, clear, finish }: Trip, session: SessionUser): Promise<Response> {
@@ -286,7 +339,7 @@ export async function handleOidcCallback(request: Request, options: OidcOptions 
       clear,
       finish: () => exchange(oidc, options, callbackUrl, taken, state),
     }
-    if (taken.intent === 'sign-in') return await signInBack(trip)
+    if (taken.intent === 'sign-in') return await signInBack(trip, oidc)
     if (!session) return early('sso-failed')
     return await linkBack(trip, session)
   } catch (error) {

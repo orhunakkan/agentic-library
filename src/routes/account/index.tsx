@@ -86,7 +86,11 @@ function AccountScreen() {
 
       <EmailSection username={account.username} email={account.email} error={error} />
 
-      <PasswordSection username={account.username} error={error} reason={reason} />
+      {account.hasPassword ? (
+        <PasswordSection username={account.username} error={error} reason={reason} />
+      ) : (
+        <NoPasswordSection />
+      )}
 
       <PasskeysSection
         username={account.username}
@@ -309,6 +313,15 @@ function DeleteSection({ username, error }: { username: string; error: AccountSe
           Delete my account
         </Button>
       </form>
+    </Section>
+  )
+}
+
+/** An account made by single sign-on has no password to change. An admin can set one on the Users page. */
+function NoPasswordSection() {
+  return (
+    <Section id="password" title="Password">
+      <p className={mutedText}>Signs in with single sign-on only.</p>
     </Section>
   )
 }

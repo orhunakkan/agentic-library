@@ -12,7 +12,8 @@ export const ROLES: readonly Role[] = ['admin', 'member']
 export interface User {
   id: number
   username: string
-  passwordHash: string
+  /** Null for an account that signs in only by single sign-on or a passkey. */
+  passwordHash: string | null
   role: Role
   createdAt: Date
   passwordChangedAt: Date
@@ -34,7 +35,7 @@ export function isValidUsername(username: string): boolean {
 interface UserRow {
   id: string
   username: string
-  password_hash: string
+  password_hash: string | null
   role: Role
   created_at: Date
   password_changed_at: Date
@@ -69,7 +70,7 @@ export async function findUserById(db: Db, id: number): Promise<User | null> {
   return row ? toUser(row) : null
 }
 
-export async function createUser(db: Db, username: string, passwordHash: string, role: Role): Promise<User> {
+export async function createUser(db: Db, username: string, passwordHash: string | null, role: Role): Promise<User> {
   const [row] = await db<UserRow[]>`
     insert into users (username, password_hash, role)
     values (${normalizeUsername(username)}, ${passwordHash}, ${role})

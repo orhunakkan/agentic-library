@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { handleAccount, handleLogin, handleLogout } from '~/server/account-actions'
 import { getConfig } from '~/server/config'
+import { checkCurrentPassword } from '~/server/current-password'
 import { closeDb, getDb } from '~/server/db'
 import { recordAttempt } from '~/server/login-attempts'
 import { hashPassword, PARAMS, verifyPassword } from '~/server/passwords'
@@ -127,6 +128,23 @@ describe('handleLogin', () => {
     const response = await login({ username: 'reader', password: PASSWORD })
     expect(response.headers.get('location')).toBe('/login?error=invalid')
     expect(await sessionCount()).toBe(0)
+  })
+
+  it('refuses an account with no password, which signs in only by single sign-on or passkey, and records why', async () => {
+    const user = await createUser(db(), 'ssoonly', null, 'member')
+    const response = await login({ username: 'ssoonly', password: PASSWORD })
+    expect(response.headers.get('location')).toBe('/login?error=invalid')
+    expect(await sessionCount()).toBe(0)
+    const [event] = await raw<{ user_id: string; detail: unknown }[]>`
+      select user_id, detail from audit_events where event = 'login.failed'`
+    expect(event).toEqual({ user_id: String(user.id), detail: { username: 'ssoonly', reason: 'no password' } })
+  })
+
+  it('never takes a password as current for an account with none', async () => {
+    const user = await createUser(db(), 'ssoonly', null, 'member')
+    const session = { userId: user.id, username: 'ssoonly', role: 'member' as const, expiresAt: new Date() }
+    expect(await checkCurrentPassword(db(), session, '', null, 'delete account')).toBe(false)
+    expect(await checkCurrentPassword(db(), session, PASSWORD, null, 'delete account')).toBe(false)
   })
 
   it('locks the username after the configured number of failures, even for the right password', async () => {

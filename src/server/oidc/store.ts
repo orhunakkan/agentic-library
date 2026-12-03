@@ -2,7 +2,8 @@ import '@tanstack/react-start/server-only'
 import { createHash } from 'node:crypto'
 import * as client from 'openid-client'
 import { DEFAULT_AFTER_SIGN_IN } from '../../shared/lib/safe-next.ts'
-import type { Db } from '../db.ts'
+import { recordEvent } from '../audit.ts'
+import type { Db, Pool } from '../db.ts'
 import type { Role } from '../users.ts'
 
 /** What a trip to the provider is for: signing in, linking the signed-in account, or confirming a change. */
@@ -163,4 +164,70 @@ export async function identitiesOf(db: Db, userId: number): Promise<Identity[]> 
 
 export async function touchIdentity(db: Db, id: string): Promise<void> {
   await db`update user_identities set last_used_at = now() where id = ${id}`
+}
+
+/**
+ * The account a verified email links to on a first sign-in: the one enabled account whose confirmed address matches,
+ * if it has no identity from this provider yet. Null when no account matches, or several do (addresses aren't unique:
+ * a family may share one), counting accounts already linked here, so a shared address never picks one out.
+ */
+export async function accountForEmail(
+  db: Db,
+  email: string,
+  issuer: string,
+): Promise<{ userId: number; username: string } | null> {
+  const rows = await db<{ id: string; username: string; linked: boolean }[]>`
+    select u.id, u.username,
+      exists (select 1 from user_identities i where i.user_id = u.id and i.issuer = ${issuer}) as linked
+    from users u
+    where lower(u.email) = lower(${email}) and u.email_verified_at is not null and u.disabled_at is null
+    limit 2`
+  const [only] = rows
+  if (rows.length !== 1 || !only || only.linked) return null
+  return { userId: Number(only.id), username: only.username }
+}
+
+class IdentityTaken extends Error {}
+
+/**
+ * Makes a member with no password for a first sign-in, and links the identity to it, in one transaction. `email` is
+ * set, as confirmed, only when the provider verified it. `username-taken` when someone took the name meanwhile, and
+ * `identity-taken` when another sign-in linked the identity first; neither leaves a row behind.
+ */
+export async function createSsoAccount(
+  pool: Pool,
+  {
+    username,
+    email,
+    issuer,
+    subject,
+    shownEmail,
+    ip,
+  }: {
+    username: string
+    email: string | null
+    issuer: string
+    subject: string
+    shownEmail: string | null
+    ip: string | null
+  },
+): Promise<{ userId: number } | 'username-taken' | 'identity-taken'> {
+  try {
+    return await pool.begin(async (tx) => {
+      const [user] = await tx<{ id: string }[]>`
+        insert into users (username, password_hash, role, email, email_verified_at)
+        values (${username}, null, 'member', ${email}, case when ${email}::text is null then null else now() end)
+        on conflict (username) do nothing
+        returning id`
+      if (!user) return 'username-taken' as const
+      const userId = Number(user.id)
+      if ((await linkIdentity(tx, { userId, issuer, subject, email: shownEmail })) !== 'linked')
+        throw new IdentityTaken()
+      await recordEvent(tx, 'user.created', { userId, ip, detail: { via: 'oidc', role: 'member', issuer } })
+      return { userId }
+    })
+  } catch (error) {
+    if (error instanceof IdentityTaken) return 'identity-taken'
+    throw error
+  }
 }
