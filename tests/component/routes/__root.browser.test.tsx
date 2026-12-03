@@ -79,6 +79,7 @@ const metaOf = (router: AnyRouter) => router.state.matches[0]?.meta ?? []
 const body = page.getByText('The page itself')
 const skipLink = page.getByRole('link', { name: 'Skip to content' })
 const menuButton = page.getByRole('button', { name: 'Open menu' })
+const sourceLink = page.getByRole('contentinfo').getByRole('link', { name: /source/i })
 
 describe('the app shell', () => {
   it('puts the page in the app’s frame: a skip link, the top bar and the footer, from the server’s nav', async () => {
@@ -86,9 +87,7 @@ describe('the app shell', () => {
     await expect.element(body).toBeVisible()
     await expect.element(skipLink).toHaveAttribute('href', '#main')
     await expect.element(menuButton).toBeInTheDocument()
-    await expect
-      .element(page.getByRole('contentinfo').getByRole('link', { name: /source/i }))
-      .toHaveAttribute('href', 'https://example.com/folio-source')
+    await expect.element(sourceLink).toHaveAttribute('href', 'https://example.com/folio-source')
     expect(rootContext(router)).toMatchObject({ viewer: null, offline: false, shell: false })
     expect(document.documentElement.dataset.hydrated).toBe('true')
   })
@@ -124,9 +123,7 @@ describe('the app shell offline', () => {
     const router = await openAt('/library')
     await expect.element(body).toBeVisible()
     expect(rootContext(router)).toMatchObject({ viewer: null, offline: true, shell: false })
-    await expect
-      .element(page.getByRole('contentinfo').getByRole('link', { name: /source/i }))
-      .toHaveAttribute('href', 'https://example.com/kept-source')
+    await expect.element(sourceLink).toHaveAttribute('href', 'https://example.com/kept-source')
   })
 
   it('opens with an empty nav when this device kept none', async () => {
@@ -134,12 +131,7 @@ describe('the app shell offline', () => {
     server.getNavData.mockImplementation(NO_NETWORK)
     await openAt('/library')
     await expect.element(body).toBeVisible()
-    expect(
-      page
-        .getByRole('contentinfo')
-        .getByRole('link', { name: /source/i })
-        .query(),
-    ).toBeNull()
+    expect(sourceLink.query()).toBeNull()
   })
 
   it('shows the router’s error for a failure that isn’t the network’s', async () => {

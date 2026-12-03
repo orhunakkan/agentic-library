@@ -74,7 +74,7 @@ describe('refreshAppCache', () => {
     expect(await (await storage.open('folio-app-aaaaaaaaaaaa')).match(APP_FILES_URL)).toBeUndefined()
     const bad = server({ build: 'nope', files: [] })
     await expect(refreshAppCache({ fetcher: bad.fetcher, force: true }, env)).rejects.toThrow('malformed')
-    const missing = (async () => new Response('', { status: 404 })) as unknown as typeof fetch
+    const missing = (async () => new Response('', { status: 404 })) as typeof fetch
     await expect(planAppCache(env, missing)).rejects.toThrow('404')
   })
 

@@ -28,6 +28,10 @@ interface Props {
 }
 const useDownloadOf = ({ slug, nav }: Props) => useDownload(slug, nav)
 
+/** The hook on the essays' page, with a reader signed in. */
+const mountForEssays = () =>
+  mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+
 const summaryOf = (slug: string, bytes: number): OfflineSummary => ({
   slug,
   title: 'Essays',
@@ -74,14 +78,14 @@ describe('useDownload', () => {
   })
 
   it('starts unavailable, then offers the download for a book not kept on this device', async () => {
-    const hook = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+    const hook = await mountForEssays()
     expect(hook.current.state).toEqual({ kind: 'unavailable' })
     await expect.poll(() => hook.current.state).toEqual({ kind: 'idle' })
   })
 
   it('shows a book already kept on this device as downloaded, with its size', async () => {
     await keepDownloaded('essays', 4_096)
-    const hook = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+    const hook = await mountForEssays()
     await expect.poll(() => hook.current.state).toEqual({ kind: 'downloaded', bytes: 4_096 })
   })
 
@@ -91,14 +95,14 @@ describe('useDownload', () => {
       delete document.documentElement.dataset.embed
     })
     const looked = vi.spyOn(caches, 'has')
-    const hook = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+    const hook = await mountForEssays()
     expect(looked).not.toHaveBeenCalled()
     expect(hook.current.state).toEqual({ kind: 'unavailable' })
   })
 
   it('reads the list again for a new book', async () => {
     await keepDownloaded('poems', 2_048)
-    const hook = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+    const hook = await mountForEssays()
     await expect.poll(() => hook.current.state).toEqual({ kind: 'idle' })
     hook.rerender({ slug: 'poems', nav: NAV })
     await expect.poll(() => hook.current.state).toEqual({ kind: 'downloaded', bytes: 2_048 })
@@ -106,7 +110,7 @@ describe('useDownload', () => {
 
   it('reports progress while downloading, then shows the book as downloaded', async () => {
     const held = heldDownload()
-    const hook = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+    const hook = await mountForEssays()
     await expect.poll(() => hook.current.state).toEqual({ kind: 'idle' })
     const result = hook.current.download()
     await expect.poll(() => hook.current.state).toEqual({ kind: 'downloading', percent: 0 })
@@ -121,7 +125,7 @@ describe('useDownload', () => {
 
   it('offers the download again when it fails', async () => {
     const held = heldDownload()
-    const hook = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+    const hook = await mountForEssays()
     await expect.poll(() => hook.current.state).toEqual({ kind: 'idle' })
     const result = hook.current.download()
     await expect.poll(() => hook.current.state.kind).toBe('downloading')
@@ -132,7 +136,7 @@ describe('useDownload', () => {
 
   it('cancels the download it started', async () => {
     const held = heldDownload()
-    const hook = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+    const hook = await mountForEssays()
     await expect.poll(() => hook.current.state).toEqual({ kind: 'idle' })
     const result = hook.current.download()
     const signal = held.options().signal
@@ -146,7 +150,7 @@ describe('useDownload', () => {
 
   it('removes the kept copy from this device', async () => {
     await keepDownloaded('essays', 4_096)
-    const hook = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+    const hook = await mountForEssays()
     await expect.poll(() => hook.current.state.kind).toBe('downloaded')
     await hook.current.remove()
     await expect.poll(() => hook.current.state).toEqual({ kind: 'idle' })
@@ -159,7 +163,7 @@ describe('useDownload', () => {
     const late = Promise.withResolvers<boolean>()
     vi.spyOn(caches, 'has').mockReturnValueOnce(late.promise)
     const read = vi.spyOn(Cache.prototype, 'match')
-    const hook = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV }, { context: SIGNED_IN })
+    const hook = await mountForEssays()
     hook.rerender({ slug: 'poems', nav: NAV })
     await expect.poll(() => hook.current.state).toEqual({ kind: 'idle' })
     const readsBefore = read.mock.calls.length

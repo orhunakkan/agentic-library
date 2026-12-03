@@ -16,7 +16,7 @@ let storage: FakeCacheStorage
 let env: OfflineEnv
 let now: number
 
-beforeEach(async () => {
+beforeEach(() => {
   storage = new FakeCacheStorage()
   now = 1000
   env = { caches: storage.api, storage: memoryStorage(), now: () => now }

@@ -1,7 +1,7 @@
-import { privateBookSlug } from '../../src/shared/content/book-slug'
-import { privateReaderContext } from '../../src/shared/content/private-book'
-import type { ChapterBook } from '../../src/shared/content/schema'
-import { type OfflineBook, trimCatalog } from '../../src/shared/offline/book'
+import { privateBookSlug } from '~/shared/content/book-slug'
+import { privateReaderContext } from '~/shared/content/private-book'
+import type { ChapterBook } from '~/shared/content/schema'
+import { type OfflineBook, trimCatalog } from '~/shared/offline/book'
 import { metaFor } from './books'
 import { fixtureCatalog } from './catalog'
 

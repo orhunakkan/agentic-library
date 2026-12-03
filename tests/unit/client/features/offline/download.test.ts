@@ -25,7 +25,7 @@ function server(
     if (url.endsWith('/offline/essays.json')) return book()
     if (url.endsWith('/app-files.json')) return Response.json(MANIFEST)
     return files.fetcher(url)
-  }) as unknown as typeof fetch
+  }) as typeof fetch
   storage.fetcher = (url) => fetcher(url)
   return fetcher
 }

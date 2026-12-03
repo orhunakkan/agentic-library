@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { decodeSummary, encodeSummary, type OfflineSummary } from '~/shared/offline/summary'
 
+const PRIVATE_SLUG = privateBookSlug('0f8fad5b-d9cb-469f-a165-70867728950e')
+
 const summary: OfflineSummary = {
   slug: 'pride-and-prejudice',
   title: 'Pride and Prejudice',
@@ -22,11 +24,11 @@ describe('encodeSummary and decodeSummary', () => {
   it('keep non-ASCII titles and a private book’s owner', () => {
     const own = {
       ...summary,
-      slug: privateBookSlug('0f8fad5b-d9cb-469f-a165-70867728950e'),
+      slug: PRIVATE_SLUG,
       title: 'Şiirler — “Gül”',
       author: 'Ünal',
       owner: 'ada',
-      start: `/read/${privateBookSlug('0f8fad5b-d9cb-469f-a165-70867728950e')}/one`,
+      start: `/read/${PRIVATE_SLUG}/one`,
     }
     expect(decodeSummary(encodeSummary(own))).toEqual(own)
   })
@@ -45,7 +47,7 @@ describe('encodeSummary and decodeSummary', () => {
     const bad = (patch: object) => encodeURIComponent(JSON.stringify({ ...summary, ...patch }))
     expect(decodeSummary(bad({ slug: 'u-nope' }))).toBeNull()
     expect(decodeSummary(bad({ owner: 'ada' }))).toBeNull()
-    expect(decodeSummary(bad({ slug: privateBookSlug('0f8fad5b-d9cb-469f-a165-70867728950e') }))).toBeNull()
+    expect(decodeSummary(bad({ slug: PRIVATE_SLUG }))).toBeNull()
     expect(decodeSummary(bad({ bytes: -1 }))).toBeNull()
     expect(decodeSummary(bad({ savedAt: 'today' }))).toBeNull()
     expect(decodeSummary(bad({ title: null }))).toBeNull()

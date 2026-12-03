@@ -38,6 +38,15 @@ beforeEach(async () => {
 
 const slugs = async () => [(await readCopy('essays', env))?.slug, (await readCopy(PRIVATE_SLUG, env))?.slug]
 
+/** Saves a whole copy of the fixture repository as `account`'s, under `id`. */
+const keep = async (account: string, id = REPO_ID) => {
+  async function* files() {
+    yield REPO_FILES.map((p) => repoFile(p))
+  }
+  const repo = repoView({ id })
+  await saveRepoCopy({ id, account, repo, folders: REPO_FOLDERS, files: REPO_FILES }, files(), {}, env)
+}
+
 describe('reconcileDownloads', () => {
   it('signed out, deletes private copies and keeps the catalogue’s, then refreshes the app files', async () => {
     const d = deps()
@@ -78,11 +87,7 @@ describe('reconcileDownloads', () => {
   })
 
   it('deletes the files a tab closed partway through a repository update left, and keeps the copy', async () => {
-    async function* files() {
-      yield REPO_FILES.map((p) => repoFile(p))
-    }
-    const copy = { id: REPO_ID, account: 'ada', repo: repoView(), folders: REPO_FOLDERS, files: REPO_FILES }
-    await saveRepoCopy(copy, files(), {}, env)
+    await keep('ada')
     const repos = await storage.open(REPOS_CACHE)
     await repos.put(repoFileUrl(REPO_ID, NEW_COMMIT, 'README.md'), Response.json(repoFile('README.md', 'new')))
     await reconcileDownloads({ username: 'ada' }, env, deps())
@@ -91,14 +96,6 @@ describe('reconcileDownloads', () => {
   })
 
   describe('repository copies', () => {
-    const keep = async (account: string, id = REPO_ID) => {
-      async function* files() {
-        yield REPO_FILES.map((p) => repoFile(p))
-      }
-      const repo = repoView({ id })
-      await saveRepoCopy({ id, account, repo, folders: REPO_FOLDERS, files: REPO_FILES }, files(), {}, env)
-    }
-
     it('signed out, deletes every one', async () => {
       await keep('ada')
       await reconcileDownloads(null, env, deps())

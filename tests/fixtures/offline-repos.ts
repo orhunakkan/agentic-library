@@ -1,5 +1,5 @@
-import type { RepoFile, RepoView } from '../../src/shared/github-repos/contract'
-import type { RepoOfflineFolder, RepoOfflinePlan } from '../../src/shared/github-repos/offline'
+import type { RepoFile, RepoView } from '~/shared/github-repos/contract'
+import type { RepoOfflineFolder, RepoOfflinePlan } from '~/shared/github-repos/offline'
 
 export const REPO_ID = '7d4c1e2a-3b5f-4a6d-8e9f-0a1b2c3d4e5f'
 export const OLD_COMMIT = '1'.repeat(40)

@@ -46,7 +46,7 @@ function server({ plan = () => Response.json(repoPlan()), batch = (() => undefin
     const body = JSON.parse(String(init.body)) as Batch
     batches.push(body)
     return batch(body, batches.length) ?? Response.json({ files: body.paths.map((p) => repoFile(p, version)) })
-  }) as unknown as typeof fetch
+  }) as typeof fetch
   storage.fetcher = (url) => fetcher(url)
   return { fetcher, batches, raw }
 }

@@ -42,7 +42,7 @@ const info = (bytes: Uint8Array) => sniffImage(bytes) as NonNullable<ReturnType<
 afterAll(async () => {
   await closeDb()
 })
-beforeEach(async () => {
+beforeEach(() => {
   failing.owner = false
 })
 
