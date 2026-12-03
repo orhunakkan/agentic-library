@@ -144,23 +144,25 @@ function nearestPages(
   let from = pageIndex + 1
   while (from > chapter.start && fits(from - 1)) chars += pageChars(text.pages[--from] as PageText)
   if (from > pageIndex) return null
-  const current = `${title}: chapter ${chapter.number}`
+  /** Pages named as their headings name them, which is how the model sees them and names them back. */
+  const pagesFrom = (first: number, last: number) =>
+    `${text.pages[first]?.heading ?? ''} to ${text.pages[last]?.heading ?? ''}`
   if (from > chapter.start)
     return [
       document(
         text.pages,
         from,
         pageIndex + 1,
-        `${current}, pages ${range(from + 1, pageIndex + 1)}, up to the reader's page${LEFT_OUT}`,
+        `${title}: ${pagesFrom(from, pageIndex)}, the reader's page${LEFT_OUT}`,
         false,
       ),
     ]
   let start = chapter.start
   while (start > 0 && fits(start - 1)) chars += pageChars(text.pages[--start] as PageText)
-  const upToPage = `${current}, up to the reader's page`
+  const upToPage = `${title}: chapter ${chapter.number}, up to the reader's page`
   if (start === chapter.start) return [document(text.pages, start, pageIndex + 1, `${upToPage}${LEFT_OUT}`, false)]
   return [
-    document(text.pages, start, chapter.start, `${title}: pages ${range(start + 1, chapter.start)}${LEFT_OUT}`, true),
+    document(text.pages, start, chapter.start, `${title}: ${pagesFrom(start, chapter.start - 1)}${LEFT_OUT}`, true),
     document(text.pages, chapter.start, pageIndex + 1, upToPage, false),
   ]
 }

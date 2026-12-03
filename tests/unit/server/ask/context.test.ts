@@ -199,7 +199,7 @@ describe('the size limit', () => {
       [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
     ])
     expect(context.documents.map((doc) => doc.title)).toEqual([
-      'Huge: pages 5–10 (earlier pages left out)',
+      'Huge: Chapter 1, page 5 to Chapter 1, page 10 (earlier pages left out)',
       "Huge: chapter 2, up to the reader's page",
     ])
     expect(context.documents[0]?.cache_control).toEqual({ type: 'ephemeral', ttl: '1h' })
@@ -216,7 +216,7 @@ describe('the size limit', () => {
     const context = fitted(19, PAGE_TOKENS * 3 + 10)
     expect(pagesOf(context)).toEqual([[17, 18, 19]])
     expect(context.documents[0]?.title).toBe(
-      "Huge: chapter 2, pages 18–20, up to the reader's page (earlier pages left out)",
+      "Huge: Chapter 2, page 8 to Chapter 2, page 10, the reader's page (earlier pages left out)",
     )
     expect(context.estimatedTokens).toBeLessThanOrEqual(PAGE_TOKENS * 3 + 10)
   })
@@ -236,7 +236,7 @@ describe('the size limit', () => {
     const chapterStart = pride.chapters[19]?.firstPage ?? -1
     expect(result.context.estimatedTokens).toBeLessThanOrEqual(22_400)
     expect(result.context.documents[0]?.title).toMatch(
-      /^Pride and Prejudice: pages \d+–\d+ \(earlier pages left out\)$/,
+      /^Pride and Prejudice: Chapter \d+: [^,]+, page \d+ to Chapter 19: [^,]+, page \d+ \(earlier pages left out\)$/,
     )
     expect(earlier?.at(-1)?.pageIndex).toBe(chapterStart - 1)
     expect(earlier?.[0]?.pageIndex).toBeGreaterThan(0)
