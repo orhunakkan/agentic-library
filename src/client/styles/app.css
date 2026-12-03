@@ -13,6 +13,19 @@
 @import "@fontsource/opendyslexic/700-italic.css";
 @import "@fontsource/amiri-quran/arabic-400.css";
 
+/**
+ * Browsers lay MathML out natively, but phones and Linux often have no maths font. Noto Sans Math (SIL Open Font
+ * License) fills that gap. It is declared without the package's Latin-only unicode-range, so every glyph it has is
+ * used, and the browser fetches it only when a page shows maths.
+ */
+@font-face {
+  font-family: "Folio Math";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/noto-sans-math/files/noto-sans-math-latin-400-normal.woff2") format("woff2");
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant rail-hidden (&:where([data-reader-sidebar="hidden"] *));
 @custom-variant rail-shown (&:where([data-reader-sidebar="shown"] *, :root:not([data-reader-sidebar]) *));
@@ -431,6 +444,9 @@
   color: rgb(var(--r-accent));
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+.prose-reader math {
+  font-family: "Folio Math", math;
 }
 .prose-reader .note-ref button {
   position: relative;

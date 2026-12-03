@@ -194,9 +194,8 @@ describe('the XSS corpus', () => {
     })
       .map((b) => b.html)
       .join('')
-    expect(html).not.toMatch(
-      /<(script|iframe|object|embed|form|input|button|textarea|base|meta|svg|math|style|template)\b/i,
-    )
+    /** MathML is kept, as a tree of allowlisted elements and attributes (math.ts); the check below rules out the rest. */
+    expect(html).not.toMatch(/<(script|iframe|object|embed|form|input|button|textarea|base|meta|svg|style|template)\b/i)
     expect(html).not.toMatch(/\son\w+\s*=|javascript:|vbscript:|data:|srcdoc|style=/i)
     expect([...out.draft.pictureUrls.values()].every((u) => u.startsWith('https://'))).toBe(true)
   })

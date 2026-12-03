@@ -351,3 +351,45 @@ describe('readEpub: notes', () => {
     expect(() => checkBlock({ type: 'paragraph', runs: [note] })).not.toThrow()
   })
 })
+
+describe('readEpub: maths', () => {
+  it('keeps MathML equations in place, inline and as blocks', async () => {
+    const book = await readEpub(
+      makeEpub({
+        files: [
+          {
+            name: 'one.xhtml',
+            body:
+              '<p>Let <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="x squared"><msup><mi>x</mi><mn>2</mn></msup></math> be.</p>' +
+              '<math display="block"><semantics><mrow><mi>y</mi></mrow><annotation-xml encoding="MathML-Content"><ci>y</ci></annotation-xml></semantics></math>',
+          },
+        ],
+      }),
+    )
+    expect(book.chapters.flatMap((c) => c.blocks)).toEqual([
+      {
+        type: 'paragraph',
+        runs: [
+          { text: 'Let ' },
+          {
+            math: [
+              {
+                tag: 'msup',
+                children: [
+                  { tag: 'mi', children: ['x'] },
+                  { tag: 'mn', children: ['2'] },
+                ],
+              },
+            ],
+            alt: 'x squared',
+          },
+          { text: ' be.' },
+        ],
+      },
+      {
+        type: 'paragraph',
+        runs: [{ math: [{ tag: 'mrow', children: [{ tag: 'mi', children: ['y'] }] }], display: true }],
+      },
+    ])
+  })
+})

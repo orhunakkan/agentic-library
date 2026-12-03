@@ -1,20 +1,23 @@
 import { type HTMLElement, type Node, NodeType, parse, TextNode } from 'node-html-parser'
 import { codeLang } from '../run-code/langs.ts'
 import {
+  ALT_MAX,
   type BookBlock,
   cleanAlt,
   type ImageBlock,
   type InlineStyle,
   type ListBlock,
   type ListItem,
+  type MathRun,
   NOTE_MARK_MAX,
   type Run,
   type TextRun,
 } from './blocks.ts'
 import { IMAGE_MIN_SIDE, INLINE_IMAGE_MIN_WIDTH } from './limits.ts'
+import { checkMath, MATH_TEXT_MAX, mathFromHtml } from './math.ts'
 import { hasText, renderBlock, renderRuns } from './render.ts'
 
-const SKIP = new Set(['hr', 'nav', 'script', 'noscript', 'style', 'math', 'iframe', 'object', 'embed'])
+const SKIP = new Set(['hr', 'nav', 'script', 'noscript', 'style', 'iframe', 'object', 'embed'])
 const PICTURE = new Set(['img', 'figure', 'svg'])
 const STYLES = new Map<string, InlineStyle>([
   ['strong', 'strong'],
@@ -111,6 +114,34 @@ function asideLeftOut(el: HTMLElement): boolean {
   return isNoteElement(el) || epubTypes(el).includes('pullquote') || el.getAttribute('role') === 'doc-pullquote'
 }
 
+/** `<math>`, or `<m:math>` with any namespace prefix. */
+const isMath = (tag: string) => /^(?:[a-z0-9_-]+:)?math$/.test(tag)
+
+const TEX = /^(?:application\/x-tex|text\/x-tex|application\/x-latex|tex|latex)$/i
+
+/**
+ * A formula as a maths run: `display` from `display="block"`, `alt` from `alttext`, and `tex` from a TeX annotation,
+ * which Temml writes for Markdown maths. A formula over the caps the server takes keeps only its alt text, or its
+ * text.
+ */
+function mathRun(el: HTMLElement): Run {
+  let tex = ''
+  const math = mathFromHtml(el, (dropped) => {
+    if (!tex && TEX.test(dropped.getAttribute('encoding') ?? '')) tex = dropped.text.trim()
+  })
+  const alt = cleanAlt(el.getAttribute('alttext') ?? '').slice(0, ALT_MAX)
+  const run: MathRun = { math }
+  if (el.getAttribute('display') === 'block') run.display = true
+  if (alt) run.alt = alt
+  if (tex && tex.length <= MATH_TEXT_MAX) run.tex = tex
+  try {
+    checkMath(math)
+    return run
+  } catch {
+    return { text: alt || collapse(el.text).trim() }
+  }
+}
+
 function noteMark(anchor: HTMLElement): string {
   return collapse(anchor.text).trim().slice(0, NOTE_MARK_MAX).trim() || '*'
 }
@@ -196,6 +227,7 @@ function inlineNode(node: Node, walk: Walk): Run[] {
     return runs
   }
   if (tag === 'br') return [{ br: true }]
+  if (isMath(tag)) return [mathRun(node as HTMLElement)]
   if (tag === 'code') return [{ text: collapse(node.text), style: 'code' }]
   if (tag === 'a') return linked(node as HTMLElement, walk)
   const inner = inlineRuns(node, walk)
@@ -349,6 +381,7 @@ function walk(node: Node, out: HtmlItem[], state: Walk, except = ''): void {
         runs: trimRuns(inlineRuns(el, lifting)),
       }))
     else if (tag === 'p') withLifted((lifting) => ({ type: 'paragraph', runs: trimRuns(inlineRuns(el, lifting)) }))
+    else if (isMath(tag)) push({ type: 'paragraph', runs: [mathRun(el)] })
     else if (tag === 'pre') push(codeOf(el))
     else if (tag === 'ul' || tag === 'ol') withLifted((lifting) => listBlock(el, lifting))
     else if (tag === 'table') withLifted((lifting) => ({ type: 'table', ...tableRows(el, lifting) }))

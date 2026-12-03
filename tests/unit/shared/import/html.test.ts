@@ -9,6 +9,7 @@ import {
   type WalkOptions,
   walkHtml,
 } from '~/shared/import/html'
+import { MATH_NODES_MAX, type MathChild } from '~/shared/import/math'
 import { renderBlock, renderRuns } from '~/shared/import/render'
 
 function sanitise(html: string): string {
@@ -306,11 +307,9 @@ describe('walkHtml: pictures', () => {
     expect(blocks(html, { pictures })).toEqual([{ type: 'image', image: 1, alt: 'Diagram' }])
   })
 
-  it('still drops math, and an img without a src', () => {
+  it('drops an img without a src', () => {
     const { pictures, keys } = lookup()
-    expect(blocks('<math><mi>x</mi></math><p>a<img alt="no src"/></p>', { pictures })).toEqual([
-      { type: 'paragraph', runs: [{ text: 'a' }] },
-    ])
+    expect(blocks('<p>a<img alt="no src"/></p>', { pictures })).toEqual([{ type: 'paragraph', runs: [{ text: 'a' }] }])
     expect(keys).toEqual([])
   })
 
@@ -416,5 +415,62 @@ describe('noteParagraphs', () => {
     expect(
       paragraphs('<div><p>See<a epub:type="noteref" href="#n9">9</a> <img src="x.png" alt="pic"/></p></div>'),
     ).toEqual([[{ text: 'See9' }]])
+  })
+})
+
+describe('walkHtml: maths', () => {
+  const blocks = (html: string) => {
+    const items: HtmlItem[] = []
+    walkHtml(parseHtml(html), items)
+    return items.map((item) => (item.kind === 'block' ? item.block : { heading: item.title }))
+  }
+  const half: MathChild[] = [
+    {
+      tag: 'mfrac',
+      children: [
+        { tag: 'mn', children: ['1'] },
+        { tag: 'mn', children: ['2'] },
+      ],
+    },
+  ]
+
+  it('keeps an inline formula in its sentence, with the words either side', () => {
+    expect(blocks('<p>Take <math><mfrac><mn>1</mn><mn>2</mn></mfrac></math> of it.</p>')).toEqual([
+      { type: 'paragraph', runs: [{ text: 'Take ' }, { math: half }, { text: ' of it.' }] },
+    ])
+  })
+
+  it('makes a formula outside a paragraph a paragraph of its own, shown as a block', () => {
+    expect(
+      blocks('<div><p>Before.</p><math display="block"><mfrac><mn>1</mn><mn>2</mn></mfrac></math><p>After.</p></div>'),
+    ).toEqual([
+      { type: 'paragraph', runs: [{ text: 'Before.' }] },
+      { type: 'paragraph', runs: [{ math: half, display: true }] },
+      { type: 'paragraph', runs: [{ text: 'After.' }] },
+    ])
+  })
+
+  it('reads a prefixed formula, and keeps the book’s alt text', () => {
+    expect(
+      blocks('<p>So <m:math alttext="one half"><m:mfrac><m:mn>1</m:mn><m:mn>2</m:mn></m:mfrac></m:math>.</p>'),
+    ).toEqual([{ type: 'paragraph', runs: [{ text: 'So ' }, { math: half, alt: 'one half' }, { text: '.' }] }])
+  })
+
+  it('drops annotations, taking a TeX one as the formula’s TeX', () => {
+    expect(
+      blocks(
+        '<p><math><semantics><mfrac><mn>1</mn><mn>2</mn></mfrac><annotation encoding="application/x-tex">\\frac{1}{2}</annotation><annotation encoding="text/plain">half</annotation></semantics></math></p>',
+      ),
+    ).toEqual([{ type: 'paragraph', runs: [{ math: half, tex: '\\frac{1}{2}' }] }])
+  })
+
+  it('keeps a formula over the caps as its alt text, or its text', () => {
+    const big = `<mrow>${'<mi>x</mi>'.repeat(MATH_NODES_MAX)}</mrow>`
+    expect(blocks(`<p>A <math alttext="many x">${big}</math></p>`)).toEqual([
+      { type: 'paragraph', runs: [{ text: 'A many x' }] },
+    ])
+    expect(blocks(`<p>A <math>${big}</math></p>`)).toEqual([
+      { type: 'paragraph', runs: [{ text: `A ${'x'.repeat(MATH_NODES_MAX)}` }] },
+    ])
   })
 })
