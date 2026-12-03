@@ -18,7 +18,7 @@ import {
   saveEndpoint,
 } from './ai-endpoint/store.ts'
 import { checkAnthropicKey, isAnthropicKeyShape } from './anthropic.ts'
-import { canUse, deleteKey, PROVIDERS, type Provider, saveKey } from './api-keys.ts'
+import { canUse, deleteKey, PROVIDERS, type Provider, saveKey, withOptionalKey } from './api-keys.ts'
 import { recordEvent } from './audit.ts'
 import {
   clearSessionCookie,
@@ -286,9 +286,16 @@ function endpointCheckError(check: Exclude<EndpointCheck, { result: 'listed' | '
   return check.result
 }
 
+/** Whether `url` has the origin of the endpoint already saved, so its key may go with it. */
+async function sameOrigin(db: Db, userId: number, url: URL): Promise<boolean> {
+  const current = await getEndpoint(db, userId)
+  return current !== null && new URL(current.baseUrl).origin === url.origin
+}
+
 /**
  * Saves the reader's endpoint once it answers its model list, with its key sealed, or with none. A model the list leaves
- * out still saves, with a note. Answers the query the API keys page shows.
+ * out still saves, with a note. An empty key field keeps the saved key, unless the reader asks to remove it or the
+ * endpoint moves to another origin, which a key must never follow. Answers the query the API keys page shows.
  */
 async function saveEndpointForm(db: Pool, userId: number, ip: string | null, form: FormData): Promise<string> {
   const url = readEndpointUrl(formField(form, 'base_url'), { allowPrivate: getConfig().aiEndpointPrivate })
@@ -303,16 +310,20 @@ async function saveEndpointForm(db: Pool, userId: number, ip: string | null, for
   const taken = await take(db, userId, 'api-key', { ip, as: 'ai_endpoint.saved', detail: { host } })
   if (!taken.ok) return 'error=limit'
   const baseUrl = endpointBase(url.url)
-  const check = await checkEndpoint(baseUrl, key || null, model, readerEndpointFetch())
+  const keeps = !key && formField(form, 'remove_key') !== 'on' && (await sameOrigin(db, userId, url.url))
+  const sent = key || (keeps ? await withOptionalKey(userId, 'compatible', async (saved) => saved, db) : null)
+  const check = await checkEndpoint(baseUrl, sent, model, readerEndpointFetch())
   if (check.result !== 'listed' && check.result !== 'unlisted') {
     const outcome =
       check.result === 'blocked' ? { outcome: 'blocked', reason: check.reason } : { outcome: check.result }
     await taken.settle(outcome, 'ai_endpoint.rejected')
     return `error=${endpointCheckError(check)}`
   }
-  await saveEndpoint(db, userId, { baseUrl, model, contextTokens })
-  if (key) await saveKey(db, userId, 'compatible', key)
-  else await deleteKey(db, userId, 'compatible')
+  await db.begin(async (tx) => {
+    await saveEndpoint(tx, userId, { baseUrl, model, contextTokens })
+    if (key) await saveKey(tx, userId, 'compatible', key)
+    else if (!keeps) await deleteKey(tx, userId, 'compatible')
+  })
   return check.result === 'listed' ? 'status=endpoint-saved' : 'status=endpoint-unlisted'
 }
 

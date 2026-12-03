@@ -237,11 +237,18 @@ describe('the endpoint section', () => {
     await expect.element(endpointSection.getByLabelText('Context size, in tokens')).toHaveValue(64000)
     await expect.element(endpointSection.getByLabelText('API key (optional)')).toHaveValue('')
     await expect.element(endpointSection.getByRole('button', { name: 'Remove' })).toBeVisible()
+    expect(endpointSection.getByRole('checkbox', { name: 'Remove the saved key' }).query()).toBeNull()
   })
 
   it('shows a saved key by its last four characters', async () => {
     server.getApiKeysPage.mockResolvedValue({ ...NO_KEYS, endpoint: { ...ENDPOINT, keyLast4: 'wxyz' } })
     await openPage()
+    await expect
+      .element(endpointSection.getByLabelText('API key (optional)'))
+      .toHaveAccessibleDescription(
+        'Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama.',
+      )
+    await expect.element(endpointSection.getByRole('checkbox', { name: 'Remove the saved key' })).not.toBeChecked()
     await expect
       .element(endpointSection.getByTestId('saved-endpoint'))
       .toHaveTextContent('llama3.3 at http://localhost:11434/v1 · 64,000 tokens · key …wxyz')

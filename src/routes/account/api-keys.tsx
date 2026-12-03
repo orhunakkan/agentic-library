@@ -625,7 +625,11 @@ function EndpointSection({
         <TextField
           id="compatible-key"
           label="API key (optional)"
-          hint="Leave it empty for a server that needs none, such as Ollama. Saving replaces the key saved before."
+          hint={
+            endpoint?.keyLast4
+              ? 'Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama.'
+              : 'Leave it empty for a server that needs none, such as Ollama.'
+          }
           name="key"
           type="password"
           autoComplete="off"
@@ -633,6 +637,17 @@ function EndpointSection({
           maxLength={300}
           {...errorFor('key')}
         />
+        {endpoint?.keyLast4 && (
+          <label className="flex items-center gap-2 text-[14px] text-ink">
+            <input
+              type="checkbox"
+              name="remove_key"
+              className="size-4 accent-accent"
+              data-testid="api-keys-remove-key"
+            />
+            Remove the saved key
+          </label>
+        )}
         <TextField
           id="compatible-context"
           label="Context size, in tokens"

@@ -107,17 +107,45 @@ describe('saving an endpoint', () => {
     expect((await getEndpoint(db(), user.id))?.model).toBe('unlisted-model')
   })
 
-  it('replaces the endpoint, and drops a key saved before when the new form has none', async () => {
+  it('keeps the saved key when the form leaves it empty, and checks the endpoint with it', async () => {
     const { user, cookie } = await signedIn()
     await saveForm(cookie, { base_url: stub.keyed, key: STUB_ENDPOINT_KEY })
-    const replaced = await saveForm(cookie, { model: 'stub-qwen', context: '8000' })
-    expect(replaced.headers.get('location')).toBe(back('status=endpoint-saved'))
-    expect(await getEndpoint(db(), user.id)).toMatchObject({
-      baseUrl: stub.base,
-      model: 'stub-qwen',
-      contextTokens: 8000,
+    const resaved = await saveForm(cookie, { base_url: stub.keyed, model: 'stub-qwen', context: '8000' })
+    expect(resaved.headers.get('location')).toBe(back('status=endpoint-saved'))
+    expect(stub.seen.at(-1)?.authorization).toBe(`Bearer ${STUB_ENDPOINT_KEY}`)
+    expect(await getEndpoint(db(), user.id)).toMatchObject({ model: 'stub-qwen', contextTokens: 8000 })
+    expect(await getKeyStatuses(db(), user.id)).toMatchObject([{ provider: 'compatible', last4: '0042' }])
+  })
+
+  it('removes the saved key when asked to', async () => {
+    const { user, cookie } = await signedIn()
+    await saveForm(cookie, { base_url: stub.keyed, key: STUB_ENDPOINT_KEY })
+    const resaved = await post(cookie, {
+      intent: 'save',
+      provider: 'compatible',
+      base_url: stub.base,
+      model: 'stub-llama',
+      key: '',
+      context: '',
+      remove_key: 'on',
     })
+    expect(resaved.headers.get('location')).toBe(back('status=endpoint-saved'))
+    expect(stub.seen.at(-1)?.authorization).toBeNull()
     expect(await getKeyStatuses(db(), user.id)).toEqual([])
+  })
+
+  it('never sends a saved key to another origin: an empty key field there drops it', async () => {
+    const { user, cookie } = await signedIn()
+    await saveForm(cookie, { base_url: stub.keyed, key: STUB_ENDPOINT_KEY })
+    const elsewhere = await startCompatibleStub()
+    try {
+      const moved = await saveForm(cookie, { base_url: elsewhere.base })
+      expect(moved.headers.get('location')).toBe(back('status=endpoint-saved'))
+      expect(elsewhere.seen.map((r) => r.authorization)).toEqual([null])
+      expect(await getKeyStatuses(db(), user.id)).toEqual([])
+    } finally {
+      await elsewhere.close()
+    }
   })
 
   it('refuses a key the endpoint rejects, and saves nothing', async () => {
