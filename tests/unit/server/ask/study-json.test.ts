@@ -124,15 +124,16 @@ describe('readStudyJson', () => {
     }
   })
 
-  it('cuts a long cited text near the limit', () => {
+  it('finds a long quote by its first 300 characters, and cites no more than those', () => {
     const longest = [4, 5]
       .flatMap((i) => pride.pages[i]?.blocks ?? [])
       .reduce((a, b) => (b.length > a.length ? b : a), '')
     expect(longest.length).toBeGreaterThan(CITED_TEXT_MAX)
     const out = read(fourCards({ quote: longest }), 'cards')
-    const cited = out && 'cards' in out ? out.cards[0]?.citations[0]?.citedText : ''
-    expect([...(cited ?? '')].length).toBeLessThanOrEqual(CITED_TEXT_MAX)
-    expect(cited?.endsWith('…')).toBe(true)
+    const cited = out && 'cards' in out ? out.cards[0]?.citations[0]?.citedText : undefined
+    expect(cited && longest.startsWith(cited)).toBe(true)
+    expect(cited?.length).toBeGreaterThan(200)
+    expect(cited?.length).toBeLessThanOrEqual(300)
   })
 
   it('drops a question over a limit, or without four different choices or an answer from 0 to 3', () => {
@@ -181,6 +182,32 @@ describe('readStudyJson', () => {
     ])
     const deck = read(cards(...Array.from({ length: 12 }, () => card())), 'cards')
     expect(deck && 'cards' in deck && deck.cards.length).toBe(CARDS_MAX)
+  })
+
+  it('reads only as far into a long answer as the items it keeps, so a flood of items costs nothing more', () => {
+    const invalid = Array.from({ length: 50 }, () => question({ question: '' }))
+    expect(read(quiz(...invalid, ...Array.from({ length: 5 }, () => question())))).toBeNull()
+    const flood = quiz(
+      ...Array.from({ length: 10_000 }, (_, i) => question({ question: `Q${i}?`, quote: `nowhere ${i}` })),
+    )
+    const started = performance.now()
+    const out = readStudyJson(flood, 'quiz', pride, scope, pageIndex, first)
+    expect(out && 'questions' in out && out.questions).toHaveLength(QUIZ_COUNT)
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
+
+  it('looks for a quote in its first 300 characters only', () => {
+    const padding = Array.from({ length: 60 }, () => 'lorem').join(' ')
+    expect(padding.length).toBeGreaterThan(300)
+    const out = read(fourCards({ quote: `${padding} ${ON_PAGE_1}` }), 'cards')
+    expect(out && 'cards' in out && out.cards[0]?.citations).toEqual([])
+  })
+
+  it('finds the longest run of a quote with few searches, however long the quote', () => {
+    const run = 'questions, ingenious suppositions, and distant surmises; but he eluded'
+    const noise = Array.from({ length: 12 }, (_, i) => `noise${i}`).join(' ')
+    const out = read(fourCards({ quote: `${noise} ${run} ${noise}` }), 'cards')
+    expect(out && 'cards' in out && out.cards[0]?.citations[0]?.citedText).toBe(run)
   })
 
   it('answers null for too few items, or anything but the shape asked for', () => {

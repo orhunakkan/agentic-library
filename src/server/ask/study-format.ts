@@ -131,19 +131,30 @@ export interface QuestionFields {
   why: string
 }
 
+/** Whether a question is within the limits: four different choices, an answer from 0 to 3, nothing empty or too long. */
+export function isQuestion(fields: QuestionFields): boolean {
+  const choices = fields.choices.map(tidy)
+  const { answer } = fields
+  if (answer === null || !Number.isInteger(answer) || answer < 0 || answer > 3 || choices.length !== 4) return false
+  if (!within(tidy(fields.question), QUESTION_CHARS) || !within(tidy(fields.why), WHY_CHARS)) return false
+  if (!choices.every((c) => within(c, CHOICE_CHARS))) return false
+  return new Set(choices.map((c) => c.toLowerCase())).size === 4
+}
+
+/** Whether a card is within the limits: neither side empty or too long. */
+export const isCard = (fields: { front: string; back: string }) =>
+  within(tidy(fields.front), FRONT_CHARS) && within(tidy(fields.back), BACK_CHARS)
+
 /**
  * A quiz question within the limits, its choices shuffled and its answer moved with them, its why marked with its
  * citations; null when a field is empty or too long, or the four choices aren't different.
  */
 export function studyQuestion(fields: QuestionFields, citations: StudyCitation[], rng: Rng): ReadQuestion | null {
+  if (!isQuestion(fields)) return null
   const questionText = tidy(fields.question)
   const why = tidy(fields.why)
   const choices = fields.choices.map(tidy)
-  const { answer } = fields
-  if (answer === null || !Number.isInteger(answer) || answer < 0 || answer > 3 || choices.length !== 4) return null
-  if (!within(questionText, QUESTION_CHARS) || !within(why, WHY_CHARS)) return null
-  if (!choices.every((c) => within(c, CHOICE_CHARS))) return null
-  if (new Set(choices.map((c) => c.toLowerCase())).size !== 4) return null
+  const answer = fields.answer as ReadQuestion['answer']
   const order = shuffledOrder(rng)
   return {
     question: questionText,
@@ -156,10 +167,9 @@ export function studyQuestion(fields: QuestionFields, citations: StudyCitation[]
 
 /** A flashcard within the limits, its back marked with its citations; null when a side is empty or too long. */
 export function studyCard(fields: { front: string; back: string }, citations: StudyCitation[]): ReadCard | null {
-  const front = tidy(fields.front)
+  if (!isCard(fields)) return null
   const back = tidy(fields.back)
-  if (!within(front, FRONT_CHARS) || !within(back, BACK_CHARS)) return null
-  return { front, back: withMarkers(back, citations), citations }
+  return { front: tidy(fields.front), back: withMarkers(back, citations), citations }
 }
 
 /** The questions read, the first five of them, or null for fewer than three. */
