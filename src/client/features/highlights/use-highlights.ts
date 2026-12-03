@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { offlineHighlightDeps } from '~/client/features/offline/offline-marks'
+import { onPendingSent } from '~/client/features/offline/pending-changes'
 import { reloadOnReturn } from '~/client/lib/optimistic-collection'
 import { getBookHighlights } from '~/server/account-functions'
 import type { HighlightColor } from '~/shared/highlights/colors'
@@ -46,7 +47,14 @@ export function useHighlights(
 
   const enabled = signedIn && !embedded
   useEffect(() => {
-    if (enabled) return reloadOnReturn(() => void list.load())
+    if (!enabled) return
+    const reload = () => void list.load()
+    const stopOnReturn = reloadOnReturn(reload)
+    const stopOnSent = onPendingSent(reload)
+    return () => {
+      stopOnReturn()
+      stopOnSent()
+    }
   }, [enabled, list])
 
   const create = useCallback((input: NewHighlight) => list.create(input), [list])

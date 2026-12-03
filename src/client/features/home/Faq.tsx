@@ -29,7 +29,7 @@ function questions(sourceUrl: string | null): { question: string; answer: ReactN
     {
       question: 'Does Folio work offline?',
       answer:
-        'With an account, download a book, an audiobook, or a GitHub repository you’ve added, to read or listen with no connection. Your account page lists what this device keeps, and how much room it takes. Downloads are removed when you sign out.',
+        'With an account, download a book, an audiobook, or a GitHub repository you’ve added, to read or listen with no connection. You can highlight, add notes and bookmark in a downloaded book offline too, and the changes are saved to your account once you’re back online. Your account page lists what this device keeps, and how much room it takes. Downloads are removed when you sign out.',
     },
     {
       question: 'Can a script or an AI agent use my library?',

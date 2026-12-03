@@ -16,8 +16,8 @@ export type DownloadState =
  * download runs, so the many pages that only offer one don't load them.
  */
 export const serverMarksLater: MarksLoaders = {
-  highlights: async (book) => (await import('./use-offline-marks')).serverMarks.highlights(book),
-  bookmarks: async (book) => (await import('./use-offline-marks')).serverMarks.bookmarks(book),
+  highlights: async (book) => (await import('./server-marks')).serverMarks.highlights(book),
+  bookmarks: async (book) => (await import('./server-marks')).serverMarks.bookmarks(book),
 }
 
 export function useDownload(slug: string, nav: unknown) {

@@ -7,6 +7,7 @@ import {
   marksToSave,
   marksUrl,
   readMarks,
+  refreshMarksIfDownloaded,
   removeMarks,
   saveMarks,
   saveMarksIfDownloaded,
@@ -179,5 +180,20 @@ describe('snapshotMarks', () => {
     })
     expect(await snapshotMarks('essays', 'ada', thrown, env)).toBe(false)
     expect(await readMarks('essays', env)).toBeNull()
+  })
+})
+
+describe('refreshMarksIfDownloaded', () => {
+  const load: MarksLoaders = {
+    highlights: async () => ({ state: 'ready', highlights: [highlight] }),
+    bookmarks: async () => ({ state: 'ready', bookmarks: [] }),
+  }
+
+  it('loads the lists again for a book downloaded here, and leaves any other alone', async () => {
+    expect(await refreshMarksIfDownloaded('essays', 'ada', load, env)).toBe(false)
+    expect(await readMarks('essays', env)).toBeNull()
+    await saveBook(catalogueCopy(), {}, env)
+    expect(await refreshMarksIfDownloaded('essays', 'ada', load, env)).toBe(true)
+    expect(await readMarks('essays', env)).toMatchObject({ account: 'ada', highlights: [highlight], bookmarks: [] })
   })
 })

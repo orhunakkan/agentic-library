@@ -1,5 +1,16 @@
-import type { BookmarkProblem, BookmarkResult } from '~/client/features/bookmarks/bookmarks-client'
-import type { HighlightProblem, NewHighlightRequest } from '~/client/features/highlights/highlights-client'
+import {
+  type BookmarkProblem,
+  type BookmarkResult,
+  createBookmark,
+  deleteBookmark,
+} from '~/client/features/bookmarks/bookmarks-client'
+import {
+  createHighlight,
+  deleteHighlight,
+  type HighlightProblem,
+  type NewHighlightRequest,
+  updateHighlight,
+} from '~/client/features/highlights/highlights-client'
 import { RETRY_MS } from '~/client/features/sync/outbox'
 import type { ChangeResult } from '~/client/lib/post'
 import { browserStorage, readItem, writeItem } from '~/client/lib/storage-keys'
@@ -77,6 +88,8 @@ export interface DrainAnswer {
   left: number
   /** How long to wait before draining again, after a send that failed; null otherwise. */
   retryInMs: number | null
+  /** The books whose changes the server answered, sent or refused, once each, whose kept lists are now out of date. */
+  books: string[]
 }
 
 /** One book's changes still waiting, as a list lays them over the book's snapshot. */
@@ -300,7 +313,7 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
   }
 
   const drainNow = async (account: string, senders: PendingSenders): Promise<DrainAnswer> => {
-    const answer: DrainAnswer = { sent: 0, refused: [], left: 0, retryInMs: null }
+    const answer: DrainAnswer = { sent: 0, refused: [], left: 0, retryInMs: null, books: [] }
     for (;;) {
       const there = read()
       const next = there?.account === account ? there.changes[0] : undefined
@@ -321,6 +334,7 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
       }
       failures = 0
       settle(account, next, result)
+      if (!answer.books.includes(next.book)) answer.books.push(next.book)
       if (outcome === 'done') answer.sent++
       else if (!result.ok) answer.refused.push({ change: next, problem: result.problem })
     }
@@ -366,3 +380,25 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
 
 /** This browser's queue of changes made offline. */
 export const pendingChanges: PendingQueue = createPendingChanges(browserStorage)
+
+/** The clients the reader uses online, which the queue sends with. */
+export const clientSenders: PendingSenders = {
+  createHighlight,
+  updateHighlight,
+  deleteHighlight,
+  createBookmark,
+  deleteBookmark,
+}
+
+const sentListeners = new Set<() => void>()
+
+/** Calls `listener` each time changes made offline have reached the server; returns what stops it. */
+export function onPendingSent(listener: () => void): () => void {
+  sentListeners.add(listener)
+  return () => sentListeners.delete(listener)
+}
+
+/** Tells the open lists that changes made offline reached the server, so each loads again. */
+export function announcePendingSent(): void {
+  for (const listener of sentListeners) listener()
+}

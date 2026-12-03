@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { offlineBookmarkDeps } from '~/client/features/offline/offline-marks'
+import { onPendingSent } from '~/client/features/offline/pending-changes'
 import { reloadOnReturn } from '~/client/lib/optimistic-collection'
 import { getBookBookmarks } from '~/server/account-functions'
 import { onPage } from '~/shared/bookmarks/bookmarks'
@@ -62,7 +63,14 @@ export function useBookmarks(
 
   const enabled = signedIn && !embedded
   useEffect(() => {
-    if (enabled) return reloadOnReturn(() => void list.load())
+    if (!enabled) return
+    const reload = () => void list.load()
+    const stopOnReturn = reloadOnReturn(reload)
+    const stopOnSent = onPendingSent(reload)
+    return () => {
+      stopOnReturn()
+      stopOnSent()
+    }
   }, [enabled, list])
 
   const toggle = useCallback((view: ReaderView) => void list.toggle(newBookmark(view)), [list])

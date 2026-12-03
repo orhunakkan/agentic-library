@@ -12,6 +12,7 @@ import { registerServiceWorker } from '~/client/features/install/service-worker'
 import { offlineFallback } from '~/client/features/offline/network'
 import { reconcileDownloads } from '~/client/features/offline/reconcile'
 import { readNav } from '~/client/features/offline/store'
+import { usePendingChanges } from '~/client/features/offline/use-pending-changes'
 import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider } from '~/client/features/player/PlayerProvider'
 import { useReadingTime } from '~/client/features/reading-stats/reading-time'
@@ -100,6 +101,7 @@ function RootComponent() {
   return (
     <MotionConfig reducedMotion="user">
       <ToastProvider>
+        <SendChangesMadeOffline username={username} />
         <PlayerProvider signedIn={viewer !== null}>
           <CommandPaletteProvider>
             {shell !== 'reader' && (
@@ -129,6 +131,15 @@ function RootComponent() {
       </ToastProvider>
     </MotionConfig>
   )
+}
+
+/**
+ * Sends the highlights and bookmarks changed offline, beside `useSync`. It sits inside the toast provider, which the
+ * root component renders, to say in a toast what the server refused.
+ */
+function SendChangesMadeOffline({ username }: { username: string | null }) {
+  usePendingChanges(username)
+  return null
 }
 
 function RootDocument({ children }: { children: ReactNode }) {

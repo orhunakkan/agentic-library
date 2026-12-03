@@ -34,6 +34,11 @@ function PrivacyPage() {
           sign out, and after 30 days without a connection.
         </p>
         <p>
+          Your highlights and bookmarks in a downloaded book are kept in this browser with it, so they show offline.
+          Changes you make to them offline wait in this browser until they’re sent to your account, once you’re back
+          online. Both are deleted when you sign out, and when you remove the download.
+        </p>
+        <p>
           GitHub repositories you download stay in this browser until you remove them. They’re deleted when you sign
           out, when you remove the repository from your account, and after 30 days without a connection.
         </p>

@@ -126,6 +126,7 @@ describe.each([
     await expect.element(answer).toMatchTextContent('a GitHub repository you’ve added')
     await expect.element(answer).toMatchTextContent('an audiobook')
     await expect.element(answer).toMatchTextContent('Your account page lists what this device keeps')
+    await expect.element(answer).toMatchTextContent('highlight, add notes and bookmark in a downloaded book offline')
   })
 
   it('answers whether a script or an AI agent can use the library, with a token and an account', async () => {

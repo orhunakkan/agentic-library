@@ -1,18 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { CollectionState, Entry } from '~/client/lib/optimistic-collection'
-import { getBookBookmarks, getBookHighlights } from '~/server/account-functions'
 import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import type { HighlightView } from '~/shared/highlights/group'
-import { type MarksLoaders, marksToSave, saveMarksIfDownloaded } from './marks-store'
+import { marksToSave, saveMarksIfDownloaded } from './marks-store'
 
 /** How long the lists must stay unchanged before the snapshot is written again. */
 export const SAVE_AFTER_MS = 2000
-
-/** Loads a book's two lists from the server, for the snapshot a download keeps. */
-export const serverMarks: MarksLoaders = {
-  highlights: (book) => getBookHighlights({ data: { book } }),
-  bookmarks: (book) => getBookBookmarks({ data: { book } }),
-}
 
 interface List<T> {
   state: CollectionState

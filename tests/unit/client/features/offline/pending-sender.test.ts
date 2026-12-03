@@ -1,0 +1,249 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PROBLEM_TEXT as BOOKMARK_TEXT } from '~/client/features/bookmarks/bookmark-list'
+import { PROBLEM_TEXT as HIGHLIGHT_TEXT } from '~/client/features/highlights/highlight-list'
+import {
+  createPendingChanges,
+  type DrainAnswer,
+  type PendingChange,
+  type PendingSenders,
+  type Refusal,
+} from '~/client/features/offline/pending-changes'
+import {
+  afterDrain,
+  browserPendingSender,
+  createPendingSender,
+  refusalText,
+} from '~/client/features/offline/pending-sender'
+import { ACCOUNT_KEY } from '~/client/features/sync/local'
+import { RETRY_MS } from '~/client/features/sync/outbox'
+import { memoryStorage } from '../../../../fixtures/cache-storage'
+
+/** The lists a drain loads again for a downloaded book; none is downloaded here, so neither is called. */
+vi.mock('~/server/account-functions', () => ({ getBookHighlights: vi.fn(), getBookBookmarks: vi.fn() }))
+
+const BOOK = 'essays'
+
+const remove = (id: string, at = 1, book = BOOK): PendingChange => ({ kind: 'highlight-delete', id, book, at })
+
+function senders(over: Partial<PendingSenders> = {}): PendingSenders {
+  const fail = async () => ({ ok: false, problem: 'failed' }) as const
+  return {
+    createHighlight: vi.fn(fail),
+    updateHighlight: vi.fn(fail),
+    deleteHighlight: vi.fn(async () => ({ ok: true, value: true }) as const),
+    createBookmark: vi.fn(fail),
+    deleteBookmark: vi.fn(fail),
+    ...over,
+  }
+}
+
+let storage: Storage
+let timers: { run: () => void; ms: number }[]
+
+beforeEach(() => {
+  storage = memoryStorage()
+  timers = []
+})
+
+function sender(send: PendingSenders = senders(), after = vi.fn(async () => {})) {
+  const queue = createPendingChanges(() => storage)
+  const it = createPendingSender({
+    queue,
+    senders: send,
+    storage: () => storage,
+    afterDrain: after,
+    setTimer: (run, ms) => {
+      timers.push({ run, ms })
+      return timers.length
+    },
+    clearTimer: (timer) => {
+      timers.splice(Number(timer) - 1, 1, { run: () => {}, ms: -1 })
+    },
+  })
+  return { queue, sender: it, send, after }
+}
+
+describe('createPendingSender', () => {
+  it('drains when a page loads with the queue’s account signed in, and says what came of it', async () => {
+    const { queue, sender: pending, after } = sender()
+    queue.add('ada', remove('h1'))
+    await pending.signedIn('ada')
+    expect(queue.count()).toBe(0)
+    expect(after).toHaveBeenCalledExactlyOnceWith('ada', expect.objectContaining({ sent: 1, books: [BOOK] }))
+  })
+
+  it('forgets the queue, sending nothing, when another account is signed in', async () => {
+    const { queue, sender: pending, send } = sender()
+    queue.add('ada', remove('h1'))
+    await pending.signedIn('bea')
+    expect(queue.count()).toBe(0)
+    expect(send.deleteHighlight).not.toHaveBeenCalled()
+  })
+
+  it('does nothing with no one signed in, or nothing queued', async () => {
+    const { queue, sender: pending, send, after } = sender()
+    await pending.signedIn('ada')
+    queue.add('ada', remove('h1'))
+    await pending.signedIn(null)
+    expect(queue.count()).toBe(1)
+    expect(send.deleteHighlight).not.toHaveBeenCalled()
+    expect(after).not.toHaveBeenCalled()
+  })
+
+  it('drains when the connection comes back, if the last account here is the queue’s', async () => {
+    const { queue, sender: pending, send } = sender()
+    queue.add('ada', remove('h1'))
+    await pending.online()
+    storage.setItem(ACCOUNT_KEY, 'bea')
+    await pending.online()
+    expect(send.deleteHighlight).not.toHaveBeenCalled()
+    storage.setItem(ACCOUNT_KEY, 'ada')
+    await pending.online()
+    expect(queue.count()).toBe(0)
+  })
+
+  it('tries again on the outbox’s back-off after a failure, until it is stopped', async () => {
+    const failing = vi.fn<PendingSenders['deleteHighlight']>(async () => ({ ok: false, problem: 'failed' }))
+    const { queue, sender: pending, after } = sender(senders({ deleteHighlight: failing }))
+    queue.add('ada', remove('h1'))
+    await pending.signedIn('ada')
+    expect(timers.map((t) => t.ms)).toEqual([RETRY_MS[0]])
+    expect(after).not.toHaveBeenCalled()
+    failing.mockResolvedValueOnce({ ok: true, value: true })
+    timers[0]?.run()
+    await vi.waitFor(() => expect(queue.count()).toBe(0))
+    expect(timers).toHaveLength(1)
+
+    queue.add('ada', remove('h2'))
+    await pending.signedIn('ada')
+    expect(timers.at(-1)?.ms).toBe(RETRY_MS[0])
+    pending.stop()
+    expect(timers.at(-1)?.ms).toBe(-1)
+  })
+})
+
+const refusal = (kind: PendingChange['kind'], problem: Refusal['problem']): Refusal => {
+  const change = (
+    {
+      'highlight-create': { kind, id: 'h', book: BOOK, at: 1 },
+      'highlight-update': { kind, id: 'h', book: BOOK, change: {}, at: 1 },
+      'highlight-delete': { kind, id: 'h', book: BOOK, at: 1 },
+      'bookmark-create': { kind, key: 'k', book: BOOK, at: 1 },
+      'bookmark-delete': { kind, id: 'b', book: BOOK, page: null, at: 1 },
+    } as unknown as Record<PendingChange['kind'], PendingChange>
+  )[kind]
+  return { change, problem }
+}
+
+describe('refusalText', () => {
+  it('says how many highlights couldn’t be saved and why, in one line', () => {
+    expect(refusalText([refusal('highlight-create', 'stale')])).toBe(
+      '1 highlight made offline couldn’t be saved: the page has changed since it was downloaded.',
+    )
+    expect(refusalText([refusal('highlight-create', 'quota-book'), refusal('highlight-create', 'quota-book')])).toBe(
+      `2 highlights made offline couldn’t be saved: ${HIGHLIGHT_TEXT['quota-book'].replace(/^Y/, 'y')}`,
+    )
+  })
+
+  it('gives each reason its own sentence, bookmarks with the bookmark texts', () => {
+    expect(
+      refusalText([
+        refusal('highlight-create', 'quota-user'),
+        refusal('bookmark-create', 'quota-book'),
+        refusal('bookmark-create', 'invalid'),
+        refusal('highlight-update', 'invalid'),
+        refusal('highlight-create', 'not_found'),
+      ]),
+    ).toBe(
+      [
+        `1 highlight made offline couldn’t be saved: ${HIGHLIGHT_TEXT['quota-user'].replace(/^Y/, 'y')}`,
+        `1 bookmark made offline couldn’t be saved: ${BOOKMARK_TEXT['quota-book'].replace(/^Y/, 'y')}`,
+        '1 bookmark made offline couldn’t be saved: the page is no longer in the book.',
+        '1 highlight change made offline couldn’t be saved: the page has changed since it was downloaded.',
+        '1 highlight made offline couldn’t be saved: the book is no longer available.',
+      ].join(' '),
+    )
+  })
+
+  it('says nothing when nothing was refused', () => {
+    expect(refusalText([])).toBeNull()
+  })
+})
+
+describe('afterDrain', () => {
+  const answer = (over: Partial<DrainAnswer> = {}): DrainAnswer => ({
+    sent: 1,
+    refused: [],
+    left: 0,
+    retryInMs: null,
+    books: [BOOK, 'emma'],
+    ...over,
+  })
+
+  it('refreshes each answered book’s kept lists, then has open lists load again, then says what was refused', async () => {
+    const order: string[] = []
+    const finish = afterDrain({
+      refresh: async (book, account) => void order.push(`refresh ${book} ${account}`),
+      announce: () => void order.push('announce'),
+      toast: (text) => void order.push(`toast ${text}`),
+    })
+    await finish('ada', answer({ refused: [refusal('highlight-create', 'stale')] }))
+    expect(order).toEqual([
+      'refresh essays ada',
+      'refresh emma ada',
+      'announce',
+      'toast 1 highlight made offline couldn’t be saved: the page has changed since it was downloaded.',
+    ])
+  })
+
+  it('says nothing when all was sent, and carries on past a refresh that fails', async () => {
+    const toast = vi.fn()
+    const announce = vi.fn()
+    const finish = afterDrain({ refresh: () => Promise.reject(new Error('offline')), announce, toast })
+    await finish('ada', answer())
+    expect(announce).toHaveBeenCalledTimes(1)
+    expect(toast).not.toHaveBeenCalled()
+  })
+})
+
+describe('browserPendingSender', () => {
+  it('sends this browser’s queue with the reader’s clients, retries on the page’s timers, and says what was refused', async () => {
+    vi.useFakeTimers()
+    const browser = memoryStorage()
+    browser.setItem(ACCOUNT_KEY, 'ada')
+    vi.stubGlobal('localStorage', browser)
+    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ error: 'failed' }, { status: 500 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const toast = vi.fn()
+    const pending = browserPendingSender(toast)
+    try {
+      createPendingChanges(() => browser).add('ada', {
+        kind: 'highlight-update',
+        id: 'h1',
+        book: BOOK,
+        change: { note: 'x' },
+        at: 1,
+      })
+      await pending.online()
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+      fetchSpy.mockResolvedValue(Response.json({ error: 'invalid' }, { status: 400 }))
+      await vi.advanceTimersByTimeAsync(RETRY_MS[0])
+      await vi.waitFor(() =>
+        expect(toast).toHaveBeenCalledExactlyOnceWith(
+          '1 highlight change made offline couldn’t be saved: the page has changed since it was downloaded.',
+        ),
+      )
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+      fetchSpy.mockResolvedValue(Response.json({ error: 'failed' }, { status: 500 }))
+      createPendingChanges(() => browser).add('ada', { ...remove('h2'), book: BOOK })
+      await pending.signedIn('ada')
+      pending.stop()
+      await vi.advanceTimersByTimeAsync(RETRY_MS[0])
+      expect(fetchSpy).toHaveBeenCalledTimes(3)
+    } finally {
+      pending.stop()
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+})

@@ -47,7 +47,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Reading goals and streaks**: a daily goal, your streak, and the books you finished this year.
   - **Shelves and ratings** for your books.
   - **Read and listen offline**: download a book, an audiobook, or a GitHub repository you’ve added, to read or listen
-    without a connection. Your account page lists what each device keeps. Downloads are removed when you sign out.
+    without a connection. Highlight, add notes and bookmark in a downloaded book offline too: the changes are saved to
+    your account once you’re back online. Your account page lists what each device keeps. Downloads are removed when
+    you sign out.
   - **Pick up on any device**: Folio offers the place you reached on another device.
   - **Sign in with a passkey.**
   - **Use the API**: a script, an app or an AI agent can read your books, progress, highlights, notes and flashcards

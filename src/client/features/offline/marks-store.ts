@@ -100,10 +100,12 @@ export function marksToSave(
   return { highlights: highlights.items.map(withoutKey), bookmarks: bookmarks.items.map(withoutKey) }
 }
 
+const isDownloaded = async (book: string, env: OfflineEnv) =>
+  (await (await existingCache(env, BOOKS_CACHE))?.match(offlineBookUrl(book))) !== undefined
+
 /** Writes the snapshot when the book is downloaded on this device; whether it did. */
 export async function saveMarksIfDownloaded(marks: MarksToSave, env: OfflineEnv = offlineEnv()): Promise<boolean> {
-  const copy = await (await existingCache(env, BOOKS_CACHE))?.match(offlineBookUrl(marks.book))
-  if (!copy) return false
+  if (!(await isDownloaded(marks.book, env))) return false
   await saveMarks(marks, env)
   return true
 }
@@ -129,4 +131,14 @@ export async function snapshotMarks(
   } catch {
     return false
   }
+}
+
+/** Loads a downloaded book's lists again and writes them, as after changes made offline were sent; whether it did. */
+export async function refreshMarksIfDownloaded(
+  book: string,
+  account: string,
+  load: MarksLoaders,
+  env: OfflineEnv = offlineEnv(),
+): Promise<boolean> {
+  return (await isDownloaded(book, env)) && snapshotMarks(book, account, load, env)
 }

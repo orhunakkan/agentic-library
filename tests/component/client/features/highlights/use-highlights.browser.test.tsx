@@ -5,7 +5,7 @@ import { ToastProvider } from '~/client/components/Toast'
 import { type HighlightLoadAnswer, PROBLEM_TEXT } from '~/client/features/highlights/highlight-list'
 import { useHighlights } from '~/client/features/highlights/use-highlights'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
-import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
+import { announcePendingSent, PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
 import { BOOKS_CACHE } from '~/client/features/offline/store'
 import type { HighlightErrorCode } from '~/server/highlights/actions'
 import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
@@ -307,5 +307,16 @@ describe('useHighlights offline', () => {
     expect(queued.account).toBe('ada')
     expect(queued.changes).toMatchObject([{ kind: 'highlight-create', id: shown?.id, view: { text: 'one mind' } }])
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('useHighlights after changes made offline are sent', () => {
+  it('loads the list again, and a list for a reader not signed in stays as it is', async () => {
+    const hook = mountHighlights(signedInTo('moby-dick'))
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+    const signedOut = mountHighlights({ book: 'moby-dick', signedIn: false, embedded: false })
+    announcePendingSent()
+    await vi.waitFor(() => expect(server.getBookHighlights).toHaveBeenCalledTimes(2))
+    expect(signedOut.current.state).toBe('signed_out')
   })
 })

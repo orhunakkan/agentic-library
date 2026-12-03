@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  announcePendingSent,
   createPendingChanges,
   MAX_PENDING_CHANGES,
+  onPendingSent,
   PENDING_KEY,
   type PendingChange,
   type PendingSenders,
@@ -288,7 +290,7 @@ describe('draining the queue', () => {
     changes.add('ada', bookmarkCreate('key-1', 4))
     changes.add('ada', bookmarkDelete('server-1', 5, '/read/pride-and-prejudice/chapter-9'))
     const send = senders()
-    expect(await changes.drain('ada', send)).toEqual({ sent: 5, refused: [], left: 0, retryInMs: null })
+    expect(await changes.drain('ada', send)).toEqual({ sent: 5, refused: [], left: 0, retryInMs: null, books: [BOOK] })
     const order = Object.entries(send)
       .map(([name, fn]) => ({ name, at: vi.mocked(fn).mock.invocationCallOrder[0] ?? 0 }))
       .sort((a, b) => a.at - b.at)
@@ -309,7 +311,7 @@ describe('draining the queue', () => {
     changes.add('ada', bookmarkDelete('server-1'))
     const gone = async () => ({ ok: false, problem: 'not_found' }) as const
     const send = senders({ updateHighlight: gone, deleteHighlight: gone, deleteBookmark: gone })
-    expect(await changes.drain('ada', send)).toEqual({ sent: 3, refused: [], left: 0, retryInMs: null })
+    expect(await changes.drain('ada', send)).toEqual({ sent: 3, refused: [], left: 0, retryInMs: null, books: [BOOK] })
   })
 
   it('drops and reports a change the server refuses: stale, over a cap, invalid, or its book gone', async () => {
@@ -346,10 +348,16 @@ describe('draining the queue', () => {
     changes.add('ada', highlightDelete(OTHER_ID))
     const failing = senders({ createHighlight: async () => ({ ok: false, problem: 'failed' }) })
     for (const wait of [...RETRY_MS, RETRY_MS.at(-1)]) {
-      expect(await changes.drain('ada', failing)).toEqual({ sent: 0, refused: [], left: 2, retryInMs: wait })
+      expect(await changes.drain('ada', failing)).toEqual({ sent: 0, refused: [], left: 2, retryInMs: wait, books: [] })
     }
     expect(failing.deleteHighlight).not.toHaveBeenCalled()
-    expect(await changes.drain('ada', senders())).toEqual({ sent: 2, refused: [], left: 0, retryInMs: null })
+    expect(await changes.drain('ada', senders())).toEqual({
+      sent: 2,
+      refused: [],
+      left: 0,
+      retryInMs: null,
+      books: [BOOK],
+    })
   })
 
   it('starts the back-off again after a send works', async () => {
@@ -372,15 +380,26 @@ describe('draining the queue', () => {
     changes.add('ada', highlightCreate())
     changes.add('ada', highlightDelete(OTHER_ID))
     const send = senders({ createHighlight: async () => ({ ok: false, problem: 'signed_out' }) })
-    expect(await changes.drain('ada', send)).toEqual({ sent: 0, refused: [], left: 2, retryInMs: null })
+    expect(await changes.drain('ada', send)).toEqual({ sent: 0, refused: [], left: 2, retryInMs: null, books: [] })
     expect(changes.count()).toBe(2)
+  })
+
+  it('names each book a change was answered for once, in the order sent', async () => {
+    const changes = queue()
+    changes.add('ada', highlightDelete(ID, 1))
+    changes.add('ada', { ...highlightDelete(OTHER_ID, 2), book: 'emma' })
+    changes.add('ada', highlightDelete('third', 3))
+    const remove = vi.fn<PendingSenders['deleteHighlight']>()
+    remove.mockResolvedValueOnce({ ok: true, value: true }).mockResolvedValueOnce({ ok: false, problem: 'invalid' })
+    remove.mockResolvedValueOnce({ ok: false, problem: 'failed' })
+    expect(await changes.drain('ada', senders({ deleteHighlight: remove }))).toMatchObject({ books: [BOOK, 'emma'] })
   })
 
   it('never sends another account’s queue', async () => {
     const changes = queue()
     changes.add('ada', highlightCreate())
     const send = senders()
-    expect(await changes.drain('bea', send)).toEqual({ sent: 0, refused: [], left: 1, retryInMs: null })
+    expect(await changes.drain('bea', send)).toEqual({ sent: 0, refused: [], left: 1, retryInMs: null, books: [] })
     expect(send.createHighlight).not.toHaveBeenCalled()
     expect(changes.count()).toBe(1)
   })
@@ -423,6 +442,19 @@ describe('draining the queue', () => {
     expect(send.createHighlight).toHaveBeenCalledTimes(1)
   })
 
+  it('lets the next drain run after one whose sender threw, keeping the change', async () => {
+    const changes = queue()
+    changes.add('ada', highlightDelete(ID))
+    const broken = senders({
+      deleteHighlight: async () => {
+        throw new TypeError('a bug')
+      },
+    })
+    await expect(changes.drain('ada', broken)).rejects.toThrow('a bug')
+    expect(changes.count()).toBe(1)
+    expect(await changes.drain('ada', senders())).toMatchObject({ sent: 1, left: 0 })
+  })
+
   it('stops when the queue is forgotten while a change is on its way', async () => {
     const changes = queue()
     changes.add('ada', highlightCreate())
@@ -435,5 +467,19 @@ describe('draining the queue', () => {
     })
     expect(await changes.drain('ada', send)).toMatchObject({ left: 0 })
     expect(send.deleteHighlight).not.toHaveBeenCalled()
+  })
+})
+
+describe('onPendingSent', () => {
+  it('tells each listener when changes have been sent, until it stops listening', () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    const stopFirst = onPendingSent(first)
+    const stopSecond = onPendingSent(second)
+    announcePendingSent()
+    stopFirst()
+    announcePendingSent()
+    stopSecond()
+    expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 2])
   })
 })

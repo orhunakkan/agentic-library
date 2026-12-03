@@ -5,6 +5,8 @@ import {
   SIGN_OUT_WAIT_MS,
   signOutSubmit,
 } from '~/client/features/account/sign-out'
+import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
+import { ACCOUNT_KEY } from '~/client/features/sync/local'
 import { privateBookSlug } from '~/shared/content/book-slug'
 
 const store = vi.hoisted(() => ({ forgetAccountFiles: vi.fn(async () => {}) }))
@@ -92,6 +94,82 @@ describe('beforeSignOut', () => {
     store.forgetAccountFiles.mockClear()
     await beforeSignOut(browser(), { flush: async () => {}, enable: vi.fn() }, undefined, () => {})
     expect(store.forgetAccountFiles).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('beforeSignOut and the changes made offline', () => {
+  it('sends the queue alongside the outbox, then forgets it with the rest of the account’s data', async () => {
+    const order: string[] = []
+    const outbox = {
+      flush: vi.fn(async () => void order.push('flush')),
+      enable: vi.fn(() => void order.push('enable null')),
+    }
+    const pending = {
+      send: vi.fn(async () => void order.push('send queue')),
+      forget: vi.fn(() => void order.push('forget queue')),
+    }
+    const forget = async () => void order.push('forget downloads')
+    await beforeSignOut(browser(), outbox, forget, () => {}, pending)
+    expect(order).toEqual(['flush', 'send queue', 'forget downloads', 'forget queue', 'enable null'])
+  })
+
+  it('forgets the queue after 1.5 seconds when it can’t be sent by then, or fails', async () => {
+    vi.useFakeTimers()
+    const pending = { send: vi.fn(() => new Promise<void>(() => {})), forget: vi.fn() }
+    const outbox = { flush: async () => {}, enable: vi.fn() }
+    const signingOut = beforeSignOut(
+      browser(),
+      outbox,
+      async () => {},
+      () => {},
+      pending,
+    )
+    await vi.advanceTimersByTimeAsync(SIGN_OUT_WAIT_MS - 1)
+    expect(pending.forget).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await signingOut
+    expect(pending.forget).toHaveBeenCalledTimes(1)
+
+    const failing = { send: () => Promise.reject(new Error('offline')), forget: vi.fn() }
+    await beforeSignOut(
+      browser(),
+      outbox,
+      async () => {},
+      () => {},
+      failing,
+    )
+    expect(failing.forget).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the queue as the account signed in here, and nothing as anyone else, by default', async () => {
+    const storage = browser()
+    storage.setItem(ACCOUNT_KEY, 'ada')
+    vi.stubGlobal('localStorage', storage)
+    const fetchSpy = vi.fn(async () => Response.json({ ok: true }))
+    vi.stubGlobal('fetch', fetchSpy)
+    try {
+      pendingChanges.add('ada', { kind: 'highlight-delete', id: 'h1', book: 'emma', at: 1 })
+      await beforeSignOut(
+        storage,
+        { flush: async () => {}, enable: vi.fn() },
+        async () => {},
+        () => {},
+      )
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+      expect(storage.getItem(PENDING_KEY)).toBeNull()
+
+      pendingChanges.add('bea', { kind: 'highlight-delete', id: 'h2', book: 'emma', at: 2 })
+      await beforeSignOut(
+        storage,
+        { flush: async () => {}, enable: vi.fn() },
+        async () => {},
+        () => {},
+      )
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+      expect(storage.getItem(PENDING_KEY)).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

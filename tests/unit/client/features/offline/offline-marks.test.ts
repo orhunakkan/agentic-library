@@ -259,3 +259,16 @@ describe('offlineBookmarkDeps', () => {
     })
   })
 })
+
+describe('the offline deps with this browser’s own context', () => {
+  it('read this browser’s caches, which Node lacks, so load nothing and place nothing', async () => {
+    const highlights = offlineHighlightDeps(BOOK, 'ada', vi.fn())
+    expect(await highlights.load(BOOK)).toEqual({ state: 'unavailable' })
+    expect(await highlights.create(request)).toEqual({ ok: false, problem: 'invalid' })
+    const bookmarks = offlineBookmarkDeps(BOOK, 'ada', vi.fn())
+    expect(await bookmarks.create({ book: BOOK, position: request.position })).toEqual({
+      ok: false,
+      problem: 'invalid',
+    })
+  })
+})

@@ -5,7 +5,7 @@ import { ToastProvider } from '~/client/components/Toast'
 import { type LoadAnswer, PROBLEM_TEXT } from '~/client/features/bookmarks/bookmark-list'
 import { useBookmarks } from '~/client/features/bookmarks/use-bookmarks'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
-import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
+import { announcePendingSent, PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
 import { BOOKS_CACHE } from '~/client/features/offline/store'
 import type { BookmarkErrorCode } from '~/server/bookmarks/actions'
 import { type BookmarkView, MAX_BOOKMARKS_PER_BOOK } from '~/shared/bookmarks/bookmarks'
@@ -324,5 +324,16 @@ describe('useBookmarks offline', () => {
       { kind: 'bookmark-create', book: 'essays', position: { chapter: 'self-reliance', page: 1 } },
     ])
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('useBookmarks after changes made offline are sent', () => {
+  it('loads the list again, and a list for a reader not signed in stays as it is', async () => {
+    const hook = mountBookmarks(signedInTo('moby-dick'))
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+    const signedOut = mountBookmarks({ book: 'moby-dick', signedIn: false, embedded: false })
+    announcePendingSent()
+    await vi.waitFor(() => expect(server.getBookBookmarks).toHaveBeenCalledTimes(2))
+    expect(signedOut.current.state).toBe('signed_out')
   })
 })
