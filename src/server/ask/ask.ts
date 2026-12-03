@@ -395,6 +395,9 @@ interface Answered {
   read: StudyRead | null
 }
 
+/** The most text a quiz or flashcards answer is collected to: ten cards in JSON are a few kilobytes. */
+const MAX_STUDY_TEXT = 256 * 1024
+
 /** A JSON answer as a value, from inside a fenced code block if a model put it in one; null if it isn't JSON. */
 function parsedJson(text: string): unknown {
   const bare = text
@@ -414,12 +417,16 @@ function parsedJson(text: string): unknown {
  */
 function collector(job: AnswerJob) {
   let text = ''
+  let overflowed = false
   return {
     send: (event: AskEvent) => {
       if (!job.study) job.send(event)
-      else if (event.type === 'text') text += event.text
+      else if (event.type === 'text' && !overflowed) {
+        text += event.text
+        overflowed = text.length > MAX_STUDY_TEXT
+      }
     },
-    read: () => (job.study ? job.study.readJson(parsedJson(text)) : null),
+    read: () => (job.study && !overflowed ? job.study.readJson(parsedJson(text)) : null),
   }
 }
 

@@ -1,7 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { BlockedAddress, type GuardedFetchOptions, guardedFetch } from '~/server/ai-endpoint/guarded-fetch'
+import {
+  BlockedAddress,
+  type GuardedFetchOptions,
+  guardedFetch,
+  MAX_RESPONSE_BYTES,
+  ResponseTooLarge,
+} from '~/server/ai-endpoint/guarded-fetch'
 import type { ResolvedAddress } from '~/server/articles/address-guard'
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void
@@ -217,6 +223,27 @@ describe('guardedFetch', () => {
     await reader.read()
     late.abort()
     await expect(reader.read()).rejects.toBeDefined()
+  })
+
+  it('stops a body that grows past its cap, as it streams or by its length', async () => {
+    expect(MAX_RESPONSE_BYTES).toBe(16 * 1024 * 1024)
+    handler = (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write('x'.repeat(600))
+      res.end('x'.repeat(600))
+    }
+    const streamed = await selfHosted({ maxBytes: 1_000 })(`http://127.0.0.1:${port}/v1/chat/completions`)
+    await expect(streamed.text()).rejects.toBeInstanceOf(ResponseTooLarge)
+    handler = (_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json', 'content-length': '2000' })
+      res.end('y'.repeat(2_000))
+    }
+    await expect(selfHosted({ maxBytes: 1_000 })(`http://127.0.0.1:${port}/v1/models`)).rejects.toBeInstanceOf(
+      ResponseTooLarge,
+    )
+    handler = (_req, res) => json(res, 200, { ok: true })
+    const small = await selfHosted({ maxBytes: 1_000 })(`http://127.0.0.1:${port}/v1/models`)
+    expect(await small.json()).toEqual({ ok: true })
   })
 
   it('answers a body-less response with no body', async () => {

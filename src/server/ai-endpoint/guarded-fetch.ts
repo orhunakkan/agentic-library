@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import http, { type IncomingMessage } from 'node:http'
 import https from 'node:https'
 import { isIP } from 'node:net'
-import { Readable } from 'node:stream'
+import { pipeline, Readable, Transform } from 'node:stream'
 import { FOLIO_DOMAIN } from '../../shared/articles/article-url.ts'
 import { ALWAYS_BLOCKED, BLOCKED_RANGES } from '../../shared/articles/ranges.ts'
 import { checkAddresses, type ResolvedAddress } from '../articles/address-guard.ts'
@@ -25,12 +25,25 @@ export class BlockedAddress extends Error {
   }
 }
 
+/** The most an endpoint's answer may be: an Ask answer's stream is a few megabytes at most, a translation far less. */
+export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+
+/** An answer longer than the cap, which is cut off: a hostile endpoint could otherwise fill the server's memory. */
+export class ResponseTooLarge extends Error {
+  constructor() {
+    super('The AI endpoint’s answer was too large')
+    this.name = 'ResponseTooLarge'
+  }
+}
+
 export interface GuardedFetchOptions {
   /** Whether private and loopback addresses, and plain http, are allowed (AI_ENDPOINT_PRIVATE_ADDRESSES=allow). */
   allowPrivate: boolean
   /** Folio's own hosts, as `host` or `host:port`, such as the host of APP_ORIGIN. */
   ownHosts: readonly string[]
   resolve?: (host: string) => Promise<ResolvedAddress[]>
+  /** The most an answer's body may be, MAX_RESPONSE_BYTES unless a test says otherwise. */
+  maxBytes?: number
 }
 
 const bareHost = (url: URL) =>
@@ -112,7 +125,19 @@ function send({ url, method, headers, body, signal }: Outgoing, chosen: Resolved
 
 const NULL_BODY_STATUSES = new Set([204, 205, 304])
 
-function webResponse(message: IncomingMessage): Response {
+/** The body as it arrives, failing with ResponseTooLarge once it passes `maxBytes`. */
+function capped(message: IncomingMessage, maxBytes: number): Readable {
+  let size = 0
+  const counter = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      size += chunk.length
+      done(size > maxBytes ? new ResponseTooLarge() : null, chunk)
+    },
+  })
+  return pipeline(message, counter, () => {})
+}
+
+function webResponse(message: IncomingMessage, maxBytes: number): Response {
   const status = message.statusCode ?? 0
   const headers = new Headers()
   for (let i = 0; i + 1 < message.rawHeaders.length; i += 2) {
@@ -126,11 +151,15 @@ function webResponse(message: IncomingMessage): Response {
     message.destroy()
     throw networkError(new Error(`status ${status}`))
   }
+  if (Number(message.headers['content-length'] ?? 0) > maxBytes) {
+    message.destroy()
+    throw new ResponseTooLarge()
+  }
   if (NULL_BODY_STATUSES.has(status)) {
     message.resume()
     return new Response(null, { status, statusText: message.statusMessage, headers })
   }
-  const body = Readable.toWeb(message) as ReadableStream<Uint8Array>
+  const body = Readable.toWeb(capped(message, maxBytes)) as ReadableStream<Uint8Array>
   return new Response(body, { status, statusText: message.statusMessage, headers })
 }
 
@@ -152,7 +181,12 @@ async function outgoing(input: string | URL | Request, init: RequestInit): Promi
  * rebinding can't slip past. It refuses Folio's own host and every redirect, and answers a web Response whose body
  * streams. A refusal is a BlockedAddress; a network failure is a TypeError, as fetch's are.
  */
-export function guardedFetch({ allowPrivate, ownHosts, resolve }: GuardedFetchOptions): typeof fetch {
+export function guardedFetch({
+  allowPrivate,
+  ownHosts,
+  resolve,
+  maxBytes = MAX_RESPONSE_BYTES,
+}: GuardedFetchOptions): typeof fetch {
   const ranges = allowPrivate ? ALWAYS_BLOCKED : BLOCKED_RANGES
   return async (input, init = {}) => {
     const call = await outgoing(input, init)
@@ -168,7 +202,7 @@ export function guardedFetch({ allowPrivate, ownHosts, resolve }: GuardedFetchOp
       message.destroy()
       throw new BlockedAddress('redirect')
     }
-    return webResponse(message)
+    return webResponse(message, maxBytes)
   }
 }
 

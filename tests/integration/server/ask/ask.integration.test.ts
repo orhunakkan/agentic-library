@@ -1074,6 +1074,13 @@ describe('Ask on the reader’s own endpoint', () => {
     expect(chatRequests()).toHaveLength(2)
   })
 
+  it('stops collecting a quiz past 256 KB of text, and says it came back in the wrong format', async () => {
+    const { user, cookie } = await endpointReader({ model: STUB_ENDPOINT_BEHAVIOURS.padded })
+    const out = await events(await ask('pride-and-prejudice', cookie, body({ question: 'Quiz me', action: 'quiz' })))
+    expect(out).toEqual([{ type: 'error', code: 'bad_format' }])
+    expect((await askedEvents(user.id))[0]).toMatchObject({ error: 'bad_format', items: null })
+  })
+
   it('says an endpoint that is down is unreachable', async () => {
     const stopped = await startCompatibleStub()
     await stopped.close()

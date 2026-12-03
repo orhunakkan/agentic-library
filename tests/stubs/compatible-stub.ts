@@ -22,6 +22,8 @@ export const STUB_ENDPOINT_BEHAVIOURS = {
   cut: 'stub-cut',
   /** Answers 400 to a JSON schema, as servers that can't follow one do, and a quiz to any JSON object, fenced. */
   objectOnly: 'stub-object-only',
+  /** Answers a quiz that is valid JSON, padded with 300 KB of spaces. */
+  padded: 'stub-padded',
 } as const
 
 export interface SeenRequest {
@@ -107,13 +109,9 @@ async function streamAnswer(req: IncomingMessage, res: ServerResponse, body: Bod
   const kind = requestKind(messages.at(-1)?.content)
   if (kind === 'quiz' || kind === 'flashcards') {
     const json = studyJson(kind, messages.find((m) => m.role === 'user')?.content)
-    send(
-      chunk(
-        model,
-        { content: body.response_format?.type === 'json_object' ? `\`\`\`json\n${json}\n\`\`\`` : json },
-        'stop',
-      ),
-    )
+    const padding = model === STUB_ENDPOINT_BEHAVIOURS.padded ? ' '.repeat(300 * 1024) : ''
+    const content = body.response_format?.type === 'json_object' ? `\`\`\`json\n${json}\n\`\`\`` : json
+    send(chunk(model, { content: `${padding}${content}` }, 'stop'))
   } else send(chunk(model, { content: seenLine(messages) }, null))
   if (model === STUB_ENDPOINT_BEHAVIOURS.slow)
     for (let i = 0; i < 40 && open; i++) {
