@@ -526,3 +526,82 @@ describe('the storage limits', () => {
     expect(parseConfig({ LIMIT_ARTICLE_TEXT: '8MB' }, noFiles).limits.articleTextBytes).toBe(8 * MiB)
   })
 })
+
+describe('single sign-on settings', () => {
+  const ISSUER = { OIDC_ISSUER: 'https://id.example.org/realms/folio', OIDC_CLIENT_ID: 'folio' }
+
+  it('are off unless OIDC_ISSUER is set, empty counting as unset', () => {
+    expect(parseConfig(PROD, noFiles).oidc).toBeNull()
+    expect(parseConfig({ ...PROD, OIDC_ISSUER: '  ' }, noFiles).oidc).toBeNull()
+  })
+
+  it('read the issuer and client, with a public client and the default name when the rest is unset', () => {
+    expect(parseConfig({ ...PROD, ...ISSUER }, noFiles).oidc).toEqual({
+      issuer: 'https://id.example.org/realms/folio',
+      clientId: 'folio',
+      clientSecret: null,
+      name: 'single sign-on',
+      allowHttp: false,
+    })
+  })
+
+  it('read the secret from the variable, or from the oidc_client_secret credential first, and the name', () => {
+    const fromVariable = parseConfig({ ...ISSUER, OIDC_CLIENT_SECRET: ' s3cret ', OIDC_NAME: ' Authentik ' }, noFiles)
+    expect(fromVariable.oidc).toMatchObject({ clientSecret: 's3cret', name: 'Authentik' })
+    const fromCredential = parseConfig(
+      { ...ISSUER, OIDC_CLIENT_SECRET: 'ignored', CREDENTIALS_DIRECTORY: '/run/creds' },
+      fromFiles({ '/run/creds/oidc_client_secret': 'from-file\n' }),
+    )
+    expect(fromCredential.oidc?.clientSecret).toBe('from-file')
+  })
+
+  it('allow a plain-http issuer on localhost or 127.0.0.1 outside production, for a local Keycloak', () => {
+    for (const issuer of ['http://localhost:8080/realms/folio', 'http://127.0.0.1:8080/realms/folio'])
+      expect(parseConfig({ ...ISSUER, OIDC_ISSUER: issuer }, noFiles).oidc).toMatchObject({ issuer, allowHttp: true })
+    expect(() =>
+      parseConfig({ ...PROD, ...ISSUER, OIDC_ISSUER: 'http://localhost:8080/realms/folio' }, noFiles),
+    ).toThrow(/OIDC_ISSUER must be an https:\/\/ URL/)
+  })
+
+  it('refuse an issuer that isn’t an https:// URL without a query or fragment', () => {
+    const refused = [
+      'http://id.example.org',
+      'ftp://id.example.org',
+      'id.example.org',
+      'https://id.example.org/?realm=folio',
+      'https://id.example.org/#folio',
+      'https://user:pass@id.example.org',
+      `https://id.example.org/${'a'.repeat(500)}`,
+    ]
+    for (const issuer of refused)
+      expect(() => parseConfig({ ...ISSUER, OIDC_ISSUER: issuer }, noFiles), issuer).toThrow(/OIDC_ISSUER/)
+  })
+
+  it('need a client id with the issuer', () => {
+    expect(() => parseConfig({ OIDC_ISSUER: ISSUER.OIDC_ISSUER }, noFiles)).toThrow(/OIDC_CLIENT_ID is required/)
+    expect(() => parseConfig({ ...ISSUER, OIDC_CLIENT_ID: 'a\u0000b' }, noFiles)).toThrow(/OIDC_CLIENT_ID/)
+    expect(() => parseConfig({ ...ISSUER, OIDC_CLIENT_ID: 'a'.repeat(256) }, noFiles)).toThrow(/OIDC_CLIENT_ID/)
+  })
+
+  it('refuse a secret with control characters or over 500 characters', () => {
+    expect(() => parseConfig({ ...ISSUER, OIDC_CLIENT_SECRET: 'a\tb' }, noFiles)).toThrow(/OIDC_CLIENT_SECRET/)
+    expect(() => parseConfig({ ...ISSUER, OIDC_CLIENT_SECRET: 'a'.repeat(501) }, noFiles)).toThrow(/OIDC_CLIENT_SECRET/)
+  })
+
+  it('take a name of 1 to 40 characters, without control characters', () => {
+    expect(parseConfig({ ...ISSUER, OIDC_NAME: 'a'.repeat(40) }, noFiles).oidc?.name).toHaveLength(40)
+    expect(() => parseConfig({ ...ISSUER, OIDC_NAME: 'a'.repeat(41) }, noFiles)).toThrow(/OIDC_NAME/)
+    expect(() => parseConfig({ ...ISSUER, OIDC_NAME: 'Key\ncloak' }, noFiles)).toThrow(/OIDC_NAME/)
+  })
+
+  it('stop the server when a client setting is given without OIDC_ISSUER, naming it', () => {
+    for (const env of [{ OIDC_CLIENT_ID: 'folio' }, { OIDC_CLIENT_SECRET: 's3cret' }, { OIDC_NAME: 'Authentik' }]) {
+      const [name] = Object.keys(env)
+      expect(() => parseConfig(env, noFiles), name).toThrow(ConfigError)
+      expect(() => parseConfig(env, noFiles), name).toThrow(`${name} is set, but OIDC_ISSUER is missing`)
+    }
+    expect(() =>
+      parseConfig({ CREDENTIALS_DIRECTORY: '/run/creds' }, fromFiles({ '/run/creds/oidc_client_secret': 'x' })),
+    ).toThrow('OIDC_CLIENT_SECRET is set, but OIDC_ISSUER is missing')
+  })
+})

@@ -13,6 +13,8 @@ export const USER_TABLES: Record<string, string | null> = {
   access_tokens: 'accessTokens',
   github_repos: 'githubRepos',
   passkey_challenges: null,
+  user_identities: null,
+  oidc_states: null,
   audit_events: 'activity',
   user_books: 'privateBooks',
   highlights: 'highlights',

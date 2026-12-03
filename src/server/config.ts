@@ -42,6 +42,19 @@ export interface Config {
   audiobooksDir: string | null
   articleTestHosts: string[]
   limits: InstanceLimits
+  /** Single sign-on through OpenID Connect, or null when OIDC_ISSUER is unset, which turns it off. */
+  oidc: OidcConfig | null
+}
+
+export interface OidcConfig {
+  issuer: string
+  clientId: string
+  /** Null for a public client, which authenticates with PKCE alone. */
+  clientSecret: string | null
+  /** What the button says after "Sign in with". */
+  name: string
+  /** True only for an http://localhost or http://127.0.0.1 issuer outside production, such as a local Keycloak. */
+  allowHttp: boolean
 }
 
 export interface SiteContact {
@@ -317,7 +330,60 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     audiobooksDir: parseAudiobooksDir(env.AUDIOBOOKS_DIR),
     articleTestHosts: parseArticleTestHosts(env.ARTICLE_TEST_HOSTS, appOrigin),
     limits: parseLimits(env),
+    oidc: parseOidc(env, credential, production),
   }
+}
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
+
+function parseIssuer(text: string, production: boolean): { issuer: string; allowHttp: boolean } {
+  const url = URL.parse(text)
+  const allowHttp = url?.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname) && !production
+  if (
+    !url ||
+    (url.protocol !== 'https:' && !allowHttp) ||
+    url.search ||
+    url.hash ||
+    text.includes('#') ||
+    url.username ||
+    url.password ||
+    text.length > 500 ||
+    /\s/.test(text)
+  )
+    throw new ConfigError(
+      `OIDC_ISSUER must be an https:// URL of at most 500 characters, without a query or fragment (http://localhost is allowed outside production), got "${text}"`,
+    )
+  return { issuer: text, allowHttp }
+}
+
+function parseOidcText(value: string | null | undefined, name: string, max: number): string | null {
+  const text = value?.trim()
+  if (!text) return null
+  if (text.length > max || hasControlCharacter(text))
+    throw new ConfigError(`${name} must be at most ${max} characters, without control characters`)
+  return text
+}
+
+/**
+ * Single sign-on, off unless OIDC_ISSUER is set. The redirect URI is always `<APP_ORIGIN>/oidc/callback`, so it isn't
+ * a setting.
+ */
+export function parseOidc(
+  env: Env,
+  credential: (name: string) => string | null,
+  production: boolean,
+): OidcConfig | null {
+  const secret = parseOidcText(credential('oidc_client_secret') ?? env.OIDC_CLIENT_SECRET, 'OIDC_CLIENT_SECRET', 500)
+  const clientId = parseOidcText(env.OIDC_CLIENT_ID, 'OIDC_CLIENT_ID', 255)
+  const name = parseOidcText(env.OIDC_NAME, 'OIDC_NAME', 40)
+  const issuerText = env.OIDC_ISSUER?.trim()
+  if (!issuerText) {
+    const given = [clientId && 'OIDC_CLIENT_ID', secret && 'OIDC_CLIENT_SECRET', name && 'OIDC_NAME'].find(Boolean)
+    if (given) throw new ConfigError(`${given} is set, but OIDC_ISSUER is missing`)
+    return null
+  }
+  if (!clientId) throw new ConfigError('OIDC_CLIENT_ID is required when OIDC_ISSUER is set')
+  return { ...parseIssuer(issuerText, production), clientId, clientSecret: secret, name: name ?? 'single sign-on' }
 }
 
 function parseAudiobooksDir(value: string | undefined): string | null {

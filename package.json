@@ -54,6 +54,7 @@
     "node-html-parser": "^9.0.6",
     "onnxruntime-web": "1.31.1",
     "openai": "7.62.0",
+    "openid-client": "6.9.1",
     "perfect-freehand": "^1.2.3",
     "postgres": "^4.0.0",
     "pyodide": "314.0.8",

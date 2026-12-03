@@ -50,6 +50,7 @@ describe('migrations', () => {
       'listening_places',
       'login_attempts',
       'notes',
+      'oidc_states',
       'passkey_challenges',
       'passkeys',
       'reader_settings',
@@ -70,6 +71,7 @@ describe('migrations', () => {
       'user_book_covers',
       'user_book_images',
       'user_books',
+      'user_identities',
       'users',
       'vocabulary_words',
     ])
@@ -291,6 +293,23 @@ describe('migrations', () => {
       { name: 'old', scope: 'write' },
     ])
     await expect(sql`update access_tokens set scope = 'admin'`).rejects.toThrow(/access_tokens_scope_check/)
+  })
+
+  it('add single sign-on beside the previous release’s users, keeping them as they were', async () => {
+    await migrateBefore('0036')
+    await sql`
+      insert into users (username, password_hash, role, email, email_verified_at)
+      values ('owner', 'x', 'admin', 'owner@example.org', now()), ('reader', 'y', 'member', null, null)`
+    const kept = () => sql`select * from users order by id`
+    const before = await kept()
+
+    await migrate({ url: databaseUrl })
+    expect(await kept()).toEqual(before)
+    expect(await sql`select 1 from user_identities`).toHaveLength(0)
+    const [owner] = await sql<{ id: string }[]>`select id from users where username = 'owner'`
+    await sql`insert into user_identities (user_id, issuer, subject) values (${owner?.id ?? ''}, 'https://idp.test', 'a')`
+    await sql`delete from users where username = 'owner'`
+    expect(await sql`select 1 from user_identities`).toHaveLength(0)
   })
 
   it('are idempotent', async () => {

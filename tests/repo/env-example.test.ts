@@ -19,7 +19,7 @@ const LISTED = /^#?\s*([A-Z][A-Z0-9_]*)=(.*)$/gm
  * systemd sets `CREDENTIALS_DIRECTORY` for its credentials, which the Encryption group's comment explains.
  */
 const NOT_SETTINGS = new Set(['USER', 'USERNAME', 'CREDENTIALS_DIRECTORY'])
-const SECRETS = ['KEK', 'KEK_PREVIOUS', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'GITHUB_TOKEN']
+const SECRETS = ['KEK', 'KEK_PREVIOUS', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'GITHUB_TOKEN', 'OIDC_CLIENT_SECRET']
 /** Shapes of real keys: Resend, GitHub fine-grained and classic tokens, Svix webhook secrets, and sk- API keys. */
 const KEY_SHAPED = /\b(re_[A-Za-z0-9]{6,}|github_pat_\w{10,}|gh[pousr]_\w{20,}|whsec_[A-Za-z0-9+/]{8,}|sk-[\w-]{10,})/
 
