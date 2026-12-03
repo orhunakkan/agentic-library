@@ -28,8 +28,11 @@ export interface RepoCreateInput {
 
 const isOffset = (value: unknown): value is number => isInt(value, 0, OFFSET_MAX)
 
+/** Text Postgres can keep: well formed, and without a NUL, which a text column refuses. */
+const isStorable = (value: string) => value.isWellFormed() && !value.includes('\0')
+
 const isContext = (value: unknown): value is string =>
-  typeof value === 'string' && value.length <= CONTEXT_UNITS && value.isWellFormed()
+  typeof value === 'string' && value.length <= CONTEXT_UNITS && isStorable(value)
 
 /**
  * A new repository highlight. The server doesn't fetch the file to check it: it checks the shapes and lengths, and
@@ -43,7 +46,7 @@ export function parseRepoCreate(value: unknown): RepoCreateInput | null {
   if (typeof path !== 'string' || !path || path.length > PATH_MAX || parsePath(path) !== path) return null
   if (typeof commit !== 'string' || !SHA.test(commit)) return null
   if (!isOffset(start) || !isOffset(end) || start >= end) return null
-  if (typeof text !== 'string' || !text.isWellFormed() || end - start !== text.length) return null
+  if (typeof text !== 'string' || !isStorable(text) || end - start !== text.length) return null
   if (codePointCount(text) > MAX_PASSAGE || !isContext(prefix) || !isContext(suffix)) return null
   if (!isHighlightColor(color)) return null
   const note = parseNote(value.note)

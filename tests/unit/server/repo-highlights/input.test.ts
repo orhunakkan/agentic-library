@@ -52,6 +52,12 @@ describe('parseRepoCreate', () => {
     expect(parseRepoCreate({ ...base, start: 0, end: 1, text: '\ud800' })).toBeNull()
   })
 
+  it('refuses a NUL character in the passage or its context, which Postgres can’t keep', () => {
+    expect(parseRepoCreate({ ...base, start: 0, end: 3, text: 'a\u0000b' })).toBeNull()
+    expect(parseRepoCreate({ ...base, prefix: 'x\u0000' })).toBeNull()
+    expect(parseRepoCreate({ ...base, suffix: '\u0000' })).toBeNull()
+  })
+
   it('refuses context over 32 units, or not well formed', () => {
     expect(parseRepoCreate({ ...base, prefix: 'p'.repeat(33) })).toBeNull()
     expect(parseRepoCreate({ ...base, suffix: 's'.repeat(33) })).toBeNull()
