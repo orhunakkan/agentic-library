@@ -18,6 +18,7 @@ import { nextSpeed } from '~/client/features/player/queue'
 import { SleepMenu } from '~/client/features/player/SleepMenu'
 import { FolioOffer } from './FolioOffer'
 import { offersDeviceVoice, problemLink, problemMessage, timeLeft } from './messages'
+import { isRepoSpeechKey } from './repo-speech'
 import { VoiceMenu } from './VoiceMenu'
 
 export function SpeechSheet() {
@@ -33,6 +34,8 @@ export function SpeechSheet() {
     if (page) void router.navigate({ href: page.href })
   }
   const message = ra.problem ? problemMessage(ra.problem) : null
+  /** A repository file read aloud keeps no listening bookmarks: the server has no place for one. */
+  const bookmarkable = !isRepoSpeechKey(book.slug)
 
   return (
     <SheetFrame cover={book} onClose={ra.close} onToggle={ra.toggle}>
@@ -143,9 +146,9 @@ export function SpeechSheet() {
         <SpeedButton speed={ra.rate} onClick={() => ra.setRate(nextSpeed(ra.rate))} />
         <VoiceMenu />
         <SleepMenu part="chapter" />
-        <BookmarkMomentButton variant="sheet" book={book.slug} />
+        {bookmarkable && <BookmarkMomentButton variant="sheet" book={book.slug} />}
       </SheetSettings>
-      <ListeningBookmarks book={book.slug} />
+      {bookmarkable && <ListeningBookmarks book={book.slug} />}
     </SheetFrame>
   )
 }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { RepoViewer } from '~/client/features/github-repos/RepoViewer'
+import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider } from '~/client/features/player/PlayerProvider'
 import type { ReadAloudParts } from '~/client/features/player/player'
 import { repoSpeechKey, withRepoSpeech } from '~/client/features/read-aloud/repo-speech'
@@ -21,11 +22,12 @@ vi.mock('~/client/features/read-aloud/browser-read-aloud', () => ({
       : null
   },
 }))
+const functions = vi.hoisted(() => ({ getAudioBookmarks: vi.fn(async () => ({ state: 'ready', bookmarks: [] })) }))
 vi.mock('~/server/account-functions', () => ({
   getAskSetup: vi.fn(async () => ({ signedIn: false })),
   getRepoHighlights: vi.fn(async () => ({ state: 'ready', highlights: [] })),
   getRepoFolder: vi.fn(),
-  getAudioBookmarks: vi.fn(),
+  getAudioBookmarks: functions.getAudioBookmarks,
 }))
 
 type Ready = Extract<RepoViewState, { state: 'ready' }>
@@ -65,6 +67,7 @@ async function open(data: Ready = GUIDE, offline: { pictures: string[] } | null 
     <ToastProvider>
       <PlayerProvider>
         <RepoViewer data={data} path="docs/guide.md" offline={offline} />
+        <PlayerDock />
       </PlayerProvider>
     </ToastProvider>,
     { viewer: { username: 'ada' } },
@@ -112,6 +115,19 @@ describe('Listening to a repository’s Markdown file', () => {
     await userEvent.click(page.getByTestId('repo-listen'))
     expect(Object.keys(localStorage).filter((k) => k.startsWith('read-aloud-pos:'))).toEqual([])
     expect(localStorage.getItem(`read-aloud-pos:${repoSpeechKey(REPO_ID, 'docs/guide.md')}`)).toBeNull()
+  })
+
+  it('offers no listening bookmarks in the dock or the sheet, which a file can’t have', async () => {
+    await open()
+    await userEvent.click(page.getByTestId('repo-listen'))
+    const dock = page.getByRole('region', { name: 'Read aloud' })
+    await expect.element(dock).toBeVisible()
+    await expect.element(dock.getByTestId('player-bookmark-moment')).not.toBeInTheDocument()
+    await dock.getByRole('button', { name: /^Open player: / }).click()
+    const sheet = page.getByRole('dialog', { name: 'Now playing' })
+    await expect.element(sheet).toBeVisible()
+    await expect.element(sheet.getByTestId('player-bookmark-moment')).not.toBeInTheDocument()
+    expect(functions.getAudioBookmarks).not.toHaveBeenCalled()
   })
 
   it('reads from a selection', async () => {

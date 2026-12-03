@@ -5,6 +5,7 @@ import { DockFrame, DockSummary, dockButton, PlayButton, SleepBadge } from '~/cl
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { label } from '~/client/features/player/sleep'
 import { offersDeviceVoice, problemLink, problemMessage } from './messages'
+import { isRepoSpeechKey } from './repo-speech'
 
 const ENGINE_NAMES = { device: 'Device voice', cloud: 'ElevenLabs', local: 'Folio voice' } as const
 
@@ -80,7 +81,7 @@ export function SpeechDock() {
           <StepForward className="size-5" aria-hidden />
         </button>
       </div>
-      <BookmarkMomentButton variant="dock" book={book.slug} />
+      {!isRepoSpeechKey(book.slug) && <BookmarkMomentButton variant="dock" book={book.slug} />}
       {showFollow && (
         <button type="button" onClick={follow} className={wideButton} data-testid="speech-follow">
           <LocateFixed className="size-5 sm:size-4" aria-hidden />
