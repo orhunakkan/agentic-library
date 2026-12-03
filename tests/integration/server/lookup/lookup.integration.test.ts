@@ -20,6 +20,7 @@ import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { setAiModel } from '~/server/users'
 import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import type { DictionaryEntry } from '~/shared/lookup/contract'
 import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { STUB_TERMS, wikimediaStub } from '../../../stubs/wikimedia-stub'
@@ -86,18 +87,18 @@ const anthropicFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
 }) as typeof fetch
 
-function post(path: string, cookie: string | null, payload: unknown, headers: Record<string, string> = {}) {
+function post(path: string, cookie: string | null, payload: unknown) {
   return new Request(`${origin}${path}`, {
     method: 'POST',
-    headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers },
+    headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
     body: typeof payload === 'string' ? payload : JSON.stringify(payload),
   })
 }
 
-const word = (cookie: string | null, payload: unknown, headers: Record<string, string> = {}) =>
-  handleWordLookup(post('/account/lookup/word', cookie, payload, headers), { fetch: wikimediaFetch })
-const translate = (cookie: string | null, payload: unknown, headers: Record<string, string> = {}) =>
-  handleTranslate(post('/account/lookup/translate', cookie, payload, headers), { fetch: anthropicFetch })
+const word = (cookie: string | null, payload: unknown) =>
+  handleWordLookup(post('/account/lookup/word', cookie, payload), { fetch: wikimediaFetch })
+const translate = (cookie: string | null, payload: unknown) =>
+  handleTranslate(post('/account/lookup/translate', cookie, payload), { fetch: anthropicFetch })
 
 async function details(event: string, userId: number) {
   const rows = await raw<{ detail: Record<string, unknown> }[]>`
@@ -145,7 +146,7 @@ describe('POST /account/lookup/word', () => {
     const res = await word(cookie, { book: BOOK, term: '“chaise,”', source: 'dictionary' })
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('private, no-store')
-    const answer = await res.json()
+    const answer = (await res.json()) as DictionaryEntry
     expect(answer).toMatchObject({
       state: 'found',
       source: 'dictionary',
@@ -156,7 +157,7 @@ describe('POST /account/lookup/word', () => {
       url: 'https://en.wiktionary.org/wiki/chaise',
     })
     expect(answer.senses[0]).toMatchObject({ partOfSpeech: 'Noun' })
-    expect(answer.senses[0].definitions[0].text).toMatch(/^An open, horse-drawn carriage/)
+    expect(answer.senses[0]?.definitions[0]?.text).toMatch(/^An open, horse-drawn carriage/)
     expect(sent).toEqual(['https://en.wiktionary.org/api/rest_v1/page/definition/chaise'])
     expect(await details('word.looked_up', user.id)).toEqual([
       { book: BOOK, source: 'dictionary', outcome: 'found', retried: false },
@@ -267,7 +268,7 @@ describe('POST /account/lookup/word', () => {
     await spend(db(), user.id, 'word-lookup', WORD_LOOKUP_LIMIT.max)
     const res = await word(cookie, { book: BOOK, term: 'chaise', source: 'dictionary' })
     expect(res.status).toBe(429)
-    const body = await res.json()
+    const body = (await res.json()) as { error: string; retryAt: string }
     expect(body.error).toBe('rate')
     expect(new Date(body.retryAt).getTime()).toBeGreaterThan(Date.now() + 58 * 60_000)
     expect(sent).toEqual([])
@@ -387,7 +388,7 @@ describe('POST /account/lookup/translate', () => {
     await spend(db(), user.id, 'translate', TRANSLATE_LIMIT.max)
     const res = await translate(cookie, { book: BOOK, text: 'chaise', to: 'tr' })
     expect(res.status).toBe(429)
-    expect((await res.json()).error).toBe('rate')
+    expect(((await res.json()) as { error: string }).error).toBe('rate')
   })
 
   it('refuses a target outside the list', async () => {

@@ -51,6 +51,10 @@ function answerWith(routes: Record<string, () => Response | Promise<Response>>) 
 
 const posted = (path: string) => fetchSpy.mock.calls.filter(([input]) => String(input).includes(path))
 
+/** The cover fixture as a file the reader picks, read with the real fetch: the spy fails what it isn't told to answer. */
+const coverFile = async () =>
+  new File([await (await realFetch(coverJpgUrl)).arrayBuffer()], 'cover.jpg', { type: 'image/jpeg' })
+
 beforeEach(() => {
   localStorage.clear()
   server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
@@ -262,8 +266,7 @@ describe('the private book page’s cover', () => {
     const saved: UploadedCover = { src: '/c.jpg', width: 400, height: 600, source: 'upload' }
     answerWith({ [`/account/books/${BOOK_ID}/cover`]: () => answer(200, { cover: saved }) })
     await openBook()
-    const file = new File([await (await realFetch(coverJpgUrl)).arrayBuffer()], 'cover.jpg', { type: 'image/jpeg' })
-    await userEvent.upload(main.getByTestId('cover-choose-image').first(), file)
+    await userEvent.upload(main.getByTestId('cover-choose-image').first(), await coverFile())
     await expect.element(toast).toHaveTextContent('Cover saved.')
     const [[url, init]] = posted('/cover') as [[string, RequestInit]]
     expect(url).toBe(`/account/books/${BOOK_ID}/cover?source=upload`)
@@ -288,8 +291,7 @@ describe('the private book page’s cover', () => {
       [`/account/books/${BOOK_ID}/cover`]: () => answer(404, { error: 'not_found' } satisfies ErrorAnswer<'not_found'>),
     })
     await openBook()
-    const file = new File([await (await realFetch(coverJpgUrl)).arrayBuffer()], 'cover.jpg', { type: 'image/jpeg' })
-    await userEvent.upload(main.getByTestId('cover-choose-image').first(), file)
+    await userEvent.upload(main.getByTestId('cover-choose-image').first(), await coverFile())
     await expect.element(main.getByText('This book isn’t on your shelf any more.').first()).toBeVisible()
     await expect.element(toast).toBeEmptyDOMElement()
   })
@@ -300,8 +302,7 @@ describe('the private book page’s cover', () => {
         answer(422, { error: 'image', problem: 'small' } satisfies ErrorAnswer<'image'>),
     })
     await openBook()
-    const file = new File([await (await realFetch(coverJpgUrl)).arrayBuffer()], 'cover.jpg', { type: 'image/jpeg' })
-    await userEvent.upload(main.getByTestId('cover-choose-image').first(), file)
+    await userEvent.upload(main.getByTestId('cover-choose-image').first(), await coverFile())
     await expect
       .element(main.getByText('That image is too small. Choose one at least 64 pixels wide.').first())
       .toBeVisible()

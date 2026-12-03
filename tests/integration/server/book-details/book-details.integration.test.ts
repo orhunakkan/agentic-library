@@ -179,18 +179,11 @@ async function signIn(userId: number) {
   return `${cookieName}=${token}`
 }
 
-const upload = (
-  cookie: string | null,
-  id: string,
-  bytes: Uint8Array<ArrayBuffer>,
-  type = 'image/jpeg',
-  query = '',
-  extra = {},
-) =>
+const upload = (cookie: string | null, id: string, bytes: Uint8Array<ArrayBuffer>, type = 'image/jpeg', query = '') =>
   handleCoverUpload(
     new Request(`${origin}/account/books/${id}/cover${query}`, {
       method: 'POST',
-      headers: { origin, 'content-type': type, ...(cookie ? { cookie } : {}), ...extra },
+      headers: { origin, 'content-type': type, ...(cookie ? { cookie } : {}) },
       body: bytes,
     }),
     id,
@@ -201,6 +194,10 @@ const getCover = (cookie: string | null, id: string) =>
 
 const events = (event: string) =>
   raw<{ detail: Record<string, unknown> }[]>`select detail from audit_events where event = ${event} order by id`
+
+const broken = (() => {
+  throw new Error('the database went away')
+}) as unknown as Pool
 
 describe('uploading a cover', () => {
   it('stores a checked image and audits book.cover_changed without the title', async () => {
@@ -325,16 +322,12 @@ describe('reading a cover', () => {
   })
 })
 
-const broken = (() => {
-  throw new Error('the database went away')
-}) as unknown as Pool
-
 describe('the book page’s form', () => {
-  const post = (cookie: string | null, id: string, fields: Record<string, string>, headers = {}) =>
+  const post = (cookie: string | null, id: string, fields: Record<string, string>) =>
     handleBookForm(
       new Request(`${origin}/account/books/${id}`, {
         method: 'POST',
-        headers: { origin, ...(cookie ? { cookie } : {}), ...headers },
+        headers: { origin, ...(cookie ? { cookie } : {}) },
         body: new URLSearchParams(fields),
       }),
       id,
@@ -416,14 +409,15 @@ const stubFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   return openLibraryStub(new Request(stubUrl, init))
 }) as typeof fetch
 
-const lookupRequest = (cookie: string | null, body: unknown, headers = {}) =>
-  new Request(`${origin}/account/books/lookup`, {
-    method: 'POST',
-    headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers },
-    body: JSON.stringify(body),
-  })
-const lookup = (cookie: string | null, body: unknown, headers = {}) =>
-  handleLookup(lookupRequest(cookie, body, headers), { fetch: stubFetch })
+const lookup = (cookie: string | null, body: unknown) =>
+  handleLookup(
+    new Request(`${origin}/account/books/lookup`, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+      body: JSON.stringify(body),
+    }),
+    { fetch: stubFetch },
+  )
 const apply = (cookie: string | null, id: string, body: unknown) =>
   handleApply(
     new Request(`${origin}/account/books/${id}/open-library`, {

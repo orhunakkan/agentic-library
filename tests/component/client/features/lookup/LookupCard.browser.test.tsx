@@ -69,6 +69,8 @@ const PASSAGE: Omit<LookupTarget, 'rect'> = {
   context: null,
   path: HREF,
 }
+/** A word whose dictionary entry points to another, its lemma “run”. */
+const RAN: Omit<LookupTarget, 'rect'> = { kind: 'term', text: 'ran', term: 'ran', context: 'He ran home.', path: HREF }
 
 const DICTIONARY: DictionaryEntry = {
   state: 'found',
@@ -121,6 +123,20 @@ const replies: { word: Reply; translate: Reply; save: Reply; remove: Reply } = {
   translate: translateReply,
   save: saveReply,
   remove: removeReply,
+}
+/** The word route's answers for “ran”, whose definition names its lemma, and for “run”, defined as `runDefinition`. */
+function ranAndRun(runDefinition: string): Reply {
+  return (request) =>
+    wordJson(
+      200,
+      request.term === 'run'
+        ? { ...DICTIONARY, term: 'run', senses: [{ partOfSpeech: 'Verb', definitions: [{ text: runDefinition }] }] }
+        : {
+            ...DICTIONARY,
+            term: 'ran',
+            senses: [{ partOfSpeech: 'Verb', definitions: [{ text: 'simple past of run', lemma: 'run' }] }],
+          },
+    )
 }
 
 function sentBody(init: RequestInit | undefined): Sent {
@@ -313,18 +329,8 @@ describe('LookupCard', () => {
   })
 
   it('looks up the word a definition points to', async () => {
-    replies.word = (request) =>
-      wordJson(
-        200,
-        request.term === 'run'
-          ? { ...DICTIONARY, term: 'run', senses: [{ partOfSpeech: 'Verb', definitions: [{ text: 'To move fast.' }] }] }
-          : {
-              ...DICTIONARY,
-              term: 'ran',
-              senses: [{ partOfSpeech: 'Verb', definitions: [{ text: 'simple past of run', lemma: 'run' }] }],
-            },
-      )
-    await openCard({ target: { kind: 'term', text: 'ran', term: 'ran', context: 'He ran home.', path: HREF } })
+    replies.word = ranAndRun('To move fast.')
+    await openCard({ target: RAN })
     const lemma = card('ran').getByRole('button', { name: 'Look up “run”' })
     await expect.element(lemma).toBeVisible()
     await lemma.click()
@@ -480,18 +486,8 @@ describe('LookupCard', () => {
     })
 
     it('shows no saved line under the lemma the reader opens next', async () => {
-      replies.word = (request) =>
-        wordJson(
-          200,
-          request.term === 'run'
-            ? { ...DICTIONARY, term: 'run', senses: [{ partOfSpeech: 'Verb', definitions: [{ text: 'To move.' }] }] }
-            : {
-                ...DICTIONARY,
-                term: 'ran',
-                senses: [{ partOfSpeech: 'Verb', definitions: [{ text: 'simple past of run', lemma: 'run' }] }],
-              },
-        )
-      await openCard({ target: { kind: 'term', text: 'ran', term: 'ran', context: 'He ran home.', path: HREF } })
+      replies.word = ranAndRun('To move.')
+      await openCard({ target: RAN })
       await expect.element(saved).toBeVisible()
       await card('ran').getByRole('button', { name: 'Look up “run”' }).click()
       await expect.element(panel.getByText('To move.')).toBeVisible()

@@ -51,10 +51,7 @@ describe('saveCard', () => {
     expect(await saveCard(request)).toEqual({ ok: false, problem: 'failed' })
     answer(200, { nothing: true })
     expect(await saveCard(request)).toEqual({ ok: false, problem: 'failed' })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Promise.reject(new TypeError('offline'))),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await saveCard(request)).toEqual({ ok: false, problem: 'failed' })
   })
 })

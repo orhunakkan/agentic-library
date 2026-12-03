@@ -88,12 +88,7 @@ describe('lookUpWord', () => {
   })
 
   it('names a network failure', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('Failed to fetch')
-      }),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     expect(await lookUpWord(WORD)).toEqual({ ok: false, problem: 'network' })
   })
 

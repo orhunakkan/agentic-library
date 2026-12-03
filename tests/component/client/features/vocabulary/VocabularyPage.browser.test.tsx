@@ -50,6 +50,8 @@ beforeEach(() => {
 const books = page.getByRole('region', { name: 'Your books' })
 const bookItem = (title: string) => books.getByRole('listitem').filter({ hasText: title })
 const saving = page.getByRole('switch', { name: 'Save words I look up' })
+const allWords = page.getByRole('region', { name: /^Words/ })
+const wordItem = (term: string) => allWords.getByRole('listitem').filter({ hasText: term })
 
 describe('VocabularyBooksPage', () => {
   it('lists each book with its words and a way to delete them all', async () => {
@@ -121,9 +123,6 @@ describe('VocabularyBooksPage', () => {
 })
 
 describe('BookVocabularyPage', () => {
-  const allWords = page.getByRole('region', { name: /^Words/ })
-  const wordItem = (term: string) => allWords.getByRole('listitem').filter({ hasText: term })
-
   it('links to the book and back to every book, and lists each word with its definition, sentence and page', async () => {
     await mountAt('/account/vocabulary', <BookVocabularyPage data={BOOK} />)
     await expect.element(page.getByRole('link', { name: 'Walden' })).toHaveAttribute('href', BOOK.book.href)
@@ -184,8 +183,6 @@ describe('BookVocabularyPage', () => {
 })
 
 describe('BookVocabularyPage’s flashcards', () => {
-  const allWords = page.getByRole('region', { name: /^Words/ })
-  const wordItem = (term: string) => allWords.getByRole('listitem').filter({ hasText: term })
   const CARD_ID = '6f1c0000-0000-4000-8000-0000000000c1'
 
   it('makes a card for a word, then links to the book’s flashcards', async () => {

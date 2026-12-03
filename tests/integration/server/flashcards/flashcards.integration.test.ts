@@ -69,10 +69,10 @@ async function privateBook(userId: number, title = 'Notes') {
   return { id: start.id, slug: privateBookSlug(start.id) }
 }
 
-const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>
+const post = (path: string, cookie: string | null, body: unknown) =>
   new Request(`${origin}${path}`, {
     method: 'POST',
-    headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers },
+    headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   })
 
@@ -84,13 +84,13 @@ const saveBody = (over: Record<string, unknown> = {}) => ({
   origin: 'flashcards',
   ...over,
 })
-const save = (cookie: string | null, over: Record<string, unknown> = {}, headers: Record<string, string> = {}) =>
-  handleCardSave(post('/account/flashcards/new', cookie, saveBody(over), headers))
+const save = (cookie: string | null, over: Record<string, unknown> = {}) =>
+  handleCardSave(post('/account/flashcards/new', cookie, saveBody(over)))
 const change = (cookie: string | null, id: string, body: unknown) =>
   handleCardChange(post(`/account/flashcards/${id}`, cookie, body), id)
 const answer = async (response: Response) => [
   response.status,
-  response.status === 403 ? null : (((await response.json()) as { error?: string }).error ?? null),
+  ((await response.json()) as { error?: string }).error ?? null,
 ]
 async function saved(cookie: string, over: Record<string, unknown> = {}) {
   const response = await save(cookie, over)
@@ -99,6 +99,9 @@ async function saved(cookie: string, over: Record<string, unknown> = {}) {
 }
 const pageRequest = (cookie: string | null) =>
   new Request(`${origin}/account/flashcards`, { headers: cookie ? { cookie } : {} })
+const broken = (() => {
+  throw new Error('the database went away')
+}) as unknown as Pool
 
 describe('the flashcards table', () => {
   it('belongs to exactly one book, and refuses out-of-range values', async () => {
@@ -219,7 +222,7 @@ describe('POST /account/flashcards/<id>', () => {
     expect(new Date(again.dueAt).getTime()).toBeLessThanOrEqual(Date.now())
     expect(await answer(await change(cookie, card.id, { review: 'good', box: 5 }))).toEqual([400, 'invalid'])
 
-    expect([(await change(cookie, card.id, { delete: true })).status]).toEqual([200])
+    expect((await change(cookie, card.id, { delete: true })).status).toBe(200)
     expect(await answer(await change(cookie, card.id, { delete: true }))).toEqual([404, 'not_found'])
   })
 
@@ -265,9 +268,6 @@ describe('POST /account/flashcards, the form', () => {
   it('answers a failing database on the page, logged', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     try {
       vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
       const failed = await form(cookie, 'intent=delete-book&book=pride-and-prejudice')
@@ -284,9 +284,6 @@ describe('a database failure', () => {
     const { cookie } = await signedIn()
     const card = await saved(cookie)
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
       vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)

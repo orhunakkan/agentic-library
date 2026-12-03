@@ -86,13 +86,23 @@ const change = (cookie: string | null, id: string, body: unknown) =>
   handleWordChange(post(`/account/vocabulary/${id}`, cookie, body), id)
 const answer = async (response: Response) => [
   response.status,
-  response.status === 403 ? null : (((await response.json()) as { error?: string }).error ?? null),
+  ((await response.json()) as { error?: string }).error ?? null,
 ]
 async function saved(cookie: string, over: Record<string, unknown> = {}) {
   const response = await save(cookie, over)
   expect(response.status).toBe(201)
   return ((await response.json()) as { word: WordView }).word
 }
+/** The Words page's own form, posted as a signed-in reader's browser posts it. */
+const form = (cookie: string, body: string) =>
+  handleVocabularyForm(
+    new Request(`${origin}/account/vocabulary`, {
+      method: 'POST',
+      headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
+      body,
+    }),
+  )
+const where = (response: Response) => [response.status, response.headers.get('location')]
 
 describe('the vocabulary_words table', () => {
   it('belongs to exactly one book, refuses out-of-range values, and keeps a word once per book', async () => {
@@ -322,16 +332,6 @@ describe('the store', () => {
 })
 
 describe('POST /account/vocabulary, the form', () => {
-  const form = (cookie: string, body: string) =>
-    handleVocabularyForm(
-      new Request(`${origin}/account/vocabulary`, {
-        method: 'POST',
-        headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
-        body,
-      }),
-    )
-  const where = (response: Response) => [response.status, response.headers.get('location')]
-
   it('deletes a book’s words, and answers a missing book or an unknown intent on the page', async () => {
     const { cookie } = await signedIn()
     await saved(cookie)
@@ -535,15 +535,6 @@ describe('making flashcards from words', () => {
   })
 
   describe('the form’s cards-book', () => {
-    const form = (cookie: string, body: string) =>
-      handleVocabularyForm(
-        new Request(`${origin}/account/vocabulary`, {
-          method: 'POST',
-          headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
-          body,
-        }),
-      )
-    const where = (response: Response) => [response.status, response.headers.get('location')]
     const PAGE = '/account/vocabulary?book=pride-and-prejudice'
 
     it('makes a card for each word without one, in the order they were saved', async () => {
