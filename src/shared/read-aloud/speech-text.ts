@@ -5,12 +5,15 @@ import type { PagePosition } from '../content/position.ts'
 import type { Block, BookContent } from '../content/schema.ts'
 import { pagedBlockText } from '../highlights/page-text.ts'
 
-export type SpeechBlockKind = 'text' | 'heading' | 'code'
+/** `skip` is text read aloud passes over: a note's marker and the list of notes at a page's end. */
+export type SpeechBlockKind = 'text' | 'heading' | 'code' | 'skip'
 
 export interface SpeechBlock {
   start: number
   end: number
   kind: SpeechBlockKind
+  /** The block carries on the sentence of the block just before it, in the same element, across a skipped marker. */
+  joins?: true
 }
 
 export interface SpeechPageText {
@@ -56,12 +59,21 @@ function kindOf(tag: string): SpeechBlockKind {
   return /^h[1-6]$/.test(tag) ? 'heading' : 'text'
 }
 
+/** The element a skipped part opens with: a note's marker, or the list of notes paginate adds to a page. */
+function skipStart(tag: string, name: string): boolean {
+  if (name === 'button') return /\sdata-note[\s=>]/.test(tag)
+  return name === 'aside' && /\sclass="notes"/.test(tag)
+}
+
 export function chapterPageBlocks(html: string): SpeechPageText {
   let text = ''
   const blocks: SpeechBlock[] = []
   const open: { tag: string; id: number }[] = []
+  const skipping: string[] = []
   let nextId = 0
   let current: { block: SpeechBlock; id: number } | null = null
+  /** The element the last text was in, and whether a line break came after it. */
+  const last = { id: Number.NaN, broken: true }
 
   const addText = (raw: string) => {
     const chunk = decodeEntities(raw.replace(/&nbsp;/gi, ' '))
@@ -72,10 +84,16 @@ export function chapterPageBlocks(html: string): SpeechPageText {
     const id = owner?.id ?? -1
     if (current && current.id === id && current.block.end === start) current.block.end = text.length
     else {
-      const block: SpeechBlock = { start, end: text.length, kind: kindOf(owner?.tag ?? 'p') }
+      const kind = skipping.length ? 'skip' : kindOf(owner?.tag ?? 'p')
+      const block: SpeechBlock = { start, end: text.length, kind }
+      const before = blocks.at(-1)
+      const marker = kind === 'skip' || before?.kind === 'skip'
+      if (marker && before && last.id === id && !last.broken && before.end === start) block.joins = true
       blocks.push(block)
       current = { block, id }
     }
+    last.id = id
+    last.broken = false
   }
 
   let at = 0
@@ -86,7 +104,13 @@ export function chapterPageBlocks(html: string): SpeechPageText {
     const name = tag?.[2]?.toLowerCase() ?? ''
     if (name === 'br') {
       current = null
+      last.broken = true
       continue
+    }
+    if (tag?.[1] ? skipping.at(-1) === name : skipStart(m[0], name)) {
+      if (tag?.[1]) skipping.pop()
+      else skipping.push(name)
+      current = null
     }
     if (!BLOCK_TAGS.has(name)) continue
     if (tag?.[1]) {

@@ -99,7 +99,7 @@ export function renderRuns(runs: readonly Run[], notes?: string[]): string {
     }
     if ('br' in run) html += '<br>'
     else if ('note' in run) {
-      html += `<sup class="note-ref"><button type="button" data-note>${escapeHtml(run.note)}</button></sup>`
+      html += `<sup class="note-ref"><button type="button" data-note aria-label="Note ${escapeAttribute(run.note)}">${escapeHtml(run.note)}</button></sup>`
       notes?.push(run.body.map((paragraph) => `<p>${renderRuns(paragraph)}</p>`).join(''))
     } else if (run.style) html += `<${run.style}>${escapeHtml(run.text)}</${run.style}>`
     else html += escapeHtml(run.text)

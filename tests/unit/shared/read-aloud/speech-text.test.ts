@@ -100,6 +100,20 @@ describe('chapterPageBlocks', () => {
     ])
   })
 
+  it('marks a note’s marker and the notes list to be skipped, keeping their text where highlights count it', () => {
+    const html =
+      '<p>One mind<sup class="note-ref"><button type="button" data-note="1" aria-label="Note 7">7</button></sup> for all.</p>' +
+      '<aside class="notes" role="doc-endnotes"><ol><li data-note-body="1" data-mark="7"><p>Said in <em>1841</em>.</p></li></ol></aside>'
+    const page = chapterPageBlocks(html)
+    expect(page.text).toBe(chapterPageText(html))
+    expect(spans(page)).toEqual([
+      ['One mind', 'text'],
+      ['7', 'skip'],
+      [' for all.', 'text'],
+      ['Said in 1841.', 'skip'],
+    ])
+  })
+
   it('reads text outside any block as prose, and gives nothing for an empty page', () => {
     expect(spans(chapterPageBlocks('loose'))).toEqual([['loose', 'text']])
     expect(chapterPageBlocks('')).toEqual({ text: '', blocks: [] })

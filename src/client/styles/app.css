@@ -432,6 +432,62 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.prose-reader .note-ref button {
+  position: relative;
+  padding: 0 0.1em;
+  color: rgb(var(--r-accent));
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+/** The marker is small; this keeps a 24 px target around it without moving the line. */
+.prose-reader .note-ref button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  min-width: 24px;
+  min-height: 24px;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%);
+}
+.prose-reader .note-ref button:focus-visible {
+  outline: 2px solid rgb(var(--r-accent));
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.prose-reader aside.notes {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgb(var(--r-line));
+  font-size: 0.85em;
+  line-height: 1.55;
+  color: rgb(var(--r-muted));
+}
+.prose-reader :where(aside.notes) ol {
+  margin: 0;
+  list-style: none;
+}
+.prose-reader :where(aside.notes) li {
+  position: relative;
+  margin: 0 0 0.6em;
+  padding-left: 2.2em;
+}
+/** The book's own marker, such as 17 or *, which can differ from the list's 1, 2, 3. */
+.prose-reader :where(aside.notes) li::before {
+  content: attr(data-mark);
+  position: absolute;
+  left: 0;
+  width: 1.8em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.prose-reader :where(aside.notes) p {
+  margin: 0 0 0.4em;
+  text-align: left;
+}
 .prose-reader :where(figure) > a {
   display: inline-block;
   max-width: 100%;

@@ -128,6 +128,26 @@ describe('utterances', () => {
     expect(said('<p>—</p><p>* * *</p><p>Real.</p><pre>   </pre>')).toEqual(['Real.'])
   })
 
+  it('skips note markers and the notes list, and reads the sentence around a marker as one', () => {
+    const page = chapterPageBlocks(
+      '<p>One mind<sup class="note-ref"><button type="button" data-note="1">7</button></sup> for all. Next.<sup class="note-ref"><button type="button" data-note="2">8</button></sup></p>' +
+        '<aside class="notes" role="doc-endnotes"><ol><li data-note-body="1"><p>Said in 1841.</p></li><li data-note-body="2"><p>Two.</p></li></ol></aside>',
+    )
+    const list = utterances(page, 'en')
+    expect(list.map((u) => [u.say, page.text.slice(u.start, u.end), u.kind])).toEqual([
+      ['One mind for all.', 'One mind7 for all.', 'text'],
+      ['Next.', 'Next.', 'text'],
+    ])
+  })
+
+  it('keeps a marker at the end of one item from joining it to the next', () => {
+    expect(
+      said(
+        '<ul><li>One<sup class="note-ref"><button type="button" data-note="1">1</button></sup></li><li>Two</li></ul>',
+      ),
+    ).toEqual(['One', 'Two'])
+  })
+
   it('reads a list item and a table cell each on its own', () => {
     expect(said('<ul><li>One</li><li>Two</li></ul><table><tr><td>a</td><td>1</td></tr></table>')).toEqual([
       'One',

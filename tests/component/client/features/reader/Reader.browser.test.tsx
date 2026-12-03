@@ -645,6 +645,39 @@ describe('Reader’s links between chapters', () => {
   })
 })
 
+describe('Reader’s notes in an imported book', () => {
+  const noted: ChapterBook = {
+    kind: 'chapter',
+    slug: 'essays',
+    chapters: [
+      {
+        id: 'ch_1',
+        slug: 'history',
+        title: 'History',
+        pages: [
+          '<p>There is one mind<sup class="note-ref"><button type="button" data-note="1" aria-label="Note 7">7</button></sup> common to all.</p>' +
+            '<aside class="notes" role="doc-endnotes"><ol><li data-note-body="1" data-mark="7"><p>Emerson wrote this in <em>1841</em>.</p></li></ol></aside>',
+        ],
+      },
+    ],
+  }
+
+  it.each(SIZES)(
+    'opens a note from its marker in the sheet at %s width, and closes it with Escape',
+    async (_, { width, height }) => {
+      await page.viewport(width, height)
+      await mountReader({ content: noted })
+      await page.getByRole('button', { name: 'Note 7' }).click()
+      const sheet = page.getByRole('dialog', { name: 'Note' })
+      await expect.element(sheet).toBeVisible()
+      await expect.element(sheet.getByText('Emerson wrote this in 1841.')).toBeVisible()
+      await expect.element(sheet.getByRole('emphasis')).toHaveTextContent('1841')
+      await userEvent.keyboard('{Escape}')
+      await expect.element(sheet).not.toBeInTheDocument()
+    },
+  )
+})
+
 describe('Reader’s printed pages', () => {
   const at = '/read/confessions/7'
 

@@ -72,7 +72,7 @@ describe('paginate', () => {
 
 describe('notes on a page', () => {
   const noted = (words: number, ...notes: string[]): Block => ({
-    html: `<p>${notes.map((_, i) => `<sup class="note-ref"><button type="button" data-note>${i === 0 ? '*' : '&lt;"'}</button></sup>`).join('')}</p>`,
+    html: `<p>${notes.map((_, i) => `<sup class="note-ref"><button type="button" data-note aria-label="Note ${i === 0 ? '*' : '&lt;&quot;'}">${i === 0 ? '*' : '&lt;"'}</button></sup>`).join('')}</p>`,
     words,
     heading: false,
     notes: notes.map((n) => `<p>${n}</p>`),
@@ -81,11 +81,11 @@ describe('notes on a page', () => {
 
   it('numbers each note marker and lists the notes at the end of the page', () => {
     expect(paginate([noted(10, 'one', 'two'), plain(5), noted(10, 'three')])).toEqual([
-      '<p><sup class="note-ref"><button type="button" data-note="1">*</button></sup>' +
-        '<sup class="note-ref"><button type="button" data-note="2">&lt;"</button></sup></p>' +
+      '<p><sup class="note-ref"><button type="button" data-note="1" aria-label="Note *">*</button></sup>' +
+        '<sup class="note-ref"><button type="button" data-note="2" aria-label="Note &lt;&quot;">&lt;"</button></sup></p>' +
         '<p>plain</p>' +
-        '<p><sup class="note-ref"><button type="button" data-note="3">*</button></sup></p>' +
-        '<aside class="notes" role="doc-endnotes"><ol>' +
+        '<p><sup class="note-ref"><button type="button" data-note="3" aria-label="Note *">*</button></sup></p>' +
+        '<aside class="notes" role="doc-endnotes" aria-label="Notes"><ol>' +
         '<li data-note-body="1" data-mark="*"><p>one</p></li>' +
         '<li data-note-body="2" data-mark="&lt;&quot;"><p>two</p></li>' +
         '<li data-note-body="3" data-mark="*"><p>three</p></li>' +

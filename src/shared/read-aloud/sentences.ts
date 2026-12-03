@@ -8,7 +8,7 @@ export interface Utterance {
   start: number
   end: number
   say: string
-  kind: SpeechBlock['kind']
+  kind: Exclude<SpeechBlock['kind'], 'skip'>
 }
 
 const ABBREVIATIONS = new Set([
@@ -114,24 +114,79 @@ export function cutLong(text: string, start: number, end: number, max = MAX_UTTE
 /** Runs of whitespace become one space, and the ends are trimmed. */
 export const collapse = (text: string) => text.replace(/\s+/g, ' ').trim()
 
+/** A run of blocks read as one: a block and those that join it across skipped markers, which `gaps` holds. */
+interface Reading {
+  start: number
+  end: number
+  kind: Exclude<SpeechBlock['kind'], 'skip' | 'code'> | null
+  gaps: [number, number][]
+}
+
+/** Groups a page's text and heading blocks with the blocks that join them; a code block stands alone. */
+function readings(blocks: readonly SpeechBlock[]): (Reading | SpeechBlock)[] {
+  const out: (Reading | SpeechBlock)[] = []
+  let reading: Reading | null = null
+  for (const block of blocks) {
+    if (block.kind === 'code') {
+      out.push(block)
+      reading = null
+      continue
+    }
+    const kind = block.kind === 'skip' ? null : block.kind
+    if (reading && block.joins && (kind === null || reading.kind === null || reading.kind === kind)) {
+      reading.end = block.end
+      reading.kind ??= kind
+    } else {
+      reading = { start: block.start, end: block.end, kind, gaps: [] }
+      out.push(reading)
+    }
+    if (block.kind === 'skip') reading.gaps.push([block.start, block.end])
+  }
+  return out
+}
+
+/** The text of `body` from `start` to `end`, leaving out the `gaps`, which are in order and count from 0. */
+function withoutGaps(body: string, start: number, end: number, gaps: readonly [number, number][]): string {
+  let out = ''
+  let at = start
+  for (const [gapStart, gapEnd] of gaps) {
+    if (gapEnd <= at || gapStart >= end) continue
+    out += body.slice(at, Math.max(at, gapStart))
+    at = Math.min(end, gapEnd)
+  }
+  return out + body.slice(at, end)
+}
+
+function readingUtterances(page: SpeechPageText, reading: Reading, lang: string, intl: boolean | undefined) {
+  const out: Utterance[] = []
+  if (reading.kind === null) return out
+  const offset = reading.start
+  const body = page.text.slice(reading.start, reading.end)
+  const gaps = reading.gaps.map(([a, b]): [number, number] => [a - offset, b - offset])
+  let spaced = body
+  for (const [a, b] of gaps) spaced = spaced.slice(0, a) + ' '.repeat(b - a) + spaced.slice(b)
+  for (const [a, b] of sentenceSpans(spaced, lang, { intl })) {
+    for (const [s, e] of cutLong(spaced, a, b)) {
+      if (!HAS_WORD.test(spaced.slice(s, e))) continue
+      const say = collapse(withoutGaps(body, s, e, gaps))
+      out.push({ start: offset + s, end: offset + e, say, kind: reading.kind })
+    }
+  }
+  return out
+}
+
 export function utterances(page: SpeechPageText, lang: string, options: { intl?: boolean } = {}): Utterance[] {
   const out: Utterance[] = []
-  for (const block of page.blocks) {
-    const body = page.text.slice(block.start, block.end)
-    if (block.kind === 'code') {
+  for (const part of readings(page.blocks)) {
+    if (!('gaps' in part)) {
+      const body = page.text.slice(part.start, part.end)
       if (!body.trim()) continue
       const lead = body.length - body.trimStart().length
       const trail = body.length - body.trimEnd().length
-      out.push({ start: block.start + lead, end: block.end - trail, say: CODE_SAY, kind: 'code' })
+      out.push({ start: part.start + lead, end: part.end - trail, say: CODE_SAY, kind: 'code' })
       continue
     }
-    for (const [a, b] of sentenceSpans(body, lang, options)) {
-      for (const [s, e] of cutLong(body, a, b)) {
-        const slice = body.slice(s, e)
-        if (!HAS_WORD.test(slice)) continue
-        out.push({ start: block.start + s, end: block.start + e, say: collapse(slice), kind: block.kind })
-      }
-    }
+    out.push(...readingUtterances(page, part, lang, options.intl))
   }
   return out
 }

@@ -177,7 +177,7 @@ describe('figures', () => {
 describe('notes', () => {
   it('writes a note as a numbered placeholder button holding its escaped marker', () => {
     expect(renderRuns([{ text: 'Said' }, { note: '<1>', body: [[{ text: 'x' }]] }, { text: '.' }])).toBe(
-      'Said<sup class="note-ref"><button type="button" data-note>&lt;1&gt;</button></sup>.',
+      'Said<sup class="note-ref"><button type="button" data-note aria-label="Note &lt;1&gt;">&lt;1&gt;</button></sup>.',
     )
   })
 
@@ -189,7 +189,7 @@ describe('notes', () => {
         { text: 'two', chapter: 2 },
       ]),
     ).toBe(
-      '<a data-chapter="2">See</a><sup class="note-ref"><button type="button" data-note>1</button></sup><a data-chapter="2">two</a>',
+      '<a data-chapter="2">See</a><sup class="note-ref"><button type="button" data-note aria-label="Note 1">1</button></sup><a data-chapter="2">two</a>',
     )
   })
 

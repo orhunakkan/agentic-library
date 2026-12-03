@@ -18,7 +18,7 @@ function at<T>(arr: readonly T[], i: number): T {
   return v
 }
 
-const NOTE_MARKER = /<button type="button" data-note>([^<]*)<\/button>/g
+const NOTE_MARKER = /<button type="button" data-note( aria-label="[^"]*")>([^<]*)<\/button>/g
 
 /**
  * Joins a page's blocks, numbers its note markers from 1 and lists their notes at its end. Only the renderer writes
@@ -30,16 +30,16 @@ function joinPage(blocks: readonly Block[]): string {
   const html = blocks
     .map((b) => b.html)
     .join('')
-    .replace(NOTE_MARKER, (_, mark: string) => {
+    .replace(NOTE_MARKER, (_, label: string, mark: string) => {
       marks.push(mark)
-      return `<button type="button" data-note="${marks.length}">${mark}</button>`
+      return `<button type="button" data-note="${marks.length}"${label}>${mark}</button>`
     })
   const notes = blocks.flatMap((b) => b.notes ?? [])
   if (!notes.length) return html
   const items = notes.map(
     (note, i) => `<li data-note-body="${i + 1}" data-mark="${(marks[i] ?? '').replace(/"/g, '&quot;')}">${note}</li>`,
   )
-  return `${html}<aside class="notes" role="doc-endnotes"><ol>${items.join('')}</ol></aside>`
+  return `${html}<aside class="notes" role="doc-endnotes" aria-label="Notes"><ol>${items.join('')}</ol></aside>`
 }
 
 export function paginate(blocks: Block[]): string[] {

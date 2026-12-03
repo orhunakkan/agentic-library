@@ -49,10 +49,13 @@ export function BottomSheet({
   )
 }
 
-export function FootnoteSheet({ tone, footnote, onClose }: { tone: Tone; footnote?: Footnote; onClose: () => void }) {
+/** A printed book's footnote, or an imported book's note as the HTML the server rendered for it. */
+export type OpenNote = { kind: 'paged'; footnote: Footnote } | { kind: 'html'; html: string }
+
+export function FootnoteSheet({ tone, note, onClose }: { tone: Tone; note?: OpenNote; onClose: () => void }) {
   return (
     <BottomSheet
-      open={footnote !== undefined}
+      open={note !== undefined}
       onOpenChange={(open) => !open && onClose()}
       tone={tone}
       data-testid="reader-footnote-sheet"
@@ -60,7 +63,7 @@ export function FootnoteSheet({ tone, footnote, onClose }: { tone: Tone; footnot
     >
       <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-r-line" aria-hidden />
       <div className="mb-2 flex items-center justify-between">
-        <Drawer.Title className="eyebrow text-r-muted">Footnote</Drawer.Title>
+        <Drawer.Title className="eyebrow text-r-muted">{note?.kind === 'html' ? 'Note' : 'Footnote'}</Drawer.Title>
         <Drawer.Close
           data-testid="reader-footnote-close"
           aria-label="Close"
@@ -70,7 +73,14 @@ export function FootnoteSheet({ tone, footnote, onClose }: { tone: Tone; footnot
         </Drawer.Close>
       </div>
       <Drawer.Content className="prose-reader text-[0.9em]">
-        {footnote && <FootnoteBody footnote={footnote} />}
+        {note?.kind === 'html' ? (
+          <div
+            /* biome-ignore lint/security/noDangerouslySetInnerHtml: the note is the server's own rendering of typed blocks (renderRuns), as the page it came from is. */
+            dangerouslySetInnerHTML={{ __html: note.html }}
+          />
+        ) : (
+          note && <FootnoteBody footnote={note.footnote} />
+        )}
       </Drawer.Content>
     </BottomSheet>
   )

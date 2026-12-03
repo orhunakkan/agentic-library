@@ -40,13 +40,14 @@ import { ContentsDrawer, TocPanel, type TocTab } from './Contents'
 import { useChapterLinks } from './chapter-links'
 import { rememberReading } from './continue-reading'
 import * as navigation from './navigation-intent'
+import { useNoteLinks } from './note-links'
 import { type Direction, type OnRoot, Page, type PageRoot, type Turn, turnFor } from './Page'
 import { BottomBar, SideArrows } from './PageNav'
 import { PictureViewer, usePictureLinks } from './PictureViewer'
 import { keyTurn, TYPING_OR_DIALOG } from './page-keys'
 import { type ColumnHandle, ScrollColumn } from './ScrollColumn'
 import { SettingsPopover } from './SettingsPopover'
-import { AskSheet, FootnoteSheet } from './Sheets'
+import { AskSheet, FootnoteSheet, type OpenNote } from './Sheets'
 import type { ColumnPage } from './scroll-column'
 import { useReaderPrefs } from './use-reader-prefs'
 
@@ -74,7 +75,10 @@ export function Reader({
   const column = useRef<ColumnHandle | null>(null)
   const [settingsOpen, setSettingsOpen] = useState<'toolbar' | 'floating' | null>(null)
   const [tocOpen, setTocOpen] = useState(false)
-  const [footnoteAt, setFootnoteAt] = useState<{ path: string; id: string } | null>(null)
+  /** The note open in the sheet: a printed page's footnote by its page and id, or an imported book's note. */
+  const [footnoteAt, setFootnoteAt] = useState<
+    { kind: 'paged'; path: string; id: string } | { kind: 'html'; html: string } | null
+  >(null)
   const [turn, setTurn] = useState<Turn>('fade')
   const intent = useNavigationIntent()
   const ask = useAsk(view.book.slug, positionOf(view))
@@ -109,6 +113,7 @@ export function Reader({
   const [popover, setPopover] = useState<{ key: string; rect: DOMRect } | null>(null)
   const { picture, close: closePicture } = usePictureLinks(readingArea)
   useChapterLinks(readingArea)
+  useNoteLinks(readingArea, (html) => setFootnoteAt({ kind: 'html', html }))
   const viewer = useRouteContext({ from: '__root__' }).viewer
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const runEdits = useRunEdits(view.book.slug)
@@ -389,9 +394,13 @@ export function Reader({
     }
   }
 
-  const footnotePage = footnoteAt ? viewFor(footnoteAt.path)?.page : undefined
-  const footnote =
-    footnotePage?.kind === 'paged' ? footnotePage.footnotes.find((f) => f.id === footnoteAt?.id) : undefined
+  const footnotePage = footnoteAt?.kind === 'paged' ? viewFor(footnoteAt.path)?.page : undefined
+  const pagedFootnote =
+    footnotePage?.kind === 'paged' && footnoteAt?.kind === 'paged'
+      ? footnotePage.footnotes.find((f) => f.id === footnoteAt.id)
+      : undefined
+  const openNote: OpenNote | undefined =
+    footnoteAt?.kind === 'html' ? footnoteAt : pagedFootnote && { kind: 'paged', footnote: pagedFootnote }
   const settingsButton = (
     <button
       type="button"
@@ -562,7 +571,7 @@ export function Reader({
                 view={view}
                 areaRef={readingArea}
                 onRoot={onRoot}
-                onFootnote={(path, id) => setFootnoteAt({ path, id })}
+                onFootnote={(path, id) => setFootnoteAt({ kind: 'paged', path, id })}
                 corner={ribbonFor}
                 onPages={setColumnPages}
                 intent={columnIntent}
@@ -572,7 +581,7 @@ export function Reader({
               <Page
                 view={view}
                 turn={turn}
-                onFootnote={(id) => setFootnoteAt({ path: view.canonicalPath, id })}
+                onFootnote={(id) => setFootnoteAt({ kind: 'paged', path: view.canonicalPath, id })}
                 onSwipe={turnPage}
                 areaRef={readingArea}
                 onRoot={onRoot}
@@ -686,7 +695,7 @@ export function Reader({
           askAction('define', quote, `What does “${term}” mean here?`)
         }}
       />
-      <FootnoteSheet tone={view.book.tone} footnote={footnote} onClose={() => setFootnoteAt(null)} />
+      <FootnoteSheet tone={view.book.tone} note={openNote} onClose={() => setFootnoteAt(null)} />
       <AskSheet open={sheetOpen && !offline} onOpenChange={setAskSheetOpen} tone={view.book.tone}>
         <AskPanel
           {...askPanelProps}
