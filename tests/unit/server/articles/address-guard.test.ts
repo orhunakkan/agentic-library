@@ -86,6 +86,8 @@ describe('isBlocked', () => {
     ])
       expect(isBlocked(text, ALWAYS_BLOCKED), text).toBe(true)
     expect(isBlocked('::1')).toBe(true)
+    for (const text of ['fd00:ec2::254', '100.100.100.200', '::ffff:0:a9fe:a9fe'])
+      expect(isBlocked(text, ALWAYS_BLOCKED), text).toBe(true)
   })
 })
 

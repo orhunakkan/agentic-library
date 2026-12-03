@@ -80,9 +80,10 @@ export function ipv6Number(text: string): bigint | null {
   return groups.reduce((n, g) => (n << 16n) | BigInt(g), 0n)
 }
 
+/** The IPv4 address an IPv6 one carries: mapped (::ffff:a.b.c.d), translated (::ffff:0:a.b.c.d) or compatible. */
 export function embeddedIpv4(value: bigint): number | null {
   const high = value >> 32n
-  if (high === 0xffffn || high === 0n) return Number(value & 0xffffffffn)
+  if (high === 0xffffn || high === 0xffff0000n || high === 0n) return Number(value & 0xffffffffn)
   return null
 }
 
@@ -96,7 +97,12 @@ const PRIVATE_NETWORKS = new Set(['10.0.0.0', '100.64.0.0', '127.0.0.0', '172.16
  * The ranges refused whatever the settings: link-local (where cloud metadata services live), "this network",
  * multicast, documentation, translation and other reserved ranges.
  */
-export const ALWAYS_BLOCKED: readonly AddressRange[] = BLOCKED_RANGES.filter((r) => !PRIVATE_NETWORKS.has(r.network))
+export const ALWAYS_BLOCKED: readonly AddressRange[] = [
+  ...BLOCKED_RANGES.filter((r) => !PRIVATE_NETWORKS.has(r.network)),
+  /** Cloud metadata services that sit inside the private ranges: AWS's over IPv6, and Alibaba Cloud's. */
+  v6('fd00:ec2::254/128'),
+  v4('100.100.100.200/32'),
+]
 
 interface RangeCheck {
   ipv4: (n: number) => boolean

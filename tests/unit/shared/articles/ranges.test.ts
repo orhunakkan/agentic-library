@@ -168,6 +168,20 @@ describe('ALWAYS_BLOCKED', () => {
       expect(blockedAddress(text, ALWAYS_BLOCKED), text).toBe(false)
   })
 
+  it('still refuses the cloud metadata addresses inside private ranges', () => {
+    for (const text of ['fd00:ec2::254', '100.100.100.200', '::ffff:100.100.100.200'])
+      expect(blockedAddress(text, ALWAYS_BLOCKED), text).toBe(true)
+    for (const text of ['fd00:ec2::253', '100.100.100.201'])
+      expect(blockedAddress(text, ALWAYS_BLOCKED), text).toBe(false)
+  })
+
+  it('reads an IPv4-translated address as the IPv4 address it carries', () => {
+    expect(embeddedIpv4(ipv6Number('::ffff:0:a9fe:a9fe') as bigint)).toBe(0xa9fea9fe)
+    expect(blockedAddress('::ffff:0:a9fe:a9fe', ALWAYS_BLOCKED)).toBe(true)
+    expect(blockedAddress('::ffff:0:a9fe:a9fe')).toBe(true)
+    expect(blockedAddress('::ffff:0:808:808')).toBe(false)
+  })
+
   it('still refuses link-local, this-network, multicast and reserved addresses', () => {
     for (const text of [
       '169.254.169.254',
