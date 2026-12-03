@@ -53,7 +53,7 @@ const state = (over: Partial<XrayState> = {}): XrayState => ({
     model: 'claude-haiku-5-5',
     modelName: 'Claude Haiku 5.5',
   },
-  current: { tokens: 1_800, builtTo: null, upToDate: false },
+  current: { tokens: 1_800, builtTo: null, upToDate: false, builtWhole: false },
   canBuild: true,
   stopped: null,
   ...over,
@@ -192,7 +192,7 @@ describe('XrayTab', () => {
         state({
           ...BUILT,
           entries: [...BUILT.entries],
-          current: { tokens: 1_800, builtTo: 'Ch. 1 · p. 2', upToDate: true },
+          current: { tokens: 1_800, builtTo: 'Ch. 1 · p. 2', upToDate: true, builtWhole: false },
         }),
       ),
     )
@@ -212,13 +212,27 @@ describe('XrayTab', () => {
 
   it('says how far the chapter is added when the reader has read on, and offers to add the rest', async () => {
     fetchSpy.mockResolvedValueOnce(
-      json(200, state({ ...BUILT, current: { tokens: 900, builtTo: 'Ch. 1 · p. 1', upToDate: false } })),
+      json(
+        200,
+        state({ ...BUILT, current: { tokens: 900, builtTo: 'Ch. 1 · p. 1', upToDate: false, builtWhole: false } }),
+      ),
     )
     await mountTab()
     await expect
       .poll(() => textOf(page.getByTestId('xray-current')))
       .toContain('This chapter is in X-Ray up to Ch. 1 · p. 1.')
     await expect.element(page.getByTestId('xray-build-current')).toBeVisible()
+  })
+
+  it('offers nothing to add in a chapter already built whole, before the reader went back into it', async () => {
+    fetchSpy.mockResolvedValueOnce(
+      json(200, state({ ...BUILT, current: { tokens: 900, builtTo: null, upToDate: false, builtWhole: true } })),
+    )
+    await mountTab()
+    await expect
+      .element(page.getByTestId('xray-current'))
+      .toHaveTextContent('This chapter is built. Its entries appear when you finish it again.')
+    await expect.element(page.getByTestId('xray-build-current')).not.toBeInTheDocument()
   })
 
   it('deletes the book’s X-Ray only after a confirm step', async () => {

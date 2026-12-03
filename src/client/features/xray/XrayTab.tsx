@@ -167,24 +167,26 @@ function CurrentChapter({
 }) {
   const { current } = data
   if (current.tokens === 0) return null
-  const added = current.builtTo
-    ? current.upToDate
-      ? `This chapter is in X-Ray up to ${current.builtTo}, the page you’re on.`
-      : `This chapter is in X-Ray up to ${current.builtTo}.`
-    : 'Entries from this chapter appear when you finish it, or add it now up to your page.'
+  const canExtend = canAdd && !current.upToDate && !current.builtWhole
+  const added = current.builtWhole
+    ? 'This chapter is built. Its entries appear when you finish it again.'
+    : current.builtTo
+      ? current.upToDate
+        ? `This chapter is in X-Ray up to ${current.builtTo}, the page you’re on.`
+        : `This chapter is in X-Ray up to ${current.builtTo}.`
+      : 'Entries from this chapter appear when you finish it, or add it now up to your page.'
   return (
     <div className="space-y-2 rounded-xl bg-r-paper/60 px-3 py-2.5">
       <p data-testid="xray-current" className="text-[13px] leading-relaxed text-r-muted">
         {added}
-        {canAdd && !current.upToDate && ` Adding it sends about ${current.tokens.toLocaleString('en-US')} tokens.`}
+        {canExtend && ` Adding it sends about ${current.tokens.toLocaleString('en-US')} tokens.`}
       </p>
       {adding ? (
         <p data-testid="xray-adding" role="status" className="text-[13.5px] font-medium">
           Adding this chapter…
         </p>
       ) : (
-        canAdd &&
-        !current.upToDate && (
+        canExtend && (
           <button type="button" data-testid="xray-build-current" onClick={onAdd} className={secondary}>
             Add this chapter up to your page
           </button>

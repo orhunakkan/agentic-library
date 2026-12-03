@@ -86,6 +86,11 @@ export interface XrayState {
     builtTo: string | null
     /** Whether it is added up to the reader's page, so there is nothing more to add. */
     upToDate: boolean
+    /**
+     * Whether the whole chapter is built, from before the reader went back into it. It shows once they finish the
+     * chapter again, and adding it up to the page would replace it, so it can't be added.
+     */
+    builtWhole: boolean
   }
   /** False when the reader has no key, or no endpoint, for their model's provider. */
   canBuild: boolean

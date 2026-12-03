@@ -125,6 +125,7 @@ async function stateOf(
     tokens: tokensOf(chapterText(book.text, chapter, pageIndex).length),
     builtTo: upToPage ? (book.text.pages[upToPage.toPage as number] as PageText).label : null,
     upToDate: upToPage?.toPage === pageIndex,
+    builtWhole: built.includes(chapter),
   }
   return { status: 200, answer: { entries, built, missing, chapter, estimate, current, canBuild, stopped } }
 }
@@ -283,7 +284,8 @@ export const handleXray = (request: Request, slug: string, options: XrayOptions 
           const chapter = chapterAt(pre.text, pageIndex)
           const todo: Todo[] =
             input.scope === 'current'
-              ? chapterText(pre.text, chapter, pageIndex)
+              ? chapterText(pre.text, chapter, pageIndex) &&
+                !visibleIndex(pre.text, pageIndex, rows).built.includes(chapter)
                 ? [{ chapterIndex: chapter, toPage: pageIndex }]
                 : []
               : visibleIndex(pre.text, pageIndex, rows)

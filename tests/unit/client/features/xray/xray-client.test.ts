@@ -23,7 +23,7 @@ const STATE: XrayState = {
     model: 'claude-haiku-5-5',
     modelName: 'Claude Haiku 5.5',
   },
-  current: { tokens: 300, builtTo: null, upToDate: false },
+  current: { tokens: 300, builtTo: null, upToDate: false, builtWhole: false },
   canBuild: true,
   stopped: null,
 }

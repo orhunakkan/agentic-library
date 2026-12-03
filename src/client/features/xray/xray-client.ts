@@ -71,7 +71,8 @@ function isCurrent(value: unknown): boolean {
     isObject(value) &&
     isCount(value.tokens) &&
     (value.builtTo === null || isText(value.builtTo)) &&
-    typeof value.upToDate === 'boolean'
+    typeof value.upToDate === 'boolean' &&
+    typeof value.builtWhole === 'boolean'
   )
 }
 

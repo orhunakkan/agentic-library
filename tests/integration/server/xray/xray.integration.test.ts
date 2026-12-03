@@ -310,7 +310,7 @@ describe('POST /account/xray/<book>', () => {
       const { user, cookie } = await reader()
       const book = await importNovel(user.id)
       const view = await state(await post(book.slug, cookie, { position: at(2, 1), action: 'view' }))
-      expect(view.current).toEqual({ tokens: expect.any(Number), builtTo: null, upToDate: false })
+      expect(view.current).toEqual({ tokens: expect.any(Number), builtTo: null, upToDate: false, builtWhole: false })
       expect(view.current.tokens).toBeGreaterThan(0)
       const { sent, fetch, text } = capturing()
       const built = await state(
@@ -368,6 +368,19 @@ describe('POST /account/xray/<book>', () => {
         { chapter_index: 0, to_page: null },
         { chapter_index: 1, to_page: null },
       ])
+    })
+
+    it('never replaces a whole chapter the reader built before going back into it', async () => {
+      const { user, cookie } = await reader()
+      const book = await importNovel(user.id)
+      await post(book.slug, cookie, { position: at(4, 1), action: 'build' }, capturing().fetch)
+      const back = await state(await post(book.slug, cookie, { position: at(2, 1), action: 'view' }))
+      expect(back.current).toMatchObject({ builtWhole: true })
+      const { sent, fetch } = capturing()
+      await post(book.slug, cookie, { position: at(2, 1), action: 'build', scope: 'current' }, fetch)
+      expect(sent).toHaveLength(0)
+      const ahead = await state(await post(book.slug, cookie, { position: at(4, 1), action: 'view' }))
+      expect(ahead).toMatchObject({ built: [0, 1, 2], missing: [] })
     })
 
     it('records the build with its page, and stops at the hourly limit', async () => {
