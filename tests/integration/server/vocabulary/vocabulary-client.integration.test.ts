@@ -99,7 +99,7 @@ describe('the vocabulary client against the real handlers', () => {
   it('reads every refusal as its problem', async () => {
     const { user } = await signedIn()
     expect(await saveWord(word({ book: 'no-such-book' }))).toEqual({ ok: false, problem: 'not_found' })
-    expect(await saveWord(word({ term: '' }))).toEqual({ ok: false, problem: 'failed' })
+    expect(await saveWord(word({ term: '' }))).toEqual({ ok: false, problem: 'invalid' })
     await raw`
       insert into vocabulary_words (user_id, book_slug, page, term, term_key, language, definition)
       select ${user.id}, 'pride-and-prejudice', 1, 'word' || g, 'word' || g, 'en', 'd'

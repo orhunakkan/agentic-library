@@ -100,10 +100,10 @@ describe('the flashcards client against the flashcards endpoints', () => {
     expect(await reviewCard(NOWHERE, 'good')).toEqual({ ok: false, problem: 'not_found' })
     expect(await reviewCard('not-a-uuid', 'again')).toEqual({ ok: false, problem: 'not_found' })
     expect(await deleteCard(NOWHERE)).toEqual({ ok: false, problem: 'not_found' })
-    /** The server refuses a page past the chapter's end as invalid, a code the client has no problem of its own for. */
+    /** The server refuses a page past the chapter's end as invalid, which no retry will change. */
     expect(await saveCard(card({ position: { chapter: 'chapter-3', page: 99 } }))).toEqual({
       ok: false,
-      problem: 'failed',
+      problem: 'invalid',
     })
     expect(await raw`select 1 from flashcards`).toHaveLength(0)
   })
