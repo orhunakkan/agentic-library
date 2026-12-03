@@ -9,11 +9,12 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { setRemoved } from '~/client/features/removed-books/removed-books-client'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { handleRemovedBook, removedBooksState } from '~/server/removed-books/actions'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
@@ -70,12 +71,9 @@ describe('the removed-books client against the removed-books endpoint', () => {
   it('reads the server failing as failed', async () => {
     await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await setRemoved(PRIDE, true)).toEqual({ ok: false, problem: 'failed' })
     } finally {
       errors.mockRestore()

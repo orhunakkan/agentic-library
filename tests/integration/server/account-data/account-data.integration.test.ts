@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
 
@@ -14,6 +14,7 @@ import { readAccount } from '~/server/account-data/store'
 import { EXPORT_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
+import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 import { KEY_CIPHERTEXT, PASSWORD_HASH, userWithEveryRow } from '../../../support/server/user-rows'
 
@@ -230,11 +231,8 @@ describe('GET /account/export', () => {
   it('answers 500 when the database fails after sign-in, and logs it', async () => {
     const ada = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       const failed = await download(ada.cookie)
       expect([failed.status, await failed.text()]).toEqual([500, 'Something went wrong. Try again in a few minutes.'])
       expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([expect.stringMatching(/^\[account export\] /)])

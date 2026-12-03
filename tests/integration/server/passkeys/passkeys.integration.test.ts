@@ -8,7 +8,7 @@ import { readAccount } from '~/server/account-data/store'
 import { handleUserChange } from '~/server/admin/actions'
 import { type Config, getConfig } from '~/server/config'
 import { checkCurrentPassword } from '~/server/current-password'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { databaseUrl } from '../../../support/server/db'
 import { it, raw } from '../../../support/server/db-test'
 
@@ -45,6 +45,7 @@ import {
   type RequestOptionsJSON,
 } from '~/shared/passkeys/passkeys'
 import { SoftAuthenticator, strayKey } from '../../../support/server/authenticator'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
 const origin = config.appOrigin
@@ -480,12 +481,9 @@ describe('signing in with a passkey', () => {
     const { authenticator } = await withPasskey()
     const credential = await assertion(authenticator)
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
-    vi.mocked(getDb).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(brokenPool)
     expect(await answer(await signIn(credential))).toEqual([503, { error: 'unavailable' }])
-    vi.mocked(getDb).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(brokenPool)
     expect(await answer(await challengeRequest())).toEqual([503, { error: 'unavailable' }])
     const logged = errors.mock.calls.map((call) => String(call[0])).join('\n')
     expect(logged).toContain('passkey sign-in')
@@ -498,13 +496,10 @@ describe('the account handlers when the database fails', () => {
     const { cookie } = await signedIn()
     const credential = new SoftAuthenticator().register(await optionsFor(cookie), { origin })
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
-    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
     expect(await answer(await askOptions(cookie))).toEqual([500, { error: 'failed' }])
-    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
     expect(await answer(await submit(cookie, credential))).toEqual([500, { error: 'failed' }])
   })
 })
@@ -673,11 +668,8 @@ describe('what runs after the answer', () => {
     const { user, cookie } = await signedIn()
     const credential = new SoftAuthenticator().register(await optionsFor(cookie), { origin })
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
-    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
     expect((await submit(cookie, credential)).status).toBe(200)
     await passkeyMailSettled()
     expect(errors.mock.calls.map((call) => String(call[0])).join('\n')).toContain('passkey mail')

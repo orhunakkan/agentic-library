@@ -9,12 +9,13 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { deleteCard, type NewCardRequest, reviewCard, saveCard } from '~/client/features/flashcards/flashcards-client'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { handleCardChange, handleCardSave } from '~/server/flashcards/actions'
 import { bookFlashcardsState } from '~/server/flashcards/page'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { MAX_CARDS_PER_BOOK, MAX_CARDS_PER_USER } from '~/shared/flashcards/limits'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
@@ -132,10 +133,7 @@ describe('the flashcards client against the flashcards endpoints', () => {
   it('reads the server failing as failed', async () => {
     await signedIn()
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
     expect(await saveCard(card())).toEqual({ ok: false, problem: 'failed' })
   })
 })

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
@@ -29,6 +29,7 @@ import { deleteBook, finishImport, startImport, storeChapter } from '~/server/us
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { ShelfView } from '~/shared/shelves/contract'
 import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER, shelfNameKey } from '~/shared/shelves/shelves'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 
@@ -412,19 +413,16 @@ describe('the endpoints', () => {
   it('answers 500 failed when the database fails after sign-in, and logs it without the body', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await create(cookie, { name: 'Secret name' }))).toEqual([500, 'failed'])
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await change(cookie, NOWHERE, { name: 'Secret name' }))).toEqual([500, 'failed'])
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       const pride = { book: 'pride-and-prejudice', on: true }
       expect(await answer(await book(cookie, NOWHERE, pride))).toEqual([500, 'failed'])
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await shelvesState(post('/library', cookie, {}))).toEqual({ state: 'unavailable' })
       const lines = errors.mock.calls.map((call) => String(call[0]))
       expect(lines).toEqual([

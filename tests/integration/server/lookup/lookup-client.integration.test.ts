@@ -10,7 +10,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 import { lookUpWord, translate } from '~/client/features/lookup/lookup-client'
 import { saveKey } from '~/server/api-keys'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { handleTranslate, handleWordLookup } from '~/server/lookup/actions'
 import { resetWikimedia } from '~/server/lookup/wikimedia'
 import { TRANSLATE_LIMIT, WORD_LOOKUP_LIMIT } from '~/server/rate-limit'
@@ -18,6 +18,7 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { STUB_TERMS, wikimediaStub } from '../../../stubs/wikimedia-stub'
+import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 
 const db = () => getDb()
@@ -200,15 +201,12 @@ describe('the lookup client, signed out or with the server failing', () => {
   it('reads the server failing as failed', async () => {
     await signedIn()
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
     expect(await lookUpWord({ book: BOOK, term: 'chaise', source: 'dictionary' })).toEqual({
       ok: false,
       problem: 'failed',
     })
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
     expect(await translate({ book: BOOK, text: 'chaise', to: 'tr' })).toEqual({ ok: false, problem: 'failed' })
   })
 })

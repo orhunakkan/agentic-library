@@ -9,7 +9,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { addRepo, refreshRepo, removeRepo } from '~/client/features/github-repos/repos-client'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { handleRepoAction, handleRepoAdd, reposState } from '~/server/github-repos/actions'
 import { resetRendered } from '~/server/github-repos/files'
 import { resetGitHub } from '~/server/github-repos/github'
@@ -22,6 +22,7 @@ import { createSession } from '~/server/sessions'
 import { MAX_REPOS } from '~/shared/github-repos/contract'
 import { MOVING_FIRST, MOVING_SECOND, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
+import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 
 const db = () => getDb()
@@ -196,12 +197,9 @@ describe('the repos client against the repository endpoints', () => {
     await signedIn()
     const repo = await added(SAMPLE)
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
     expect(await addRepo(MOVING)).toEqual({ ok: false, problem: 'failed', failure: { problem: 'failed' } })
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
     expect(await removeRepo(repo.id)).toEqual({ ok: false, problem: 'failed', failure: { problem: 'failed' } })
   })
 })

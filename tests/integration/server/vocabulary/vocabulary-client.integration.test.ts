@@ -9,13 +9,14 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { deleteWord, makeCard, saveWord } from '~/client/features/vocabulary/vocabulary-client'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { handleWordChange, handleWordSave } from '~/server/vocabulary/actions'
 import { MAX_CARDS_PER_BOOK } from '~/shared/flashcards/limits'
 import type { SaveWordRequest } from '~/shared/vocabulary/contract'
 import { MAX_WORDS_PER_BOOK } from '~/shared/vocabulary/limits'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
@@ -110,12 +111,9 @@ describe('the vocabulary client against the real handlers', () => {
     await signedIn(true)
     expect(await saveWord(word())).toEqual({ ok: false, problem: 'signed_out' })
     await signedIn()
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       expect(await saveWord(word())).toEqual({ ok: false, problem: 'failed' })
     } finally {
       errors.mockRestore()

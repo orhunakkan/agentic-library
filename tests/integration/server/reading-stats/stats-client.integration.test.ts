@@ -9,12 +9,13 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { saveGoal, setFinished } from '~/client/features/reading-stats/stats-client'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { handleFinished, handleGoal } from '~/server/reading-stats/actions'
 import { statsState } from '~/server/reading-stats/read'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { dayIn } from '~/shared/reading-stats/days'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
@@ -52,10 +53,7 @@ async function signedIn(signedOut = false) {
 
 /** Breaks the database for the next request: the session lookup gets the real one, the handler a broken one. */
 function breakNextRequest() {
-  const broken = (() => {
-    throw new Error('the database went away')
-  }) as unknown as Pool
-  vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+  vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
 }
 
 describe('the stats client against the reading-stats endpoints', () => {

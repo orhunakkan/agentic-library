@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
@@ -24,6 +24,7 @@ import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { WordView } from '~/shared/vocabulary/contract'
 import { MAX_WORDS_PER_BOOK, MAX_WORDS_PER_USER } from '~/shared/vocabulary/limits'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 
@@ -282,14 +283,11 @@ describe('a database failure', () => {
     const { cookie } = await signedIn()
     const word = await saved(cookie)
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await save(cookie, { term: 'disagreeable' }))).toEqual([500, 'failed'])
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await change(cookie, word.id, { delete: true }))).toEqual([500, 'failed'])
       const lines = errors.mock.calls.map((call) => String(call[0]))
       expect(lines).toEqual([expect.stringMatching(/^\[word save\] /), expect.stringMatching(/^\[word change\] /)])

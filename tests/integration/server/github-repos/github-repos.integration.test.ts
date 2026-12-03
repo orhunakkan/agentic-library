@@ -8,7 +8,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { readAccount } from '~/server/account-data/store'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import {
   handleRepoAction,
   handleRepoAdd,
@@ -32,6 +32,7 @@ import type { RepoView, RepoViewState } from '~/shared/github-repos/contract'
 import { MAX_REPOS } from '~/shared/github-repos/contract'
 import { MOVING_FIRST, MOVING_SECOND, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
+import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 import { testUser } from '../../../support/server/users'
 
@@ -805,11 +806,8 @@ describe('the database failing', () => {
     const { cookie } = await signedIn()
     const { repo } = await added(cookie)
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
-    const breakNext = () => vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+    const breakNext = () => vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
     breakNext()
     expect(await answer(await add(cookie, 'https://github.com/folio-test/secret-name'))).toEqual([500, 'failed'])
     breakNext()

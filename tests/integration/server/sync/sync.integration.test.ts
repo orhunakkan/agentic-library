@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
@@ -24,6 +24,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { addDays, dayIn } from '~/shared/reading-stats/days'
 import type { SyncState } from '~/shared/sync/sync'
 import { readyAudiobook } from '../../../support/server/audiobooks'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 
@@ -479,12 +480,9 @@ describe('POST /account/sync', () => {
   it('answers 500 failed when the database fails after sign-in, and logs it without the body', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       const body = { reading: [{ book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 }, at: 1 }] }
       expect(await answer(await sync(cookie, body))).toEqual([500, { error: 'failed' }])
       const lines = errors.mock.calls.map((call) => String(call[0]))
@@ -599,12 +597,9 @@ describe('time in POST /account/sync', () => {
   it('goes with the user, and a log line never holds a day or seconds', async () => {
     const { user, cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await sync(cookie, { time: [session({ seconds: 4321 })] }))).toEqual([
         500,
         { error: 'failed' },
@@ -697,14 +692,11 @@ describe('the reads', () => {
   it('say unavailable when the database fails, logged as sync read', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await state(cookie)).toEqual({ state: 'unavailable' })
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await readingPlaceState(get(cookie), 'pride-and-prejudice')).toEqual({ state: 'unavailable' })
       expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([
         expect.stringMatching(/^\[sync read\] /),

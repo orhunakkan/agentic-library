@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
@@ -21,6 +21,7 @@ import type { FlashcardView } from '~/shared/flashcards/contract'
 import { MAX_CARDS_PER_BOOK, MAX_CARDS_PER_USER } from '~/shared/flashcards/limits'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 
@@ -99,9 +100,6 @@ async function saved(cookie: string, over: Record<string, unknown> = {}) {
 }
 const pageRequest = (cookie: string | null) =>
   new Request(`${origin}/account/flashcards`, { headers: cookie ? { cookie } : {} })
-const broken = (() => {
-  throw new Error('the database went away')
-}) as unknown as Pool
 
 describe('the flashcards table', () => {
   it('belongs to exactly one book, and refuses out-of-range values', async () => {
@@ -269,7 +267,7 @@ describe('POST /account/flashcards, the form', () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       const failed = await form(cookie, 'intent=delete-book&book=pride-and-prejudice')
       expect(failed.headers.get('location')).toBe('/account/flashcards?error=unavailable')
       expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([expect.stringMatching(/^\[flashcards form\] /)])
@@ -286,9 +284,9 @@ describe('a database failure', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await save(cookie, { front: 'Another' }))).toEqual([500, 'failed'])
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await change(cookie, card.id, { review: 'good' }))).toEqual([500, 'failed'])
       const lines = errors.mock.calls.map((call) => String(call[0]))
       expect(lines).toEqual([

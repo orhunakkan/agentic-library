@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { refFor } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
@@ -22,6 +22,7 @@ import { deleteBook, finishImport, startImport, storeChapter } from '~/server/us
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { ReadingStatsState } from '~/shared/reading-stats/contract'
 import { addDays, dayIn } from '~/shared/reading-stats/days'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 
@@ -96,11 +97,6 @@ const addTime = (userId: number, items: ReturnType<typeof session>[], zone: stri
   saveTime(db(), userId, items, zone)
 const setGoalRow = (userId: number, fromDay: string, minutes: number) =>
   raw`insert into reading_goals (user_id, from_day, minutes) values (${userId}, ${fromDay}::date, ${minutes})`
-
-/** A pool that throws when it's queried, as a database that went away would. */
-const broken = (() => {
-  throw new Error('the database went away')
-}) as unknown as Pool
 
 describe('the store', () => {
   it('marks a book finished once, takes the mark off, and keeps each reader’s to themselves', async () => {
@@ -266,9 +262,9 @@ describe('statsState', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await statsState(get(cookie))).toEqual({ state: 'unavailable' })
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await summaryState(get(cookie))).toEqual({ state: 'unavailable' })
       expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([
         expect.stringMatching(/^\[reading stats read\] /),
@@ -314,7 +310,7 @@ describe('POST /account/stats/goal', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await goal(cookie, { minutes: 90, zone: 'Europe/Istanbul' }))).toEqual([
         500,
         { error: 'failed' },
@@ -390,7 +386,7 @@ describe('POST /account/stats/finished', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await finished(cookie, { book: PRIDE, finished: true }))).toEqual([500, { error: 'failed' }])
       const lines = errors.mock.calls.map((call) => String(call[0]))
       expect(lines).toEqual([expect.stringMatching(/^\[finished book\] /)])

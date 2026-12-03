@@ -19,6 +19,7 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 
@@ -284,14 +285,11 @@ describe('the endpoint and the read', () => {
   it('answers failed, and reads as unavailable, when the database fails, and logs no body', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await post(cookie, { book: PRIDE, stars: 4 }))).toEqual([500, 'failed'])
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await ratingState(get(cookie), 'the-prophet')).toEqual({ state: 'unavailable' })
       const lines = errors.mock.calls.map((call) => String(call[0]))
       expect(lines).toEqual([expect.stringMatching(/^\[rating\] /), expect.stringMatching(/^\[rating read\] /)])

@@ -21,6 +21,7 @@ import { createSession } from '~/server/sessions'
 import { handleShelfBook, handleShelfChange, handleShelfCreate } from '~/server/shelves/actions'
 import { checkSignIn, finishSignIn } from '~/server/sign-in'
 import { createUser, type Role } from '~/server/users'
+import { brokenPool } from '../../../support/server/broken-db'
 import { databaseUrl } from '../../../support/server/db'
 import { it, raw } from '../../../support/server/db-test'
 
@@ -389,15 +390,12 @@ describe('using a token', () => {
     const { token, id } = await made()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const real = getDb()
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Sql
-    vi.mocked(getDb).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(brokenPool)
     const failed = await create({ username: 'ann', password: PASSWORD })
     expect([failed.status, await failed.json()]).toEqual([500, { error: 'failed' }])
-    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
     expect((await list({ bearer: token })).status).toBe(500)
-    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
     expect((await revoke(id, { bearer: token })).status).toBe(500)
     const lines = errors.mock.calls.map((c) => String(c[0]))
     expect(lines.map((l) => l.slice(0, l.indexOf(']') + 1))).toEqual([

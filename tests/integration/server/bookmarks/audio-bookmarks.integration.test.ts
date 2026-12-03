@@ -14,7 +14,7 @@ import {
 } from '~/server/bookmarks/audio-store'
 import { toAudioBookmarkViews } from '~/server/bookmarks/audio-view'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
@@ -41,6 +41,7 @@ import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { readyAudiobook } from '../../../support/server/audiobooks'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 
@@ -432,16 +433,13 @@ describe('the endpoints', () => {
   it('answers 500 failed when the database fails after sign-in, and logs it without the body', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await create(cookie, voiceBody()))).toEqual([500, 'failed'])
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await remove(cookie, '6f1c0000-0000-4000-8000-000000000000'))).toEqual([500, 'failed'])
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await audioBookmarksState(post('/x', cookie, {}), 'the-prophet')).toEqual({ state: 'unavailable' })
       const lines = errors.mock.calls.map((call) => String(call[0]))
       expect(lines).toEqual([

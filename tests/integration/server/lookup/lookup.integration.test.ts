@@ -10,7 +10,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { saveKey } from '~/server/api-keys'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { handleTranslate, handleWordLookup } from '~/server/lookup/actions'
 import { MAX_IN_FLIGHT, requestsInFlight, resetWikimedia } from '~/server/lookup/wikimedia'
 import { TRANSLATE_LIMIT, WORD_LOOKUP_LIMIT } from '~/server/rate-limit'
@@ -24,6 +24,7 @@ import type { DictionaryEntry } from '~/shared/lookup/contract'
 import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { STUB_TERMS, wikimediaStub } from '../../../stubs/wikimedia-stub'
+import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 
 const db = () => getDb()
@@ -482,13 +483,10 @@ describe('when the database fails', () => {
   it('answers 500 failed and logs it, for both routes', async () => {
     const { cookie } = await reader()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
     const looked = await word(cookie, { book: BOOK, term: 'chaise', source: 'dictionary' })
     expect([looked.status, await looked.json()]).toEqual([500, { error: 'failed' }])
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
     const translated = await translate(cookie, { book: BOOK, text: 'chaise', to: 'tr' })
     expect([translated.status, await translated.json()]).toEqual([500, { error: 'failed' }])
     expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([

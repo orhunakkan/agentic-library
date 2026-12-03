@@ -14,7 +14,7 @@ vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), ca
 
 import { type BookRef, refFor, slugOf } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { handleChange, handleCreate, handleHighlightsForm } from '~/server/highlights/actions'
 import { handleExport, handleExportAll } from '~/server/highlights/export'
 import { handleOpen } from '~/server/highlights/open'
@@ -42,6 +42,7 @@ import type { HighlightView } from '~/shared/highlights/group'
 import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
 import { bookPages } from '~/shared/highlights/page-text'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 
@@ -459,11 +460,8 @@ describe('the endpoints', () => {
   it('answers 500 when the database fails, saying nothing of why', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       const failed = await open(cookie, '6f1c0000-0000-4000-8000-000000000000')
       expect([failed.status, await failed.text()]).toEqual([500, 'Something went wrong. Try again in a few minutes.'])
       expect(String(errors.mock.calls[0]?.[0])).toMatch(/^\[highlight link\] /)
@@ -537,11 +535,8 @@ describe('the endpoints', () => {
     expect(await read(alice.cookie, 'pride-and-prejudice')).toEqual({ state: 'ready', highlights: [highlight] })
 
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       expect(await read(alice.cookie, 'pride-and-prejudice')).toEqual({ state: 'unavailable' })
       expect(String(errors.mock.calls[0]?.[0])).toMatch(/^\[book highlights\] /)
     } finally {
@@ -824,17 +819,14 @@ describe('the endpoints', () => {
   it('answers 500 when the database fails during either export, and logs it', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       const response = await exportAll(cookie)
       expect([response.status, await response.text()]).toEqual([
         500,
         'Something went wrong. Try again in a few minutes.',
       ])
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       expect((await exportAs(cookie, 'pride-and-prejudice')).status).toBe(500)
       expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([
         expect.stringMatching(/^\[highlights export all\] /),

@@ -18,7 +18,7 @@ import {
 import { resetOpenLibrary, search } from '~/server/book-details/open-library'
 import { applyMatch, newCover, readCover, removeCover, saveDetails, setCover } from '~/server/book-details/store'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { LOOKUP_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
@@ -27,6 +27,7 @@ import { NO_DETAILS } from '~/shared/import/details'
 import { sniffImage } from '~/shared/import/image'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { openLibraryStub, STUB_COVERS, STUB_TITLES } from '../../../stubs/open-library-stub'
+import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 import { testUser } from '../../../support/server/users'
 
@@ -195,10 +196,6 @@ const getCover = (cookie: string | null, id: string) =>
 const events = (event: string) =>
   raw<{ detail: Record<string, unknown> }[]>`select detail from audit_events where event = ${event} order by id`
 
-const broken = (() => {
-  throw new Error('the database went away')
-}) as unknown as Pool
-
 describe('uploading a cover', () => {
   it('stores a checked image and audits book.cover_changed without the title', async () => {
     const { user, bookId } = await ready('reader')
@@ -307,7 +304,7 @@ describe('reading a cover', () => {
     await upload(cookie, bookId, image('wide.png'), 'image/png')
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       const res = await getCover(cookie, bookId)
       expect([res.status, res.headers.get('content-type'), res.headers.get('cache-control')]).toEqual([
         503,

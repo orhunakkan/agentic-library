@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { brokenPool } from '../../../support/server/broken-db'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
@@ -375,25 +376,22 @@ describe('a database failure after sign-in', () => {
     const { cookie } = await signedIn()
     const one = await made(cookie)
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as ReturnType<typeof getDb>
     const real = getDb()
     try {
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await answer(await create(cookie, fields({ name: 'Secret name' })))).toEqual([500, 'failed'])
       for (const body of [
         { intent: 'edit', ...fields({ name: 'Secret name' }) },
         { intent: 'move', direction: 'up' },
         { intent: 'delete' },
       ]) {
-        vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+        vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
         expect(await answer(await change(cookie, one.id, body))).toEqual([500, 'failed'])
       }
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       const read = new Request(`${origin}/account/prompts`, { headers: { cookie } })
       expect(await askPromptsState(read)).toEqual({ state: 'unavailable' })
-      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
       expect(await askSetup(new Request(`${origin}/read/x`, { headers: { cookie } }))).toEqual({ signedIn: false })
       const lines = errors.mock.calls.map((call) => String(call[0]))
       expect(lines).toEqual([

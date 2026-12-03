@@ -1,16 +1,10 @@
-import { afterAll, describe, expect, vi } from 'vitest'
-import { it, raw } from '../../../support/server/db-test'
-
-vi.mock('~/server/db', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('~/server/db')>()
-  return { ...actual, getDb: vi.fn(actual.getDb) }
-})
-
+import { afterAll, describe, expect } from 'vitest'
 import { pairAudiobook } from '~/server/audiobooks/pairing'
 import { loadPrivateBookPage } from '~/server/book-details/page'
 import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
+import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
 const db = () => getDb()

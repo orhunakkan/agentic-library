@@ -17,10 +17,11 @@ import { resetPending } from '~/server/articles/pending'
 import type { WebFetchOptions } from '~/server/articles/web-fetch'
 import { handleNewBook } from '~/server/book-actions'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { ARTICLE_FETCH_LIMIT, ARTICLE_SAVE_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
+import { brokenPool } from '../../../support/server/broken-db'
 
 type Route = (request: IncomingMessage, response: ServerResponse) => void
 const routes = new Map<string, Route>()
@@ -239,13 +240,10 @@ describe('the articles client against the article endpoints', () => {
     await signedIn()
     const page = await fetched()
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     const failed = { ok: false, problem: 'failed', failure: { problem: 'failed' } }
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
     expect(await fetchArticle(ARTICLE)).toEqual(failed)
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
     expect(await startArticle(book(page.fetch))).toEqual(failed)
   })
 })

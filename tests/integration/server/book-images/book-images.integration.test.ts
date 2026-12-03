@@ -20,7 +20,7 @@ import {
   storeImage,
 } from '~/server/book-images/store'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, loadBookPage, startImport, storeChapter } from '~/server/user-books'
@@ -28,6 +28,7 @@ import { NO_DETAILS } from '~/shared/import/details'
 import { sniffImage } from '~/shared/import/image'
 import { MAX_IMAGE_BYTES } from '~/shared/import/limits'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 
@@ -305,7 +306,7 @@ describe('POST /account/books/<id>/images/<n>', () => {
     const { cookie, id } = await started('reader')
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       const res = await upload(cookie, id, '1', fixture('wide.png'))
       expect([res.status, await res.json()]).toEqual([500, { error: 'failed' }])
       expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([
@@ -404,7 +405,7 @@ describe('GET /account/books/<id>/images/<n>', () => {
     expect(await finishWithChapter(user.id, id)).toBe('ok')
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       const res = await fetchImage(cookie, id, '1')
       expect([res.status, res.headers.get('cache-control')]).toEqual([503, 'private, no-store'])
       expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([
@@ -433,10 +434,6 @@ describe('GET /account/books/<id>/images/<n>', () => {
     }
   })
 })
-
-const broken = (() => {
-  throw new Error('the database went away')
-}) as unknown as Pool
 
 async function finishWithChapter(userId: number, bookId: string) {
   await storeChapter(db(), userId, bookId, 0, { title: 'Morning', pages: ['<p>one</p>'] }, DEFAULT_LIMITS)

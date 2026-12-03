@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, expectTypeOf, vi } from 'vitest'
 import { getConfig } from '~/server/config'
-import { closeDb, getDb, type Pool } from '~/server/db'
+import { closeDb, getDb } from '~/server/db'
 import { it, raw, resetTables } from '../../../support/server/db-test'
 
 vi.mock('~/server/db', async (importOriginal) => {
@@ -19,6 +19,7 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession } from '~/server/sessions'
 import { createUser, findUserByUsername, type Role } from '~/server/users'
 import type { AdminUserView } from '~/shared/admin/users'
+import { brokenPool } from '../../../support/server/broken-db'
 import { ROWS_PER_USER, userWithEveryRow } from '../../../support/server/user-rows'
 
 const db = () => getDb()
@@ -373,13 +374,10 @@ describe('the Users page handlers', () => {
     const admin = await signedIn('boss')
     await newUser('ada')
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = (() => {
-      throw new Error('the database went away')
-    }) as unknown as Pool
     try {
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       expect(await answer(await add(admin.cookie, { username: 'zoe' }))).toEqual([500, 'failed'])
-      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(broken)
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       expect(await answer(await change(admin.cookie, 'ada', { intent: 'disable' }))).toEqual([500, 'failed'])
       expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([
         expect.stringMatching(/^\[users page add\] /),
