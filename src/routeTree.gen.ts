@@ -36,6 +36,8 @@ import { Route as LibraryIndexRouteImport } from './routes/library/index'
 import { Route as MailEventsRouteImport } from './routes/mail/events'
 import { Route as OfflineFileRouteImport } from './routes/offline/$file'
 import { Route as OgSplatRouteImport } from './routes/og/$'
+import { Route as OidcCallbackRouteImport } from './routes/oidc/callback'
+import { Route as OidcStartRouteImport } from './routes/oidc/start'
 import { Route as PasskeysChallengeRouteImport } from './routes/passkeys/challenge'
 import { Route as PasskeysSignInRouteImport } from './routes/passkeys/sign-in'
 import { Route as WorksSplatRouteImport } from './routes/works/$'
@@ -248,6 +250,16 @@ const OfflineFileRoute = OfflineFileRouteImport.update({
 const OgSplatRoute = OgSplatRouteImport.update({
   id: '/og/$',
   path: '/og/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OidcCallbackRoute = OidcCallbackRouteImport.update({
+  id: '/oidc/callback',
+  path: '/oidc/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OidcStartRoute = OidcStartRouteImport.update({
+  id: '/oidc/start',
+  path: '/oidc/start',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PasskeysChallengeRoute = PasskeysChallengeRouteImport.update({
@@ -675,6 +687,8 @@ export interface FileRoutesByFullPath {
   '/mail/events': typeof MailEventsRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
+  '/oidc/callback': typeof OidcCallbackRoute
+  '/oidc/start': typeof OidcStartRoute
   '/passkeys/challenge': typeof PasskeysChallengeRoute
   '/passkeys/sign-in': typeof PasskeysSignInRoute
   '/works/$': typeof WorksSplatRoute
@@ -782,6 +796,8 @@ export interface FileRoutesByTo {
   '/mail/events': typeof MailEventsRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
+  '/oidc/callback': typeof OidcCallbackRoute
+  '/oidc/start': typeof OidcStartRoute
   '/passkeys/challenge': typeof PasskeysChallengeRoute
   '/passkeys/sign-in': typeof PasskeysSignInRoute
   '/works/$': typeof WorksSplatRoute
@@ -890,6 +906,8 @@ export interface FileRoutesById {
   '/mail/events': typeof MailEventsRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
+  '/oidc/callback': typeof OidcCallbackRoute
+  '/oidc/start': typeof OidcStartRoute
   '/passkeys/challenge': typeof PasskeysChallengeRoute
   '/passkeys/sign-in': typeof PasskeysSignInRoute
   '/works/$': typeof WorksSplatRoute
@@ -999,6 +1017,8 @@ export interface FileRouteTypes {
     | '/mail/events'
     | '/offline/$file'
     | '/og/$'
+    | '/oidc/callback'
+    | '/oidc/start'
     | '/passkeys/challenge'
     | '/passkeys/sign-in'
     | '/works/$'
@@ -1106,6 +1126,8 @@ export interface FileRouteTypes {
     | '/mail/events'
     | '/offline/$file'
     | '/og/$'
+    | '/oidc/callback'
+    | '/oidc/start'
     | '/passkeys/challenge'
     | '/passkeys/sign-in'
     | '/works/$'
@@ -1213,6 +1235,8 @@ export interface FileRouteTypes {
     | '/mail/events'
     | '/offline/$file'
     | '/og/$'
+    | '/oidc/callback'
+    | '/oidc/start'
     | '/passkeys/challenge'
     | '/passkeys/sign-in'
     | '/works/$'
@@ -1321,6 +1345,8 @@ export interface RootRouteChildren {
   MailEventsRoute: typeof MailEventsRoute
   OfflineFileRoute: typeof OfflineFileRoute
   OgSplatRoute: typeof OgSplatRoute
+  OidcCallbackRoute: typeof OidcCallbackRoute
+  OidcStartRoute: typeof OidcStartRoute
   PasskeysChallengeRoute: typeof PasskeysChallengeRoute
   PasskeysSignInRoute: typeof PasskeysSignInRoute
   WorksSplatRoute: typeof WorksSplatRoute
@@ -1592,6 +1618,20 @@ declare module '@tanstack/react-router' {
       path: '/og/$'
       fullPath: '/og/$'
       preLoaderRoute: typeof OgSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oidc/callback': {
+      id: '/oidc/callback'
+      path: '/oidc/callback'
+      fullPath: '/oidc/callback'
+      preLoaderRoute: typeof OidcCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oidc/start': {
+      id: '/oidc/start'
+      path: '/oidc/start'
+      fullPath: '/oidc/start'
+      preLoaderRoute: typeof OidcStartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/passkeys/challenge': {
@@ -2169,6 +2209,8 @@ const rootRouteChildren: RootRouteChildren = {
   MailEventsRoute: MailEventsRoute,
   OfflineFileRoute: OfflineFileRoute,
   OgSplatRoute: OgSplatRoute,
+  OidcCallbackRoute: OidcCallbackRoute,
+  OidcStartRoute: OidcStartRoute,
   PasskeysChallengeRoute: PasskeysChallengeRoute,
   PasskeysSignInRoute: PasskeysSignInRoute,
   WorksSplatRoute: WorksSplatRoute,

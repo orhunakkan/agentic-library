@@ -45,6 +45,8 @@ export type AuditEvent =
   | 'passkey.added'
   | 'passkey.removed'
   | 'passkey.refused'
+  | 'identity.linked'
+  | 'identity.unlinked'
   | 'token.created'
   | 'token.revoked'
   | 'repo.added'

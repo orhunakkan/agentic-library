@@ -1,0 +1,408 @@
+import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
+import { type Config, getConfig, type OidcConfig } from '~/server/config'
+import { closeDb, getDb } from '~/server/db'
+
+vi.mock('~/server/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/server/db')>()
+  return { ...actual, getDb: vi.fn(actual.getDb) }
+})
+
+import { recordAttempt } from '~/server/login-attempts'
+import { handleOidcCallback, handleOidcStart } from '~/server/oidc/flow'
+import { findIdentity, linkIdentity } from '~/server/oidc/store'
+import { OIDC_START_LIMIT } from '~/server/rate-limit'
+import { hashToken, newSessionToken } from '~/server/security'
+import { createSession, findSession } from '~/server/sessions'
+import { createUser, type User } from '~/server/users'
+import {
+  authorize,
+  oidcStubFetch,
+  oidcStubState,
+  resetOidcStub,
+  STUB_CLIENT_ID,
+  STUB_ISSUER,
+} from '../../../stubs/oidc-stub'
+import { brokenPool } from '../../../support/server/broken-db'
+import { it, raw } from '../../../support/server/db-test'
+
+const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const origin = config.appOrigin
+const sessionName = config.cookieSecure ? '__Host-session' : 'session'
+const stateName = config.cookieSecure ? '__Host-oidc' : 'oidc'
+const IP = '203.0.113.9'
+const OIDC: OidcConfig = {
+  issuer: STUB_ISSUER,
+  clientId: STUB_CLIENT_ID,
+  clientSecret: null,
+  name: 'Stub ID',
+  allowHttp: false,
+}
+
+beforeEach(() => {
+  config.oidc = { ...OIDC }
+  resetOidcStub()
+})
+afterAll(async () => {
+  config.oidc = null
+  await closeDb()
+})
+
+async function signedIn(username = 'ann'): Promise<{ user: User; cookie: string }> {
+  const user = await createUser(getDb(), username, 'hash', 'member')
+  const token = newSessionToken()
+  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
+  return { user, cookie: `${sessionName}=${token}` }
+}
+
+const options = { fetch: oidcStubFetch }
+
+const start = (form: Record<string, string>, cookie: string | null = null, headers: Record<string, string> = {}) =>
+  handleOidcStart(
+    new Request(`${origin}/oidc/start`, {
+      method: 'POST',
+      headers: {
+        origin,
+        'content-type': 'application/x-www-form-urlencoded',
+        'x-real-ip': IP,
+        ...(cookie ? { cookie } : {}),
+        ...headers,
+      },
+      body: new URLSearchParams(form),
+    }),
+    options,
+  )
+
+const callback = (query: string, cookie: string | null, headers: Record<string, string> = {}) =>
+  handleOidcCallback(
+    new Request(`${origin}/oidc/callback?${query}`, {
+      headers: { 'x-real-ip': IP, ...(cookie ? { cookie } : {}), ...headers },
+    }),
+    options,
+  )
+
+/** The `name=value` of the cookie called `name` that `response` sets. */
+function setCookie(response: Response, name: string): string | undefined {
+  return response.headers
+    .getSetCookie()
+    .find((c) => c.startsWith(`${name}=`))
+    ?.split(';')[0]
+}
+
+/** Starts a trip to the stub and has it answer: the query the provider sends back, and the browser's state cookie. */
+async function toProvider(form: Record<string, string>, cookie: string | null = null) {
+  const started = await start(form, cookie)
+  expect(started.status).toBe(303)
+  const stateCookie = setCookie(started, stateName) ?? ''
+  const { code, state, params } = authorize(started.headers.get('location') ?? '')
+  return { code, state, params, stateCookie, query: new URLSearchParams({ code, state }).toString() }
+}
+
+const both = (...cookies: (string | null)[]) => cookies.filter(Boolean).join('; ')
+
+const events = async (event: string) =>
+  (
+    await raw<{ user_id: string | null; detail: Record<string, unknown> }[]>`
+      select user_id, detail from audit_events where event = ${event} order by id`
+  ).map((e) => ({ userId: e.user_id === null ? null : Number(e.user_id), detail: e.detail }))
+
+const sessions = async () => (await raw<{ n: string }[]>`select count(*) as n from sessions`)[0]?.n
+
+async function linked(username = 'ann', subject = 'sub-1') {
+  const user = await createUser(getDb(), username, 'hash', 'member')
+  await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject, email: null })
+  return user
+}
+
+describe('starting', () => {
+  it('sends the browser to the provider with PKCE, a state and a nonce, and binds the state to it by a cookie', async () => {
+    const started = await start({ intent: 'sign-in', next: '/library/1' })
+    expect(started.status).toBe(303)
+    expect(started.headers.get('cache-control')).toBe('private, no-store')
+    const location = new URL(started.headers.get('location') ?? '')
+    expect(`${location.origin}${location.pathname}`).toBe(`${STUB_ISSUER}/authorize`)
+    expect(location.searchParams.get('redirect_uri')).toBe(`${origin}/oidc/callback`)
+    expect(location.searchParams.get('scope')).toBe('openid email profile')
+    const cookie = started.headers.getSetCookie()[0] ?? ''
+    expect(cookie).toMatch(new RegExp(`^${stateName}=${location.searchParams.get('state')};`))
+    expect(cookie).toContain('HttpOnly')
+    expect(await raw`select intent, user_id, next from oidc_states`).toEqual([
+      { intent: 'sign-in', user_id: null, next: '/library/1' },
+    ])
+  })
+
+  it('refuses a cross-site form', async () => {
+    expect((await start({ intent: 'sign-in' }, null, { origin: 'https://evil.test' })).status).toBe(403)
+    expect(await raw`select 1 from oidc_states`).toHaveLength(0)
+  })
+
+  it('sends an unknown intent back to sign in, failed', async () => {
+    const started = await start({ intent: 'logout' })
+    expect(started.headers.get('location')).toBe('/login?error=sso-failed')
+  })
+
+  it('needs a session to link, and keeps its user', async () => {
+    expect((await start({ intent: 'link' })).headers.get('location')).toBe('/login?next=%2Faccount')
+    const { user, cookie } = await signedIn()
+    expect((await start({ intent: 'link' }, cookie)).status).toBe(303)
+    expect(await raw`select intent, user_id, next from oidc_states`).toEqual([
+      { intent: 'link', user_id: String(user.id), next: '/account' },
+    ])
+  })
+
+  it('keeps a safe next only', async () => {
+    await start({ intent: 'sign-in', next: 'https://evil.test/' })
+    expect(await raw`select next from oidc_states`).toEqual([{ next: '/library' }])
+  })
+
+  it(`allows ${OIDC_START_LIMIT.max} starts per IP in 15 minutes`, async () => {
+    for (let i = 0; i < OIDC_START_LIMIT.max; i++) expect((await start({ intent: 'sign-in' })).status).toBe(303)
+    expect((await start({ intent: 'sign-in' })).headers.get('location')).toBe('/login?error=unavailable')
+    expect((await start({ intent: 'sign-in' }, null, { 'x-real-ip': '198.51.100.1' })).status).toBe(303)
+  })
+
+  it('says unavailable when the provider can’t be reached, on the page the reader came from', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    config.oidc = { ...OIDC, issuer: 'https://down.test' }
+    expect((await start({ intent: 'sign-in' })).headers.get('location')).toBe('/login?error=unavailable')
+    const { cookie } = await signedIn()
+    expect((await start({ intent: 'link' }, cookie)).headers.get('location')).toBe('/account?error=unavailable#sso')
+    expect(await raw`select 1 from oidc_states`).toHaveLength(0)
+  })
+})
+
+describe('signing in', () => {
+  it('starts a session for a linked identity, and records it as by oidc', async () => {
+    const ann = await linked()
+    const trip = await toProvider({ intent: 'sign-in', next: '/library/1' })
+    const response = await callback(trip.query, trip.stateCookie)
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe('/library/1')
+    const session = setCookie(response, sessionName)?.split('=')[1] ?? ''
+    expect((await findSession(getDb(), hashToken(session)))?.userId).toBe(ann.id)
+    expect(response.headers.getSetCookie().some((c) => c.startsWith(`${stateName}=;`))).toBe(true)
+    expect(await events('login.succeeded')).toEqual([{ userId: ann.id, detail: { via: 'oidc' } }])
+    expect((await findIdentity(getDb(), STUB_ISSUER, 'sub-1'))?.lastUsedAt).toBeInstanceOf(Date)
+    expect(await raw`select succeeded from login_attempts`).toEqual([{ succeeded: true }])
+  })
+
+  it('works with a confidential client, which authenticates with its secret', async () => {
+    config.oidc = { ...OIDC, clientSecret: 'stub-secret' }
+    oidcStubState.clientSecret = 'stub-secret'
+    await linked()
+    const trip = await toProvider({ intent: 'sign-in' })
+    expect((await callback(trip.query, trip.stateCookie)).headers.get('location')).toBe('/library')
+  })
+
+  it('refuses an identity no account is linked to', async () => {
+    const trip = await toProvider({ intent: 'sign-in' })
+    const response = await callback(trip.query, trip.stateCookie)
+    expect(response.headers.get('location')).toBe('/login?error=sso-unlinked')
+    expect(setCookie(response, sessionName)).toBeUndefined()
+    expect(await events('login.failed')).toEqual([{ userId: null, detail: { reason: 'unlinked', via: 'oidc' } }])
+  })
+
+  it('refuses a disabled account', async () => {
+    const ann = await linked()
+    await raw`update users set disabled_at = now() where id = ${ann.id}`
+    const trip = await toProvider({ intent: 'sign-in' })
+    expect((await callback(trip.query, trip.stateCookie)).headers.get('location')).toBe('/login?error=sso-failed')
+    expect(await events('login.failed')).toEqual([
+      { userId: ann.id, detail: { username: 'ann', reason: 'disabled', via: 'oidc' } },
+    ])
+    expect(await sessions()).toBe('0')
+  })
+
+  it('reads the email from UserInfo when the ID token has none', async () => {
+    await linked()
+    oidcStubState.fault = 'no-email-in-token'
+    oidcStubState.claims = { sub: 'sub-1', email: 'ann@idp.test', email_verified: true }
+    const trip = await toProvider({ intent: 'sign-in' })
+    expect((await callback(trip.query, trip.stateCookie)).headers.get('location')).toBe('/library')
+    expect(oidcStubState.requests).toContain('GET /userinfo')
+  })
+
+  it('stops at an IP blocked by failed sign-ins, before asking the provider', async () => {
+    await linked()
+    for (let i = 0; i < 30; i++) await recordAttempt(getDb(), { username: `name-${i}`, ip: IP, succeeded: false })
+    const trip = await toProvider({ intent: 'sign-in' })
+    oidcStubState.requests = []
+    const response = await callback(trip.query, trip.stateCookie)
+    expect(response.headers.get('location')).toBe('/login?error=unavailable')
+    expect(oidcStubState.requests).toEqual([])
+    expect(await events('login.locked')).toEqual([{ userId: null, detail: { reason: 'ip blocked', via: 'oidc' } }])
+    expect(await sessions()).toBe('0')
+  })
+
+  it('counts refusals towards the IP’s block', async () => {
+    for (let i = 0; i < 30; i++) {
+      const trip = await toProvider({ intent: 'sign-in' })
+      expect((await callback(trip.query, trip.stateCookie)).headers.get('location')).toBe('/login?error=sso-unlinked')
+    }
+    await linked()
+    await raw`delete from oidc_states`
+    const trip = await toProvider({ intent: 'sign-in' })
+    expect((await callback(trip.query, trip.stateCookie)).headers.get('location')).toBe('/login?error=unavailable')
+  })
+})
+
+describe('refusing a callback that doesn’t check out', () => {
+  const refusedWithoutSession = async (response: Response) => {
+    expect(response.headers.get('location')).toBe('/login?error=sso-failed')
+    expect(setCookie(response, sessionName)).toBeUndefined()
+    expect(response.headers.getSetCookie().some((c) => c.startsWith(`${stateName}=;`))).toBe(true)
+    expect(await sessions()).toBe('0')
+  }
+
+  it('a state used before', async () => {
+    await linked()
+    const trip = await toProvider({ intent: 'sign-in' })
+    expect((await callback(trip.query, trip.stateCookie)).headers.get('location')).toBe('/library')
+    await raw`delete from sessions`
+    await refusedWithoutSession(await callback(trip.query, trip.stateCookie))
+  })
+
+  it('a missing or different state cookie', async () => {
+    await linked()
+    const trip = await toProvider({ intent: 'sign-in' })
+    await refusedWithoutSession(await callback(trip.query, null))
+    await refusedWithoutSession(await callback(trip.query, `${stateName}=${'x'.repeat(43)}`))
+    const other = await toProvider({ intent: 'sign-in' })
+    await refusedWithoutSession(await callback(trip.query, other.stateCookie))
+  })
+
+  it('a state that has expired', async () => {
+    await linked()
+    const trip = await toProvider({ intent: 'sign-in' })
+    await raw`update oidc_states set expires_at = now() - interval '1 second'`
+    await refusedWithoutSession(await callback(trip.query, trip.stateCookie))
+  })
+
+  for (const fault of ['wrong-nonce', 'wrong-audience', 'expired', 'error'] as const)
+    it(`an ID token or answer that fails its checks: ${fault}`, async () => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      await linked()
+      const trip = await toProvider({ intent: 'sign-in' })
+      oidcStubState.fault = fault
+      await refusedWithoutSession(await callback(trip.query, trip.stateCookie))
+      expect(await events('login.succeeded')).toEqual([])
+      const logged = errors.mock.calls.flat().join(' ')
+      expect(logged).not.toContain(trip.code)
+    })
+
+  it('the provider’s own error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await linked()
+    const trip = await toProvider({ intent: 'sign-in' })
+    const query = new URLSearchParams({ error: 'access_denied', state: trip.state }).toString()
+    await refusedWithoutSession(await callback(query, trip.stateCookie))
+  })
+
+  it('a callback without a state', async () => {
+    await refusedWithoutSession(await callback('code=abc', `${stateName}=abc`))
+  })
+
+  it('says unavailable when the provider can’t be reached for the exchange', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await linked()
+    const trip = await toProvider({ intent: 'sign-in' })
+    const tokenDown = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/token')) throw new TypeError('fetch failed')
+      return oidcStubFetch(input, init)
+    }) as typeof fetch
+    const response = await handleOidcCallback(
+      new Request(`${origin}/oidc/callback?${trip.query}`, { headers: { cookie: trip.stateCookie, 'x-real-ip': IP } }),
+      { fetch: tokenDown },
+    )
+    expect(response.headers.get('location')).toBe('/login?error=unavailable')
+    expect(await raw`select 1 from login_attempts`).toHaveLength(0)
+  })
+
+  it('fails when UserInfo answers with an error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await linked()
+    oidcStubState.fault = 'userinfo-down'
+    const trip = await toProvider({ intent: 'sign-in' })
+    expect((await callback(trip.query, trip.stateCookie)).headers.get('location')).toBe('/login?error=sso-failed')
+  })
+})
+
+describe('linking', () => {
+  it('links the provider’s identity to the signed-in account, and records it without tokens', async () => {
+    const { user, cookie } = await signedIn()
+    oidcStubState.claims = { sub: 'sub-ann', email: 'ann@idp.test', email_verified: true }
+    const trip = await toProvider({ intent: 'link' }, cookie)
+    const response = await callback(trip.query, both(cookie, trip.stateCookie))
+    expect(response.headers.get('location')).toBe('/account?status=sso-linked#sso')
+    expect(await findIdentity(getDb(), STUB_ISSUER, 'sub-ann')).toMatchObject({
+      userId: user.id,
+      email: 'ann@idp.test',
+    })
+    expect(await events('identity.linked')).toEqual([
+      { userId: user.id, detail: { issuer: STUB_ISSUER, email: 'ann@idp.test', via: 'account' } },
+    ])
+    expect(setCookie(response, sessionName)).toBeUndefined()
+  })
+
+  it('refuses an identity another account holds', async () => {
+    await linked('bob', 'sub-1')
+    const { user, cookie } = await signedIn()
+    const trip = await toProvider({ intent: 'link' }, cookie)
+    const response = await callback(trip.query, both(cookie, trip.stateCookie))
+    expect(response.headers.get('location')).toBe('/account?error=sso-taken#sso')
+    expect((await findIdentity(getDb(), STUB_ISSUER, 'sub-1'))?.username).toBe('bob')
+    expect(await raw`select 1 from user_identities where user_id = ${user.id}`).toHaveLength(0)
+  })
+
+  it('refuses a second identity from the same provider', async () => {
+    const { user, cookie } = await signedIn()
+    await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject: 'older', email: null })
+    const trip = await toProvider({ intent: 'link' }, cookie)
+    const response = await callback(trip.query, both(cookie, trip.stateCookie))
+    expect(response.headers.get('location')).toBe('/account?error=sso-failed#sso')
+  })
+
+  it('refuses a link finished by another account’s session, so no one can be made to link', async () => {
+    const ann = await signedIn('ann')
+    const bob = await signedIn('bob')
+    const trip = await toProvider({ intent: 'link' }, ann.cookie)
+    const response = await callback(trip.query, both(bob.cookie, trip.stateCookie))
+    expect(response.headers.get('location')).toBe('/account?error=sso-failed#sso')
+    expect(await raw`select 1 from user_identities`).toHaveLength(0)
+  })
+
+  it('refuses a link finished after signing out', async () => {
+    const { cookie } = await signedIn()
+    const trip = await toProvider({ intent: 'link' }, cookie)
+    const response = await callback(trip.query, trip.stateCookie)
+    expect(response.headers.get('location')).toBe('/login?error=sso-failed')
+    expect(await raw`select 1 from user_identities`).toHaveLength(0)
+  })
+
+  it('sends a link’s failure back to the account page', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { cookie } = await signedIn()
+    const trip = await toProvider({ intent: 'link' }, cookie)
+    oidcStubState.fault = 'wrong-nonce'
+    const response = await callback(trip.query, both(cookie, trip.stateCookie))
+    expect(response.headers.get('location')).toBe('/account?error=sso-failed#sso')
+  })
+})
+
+describe('with single sign-on off', () => {
+  it('answers 404 on both routes', async () => {
+    config.oidc = null
+    expect((await start({ intent: 'sign-in' })).status).toBe(404)
+    expect((await callback('code=a&state=b', `${stateName}=b`)).status).toBe(404)
+  })
+})
+
+describe('when the database fails', () => {
+  it('says unavailable, on starting and on the way back', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const trip = await toProvider({ intent: 'sign-in' })
+    vi.mocked(getDb).mockReturnValueOnce(brokenPool)
+    expect((await start({ intent: 'sign-in' })).headers.get('location')).toBe('/login?error=unavailable')
+    vi.mocked(getDb).mockReturnValueOnce(brokenPool)
+    expect((await callback(trip.query, trip.stateCookie)).headers.get('location')).toBe('/login?error=unavailable')
+  })
+})

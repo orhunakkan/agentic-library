@@ -124,6 +124,7 @@ const SEAMS: Seam[] = [
       'src/server/email/actions.ts': 'forgot and reset password, and confirming an address (above)',
       'src/server/signup/actions.ts': 'sign-up',
       'src/server/passkeys/sign-in.ts': 'passkey sign-in',
+      'src/server/oidc/flow.ts': 'starting single sign-on, posted signed out',
     },
   },
   {
@@ -136,6 +137,7 @@ const SEAMS: Seam[] = [
       'src/server/account-actions.ts': 'sign-in',
       'src/server/email/actions.ts': 'forgot and reset password, and confirming an address (above)',
       'src/server/signup/actions.ts': 'sign-up',
+      'src/server/oidc/flow.ts': 'starting single sign-on, posted signed out',
     },
   },
   {

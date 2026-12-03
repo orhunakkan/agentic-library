@@ -38,6 +38,9 @@ export const SIGNUP_DAILY_LIMIT: Limit = { max: 30, windowMs: 24 * 60 * MINUTE, 
 
 export const PASSKEY_CHALLENGE_LIMIT: Limit = { max: 30, windowMs: 15 * MINUTE, blockMs: 0 }
 
+/** Trips to the single sign-on provider started per IP, counted from `oidc_states`. */
+export const OIDC_START_LIMIT: Limit = { max: 30, windowMs: 15 * MINUTE, blockMs: 0 }
+
 export const REPO_ADD_LIMIT: Limit = { max: 30, windowMs: 60 * MINUTE, blockMs: 0 }
 export const REPO_REFRESH_LIMIT: Limit = { max: 120, windowMs: 60 * MINUTE, blockMs: 0 }
 

@@ -11,6 +11,7 @@ import {
   sweepAttempts,
   usernameLockedUntil,
 } from './login-attempts.ts'
+import { sweepStates } from './oidc/store.ts'
 import { dummyHash, hashPassword, needsRehash, verifyPassword } from './passwords.ts'
 import { logError } from './redact.ts'
 import { sweepSessions } from './sessions.ts'
@@ -86,5 +87,6 @@ function sweepAfterSignIn(db: Db): void {
     sweepAccessTokens(db),
     sweepAuditEvents(db),
     sweepSignupTokens(db),
+    sweepStates(db),
   ]).catch((error) => logError('sweep', error))
 }

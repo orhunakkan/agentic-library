@@ -1,0 +1,296 @@
+import '@tanstack/react-start/server-only'
+import { timingSafeEqual } from 'node:crypto'
+import * as client from 'openid-client'
+import { isOneOf } from '../../shared/lib/json-shape.ts'
+import { DEFAULT_AFTER_SIGN_IN, safeNext } from '../../shared/lib/safe-next.ts'
+import { startSession } from '../account-actions.ts'
+import { recordEvent } from '../audit.ts'
+import { forbidden, loginHref, NO_STORE, readCookie, requestIp, sessionForRequest } from '../auth.ts'
+import { getConfig, type OidcConfig } from '../config.ts'
+import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
+import { formField, readForm } from '../json-body.ts'
+import { beginAttempt, discardAttempt, ipBlockedUntil } from '../login-attempts.ts'
+import { OIDC_START_LIMIT, overLimit } from '../rate-limit.ts'
+import { logError } from '../redact.ts'
+import { isSameOrigin } from '../security.ts'
+import type { SessionUser } from '../sessions.ts'
+import { finishSignIn } from '../sign-in.ts'
+import { needsUserInfo, type OidcClaims, readClaims } from './claims.ts'
+import { type OidcOptions, oidcClient, redirectUri } from './client.ts'
+import {
+  findIdentity,
+  linkIdentity,
+  makeState,
+  type StateIntent,
+  stateTimes,
+  type TakenState,
+  takeState,
+  touchIdentity,
+} from './store.ts'
+
+/**
+ * Signing in, and linking an account, through the OpenID Connect provider. `POST /oidc/start` sends the browser to the
+ * provider, and the provider sends it back to `GET /oidc/callback`. Both answer 404 while single sign-on is off.
+ */
+
+const STATE_COOKIE_SECONDS = 600
+const STARTABLE: readonly StateIntent[] = ['sign-in', 'link']
+/** The longest state cookie read back: `openid-client`'s states are 43 characters. */
+const MAX_STATE = 128
+
+export type FlowError = 'sso-failed' | 'sso-unlinked' | 'sso-taken' | 'unavailable'
+
+const stateCookieName = (secure: boolean) => (secure ? '__Host-oidc' : 'oidc')
+
+/** Binds a trip to the browser that started it, which stops login CSRF and forced linking. */
+export function stateCookie(state: string, secure = getConfig().cookieSecure, maxAge = STATE_COOKIE_SECONDS): string {
+  return [
+    `${stateCookieName(secure)}=${state}`,
+    'Path=/',
+    `Max-Age=${maxAge}`,
+    'HttpOnly',
+    'SameSite=Lax',
+    ...(secure ? ['Secure'] : []),
+  ].join('; ')
+}
+
+export const clearStateCookie = (secure = getConfig().cookieSecure) => stateCookie('', secure, 0)
+
+export function readStateCookie(headers: Headers, secure = getConfig().cookieSecure): string | undefined {
+  const value = readCookie(headers, stateCookieName(secure))
+  return value && value.length <= MAX_STATE ? value : undefined
+}
+
+/** The authorization request: the code flow, with PKCE by S256, the state and the nonce. */
+export function authorizationParams({
+  redirectUri: redirectTo,
+  codeChallenge,
+  state,
+  nonce,
+}: {
+  redirectUri: string
+  codeChallenge: string
+  state: string
+  nonce: string
+}): Record<string, string> {
+  return {
+    redirect_uri: redirectTo,
+    scope: 'openid email profile',
+    code_challenge: codeChallenge,
+    code_challenge_method: 'S256',
+    state,
+    nonce,
+  }
+}
+
+function redirect(location: string, cookies: string[] = []): Response {
+  const headers = new Headers({ location, 'cache-control': NO_STORE })
+  for (const cookie of cookies) headers.append('set-cookie', cookie)
+  return new Response(null, { status: 303, headers })
+}
+
+const notFound = () =>
+  new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': NO_STORE } })
+
+function loginWith(error: FlowError, next: string): string {
+  const query = new URLSearchParams({ error })
+  if (next !== DEFAULT_AFTER_SIGN_IN) query.set('next', next)
+  return `/login?${query}`
+}
+
+/** Where a failure goes: back to sign in, or to the account page's single sign-on section. */
+const failedAt = (intent: StateIntent, error: FlowError, next: string) =>
+  intent === 'sign-in' ? loginWith(error, next) : `/account?error=${error}#sso`
+
+export async function handleOidcStart(request: Request, options: OidcOptions = {}): Promise<Response> {
+  const { oidc, appOrigin } = getConfig()
+  if (!oidc) return notFound()
+  if (!isSameOrigin(request.headers, appOrigin)) return forbidden()
+  const form = await readForm(request)
+  const intent = form ? formField(form, 'intent') : ''
+  if (!form || !isOneOf(intent, STARTABLE)) return redirect(loginWith('sso-failed', DEFAULT_AFTER_SIGN_IN))
+  const next = intent === 'sign-in' ? safeNext(formField(form, 'next')) : '/account'
+  const unavailable = () => redirect(failedAt(intent, 'unavailable', next))
+  if (!isDatabaseConfigured()) return unavailable()
+  const session = await sessionForRequest(request)
+  if (intent === 'link' && !session) return redirect(loginHref('/account'))
+  const ip = requestIp(request)
+  try {
+    const db = getDb()
+    if (ip) {
+      const now = new Date()
+      const times = await stateTimes(db, ip, new Date(now.getTime() - OIDC_START_LIMIT.windowMs))
+      if (overLimit(times, OIDC_START_LIMIT, now)) return unavailable()
+    }
+    const found = await oidcClient(oidc, options)
+    if (!found.ok) return unavailable()
+    const made = await makeState(db, {
+      intent,
+      userId: intent === 'sign-in' ? null : (session?.userId ?? null),
+      next,
+      ip,
+    })
+    const url = client.buildAuthorizationUrl(
+      found.configuration,
+      authorizationParams({
+        redirectUri: redirectUri(appOrigin),
+        codeChallenge: await client.calculatePKCECodeChallenge(made.codeVerifier),
+        state: made.state,
+        nonce: made.nonce,
+      }),
+    )
+    return redirect(url.href, [stateCookie(made.state)])
+  } catch (error) {
+    logError('oidc start', error)
+    return unavailable()
+  }
+}
+
+function sameText(a: string, b: string): boolean {
+  const left = Buffer.from(a)
+  const right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
+
+/** A fetch that never reached the provider, or timed out: a `TypeError` from `fetch` itself, or an abort. */
+const isNetworkFailure = (error: unknown) =>
+  (error instanceof TypeError && !('code' in error)) ||
+  (error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError'))
+
+/** One line about a failed exchange: never its cause, which can hold the provider's answer. */
+function describeOidcError(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown error'
+  const code = 'code' in error && typeof error.code === 'string' ? ` ${error.code}` : ''
+  return `${error.name}${code}: ${error.message}`
+}
+
+type Exchange = { ok: true; claims: OidcClaims; issuer: string } | { ok: false; problem: 'sso-failed' | 'unavailable' }
+
+/**
+ * Trades the code for tokens, which `openid-client` checks: the state, the PKCE verifier, and the ID token's issuer,
+ * audience, expiry, nonce and signature. Reads UserInfo only when the ID token has no email. Nothing it returns is
+ * kept but the claims.
+ */
+async function exchange(oidc: OidcConfig, options: OidcOptions, callbackUrl: URL, taken: TakenState, state: string) {
+  const found = await oidcClient(oidc, options)
+  if (!found.ok) return { ok: false, problem: 'unavailable' } satisfies Exchange
+  const configuration = found.configuration
+  try {
+    const tokens = await client.authorizationCodeGrant(configuration, callbackUrl, {
+      pkceCodeVerifier: taken.codeVerifier,
+      expectedState: state,
+      expectedNonce: taken.nonce,
+      idTokenExpected: true,
+    })
+    const idClaims: unknown = tokens.claims()
+    const subject = readClaims(idClaims, null)?.subject
+    const userinfo =
+      subject && needsUserInfo(idClaims) && configuration.serverMetadata().userinfo_endpoint
+        ? await client.fetchUserInfo(configuration, tokens.access_token, subject)
+        : null
+    const claims = readClaims(idClaims, userinfo)
+    if (!claims) return { ok: false, problem: 'sso-failed' } satisfies Exchange
+    return { ok: true, claims, issuer: configuration.serverMetadata().issuer } satisfies Exchange
+  } catch (error) {
+    logError('oidc callback', describeOidcError(error))
+    return { ok: false, problem: isNetworkFailure(error) ? 'unavailable' : 'sso-failed' } satisfies Exchange
+  }
+}
+
+interface Trip {
+  db: Db
+  request: Request
+  ip: string | null
+  taken: TakenState
+  clear: string
+  finish: () => Promise<Exchange>
+}
+
+async function signInBack({ db, request, ip, taken, clear, finish }: Trip): Promise<Response> {
+  const attempt = await beginAttempt(db, { username: '', ip })
+  if (await ipBlockedUntil(db, ip, attempt)) {
+    await discardAttempt(db, attempt)
+    await recordEvent(db, 'login.locked', { ip, detail: { reason: 'ip blocked', via: 'oidc' } })
+    return redirect(loginWith('unavailable', taken.next), [clear])
+  }
+  const refuse = async (reason: string, error: FlowError, user?: { userId: number; username: string }) => {
+    await recordEvent(db, 'login.failed', {
+      userId: user?.userId ?? null,
+      ip,
+      detail: { ...(user ? { username: user.username } : {}), reason, via: 'oidc' },
+    })
+    return redirect(loginWith(error, taken.next), [clear])
+  }
+  const exchanged = await finish()
+  if (!exchanged.ok) {
+    if (exchanged.problem === 'unavailable') {
+      await discardAttempt(db, attempt)
+      return redirect(loginWith('unavailable', taken.next), [clear])
+    }
+    return refuse('exchange', 'sso-failed')
+  }
+  const identity = await findIdentity(db, exchanged.issuer, exchanged.claims.subject)
+  if (!identity) return refuse('unlinked', 'sso-unlinked')
+  if (identity.disabled) return refuse('disabled', 'sso-failed', identity)
+  const cookie = await startSession(db, request, identity.userId)
+  await finishSignIn(db, { attempt, userId: identity.userId, ip, via: 'oidc' })
+  await touchIdentity(db, identity.id)
+  return redirect(safeNext(taken.next), [clear, cookie])
+}
+
+async function linkBack({ db, ip, clear, finish }: Trip, session: SessionUser): Promise<Response> {
+  const back = (error: FlowError) => redirect(`/account?error=${error}#sso`, [clear])
+  const exchanged = await finish()
+  if (!exchanged.ok) return back(exchanged.problem)
+  const { issuer, claims } = exchanged
+  const linked = await linkIdentity(db, {
+    userId: session.userId,
+    issuer,
+    subject: claims.subject,
+    email: claims.email,
+  })
+  if (linked === 'taken') return back('sso-taken')
+  if (linked === 'already') return back('sso-failed')
+  await recordEvent(db, 'identity.linked', {
+    userId: session.userId,
+    ip,
+    detail: { issuer, email: claims.email, via: 'account' },
+  })
+  return redirect('/account?status=sso-linked#sso', [clear])
+}
+
+export async function handleOidcCallback(request: Request, options: OidcOptions = {}): Promise<Response> {
+  const { oidc, appOrigin } = getConfig()
+  if (!oidc) return notFound()
+  const url = new URL(request.url)
+  const state = url.searchParams.get('state')
+  const cookieState = readStateCookie(request.headers)
+  const clear = clearStateCookie()
+  if (!isDatabaseConfigured()) return redirect(loginWith('unavailable', DEFAULT_AFTER_SIGN_IN), [clear])
+  const session = await sessionForRequest(request)
+  const early = (error: FlowError) =>
+    redirect(session ? `/account?error=${error}#sso` : loginWith(error, DEFAULT_AFTER_SIGN_IN), [clear])
+  if (!state || !cookieState || !sameText(state, cookieState)) return early('sso-failed')
+  const ip = requestIp(request)
+  try {
+    const db = getDb()
+    const taken = await takeState(db, state, session?.userId ?? null)
+    if (!taken) return early('sso-failed')
+    /** The provider's answer, checked against the redirect URI the provider was given, whatever host served this. */
+    const callbackUrl = new URL(`${redirectUri(appOrigin)}${url.search}`)
+    const trip: Trip = {
+      db,
+      request,
+      ip,
+      taken,
+      clear,
+      finish: () => exchange(oidc, options, callbackUrl, taken, state),
+    }
+    if (taken.intent === 'sign-in') return await signInBack(trip)
+    if (!session) return early('sso-failed')
+    return await linkBack(trip, session)
+  } catch (error) {
+    logError('oidc callback', error)
+    return early('unavailable')
+  }
+}

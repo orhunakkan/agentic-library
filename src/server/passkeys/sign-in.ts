@@ -8,6 +8,7 @@ import { getConfig } from '../config.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
 import { PROBLEM_STATUS, readCapped, readJsonBody } from '../json-body.ts'
 import { beginAttempt, discardAttempt, ipBlockedUntil, markSucceeded, sweepAttempts } from '../login-attempts.ts'
+import { sweepStates } from '../oidc/store.ts'
 import { overLimit, PASSKEY_CHALLENGE_LIMIT } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
 import { isSameOrigin } from '../security.ts'
@@ -105,6 +106,7 @@ export async function handleSignIn(request: Request): Promise<Response> {
       sweepAuditEvents(db),
       sweepSignupTokens(db),
       sweepChallenges(db),
+      sweepStates(db),
     ]).catch((error) => logError('sweep', error))
     return new Response(JSON.stringify({ next: safeNext(input.next) }), {
       status: 200,

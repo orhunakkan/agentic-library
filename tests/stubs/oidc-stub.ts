@@ -1,0 +1,184 @@
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
+
+/**
+ * A stand-in OpenID Connect provider at https://idp.test, as a `fetch` handler: discovery, a JWKS, the token endpoint
+ * and UserInfo. Its ES256 key pair is made at load, and ID tokens are signed with `node:crypto`, so the tests need no
+ * JWT library of their own. A test plays the browser's part: it reads the authorization URL Folio redirects to, hands
+ * it to `authorize`, which answers with the code the provider would put in the redirect back.
+ */
+
+export const STUB_ISSUER = 'https://idp.test'
+export const STUB_CLIENT_ID = 'folio-test'
+
+/** The claims the next sign-in gets, beside the ones the stub sets itself (iss, aud, exp, iat, nonce). */
+export interface StubClaims {
+  sub: string
+  email?: unknown
+  email_verified?: unknown
+  preferred_username?: unknown
+  name?: unknown
+  groups?: unknown
+  auth_time?: number
+}
+
+/** What the token endpoint does wrong on purpose, if anything. */
+export type StubFault = 'error' | 'wrong-nonce' | 'wrong-audience' | 'expired' | 'no-email-in-token' | 'userinfo-down'
+
+interface StubState {
+  /** The ID token's claims for the next sign-in. */
+  claims: StubClaims
+  /** Claims UserInfo adds; it always answers `sub` too. */
+  userinfo: Record<string, unknown>
+  fault: StubFault | null
+  /** The client secret the token endpoint requires with Basic auth, or null for a public client. */
+  clientSecret: string | null
+  /** Each request's path and method, in order. */
+  requests: string[]
+}
+
+export const oidcStubState: StubState = {
+  claims: { sub: 'sub-1' },
+  userinfo: {},
+  fault: null,
+  clientSecret: null,
+  requests: [],
+}
+
+export function resetOidcStub(): void {
+  oidcStubState.claims = { sub: 'sub-1' }
+  oidcStubState.userinfo = {}
+  oidcStubState.fault = null
+  oidcStubState.clientSecret = null
+  oidcStubState.requests = []
+}
+
+const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+const KID = 'stub-key'
+const JWK = { ...publicKey.export({ format: 'jwk' }), kid: KID, alg: 'ES256', use: 'sig' }
+
+const base64url = (value: string | Buffer) => Buffer.from(value).toString('base64url')
+
+/** An ES256 JWT over `payload`, signed with the stub's key. */
+export function signIdToken(payload: Record<string, unknown>): string {
+  const input = `${base64url(JSON.stringify({ alg: 'ES256', kid: KID, typ: 'JWT' }))}.${base64url(JSON.stringify(payload))}`
+  const signature = sign('sha256', Buffer.from(input), { key: privateKey, dsaEncoding: 'ieee-p1363' })
+  return `${input}.${base64url(signature)}`
+}
+
+interface Grant {
+  challenge: string
+  nonce: string
+  redirectUri: string
+  claims: StubClaims
+}
+
+const grants = new Map<string, Grant>()
+const accessTokens = new Map<string, StubClaims>()
+
+const DISCOVERY = {
+  issuer: STUB_ISSUER,
+  authorization_endpoint: `${STUB_ISSUER}/authorize`,
+  token_endpoint: `${STUB_ISSUER}/token`,
+  userinfo_endpoint: `${STUB_ISSUER}/userinfo`,
+  jwks_uri: `${STUB_ISSUER}/jwks`,
+  response_types_supported: ['code'],
+  subject_types_supported: ['public'],
+  id_token_signing_alg_values_supported: ['ES256'],
+  code_challenge_methods_supported: ['S256'],
+  token_endpoint_auth_methods_supported: ['client_secret_basic', 'none'],
+}
+
+/**
+ * The provider's half of the authorization request: checks what Folio asked for and answers with the code it sends
+ * back, for `oidcStubState.claims`. Throws on a request a real provider would refuse, so a test fails loudly.
+ */
+export function authorize(location: string): { code: string; state: string; params: URLSearchParams } {
+  const url = new URL(location)
+  const params = url.searchParams
+  if (`${url.origin}${url.pathname}` !== DISCOVERY.authorization_endpoint) throw new Error(`not the stub: ${location}`)
+  if (params.get('client_id') !== STUB_CLIENT_ID) throw new Error('wrong client_id')
+  if (params.get('response_type') !== 'code') throw new Error('wrong response_type')
+  if (params.get('code_challenge_method') !== 'S256') throw new Error('no S256 code challenge')
+  const scopes = (params.get('scope') ?? '').split(' ')
+  if (!scopes.includes('openid')) throw new Error('no openid scope')
+  const code = randomBytes(16).toString('base64url')
+  grants.set(code, {
+    challenge: params.get('code_challenge') ?? '',
+    nonce: params.get('nonce') ?? '',
+    redirectUri: params.get('redirect_uri') ?? '',
+    claims: { ...oidcStubState.claims },
+  })
+  return { code, state: params.get('state') ?? '', params }
+}
+
+const tokenError = (error: string, status = 400) => Response.json({ error }, { status })
+
+function clientAuthenticated(request: Request, form: URLSearchParams): boolean {
+  const header = request.headers.get('authorization')
+  if (oidcStubState.clientSecret === null) return header === null && form.get('client_id') === STUB_CLIENT_ID
+  if (!header?.startsWith('Basic ')) return false
+  /** RFC 6749 2.3.1: each half is form-encoded before it is joined and put in base64. */
+  const [id = '', secret = ''] = Buffer.from(header.slice('Basic '.length), 'base64')
+    .toString()
+    .split(':')
+    .map((half) => decodeURIComponent(half.replaceAll('+', ' ')))
+  return id === STUB_CLIENT_ID && secret === oidcStubState.clientSecret
+}
+
+async function token(request: Request): Promise<Response> {
+  const form = new URLSearchParams(await request.text())
+  if (!clientAuthenticated(request, form)) return tokenError('invalid_client', 401)
+  if (oidcStubState.fault === 'error') return tokenError('invalid_grant')
+  const grant = grants.get(form.get('code') ?? '')
+  grants.delete(form.get('code') ?? '')
+  if (!grant || form.get('grant_type') !== 'authorization_code') return tokenError('invalid_grant')
+  if (form.get('redirect_uri') !== grant.redirectUri) return tokenError('invalid_grant')
+  const verifier = form.get('code_verifier') ?? ''
+  if (createHash('sha256').update(verifier).digest('base64url') !== grant.challenge) return tokenError('invalid_grant')
+
+  const now = Math.floor(Date.now() / 1000)
+  const fault = oidcStubState.fault
+  const claims =
+    fault === 'no-email-in-token' ? { ...grant.claims, email: undefined, email_verified: undefined } : grant.claims
+  const accessToken = randomBytes(16).toString('base64url')
+  accessTokens.set(accessToken, grant.claims)
+  const idToken = signIdToken({
+    iss: STUB_ISSUER,
+    aud: fault === 'wrong-audience' ? 'someone-else' : STUB_CLIENT_ID,
+    iat: fault === 'expired' ? now - 7200 : now,
+    exp: fault === 'expired' ? now - 3600 : now + 300,
+    nonce: fault === 'wrong-nonce' ? 'not-the-nonce' : grant.nonce,
+    auth_time: now,
+    ...claims,
+  })
+  return Response.json({ access_token: accessToken, token_type: 'Bearer', expires_in: 300, id_token: idToken })
+}
+
+function userinfo(request: Request): Response {
+  if (oidcStubState.fault === 'userinfo-down') return new Response('down', { status: 503 })
+  const claims = accessTokens.get((request.headers.get('authorization') ?? '').replace(/^Bearer /, ''))
+  if (!claims)
+    return new Response(null, { status: 401, headers: { 'www-authenticate': 'Bearer error="invalid_token"' } })
+  return Response.json({ ...claims, ...oidcStubState.userinfo, sub: claims.sub })
+}
+
+export async function oidcStub(request: Request): Promise<Response> {
+  const url = new URL(request.url)
+  oidcStubState.requests.push(`${request.method} ${url.pathname}`)
+  if (url.origin !== STUB_ISSUER) return new Response('Not found', { status: 404 })
+  switch (`${request.method} ${url.pathname}`) {
+    case 'GET /.well-known/openid-configuration':
+      return Response.json(DISCOVERY)
+    case 'GET /jwks':
+      return Response.json({ keys: [JWK] })
+    case 'POST /token':
+      return token(request)
+    case 'GET /userinfo':
+      return userinfo(request)
+    default:
+      return new Response('Not found', { status: 404 })
+  }
+}
+
+export const oidcStubFetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+  oidcStub(new Request(input, init))) as typeof fetch

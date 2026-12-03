@@ -1,0 +1,38 @@
+import { isObject } from '../../shared/lib/json-shape.ts'
+
+/** What Folio reads from the provider's claims, each narrowed from whatever the provider sent. */
+export interface OidcClaims {
+  subject: string
+  email: string | null
+  /** True only when the provider said `email_verified: true` beside this address. */
+  emailVerified: boolean
+  preferredUsername: string | null
+  name: string | null
+}
+
+const text = (value: unknown, max: number): string | null =>
+  typeof value === 'string' && value.length > 0 && value.length <= max ? value : null
+
+/**
+ * The claims of the ID token, filled in from UserInfo where the token has none. The email and whether it is verified
+ * come from the same source, so one source's `email_verified` never vouches for the other's address. Null without a
+ * usable subject.
+ */
+export function readClaims(idToken: unknown, userinfo: unknown): OidcClaims | null {
+  const token = isObject(idToken) ? idToken : {}
+  const info = isObject(userinfo) ? userinfo : {}
+  const subject = text(token.sub, 255)
+  if (!subject) return null
+  const emailSource = token.email === undefined ? info : token
+  const email = text(emailSource.email, 320)
+  return {
+    subject,
+    email,
+    emailVerified: email !== null && emailSource.email_verified === true,
+    preferredUsername: text(token.preferred_username ?? info.preferred_username, 255),
+    name: text(token.name ?? info.name, 255),
+  }
+}
+
+/** Whether UserInfo is worth asking: only when the ID token leaves out the email. */
+export const needsUserInfo = (idToken: unknown): boolean => !isObject(idToken) || idToken.email === undefined

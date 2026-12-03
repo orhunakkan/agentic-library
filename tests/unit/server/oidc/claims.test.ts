@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { needsUserInfo, readClaims } from '~/server/oidc/claims'
+
+describe('readClaims', () => {
+  it('reads the subject, email and names from the ID token', () => {
+    expect(
+      readClaims(
+        { sub: 'abc', email: 'Ann@IdP.test', email_verified: true, preferred_username: 'ann', name: 'Ann Lee' },
+        null,
+      ),
+    ).toEqual({
+      subject: 'abc',
+      email: 'Ann@IdP.test',
+      emailVerified: true,
+      preferredUsername: 'ann',
+      name: 'Ann Lee',
+    })
+  })
+
+  it('has no identity without a subject of 1 to 255 characters', () => {
+    expect(readClaims({}, null)).toBeNull()
+    expect(readClaims({ sub: '' }, null)).toBeNull()
+    expect(readClaims({ sub: 42 }, null)).toBeNull()
+    expect(readClaims({ sub: 'x'.repeat(256) }, null)).toBeNull()
+    expect(readClaims('not claims', null)).toBeNull()
+  })
+
+  it('counts an email as verified only when email_verified is the boolean true', () => {
+    for (const verified of ['true', 1, null, undefined, false])
+      expect(readClaims({ sub: 'a', email: 'a@b.test', email_verified: verified }, null)?.emailVerified).toBe(false)
+  })
+
+  it('takes the email and whether it is verified from UserInfo, together, when the ID token has none', () => {
+    const info = { sub: 'a', email: 'a@b.test', email_verified: true, preferred_username: 'from-info' }
+    expect(readClaims({ sub: 'a' }, info)).toMatchObject({
+      email: 'a@b.test',
+      emailVerified: true,
+      preferredUsername: 'from-info',
+    })
+    expect(readClaims({ sub: 'a', email: 'id@b.test' }, info)).toMatchObject({
+      email: 'id@b.test',
+      emailVerified: false,
+    })
+  })
+
+  it('ignores claims of the wrong type or length', () => {
+    expect(
+      readClaims({ sub: 'a', email: ['a@b.test'], preferred_username: 7, name: 'n'.repeat(256) }, 'not an object'),
+    ).toEqual({ subject: 'a', email: null, emailVerified: false, preferredUsername: null, name: null })
+  })
+})
+
+describe('needsUserInfo', () => {
+  it('is true only when the ID token has no email', () => {
+    expect(needsUserInfo({ sub: 'a' })).toBe(true)
+    expect(needsUserInfo({ sub: 'a', email: 'a@b.test' })).toBe(false)
+    expect(needsUserInfo(undefined)).toBe(true)
+  })
+})
