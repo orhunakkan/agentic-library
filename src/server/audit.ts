@@ -30,6 +30,7 @@ export type AuditEvent =
   | 'ai_model.changed'
   | 'speech_model.changed'
   | 'book.asked'
+  | 'book.xray_built'
   | 'book.details_changed'
   | 'book.cover_changed'
   | 'book.looked_up'

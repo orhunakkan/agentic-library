@@ -12,11 +12,12 @@ export interface BookSearchHit {
 
 export const IN_BOOK_HIT_LIMIT = 40
 
+/** Each paragraph in reading order, with the index of its page among all the book's pages. */
 function* paragraphs(
   content: BookContent,
-): Generator<{ href: string; chapterTitle: string; page: number; text: string }> {
+): Generator<{ href: string; chapterTitle: string; page: number; pageIndex: number; text: string }> {
   if (content.kind === 'paged') {
-    for (const page of content.pages) {
+    for (const [pageIndex, page] of content.pages.entries()) {
       const chapter = content.chapters.find((c) => c.startPage <= page.pageNumber && page.pageNumber <= c.endPage)
       for (const block of page.blocks) {
         const text = block.content.map((i) => i.text).join('')
@@ -24,12 +25,14 @@ function* paragraphs(
           href: pagedHref(content.slug, page.pageNumber),
           chapterTitle: chapter?.title ?? '',
           page: page.pageNumber,
+          pageIndex,
           text,
         }
       }
     }
     return
   }
+  let pageIndex = 0
   for (const chapter of content.chapters) {
     for (const [i, html] of chapter.pages.entries()) {
       for (const text of htmlParagraphs(html)) {
@@ -37,9 +40,11 @@ function* paragraphs(
           href: chapterPageHref(content.slug, chapter.slug, i + 1),
           chapterTitle: chapter.title,
           page: i + 1,
+          pageIndex,
           text,
         }
       }
+      pageIndex++
     }
   }
 }
@@ -56,7 +61,16 @@ function tokenize(text: string): Token[] {
   return [...text.matchAll(WORD)].map((m) => ({ start: m.index, end: m.index + m[0].length, folded: foldText(m[0]) }))
 }
 
-function snippetAround(text: string, tokens: Token[], isHit: (t: Token) => boolean): BookSearchHit['snippet'] {
+/**
+ * The words around the first hit, the hits marked. `joined(i)` says the space before token `i` is part of a hit too,
+ * as it is inside a phrase.
+ */
+function snippetAround(
+  text: string,
+  tokens: Token[],
+  isHit: (t: Token) => boolean,
+  joined: (i: number) => boolean = () => false,
+): BookSearchHit['snippet'] {
   const first = tokens.findIndex(isHit)
   const from = Math.max(0, first - 10)
   const to = Math.min(tokens.length - 1, first + 16)
@@ -71,7 +85,7 @@ function snippetAround(text: string, tokens: Token[], isHit: (t: Token) => boole
   for (let i = from; i <= to; i++) {
     const token = tokens[i]
     if (!token) continue
-    push(text.slice(cursor, token.start), false)
+    push(text.slice(cursor, token.start), i > from && joined(i))
     push(text.slice(token.start, token.end), isHit(token))
     cursor = token.end
   }
@@ -80,7 +94,60 @@ function snippetAround(text: string, tokens: Token[], isHit: (t: Token) => boole
   return snippet
 }
 
-export function searchBook(content: BookContent, query: string, options: { limit?: number } = {}): BookSearchHit[] {
+export interface SearchOptions {
+  limit?: number
+  /** Match the query's words next to each other, each a whole word or that word with a possessive. */
+  phrase?: boolean
+  /** With `phrase`, a word of the query with a capital first letter matches only a word with one in the text. */
+  capitals?: boolean
+  /** The last page index to search, inclusive: pages after it are never read. */
+  upTo?: number
+}
+
+const POSSESSIVE = /^(.+?)(?:['’]s?)$/u
+const CAPITAL = /^\p{Lu}/u
+
+/** Where a phrase's words stand next to each other in a paragraph's tokens: the index of each match's first token. */
+function phraseStarts(text: string, tokens: Token[], words: readonly Token[], query: string, capitals: boolean) {
+  const matches = (token: Token, word: Token) => {
+    if (token.folded !== word.folded && POSSESSIVE.exec(token.folded)?.[1] !== word.folded) return false
+    return !capitals || !CAPITAL.test(query.slice(word.start)) || CAPITAL.test(text.slice(token.start))
+  }
+  const starts: number[] = []
+  for (let i = 0; i + words.length <= tokens.length; i++)
+    if (words.every((word, j) => matches(tokens[i + j] as Token, word))) starts.push(i)
+  return starts
+}
+
+function searchPhrase(content: BookContent, query: string, options: SearchOptions): BookSearchHit[] {
+  const words = tokenize(query)
+  if (words.map((w) => w.folded).join('').length < 2) return []
+  const limit = options.limit ?? 50
+  const hits: BookSearchHit[] = []
+  const seen = new Set<string>()
+  for (const para of paragraphs(content)) {
+    if (hits.length >= limit || para.pageIndex > (options.upTo ?? Number.POSITIVE_INFINITY)) break
+    if (seen.has(para.href)) continue
+    const tokens = tokenize(para.text)
+    const starts = phraseStarts(para.text, tokens, words, query, options.capitals === true)
+    if (!starts.length) continue
+    const inMatch = new Set(starts.flatMap((start) => words.map((_, j) => start + j)))
+    const hitTokens = new Set([...inMatch].map((i) => tokens[i]))
+    const startSet = new Set(starts)
+    seen.add(para.href)
+    const snippet = snippetAround(
+      para.text,
+      tokens,
+      (t) => hitTokens.has(t),
+      (i) => inMatch.has(i) && inMatch.has(i - 1) && !startSet.has(i),
+    )
+    hits.push({ href: para.href, chapterTitle: para.chapterTitle, page: para.page, snippet })
+  }
+  return hits
+}
+
+export function searchBook(content: BookContent, query: string, options: SearchOptions = {}): BookSearchHit[] {
+  if (options.phrase) return searchPhrase(content, query, options)
   const words = foldText(query).split(' ').filter(Boolean)
   if (words.join('').length < 2) return []
   const limit = options.limit ?? 50
@@ -89,7 +156,7 @@ export function searchBook(content: BookContent, query: string, options: { limit
   const seen = new Set<string>()
 
   for (const para of paragraphs(content)) {
-    if (hits.length >= limit) break
+    if (hits.length >= limit || para.pageIndex > (options.upTo ?? Number.POSITIVE_INFINITY)) break
     if (seen.has(para.href)) continue
     const tokens = tokenize(para.text)
     if (!words.every((w) => tokens.some((t) => t.folded.startsWith(w)))) continue

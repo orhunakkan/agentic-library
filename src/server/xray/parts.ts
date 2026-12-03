@@ -54,12 +54,17 @@ export function chapterParts(
   return parts
 }
 
+/** A chapter's whole text up to `toPageIndex` as X-Ray sends it, before it is split into parts. */
+export function chapterText(text: BookText, chapterIndex: number, toPageIndex?: number): string {
+  return chapterPages(text, chapterIndex, toPageIndex).join('\n\n')
+}
+
 /**
  * The SHA-256, in hex, of a chapter's text up to `toPageIndex` as X-Ray sends it, however it is split: a row whose
  * hash no longer matches was built from text the book no longer has.
  */
 export function chapterHash(text: BookText, chapterIndex: number, toPageIndex?: number): string {
   return createHash('sha256')
-    .update(chapterPages(text, chapterIndex, toPageIndex).join('\n\n'))
+    .update(chapterText(text, chapterIndex, toPageIndex))
     .digest('hex')
 }

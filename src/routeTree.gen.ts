@@ -80,6 +80,7 @@ import { Route as AccountUsersNewRouteImport } from './routes/account/users/new'
 import { Route as AccountVocabularyIndexRouteImport } from './routes/account/vocabulary/index'
 import { Route as AccountVocabularyIdRouteImport } from './routes/account/vocabulary/$id'
 import { Route as AccountVocabularyNewRouteImport } from './routes/account/vocabulary/new'
+import { Route as AccountXrayBookRouteImport } from './routes/account/xray/$book'
 import { Route as ApiTokensIndexRouteImport } from './routes/api/tokens/index'
 import { Route as ApiTokensIdRouteImport } from './routes/api/tokens/$id'
 import { Route as ApiV1CardsRouteImport } from './routes/api/v1/cards'
@@ -475,6 +476,11 @@ const AccountVocabularyNewRoute = AccountVocabularyNewRouteImport.update({
   path: '/account/vocabulary/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountXrayBookRoute = AccountXrayBookRouteImport.update({
+  id: '/account/xray/$book',
+  path: '/account/xray/$book',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTokensIndexRoute = ApiTokensIndexRouteImport.update({
   id: '/api/tokens/',
   path: '/api/tokens/',
@@ -737,6 +743,7 @@ export interface FileRoutesByFullPath {
   '/account/users/new': typeof AccountUsersNewRoute
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
   '/account/vocabulary/new': typeof AccountVocabularyNewRoute
+  '/account/xray/$book': typeof AccountXrayBookRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/api/v1/cards': typeof ApiV1CardsRoute
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
@@ -848,6 +855,7 @@ export interface FileRoutesByTo {
   '/account/users/new': typeof AccountUsersNewRoute
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
   '/account/vocabulary/new': typeof AccountVocabularyNewRoute
+  '/account/xray/$book': typeof AccountXrayBookRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/api/v1/cards': typeof ApiV1CardsRoute
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
@@ -960,6 +968,7 @@ export interface FileRoutesById {
   '/account/users/new': typeof AccountUsersNewRoute
   '/account/vocabulary/$id': typeof AccountVocabularyIdRoute
   '/account/vocabulary/new': typeof AccountVocabularyNewRoute
+  '/account/xray/$book': typeof AccountXrayBookRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/api/v1/cards': typeof ApiV1CardsRoute
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
@@ -1073,6 +1082,7 @@ export interface FileRouteTypes {
     | '/account/users/new'
     | '/account/vocabulary/$id'
     | '/account/vocabulary/new'
+    | '/account/xray/$book'
     | '/api/tokens/$id'
     | '/api/v1/cards'
     | '/api/v1/highlights'
@@ -1184,6 +1194,7 @@ export interface FileRouteTypes {
     | '/account/users/new'
     | '/account/vocabulary/$id'
     | '/account/vocabulary/new'
+    | '/account/xray/$book'
     | '/api/tokens/$id'
     | '/api/v1/cards'
     | '/api/v1/highlights'
@@ -1295,6 +1306,7 @@ export interface FileRouteTypes {
     | '/account/users/new'
     | '/account/vocabulary/$id'
     | '/account/vocabulary/new'
+    | '/account/xray/$book'
     | '/api/tokens/$id'
     | '/api/v1/cards'
     | '/api/v1/highlights'
@@ -1407,6 +1419,7 @@ export interface RootRouteChildren {
   AccountUsersNewRoute: typeof AccountUsersNewRoute
   AccountVocabularyIdRoute: typeof AccountVocabularyIdRoute
   AccountVocabularyNewRoute: typeof AccountVocabularyNewRoute
+  AccountXrayBookRoute: typeof AccountXrayBookRoute
   ApiTokensIdRoute: typeof ApiTokensIdRoute
   ApiV1CardsRoute: typeof ApiV1CardsRoute
   ApiV1HighlightsRoute: typeof ApiV1HighlightsRoute
@@ -1956,6 +1969,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountVocabularyNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/xray/$book': {
+      id: '/account/xray/$book'
+      path: '/account/xray/$book'
+      fullPath: '/account/xray/$book'
+      preLoaderRoute: typeof AccountXrayBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tokens/': {
       id: '/api/tokens/'
       path: '/api/tokens'
@@ -2287,6 +2307,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountUsersNewRoute: AccountUsersNewRoute,
   AccountVocabularyIdRoute: AccountVocabularyIdRoute,
   AccountVocabularyNewRoute: AccountVocabularyNewRoute,
+  AccountXrayBookRoute: AccountXrayBookRoute,
   ApiTokensIdRoute: ApiTokensIdRoute,
   ApiV1CardsRoute: ApiV1CardsRoute,
   ApiV1HighlightsRoute: ApiV1HighlightsRoute,

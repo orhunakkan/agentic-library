@@ -83,4 +83,56 @@ describe('searchBook', () => {
   it('caps the result count', () => {
     expect(searchBook(chapterBook, 'the', { limit: 1 })).toHaveLength(1)
   })
+
+  describe('for X-Ray’s mentions', () => {
+    const novel: ChapterBook = {
+      kind: 'chapter',
+      slug: 'novel',
+      chapters: [
+        {
+          id: 'ch_1',
+          slug: 'one',
+          title: 'One',
+          pages: [
+            '<p>Mr. Darcy danced once. Darcy’s pride was noted.</p>',
+            '<p>Hope was lost, and hope was found.</p>',
+            '<p>Lady Catherine de Bourgh arrived.</p>',
+          ],
+        },
+        {
+          id: 'ch_2',
+          slug: 'two',
+          title: 'Two',
+          pages: ['<p>Darcy and Mr. Bingley walked; darcy is a word here.</p>', '<p>The entail troubled them.</p>'],
+        },
+      ],
+    }
+
+    it('matches a phrase’s words next to each other, as whole words or with a possessive', () => {
+      const hits = searchBook(novel, 'Mr. Darcy', { phrase: true })
+      expect(hits.map((r) => r.href)).toEqual(['/read/novel/one'])
+      expect(hits[0]?.snippet.filter((s) => s.hit).map((s) => s.text)).toEqual(['Mr. Darcy'])
+      expect(searchBook(novel, 'Bingley Darcy', { phrase: true })).toEqual([])
+      expect(searchBook(novel, 'Darc', { phrase: true })).toEqual([])
+      expect(searchBook(novel, 'Darcy', { phrase: true }).map((r) => r.href)).toEqual([
+        '/read/novel/one',
+        '/read/novel/two',
+      ])
+    })
+
+    it('matches a capitalised word of the query only where the text capitalises it too', () => {
+      const hope = (capitals: boolean) =>
+        searchBook(novel, 'Hope', { phrase: true, capitals }).flatMap((r) => r.snippet.filter((s) => s.hit))
+      expect(hope(true).map((s) => s.text)).toEqual(['Hope'])
+      expect(hope(false).map((s) => s.text)).toEqual(['Hope', 'hope'])
+      expect(searchBook(novel, 'Lady Catherine de Bourgh', { phrase: true, capitals: true })).toHaveLength(1)
+      expect(searchBook(novel, 'entail', { phrase: true, capitals: true })).toHaveLength(1)
+    })
+
+    it('stops at the page index given, inclusive', () => {
+      expect(searchBook(novel, 'Darcy', { phrase: true, upTo: 2 }).map((r) => r.href)).toEqual(['/read/novel/one'])
+      expect(searchBook(novel, 'Darcy', { phrase: true, upTo: 3 })).toHaveLength(2)
+      expect(searchBook(pagedBook, 'reed', { upTo: 0 }).map((r) => r.href)).toEqual(['/read/mystics/7'])
+    })
+  })
 })

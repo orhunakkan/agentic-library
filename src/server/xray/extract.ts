@@ -215,7 +215,8 @@ export async function extractChapter(
       answer = await askPart(job, messages, apiKey, options)
     } catch (error) {
       const code = ERROR_CODES[job.target.provider](error) ?? 'failed'
-      if (code === 'failed') logError('xray', job.target.provider === 'compatible' ? endpointFailure(error) : error)
+      if (code === 'failed' && !job.signal?.aborted)
+        logError('xray', job.target.provider === 'compatible' ? endpointFailure(error) : error)
       return { error: code }
     }
     inputTokens += answer.inputTokens

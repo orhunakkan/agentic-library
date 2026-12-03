@@ -13,6 +13,9 @@ export const IMPORT_LIMIT: Limit = { max: 10, windowMs: 60 * MINUTE, blockMs: 0 
 
 export const ASK_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
 
+/** X-Ray chapters built per reader: a whole long book fits in an hour, and a runaway loop can't drain a key. */
+export const XRAY_LIMIT: Limit = { max: 200, windowMs: 60 * MINUTE, blockMs: 0 }
+
 export const LOOKUP_LIMIT: Limit = { max: 30, windowMs: 60 * MINUTE, blockMs: 0 }
 
 export const WORD_LOOKUP_LIMIT: Limit = { max: 300, windowMs: 60 * MINUTE, blockMs: 0 }

@@ -65,6 +65,16 @@ export type AiModelId = (typeof AI_MODELS)[number]['id']
 
 export const DEFAULT_AI_MODEL: AiModelId = 'claude-opus-5-5'
 
+/**
+ * The model X-Ray indexes a book with for each provider, whichever model the reader chose for Ask: each provider's
+ * cheapest, since extraction is simple work, or the reader's endpoint's own model.
+ */
+export const XRAY_MODEL: Record<AiProvider, AiChoice> = {
+  anthropic: 'claude-haiku-5-5',
+  openai: 'gpt-6-luna',
+  compatible: 'compatible',
+}
+
 export function isAiModel(value: unknown): value is AiModelId {
   return AI_MODELS.some((m) => m.id === value)
 }

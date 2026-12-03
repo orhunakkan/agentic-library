@@ -16,6 +16,7 @@ import {
   SPEECH_LIMIT,
   TRANSLATE_LIMIT,
   WORD_LOOKUP_LIMIT,
+  XRAY_LIMIT,
 } from './rate-limit.ts'
 import { recordUsage, usageSince } from './speech/store.ts'
 
@@ -28,6 +29,7 @@ interface EventQuota {
 /** Quotas whose units are audit events, one event per unit. */
 const EVENT_QUOTAS = {
   ask: { limit: ASK_LIMIT, events: ['book.asked'] },
+  xray: { limit: XRAY_LIMIT, events: ['book.xray_built'] },
   'word-lookup': { limit: WORD_LOOKUP_LIMIT, events: ['word.looked_up'] },
   translate: { limit: TRANSLATE_LIMIT, events: ['word.translated'] },
   'book-lookup': { limit: LOOKUP_LIMIT, events: ['book.looked_up'] },
