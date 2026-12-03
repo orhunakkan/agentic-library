@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { type EmailStatus, emailStatus } from '../shared/admin/users.ts'
-import { type AiModelId, resolveAiModel } from '../shared/lib/ai-models.ts'
+import { type AiChoice, resolveAiChoice } from '../shared/lib/ai-models.ts'
 import { resolveSpeechModel, type SpeechModelId } from '../shared/lib/speech-models.ts'
 import { USERNAME_PATTERN } from '../shared/signup/signup.ts'
 import type { Db } from './db.ts'
@@ -18,7 +18,7 @@ export interface User {
   createdAt: Date
   passwordChangedAt: Date
   disabledAt: Date | null
-  aiModel: AiModelId
+  aiModel: AiChoice
   email: string | null
   emailVerifiedAt: Date | null
   emailBouncedAt: Date | null
@@ -54,7 +54,7 @@ const toUser = (user: UserRow): User => ({
   createdAt: user.created_at,
   passwordChangedAt: user.password_changed_at,
   disabledAt: user.disabled_at,
-  aiModel: resolveAiModel(user.ai_model),
+  aiModel: resolveAiChoice(user.ai_model),
   email: user.email,
   emailVerifiedAt: user.email_verified_at,
   emailBouncedAt: user.email_bounced_at,
@@ -92,18 +92,18 @@ export async function setDisabled(db: Db, userId: number, disabled: boolean): Pr
     where id = ${userId}`
 }
 
-export async function getAiModel(db: Db, userId: number): Promise<AiModelId> {
+export async function getAiModel(db: Db, userId: number): Promise<AiChoice> {
   const [row] = await db<{ ai_model: string | null }[]>`select ai_model from users where id = ${userId}`
-  return resolveAiModel(row?.ai_model)
+  return resolveAiChoice(row?.ai_model)
 }
 
-export async function setAiModel(db: Db, userId: number, model: AiModelId): Promise<AiModelId> {
+export async function setAiModel(db: Db, userId: number, model: AiChoice): Promise<AiChoice> {
   const [row] = await db<{ previous: string | null }[]>`
     update users u set ai_model = ${model}
     from (select ai_model as previous from users where id = ${userId} for update) old
     where u.id = ${userId}
     returning old.previous`
-  return resolveAiModel(row?.previous)
+  return resolveAiChoice(row?.previous)
 }
 
 export async function getSpeechModel(db: Db, userId: number): Promise<SpeechModelId> {

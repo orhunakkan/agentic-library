@@ -6,6 +6,7 @@ import { Readable } from 'node:stream'
 import { FOLIO_DOMAIN } from '../../shared/articles/article-url.ts'
 import { ALWAYS_BLOCKED, BLOCKED_RANGES } from '../../shared/articles/ranges.ts'
 import { checkAddresses, type ResolvedAddress } from '../articles/address-guard.ts'
+import { getConfig } from '../config.ts'
 import { fixedLookup, systemResolve } from '../outbound-address.ts'
 
 /**
@@ -169,4 +170,10 @@ export function guardedFetch({ allowPrivate, ownHosts, resolve }: GuardedFetchOp
     }
     return webResponse(message)
   }
+}
+
+/** The guarded fetch this server calls readers' endpoints with, by its settings: its own origin is never one. */
+export function readerEndpointFetch(): typeof fetch {
+  const { aiEndpointPrivate, appOrigin } = getConfig()
+  return guardedFetch({ allowPrivate: aiEndpointPrivate, ownHosts: [new URL(appOrigin).host] })
 }

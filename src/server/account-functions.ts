@@ -29,6 +29,7 @@ import { toAccessTokenView } from './access-tokens/view.ts'
 import { accountStorage } from './account-storage.ts'
 import { usersForAdmin } from './admin/actions.ts'
 import { invitesForAdmin } from './admin/invites.ts'
+import { getEndpoint } from './ai-endpoint/store.ts'
 import { getKeyStatuses, PROVIDERS } from './api-keys.ts'
 import { articlesState, myArticlesState } from './articles/actions.ts'
 import { type AskSetup, askSetup } from './ask/setup.ts'
@@ -152,8 +153,9 @@ export const getUsersPage = createServerFn({ method: 'GET' }).handler(async () =
 
 export const getApiKeysPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session } = await requireSession('/account/api-keys')
-  const [saved, model, speechModel, speechCharacters, readwise] = await Promise.all([
+  const [saved, endpoint, model, speechModel, speechCharacters, readwise] = await Promise.all([
     getKeyStatuses(getDb(), session.userId),
+    getEndpoint(getDb(), session.userId),
     getAiModel(getDb(), session.userId),
     getSpeechModel(getDb(), session.userId),
     usageLast30Days(getDb(), session.userId),
@@ -164,7 +166,15 @@ export const getApiKeysPage = createServerFn({ method: 'GET' }).handler(async ()
     speechModel,
     readwise,
     speechUsage: { characters: speechCharacters, cost: costOf(speechModel, speechCharacters) },
-    keys: PROVIDERS.map((provider) => {
+    endpoint: endpoint && {
+      baseUrl: endpoint.baseUrl,
+      model: endpoint.model,
+      contextTokens: endpoint.contextTokens,
+      keyLast4: saved.find((k) => k.provider === 'compatible')?.last4 ?? null,
+      savedAt: endpoint.updatedAt.toISOString(),
+    },
+    endpointPrivate: getConfig().aiEndpointPrivate,
+    keys: PROVIDERS.filter((provider) => provider !== 'compatible').map((provider) => {
       const key = saved.find((k) => k.provider === provider)
       return {
         provider,

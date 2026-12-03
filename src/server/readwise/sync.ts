@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { hasKey } from '../api-keys.ts'
+import { canUse } from '../api-keys.ts'
 import type { Db } from '../db.ts'
 
 /** A new token gets a fresh start: no pause for a refused token, and no wait after a 429 or an outage. */
@@ -30,7 +30,7 @@ export interface ReadwiseStatus {
 
 /** The reader's Readwise sending as the API keys page shows it; null when they have no Readwise token. */
 export async function readwiseStatus(db: Db, userId: number): Promise<ReadwiseStatus | null> {
-  if (!(await hasKey(db, userId, 'readwise'))) return null
+  if (!(await canUse(db, userId, 'readwise'))) return null
   const [row] = await db<
     {
       sent: number | null

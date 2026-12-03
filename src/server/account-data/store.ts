@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { TokenScope } from '../access-tokens/input.ts'
+import { getEndpoint } from '../ai-endpoint/store.ts'
 import type { Db } from '../db.ts'
 import { identitiesOf } from '../oidc/store.ts'
 import { SESSION_IDLE } from '../sessions.ts'
@@ -56,6 +57,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     finishedBooks,
     readingGoals,
     [readwiseSync],
+    aiEndpoint,
     activity,
   ] = await Promise.all([
     db<{ user_agent: string | null; ip: string | null; created_at: Date; last_seen_at: Date; expires_at: Date }[]>`
@@ -304,6 +306,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select sent, sent_through_at, last_sent_at, paused, last_error, next_attempt_at from readwise_sync
       where user_id = ${userId}`,
+    getEndpoint(db, userId),
     db<{ event: string; at: Date; ip: string | null; detail: unknown }[]>`
       select event, at, host(ip) as ip, detail from audit_events
       where user_id = ${userId} order by at desc, id desc`,
@@ -517,6 +520,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
           nextAttemptAt: readwiseSync.next_attempt_at,
         }
       : null,
+    aiEndpoint,
     activity,
   }
 }

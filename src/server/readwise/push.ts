@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { hasKey, withApiKey } from '../api-keys.ts'
+import { canUse, withApiKey } from '../api-keys.ts'
 import { getConfig } from '../config.ts'
 import type { Db } from '../db.ts'
 import { type SettledChange, settledChanges } from '../highlights/feed.ts'
@@ -47,7 +47,7 @@ interface Lease {
 export async function pushPending(db: Db, userId: number, options: PushOptions = {}): Promise<PushResult> {
   const now = options.now?.() ?? null
   const clock = db`coalesce(${now}::timestamptz, now())`
-  if (!(await hasKey(db, userId, 'readwise'))) return { outcome: 'no_key', sent: 0 }
+  if (!(await canUse(db, userId, 'readwise'))) return { outcome: 'no_key', sent: 0 }
   await db`insert into readwise_sync (user_id) values (${userId}) on conflict do nothing`
   const [state] = await db<{ paused: string | null; waiting: boolean }[]>`
     select paused, coalesce(next_attempt_at > ${clock}, false) as waiting from readwise_sync where user_id = ${userId}`

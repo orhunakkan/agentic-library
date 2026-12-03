@@ -7,9 +7,15 @@ import {
   accountErrorText,
   accountSearch,
   apiKeyErrorText,
+  apiKeysErrorText,
   apiKeysSearch,
+  apiKeysStatusText,
   bouncedAddresses,
   EMAIL_ERROR_CODES,
+  ENDPOINT_ERRORS,
+  ENDPOINT_STATUS_TEXT,
+  endpointErrorField,
+  endpointErrorText,
   isDeleteError,
   isEmailError,
   isKeyError,
@@ -159,7 +165,78 @@ describe('/account/api-keys messages', () => {
   })
 })
 
+describe('the endpoint section’s messages', () => {
+  it('has a sentence for every status', () => {
+    expect(ENDPOINT_STATUS_TEXT).toEqual({
+      'endpoint-saved': 'Endpoint saved.',
+      'endpoint-unlisted':
+        'Endpoint saved. Its list of models doesn’t name this one, but some servers don’t list every model they run, so check the name if answers fail.',
+      'endpoint-removed': 'Endpoint removed.',
+    })
+  })
+
+  it('has a sentence for every error, its own or a key error said for an endpoint', () => {
+    expect(Object.fromEntries(ENDPOINT_ERRORS.map((e) => [e, endpointErrorText(e)]))).toEqual({
+      'endpoint-url':
+        'Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.',
+      'endpoint-scheme': 'This server calls endpoints over https:// only.',
+      'endpoint-address': 'Folio won’t call that address: it is on a private, local or reserved network.',
+      'endpoint-own-host': 'That’s this Folio server’s own address.',
+      'endpoint-redirect': 'That address redirects somewhere else. Enter the address it redirects to.',
+      'endpoint-model': 'Enter the model’s name as your endpoint lists it, in at most 200 characters.',
+      'endpoint-context': 'Enter the context size in tokens, a whole number from 4,000 to 2,000,000.',
+      unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
+    })
+    expect(endpointErrorText('shape')).toBe('An API key is at most 300 characters, with no spaces.')
+    expect(endpointErrorText('rejected')).toBe('Your endpoint refused this key.')
+    expect(endpointErrorText('limit')).toBe('Too many key changes in the last hour. Try again later.')
+    expect(apiKeyErrorText('rejected', 'compatible')).toBe('Your endpoint refused this key.')
+  })
+
+  it('marks the field each error is about', () => {
+    expect(Object.fromEntries(ENDPOINT_ERRORS.map((e) => [e, endpointErrorField(e)]))).toEqual({
+      'endpoint-url': 'url',
+      'endpoint-scheme': 'url',
+      'endpoint-address': 'url',
+      'endpoint-own-host': 'url',
+      'endpoint-redirect': 'url',
+      'endpoint-model': 'model',
+      'endpoint-context': 'context',
+      unreachable: 'url',
+    })
+    expect(endpointErrorField('shape')).toBe('key')
+    expect(endpointErrorField('rejected')).toBe('key')
+    expect(endpointErrorField('limit')).toBeNull()
+    expect(endpointErrorField(undefined)).toBeNull()
+  })
+})
+
+describe('the API keys page’s notices', () => {
+  it('say a status in the words of its own list', () => {
+    expect(apiKeysStatusText('saved')).toBe('Key saved.')
+    expect(apiKeysStatusText('endpoint-removed')).toBe('Endpoint removed.')
+  })
+
+  it('say an error in the endpoint’s words in its section, or for its own errors, and a key’s words elsewhere', () => {
+    expect(apiKeysErrorText('rejected', 'compatible')).toBe('Your endpoint refused this key.')
+    expect(apiKeysErrorText('rejected', 'openai')).toBe('This key was rejected.')
+    expect(apiKeysErrorText('unreachable', undefined)).toBe(
+      'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
+    )
+    expect(apiKeysErrorText('failed', undefined)).toBe('Something went wrong. Try again in a few minutes.')
+  })
+})
+
 describe('apiKeysSearch', () => {
+  it('keeps the endpoint section, its statuses and its errors', () => {
+    expect(apiKeysSearch({ status: 'endpoint-unlisted', provider: 'compatible' })).toEqual({
+      status: 'endpoint-unlisted',
+      error: undefined,
+      provider: 'compatible',
+    })
+    expect(apiKeysSearch({ error: 'endpoint-address', provider: 'compatible' }).error).toBe('endpoint-address')
+  })
+
   it('keeps the Readwise section as a provider', () => {
     expect(apiKeysSearch({ status: 'saved', provider: 'readwise' }).provider).toBe('readwise')
   })

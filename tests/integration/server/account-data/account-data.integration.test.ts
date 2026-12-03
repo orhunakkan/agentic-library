@@ -204,6 +204,13 @@ describe('GET /account/export', () => {
       lastError: null,
       nextAttemptAt: null,
     })
+    expect(data.aiEndpoint).toEqual({
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'ada-model',
+      contextSize: 64000,
+      createdAt: expect.any(String),
+      updatedAt: expect.any(String),
+    })
     expect(data.account.timeZone).toBe('Europe/Istanbul')
     expect(data.account.saveWords).toBe(true)
     const [sessionId] = await raw<{ id: string }[]>`select id from reading_time where user_id = ${ada.userId}`

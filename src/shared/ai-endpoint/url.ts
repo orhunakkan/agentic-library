@@ -8,19 +8,36 @@ export interface EndpointUrlOptions {
 }
 
 /**
- * The base URL of a reader's OpenAI-compatible endpoint, as their provider documents it (usually ending in /v1), with
- * trailing slashes dropped; or null when it isn't one this server may call. A name is checked again, by its
- * addresses, on every call.
+ * Why a base URL can't be used: it isn't one (or has a password, a query or a fragment, or is too long), it is plain
+ * http on a server that allows only https, or it is an address literal in a blocked range.
  */
-export function parseEndpointUrl(text: string, { allowPrivate }: EndpointUrlOptions): URL | null {
+export type EndpointUrlProblem = 'url' | 'scheme' | 'address'
+
+export type EndpointUrlResult = { ok: true; url: URL } | { ok: false; problem: EndpointUrlProblem }
+
+/**
+ * The base URL of a reader's OpenAI-compatible endpoint, as their provider documents it (usually ending in /v1), with
+ * trailing slashes dropped; or why this server may not call it. A name is checked again, by its addresses, on every
+ * call.
+ */
+export function readEndpointUrl(text: string, { allowPrivate }: EndpointUrlOptions): EndpointUrlResult {
   const input = text.trim()
-  if (!input || input.length > MAX_ENDPOINT_URL_LENGTH || /[?#\s]/.test(input)) return null
   const url = URL.parse(input)
-  if (!url?.hostname) return null
-  if (url.protocol !== 'https:' && !(allowPrivate && url.protocol === 'http:')) return null
-  if (url.username || url.password) return null
-  const literal = blockedAddress(url.hostname.replace(/^\[|\]$/g, ''), allowPrivate ? ALWAYS_BLOCKED : BLOCKED_RANGES)
-  if (literal === true) return null
+  if (!url?.hostname || input.length > MAX_ENDPOINT_URL_LENGTH || /[?#\s]/.test(input) || url.username || url.password)
+    return { ok: false, problem: 'url' }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return { ok: false, problem: 'url' }
+  if (url.protocol === 'http:' && !allowPrivate) return { ok: false, problem: 'scheme' }
+  const ranges = allowPrivate ? ALWAYS_BLOCKED : BLOCKED_RANGES
+  if (blockedAddress(url.hostname.replace(/^\[|\]$/g, ''), ranges) === true) return { ok: false, problem: 'address' }
   url.pathname = url.pathname.replace(/\/+$/, '')
-  return url
+  return { ok: true, url }
 }
+
+/** The base URL, or null when this server may not call it. */
+export function parseEndpointUrl(text: string, options: EndpointUrlOptions): URL | null {
+  const read = readEndpointUrl(text, options)
+  return read.ok ? read.url : null
+}
+
+/** The saved form of a base URL: its address without a trailing slash, ready to put a path after. */
+export const endpointBase = (url: URL) => url.href.replace(/\/+$/, '')

@@ -11,7 +11,7 @@ import {
 } from '../../shared/read-aloud/cloud.ts'
 import { CODE_SAY, chapterIntro, type Utterance, utterances } from '../../shared/read-aloud/sentences.ts'
 import type { SpeechChapter } from '../../shared/read-aloud/speech-text.ts'
-import { hasKey, withApiKey } from '../api-keys.ts'
+import { canUse, withApiKey } from '../api-keys.ts'
 import { noStoreJson } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
 import type { Db } from '../db.ts'
@@ -108,7 +108,7 @@ export const handleSpeak = (request: Request, options: SpeechOptions = {}) =>
       if (!loaded) return fail(404, 'not_found')
       const spoken = spokenFor(input, loaded)
       if (!spoken) return fail(400, 'invalid')
-      if (!(await hasKey(db, userId, 'elevenlabs'))) return fail(409, 'no_key')
+      if (!(await canUse(db, userId, 'elevenlabs'))) return fail(409, 'no_key')
       const now = options.now?.() ?? new Date()
       const taken = await take(db, userId, 'speech', { amount: spoken.say.length, now })
       if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
@@ -158,7 +158,7 @@ export function speechVoicesState(
     if (!isBookSlug(book)) return { state: 'not_found' }
     const language = (await openTextBook(db, session.userId, book))?.language
     if (language === undefined) return { state: 'not_found' }
-    if (!(await hasKey(db, session.userId, 'elevenlabs'))) return { state: 'no_key' }
+    if (!(await canUse(db, session.userId, 'elevenlabs'))) return { state: 'no_key' }
     const listed = await withApiKey(session.userId, 'elevenlabs', (key) => listVoices(key, options), db)
     if (!listed.ok) {
       if (listed.code === 'unavailable') logError('read aloud voices', `ElevenLabs answered ${listed.status ?? 'none'}`)

@@ -127,6 +127,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`insert into reading_goals (user_id, from_day, minutes) values (${userId}, '2026-11-01', 30)`
   await raw`insert into readwise_sync (user_id, sent, last_sent_at) values (${userId}, 7, now())`
   await raw`
+    insert into ai_endpoints (user_id, base_url, model, context_tokens)
+    values (${userId}, 'https://openrouter.ai/api/v1', ${`${username}-model`}, 64000)`
+  await raw`
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
 
@@ -165,5 +168,6 @@ export const ROWS_PER_USER = {
   finished_books: 1,
   reading_goals: 1,
   readwise_sync: 1,
+  ai_endpoints: 1,
   user_identities: 1,
 } as const

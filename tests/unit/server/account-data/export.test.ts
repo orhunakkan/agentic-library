@@ -31,6 +31,13 @@ const rows = (): AccountRows => ({
     },
   ],
   apiKeys: [{ provider: 'anthropic', last4: 'ab12', createdAt: at(5), lastUsedAt: null, lastValidatedAt: at(6) }],
+  aiEndpoint: {
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'meta-llama/llama-4',
+    contextTokens: 128000,
+    createdAt: at(5),
+    updatedAt: at(6),
+  },
   passkeys: [{ name: 'Chrome on macOS', createdAt: at(7), lastUsedAt: null, backedUp: true, transports: ['internal'] }],
   identities: [
     {
@@ -279,6 +286,7 @@ describe('toAccountExport', () => {
       'account',
       'sessions',
       'apiKeys',
+      'aiEndpoint',
       'passkeys',
       'identities',
       'accessTokens',
@@ -320,6 +328,7 @@ describe('toAccountExport', () => {
     ])
     expect(keysOf(out.sessions[0])).toEqual(['device', 'ip', 'createdAt', 'lastSeenAt', 'expiresAt'])
     expect(keysOf(out.apiKeys[0])).toEqual(['provider', 'last4', 'createdAt', 'lastUsedAt', 'lastValidatedAt'])
+    expect(keysOf(out.aiEndpoint)).toEqual(['baseUrl', 'model', 'contextSize', 'createdAt', 'updatedAt'])
     expect(keysOf(out.passkeys[0])).toEqual(['name', 'createdAt', 'lastUsedAt', 'backedUp', 'transports'])
     expect(out.passkeys[0]).toEqual({
       name: 'Chrome on macOS',
@@ -580,6 +589,22 @@ describe('toAccountExport', () => {
     expect(out.apiKeys[0]).toMatchObject({ lastUsedAt: null, lastValidatedAt: '2026-11-06T12:06:00.000Z' })
   })
 
+  it('gives the reader’s endpoint, whose key is listed with the others by its last four characters only', () => {
+    expect(out.aiEndpoint).toEqual({
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'meta-llama/llama-4',
+      contextSize: 128000,
+      createdAt: at(5).toISOString(),
+      updatedAt: at(6).toISOString(),
+    })
+    expect(USER_TABLES.ai_endpoints).toBe('aiEndpoint')
+  })
+
+  it('keeps the endpoint as the chosen model', () => {
+    const chosen = toAccountExport({ ...rows(), account: { ...rows().account, aiModel: 'compatible' } }, options)
+    expect(chosen.account.aiModel).toBe('compatible')
+  })
+
   it('lists activity newest first', () => {
     expect(out.activity.map((e) => e.event)).toEqual(['logout', 'api_key.saved', 'login.succeeded'])
   })
@@ -595,6 +620,7 @@ describe('toAccountExport', () => {
         ...rows(),
         sessions: [],
         apiKeys: [],
+        aiEndpoint: null,
         passkeys: [],
         identities: [],
         accessTokens: [],
@@ -624,6 +650,7 @@ describe('toAccountExport', () => {
     )
     expect(empty.highlights).toEqual([])
     expect(empty.readwiseSync).toBeNull()
+    expect(empty.aiEndpoint).toBeNull()
     expect(empty.account.username).toBe('ada')
   })
 })

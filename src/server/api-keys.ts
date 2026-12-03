@@ -3,9 +3,12 @@ import { getConfig, type Kek } from './config.ts'
 import { type Db, getDb } from './db.ts'
 import { associatedData, open, seal } from './key-crypto.ts'
 
-/** Whose key a row holds: the AI providers', ElevenLabs' for read aloud, or Readwise's, where highlights are sent. */
-export type Provider = 'anthropic' | 'elevenlabs' | 'openai' | 'readwise'
-export const PROVIDERS: readonly Provider[] = ['anthropic', 'openai', 'elevenlabs', 'readwise']
+/**
+ * Whose key a row holds: the AI providers', the reader's own endpoint's, ElevenLabs' for read aloud, or Readwise's,
+ * where highlights are sent.
+ */
+export type Provider = 'anthropic' | 'compatible' | 'elevenlabs' | 'openai' | 'readwise'
+export const PROVIDERS: readonly Provider[] = ['anthropic', 'openai', 'compatible', 'elevenlabs', 'readwise']
 
 export interface ApiKeyStatus {
   provider: Provider
@@ -25,8 +28,17 @@ export async function getKeyStatuses(db: Db, userId: number): Promise<ApiKeyStat
   }))
 }
 
-export async function hasKey(db: Db, userId: number, provider: Provider): Promise<boolean> {
-  return (await getKeyStatuses(db, userId)).some((k) => k.provider === provider)
+/**
+ * Whether the reader can use `provider`: a key is saved for it, or for their own endpoint, the endpoint is saved, since
+ * a local model needs no key.
+ */
+export async function canUse(db: Db, userId: number, provider: Provider): Promise<boolean> {
+  const [row] =
+    provider === 'compatible'
+      ? await db<{ found: boolean }[]>`select exists (select 1 from ai_endpoints where user_id = ${userId}) as found`
+      : await db<{ found: boolean }[]>`
+          select exists (select 1 from api_keys where user_id = ${userId} and provider = ${provider}) as found`
+  return row?.found === true
 }
 
 function currentKek(): Kek {

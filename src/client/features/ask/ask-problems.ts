@@ -34,7 +34,11 @@ const OPENAI_TEXT: Partial<Record<AskProblem, string>> = {
   refusal: 'GPT couldn’t answer that question.',
 }
 
-const PROVIDER_TEXT: Record<AiProvider, Partial<Record<AskProblem, string>>> = { anthropic: {}, openai: OPENAI_TEXT }
+const PROVIDER_TEXT: Record<AiProvider, Partial<Record<AskProblem, string>>> = {
+  anthropic: {},
+  openai: OPENAI_TEXT,
+  compatible: {},
+}
 
 export function problemText(problem: AskProblem, provider: AiProvider = 'anthropic'): string {
   return PROVIDER_TEXT[provider][problem] ?? PROBLEM_TEXT[problem]

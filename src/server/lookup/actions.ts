@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import { type AiModelId, type AiProvider, isAiModel, providerOf } from '../../shared/lib/ai-models.ts'
 import type { TranslateErrorCode, WordAnswer, WordErrorCode } from '../../shared/lookup/contract.ts'
 import { primaryLanguage } from '../../shared/lookup/languages.ts'
-import { hasKey } from '../api-keys.ts'
+import { canUse } from '../api-keys.ts'
 import { noStoreJson, requestIp } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
 import type { Db } from '../db.ts'
@@ -92,13 +92,16 @@ export const handleWordLookup = (request: Request, options: LookupOptions = {}) 
     return noStoreJson(200, found.value.answer)
   })
 
-const TRANSLATORS: Record<AiProvider, typeof runTranslation> = {
+/** The providers Folio has a translator for. */
+type HostedProvider = Exclude<AiProvider, 'compatible'>
+
+const TRANSLATORS: Record<HostedProvider, typeof runTranslation> = {
   anthropic: runTranslation,
   openai: runOpenAiTranslation,
 }
 
 /** The model to credit: Claude's as served, which may be a fallback; GPT's as chosen, not its dated snapshot. */
-const CREDITED: Record<AiProvider, (servedBy: string | null, model: AiModelId) => string> = {
+const CREDITED: Record<HostedProvider, (servedBy: string | null, model: AiModelId) => string> = {
   anthropic: (servedBy, model) => servedBy ?? model,
   openai: (servedBy, model) => (isAiModel(servedBy) ? servedBy : model),
 }
@@ -117,7 +120,9 @@ export const handleTranslate = (request: Request, options: LookupOptions = {}) =
       if (!book) return fail(404, 'not_found')
       const model = await getAiModel(db, userId)
       const provider = providerOf(model)
-      if (!(await hasKey(db, userId, provider))) return fail(409, 'no_key')
+      if (!(await canUse(db, userId, provider))) return fail(409, 'no_key')
+      if (model === 'compatible') return fail(409, 'no_key')
+      const hosted = providerOf(model) as HostedProvider
       const taken = await take(db, userId, 'translate', {
         ip: requestIp(request),
         detail: { book: input.book, kind: input.kind, to: input.to, model, provider },
@@ -132,7 +137,7 @@ export const handleTranslate = (request: Request, options: LookupOptions = {}) =
         bookLang: book.lang,
         model,
       }
-      const result = await TRANSLATORS[provider](db, userId, job, { signal: request.signal, fetch: options.fetch })
+      const result = await TRANSLATORS[hosted](db, userId, job, { signal: request.signal, fetch: options.fetch })
       await taken.settle({
         servedBy: result.servedBy,
         inputTokens: result.inputTokens,
@@ -140,7 +145,7 @@ export const handleTranslate = (request: Request, options: LookupOptions = {}) =
         error: result.ok ? null : result.code,
       })
       if (result.ok)
-        return noStoreJson(200, { translation: result.translation, model: CREDITED[provider](result.servedBy, model) })
+        return noStoreJson(200, { translation: result.translation, model: CREDITED[hosted](result.servedBy, model) })
       if (result.code === 'busy') return fail(503, 'busy')
       return fail(502, result.code === 'stopped' ? 'failed' : result.code)
     },

@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
-import { type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
+import { type AiChoice, type AiProvider, providerOf } from '~/shared/lib/ai-models'
+import { getEndpoint } from '../ai-endpoint/store.ts'
 import { getKeyStatuses } from '../api-keys.ts'
 import { listPrompts } from '../ask-prompts/store.ts'
 import { toPromptChoice } from '../ask-prompts/view.ts'
@@ -14,10 +15,10 @@ export type AskSetup =
   | { signedIn: false }
   | {
       signedIn: true
-      /** Whether a key is saved for the chosen model's provider: the key Ask and Translate will use. */
+      /** Whether the chosen model can be used: a key is saved for its provider, or the reader's endpoint is saved. */
       hasKey: boolean
       keys: Record<AiProvider, boolean>
-      model: AiModelId
+      model: AiChoice
       provider: AiProvider
       prompts: AskPromptChoice[]
       /** Whether the lookup card saves the words the reader looks up in the dictionary. */
@@ -30,8 +31,9 @@ export async function askSetup(request: Request): Promise<AskSetup> {
     const session = await sessionForRequest(request)
     if (!session) return { signedIn: false }
     const db = getDb()
-    const [saved, model, prompts, saveWords] = await Promise.all([
+    const [saved, endpoint, model, prompts, saveWords] = await Promise.all([
       getKeyStatuses(db, session.userId),
+      getEndpoint(db, session.userId),
       getAiModel(db, session.userId),
       listPrompts(db, session.userId),
       getSaveWords(db, session.userId),
@@ -39,6 +41,7 @@ export async function askSetup(request: Request): Promise<AskSetup> {
     const keys = {
       anthropic: saved.some((k) => k.provider === 'anthropic'),
       openai: saved.some((k) => k.provider === 'openai'),
+      compatible: endpoint !== null,
     }
     const provider = providerOf(model)
     return {

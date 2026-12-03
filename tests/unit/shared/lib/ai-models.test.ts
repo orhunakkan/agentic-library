@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   AI_MODELS,
+  AI_PROVIDERS,
   aiModelName,
   canStudyWith,
   DEFAULT_AI_MODEL,
+  isAiChoice,
   isAiModel,
   providerName,
   providerOf,
+  resolveAiChoice,
   resolveAiModel,
 } from '~/shared/lib/ai-models'
 
@@ -56,5 +59,31 @@ describe('ai models', () => {
 
   it('names a model for display', () => {
     expect(aiModelName('claude-sonnet-5-5')).toBe('Claude Sonnet 5.5')
+  })
+})
+
+describe('the reader’s own endpoint as a choice', () => {
+  it('is a provider of its own, named for the reader, whose answers cite no pages', () => {
+    expect(AI_PROVIDERS.compatible).toEqual({ name: 'Your endpoint', family: 'Your model', citations: false })
+    expect(providerName('compatible')).toBe('Your endpoint')
+    expect(providerOf('compatible')).toBe('compatible')
+    expect(aiModelName('compatible')).toBe('Your endpoint')
+  })
+
+  it('is a choice beside the listed models, but not a listed model', () => {
+    expect(isAiChoice('compatible')).toBe(true)
+    expect(isAiChoice('gpt-6-luna')).toBe(true)
+    expect(isAiChoice('Compatible')).toBe(false)
+    expect(isAiChoice(null)).toBe(false)
+    expect(isAiModel('compatible')).toBe(false)
+    expect(AI_MODELS.map((m): string => m.id)).not.toContain('compatible')
+  })
+
+  it('is read back as stored, and anything unknown as the default', () => {
+    expect(resolveAiChoice('compatible')).toBe('compatible')
+    expect(resolveAiChoice('claude-haiku-5-5')).toBe('claude-haiku-5-5')
+    expect(resolveAiChoice('llama3')).toBe('claude-opus-5-5')
+    expect(resolveAiChoice(null)).toBe('claude-opus-5-5')
+    expect(resolveAiModel('compatible')).toBe('claude-opus-5-5')
   })
 })

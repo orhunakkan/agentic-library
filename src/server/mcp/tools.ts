@@ -143,11 +143,16 @@ export function searchHitsOf(hits: readonly BookSearchHit[]): { hits: McpSearchH
   }
 }
 
-const PROVIDER_NAME: Record<AiProvider, string> = { anthropic: 'Anthropic', openai: 'OpenAI' }
-const MODEL_NAME: Record<AiProvider, string> = { anthropic: 'Claude', openai: 'GPT' }
+const PROVIDER_NAME: Record<AiProvider, string> = {
+  anthropic: 'Anthropic',
+  openai: 'OpenAI',
+  compatible: 'Your endpoint',
+}
+const MODEL_NAME: Record<AiProvider, string> = { anthropic: 'Claude', openai: 'GPT', compatible: 'Your model' }
 const BILLING: Record<AiProvider, string> = {
   anthropic: 'Check your plan or credits in the Claude Console.',
   openai: 'Check your billing and credits on the OpenAI platform.',
+  compatible: 'Check your account with the provider of your endpoint.',
 }
 const TRY_AGAIN = 'Couldn’t get an answer. Try again.'
 

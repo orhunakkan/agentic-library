@@ -1,5 +1,5 @@
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
-import { resolveAiModel } from '../../shared/lib/ai-models.ts'
+import { resolveAiChoice } from '../../shared/lib/ai-models.ts'
 import { resolveSpeechModel } from '../../shared/lib/speech-models.ts'
 import type { TokenScope } from '../access-tokens/input.ts'
 import { describeDevice } from '../device.ts'
@@ -9,6 +9,7 @@ export const USER_TABLES: Record<string, string | null> = {
   signup_tokens: null,
   sessions: 'sessions',
   api_keys: 'apiKeys',
+  ai_endpoints: 'aiEndpoint',
   passkeys: 'passkeys',
   access_tokens: 'accessTokens',
   github_repos: 'githubRepos',
@@ -70,6 +71,8 @@ export interface AccountRows {
     lastUsedAt: Date | null
     lastValidatedAt: Date | null
   }[]
+  /** The reader's own endpoint, or null; its key is in apiKeys, under `compatible`, by its last four characters. */
+  aiEndpoint: { baseUrl: string; model: string; contextTokens: number; createdAt: Date; updatedAt: Date } | null
   passkeys: { name: string; createdAt: Date; lastUsedAt: Date | null; backedUp: boolean; transports: string[] }[]
   identities: { issuer: string; subject: string; email: string | null; createdAt: Date; lastUsedAt: Date | null }[]
   accessTokens: {
@@ -231,7 +234,7 @@ export function toAccountExport(
       role: rows.account.role,
       createdAt: iso(rows.account.createdAt),
       passwordChangedAt: iso(rows.account.passwordChangedAt),
-      aiModel: resolveAiModel(rows.account.aiModel),
+      aiModel: resolveAiChoice(rows.account.aiModel),
       speechModel: resolveSpeechModel(rows.account.speechModel),
       notesPageColor: notesPageColorOf(rows.account.notesPageColor),
       email: rows.account.email,
@@ -254,6 +257,13 @@ export function toAccountExport(
       lastUsedAt: isoOrNull(apiKey.lastUsedAt),
       lastValidatedAt: isoOrNull(apiKey.lastValidatedAt),
     })),
+    aiEndpoint: rows.aiEndpoint && {
+      baseUrl: rows.aiEndpoint.baseUrl,
+      model: rows.aiEndpoint.model,
+      contextSize: rows.aiEndpoint.contextTokens,
+      createdAt: iso(rows.aiEndpoint.createdAt),
+      updatedAt: iso(rows.aiEndpoint.updatedAt),
+    },
     passkeys: rows.passkeys.map((passkey) => ({
       name: passkey.name,
       createdAt: iso(passkey.createdAt),

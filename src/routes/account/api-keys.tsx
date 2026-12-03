@@ -2,10 +2,12 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { KeyRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
-  API_KEY_STATUS_TEXT,
   type ApiKeysSearch,
-  apiKeyErrorText,
+  apiKeysErrorText,
   apiKeysSearch,
+  apiKeysStatusText,
+  type EndpointField,
+  endpointErrorField,
   isKeyError,
   readwiseProblemText,
   readwiseSentText,
@@ -16,7 +18,7 @@ import { AccountPage, Button, DateTime, Notice, Section, TextField } from '~/cli
 import { handleApiKeys } from '~/server/account-actions'
 import { getApiKeysPage } from '~/server/account-functions'
 import type { Provider } from '~/server/api-keys'
-import { AI_MODELS, type AiModelId, type AiProvider, DEFAULT_AI_MODEL, providerName } from '~/shared/lib/ai-models'
+import { AI_MODELS, type AiChoice, type AiProvider, DEFAULT_AI_MODEL, providerName } from '~/shared/lib/ai-models'
 import { SITE_NAME } from '~/shared/lib/site'
 import {
   DEFAULT_SPEECH_MODEL,
@@ -25,7 +27,10 @@ import {
   speechModelDescription,
 } from '~/shared/lib/speech-models'
 
-const PROVIDER_NAMES: Record<Provider, string> = {
+/** The providers with a key section of their own; the endpoint's key is part of its section. */
+type KeyProvider = Exclude<Provider, 'compatible'>
+
+const PROVIDER_NAMES: Record<KeyProvider, string> = {
   anthropic: 'Anthropic',
   openai: 'OpenAI',
   elevenlabs: 'ElevenLabs',
@@ -33,14 +38,14 @@ const PROVIDER_NAMES: Record<Provider, string> = {
 }
 
 /** What each provider calls the secret a reader pastes: Readwise calls it an access token. */
-const KEY_NOUN: Record<Provider, string> = {
+const KEY_NOUN: Record<KeyProvider, string> = {
   anthropic: 'API key',
   openai: 'API key',
   elevenlabs: 'API key',
   readwise: 'access token',
 }
 
-const SAVE_LABEL: Record<Provider, string> = {
+const SAVE_LABEL: Record<KeyProvider, string> = {
   anthropic: 'Save',
   openai: 'Save',
   elevenlabs: 'Save key',
@@ -71,13 +76,13 @@ function ApiKeysScreen() {
   const saved = new Set(page.keys.filter((k) => k.saved).map((k) => k.provider))
   const notices = (here: Provider | undefined) =>
     provider === here ? <Notices status={status} error={error} provider={here} /> : null
-  const invalid = (here: Provider) => provider === here && isKeyError(error)
+  const invalid = (here: KeyProvider) => provider === here && isKeyError(error)
   return (
     <AccountPage
       eyebrow="Account"
       title="API keys"
       titleTestId="api-keys-title"
-      lead="Save your own API keys for the agent features and for read aloud’s voices, and a Readwise token to send your highlights there. Each is checked with the provider, stored encrypted, and never shown again in full."
+      lead="Save your own API keys for the agent features, or your own model’s endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full."
       nav
     >
       {notices(undefined)}
@@ -91,8 +96,15 @@ function ApiKeysScreen() {
           {notices('openai')}
         </ProviderKey>
       )}
+      <EndpointSection
+        endpoint={page.endpoint}
+        allowsPrivate={page.endpointPrivate}
+        invalid={provider === 'compatible' ? endpointErrorField(error) : null}
+      >
+        {notices('compatible')}
+      </EndpointSection>
       <Section id="model" title="Model for agent features">
-        <ModelForm current={page.model} saved={saved} />
+        <ModelForm current={page.model} saved={saved} endpointModel={page.endpoint?.model ?? null} />
       </Section>
       {elevenlabs && (
         <ProviderKey
@@ -134,26 +146,35 @@ function Notices({
     <>
       {status && (
         <Notice kind="success" data-testid="api-keys-saved">
-          {API_KEY_STATUS_TEXT[status]}
+          {apiKeysStatusText(status)}
         </Notice>
       )}
       {error && (
         <Notice kind="error" id={`${provider ?? 'page'}-key-error`} data-testid="api-keys-error">
-          {apiKeyErrorText(error, provider)}
+          {apiKeysErrorText(error, provider)}
         </Notice>
       )}
     </>
   )
 }
 
-function ModelForm({ current, saved }: { current: AiModelId; saved: ReadonlySet<Provider> }) {
+function ModelForm({
+  current,
+  saved,
+  endpointModel,
+}: {
+  current: AiChoice
+  saved: ReadonlySet<Provider>
+  endpointModel: string | null
+}) {
   return (
     <form method="post" action="/account/api-keys" className="space-y-4">
       <input type="hidden" name="intent" value="model" />
       <fieldset>
         <legend className="text-[14.5px] leading-relaxed text-muted">
           Ask the book and Translate use this model with your key for its provider, and that provider bills you for it.
-          Quizzes and flashcards need a Claude model. Costs are rough.
+          Quizzes and flashcards need a Claude model. Costs are rough; your own endpoint costs what its provider
+          charges, or nothing on your own machine.
         </legend>
         <div className="mt-3 space-y-2">
           {AI_MODELS.map((model) => (
@@ -169,6 +190,16 @@ function ModelForm({ current, saved }: { current: AiModelId; saved: ReadonlySet<
               isDefault={model.id === DEFAULT_AI_MODEL}
             />
           ))}
+          <ModelChoice
+            testId="api-keys-model"
+            id="compatible"
+            name={endpointModel ? `Your endpoint: ${endpointModel}` : 'Your endpoint'}
+            description="The model you saved under Your own endpoint, at the address you gave."
+            note={endpointModel ? undefined : 'Save your endpoint above first.'}
+            disabled={!endpointModel}
+            checked={current === 'compatible'}
+            isDefault={false}
+          />
         </div>
       </fieldset>
       <Button data-testid="api-keys-save-model">Save model</Button>
@@ -220,6 +251,7 @@ function ModelChoice({
   note,
   checked,
   isDefault,
+  disabled = false,
 }: {
   testId: string
   id: string
@@ -229,9 +261,10 @@ function ModelChoice({
   note?: string
   checked: boolean
   isDefault: boolean
+  disabled?: boolean
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-page px-4 py-3 transition has-[:checked]:border-accent has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-accent/15">
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-page px-4 py-3 transition has-[:checked]:border-accent has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-accent/15">
       <input
         type="radio"
         name="model"
@@ -239,6 +272,7 @@ function ModelChoice({
         data-testid={testId}
         data-key={id}
         defaultChecked={checked}
+        disabled={disabled}
         aria-labelledby={`model-${id}-name`}
         aria-describedby={`model-${id}-about`}
         className="mt-1 size-4 shrink-0 accent-accent"
@@ -320,7 +354,7 @@ function ReadwiseSending({ status }: { status: NonNullable<PageData['readwise']>
   )
 }
 
-const ABOUT: Record<Provider, ReactNode> = {
+const ABOUT: Record<KeyProvider, ReactNode> = {
   anthropic: null,
   openai: (
     <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
@@ -341,7 +375,7 @@ const ABOUT: Record<Provider, ReactNode> = {
   ),
 }
 
-const NOTE: Record<Provider, ReactNode> = {
+const NOTE: Record<KeyProvider, ReactNode> = {
   anthropic: null,
   openai: (
     <p className="text-[13.5px] leading-relaxed text-muted">
@@ -405,7 +439,7 @@ function SavedKey({
   saved,
   invalid,
 }: {
-  provider: Provider
+  provider: KeyProvider
   name: string
   saved: NonNullable<KeyEntry['saved']>
   invalid: boolean
@@ -447,9 +481,9 @@ function SavedKey({
   )
 }
 
-const KEY_PREFIX: Record<Provider, string> = { anthropic: 'sk-ant-', openai: 'sk-', elevenlabs: '', readwise: '' }
+const KEY_PREFIX: Record<KeyProvider, string> = { anthropic: 'sk-ant-', openai: 'sk-', elevenlabs: '', readwise: '' }
 
-function DeleteKeyForm({ provider }: { provider: Provider }) {
+function DeleteKeyForm({ provider }: { provider: KeyProvider }) {
   return (
     <form method="post" action="/account/api-keys">
       <input type="hidden" name="intent" value="delete" />
@@ -461,14 +495,14 @@ function DeleteKeyForm({ provider }: { provider: Provider }) {
   )
 }
 
-const PLACEHOLDER: Record<Provider, string> = {
+const PLACEHOLDER: Record<KeyProvider, string> = {
   anthropic: 'sk-ant-…',
   openai: 'sk-…',
   elevenlabs: 'Your ElevenLabs API key',
   readwise: 'Your Readwise access token',
 }
 
-function KeyForm({ provider, label, invalid }: { provider: Provider; label: string; invalid: boolean }) {
+function KeyForm({ provider, label, invalid }: { provider: KeyProvider; label: string; invalid: boolean }) {
   return (
     <form method="post" action="/account/api-keys" className="space-y-4">
       <input type="hidden" name="intent" value="save" />
@@ -493,5 +527,139 @@ function KeyForm({ provider, label, invalid }: { provider: Provider; label: stri
         {SAVE_LABEL[provider]}
       </Button>
     </form>
+  )
+}
+
+type EndpointData = NonNullable<PageData['endpoint']>
+
+const ENDPOINT_EXAMPLES = [
+  ['OpenRouter', 'https://openrouter.ai/api/v1'],
+  ['Ollama', 'http://localhost:11434/v1'],
+  ['LM Studio', 'http://localhost:1234/v1'],
+  ['vLLM', 'http://localhost:8000/v1'],
+] as const
+
+/** The saved endpoint in one line: its model, address, context size and key. */
+function SavedEndpoint({ endpoint }: { endpoint: EndpointData }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-start gap-3">
+      <KeyRound className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
+      <p className="min-w-0 flex-1 text-[14.5px] text-ink [overflow-wrap:anywhere]" data-testid="saved-endpoint">
+        {endpoint.model} at <span className="font-mono">{endpoint.baseUrl}</span> ·{' '}
+        {endpoint.contextTokens.toLocaleString('en-GB')} tokens ·{' '}
+        {endpoint.keyLast4 ? <span className="font-mono">key …{endpoint.keyLast4}</span> : 'no key'}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * The reader's own OpenAI-compatible endpoint: its base URL, model, optional key and context size, checked when
+ * saved. With one saved, the form holds its settings, to change them, and Remove takes it away.
+ */
+function EndpointSection({
+  endpoint,
+  allowsPrivate,
+  invalid,
+  children,
+}: {
+  endpoint: EndpointData | null
+  allowsPrivate: boolean
+  invalid: EndpointField | null
+  children?: ReactNode
+}) {
+  const errorFor = (field: EndpointField) =>
+    invalid === field ? { 'aria-invalid': true, 'aria-describedby': 'compatible-key-error' } : {}
+  return (
+    <Section id="compatible" title="Your own endpoint">
+      {children && <div className="-mt-6 mb-5">{children}</div>}
+      {endpoint && <SavedEndpoint endpoint={endpoint} />}
+      <div className="mb-4 space-y-2 text-[14.5px] leading-relaxed text-muted">
+        <p>
+          Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its
+          base URL as its documentation does:
+        </p>
+        <ul className="space-y-1">
+          {ENDPOINT_EXAMPLES.map(([name, url]) => (
+            <li key={name}>
+              {name}: <code className="font-mono text-[13.5px] text-ink">{url}</code>
+            </li>
+          ))}
+        </ul>
+        {!allowsPrivate && (
+          <p>
+            This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted
+            Folio.
+          </p>
+        )}
+      </div>
+      <form method="post" action="/account/api-keys" className="space-y-4">
+        <input type="hidden" name="intent" value="save" />
+        <input type="hidden" name="provider" value="compatible" />
+        <TextField
+          id="compatible-base-url"
+          label="Base URL"
+          name="base_url"
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          required
+          maxLength={500}
+          placeholder="https://openrouter.ai/api/v1"
+          defaultValue={endpoint?.baseUrl}
+          {...errorFor('url')}
+        />
+        <TextField
+          id="compatible-model"
+          label="Model name"
+          name="model"
+          autoComplete="off"
+          spellCheck={false}
+          required
+          maxLength={200}
+          placeholder="llama3.3"
+          defaultValue={endpoint?.model}
+          {...errorFor('model')}
+        />
+        <TextField
+          id="compatible-key"
+          label="API key (optional)"
+          hint="Leave it empty for a server that needs none, such as Ollama. Saving replaces the key saved before."
+          name="key"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={300}
+          {...errorFor('key')}
+        />
+        <TextField
+          id="compatible-context"
+          label="Context size, in tokens"
+          hint="How much text the model reads at once. Folio sends the pages nearest yours that fit."
+          name="context"
+          type="number"
+          inputMode="numeric"
+          required
+          min={4000}
+          max={2000000}
+          step={1}
+          defaultValue={endpoint?.contextTokens ?? 32000}
+          {...errorFor('context')}
+        />
+        <Button data-testid="api-keys-save" data-key="compatible">
+          Save
+        </Button>
+      </form>
+      {endpoint && (
+        <form method="post" action="/account/api-keys" className="mt-3">
+          <input type="hidden" name="intent" value="delete" />
+          <input type="hidden" name="provider" value="compatible" />
+          <Button variant="danger" data-testid="api-keys-delete" data-key="compatible">
+            Remove
+          </Button>
+        </form>
+      )}
+    </Section>
   )
 }

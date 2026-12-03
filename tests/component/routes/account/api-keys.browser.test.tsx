@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/account/api-keys'
-import type { AiModelId } from '~/shared/lib/ai-models'
+import type { AiChoice } from '~/shared/lib/ai-models'
 import type { SpeechModelId } from '~/shared/lib/speech-models'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 /** What getApiKeysPage sends: the chosen models, read aloud's usage, and each provider's saved key, if any. */
 interface ApiKeysPage {
-  model: AiModelId
+  model: AiChoice
   speechModel: SpeechModelId
   speechUsage: { characters: number; cost: number }
   readwise: {
@@ -22,6 +22,10 @@ interface ApiKeysPage {
     provider: 'anthropic' | 'openai' | 'elevenlabs' | 'readwise'
     saved: { last4: string; createdAt: string; lastUsedAt: string | null } | null
   }[]
+  /** The reader's own endpoint, if saved, with its key's last four characters, or null when it has none. */
+  endpoint: { baseUrl: string; model: string; contextTokens: number; keyLast4: string | null; savedAt: string } | null
+  /** Whether this server lets endpoints be on private addresses. */
+  endpointPrivate: boolean
 }
 
 const server = vi.hoisted(() => ({ getApiKeysPage: vi.fn<() => Promise<ApiKeysPage>>() }))
@@ -42,6 +46,8 @@ const NO_KEYS: ApiKeysPage = {
     { provider: 'elevenlabs', saved: null },
     { provider: 'readwise', saved: null },
   ],
+  endpoint: null,
+  endpointPrivate: false,
 }
 
 const SAVED = { last4: 'abcd', createdAt: '2026-03-14T09:30:00Z', lastUsedAt: null }
@@ -67,6 +73,7 @@ const openai = section('OpenAI')
 const elevenlabs = section('ElevenLabs')
 const readwise = section('Readwise')
 const modelSection = section('Model for agent features')
+const endpointSection = section('Your own endpoint')
 
 describe('the API keys page', () => {
   it('sends a visitor who is signed out to sign in, and back here after', async () => {
@@ -100,7 +107,7 @@ describe('the API keys page', () => {
     await expect
       .element(modelSection.getByRole('radio', { name: /GPT-6\.2 Astra/ }))
       .toHaveAccessibleDescription(/No OpenAI key saved yet\.$/)
-    await expect.element(modelSection.getByRole('radio')).toHaveLength(6)
+    await expect.element(modelSection.getByRole('radio')).toHaveLength(7)
     await expect.element(modelSection.getByRole('button', { name: 'Save model' })).toBeVisible()
   })
 
@@ -163,6 +170,122 @@ describe('the API keys page', () => {
     server.getApiKeysPage.mockResolvedValue(withKeys({ elevenlabs: SAVED }))
     await openPage()
     await expect.element(elevenlabs.getByText('Read aloud hasn’t used this key in the last 30 days.')).toBeVisible()
+  })
+})
+
+describe('the endpoint section', () => {
+  const ENDPOINT = {
+    baseUrl: 'http://localhost:11434/v1',
+    model: 'llama3.3',
+    contextTokens: 64000,
+    keyLast4: null as string | null,
+    savedAt: '2026-03-14T09:30:00Z',
+  }
+
+  it('comes after OpenAI and before the models, with a field for each setting and no Remove', async () => {
+    await openPage()
+    const sections = [...document.querySelectorAll('section[id]')].map((s) => s.id)
+    expect(sections.slice(0, 4)).toEqual(['anthropic', 'openai', 'compatible', 'model'])
+    await expect.element(endpointSection.getByLabelText('Base URL')).toHaveAttribute('type', 'url')
+    await expect.element(endpointSection.getByLabelText('Base URL')).toBeRequired()
+    await expect.element(endpointSection.getByLabelText('Model name')).toBeRequired()
+    const key = endpointSection.getByLabelText('API key (optional)')
+    await expect.element(key).toHaveAttribute('type', 'password')
+    await expect.element(key).not.toBeRequired()
+    const context = endpointSection.getByLabelText('Context size, in tokens')
+    await expect.element(context).toHaveValue(32000)
+    await expect.element(context).toHaveAttribute('min', '4000')
+    await expect.element(context).toHaveAttribute('max', '2000000')
+    await expect.element(endpointSection.getByRole('button', { name: 'Save' })).toBeVisible()
+    expect(endpointSection.getByRole('button', { name: 'Remove' }).query()).toBeNull()
+  })
+
+  it('gives the base URLs of OpenRouter, Ollama, LM Studio and vLLM', async () => {
+    await openPage()
+    for (const example of [
+      'https://openrouter.ai/api/v1',
+      'http://localhost:11434/v1',
+      'http://localhost:1234/v1',
+      'http://localhost:8000/v1',
+    ])
+      await expect.element(endpointSection.getByText(example, { exact: true })).toBeVisible()
+  })
+
+  const HOSTED_LINE =
+    'This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio.'
+
+  it('says a hosted server reaches only public HTTPS endpoints', async () => {
+    await openPage()
+    await expect.element(endpointSection.getByText(HOSTED_LINE)).toBeVisible()
+  })
+
+  it('says nothing of it on a server that allows private addresses', async () => {
+    server.getApiKeysPage.mockResolvedValue({ ...NO_KEYS, endpointPrivate: true })
+    await openPage()
+    await expect.element(endpointSection.getByLabelText('Base URL')).toBeVisible()
+    expect(endpointSection.getByText(HOSTED_LINE).query()).toBeNull()
+  })
+
+  it('shows a saved endpoint, its settings in the form, and Remove', async () => {
+    server.getApiKeysPage.mockResolvedValue({ ...NO_KEYS, endpoint: ENDPOINT })
+    await openPage()
+    await expect
+      .element(endpointSection.getByTestId('saved-endpoint'))
+      .toHaveTextContent('llama3.3 at http://localhost:11434/v1 · 64,000 tokens · no key')
+    await expect.element(endpointSection.getByLabelText('Base URL')).toHaveValue('http://localhost:11434/v1')
+    await expect.element(endpointSection.getByLabelText('Model name')).toHaveValue('llama3.3')
+    await expect.element(endpointSection.getByLabelText('Context size, in tokens')).toHaveValue(64000)
+    await expect.element(endpointSection.getByLabelText('API key (optional)')).toHaveValue('')
+    await expect.element(endpointSection.getByRole('button', { name: 'Remove' })).toBeVisible()
+  })
+
+  it('shows a saved key by its last four characters', async () => {
+    server.getApiKeysPage.mockResolvedValue({ ...NO_KEYS, endpoint: { ...ENDPOINT, keyLast4: 'wxyz' } })
+    await openPage()
+    await expect
+      .element(endpointSection.getByTestId('saved-endpoint'))
+      .toHaveTextContent('llama3.3 at http://localhost:11434/v1 · 64,000 tokens · key …wxyz')
+  })
+
+  it('offers the endpoint as a model only once saved', async () => {
+    await openPage()
+    const none = modelSection.getByRole('radio', { name: /^Your endpoint/ })
+    await expect.element(none).toBeDisabled()
+    await expect.element(none).toHaveAccessibleDescription(/Save your endpoint above first\.$/)
+  })
+
+  it('offers a saved endpoint as a model by its model’s name', async () => {
+    server.getApiKeysPage.mockResolvedValue({ ...NO_KEYS, endpoint: ENDPOINT, model: 'compatible' })
+    await openPage()
+    const saved = modelSection.getByRole('radio', { name: 'Your endpoint: llama3.3' })
+    await expect.element(saved).toBeEnabled()
+    await expect.element(saved).toBeChecked()
+    await expect.element(saved).toHaveAttribute('value', 'compatible')
+  })
+
+  it('says what was saved, in its section', async () => {
+    server.getApiKeysPage.mockResolvedValue({ ...NO_KEYS, endpoint: ENDPOINT })
+    await openPage('?status=endpoint-unlisted&provider=compatible')
+    await expect
+      .element(endpointSection.getByRole('status').getByText(/^Endpoint saved\. Its list of models/))
+      .toBeVisible()
+  })
+
+  it('marks the field an error is about, and explains it', async () => {
+    await openPage('?error=endpoint-address&provider=compatible')
+    const message = 'Folio won’t call that address: it is on a private, local or reserved network.'
+    await expect.element(endpointSection.getByRole('alert')).toHaveTextContent(message)
+    const url = endpointSection.getByLabelText('Base URL')
+    await expect.element(url).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(url).toHaveAccessibleDescription(message)
+    await expect.element(endpointSection.getByLabelText('Model name')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('marks the key field for a key the endpoint refused', async () => {
+    await openPage('?error=rejected&provider=compatible')
+    await expect.element(endpointSection.getByRole('alert')).toHaveTextContent('Your endpoint refused this key.')
+    await expect.element(endpointSection.getByLabelText('API key (optional)')).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(endpointSection.getByLabelText('Base URL')).not.toHaveAttribute('aria-invalid')
   })
 })
 

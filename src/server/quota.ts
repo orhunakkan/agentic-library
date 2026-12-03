@@ -34,7 +34,17 @@ const EVENT_QUOTAS = {
   'repo-add': { limit: REPO_ADD_LIMIT, events: ['repo.added'] },
   'repo-refresh': { limit: REPO_REFRESH_LIMIT, events: ['repo.refreshed'] },
   export: { limit: EXPORT_LIMIT, events: ['account.exported'] },
-  'api-key': { limit: API_KEY_LIMIT, events: ['api_key.saved', 'api_key.deleted', 'api_key.rejected'] },
+  'api-key': {
+    limit: API_KEY_LIMIT,
+    events: [
+      'api_key.saved',
+      'api_key.deleted',
+      'api_key.rejected',
+      'ai_endpoint.saved',
+      'ai_endpoint.deleted',
+      'ai_endpoint.rejected',
+    ],
+  },
   import: { limit: IMPORT_LIMIT, events: ['book.imported'] },
   'article-save': { limit: ARTICLE_SAVE_LIMIT, events: ['article.saved'] },
 } satisfies Record<string, EventQuota>

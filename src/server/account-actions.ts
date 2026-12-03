@@ -1,13 +1,24 @@
 import '@tanstack/react-start/server-only'
-import { isAiModel } from '../shared/lib/ai-models.ts'
+import { type EndpointUrlProblem, endpointBase, readEndpointUrl } from '../shared/ai-endpoint/url.ts'
+import { isAiChoice } from '../shared/lib/ai-models.ts'
 import { isOneOf } from '../shared/lib/json-shape.ts'
 import { DEFAULT_AFTER_SIGN_IN, safeNext } from '../shared/lib/safe-next.ts'
 import { isSpeechModel } from '../shared/lib/speech-models.ts'
 import { isTokenId } from './access-tokens/input.ts'
 import { endedDetail, endUserAccess, revokeAccessToken } from './access-tokens/store.ts'
 import { deleteAccount } from './admin/store.ts'
+import { checkEndpoint, type EndpointCheck } from './ai-endpoint/check.ts'
+import { readerEndpointFetch } from './ai-endpoint/guarded-fetch.ts'
+import {
+  DEFAULT_CONTEXT_TOKENS,
+  deleteEndpoint,
+  getEndpoint,
+  MAX_CONTEXT_TOKENS,
+  MIN_CONTEXT_TOKENS,
+  saveEndpoint,
+} from './ai-endpoint/store.ts'
 import { checkAnthropicKey, isAnthropicKeyShape } from './anthropic.ts'
-import { deleteKey, PROVIDERS, type Provider, saveKey } from './api-keys.ts'
+import { canUse, deleteKey, PROVIDERS, type Provider, saveKey } from './api-keys.ts'
 import { recordEvent } from './audit.ts'
 import {
   clearSessionCookie,
@@ -20,7 +31,7 @@ import {
 } from './auth.ts'
 import { getConfig } from './config.ts'
 import { checkCurrentPassword } from './current-password.ts'
-import { type Db, getDb, isDatabaseConfigured } from './db.ts'
+import { type Db, getDb, isDatabaseConfigured, type Pool } from './db.ts'
 import { handleEmailForm } from './email/actions.ts'
 import { formField, readForm } from './json-body.ts'
 import { identitiesOf, unlinkIdentity } from './oidc/store.ts'
@@ -178,7 +189,8 @@ async function hasNoPassword(db: Db, userId: number): Promise<boolean> {
 }
 
 async function saveModel(db: Db, userId: number, ip: string | null, value: string): Promise<Response> {
-  if (!isAiModel(value)) return seeOther('/account/api-keys?error=invalid#model')
+  const usable = isAiChoice(value) && (value !== 'compatible' || (await canUse(db, userId, 'compatible')))
+  if (!usable) return seeOther('/account/api-keys?error=invalid#model')
   const previous = await setAiModel(db, userId, value)
   if (previous !== value)
     await recordEvent(db, 'ai_model.changed', { userId, ip, detail: { from: previous, to: value } })
@@ -221,7 +233,8 @@ function openAiKeyProblem(key: string): KeyShapeProblem | null {
   return 'shape'
 }
 
-const KEY_RULES: Record<Provider, ProviderKeyRules> = {
+/** The endpoint's key has its own rules, beside its base URL and model: see saveEndpointForm. */
+const KEY_RULES: Record<Exclude<Provider, 'compatible'>, ProviderKeyRules> = {
   anthropic: {
     shape: anthropicKeyProblem,
     check: (key, options) => checkAnthropicKey(key, getConfig().anthropicApiBase, options.fetch),
@@ -238,6 +251,79 @@ const KEY_RULES: Record<Provider, ProviderKeyRules> = {
     shape: readwiseKeyProblem,
     check: (key, options) => checkReadwiseKey(key, { fetch: options.fetch }),
   },
+}
+
+const ENDPOINT_URL_ERRORS: Record<EndpointUrlProblem, string> = {
+  url: 'endpoint-url',
+  scheme: 'endpoint-scheme',
+  address: 'endpoint-address',
+}
+
+const hasControlCharacter = (text: string) => [...text].some((c) => (c.codePointAt(0) ?? 0) < 0x20 || c === '\x7f')
+
+/** The model's name as the endpoint lists it: 1 to 200 characters, no control characters. */
+function endpointModel(text: string): string | null {
+  const model = text.trim()
+  return model && model.length <= 200 && !hasControlCharacter(model) ? model : null
+}
+
+/** The context size in tokens, 4,000 to 2,000,000; empty is the default, 32,000. */
+function endpointContext(text: string): number | null {
+  const digits = text.trim()
+  if (!digits) return DEFAULT_CONTEXT_TOKENS
+  const tokens = /^\d{1,7}$/.test(digits) ? Number(digits) : 0
+  return tokens >= MIN_CONTEXT_TOKENS && tokens <= MAX_CONTEXT_TOKENS ? tokens : null
+}
+
+/** The endpoint's key: any 1 to 300 characters without spaces, or none, as a local model needs none. */
+function endpointKey(text: string): string | null {
+  const key = text.trim()
+  return key.length <= 300 && !/\s/.test(key) ? key : null
+}
+
+function endpointCheckError(check: Exclude<EndpointCheck, { result: 'listed' | 'unlisted' }>): string {
+  if (check.result === 'blocked') return `endpoint-${check.reason.replace('_', '-')}`
+  return check.result
+}
+
+/**
+ * Saves the reader's endpoint once it answers its model list, with its key sealed, or with none. A model the list leaves
+ * out still saves, with a note. Answers the query the API keys page shows.
+ */
+async function saveEndpointForm(db: Pool, userId: number, ip: string | null, form: FormData): Promise<string> {
+  const url = readEndpointUrl(formField(form, 'base_url'), { allowPrivate: getConfig().aiEndpointPrivate })
+  if (!url.ok) return `error=${ENDPOINT_URL_ERRORS[url.problem]}`
+  const model = endpointModel(formField(form, 'model'))
+  if (!model) return 'error=endpoint-model'
+  const contextTokens = endpointContext(formField(form, 'context'))
+  if (!contextTokens) return 'error=endpoint-context'
+  const key = endpointKey(formField(form, 'key'))
+  if (key === null) return 'error=shape'
+  const host = url.url.host
+  const taken = await take(db, userId, 'api-key', { ip, as: 'ai_endpoint.saved', detail: { host } })
+  if (!taken.ok) return 'error=limit'
+  const baseUrl = endpointBase(url.url)
+  const check = await checkEndpoint(baseUrl, key || null, model, readerEndpointFetch())
+  if (check.result !== 'listed' && check.result !== 'unlisted') {
+    const outcome =
+      check.result === 'blocked' ? { outcome: 'blocked', reason: check.reason } : { outcome: check.result }
+    await taken.settle(outcome, 'ai_endpoint.rejected')
+    return `error=${endpointCheckError(check)}`
+  }
+  await saveEndpoint(db, userId, { baseUrl, model, contextTokens })
+  if (key) await saveKey(db, userId, 'compatible', key)
+  else await deleteKey(db, userId, 'compatible')
+  return check.result === 'listed' ? 'status=endpoint-saved' : 'status=endpoint-unlisted'
+}
+
+/** Removes the reader's endpoint, its key, and the choice of it as their model. */
+async function deleteEndpointForm(db: Pool, userId: number, ip: string | null): Promise<string> {
+  const current = await getEndpoint(db, userId)
+  const detail = current ? { host: new URL(current.baseUrl).host } : {}
+  const taken = await take(db, userId, 'api-key', { ip, as: 'ai_endpoint.deleted', detail })
+  if (!taken.ok) return 'error=limit'
+  if (!(await deleteEndpoint(db, userId))) await taken.settle({ deleted: false })
+  return 'status=endpoint-removed'
 }
 
 /** What the Readwise section says after Send now: what was sent, or why nothing could be. */
@@ -278,6 +364,13 @@ export function handleApiKeys(request: Request, options: ApiKeysOptions = {}): P
     if (intent === 'readwise-send' && provider === 'readwise')
       return back(provider, sendNowQuery(await pushPending(db, session.userId, { fetch: options.fetch })))
     if (intent !== 'save' && intent !== 'delete') return back(provider, 'error=invalid')
+    if (provider === 'compatible')
+      return back(
+        provider,
+        intent === 'save'
+          ? await saveEndpointForm(db, session.userId, ip, form)
+          : await deleteEndpointForm(db, session.userId, ip),
+      )
     const rules = KEY_RULES[provider]
     const key = formField(form, 'key').trim()
     const shape = intent === 'save' ? rules.shape(key) : null

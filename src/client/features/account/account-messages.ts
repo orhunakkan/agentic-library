@@ -127,6 +127,49 @@ export const API_KEY_ERRORS = [
 ] as const
 export type ApiKeyError = (typeof API_KEY_ERRORS)[number]
 
+/** What the endpoint section says after a save or a removal. */
+export const ENDPOINT_STATUS_TEXT = {
+  'endpoint-saved': 'Endpoint saved.',
+  'endpoint-unlisted':
+    'Endpoint saved. Its list of models doesn’t name this one, but some servers don’t list every model they run, so check the name if answers fail.',
+  'endpoint-removed': 'Endpoint removed.',
+} as const
+export type EndpointStatus = keyof typeof ENDPOINT_STATUS_TEXT
+const ENDPOINT_STATUSES = Object.keys(ENDPOINT_STATUS_TEXT) as EndpointStatus[]
+
+/** The endpoint section's own errors, and the field each is about. */
+const ENDPOINT_ERROR_TEXT = {
+  'endpoint-url':
+    'Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.',
+  'endpoint-scheme': 'This server calls endpoints over https:// only.',
+  'endpoint-address': 'Folio won’t call that address: it is on a private, local or reserved network.',
+  'endpoint-own-host': 'That’s this Folio server’s own address.',
+  'endpoint-redirect': 'That address redirects somewhere else. Enter the address it redirects to.',
+  'endpoint-model': 'Enter the model’s name as your endpoint lists it, in at most 200 characters.',
+  'endpoint-context': 'Enter the context size in tokens, a whole number from 4,000 to 2,000,000.',
+  unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
+} as const
+export type EndpointError = keyof typeof ENDPOINT_ERROR_TEXT
+export const ENDPOINT_ERRORS = Object.keys(ENDPOINT_ERROR_TEXT) as EndpointError[]
+
+const isEndpointError = (error: string): error is EndpointError => error in ENDPOINT_ERROR_TEXT
+
+/** An error in the endpoint section, its own or a key error said of the endpoint's key. */
+export function endpointErrorText(error: ApiKeyError | EndpointError): string {
+  return isEndpointError(error) ? ENDPOINT_ERROR_TEXT[error] : apiKeyErrorText(error, 'compatible')
+}
+
+export type EndpointField = 'url' | 'model' | 'key' | 'context'
+
+/** The endpoint form's field an error is about, which is marked invalid; null for one about none of them. */
+export function endpointErrorField(error: ApiKeyError | EndpointError | undefined): EndpointField | null {
+  if (error === undefined) return null
+  if (error === 'endpoint-model') return 'model'
+  if (error === 'endpoint-context') return 'context'
+  if (isEndpointError(error)) return 'url'
+  return isKeyError(error) ? 'key' : null
+}
+
 const COMMON_KEY_ERRORS: Record<Exclude<ApiKeyError, 'shape' | 'anthropic' | 'openai' | 'permission'>, string> = {
   rejected: 'This key was rejected.',
   unavailable: 'Couldn’t check the key, try again.',
@@ -163,6 +206,11 @@ const PROVIDER_KEY_ERRORS: Record<Provider, Partial<Record<ApiKeyError, string>>
     openai: 'That doesn’t look like an ElevenLabs API key.',
     permission: ELEVENLABS_PERMISSION,
   },
+  compatible: {
+    shape: 'An API key is at most 300 characters, with no spaces.',
+    rejected: 'Your endpoint refused this key.',
+    permission: 'Your endpoint refused this key.',
+  },
   readwise: {
     shape: READWISE_SHAPE,
     anthropic: READWISE_SHAPE,
@@ -191,24 +239,44 @@ export const API_KEY_STATUS_TEXT: Record<ApiKeyStatus, string> = {
   'readwise-running': 'Folio is already sending your highlights to Readwise.',
 }
 
-const KEY_PROVIDERS = ['anthropic', 'openai', 'elevenlabs', 'readwise'] as const satisfies readonly Provider[]
+const KEY_PROVIDERS = [
+  'anthropic',
+  'openai',
+  'compatible',
+  'elevenlabs',
+  'readwise',
+] as const satisfies readonly Provider[]
 
 /** What a form on the API keys page posted back: what happened, what went wrong, and in which provider's section. */
 export interface ApiKeysSearch {
-  status?: ApiKeyStatus
-  error?: ApiKeyError
+  status?: ApiKeyStatus | EndpointStatus
+  error?: ApiKeyError | EndpointError
   provider?: Provider
 }
 
 /** Keeps the query's `status`, `error` and `provider` only when each is one the page knows. */
 export const apiKeysSearch = (search: Record<string, unknown>): ApiKeysSearch => ({
-  status: API_KEY_STATUSES.find((s) => s === search.status),
-  error: API_KEY_ERRORS.find((e) => e === search.error),
+  status: [...API_KEY_STATUSES, ...ENDPOINT_STATUSES].find((s) => s === search.status),
+  error: [...API_KEY_ERRORS, ...ENDPOINT_ERRORS].find((e) => e === search.error),
   provider: KEY_PROVIDERS.find((p) => p === search.provider),
 })
 
+/** What a status says, wherever it shows. */
+export function apiKeysStatusText(status: ApiKeyStatus | EndpointStatus): string {
+  return status in ENDPOINT_STATUS_TEXT
+    ? ENDPOINT_STATUS_TEXT[status as EndpointStatus]
+    : API_KEY_STATUS_TEXT[status as ApiKeyStatus]
+}
+
+/** What an error says in a section, or at the top of the page when it is in none. */
+export function apiKeysErrorText(error: ApiKeyError | EndpointError, provider: Provider | undefined): string {
+  return provider === 'compatible' || isEndpointError(error)
+    ? endpointErrorText(error)
+    : apiKeyErrorText(error, provider)
+}
+
 /** True for the errors that are about the key typed, which mark its field as invalid. */
-export const isKeyError = (error: ApiKeyError | undefined) =>
+export const isKeyError = (error: ApiKeyError | EndpointError | undefined) =>
   error === 'shape' || error === 'anthropic' || error === 'openai' || error === 'rejected' || error === 'permission'
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`

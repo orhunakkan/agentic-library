@@ -1,4 +1,5 @@
-export type AiProvider = 'anthropic' | 'openai'
+/** Whose model answers: Anthropic's, OpenAI's, or the reader's own OpenAI-compatible endpoint's. */
+export type AiProvider = 'anthropic' | 'openai' | 'compatible'
 
 interface ProviderTraits {
   name: string
@@ -11,6 +12,7 @@ interface ProviderTraits {
 export const AI_PROVIDERS: Record<AiProvider, ProviderTraits> = {
   anthropic: { name: 'Anthropic', family: 'Claude', citations: true },
   openai: { name: 'OpenAI', family: 'GPT', citations: false },
+  compatible: { name: 'Your endpoint', family: 'Your model', citations: false },
 }
 
 /**
@@ -68,13 +70,28 @@ export function resolveAiModel(stored: string | null | undefined): AiModelId {
   return isAiModel(stored) ? stored : DEFAULT_AI_MODEL
 }
 
-export function aiModelName(id: AiModelId): string {
+/** What a reader can choose: a listed model, or the model on their own endpoint, whose name they saved with it. */
+export type AiChoice = AiModelId | 'compatible'
+
+export function isAiChoice(value: unknown): value is AiChoice {
+  return value === 'compatible' || isAiModel(value)
+}
+
+/** The stored choice, or the default for none or one this release doesn't know. */
+export function resolveAiChoice(stored: string | null | undefined): AiChoice {
+  return isAiChoice(stored) ? stored : DEFAULT_AI_MODEL
+}
+
+/** A choice's name for display; the endpoint's own model is named where its saved name is known. */
+export function aiModelName(id: AiChoice): string {
+  if (id === 'compatible') return AI_PROVIDERS.compatible.name
   return AI_MODELS.find((m) => m.id === id)?.name ?? id
 }
 
-export const providerOf = (id: AiModelId): AiProvider => AI_MODELS.find((m) => m.id === id)?.provider ?? 'anthropic'
+export const providerOf = (id: AiChoice): AiProvider =>
+  id === 'compatible' ? 'compatible' : (AI_MODELS.find((m) => m.id === id)?.provider ?? 'anthropic')
 
 export const providerName = (provider: AiProvider): string => AI_PROVIDERS[provider].name
 
 /** Whether quizzes and flashcards can be made with this model. */
-export const canStudyWith = (id: AiModelId): boolean => AI_PROVIDERS[providerOf(id)].citations
+export const canStudyWith = (id: AiChoice): boolean => AI_PROVIDERS[providerOf(id)].citations

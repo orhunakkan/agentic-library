@@ -31,7 +31,7 @@ const ASK_URL = `/read/${VIEW.book.slug}/ask`
 const CLAUDE: AskSetup = {
   signedIn: true,
   hasKey: true,
-  keys: { anthropic: true, openai: false },
+  keys: { anthropic: true, openai: false, compatible: false },
   model: 'claude-opus-5-5',
   provider: 'anthropic',
   prompts: [],
@@ -39,7 +39,7 @@ const CLAUDE: AskSetup = {
 }
 const GPT: AskSetup = {
   ...CLAUDE,
-  keys: { anthropic: false, openai: true },
+  keys: { anthropic: false, openai: true, compatible: false },
   model: 'gpt-6.2-astra',
   provider: 'openai',
 }

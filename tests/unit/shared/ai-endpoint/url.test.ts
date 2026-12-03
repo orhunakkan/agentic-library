@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_ENDPOINT_URL_LENGTH, parseEndpointUrl } from '~/shared/ai-endpoint/url'
+import { MAX_ENDPOINT_URL_LENGTH, parseEndpointUrl, readEndpointUrl } from '~/shared/ai-endpoint/url'
 
 const hosted = { allowPrivate: false }
 const selfHosted = { allowPrivate: true }
@@ -77,5 +77,20 @@ describe('parseEndpointUrl', () => {
       'http://[::ffff:169.254.169.254]/v1',
     ])
       expect(parseEndpointUrl(text, selfHosted), text).toBeNull()
+  })
+})
+
+describe('readEndpointUrl', () => {
+  it('answers the URL, or why it can’t be used', () => {
+    expect(readEndpointUrl('https://openrouter.ai/api/v1/', hosted)).toEqual({
+      ok: true,
+      url: new URL('https://openrouter.ai/api/v1'),
+    })
+    expect(readEndpointUrl('http://models.example.com/v1', hosted)).toEqual({ ok: false, problem: 'scheme' })
+    expect(readEndpointUrl('https://10.0.0.5/v1', hosted)).toEqual({ ok: false, problem: 'address' })
+    expect(readEndpointUrl('http://169.254.169.254/v1', selfHosted)).toEqual({ ok: false, problem: 'address' })
+    expect(readEndpointUrl('ftp://models.example.com', selfHosted)).toEqual({ ok: false, problem: 'url' })
+    expect(readEndpointUrl('not a url', selfHosted)).toEqual({ ok: false, problem: 'url' })
+    expect(readEndpointUrl('https://models.example.com/v1?x=1', selfHosted)).toEqual({ ok: false, problem: 'url' })
   })
 })

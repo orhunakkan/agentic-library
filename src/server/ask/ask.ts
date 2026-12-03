@@ -4,7 +4,7 @@ import type OpenAI from 'openai'
 import type { BookContent } from '~/shared/content/schema'
 import { type AiModelId, type AiProvider, canStudyWith, providerOf } from '~/shared/lib/ai-models'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
-import { hasKey, withApiKey } from '../api-keys.ts'
+import { canUse, withApiKey } from '../api-keys.ts'
 import { findPrompt } from '../ask-prompts/store.ts'
 import { NO_STORE, requestIp } from '../auth.ts'
 import { openTextBook, type TextBook } from '../books/book.ts'
@@ -62,7 +62,12 @@ type OpenAiAskParams = Omit<OpenAI.Responses.ResponseCreateParamsStreaming, 'str
 type AskRequest = { provider: 'anthropic'; params: AskParams } | { provider: 'openai'; params: OpenAiAskParams }
 
 /** Each provider's request for the same messages: Claude reads the book as cited documents, GPT as plain text. */
-const ASK_REQUESTS: { [P in AiProvider]: (model: AiModelId, messages: AskMessages) => AskRequest & { provider: P } } = {
+/** The providers Folio has a runner for. */
+type HostedProvider = Exclude<AiProvider, 'compatible'>
+
+const ASK_REQUESTS: {
+  [P in HostedProvider]: (model: AiModelId, messages: AskMessages) => AskRequest & { provider: P }
+} = {
   anthropic: (model, messages) => ({
     provider: 'anthropic',
     params: {
@@ -189,13 +194,14 @@ export async function prepareAsk(
   const scope = isStudyAction(input.action) ? studyScope(text, pageIndex) : null
   if (scope && scope.chars < STUDY_MIN_CHARS) return refused('too_little')
 
-  if (!(await hasKey(db, userId, provider))) return refused('no_key')
+  if (!(await canUse(db, userId, provider))) return refused('no_key')
+  if (model === 'compatible') return refused('no_key')
 
   const built = buildContext(text, pageIndex, { bookTitle: found.title, wholeBook: input.wholeBook })
   if (!built.ok) return refused('too_long')
   const highlights = input.highlights ? await readerHighlights(db, userId, found, text, pageIndex, input.wholeBook) : []
 
-  const ask = ASK_REQUESTS[provider](
+  const ask = ASK_REQUESTS[providerOf(model) as HostedProvider](
     model,
     askMessages({
       context: built.context,
@@ -381,7 +387,7 @@ const gpt: Runner<AskRequest & { provider: 'openai' }> = {
   errorCode: openAiErrorCode,
 }
 
-const RUNNERS: { [P in AiProvider]: Runner<AskRequest & { provider: P }> } = { anthropic: claude, openai: gpt }
+const RUNNERS: { [P in HostedProvider]: Runner<AskRequest & { provider: P }> } = { anthropic: claude, openai: gpt }
 
 /** Asks the provider and sends each event of the answer, then settles the question's audit with the outcome. */
 export async function answer(job: AnswerJob): Promise<void> {

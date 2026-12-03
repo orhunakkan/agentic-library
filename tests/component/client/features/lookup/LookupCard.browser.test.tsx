@@ -43,7 +43,7 @@ const POSITION = { chapter: 'history', page: 2 }
 const CLAUDE: Setup = {
   signedIn: true,
   hasKey: true,
-  keys: { anthropic: true, openai: false },
+  keys: { anthropic: true, openai: false, compatible: false },
   model: 'claude-opus-5-5',
   provider: 'anthropic',
   prompts: [],

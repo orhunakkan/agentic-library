@@ -36,6 +36,7 @@ describe('migrations', () => {
     expect(applied).toEqual(readMigrations().map((m) => m.name))
     expect(await tables()).toEqual([
       'access_tokens',
+      'ai_endpoints',
       'api_keys',
       'ask_prompts',
       'audio_bookmarks',
@@ -75,6 +76,33 @@ describe('migrations', () => {
       'users',
       'vocabulary_words',
     ])
+  })
+
+  it('take a key for the reader’s own endpoint, and keep one endpoint per reader within its limits', async () => {
+    await migrate({ url: databaseUrl })
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('local', 'x', 'member') returning id`
+    const userId = user?.id ?? 0
+    await sql`
+      insert into api_keys (user_id, provider, ciphertext, iv, auth_tag, kek_id, last4)
+      values (${userId}, 'compatible', ${Buffer.alloc(1)}, ${Buffer.alloc(12)}, ${Buffer.alloc(16)}, 1, 'abcd')`
+    const endpoint = (fields: { base?: string; model?: string; context?: number }) => sql`
+      insert into ai_endpoints (user_id, base_url, model, context_tokens)
+      values (${userId}, ${fields.base ?? 'http://localhost:11434/v1'}, ${fields.model ?? 'llama3'},
+        ${fields.context ?? 32000})`
+    await expect(endpoint({ base: '' })).rejects.toThrow(/ai_endpoints_base_url_check/)
+    await expect(endpoint({ base: `https://${'a'.repeat(493)}` })).rejects.toThrow(/ai_endpoints_base_url_check/)
+    await expect(endpoint({ model: '' })).rejects.toThrow(/ai_endpoints_model_check/)
+    await expect(endpoint({ model: 'm'.repeat(201) })).rejects.toThrow(/ai_endpoints_model_check/)
+    await expect(endpoint({ context: 3999 })).rejects.toThrow(/ai_endpoints_context_tokens_check/)
+    await expect(endpoint({ context: 2_000_001 })).rejects.toThrow(/ai_endpoints_context_tokens_check/)
+    await sql`insert into ai_endpoints (user_id, base_url, model) values (${userId}, 'http://localhost:11434/v1', 'llama3')`
+    const [row] = await sql<{ context_tokens: number; created_at: Date; updated_at: Date }[]>`
+      select context_tokens, created_at, updated_at from ai_endpoints where user_id = ${userId}`
+    expect(row).toEqual({ context_tokens: 32000, created_at: expect.any(Date), updated_at: expect.any(Date) })
+    await expect(endpoint({})).rejects.toThrow(/ai_endpoints_pkey/)
+    await sql`delete from users where id = ${userId}`
+    expect((await sql`select 1 from ai_endpoints`).count).toBe(0)
   })
 
   it('take ElevenLabs, OpenAI and Readwise keys beside Anthropic ones, and no other provider', async () => {
