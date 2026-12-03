@@ -35,10 +35,10 @@ async function signedIn() {
   return { user, cookie: `${cookieName}=${token}` }
 }
 
-const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>
+const post = (path: string, cookie: string | null, body: unknown) =>
   new Request(`${origin}${path}`, {
     method: 'POST',
-    headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers },
+    headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   })
 
@@ -49,8 +49,8 @@ const fields = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-const create = (cookie: string | null, body: unknown = fields(), headers: Record<string, string> = {}) =>
-  handlePromptNew(post('/account/prompts/new', cookie, body, headers))
+const create = (cookie: string | null, body: unknown = fields()) =>
+  handlePromptNew(post('/account/prompts/new', cookie, body))
 const change = (cookie: string | null, id: string, body: unknown) =>
   handlePromptChange(post(`/account/prompts/${id}`, cookie, body), id)
 

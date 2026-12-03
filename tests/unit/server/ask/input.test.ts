@@ -19,36 +19,24 @@ const base = {
   ],
 }
 
+/** What parseAskInput fills in for the optional fields a body leaves out. */
+const defaults = { highlights: false, action: null, prompt: null, spoken: false }
+
 describe('parseAskInput', () => {
   it('accepts the documented body, with highlights off unless asked for', () => {
-    expect(parseAskInput(base)).toEqual({ ...base, highlights: false, action: null, prompt: null, spoken: false })
-    expect(parseAskInput({ ...base, highlights: true })).toEqual({
-      ...base,
-      highlights: true,
-      action: null,
-      prompt: null,
-      spoken: false,
-    })
-    expect(parseAskInput({ ...base, highlights: false })).toEqual({
-      ...base,
-      highlights: false,
-      action: null,
-      prompt: null,
-      spoken: false,
-    })
+    expect(parseAskInput(base)).toEqual({ ...base, ...defaults })
+    expect(parseAskInput({ ...base, highlights: true })).toEqual({ ...base, ...defaults, highlights: true })
+    expect(parseAskInput({ ...base, highlights: false })).toEqual({ ...base, ...defaults })
   })
 
   it('accepts a printed page for paged books, and leaves out history and quote', () => {
     const { history: _h, quote: _q, ...rest } = base
     expect(parseAskInput({ ...rest, position: { printedPage: 112 } })).toEqual({
       ...rest,
+      ...defaults,
       position: { printedPage: 112 },
       quote: null,
       history: [],
-      highlights: false,
-      action: null,
-      prompt: null,
-      spoken: false,
     })
   })
 

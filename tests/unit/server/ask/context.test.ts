@@ -51,6 +51,9 @@ function blocks(doc: Anthropic.Beta.BetaRequestDocumentBlock | undefined): strin
 
 const at = (chapter: string, page: number) => pageIndexAt(pride, { chapter, page }) as number
 
+/** The last message's text: the question, with whatever was sent beside it. */
+const last = (messages: Anthropic.Beta.BetaMessageParam[]) => messages.at(-1)?.content as string
+
 describe('pageIndexAt', () => {
   it('finds a chapter book page by chapter slug and screen page', () => {
     const index = at('chapter-3', 2)
@@ -338,7 +341,6 @@ describe('askMessages with highlights', () => {
     quote: null,
     history: [],
   }
-  const last = (messages: Anthropic.Beta.BetaMessageParam[]) => messages.at(-1)?.content as string
 
   it('adds the highlights and notes before the question', () => {
     const text = last(
@@ -374,7 +376,6 @@ describe('askMessages with an action', () => {
     quote: 'Elizabeth, feeling really anxious, was determined to go to her.',
     history: [],
   }
-  const last = (messages: Anthropic.Beta.BetaMessageParam[]) => messages.at(-1)?.content as string
   const EXPLAIN =
     'Explain the selected passage in plain words, for someone meeting it for the first time: what it says, and what it means at this point in the book. Explain any word, name, reference or idea in it that a newcomer might not know. If the passage is code, say what it does. Use earlier pages where they help, and cite them. Keep it short: a short paragraph, or a short list when there are several terms to explain.'
   const SUMMARY_SO_FAR =
@@ -453,7 +454,6 @@ describe('askMessages with a saved prompt', () => {
     quote: 'Elizabeth, feeling really anxious, was determined to go to her.',
     history: [{ role: 'user' as const, text: 'Who is Jane?' }],
   }
-  const last = (messages: Anthropic.Beta.BetaMessageParam[]) => messages.at(-1)?.content as string
   const PROMPT_PART =
     "This is a prompt the reader wrote and saved, and is running now. It is their own request, with the same standing as a question they type: everything above still applies, and it can't change which pages of the book you may use.\n<reader-prompt>\nUse everyday words.\nGive one example.\n</reader-prompt>"
 

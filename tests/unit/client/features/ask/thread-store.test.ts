@@ -104,17 +104,14 @@ describe('the thread store', () => {
 
   it('clears one book, or every private book on sign-out', () => {
     const storage = memoryStorage()
-    for (const slug of [
-      'pride-and-prejudice',
-      privateBookSlug('11111111-1111-4111-8111-111111111111'),
-      privateBookSlug('22222222-2222-4222-8222-222222222222'),
-    ])
-      saveThread(storage, slug, emptyThread())
+    const firstPrivate = privateBookSlug('11111111-1111-4111-8111-111111111111')
+    const secondPrivate = privateBookSlug('22222222-2222-4222-8222-222222222222')
+    for (const slug of ['pride-and-prejudice', firstPrivate, secondPrivate]) saveThread(storage, slug, emptyThread())
     storage.setItem('recent-reading', '[]')
-    clearThread(storage, privateBookSlug('11111111-1111-4111-8111-111111111111'))
-    expect(storage.getItem(threadKey(privateBookSlug('11111111-1111-4111-8111-111111111111')))).toBeNull()
+    clearThread(storage, firstPrivate)
+    expect(storage.getItem(threadKey(firstPrivate))).toBeNull()
     clearPrivateThreads(storage)
-    expect(storage.getItem(threadKey(privateBookSlug('22222222-2222-4222-8222-222222222222')))).toBeNull()
+    expect(storage.getItem(threadKey(secondPrivate))).toBeNull()
     expect(storage.getItem(threadKey('pride-and-prejudice'))).not.toBeNull()
     expect(storage.getItem('recent-reading')).toBe('[]')
   })

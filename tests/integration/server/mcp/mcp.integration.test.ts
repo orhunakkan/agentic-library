@@ -125,6 +125,15 @@ async function data(client: Client, name: string, args: Record<string, unknown> 
   return answer.structuredContent
 }
 
+/** Saves the reader's place in Pride and Prejudice, as a device's sync does. */
+async function placeAt(userId: number, chapter: string, page: number, device = 'Phone') {
+  await saveBatch(getDb(), userId, device, {
+    reading: [{ ref: refFor('pride-and-prejudice'), chapter, page, at: Date.now() }],
+    listening: [],
+    settings: null,
+  })
+}
+
 /** What the public API answers the same reader for the same read. */
 async function api(response: Promise<Response>): Promise<unknown> {
   const [status, body] = await read(await response)
@@ -194,11 +203,7 @@ describe('the MCP server at /api/mcp', () => {
 
   it('get_reading_progress answers where the reader is, as /api/v1/progress does', async () => {
     const { user, token } = await apiReader()
-    await saveBatch(getDb(), user.id, 'Laptop', {
-      reading: [{ ref: refFor('pride-and-prejudice'), chapter: 'chapter-3', page: 2, at: Date.now() }],
-      listening: [],
-      settings: null,
-    })
+    await placeAt(user.id, 'chapter-3', 2, 'Laptop')
     const client = await connect(token)
     const progress = await data(client, 'get_reading_progress')
     expect(progress).toEqual(await api(handleProgress(get('/api/v1/progress', { bearer: token }))))
@@ -311,11 +316,7 @@ describe('the MCP server at /api/mcp', () => {
   it('ask_book answers from the book up to the reader’s saved place on their key, citing pages with absolute links', async () => {
     const { user, token } = await apiReader()
     await saveKey(getDb(), user.id, 'anthropic', `sk-ant-test-valid-${'x'.repeat(16)}0000`)
-    await saveBatch(getDb(), user.id, 'Phone', {
-      reading: [{ ref: refFor('pride-and-prejudice'), chapter: 'chapter-3', page: 2, at: Date.now() }],
-      listening: [],
-      settings: null,
-    })
+    await placeAt(user.id, 'chapter-3', 2)
     const client = await connect(token)
     const answer = await call(client, 'ask_book', { book: 'pride-and-prejudice', question: 'Why is Darcy proud?' })
     expect(answer.isError).toBeFalsy()
@@ -343,11 +344,7 @@ describe('the MCP server at /api/mcp', () => {
       isError: true,
       content: [{ type: 'text', text: 'Open this book in Folio first. Ask only reads up to your place.' }],
     })
-    await saveBatch(getDb(), user.id, 'Phone', {
-      reading: [{ ref: refFor('pride-and-prejudice'), chapter: 'chapter-1', page: 1, at: Date.now() }],
-      listening: [],
-      settings: null,
-    })
+    await placeAt(user.id, 'chapter-1', 1)
     expect(await call(client, 'ask_book', { book: 'pride-and-prejudice', question })).toEqual({
       isError: true,
       content: [{ type: 'text', text: 'Save an Anthropic or OpenAI key in Folio under API keys first.' }],

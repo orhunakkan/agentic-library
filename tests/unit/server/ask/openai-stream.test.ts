@@ -54,7 +54,7 @@ describe('openAiEventMapper', () => {
   })
 
   it('reads an answer cut short by the token limit as max_tokens, and a filtered one as a refusal', () => {
-    const incomplete = (reason: 'max_output_tokens' | 'content_filter') =>
+    const incomplete = (reason: 'max_output_tokens' | 'content_filter' | 'max_messages') =>
       ({
         type: 'response.incomplete',
         response: response({ status: 'incomplete', incomplete_details: { reason } }),
@@ -62,12 +62,7 @@ describe('openAiEventMapper', () => {
       }) as StreamEvent
     expect(run([created, delta('Half'), incomplete('max_output_tokens')]).mapper.stop()).toBe('max_tokens')
     expect(run([created, incomplete('content_filter')]).mapper.stop()).toBe('refusal')
-    const other = {
-      type: 'response.incomplete',
-      response: response({ status: 'incomplete', incomplete_details: { reason: 'max_messages' } }),
-      ...at(5),
-    } as StreamEvent
-    expect(run([created, delta('Half'), other]).mapper.stop()).toBe('end_turn')
+    expect(run([created, delta('Half'), incomplete('max_messages')]).mapper.stop()).toBe('end_turn')
   })
 
   it('reads a refusal as Claude’s refusal stop, so the panel says it couldn’t answer', () => {

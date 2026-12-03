@@ -81,6 +81,20 @@ const citationDelta = (index: number, documentIndex: number, blockIndex: number)
   },
 })
 
+const text = (index: number, t: string): StubEvent => ({
+  type: 'content_block_delta',
+  index,
+  delta: { type: 'text_delta', text: t },
+})
+
+const block = (index: number): StubEvent => ({
+  type: 'content_block_start',
+  index,
+  content_block: { type: 'text', text: '', citations: null },
+})
+
+const stop = (index: number): StubEvent => ({ type: 'content_block_stop', index })
+
 function answerEvents(model: string, docs: StubDocument[], ending: string, lastMessage: unknown): StubEvent[] {
   const pages = docs.flatMap((d) => d.source.content).filter((b) => HEADING.test(b.text)).length
   const last = docs.length - 1
@@ -100,17 +114,6 @@ function answerEvents(model: string, docs: StubDocument[], ending: string, lastM
       usage,
     },
   }
-  const text = (index: number, t: string) => ({
-    type: 'content_block_delta',
-    index,
-    delta: { type: 'text_delta', text: t },
-  })
-  const block = (index: number) => ({
-    type: 'content_block_start',
-    index,
-    content_block: { type: 'text', text: '', citations: null },
-  })
-  const stop = (index: number) => ({ type: 'content_block_stop', index })
   const end = (stop_reason: string, output_tokens: number) => [
     {
       type: 'message_delta',
@@ -128,7 +131,7 @@ function answerEvents(model: string, docs: StubDocument[], ending: string, lastM
   ]
   const kind = requestKind(lastMessage)
   if ((kind === 'quiz' || kind === 'flashcards') && ending !== STUB_KEYS.badFormat) {
-    return [start, ...thinking, ...studyBlocks(kind, last, lastBlock, block, text, stop), ...end('end_turn', 900)]
+    return [start, ...thinking, ...studyBlocks(kind, last, lastBlock), ...end('end_turn', 900)]
   }
   const seen = `I can see ${pages} pages of the book${sentBesidesTheBook(lastMessage)}`
   const opening = [block(1), text(1, seen), stop(1)]
@@ -148,14 +151,7 @@ function answerEvents(model: string, docs: StubDocument[], ending: string, lastM
   return [start, ...thinking, ...opening, ...cited, block(3), ...words, stop(3), ...end('end_turn', 64)]
 }
 
-function studyBlocks(
-  kind: 'quiz' | 'flashcards',
-  documentIndex: number,
-  blockIndex: number,
-  block: (index: number) => StubEvent,
-  text: (index: number, t: string) => StubEvent,
-  stop: (index: number) => StubEvent,
-): StubEvent[] {
+function studyBlocks(kind: 'quiz' | 'flashcards', documentIndex: number, blockIndex: number): StubEvent[] {
   const count = kind === 'quiz' ? 5 : 8
   const out: StubEvent[] = []
   let index = 1

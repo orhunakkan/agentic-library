@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { loadThread, saveThread, type Thread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
-import type { QuizQuestion } from '~/shared/ask/events'
-import { citationMarker } from '~/shared/ask/events'
+import { citationMarker, type QuizQuestion } from '~/shared/ask/events'
 import type { PagePosition } from '~/shared/content/position'
 import { mountHook } from '../../../../support/client/mount'
 

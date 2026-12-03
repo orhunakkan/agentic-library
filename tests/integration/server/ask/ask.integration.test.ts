@@ -57,16 +57,56 @@ const body = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-function ask(slug: string, cookie: string | null, payload: unknown = body(), headers: Record<string, string> = {}) {
+function ask(
+  slug: string,
+  cookie: string | null,
+  payload: unknown = body(),
+  fetch: typeof globalThis.fetch = stubFetch,
+) {
   return handleAsk(
     new Request(`${origin}/read/${slug}/ask`, {
       method: 'POST',
-      headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers },
+      headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
       body: typeof payload === 'string' ? payload : JSON.stringify(payload),
     }),
     slug,
-    { fetch: stubFetch },
+    { fetch },
   )
+}
+
+/** A fetch that keeps each body sent to Anthropic, so a test can read what of the book and the request went out. */
+function capturing() {
+  const sent: { system: unknown; messages: { content: unknown }[] }[] = []
+  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init)
+    if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()))
+    return anthropicStub(request)
+  }) as typeof globalThis.fetch
+  return { sent, fetch }
+}
+
+/** Reads the streamed answer until `text` arrives, then hangs up, as a browser that goes away does. */
+async function hangUpAfter(response: Response, text: string) {
+  const bodyReader = response.body?.getReader()
+  const decoder = new TextDecoder()
+  let seen = ''
+  while (!seen.includes(text)) seen += decoder.decode((await bodyReader?.read())?.value)
+  await bodyReader?.cancel()
+}
+
+/** Imports a private book of one chapter, "Only", with these pages, and answers its slug. */
+async function importBook(userId: number, title: string, pages: string[]) {
+  const start = await startImport(
+    db(),
+    userId,
+    { title, author: 'Ada', language: 'en', details: NO_DETAILS, chapterCount: 1 },
+    new Date(),
+    DEFAULT_LIMITS,
+  )
+  if (!start.ok) throw new Error('could not start')
+  await storeChapter(db(), userId, start.id, 0, { title: 'Only', pages }, DEFAULT_LIMITS)
+  expect(await finishImport(db(), userId, start.id, null)).toBe('ok')
+  return privateBookSlug(start.id)
 }
 
 type Event = { type: string; [field: string]: unknown }
@@ -97,15 +137,7 @@ describe('POST /read/<book>/ask', () => {
       return stubFetch(input, init)
     }) as typeof fetch
     try {
-      const response = await handleAsk(
-        new Request(`${origin}/read/pride-and-prejudice/ask`, {
-          method: 'POST',
-          headers: { origin, 'content-type': 'application/json', cookie },
-          body: JSON.stringify(body()),
-        }),
-        'pride-and-prejudice',
-        { fetch: auditGone },
-      )
+      const response = await ask('pride-and-prejudice', cookie, body(), auditGone)
       expect((await events(response)).at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
       await vi.waitFor(() =>
         expect(error.mock.calls.map((call) => String(call[0]))).toContainEqual(
@@ -243,33 +275,8 @@ describe('POST /read/<book>/ask', () => {
   describe('a private book', () => {
     async function withBook() {
       const owner = await reader()
-      const start = await startImport(
-        db(),
-        owner.user.id,
-        {
-          title: 'My Notes',
-          author: 'Ada',
-          language: 'en',
-          details: NO_DETAILS,
-          chapterCount: 1,
-        },
-        new Date(),
-        DEFAULT_LIMITS,
-      )
-      if (!start.ok) throw new Error('could not start')
-      await storeChapter(
-        db(),
-        owner.user.id,
-        start.id,
-        0,
-        {
-          title: 'Only',
-          pages: ['<p>First page.</p>', '<p>Second page.</p>'],
-        },
-        DEFAULT_LIMITS,
-      )
-      expect(await finishImport(db(), owner.user.id, start.id, null)).toBe('ok')
-      return { owner, slug: privateBookSlug(start.id) }
+      const slug = await importBook(owner.user.id, 'My Notes', ['<p>First page.</p>', '<p>Second page.</p>'])
+      return { owner, slug }
     }
 
     it('can be asked about by its owner', async () => {
@@ -320,19 +327,13 @@ describe('POST /read/<book>/ask', () => {
 
   it('aborts the upstream call when the browser goes away, and audits it as stopped', async () => {
     const { user, cookie } = await reader({ withKey: key(STUB_KEYS.slow) })
-    const before = ((await (await anthropicStub(new Request('http://stub/stats'))).json()) as { aborted: number })
-      .aborted
-    const response = await ask('pride-and-prejudice', cookie)
-    const reader_ = response.body?.getReader()
-    const decoder = new TextDecoder()
-    let seen = ''
-    while (!seen.includes('word2')) seen += decoder.decode((await reader_?.read())?.value)
-    await reader_?.cancel()
+    const stats = async () =>
+      ((await (await anthropicStub(new Request('http://stub/stats'))).json()) as { aborted: number }).aborted
+    const before = await stats()
+    await hangUpAfter(await ask('pride-and-prejudice', cookie), 'word2')
     const [audit] = await askedEvents(user.id)
     expect(audit).toMatchObject({ error: 'stopped' })
-    const after = ((await (await anthropicStub(new Request('http://stub/stats'))).json()) as { aborted: number })
-      .aborted
-    expect(after).toBe(before + 1)
+    expect(await stats()).toBe(before + 1)
   })
 })
 
@@ -369,16 +370,7 @@ describe('Ask with the reader’s highlights', () => {
       if (request.method === 'POST') sent.push(await request.clone().text())
       return anthropicStub(request)
     }) as typeof fetch
-    const askWith = (payload: unknown) =>
-      handleAsk(
-        new Request(`${origin}/read/pride-and-prejudice/ask`, {
-          method: 'POST',
-          headers: { origin, 'content-type': 'application/json', cookie },
-          body: JSON.stringify(payload),
-        }),
-        'pride-and-prejudice',
-        { fetch: capture },
-      )
+    const askWith = (payload: unknown) => ask('pride-and-prejudice', cookie, payload, capture)
 
     const first = await events(await askWith(body({ highlights: true })))
     expect(String(first[0]?.text)).toMatch(/^I can see \d+ pages of the book and 2 of your highlights\. $/)
@@ -408,26 +400,6 @@ describe('Ask with the reader’s highlights', () => {
 
 describe('Ask with a button’s action', () => {
   const PASSAGE = 'It is a truth universally acknowledged.'
-
-  function capturing() {
-    const sent: { messages: { content: unknown }[] }[] = []
-    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init)
-      if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()))
-      return anthropicStub(request)
-    }) as typeof globalThis.fetch
-    return { sent, fetch }
-  }
-  const askWith = (cookie: string, payload: unknown, fetch: typeof globalThis.fetch) =>
-    handleAsk(
-      new Request(`${origin}/read/pride-and-prejudice/ask`, {
-        method: 'POST',
-        headers: { origin, 'content-type': 'application/json', cookie },
-        body: JSON.stringify(payload),
-      }),
-      'pride-and-prejudice',
-      { fetch },
-    )
 
   it('streams a question asked by voice as a typed one, and audits spoken: true without its text', async () => {
     const { user, cookie } = await reader()
@@ -475,7 +447,8 @@ describe('Ask with a button’s action', () => {
     const { user, cookie } = await reader()
     const { sent, fetch } = capturing()
     const out = await events(
-      await askWith(
+      await ask(
+        'pride-and-prejudice',
         cookie,
         body({ question: 'What does “universally” mean here?', quote: PASSAGE, action: 'define' }),
         fetch,
@@ -493,10 +466,15 @@ describe('Ask with a button’s action', () => {
     const { cookie } = await reader()
     const { sent, fetch } = capturing()
     const summary = await events(
-      await askWith(cookie, body({ question: 'Summarise this chapter.', wholeBook: true, action: 'summary' }), fetch),
+      await ask(
+        'pride-and-prejudice',
+        cookie,
+        body({ question: 'Summarise this chapter.', wholeBook: true, action: 'summary' }),
+        fetch,
+      ),
     )
     expect(String(summary[0]?.text)).toContain('Request: summary.')
-    await events(await askWith(cookie, body({ wholeBook: true }), fetch))
+    await events(await ask('pride-and-prejudice', cookie, body({ wholeBook: true }), fetch))
     const [withAction, plain] = sent
     const question = withAction?.messages.at(-1)?.content as string
     expect(question).toContain('<request kind="summary">')
@@ -531,7 +509,7 @@ describe('Ask with a button’s action', () => {
       body({ action: 'summary', quote: PASSAGE }),
       body({ action: 'recap', highlights: true }),
     ]) {
-      const response = await askWith(cookie, payload, fetch)
+      const response = await ask('pride-and-prejudice', cookie, payload, fetch)
       expect([response.status, await response.json()], JSON.stringify(payload)).toEqual([400, { error: 'invalid' }])
     }
     expect(sent).toHaveLength(0)
@@ -544,25 +522,6 @@ describe('Ask with a saved prompt', () => {
   const PASSAGE = 'It is a truth universally acknowledged.'
   const INSTRUCTION = 'List the people who have come up so far, one line each.\nUse only the pages I have read.'
 
-  function capturing() {
-    const sent: { system: unknown; messages: { content: unknown }[] }[] = []
-    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init)
-      if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()))
-      return anthropicStub(request)
-    }) as typeof globalThis.fetch
-    return { sent, fetch }
-  }
-  const askWith = (cookie: string, payload: unknown, fetch: typeof globalThis.fetch) =>
-    handleAsk(
-      new Request(`${origin}/read/pride-and-prejudice/ask`, {
-        method: 'POST',
-        headers: { origin, 'content-type': 'application/json', cookie },
-        body: JSON.stringify(payload),
-      }),
-      'pride-and-prejudice',
-      { fetch },
-    )
   async function saved(userId: number, name: string, appliesTo: 'pages' | 'passage', instruction = INSTRUCTION) {
     const row = await createPrompt(db(), userId, { name, appliesTo, instruction })
     if (typeof row === 'string') throw new Error(row)
@@ -574,13 +533,13 @@ describe('Ask with a saved prompt', () => {
     const { user, cookie } = await reader()
     const id = await saved(user.id, 'Who is who so far', 'pages')
     const { sent, fetch } = capturing()
-    const out = await events(await askWith(cookie, run(id), fetch))
+    const out = await events(await ask('pride-and-prejudice', cookie, run(id), fetch))
     expect(String(out[0]?.text)).toMatch(
       /^I can see \d+ pages of the book\. Prompt: List the people who have come up so far,\. $/,
     )
     expect(out.find((e) => e.type === 'citation')).toMatchObject({ pageHref: '/read/pride-and-prejudice/chapter-3/2' })
     expect(out.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
-    await events(await askWith(cookie, body(), fetch))
+    await events(await ask('pride-and-prejudice', cookie, body(), fetch))
     const [prompted, typed] = sent
     const question = prompted?.messages.at(-1)?.content as string
     expect(question).toContain(`<reader-prompt>\n${INSTRUCTION}\n</reader-prompt>`)
@@ -596,10 +555,10 @@ describe('Ask with a saved prompt', () => {
     const { user, cookie } = await reader()
     const id = await saved(user.id, 'Explain like I’m new', 'passage', 'Explain it simply.')
     const { sent, fetch } = capturing()
-    const out = await events(await askWith(cookie, run(id, { quote: PASSAGE }), fetch))
+    const out = await events(await ask('pride-and-prejudice', cookie, run(id, { quote: PASSAGE }), fetch))
     expect(String(out[0]?.text)).toContain('the passage you selected. Prompt: Explain it simply..')
     await raw`update ask_prompts set instruction = 'Explain it in one line.' where id = ${id}`
-    await events(await askWith(cookie, run(id, { quote: PASSAGE }), fetch))
+    await events(await ask('pride-and-prejudice', cookie, run(id, { quote: PASSAGE }), fetch))
     const question = sent[1]?.messages.at(-1)?.content as string
     expect(question.indexOf('</passage>')).toBeLessThan(question.indexOf('<reader-prompt>'))
     expect(question).toContain('<reader-prompt>\nExplain it in one line.\n</reader-prompt>')
@@ -619,7 +578,7 @@ describe('Ask with a saved prompt', () => {
       run('not-a-uuid'),
       run(pages, { prompt: null }),
     ]) {
-      const response = await askWith(cookie, payload, fetch)
+      const response = await ask('pride-and-prejudice', cookie, payload, fetch)
       expect([response.status, await response.json()], JSON.stringify(payload)).toEqual([400, { error: 'invalid' }])
     }
     expect(sent).toHaveLength(0)
@@ -633,7 +592,7 @@ describe('Ask with a saved prompt', () => {
     await raw`delete from ask_prompts where id = ${mine}`
     const { sent, fetch } = capturing()
     for (const id of [mine, theirs]) {
-      const response = await askWith(cookie, run(id), fetch)
+      const response = await ask('pride-and-prejudice', cookie, run(id), fetch)
       expect([response.status, await response.json()]).toEqual([404, { error: 'no_prompt' }])
     }
     expect(sent).toHaveLength(0)
@@ -644,37 +603,18 @@ describe('Ask with a saved prompt', () => {
   it('audits the run as action prompt, without its name or text, and counts it toward the hourly limit', async () => {
     const { user, cookie } = await reader()
     const id = await saved(user.id, 'Secret name', 'pages', 'Secret instruction.')
-    await events(await askWith(cookie, run(id), stubFetch))
+    await events(await ask('pride-and-prejudice', cookie, run(id)))
     const [audit] = await askedEvents(user.id)
     expect(audit).toMatchObject({ action: 'prompt', stop: 'end_turn', highlights: 0 })
     const detail = JSON.stringify(audit)
     for (const secret of ['Secret', id, 'Who’s who']) expect(detail).not.toContain(secret)
     await spend(db(), user.id, 'ask', ASK_LIMIT.max - 1)
-    const limited = await askWith(cookie, run(id), stubFetch)
+    const limited = await ask('pride-and-prejudice', cookie, run(id))
     expect([limited.status, ((await limited.json()) as { error: string }).error]).toEqual([429, 'limit'])
   })
 })
 
 describe('Ask for a quiz or flashcards', () => {
-  function capturing() {
-    const sent: Record<string, unknown>[] = []
-    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init)
-      if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()))
-      return anthropicStub(request)
-    }) as typeof globalThis.fetch
-    return { sent, fetch }
-  }
-  const askWith = (cookie: string, payload: unknown, fetch: typeof globalThis.fetch) =>
-    handleAsk(
-      new Request(`${origin}/read/pride-and-prejudice/ask`, {
-        method: 'POST',
-        headers: { origin, 'content-type': 'application/json', cookie },
-        body: JSON.stringify(payload),
-      }),
-      'pride-and-prejudice',
-      { fetch },
-    )
   const QUIZ = { question: 'Quiz me on this chapter so far.', action: 'quiz' }
   const CARDS = { question: 'Make flashcards from this chapter so far.', action: 'flashcards' }
 
@@ -721,8 +661,8 @@ describe('Ask for a quiz or flashcards', () => {
   it('sends the same request as a typed question, apart from the last message', async () => {
     const { cookie } = await reader()
     const { sent, fetch } = capturing()
-    await events(await askWith(cookie, body(QUIZ), fetch))
-    await events(await askWith(cookie, body(), fetch))
+    await events(await ask('pride-and-prejudice', cookie, body(QUIZ), fetch))
+    await events(await ask('pride-and-prejudice', cookie, body(), fetch))
     const [quiz, typed] = sent
     const last = (b: Record<string, unknown> | undefined) => ((b?.messages ?? []) as unknown[]).at(-1)
     const rest = (b: Record<string, unknown> | undefined) => ({
@@ -737,44 +677,9 @@ describe('Ask for a quiz or flashcards', () => {
 
   it('refuses with too_little on a first chapter’s short page, before calling Anthropic or auditing (422)', async () => {
     const { user, cookie } = await reader()
-    const start = await startImport(
-      db(),
-      user.id,
-      {
-        title: 'Short',
-        author: 'Ada',
-        language: 'en',
-        details: NO_DETAILS,
-        chapterCount: 1,
-      },
-      new Date(),
-      DEFAULT_LIMITS,
-    )
-    if (!start.ok) throw new Error('could not start')
-    await storeChapter(
-      db(),
-      user.id,
-      start.id,
-      0,
-      {
-        title: 'Only',
-        pages: ['<p>A title page.</p>', `<p>${'Plenty of text. '.repeat(40)}</p>`],
-      },
-      DEFAULT_LIMITS,
-    )
-    expect(await finishImport(db(), user.id, start.id, null)).toBe('ok')
-    const slug = privateBookSlug(start.id)
+    const slug = await importBook(user.id, 'Short', ['<p>A title page.</p>', `<p>${'Plenty of text. '.repeat(40)}</p>`])
     const { sent, fetch } = capturing()
-    const quizAt = (page: number) =>
-      handleAsk(
-        new Request(`${origin}/read/${slug}/ask`, {
-          method: 'POST',
-          headers: { origin, 'content-type': 'application/json', cookie },
-          body: JSON.stringify(body({ ...QUIZ, position: { chapter: 'only', page } })),
-        }),
-        slug,
-        { fetch },
-      )
+    const quizAt = (page: number) => ask(slug, cookie, body({ ...QUIZ, position: { chapter: 'only', page } }), fetch)
     const response = await quizAt(1)
     expect([response.status, await response.json()]).toEqual([422, { error: 'too_little' }])
     expect(sent).toHaveLength(0)
@@ -948,12 +853,7 @@ describe('Ask on a GPT model', () => {
     const stats = async () =>
       ((await (await openAiStub(new Request('http://stub/stats'))).json()) as { aborted: number }).aborted
     const before = await stats()
-    const response = await ask('pride-and-prejudice', cookie)
-    const reader_ = response.body?.getReader()
-    const decoder = new TextDecoder()
-    let seen = ''
-    while (!seen.includes('word2')) seen += decoder.decode((await reader_?.read())?.value)
-    await reader_?.cancel()
+    await hangUpAfter(await ask('pride-and-prejudice', cookie), 'word2')
     expect((await askedEvents(user.id))[0]).toMatchObject({ error: 'stopped', provider: 'openai' })
     expect(await stats()).toBe(before + 1)
   })

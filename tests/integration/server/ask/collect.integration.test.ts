@@ -53,11 +53,16 @@ async function placeAt(userId: number, book: string, chapter: string, page: numb
   })
 }
 
-const ask = (userId: number, slug: string, fetch: typeof globalThis.fetch, over: { question?: string } = {}) =>
+const ask = (
+  userId: number,
+  slug: string,
+  fetch: typeof globalThis.fetch,
+  over: { question?: string; signal?: AbortSignal } = {},
+) =>
   askForAgent(db(), userId, {
     slug,
     question: over.question ?? QUESTION,
-    signal: new AbortController().signal,
+    signal: over.signal ?? new AbortController().signal,
     ip: null,
     tokenId: TOKEN_ID,
     fetch,
@@ -197,14 +202,7 @@ describe('askForAgent', () => {
     const user = await reader({ withKey: key(STUB_KEYS.slow) })
     await placeAt(user.id, 'pride-and-prejudice', 'chapter-1', 1)
     const stop = new AbortController()
-    const answer = askForAgent(db(), user.id, {
-      slug: 'pride-and-prejudice',
-      question: QUESTION,
-      signal: stop.signal,
-      ip: null,
-      tokenId: TOKEN_ID,
-      fetch: stubbed().fetch,
-    })
+    const answer = ask(user.id, 'pride-and-prejudice', stubbed().fetch, { signal: stop.signal })
     setTimeout(() => stop.abort(), 100)
     expect(await answer).toEqual({ ok: false, refusal: 'failed', provider: 'anthropic' })
     expect((await asked(user.id))[0]?.detail).toMatchObject({ error: 'stopped' })

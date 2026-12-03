@@ -10,6 +10,12 @@ const prophet = load<ChapterBook>('tests/fixtures/content/books/the-prophet.json
 const code = load<ChapterBook>('tests/fixtures/content/books/fixture-code-book.json')
 const ghazzali = load<PagedBook>('tests/fixtures/content/books/confessions-of-al-ghazzali.json')
 
+/** Every block of the book's text, joined, to search for what the text keeps or leaves out. */
+const allText = (book: ChapterBook) =>
+  bookText(book)
+    .pages.flatMap((p) => p.blocks)
+    .join('\n')
+
 describe('bookText on the catalogue and fixture books', () => {
   for (const book of [pride, prophet, code]) {
     it(`${book.slug}: one entry per screen page, in reading order, with no empty blocks`, () => {
@@ -29,17 +35,12 @@ describe('bookText on the catalogue and fixture books', () => {
 
   it('leaves no markup in prose', () => {
     for (const book of [prophet, pride]) {
-      const all = bookText(book)
-        .pages.flatMap((p) => p.blocks)
-        .join('\n')
-      expect(all, book.slug).not.toMatch(/<\/?[a-z]+>|&[a-z]+;/)
+      expect(allText(book), book.slug).not.toMatch(/<\/?[a-z]+>|&[a-z]+;/)
     }
   })
 
   it('decodes text a book writes about markup exactly once', () => {
-    const all = bookText(code)
-      .pages.flatMap((p) => p.blocks)
-      .join('\n')
+    const all = allText(code)
     expect(all).toContain('A plain opening angle bracket is written as `&lt;` (“less than”)')
     expect(all).toContain('```\n<!doctype html>\n<p>Fish &amp; chips</p>\n```')
   })
@@ -65,9 +66,7 @@ describe('bookText on the catalogue and fixture books', () => {
   })
 
   it('decodes entities in prose, code and tables', () => {
-    const all = bookText(code)
-      .pages.flatMap((p) => p.blocks)
-      .join('\n')
+    const all = allText(code)
     expect(all).toContain('`"Folio"`')
     expect(all).toContain('→ 100')
     expect(all.replace('`&lt;`', '').replace('`&amp;`', '').replace('Fish &amp; chips', '')).not.toMatch(
