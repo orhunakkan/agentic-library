@@ -800,6 +800,32 @@ describe('Reader’s highlights and bookmarks tabs for a reader who isn’t sign
   })
 })
 
+describe('Reader’s X-Ray tab', () => {
+  it('sits beside Bookmarks, and asks a reader who isn’t signed in to sign in', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ at: '/read/essays/history/2' })
+    const panel = page.getByRole('complementary', { name: 'Book contents panel' })
+    await expect
+      .poll(() =>
+        panel
+          .getByRole('tab')
+          .elements()
+          .map((tab) => tab.getAttribute('data-key')),
+      )
+      .toEqual(['contents', 'highlights', 'bookmarks', 'xray'])
+    await panel.getByRole('tab', { name: /X-Ray/ }).click()
+    await expect.element(panel.getByText('Sign in to build an X-Ray of this book.')).toBeVisible()
+  })
+
+  it('is hidden offline, where it can’t be built or loaded', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ offline: true })
+    const panel = page.getByRole('complementary', { name: 'Book contents panel' })
+    await expect.element(panel.getByRole('tab', { name: /Bookmarks/ })).toBeVisible()
+    await expect.element(panel.getByRole('tab', { name: /X-Ray/ })).not.toBeInTheDocument()
+  })
+})
+
 /** Selects `phrase` on the page, as a reader would by dragging over it. */
 function select(phrase: string) {
   const root = document.querySelector('[data-highlight-root]')

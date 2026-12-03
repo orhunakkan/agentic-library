@@ -1,6 +1,6 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { Tabs } from '@base-ui/react/tabs'
-import { ArrowLeft, Bookmark, ChevronsLeft, Highlighter, List, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookUser, ChevronsLeft, Highlighter, List, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { cn } from '~/client/lib/cn'
@@ -8,7 +8,7 @@ import { pad2 } from '~/client/lib/format'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { ReaderSearch } from './ReaderSearch'
 
-export type TocTab = 'contents' | 'highlights' | 'bookmarks'
+export type TocTab = 'contents' | 'highlights' | 'bookmarks' | 'xray'
 
 export function ContentsDrawer({
   view,
@@ -47,6 +47,8 @@ interface TabProps {
   highlightCount: number
   bookmarks: React.ReactNode | null
   bookmarkCount: number
+  /** The X-Ray tab, or null where it is hidden: offline, and in embedded readers. */
+  xray: React.ReactNode | null
   /** Whether the reader is open from this device's copy, with no connection, so search reads only that copy. */
   offline?: boolean
 }
@@ -82,10 +84,11 @@ export function TocPanel({
   highlightCount,
   bookmarks,
   bookmarkCount,
+  xray,
   offline,
 }: { view: ReaderView; onCollapse?: () => void; onClose?: () => void } & TabProps) {
   const listRef = useRef<HTMLElement>(null)
-  const tab = highlights === null ? 'contents' : chosen
+  const tab = highlights === null || (chosen === 'xray' && xray === null) ? 'contents' : chosen
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-centre per page.
   useEffect(() => {
@@ -138,7 +141,7 @@ export function TocPanel({
         {highlights === null ? (
           <p className="eyebrow px-5 pt-5 pb-2 text-r-muted">Contents</p>
         ) : (
-          <Tabs.List className="mb-2 grid grid-cols-3 border-b border-r-line">
+          <Tabs.List className={cn('mb-2 grid border-b border-r-line', xray === null ? 'grid-cols-3' : 'grid-cols-4')}>
             <Tabs.Tab value="contents" data-testid="contents-tab" data-key="contents" className={tabClass}>
               <Segment icon={List} label="Contents" />
             </Tabs.Tab>
@@ -148,6 +151,11 @@ export function TocPanel({
             <Tabs.Tab value="bookmarks" data-testid="contents-tab" data-key="bookmarks" className={tabClass}>
               <Segment icon={Bookmark} label="Bookmarks" count={bookmarkCount} />
             </Tabs.Tab>
+            {xray !== null && (
+              <Tabs.Tab value="xray" data-testid="contents-tab" data-key="xray" className={tabClass}>
+                <Segment icon={BookUser} label="X-Ray" />
+              </Tabs.Tab>
+            )}
           </Tabs.List>
         )}
         <Tabs.Panel value="contents" className="flex min-h-0 flex-1 flex-col outline-none">
@@ -214,6 +222,11 @@ export function TocPanel({
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 outline-none"
           >
             {highlights}
+          </Tabs.Panel>
+        )}
+        {xray !== null && highlights !== null && (
+          <Tabs.Panel value="xray" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 outline-none">
+            {xray}
           </Tabs.Panel>
         )}
         {bookmarks !== null && (

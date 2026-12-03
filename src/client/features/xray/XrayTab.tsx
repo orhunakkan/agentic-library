@@ -1,0 +1,240 @@
+import { Link } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
+import { TAB_MESSAGE } from '~/client/features/reader/TabNotice'
+import type { PagePosition } from '~/shared/content/position'
+import { positionOf, type ReaderView } from '~/shared/content/reader-view'
+import type { XrayEstimate, XrayState } from '~/shared/xray/contract'
+import { XrayIndex } from './XrayIndex'
+import { buildXray, deleteXray, loadXray, type XrayProblem } from './xray-client'
+import { type BuildEnd, runBuild } from './xray-loop'
+import { chaptersLabel, xrayProblemText } from './xray-view'
+
+const primary =
+  'inline-flex min-h-11 items-center rounded-xl bg-r-accent px-5 text-[14.5px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-60'
+const secondary =
+  'inline-flex min-h-10 items-center rounded-xl border border-r-line px-4 text-[13.5px] font-medium text-r-ink transition hover:bg-r-line/50'
+const textButton = 'text-[13.5px] font-medium text-r-accent underline-offset-2 hover:underline'
+
+type Loaded = { state: 'loading' } | { state: 'failed'; problem: XrayProblem } | { state: 'ready'; data: XrayState }
+
+/**
+ * The tab's X-Ray: loaded when the tab opens and again when the reader's chapter changes, built on request in a loop
+ * the reader can stop, and deleted on request. The hook lives beside the tab, not in a .ts file of its own, so the
+ * unit coverage floor counts only the logic it calls, which the unit tests cover.
+ */
+function useXray(view: ReaderView, signedIn: boolean) {
+  const book = view.book.slug
+  const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [ended, setEnded] = useState<BuildEnd | null>(null)
+  const position = useRef<PagePosition>(positionOf(view))
+  position.current = positionOf(view)
+  const stopper = useRef<AbortController | null>(null)
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload per chapter, not per page; `attempt` retries.
+  useEffect(() => {
+    if (!signedIn) return
+    let current = true
+    setLoaded({ state: 'loading' })
+    void loadXray(book, position.current).then((result) => {
+      if (!current) return
+      setLoaded(result.ok ? { state: 'ready', data: result.value } : { state: 'failed', problem: result.problem })
+    })
+    return () => {
+      current = false
+    }
+  }, [book, signedIn, view.chapterIndex, attempt])
+
+  useEffect(() => () => stopper.current?.abort(), [])
+
+  const show = (data: XrayState) => setLoaded({ state: 'ready', data })
+
+  async function build(missing: number) {
+    const stop = new AbortController()
+    stopper.current = stop
+    setEnded(null)
+    const end = await runBuild({
+      missing,
+      build: (signal) => buildXray(book, position.current, signal),
+      signal: stop.signal,
+      onState: show,
+      onProgress: (done, total) => setProgress({ done, total }),
+    })
+    setProgress(null)
+    setEnded(end)
+  }
+
+  async function remove() {
+    setEnded(null)
+    const result = await deleteXray(book, position.current)
+    if (result.ok) show(result.value)
+    else setEnded({ problem: result.problem, retryAt: null })
+  }
+
+  return {
+    loaded,
+    progress,
+    ended,
+    position: () => position.current,
+    retry: () => setAttempt((n) => n + 1),
+    build,
+    stop: () => stopper.current?.abort(),
+    remove,
+  }
+}
+
+/** Where building sends the chapters, as the reader is told before they press Build. */
+function sentTo(estimate: XrayEstimate): string {
+  const tokens = `about ${estimate.tokens.toLocaleString('en-US')} tokens`
+  if (estimate.provider === 'compatible') return `${estimate.modelName} on your endpoint: ${tokens}`
+  const provider = estimate.provider === 'openai' ? 'OpenAI' : 'Anthropic'
+  return `${estimate.modelName} on your ${provider} key: ${tokens}`
+}
+
+function Problem({ text, apiKeys = false }: { text: string; apiKeys?: boolean }) {
+  return (
+    <div role="alert" className="space-y-2 rounded-xl border border-r-line px-3 py-2.5 text-[13.5px] leading-relaxed">
+      <p data-testid="xray-problem">{text}</p>
+      {apiKeys && (
+        <Link to="/account/api-keys" data-testid="xray-api-keys" className={textButton}>
+          Go to API keys
+        </Link>
+      )}
+    </div>
+  )
+}
+
+function DeleteXray({ onDelete }: { onDelete: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  if (!confirming)
+    return (
+      <button type="button" data-testid="xray-delete" onClick={() => setConfirming(true)} className={textButton}>
+        Delete X-Ray for this book
+      </button>
+    )
+  return (
+    <div className="space-y-2">
+      <p className="text-[13.5px] leading-relaxed">
+        Delete this book’s X-Ray? You can build it again, at the same cost.
+      </p>
+      <div className="flex gap-2">
+        <button type="button" data-testid="xray-delete-confirm" onClick={onDelete} className={secondary}>
+          Delete
+        </button>
+        <button
+          type="button"
+          data-testid="xray-delete-cancel"
+          onClick={() => setConfirming(false)}
+          className={secondary}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function XrayTab({
+  view,
+  signedIn,
+  onNavigate,
+}: {
+  view: ReaderView
+  signedIn: boolean
+  onNavigate?: () => void
+}) {
+  const xray = useXray(view, signedIn)
+  if (!signedIn)
+    return (
+      <div className="space-y-3 px-2 py-4 text-[14px] leading-relaxed">
+        <p>Sign in to build an X-Ray of this book.</p>
+        <Link to="/login" data-testid="xray-sign-in" search={{ next: view.canonicalPath }} className={primary}>
+          Sign in
+        </Link>
+      </div>
+    )
+  const { loaded, progress, ended } = xray
+  if (loaded.state === 'loading')
+    return (
+      <p data-testid="xray-loading" className={TAB_MESSAGE}>
+        Loading X-Ray…
+      </p>
+    )
+  if (loaded.state === 'failed')
+    return (
+      <div className="space-y-3 px-2 py-4">
+        <Problem text={xrayProblemText(loaded.problem, 'anthropic')} />
+        <button type="button" data-testid="xray-retry" onClick={xray.retry} className={secondary}>
+          Try again
+        </button>
+      </div>
+    )
+
+  const { data } = loaded
+  const provider = data.estimate.provider
+  const fresh = data.built.length === 0
+  const canBuild = data.canBuild && !progress
+  return (
+    <div className="space-y-5 px-2 pt-2 pb-4">
+      {fresh && (
+        <p data-testid="xray-intro" className="text-[14px] leading-relaxed text-r-ink">
+          X-Ray lists the people, places and terms in the chapters you’ve read.{' '}
+          {data.missing.length > 0
+            ? `Building it sends those chapters to ${sentTo(data.estimate)}.`
+            : 'Finish this chapter to build it.'}
+        </p>
+      )}
+      {!data.canBuild && <Problem text={xrayProblemText('no_key', provider)} apiKeys />}
+      {ended?.problem && <Problem text={xrayProblemText(ended.problem, provider, ended.retryAt)} />}
+      {progress ? (
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-r-paper/60 px-3 py-2.5">
+          <p data-testid="xray-progress" role="status" className="text-[14px] font-medium tabular">
+            Chapter {progress.done + 1} of {progress.total}
+          </p>
+          <button type="button" data-testid="xray-stop" onClick={xray.stop} className={secondary}>
+            Stop
+          </button>
+        </div>
+      ) : (
+        canBuild &&
+        data.missing.length > 0 &&
+        (fresh ? (
+          <button
+            type="button"
+            data-testid="xray-build"
+            onClick={() => void xray.build(data.missing.length)}
+            className={primary}
+          >
+            Build X-Ray
+          </button>
+        ) : (
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              data-testid="xray-update"
+              onClick={() => void xray.build(data.missing.length)}
+              className={secondary}
+            >
+              {chaptersLabel(data.missing)}
+            </button>
+            <p data-testid="xray-update-estimate" className="text-[12.5px] leading-relaxed text-r-muted">
+              Sends {data.missing.length === 1 ? 'it' : 'them'} to {sentTo(data.estimate)}.
+            </p>
+          </div>
+        ))
+      )}
+      {data.entries.length > 0 && (
+        <XrayIndex entries={data.entries} book={view.book.slug} position={xray.position} onNavigate={onNavigate} />
+      )}
+      {!fresh && (
+        <div className="space-y-3 border-t border-r-line px-1 pt-4">
+          <p data-testid="xray-current" className="text-[13px] leading-relaxed text-r-muted">
+            Entries from this chapter appear when you finish it.
+          </p>
+          <DeleteXray onDelete={() => void xray.remove()} />
+        </div>
+      )}
+    </div>
+  )
+}

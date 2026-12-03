@@ -30,6 +30,7 @@ import { RunCodeContext } from '~/client/features/run-code/RunButtons'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
 import { runAccess } from '~/client/features/run-code/run-access'
 import { ReadElsewhere } from '~/client/features/sync/ReadElsewhere'
+import { XrayTab } from '~/client/features/xray/XrayTab'
 import { isEmbedded } from '~/client/lib/embed'
 import { useMediaQuery } from '~/client/lib/use-media-query'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
@@ -471,6 +472,7 @@ export function Reader({
         />
       ),
     bookmarkCount: bookmarkCount(bookmarks, listening),
+    xray: offline || embedded ? null : <XrayTab view={view} signedIn={signedIn} onNavigate={onNavigate} />,
     offline,
   })
   const askPanelProps = {
