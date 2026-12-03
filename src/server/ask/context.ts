@@ -456,3 +456,11 @@ export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessage
     { role: 'user', content: parts.join('\n\n') },
   ]
 }
+
+/** The characters a question's messages send besides the book's documents, to fit the book beside them. */
+export function charsBesidesBook(messages: readonly Anthropic.Beta.BetaMessageParam[]): number {
+  return messages.reduce((total, message) => {
+    if (typeof message.content === 'string') return total + message.content.length
+    return total + (message.content ?? []).reduce((n, part) => n + (part.type === 'text' ? part.text.length : 0), 0)
+  }, 0)
+}

@@ -48,7 +48,8 @@ describe('problemText', () => {
       ...PROBLEM_TEXT,
       signed_out: 'Sign in and save your endpoint to ask questions about this book.',
       no_key: 'Save your endpoint on the API keys page to ask questions with it.',
-      too_long: 'The whole book is too long for your endpoint’s model. Ask about the pages up to your place instead.',
+      too_long:
+        'That’s more than your endpoint’s model can read at once. Raise its context size on the API keys page, or ask about less.',
       key_rejected: 'Your endpoint rejected your API key. Update it on the API keys page.',
       billing: 'Your endpoint’s provider couldn’t bill your account.',
       busy: 'Your endpoint is busy. Try again in a moment.',

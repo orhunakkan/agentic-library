@@ -12,6 +12,7 @@ import {
   buildContext,
   CHARS_PER_TOKEN,
   CITED_TEXT_MAX,
+  charsBesidesBook,
   citationLink,
   highlightsForAsk,
   MAX_BOOK_TOKENS,
@@ -400,6 +401,25 @@ describe('highlightsForAsk', () => {
     )
     expect(picked.at(-1)?.text.startsWith('9')).toBe(true)
     expect(picked[0]?.text.startsWith('2')).toBe(true)
+  })
+})
+
+describe('charsBesidesBook', () => {
+  it('counts every character a question sends but the book’s documents', () => {
+    const context = built(pride, at('chapter-3', 2))
+    const input = {
+      context,
+      wholeBook: false,
+      where: 'page 2 of chapter 3',
+      question: 'Why?',
+      quote: null,
+      history: [{ role: 'user' as const, text: 'x'.repeat(1_000) }],
+    }
+    const messages = askMessages(input)
+    const scopeLine = "The documents above hold the book up to the reader's page, and no further."
+    const last = lastMessageText(messages)
+    expect(charsBesidesBook(messages)).toBe(scopeLine.length + 1_000 + last.length)
+    expect(charsBesidesBook(askMessages({ ...input, history: [] }))).toBe(charsBesidesBook(messages) - 1_000)
   })
 })
 

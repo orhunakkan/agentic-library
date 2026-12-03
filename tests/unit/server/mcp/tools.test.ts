@@ -181,7 +181,7 @@ describe('askResult', () => {
       text: 'Folio couldn’t reach your endpoint. Check that it’s running and that the Folio server can reach it.',
     })
     expect(text({ refusal: 'too_long', provider: 'compatible' })).toMatchObject({
-      text: 'The whole book is too long for your endpoint’s model. Ask about the pages up to your place instead.',
+      text: 'That’s more than your endpoint’s model can read at once. Raise its context size on the API keys page in Folio, or ask about less.',
     })
     expect(text({ refusal: 'too_long', provider: 'openai' })).toMatchObject({
       text: 'This book is too long for Ask on OpenAI for now.',

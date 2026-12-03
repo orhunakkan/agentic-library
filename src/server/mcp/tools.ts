@@ -158,7 +158,8 @@ const TRY_AGAIN = 'Couldn’t get an answer. Try again.'
 const TOO_LONG: Record<AiProvider, string> = {
   anthropic: 'This book is too long for Ask for now.',
   openai: 'This book is too long for Ask on OpenAI for now.',
-  compatible: 'The whole book is too long for your endpoint’s model. Ask about the pages up to your place instead.',
+  compatible:
+    'That’s more than your endpoint’s model can read at once. Raise its context size on the API keys page in Folio, or ask about less.',
 }
 
 /** A time to try again, to the second and never early, as an agent can read it. */

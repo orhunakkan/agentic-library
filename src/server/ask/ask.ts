@@ -23,9 +23,12 @@ import { type BookText, bookText } from './book-text.ts'
 import { compatibleEventMapper, compatibleMessages } from './compatible-stream.ts'
 import {
   type AskHighlight,
+  type AskMessagesInput,
   askMessages,
   type BookContext,
   buildContext,
+  CHARS_PER_TOKEN,
+  charsBesidesBook,
   describePosition,
   highlightsForAsk,
   MAX_BOOK_TOKENS,
@@ -124,6 +127,17 @@ const ASK_REQUESTS = {
         : {}),
     },
   }),
+}
+
+const NO_BOOK: BookContext = { documents: [], table: [], chars: 0, estimatedTokens: 0 }
+
+/**
+ * How much of the book the reader's endpoint is sent: 70% of its context, less what the question sends besides the
+ * book (the history, the passage, the highlights and the request), so the whole prompt fits. Its answer gets a quarter.
+ */
+function endpointBookTokens(endpoint: AiEndpoint, asked: Omit<AskMessagesInput, 'context'>): number {
+  const besides = Math.ceil(charsBesidesBook(askMessages({ ...asked, context: NO_BOOK })) / CHARS_PER_TOKEN)
+  return Math.floor(endpoint.contextTokens * ENDPOINT_BOOK_SHARE) - besides
 }
 
 const askRequest = (target: AskTarget, messages: AskMessages, study: StudyKind | null) =>
@@ -240,35 +254,27 @@ export async function prepareAsk(
   const target = await askTarget(db, userId, model)
   if (!target) return refused('no_key')
 
+  const highlights = input.highlights ? await readerHighlights(db, userId, found, text, pageIndex, input.wholeBook) : []
+  const studyKind: StudyKind | null = scope ? (input.action === 'quiz' ? 'quiz' : 'cards') : null
+  const asked = {
+    wholeBook: input.wholeBook,
+    where: describePosition(text, pageIndex),
+    question: prompt ? prompt.name : input.question,
+    quote: input.quote,
+    history: input.history,
+    highlights,
+    action: input.action,
+    scope,
+    prompt: prompt && { instruction: prompt.instruction },
+    studyFormat: target.provider === 'anthropic' ? ('text' as const) : ('json' as const),
+  }
   const built = buildContext(text, pageIndex, {
     bookTitle: found.title,
     wholeBook: input.wholeBook,
-    maxTokens:
-      target.provider === 'compatible'
-        ? Math.floor(target.endpoint.contextTokens * ENDPOINT_BOOK_SHARE)
-        : MAX_BOOK_TOKENS,
+    maxTokens: target.provider === 'compatible' ? endpointBookTokens(target.endpoint, asked) : MAX_BOOK_TOKENS,
   })
   if (!built.ok) return refused('too_long')
-  const highlights = input.highlights ? await readerHighlights(db, userId, found, text, pageIndex, input.wholeBook) : []
-
-  const studyKind: StudyKind | null = scope ? (input.action === 'quiz' ? 'quiz' : 'cards') : null
-  const ask = askRequest(
-    target,
-    askMessages({
-      context: built.context,
-      wholeBook: input.wholeBook,
-      where: describePosition(text, pageIndex),
-      question: prompt ? prompt.name : input.question,
-      quote: input.quote,
-      history: input.history,
-      highlights,
-      action: input.action,
-      scope,
-      prompt: prompt && { instruction: prompt.instruction },
-      studyFormat: target.provider === 'anthropic' ? 'text' : 'json',
-    }),
-    studyKind,
-  )
+  const ask = askRequest(target, askMessages({ ...asked, context: built.context }), studyKind)
 
   const action = prompt ? 'prompt' : input.action
   const taken = await take(db, userId, 'ask', {

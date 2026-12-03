@@ -993,6 +993,29 @@ describe('Ask on the reader’s own endpoint', () => {
     expect([whole.status, await whole.json()]).toEqual([413, { error: 'too_long' }])
   })
 
+  it('leaves room in the context for the history, the passage and the highlights, sending fewer pages', async () => {
+    const { cookie } = await endpointReader({ contextTokens: 16_000 })
+    const late = { position: { chapter: 'chapter-40', page: 1 } }
+    const pages = async (payload: unknown) =>
+      Number(
+        /can see (\d+) pages/.exec(
+          String((await events(await ask('pride-and-prejudice', cookie, payload)))[0]?.text),
+        )?.[1],
+      )
+    const alone = await pages(body(late))
+    const history = [
+      { role: 'user', text: 'Tell me about the ball.' },
+      { role: 'assistant', text: 'y '.repeat(5_000) },
+    ]
+    const withHistory = await pages(body({ ...late, history }))
+    expect(alone).toBeGreaterThan(0)
+    expect(withHistory).toBeLessThan(alone)
+    const tiny = await endpointReader({ contextTokens: 4_000 })
+    const crowded = body({ ...late, history: [{ role: 'assistant', text: 'z '.repeat(7_000) }] })
+    const over = await ask('pride-and-prejudice', tiny.cookie, crowded)
+    expect([over.status, await over.json()]).toEqual([413, { error: 'too_long' }])
+  })
+
   it('runs Explain, recaps and saved prompts on the endpoint', async () => {
     const { user, cookie } = await endpointReader()
     const explained = await events(
