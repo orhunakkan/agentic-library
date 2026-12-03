@@ -34,6 +34,8 @@ export interface PlayerDeps {
   onSleepEnded: () => void
   onNotice: (notice: DownloadNotice) => void
   lockScreen?: (actions: LockScreenActions) => LockScreen
+  /** Where an audiobook's file plays from: a downloaded file's object URL, or its own address. */
+  sourceOf?: (url: string) => string
 }
 
 export interface PlayerState {
@@ -216,6 +218,7 @@ export function createPlayer(deps: PlayerDeps): Player {
         storage: deps.storage,
         queue: deps.queue,
         onBookFinished: deps.onBookFinished,
+        sourceOf: deps.sourceOf,
         arbiter,
         onState: (next) => {
           audiobookState = next

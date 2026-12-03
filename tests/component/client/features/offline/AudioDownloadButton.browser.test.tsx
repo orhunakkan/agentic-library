@@ -4,10 +4,10 @@ import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import type { InstallOffer, InstallStore } from '~/client/features/install/install-offer'
 import { AudioDownloadButton } from '~/client/features/offline/AudioDownloadButton'
-import { APP_CACHE_PREFIX, CHECKED_KEY } from '~/client/features/offline/store'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
-import { AUDIO_CACHE, AUDIO_FOLDER, offlineAudioUrl } from '~/shared/offline/audio'
+import { AUDIO_CACHE, offlineAudioUrl } from '~/shared/offline/audio'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { audioFolderOf, clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
 import { mountAt } from '../../../../support/client/router'
 
 /** As in DownloadButton's test: whether the browser offers an install is the platform's to say. */
@@ -61,36 +61,13 @@ function fakeServer({ hold = false, status = 200 } = {}) {
   return { fetcher, release: () => release() }
 }
 
-async function audioFolder(): Promise<FileSystemDirectoryHandle | null> {
-  const root = await navigator.storage.getDirectory()
-  try {
-    return await (await root.getDirectoryHandle(AUDIO_FOLDER)).getDirectoryHandle(BOOK_ID)
-  } catch {
-    return null
-  }
-}
-
-/** Keeps the audiobook on this device as a finished download leaves it, for `ada`. */
-async function keepDownloaded(bytes = SIZE) {
-  const root = await navigator.storage.getDirectory()
-  const folder = await (await root.getDirectoryHandle(AUDIO_FOLDER, { create: true })).getDirectoryHandle(BOOK_ID, {
-    create: true,
-  })
-  const writable = await (await folder.getFileHandle('1.m4b', { create: true })).createWritable()
-  await writable.write(new Uint8Array(bytes))
-  await writable.close()
-  const { saveAudioCopy } = await import('~/client/features/offline/audio-store')
-  await saveAudioCopy({ id: BOOK_ID, account: 'ada', page: audiobook(bytes) })
-}
-
 beforeEach(async () => {
   install.offer = null
-  for (const name of await caches.keys())
-    if (name === AUDIO_CACHE || name.startsWith(APP_CACHE_PREFIX)) await caches.delete(name)
-  await (await navigator.storage.getDirectory()).removeEntry(AUDIO_FOLDER, { recursive: true }).catch(() => {})
-  localStorage.removeItem(CHECKED_KEY)
+  await clearAudioCopies()
   localStorage.removeItem('offline-persist-asked')
 })
+
+const audioFolder = () => audioFolderOf(BOOK_ID)
 
 const withToasts = (children: ReactNode) => <ToastProvider>{children}</ToastProvider>
 
@@ -171,7 +148,7 @@ describe('AudioDownloadButton', () => {
 
   it('shows an audiobook already on this device as downloaded, and removes it', async () => {
     install.offer = 'ios'
-    await keepDownloaded()
+    await keepAudioCopy(audiobook())
     await mountButton()
     await expect.element(page.getByText('Downloaded · 3 KB')).toBeVisible()
     await expect.element(page.getByTestId('audio-download-safari-note')).toBeVisible()

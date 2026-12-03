@@ -40,6 +40,12 @@ export interface TransportDeps {
   onBookFinished: (book: PlayerBook) => void
   arbiter: Pick<Arbiter, 'beforeAudiobook' | 'playing' | 'partEnded' | 'closed'>
   onState: (state: TransportState) => void
+  /**
+   * Where the element plays an episode's file from: a downloaded file's object URL, or the address itself. It answers
+   * at once, so `play()` stays inside the tap that started it, as iOS requires. Places, bookmarks and the lock screen
+   * go on using the episode's own address.
+   */
+  sourceOf?: (url: string) => string
 }
 
 export interface Transport {
@@ -87,6 +93,7 @@ export const IDLE_TRANSPORT: TransportState = {
 
 export function createTransport(deps: TransportDeps): Transport {
   const { audio, storage } = deps
+  const sourceOf = deps.sourceOf ?? ((url: string) => url)
   const now = deps.now ?? Date.now
   const timers = deps.timers ?? browserTimers
   let transportState: Omit<TransportState, 'hasPrev' | 'hasNext'> = {
@@ -160,11 +167,12 @@ export function createTransport(deps: TransportDeps): Transport {
     stopFade()
     const resume = resumeAt(episode, readEpisode(storage, book.slug, episode.id, legacyUrl(book, episode)).ms, at) ?? 0
     const previous = transportState.current
-    const sameFile = previous?.audioUrl === episode.audioUrl && audio.getAttribute('src') === episode.audioUrl
+    const source = sourceOf(episode.audioUrl)
+    const sameFile = previous?.audioUrl === episode.audioUrl && audio.getAttribute('src') === source
     ended = null
     set({ book, episodes, current: episode, positionMs: resume, durationMs: episode.durationMs })
     if (!sameFile) {
-      audio.src = episode.audioUrl
+      audio.src = source
       const start = elementTime(resume, episode)
       if (start) audio.currentTime = start / 1000
     } else if (needsSeek(audio.currentTime * 1000, previous, episode, resume))

@@ -5,6 +5,7 @@ import {
   canKeepAudio,
   holdingAudio,
   listAudioCopies,
+  onAudioCopiesChanged,
   readAudioCopy,
   removeAudioCopy,
   saveAudioCopy,
@@ -127,6 +128,25 @@ describe('reading copies', () => {
     expect(await audioFile(OTHER_ID, 2, env)).toBeNull()
     expect(await audioFile(BOOK_ID, 1, { ...env, files: undefined })).toBeNull()
     expect(await audioFile(BOOK_ID, 1, { ...env, files: async () => null })).toBeNull()
+  })
+})
+
+describe('onAudioCopiesChanged', () => {
+  it('says when a copy is saved, and when one is removed, before its files go', async () => {
+    const changes: unknown[] = []
+    const filesAtRemoval: number[] = []
+    const stop = onAudioCopiesChanged((change) => {
+      changes.push(change)
+      if (change.removed) filesAtRemoval.push(Object.keys(opfs.files()).length)
+    })
+    await writeAll()
+    await saveAudioCopy({ id: BOOK_ID, account: 'ada', page }, env)
+    await removeAudioCopy(BOOK_ID, env)
+    stop()
+    await writeAll()
+    await saveAudioCopy({ id: BOOK_ID, account: 'ada', page }, env)
+    expect(changes).toEqual([{ saved: BOOK_ID }, { removed: BOOK_ID }])
+    expect(filesAtRemoval).toEqual([3])
   })
 })
 

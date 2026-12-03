@@ -54,7 +54,14 @@ const flush = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve()
 }
 
-function setup(options: { fetch?: () => Promise<FetchResult>; signedIn?: boolean; speaks?: boolean } = {}) {
+function setup(
+  options: {
+    fetch?: () => Promise<FetchResult>
+    signedIn?: boolean
+    speaks?: boolean
+    sourceOf?: (url: string) => string
+  } = {},
+) {
   const audio = fakeAudio()
   const said: string[] = []
   let handlers: SpeakHandlers | null = null
@@ -98,6 +105,7 @@ function setup(options: { fetch?: () => Promise<FetchResult>; signedIn?: boolean
     onSleepEnded: vi.fn(),
     onNotice: vi.fn(),
     lockScreen: vi.fn(() => ({ update: vi.fn(), dispose: vi.fn() })),
+    sourceOf: options.sourceOf,
   }
   const player = createPlayer(deps)
   player.attach({ audiobook: audio, readAloud })
@@ -127,6 +135,14 @@ function setup(options: { fetch?: () => Promise<FetchResult>; signedIn?: boolean
 }
 
 afterEach(() => vi.useRealTimers())
+
+describe('where an audiobook plays from', () => {
+  it('asks `sourceOf` for each file, so a downloaded one plays from the device', () => {
+    const t = setup({ sourceOf: (url) => `blob:${url}` })
+    t.player.audiobook.play(machine, episodes, 'e1')
+    expect(t.audio.src).toBe(`blob:${episodes[0]?.audioUrl}`)
+  })
+})
 
 describe('one source plays at a time', () => {
   it('read aloud starting closes the audiobook and turns its sleep timer off', async () => {

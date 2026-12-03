@@ -55,7 +55,11 @@ const chapters = [
   episode('c4', 4, { audioUrl: '/a/two.mp3', startMs: 0, durationMs: 6 * MIN }),
 ]
 
-function setup(entries: Record<string, string> = {}, partEnded: () => 'stop' | 'continue' = () => 'continue') {
+function setup(
+  entries: Record<string, string> = {},
+  partEnded: () => 'stop' | 'continue' = () => 'continue',
+  sourceOf?: (url: string) => string,
+) {
   const audio = fakeAudio()
   const storage = memoryStorage(entries)
   let clock = 1_000_000
@@ -67,6 +71,7 @@ function setup(entries: Record<string, string> = {}, partEnded: () => 'stop' | '
     onBookFinished: vi.fn(),
     arbiter: { beforeAudiobook: vi.fn(), playing: vi.fn(), partEnded: vi.fn(partEnded), closed: vi.fn() },
     onState: vi.fn(),
+    sourceOf,
   }
   const transport = createTransport(deps)
   const at = (ms: number) => {
@@ -84,6 +89,45 @@ const saved = (ms: number) => JSON.stringify({ v: 1, ms, at: 1 })
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
+
+describe('playing from the device', () => {
+  /** The first file is downloaded, as an object URL; the second isn't. */
+  const fromDevice = (url: string) => (url === '/a/one.mp3' ? 'blob:http://localhost/one' : url)
+
+  it('plays a downloaded file from its object URL, keeping the chapter’s own address for its place', () => {
+    const { audio, transport, storage } = setup({}, undefined, fromDevice)
+    transport.playAt(book, chapters, 'c2', MIN)
+    expect(audio.src).toBe('blob:http://localhost/one')
+    expect(audio.currentTime).toBe(5 * 60)
+    expect(transport.state().current?.audioUrl).toBe('/a/one.mp3')
+    audio.fire('pause')
+    expect(storage.getItem(episodeKey(book.slug, 'c2'))).not.toBeNull()
+  })
+
+  it('moves to the next chapter in the same downloaded file without loading it again', () => {
+    const { audio, transport } = setup({}, undefined, fromDevice)
+    transport.play(book, chapters, 'c1')
+    expect(audio.src).toBe('blob:http://localhost/one')
+    let src = audio.src
+    let sets = 0
+    Object.defineProperty(audio, 'src', {
+      get: () => src,
+      set: (value: string) => {
+        sets++
+        src = value
+      },
+    })
+    transport.next()
+    expect(sets).toBe(0)
+    expect(audio.currentTime).toBe(4 * 60)
+  })
+
+  it('plays a file that isn’t downloaded from the network', () => {
+    const { audio, transport } = setup({}, undefined, fromDevice)
+    transport.play(book, chapters, 'c4')
+    expect(audio.src).toBe('/a/two.mp3')
+  })
+})
 
 describe('starting an episode', () => {
   it('plays it from its remembered place', () => {

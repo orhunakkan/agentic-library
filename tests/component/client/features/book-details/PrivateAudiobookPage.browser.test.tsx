@@ -7,6 +7,7 @@ import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import { BOOK_ID, EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute } from '../../../../support/client/router'
 
@@ -26,7 +27,8 @@ const SLUG = privateBookSlug(BOOK_ID)
 /** Where the player was asked to play, as the audio element's address. */
 let playing: string[]
 
-beforeEach(() => {
+beforeEach(async () => {
+  await clearAudioCopies()
   localStorage.clear()
   server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
@@ -78,6 +80,18 @@ describe('the private audiobook page', () => {
   it('offers the audiobook for download with its size, beside Listen', async () => {
     await openAudiobook()
     await expect.element(main.getByTestId('audio-download-offline')).toHaveTextContent('Download for offline · 30 MB')
+  })
+
+  it('plays a downloaded audiobook from the device, and stops it when the download is removed', async () => {
+    const book = privateAudiobook({ files: [{ n: 1, bytes: 2048, mediaType: 'audio/mp4' }], audioBytes: 2048 })
+    await keepAudioCopy(book)
+    await openAudiobook(book)
+    await expect.element(main.getByText('Downloaded · 2 KB')).toBeVisible()
+    const audio = page.getByTestId('audio-element')
+    await userEvent.click(main.getByRole('button', { name: 'Listen' }))
+    await expect.poll(() => (audio.element() as HTMLAudioElement).getAttribute('src')).toMatch(/^blob:/)
+    await userEvent.click(main.getByRole('button', { name: 'Remove download' }))
+    await expect.poll(() => (audio.element() as HTMLAudioElement).getAttribute('src')).toBeNull()
   })
 
   it('leaves out the narrator line when the file names none', async () => {

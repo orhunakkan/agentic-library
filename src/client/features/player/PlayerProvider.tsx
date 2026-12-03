@@ -10,6 +10,8 @@ import {
 } from 'react'
 import { useToast } from '~/client/components/Toast'
 import type { AudioBookmarkItem } from '~/client/features/bookmarks/audio-bookmark-list'
+import { audioSource, forgetAudioSources, prepareAudioSources } from '~/client/features/offline/audio-sources'
+import { onAudioCopiesChanged } from '~/client/features/offline/audio-store'
 import type { Aside } from '~/client/features/read-aloud/aside'
 import { browserReadAloud } from '~/client/features/read-aloud/browser-read-aloud'
 import type { ReadAloudState } from '~/client/features/read-aloud/controller'
@@ -18,6 +20,7 @@ import { noteFinished } from '~/client/features/reading-stats/finish'
 import { readingTime } from '~/client/features/reading-stats/reading-time'
 import { syncOutbox } from '~/client/features/sync/outbox'
 import { browserStorage } from '~/client/lib/storage-keys'
+import { privateBookSlug } from '~/shared/content/book-slug'
 import { createLockScreen } from './media-session'
 import type { NowPlaying } from './now-playing'
 import { type AudiobookControls, createPlayer, type PlayerState, type ReadAloudControls } from './player'
@@ -68,6 +71,7 @@ export function PlayerProvider({ children, signedIn = false }: { children: React
       onSleepEnded: () => latest.current.toast('Sleep timer ended'),
       onNotice: (notice) => latest.current.toast(noticeMessage(notice)),
       lockScreen: (actions) => createLockScreen(navigator, actions),
+      sourceOf: audioSource,
     }),
   )
   const state: PlayerState = useSyncExternalStore(player.subscribe, player.state, player.state)
@@ -82,6 +86,23 @@ export function PlayerProvider({ children, signedIn = false }: { children: React
   }, [player])
 
   useEffect(() => player.setSignedIn(signedIn), [player, signedIn])
+
+  /**
+   * Downloaded audiobooks play from the device, online too. When one is removed while it plays from there, the player
+   * closes before its files' URLs are revoked.
+   */
+  useEffect(() => {
+    void prepareAudioSources()
+    return onAudioCopiesChanged((change) => {
+      if (change.saved === undefined) {
+        const { book, current } = player.state().audiobook
+        const fromDevice = current !== null && audioSource(current.audioUrl) !== current.audioUrl
+        if (book?.slug === privateBookSlug(change.removed) && fromDevice) player.audiobook.close()
+        forgetAudioSources(change.removed)
+      }
+      void prepareAudioSources()
+    })
+  }, [player])
 
   const { now, readAloud: reading, playing } = state
 
