@@ -104,6 +104,7 @@ import { Route as AccountNotesIdIndexRouteImport } from './routes/account/notes/
 import { Route as AccountNotesIdDeleteRouteImport } from './routes/account/notes/$id/delete'
 import { Route as AccountNotesIdPageRouteImport } from './routes/account/notes/$id/page'
 import { Route as AccountReposIdIndexRouteImport } from './routes/account/repos/$id/index'
+import { Route as AccountReposIdAskRouteImport } from './routes/account/repos/$id/ask'
 import { Route as AccountReposIdOfflineRouteImport } from './routes/account/repos/$id/offline'
 import { Route as AccountReposIdRawRouteImport } from './routes/account/repos/$id/raw'
 import { Route as AccountShelvesIdIndexRouteImport } from './routes/account/shelves/$id/index'
@@ -602,6 +603,11 @@ const AccountReposIdIndexRoute = AccountReposIdIndexRouteImport.update({
   path: '/account/repos/$id/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountReposIdAskRoute = AccountReposIdAskRouteImport.update({
+  id: '/account/repos/$id/ask',
+  path: '/account/repos/$id/ask',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountReposIdOfflineRoute = AccountReposIdOfflineRouteImport.update({
   id: '/account/repos/$id/offline',
   path: '/account/repos/$id/offline',
@@ -772,6 +778,7 @@ export interface FileRoutesByFullPath {
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
   '/account/notes/$id/page': typeof AccountNotesIdPageRoute
+  '/account/repos/$id/ask': typeof AccountReposIdAskRoute
   '/account/repos/$id/offline': typeof AccountReposIdOfflineRoute
   '/account/repos/$id/raw': typeof AccountReposIdRawRoute
   '/account/shelves/$id/books': typeof AccountShelvesIdBooksRoute
@@ -884,6 +891,7 @@ export interface FileRoutesByTo {
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
   '/account/notes/$id/page': typeof AccountNotesIdPageRoute
+  '/account/repos/$id/ask': typeof AccountReposIdAskRoute
   '/account/repos/$id/offline': typeof AccountReposIdOfflineRoute
   '/account/repos/$id/raw': typeof AccountReposIdRawRoute
   '/account/shelves/$id/books': typeof AccountShelvesIdBooksRoute
@@ -997,6 +1005,7 @@ export interface FileRoutesById {
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
   '/account/notes/$id/page': typeof AccountNotesIdPageRoute
+  '/account/repos/$id/ask': typeof AccountReposIdAskRoute
   '/account/repos/$id/offline': typeof AccountReposIdOfflineRoute
   '/account/repos/$id/raw': typeof AccountReposIdRawRoute
   '/account/shelves/$id/books': typeof AccountShelvesIdBooksRoute
@@ -1111,6 +1120,7 @@ export interface FileRouteTypes {
     | '/account/highlights/export/$book'
     | '/account/notes/$id/delete'
     | '/account/notes/$id/page'
+    | '/account/repos/$id/ask'
     | '/account/repos/$id/offline'
     | '/account/repos/$id/raw'
     | '/account/shelves/$id/books'
@@ -1223,6 +1233,7 @@ export interface FileRouteTypes {
     | '/account/highlights/export/$book'
     | '/account/notes/$id/delete'
     | '/account/notes/$id/page'
+    | '/account/repos/$id/ask'
     | '/account/repos/$id/offline'
     | '/account/repos/$id/raw'
     | '/account/shelves/$id/books'
@@ -1335,6 +1346,7 @@ export interface FileRouteTypes {
     | '/account/highlights/export/$book'
     | '/account/notes/$id/delete'
     | '/account/notes/$id/page'
+    | '/account/repos/$id/ask'
     | '/account/repos/$id/offline'
     | '/account/repos/$id/raw'
     | '/account/shelves/$id/books'
@@ -1448,6 +1460,7 @@ export interface RootRouteChildren {
   AccountHighlightsExportBookRoute: typeof AccountHighlightsExportBookRoute
   AccountNotesIdDeleteRoute: typeof AccountNotesIdDeleteRoute
   AccountNotesIdPageRoute: typeof AccountNotesIdPageRoute
+  AccountReposIdAskRoute: typeof AccountReposIdAskRoute
   AccountReposIdOfflineRoute: typeof AccountReposIdOfflineRoute
   AccountReposIdRawRoute: typeof AccountReposIdRawRoute
   AccountShelvesIdBooksRoute: typeof AccountShelvesIdBooksRoute
@@ -2137,6 +2150,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountReposIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/repos/$id/ask': {
+      id: '/account/repos/$id/ask'
+      path: '/account/repos/$id/ask'
+      fullPath: '/account/repos/$id/ask'
+      preLoaderRoute: typeof AccountReposIdAskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/repos/$id/offline': {
       id: '/account/repos/$id/offline'
       path: '/account/repos/$id/offline'
@@ -2336,6 +2356,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountHighlightsExportBookRoute: AccountHighlightsExportBookRoute,
   AccountNotesIdDeleteRoute: AccountNotesIdDeleteRoute,
   AccountNotesIdPageRoute: AccountNotesIdPageRoute,
+  AccountReposIdAskRoute: AccountReposIdAskRoute,
   AccountReposIdOfflineRoute: AccountReposIdOfflineRoute,
   AccountReposIdRawRoute: AccountReposIdRawRoute,
   AccountShelvesIdBooksRoute: AccountShelvesIdBooksRoute,

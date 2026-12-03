@@ -53,7 +53,8 @@ const repos = signedInEndpoints<RepoErrorCode>({ maxBytes: ACTION_BODY_BYTES })
 const { fail } = repos
 const notFound = () => fail(404, 'not_found')
 
-function githubFailure(failure: GitHubFailure): Response {
+/** GitHub busy (503, with when to try again) or unavailable (502), as every repository endpoint answers it. */
+export function githubFailure(failure: GitHubFailure): Response {
   if (failure.problem === 'busy') return fail(503, 'busy', { retryAt: failure.retryAt?.toISOString() ?? null })
   return fail(502, 'unavailable')
 }

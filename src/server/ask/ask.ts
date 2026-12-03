@@ -85,17 +85,30 @@ type AskTarget =
   | { provider: 'anthropic' | 'openai'; model: AiModelId }
   | { provider: 'compatible'; endpoint: AiEndpoint }
 
+/** The system prompts a question is asked with: Claude's, which cites, and the one for models that can't. */
+export interface AskPrompts {
+  claude: string
+  openai: string
+}
+
+const BOOK_PROMPTS: AskPrompts = { claude: SYSTEM_PROMPT, openai: OPENAI_SYSTEM_PROMPT }
+
 /**
  * Each provider's request for the same messages: Claude reads the book as cited documents, GPT and the reader's
  * endpoint as plain text. The endpoint's answer is kept to a quarter of its context.
  */
 const ASK_REQUESTS = {
-  anthropic: (model: AiModelId, messages: AskMessages, _study: StudyKind | null): AskRequest => ({
+  anthropic: (
+    model: AiModelId,
+    messages: AskMessages,
+    _study: StudyKind | null,
+    prompts: AskPrompts = BOOK_PROMPTS,
+  ): AskRequest => ({
     provider: 'anthropic',
     params: {
       model,
       max_tokens: MAX_TOKENS,
-      system: SYSTEM_PROMPT,
+      system: prompts.claude,
       thinking: { type: 'adaptive' },
       output_config: { effort: 'medium' },
       betas: [FALLBACK_BETA],
@@ -103,12 +116,17 @@ const ASK_REQUESTS = {
       messages,
     },
   }),
-  openai: (model: AiModelId, messages: AskMessages, study: StudyKind | null): AskRequest => ({
+  openai: (
+    model: AiModelId,
+    messages: AskMessages,
+    study: StudyKind | null,
+    prompts: AskPrompts = BOOK_PROMPTS,
+  ): AskRequest => ({
     provider: 'openai',
     params: {
       model,
       max_output_tokens: MAX_TOKENS,
-      instructions: OPENAI_SYSTEM_PROMPT,
+      instructions: prompts.openai,
       reasoning: { effort: 'medium' },
       store: false,
       input: openAiInput(messages),
@@ -139,6 +157,14 @@ function endpointBookTokens(endpoint: AiEndpoint, asked: Omit<AskMessagesInput, 
   const besides = Math.ceil(charsBesidesBook(askMessages({ ...asked, context: NO_BOOK })) / CHARS_PER_TOKEN)
   return Math.floor(endpoint.contextTokens * ENDPOINT_BOOK_SHARE) - besides
 }
+
+/** A question to Claude or GPT, with its own system prompts and nothing to study: what repository Ask sends. */
+export const modelRequest = (
+  provider: 'anthropic' | 'openai',
+  model: AiModelId,
+  messages: AskMessages,
+  prompts: AskPrompts,
+): AskRequest => ASK_REQUESTS[provider](model, messages, null, prompts)
 
 const askRequest = (target: AskTarget, messages: AskMessages, study: StudyKind | null) =>
   target.provider === 'compatible'
@@ -352,7 +378,8 @@ export interface AnswerJob {
   send: (event: AskEvent) => void
 }
 
-function answerResponse(request: Request, job: Omit<AnswerJob, 'signal' | 'send'>): Response {
+/** Streams the answer to a question as Ask's events, one JSON line each, stopping the provider if the reader leaves. */
+export function answerResponse(request: Request, job: Omit<AnswerJob, 'signal' | 'send'>): Response {
   const upstream = new AbortController()
   request.signal?.addEventListener('abort', () => upstream.abort(), { once: true })
   const encoder = new TextEncoder()

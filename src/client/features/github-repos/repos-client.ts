@@ -1,5 +1,6 @@
 import { type ChangeResult, post } from '~/client/lib/post'
 import { REPO_URL_PROBLEMS, type RepoView } from '~/shared/github-repos/contract'
+import { repoPath } from '~/shared/github-repos/links'
 import type { RepoProblem } from './repo-messages'
 
 export interface RepoFailure {
@@ -58,8 +59,6 @@ async function send<T>(
 const repoOf = (body: Record<string, unknown>) =>
   body.repo && typeof body.repo === 'object' ? (body.repo as RepoView) : undefined
 
-const repoPath = (id: string) => `/account/repos/${encodeURIComponent(id)}`
-
 export function addRepo(url: string): Promise<RepoResult<{ repo: RepoView; path: string }>> {
   return send('/account/repos/new', { url }, (b) => {
     const repo = repoOf(b)
@@ -78,12 +77,4 @@ export function removeRepo(id: string): Promise<RepoResult<true>> {
   return send(repoPath(id), { intent: 'remove' }, (b) => (b.removed === true ? true : undefined))
 }
 
-export function repoHref(id: string, path = '', view: 'preview' | 'code' = 'preview', anchor: string | null = null) {
-  const params = new URLSearchParams()
-  if (path) params.set('path', path)
-  if (view === 'code') params.set('view', 'code')
-  const query = params.toString()
-  return `${repoPath(id)}${query ? `?${query}` : ''}${anchor ? `#${encodeURIComponent(anchor)}` : ''}`
-}
-
-export const repoRawHref = (id: string, path: string) => `${repoPath(id)}/raw?${new URLSearchParams({ path })}`
+export { repoHref, repoRawHref } from '~/shared/github-repos/links'

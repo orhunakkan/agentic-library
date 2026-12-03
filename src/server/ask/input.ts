@@ -38,7 +38,8 @@ export interface AskInput {
 
 export const clean = (text: string) => cleanText(text, true).trim()
 
-function history(value: unknown): AskTurn[] | null {
+/** A conversation's earlier turns, as a question sends them: at most HISTORY_TURNS_MAX, HISTORY_CHARS_MAX in all. */
+export function parseHistory(value: unknown): AskTurn[] | null {
   if (!Array.isArray(value) || value.length > HISTORY_TURNS_MAX) return null
   const turns: AskTurn[] = []
   let total = 0
@@ -66,7 +67,7 @@ export function parseAskInput(value: unknown): AskInput | null {
   if (value.quote !== null && value.quote !== undefined && typeof value.quote !== 'string') return null
   const quote = typeof value.quote === 'string' ? clean(value.quote) : ''
   if (codePointCount(quote) > QUOTE_MAX) return null
-  const turns = history(value.history ?? [])
+  const turns = parseHistory(value.history ?? [])
   if (!turns) return null
   if (value.highlights !== undefined && typeof value.highlights !== 'boolean') return null
   if (value.action !== undefined && !isAction(value.action)) return null
