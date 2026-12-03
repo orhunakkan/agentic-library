@@ -171,7 +171,10 @@ function refusalText(answer: Extract<AgentAnswer, { ok: false }>): string {
   const texts: Record<AgentRefusal, string> = {
     not_found: NO_BOOK,
     no_place: 'Open this book in Folio first. Ask only reads up to your place.',
-    no_key: 'Save an Anthropic or OpenAI key in Folio under API keys first.',
+    no_key:
+      provider === 'compatible'
+        ? 'Save your own endpoint in Folio under API keys first.'
+        : 'Save an Anthropic or OpenAI key in Folio under API keys first.',
     limit: `You’ve asked ${ASK_LIMIT.max} questions this hour.${answer.retryAt ? ` Try again after ${retryTime(answer.retryAt)}.` : ''}`,
     too_long: TOO_LONG[provider],
     key_rejected: `${PROVIDER_NAME[provider]} rejected your API key. Update it on the API keys page in Folio.`,

@@ -177,6 +177,9 @@ describe('askResult', () => {
 
   it('says what the reader’s own endpoint’s failure means, naming it as theirs', () => {
     const text = (over: Parameters<typeof refusal>[0]) => refusal(over).content[0]
+    expect(text({ refusal: 'no_key', provider: 'compatible' })).toMatchObject({
+      text: 'Save your own endpoint in Folio under API keys first.',
+    })
     expect(text({ refusal: 'unreachable', provider: 'compatible' })).toMatchObject({
       text: 'Folio couldn’t reach your endpoint. Check that it’s running and that the Folio server can reach it.',
     })
