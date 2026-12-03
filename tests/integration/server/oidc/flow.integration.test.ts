@@ -285,7 +285,7 @@ describe('refusing a callback that doesn’t check out', () => {
     await refusedWithoutSession(await callback(trip.query, trip.stateCookie))
   })
 
-  for (const fault of ['wrong-nonce', 'wrong-audience', 'expired', 'error'] as const)
+  for (const fault of ['wrong-nonce', 'wrong-audience', 'expired', 'bad-signature', 'error'] as const)
     it(`an ID token or answer that fails its checks: ${fault}`, async () => {
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
       await linked()

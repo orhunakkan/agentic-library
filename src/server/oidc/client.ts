@@ -46,7 +46,8 @@ const stubbed = (fetchFn: typeof fetch, url: string, init: client.CustomFetchOpt
 function discover(config: OidcConfig, fetchFn: typeof fetch | undefined): Promise<client.Configuration> {
   const options: client.DiscoveryRequestOptions = {
     timeout: TIMEOUT_SECONDS,
-    execute: config.allowHttp ? [client.allowInsecureRequests] : [],
+    /** The library checks an ID token's claims, but its signature only with non-repudiation checks on. */
+    execute: [client.enableNonRepudiationChecks, ...(config.allowHttp ? [client.allowInsecureRequests] : [])],
     ...(fetchFn
       ? { [client.customFetch]: (url: string, init: client.CustomFetchOptions) => stubbed(fetchFn, url, init) }
       : {}),

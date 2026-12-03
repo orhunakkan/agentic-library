@@ -22,7 +22,14 @@ export interface StubClaims {
 }
 
 /** What the token endpoint does wrong on purpose, if anything. */
-export type StubFault = 'error' | 'wrong-nonce' | 'wrong-audience' | 'expired' | 'no-email-in-token' | 'userinfo-down'
+export type StubFault =
+  | 'error'
+  | 'wrong-nonce'
+  | 'wrong-audience'
+  | 'expired'
+  | 'bad-signature'
+  | 'no-email-in-token'
+  | 'userinfo-down'
 
 interface StubState {
   /** The ID token's claims for the next sign-in. */
@@ -53,15 +60,17 @@ export function resetOidcStub(): void {
 }
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+/** A key the JWKS doesn't hold, which signs a token whose signature must not check out. */
+const OTHER_KEY = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey
 const KID = 'stub-key'
 const JWK = { ...publicKey.export({ format: 'jwk' }), kid: KID, alg: 'ES256', use: 'sig' }
 
 const base64url = (value: string | Buffer) => Buffer.from(value).toString('base64url')
 
 /** An ES256 JWT over `payload`, signed with the stub's key. */
-export function signIdToken(payload: Record<string, unknown>): string {
+export function signIdToken(payload: Record<string, unknown>, key = privateKey): string {
   const input = `${base64url(JSON.stringify({ alg: 'ES256', kid: KID, typ: 'JWT' }))}.${base64url(JSON.stringify(payload))}`
-  const signature = sign('sha256', Buffer.from(input), { key: privateKey, dsaEncoding: 'ieee-p1363' })
+  const signature = sign('sha256', Buffer.from(input), { key, dsaEncoding: 'ieee-p1363' })
   return `${input}.${base64url(signature)}`
 }
 
@@ -142,15 +151,18 @@ async function token(request: Request): Promise<Response> {
     fault === 'no-email-in-token' ? { ...grant.claims, email: undefined, email_verified: undefined } : grant.claims
   const accessToken = randomBytes(16).toString('base64url')
   accessTokens.set(accessToken, grant.claims)
-  const idToken = signIdToken({
-    iss: STUB_ISSUER,
-    aud: fault === 'wrong-audience' ? 'someone-else' : STUB_CLIENT_ID,
-    iat: fault === 'expired' ? now - 7200 : now,
-    exp: fault === 'expired' ? now - 3600 : now + 300,
-    nonce: fault === 'wrong-nonce' ? 'not-the-nonce' : grant.nonce,
-    auth_time: now,
-    ...claims,
-  })
+  const idToken = signIdToken(
+    {
+      iss: STUB_ISSUER,
+      aud: fault === 'wrong-audience' ? 'someone-else' : STUB_CLIENT_ID,
+      iat: fault === 'expired' ? now - 7200 : now,
+      exp: fault === 'expired' ? now - 3600 : now + 300,
+      nonce: fault === 'wrong-nonce' ? 'not-the-nonce' : grant.nonce,
+      auth_time: now,
+      ...claims,
+    },
+    fault === 'bad-signature' ? OTHER_KEY : privateKey,
+  )
   return Response.json({ access_token: accessToken, token_type: 'Bearer', expires_in: 300, id_token: idToken })
 }
 
