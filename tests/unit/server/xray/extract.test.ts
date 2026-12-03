@@ -88,7 +88,7 @@ describe('extractChapter with Claude', () => {
 
   it('answers bad_format for a reply that isn’t the schema', async () => {
     const { fetch } = capturing()
-    expect(await extractChapter(job({ parts: [`A page. ${XRAY_JUNK}`] }), claudeKey(), { fetch })).toEqual({
+    expect(await extractChapter(job({ parts: [`A page. ${XRAY_JUNK}`] }), claudeKey(), { fetch })).toMatchObject({
       error: 'bad_format',
     })
   })
@@ -100,14 +100,20 @@ describe('extractChapter with Claude', () => {
     [STUB_KEYS.refusal, 'failed'],
   ])('answers the error for a key ending %s: %s', async (ending, code) => {
     const { fetch } = capturing()
-    expect(await extractChapter(job(), claudeKey(ending), { fetch })).toEqual({ error: code })
+    expect(await extractChapter(job(), claudeKey(ending), { fetch })).toMatchObject({ error: code })
   })
 
   it('stops at the first part that fails and sends no more', async () => {
     const { sent, fetch } = capturing()
     const result = await extractChapter(job({ parts: [`One. ${XRAY_JUNK}`, 'Two.'] }), claudeKey(), { fetch })
-    expect(result).toEqual({ error: 'bad_format' })
+    expect(result).toMatchObject({ error: 'bad_format' })
     expect(sent).toHaveLength(1)
+  })
+
+  it('keeps the tokens spent on the parts before the one that failed, for the audit', async () => {
+    const { fetch } = capturing()
+    const result = await extractChapter(job({ parts: ['One.', `Two. ${XRAY_JUNK}`] }), claudeKey(), { fetch })
+    expect(result).toMatchObject({ error: 'bad_format', inputTokens: 3_000, outputTokens: 600 })
   })
 
   it('makes no call for a chapter with no parts', async () => {
@@ -148,7 +154,7 @@ describe('extractChapter with GPT', () => {
 
   it('answers bad_format for a reply that isn’t the schema', async () => {
     const { fetch } = capturing()
-    expect(await extractChapter(job({ target: gpt, parts: [XRAY_JUNK] }), openAiKey(), { fetch })).toEqual({
+    expect(await extractChapter(job({ target: gpt, parts: [XRAY_JUNK] }), openAiKey(), { fetch })).toMatchObject({
       error: 'bad_format',
     })
   })
@@ -160,12 +166,12 @@ describe('extractChapter with GPT', () => {
     [STUB_OPENAI_KEYS.refusal, 'failed'],
   ])('answers the error for a key ending %s: %s', async (ending, code) => {
     const { fetch } = capturing()
-    expect(await extractChapter(job({ target: gpt }), openAiKey(ending), { fetch })).toEqual({ error: code })
+    expect(await extractChapter(job({ target: gpt }), openAiKey(ending), { fetch })).toMatchObject({ error: code })
   })
 
   it('answers key_rejected for a key the stub doesn’t know', async () => {
     const { fetch } = capturing()
-    expect(await extractChapter(job({ target: gpt }), 'sk-test-openai-wrong', { fetch })).toEqual({
+    expect(await extractChapter(job({ target: gpt }), 'sk-test-openai-wrong', { fetch })).toMatchObject({
       error: 'key_rejected',
     })
   })
@@ -224,22 +230,22 @@ describe('extractChapter with the reader’s endpoint', () => {
   })
 
   it('answers unreachable when private addresses aren’t allowed', async () => {
-    expect(await extractChapter(job({ target: endpoint() }), null)).toEqual({ error: 'unreachable' })
+    expect(await extractChapter(job({ target: endpoint() }), null)).toMatchObject({ error: 'unreachable' })
   })
 
   it('answers key_rejected when the endpoint refuses the key, and busy when it is down', async () => {
     config.aiEndpointPrivate = true
-    expect(await extractChapter(job({ target: endpoint('stub-llama', stub.keyed) }), 'wrong')).toEqual({
+    expect(await extractChapter(job({ target: endpoint('stub-llama', stub.keyed) }), 'wrong')).toMatchObject({
       error: 'key_rejected',
     })
-    expect(await extractChapter(job({ target: endpoint(STUB_ENDPOINT_BEHAVIOURS.down) }), null)).toEqual({
+    expect(await extractChapter(job({ target: endpoint(STUB_ENDPOINT_BEHAVIOURS.down) }), null)).toMatchObject({
       error: 'busy',
     })
   })
 
   it('answers bad_format for a reply that isn’t the schema', async () => {
     config.aiEndpointPrivate = true
-    expect(await extractChapter(job({ target: endpoint(), parts: [XRAY_JUNK] }), null)).toEqual({
+    expect(await extractChapter(job({ target: endpoint(), parts: [XRAY_JUNK] }), null)).toMatchObject({
       error: 'bad_format',
     })
   })

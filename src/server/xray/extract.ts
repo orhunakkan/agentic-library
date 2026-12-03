@@ -43,9 +43,11 @@ export interface ExtractOptions {
   fetch?: typeof fetch
 }
 
-export type Extracted =
-  | { entries: XrayChapterEntry[]; model: string; inputTokens: number; outputTokens: number }
+/** The chapter's entries, or why it stopped; either way, the tokens spent on the parts sent, for the audit. */
+export type Extracted = { inputTokens: number; outputTokens: number } & (
+  | { entries: XrayChapterEntry[]; model: string }
   | { error: AskErrorCode }
+)
 
 /** What one part's call answered: the model's text, or that it declined. */
 interface PartAnswer {
@@ -217,13 +219,13 @@ export async function extractChapter(
       const code = ERROR_CODES[job.target.provider](error) ?? 'failed'
       if (code === 'failed' && !job.signal?.aborted)
         logError('xray', job.target.provider === 'compatible' ? endpointFailure(error) : error)
-      return { error: code }
+      return { error: code, inputTokens, outputTokens }
     }
     inputTokens += answer.inputTokens
     outputTokens += answer.outputTokens
-    if (answer.text === null) return { error: 'failed' }
+    if (answer.text === null) return { error: 'failed', inputTokens, outputTokens }
     const entries = parseChapterEntries(parseStudyAnswer(answer.text))
-    if (!entries) return { error: 'bad_format' }
+    if (!entries) return { error: 'bad_format', inputTokens, outputTokens }
     found.push(...entries)
     known = withNames(known, entries)
   }

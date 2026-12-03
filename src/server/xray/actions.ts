@@ -195,7 +195,7 @@ async function build(job: BuildJob, todo: readonly Todo[]): Promise<XrayState['s
         { fetch: job.fetch },
       )
       if ('error' in result) {
-        await taken.settle({ error: result.error })
+        await taken.settle({ error: result.error, inputTokens: result.inputTokens, outputTokens: result.outputTokens })
         return { error: result.error satisfies XrayBuildError, retryAt: null }
       }
       const row = {
