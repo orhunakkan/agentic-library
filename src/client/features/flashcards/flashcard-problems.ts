@@ -11,6 +11,8 @@ export function saveProblemText(problem: FlashcardProblem): string {
       return `You’ve reached ${count(MAX_CARDS_PER_USER)} flashcards. Delete some on the Flashcards page to save more.`
     case 'signed_out':
       return 'Sign in again to save cards.'
+    case 'exists':
+      return 'A card with that front already exists in this book.'
     default:
       return 'Couldn’t save the card. Try again.'
   }

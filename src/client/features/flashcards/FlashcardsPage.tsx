@@ -134,13 +134,18 @@ export function BookFlashcardsPage({ data }: { data: BookFlashcards }) {
           ← All books
         </Link>
       </div>
-      <ReviewSession due={data.due} cards={cards} deleted={deleted} onGraded={replace} />
+      <ReviewSession
+        due={data.due.map((d) => cards.find((c) => c.id === d.id) ?? d)}
+        cards={cards}
+        deleted={deleted}
+        onGraded={replace}
+      />
       <Section
         id="cards"
         title={`All cards (${cards.length.toLocaleString('en-GB')})`}
         titleTestId="flashcards-card-count"
       >
-        <CardList cards={cards} onDeleted={remove} />
+        <CardList cards={cards} onDeleted={remove} onEdited={replace} />
       </Section>
     </AccountPage>
   )

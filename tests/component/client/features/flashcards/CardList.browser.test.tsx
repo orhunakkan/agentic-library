@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { CardList } from '~/client/features/flashcards/CardList'
 import { DELETE_PROBLEM } from '~/client/features/flashcards/flashcard-problems'
 import type { FlashcardErrorCode } from '~/server/flashcards/actions'
@@ -51,9 +51,20 @@ beforeEach(() => {
 
 async function mountList(cards: FlashcardView[] = [WHO, WHERE]) {
   const onDeleted = vi.fn<(id: string) => void>()
-  await mountAt('/account/flashcards?book=walden', <CardList cards={cards} onDeleted={onDeleted} />)
+  await mountAt('/account/flashcards?book=walden', <CardList cards={cards} onDeleted={onDeleted} onEdited={() => {}} />)
   return onDeleted
 }
+
+async function mountEditable() {
+  const onEdited = vi.fn<(card: FlashcardView) => void>()
+  await mountAt(
+    '/account/flashcards?book=walden',
+    <CardList cards={[WHO, WHERE]} onDeleted={() => {}} onEdited={onEdited} />,
+  )
+  return onEdited
+}
+
+const cardAnswer = (card: FlashcardView) => json(200, { card } satisfies { card: FlashcardView })
 
 const items = page.getByRole('listitem')
 const item = (front: string) => items.filter({ hasText: front })
@@ -147,5 +158,69 @@ describe('CardList', () => {
     const confirm = who.getByRole('button', { name: 'Delete', exact: true })
     await confirm.click()
     await expect.element(confirm).toBeDisabled()
+  })
+})
+
+describe('CardList, editing a card', () => {
+  it('opens the card’s two sides in the editor, with their counts, and saves the change', async () => {
+    const edited = { ...WHO, front: 'Who wrote Walden, and when?', back: 'Thoreau, in 1854' }
+    fetchSpy.mockResolvedValueOnce(cardAnswer(edited))
+    const onEdited = await mountEditable()
+    await item(WHO.front).getByRole('button', { name: 'Edit this card' }).click()
+    const front = page.getByRole('textbox', { name: 'Front' })
+    const back = page.getByRole('textbox', { name: 'Back' })
+    await expect.element(front).toHaveValue(WHO.front)
+    await expect.element(front).toHaveFocus()
+    await expect.element(back).toHaveValue(WHO.back)
+    await expect.element(page.getByText(`${WHO.front.length} / 200`)).toBeVisible()
+    await expect.element(page.getByText(`${WHO.back.length} / 500`)).toBeVisible()
+    await front.fill(edited.front)
+    await back.fill(edited.back)
+    await page.getByRole('button', { name: 'Save' }).click()
+    await vi.waitFor(() => expect(onEdited).toHaveBeenCalledExactlyOnceWith(edited))
+    expect(sent()).toEqual([[`/account/flashcards/${WHO.id}`, { edit: { front: edited.front, back: edited.back } }]])
+    await expect.element(page.getByRole('textbox', { name: 'Front' })).not.toBeInTheDocument()
+  })
+
+  it('puts the card back as it was on Cancel or Escape, sending nothing', async () => {
+    const onEdited = await mountEditable()
+    await item(WHO.front).getByRole('button', { name: 'Edit this card' }).click()
+    await page.getByRole('textbox', { name: 'Front' }).fill('Something else')
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(item(WHO.front).getByText('Thoreau')).toBeVisible()
+    await expect.element(item(WHO.front).getByRole('button', { name: 'Edit this card' })).toHaveFocus()
+    await item(WHO.front).getByRole('button', { name: 'Edit this card' }).click()
+    await page.getByRole('textbox', { name: 'Back' }).click()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('textbox', { name: 'Back' })).not.toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(onEdited).not.toHaveBeenCalled()
+  })
+
+  it('says so when another card in the book has that front, and keeps the editor open', async () => {
+    fetchSpy.mockResolvedValueOnce(refusal(409, { error: 'exists' }))
+    const onEdited = await mountEditable()
+    await item(WHO.front).getByRole('button', { name: 'Edit this card' }).click()
+    await page.getByRole('textbox', { name: 'Front' }).fill(WHERE.front)
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('A card with that front already exists in this book.')
+    await expect.element(page.getByRole('textbox', { name: 'Front' })).toHaveValue(WHERE.front)
+    expect(onEdited).not.toHaveBeenCalled()
+  })
+
+  it('won’t save an empty side or one over its limit', async () => {
+    await mountEditable()
+    await item(WHO.front).getByRole('button', { name: 'Edit this card' }).click()
+    const save = page.getByRole('button', { name: 'Save' })
+    await page.getByRole('textbox', { name: 'Front' }).fill('   ')
+    await expect.element(save).toBeDisabled()
+    await page.getByRole('textbox', { name: 'Front' }).fill('x'.repeat(201))
+    await expect.element(save).toBeDisabled()
+    await expect.element(page.getByText('201 / 200')).toBeVisible()
+    await page.getByRole('textbox', { name: 'Front' }).fill('Fine')
+    await page.getByRole('textbox', { name: 'Back' }).fill('x'.repeat(501))
+    await expect.element(save).toBeDisabled()
   })
 })

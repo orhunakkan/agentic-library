@@ -4,7 +4,7 @@ import { nextReview, type ReviewResult } from '~/shared/flashcards/schedule'
 import { isUuid } from '../../shared/uuid.ts'
 import { type Capped, type CappedRaw, insertCapped, onBook } from '../books/book.ts'
 import { type BookRef, bookOf } from '../books/ref.ts'
-import type { Db, PageCursor, Pool } from '../db.ts'
+import { type Db, isUniqueViolation, type PageCursor, type Pool } from '../db.ts'
 
 export interface CardRow {
   id: string
@@ -86,6 +86,31 @@ export function reviewCard(
       returning ${tx(COLUMNS)}`
     return updated ? toRow(updated) : null
   })
+}
+
+const FRONT_INDEXES = ['flashcards_user_slug_front_idx', 'flashcards_user_book_front_idx']
+
+/**
+ * Gives the reader's card a new front and back, leaving its schedule as it is: the card, null when it isn't theirs, or
+ * `'exists'` when another card in the book already has that front.
+ */
+export async function updateCard(
+  db: Db,
+  userId: number,
+  id: string,
+  text: { front: string; back: string },
+): Promise<CardRow | 'exists' | null> {
+  if (!isUuid(id)) return null
+  try {
+    const [row] = await db<Raw[]>`
+      update flashcards set front = ${text.front}, back = ${text.back}
+      where id = ${id} and user_id = ${userId}
+      returning ${db(COLUMNS)}`
+    return row ? toRow(row) : null
+  } catch (error) {
+    if (FRONT_INDEXES.some((index) => isUniqueViolation(error, index))) return 'exists'
+    throw error
+  }
 }
 
 export async function getCard(db: Db, userId: number, id: string): Promise<CardRow | null> {

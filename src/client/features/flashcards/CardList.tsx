@@ -1,11 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import type { FlashcardView } from '~/shared/flashcards/contract'
+import { CardEditor } from './CardEditor'
 import { dueLabel } from './dates'
 import { DELETE_PROBLEM } from './flashcard-problems'
-import { deleteCard } from './flashcards-client'
+import { deleteCard, editCard } from './flashcards-client'
 
-export function CardList({ cards, onDeleted }: { cards: FlashcardView[]; onDeleted: (id: string) => void }) {
+export function CardList({
+  cards,
+  onDeleted,
+  onEdited,
+}: {
+  cards: FlashcardView[]
+  onDeleted: (id: string) => void
+  onEdited: (card: FlashcardView) => void
+}) {
   if (!cards.length)
     return (
       <p className="text-[14.5px] text-muted" data-testid="flashcards-cards-empty">
@@ -15,7 +24,7 @@ export function CardList({ cards, onDeleted }: { cards: FlashcardView[]; onDelet
   return (
     <ul className="divide-y divide-line">
       {cards.map((card) => (
-        <CardItem key={card.id} card={card} onDeleted={() => onDeleted(card.id)} />
+        <CardItem key={card.id} card={card} onDeleted={() => onDeleted(card.id)} onEdited={onEdited} />
       ))}
     </ul>
   )
@@ -25,15 +34,55 @@ const small =
   'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition disabled:opacity-50'
 const danger = `${small} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40`
 
-function CardItem({ card, onDeleted }: { card: FlashcardView; onDeleted: () => void }) {
+function CardItem({
+  card,
+  onDeleted,
+  onEdited,
+}: {
+  card: FlashcardView
+  onDeleted: () => void
+  onEdited: (card: FlashcardView) => void
+}) {
   const [confirming, setConfirming] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
+  const editButton = useRef<HTMLButtonElement>(null)
+  /** Set when the editor closes, so focus goes back to Edit once the card is shown again. */
+  const refocus = useRef(false)
+
+  useEffect(() => {
+    if (editing || !refocus.current) return
+    refocus.current = false
+    editButton.current?.focus()
+  }, [editing])
+
+  const close = () => {
+    refocus.current = true
+    setEditing(false)
+  }
   const remove = async () => {
     setState('deleting')
     const result = await deleteCard(card.id)
     if (result.ok || result.problem === 'not_found') onDeleted()
     else setState('failed')
   }
+  if (editing)
+    return (
+      <li className="py-4 text-[14.5px] first:pt-0 last:pb-0" data-testid="flashcards-card" data-key={card.id}>
+        <CardEditor
+          initial={{ front: card.front, back: card.back }}
+          look="page"
+          onCancel={close}
+          onSave={async (text) => {
+            const result = await editCard(card.id, text)
+            if (!result.ok) return result.problem
+            onEdited(result.value)
+            close()
+            return null
+          }}
+        />
+      </li>
+    )
   return (
     <li className="py-4 text-[14.5px] first:pt-0 last:pb-0" data-testid="flashcards-card" data-key={card.id}>
       <p className="font-semibold text-ink [overflow-wrap:anywhere]">{card.front}</p>
@@ -53,6 +102,20 @@ function CardItem({ card, onDeleted }: { card: FlashcardView; onDeleted: () => v
         <span suppressHydrationWarning data-testid="flashcards-card-due" data-key={card.id}>
           {dueLabel(card.dueAt, new Date())}
         </span>
+        <button
+          ref={editButton}
+          type="button"
+          onClick={() => {
+            setConfirming(false)
+            setState('idle')
+            setEditing(true)
+          }}
+          className={`${small} text-ink hover:bg-panel/60`}
+          data-testid="flashcards-card-edit"
+          data-key={card.id}
+        >
+          Edit<span className="sr-only"> this card</span>
+        </button>
         {confirming ? (
           <span className="inline-flex flex-wrap items-center gap-2">
             <span className="text-ink">Delete this card?</span>

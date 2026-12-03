@@ -8,12 +8,12 @@ import { openTextBook } from '../books/book.ts'
 import { refFor, slugOf } from '../books/ref.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { parseCardChange, parseNewCard } from './input.ts'
-import { deleteBookCards, deleteCard, reviewCard, saveCard } from './store.ts'
+import { deleteBookCards, deleteCard, reviewCard, saveCard, updateCard } from './store.ts'
 import { toCardView } from './view.ts'
 
 const MAX_BODY_BYTES = 8 * 1024
 
-export type FlashcardErrorCode = 'signed_out' | 'not_found' | 'invalid' | 'quota' | 'failed'
+export type FlashcardErrorCode = 'signed_out' | 'not_found' | 'invalid' | 'quota' | 'exists' | 'failed'
 
 const cards = signedInEndpoints<FlashcardErrorCode>({ maxBytes: MAX_BODY_BYTES })
 const { fail } = cards
@@ -62,7 +62,11 @@ export const handleCardChange = (request: Request, id: string) =>
       if ('delete' in change) {
         return (await deleteCard(db, userId, id)) ? noStoreJson(200, { deleted: true }) : fail(404, 'not_found')
       }
-      const row = await reviewCard(db, userId, id, change.review, new Date())
+      const row =
+        'edit' in change
+          ? await updateCard(db, userId, id, change.edit)
+          : await reviewCard(db, userId, id, change.review, new Date())
+      if (row === 'exists') return fail(409, 'exists')
       if (!row) return fail(404, 'not_found')
       const book = await openTextBook(db, userId, slugOf(row.book))
       return noStoreJson(200, { card: toCardView(row, (await book?.pages()) ?? null) })

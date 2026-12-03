@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { deleteCard, reviewCard, saveCard } from '~/client/features/flashcards/flashcards-client'
+import { deleteCard, editCard, reviewCard, saveCard } from '~/client/features/flashcards/flashcards-client'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 
 const CARD = {
@@ -77,5 +77,37 @@ describe('reviewCard and deleteCard', () => {
     )
     answer(500, { error: 'failed' })
     expect(await deleteCard(CARD.id)).toEqual({ ok: false, problem: 'failed' })
+  })
+})
+
+describe('editCard', () => {
+  it('posts the new front and back and reads back the card', async () => {
+    const fetch = answer(200, { card: { ...CARD, front: 'Who now?' } })
+    expect(await editCard(CARD.id, { front: 'Who now?', back: 'Him.' })).toEqual({
+      ok: true,
+      value: { ...CARD, front: 'Who now?' },
+    })
+    expect(fetch).toHaveBeenCalledWith(
+      `/account/flashcards/${CARD.id}`,
+      expect.objectContaining({ body: '{"edit":{"front":"Who now?","back":"Him."}}' }),
+    )
+  })
+
+  it('maps a clashing front, each refusal and a network failure to its problem', async () => {
+    const text = { front: 'Who?', back: 'Him.' }
+    answer(409, { error: 'exists' })
+    expect(await editCard(CARD.id, text)).toEqual({ ok: false, problem: 'exists' })
+    answer(404, { error: 'not_found' })
+    expect(await editCard(CARD.id, text)).toEqual({ ok: false, problem: 'not_found' })
+    answer(401, { error: 'signed_out' })
+    expect(await editCard(CARD.id, text)).toEqual({ ok: false, problem: 'signed_out' })
+    answer(400, { error: 'invalid' })
+    expect(await editCard(CARD.id, text)).toEqual({ ok: false, problem: 'invalid' })
+    answer(500, { error: 'failed' })
+    expect(await editCard(CARD.id, text)).toEqual({ ok: false, problem: 'failed' })
+    answer(200, { nothing: true })
+    expect(await editCard(CARD.id, text)).toEqual({ ok: false, problem: 'failed' })
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+    expect(await editCard(CARD.id, text)).toEqual({ ok: false, problem: 'failed' })
   })
 })

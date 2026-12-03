@@ -238,6 +238,67 @@ describe('POST /account/flashcards/<id>', () => {
   })
 })
 
+describe('POST /account/flashcards/<id>, an edit', () => {
+  it('changes the front and back, keeps the schedule, and answers the card', async () => {
+    const { cookie } = await signedIn()
+    const card = await saved(cookie)
+    await raw`update flashcards set box = 2, due_at = now() + interval '3 days' where id = ${card.id}`
+    const [before] = await raw<
+      { box: number; due_at: Date }[]
+    >`select box, due_at from flashcards where id = ${card.id}`
+    const response = await change(cookie, card.id, { edit: { front: 'Who is Darcy?', back: 'Proud.\nRich.' } })
+    expect(response.status).toBe(200)
+    const edited = ((await response.json()) as { card: FlashcardView }).card
+    expect(edited).toMatchObject({ id: card.id, front: 'Who is Darcy?', back: 'Proud.\nRich.', source: card.source })
+    const [after] = await raw<{ box: number; due_at: Date; front: string }[]>`
+      select box, due_at, front from flashcards where id = ${card.id}`
+    expect(after).toEqual({ box: before?.box, due_at: before?.due_at, front: 'Who is Darcy?' })
+  })
+
+  it('keeps the same front, or changes only its back', async () => {
+    const { cookie } = await signedIn()
+    const card = await saved(cookie)
+    const response = await change(cookie, card.id, { edit: { front: card.front, back: 'Only the back.' } })
+    expect(response.status).toBe(200)
+    expect(((await response.json()) as { card: FlashcardView }).card.back).toBe('Only the back.')
+  })
+
+  it('answers 409 exists when another card in the book has that front, and changes nothing', async () => {
+    const { cookie, user } = await signedIn()
+    const card = await saved(cookie)
+    await saved(cookie, { front: 'Who is Elizabeth?' })
+    expect(await answer(await change(cookie, card.id, { edit: { front: 'Who is Elizabeth?', back: 'b' } }))).toEqual([
+      409,
+      'exists',
+    ])
+    const book = await privateBook(user.id)
+    const own = await saved(cookie, { book: book.slug, position: { chapter: 'only', page: 1 } })
+    await saved(cookie, { book: book.slug, position: { chapter: 'only', page: 1 }, front: 'Taken' })
+    expect(await answer(await change(cookie, own.id, { edit: { front: 'Taken', back: 'b' } }))).toEqual([409, 'exists'])
+    expect(await answer(await change(cookie, own.id, { edit: { front: 'Who is Elizabeth?', back: 'b' } }))).toEqual([
+      200,
+      null,
+    ])
+    const [row] = await raw<{ front: string }[]>`select front from flashcards where id = ${card.id}`
+    expect(row?.front).toBe('Who is Mr. Darcy?')
+  })
+
+  it('is a 404 for another reader’s card, and refuses a bad edit', async () => {
+    const owner = await signedIn()
+    const card = await saved(owner.cookie)
+    const other = await signedIn()
+    expect(await answer(await change(other.cookie, card.id, { edit: { front: 'Mine', back: 'b' } }))).toEqual([
+      404,
+      'not_found',
+    ])
+    expect(await answer(await change(owner.cookie, card.id, { edit: { front: '', back: 'b' } }))).toEqual([
+      400,
+      'invalid',
+    ])
+    expect(await raw`select front from flashcards`).toEqual([{ front: 'Who is Mr. Darcy?' }])
+  })
+})
+
 describe('POST /account/flashcards, the form', () => {
   const form = (cookie: string, body: string) =>
     handleFlashcardsForm(

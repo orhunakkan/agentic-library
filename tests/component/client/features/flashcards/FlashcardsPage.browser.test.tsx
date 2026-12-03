@@ -159,4 +159,16 @@ describe('BookFlashcardsPage', () => {
     await where.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect.element(review.getByText('Card 1 of 1')).toBeVisible()
   })
+
+  it('reviews an edited card with its new text', async () => {
+    fetchSpy.mockResolvedValueOnce(json(200, { card: { ...WHO, front: 'Who wrote Walden, and where?' } }))
+    await mountAt('/account/flashcards?book=walden', <BookFlashcardsPage data={BOOK} />)
+    const who = allCards.getByRole('listitem').filter({ hasText: WHO.front })
+    await who.getByRole('button', { name: 'Edit this card' }).click()
+    await allCards.getByRole('textbox', { name: 'Front' }).fill('Who wrote Walden, and where?')
+    await allCards.getByRole('button', { name: 'Save' }).click()
+    await expect.element(allCards.getByText('Who wrote Walden, and where?')).toBeVisible()
+    await review.getByRole('button', { name: 'Start review (2)' }).click()
+    await expect.element(review.getByText('Who wrote Walden, and where?')).toBeVisible()
+  })
 })

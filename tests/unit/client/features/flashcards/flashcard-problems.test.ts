@@ -12,6 +12,7 @@ describe('saveProblemText', () => {
     expect(saveProblemText('signed_out')).toBe('Sign in again to save cards.')
     expect(saveProblemText('not_found')).toBe('Couldn’t save the card. Try again.')
     expect(saveProblemText('failed')).toBe('Couldn’t save the card. Try again.')
+    expect(saveProblemText('exists')).toBe('A card with that front already exists in this book.')
   })
 
   it('has fixed text for a failed grade and a failed delete', () => {

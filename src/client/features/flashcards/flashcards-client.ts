@@ -1,11 +1,14 @@
-import { type AnswerProblem, type ChangeResult, postChange } from '~/client/lib/post'
+import { type AnswerProblem, type ChangeResult, post, postChange, readChange } from '~/client/lib/post'
 import type { PagePosition } from '~/shared/content/position'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import type { CardOrigin } from '~/shared/flashcards/limits'
 import type { ReviewResult } from '~/shared/flashcards/schedule'
 
-/** The problems `postChange` answers: a flashcard never goes stale. */
-export type FlashcardProblem = Exclude<AnswerProblem, 'stale'>
+/**
+ * The problems `postChange` answers, as a flashcard never goes stale, and `exists`: an edited front that another card
+ * in the book already has.
+ */
+export type FlashcardProblem = Exclude<AnswerProblem, 'stale'> | 'exists'
 
 export type FlashcardResult<T> = ChangeResult<T, FlashcardProblem>
 
@@ -35,4 +38,18 @@ export function deleteCard(id: string): Promise<FlashcardResult<true>> {
   return postChange(`/account/flashcards/${encodeURIComponent(id)}`, { delete: true }, (b) =>
     b.deleted === true ? true : undefined,
   )
+}
+
+const EDIT_PROBLEMS = ['exists', 'not_found', 'signed_out', 'invalid'] as const
+
+export async function editCard(
+  id: string,
+  text: { front: string; back: string },
+): Promise<FlashcardResult<FlashcardView>> {
+  try {
+    const response = await post(`/account/flashcards/${encodeURIComponent(id)}`, { edit: text })
+    return await readChange(response, cardOf, EDIT_PROBLEMS)
+  } catch {
+    return { ok: false, problem: 'failed' }
+  }
 }

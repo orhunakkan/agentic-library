@@ -32,10 +32,26 @@ export function parseNewCard(value: unknown): NewCardInput | null {
   return { book: value.book, front, back, position, origin: value.origin }
 }
 
-export type CardChange = { review: ReviewResult } | { delete: true }
+export interface CardText {
+  front: string
+  back: string
+}
+
+export type CardChange = { review: ReviewResult } | { delete: true } | { edit: CardText }
+
+function parseCardText(value: unknown): CardText | null {
+  if (!isObject(value) || !only(value, ['front', 'back'])) return null
+  const front = text(value.front, FRONT_MAX)
+  const back = text(value.back, BACK_MAX)
+  return front && back ? { front, back } : null
+}
 
 export function parseCardChange(value: unknown): CardChange | null {
   if (!isObject(value)) return null
+  if (only(value, ['edit'])) {
+    const edit = parseCardText(value.edit)
+    return edit ? { edit } : null
+  }
   if (only(value, ['review']) && (value.review === 'again' || value.review === 'good')) return { review: value.review }
   if (only(value, ['delete']) && value.delete === true) return { delete: true }
   return null

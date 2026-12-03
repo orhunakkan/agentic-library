@@ -77,3 +77,32 @@ describe('parseCardChange', () => {
     }
   })
 })
+
+describe('parseCardChange, an edit', () => {
+  it('takes a new front and back, cleaned and without citation markers', () => {
+    expect(parseCardChange({ edit: { front: '  Who is he? ', back: `Proud.${citationMarker(0)}` } })).toEqual({
+      edit: { front: 'Who is he?', back: 'Proud.' },
+    })
+  })
+
+  it('counts the limits in characters: a front of 200 and a back of 500', () => {
+    expect(parseCardChange({ edit: { front: '🙂'.repeat(200), back: '🙂'.repeat(500) } })).not.toBeNull()
+    expect(parseCardChange({ edit: { front: 'x'.repeat(201), back: 'b' } })).toBeNull()
+    expect(parseCardChange({ edit: { front: 'f', back: 'x'.repeat(501) } })).toBeNull()
+  })
+
+  it('refuses an edit without both sides, or with anything else', () => {
+    for (const bad of [
+      { edit: null },
+      { edit: 'Who?' },
+      { edit: { front: 'Who?' } },
+      { edit: { back: 'Him.' } },
+      { edit: { front: '', back: 'Him.' } },
+      { edit: { front: 'Who?', back: '   ' } },
+      { edit: { front: 'Who?', back: 'Him.', box: 2 } },
+      { edit: { front: 'Who?', back: 'Him.' }, review: 'good' },
+    ]) {
+      expect(parseCardChange(bad), JSON.stringify(bad)).toBeNull()
+    }
+  })
+})
