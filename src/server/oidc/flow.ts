@@ -338,11 +338,13 @@ async function firstSignIn(
   return null
 }
 
-async function linkBack({ db, ip, clear, finish }: Trip, session: SessionUser): Promise<Response> {
+async function linkBack({ db, ip, clear, finish }: Trip, session: SessionUser, oidc: OidcConfig): Promise<Response> {
   const back = (error: FlowError) => redirect(`/account?error=${error}#sso`, [clear])
   const exchanged = await finish()
   if (!exchanged.ok) return back(exchanged.problem)
   const { issuer, claims } = exchanged
+  /** An identity that couldn't sign in is no use linked. */
+  if (!inAllowedGroup(oidc.allowedGroups, claims.groups)) return back('sso-not-allowed')
   const linked = await linkIdentity(db, {
     userId: session.userId,
     issuer,
@@ -366,13 +368,19 @@ const CLOCK_SKEW_SECONDS = 60
 
 /**
  * The reader signed in again at the provider to confirm a change: as the identity linked to this account, in the last
- * 5 minutes. The session may then pass one password check without the password.
+ * 5 minutes, and in an allowed group, as a sign-in would need to be. The session may then pass one password check
+ * without the password.
  */
-async function confirmBack({ db, taken, clear, finish }: Trip, session: SessionUser): Promise<Response> {
+async function confirmBack(
+  { db, taken, clear, finish }: Trip,
+  session: SessionUser,
+  oidc: OidcConfig,
+): Promise<Response> {
   const back = (error: FlowError) => redirect(`/account?error=${error}#sso`, [clear])
   const exchanged = await finish()
   if (!exchanged.ok) return back(exchanged.problem)
   const { issuer, claims } = exchanged
+  if (!inAllowedGroup(oidc.allowedGroups, claims.groups)) return back('sso-not-allowed')
   const identity = await findIdentity(db, issuer, claims.subject)
   const now = Date.now() / 1000
   const fresh =
@@ -411,8 +419,8 @@ export async function handleOidcCallback(request: Request, options: OidcOptions 
     }
     if (taken.intent === 'sign-in') return await signInBack(trip, oidc)
     if (!session) return early('sso-failed')
-    if (taken.intent === 'confirm') return await confirmBack(trip, session)
-    return await linkBack(trip, session)
+    if (taken.intent === 'confirm') return await confirmBack(trip, session, oidc)
+    return await linkBack(trip, session, oidc)
   } catch (error) {
     logError('oidc callback', error)
     return early('unavailable')

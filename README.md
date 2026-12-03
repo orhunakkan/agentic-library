@@ -225,7 +225,7 @@ passkeys. It's off unless `OIDC_ISSUER` is set. At the provider, make a client w
 | `OIDC_NEW_ACCOUNTS` | Whether a first sign-in that links no account makes a new member, with no password | `false` |
 | `OIDC_GROUPS_CLAIM` | The claim that lists the reader's groups, in the ID token or UserInfo | `groups` |
 | `OIDC_ADMIN_GROUPS` | Comma-separated groups whose readers are admins, and everyone else a member | Unset, which leaves roles to the Users page |
-| `OIDC_ALLOWED_GROUPS` | Comma-separated groups allowed to sign in with single sign-on | Unset, which allows everyone the provider lets through |
+| `OIDC_ALLOWED_GROUPS` | Comma-separated groups allowed to sign in, link and confirm changes with single sign-on | Unset, which allows everyone the provider lets through |
 
 The defaults are the safe ones. With them, single sign-on signs in only readers who already have an account and have
 linked it in the Single sign-on section of their account page, which asks for their password first. Nothing is linked

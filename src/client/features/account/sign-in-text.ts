@@ -1,6 +1,6 @@
 import { UNAVAILABLE_TEXT } from '~/client/features/passkeys/passkey-problems'
 import { DEFAULT_AFTER_SIGN_IN } from '~/shared/lib/safe-next'
-import { SSO_TAKEN_TEXT } from './account-messages'
+import { SSO_NOT_ALLOWED_TEXT, SSO_TAKEN_TEXT } from './account-messages'
 import { type PasswordReason, parseReason } from './password-text'
 
 /** A link's token from the query, when it's text of a length a token can have. */
@@ -40,7 +40,7 @@ export const LOGIN_ERROR_TEXT: Record<NonNullable<LoginSearch['error']>, string>
   'sso-unlinked':
     'No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page.',
   'sso-failed': 'Single sign-on didn’t work. Try again, or sign in another way.',
-  'sso-not-allowed': 'Your single sign-on account isn’t in a group allowed to use Folio.',
+  'sso-not-allowed': SSO_NOT_ALLOWED_TEXT,
   'sso-taken': SSO_TAKEN_TEXT,
 }
 

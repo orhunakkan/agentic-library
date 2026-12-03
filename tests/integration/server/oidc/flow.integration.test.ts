@@ -617,6 +617,15 @@ describe('confirming with single sign-on', () => {
     expect(await findUserById(getDb(), user.id)).toBeNull()
   })
 
+  it('refuses a sign-in in none of the allowed groups', async () => {
+    config.oidc = { ...OIDC, allowedGroups: ['readers'] }
+    const { tokenHash, cookie } = await passwordless()
+    oidcStubState.claims = { sub: 'sub-1', groups: ['others'] }
+    const { back } = await confirm(cookie)
+    expect(back.headers.get('location')).toBe('/account?error=sso-not-allowed#sso')
+    expect(await confirmedAt(tokenHash)).toBeNull()
+  })
+
   it('lets an account with no password, once confirmed, start adding a passkey', async () => {
     const { cookie } = await passwordless()
     const askOptions = () =>
@@ -715,6 +724,16 @@ describe('groups', () => {
       { userId: null, detail: { reason: 'group', via: 'oidc' } },
     ])
     expect(await sessions()).toBe('0')
+  })
+
+  it('keep a reader in none of the allowed groups from linking', async () => {
+    config.oidc = { ...OIDC, allowedGroups: ['readers'] }
+    const { user, cookie } = await signedIn()
+    oidcStubState.claims = { sub: 'sub-ann', groups: ['others'] }
+    const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
+    const response = await callback(trip.query, both(cookie, trip.stateCookie))
+    expect(response.headers.get('location')).toBe('/account?error=sso-not-allowed#sso')
+    expect(await raw`select 1 from user_identities where user_id = ${user.id}`).toHaveLength(0)
   })
 
   it('let in a reader in an allowed group, read from UserInfo when the ID token has none', async () => {

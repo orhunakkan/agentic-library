@@ -57,6 +57,7 @@ describe('/account messages', () => {
       'sso-taken': 'That single sign-on account is already linked to another Folio account.',
       'sso-failed': 'Single sign-on didn’t work. Try again.',
       'sso-current': 'Your password is incorrect.',
+      'sso-not-allowed': 'Your single sign-on account isn’t in a group allowed to use Folio.',
       'sso-last-way-in':
         'Your account has no password, so single sign-on is how it confirms changes. Set a password before you unlink it.',
     })

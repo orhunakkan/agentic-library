@@ -28,7 +28,7 @@ export const EMAIL_ERROR_CODES = [
 export type EmailError = (typeof EMAIL_ERROR_CODES)[number]
 
 /** The errors the Single sign-on section shows itself. */
-export const SSO_ERROR_CODES = ['sso-taken', 'sso-failed', 'sso-current', 'sso-last-way-in'] as const
+export const SSO_ERROR_CODES = ['sso-taken', 'sso-failed', 'sso-current', 'sso-not-allowed', 'sso-last-way-in'] as const
 export type SsoError = (typeof SSO_ERROR_CODES)[number]
 
 export const ACCOUNT_ERRORS = [
@@ -57,11 +57,13 @@ export const ACCOUNT_STATUS_TEXT: Record<Exclude<AccountStatus, 'welcome' | 'tok
 
 /** Said in both places a link can end: the sign-in page and the account page. */
 export const SSO_TAKEN_TEXT = 'That single sign-on account is already linked to another Folio account.'
+export const SSO_NOT_ALLOWED_TEXT = 'Your single sign-on account isn’t in a group allowed to use Folio.'
 
 export const SSO_ERRORS: Record<SsoError, string> = {
   'sso-taken': SSO_TAKEN_TEXT,
   'sso-failed': 'Single sign-on didn’t work. Try again.',
   'sso-current': 'Your password is incorrect.',
+  'sso-not-allowed': SSO_NOT_ALLOWED_TEXT,
   'sso-last-way-in':
     'Your account has no password, so single sign-on is how it confirms changes. Set a password before you unlink it.',
 }
