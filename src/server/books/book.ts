@@ -274,8 +274,19 @@ type OwnColumns<T extends CappedTable> = Omit<CappedColumns[T], keyof KeyColumns
 
 type Value = string | number | Date | null
 
-export interface CappedRow<T extends CappedTable, V extends Partial<OwnColumns<T>>, C extends CappedColumn<T>, Row> {
+export interface CappedRow<
+  T extends CappedTable,
+  V extends Partial<OwnColumns<T>>,
+  C extends CappedColumn<T>,
+  Row,
+  I extends string | undefined = undefined,
+> {
   table: T
+  /**
+   * The id the caller chose, a UUID: the row already there with it in this reader's book is answered instead of a
+   * second, and one held by another reader or book is `'taken'`.
+   */
+  id?: I
   limits: { perBook: number; perUser: number }
   /** The row's own columns; the reader and book columns are added. A column the table doesn't have is a type error. */
   values: V & Record<Exclude<keyof V, keyof OwnColumns<T>>, never>
@@ -288,18 +299,22 @@ export interface CappedRow<T extends CappedTable, V extends Partial<OwnColumns<T
 
 export type Capped<Row> = { row: Row; created: boolean } | 'missing' | 'limit-book' | 'limit-user'
 
+/** `'taken'` can only come back when the caller chose the row's id. */
+export type CappedWithId<Row, I extends string | undefined> = Capped<Row> | ([I] extends [undefined] ? never : 'taken')
+
 /**
  * Inserts one row about a book, under the reader's lock so parallel inserts can't both take the last slot. It answers
- * `'missing'` when the book is not the reader's, the row already there when `same` matches one, and otherwise checks
- * the per-book cap before the per-reader cap.
+ * `'missing'` when the book is not the reader's, the row already there when `id` or `same` matches one, and otherwise
+ * checks the per-book cap before the per-reader cap.
  */
-export function insertCapped<T extends CappedTable, V extends Partial<OwnColumns<T>>, C extends CappedColumn<T>, Row>(
-  pool: Pool,
-  userId: number,
-  book: BookRef,
-  row: CappedRow<T, V, C, Row>,
-): Promise<Capped<Row>> {
-  return pool.begin(async (tx): Promise<Capped<Row>> => {
+export function insertCapped<
+  T extends CappedTable,
+  V extends Partial<OwnColumns<T>>,
+  C extends CappedColumn<T>,
+  Row,
+  I extends string | undefined = undefined,
+>(pool: Pool, userId: number, book: BookRef, row: CappedRow<T, V, C, Row, I>): Promise<CappedWithId<Row, I>> {
+  return pool.begin(async (tx): Promise<Capped<Row> | 'taken'> => {
     await tx`select id from users where id = ${userId} for update`
     if (!(await ownsBook(tx, userId, book))) return 'missing'
     const name: string = row.table
@@ -307,13 +322,17 @@ export function insertCapped<T extends CappedTable, V extends Partial<OwnColumns
     const table = tx(name)
     const returning = tx(columns)
     const own: Record<string, Value> = row.values
+    const id: string | undefined = row.id
     const same: readonly string[] | undefined = row.same
     const existing = async () => {
-      if (!same) return null
-      const matches = same.map((column) => {
-        const value = own[column] ?? null
-        return value === null ? tx`${tx(column)} is null` : tx`${tx(column)} = ${value}`
-      })
+      if (!same && id === undefined) return null
+      const matches =
+        id === undefined
+          ? (same ?? []).map((column) => {
+              const value = own[column] ?? null
+              return value === null ? tx`${tx(column)} is null` : tx`${tx(column)} = ${value}`
+            })
+          : [tx`id = ${id}`]
       const [found] = await tx<CappedRaw<T, C>[]>`
         select ${returning} from ${table}
         where user_id = ${userId} and ${onBook(tx, book)}${matches.map((m) => tx` and ${m}`)}`
@@ -326,14 +345,21 @@ export function insertCapped<T extends CappedTable, V extends Partial<OwnColumns
       from ${table} where user_id = ${userId}`
     if (Number(counts?.in_book ?? 0) >= row.limits.perBook) return 'limit-book'
     if (Number(counts?.in_all ?? 0) >= row.limits.perUser) return 'limit-user'
-    const values = { user_id: userId, book_slug: book.slug, user_book_id: book.userBookId, ...own }
+    const values = {
+      ...(id === undefined ? {} : { id }),
+      user_id: userId,
+      book_slug: book.slug,
+      user_book_id: book.userBookId,
+      ...own,
+    }
     const [created] = await tx<CappedRaw<T, C>[]>`
       insert into ${table} ${tx(values)}
-      ${same ? tx`on conflict do nothing` : tx``}
+      ${same || id !== undefined ? tx`on conflict do nothing` : tx``}
       returning ${returning}`
     if (created) return { row: row.toRow(created), created: true }
     const raced = await existing()
-    if (!raced) throw new Error('insert returned no row')
-    return raced
-  })
+    if (raced) return raced
+    if (id !== undefined) return 'taken'
+    throw new Error('insert returned no row')
+  }) as Promise<CappedWithId<Row, I>>
 }

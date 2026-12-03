@@ -42,6 +42,24 @@ describe('parseCreate', () => {
     expect(parseCreate({ ...base, note: 'x'.repeat(MAX_NOTE + 1) })).toBeNull()
   })
 
+  it('accepts an id the browser made, a UUID', () => {
+    const id = '0b6f3c1e-2a4d-4e8f-9a1b-3c5d7e9f1a2b'
+    expect(parseCreate({ ...base, id })).toEqual({ ...base, id, note: null })
+  })
+
+  it('refuses an id that is not a lowercase UUID', () => {
+    for (const id of [
+      '',
+      'abc',
+      5,
+      null,
+      '0B6F3C1E-2A4D-4E8F-9A1B-3C5D7E9F1A2B',
+      '0b6f3c1e-2a4d-4e8f-9a1b-3c5d7e9f1a2',
+    ]) {
+      expect(parseCreate({ ...base, id }), JSON.stringify(id)).toBeNull()
+    }
+  })
+
   it('refuses anything else', () => {
     for (const bad of [
       null,

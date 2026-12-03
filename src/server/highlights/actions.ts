@@ -42,6 +42,7 @@ export const handleCreate = (request: Request) =>
       const context = contextAt(page.text, input.start, input.end)
       if (context.exact !== input.text) return fail(409, 'stale')
       const result = await createHighlight(db, userId, book.ref, {
+        id: input.id,
         chapter: page.chapterSlug,
         page: page.page,
         start: input.start,
@@ -53,8 +54,9 @@ export const handleCreate = (request: Request) =>
       if (result === 'missing') return fail(404, 'not_found')
       if (result === 'limit-book') return fail(409, 'quota', { scope: 'book', max: MAX_HIGHLIGHTS_PER_BOOK })
       if (result === 'limit-user') return fail(409, 'quota', { scope: 'user', max: MAX_HIGHLIGHTS_PER_USER })
-      scheduleReadwisePush(userId)
-      return noStoreJson(201, { highlight: toView(result.row, pages) })
+      if (result === 'taken') return fail(409, 'invalid')
+      if (result.created) scheduleReadwisePush(userId)
+      return noStoreJson(result.created ? 201 : 200, { highlight: toView(result.row, pages) })
     },
   )
 

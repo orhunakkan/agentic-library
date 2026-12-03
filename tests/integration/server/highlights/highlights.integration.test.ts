@@ -154,6 +154,28 @@ describe('the store', () => {
     expect(await getHighlight(db(), alice.id, mine.id)).toMatchObject({ note: null })
   })
 
+  it('creates with the id it is given, and answers the row already there when that id comes again', async () => {
+    const user = await newUser()
+    const id = '0b6f3c1e-2a4d-4e8f-9a1b-3c5d7e9f1a2b'
+    const first = await createHighlight(db(), user.id, PRIDE, { ...row(), id })
+    expect(first).toMatchObject({ created: true, row: { id } })
+    const again = await createHighlight(db(), user.id, PRIDE, { ...row({ color: 'pink' }), id })
+    expect(again).toMatchObject({ created: false, row: { id, color: 'yellow' } })
+    expect(await listForBook(db(), user.id, PRIDE)).toHaveLength(1)
+  })
+
+  it('refuses an id another reader or another book already holds, and never answers that row', async () => {
+    const owner = await newUser()
+    const other = await newUser()
+    const id = '1c7a4d2f-3b5e-4f90-8b2c-4d6e8f0a2b3c'
+    await createHighlight(db(), owner.id, PRIDE, { ...row({ note: 'Private.' }), id })
+    expect(await createHighlight(db(), other.id, PRIDE, { ...row(), id })).toBe('taken')
+    expect(await createHighlight(db(), owner.id, CODE_BOOK, { ...row(), id })).toBe('taken')
+    expect(await listForBook(db(), other.id, PRIDE)).toEqual([])
+    expect(await listForBook(db(), owner.id, CODE_BOOK)).toEqual([])
+    expect(await getHighlight(db(), owner.id, id)).toMatchObject({ note: 'Private.', book: PRIDE })
+  })
+
   it('refuses a highlight on a private book that is still uploading', async () => {
     const user = await newUser()
     const start = await startImport(
@@ -312,6 +334,18 @@ describe('the limits', () => {
     expect(results.filter((r) => typeof r === 'object')).toHaveLength(1)
   })
 
+  it('still apply to a create with an id, though the same id again answers the row already there', async () => {
+    const user = await newUser()
+    const kept = await createHighlight(db(), user.id, PRIDE, { ...row(), id: '2d8b5e3a-4c6f-4a01-9c3d-5e7f9a1b3c4d' })
+    expect(kept).toMatchObject({ created: true })
+    await fill(user.id, PRIDE, 1)
+    const limits = { perBook: 2, perUser: 10 }
+    const fresh = { ...row(), id: '3e9c6f4b-5d7a-4b12-8d4e-6f8a0b2c4d5e' }
+    expect(await createHighlight(db(), user.id, PRIDE, fresh, limits)).toBe('limit-book')
+    const resent = { ...row(), id: '2d8b5e3a-4c6f-4a01-9c3d-5e7f9a1b3c4d' }
+    expect(await createHighlight(db(), user.id, PRIDE, resent, limits)).toMatchObject({ created: false })
+  })
+
   it('answer the per-book cap when a book and the reader are both full', async () => {
     const user = await newUser()
     await fill(user.id, PRIDE, 2)
@@ -399,6 +433,29 @@ describe('the endpoints', () => {
     const deleted = await change(cookie, highlight.id, { intent: 'delete' })
     expect([deleted.status, await deleted.json()]).toEqual([200, { ok: true }])
     expect(await answer(await change(cookie, highlight.id, { intent: 'delete' }))).toEqual([404, 'not_found'])
+  })
+
+  it('answers 201 for a highlight made with its own id, and 200 with that one when the create comes again', async () => {
+    const { user, cookie } = await signedIn()
+    const id = '4fad7a5c-6e8b-4c23-9e5f-7a9b1c3d5e6f'
+    const first = await create(cookie, { id })
+    expect(first.status).toBe(201)
+    expect(await highlightOf(first)).toMatchObject({ id, text: passage })
+    const again = await create(cookie, { id, color: 'pink' })
+    expect(again.status).toBe(200)
+    expect(await highlightOf(again)).toMatchObject({ id, color: 'yellow' })
+    expect(await listForBook(db(), user.id, PRIDE)).toHaveLength(1)
+  })
+
+  it('answers 409 invalid for an id another reader holds, with nothing of their highlight', async () => {
+    const owner = await signedIn()
+    const other = await signedIn()
+    const id = '5abe8b6d-7f9c-4d34-8f6a-8b0c2d4e6f7a'
+    expect((await create(owner.cookie, { id, note: 'Private.' })).status).toBe(201)
+    const response = await create(other.cookie, { id })
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: 'invalid' })
+    expect(await listForBook(db(), other.user.id, PRIDE)).toEqual([])
   })
 
   const open = (cookie: string | null, id: string) =>

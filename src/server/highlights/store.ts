@@ -22,7 +22,8 @@ export interface HighlightRow {
   updatedAt: Date
 }
 
-export type NewHighlight = Omit<HighlightRow, 'id' | 'createdAt' | 'updatedAt'>
+/** A highlight to make; `id` when the browser chose it, so the same create sent again makes one highlight. */
+export type NewHighlight = Omit<HighlightRow, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
 
 const COLUMNS = [
   'id',
@@ -60,7 +61,8 @@ const toRow = (highlight: Raw): HighlightRow => ({
   updatedAt: highlight.updated_at,
 })
 
-export type CreateResult = Capped<HighlightRow>
+/** `'taken'` when the id given is another reader's or another book's highlight. */
+export type CreateResult = Capped<HighlightRow> | 'taken'
 
 export function createHighlight(
   pool: Pool,
@@ -71,6 +73,7 @@ export function createHighlight(
 ): Promise<CreateResult> {
   return insertCapped(pool, userId, book, {
     table: 'highlights',
+    id: row.id,
     limits,
     values: {
       chapter: row.chapter,
