@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { BookText } from '~/server/ask/book-text'
 import { buildContext } from '~/server/ask/context'
 import { type AskEvent, askErrorCode, encodeEvent, eventMapper, studyEvent } from '~/server/ask/stream'
+import { readStudy } from '~/server/ask/study-format'
 
 type RawEvent = Anthropic.Beta.BetaRawMessageStreamEvent
 
@@ -196,7 +197,7 @@ describe('eventMapper, collecting a quiz or flashcards', () => {
       position: { chapter: 'functions', page: (pageIndex ?? 0) + 1 },
       label: pageIndex === null ? 'reader' : `cited ${pageIndex}`,
     })
-    const { event, items } = studyEvent(collected().mapper.blocks, 'cards', 'chapter', sourceOf)
+    const { event, items } = studyEvent(readStudy(collected().mapper.blocks, 'cards'), 'chapter', sourceOf)
     expect(items).toBe(4)
     if (event.type !== 'cards') throw new Error(event.type)
     expect(event.span).toBe('chapter')
@@ -211,7 +212,7 @@ describe('eventMapper, collecting a quiz or flashcards', () => {
 
   it('is bad_format when the answer is no quiz', () => {
     const sourceOf = () => ({ position: { chapter: 'functions', page: 1 }, label: 'x' })
-    expect(studyEvent(collected().mapper.blocks, 'quiz', 'two', sourceOf)).toEqual({
+    expect(studyEvent(readStudy(collected().mapper.blocks, 'quiz'), 'two', sourceOf)).toEqual({
       event: { type: 'error', code: 'bad_format' },
       items: null,
     })

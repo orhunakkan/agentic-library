@@ -1,8 +1,8 @@
 import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
-import type OpenAI from 'openai'
+import OpenAI from 'openai'
 import type { BookContent } from '~/shared/content/schema'
-import { type AiChoice, type AiModelId, type AiProvider, canStudyWith, providerOf } from '~/shared/lib/ai-models'
+import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
 import { compatibleClient, compatibleErrorCode } from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import { type AiEndpoint, getEndpoint } from '../ai-endpoint/store.ts'
@@ -40,7 +40,8 @@ import {
 import { type AskAction, type AskInput, isStudyAction, parseAskInput } from './input.ts'
 import { openAiEventMapper, openAiInput, openAiUsage } from './openai-stream.ts'
 import { type AskErrorCode, type AskEvent, askErrorCode, encodeEvent, eventMapper, studyEvent } from './stream.ts'
-import type { StudyBlock } from './study-format.ts'
+import { readStudy, type StudyKind, type StudyRead } from './study-format.ts'
+import { readStudyJson, STUDY_SCHEMAS } from './study-json.ts'
 
 const MAX_BODY_BYTES = 128 * 1024
 const MAX_TOKENS = 16_000
@@ -53,7 +54,6 @@ export type AskRefusal =
   | 'invalid'
   | 'too_little'
   | 'no_key'
-  | 'needs_claude'
   | 'limit'
   | 'too_long'
   | 'failed'
@@ -87,7 +87,7 @@ type AskTarget =
  * endpoint as plain text. The endpoint's answer is kept to a quarter of its context.
  */
 const ASK_REQUESTS = {
-  anthropic: (model: AiModelId, messages: AskMessages): AskRequest => ({
+  anthropic: (model: AiModelId, messages: AskMessages, _study: StudyKind | null): AskRequest => ({
     provider: 'anthropic',
     params: {
       model,
@@ -100,7 +100,7 @@ const ASK_REQUESTS = {
       messages,
     },
   }),
-  openai: (model: AiModelId, messages: AskMessages): AskRequest => ({
+  openai: (model: AiModelId, messages: AskMessages, study: StudyKind | null): AskRequest => ({
     provider: 'openai',
     params: {
       model,
@@ -109,23 +109,27 @@ const ASK_REQUESTS = {
       reasoning: { effort: 'medium' },
       store: false,
       input: openAiInput(messages),
+      ...(study ? { text: { format: { type: 'json_schema', ...STUDY_SCHEMAS[study], strict: true } } } : {}),
     },
   }),
-  compatible: (endpoint: AiEndpoint, messages: AskMessages): AskRequest => ({
+  compatible: (endpoint: AiEndpoint, messages: AskMessages, study: StudyKind | null): AskRequest => ({
     provider: 'compatible',
     baseUrl: endpoint.baseUrl,
     params: {
       model: endpoint.model,
       max_tokens: Math.min(MAX_TOKENS, Math.floor(endpoint.contextTokens / 4)),
       messages: compatibleMessages(messages),
+      ...(study
+        ? { response_format: { type: 'json_schema', json_schema: { ...STUDY_SCHEMAS[study], strict: true } } }
+        : {}),
     },
   }),
 }
 
-const askRequest = (target: AskTarget, messages: AskMessages) =>
+const askRequest = (target: AskTarget, messages: AskMessages, study: StudyKind | null) =>
   target.provider === 'compatible'
-    ? ASK_REQUESTS.compatible(target.endpoint, messages)
-    : ASK_REQUESTS[target.provider](target.model, messages)
+    ? ASK_REQUESTS.compatible(target.endpoint, messages, study)
+    : ASK_REQUESTS[target.provider](target.model, messages, study)
 
 /** The model that answers for the reader's choice; null when they chose their endpoint and none is saved. */
 async function askTarget(db: Db, userId: number, choice: AiChoice): Promise<AskTarget | null> {
@@ -189,7 +193,7 @@ function parseQuestion(value: unknown, book: AskBook) {
 
 /** Why a question was refused before any call to the provider. */
 export type AskPrepRefusal =
-  | { refusal: 'no_prompt' | 'invalid' | 'needs_claude' | 'too_little' | 'no_key' | 'too_long'; provider: AiProvider }
+  | { refusal: 'no_prompt' | 'invalid' | 'too_little' | 'no_key' | 'too_long'; provider: AiProvider }
   | { refusal: 'limit'; provider: AiProvider; retryAt: Date }
 
 /** A question ready to send: everything `answer` needs but where its events go. */
@@ -207,7 +211,6 @@ export interface AskPrep {
 const REFUSAL_STATUS = {
   no_prompt: 404,
   invalid: 400,
-  needs_claude: 409,
   too_little: 422,
   no_key: 409,
   too_long: 413,
@@ -230,7 +233,6 @@ export async function prepareAsk(
   const refused = (refusal: Exclude<AskPrepRefusal['refusal'], 'limit'>) => ({ refusal, provider })
   if (input.prompt && !prompt) return refused('no_prompt')
   if (prompt && (prompt.appliesTo === 'passage') !== (input.quote !== null)) return refused('invalid')
-  if (isStudyAction(input.action) && !canStudyWith(model)) return refused('needs_claude')
   const scope = isStudyAction(input.action) ? studyScope(text, pageIndex) : null
   if (scope && scope.chars < STUDY_MIN_CHARS) return refused('too_little')
 
@@ -249,6 +251,7 @@ export async function prepareAsk(
   if (!built.ok) return refused('too_long')
   const highlights = input.highlights ? await readerHighlights(db, userId, found, text, pageIndex, input.wholeBook) : []
 
+  const studyKind: StudyKind | null = scope ? (input.action === 'quiz' ? 'quiz' : 'cards') : null
   const ask = askRequest(
     target,
     askMessages({
@@ -262,7 +265,9 @@ export async function prepareAsk(
       action: input.action,
       scope,
       prompt: prompt && { instruction: prompt.instruction },
+      studyFormat: target.provider === 'anthropic' ? 'text' : 'json',
     }),
+    studyKind,
   )
 
   const action = prompt ? 'prompt' : input.action
@@ -287,13 +292,16 @@ export async function prepareAsk(
       userId,
       settle: taken.settle,
       action,
-      study: scope && {
-        scope,
-        sourceOf: (index: number | null) => {
-          const at = index ?? pageIndex
-          return { position: positionAt(text, at), label: text.pages[at]?.label ?? '' }
+      study: scope &&
+        studyKind && {
+          scope,
+          kind: studyKind,
+          sourceOf: (index: number | null) => {
+            const at = index ?? pageIndex
+            return { position: positionAt(text, at), label: text.pages[at]?.label ?? '' }
+          },
+          readJson: (value: unknown) => readStudyJson(value, studyKind, text, scope, pageIndex),
         },
-      },
       request: ask,
       context: built.context,
     },
@@ -324,7 +332,13 @@ export interface AnswerJob {
   /** Adds the outcome to this question's reservation. */
   settle: (detail: object) => Promise<void>
   action: AskAction | 'prompt' | null
-  study: { scope: StudyScope; sourceOf: Parameters<typeof studyEvent>[3] } | null
+  study: {
+    scope: StudyScope
+    kind: StudyKind
+    sourceOf: Parameters<typeof studyEvent>[2]
+    /** Reads a quiz or flashcards from a JSON answer, linking each item to the page its quote is on. */
+    readJson: (value: unknown) => StudyRead | null
+  } | null
   request: AskRequest
   context: BookContext
   signal: AbortSignal
@@ -377,7 +391,36 @@ interface Meter {
 
 interface Answered {
   stop: string
-  blocks: readonly StudyBlock[]
+  /** The quiz or flashcards read from the answer, for a study job; null for any other. */
+  read: StudyRead | null
+}
+
+/** A JSON answer as a value, from inside a fenced code block if a model put it in one; null if it isn't JSON. */
+function parsedJson(text: string): unknown {
+  const bare = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+  try {
+    return JSON.parse(bare) as unknown
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Where a runner's events go: to the reader as they come, or, for a quiz or flashcards in JSON, into the answer text
+ * that is read once the stream ends.
+ */
+function collector(job: AnswerJob) {
+  let text = ''
+  return {
+    send: (event: AskEvent) => {
+      if (!job.study) job.send(event)
+      else if (event.type === 'text') text += event.text
+    },
+    read: () => (job.study ? job.study.readJson(parsedJson(text)) : null),
+  }
 }
 
 /** The key a runner is given: the reader's endpoint may have none. */
@@ -410,7 +453,8 @@ const claude: Runner<AskRequest & { provider: 'anthropic' }> = {
       meterClaude(meter, stream.currentMessage)
     }
     meterClaude(meter, message)
-    return { stop: message.stop_reason ?? mapper.stop ?? 'end_turn', blocks: mapper.blocks }
+    const read = job.study ? readStudy(mapper.blocks, job.study.kind) : null
+    return { stop: message.stop_reason ?? mapper.stop ?? 'end_turn', read }
   },
   errorCode: askErrorCode,
 }
@@ -418,6 +462,7 @@ const claude: Runner<AskRequest & { provider: 'anthropic' }> = {
 const gpt: Runner<AskRequest & { provider: 'openai' }> = {
   async run(job, { params }, apiKey, meter) {
     const mapper = openAiEventMapper()
+    const out = collector(job)
     const client = openAiClient({
       apiKey,
       apiBase: getConfig().openAiApiBase,
@@ -426,34 +471,58 @@ const gpt: Runner<AskRequest & { provider: 'openai' }> = {
     })
     try {
       const stream = await client.responses.create({ ...params, stream: true }, { signal: job.signal })
-      for await (const event of stream) for (const out of mapper.map(event)) job.send(out)
+      for await (const event of stream) for (const mapped of mapper.map(event)) out.send(mapped)
     } finally {
       const response = mapper.response
       if (response) Object.assign(meter, { servedBy: response.model }, openAiUsage(response.usage))
     }
     const stop = mapper.stop()
     if (stop === null) throw new OpenAiResponseError(null)
-    return { stop, blocks: [] }
+    return { stop, read: out.read() }
   },
   errorCode: openAiErrorCode,
+}
+
+/** Whether an endpoint answered 400 because it can't follow a JSON schema, as some servers can't. */
+const refusesResponseFormat = (error: unknown) =>
+  error instanceof OpenAI.APIError && error.status === 400 && /response_format|json_schema/i.test(error.message)
+
+/** The same request asking for any JSON object, with the schema it should follow in the reader's last message. */
+function asJsonObject(params: CompatibleAskParams, kind: StudyKind): CompatibleAskParams {
+  const schema = `Answer with one JSON object, and nothing else, that follows this JSON schema:\n${JSON.stringify(STUDY_SCHEMAS[kind].schema)}`
+  const messages = params.messages.map((message, i) =>
+    i === params.messages.length - 1 && message.role === 'user' && typeof message.content === 'string'
+      ? { ...message, content: `${message.content}\n\n${schema}` }
+      : message,
+  )
+  return { ...params, messages, response_format: { type: 'json_object' } }
 }
 
 const endpointRunner: Runner<AskRequest & { provider: 'compatible' }> = {
   async run(job, { params, baseUrl }, apiKey, meter) {
     const mapper = compatibleEventMapper()
+    const out = collector(job)
     const client = compatibleClient({ endpoint: { baseUrl }, apiKey, fetch: readerEndpointFetch() })
-    try {
-      const stream = await client.chat.completions.create(
-        { ...params, stream: true, stream_options: { include_usage: true } },
+    const create = (sent: CompatibleAskParams) =>
+      client.chat.completions.create(
+        { ...sent, stream: true, stream_options: { include_usage: true } },
         { signal: job.signal },
       )
-      for await (const chunk of stream) for (const out of mapper.map(chunk)) job.send(out)
+    try {
+      let stream: Awaited<ReturnType<typeof create>>
+      try {
+        stream = await create(params)
+      } catch (error) {
+        if (!job.study || !refusesResponseFormat(error)) throw error
+        stream = await create(asJsonObject(params, job.study.kind))
+      }
+      for await (const chunk of stream) for (const mapped of mapper.map(chunk)) out.send(mapped)
     } finally {
       Object.assign(meter, mapper.usage(), mapper.servedBy ? { servedBy: mapper.servedBy } : {})
     }
     const stop = mapper.stop()
     if (stop === null) throw new Error('The endpoint’s answer ended without saying why it stopped')
-    return { stop, blocks: [] }
+    return { stop, read: out.read() }
   },
   errorCode: compatibleErrorCode,
 }
@@ -472,14 +541,13 @@ export async function answer(job: AnswerJob): Promise<void> {
   let outcome: { stop: string } | { error: AskErrorCode | 'stopped' } | { stop: string; error: 'bad_format' }
   try {
     const run = (apiKey: string | null) => runner.run(job, job.request, apiKey, meter)
-    const { stop, blocks } =
+    const { stop, read: studied } =
       job.request.provider === 'compatible'
         ? await withOptionalKey(job.userId, 'compatible', run, job.db)
         : await withApiKey(job.userId, job.request.provider, run, job.db)
     outcome = { stop }
     if (job.study && stop !== 'refusal') {
-      const kind = job.action === 'quiz' ? 'quiz' : 'cards'
-      const read = studyEvent(blocks, kind, job.study.scope.span, job.study.sourceOf)
+      const read = studyEvent(studied, job.study.scope.span, job.study.sourceOf)
       items = read.items
       job.send(read.event)
       if (read.items === null) outcome = { stop, error: 'bad_format' }

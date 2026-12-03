@@ -123,12 +123,25 @@ function shuffledOrder(rng: Rng): number[] {
   return order
 }
 
-function question(item: RawItem, citations: StudyCitation[], rng: Rng): ReadQuestion | null {
-  const questionText = tidy(item.fields.get('question') ?? '')
-  const why = tidy(item.fields.get('why') ?? '')
-  const choices = (['A', 'B', 'C', 'D'] as const).map((letter) => tidy(item.fields.get(letter) ?? ''))
-  const answer = answerIndex(item.fields.get('answer') ?? '')
-  if (item.repeated || answer === null || !within(questionText, QUESTION_CHARS) || !within(why, WHY_CHARS)) return null
+/** A question as a model wrote it, in either format: its text, four choices, the right one's place, and why. */
+export interface QuestionFields {
+  question: string
+  choices: readonly string[]
+  answer: number | null
+  why: string
+}
+
+/**
+ * A quiz question within the limits, its choices shuffled and its answer moved with them, its why marked with its
+ * citations; null when a field is empty or too long, or the four choices aren't different.
+ */
+export function studyQuestion(fields: QuestionFields, citations: StudyCitation[], rng: Rng): ReadQuestion | null {
+  const questionText = tidy(fields.question)
+  const why = tidy(fields.why)
+  const choices = fields.choices.map(tidy)
+  const { answer } = fields
+  if (answer === null || !Number.isInteger(answer) || answer < 0 || answer > 3 || choices.length !== 4) return null
+  if (!within(questionText, QUESTION_CHARS) || !within(why, WHY_CHARS)) return null
   if (!choices.every((c) => within(c, CHOICE_CHARS))) return null
   if (new Set(choices.map((c) => c.toLowerCase())).size !== 4) return null
   const order = shuffledOrder(rng)
@@ -141,11 +154,40 @@ function question(item: RawItem, citations: StudyCitation[], rng: Rng): ReadQues
   }
 }
 
-function card(item: RawItem, citations: StudyCitation[]): ReadCard | null {
-  const front = tidy(item.fields.get('front') ?? '')
-  const back = tidy(item.fields.get('back') ?? '')
-  if (item.repeated || !within(front, FRONT_CHARS) || !within(back, BACK_CHARS)) return null
+/** A flashcard within the limits, its back marked with its citations; null when a side is empty or too long. */
+export function studyCard(fields: { front: string; back: string }, citations: StudyCitation[]): ReadCard | null {
+  const front = tidy(fields.front)
+  const back = tidy(fields.back)
+  if (!within(front, FRONT_CHARS) || !within(back, BACK_CHARS)) return null
   return { front, back: withMarkers(back, citations), citations }
+}
+
+/** The questions read, the first five of them, or null for fewer than three. */
+export function quizOf(questions: readonly (ReadQuestion | null)[]): StudyRead | null {
+  const kept = questions.filter((q) => q !== null).slice(0, QUIZ_COUNT)
+  return kept.length >= QUIZ_MIN ? { questions: kept } : null
+}
+
+/** The cards read, the first ten of them, or null for fewer than four. */
+export function cardsOf(cards: readonly (ReadCard | null)[]): StudyRead | null {
+  const kept = cards.filter((c) => c !== null).slice(0, CARDS_MAX)
+  return kept.length >= CARDS_MIN ? { cards: kept } : null
+}
+
+function question(item: RawItem, citations: StudyCitation[], rng: Rng): ReadQuestion | null {
+  if (item.repeated) return null
+  const fields = {
+    question: item.fields.get('question') ?? '',
+    choices: (['A', 'B', 'C', 'D'] as const).map((letter) => item.fields.get(letter) ?? ''),
+    answer: answerIndex(item.fields.get('answer') ?? ''),
+    why: item.fields.get('why') ?? '',
+  }
+  return studyQuestion(fields, citations, rng)
+}
+
+function card(item: RawItem, citations: StudyCitation[]): ReadCard | null {
+  if (item.repeated) return null
+  return studyCard({ front: item.fields.get('front') ?? '', back: item.fields.get('back') ?? '' }, citations)
 }
 
 export function readStudy(blocks: readonly StudyBlock[], kind: StudyKind, rng: Rng = randomInt): StudyRead | null {
@@ -168,16 +210,6 @@ export function readStudy(blocks: readonly StudyBlock[], kind: StudyKind, rng: R
     })
     return out
   }
-  if (kind === 'quiz') {
-    const questions = raw
-      .map((item) => question(item, citationsOf(item), rng))
-      .filter((q) => q !== null)
-      .slice(0, QUIZ_COUNT)
-    return questions.length >= QUIZ_MIN ? { questions } : null
-  }
-  const cards = raw
-    .map((item) => card(item, citationsOf(item)))
-    .filter((c) => c !== null)
-    .slice(0, CARDS_MAX)
-  return cards.length >= CARDS_MIN ? { cards } : null
+  if (kind === 'quiz') return quizOf(raw.map((item) => question(item, citationsOf(item), rng)))
+  return cardsOf(raw.map((item) => card(item, citationsOf(item))))
 }

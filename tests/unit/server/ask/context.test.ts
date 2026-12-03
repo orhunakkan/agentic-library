@@ -649,6 +649,38 @@ describe('the quiz and flashcards requests', () => {
     expect(cards).toContain('FRONT: <a question or a term>\nBACK: <the answer, citing the page>')
   })
 
+  it('ask models that answer in JSON for a quote from each item’s page, without the text format', () => {
+    const quiz = actionPart('quiz', false, one, 'json')
+    expect(quiz).toContain('<request kind="quiz">')
+    expect(quiz).toContain(
+      "a quiz of 5 multiple-choice questions on the current chapter from its start up to the reader's page",
+    )
+    expect(quiz).toContain('Test understanding, not trivia')
+    expect(quiz).toContain('every wrong choice plausible')
+    expect(quiz).toContain("Never ask about anything after the reader's page, even if the documents hold more.")
+    expect(quiz).toContain(
+      'In quote, copy a short passage from the page each question is drawn from, a sentence or less, word for word.',
+    )
+    expect(quiz).toContain("Give the right choice's place in the list as answer, from 0 to 3")
+    expect(quiz).not.toContain('ANSWER:')
+    expect(quiz).not.toContain('Cite the page')
+    const cards = actionPart('flashcards', false, two, 'json')
+    expect(cards).toContain("Write 8 flashcards on the previous chapter and the current one up to the reader's page")
+    expect(cards).toContain(
+      'In quote, copy a short passage from the page each card is drawn from, a sentence or less, word for word.',
+    )
+    expect(cards).not.toContain('FRONT:')
+    expect(actionPart('quiz', false, one, 'text')).toBe(actionPart('quiz', false, one))
+    expect(actionPart('explain', false, null, 'json')).toBe(actionPart('explain', false))
+  })
+
+  it('go in the question message in the format asked for', () => {
+    const context = built(pride, at('chapter-3', 2))
+    const input = { context, wholeBook: false, where: 'page 2 of chapter 3', quote: null, history: [] }
+    const quiz = askMessages({ ...input, question: 'Quiz me.', action: 'quiz', scope: one, studyFormat: 'json' })
+    expect(String(quiz.at(-1)?.content)).toContain(actionPart('quiz', false, one, 'json'))
+  })
+
   it('stop at the reader’s page whatever the whole-book switch says', () => {
     expect(actionPart('quiz', true, one)).toBe(actionPart('quiz', false, one))
     expect(actionPart('flashcards', true, one)).toBe(actionPart('flashcards', false, one))

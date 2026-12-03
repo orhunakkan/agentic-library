@@ -181,7 +181,6 @@ function refusalText(answer: Extract<AgentAnswer, { ok: false }>): string {
     failed: TRY_AGAIN,
     invalid: 'Ask the question in words, in 2,000 characters at most.',
     no_prompt: TRY_AGAIN,
-    needs_claude: TRY_AGAIN,
     too_little: TRY_AGAIN,
   }
   return texts[answer.refusal]

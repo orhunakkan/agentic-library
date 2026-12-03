@@ -2,14 +2,7 @@ import '@tanstack/react-start/server-only'
 import Anthropic from '@anthropic-ai/sdk'
 import type { AskErrorCode, AskEvent, CitationLink, StudySource, StudySpan } from '~/shared/ask/events'
 import { type BookContext, studyCitation } from './context'
-import {
-  includesPassage,
-  type Rng,
-  readStudy,
-  type StudyBlock,
-  type StudyCitation,
-  type StudyKind,
-} from './study-format'
+import { includesPassage, type StudyBlock, type StudyCitation, type StudyRead } from './study-format'
 
 export type { AskErrorCode, AskEvent }
 
@@ -74,14 +67,15 @@ export function eventMapper(context: BookContext, options: { collect?: boolean }
 
 const linkOf = ({ pageIndex: _, ...rest }: StudyCitation): CitationLink => rest
 
+/**
+ * A quiz or flashcards as read from the answer, in either format, as the event the panel shows: each item with its
+ * citations and the page it came from, the reader's page when it cites none. bad_format when nothing could be read.
+ */
 export function studyEvent(
-  blocks: readonly StudyBlock[],
-  kind: StudyKind,
+  read: StudyRead | null,
   span: StudySpan,
   sourceOf: (pageIndex: number | null) => StudySource,
-  rng?: Rng,
 ): { event: AskEvent; items: number | null } {
-  const read = readStudy(blocks, kind, rng)
   if (!read) return { event: { type: 'error', code: 'bad_format' }, items: null }
   const source = (citations: readonly StudyCitation[]) => sourceOf(citations[0]?.pageIndex ?? null)
   if ('questions' in read) {

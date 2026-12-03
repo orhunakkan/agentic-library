@@ -5,7 +5,10 @@ interface ProviderTraits {
   name: string
   /** The family name its models go by in messages, such as "Claude couldn’t answer that". */
   family: string
-  /** Whether answers can cite the book's pages. Quizzes and flashcards need it: their source pages are citations. */
+  /**
+   * Whether answers link to the pages they use, through citations: Claude's do. Quizzes and flashcards work either
+   * way; without citations their items link to the page their quote is on.
+   */
   citations: boolean
 }
 
@@ -92,6 +95,3 @@ export const providerOf = (id: AiChoice): AiProvider =>
   id === 'compatible' ? 'compatible' : (AI_MODELS.find((m) => m.id === id)?.provider ?? 'anthropic')
 
 export const providerName = (provider: AiProvider): string => AI_PROVIDERS[provider].name
-
-/** Whether quizzes and flashcards can be made with this model. */
-export const canStudyWith = (id: AiChoice): boolean => AI_PROVIDERS[providerOf(id)].citations

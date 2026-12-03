@@ -8,7 +8,7 @@ import { getAskSetup } from '~/server/account-functions'
 import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
 import { pageOf } from '~/shared/content/position'
 import { labelOf, positionOf, type ReaderView } from '~/shared/content/reader-view'
-import { type AiProvider, aiModelName, canStudyWith, providerName } from '~/shared/lib/ai-models'
+import { AI_PROVIDERS, type AiProvider, aiModelName, providerName } from '~/shared/lib/ai-models'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { MicButton, switchRoot, switchThumb } from '../ask-voice/MicButton'
 import type { AskVoice } from '../ask-voice/use-ask-voice'
@@ -17,7 +17,7 @@ import { AnswerText } from './AnswerText'
 import { AskFailureNotice } from './AskFailureNotice'
 import { plainAnswer } from './answer-format'
 import { type AskAction, QUESTION_MAX } from './ask-client'
-import { failureText, NEEDS_CLAUDE_TEXT, problemText } from './ask-problems'
+import { failureText, problemText } from './ask-problems'
 import { CardsTurn } from './CardsTurn'
 import { PromptsMenu } from './PromptsMenu'
 import { PROMPTS_HINT, promptsFor } from './prompts'
@@ -72,12 +72,6 @@ function statusText(pending: AskState['pending'], failure: AskFailure | null, pr
 /** Who gets the question: the chosen model's provider, or Anthropic until the setup says. */
 const providerFor = (setup: Setup | null): AiProvider => (setup?.signedIn ? setup.provider : 'anthropic')
 
-/** Why quizzes and flashcards are off for this setup, or null when they can be made. */
-const studyOffFor = (setup: Setup | null): string | null =>
-  setup?.signedIn && !canStudyWith(setup.model) ? NEEDS_CLAUDE_TEXT : null
-
-const isStudy = (id: string) => id === 'quiz' || id === 'flashcards'
-
 export interface AskPanelProps {
   view: ReaderView
   signedIn: boolean
@@ -117,7 +111,7 @@ export function AskPanel({
 
   const blocked = blockedBy(setup)
   const provider = providerFor(setup)
-  const studyOff = studyOffFor(setup)
+  const citesPages = AI_PROVIDERS[provider].citations
   const ready = setup?.signedIn === true && setup.hasKey
   const prompts: readonly AskPromptChoice[] | null = setup?.signedIn ? setup.prompts : null
   const [question, setQuestion] = useState('')
@@ -188,7 +182,7 @@ export function AskPanel({
             highlightPages={highlightPages}
             noPrompts={prompts?.length === 0}
             provider={provider}
-            studyOff={studyOff}
+            citesPages={citesPages}
           />
           <QuestionBox
             view={view}
@@ -201,7 +195,6 @@ export function AskPanel({
             onClearQuote={onClearQuote}
             prompts={prompts ?? []}
             provider={provider}
-            studyOff={studyOff}
           />
         </>
       )}
@@ -262,7 +255,7 @@ function Thread({
   highlightPages,
   noPrompts,
   provider,
-  studyOff,
+  citesPages,
 }: {
   view: ReaderView
   ask: AskState
@@ -272,7 +265,8 @@ function Thread({
   highlightPages: readonly number[]
   noPrompts: boolean
   provider: AiProvider
-  studyOff: string | null
+  /** Whether the chosen model's answers link to the pages they use: Claude's do. */
+  citesPages: boolean
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const { thread, pending, failure } = ask
@@ -292,7 +286,7 @@ function Thread({
           onStart={onStart}
           highlightPages={highlightPages}
           noPrompts={noPrompts}
-          studyOff={studyOff}
+          citesPages={citesPages}
         />
       ) : (
         <ol className="space-y-4" aria-label="Questions and answers">
@@ -305,7 +299,6 @@ function Thread({
               voice={voice}
               bookSlug={view.book.slug}
               onNavigate={onNavigate}
-              studyOff={studyOff}
             />
           ))}
           {pending && (
@@ -356,7 +349,6 @@ function Turn({
   voice,
   bookSlug,
   onNavigate,
-  studyOff,
 }: {
   turn: ThreadTurn
   index: number
@@ -364,7 +356,6 @@ function Turn({
   voice?: AskVoice
   bookSlug: string
   onNavigate?: () => void
-  studyOff: string | null
 }) {
   const toast = useToast()
   if (turn.role === 'user') return <Question text={turn.text} />
@@ -374,7 +365,6 @@ function Turn({
         study={turn.study}
         bookSlug={bookSlug}
         busy={ask.busy}
-        newQuizOff={studyOff}
         onPick={(question, choice) => ask.pick(index, question, choice)}
         onNewQuiz={() => void ask.ask(QUIZ_QUESTION, null, { action: 'quiz' })}
         onNavigate={onNavigate}
@@ -446,14 +436,14 @@ function Suggestions({
   onStart,
   highlightPages,
   noPrompts,
-  studyOff,
+  citesPages,
 }: {
   view: ReaderView
   ask: AskState
   onStart: (text: string) => void
   highlightPages: readonly number[]
   noPrompts: boolean
-  studyOff: string | null
+  citesPages: boolean
 }) {
   const hasCode = view.page.kind === 'chapter' && view.page.html.includes('<pre>')
   const page = pageOf(positionOf(view))
@@ -464,17 +454,15 @@ function Suggestions({
   return (
     <div className="space-y-2">
       <p className="mb-3 text-[13.5px] text-r-muted" data-testid="ask-intro">
-        {studyOff ? 'Ask about what you’ve read.' : 'Ask about what you’ve read. Answers link to the pages they use.'}
+        {citesPages ? 'Ask about what you’ve read. Answers link to the pages they use.' : 'Ask about what you’ve read.'}
       </p>
       {list.map((suggestion) => {
-        const off = studyOff !== null && isStudy(suggestion.id)
         return (
           <button
             key={suggestion.id}
             type="button"
-            className={cn(chip, off && 'cursor-not-allowed')}
+            className={chip}
             onClick={() => choose(suggestion, ask, onStart)}
-            disabled={off}
             data-testid="ask-suggestion"
             data-key={suggestion.id}
           >
@@ -483,13 +471,8 @@ function Suggestions({
               <Layers className="mr-2 -mt-0.5 inline size-4 text-r-muted" aria-hidden />
             )}
             {suggestion.label}
-            {off ? (
-              <span className="mt-0.5 block text-[12.5px] text-r-muted" data-testid="ask-study-off">
-                {studyOff}
-              </span>
-            ) : (
-              suggestion.kind === 'ask' &&
-              suggestion.hint && <span className="mt-0.5 block text-[12.5px] text-r-muted">{suggestion.hint}</span>
+            {suggestion.kind === 'ask' && suggestion.hint && (
+              <span className="mt-0.5 block text-[12.5px] text-r-muted">{suggestion.hint}</span>
             )}
           </button>
         )
@@ -510,20 +493,16 @@ function Suggestions({
   )
 }
 
-function QuickQuestions({ view, ask, studyOff }: { view: ReaderView; ask: AskState; studyOff: string | null }) {
-  const id = useId()
+function QuickQuestions({ view, ask }: { view: ReaderView; ask: AskState }) {
   const list = quickQuestions({ chapterIndex: view.chapterIndex, wholeBook: ask.thread.wholeBook })
   return (
     <fieldset aria-label="Quick questions" className="flex min-w-0 flex-wrap gap-2">
       {list.map((quickQuestion) => {
-        const off = studyOff !== null && isStudy(quickQuestion.id)
         return (
           <button
             key={quickQuestion.id}
             type="button"
             onClick={() => choose(quickQuestion, ask, () => {})}
-            disabled={off}
-            aria-describedby={off ? id : undefined}
             data-testid="ask-quick-question"
             data-key={quickQuestion.id}
             className="inline-flex min-h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] transition hover:border-r-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
@@ -532,11 +511,6 @@ function QuickQuestions({ view, ask, studyOff }: { view: ReaderView; ask: AskSta
           </button>
         )
       })}
-      {studyOff && (
-        <p id={id} className="basis-full text-[12px] text-r-muted" data-testid="ask-study-off">
-          {studyOff}
-        </p>
-      )}
     </fieldset>
   )
 }
@@ -552,7 +526,6 @@ function QuestionBox({
   onClearQuote,
   prompts,
   provider,
-  studyOff,
 }: {
   view: ReaderView
   ask: AskState
@@ -564,7 +537,6 @@ function QuestionBox({
   onClearQuote?: () => void
   prompts: readonly AskPromptChoice[]
   provider: AiProvider
-  studyOff: string | null
 }) {
   const id = useId()
   const fitting = promptsFor(prompts, quote !== null)
@@ -600,7 +572,7 @@ function QuestionBox({
       {!ask.busy && (quick || fitting.length > 0) && (
         <div className="mb-2 flex min-w-0 flex-wrap gap-2">
           {fitting.length > 0 && <PromptsMenu prompts={fitting} hasQuote={quote !== null} onRun={run} />}
-          {quick && <QuickQuestions view={view} ask={ask} studyOff={studyOff} />}
+          {quick && <QuickQuestions view={view} ask={ask} />}
         </div>
       )}
       {quote && (

@@ -172,9 +172,9 @@ function ModelForm({
       <input type="hidden" name="intent" value="model" />
       <fieldset>
         <legend className="text-[14.5px] leading-relaxed text-muted">
-          Ask the book and Translate use this model with your key for its provider, and that provider bills you for it.
-          Quizzes and flashcards need a Claude model. Costs are rough; your own endpoint costs what its provider
-          charges, or nothing on your own machine.
+          Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that
+          provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own
+          endpoint costs what its provider charges, or nothing on your own machine.
         </legend>
         <div className="mt-3 space-y-2">
           {AI_MODELS.map((model) => (

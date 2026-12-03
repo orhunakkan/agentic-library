@@ -703,6 +703,25 @@ describe('Ask for a quiz or flashcards', () => {
   })
 })
 
+/** Questions whose quote the stub copied, word for word or with its case and spacing changed, or ten words of, link to
+ * the reader's page; the one whose quote is invented has no citation, and its source is the reader's page too. */
+function expectQuizFromJson(event: Event | undefined) {
+  const quiz = event as unknown as {
+    questions: { question: string; choices: string[]; answer: number; citations: unknown[]; source: unknown }[]
+  }
+  expect(quiz.questions.map((q) => q.question)).toEqual([1, 2, 3, 4, 5].map((n) => `Stub question ${n}?`))
+  const page = {
+    pageHref: '/read/pride-and-prejudice/chapter-3/2',
+    label: 'Ch. 3 · p. 2',
+    citedText: expect.any(String),
+  }
+  expect(quiz.questions.map((q) => q.citations)).toEqual([[page], [page], [page], [], [page]])
+  for (const [i, q] of quiz.questions.entries()) {
+    expect(q.choices[q.answer]).toBe(`Right ${i + 1}`)
+    expect(q.source).toEqual({ position: { chapter: 'chapter-3', page: 2 }, label: 'Ch. 3 · p. 2' })
+  }
+}
+
 describe('Ask on a GPT model', () => {
   async function gptReader({ model = 'gpt-6-luna', openai = openAiKey() as string | null, anthropic = false } = {}) {
     const found = await reader({ withKey: anthropic ? key() : null })
@@ -805,13 +824,22 @@ describe('Ask on a GPT model', () => {
     expect(await askedEvents(user.id)).toEqual([])
   })
 
-  it('refuses a quiz or flashcards with 409 needs_claude, even with an Anthropic key saved, before auditing', async () => {
-    const { user, cookie } = await gptReader({ anthropic: true })
-    for (const action of ['quiz', 'flashcards']) {
-      const response = await ask('pride-and-prejudice', cookie, body({ question: 'Quiz me', action }))
-      expect([response.status, await response.json()], action).toEqual([409, { error: 'needs_claude' }])
-    }
-    expect(await askedEvents(user.id)).toEqual([])
+  it('makes a quiz in JSON, linking each question whose quote it finds to its page, and the rest to the reader’s', async () => {
+    const { user, cookie } = await gptReader()
+    const out = await events(await ask('pride-and-prejudice', cookie, body({ question: 'Quiz me', action: 'quiz' })))
+    expect(out.map((e) => e.type)).toEqual(['quiz', 'done'])
+    expectQuizFromJson(out[0])
+    expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'quiz', items: 5, provider: 'openai' })
+  })
+
+  it('makes flashcards in JSON', async () => {
+    const { user, cookie } = await gptReader()
+    const out = await events(
+      await ask('pride-and-prejudice', cookie, body({ question: 'Cards', action: 'flashcards' })),
+    )
+    expect(out.map((e) => e.type)).toEqual(['cards', 'done'])
+    expect((out[0] as unknown as { cards: unknown[] }).cards).toHaveLength(8)
+    expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'flashcards', items: 8 })
   })
 
   it('runs the other actions on GPT', async () => {
@@ -1012,6 +1040,38 @@ describe('Ask on the reader’s own endpoint', () => {
     })
     expect((await askedEvents(down.user.id))[0]).toMatchObject({ error: 'busy', provider: 'compatible' })
     errors.mockRestore()
+  })
+
+  it('makes a quiz to the JSON schema, without streaming its text', async () => {
+    const { user, cookie } = await endpointReader()
+    const out = await events(await ask('pride-and-prejudice', cookie, body({ question: 'Quiz me', action: 'quiz' })))
+    expect(out.map((e) => e.type)).toEqual(['quiz', 'done'])
+    expectQuizFromJson(out[0])
+    expect(chatRequests()[0]?.response_format).toEqual({
+      type: 'json_schema',
+      json_schema: expect.objectContaining({ name: 'quiz', strict: true }),
+    })
+    expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'quiz', items: 5, provider: 'compatible' })
+  })
+
+  it('makes flashcards to the JSON schema', async () => {
+    const { cookie } = await endpointReader()
+    const out = await events(
+      await ask('pride-and-prejudice', cookie, body({ question: 'Cards', action: 'flashcards' })),
+    )
+    expect(out.map((e) => e.type)).toEqual(['cards', 'done'])
+    expect((out[0] as unknown as { cards: unknown[] }).cards).toHaveLength(8)
+  })
+
+  it('asks once more for any JSON object, with the schema in the prompt, when the endpoint refuses a schema', async () => {
+    const { cookie } = await endpointReader({ model: STUB_ENDPOINT_BEHAVIOURS.objectOnly })
+    const out = await events(await ask('pride-and-prejudice', cookie, body({ question: 'Quiz me', action: 'quiz' })))
+    expect(out.map((e) => e.type)).toEqual(['quiz', 'done'])
+    expectQuizFromJson(out[0])
+    const [refused, retried] = chatRequests()
+    expect(refused?.response_format).toMatchObject({ type: 'json_schema' })
+    expect(retried?.response_format).toEqual({ type: 'json_object' })
+    expect(chatRequests()).toHaveLength(2)
   })
 
   it('says an endpoint that is down is unreachable', async () => {

@@ -2,9 +2,6 @@ import { timeOfDay } from '~/client/lib/format'
 import type { AiProvider } from '~/shared/lib/ai-models'
 import type { AskAction, AskProblem } from './ask-client'
 
-/** Why the Quiz and Flashcards actions are off with a GPT model: their questions link to pages through citations. */
-export const NEEDS_CLAUDE_TEXT = 'Quizzes and flashcards need a Claude model, so they can link each one to its page.'
-
 export const PROBLEM_TEXT: Record<AskProblem, string> = {
   signed_out: 'Sign in and add an Anthropic API key to ask questions about this book.',
   no_key: 'Add an Anthropic API key to ask questions.',
@@ -19,7 +16,6 @@ export const PROBLEM_TEXT: Record<AskProblem, string> = {
   busy: 'Anthropic is busy. Try again in a moment.',
   bad_format: 'The answer didn’t come back as a quiz. Try again.',
   refusal: 'Claude couldn’t answer that question.',
-  needs_claude: `${NEEDS_CLAUDE_TEXT} Choose one on the API keys page.`,
   unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
   failed: 'Couldn’t get an answer. Try again.',
 }

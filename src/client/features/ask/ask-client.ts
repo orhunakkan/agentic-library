@@ -29,7 +29,6 @@ export type AskProblem =
   | 'busy'
   | 'bad_format'
   | 'refusal'
-  | 'needs_claude'
   | 'unreachable'
   | 'failed'
 
@@ -99,7 +98,6 @@ const KNOWN: readonly AskProblem[] = [
   'too_little',
   'limit',
   'too_long',
-  'needs_claude',
   'failed',
 ]
 

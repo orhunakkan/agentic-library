@@ -1,4 +1,4 @@
-import { sentBesidesTheBook, translated, translationAsk } from './prompt-stub.ts'
+import { requestKind, sentBesidesTheBook, studyJson, translated, translationAsk } from './prompt-stub.ts'
 import { type StubEvent, sseResponse } from './sse-stub.ts'
 
 /** Key endings that make the stub fail, or answer, in a given way. Valid keys start with OPENAI_VALID_PREFIX. */
@@ -51,6 +51,11 @@ function askProblem(request: Request, body: Body): string | null {
   if (typeof body.instructions !== 'string' || !body.instructions.startsWith('You answer a reader'))
     return 'instructions'
   if ('temperature' in body || 'top_p' in body || 'tools' in body) return 'sampling or tools'
+  const kind = requestKind(inputOf(body).at(-1)?.content)
+  const format = (body.text as { format?: { type?: string; strict?: boolean; name?: string } } | undefined)?.format
+  const study = kind === 'quiz' || kind === 'flashcards'
+  if (study !== (format?.type === 'json_schema' && format.strict === true)) return 'text format'
+  if (study && format?.name !== (kind === 'quiz' ? 'quiz' : 'flashcards')) return 'schema name'
   const input = inputOf(body)
   const first = input[0]?.content
   if (typeof first !== 'string' || !first.startsWith('<document title="')) return 'documents'
@@ -138,6 +143,18 @@ function answerEvents(body: Body, ending: string): StubEvent[] {
         ...at(),
       },
       { type: 'response.completed', response: responseBody(model, 'completed', { usage: usage(8) }), ...at() },
+    ]
+  }
+  const kind = requestKind(inputOf(body).at(-1)?.content)
+  if (kind === 'quiz' || kind === 'flashcards') {
+    const json = studyJson(kind, inputOf(body)[0]?.content)
+    const half = Math.floor(json.length / 2)
+    return [
+      created,
+      ...started,
+      delta(json.slice(0, half)),
+      delta(json.slice(half)),
+      { type: 'response.completed', response: responseBody(model, 'completed', { usage: usage(64) }), ...at() },
     ]
   }
   const seen = delta(seenLine(body))

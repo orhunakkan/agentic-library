@@ -215,7 +215,8 @@ export function buildContext(text: BookText, pageIndex: number, options: Context
   }
 }
 
-function cut(text: string, max: number): string {
+/** `text` cut to `max` characters, at a word when one ends near the end, with an ellipsis. */
+export function cut(text: string, max: number): string {
   if (text.length <= max) return text
   const head = text.slice(0, max)
   const space = head.lastIndexOf(' ')
@@ -344,8 +345,17 @@ const coverage = (scope: StudyScope | null) =>
     ? "the previous chapter and the current one up to the reader's page"
     : "the current chapter from its start up to the reader's page"
 
+/**
+ * How a quiz or flashcards come back: Claude's text format, whose citations link each item to its page, or JSON to a
+ * schema, for models without citations, where a quote from the page does.
+ */
+export type StudyFormat = 'text' | 'json'
+
 const studyRules = (scope: StudyScope | null, field: 'WHY' | 'BACK') =>
   `Use only ${coverage(scope)}. Test understanding, not trivia: the ideas, events, people, terms and code the pages are about. Never ask about anything after the reader's page, even if the documents hold more. Cite the page in each ${field}.`
+
+const jsonStudyRules = (scope: StudyScope | null, item: 'question' | 'card') =>
+  `Use only ${coverage(scope)}. Test understanding, not trivia: the ideas, events, people, terms and code the pages are about. Never ask about anything after the reader's page, even if the documents hold more. In quote, copy a short passage from the page each ${item} is drawn from, a sentence or less, word for word.`
 
 const QUIZ_FORMAT = `QUESTION: <the question>
 A) <choice>
@@ -389,8 +399,25 @@ const ACTION_REQUESTS = {
     `Write ${CARDS_COUNT} flashcards on ${coverage(scope)}, for the reader to review later: each a question or a term on the front and its answer on the back, short enough to recall. ${studyRules(scope, 'BACK')}\n\n${formatPart(CARDS_FORMAT, CARDS_EXAMPLE, 'cards')}`,
 } satisfies Record<AskAction, (wholeBook: boolean, scope: StudyScope | null) => string>
 
-export function actionPart(action: AskAction, wholeBook: boolean, scope: StudyScope | null = null): string {
-  return `This is a fixed request from a button in the reader:\n<request kind="${action}">\n${ACTION_REQUESTS[action](wholeBook, scope)}\n</request>`
+/** The study requests for models that answer in JSON: the same asks, with a quote in place of the text format. */
+const JSON_STUDY_REQUESTS = {
+  quiz: (scope: StudyScope | null) =>
+    `Write a quiz of ${QUIZ_COUNT} multiple-choice questions on ${coverage(scope)}, to check that the reader understood it. ${jsonStudyRules(scope, 'question')} Each question has exactly four different choices, one of them right, and every wrong choice plausible. Give the right choice's place in the list as answer, from 0 to 3, and in why, one or two sentences on why it is right.`,
+  flashcards: (scope: StudyScope | null) =>
+    `Write ${CARDS_COUNT} flashcards on ${coverage(scope)}, for the reader to review later: each a question or a term on the front and its answer on the back, short enough to recall. ${jsonStudyRules(scope, 'card')}`,
+}
+
+export function actionPart(
+  action: AskAction,
+  wholeBook: boolean,
+  scope: StudyScope | null = null,
+  format: StudyFormat = 'text',
+): string {
+  const text =
+    format === 'json' && (action === 'quiz' || action === 'flashcards')
+      ? JSON_STUDY_REQUESTS[action](scope)
+      : ACTION_REQUESTS[action](wholeBook, scope)
+  return `This is a fixed request from a button in the reader:\n<request kind="${action}">\n${text}\n</request>`
 }
 
 export function promptPart(instruction: string): string {
@@ -408,6 +435,8 @@ export interface AskMessagesInput {
   action?: AskAction | null
   scope?: StudyScope | null
   prompt?: { instruction: string } | null
+  /** How a quiz or flashcards come back; Claude's text format unless the model answers in JSON. */
+  studyFormat?: StudyFormat
 }
 
 export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessageParam[] {
@@ -418,7 +447,7 @@ export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessage
   if (input.quote)
     parts.push(`They selected this passage and are asking about it:\n<passage>\n${input.quote}\n</passage>`)
   if (input.highlights?.length) parts.push(highlightsPart(input.highlights))
-  if (input.action) parts.push(actionPart(input.action, input.wholeBook, input.scope ?? null))
+  if (input.action) parts.push(actionPart(input.action, input.wholeBook, input.scope ?? null, input.studyFormat))
   if (input.prompt) parts.push(promptPart(input.prompt.instruction))
   parts.push(`Their question:\n${input.question}`)
   return [

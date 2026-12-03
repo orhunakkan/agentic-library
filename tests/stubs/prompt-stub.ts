@@ -42,3 +42,55 @@ export function translationAsk(instructions: unknown, message: unknown): Transla
 /** The stubs' translation: the text tagged with its language, then, when it came with a context, a Sense line. */
 export const translated = ({ to, text, context }: TranslationAsk) =>
   `[${to}] ${text}${context ? `\nSense: ${context.split(/\s+/)[0]}` : ''}`
+
+const PAGE_HEADING = /(?:^|\n)(?:Chapter \d+: [^\n]+, page \d+|Page \d+)\n\n/g
+
+/** The last page sent of the book, from the text of the first message, as its blocks. */
+function lastPageBlocks(book: unknown): string[] {
+  const text = asText(book)
+  const end = text.lastIndexOf('\n</document>')
+  const pages = (end < 0 ? text : text.slice(0, end)).split(PAGE_HEADING)
+  return (pages.at(-1) ?? '').split('\n\n').filter(Boolean)
+}
+
+/** `count` words of the reader's page, from word `from` of its longest block, word for word. */
+function wordsOfPage(book: unknown, from: number, count: number): string {
+  const longest = lastPageBlocks(book).reduce((a, b) => (b.length > a.length ? b : a), '')
+  return longest
+    .split(/\s+/)
+    .slice(from, from + count)
+    .join(' ')
+}
+
+/**
+ * The stubs' quiz or flashcards in JSON, as GPT and readers' endpoints answer them. Item by item, the quotes are: word
+ * for word from the reader's page; the same with its case and spacing changed; a run of ten of its words inside
+ * invented ones; and invented words only, which no page has. The four repeat.
+ */
+export function studyJson(kind: 'quiz' | 'flashcards', book: unknown): string {
+  const exact = wordsOfPage(book, 2, 12)
+  const quotes = [
+    exact,
+    exact.toUpperCase().replaceAll(' ', '  '),
+    `The stub made this up: ${wordsOfPage(book, 4, 10)} and then some`,
+    'Words that are not in the book at all, not one of them.',
+  ]
+  const quote = (i: number) => quotes[i % quotes.length] as string
+  if (kind === 'quiz')
+    return JSON.stringify({
+      questions: Array.from({ length: 5 }, (_, i) => ({
+        question: `Stub question ${i + 1}?`,
+        choices: [`Right ${i + 1}`, `Wrong A ${i + 1}`, `Wrong B ${i + 1}`, `Wrong C ${i + 1}`],
+        answer: 0,
+        why: 'The page says so.',
+        quote: quote(i),
+      })),
+    })
+  return JSON.stringify({
+    cards: Array.from({ length: 8 }, (_, i) => ({
+      front: `Stub card ${i + 1}: what does the page say?`,
+      back: 'What the page says.',
+      quote: quote(i),
+    })),
+  })
+}

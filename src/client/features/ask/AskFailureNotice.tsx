@@ -20,7 +20,7 @@ export function AskFailureNotice({
       className="rounded-xl border border-r-line bg-r-page px-3.5 py-3 text-[14px] leading-relaxed"
     >
       <p>{failureText(failure.problem, failure.retryAt, failure.action, provider)}</p>
-      {(failure.problem === 'key_rejected' || failure.problem === 'needs_claude') && (
+      {failure.problem === 'key_rejected' && (
         <Link
           to="/account/api-keys"
           data-testid="ask-error-api-keys"

@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { sentBesidesTheBook, translated, translationAsk } from './prompt-stub.ts'
+import { requestKind, sentBesidesTheBook, studyJson, translated, translationAsk } from './prompt-stub.ts'
 
 /** The key the stub's keyed paths take. Its other paths need none, as a local Ollama doesn't. */
 export const STUB_ENDPOINT_KEY = 'sk-stub-endpoint-key-0042'
@@ -20,6 +20,8 @@ export const STUB_ENDPOINT_BEHAVIOURS = {
   down: 'stub-down',
   slow: 'stub-slow',
   cut: 'stub-cut',
+  /** Answers 400 to a JSON schema, as servers that can't follow one do, and a quiz to any JSON object, fenced. */
+  objectOnly: 'stub-object-only',
 } as const
 
 export interface SeenRequest {
@@ -65,7 +67,12 @@ const refused = (res: ServerResponse) =>
   json(res, 401, { error: { message: 'Invalid API key', type: 'invalid_request_error', code: 'invalid_api_key' } })
 
 type Message = { role: string; content: unknown }
-type Body = { model?: unknown; messages?: Message[]; stream?: unknown }
+type Body = {
+  model?: unknown
+  messages?: Message[]
+  stream?: unknown
+  response_format?: { type?: string; json_schema?: { name?: string; strict?: boolean } }
+}
 
 const textOf = (content: unknown) => (typeof content === 'string' ? content : '')
 
@@ -97,7 +104,17 @@ async function streamAnswer(req: IncomingMessage, res: ServerResponse, body: Bod
   })
   const send = (data: unknown) => open && res.write(`data: ${JSON.stringify(data)}\n\n`)
   send(chunk(model, { role: 'assistant', content: '' }, null))
-  send(chunk(model, { content: seenLine(messages) }, null))
+  const kind = requestKind(messages.at(-1)?.content)
+  if (kind === 'quiz' || kind === 'flashcards') {
+    const json = studyJson(kind, messages.find((m) => m.role === 'user')?.content)
+    send(
+      chunk(
+        model,
+        { content: body.response_format?.type === 'json_object' ? `\`\`\`json\n${json}\n\`\`\`` : json },
+        'stop',
+      ),
+    )
+  } else send(chunk(model, { content: seenLine(messages) }, null))
   if (model === STUB_ENDPOINT_BEHAVIOURS.slow)
     for (let i = 0; i < 40 && open; i++) {
       send(chunk(model, { content: `word${i} ` }, null))
@@ -109,7 +126,8 @@ async function streamAnswer(req: IncomingMessage, res: ServerResponse, body: Bod
       : model === STUB_ENDPOINT_BEHAVIOURS.filtered
         ? 'content_filter'
         : 'stop'
-  if (model !== STUB_ENDPOINT_BEHAVIOURS.cut) send(chunk(model, { content: 'From your own model.' }, finish))
+  if (model !== STUB_ENDPOINT_BEHAVIOURS.cut && !kind?.match(/^(quiz|flashcards)$/))
+    send(chunk(model, { content: 'From your own model.' }, finish))
   const usage = (body as { stream_options?: { include_usage?: unknown } }).stream_options?.include_usage
   if (usage === true && model !== STUB_ENDPOINT_BEHAVIOURS.quiet)
     send({ ...chunk(model, {}, null), choices: [], usage: USAGE })
@@ -137,6 +155,21 @@ function completion(res: ServerResponse, body: Body): void {
   })
 }
 
+/** Why a quiz or flashcards request isn't one the stub takes, or null when it is. */
+function studyProblem(body: Body): string | null {
+  const kind = requestKind(body.messages?.at(-1)?.content)
+  if (kind !== 'quiz' && kind !== 'flashcards') return null
+  const format = body.response_format
+  if (body.model === STUB_ENDPOINT_BEHAVIOURS.objectOnly && format?.type === 'json_schema')
+    return 'response_format json_schema is not supported by this model'
+  if (format?.type === 'json_object')
+    return textOf(body.messages?.at(-1)?.content).includes('follows this JSON schema')
+      ? null
+      : 'stub: no schema in prompt'
+  const named = format?.json_schema?.name === (kind === 'quiz' ? 'quiz' : 'flashcards')
+  return format?.type === 'json_schema' && format.json_schema?.strict === true && named ? null : 'stub: no JSON schema'
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse, rest: string, body: unknown): Promise<void> {
   if (rest === '/models' && req.method === 'GET')
     json(res, 200, { object: 'list', data: STUB_ENDPOINT_MODELS.map((id) => ({ id, object: 'model' })) })
@@ -144,6 +177,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, rest: string, b
     const chat = (typeof body === 'object' && body !== null ? body : {}) as Body
     if (chat.model === STUB_ENDPOINT_BEHAVIOURS.down)
       json(res, 503, { error: { message: 'The model is loading', type: 'server_error', code: null } })
+    else if (studyProblem(chat))
+      json(res, 400, { error: { message: studyProblem(chat), type: 'invalid_request_error' } })
     else if (chat.stream === true) await streamAnswer(req, res, chat)
     else completion(res, chat)
   } else json(res, 404, { error: { message: 'not found' } })

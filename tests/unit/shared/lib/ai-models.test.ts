@@ -3,7 +3,6 @@ import {
   AI_MODELS,
   AI_PROVIDERS,
   aiModelName,
-  canStudyWith,
   DEFAULT_AI_MODEL,
   isAiChoice,
   isAiModel,
@@ -34,9 +33,9 @@ describe('ai models', () => {
     expect(providerName('anthropic')).toBe('Anthropic')
   })
 
-  it('makes quizzes and flashcards only with models that cite pages', () => {
-    expect(canStudyWith('claude-haiku-5-5')).toBe(true)
-    expect(canStudyWith('gpt-6.2-astra')).toBe(false)
+  it('says which providers’ answers link to pages', () => {
+    expect(AI_PROVIDERS.anthropic.citations).toBe(true)
+    expect(AI_PROVIDERS.openai.citations).toBe(false)
   })
 
   it('reads a GPT model as stored, like a Claude one', () => {

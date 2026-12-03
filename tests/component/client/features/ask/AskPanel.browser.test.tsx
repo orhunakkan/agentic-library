@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { AskPanel } from '~/client/features/ask/AskPanel'
-import { failureText, NEEDS_CLAUDE_TEXT, PROBLEM_TEXT } from '~/client/features/ask/ask-problems'
+import { failureText, PROBLEM_TEXT } from '~/client/features/ask/ask-problems'
 import { PROMPTS_HINT } from '~/client/features/ask/prompts'
 import { REMIND } from '~/client/features/ask/suggestions'
 import { threadKey } from '~/client/features/ask/thread-store'
@@ -385,13 +385,11 @@ describe('AskPanel', () => {
       await expect.element(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
     })
 
-    it('turns quizzes and flashcards off with a GPT model, and names OpenAI', async () => {
+    it('offers quizzes and flashcards with a GPT model, and names OpenAI', async () => {
       await openReadyPanel({ setup: GPT })
-      for (const name of ['Quiz me on this chapter so far', 'Make flashcards from this chapter so far']) {
-        const button = panel.getByRole('button', { name: new RegExp(name) })
-        await expect.element(button).toBeDisabled()
-        await expect.element(button.getByText(NEEDS_CLAUDE_TEXT)).toBeVisible()
-      }
+      for (const name of ['Quiz me on this chapter so far', 'Make flashcards from this chapter so far'])
+        await expect.element(panel.getByRole('button', { name, exact: true })).toBeEnabled()
+      await expect.element(panel.getByText(/need a Claude model/)).not.toBeInTheDocument()
       await expect.element(panel.getByRole('button', { name: 'Summarise this chapter so far' })).toBeEnabled()
       await expect
         .element(panel.getByText('Answers link to the pages they use.', { exact: false }))

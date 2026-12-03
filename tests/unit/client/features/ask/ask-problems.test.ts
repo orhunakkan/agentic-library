@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AskProblem } from '~/client/features/ask/ask-client'
-import { canRetry, failureText, NEEDS_CLAUDE_TEXT, PROBLEM_TEXT, problemText } from '~/client/features/ask/ask-problems'
+import { canRetry, failureText, PROBLEM_TEXT, problemText } from '~/client/features/ask/ask-problems'
 
 describe('PROBLEM_TEXT', () => {
   it('says each reason there is no answer in plain words', () => {
@@ -18,8 +18,6 @@ describe('PROBLEM_TEXT', () => {
       busy: 'Anthropic is busy. Try again in a moment.',
       bad_format: 'The answer didn’t come back as a quiz. Try again.',
       refusal: 'Claude couldn’t answer that question.',
-      needs_claude:
-        'Quizzes and flashcards need a Claude model, so they can link each one to its page. Choose one on the API keys page.',
       unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
       failed: 'Couldn’t get an answer. Try again.',
     })
@@ -64,10 +62,6 @@ describe('problemText', () => {
       expect(problemText(p)).toBe(PROBLEM_TEXT[p])
       expect(problemText(p, 'anthropic')).toBe(PROBLEM_TEXT[p])
     }
-  })
-
-  it('says why quizzes and flashcards are off with a GPT model', () => {
-    expect(NEEDS_CLAUDE_TEXT).toBe('Quizzes and flashcards need a Claude model, so they can link each one to its page.')
   })
 })
 
