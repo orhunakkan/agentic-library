@@ -3,7 +3,7 @@ import { saveKey } from '~/server/api-keys'
 import { closeDb, getDb } from '~/server/db'
 import { pushPending } from '~/server/readwise/push'
 import { readwiseStatus, readwiseTokenDeleted, readwiseTokenSaved } from '~/server/readwise/sync'
-import { readwiseKey, readwiseStub } from '../../../stubs/readwise-stub'
+import { readwiseKey, readwiseStubFetch } from '../../../stubs/readwise-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
@@ -59,9 +59,6 @@ const highlights = (userId: number, count: number, age = '1 hour') =>
       now() - ${age}::interval + n * interval '1 millisecond'
     from generate_series(1, ${count}) as n`
 
-const stub = (async (input: RequestInfo | URL, init?: RequestInit) =>
-  readwiseStub(new Request(String(input), init))) as typeof fetch
-
 describe('readwiseStatus', () => {
   it('is null for a reader with no Readwise token', async () => {
     const user = await newUser()
@@ -89,7 +86,7 @@ describe('readwiseStatus', () => {
     await saveKey(db(), user.id, 'readwise', readwiseKey())
     await highlights(user.id, 4)
     await highlights(other.id, 5)
-    await pushPending(db(), user.id, { fetch: stub })
+    await pushPending(db(), user.id, { fetch: readwiseStubFetch })
     await highlights(user.id, 2, '1 second')
     const status = await readwiseStatus(db(), user.id)
     expect(status).toMatchObject({ sent: 4, waiting: 2, paused: false, lastError: null, nextAttemptAt: null })

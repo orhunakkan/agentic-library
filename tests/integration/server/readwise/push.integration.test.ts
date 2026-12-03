@@ -6,7 +6,7 @@ import { updateHighlight } from '~/server/highlights/store'
 import { pushPending } from '~/server/readwise/push'
 import {
   readwiseKey,
-  readwiseStub,
+  readwiseStubFetch,
   resetReadwiseStub,
   STUB_READWISE_KEYS,
   stubReadwiseBatches,
@@ -32,7 +32,7 @@ function stubFetch() {
   const calls: string[] = []
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push(String(input))
-    return readwiseStub(new Request(String(input), init))
+    return readwiseStubFetch(input, init)
   }) as typeof fetch
   return { calls, fetchFn }
 }

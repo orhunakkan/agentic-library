@@ -33,6 +33,13 @@ function alpha(color: string): number {
   return Number(m[1])
 }
 
+/** The opacity of the read-aloud colour in the `::highlight(name)` rule. */
+function alphaOf(name: string): number {
+  const m = new RegExp(`::highlight\\(${name}\\)\\s*\\{[^}]*rgb\\(var\\(--r-speaking\\) / ([\\d.]+)\\)`).exec(css)
+  if (!m) throw new Error(`no ::highlight(${name}) rule`)
+  return Number(m[1])
+}
+
 function luminance([r, g, b]: Rgb): number {
   const f = (c: number) => {
     const v = c / 255
@@ -48,6 +55,9 @@ function contrast(a: Rgb, b: Rgb): number {
 
 const blend = (top: Rgb, bottom: Rgb, a: number): Rgb =>
   top.map((v, i) => v * a + (bottom[i] as number) * (1 - a)) as Rgb
+
+/** The widest gap between two colours in any one channel: red, green or blue. */
+const channelGap = (first: Rgb, second: Rgb) => Math.max(...first.map((v, i) => Math.abs(v - (second[i] as number))))
 
 describe('highlight colours', () => {
   it('lists four named colours with yellow the default, and falls back to it for unknown ones', () => {
@@ -70,12 +80,9 @@ describe('highlight colours', () => {
         expect(contrast(ink, bg), `${theme} ${HIGHLIGHT_COLORS[i]}`).toBeGreaterThanOrEqual(4.5)
       }
       for (const [i, a] of backgrounds.entries()) {
-        expect(
-          Math.max(...a.map((v, k) => Math.abs(v - (paper[k] as number)))),
-          `${theme} ${i} vs paper`,
-        ).toBeGreaterThan(20)
+        expect(channelGap(a, paper), `${theme} ${i} vs paper`).toBeGreaterThan(20)
         for (const b of backgrounds.slice(i + 1)) {
-          expect(Math.max(...a.map((v, k) => Math.abs(v - (b[k] as number)))), `${theme} ${i}`).toBeGreaterThan(20)
+          expect(channelGap(a, b), `${theme} ${i}`).toBeGreaterThan(20)
         }
       }
     })
@@ -85,11 +92,9 @@ describe('highlight colours', () => {
     it(`keeps reader ink at 4.5:1 or better on the read-aloud mark in the ${theme} theme, visibly apart from the paper`, () => {
       const block = themeBlock(theme)
       const paper = token(block, 'r-paper')
-      const m = /::highlight\(ra-sentence\)\s*\{[^}]*rgb\(var\(--r-speaking\) \/ ([\d.]+)\)/.exec(css)
-      if (!m) throw new Error('no ::highlight(ra-sentence) rule')
-      const background = blend(token(block, 'r-speaking'), paper, Number(m[1]))
+      const background = blend(token(block, 'r-speaking'), paper, alphaOf('ra-sentence'))
       expect(contrast(token(block, 'r-ink'), background)).toBeGreaterThanOrEqual(4.5)
-      expect(Math.max(...background.map((v, k) => Math.abs(v - (paper[k] as number))))).toBeGreaterThan(20)
+      expect(channelGap(background, paper)).toBeGreaterThan(20)
     })
   }
 
@@ -97,15 +102,10 @@ describe('highlight colours', () => {
     it(`keeps reader ink at 4.5:1 or better on an ElevenLabs voice's word in the ${theme} theme, apart from its sentence`, () => {
       const block = themeBlock(theme)
       const paper = token(block, 'r-paper')
-      const alphaOf = (name: string) => {
-        const m = new RegExp(`::highlight\\(${name}\\)\\s*\\{[^}]*rgb\\(var\\(--r-speaking\\) / ([\\d.]+)\\)`).exec(css)
-        if (!m) throw new Error(`no ::highlight(${name}) rule`)
-        return Number(m[1])
-      }
       const sentence = blend(token(block, 'r-speaking'), paper, alphaOf('ra-sentence'))
       const word = blend(token(block, 'r-speaking'), sentence, alphaOf('ra-word'))
       expect(contrast(token(block, 'r-ink'), word)).toBeGreaterThanOrEqual(4.5)
-      expect(Math.max(...word.map((v, k) => Math.abs(v - (sentence[k] as number))))).toBeGreaterThan(20)
+      expect(channelGap(word, sentence)).toBeGreaterThan(20)
     })
   }
 })
@@ -136,7 +136,7 @@ describe('the home page preview tints', () => {
       ] as const) {
         const background = blend(token(block, name), surface, utilityAlpha(utility, name))
         expect(contrast(ink, background), `${theme} ${utility}`).toBeGreaterThanOrEqual(4.5)
-        expect(Math.max(...background.map((v, k) => Math.abs(v - (surface[k] as number))))).toBeGreaterThan(20)
+        expect(channelGap(background, surface)).toBeGreaterThan(20)
       }
     })
   }

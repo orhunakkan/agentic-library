@@ -45,6 +45,9 @@ function h(
 
 const book = { slug: 'pride-and-prejudice', title: 'Pride and Prejudice', author: 'Jane Austen' }
 
+/** A place at the top of chapter one's first page. */
+const CHAPTER_ONE = { chapterIndex: 0, title: 'One', label: 'Ch. 1 · p. 1', position: 0 }
+
 describe('toMarkdown', () => {
   it('writes the documented file: chapters, quoted passages, notes, links and the missing ones last', async () => {
     const md = toMarkdown(
@@ -66,14 +69,7 @@ describe('toMarkdown', () => {
   it('quotes every line, blank ones too, and escapes lines that start with a Markdown marker', () => {
     const md = toMarkdown(
       book,
-      [
-        h('a', '# not a heading\n\n- not a list\n  * nor this\n> nor a quote\n+ plus\n1. one\nplain', {
-          chapterIndex: 0,
-          title: 'One',
-          label: 'Ch. 1 · p. 1',
-          position: 0,
-        }),
-      ],
+      [h('a', '# not a heading\n\n- not a list\n  * nor this\n> nor a quote\n+ plus\n1. one\nplain', CHAPTER_ONE)],
       { origin, now },
     )
     expect(md).toContain(
@@ -82,29 +78,18 @@ describe('toMarkdown', () => {
   })
 
   it('keeps a note’s line breaks as written', () => {
-    const md = toMarkdown(
-      book,
-      [h('a', 'x', { chapterIndex: 0, title: 'One', label: 'Ch. 1 · p. 1', position: 0 }, 'line one\nline two')],
-      { origin, now },
-    )
+    const md = toMarkdown(book, [h('a', 'x', CHAPTER_ONE, 'line one\nline two')], { origin, now })
     expect(md).toContain('> x\n\nline one\nline two\n\n[Ch. 1 · p. 1]')
   })
 
   it('separates highlights with rules, says one highlight in the singular, and handles none', () => {
-    const one = toMarkdown(book, [h('a', 'x', { chapterIndex: 0, title: 'One', label: 'Ch. 1 · p. 1', position: 0 })], {
+    const one = toMarkdown(book, [h('a', 'x', CHAPTER_ONE)], { origin, now })
+    expect(one).toContain('Jane Austen · 1 highlight ·')
+    expect(one.match(/^---$/gm)).toHaveLength(2)
+    const two = toMarkdown(book, [h('a', 'x', CHAPTER_ONE), h('b', 'y', { ...CHAPTER_ONE, position: 1 })], {
       origin,
       now,
     })
-    expect(one).toContain('Jane Austen · 1 highlight ·')
-    expect(one.match(/^---$/gm)).toHaveLength(2)
-    const two = toMarkdown(
-      book,
-      [
-        h('a', 'x', { chapterIndex: 0, title: 'One', label: 'Ch. 1 · p. 1', position: 0 }),
-        h('b', 'y', { chapterIndex: 0, title: 'One', label: 'Ch. 1 · p. 1', position: 1 }),
-      ],
-      { origin, now },
-    )
     expect(two.match(/^---$/gm)).toHaveLength(3)
     expect(toMarkdown({ slug: 't', title: 'T', author: '' }, [], { origin, now })).toMatch(
       /\n---\n\n# T\n\n0 highlights · exported from Folio on 2026-11-04\n\nNo highlights yet\.\n$/,

@@ -602,9 +602,9 @@ describe('NoteEditor', () => {
 
   it('stores a title given while the new note was being made', async () => {
     await openEditor()
-    let answerCreate: (response: Response) => void = () => {}
+    const createAnswer = Promise.withResolvers<Response>()
     fetchSpy
-      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerCreate = resolve)))
+      .mockImplementationOnce(() => createAnswer.promise)
       .mockImplementationOnce(async () => json(200, { revision: 1 }))
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
     await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
@@ -612,15 +612,15 @@ describe('NoteEditor', () => {
     await page.getByRole('textbox', { name: 'Title' }).fill('Late title')
     await page.getByRole('button', { name: 'Save title' }).click()
     const id = sent()[0]?.body.id
-    answerCreate(json(201, { id, revision: 1, existed: false }))
+    createAnswer.resolve(json(201, { id, revision: 1, existed: false }))
     await expect.poll(() => fetchSpy.mock.calls.length).toBe(2)
     expect(sent()[1]).toEqual({ path: `/account/notes/${id}`, body: { title: 'Late title' } })
   })
 
   it('waits for a save still under way when React hid and showed the editor, then saves on its revision', async () => {
-    let answerFirst: (response: Response) => void = () => {}
+    const firstAnswer = Promise.withResolvers<Response>()
     fetchSpy
-      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerFirst = resolve)))
+      .mockImplementationOnce(() => firstAnswer.promise)
       .mockImplementationOnce(async () => json(200, { revision: 5 }))
     const controls: VisibilityControls = {}
     await mountAt(`/account/notes/${NOTE_ID}`, <HideAndShow controls={controls} />, { viewer: { username: 'ada' } })
@@ -634,7 +634,7 @@ describe('NoteEditor', () => {
     drawLine('pen', [0.2, 0.6], [0.4, 0.6])
     await new Promise((resolve) => setTimeout(resolve, 1300))
     expect(fetchSpy).toHaveBeenCalledTimes(1)
-    answerFirst(json(200, { revision: 4 }))
+    firstAnswer.resolve(json(200, { revision: 4 }))
     await expect.poll(() => fetchSpy.mock.calls.length).toBe(2)
     expect(sent()[1]?.body.revision).toBe(4)
   })

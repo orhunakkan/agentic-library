@@ -238,13 +238,14 @@ describe('the endpoints', () => {
     response.status,
     response.status === 403 ? null : (((await response.json()) as { error?: string }).error ?? null),
   ]
+  const bookmarkOf = async (response: Response) => ((await response.json()) as { bookmark: BookmarkView }).bookmark
 
   it('bookmarks a page with the server’s own anchor: 201, then 200 with the same bookmark', async () => {
     const { cookie } = await signedIn()
     const response = await create(cookie)
     expect(response.status).toBe(201)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
-    const { bookmark } = (await response.json()) as { bookmark: BookmarkView }
+    const bookmark = await bookmarkOf(response)
     const anchor = pageAnchor(chapter6Page2.text)
     expect(bookmark).toMatchObject({
       status: 'ok',
@@ -269,7 +270,7 @@ describe('the endpoints', () => {
 
     const again = await create(cookie)
     expect(again.status).toBe(200)
-    expect(((await again.json()) as { bookmark: BookmarkView }).bookmark.id).toBe(bookmark.id)
+    expect((await bookmarkOf(again)).id).toBe(bookmark.id)
     expect(await raw`select 1 from bookmarks`).toHaveLength(1)
 
     const deleted = await remove(cookie, bookmark.id)
@@ -354,7 +355,7 @@ describe('the endpoints', () => {
     const mine = await privateBook(alice.user.id)
     expect(await read(bob.cookie, slugOf(mine))).toEqual({ state: 'not_found' })
     expect(await read(alice.cookie, 'pride-and-prejudice')).toEqual({ state: 'ready', bookmarks: [] })
-    const { bookmark } = (await (await create(alice.cookie)).json()) as { bookmark: BookmarkView }
+    const bookmark = await bookmarkOf(await create(alice.cookie))
     expect(await read(alice.cookie, 'pride-and-prejudice')).toEqual({ state: 'ready', bookmarks: [bookmark] })
 
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -373,7 +374,7 @@ describe('the endpoints', () => {
   it('answers 404 to another user, for bookmarks and private books alike', async () => {
     const alice = await signedIn()
     const bob = await signedIn()
-    const { bookmark } = (await (await create(alice.cookie)).json()) as { bookmark: BookmarkView }
+    const bookmark = await bookmarkOf(await create(alice.cookie))
     expect(await answer(await remove(bob.cookie, bookmark.id))).toEqual([404, 'not_found'])
     expect(await listForBook(db(), alice.user.id, PRIDE)).toHaveLength(1)
 
@@ -381,7 +382,7 @@ describe('the endpoints', () => {
     const privateBody = { book: slugOf(book), position: { chapter: 'only', page: 1 } }
     const own = await create(alice.cookie, privateBody)
     expect(own.status).toBe(201)
-    expect(((await own.json()) as { bookmark: BookmarkView }).bookmark).toMatchObject({
+    expect(await bookmarkOf(own)).toMatchObject({
       opening: 'one',
       place: { label: 'Ch. 1 · p. 1' },
     })

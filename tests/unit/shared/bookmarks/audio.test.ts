@@ -40,22 +40,10 @@ const episode = (id: string, at: [number, number] | null, createdAt = '2026-11-0
 })
 
 const pageBookmark = (id: string, position: number | null, createdAt = '2026-11-05T10:00:00Z'): BookmarkView => {
-  const p = position === null ? null : place(position)
-  return {
-    id,
-    status: p ? 'ok' : 'missing',
-    opening: id,
-    place: p && {
-      chapterIndex: p.chapterIndex,
-      chapterTitle: p.chapterTitle,
-      chapter: p.chapter,
-      page: p.page,
-      pageHref: p.pageHref,
-      label: p.label,
-      position: p.position,
-    },
-    createdAt,
-  }
+  if (position === null) return { id, status: 'missing', opening: id, place: null, createdAt }
+  /** A page bookmark's place is a read-aloud one without the offset. */
+  const { start: _, ...pagePlace } = place(position)
+  return { id, status: 'ok', opening: id, place: pagePlace, createdAt }
 }
 
 describe('momentAnchor', () => {

@@ -33,14 +33,6 @@ const saved = (n: number, page: number): BookmarkView => ({
 
 const newOn = (page: number): NewBookmark => ({ position: { chapter: 'chapter-6', page }, place: place(page) })
 
-function later<T>() {
-  let settle: (value: T) => void = () => {}
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve
-  })
-  return { promise, settle }
-}
-
 function setup(answer: LoadAnswer = { state: 'ready', bookmarks: [] }, over: Partial<Deps> = {}) {
   const toasts: string[] = []
   const deps: Deps = {
@@ -92,11 +84,11 @@ describe('BookmarkList, loading', () => {
   })
 
   it('ignores a load that answers after the reader signed out', async () => {
-    const answer = later<LoadAnswer>()
+    const answer = Promise.withResolvers<LoadAnswer>()
     const { list, snap } = setup(undefined, { load: () => answer.promise })
     list.start({ signedIn: true, embedded: false })
     list.start({ signedIn: false, embedded: false })
-    answer.settle({ state: 'ready', bookmarks: [saved(1, 2)] })
+    answer.resolve({ state: 'ready', bookmarks: [saved(1, 2)] })
     await answer.promise
     await Promise.resolve()
     expect(snap()).toEqual({ state: 'signed_out', items: [] })
@@ -112,20 +104,20 @@ describe('BookmarkList, the ribbon', () => {
   })
 
   it('bookmarks the page at once, and swaps in the server’s bookmark under the same key', async () => {
-    const answer = later<Awaited<ReturnType<Deps['create']>>>()
+    const answer = Promise.withResolvers<Awaited<ReturnType<Deps['create']>>>()
     const { list, deps, snap, toasts } = setup(undefined, { create: () => answer.promise })
     await list.load()
     const done = list.toggle(newOn(2))
     expect(snap().items).toMatchObject([{ key: 'new-1', pending: true, opening: '', place: place(2) }])
     expect(toasts).toEqual(['Page bookmarked'])
-    answer.settle({ ok: true, value: { bookmark: saved(9, 2), created: true } })
+    answer.resolve({ ok: true, value: { bookmark: saved(9, 2), created: true } })
     await done
     expect(snap().items).toMatchObject([{ key: 'new-1', id: ID(9), pending: false, opening: 'Page 2 opens' }])
     expect(deps.remove).not.toHaveBeenCalled()
   })
 
   it('keeps one entry when a reload brought in the same page’s bookmark while this one was saving', async () => {
-    const answer = later<Awaited<ReturnType<Deps['create']>>>()
+    const answer = Promise.withResolvers<Awaited<ReturnType<Deps['create']>>>()
     const load = vi.fn(async (): Promise<LoadAnswer> => ({ state: 'ready', bookmarks: [] }))
     const { list, snap } = setup(undefined, { load, create: () => answer.promise })
     await list.load()
@@ -133,7 +125,7 @@ describe('BookmarkList, the ribbon', () => {
     load.mockResolvedValueOnce({ state: 'ready', bookmarks: [saved(9, 2)] })
     await list.load()
     expect(snap().items.map((b) => b.key)).toEqual([ID(9), 'new-1'])
-    answer.settle({ ok: true, value: { bookmark: saved(9, 2), created: false } })
+    answer.resolve({ ok: true, value: { bookmark: saved(9, 2), created: false } })
     await creating
     expect(snap().items.map((b) => [b.key, b.id])).toEqual([['new-1', ID(9)]])
   })
@@ -153,14 +145,14 @@ describe('BookmarkList, the ribbon', () => {
   })
 
   it('waits for a new bookmark’s id before removing it', async () => {
-    const answer = later<Awaited<ReturnType<Deps['create']>>>()
+    const answer = Promise.withResolvers<Awaited<ReturnType<Deps['create']>>>()
     const { list, deps, snap } = setup(undefined, { create: () => answer.promise })
     await list.load()
     const creating = list.toggle(newOn(2))
     const removing = list.toggle(newOn(2))
     expect(snap().items).toEqual([])
     expect(deps.remove).not.toHaveBeenCalled()
-    answer.settle({ ok: true, value: { bookmark: saved(9, 2), created: true } })
+    answer.resolve({ ok: true, value: { bookmark: saved(9, 2), created: true } })
     await Promise.all([creating, removing])
     expect(deps.remove).toHaveBeenCalledWith(ID(9))
   })
@@ -185,12 +177,12 @@ describe('BookmarkList, refusals', () => {
   })
 
   it('never sends a delete for a bookmark whose create was refused', async () => {
-    const answer = later<Awaited<ReturnType<Deps['create']>>>()
+    const answer = Promise.withResolvers<Awaited<ReturnType<Deps['create']>>>()
     const { list, deps } = setup(undefined, { create: () => answer.promise })
     await list.load()
     const creating = list.toggle(newOn(2))
     const removing = list.toggle(newOn(2))
-    answer.settle({ ok: false, problem: 'failed' })
+    answer.resolve({ ok: false, problem: 'failed' })
     await Promise.all([creating, removing])
     expect(deps.remove).not.toHaveBeenCalled()
   })
@@ -212,14 +204,14 @@ describe('BookmarkList, refusals', () => {
   })
 
   it('keeps a bookmark whose save finished while a reload was on its way', async () => {
-    const reload = later<LoadAnswer>()
+    const reload = Promise.withResolvers<LoadAnswer>()
     const load = vi.fn(async (): Promise<LoadAnswer> => ({ state: 'ready', bookmarks: [saved(1, 4)] }))
     const { list, snap } = setup(undefined, { load })
     await list.load()
     load.mockReturnValueOnce(reload.promise)
     const reloading = list.load()
     await list.toggle(newOn(2))
-    reload.settle({ state: 'ready', bookmarks: [saved(1, 4)] })
+    reload.resolve({ state: 'ready', bookmarks: [saved(1, 4)] })
     await reloading
     expect(snap().items.map((b) => [b.key, b.id])).toEqual([
       [ID(1), ID(1)],
@@ -228,13 +220,13 @@ describe('BookmarkList, refusals', () => {
   })
 
   it('keeps a bookmark still being saved across a reload', async () => {
-    const answer = later<Awaited<ReturnType<Deps['create']>>>()
+    const answer = Promise.withResolvers<Awaited<ReturnType<Deps['create']>>>()
     const { list, snap } = setup({ state: 'ready', bookmarks: [saved(1, 4)] }, { create: () => answer.promise })
     await list.load()
     const creating = list.toggle(newOn(2))
     await list.load()
     expect(snap().items.map((b) => b.key)).toEqual([ID(1), 'new-1'])
-    answer.settle({ ok: true, value: { bookmark: saved(9, 2), created: true } })
+    answer.resolve({ ok: true, value: { bookmark: saved(9, 2), created: true } })
     await creating
   })
 })

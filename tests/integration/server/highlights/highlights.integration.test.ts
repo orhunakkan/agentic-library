@@ -361,6 +361,7 @@ describe('the endpoints', () => {
     response.status,
     response.status === 403 ? null : (((await response.json()) as { error?: string }).error ?? null),
   ]
+  const highlightOf = async (response: Response) => ((await response.json()) as { highlight: HighlightView }).highlight
 
   const exportAs = (cookie: string | null, slug: string) =>
     handleExport(
@@ -373,7 +374,7 @@ describe('the endpoints', () => {
     const response = await create(cookie, { note: '  Mine. ' })
     expect(response.status).toBe(201)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
-    const { highlight } = (await response.json()) as { highlight: HighlightView }
+    const highlight = await highlightOf(response)
     expect(highlight).toMatchObject({
       color: 'yellow',
       note: 'Mine.',
@@ -388,7 +389,7 @@ describe('the endpoints', () => {
 
     const recoloured = await change(cookie, highlight.id, { intent: 'update', color: 'pink', note: '' })
     expect(recoloured.status).toBe(200)
-    expect(((await recoloured.json()) as { highlight: HighlightView }).highlight).toMatchObject({
+    expect(await highlightOf(recoloured)).toMatchObject({
       color: 'pink',
       note: null,
     })
@@ -405,7 +406,7 @@ describe('the endpoints', () => {
   it('asks for a Readwise push after a highlight is made or changed, and not after a refusal or a delete', async () => {
     const { user, cookie } = await signedIn()
     vi.mocked(scheduleReadwisePush).mockClear()
-    const { highlight } = (await (await create(cookie)).json()) as { highlight: HighlightView }
+    const highlight = await highlightOf(await create(cookie))
     expect(scheduleReadwisePush).toHaveBeenCalledExactlyOnceWith(user.id)
     vi.mocked(scheduleReadwisePush).mockClear()
     expect((await change(cookie, highlight.id, { intent: 'update', note: 'Again.' })).status).toBe(200)
@@ -419,7 +420,7 @@ describe('the endpoints', () => {
 
   it('opens a highlight by its link: in the reader when signed in, through sign-in when not', async () => {
     const { cookie } = await signedIn()
-    const { highlight } = (await (await create(cookie)).json()) as { highlight: HighlightView }
+    const highlight = await highlightOf(await create(cookie))
     const opened = await open(cookie, highlight.id)
     expect(opened.status).toBe(303)
     expect(opened.headers.get('location')).toBe(highlight.place?.href)
@@ -435,7 +436,7 @@ describe('the endpoints', () => {
   it('answers 404 for someone else’s highlight, a deleted one, and an id that isn’t one', async () => {
     const alice = await signedIn()
     const bob = await signedIn()
-    const { highlight } = (await (await create(alice.cookie)).json()) as { highlight: HighlightView }
+    const highlight = await highlightOf(await create(alice.cookie))
     expect((await open(bob.cookie, highlight.id)).status).toBe(404)
     await change(alice.cookie, highlight.id, { intent: 'delete' })
     expect((await open(alice.cookie, highlight.id)).status).toBe(404)
@@ -532,7 +533,7 @@ describe('the endpoints', () => {
     const mine = await privateBook(alice.user.id)
     expect(await read(bob.cookie, slugOf(mine))).toEqual({ state: 'not_found' })
     expect(await read(alice.cookie, 'pride-and-prejudice')).toEqual({ state: 'ready', highlights: [] })
-    const { highlight } = (await (await create(alice.cookie)).json()) as { highlight: HighlightView }
+    const highlight = await highlightOf(await create(alice.cookie))
     expect(await read(alice.cookie, 'pride-and-prejudice')).toEqual({ state: 'ready', highlights: [highlight] })
 
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -551,7 +552,7 @@ describe('the endpoints', () => {
   it('answers 404 to another user, for highlights and private books alike, from every route', async () => {
     const alice = await signedIn()
     const bob = await signedIn()
-    const { highlight } = (await (await create(alice.cookie)).json()) as { highlight: HighlightView }
+    const highlight = await highlightOf(await create(alice.cookie))
     expect(await answer(await change(bob.cookie, highlight.id, { intent: 'update', note: 'Bob' }))).toEqual([
       404,
       'not_found',
@@ -867,7 +868,7 @@ describe('the endpoints', () => {
 
   it('deletes one highlight, or a whole book of them, from the account page form', async () => {
     const { user, cookie } = await signedIn()
-    const { highlight } = (await (await create(cookie)).json()) as { highlight: HighlightView }
+    const highlight = await highlightOf(await create(cookie))
     await create(cookie)
     const form = (fields: Record<string, string>, who = cookie) =>
       handleHighlightsForm(

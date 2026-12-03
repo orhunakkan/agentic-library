@@ -38,14 +38,6 @@ const moment = (page: number, offset: number): NewAudioBookmark => ({
   label: `Ch. 6 · p. ${page}`,
 })
 
-function later<T>() {
-  let settle: (value: T) => void = () => {}
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve
-  })
-  return { promise, settle }
-}
-
 function setup(answer: AudioLoadAnswer = { state: 'ready', bookmarks: [] }, over: Partial<AudioDeps> = {}) {
   const toasts: string[] = []
   const deps: AudioDeps = {
@@ -102,11 +94,11 @@ describe('AudioBookmarkList, loading', () => {
   })
 
   it('ignores a load that answers after the reader signed out', async () => {
-    const answer = later<AudioLoadAnswer>()
+    const answer = Promise.withResolvers<AudioLoadAnswer>()
     const { list, snap } = setup(undefined, { load: vi.fn(() => answer.promise) })
     list.start({ signedIn: true })
     list.start({ signedIn: false })
-    answer.settle({ state: 'ready', bookmarks: [saved(1, 2)] })
+    answer.resolve({ state: 'ready', bookmarks: [saved(1, 2)] })
     await answer.promise
     await Promise.resolve()
     expect(snap()).toEqual({ state: 'signed_out', items: [] })
@@ -115,7 +107,7 @@ describe('AudioBookmarkList, loading', () => {
 
 describe('AudioBookmarkList, add', () => {
   it('shows the moment at once, last, says so, and takes the server’s entry when it answers', async () => {
-    const answer = later<Awaited<ReturnType<AudioDeps['create']>>>()
+    const answer = Promise.withResolvers<Awaited<ReturnType<AudioDeps['create']>>>()
     const { list, deps, snap, toasts } = setup(
       { state: 'ready', bookmarks: [saved(1, 4)] },
       {
@@ -130,7 +122,7 @@ describe('AudioBookmarkList, add', () => {
     ])
     expect(toasts).toEqual(['Moment bookmarked · Ch. 6 · p. 2'])
     expect(deps.create).toHaveBeenCalledWith(moment(2, 50).request)
-    answer.settle({ ok: true, value: { bookmark: saved(9, 2, 50), created: true } })
+    answer.resolve({ ok: true, value: { bookmark: saved(9, 2, 50), created: true } })
     await adding
     expect(ids(snap().items)).toEqual([ID(9), ID(1)])
     expect(snap().items[0]?.pending).toBe(false)
@@ -172,12 +164,12 @@ describe('AudioBookmarkList, add', () => {
   })
 
   it('works while the list loads, and keeps the moment when the load answers without it', async () => {
-    const loaded = later<AudioLoadAnswer>()
+    const loaded = Promise.withResolvers<AudioLoadAnswer>()
     const { list, snap } = setup(undefined, { load: vi.fn(() => loaded.promise) })
     list.start({ signedIn: true })
     await list.bookmark(moment(2, 50))
     expect(ids(snap().items)).toEqual([ID(9)])
-    loaded.settle({ state: 'ready', bookmarks: [saved(1, 4)] })
+    loaded.resolve({ state: 'ready', bookmarks: [saved(1, 4)] })
     await loaded.promise
     await Promise.resolve()
     expect(snap().state).toBe('ready')
@@ -205,7 +197,7 @@ describe('AudioBookmarkList, remove', () => {
   })
 
   it('waits for a moment still being saved to get its id', async () => {
-    const created = later<Awaited<ReturnType<AudioDeps['create']>>>()
+    const created = Promise.withResolvers<Awaited<ReturnType<AudioDeps['create']>>>()
     const { list, deps, snap } = setup(undefined, { create: vi.fn(() => created.promise) })
     await list.load()
     const adding = list.bookmark(moment(2, 50))
@@ -213,7 +205,7 @@ describe('AudioBookmarkList, remove', () => {
     const removing = list.remove(key)
     expect(snap().items).toEqual([])
     expect(deps.remove).not.toHaveBeenCalled()
-    created.settle({ ok: true, value: { bookmark: saved(9, 2, 50), created: true } })
+    created.resolve({ ok: true, value: { bookmark: saved(9, 2, 50), created: true } })
     await adding
     await removing
     expect(deps.remove).toHaveBeenCalledWith(ID(9))

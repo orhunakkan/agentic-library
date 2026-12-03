@@ -73,3 +73,7 @@ export async function readwiseStub(request: Request): Promise<Response> {
   }
   return new Response('not found', { status: 404 })
 }
+
+/** The stub, called the way `fetch` is. */
+export const readwiseStubFetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+  readwiseStub(new Request(String(input), init))) as typeof fetch

@@ -46,14 +46,6 @@ const passageOn = (page: number): NewHighlight => ({
   place: place(page, 10),
 })
 
-function later<T>() {
-  let settle: (value: T) => void = () => {}
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve
-  })
-  return { promise, settle }
-}
-
 type Created = Awaited<ReturnType<HighlightDeps['create']>>
 
 function setup(answer: HighlightLoadAnswer = { state: 'ready', highlights: [] }, over: Partial<HighlightDeps> = {}) {
@@ -102,7 +94,7 @@ describe('HighlightList, loading', () => {
   })
 
   it('keeps a highlight whose save finished while a reload was on its way', async () => {
-    const reload = later<HighlightLoadAnswer>()
+    const reload = Promise.withResolvers<HighlightLoadAnswer>()
     const load = vi.fn(async (): Promise<HighlightLoadAnswer> => ({ state: 'ready', highlights: [saved(1, 4)] }))
     const { list, snap } = setup(undefined, { load })
     await list.load()
@@ -110,7 +102,7 @@ describe('HighlightList, loading', () => {
     const reloading = list.load()
     list.create(passageOn(2))
     await vi.waitFor(() => expect(snap().items.every((h) => !h.pending)).toBe(true))
-    reload.settle({ state: 'ready', highlights: [saved(1, 4)] })
+    reload.resolve({ state: 'ready', highlights: [saved(1, 4)] })
     await reloading
     expect(snap().items.map((h) => [h.key, h.id])).toEqual([
       [ID(1), ID(1)],
@@ -121,38 +113,38 @@ describe('HighlightList, loading', () => {
 
 describe('HighlightList, changes', () => {
   it('shows a new highlight at once in the current color, and returns its key', async () => {
-    const answer = later<Created>()
+    const answer = Promise.withResolvers<Created>()
     const { list, deps, snap } = setup(undefined, { create: vi.fn(() => answer.promise) })
     await list.load()
     const key = list.create(passageOn(2))
     expect(key).toBe('new-1')
     expect(snap().items).toMatchObject([{ key, pending: true, color: 'yellow', note: null }])
     expect(deps.create).toHaveBeenCalledWith(expect.objectContaining({ book: 'pride-and-prejudice', color: 'yellow' }))
-    answer.settle({ ok: true, value: saved(9, 2) })
+    answer.resolve({ ok: true, value: saved(9, 2) })
     await vi.waitFor(() => expect(snap().items).toMatchObject([{ key, id: ID(9), pending: false }]))
   })
 
   it('keeps one entry when a reload already brought in the same highlight', async () => {
-    const answer = later<Created>()
+    const answer = Promise.withResolvers<Created>()
     const load = vi.fn(async (): Promise<HighlightLoadAnswer> => ({ state: 'ready', highlights: [] }))
     const { list, snap } = setup(undefined, { load, create: () => answer.promise })
     await list.load()
     list.create(passageOn(2))
     load.mockResolvedValueOnce({ state: 'ready', highlights: [saved(9, 2)] })
     await list.load()
-    answer.settle({ ok: true, value: saved(9, 2) })
+    answer.resolve({ ok: true, value: saved(9, 2) })
     await vi.waitFor(() => expect(snap().items.map((h) => [h.key, h.id])).toEqual([['new-1', ID(9)]]))
   })
 
   it('recolors at once, remembers the color for the next highlight, and keeps it when the create answers later', async () => {
-    const answer = later<Created>()
+    const answer = Promise.withResolvers<Created>()
     const { list, deps, snap } = setup(undefined, { create: () => answer.promise })
     await list.load()
     const key = list.create(passageOn(2))
     list.recolor(key, 'blue')
     expect(snap().color).toBe('blue')
     expect(snap().items[0]?.color).toBe('blue')
-    answer.settle({ ok: true, value: saved(9, 2) })
+    answer.resolve({ ok: true, value: saved(9, 2) })
     await vi.waitFor(() => expect(deps.update).toHaveBeenCalledWith(ID(9), { color: 'blue' }))
     await vi.waitFor(() => expect(snap().items).toMatchObject([{ key, id: ID(9), color: 'blue' }]))
   })

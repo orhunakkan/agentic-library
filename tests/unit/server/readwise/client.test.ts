@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkReadwiseKey, readwiseKeyProblem, retryAfterSeconds } from '~/server/readwise/client'
-import { readwiseKey, readwiseStub, STUB_READWISE_KEYS } from '../../../stubs/readwise-stub'
+import { readwiseKey, readwiseStubFetch, STUB_READWISE_KEYS } from '../../../stubs/readwise-stub'
 
 const BASE = 'https://readwise.test'
 const KEY = readwiseKey('', 'unit')
@@ -66,9 +66,7 @@ describe('checkReadwiseKey', () => {
   })
 
   it('agrees with the stub about its valid, rejected and down tokens', async () => {
-    const stub = (async (url: RequestInfo | URL, init?: RequestInit) =>
-      readwiseStub(new Request(String(url), init))) as typeof fetch
-    const check = (key: string) => checkReadwiseKey(key, { fetch: stub, base: BASE })
+    const check = (key: string) => checkReadwiseKey(key, { fetch: readwiseStubFetch, base: BASE })
     expect((await check(readwiseKey())).result).toBe('valid')
     expect((await check(readwiseKey(STUB_READWISE_KEYS.rejected))).result).toBe('rejected')
     expect((await check(readwiseKey(STUB_READWISE_KEYS.down))).result).toBe('unavailable')
