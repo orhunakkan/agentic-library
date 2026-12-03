@@ -86,26 +86,63 @@ export function embeddedIpv4(value: bigint): number | null {
   return null
 }
 
-const ipv4Ranges = BLOCKED_RANGES.filter((r) => r.family === 'ipv4').map((r) => ({
-  start: ipv4Number(r.network) as number,
-  size: 2 ** (32 - r.prefix),
-}))
-const ipv6Ranges = BLOCKED_RANGES.filter((r) => r.family === 'ipv6').map((r) => {
-  const bits = BigInt(128 - r.prefix)
-  return { start: ((ipv6Number(r.network) as bigint) >> bits) << bits, bits }
-})
+/**
+ * The private, loopback, shared (carrier-grade NAT, which Tailscale also uses) and unique-local ranges. A self-hosted
+ * server may let readers' AI endpoints reach these, such as an Ollama on the same machine or network.
+ */
+const PRIVATE_NETWORKS = new Set(['10.0.0.0', '100.64.0.0', '127.0.0.0', '172.16.0.0', '192.168.0.0', '::1', 'fc00::'])
 
-export const isBlockedIpv4 = (n: number) => ipv4Ranges.some((r) => n >= r.start && n < r.start + r.size)
+/**
+ * The ranges refused whatever the settings: link-local (where cloud metadata services live), "this network",
+ * multicast, documentation, translation and other reserved ranges.
+ */
+export const ALWAYS_BLOCKED: readonly AddressRange[] = BLOCKED_RANGES.filter((r) => !PRIVATE_NETWORKS.has(r.network))
 
-export function isBlockedIpv6(value: bigint): boolean {
-  const v4value = embeddedIpv4(value)
-  if (v4value !== null && isBlockedIpv4(v4value)) return true
-  return ipv6Ranges.some((r) => value >> r.bits === r.start >> r.bits)
+interface RangeCheck {
+  ipv4: (n: number) => boolean
+  ipv6: (value: bigint) => boolean
 }
 
-export function blockedAddress(text: string): boolean | null {
+function rangeCheck(ranges: readonly AddressRange[]): RangeCheck {
+  const ipv4Ranges = ranges
+    .filter((r) => r.family === 'ipv4')
+    .map((r) => ({ start: ipv4Number(r.network) as number, size: 2 ** (32 - r.prefix) }))
+  const ipv6Ranges = ranges
+    .filter((r) => r.family === 'ipv6')
+    .map((r) => {
+      const bits = BigInt(128 - r.prefix)
+      return { start: ((ipv6Number(r.network) as bigint) >> bits) << bits, bits }
+    })
+  const ipv4 = (n: number) => ipv4Ranges.some((r) => n >= r.start && n < r.start + r.size)
+  const ipv6 = (value: bigint) => {
+    const v4value = value === 1n ? null : embeddedIpv4(value)
+    if (v4value !== null && ipv4(v4value)) return true
+    return ipv6Ranges.some((r) => value >> r.bits === r.start >> r.bits)
+  }
+  return { ipv4, ipv6 }
+}
+
+const checks = new Map<readonly AddressRange[], RangeCheck>()
+
+function checkFor(ranges: readonly AddressRange[]): RangeCheck {
+  let check = checks.get(ranges)
+  if (!check) {
+    check = rangeCheck(ranges)
+    checks.set(ranges, check)
+  }
+  return check
+}
+
+export const isBlockedIpv4 = (n: number, ranges: readonly AddressRange[] = BLOCKED_RANGES) => checkFor(ranges).ipv4(n)
+
+/** Whether an IPv6 address is in `ranges`, an embedded IPv4 address checked as IPv4. `::1` is loopback, not 0.0.0.1. */
+export const isBlockedIpv6 = (value: bigint, ranges: readonly AddressRange[] = BLOCKED_RANGES) =>
+  checkFor(ranges).ipv6(value)
+
+/** Whether an address literal is in `ranges`, or null when `text` isn't an address. */
+export function blockedAddress(text: string, ranges: readonly AddressRange[] = BLOCKED_RANGES): boolean | null {
   const four = ipv4Number(text)
-  if (four !== null) return isBlockedIpv4(four)
+  if (four !== null) return isBlockedIpv4(four, ranges)
   const six = ipv6Number(text)
-  return six === null ? null : isBlockedIpv6(six)
+  return six === null ? null : isBlockedIpv6(six, ranges)
 }

@@ -1,0 +1,231 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { BlockedAddress, type GuardedFetchOptions, guardedFetch } from '~/server/ai-endpoint/guarded-fetch'
+import type { ResolvedAddress } from '~/server/articles/address-guard'
+
+type Handler = (req: IncomingMessage, res: ServerResponse) => void
+let handler: Handler = (_req, res) => res.end()
+let server: Server
+let port = 0
+
+beforeAll(async () => {
+  server = createServer((req, res) => handler(req, res))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  port = (server.address() as AddressInfo).port
+})
+afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())))
+
+let answers: Record<string, string[][]> = {}
+let lookups: string[] = []
+
+beforeEach(() => {
+  answers = {}
+  lookups = []
+  handler = (_req, res) => res.end()
+})
+
+/** Answers each name from `answers`, one list per lookup in turn, the last one repeated. */
+const resolve = async (host: string): Promise<ResolvedAddress[]> => {
+  lookups.push(host)
+  const queue = answers[host]
+  if (!queue) throw new Error(`ENOTFOUND ${host}`)
+  const next = queue.length > 1 ? (queue.shift() as string[]) : (queue[0] as string[])
+  return next.map((address) => ({ address, family: address.includes(':') ? 6 : 4 }))
+}
+
+const selfHosted = (more: Partial<GuardedFetchOptions> = {}) =>
+  guardedFetch({ allowPrivate: true, ownHosts: [], resolve, ...more })
+const hosted = (more: Partial<GuardedFetchOptions> = {}) =>
+  guardedFetch({ allowPrivate: false, ownHosts: [], resolve, ...more })
+
+const json = (res: ServerResponse, status: number, body: unknown) => {
+  res.writeHead(status, { 'content-type': 'application/json' })
+  res.end(JSON.stringify(body))
+}
+
+/** The reason a call was refused, or "allowed" when it went through. */
+async function refusal(call: Promise<Response>): Promise<string> {
+  try {
+    await call
+    return 'allowed'
+  } catch (error) {
+    return error instanceof BlockedAddress ? error.reason : `other: ${String(error)}`
+  }
+}
+
+describe('guardedFetch', () => {
+  it('sends a GET with its headers and answers a web Response', async () => {
+    let seen: IncomingMessage | undefined
+    handler = (req, res) => {
+      seen = req
+      json(res, 200, { data: [{ id: 'llama3' }] })
+    }
+    const response = await selfHosted()(`http://127.0.0.1:${port}/v1/models`, {
+      headers: { authorization: 'Bearer sk-local' },
+    })
+    expect(response).toBeInstanceOf(Response)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('application/json')
+    expect(await response.json()).toEqual({ data: [{ id: 'llama3' }] })
+    expect(seen?.method).toBe('GET')
+    expect(seen?.url).toBe('/v1/models')
+    expect(seen?.headers.authorization).toBe('Bearer sk-local')
+    expect(seen?.headers['accept-encoding']).toBe('identity')
+    expect(seen?.headers.host).toBe(`127.0.0.1:${port}`)
+  })
+
+  it('sends a POST with its body, from a URL or a Request', async () => {
+    const bodies: string[] = []
+    handler = async (req, res) => {
+      let body = ''
+      for await (const chunk of req) body += chunk
+      bodies.push(`${req.method} ${req.headers['content-type']} ${body}`)
+      json(res, 200, { ok: true })
+    }
+    const doFetch = selfHosted()
+    const url = new URL(`http://127.0.0.1:${port}/v1/chat/completions`)
+    await doFetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a":1}' })
+    await doFetch(new Request(url, { method: 'post', headers: { 'content-type': 'text/plain' }, body: 'two' }))
+    expect(bodies).toEqual(['POST application/json {"a":1}', 'POST text/plain two'])
+  })
+
+  it('refuses a method other than GET and POST', async () => {
+    await expect(selfHosted()(`http://127.0.0.1:${port}/v1/models`, { method: 'DELETE' })).rejects.toThrow(TypeError)
+  })
+
+  it('lets loopback and private addresses through only when the setting allows them', async () => {
+    handler = (_req, res) => json(res, 200, {})
+    expect(await refusal(selfHosted()(`http://127.0.0.1:${port}/v1/models`))).toBe('allowed')
+    expect(await refusal(hosted()(`https://127.0.0.1:${port}/v1/models`))).toBe('address')
+    expect(await refusal(hosted()(`https://[::1]:${port}/v1/models`))).toBe('address')
+  })
+
+  it('refuses plain http unless private addresses are allowed', async () => {
+    answers['models.example.com'] = [['93.184.216.34']]
+    expect(await refusal(hosted()('http://models.example.com/v1/models'))).toBe('scheme')
+    expect(await refusal(hosted()('ftp://models.example.com/v1/models'))).toBe('scheme')
+    expect(await refusal(selfHosted()('ftp://models.example.com/v1/models'))).toBe('scheme')
+    expect(lookups).toEqual([])
+  })
+
+  it('refuses a name that resolves to a private address, or to any private address among public ones', async () => {
+    answers['inside.example.com'] = [['10.0.0.5']]
+    answers['mixed.example.com'] = [['93.184.216.34', '192.168.1.9']]
+    answers['mapped.example.com'] = [['::ffff:127.0.0.1']]
+    expect(await refusal(hosted()('https://inside.example.com/v1/models'))).toBe('address')
+    expect(await refusal(hosted()('https://mixed.example.com/v1/models'))).toBe('address')
+    expect(await refusal(hosted()('https://mapped.example.com/v1/models'))).toBe('address')
+  })
+
+  it('connects to the address it checked, not to a later answer for the same name', async () => {
+    handler = (_req, res) => json(res, 200, { from: 'stub' })
+    answers['rebind.test'] = [['127.0.0.1'], ['169.254.169.254']]
+    const response = await selfHosted()(`http://rebind.test:${port}/v1/models`)
+    expect(await response.json()).toEqual({ from: 'stub' })
+    expect(lookups).toEqual(['rebind.test'])
+  })
+
+  it('refuses metadata, this-network and multicast addresses even when private ones are allowed', async () => {
+    answers['metadata.test'] = [['169.254.169.254']]
+    answers['link.test'] = [['fe80::1']]
+    for (const url of [
+      'http://169.254.169.254/latest/meta-data',
+      'http://[fe80::1]/v1',
+      'http://0.0.0.0:11434/v1',
+      'http://224.0.0.1/v1',
+      'http://metadata.test/v1',
+      'http://link.test/v1',
+    ])
+      expect(await refusal(selfHosted()(url)), url).toBe('address')
+  })
+
+  it('refuses a redirect instead of following it', async () => {
+    handler = (_req, res) => {
+      res.writeHead(302, { location: 'http://169.254.169.254/' })
+      res.end()
+    }
+    expect(await refusal(selfHosted()(`http://127.0.0.1:${port}/v1/models`))).toBe('redirect')
+  })
+
+  it('refuses Folio’s own host on any port on a hosted server', async () => {
+    answers['folio.example.com'] = [['93.184.216.34']]
+    const doFetch = hosted({ ownHosts: ['folio.example.com'] })
+    expect(await refusal(doFetch('https://folio.example.com/v1'))).toBe('own_host')
+    expect(await refusal(doFetch('https://FOLIO.example.com.:8443/v1'))).toBe('own_host')
+    expect(await refusal(hosted()('https://agenticlibrary.app/v1'))).toBe('own_host')
+    expect(lookups).toEqual([])
+  })
+
+  it('refuses Folio’s own origin when private addresses are allowed, but not another port on its host', async () => {
+    handler = (_req, res) => json(res, 200, {})
+    answers.localhost = [['127.0.0.1']]
+    const doFetch = selfHosted({ ownHosts: ['localhost:3000'] })
+    expect(await refusal(doFetch('http://localhost:3000/v1/models'))).toBe('own_host')
+    expect(await refusal(doFetch(`http://localhost:${port}/v1/models`))).toBe('allowed')
+  })
+
+  it('fails as a network error, not a refusal, when the name doesn’t resolve or nothing listens', async () => {
+    await expect(selfHosted()('http://nowhere.test/v1/models')).rejects.toThrow(TypeError)
+    const closed = createServer()
+    await new Promise<void>((done) => closed.listen(0, '127.0.0.1', done))
+    const closedPort = (closed.address() as AddressInfo).port
+    await new Promise<void>((done) => closed.close(() => done()))
+    await expect(selfHosted()(`http://127.0.0.1:${closedPort}/v1/models`)).rejects.toThrow(TypeError)
+  })
+
+  it('streams the body as it arrives', async () => {
+    let release = () => {}
+    const second = new Promise<void>((done) => {
+      release = done
+    })
+    handler = async (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write('data: one\n\n')
+      await second
+      res.end('data: two\n\n')
+    }
+    const response = await selfHosted()(`http://127.0.0.1:${port}/v1/chat/completions`, { method: 'POST', body: '{}' })
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader()
+    const first = await reader.read()
+    expect(new TextDecoder().decode(first.value)).toBe('data: one\n\n')
+    release()
+    let rest = ''
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+      rest += new TextDecoder().decode(chunk.value)
+    expect(rest).toBe('data: two\n\n')
+  })
+
+  it('stops when aborted, before the answer and while the body streams', async () => {
+    handler = () => {}
+    const early = new AbortController()
+    const waiting = selfHosted()(`http://127.0.0.1:${port}/v1/models`, { signal: early.signal })
+    early.abort()
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' })
+
+    await expect(
+      selfHosted()(`http://127.0.0.1:${port}/v1/models`, { signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+
+    handler = (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write('data: one\n\n')
+    }
+    const late = new AbortController()
+    const response = await selfHosted()(`http://127.0.0.1:${port}/v1/models`, { signal: late.signal })
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader()
+    await reader.read()
+    late.abort()
+    await expect(reader.read()).rejects.toBeDefined()
+  })
+
+  it('answers a body-less response with no body', async () => {
+    handler = (_req, res) => {
+      res.writeHead(204)
+      res.end()
+    }
+    const response = await selfHosted()(`http://127.0.0.1:${port}/v1/models`)
+    expect(response.status).toBe(204)
+    expect(response.body).toBeNull()
+  })
+})

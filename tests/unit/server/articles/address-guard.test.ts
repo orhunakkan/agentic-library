@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { blockList, checkAddresses, isBlocked } from '~/server/articles/address-guard'
-import { BLOCKED_RANGES, ipv4Number, ipv6Number } from '~/shared/articles/ranges'
+import { ALWAYS_BLOCKED, BLOCKED_RANGES, ipv4Number, ipv6Number } from '~/shared/articles/ranges'
 
 const quad = (n: number) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.')
 const hex = (n: bigint) => (n.toString(16).padStart(32, '0').match(/.{4}/g) as string[]).join(':')
@@ -69,6 +69,24 @@ describe('isBlocked', () => {
   })
 
   it('builds the list once', () => expect(blockList()).toBe(blockList()))
+
+  it('checks against another list when given one, reading ::1 as loopback rather than 0.0.0.1', () => {
+    expect(blockList(ALWAYS_BLOCKED)).toBe(blockList(ALWAYS_BLOCKED))
+    expect(blockList(ALWAYS_BLOCKED)).not.toBe(blockList())
+    for (const text of ['127.0.0.1', '10.0.0.1', '::1', 'fd00::1', '::ffff:192.168.0.1'])
+      expect(isBlocked(text, ALWAYS_BLOCKED), text).toBe(false)
+    for (const text of [
+      '169.254.169.254',
+      'fe80::1',
+      '0.0.0.0',
+      '::',
+      'ff02::1',
+      '::ffff:169.254.169.254',
+      'example.com',
+    ])
+      expect(isBlocked(text, ALWAYS_BLOCKED), text).toBe(true)
+    expect(isBlocked('::1')).toBe(true)
+  })
 })
 
 describe('checkAddresses', () => {
@@ -87,5 +105,18 @@ describe('checkAddresses', () => {
       ]),
     ).toBe(false)
     expect(checkAddresses([])).toBe(false)
+  })
+
+  it('checks against another list when given one', () => {
+    expect(checkAddresses([{ address: '10.0.0.1', family: 4 }], ALWAYS_BLOCKED)).toBe(true)
+    expect(
+      checkAddresses(
+        [
+          { address: '10.0.0.1', family: 4 },
+          { address: '169.254.169.254', family: 4 },
+        ],
+        ALWAYS_BLOCKED,
+      ),
+    ).toBe(false)
   })
 })

@@ -1,0 +1,172 @@
+import '@tanstack/react-start/server-only'
+import http, { type IncomingMessage } from 'node:http'
+import https from 'node:https'
+import { isIP } from 'node:net'
+import { Readable } from 'node:stream'
+import { FOLIO_DOMAIN } from '../../shared/articles/article-url.ts'
+import { ALWAYS_BLOCKED, BLOCKED_RANGES } from '../../shared/articles/ranges.ts'
+import { checkAddresses, type ResolvedAddress } from '../articles/address-guard.ts'
+import { fixedLookup, systemResolve } from '../outbound-address.ts'
+
+/**
+ * Why a call to a reader's endpoint was refused: a scheme this server doesn't allow (plain http on a hosted server),
+ * an address in a blocked range, Folio's own host, or a redirect, which isn't followed.
+ */
+export type BlockedReason = 'scheme' | 'address' | 'own_host' | 'redirect'
+
+export class BlockedAddress extends Error {
+  readonly reason: BlockedReason
+
+  constructor(reason: BlockedReason) {
+    super(`Refused to call the AI endpoint (${reason})`)
+    this.name = 'BlockedAddress'
+    this.reason = reason
+  }
+}
+
+export interface GuardedFetchOptions {
+  /** Whether private and loopback addresses, and plain http, are allowed (AI_ENDPOINT_PRIVATE_ADDRESSES=allow). */
+  allowPrivate: boolean
+  /** Folio's own hosts, as `host` or `host:port`, such as the host of APP_ORIGIN. */
+  ownHosts: readonly string[]
+  resolve?: (host: string) => Promise<ResolvedAddress[]>
+}
+
+const bareHost = (url: URL) =>
+  url.hostname
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '')
+    .toLowerCase()
+const portOf = (url: URL) => url.port || (url.protocol === 'https:' ? '443' : '80')
+const within = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`)
+
+/**
+ * Whether `url` is Folio itself. A hosted server refuses its hosts on every port, since its own public address can
+ * reach services a firewall hides from everyone else. A server that allows private addresses already lets readers
+ * reach this machine, so it refuses only its own origin, and an Ollama on another port of the same host still works.
+ */
+function isOwnHost(url: URL, ownHosts: readonly string[], allowPrivate: boolean): boolean {
+  const host = bareHost(url)
+  if (within(host, FOLIO_DOMAIN)) return true
+  return ownHosts.some((entry) => {
+    const own = URL.parse(`http://${entry}`)
+    if (!own) return false
+    if (!allowPrivate) return within(host, bareHost(own))
+    const port = portOf(url)
+    return host === bareHost(own) && (own.port ? own.port === port : port === '80' || port === '443')
+  })
+}
+
+/** A network failure, shaped as fetch reports one, so the OpenAI SDK reads it as a connection error. */
+const networkError = (cause: unknown) => new TypeError('fetch failed', { cause })
+
+async function addressesOf(url: URL, resolve: GuardedFetchOptions['resolve']): Promise<ResolvedAddress[]> {
+  const host = bareHost(url)
+  const family = isIP(host)
+  if (family) return [{ address: host, family: family === 6 ? 6 : 4 }]
+  try {
+    return await (resolve ?? systemResolve)(host)
+  } catch (error) {
+    throw networkError(error)
+  }
+}
+
+const AGENTS = { http: new http.Agent({ keepAlive: false }), https: new https.Agent({ keepAlive: false }) }
+
+/** Headers that node:http sets itself, from the connection and the body. */
+const OWN_HEADERS = new Set(['host', 'connection', 'content-length', 'transfer-encoding', 'accept-encoding'])
+
+interface Outgoing {
+  url: URL
+  method: string
+  headers: Headers
+  body: Buffer | null
+  signal: AbortSignal | undefined
+}
+
+function send({ url, method, headers, body, signal }: Outgoing, chosen: ResolvedAddress): Promise<IncomingMessage> {
+  const host = url.hostname.replace(/^\[|\]$/g, '')
+  const secure = url.protocol === 'https:'
+  const sent: Record<string, string> = { 'accept-encoding': 'identity' }
+  for (const [name, value] of headers) if (!OWN_HEADERS.has(name)) sent[name] = value
+  if (body) sent['content-length'] = String(body.length)
+  return new Promise((resolve, reject) => {
+    const req = (secure ? https : http).request({
+      protocol: url.protocol,
+      host,
+      port: portOf(url),
+      path: `${url.pathname}${url.search}`,
+      method,
+      agent: secure ? AGENTS.https : AGENTS.http,
+      lookup: fixedLookup(chosen),
+      ...(secure && !isIP(host) ? { servername: host.replace(/\.$/, '') } : {}),
+      signal,
+      headers: sent,
+    })
+    req.once('response', resolve)
+    req.once('error', (error) => reject(signal?.aborted ? signal.reason : networkError(error)))
+    req.end(body ?? undefined)
+  })
+}
+
+const NULL_BODY_STATUSES = new Set([204, 205, 304])
+
+function webResponse(message: IncomingMessage): Response {
+  const status = message.statusCode ?? 0
+  const headers = new Headers()
+  for (let i = 0; i + 1 < message.rawHeaders.length; i += 2) {
+    try {
+      headers.append(message.rawHeaders[i] as string, message.rawHeaders[i + 1] as string)
+    } catch {
+      /** A header the web Headers class refuses is left out, as fetch would refuse the whole answer for less. */
+    }
+  }
+  if (status < 200 || status > 599) {
+    message.destroy()
+    throw networkError(new Error(`status ${status}`))
+  }
+  if (NULL_BODY_STATUSES.has(status)) {
+    message.resume()
+    return new Response(null, { status, statusText: message.statusMessage, headers })
+  }
+  const body = Readable.toWeb(message) as ReadableStream<Uint8Array>
+  return new Response(body, { status, statusText: message.statusMessage, headers })
+}
+
+async function outgoing(input: string | URL | Request, init: RequestInit): Promise<Outgoing> {
+  const request = input instanceof Request ? input : null
+  const url = new URL(input instanceof Request ? input.url : input)
+  const method = (init.method ?? request?.method ?? 'GET').toUpperCase()
+  if (method !== 'GET' && method !== 'POST')
+    throw new TypeError(`An AI endpoint is sent GET and POST only, not ${method}`)
+  const source = init.body ?? (request?.body ? await request.arrayBuffer() : null)
+  const body = source == null ? null : Buffer.from(await new Response(source).arrayBuffer())
+  const headers = new Headers(init.headers ?? request?.headers)
+  return { url, method, headers, body, signal: init.signal ?? request?.signal ?? undefined }
+}
+
+/**
+ * A fetch for a URL a reader supplied. It resolves the host itself, checks every address against the blocked ranges
+ * (only the always-blocked ones when private addresses are allowed), and connects to the address it checked, so DNS
+ * rebinding can't slip past. It refuses Folio's own host and every redirect, and answers a web Response whose body
+ * streams. A refusal is a BlockedAddress; a network failure is a TypeError, as fetch's are.
+ */
+export function guardedFetch({ allowPrivate, ownHosts, resolve }: GuardedFetchOptions): typeof fetch {
+  const ranges = allowPrivate ? ALWAYS_BLOCKED : BLOCKED_RANGES
+  return async (input, init = {}) => {
+    const call = await outgoing(input, init)
+    call.signal?.throwIfAborted()
+    const { url } = call
+    if (url.protocol !== 'https:' && !(allowPrivate && url.protocol === 'http:')) throw new BlockedAddress('scheme')
+    if (isOwnHost(url, ownHosts, allowPrivate)) throw new BlockedAddress('own_host')
+    const addresses = await addressesOf(url, resolve)
+    if (!checkAddresses(addresses, ranges)) throw new BlockedAddress('address')
+    const message = await send(call, addresses[0] as ResolvedAddress)
+    const status = message.statusCode ?? 0
+    if (status >= 300 && status < 400) {
+      message.destroy()
+      throw new BlockedAddress('redirect')
+    }
+    return webResponse(message)
+  }
+}

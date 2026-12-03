@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { BLOCKED_RANGES, blockedAddress, embeddedIpv4, ipv4Number, ipv6Number } from '~/shared/articles/ranges'
+import {
+  ALWAYS_BLOCKED,
+  BLOCKED_RANGES,
+  blockedAddress,
+  embeddedIpv4,
+  ipv4Number,
+  ipv6Number,
+} from '~/shared/articles/ranges'
 
 describe('ipv4Number', () => {
   it('reads a dotted quad', () => {
@@ -130,5 +137,50 @@ describe('blockedAddress', () => {
       'feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
     ]
     for (const text of outside6) expect(blockedAddress(text), text).toBe(false)
+  })
+})
+
+describe('ALWAYS_BLOCKED', () => {
+  it('leaves out the private, loopback, shared and unique-local ranges, and keeps every other blocked range', () => {
+    const left = BLOCKED_RANGES.filter((r) => !ALWAYS_BLOCKED.includes(r)).map((r) => `${r.network}/${r.prefix}`)
+    expect(left).toEqual([
+      '10.0.0.0/8',
+      '100.64.0.0/10',
+      '127.0.0.0/8',
+      '172.16.0.0/12',
+      '192.168.0.0/16',
+      '::1/128',
+      'fc00::/7',
+    ])
+  })
+
+  it('lets private and loopback addresses through', () => {
+    for (const text of [
+      '127.0.0.1',
+      '10.1.2.3',
+      '192.168.1.1',
+      '172.16.0.9',
+      '100.100.1.1',
+      '::1',
+      'fd00::1',
+      '::ffff:10.0.0.1',
+    ])
+      expect(blockedAddress(text, ALWAYS_BLOCKED), text).toBe(false)
+  })
+
+  it('still refuses link-local, this-network, multicast and reserved addresses', () => {
+    for (const text of [
+      '169.254.169.254',
+      'fe80::1',
+      '0.0.0.0',
+      '224.0.0.1',
+      '240.0.0.1',
+      '255.255.255.255',
+      'ff02::1',
+      '::',
+      '::ffff:169.254.169.254',
+      '192.0.2.1',
+    ])
+      expect(blockedAddress(text, ALWAYS_BLOCKED), text).toBe(true)
   })
 })

@@ -654,3 +654,21 @@ describe('single sign-on settings', () => {
     ).toThrow('OIDC_CLIENT_SECRET is set, but OIDC_ISSUER is missing')
   })
 })
+
+describe('AI_ENDPOINT_PRIVATE_ADDRESSES', () => {
+  it('keeps readers’ AI endpoints off private addresses unless set', () => {
+    expect(parseConfig({}, noFiles).aiEndpointPrivate).toBe(false)
+    expect(parseConfig({ AI_ENDPOINT_PRIVATE_ADDRESSES: ' ' }, noFiles).aiEndpointPrivate).toBe(false)
+  })
+  it('allows them with allow', () => {
+    expect(parseConfig({ AI_ENDPOINT_PRIVATE_ADDRESSES: 'allow' }, noFiles).aiEndpointPrivate).toBe(true)
+    expect(parseConfig({ ...PROD, AI_ENDPOINT_PRIVATE_ADDRESSES: ' allow ' }, noFiles).aiEndpointPrivate).toBe(true)
+  })
+  it('stops the server on any other value, naming the setting', () => {
+    for (const value of ['true', 'yes', 'ALLOWED', 'deny'])
+      expect(() => parseConfig({ AI_ENDPOINT_PRIVATE_ADDRESSES: value }, noFiles), value).toThrow(
+        /AI_ENDPOINT_PRIVATE_ADDRESSES/,
+      )
+    expect(() => parseConfig({ AI_ENDPOINT_PRIVATE_ADDRESSES: 'deny' }, noFiles)).toThrow(ConfigError)
+  })
+})

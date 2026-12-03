@@ -1,12 +1,12 @@
 import '@tanstack/react-start/server-only'
-import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import http, { type IncomingMessage } from 'node:http'
 import https from 'node:https'
-import { isIP, type LookupFunction } from 'node:net'
+import { isIP } from 'node:net'
 import type { Readable, Transform } from 'node:stream'
 import zlib from 'node:zlib'
 import { isTestHost, parseArticleUrl } from '../../shared/articles/article-url.ts'
 import { MAX_PAGE_BYTES, MAX_PICTURE_BYTES, type WebFetchProblem } from '../../shared/articles/contract.ts'
+import { fixedLookup, systemResolve } from '../outbound-address.ts'
 import { logError } from '../redact.ts'
 import { checkAddresses, type ResolvedAddress } from './address-guard.ts'
 
@@ -45,14 +45,6 @@ class Failure extends Error {
   }
 }
 
-export function systemResolve(host: string): Promise<ResolvedAddress[]> {
-  return new Promise((resolve, reject) =>
-    dnsLookup(host, { all: true, order: 'verbatim' }, (error, addresses: LookupAddress[]) =>
-      error ? reject(error) : resolve(addresses.map((a) => ({ address: a.address, family: a.family === 6 ? 6 : 4 }))),
-    ),
-  )
-}
-
 const bareHost = (url: URL) => url.hostname.replace(/^\[|\]$/g, '')
 
 async function addressesOf(url: URL, resolve: WebFetchOptions['resolve']): Promise<ResolvedAddress[]> {
@@ -63,13 +55,6 @@ async function addressesOf(url: URL, resolve: WebFetchOptions['resolve']): Promi
     return await (resolve ?? systemResolve)(host.replace(/\.$/, ''))
   } catch {
     throw new Failure('unavailable')
-  }
-}
-
-export function fixedLookup(chosen: ResolvedAddress): LookupFunction {
-  return (_host, options, callback) => {
-    if ((options as { all?: boolean }).all) callback(null, [{ address: chosen.address, family: chosen.family }])
-    else callback(null, chosen.address, chosen.family)
   }
 }
 
