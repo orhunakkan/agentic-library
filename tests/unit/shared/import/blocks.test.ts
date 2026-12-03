@@ -5,6 +5,9 @@ import {
   checkChapterUpload,
   cleanText,
   LIST_DEPTH_MAX,
+  NOTE_MARK_MAX,
+  NOTE_PARAGRAPHS_MAX,
+  NOTE_TEXT_MAX,
   UploadError,
 } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details'
@@ -236,5 +239,49 @@ describe('image blocks', () => {
 
   it('refuses a missing alt', () => {
     expect(code(() => checkBlock({ type: 'image', image: 1 }))).toBe('invalid')
+  })
+})
+
+describe('note runs', () => {
+  const paragraph = (run: unknown) => () => checkBlock({ type: 'paragraph', runs: [{ text: 'Said' }, run] })
+  const note = (mark: unknown, body: unknown) => paragraph({ note: mark, body })
+
+  it('takes a note with its marker and paragraphs, cleaned', () => {
+    expect(note(' 1\t', [[{ text: 'A\nnote' }, { br: true }, { text: 'more', style: 'em', chapter: 2 }]])()).toEqual({
+      type: 'paragraph',
+      runs: [
+        { text: 'Said' },
+        { note: '1', body: [[{ text: 'A note' }, { br: true }, { text: 'more', style: 'em', chapter: 2 }]] },
+      ],
+    })
+    expect(code(note('*'.repeat(NOTE_MARK_MAX), [[{ text: 'x' }]]))).toBe('accepted')
+  })
+
+  it('never takes a note inside a note', () => {
+    expect(code(note('1', [[{ text: 'x' }, { note: '2', body: [[{ text: 'y' }]] }]]))).toBe('invalid')
+  })
+
+  it('needs a marker of 1 to 16 characters', () => {
+    expect(code(note('  ', [[{ text: 'x' }]]))).toBe('invalid')
+    expect(code(note('', [[{ text: 'x' }]]))).toBe('invalid')
+    expect(code(note(1, [[{ text: 'x' }]]))).toBe('invalid')
+    expect(code(note('*'.repeat(NOTE_MARK_MAX + 1), [[{ text: 'x' }]]))).toBe('too-long')
+  })
+
+  it('needs 1 to 20 paragraphs and at most 10,000 characters of text', () => {
+    const paragraphs = (n: number) => Array.from({ length: n }, () => [{ text: 'x' }])
+    expect(code(note('1', paragraphs(NOTE_PARAGRAPHS_MAX)))).toBe('accepted')
+    expect(code(note('1', paragraphs(NOTE_PARAGRAPHS_MAX + 1)))).toBe('too-long')
+    expect(code(note('1', []))).toBe('invalid')
+    expect(code(note('1', [[{ text: 'x'.repeat(NOTE_TEXT_MAX) }]]))).toBe('accepted')
+    expect(
+      code(note('1', [[{ text: 'x'.repeat(NOTE_TEXT_MAX / 2) }], [{ text: 'x'.repeat(NOTE_TEXT_MAX / 2 + 1) }]])),
+    ).toBe('too-long')
+  })
+
+  it('rejects any other field on a note', () => {
+    expect(code(paragraph({ note: '1', body: [[{ text: 'x' }]], href: '#n1' }))).toBe('invalid')
+    expect(code(paragraph({ note: '1' }))).toBe('invalid')
+    expect(code(paragraph({ note: '1', body: 'x' }))).toBe('invalid')
   })
 })

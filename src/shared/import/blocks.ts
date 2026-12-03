@@ -22,7 +22,16 @@ export const INLINE_STYLES: readonly InlineStyle[] = ['em', 'strong', 'code', 's
  */
 export type TextRun = { text: string; style?: InlineStyle; link?: string; chapter?: number }
 
-export type Run = TextRun | { br: true }
+/**
+ * A note the book attaches to a place in its text: `note` is the marker the book shows, such as `1` or `*`, and `body`
+ * the note's paragraphs. A note's body never holds another note.
+ */
+export interface NoteRun {
+  note: string
+  body: Run[][]
+}
+
+export type Run = TextRun | { br: true } | NoteRun
 
 export interface ListBlock {
   type: 'list'
@@ -97,6 +106,9 @@ const ITEMS_MAX = 5_000
 const PARAGRAPHS_MAX = 1_000
 const ROWS_MAX = 2_000
 const CELLS_MAX = 64
+export const NOTE_MARK_MAX = 16
+export const NOTE_PARAGRAPHS_MAX = 20
+export const NOTE_TEXT_MAX = 10_000
 export const LIST_DEPTH_MAX = 6
 export const LANGUAGE_TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,4}$/
 
@@ -139,11 +151,15 @@ function string(value: unknown, max: number, what: string, code = false): string
   return text
 }
 
-function checkRun(value: unknown): Run {
+function checkRun(value: unknown, inNote = false): Run {
   if (isObject(value) && 'br' in value) {
     const run = shape(value, ['br'])
     if (run.br !== true) throw invalid('br must be true')
     return { br: true }
+  }
+  if (isObject(value) && 'note' in value) {
+    if (inNote) throw invalid('a note cannot hold another note')
+    return checkNote(value)
   }
   const run = shape(value, ['text'], ['style', 'chapter'])
   const text = string(run.text, RUN_TEXT_MAX, 'text')
@@ -157,7 +173,21 @@ function checkRun(value: unknown): Run {
   return { text, style, ...link }
 }
 
-const checkRuns = (value: unknown): Run[] => array(value, RUNS_MAX, 'runs').map(checkRun)
+function checkNote(value: Record<string, unknown>): NoteRun {
+  const run = shape(value, ['note', 'body'])
+  const note = string(run.note, Number.POSITIVE_INFINITY, 'note marker').trim()
+  if (!note) throw invalid('a note needs a marker')
+  if (note.length > NOTE_MARK_MAX) throw new UploadError('too-long', `note marker: longer than ${NOTE_MARK_MAX}`)
+  const body = array(run.body, NOTE_PARAGRAPHS_MAX, 'note paragraphs').map((paragraph) =>
+    array(paragraph, RUNS_MAX, 'runs').map((r) => checkRun(r, true)),
+  )
+  if (!body.length) throw invalid('a note needs a paragraph')
+  if (body.reduce((n, paragraph) => n + runsText(paragraph), 0) > NOTE_TEXT_MAX)
+    throw new UploadError('too-long', `note: longer than ${NOTE_TEXT_MAX} characters`)
+  return { note, body }
+}
+
+const checkRuns = (value: unknown): Run[] => array(value, RUNS_MAX, 'runs').map((run) => checkRun(run))
 
 function checkList(value: unknown, depth: number): ListBlock {
   if (depth > LIST_DEPTH_MAX) throw new UploadError('too-long', `lists nested more than ${LIST_DEPTH_MAX} deep`)

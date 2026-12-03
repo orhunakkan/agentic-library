@@ -173,3 +173,61 @@ describe('figures', () => {
     expect(renderBlocks(blocks)).toHaveLength(1)
   })
 })
+
+describe('notes', () => {
+  it('writes a note as a numbered placeholder button holding its escaped marker', () => {
+    expect(renderRuns([{ text: 'Said' }, { note: '<1>', body: [[{ text: 'x' }]] }, { text: '.' }])).toBe(
+      'Said<sup class="note-ref"><button type="button" data-note>&lt;1&gt;</button></sup>.',
+    )
+  })
+
+  it('keeps a note out of a chapter link around it', () => {
+    expect(
+      renderRuns([
+        { text: 'See', chapter: 2 },
+        { note: '1', body: [[{ text: 'x' }]] },
+        { text: 'two', chapter: 2 },
+      ]),
+    ).toBe(
+      '<a data-chapter="2">See</a><sup class="note-ref"><button type="button" data-note>1</button></sup><a data-chapter="2">two</a>',
+    )
+  })
+
+  it('gives a block the HTML of its notes in order, one <p> per paragraph, escaped', () => {
+    const block = renderBlock({
+      type: 'list',
+      ordered: false,
+      items: [
+        {
+          runs: [{ text: 'One' }, { note: 'a', body: [[{ text: '<b>first</b>' }], [{ text: 'again', style: 'em' }]] }],
+        },
+        { runs: [{ text: 'Two' }, { note: 'b', body: [[{ text: 'second' }, { br: true }, { text: 'line' }]] }] },
+      ],
+    })
+    expect(block?.notes).toEqual(['<p>&lt;b&gt;first&lt;/b&gt;</p><p><em>again</em></p>', '<p>second<br>line</p>'])
+  })
+
+  it('counts the words of a block’s notes', () => {
+    const block = renderBlock({
+      type: 'paragraph',
+      runs: [{ text: 'Two words' }, { note: '*', body: [[{ text: 'three more words' }]] }],
+    })
+    expect(block?.words).toBe(5)
+  })
+
+  it('leaves notes off a block without any', () => {
+    expect(renderBlock({ type: 'paragraph', runs: [{ text: 'p' }] })).not.toHaveProperty('notes')
+  })
+
+  it('collects the notes of a table, a quote and a caption', () => {
+    const note = (text: string) => ({ note: '1', body: [[{ text }]] })
+    expect(renderBlock({ type: 'table', head: [[[note('h')]]], body: [[[{ text: 'd' }, note('d')]]] })?.notes).toEqual([
+      '<p>h</p>',
+      '<p>d</p>',
+    ])
+    expect(renderBlock({ type: 'blockquote', paragraphs: [[{ text: 'q' }, note('q')]] })?.notes).toEqual(['<p>q</p>'])
+    expect(renderBlock({ type: 'image', image: 0, alt: '', caption: [{ text: 'Fig' }, note('c')] })?.notes).toEqual([
+      '<p>c</p>',
+    ])
+  })
+})

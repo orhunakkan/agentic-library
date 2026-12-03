@@ -18,6 +18,30 @@ function at<T>(arr: readonly T[], i: number): T {
   return v
 }
 
+const NOTE_MARKER = /<button type="button" data-note>([^<]*)<\/button>/g
+
+/**
+ * Joins a page's blocks, numbers its note markers from 1 and lists their notes at its end. Only the renderer writes
+ * these strings, since it escapes every `<` in a book's text. The numbers are not ids, as a scrolling reader shows
+ * several pages at once.
+ */
+function joinPage(blocks: readonly Block[]): string {
+  const marks: string[] = []
+  const html = blocks
+    .map((b) => b.html)
+    .join('')
+    .replace(NOTE_MARKER, (_, mark: string) => {
+      marks.push(mark)
+      return `<button type="button" data-note="${marks.length}">${mark}</button>`
+    })
+  const notes = blocks.flatMap((b) => b.notes ?? [])
+  if (!notes.length) return html
+  const items = notes.map(
+    (note, i) => `<li data-note-body="${i + 1}" data-mark="${(marks[i] ?? '').replace(/"/g, '&quot;')}">${note}</li>`,
+  )
+  return `${html}<aside class="notes" role="doc-endnotes"><ol>${items.join('')}</ol></aside>`
+}
+
 export function paginate(blocks: Block[]): string[] {
   const blockCount = blocks.length
   if (blockCount === 0) return []
@@ -28,7 +52,7 @@ export function paginate(blocks: Block[]): string[] {
     prefix.push(running)
   }
   const total = running
-  if (total <= PAGE_MAX) return [blocks.map((b) => b.html).join('')]
+  if (total <= PAGE_MAX) return [joinPage(blocks)]
 
   const best = new Array<number>(blockCount + 1).fill(Infinity)
   const from = new Array<number>(blockCount + 1).fill(-1)
@@ -52,12 +76,7 @@ export function paginate(blocks: Block[]): string[] {
   let i = blockCount
   while (i > 0) {
     const j = at(from, i)
-    pages.unshift(
-      blocks
-        .slice(j, i)
-        .map((b) => b.html)
-        .join(''),
-    )
+    pages.unshift(joinPage(blocks.slice(j, i)))
     i = j
   }
   return pages

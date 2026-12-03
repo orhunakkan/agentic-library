@@ -6,6 +6,8 @@ export interface Block {
   html: string
   words: number
   heading: boolean
+  /** The HTML of each note whose marker is in `html`, in order, each paragraph a `<p>`. */
+  notes?: string[]
 }
 
 export interface RenderContext {
@@ -33,6 +35,12 @@ function countWords(html: string): number {
 
 export const hasText = (html: string): boolean => Boolean(html.replace(/<[^>]+>/g, '').trim())
 
+/** Adds the notes gathered while rendering a block, and their words, to the block. */
+function withNotes(block: Block | null, notes: readonly string[]): Block | null {
+  if (!block || !notes.length) return block
+  return { ...block, words: block.words + countWords(notes.join(' ')), notes: [...notes] }
+}
+
 function textBlock(tag: 'p' | 'blockquote' | 'ul' | 'ol' | 'table', inner: string): Block | null {
   if (!hasText(inner)) return null
   const html = `<${tag}>${inner}</${tag}>`
@@ -55,8 +63,8 @@ function codeBlock(code: string, lang?: RunLang): Block | null {
   }
 }
 
-function figureBlock(block: ImageBlock, context: RenderContext): Block | null {
-  const caption = renderRuns(block.caption ?? [])
+function figureBlock(block: ImageBlock, context: RenderContext, notes: string[]): Block | null {
+  const caption = renderRuns(block.caption ?? [], notes)
   const hasCaption = hasText(caption)
   const figcaption = hasCaption ? `<figcaption>${caption}</figcaption>` : ''
   const size = block.image > 0 ? context.imageSize(block.image) : null
@@ -75,55 +83,69 @@ function figureBlock(block: ImageBlock, context: RenderContext): Block | null {
 /**
  * Runs next to each other that lead to the same chapter make one link. It names the chapter by its place, and the
  * reader gives it the chapter's address, which is only known once every chapter is saved.
+ *
+ * A note becomes a button holding its marker, with an empty `data-note` that paginate numbers, and its body is added
+ * to `notes`, when given.
  */
-export function renderRuns(runs: readonly Run[]): string {
+export function renderRuns(runs: readonly Run[], notes?: string[]): string {
   let html = ''
   let open: number | undefined
   for (const run of runs) {
-    const chapter = 'br' in run ? undefined : run.chapter
+    const chapter = 'text' in run ? run.chapter : undefined
     if (chapter !== open) {
       if (open !== undefined) html += '</a>'
       if (chapter !== undefined) html += `<a data-chapter="${chapter}">`
       open = chapter
     }
     if ('br' in run) html += '<br>'
-    else if (run.style) html += `<${run.style}>${escapeHtml(run.text)}</${run.style}>`
+    else if ('note' in run) {
+      html += `<sup class="note-ref"><button type="button" data-note>${escapeHtml(run.note)}</button></sup>`
+      notes?.push(run.body.map((paragraph) => `<p>${renderRuns(paragraph)}</p>`).join(''))
+    } else if (run.style) html += `<${run.style}>${escapeHtml(run.text)}</${run.style}>`
     else html += escapeHtml(run.text)
   }
   return open === undefined ? html : `${html}</a>`
 }
 
-function renderItem(item: ListItem): string {
-  return `<li>${renderRuns(item.runs)}${(item.lists ?? []).map(renderList).join('')}</li>`
+function renderItem(item: ListItem, notes: string[]): string {
+  return `<li>${renderRuns(item.runs, notes)}${(item.lists ?? []).map((list) => renderList(list, notes)).join('')}</li>`
 }
 
-function renderList(list: ListBlock): string {
+function renderList(list: ListBlock, notes: string[]): string {
   const tag = list.ordered ? 'ol' : 'ul'
-  return `<${tag}>${list.items.map(renderItem).join('')}</${tag}>`
+  return `<${tag}>${list.items.map((item) => renderItem(item, notes)).join('')}</${tag}>`
 }
 
-function renderRows(rows: Run[][][], section: 'thead' | 'tbody', cell: 'th' | 'td'): string {
+function renderRows(rows: Run[][][], section: 'thead' | 'tbody', cell: 'th' | 'td', notes: string[]): string {
   if (!rows.length) return ''
-  const html = rows.map((row) => `<tr>${row.map((c) => `<${cell}>${renderRuns(c)}</${cell}>`).join('')}</tr>`)
+  const html = rows.map((row) => `<tr>${row.map((c) => `<${cell}>${renderRuns(c, notes)}</${cell}>`).join('')}</tr>`)
   return `<${section}>${html.join('')}</${section}>`
 }
 
 export function renderBlock(block: BookBlock, context: RenderContext = NO_PICTURES): Block | null {
+  const notes: string[] = []
+  return withNotes(renderBare(block, context, notes), notes)
+}
+
+function renderBare(block: BookBlock, context: RenderContext, notes: string[]): Block | null {
   switch (block.type) {
     case 'heading':
-      return headingBlock(block.level, renderRuns(block.runs))
+      return headingBlock(block.level, renderRuns(block.runs, notes))
     case 'paragraph':
-      return textBlock('p', renderRuns(block.runs))
+      return textBlock('p', renderRuns(block.runs, notes))
     case 'blockquote':
-      return textBlock('blockquote', block.paragraphs.map((p) => `<p>${renderRuns(p)}</p>`).join(''))
+      return textBlock('blockquote', block.paragraphs.map((p) => `<p>${renderRuns(p, notes)}</p>`).join(''))
     case 'list':
-      return textBlock(block.ordered ? 'ol' : 'ul', block.items.map(renderItem).join(''))
+      return textBlock(block.ordered ? 'ol' : 'ul', block.items.map((item) => renderItem(item, notes)).join(''))
     case 'table':
-      return textBlock('table', renderRows(block.head, 'thead', 'th') + renderRows(block.body, 'tbody', 'td'))
+      return textBlock(
+        'table',
+        renderRows(block.head, 'thead', 'th', notes) + renderRows(block.body, 'tbody', 'td', notes),
+      )
     case 'code':
       return codeBlock(block.text, block.lang)
     case 'image':
-      return figureBlock(block, context)
+      return figureBlock(block, context, notes)
   }
 }
 

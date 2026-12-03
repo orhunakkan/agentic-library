@@ -69,3 +69,45 @@ describe('paginate', () => {
     expect(pageBlocks(paginate(source), source)).toEqual([[0], [1, 2]])
   })
 })
+
+describe('notes on a page', () => {
+  const noted = (words: number, ...notes: string[]): Block => ({
+    html: `<p>${notes.map((_, i) => `<sup class="note-ref"><button type="button" data-note>${i === 0 ? '*' : '&lt;"'}</button></sup>`).join('')}</p>`,
+    words,
+    heading: false,
+    notes: notes.map((n) => `<p>${n}</p>`),
+  })
+  const plain = (words: number): Block => ({ html: '<p>plain</p>', words, heading: false })
+
+  it('numbers each note marker and lists the notes at the end of the page', () => {
+    expect(paginate([noted(10, 'one', 'two'), plain(5), noted(10, 'three')])).toEqual([
+      '<p><sup class="note-ref"><button type="button" data-note="1">*</button></sup>' +
+        '<sup class="note-ref"><button type="button" data-note="2">&lt;"</button></sup></p>' +
+        '<p>plain</p>' +
+        '<p><sup class="note-ref"><button type="button" data-note="3">*</button></sup></p>' +
+        '<aside class="notes" role="doc-endnotes"><ol>' +
+        '<li data-note-body="1" data-mark="*"><p>one</p></li>' +
+        '<li data-note-body="2" data-mark="&lt;&quot;"><p>two</p></li>' +
+        '<li data-note-body="3" data-mark="*"><p>three</p></li>' +
+        '</ol></aside>',
+    ])
+  })
+
+  it('starts the numbers again on each page, and lists a note on the page of its reference', () => {
+    const pages = paginate([plain(500), noted(100, 'first page'), plain(500), noted(100, 'second page')])
+    expect(pages).toHaveLength(2)
+    expect(pages[0]).toContain('data-note="1"')
+    expect(pages[0]).toContain('<li data-note-body="1" data-mark="*"><p>first page</p></li>')
+    expect(pages[0]).not.toContain('second page')
+    expect(pages[1]).toContain('data-note="1"')
+    expect(pages[1]).toContain('<li data-note-body="1" data-mark="*"><p>second page</p></li>')
+    expect(pages[1]).not.toContain('first page')
+  })
+
+  it('adds no list to a page without notes', () => {
+    const pages = paginate([plain(600), noted(600, 'n')])
+    expect(pages).toHaveLength(2)
+    expect(pages[0]).toBe('<p>plain</p>')
+    expect(pages[0]).not.toContain('<aside')
+  })
+})
