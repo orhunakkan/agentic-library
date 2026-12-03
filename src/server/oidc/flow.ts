@@ -4,6 +4,7 @@ import * as client from 'openid-client'
 import { isOneOf } from '../../shared/lib/json-shape.ts'
 import { DEFAULT_AFTER_SIGN_IN, safeNext } from '../../shared/lib/safe-next.ts'
 import { startSession } from '../account-actions.ts'
+import { setRole } from '../admin/store.ts'
 import { recordEvent } from '../audit.ts'
 import { forbidden, loginHref, NO_STORE, readCookie, requestIp, sessionForRequest } from '../auth.ts'
 import { getConfig, type OidcConfig } from '../config.ts'
@@ -16,13 +17,15 @@ import { logError } from '../redact.ts'
 import { isSameOrigin } from '../security.ts'
 import { markReauthenticated, type SessionUser } from '../sessions.ts'
 import { finishSignIn } from '../sign-in.ts'
-import { findUserByUsername } from '../users.ts'
+import { findUserByUsername, type Role } from '../users.ts'
 import { needsUserInfo, type OidcClaims, readClaims } from './claims.ts'
 import { type OidcOptions, oidcClient, redirectUri } from './client.ts'
+import { inAllowedGroup, roleFromGroups } from './groups.ts'
 import {
   accountForEmail,
   createSsoAccount,
   findIdentity,
+  type IdentityOwner,
   linkIdentity,
   makeState,
   type StateIntent,
@@ -43,7 +46,7 @@ const STARTABLE: readonly StateIntent[] = ['sign-in', 'link', 'confirm']
 /** The longest state cookie read back: `openid-client`'s states are 43 characters. */
 const MAX_STATE = 128
 
-export type FlowError = 'sso-failed' | 'sso-unlinked' | 'sso-taken' | 'unavailable'
+export type FlowError = 'sso-failed' | 'sso-unlinked' | 'sso-taken' | 'sso-not-allowed' | 'unavailable'
 
 const stateCookieName = (secure: boolean) => (secure ? '__Host-oidc' : 'oidc')
 
@@ -201,11 +204,14 @@ async function exchange(oidc: OidcConfig, options: OidcOptions, callbackUrl: URL
     })
     const idClaims: unknown = tokens.claims()
     const subject = readClaims(idClaims, null)?.subject
+    const wantsGroups = oidc.adminGroups.length > 0 || oidc.allowedGroups.length > 0
     const userinfo =
-      subject && needsUserInfo(idClaims) && configuration.serverMetadata().userinfo_endpoint
+      subject &&
+      needsUserInfo(idClaims, wantsGroups ? oidc.groupsClaim : null) &&
+      configuration.serverMetadata().userinfo_endpoint
         ? await client.fetchUserInfo(configuration, tokens.access_token, subject)
         : null
-    const claims = readClaims(idClaims, userinfo)
+    const claims = readClaims(idClaims, userinfo, oidc.groupsClaim)
     if (!claims) return { ok: false, problem: 'sso-failed' } satisfies Exchange
     return { ok: true, claims, issuer: configuration.serverMetadata().issuer } satisfies Exchange
   } catch (error) {
@@ -248,14 +254,35 @@ async function signInBack({ db, request, ip, taken, clear, finish }: Trip, oidc:
   }
   const { issuer, claims } = exchanged
   const linked = await findIdentity(db, issuer, claims.subject)
+  if (!inAllowedGroup(oidc.allowedGroups, claims.groups)) return refuse('group', 'sso-not-allowed', linked ?? undefined)
   const first = linked ? null : await firstSignIn(db, oidc, exchanged, ip)
   const identity = first ? await findIdentity(db, issuer, claims.subject) : linked
   if (!identity) return refuse('unlinked', 'sso-unlinked')
   if (identity.disabled) return refuse('disabled', 'sso-failed', identity)
+  await followGroups(db, identity, roleFromGroups(oidc.adminGroups, claims.groups), ip)
   const cookie = await startSession(db, request, identity.userId)
   await finishSignIn(db, { attempt, userId: identity.userId, ip, via: 'oidc' })
   await touchIdentity(db, identity.id)
   return redirect(first === 'created' ? '/account?status=welcome' : safeNext(taken.next), [clear, cookie])
+}
+
+/**
+ * Gives the reader the role their groups say, while OIDC_ADMIN_GROUPS is set, recording a change. Never demotes the
+ * last enabled admin, which would leave Folio with none: that is logged instead.
+ */
+async function followGroups(db: Pool, owner: IdentityOwner, role: Role | null, ip: string | null): Promise<void> {
+  if (!role || owner.role === role) return
+  const result = await setRole(db, owner.userId, role)
+  if (result === 'last_admin') {
+    logError('oidc roles', `kept the last enabled admin (user ${owner.userId}) an admin, though not in an admin group`)
+    return
+  }
+  if (result === 'missing' || result.from === result.to) return
+  await recordEvent(db, 'user.role_changed', {
+    userId: owner.userId,
+    ip,
+    detail: { username: owner.username, from: result.from, to: result.to, via: 'oidc' },
+  })
 }
 
 /** Tries to make a new account's username unique this many times before giving up, if others keep taking it. */

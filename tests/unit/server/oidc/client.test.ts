@@ -11,6 +11,9 @@ const CONFIG: OidcConfig = {
   allowHttp: false,
   linkByEmail: false,
   newAccounts: false,
+  groupsClaim: 'groups',
+  adminGroups: [],
+  allowedGroups: [],
 }
 
 /** Discovery for `issuer`, the one document `oidcClient` asks for. */

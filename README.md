@@ -105,8 +105,8 @@ agenticlibrary.app uses. The server refuses to start, naming the setting, when a
 | `APP_ORIGIN` | The site’s own origin, such as `https://agenticlibrary.app` |
 
 Keep secrets out of the environment with systemd credentials: with `LoadCredential=`, the server reads `kek`,
-`kek_previous`, `resend_api_key`, `resend_webhook_secret` and `github_token` from the credentials directory instead of
-the matching variables.
+`kek_previous`, `resend_api_key`, `resend_webhook_secret`, `github_token` and `oidc_client_secret` from the
+credentials directory instead of the matching variables.
 
 ## Limits
 
@@ -207,6 +207,49 @@ NODE_ENV=production pnpm start
 - To rotate `KEK`, move the old key to `KEK_PREVIOUS`, set a new `KEK`, and run
   `node --env-file-if-exists=.env scripts/db/rotate-kek.ts`, which re-encrypts every saved API key with the new one.
   Then remove `KEK_PREVIOUS`.
+
+## Single sign-on
+
+Folio can sign readers in through an OpenID Connect provider, such as Authentik or Keycloak, beside passwords and
+passkeys. It's off unless `OIDC_ISSUER` is set. At the provider, make a client with the redirect URI
+`<APP_ORIGIN>/oidc/callback`, such as `https://folio.example.org/oidc/callback`, and the scopes `openid`, `email` and
+`profile`.
+
+| Setting | What it does | Default |
+|---|---|---|
+| `OIDC_ISSUER` | The provider's issuer URL, exactly as its discovery document gives it: `https://`, or `http://localhost` and `http://127.0.0.1` outside production | Unset, which turns single sign-on off |
+| `OIDC_CLIENT_ID` | Folio's client id at the provider. Required with `OIDC_ISSUER` | Unset |
+| `OIDC_CLIENT_SECRET` | The client's secret, or the `oidc_client_secret` credential | Unset, which makes a public client that authenticates with PKCE alone |
+| `OIDC_NAME` | What the button says after "Sign in with" | `single sign-on` |
+| `OIDC_LINK_BY_EMAIL` | Whether a first sign-in links the one account whose confirmed email matches the provider's verified email | `false` |
+| `OIDC_NEW_ACCOUNTS` | Whether a first sign-in that links no account makes a new member, with no password | `false` |
+| `OIDC_GROUPS_CLAIM` | The claim that lists the reader's groups, in the ID token or UserInfo | `groups` |
+| `OIDC_ADMIN_GROUPS` | Comma-separated groups whose readers are admins, and everyone else a member | Unset, which leaves roles to the Users page |
+| `OIDC_ALLOWED_GROUPS` | Comma-separated groups allowed to sign in with single sign-on | Unset, which allows everyone the provider lets through |
+
+The defaults are the safe ones. With them, single sign-on signs in only readers who already have an account and have
+linked it in the Single sign-on section of their account page. Nothing is linked or made for anyone else.
+
+- `OIDC_LINK_BY_EMAIL=true` trusts the provider to verify addresses. Folio links an account when the provider says
+  `email_verified: true` and exactly one enabled account has that confirmed address. Turn it on only if your provider
+  never lets a user set an address they haven't proved.
+- `OIDC_NEW_ACCOUNTS=true` makes an account for anyone the provider signs in. `SIGNUP` doesn't govern these accounts,
+  only password sign-up and invites, so narrow it with `OIDC_ALLOWED_GROUPS`. The accounts have no password. To change
+  their email, add a passkey or delete themselves, readers confirm by signing in at the provider again.
+- With `OIDC_ADMIN_GROUPS` set, roles follow the groups at each single sign-on, and only then: password and passkey
+  sign-ins leave them alone. The last enabled admin is never made a member.
+- Password and passkey sign-in stay on, so an admin can still get in while the provider is down.
+
+**Authentik.** Make an OAuth2/OpenID provider with the client type Confidential, the redirect URI above (strict), and
+the default scope mappings for `openid`, `email` and `profile`, then an application that uses it. `OIDC_ISSUER` is
+`https://<authentik>/application/o/<application slug>/`, with the trailing slash. Authentik's `profile` scope sends
+the user's group names in `groups`, so `OIDC_GROUPS_CLAIM` can stay unset.
+
+**Keycloak.** In the realm, make an OpenID Connect client with Client authentication and Standard flow on, and the
+redirect URI above as a valid redirect URI. `OIDC_ISSUER` is `https://<keycloak>/realms/<realm>`. Keycloak doesn't
+send groups by default: in the client's dedicated scope, add a Group Membership mapper with the token claim name
+`groups` and Add to ID token on. Turn Full group path off to get names like `admins`; with it on they come as
+`/admins`.
 
 ## Running Folio for other people
 

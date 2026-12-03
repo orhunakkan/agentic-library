@@ -18,7 +18,7 @@ export const RESET_OFF_TEXT =
 export const RESET_UNAVAILABLE_TEXT = 'Password reset isn’t working right now. Try again in a few minutes.'
 
 const LOGIN_STATUSES = ['account-deleted', 'password-reset'] as const
-const LOGIN_ERRORS = ['invalid', 'unavailable', 'sso-unlinked', 'sso-failed', 'sso-taken'] as const
+const LOGIN_ERRORS = ['invalid', 'unavailable', 'sso-unlinked', 'sso-failed', 'sso-not-allowed', 'sso-taken'] as const
 
 /** The sign-in page's query: where to go after, what went wrong, and what just happened. */
 export interface LoginSearch {
@@ -40,6 +40,7 @@ export const LOGIN_ERROR_TEXT: Record<NonNullable<LoginSearch['error']>, string>
   'sso-unlinked':
     'No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page.',
   'sso-failed': 'Single sign-on didn’t work. Try again, or sign in another way.',
+  'sso-not-allowed': 'Your single sign-on account isn’t in a group allowed to use Folio.',
   'sso-taken': SSO_TAKEN_TEXT,
 }
 

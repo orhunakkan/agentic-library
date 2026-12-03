@@ -15,6 +15,7 @@ describe('readClaims', () => {
       preferredUsername: 'ann',
       name: 'Ann Lee',
       authTime: null,
+      groups: [],
     })
   })
 
@@ -47,7 +48,15 @@ describe('readClaims', () => {
   it('ignores claims of the wrong type or length', () => {
     expect(
       readClaims({ sub: 'a', email: ['a@b.test'], preferred_username: 7, name: 'n'.repeat(256) }, 'not an object'),
-    ).toEqual({ subject: 'a', email: null, emailVerified: false, preferredUsername: null, name: null, authTime: null })
+    ).toEqual({
+      subject: 'a',
+      email: null,
+      emailVerified: false,
+      preferredUsername: null,
+      name: null,
+      authTime: null,
+      groups: [],
+    })
   })
 
   it('takes when the reader last signed in at the provider from the ID token alone, in whole seconds', () => {
@@ -58,10 +67,29 @@ describe('readClaims', () => {
   })
 })
 
+describe('reading groups', () => {
+  it('reads the named claim from the ID token as a list of strings', () => {
+    expect(readClaims({ sub: 'a', groups: ['readers', 'admins'] }, null)?.groups).toEqual(['readers', 'admins'])
+    expect(readClaims({ sub: 'a', roles: ['admins'], groups: ['x'] }, null, 'roles')?.groups).toEqual(['admins'])
+  })
+
+  it('reads it from UserInfo when the ID token has none', () => {
+    expect(readClaims({ sub: 'a' }, { groups: ['readers'] })?.groups).toEqual(['readers'])
+    expect(readClaims({ sub: 'a', groups: [] }, { groups: ['readers'] })?.groups).toEqual([])
+  })
+
+  it('treats a claim of the wrong shape as no groups', () => {
+    for (const groups of ['admins', ['admins', 7], { admins: true }, null, 7])
+      expect(readClaims({ sub: 'a', groups }, null)?.groups, JSON.stringify(groups)).toEqual([])
+  })
+})
+
 describe('needsUserInfo', () => {
-  it('is true only when the ID token has no email', () => {
-    expect(needsUserInfo({ sub: 'a' })).toBe(true)
-    expect(needsUserInfo({ sub: 'a', email: 'a@b.test' })).toBe(false)
-    expect(needsUserInfo(undefined)).toBe(true)
+  it('is true only when the ID token has no email, or no groups when groups are wanted', () => {
+    expect(needsUserInfo({ sub: 'a' }, null)).toBe(true)
+    expect(needsUserInfo({ sub: 'a', email: 'a@b.test' }, null)).toBe(false)
+    expect(needsUserInfo(undefined, null)).toBe(true)
+    expect(needsUserInfo({ sub: 'a', email: 'a@b.test' }, 'groups')).toBe(true)
+    expect(needsUserInfo({ sub: 'a', email: 'a@b.test', groups: [] }, 'groups')).toBe(false)
   })
 })

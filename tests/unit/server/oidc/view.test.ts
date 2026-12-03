@@ -11,6 +11,9 @@ const OIDC: OidcConfig = {
   allowHttp: false,
   linkByEmail: false,
   newAccounts: false,
+  groupsClaim: 'groups',
+  adminGroups: [],
+  allowedGroups: [],
 }
 const identity = (issuer: string, overrides: Partial<Identity> = {}): Identity => ({
   id: '1',

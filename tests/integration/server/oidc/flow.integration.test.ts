@@ -41,6 +41,9 @@ const OIDC: OidcConfig = {
   allowHttp: false,
   linkByEmail: false,
   newAccounts: false,
+  groupsClaim: 'groups',
+  adminGroups: [],
+  allowedGroups: [],
 }
 
 beforeEach(() => {
@@ -664,5 +667,86 @@ describe('confirming with single sign-on', () => {
     const tokenHash = hashToken(cookie.split('=')[1] ?? '')
     expect(await confirmedAt(tokenHash)).toBeInstanceOf(Date)
     expect(await recheck(tokenHash)).toBe(false)
+  })
+})
+
+describe('groups', () => {
+  const signIn = async () => {
+    const trip = await toProvider({ intent: 'sign-in' })
+    return callback(trip.query, trip.stateCookie)
+  }
+  const roleOf = async (username: string) =>
+    (await raw<{ role: string }[]>`select role from users where username = ${username}`)[0]?.role
+
+  it('refuse a reader in none of the allowed groups, linked or not, before any account is made', async () => {
+    config.oidc = { ...OIDC, allowedGroups: ['readers'], newAccounts: true }
+    const ann = await linked('ann', 'sub-1')
+    oidcStubState.claims = { sub: 'sub-1', groups: ['others'] }
+    const refused = await signIn()
+    expect(refused.headers.get('location')).toBe('/login?error=sso-not-allowed')
+    expect(setCookie(refused, sessionName)).toBeUndefined()
+
+    oidcStubState.claims = { sub: 'sub-2', preferred_username: 'newcomer' }
+    expect((await signIn()).headers.get('location')).toBe('/login?error=sso-not-allowed')
+    expect(await raw`select 1 from users where username = 'newcomer'`).toHaveLength(0)
+    expect(await events('login.failed')).toEqual([
+      { userId: ann.id, detail: { username: 'ann', reason: 'group', via: 'oidc' } },
+      { userId: null, detail: { reason: 'group', via: 'oidc' } },
+    ])
+    expect(await sessions()).toBe('0')
+  })
+
+  it('let in a reader in an allowed group, read from UserInfo when the ID token has none', async () => {
+    config.oidc = { ...OIDC, allowedGroups: ['readers'] }
+    await linked()
+    oidcStubState.claims = { sub: 'sub-1', email: 'ann@idp.test', email_verified: true }
+    oidcStubState.userinfo = { groups: ['readers'] }
+    expect((await signIn()).headers.get('location')).toBe('/library')
+    expect(oidcStubState.requests).toContain('GET /userinfo')
+  })
+
+  it('make a reader in an admin group an admin, and a member once they leave it, recording each change', async () => {
+    config.oidc = { ...OIDC, adminGroups: ['admins'] }
+    await createUser(getDb(), 'boss', 'hash', 'admin')
+    const ann = await linked()
+    oidcStubState.claims = { sub: 'sub-1', groups: ['readers', 'admins'] }
+    await signIn()
+    expect(await roleOf('ann')).toBe('admin')
+    oidcStubState.claims = { sub: 'sub-1', groups: ['readers'] }
+    await signIn()
+    expect(await roleOf('ann')).toBe('member')
+    expect(await events('user.role_changed')).toEqual([
+      { userId: ann.id, detail: { username: 'ann', from: 'member', to: 'admin', via: 'oidc' } },
+      { userId: ann.id, detail: { username: 'ann', from: 'admin', to: 'member', via: 'oidc' } },
+    ])
+  })
+
+  it('never demote the last enabled admin, and log that it was kept', async () => {
+    config.oidc = { ...OIDC, adminGroups: ['admins'] }
+    const ann = await createUser(getDb(), 'ann', 'hash', 'admin')
+    await linkIdentity(getDb(), { userId: ann.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    oidcStubState.claims = { sub: 'sub-1', groups: [] }
+    expect((await signIn()).headers.get('location')).toBe('/library')
+    expect(await roleOf('ann')).toBe('admin')
+    expect(await events('user.role_changed')).toEqual([])
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('kept the last enabled admin'))
+  })
+
+  it('leave roles alone without admin groups, and change them only at sign-in', async () => {
+    const boss = await createUser(getDb(), 'boss', 'hash', 'admin')
+    await linkIdentity(getDb(), { userId: boss.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null })
+    await createUser(getDb(), 'other', 'hash', 'admin')
+    oidcStubState.claims = { sub: 'sub-1', groups: [] }
+    await signIn()
+    expect(await roleOf('boss')).toBe('admin')
+
+    config.oidc = { ...OIDC, adminGroups: ['admins'] }
+    const { user, cookie } = await signedIn('ann')
+    oidcStubState.claims = { sub: 'sub-9', groups: ['admins'] }
+    const trip = await toProvider({ intent: 'link' }, cookie)
+    await callback(trip.query, both(cookie, trip.stateCookie))
+    expect((await findIdentity(getDb(), STUB_ISSUER, 'sub-9'))?.userId).toBe(user.id)
+    expect(await roleOf('ann')).toBe('member')
   })
 })

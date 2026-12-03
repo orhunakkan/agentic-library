@@ -59,6 +59,12 @@ export interface OidcConfig {
   linkByEmail: boolean
   /** Whether a first sign-in that links no account makes a new member, with no password. */
   newAccounts: boolean
+  /** The claim that lists the reader's groups, in the ID token or UserInfo. */
+  groupsClaim: string
+  /** Groups whose readers are admins, and everyone else a member, at each sign-in. Empty: roles are Folio's own. */
+  adminGroups: string[]
+  /** The groups allowed to sign in with single sign-on. Empty: everyone the provider lets through. */
+  allowedGroups: string[]
 }
 
 export interface SiteContact {
@@ -368,6 +374,15 @@ function parseOidcText(value: string | null | undefined, name: string, max: numb
   return text
 }
 
+/** A comma-separated list of group names, each trimmed, empty ones dropped; null when nothing is left. */
+function parseGroups(value: string | undefined, name: string): string[] | null {
+  const groups = (value ?? '')
+    .split(',')
+    .map((group) => parseOidcText(group, name, 255))
+    .filter((group) => group !== null)
+  return groups.length > 0 ? groups : null
+}
+
 /** true or false, any case; null when unset or empty. */
 function parseSwitch(value: string | undefined, name: string): boolean | null {
   const text = value?.trim().toLowerCase()
@@ -390,6 +405,9 @@ export function parseOidc(
   const name = parseOidcText(env.OIDC_NAME, 'OIDC_NAME', 40)
   const linkByEmail = parseSwitch(env.OIDC_LINK_BY_EMAIL, 'OIDC_LINK_BY_EMAIL')
   const newAccounts = parseSwitch(env.OIDC_NEW_ACCOUNTS, 'OIDC_NEW_ACCOUNTS')
+  const groupsClaim = parseOidcText(env.OIDC_GROUPS_CLAIM, 'OIDC_GROUPS_CLAIM', 100)
+  const adminGroups = parseGroups(env.OIDC_ADMIN_GROUPS, 'OIDC_ADMIN_GROUPS')
+  const allowedGroups = parseGroups(env.OIDC_ALLOWED_GROUPS, 'OIDC_ALLOWED_GROUPS')
   const issuerText = env.OIDC_ISSUER?.trim()
   if (!issuerText) {
     const given = [
@@ -398,6 +416,9 @@ export function parseOidc(
       name && 'OIDC_NAME',
       linkByEmail !== null && 'OIDC_LINK_BY_EMAIL',
       newAccounts !== null && 'OIDC_NEW_ACCOUNTS',
+      groupsClaim && 'OIDC_GROUPS_CLAIM',
+      adminGroups && 'OIDC_ADMIN_GROUPS',
+      allowedGroups && 'OIDC_ALLOWED_GROUPS',
     ].find(Boolean)
     if (given) throw new ConfigError(`${given} is set, but OIDC_ISSUER is missing`)
     return null
@@ -410,6 +431,9 @@ export function parseOidc(
     name: name ?? 'single sign-on',
     linkByEmail: linkByEmail ?? false,
     newAccounts: newAccounts ?? false,
+    groupsClaim: groupsClaim ?? 'groups',
+    adminGroups: adminGroups ?? [],
+    allowedGroups: allowedGroups ?? [],
   }
 }
 

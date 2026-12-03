@@ -928,6 +928,9 @@ describe('unlinking single sign-on', () => {
       allowHttp: false,
       linkByEmail: false,
       newAccounts: false,
+      groupsClaim: 'groups',
+      adminGroups: [],
+      allowedGroups: [],
     }
   })
   afterEach(() => {

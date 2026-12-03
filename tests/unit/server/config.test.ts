@@ -544,7 +544,36 @@ describe('single sign-on settings', () => {
       allowHttp: false,
       linkByEmail: false,
       newAccounts: false,
+      groupsClaim: 'groups',
+      adminGroups: [],
+      allowedGroups: [],
     })
+  })
+
+  it('read the groups claim’s name and the admin and allowed groups, comma-separated', () => {
+    const oidc = parseConfig(
+      {
+        ...ISSUER,
+        OIDC_GROUPS_CLAIM: ' roles ',
+        OIDC_ADMIN_GROUPS: ' folio-admins , /staff/admins,, ',
+        OIDC_ALLOWED_GROUPS: 'readers',
+      },
+      noFiles,
+    ).oidc
+    expect(oidc).toMatchObject({
+      groupsClaim: 'roles',
+      adminGroups: ['folio-admins', '/staff/admins'],
+      allowedGroups: ['readers'],
+    })
+    expect(parseConfig({ ...ISSUER, OIDC_ADMIN_GROUPS: ' , ' }, noFiles).oidc?.adminGroups).toEqual([])
+  })
+
+  it('refuse a groups claim name or a group with control characters or too long', () => {
+    expect(() => parseConfig({ ...ISSUER, OIDC_GROUPS_CLAIM: 'a'.repeat(101) }, noFiles)).toThrow(/OIDC_GROUPS_CLAIM/)
+    expect(() => parseConfig({ ...ISSUER, OIDC_ADMIN_GROUPS: 'a,b\u0007' }, noFiles)).toThrow(/OIDC_ADMIN_GROUPS/)
+    expect(() => parseConfig({ ...ISSUER, OIDC_ALLOWED_GROUPS: 'a'.repeat(256) }, noFiles)).toThrow(
+      /OIDC_ALLOWED_GROUPS/,
+    )
   })
 
   it('link by email and make new accounts only when told to, with true or false', () => {
@@ -612,6 +641,9 @@ describe('single sign-on settings', () => {
       { OIDC_NAME: 'Authentik' },
       { OIDC_LINK_BY_EMAIL: 'true' },
       { OIDC_NEW_ACCOUNTS: 'false' },
+      { OIDC_GROUPS_CLAIM: 'groups' },
+      { OIDC_ADMIN_GROUPS: 'admins' },
+      { OIDC_ALLOWED_GROUPS: 'readers' },
     ]) {
       const [name] = Object.keys(env)
       expect(() => parseConfig(env, noFiles), name).toThrow(ConfigError)

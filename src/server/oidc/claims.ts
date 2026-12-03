@@ -10,7 +10,12 @@ export interface OidcClaims {
   name: string | null
   /** When the reader last signed in at the provider, in seconds since 1970, from the ID token alone. */
   authTime: number | null
+  /** The reader's groups, from the claim OIDC_GROUPS_CLAIM names. Empty when it is missing or not a list of strings. */
+  groups: string[]
 }
+
+const groupList = (value: unknown): string[] =>
+  Array.isArray(value) && value.every((group): group is string => typeof group === 'string') ? value : []
 
 const text = (value: unknown, max: number): string | null =>
   typeof value === 'string' && value.length > 0 && value.length <= max ? value : null
@@ -20,7 +25,7 @@ const text = (value: unknown, max: number): string | null =>
  * come from the same source, so one source's `email_verified` never vouches for the other's address. Null without a
  * usable subject.
  */
-export function readClaims(idToken: unknown, userinfo: unknown): OidcClaims | null {
+export function readClaims(idToken: unknown, userinfo: unknown, groupsClaim = 'groups'): OidcClaims | null {
   const token = isObject(idToken) ? idToken : {}
   const info = isObject(userinfo) ? userinfo : {}
   const subject = text(token.sub, 255)
@@ -34,8 +39,13 @@ export function readClaims(idToken: unknown, userinfo: unknown): OidcClaims | nu
     preferredUsername: text(token.preferred_username ?? info.preferred_username, 255),
     name: text(token.name ?? info.name, 255),
     authTime: typeof token.auth_time === 'number' && Number.isSafeInteger(token.auth_time) ? token.auth_time : null,
+    groups: groupList(token[groupsClaim] === undefined ? info[groupsClaim] : token[groupsClaim]),
   }
 }
 
-/** Whether UserInfo is worth asking: only when the ID token leaves out the email. */
-export const needsUserInfo = (idToken: unknown): boolean => !isObject(idToken) || idToken.email === undefined
+/**
+ * Whether UserInfo is worth asking: only when the ID token leaves out the email, or the groups while `groupsClaim` is
+ * wanted, which it is only while admin or allowed groups are set.
+ */
+export const needsUserInfo = (idToken: unknown, groupsClaim: string | null): boolean =>
+  !isObject(idToken) || idToken.email === undefined || (groupsClaim !== null && idToken[groupsClaim] === undefined)

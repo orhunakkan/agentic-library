@@ -121,6 +121,7 @@ describe('single sign-on on the sign-in page', () => {
     'sso-unlinked':
       'No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page.',
     'sso-failed': 'Single sign-on didn’t work. Try again, or sign in another way.',
+    'sso-not-allowed': 'Your single sign-on account isn’t in a group allowed to use Folio.',
     'sso-taken': 'That single sign-on account is already linked to another Folio account.',
   }
   for (const [error, text] of Object.entries(said))
