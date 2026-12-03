@@ -102,6 +102,26 @@ describe('parseOfflineAudiobook', () => {
     expect(parseOfflineAudiobook(stored((v) => (v.page = [])))).toBeNull()
   })
 
+  it('keeps a cover only at this book’s own address', () => {
+    const withCover = privateAudiobook({ withCover: true })
+    const covered = (change: (page: Record<string, unknown>) => void = () => {}) => {
+      const value = JSON.parse(JSON.stringify(copy({ page: withCover })))
+      change(value.page)
+      return value
+    }
+    const player = (page: Record<string, unknown>) => (page.player as { book: Record<string, unknown> }).book
+    expect(parseOfflineAudiobook(covered())).not.toBeNull()
+    expect(parseOfflineAudiobook(stored())).not.toBeNull()
+    expect(
+      parseOfflineAudiobook(covered((page) => ((page.image as { src: string }).src = 'https://example.com/c.png'))),
+    ).toBeNull()
+    expect(
+      parseOfflineAudiobook(covered((page) => ((page.image as { src: string }).src = '/account/books/x/cover'))),
+    ).toBeNull()
+    expect(parseOfflineAudiobook(covered((page) => (player(page).coverUrl = 'javascript:alert(1)')))).toBeNull()
+    expect(parseOfflineAudiobook(covered((page) => (page.image = 'cover.png')))).toBeNull()
+  })
+
   it('refuses files not numbered 1 on, of another type, or an extra key in one', () => {
     const file = (patch: Record<string, unknown>) => (v: Record<string, unknown>) => {
       v.files = [{ n: 1, bytes: 30 * MB, mediaType: 'audio/mp4', ...patch }]

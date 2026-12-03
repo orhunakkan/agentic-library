@@ -98,6 +98,19 @@ function playsFromFiles(id: string, player: unknown, count: number): boolean {
   })
 }
 
+/**
+ * Whether the page's cover, and the player's, are this book's own: its cover route, or the player's drawn cover. The
+ * copy is read back from storage, so it is held to the addresses the server gives, as the chapters' are.
+ */
+function coversAreOwn(id: string, page: Record<string, unknown>): boolean {
+  const own = new RegExp(`^${privateBookHref(id)}/cover\\?v=[0-9a-f]{8}$`)
+  const image = page.image
+  if (image !== null && !(isObject(image) && typeof image.src === 'string' && own.test(image.src))) return false
+  const book = isObject(page.player) && isObject(page.player.book) ? page.player.book : null
+  const coverUrl = book?.coverUrl
+  return typeof coverUrl === 'string' && (own.test(coverUrl) || coverUrl.startsWith('data:image/svg+xml'))
+}
+
 const KEYS = ['v', 'id', 'account', 'page', 'files', 'bytes', 'savedAt']
 
 export function parseOfflineAudiobook(value: unknown): OfflineAudiobook | null {
@@ -109,6 +122,7 @@ export function parseOfflineAudiobook(value: unknown): OfflineAudiobook | null {
   if (!isObject(page) || page.id !== id || page.slug !== privateBookSlug(id)) return null
   if (typeof page.title !== 'string' || typeof page.author !== 'string') return null
   if (!sameFiles(files, page.files) || !playsFromFiles(id, page.player, files.length)) return null
+  if (!coversAreOwn(id, page)) return null
   return value as unknown as OfflineAudiobook
 }
 
