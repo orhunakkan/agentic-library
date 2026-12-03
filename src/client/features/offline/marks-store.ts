@@ -59,8 +59,18 @@ export function parseOfflineMarks(value: unknown): OfflineMarks | null {
 
 const marksCache = (env: OfflineEnv) => existingCache(env, MARKS_CACHE)
 
+let saving = true
+
+/**
+ * Stops this page writing snapshots, as signing out does before deleting them: a write waiting on a timer can't then
+ * bring an account's highlights back. The next page writes them again.
+ */
+export function stopSavingMarks(): void {
+  saving = false
+}
+
 export async function saveMarks(marks: MarksToSave, env: OfflineEnv = offlineEnv()): Promise<void> {
-  if (!env.caches) return
+  if (!env.caches || !saving) return
   const snapshot: OfflineMarks = { v: 1, ...marks, savedAt: env.now() }
   await (await env.caches.open(MARKS_CACHE)).put(marksUrl(marks.book), Response.json(snapshot))
 }

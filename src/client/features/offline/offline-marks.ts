@@ -83,12 +83,16 @@ export function bookmarkViewAt(
   }
 }
 
-/** The snapshot's highlights with the queued changes laid over them: creates added, updates applied, deletes left out. */
+/**
+ * The snapshot's highlights with the queued changes laid over them: creates added, then updates applied and deletes
+ * left out, a create's too (a change made while its create was on its way is queued after it).
+ */
 export function withPendingHighlights(
   snapshot: readonly HighlightView[],
   pending: PendingMarks['highlights'],
 ): HighlightView[] {
-  const kept = snapshot
+  const shown = new Set(snapshot.map((highlight) => highlight.id))
+  return [...snapshot, ...pending.created.filter((highlight) => !shown.has(highlight.id))]
     .filter((highlight) => !pending.deleted.has(highlight.id))
     .map((highlight) => {
       const change = pending.changed.get(highlight.id)
@@ -99,8 +103,6 @@ export function withPendingHighlights(
         note: change.note === undefined ? highlight.note : change.note,
       }
     })
-  const shown = new Set(kept.map((highlight) => highlight.id))
-  return [...kept, ...pending.created.filter((highlight) => !shown.has(highlight.id))]
 }
 
 /** The snapshot's bookmarks with the queued changes laid over them: creates added, removals left out. */
@@ -108,7 +110,7 @@ export function withPendingBookmarks(
   snapshot: readonly BookmarkView[],
   pending: PendingMarks['bookmarks'],
 ): BookmarkView[] {
-  return [...snapshot.filter((bookmark) => !pending.deleted.has(bookmark.id)), ...pending.created]
+  return [...snapshot, ...pending.created].filter((bookmark) => !pending.deleted.has(bookmark.id))
 }
 
 /** What the offline lists read and write: the copies and snapshots, the queue, the clock and new ids. */

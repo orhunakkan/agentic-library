@@ -197,3 +197,13 @@ describe('refreshMarksIfDownloaded', () => {
     expect(await readMarks('essays', env)).toMatchObject({ account: 'ada', highlights: [highlight], bookmarks: [] })
   })
 })
+
+describe('stopSavingMarks', () => {
+  it('keeps any later write from bringing back a snapshot for the rest of the page, as after signing out', async () => {
+    vi.resetModules()
+    const fresh = await import('~/client/features/offline/marks-store')
+    fresh.stopSavingMarks()
+    await fresh.saveMarks(marks(), env)
+    expect(await storage.keys()).toEqual([])
+  })
+})

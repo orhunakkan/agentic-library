@@ -5,9 +5,11 @@ import {
   SIGN_OUT_WAIT_MS,
   signOutSubmit,
 } from '~/client/features/account/sign-out'
+import { saveMarks } from '~/client/features/offline/marks-store'
 import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
 import { ACCOUNT_KEY } from '~/client/features/sync/local'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import { FakeCacheStorage } from '../../../../fixtures/cache-storage'
 
 const store = vi.hoisted(() => ({ forgetAccountFiles: vi.fn(async () => {}) }))
 vi.mock('~/client/features/offline/store', () => store)
@@ -111,6 +113,25 @@ describe('beforeSignOut and the changes made offline', () => {
     const forget = async () => void order.push('forget downloads')
     await beforeSignOut(browser(), outbox, forget, () => {}, pending)
     expect(order).toEqual(['flush', 'send queue', 'forget downloads', 'forget queue', 'enable null'])
+  })
+
+  it('stops keeping highlights with downloads before it forgets them, so a late write can’t bring them back', async () => {
+    const pending = { send: async () => {}, forget: vi.fn() }
+    let savedDuring = true
+    const forget = async () => {
+      const caches = new FakeCacheStorage()
+      await saveMarks(
+        { account: 'ada', book: 'essays', highlights: [], bookmarks: [] },
+        {
+          caches: caches.api,
+          storage: null,
+          now: () => 1,
+        },
+      )
+      savedDuring = (await caches.keys()).length > 0
+    }
+    await beforeSignOut(browser(), { flush: async () => {}, enable: vi.fn() }, forget, () => {}, pending)
+    expect(savedDuring).toBe(false)
   })
 
   it('forgets the queue after 1.5 seconds when it can’t be sent by then, or fails', async () => {

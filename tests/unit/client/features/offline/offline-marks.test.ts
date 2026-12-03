@@ -121,6 +121,20 @@ describe('laying the queue over a snapshot', () => {
     ])
   })
 
+  it('applies changes and deletes queued after a create to that create too', () => {
+    const pending = {
+      created: [saved(ID), saved('gone')],
+      changed: new Map([[ID, { note: 'Later.' }]]),
+      deleted: new Set(['gone']),
+    }
+    expect(withPendingHighlights([], pending)).toEqual([saved(ID, { note: 'Later.' })])
+  })
+
+  it('leaves out a bookmark made offline whose removal is queued after it', () => {
+    const pending = { created: [savedBookmark('offline-1')], deleted: new Set(['offline-1']) }
+    expect(withPendingBookmarks([], pending)).toEqual([])
+  })
+
   it('adds bookmarks made offline and leaves out removed ones', () => {
     const snapshot = [savedBookmark('a'), savedBookmark('b')]
     const pending = { created: [savedBookmark('offline-1', 'self-reliance')], deleted: new Set(['a']) }

@@ -50,10 +50,22 @@ export type PendingChange =
   | { kind: 'bookmark-create'; key: string; book: string; position: PagePosition; view: BookmarkView; at: number }
   | { kind: 'bookmark-delete'; id: string; book: string; page: string | null; at: number }
 
+/** Which change is meant, by its kind, what it is about and when it was made. */
+interface ChangeKey {
+  kind: PendingChange['kind']
+  subject: string
+  at: number
+}
+
 interface Stored {
   v: 1
   account: string
   changes: PendingChange[]
+  /**
+   * The change a tab is sending, kept with the queue so no tab folds another change into it or drops it: the server
+   * may already have it.
+   */
+  sending?: ChangeKey
 }
 
 /** What adding a change came to: kept, refused as too many, or the queued delete of bookmark `restored` cancelled. */
@@ -154,14 +166,21 @@ function parseStored(text: string | null): Stored | null {
     return null
   }
   if (!isObject(value) || value.v !== 1 || !isString(value.account) || !Array.isArray(value.changes)) return null
-  return { v: 1, account: value.account, changes: value.changes.filter(isChange) }
+  const stored: Stored = { v: 1, account: value.account, changes: value.changes.filter(isChange) }
+  const { sending } = value
+  if (isObject(sending) && isString(sending.kind) && isString(sending.subject) && typeof sending.at === 'number') {
+    stored.sending = { kind: sending.kind as ChangeKey['kind'], subject: sending.subject, at: sending.at }
+  }
+  return stored
 }
 
 /** The id a change is about: a bookmark made offline goes by its key. */
 const subjectOf = (change: PendingChange) => (change.kind === 'bookmark-create' ? change.key : change.id)
 
-const isSame = (a: PendingChange, b: PendingChange) =>
-  a.kind === b.kind && subjectOf(a) === subjectOf(b) && a.at === b.at
+const keyOf = (change: PendingChange): ChangeKey => ({ kind: change.kind, subject: subjectOf(change), at: change.at })
+
+const isSame = (change: PendingChange, key: ChangeKey) =>
+  change.kind === key.kind && subjectOf(change) === key.subject && change.at === key.at
 
 const merged = (a: HighlightChange, b: HighlightChange): HighlightChange => ({ ...a, ...b })
 
@@ -172,9 +191,9 @@ const merged = (a: HighlightChange, b: HighlightChange): HighlightChange => ({ .
 function fold(
   changes: readonly PendingChange[],
   change: PendingChange,
-  sending: PendingChange | null,
+  sending: ChangeKey | undefined,
 ): { changes: PendingChange[]; answer: 'ok' | { restored: string } } {
-  const open = (queued: PendingChange) => sending === null || !isSame(queued, sending)
+  const open = (queued: PendingChange) => sending === undefined || !isSame(queued, sending)
   const out = [...changes]
   const indexOf = (match: (queued: PendingChange) => boolean) =>
     out.findIndex((queued) => queued.book === change.book && open(queued) && match(queued))
@@ -267,7 +286,6 @@ function outcomeOf(change: PendingChange, result: Sent): 'done' | 'refused' | 'r
  * online. Every call reads the stored queue afresh, so another page's changes are never lost.
  */
 export function createPendingChanges(storage: () => Storage | null): PendingQueue {
-  let sending: PendingChange | null = null
   let failures = 0
   let running: Promise<unknown> = Promise.resolve()
 
@@ -279,21 +297,27 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
     } catch {}
   }
 
-  const write = (account: string, changes: PendingChange[]) => {
+  const write = (account: string, changes: PendingChange[], sending?: ChangeKey) => {
     if (changes.length === 0) {
       forget()
       return true
     }
-    const stored: Stored = { v: 1, account, changes }
+    const stored: Stored = sending ? { v: 1, account, changes, sending } : { v: 1, account, changes }
     return writeItem(storage(), PENDING_KEY, JSON.stringify(stored))
   }
 
   const add = (account: string, change: PendingChange): AddAnswer => {
     const there = read()
-    const changes = there?.account === account ? there.changes : []
-    const next = fold(changes, change, sending)
+    const mine = there?.account === account
+    const next = fold(mine ? there.changes : [], change, mine ? there.sending : undefined)
     if (next.changes.length > MAX_PENDING_CHANGES) return 'full'
-    return write(account, next.changes) ? next.answer : 'full'
+    return write(account, next.changes, mine ? there.sending : undefined) ? next.answer : 'full'
+  }
+
+  /** Marks `change` as on its way, or no change when null, keeping what is queued. */
+  const markSending = (account: string, change: PendingChange | null) => {
+    const there = read()
+    if (there?.account === account) write(account, there.changes, change ? keyOf(change) : undefined)
   }
 
   /** Takes the change sent off the queue, and gives a bookmark made offline its id in any delete queued for it. */
@@ -302,8 +326,9 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
     if (there?.account !== account) return
     const serverId =
       sent.kind === 'bookmark-create' && result.ok ? (result.value as { bookmark: BookmarkView }).bookmark.id : null
+    const sentKey = keyOf(sent)
     const changes = there.changes.flatMap((queued): PendingChange[] => {
-      if (isSame(queued, sent)) return []
+      if (isSame(queued, sentKey)) return []
       if (serverId !== null && queued.kind === 'bookmark-delete' && queued.id === subjectOf(sent)) {
         return [{ ...queued, id: serverId }]
       }
@@ -318,14 +343,16 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
       const there = read()
       const next = there?.account === account ? there.changes[0] : undefined
       if (!next) break
-      sending = next
+      markSending(account, next)
       let result: Sent
       try {
         result = await send(next, senders)
-      } finally {
-        sending = null
+      } catch (error) {
+        markSending(account, null)
+        throw error
       }
       const outcome = outcomeOf(next, result)
+      if (outcome === 'stop' || outcome === 'retry') markSending(account, null)
       if (outcome === 'stop') break
       if (outcome === 'retry') {
         answer.retryInMs = RETRY_MS[Math.min(failures, RETRY_MS.length - 1)] ?? null

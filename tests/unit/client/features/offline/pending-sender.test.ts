@@ -102,6 +102,15 @@ describe('createPendingSender', () => {
     expect(queue.count()).toBe(0)
   })
 
+  it('keeps one retry waiting when two drains fail at once', async () => {
+    const failing = vi.fn<PendingSenders['deleteHighlight']>(async () => ({ ok: false, problem: 'failed' }))
+    const { queue, sender: pending } = sender(senders({ deleteHighlight: failing }))
+    queue.add('ada', remove('h1'))
+    storage.setItem(ACCOUNT_KEY, 'ada')
+    await Promise.all([pending.signedIn('ada'), pending.online()])
+    expect(timers.filter((t) => t.ms >= 0)).toHaveLength(1)
+  })
+
   it('tries again on the outbox’s back-off after a failure, until it is stopped', async () => {
     const failing = vi.fn<PendingSenders['deleteHighlight']>(async () => ({ ok: false, problem: 'failed' }))
     const { queue, sender: pending, after } = sender(senders({ deleteHighlight: failing }))

@@ -255,6 +255,13 @@ describe('reading the queue back', () => {
     expect(queue().count()).toBe(1)
   })
 
+  it('reads a change marked as on its way by a shape it doesn’t know as not marked', () => {
+    storage.setItem(PENDING_KEY, JSON.stringify({ v: 1, account: 'ada', changes: [highlightCreate()], sending: 'x' }))
+    const changes = queue()
+    changes.add('ada', highlightUpdate(ID, { color: 'pink' }, 5))
+    expect(stored().changes).toHaveLength(1)
+  })
+
   it('lays out one book’s pending views and ids for a snapshot, for the queue’s account only', () => {
     const changes = queue()
     changes.add('ada', highlightCreate())
@@ -432,6 +439,38 @@ describe('draining the queue', () => {
     answer({ ok: true, value: highlightView(ID) })
     expect(await draining).toMatchObject({ sent: 2, left: 0 })
     expect(send.updateHighlight).toHaveBeenCalledWith(ID, { color: 'pink' })
+  })
+
+  it('keeps a change another tab makes while a create is on its way out of that create, and sends it after', async () => {
+    const draining = queue()
+    const otherTab = queue()
+    draining.add('ada', highlightCreate())
+    let answer: (value: Awaited<ReturnType<PendingSenders['createHighlight']>>) => void = () => {}
+    const send = senders({
+      createHighlight: vi.fn<PendingSenders['createHighlight']>(() => new Promise((resolve) => (answer = resolve))),
+    })
+    const sent = draining.drain('ada', send)
+    await vi.waitFor(() => expect(send.createHighlight).toHaveBeenCalled())
+    otherTab.add('ada', highlightUpdate(ID, { color: 'pink' }, 5))
+    answer({ ok: true, value: highlightView(ID) })
+    expect(await sent).toMatchObject({ sent: 2, left: 0 })
+    expect(send.updateHighlight).toHaveBeenCalledWith(ID, { color: 'pink' })
+  })
+
+  it('keeps a delete another tab makes while a create is on its way, and sends it after', async () => {
+    const draining = queue()
+    const otherTab = queue()
+    draining.add('ada', highlightCreate())
+    let answer: (value: Awaited<ReturnType<PendingSenders['createHighlight']>>) => void = () => {}
+    const send = senders({
+      createHighlight: vi.fn<PendingSenders['createHighlight']>(() => new Promise((resolve) => (answer = resolve))),
+    })
+    const sent = draining.drain('ada', send)
+    await vi.waitFor(() => expect(send.createHighlight).toHaveBeenCalled())
+    otherTab.add('ada', highlightDelete(ID, 5))
+    answer({ ok: true, value: highlightView(ID) })
+    expect(await sent).toMatchObject({ sent: 2, left: 0 })
+    expect(send.deleteHighlight).toHaveBeenCalledWith(ID)
   })
 
   it('runs one drain at a time, so two calls never send a change twice', async () => {

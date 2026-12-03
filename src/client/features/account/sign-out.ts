@@ -1,4 +1,5 @@
 import { clearPrivateThreads } from '~/client/features/ask/thread-store'
+import { stopSavingMarks } from '~/client/features/offline/marks-store'
 import { clientSenders, pendingChanges } from '~/client/features/offline/pending-changes'
 import { forgetAccountFiles } from '~/client/features/offline/store'
 import { forgetPrivateEpisodes } from '~/client/features/player/position-store'
@@ -41,6 +42,7 @@ export async function beforeSignOut(
   pending: PendingForSignOut = browserPending,
 ): Promise<void> {
   countTime()
+  stopSavingMarks()
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     await Promise.race([

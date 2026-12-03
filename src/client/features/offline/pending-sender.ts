@@ -43,6 +43,7 @@ export function createPendingSender(deps: PendingSenderDeps) {
     const answer = await deps.queue.drain(account, deps.senders)
     if (answer.sent > 0 || answer.refused.length > 0) await deps.afterDrain(account, answer)
     if (answer.retryInMs !== null) {
+      cancel()
       timer = deps.setTimer(() => {
         timer = null
         void drain(account)
