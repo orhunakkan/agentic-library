@@ -1,5 +1,6 @@
 import { type OfflineBook, offlineBookUrl, parseOfflineBook } from '~/shared/offline/book'
 import { planAppCache, refreshAppCache } from './app-cache'
+import { type MarksLoaders, snapshotMarks } from './marks-store'
 import { bookFiles, type OfflineEnv, offlineEnv, saveBook, saveNav, sweepOrphans } from './store'
 
 export const PERSIST_ASKED_KEY = 'offline-persist-asked'
@@ -17,6 +18,8 @@ export interface DownloadOptions {
   onProgress?: (percent: number) => void
   fetcher?: typeof fetch
   storageManager?: Pick<StorageManager, 'estimate' | 'persist'> | null
+  /** The signed-in reader, whose highlights and bookmarks in the book are kept with the copy, and how to load them. */
+  marks?: { account: string; load: MarksLoaders }
 }
 
 export const defaultStorageManager = () => (typeof navigator === 'undefined' ? null : (navigator.storage ?? null))
@@ -74,6 +77,7 @@ export async function downloadBook(
     await refreshAppCache({ force: true, plan, signal, onFile: step, fetcher }, env)
     await saveBook(book, { signal, onFile: step }, env)
     if (nav !== undefined) await saveNav(nav, env)
+    if (options.marks) await snapshotMarks(slug, options.marks.account, options.marks.load, env)
     onProgress?.(100)
     return { result: 'ok', book }
   } catch {

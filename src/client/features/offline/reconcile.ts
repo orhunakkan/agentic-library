@@ -4,6 +4,7 @@ import { audioCheckKey } from '~/shared/offline/audio'
 import { repoCheckKey } from '~/shared/offline/repo'
 import { refreshAppCache } from './app-cache'
 import { listAudioCopies, removeAudioCopy, sweepAudioOrphans } from './audio-store'
+import { forgetMarksNotOf } from './marks-store'
 import { listRepoCopies, removeRepoCopy, sweepRepoOrphans } from './repo-store'
 import {
   forgetPrivateDownloads,
@@ -20,8 +21,8 @@ export interface ReconcileDeps {
 }
 
 /**
- * Stamps the downloads of `username` as checked, and deletes another account's private books, repository copies and
- * audiobooks.
+ * Stamps the downloads of `username` as checked, and deletes another account's private books, repository copies,
+ * audiobooks, and highlights and bookmarks kept with a book.
  */
 async function keepOwnDownloads(username: string, env: OfflineEnv): Promise<void> {
   const own: string[] = []
@@ -38,6 +39,7 @@ async function keepOwnDownloads(username: string, env: OfflineEnv): Promise<void
     if (copy.account === username) own.push(audioCheckKey(copy.id))
     else await removeAudioCopy(copy.id, env)
   }
+  await forgetMarksNotOf(username, env)
   stampChecked(own, env)
 }
 

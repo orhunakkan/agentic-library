@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { onAudioCopiesChanged } from '~/client/features/offline/audio-changes'
 import { holdingAudio } from '~/client/features/offline/audio-locks'
+import { MARKS_CACHE, marksUrl, readMarks, saveMarks } from '~/client/features/offline/marks-store'
 import {
   BOOKS_CACHE,
   CHECK_WINDOW_MS,
@@ -151,6 +152,23 @@ describe('removeDownload', () => {
     expect(readChecked(env.storage)).toEqual({})
   })
 
+  it('takes the book’s highlights and bookmarks kept with it, and only that book’s', async () => {
+    await saveBook(catalogueCopy(), {}, env)
+    await saveBook(privateCopy(), {}, env)
+    const marks = { account: 'ada', highlights: [], bookmarks: [] }
+    await saveMarks({ ...marks, book: 'essays' }, env)
+    await saveMarks({ ...marks, book: PRIVATE_SLUG }, env)
+    await removeDownload(PRIVATE_SLUG, env)
+    expect(storage.caches.get(MARKS_CACHE)?.paths()).toEqual([marksUrl('essays')])
+  })
+
+  it('with the last download gone, deletes the highlights and bookmarks cache too', async () => {
+    await saveBook(catalogueCopy(), {}, env)
+    await saveMarks({ account: 'ada', book: 'essays', highlights: [], bookmarks: [] }, env)
+    await removeDownload('essays', env)
+    expect(await storage.has(MARKS_CACHE)).toBe(false)
+  })
+
   it('with the last book, deletes the cache, the sidebar’s data and the app files', async () => {
     await saveBook(catalogueCopy(), {}, env)
     await saveNav({ stats: {} }, env)
@@ -257,6 +275,14 @@ describe('forgetPrivateDownloads', () => {
     await forgetPrivateDownloads(env)
     expect(books()?.paths()).toEqual([CATALOGUE_PICTURE, '/covers/essays.svg', '/offline/essays.json'].sort())
     expect(env.storage?.getItem(CHECKED_KEY)).toBeNull()
+  })
+
+  it('removes every book’s highlights and bookmarks, a catalogue book’s too, since each is an account’s', async () => {
+    await saveBook(catalogueCopy(), {}, env)
+    await saveMarks({ account: 'ada', book: 'essays', highlights: [], bookmarks: [] }, env)
+    await forgetPrivateDownloads(env)
+    expect(await readCopy('essays', env)).not.toBeNull()
+    expect(await readMarks('essays', env)).toBeNull()
   })
 
   it('removes every repository copy, which always belongs to an account, and its check stamp', async () => {

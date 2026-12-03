@@ -7,6 +7,7 @@ import {
   PERSIST_ASKED_KEY,
   refreshCopy,
 } from '~/client/features/offline/download'
+import { type MarksLoaders, readMarks } from '~/client/features/offline/marks-store'
 import { BOOKS_CACHE, type OfflineEnv, readCopy, readNav, saveBook } from '~/client/features/offline/store'
 import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
 import { catalogueCopy, fileServer } from '../../../../fixtures/offline-books'
@@ -54,6 +55,42 @@ describe('downloadBook', () => {
     expect(await readNav(env)).toEqual({ stats: 1 })
     expect(await storage.has('folio-app-aaaaaaaaaaaa')).toBe(true)
     expect(progress).toEqual([0, 20, 40, 60, 80, 100, 100])
+  })
+
+  it('keeps the reader’s highlights and bookmarks with the copy, loaded once after it is saved', async () => {
+    const order: string[] = []
+    const load: MarksLoaders = {
+      highlights: async (book) => {
+        order.push(`highlights ${(await readCopy(book, env))?.slug}`)
+        return { state: 'ready', highlights: [] }
+      },
+      bookmarks: async () => ({ state: 'ready', bookmarks: [] }),
+    }
+    const marks = { account: 'ada', load }
+    const result = await downloadBook('essays', { fetcher: server(), storageManager: roomy(), marks }, env)
+    expect(result.result).toBe('ok')
+    expect(order).toEqual(['highlights essays'])
+    expect(await readMarks('essays', env)).toEqual({
+      v: 1,
+      account: 'ada',
+      book: 'essays',
+      highlights: [],
+      bookmarks: [],
+      savedAt: 1,
+    })
+  })
+
+  it('still downloads when the highlights and bookmarks can’t be had', async () => {
+    const load: MarksLoaders = {
+      highlights: async () => {
+        throw new TypeError('Failed to fetch')
+      },
+      bookmarks: async () => ({ state: 'ready', bookmarks: [] }),
+    }
+    const marks = { account: 'ada', load }
+    const result = await downloadBook('essays', { fetcher: server(), storageManager: roomy(), marks }, env)
+    expect(result.result).toBe('ok')
+    expect(await readMarks('essays', env)).toBeNull()
   })
 
   it('says there’s no room from the estimate, with the book’s size', async () => {

@@ -19,6 +19,10 @@ vi.mock('~/client/features/offline/download', async (importOriginal) => ({
   downloadBook: downloads.downloadBook,
 }))
 
+/** The server functions a download loads the reader's highlights and bookmarks with. */
+const server = vi.hoisted(() => ({ getBookHighlights: vi.fn(), getBookBookmarks: vi.fn() }))
+vi.mock('~/server/account-functions', () => server)
+
 const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
 const NAV = { stats: 1 }
 
@@ -121,6 +125,27 @@ describe('useDownload', () => {
     held.finish({ result: 'ok', book })
     await expect(result).resolves.toEqual({ result: 'ok', book })
     await expect.poll(() => hook.current.state).toEqual({ kind: 'downloaded', bytes: 9_000 })
+  })
+
+  it('keeps the signed-in reader’s highlights and bookmarks with the copy, as theirs; none when signed out', async () => {
+    const held = heldDownload()
+    const signedIn = await mountForEssays()
+    void signedIn.current.download()
+    const marks = held.options().marks
+    expect(marks?.account).toBe('ada')
+    server.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [] })
+    server.getBookBookmarks.mockResolvedValue({ state: 'ready', bookmarks: [] })
+    expect(await marks?.load.highlights('essays')).toEqual({ state: 'ready', highlights: [] })
+    expect(await marks?.load.bookmarks('essays')).toEqual({ state: 'ready', bookmarks: [] })
+    expect(server.getBookHighlights).toHaveBeenCalledWith({ data: { book: 'essays' } })
+    expect(server.getBookBookmarks).toHaveBeenCalledWith({ data: { book: 'essays' } })
+    held.finish({ result: 'cancelled' })
+    signedIn.unmount()
+
+    const signedOut = await mountHookAt('/books/essays', useDownloadOf, { slug: 'essays', nav: NAV })
+    void signedOut.current.download()
+    expect(held.options().marks).toBeUndefined()
+    held.finish({ result: 'cancelled' })
   })
 
   it('offers the download again when it fails', async () => {

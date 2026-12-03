@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readAudioCopy, saveAudioCopy } from '~/client/features/offline/audio-store'
+import { readMarks, saveMarks } from '~/client/features/offline/marks-store'
 import {
   forgetGoneAudioCopy,
   forgetGoneCopy,
@@ -83,6 +84,24 @@ describe('reconcileDownloads', () => {
     now += SHARE_MAX_AGE_MS
     await reconcileDownloads({ username: 'ada' }, env, deps())
     expect(shared.paths()).toEqual([])
+  })
+
+  describe('highlights and bookmarks kept with a download', () => {
+    const marks = (account: string, book: string) => saveMarks({ account, book, highlights: [], bookmarks: [] }, env)
+
+    it('signed out, deletes every one, a catalogue book’s too', async () => {
+      await marks('ada', 'essays')
+      await reconcileDownloads(null, env, deps())
+      expect(await readMarks('essays', env)).toBeNull()
+    })
+
+    it('signed in, deletes another account’s and keeps this account’s', async () => {
+      await marks('bob', 'essays')
+      await marks('ada', PRIVATE_SLUG)
+      await reconcileDownloads({ username: 'ada' }, env, deps())
+      expect(await readMarks('essays', env)).toBeNull()
+      expect(await readMarks(PRIVATE_SLUG, env)).toMatchObject({ account: 'ada' })
+    })
   })
 
   it('a null viewer from a database outage deletes them the same way', async () => {

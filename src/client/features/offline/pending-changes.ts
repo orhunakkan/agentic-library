@@ -8,6 +8,7 @@ import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { type HighlightColor, isHighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
 import { isObject } from '~/shared/lib/json-shape'
+import { isBookmarkView, isHighlightView } from './marks-store'
 
 /** Where the queue is kept in `localStorage`. */
 export const PENDING_KEY = 'offline-changes'
@@ -96,7 +97,6 @@ export interface PendingQueue {
 
 const isString = (value: unknown): value is string => typeof value === 'string'
 const isNote = (value: unknown): value is string | null => value === null || typeof value === 'string'
-const isStatus = (value: unknown) => value === 'ok' || value === 'moved' || value === 'missing'
 
 const isHighlightRequest = (value: unknown): value is NewHighlightRequest =>
   isObject(value) &&
@@ -107,25 +107,6 @@ const isHighlightRequest = (value: unknown): value is NewHighlightRequest =>
   isString(value.text) &&
   isHighlightColor(value.color) &&
   (value.note === undefined || isNote(value.note))
-
-const isHighlightView = (value: unknown): value is HighlightView =>
-  isObject(value) &&
-  isString(value.id) &&
-  isHighlightColor(value.color) &&
-  isNote(value.note) &&
-  isString(value.text) &&
-  isStatus(value.status) &&
-  (value.place === null || (isObject(value.place) && isString(value.place.pageHref))) &&
-  isString(value.createdAt) &&
-  isString(value.updatedAt)
-
-const isBookmarkView = (value: unknown): value is BookmarkView =>
-  isObject(value) &&
-  isString(value.id) &&
-  isStatus(value.status) &&
-  isString(value.opening) &&
-  (value.place === null || (isObject(value.place) && isString(value.place.pageHref))) &&
-  isString(value.createdAt)
 
 const isHighlightChange = (value: unknown): value is HighlightChange =>
   isObject(value) &&

@@ -22,6 +22,7 @@ import { type Selected, SelectionToolbar } from '~/client/features/highlights/Se
 import { type HighlightItem, type NewHighlight, useHighlights } from '~/client/features/highlights/use-highlights'
 import { LookupCard } from '~/client/features/lookup/LookupCard'
 import { useLookup } from '~/client/features/lookup/use-lookup'
+import { useOfflineMarks } from '~/client/features/offline/use-offline-marks'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { type WordSpan, wordMark } from '~/client/features/read-aloud/word-mark'
 import { noteFinished } from '~/client/features/reading-stats/finish'
@@ -115,6 +116,12 @@ export function Reader({
   useChapterLinks(readingArea)
   useNoteLinks(readingArea, (html) => setFootnoteAt({ kind: 'html', html }))
   const viewer = useRouteContext({ from: '__root__' }).viewer
+  useOfflineMarks(
+    view.book.slug,
+    highlights,
+    bookmarks,
+    signedIn && !offline && !embedded ? (viewer?.username ?? null) : null,
+  )
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const runEdits = useRunEdits(view.book.slug)
   const runCode = useMemo(() => (offline ? null : { open: setRunTarget }), [offline])

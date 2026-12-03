@@ -16,6 +16,7 @@ import { decodeSummary, encodeSummary, type OfflineSummary, SUMMARY_HEADER } fro
 import { SHARE_CACHE } from '~/shared/share/stash'
 import { announceAudioChange } from './audio-changes'
 import { audioDownloadsRunning } from './audio-locks'
+import { forgetAllMarks, MARKS_CACHE, removeMarks } from './marks-store'
 
 export const BOOKS_CACHE = 'folio-books-v1'
 export const APP_CACHE_PREFIX = 'folio-app-'
@@ -232,18 +233,20 @@ export async function clearAppCache(env: OfflineEnv = offlineEnv()): Promise<voi
   for (const name of await env.caches.keys()) if (name.startsWith(APP_CACHE_PREFIX)) await env.caches.delete(name)
 }
 
-/** Once the last download of any kind is gone, drops every download cache and the app's files. */
+/** Once the last download of any kind is gone, drops every download cache, the books' highlights and the app's files. */
 export async function afterRemoval(env: OfflineEnv) {
   if (await hasDownloads(env)) return
   await env.caches?.delete(BOOKS_CACHE)
   await env.caches?.delete(REPOS_CACHE)
   await env.caches?.delete(AUDIO_CACHE)
+  await env.caches?.delete(MARKS_CACHE)
   await clearAppCache(env)
 }
 
 export async function removeDownload(slug: string, env: OfflineEnv = offlineEnv()): Promise<void> {
   const cache = await booksCache(env)
   if (cache) await removeEntries(cache, slug)
+  await removeMarks(slug, env)
   forgetChecked([slug], env)
   await afterRemoval(env)
 }
@@ -268,7 +271,7 @@ async function forgetAudioCopies(env: OfflineEnv): Promise<void> {
 
 /**
  * Deletes every download tied to an account: private books, and every repository copy and audiobook, which always
- * are.
+ * are; and every book's highlights and bookmarks, which are an account's even in a catalogue book.
  */
 export async function forgetPrivateDownloads(env: OfflineEnv = offlineEnv()): Promise<void> {
   const cache = await booksCache(env)
@@ -279,6 +282,7 @@ export async function forgetPrivateDownloads(env: OfflineEnv = offlineEnv()): Pr
     }
   }
   await env.caches?.delete(REPOS_CACHE)
+  await forgetAllMarks(env)
   await forgetAudioCopies(env)
   const stale = Object.keys(readChecked(env.storage)).filter(
     (key) => key.startsWith(REPO_CHECK_PREFIX) || key.startsWith(AUDIO_CHECK_PREFIX) || isPrivateBookSlug(key),
