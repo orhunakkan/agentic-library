@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import {
   deviceVoice,
+  readAloudDock as dock,
   type FakeSpeech,
   fakeSpeech,
   mountReadAloud,
@@ -93,10 +94,7 @@ describe('FolioOffer', () => {
     expect(speech.current?.downloads).toEqual([])
     await sheet.getByRole('button', { name: 'Minimize' }).click()
     await expect.element(sheet).not.toBeInTheDocument()
-    await page
-      .getByRole('region', { name: 'Read aloud' })
-      .getByRole('button', { name: /^Open player: / })
-      .click()
+    await dock.getByRole('button', { name: /^Open player: / }).click()
     await expect.element(sheet).toBeVisible()
     await expect.element(offer).not.toBeInTheDocument()
     expect(view.state.location.pathname).toBe('/library/emerson/essays')

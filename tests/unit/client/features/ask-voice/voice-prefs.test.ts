@@ -10,20 +10,7 @@ import {
   setSpeakAnswers,
   speakAnswers,
 } from '~/client/features/ask-voice/voice-prefs'
-
-function memoryStorage(): Storage {
-  const map = new Map<string, string>()
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const broken = {
   getItem: () => {

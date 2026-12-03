@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createSpeaker,
   type Speaker,
+  type SpeakOptions,
   speakersFor,
   type Utterance,
   type UtteranceLike,
@@ -37,6 +38,7 @@ const makeUtterance = (text: string): UtteranceLike => ({
 })
 
 const voice = { name: 'Samantha', voiceURI: 'samantha', lang: 'en-US' } as SpeechSynthesisVoice
+const options = (rate = 1): SpeakOptions => ({ lang: 'en', rate, voice: null, ahead: [] })
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -54,7 +56,7 @@ describe('createSpeaker', () => {
     const fake = fakeSynth()
     const speaker = createSpeaker(fake.synth, makeUtterance)
     const handlers = { onStart: vi.fn(), onEnd: vi.fn(), onError: vi.fn() }
-    speaker.speak('One.', { lang: 'en', rate: 1, voice: null, ahead: [] }, handlers)
+    speaker.speak('One.', options(), handlers)
     fake.last().onstart?.({})
     fake.last().onend?.({})
     fake.last().onend?.({})
@@ -68,9 +70,9 @@ describe('createSpeaker', () => {
     const speaker = createSpeaker(fake.synth, makeUtterance)
     const first = { onStart: vi.fn(), onEnd: vi.fn(), onError: vi.fn() }
     const second = { onEnd: vi.fn(), onError: vi.fn() }
-    speaker.speak('One.', { lang: 'en', rate: 1, voice: null, ahead: [] }, first)
+    speaker.speak('One.', options(), first)
     const old = fake.last()
-    speaker.speak('Two.', { lang: 'en', rate: 1, voice: null, ahead: [] }, second)
+    speaker.speak('Two.', options(), second)
     old.onerror?.({ error: 'interrupted' })
     old.onend?.({})
     old.onstart?.({})
@@ -87,9 +89,9 @@ describe('createSpeaker', () => {
     const fake = fakeSynth()
     const speaker = createSpeaker(fake.synth, makeUtterance)
     const handlers = { onEnd: vi.fn(), onError: vi.fn() }
-    speaker.speak('One.', { lang: 'en', rate: 1, voice: null, ahead: [] }, handlers)
+    speaker.speak('One.', options(), handlers)
     fake.last().onerror?.({ error: 'synthesis-failed' })
-    speaker.speak('Two.', { lang: 'en', rate: 1, voice: null, ahead: [] }, handlers)
+    speaker.speak('Two.', options(), handlers)
     fake.last().onerror?.({})
     expect(handlers.onError.mock.calls).toEqual([[{ kind: 'failed' }], [{ kind: 'failed' }]])
   })
@@ -98,7 +100,7 @@ describe('createSpeaker', () => {
     const fake = fakeSynth()
     const speaker = createSpeaker(fake.synth, makeUtterance)
     const handlers = { onEnd: vi.fn(), onError: vi.fn() }
-    speaker.speak('One.', { lang: 'en', rate: 1, voice: null, ahead: [] }, handlers)
+    speaker.speak('One.', options(), handlers)
     speaker.prime()
     speaker.close()
     expect(fake.calls).toEqual(['cancel', 'speak'])
@@ -111,7 +113,7 @@ describe('createSpeaker', () => {
     const text = 'x'.repeat(80)
     expect(watchdogMs(text, 1)).toBe(15_000)
     expect(watchdogMs(text, 2)).toBe(10_000)
-    speaker.speak(text, { lang: 'en', rate: 2, voice: null, ahead: [] }, handlers)
+    speaker.speak(text, options(2), handlers)
     vi.advanceTimersByTime(9_999)
     expect(handlers.onError).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
@@ -125,9 +127,9 @@ describe('createSpeaker', () => {
     const fake = fakeSynth()
     const speaker = createSpeaker(fake.synth, makeUtterance)
     const handlers = { onEnd: vi.fn(), onError: vi.fn() }
-    speaker.speak('Short.', { lang: 'en', rate: 1, voice: null, ahead: [] }, handlers)
+    speaker.speak('Short.', options(), handlers)
     fake.last().onend?.({})
-    speaker.speak('Short.', { lang: 'en', rate: 1, voice: null, ahead: [] }, handlers)
+    speaker.speak('Short.', options(), handlers)
     speaker.stop()
     vi.advanceTimersByTime(60_000)
     expect(handlers.onError).not.toHaveBeenCalled()

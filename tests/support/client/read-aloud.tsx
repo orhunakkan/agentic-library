@@ -1,16 +1,16 @@
-import { expect, vi } from 'vitest'
+import { expect } from 'vitest'
 import { page } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider, usePlayer } from '~/client/features/player/PlayerProvider'
 import type { ReadAloudParts } from '~/client/features/player/player'
-import type { DownloadOutcome, VoiceStore } from '~/client/features/read-aloud/piper/voice-store'
+import type { VoiceStore } from '~/client/features/read-aloud/piper/voice-store'
 import type { Speaker, SpeakHandlers } from '~/client/features/read-aloud/speaker'
 import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import type { ChapterBook } from '~/shared/content/schema'
-import { FOLIO_VOICES } from '~/shared/read-aloud/folio-voices'
 import { type SpeechBook, speechChapter } from '~/shared/read-aloud/speech-text'
 import { mountAt } from './router'
+import { type FakeDownload, fakeVoiceStore } from './voice-store'
 
 /** A voice the device has, as `speechSynthesis.getVoices()` lists it. */
 export const deviceVoice = (name: string, lang = 'en-US', extra: Partial<VoiceLike> = {}): VoiceLike => ({
@@ -42,13 +42,6 @@ const ESSAYS_BOOK: SpeechBook = {
   image: null,
   language: 'en',
   chapterTitles: ['History', 'Self-Reliance'],
-}
-
-/** A Folio voice download in flight, which the test moves on and ends. */
-export interface FakeDownload {
-  id: string
-  progress: (percent: number) => void
-  finish: (outcome: DownloadOutcome) => void
 }
 
 /** The speech parts the player is handed in place of the browser's, and what they were asked to do. */
@@ -103,29 +96,7 @@ export function fakeSpeech({
   const speaking: Speaking = { handlers: null, voice: null }
   const speaker = fakeSpeaker(said, speaking)
   const localSpeaker = fakeSpeaker(said, speaking)
-  const onDevice = new Set(downloaded)
-  const downloads: FakeDownload[] = []
-  const voiceStore: VoiceStore = {
-    status: async (voice) => (onDevice.has(voice.id) ? 'ready' : 'absent'),
-    downloaded: async () => FOLIO_VOICES.filter((v) => onDevice.has(v.id)),
-    download: (voice, onProgress, signal) =>
-      new Promise((resolve) => {
-        downloads.push({
-          id: voice.id,
-          progress: onProgress,
-          finish: (outcome) => {
-            if (outcome === 'ok') onDevice.add(voice.id)
-            resolve(outcome)
-          },
-        })
-        signal?.addEventListener('abort', () => resolve('cancelled'))
-      }),
-    remove: vi.fn(async (gone) => {
-      for (const voice of gone) onDevice.delete(voice.id)
-    }),
-    ensureEngine: async () => {},
-    engineUrls: () => [],
-  }
+  const { voiceStore, downloads } = fakeVoiceStore(downloaded)
   const loadVoices = async () => voices
   const parts: ReadAloudParts = {
     controller: {

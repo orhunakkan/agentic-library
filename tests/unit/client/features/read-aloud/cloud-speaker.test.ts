@@ -77,6 +77,8 @@ const options = (cloud: { ref: SpeakRef; upcoming?: SpeakRef; model?: string }, 
     : [],
 })
 
+/** Where each request's span starts on its page, or false for a chapter's intro, which has no span. */
+const starts = (requests: { request: SpeakRequest }[]) => requests.map((r) => 'start' in r.request && r.request.start)
 const handlers = () => ({ onStart: vi.fn(), onEnd: vi.fn(), onError: vi.fn() })
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
@@ -204,27 +206,27 @@ describe('createCloudSpeaker', () => {
     expect(server.requests).toHaveLength(1)
     server.requests[0]?.answer(server.ok())
     await flush()
-    expect(server.requests.map((r) => 'start' in r.request && r.request.start)).toEqual([0, 20])
+    expect(starts(server.requests)).toEqual([0, 20])
 
     speaker.speak('', options({ ref: ref(40), upcoming: ref(60) }), handlers())
     expect(server.inFlight()).toHaveLength(2)
     server.requests[2]?.answer(server.ok())
     await flush()
-    expect(server.inFlight().map((r) => 'start' in r.request && r.request.start)).toEqual([20, 60])
+    expect(starts(server.inFlight())).toEqual([20, 60])
 
     speaker.speak('', options({ ref: ref(80), upcoming: ref(100) }), handlers())
     expect(server.requests[1]?.signal.aborted).toBe(true)
-    expect(server.inFlight().map((r) => 'start' in r.request && r.request.start)).toEqual([60, 80])
+    expect(starts(server.inFlight())).toEqual([60, 80])
     server.requests[4]?.answer(server.ok())
     await flush()
-    expect(server.inFlight().map((r) => 'start' in r.request && r.request.start)).toEqual([60, 100])
+    expect(starts(server.inFlight())).toEqual([60, 100])
     speaker.speak('', options({ ref: ref(60), upcoming: ref(120) }), handlers())
     server.requests[3]?.answer(server.ok())
     await flush()
-    expect(server.inFlight().map((r) => 'start' in r.request && r.request.start)).toEqual([100, 120])
+    expect(starts(server.inFlight())).toEqual([100, 120])
     server.requests[5]?.answer(server.ok())
     speaker.speak('', options({ ref: ref(140), upcoming: ref(160) }), handlers())
-    expect(server.inFlight().map((r) => 'start' in r.request && r.request.start)).toEqual([120, 140])
+    expect(starts(server.inFlight())).toEqual([120, 140])
     speaker.speak('', options({ ref: ref(180), upcoming: ref(200) }), handlers())
     expect(server.inFlight()).toHaveLength(2)
   })
@@ -356,7 +358,7 @@ describe('createCloudSpeaker', () => {
     speaker.speak('', options({ ref: ref(40) }), handlers())
     speaker.speak('', options({ ref: ref(0), upcoming: ref(60) }), handlers())
     await flush()
-    expect(server.inFlight().map((r) => 'start' in r.request && r.request.start)).toEqual([20, 40])
+    expect(starts(server.inFlight())).toEqual([20, 40])
     expect(server.requests).toHaveLength(3)
   })
 

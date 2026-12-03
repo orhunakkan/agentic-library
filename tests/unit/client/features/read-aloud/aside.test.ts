@@ -4,6 +4,7 @@ import { rememberVoice, SPEED_KEY, voiceChoiceKey } from '~/client/features/read
 import type { Speaker, SpeakHandlers, SpeakOptions } from '~/client/features/read-aloud/speaker'
 import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import { FOLIO_VOICES } from '~/shared/read-aloud/folio-voices'
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const voice = (name: string, extra: Partial<VoiceLike> = {}): VoiceLike => ({
   name,
@@ -13,20 +14,6 @@ const voice = (name: string, extra: Partial<VoiceLike> = {}): VoiceLike => ({
   default: false,
   ...extra,
 })
-
-function memoryStorage(): Storage {
-  const map = new Map<string, string>()
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))

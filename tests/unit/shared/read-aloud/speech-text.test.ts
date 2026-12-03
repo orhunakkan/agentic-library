@@ -198,7 +198,7 @@ describe('a figure read aloud', () => {
       '<figure><a href="/q" aria-label="View picture"><img src="/q" alt="" width="10" height="10" loading="lazy" decoding="async"></a></figure>'
     const page = chapterPageBlocks(html)
     expect(page.text).toBe(chapterPageText(html))
-    expect(page.blocks.map((b) => [page.text.slice(b.start, b.end), b.kind])).toEqual([
+    expect(spans(page)).toEqual([
       ['Before.', 'text'],
       ['The bay at dawn', 'text'],
     ])

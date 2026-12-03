@@ -13,14 +13,14 @@ let storage: FakeCacheStorage
 let requested: string[]
 let files: Map<string, number>
 
-const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+const fetcher = vi.fn<typeof fetch>(async (input, init) => {
   const url = String(input)
   requested.push(url)
   if (init?.signal?.aborted) throw new DOMException('aborted', 'AbortError')
   const size = files.get(url)
   if (size === undefined) return new Response('missing', { status: 404 })
   return new Response(new Uint8Array(size), { headers: { 'content-length': String(size) } })
-}) as unknown as typeof fetch
+})
 
 const store = (overrides: Partial<Parameters<typeof createVoiceStore>[0]> = {}) =>
   createVoiceStore({

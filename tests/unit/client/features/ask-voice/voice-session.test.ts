@@ -2,22 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { citationMarker as cite } from '~/client/features/ask/answer-format'
 import type { ListenHandlers, Mode, Recognition } from '~/client/features/ask-voice/recognition'
 import { ELEVENLABS_SEEN_KEY, ONLINE_KEY, SPEAK_KEY } from '~/client/features/ask-voice/voice-prefs'
-import { createVoiceSession, type VoiceState } from '~/client/features/ask-voice/voice-session'
+import { createVoiceSession } from '~/client/features/ask-voice/voice-session'
 import type { Aside, AsideHandlers } from '~/client/features/read-aloud/aside'
-
-function memoryStorage(): Storage {
-  const map = new Map<string, string>()
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
@@ -72,7 +59,6 @@ function setup(options: Parameters<typeof fakeRecognition>[0] & { skippedCloud?:
   const rec = fakeRecognition(options)
   const speech = fakeAside(options)
   const storage = memoryStorage()
-  const states: VoiceState[] = []
   const send = vi.fn()
   const stopAnswer = vi.fn()
   let busy = false
@@ -83,7 +69,7 @@ function setup(options: Parameters<typeof fakeRecognition>[0] & { skippedCloud?:
     send,
     stopAnswer,
     busy: () => busy,
-    onState: (s) => states.push(s),
+    onState: () => {},
   })
   session.setBook('en-GB', false)
   return {

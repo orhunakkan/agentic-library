@@ -6,11 +6,9 @@ import {
   createReadAloud,
   type FetchResult,
   MAX_FAILURES,
-  type ReadAloudState,
   SAVE_EVERY_MS,
   type StartAt,
 } from '~/client/features/read-aloud/controller'
-import type { DownloadOutcome, VoiceStore } from '~/client/features/read-aloud/piper/voice-store'
 import {
   positionKey,
   readPosition,
@@ -26,6 +24,8 @@ import type { ChapterBook } from '~/shared/content/schema'
 import type { SpeechVoicesState } from '~/shared/read-aloud/cloud'
 import { ENGINE_BYTES, FOLIO_VOICES } from '~/shared/read-aloud/folio-voices'
 import { type SpeechChapterData, speechChapter } from '~/shared/read-aloud/speech-text'
+import { memoryStorage } from '../../../../fixtures/cache-storage'
+import { fakeVoiceStore } from '../../../../support/client/voice-store'
 
 const book: ChapterBook = {
   kind: 'chapter',
@@ -56,20 +56,6 @@ const voice = (name: string, extra: Partial<VoiceLike> = {}): VoiceLike => ({
 })
 const local = voice('Local')
 const online = voice('Online (Natural)', { localService: false })
-
-function memoryStorage(): Storage {
-  const map = new Map<string, string>()
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
 
 /** Stands in for the arbiter; `endOfChapter()` sets a one-shot end-of-chapter sleep timer. */
 function fakeArbiter() {
@@ -148,7 +134,6 @@ function setup(
       return chapter ? { ok: true, data: { book: bookInfo, chapter } } : { ok: false, reason: 'not-found' }
     })
   const storage = options.storage ?? memoryStorage()
-  const states: ReadAloudState[] = []
   let clock = 0
   const arbiter = fakeArbiter()
   const ra = createReadAloud({
@@ -156,7 +141,7 @@ function setup(
     loadVoices: async () => options.voices ?? [local, online],
     fetchChapter,
     storage,
-    onState: (s) => states.push(s),
+    onState: () => {},
     arbiter,
     locale: 'en-US',
     now: () => clock,
@@ -1130,35 +1115,7 @@ describe('the Folio voice', () => {
       prime: () => void primes.count++,
       close: () => {},
     }
-    const downloaded = new Set(options.downloaded ?? [])
-    const downloads: {
-      id: string
-      progress: (p: number) => void
-      signal?: AbortSignal
-      finish: (o: DownloadOutcome) => void
-    }[] = []
-    const voiceStore: VoiceStore = {
-      status: async (v) => (downloaded.has(v.id) ? 'ready' : 'absent'),
-      downloaded: async () => FOLIO_VOICES.filter((v) => downloaded.has(v.id)),
-      download: (v, progress, signal) =>
-        new Promise((resolve) => {
-          downloads.push({
-            id: v.id,
-            progress,
-            signal,
-            finish: (o) => {
-              if (o === 'ok') downloaded.add(v.id)
-              resolve(o)
-            },
-          })
-          signal?.addEventListener('abort', () => resolve('cancelled'))
-        }),
-      remove: vi.fn(async (voices) => {
-        for (const v of voices) downloaded.delete(v.id)
-      }),
-      ensureEngine: vi.fn(async () => {}),
-      engineUrls: () => [],
-    }
+    const { voiceStore, downloads } = fakeVoiceStore(options.downloaded)
     const storage = options.storage ?? memoryStorage()
     const notices: unknown[] = []
     const slug = options.slug ?? 'essays'

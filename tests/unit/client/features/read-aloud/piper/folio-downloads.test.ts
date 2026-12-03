@@ -1,43 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFolioDownloads } from '~/client/features/read-aloud/piper/folio-downloads'
-import type { DownloadOutcome, VoiceStore } from '~/client/features/read-aloud/piper/voice-store'
-import { ENGINE_BYTES, FOLIO_VOICES, folioVoice } from '~/shared/read-aloud/folio-voices'
+import { ENGINE_BYTES, folioVoice } from '~/shared/read-aloud/folio-voices'
 import { memoryStorage } from '../../../../../fixtures/cache-storage'
+import { fakeVoiceStore } from '../../../../../support/client/voice-store'
 
 const LJ = folioVoice('en_US-ljspeech-medium')
 const CORI = folioVoice('en_GB-cori-medium')
 if (!LJ || !CORI) throw new Error('both English voices are in the catalogue')
 
 function setup(options: { downloaded?: string[]; storage?: Storage } = {}) {
-  const downloaded = new Set(options.downloaded ?? [])
-  const downloads: {
-    id: string
-    progress: (p: number) => void
-    signal?: AbortSignal
-    finish: (o: DownloadOutcome) => void
-  }[] = []
-  const store: VoiceStore = {
-    status: async (v) => (downloaded.has(v.id) ? 'ready' : 'absent'),
-    downloaded: async () => FOLIO_VOICES.filter((v) => downloaded.has(v.id)),
-    download: (v, progress, signal) =>
-      new Promise((resolve) => {
-        downloads.push({
-          id: v.id,
-          progress,
-          signal,
-          finish: (o) => {
-            if (o === 'ok') downloaded.add(v.id)
-            resolve(o)
-          },
-        })
-        signal?.addEventListener('abort', () => resolve('cancelled'))
-      }),
-    remove: vi.fn(async (voices) => {
-      for (const v of voices) downloaded.delete(v.id)
-    }),
-    ensureEngine: async () => {},
-    engineUrls: () => [],
-  }
+  const { voiceStore: store, downloads } = fakeVoiceStore(options.downloaded)
   const storage = options.storage ?? memoryStorage()
   const changes = { count: 0 }
   const folio = createFolioDownloads({

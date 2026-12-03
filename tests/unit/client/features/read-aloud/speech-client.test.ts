@@ -12,7 +12,7 @@ const REQUEST: SpeakRequest = {
 }
 
 const answering = (status: number, body: unknown) =>
-  vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
+  vi.fn<typeof fetch>(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
 
 describe('speak', () => {
   it('posts the request as JSON, with positions only, and decodes the audio to an MP3 Blob', async () => {
@@ -22,7 +22,7 @@ describe('speak', () => {
       format: 'low',
     })
     const signal = new AbortController().signal
-    const result = await speak(REQUEST, signal, fetchFn as unknown as typeof fetch)
+    const result = await speak(REQUEST, signal, fetchFn)
     expect(fetchFn).toHaveBeenCalledWith('/account/read-aloud/speak', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -49,46 +49,38 @@ describe('speak', () => {
       'busy',
       'failed',
     ]) {
-      const result = await speak(REQUEST, undefined, answering(400, { error: code }) as unknown as typeof fetch)
+      const result = await speak(REQUEST, undefined, answering(400, { error: code }))
       expect(result, code).toEqual({ ok: false, problem: code, retryAt: undefined })
     }
-    const odd = await speak(REQUEST, undefined, answering(500, { error: 'mystery' }) as unknown as typeof fetch)
+    const odd = await speak(REQUEST, undefined, answering(500, { error: 'mystery' }))
     expect(odd).toMatchObject({ ok: false, problem: 'failed' })
-    const html = await speak(REQUEST, undefined, answering(502, '<html>') as unknown as typeof fetch)
+    const html = await speak(REQUEST, undefined, answering(502, '<html>'))
     expect(html).toMatchObject({ ok: false, problem: 'failed' })
   })
 
   it('carries when to try again for the hourly limit', async () => {
     const at = '2026-11-07T14:05:00.000Z'
-    const result = await speak(
-      REQUEST,
-      undefined,
-      answering(429, { error: 'rate', retryAt: at }) as unknown as typeof fetch,
-    )
+    const result = await speak(REQUEST, undefined, answering(429, { error: 'rate', retryAt: at }))
     expect(result).toEqual({ ok: false, problem: 'rate', retryAt: new Date(at) })
-    const garbled = await speak(
-      REQUEST,
-      undefined,
-      answering(429, { error: 'rate', retryAt: 'soon' }) as unknown as typeof fetch,
-    )
+    const garbled = await speak(REQUEST, undefined, answering(429, { error: 'rate', retryAt: 'soon' }))
     expect(garbled).toEqual({ ok: false, problem: 'rate', retryAt: undefined })
   })
 
   it('is failed for a network failure, an answer without audio, and audio that isn’t base64', async () => {
-    const offline = vi.fn(async () => {
+    const offline = vi.fn<typeof fetch>(async () => {
       throw new TypeError('Failed to fetch')
     })
-    expect(await speak(REQUEST, undefined, offline as unknown as typeof fetch)).toMatchObject({ problem: 'failed' })
+    expect(await speak(REQUEST, undefined, offline)).toMatchObject({ problem: 'failed' })
     for (const body of [
       { words: [], format: 'low' },
       { audio: 'SUQz', format: 'high' },
       { audio: '%%%', format: 'low' },
     ])
-      expect(await speak(REQUEST, undefined, answering(200, body) as unknown as typeof fetch)).toMatchObject({
+      expect(await speak(REQUEST, undefined, answering(200, body))).toMatchObject({
         ok: false,
         problem: 'failed',
       })
-    const noWords = await speak(REQUEST, undefined, answering(200, { audio: 'SUQz', format: 'standard' }) as never)
+    const noWords = await speak(REQUEST, undefined, answering(200, { audio: 'SUQz', format: 'standard' }))
     expect(noWords).toMatchObject({ ok: true, words: [], format: 'standard' })
   })
 })
