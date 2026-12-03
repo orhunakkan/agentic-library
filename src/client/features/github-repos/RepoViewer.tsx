@@ -1,14 +1,17 @@
 import { useRouteContext, useRouter } from '@tanstack/react-router'
-import { CloudOff, ExternalLink, FolderTree, Play, RefreshCw, X } from 'lucide-react'
-import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { CloudOff, ExternalLink, FolderTree, MessagesSquare, Play, RefreshCw, X } from 'lucide-react'
+import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice } from '~/client/features/account/ui'
+import { SelectionToolbar } from '~/client/features/highlights/SelectionToolbar'
 import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage'
+import { BottomSheet } from '~/client/features/reader/Sheets'
 import { RunCodeContext } from '~/client/features/run-code/RunButtons'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
 import { runAccess } from '~/client/features/run-code/run-access'
 import { openLabel } from '~/client/features/run-code/run-messages'
 import { cn } from '~/client/lib/cn'
+import { useMediaQuery } from '~/client/lib/use-media-query'
 import { getRepoFolder } from '~/server/account-functions'
 import type { RepoEntry, RepoFile, RepoFolder, RepoView, RepoViewState } from '~/shared/github-repos/contract'
 import { githubBlobUrl } from '~/shared/github-repos/github-url'
@@ -17,6 +20,7 @@ import { codeText } from '~/shared/github-repos/md-text'
 import { fileLang } from '~/shared/run-code/langs'
 import { CodeLines } from './CodeView'
 import { MdView } from './MdView'
+import { EXPLAIN_QUESTION, RepoAsk, type RepoAskOpen } from './RepoAsk'
 import { RepoDownload } from './RepoDownload'
 import { RefLine, VersionLine } from './ReposPage'
 import { RepoTree, type TreeState } from './RepoTree'
@@ -419,6 +423,21 @@ export function RepoViewer({
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const runEdits = useRunEdits(`${repo.id}:${repo.commit}:${path}`)
   const runCode = useMemo(() => ({ open: setRunTarget }), [])
+  const askable = !offline && !repo.goneAt && data.target.kind !== 'empty' && data.target.kind !== 'gone'
+  const [ask, setAsk] = useState<RepoAskOpen | null>(null)
+  const openAsk = useCallback(
+    (quote: string | null = null, question: string | null = null) =>
+      setAsk((open) => ({ id: (open?.id ?? 0) + 1, quote, question })),
+    [],
+  )
+  const wide = useMediaQuery('(min-width: 900px)')
+  const askPath = (data.target.kind === 'file' || data.target.kind === 'folder') && path ? path : null
+  const body = useRef<HTMLDivElement>(null)
+  const bodyRoot = useCallback(
+    (node: Node) => (body.current?.contains(node) ? { el: body.current, path: askPath ?? '' } : null),
+    [askPath],
+  )
+  const panel = ask && <RepoAsk key={repo.id} repo={repo} path={askPath} opened={ask} onClose={() => setAsk(null)} />
 
   return (
     <main
@@ -468,6 +487,18 @@ export function RepoViewer({
               <FolderTree className="size-4" aria-hidden />
               Files
             </Button>
+            {askable && (
+              <Button
+                type="button"
+                variant="secondary"
+                aria-expanded={ask !== null}
+                onClick={() => (ask ? setAsk(null) : openAsk())}
+                data-testid="repo-ask-toggle"
+              >
+                <MessagesSquare className="size-4" aria-hidden />
+                Ask
+              </Button>
+            )}
             {!offline && (
               <Button
                 type="button"
@@ -513,21 +544,53 @@ export function RepoViewer({
         )}
       </header>
 
-      <div className="mt-6 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8">
-        <aside className="hidden lg:block">
-          <div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-xl border border-line bg-inset p-2">
-            {tree}
+      <div className="mt-6 flex gap-8">
+        <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8">
+          <aside className="hidden lg:block">
+            <div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-xl border border-line bg-inset p-2">
+              {tree}
+            </div>
+          </aside>
+          <div className="min-w-0">
+            <div className="mb-4">
+              <Breadcrumbs repo={repo} path={path} />
+            </div>
+            <RunCodeContext.Provider value={runCode}>
+              <div ref={body}>
+                <Target data={data} repo={repo} offline={offline} />
+              </div>
+            </RunCodeContext.Provider>
+            {askable && (
+              <SelectionToolbar
+                area={body}
+                rootOf={bodyRoot}
+                highlighting={false}
+                onAsk={(quote) => openAsk(quote)}
+                onExplain={(quote) => openAsk(quote, EXPLAIN_QUESTION)}
+                explainDisabled={false}
+                onHighlight={() => {}}
+                lang="en"
+              />
+            )}
           </div>
-        </aside>
-        <div className="min-w-0">
-          <div className="mb-4">
-            <Breadcrumbs repo={repo} path={path} />
-          </div>
-          <RunCodeContext.Provider value={runCode}>
-            <Target data={data} repo={repo} offline={offline} />
-          </RunCodeContext.Provider>
         </div>
+        {wide && panel && (
+          <aside aria-label="Ask about this repository" className="w-[24rem] shrink-0">
+            <div className="sticky top-6 h-[calc(100dvh-3rem)] overflow-hidden rounded-xl border border-line">
+              {panel}
+            </div>
+          </aside>
+        )}
       </div>
+      <BottomSheet
+        open={!wide && panel !== null}
+        onOpenChange={(open) => !open && setAsk(null)}
+        tone="default"
+        data-testid="repo-ask-sheet"
+        className="h-[85dvh] max-w-[640px] overflow-hidden bg-surface"
+      >
+        {!wide && panel}
+      </BottomSheet>
 
       <RunDialog target={runTarget} access={runAccess(viewer)} edits={runEdits} onClose={() => setRunTarget(null)} />
       <Drawer open={drawer} onClose={() => setDrawer(false)}>

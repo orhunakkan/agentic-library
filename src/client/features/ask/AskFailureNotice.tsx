@@ -3,15 +3,22 @@ import type { AiProvider } from '~/shared/lib/ai-models'
 import { canRetry, failureText } from './ask-problems'
 import type { AskFailure } from './use-ask'
 
-/** The turn that says why an answer failed, with API keys when the key is the problem and Retry when retrying helps. */
+/**
+ * The turn that says why an answer failed, with API keys when the key is the problem and Retry when retrying helps.
+ * `text` and `retryable` word a problem Ask's own texts don't cover, such as GitHub's for a repository.
+ */
 export function AskFailureNotice({
   failure,
   onRetry,
   provider,
+  text,
+  retryable,
 }: {
-  failure: AskFailure
+  failure: Pick<AskFailure, 'problem' | 'retryAt' | 'action'>
   onRetry: () => void
   provider: AiProvider
+  text?: string
+  retryable?: boolean
 }) {
   return (
     <li
@@ -19,7 +26,7 @@ export function AskFailureNotice({
       data-testid="ask-error"
       className="rounded-xl border border-r-line bg-r-page px-3.5 py-3 text-[14px] leading-relaxed"
     >
-      <p>{failureText(failure.problem, failure.retryAt, failure.action, provider)}</p>
+      <p>{text ?? failureText(failure.problem, failure.retryAt, failure.action, provider)}</p>
       {failure.problem === 'key_rejected' && (
         <Link
           to="/account/api-keys"
@@ -29,7 +36,7 @@ export function AskFailureNotice({
           API keys
         </Link>
       )}
-      {canRetry(failure.problem) && (
+      {(retryable ?? canRetry(failure.problem)) && (
         <button
           type="button"
           onClick={onRetry}

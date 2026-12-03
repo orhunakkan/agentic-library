@@ -35,7 +35,7 @@ export interface AskFailure {
 }
 
 /** Every error a stream can end with, each a problem the panel words; keyed by code so a new one can't be missed. */
-const STREAM_ERRORS: Record<AskErrorCode, AskProblem> = {
+export const STREAM_ERRORS: Record<AskErrorCode, AskProblem> = {
   key_rejected: 'key_rejected',
   billing: 'billing',
   busy: 'busy',

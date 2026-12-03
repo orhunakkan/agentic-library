@@ -1,0 +1,385 @@
+import { Link } from '@tanstack/react-router'
+import { ArrowUp, Square, Trash2, X } from 'lucide-react'
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { getAskSetup } from '~/server/account-functions'
+import type { RepoView } from '~/shared/github-repos/contract'
+import { type AiProvider, aiModelName } from '~/shared/lib/ai-models'
+import { codePointCount } from '~/shared/lib/code-point-count'
+import { AnswerText } from '../ask/AnswerText'
+import { AskFailureNotice } from '../ask/AskFailureNotice'
+import { type AskProblem, historyFor, QUESTION_MAX } from '../ask/ask-client'
+import { canRetry, problemText } from '../ask/ask-problems'
+import type { ThreadTurn } from '../ask/thread-store'
+import { questionWithQuote } from '../ask/use-ask'
+import {
+  type RepoAnswer,
+  type RepoAskProblem,
+  readAnswer,
+  repoAskText,
+  repoThread,
+  sendRepoQuestion,
+  setRepoThread,
+} from './repo-ask-client'
+
+type Setup = Awaited<ReturnType<typeof getAskSetup>>
+
+/** A request to open the panel: with a passage to ask about, and a question to send at once (Explain). */
+export interface RepoAskOpen {
+  id: number
+  quote: string | null
+  question: string | null
+}
+
+export const EXPLAIN_QUESTION = 'Explain this.'
+
+interface Pending extends RepoAnswer {
+  question: string
+  quote: string | null
+}
+
+interface Failure {
+  problem: RepoAskProblem
+  retryAt?: string
+  question: string
+  quote: string | null
+}
+
+type Blocker = 'signed_out' | 'no_key'
+
+function blockedBy(setup: Setup | null): Blocker | null {
+  if (!setup) return null
+  if (!setup.signedIn) return 'signed_out'
+  return setup.hasKey && setup.provider !== 'compatible' ? null : 'no_key'
+}
+
+/** What a reader is asked about: the open file or folder, or the whole repository. */
+const scopeText = (path: string | null) => (path ? `Asking about ${path}` : 'Asking about the repository')
+
+/**
+ * Ask about a saved repository: a thread kept in memory per repository, on the reader's own key. Questions are about
+ * the open path, at the commit the page shows, and citations link to the files they cite.
+ */
+export function RepoAsk({
+  repo,
+  path,
+  opened,
+  onClose,
+}: {
+  repo: RepoView
+  path: string | null
+  opened: RepoAskOpen
+  onClose: () => void
+}) {
+  const [setup, setSetup] = useState<Setup | null>(null)
+  const [turns, setTurns] = useState<readonly ThreadTurn[]>(() => repoThread(repo.id))
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const [question, setQuestion] = useState('')
+  const [quote, setQuote] = useState<string | null>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const abort = useRef<AbortController | null>(null)
+  const turnsRef = useRef(turns)
+  turnsRef.current = turns
+
+  useEffect(() => {
+    let live = true
+    getAskSetup()
+      .then((s) => live && setSetup(s))
+      .catch(() => live && setSetup({ signedIn: false }))
+    return () => {
+      live = false
+      abort.current?.abort()
+    }
+  }, [])
+
+  const keep = useCallback(
+    (next: readonly ThreadTurn[]) => {
+      setTurns(next)
+      setRepoThread(repo.id, next)
+    },
+    [repo.id],
+  )
+
+  const send = useCallback(
+    async (text: string, asked: string | null) => {
+      const trimmed = text.trim()
+      if (!trimmed || abort.current) return
+      const controller = new AbortController()
+      abort.current = controller
+      setFailure(null)
+      setQuestion('')
+      setQuote(null)
+      setPending({ question: trimmed, quote: asked, text: '', citations: [] })
+      const fail = (problem: RepoAskProblem, retryAt?: string) =>
+        setFailure({ problem, question: trimmed, quote: asked, ...(retryAt ? { retryAt } : {}) })
+      const userTurn: ThreadTurn = {
+        role: 'user',
+        text: questionWithQuote(trimmed, asked),
+        citations: [],
+        at: Date.now(),
+      }
+      const save = (answer: RepoAnswer, stopped: boolean) => {
+        if (!answer.text.trim()) return
+        keep([
+          ...turnsRef.current,
+          userTurn,
+          { role: 'assistant', ...answer, at: Date.now(), ...(stopped ? { stopped: true as const } : {}) },
+        ])
+      }
+      let latest: RepoAnswer = { text: '', citations: [] }
+      try {
+        const result = await sendRepoQuestion(
+          repo.id,
+          { path, question: trimmed, quote: asked, history: historyFor(turnsRef.current) },
+          controller.signal,
+        )
+        if (!result.ok) return fail(result.problem, result.retryAt)
+        const read = await readAnswer(result.events, (answer) => {
+          latest = answer
+          setPending({ question: trimmed, quote: asked, ...answer })
+        })
+        if (read.problem) fail(read.problem)
+        else save(read.answer, false)
+      } catch {
+        if (controller.signal.aborted) save(latest, true)
+        else fail('failed')
+      } finally {
+        abort.current = null
+        setPending(null)
+      }
+    },
+    [repo.id, path, keep],
+  )
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new request to open is the trigger, by its id.
+  useEffect(() => {
+    if (opened.question && opened.quote) {
+      void send(opened.question, opened.quote)
+      return
+    }
+    if (opened.quote) setQuote(opened.quote)
+    requestAnimationFrame(() => box.current?.focus())
+  }, [opened.id])
+
+  const blocked = blockedBy(setup)
+  const provider: AiProvider = setup?.signedIn ? setup.provider : 'anthropic'
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    void send(question, quote)
+  }
+  const tooLong = codePointCount(question) > QUESTION_MAX
+
+  return (
+    <div data-tone="default" className="flex h-full min-h-0 flex-col bg-surface text-ink">
+      <div className="flex items-center gap-1 border-b border-line py-2 pr-2 pl-5">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold text-ink">Ask about this repository</h2>
+          {setup?.signedIn && !blocked && (
+            <Link
+              to="/account/api-keys"
+              hash="model"
+              className="block truncate text-[12px] text-muted underline-offset-2 hover:text-ink hover:underline"
+              data-testid="repo-ask-model"
+            >
+              {aiModelName(setup.model)}
+            </Link>
+          )}
+        </div>
+        {!blocked && turns.length > 0 && (
+          <button
+            type="button"
+            onClick={() => keep([])}
+            data-testid="repo-ask-clear"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted transition hover:bg-panel hover:text-ink"
+          >
+            <Trash2 className="size-4" aria-hidden />
+            Clear
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close Ask"
+          data-testid="repo-ask-close"
+          className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-panel hover:text-ink"
+        >
+          <X className="size-5" aria-hidden />
+        </button>
+      </div>
+
+      {blocked ? (
+        <div className="space-y-4 px-5 py-6 text-[14.5px] leading-relaxed">
+          <p data-testid="repo-ask-blocked">
+            {provider === 'compatible' ? repoAskText('no_key', provider) : problemText(blocked, provider)}
+          </p>
+          <Link
+            to="/account/api-keys"
+            className="inline-flex h-11 items-center rounded-xl bg-accent px-5 text-[14.5px] font-semibold text-on-accent transition hover:brightness-105"
+            data-testid="repo-ask-add-key"
+          >
+            {provider === 'compatible' ? 'Choose a model' : 'Add an API key'}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <p className="border-b border-line px-5 py-2.5 text-[13px] break-all text-muted" data-testid="repo-ask-scope">
+            {scopeText(path)}, at commit {repo.commit.slice(0, 7)}
+          </p>
+          <Thread
+            turns={turns}
+            pending={pending}
+            failure={failure}
+            provider={provider}
+            onRetry={() => failure && void send(failure.question, failure.quote)}
+          />
+          <form onSubmit={submit} className="border-t border-line px-4 pt-3 pb-4">
+            {quote && (
+              <div
+                className="mb-2 flex items-start gap-2 rounded-lg border border-line bg-inset px-3 py-2 text-[13px]"
+                data-testid="repo-ask-quote"
+              >
+                <p className="line-clamp-3 min-w-0 flex-1 text-body">“{quote}”</p>
+                <button
+                  type="button"
+                  onClick={() => setQuote(null)}
+                  aria-label="Remove the passage"
+                  className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-panel hover:text-ink"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <textarea
+                ref={box}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
+                }}
+                rows={2}
+                aria-label="Your question about the repository"
+                aria-invalid={tooLong || undefined}
+                placeholder={quote ? 'Ask about this passage' : 'Ask about the code or the docs'}
+                data-testid="repo-ask-question"
+                className="min-h-11 flex-1 resize-none rounded-xl border border-line bg-inset px-3 py-2 text-[14.5px] text-ink placeholder:text-subtle focus-visible:border-accent-line focus-visible:outline-none"
+              />
+              {pending ? (
+                <button
+                  type="button"
+                  onClick={() => abort.current?.abort()}
+                  aria-label="Stop the answer"
+                  data-testid="repo-ask-stop"
+                  className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink transition hover:bg-panel"
+                >
+                  <Square className="size-4" aria-hidden />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!question.trim() || tooLong}
+                  aria-label="Send the question"
+                  data-testid="repo-ask-send"
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition hover:brightness-105 disabled:opacity-40"
+                >
+                  <ArrowUp className="size-5" aria-hidden />
+                </button>
+              )}
+            </div>
+          </form>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** GitHub's problems as the nearest of Ask's, for what the notice offers: neither links to API keys. */
+const askProblemOf = (problem: RepoAskProblem): AskProblem =>
+  problem === 'github_busy' || problem === 'github_unavailable' ? 'failed' : problem
+
+function Question({ text }: { text: string }) {
+  return (
+    <li className="ml-8 flex justify-end" data-testid="repo-ask-asked">
+      <p className="rounded-2xl rounded-br-md bg-accent/12 px-3.5 py-2 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
+        <span className="sr-only">You asked: </span>
+        {text}
+      </p>
+    </li>
+  )
+}
+
+function Thread({
+  turns,
+  pending,
+  failure,
+  provider,
+  onRetry,
+}: {
+  turns: readonly ThreadTurn[]
+  pending: Pending | null
+  failure: Failure | null
+  provider: AiProvider
+  onRetry: () => void
+}) {
+  const scroller = useRef<HTMLDivElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls on each change of the thread or answer.
+  useEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [turns.length, pending?.text, failure])
+
+  const status = pending
+    ? pending.text
+      ? ''
+      : 'Reading the repository…'
+    : failure
+      ? repoAskText(failure.problem, provider, failure.retryAt)
+      : ''
+  return (
+    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 text-[14.5px]">
+      {turns.length === 0 && !pending && !failure ? (
+        <p className="leading-relaxed text-muted" data-testid="repo-ask-empty">
+          Ask about the code or the docs. Answers use the file list, the README and what you have open, and Ask can read
+          other files when it needs them.
+        </p>
+      ) : (
+        <ol className="space-y-4" aria-label="Questions and answers">
+          {turns.map((turn) =>
+            turn.role === 'user' ? (
+              <Question key={`user-${turn.at}`} text={turn.text} />
+            ) : (
+              <li key={`answer-${turn.at}`} data-testid="repo-ask-answer">
+                <AnswerText text={turn.text} citations={turn.citations} />
+                {turn.stopped && <p className="mt-1 text-[13px] text-muted">Stopped.</p>}
+              </li>
+            ),
+          )}
+          {pending && (
+            <>
+              <Question text={questionWithQuote(pending.question, pending.quote)} />
+              <li data-testid="repo-ask-pending">
+                {pending.text ? (
+                  <AnswerText text={pending.text} citations={pending.citations} />
+                ) : (
+                  <p className="animate-pulse text-muted">Reading the repository…</p>
+                )}
+              </li>
+            </>
+          )}
+          {failure && (
+            <AskFailureNotice
+              failure={{ problem: askProblemOf(failure.problem), action: null }}
+              text={repoAskText(failure.problem, provider, failure.retryAt)}
+              retryable={failure.problem === 'github_unavailable' || canRetry(askProblemOf(failure.problem))}
+              onRetry={onRetry}
+              provider={provider}
+            />
+          )}
+        </ol>
+      )}
+      <p className="sr-only" role="status" data-testid="repo-ask-status">
+        {status}
+      </p>
+    </div>
+  )
+}

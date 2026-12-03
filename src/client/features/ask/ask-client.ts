@@ -89,7 +89,8 @@ export type AskResult =
   | { ok: true; events: AsyncGenerator<AskEvent> }
   | { ok: false; problem: AskProblem; retryAt?: string }
 
-const KNOWN: readonly AskProblem[] = [
+/** The refusals an Ask endpoint answers before it streams, each a problem the panel words. */
+export const ASK_REFUSALS: readonly AskProblem[] = [
   'signed_out',
   'no_key',
   'not_found',
@@ -110,6 +111,6 @@ export async function sendQuestion(bookSlug: string, request: AskRequest, signal
   })
   if (response.ok && response.body) return { ok: true, events: readEvents(response.body) }
   const body = (await response.json().catch(() => ({}))) as { error?: string; retryAt?: string }
-  const problem = KNOWN.find((p) => p === body.error) ?? 'failed'
+  const problem = ASK_REFUSALS.find((p) => p === body.error) ?? 'failed'
   return { ok: false, problem, ...(body.retryAt ? { retryAt: body.retryAt } : {}) }
 }
