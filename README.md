@@ -46,7 +46,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     you look up in the dictionary gather on a Words page, by book, with the sentence you met them in, and turn into
     flashcards. Saving them can be turned off there.
   - **Run the code in a book**: JavaScript, TypeScript, Python and SQL code blocks run in your browser.
-  - **Read GitHub repositories**: browse public repositories as they were at the last refresh. Folio never changes
+  - **Read GitHub repositories**: browse public repositories as they were at the last refresh, ask about one with
+    citations to its files, highlight and note its Markdown files, and hear one read aloud. Folio never changes
     anything on GitHub.
   - **Reading goals and streaks**: a daily goal, your streak, and the books you finished this year.
   - **Shelves and ratings** for your books.
@@ -67,7 +68,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
 - **Install it as an app** on your home screen or desktop, with or without an account.
 - **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, and translating or
   explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
-  OpenRouter, or a model they run with Ollama, LM Studio or vLLM. ElevenLabs voices run on their own ElevenLabs key.
+  OpenRouter, or a model they run with Ollama, LM Studio or vLLM (asking about a repository needs a Claude or GPT
+  model). ElevenLabs voices run on their own ElevenLabs key.
   Readers save these in the app. Asking out loud uses the browser’s own speech recognition and voices. Folio has no
   AI key of its own, and adds no charge.
 
