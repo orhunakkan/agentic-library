@@ -448,6 +448,107 @@
 .prose-reader math {
   font-family: "Folio Math", math;
 }
+/** Display maths, centred on a line of its own, scrolling sideways rather than overflowing a phone's page. */
+.prose-reader math[display="block"] {
+  display: block math;
+  margin: 0.6em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+@supports not (display: block math) {
+  .prose-reader math[display="block"] {
+    display: block;
+    width: 100%;
+  }
+}
+/**
+ * The rules of temml/dist/Temml-Local.css (0.14.0) for the tml- classes Temml writes, which are the only classes the
+ * server keeps on maths. Its @font-face and Temml font are left out: maths uses Folio Math.
+ */
+.prose-reader .tml-right {
+  text-align: right;
+}
+.prose-reader .tml-left {
+  text-align: left;
+}
+.prose-reader .tml-shift-left {
+  margin-left: -200%;
+}
+.prose-reader mtable.tml-small mtd {
+  padding-top: 0.35ex;
+  padding-bottom: 0.35ex;
+}
+.prose-reader mtable.tml-jot > mtr > mtd {
+  padding-top: 0.7ex;
+  padding-bottom: 0.7ex;
+}
+.prose-reader {
+  counter-reset: tmlEqnNo;
+}
+.prose-reader .tml-eqn::before {
+  counter-increment: tmlEqnNo;
+  content: "(" counter(tmlEqnNo) ")";
+}
+@supports (-moz-appearance: none) {
+  .prose-reader .tml-vec {
+    transform: scale(0.75);
+  }
+}
+@supports (not (-moz-appearance: none)) {
+  .prose-reader .tml-sml-pad {
+    padding-left: 0.05em;
+  }
+  .prose-reader .tml-med-pad {
+    padding-left: 0.1em;
+  }
+  .prose-reader .tml-lrg-pad {
+    padding-left: 0.15em;
+  }
+}
+@supports (not (-webkit-backdrop-filter: blur(1px))) and (not (-moz-appearance: none)) {
+  .prose-reader .tml-shift-left {
+    margin-left: -100%;
+  }
+  .prose-reader .tml-overline {
+    padding: 0.1em 0 0 0;
+    border-top: 0.065em solid;
+  }
+  .prose-reader .tml-underline {
+    padding: 0 0 0.1em 0;
+    border-bottom: 0.065em solid;
+  }
+  .prose-reader .tml-fbox {
+    padding: 3pt;
+    border: 1px solid;
+  }
+  .prose-reader .tml-tilde-2 {
+    transform: scale(2, 1.1);
+  }
+  .prose-reader .tml-tilde-3 {
+    transform: scale(3, 1.1);
+  }
+  .prose-reader .tml-tilde-4 {
+    transform: scale(4, 1.1);
+  }
+  .prose-reader .tml-hat-1 {
+    transform: scale(1.9, 1);
+  }
+  .prose-reader .tml-hat-2 {
+    transform: scale(3.9, 1);
+  }
+  .prose-reader .tml-hat-3 {
+    transform: scale(5.8, 1);
+  }
+  .prose-reader .tml-hat-4 {
+    transform: scale(7.8, 1);
+  }
+  .prose-reader .tml-right {
+    text-align: -webkit-right;
+  }
+  .prose-reader .tml-left {
+    text-align: -webkit-left;
+  }
+}
 .prose-reader .note-ref button {
   position: relative;
   padding: 0 0.1em;

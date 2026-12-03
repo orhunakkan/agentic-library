@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { DraftChapter } from '~/shared/import/blocks'
 import { readMarkdownFile, readMarkdownZip, summaryOrder } from '~/shared/import/markdown'
+import { loadTemml } from '~/shared/import/markdown-maths'
 import { renderBlocks } from '~/shared/import/render'
 import { makeZip, words } from '../../../fixtures/zip'
 
@@ -11,8 +12,8 @@ const image = (name: string) =>
 const chapter = (title: string, n = 320) => `## ${title}\n\n${words(n)}\n`
 
 describe('a single Markdown file', () => {
-  it('takes metadata from front matter and splits chapters at the detected level', () => {
-    const book = readMarkdownFile(
+  it('takes metadata from front matter and splits chapters at the detected level', async () => {
+    const book = await readMarkdownFile(
       `---\ntitle: Field Notes\nauthor: Ada Tester\nlanguage: de\n---\n# Field Notes\n\nIntro.\n\n${chapter('One')}${chapter('Two')}${chapter('Three')}`,
       'notes.md',
     )
@@ -20,8 +21,8 @@ describe('a single Markdown file', () => {
     expect(book.chapters.map((c) => c.title)).toEqual(['One', 'Two', 'Three'])
   })
 
-  it('takes the details from front matter, and has no cover', () => {
-    const book = readMarkdownFile(
+  it('takes the details from front matter, and has no cover', async () => {
+    const book = await readMarkdownFile(
       '---\ntitle: Garden\ndescription: "Notes from a <b>small</b> garden."\nisbn: 978-0-14-143951-8\npublisher: Me\ndate: 2024-05-01\n---\n# Garden\n\nText.',
       'garden.md',
     )
@@ -32,16 +33,16 @@ describe('a single Markdown file', () => {
       publishedYear: 2024,
     })
     expect(book.cover).toBeNull()
-    expect(readMarkdownFile('---\nisbn: 123\n---\nText.', 'x.md').details.isbn).toBeNull()
+    expect((await readMarkdownFile('---\nisbn: 123\n---\nText.', 'x.md')).details.isbn).toBeNull()
   })
 
-  it('falls back to the only h1, then the file name, for the title', () => {
-    expect(readMarkdownFile('# The Title\n\nText.', 'x.md').title).toBe('The Title')
-    expect(readMarkdownFile('# A\n\n# B\n\nText.', 'two_heads.md').title).toBe('two heads')
+  it('falls back to the only h1, then the file name, for the title', async () => {
+    expect((await readMarkdownFile('# The Title\n\nText.', 'x.md')).title).toBe('The Title')
+    expect((await readMarkdownFile('# A\n\n# B\n\nText.', 'two_heads.md')).title).toBe('two heads')
   })
 
-  it('keeps the reader subset and sanitises like an EPUB', () => {
-    const book = readMarkdownFile(
+  it('keeps the reader subset and sanitises like an EPUB', async () => {
+    const book = await readMarkdownFile(
       [
         'Some *emphasis*, **strong**, `code` and a [link](https://example.com) with ![an image](x.png).',
         '',
@@ -78,8 +79,8 @@ describe('a single Markdown file', () => {
     ])
   })
 
-  it('keeps the text of an inline element named <constructor>', () => {
-    const book = readMarkdownFile('plain <constructor>odd</constructor> text and **bold**', 'odd.md')
+  it('keeps the text of an inline element named <constructor>', async () => {
+    const book = await readMarkdownFile('plain <constructor>odd</constructor> text and **bold**', 'odd.md')
     expect(html(book.chapters[0])).toEqual(['<p>plain odd text and <strong>bold</strong></p>'])
   })
 })
@@ -198,8 +199,8 @@ describe('a ZIP of Markdown files', () => {
     })
   })
 
-  it('keeps no links in a single Markdown file', () => {
-    const book = readMarkdownFile('# A\n\nSee [b](b.md).', 'a.md')
+  it('keeps no links in a single Markdown file', async () => {
+    const book = await readMarkdownFile('# A\n\nSee [b](b.md).', 'a.md')
     expect(book.chapters[0]?.blocks.at(-1)).toEqual({ type: 'paragraph', runs: [{ text: 'See b.' }] })
     expect(book.chapters[0]?.anchors).toBeUndefined()
   })
@@ -230,8 +231,8 @@ describe('pictures in Markdown', () => {
     ])
   })
 
-  it('finds a single file’s relative pictures missing, and its remote ones remote', () => {
-    const book = readMarkdownFile(
+  it('finds a single file’s relative pictures missing, and its remote ones remote', async () => {
+    const book = await readMarkdownFile(
       `# T\n\n${words(20)}\n\n![Local](a.png)\n\n![Web](https://example.com/b.png)\n`,
       'notes.md',
     )
@@ -243,5 +244,37 @@ describe('pictures in Markdown', () => {
       { key: 'a.png', problem: 'missing' },
       { key: 'https://example.com/b.png', problem: 'remote' },
     ])
+  })
+})
+
+describe('maths in Markdown', () => {
+  it('reads $…$ and $$…$$ as maths runs that keep their TeX, through Temml', async () => {
+    const book = await readMarkdownFile('Let $x^2$ grow.\n\n$$\n\\frac{a}{b}\n$$\n\nPay $5 and $10.', 'maths.md', {
+      maths: loadTemml,
+    })
+    const [chapter] = book.chapters
+    const [inline, display, money] = chapter?.blocks ?? []
+    expect(inline).toMatchObject({
+      type: 'paragraph',
+      runs: [{ text: 'Let ' }, { tex: 'x^2', math: [{ tag: 'msup' }] }, { text: ' grow.' }],
+    })
+    expect(display).toMatchObject({ type: 'paragraph', runs: [{ tex: '\\frac{a}{b}', display: true }] })
+    expect(money).toEqual({ type: 'paragraph', runs: [{ text: 'Pay $5 and $10.' }] })
+  })
+
+  it('loads Temml at the first chapter file of a ZIP that needs it, and only once', async () => {
+    let loads = 0
+    const maths = async () => {
+      loads++
+      return loadTemml()
+    }
+    const zip = makeZip([
+      { name: 'a.md', data: '# A\n\nNo maths.' },
+      { name: 'b.md', data: '# B\n\nSee $y$.' },
+      { name: 'c.md', data: '# C\n\nAnd $z$.' },
+    ])
+    const book = await readMarkdownZip(zip, 'z.zip', { maths })
+    expect(loads).toBe(1)
+    expect(JSON.stringify(book.chapters)).toContain('"tex":"z"')
   })
 })

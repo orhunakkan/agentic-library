@@ -15,6 +15,7 @@ import { type HtmlItem, parseHtml, walkHtml } from './html.ts'
 import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
 import { MB, PUBLISHER_MAX } from './limits.ts'
+import { type MathsLoader, mathsExtension, needsMaths } from './markdown-maths.ts'
 import { decodePath, dirname, joinPath } from './path.ts'
 import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
 import { openZip, type ZipEntry, type ZipOptions } from './zip.ts'
@@ -27,12 +28,29 @@ export class MarkdownError extends Error {
   name = 'MarkdownError'
 }
 
+export interface MarkdownOptions {
+  /** Loads the TeX converter, called only once a file with maths in it is read. */
+  maths?: MathsLoader
+  zip?: ZipOptions
+}
+
 const marked = new Marked({ gfm: true, async: false })
 const utf8 = new TextDecoder('utf-8')
 
-const parseMarkdown = (markdown: string) => parseHtml(marked.parse(markdown) as string)
+type ParseMarkdown = (markdown: string) => Promise<ReturnType<typeof parseHtml>>
+
+/** Parses a book's Markdown, loading the maths converter at the first file that could hold maths. */
+function markdownParser(maths: MathsLoader | undefined): ParseMarkdown {
+  let withMaths: Marked | null = null
+  return async (markdown) => {
+    if (maths && !withMaths && needsMaths(markdown))
+      withMaths = new Marked({ gfm: true, async: false }, mathsExtension(await maths()))
+    return parseHtml((withMaths ?? marked).parse(markdown) as string)
+  }
+}
 
 async function zipItems(
+  parseMarkdown: ParseMarkdown,
   markdown: string,
   items: HtmlItem[],
   pool: PicturePool,
@@ -40,7 +58,7 @@ async function zipItems(
   entry: ReadEntry,
   chapterFiles: ReadonlySet<string>,
 ) {
-  const root = parseMarkdown(markdown)
+  const root = await parseMarkdown(markdown)
   await pool.load(pictureSources(root), base, entry)
   const links = (href: string) => linkedPath(href, base, chapterFiles)
   walkHtml(root, items, { pictures: pool.lookup(base), titleAsCaption: true, links })
@@ -90,11 +108,16 @@ function book(
   }
 }
 
-export function readMarkdownFile(text: string, fileName: string): MarkdownBook {
+export async function readMarkdownFile(
+  text: string,
+  fileName: string,
+  options: MarkdownOptions = {},
+): Promise<MarkdownBook> {
   const { fields, body } = frontMatter(text)
   const items: HtmlItem[] = []
   const pool = new PicturePool()
-  walkHtml(parseMarkdown(body), items, { pictures: pool.lookup(''), titleAsCaption: true })
+  const root = await markdownParser(options.maths)(body)
+  walkHtml(root, items, { pictures: pool.lookup(''), titleAsCaption: true })
   return book(items, pool, fields, titleFromFileName(fileName))
 }
 
@@ -114,8 +137,13 @@ export function summaryOrder(summary: string, summaryPath: string, available: Re
   return order
 }
 
-export async function readMarkdownZip(file: Uint8Array, fileName: string, options?: ZipOptions): Promise<MarkdownBook> {
-  const zip = openZip(file, options)
+export async function readMarkdownZip(
+  file: Uint8Array,
+  fileName: string,
+  options: MarkdownOptions = {},
+): Promise<MarkdownBook> {
+  const zip = openZip(file, options.zip)
+  const parseMarkdown = markdownParser(options.maths)
   const paths = [...zip.keys()].filter((p) => !isHidden(p))
   const shallowest = (name: string) =>
     paths.filter((p) => p.split('/').pop()?.toLowerCase() === name).sort(shallowFirst)[0]
@@ -139,7 +167,7 @@ export async function readMarkdownZip(file: Uint8Array, fileName: string, option
     const parsed = frontMatter(await read(path))
     if (i === 0 && !Object.keys(fields).length) fields = parsed.fields
     starts.push({ at: items.length, key: path })
-    await zipItems(parsed.body, items, pool, dirname(path), entry, chapterFiles)
+    await zipItems(parseMarkdown, parsed.body, items, pool, dirname(path), entry, chapterFiles)
   }
 
   const cover = await zipCover(zip, paths, [summaryPath, tomlPath])

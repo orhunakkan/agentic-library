@@ -12,6 +12,7 @@ import {
   MB,
 } from './limits.ts'
 import { readMarkdownFile, readMarkdownZip } from './markdown.ts'
+import { loadTemml, type MathsLoader } from './markdown-maths.ts'
 import { paginate } from './paginate.ts'
 import { NO_PICTURES, type RenderContext, renderBlocks } from './render.ts'
 
@@ -29,14 +30,19 @@ export function sourceKind(fileName: string): SourceKind | null {
   return null
 }
 
-export async function openBook(fileName: string, bytes: Uint8Array): Promise<DraftBook> {
+/** `maths` loads the TeX converter for Markdown maths; it is only called for a book with maths in it. */
+export async function openBook(
+  fileName: string,
+  bytes: Uint8Array,
+  { maths = loadTemml }: { maths?: MathsLoader } = {},
+): Promise<DraftBook> {
   const kind = sourceKind(fileName)
   if (!kind) throw new ImportError('Choose an .epub, .pdf, .md or .zip file.')
   if (kind === 'pdf') throw new Error('openBook does not read PDFs; the browser opens them with pdf-open.ts')
   if (bytes.length > MAX_SOURCE_BYTES) throw new ImportError(`The file is larger than ${MAX_SOURCE_BYTES / MB} MB.`)
   let book: DraftBook
   try {
-    book = await readSource(kind, bytes, fileName)
+    book = await readSource(kind, bytes, fileName, maths)
   } catch (error) {
     throw new ImportError(`This file couldn’t be read: ${(error as Error).message}.`)
   }
@@ -50,14 +56,19 @@ export function finishDraft(book: DraftBook): DraftBook {
   return { title, author, language, details, cover, chapters, pictures }
 }
 
-async function readSource(kind: Exclude<SourceKind, 'pdf'>, bytes: Uint8Array, fileName: string): Promise<DraftBook> {
+async function readSource(
+  kind: Exclude<SourceKind, 'pdf'>,
+  bytes: Uint8Array,
+  fileName: string,
+  maths: MathsLoader,
+): Promise<DraftBook> {
   switch (kind) {
     case 'epub':
       return readEpub(bytes, { fileName })
     case 'zip':
-      return readMarkdownZip(bytes, fileName)
+      return readMarkdownZip(bytes, fileName, { maths })
     case 'markdown':
-      return readMarkdownFile(new TextDecoder('utf-8').decode(bytes), fileName)
+      return readMarkdownFile(new TextDecoder('utf-8').decode(bytes), fileName, { maths })
   }
 }
 

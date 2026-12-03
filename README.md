@@ -28,7 +28,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   and redo, and light or dark pages that follow you to every device. Each note saves itself, and the list shows a
   thumbnail of every page.
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown. Your browser reads
-  the file, so the file itself is never uploaded, and the book is yours alone: no one else can open it. Add an
+  the file, so the file itself is never uploaded, and the book is yours alone: no one else can open it. An EPUB keeps
+  its footnotes, which open from their markers, and its equations, and Markdown's `$…$` and `$$…$$` maths shows as
+  equations too. Add an
   audiobook as one M4B file or the MP3 files of one book (its audio is uploaded to your account), and save web
   articles to read later. On Android, share a link or a book file to the installed app to save or import it; iPhones
   and iPads don’t offer this to web apps.

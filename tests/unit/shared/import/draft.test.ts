@@ -323,3 +323,19 @@ describe('notes in a draft', () => {
     })
   })
 })
+
+describe('maths in an imported Markdown book', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text)
+
+  it('never loads Temml for a book without maths', async () => {
+    let loads = 0
+    const maths = async () => {
+      loads++
+      return () => null
+    }
+    await openBook('plain.md', bytes('# Plain\n\nNo maths here.'), { maths })
+    expect(loads).toBe(0)
+    await openBook('money.md', bytes('# Money\n\nIt costs $5.'), { maths })
+    expect(loads).toBe(1)
+  })
+})
