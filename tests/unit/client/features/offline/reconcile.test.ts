@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readAudioCopy, saveAudioCopy } from '~/client/features/offline/audio-store'
 import {
+  forgetGoneAudioCopy,
   forgetGoneCopy,
   forgetGoneRepoCopy,
   forgetUnlistedCopies,
@@ -8,6 +10,7 @@ import {
 } from '~/client/features/offline/reconcile'
 import { readRepoCopy, saveRepoCopy } from '~/client/features/offline/repo-store'
 import { type OfflineEnv, readChecked, readCopy, saveBook } from '~/client/features/offline/store'
+import { audioCheckKey } from '~/shared/offline/audio'
 import { REPOS_CACHE, repoCheckKey, repoFileUrl } from '~/shared/offline/repo'
 import { SHARE_CACHE, SHARE_MAX_AGE_MS, SHARE_SAVED_HEADER, sharedFileUrl } from '~/shared/share/stash'
 import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
@@ -21,8 +24,11 @@ import {
   repoFile,
   repoView,
 } from '../../../../fixtures/offline-repos'
+import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { FakeOpfs } from '../../../../support/client/opfs'
 
 let storage: FakeCacheStorage
+let opfs: FakeOpfs
 let env: OfflineEnv
 let now: number
 const deps = () => ({ refreshAppCache: vi.fn(async () => {}) })
@@ -31,10 +37,20 @@ beforeEach(async () => {
   storage = new FakeCacheStorage()
   storage.fetcher = fileServer().fetcher
   now = 1000
-  env = { caches: storage.api, storage: memoryStorage(), now: () => now }
+  opfs = new FakeOpfs()
+  env = { caches: storage.api, storage: memoryStorage(), now: () => now, files: async () => opfs.api }
   await saveBook(catalogueCopy(), {}, env)
   await saveBook(privateCopy('ada'), {}, env)
 })
+
+const AUDIO_OTHER = '22222222-3333-4444-8555-666666666666'
+
+/** Saves a downloaded audiobook as `account`'s, under `id`. */
+async function keepAudio(account: string, id = BOOK_ID) {
+  await opfs.put(`folio-audio/${id}/1.m4b`, 'abcd')
+  const page = privateAudiobook({ id, files: [{ n: 1, bytes: 4, mediaType: 'audio/mp4' }], audioBytes: 4 })
+  await saveAudioCopy({ id, account, page }, env)
+}
 
 const slugs = async () => [(await readCopy('essays', env))?.slug, (await readCopy(PRIVATE_SLUG, env))?.slug]
 
@@ -131,6 +147,49 @@ describe('reconcileDownloads', () => {
       } as unknown as CacheStorage
       await expect(forgetGoneRepoCopy(REPO_ID, { ...env, caches: refusing })).resolves.toBeUndefined()
       await expect(forgetGoneCopy(PRIVATE_SLUG, { ...env, caches: refusing })).resolves.toBeUndefined()
+    })
+  })
+
+  describe('downloaded audiobooks', () => {
+    it('signed out, deletes every one', async () => {
+      await keepAudio('ada')
+      await reconcileDownloads(null, env, deps())
+      expect(await readAudioCopy(BOOK_ID, env)).toBeNull()
+      expect(opfs.files()).toEqual({})
+    })
+
+    it('signed in, deletes another account’s, and stamps this account’s as checked', async () => {
+      await keepAudio('ada')
+      await keepAudio('grace', AUDIO_OTHER)
+      now = 9000
+      await reconcileDownloads({ username: 'ada' }, env, deps())
+      expect(await readAudioCopy(AUDIO_OTHER, env)).toBeNull()
+      expect((await readAudioCopy(BOOK_ID, env))?.account).toBe('ada')
+      expect(readChecked(env.storage)[audioCheckKey(BOOK_ID)]).toBe(9000)
+      expect(readChecked(env.storage)[audioCheckKey(AUDIO_OTHER)]).toBeUndefined()
+      expect(Object.keys(opfs.files())).toEqual([`folio-audio/${BOOK_ID}/1.m4b`])
+    })
+
+    it('sweeps a folder a closed tab left with no entry', async () => {
+      await keepAudio('ada')
+      await opfs.put(`folio-audio/${AUDIO_OTHER}/1.mp3`, 'half')
+      await reconcileDownloads({ username: 'ada' }, env, deps())
+      expect(Object.keys(opfs.files())).toEqual([`folio-audio/${BOOK_ID}/1.m4b`])
+    })
+
+    it('forgetUnlistedCopies deletes the ones My books no longer lists, and forgetGoneAudioCopy deletes one', async () => {
+      await keepAudio('ada')
+      await keepAudio('ada', AUDIO_OTHER)
+      await forgetUnlistedCopies([PRIVATE_ID, BOOK_ID], env)
+      expect(await readAudioCopy(AUDIO_OTHER, env)).toBeNull()
+      expect(await readAudioCopy(BOOK_ID, env)).not.toBeNull()
+      expect(await slugs()).toEqual(['essays', PRIVATE_SLUG])
+      await forgetGoneAudioCopy(BOOK_ID, env)
+      expect(await readAudioCopy(BOOK_ID, env)).toBeNull()
+      const refusing = {
+        has: async () => Promise.reject(new DOMException('blocked', 'SecurityError')),
+      } as unknown as CacheStorage
+      await expect(forgetGoneAudioCopy(BOOK_ID, { ...env, caches: refusing })).resolves.toBeUndefined()
     })
   })
 

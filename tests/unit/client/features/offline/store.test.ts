@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { onAudioCopiesChanged } from '~/client/features/offline/audio-changes'
 import {
   BOOKS_CACHE,
   CHECK_WINDOW_MS,
@@ -24,7 +25,7 @@ import {
   sweepOrphans,
 } from '~/client/features/offline/store'
 import { privateBookSlug } from '~/shared/content/book-slug'
-import { AUDIO_CACHE, offlineAudioUrl } from '~/shared/offline/audio'
+import { AUDIO_CACHE, audioCheckKey, offlineAudioUrl } from '~/shared/offline/audio'
 import { OFFLINE_NAV_URL } from '~/shared/offline/book'
 import { REPOS_CACHE, repoCheckKey, repoCopyUrl } from '~/shared/offline/repo'
 import { SHARE_CACHE, sharedFileUrl } from '~/shared/share/stash'
@@ -40,6 +41,7 @@ import {
 } from '../../../../fixtures/offline-books'
 import { REPO_ID } from '../../../../fixtures/offline-repos'
 import { BOOK_ID } from '../../../../fixtures/private-books'
+import { FakeOpfs } from '../../../../support/client/opfs'
 
 let storage: FakeCacheStorage
 let env: OfflineEnv
@@ -215,6 +217,27 @@ describe('removeDownload', () => {
 })
 
 describe('forgetPrivateDownloads', () => {
+  it('removes every downloaded audiobook: entries, covers, folders, half-written ones too, and their stamps', async () => {
+    const opfs = new FakeOpfs()
+    env = { ...env, files: async () => opfs.api }
+    const other = '11111111-2222-4333-8444-555555555555'
+    await opfs.put(`folio-audio/${BOOK_ID}/1.m4b`, 'abcd')
+    await opfs.put(`folio-audio/${other}/1.mp3`, 'half')
+    const audio = await storage.open(AUDIO_CACHE)
+    await audio.put(offlineAudioUrl(BOOK_ID), Response.json({}))
+    await audio.put(`/account/books/${BOOK_ID}/cover?v=1`, new Response('png'))
+    stampChecked([audioCheckKey(BOOK_ID)], env)
+    const removed: string[] = []
+    const stop = onAudioCopiesChanged((change) => change.removed && removed.push(change.removed))
+    await forgetPrivateDownloads(env)
+    stop()
+    expect(removed).toEqual([BOOK_ID])
+    expect(opfs.folders()).toEqual([])
+    expect(await storage.has(AUDIO_CACHE)).toBe(false)
+    expect(env.storage?.getItem(CHECKED_KEY)).toBeNull()
+    await forgetPrivateDownloads(env)
+  })
+
   it('removes private copies, orphans included, and keeps catalogue copies', async () => {
     await saveBook(catalogueCopy(), {}, env)
     await saveBook(privateCopy(), {}, env)

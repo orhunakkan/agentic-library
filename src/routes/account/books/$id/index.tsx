@@ -1,10 +1,13 @@
 import { createFileRoute, ErrorComponent, type ErrorComponentProps, redirect } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { NotFound } from '~/client/components/NotFound'
 import { PrivateAudiobookPage } from '~/client/features/book-details/PrivateAudiobookPage'
 import { PrivateBookPage } from '~/client/features/book-details/PrivateBookPage'
 import { bookSearch, noticesFor } from '~/client/features/book-details/page-notices'
 import { audiobookPageFromCopy, isAudioOfflineMissing } from '~/client/features/offline/audio-reader'
 import { offlineFallback } from '~/client/features/offline/network'
 import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage'
+import { forgetGoneAudioCopy } from '~/client/features/offline/reconcile'
 import { getPrivateBookPage } from '~/server/account-functions'
 import { handleBookForm } from '~/server/book-details/actions'
 import { SITE_NAME } from '~/shared/lib/site'
@@ -34,6 +37,7 @@ export const Route = createFileRoute('/account/books/$id/')({
   server: { handlers: { POST: ({ request, params }) => handleBookForm(request, params.id) } },
   component: BookScreen,
   errorComponent: BookError,
+  notFoundComponent: BookNotFound,
 })
 
 function BookScreen() {
@@ -61,4 +65,13 @@ function BookError(props: ErrorComponentProps) {
       testId="audiobook-offline"
     />
   )
+}
+
+/** The server says this account has no such book, so a downloaded copy of it on this device goes too. */
+function BookNotFound() {
+  const { id } = Route.useParams()
+  useEffect(() => {
+    void forgetGoneAudioCopy(id)
+  }, [id])
+  return <NotFound />
 }

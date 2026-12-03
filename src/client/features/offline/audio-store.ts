@@ -15,6 +15,7 @@ import {
   parseOfflineAudiobook,
   summaryOfAudio,
 } from '~/shared/offline/audio'
+import { announceAudioChange } from './audio-changes'
 import {
   afterRemoval,
   checkedLately,
@@ -60,21 +61,6 @@ const fileIn = async (folder: FileSystemDirectoryHandle, name: string) =>
 /** Whether this browser can keep an audiobook: Cache Storage for its page, and files it can write in OPFS. */
 export async function canKeepAudio(env: OfflineEnv = offlineEnv()): Promise<boolean> {
   return env.caches !== null && (await env.files?.()) != null
-}
-
-/** A change to the copies here: one saved, or one about to be removed. */
-export type AudioCopiesChange = { saved: string; removed?: undefined } | { removed: string; saved?: undefined }
-
-const changeListeners = new Set<(change: AudioCopiesChange) => void>()
-
-/** Calls `listener` on each change to the copies in this tab, until the function it answers is called. */
-export function onAudioCopiesChanged(listener: (change: AudioCopiesChange) => void): () => void {
-  changeListeners.add(listener)
-  return () => changeListeners.delete(listener)
-}
-
-const announce = (change: AudioCopiesChange) => {
-  for (const listener of changeListeners) listener(change)
 }
 
 /** The name of the lock a download holds, so a sweep in this tab or another leaves its folder alone. */
@@ -191,7 +177,7 @@ export async function saveAudioCopy(copy: NewAudioCopy, env: OfflineEnv = offlin
     }),
   )
   stampChecked([audioCheckKey(id)], env)
-  announce({ saved: id })
+  announceAudioChange({ saved: id })
   return saved
 }
 
@@ -210,7 +196,7 @@ async function removeFolder(root: FileSystemDirectoryHandle | null, id: string) 
  * player can stop playing those files before they go.
  */
 export async function dropAudioCopy(id: string, env: OfflineEnv): Promise<void> {
-  announce({ removed: id })
+  announceAudioChange({ removed: id })
   await removeKeys(await audioCache(env), id)
   await removeFolder(await audioRoot(env, false), id)
   forgetChecked([audioCheckKey(id)], env)

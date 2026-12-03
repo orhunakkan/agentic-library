@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { onAudioCopiesChanged } from '~/client/features/offline/audio-changes'
 import {
   audioFile,
   audioWritable,
   canKeepAudio,
   holdingAudio,
   listAudioCopies,
-  onAudioCopiesChanged,
   readAudioCopy,
   removeAudioCopy,
   saveAudioCopy,

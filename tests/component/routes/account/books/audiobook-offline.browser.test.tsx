@@ -1,9 +1,10 @@
+import { notFound } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/account/books/$id/index'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
-import { clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
+import { audioFolderOf, clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute } from '../../../../support/client/router'
 
@@ -28,6 +29,7 @@ const BOOK: PrivateAudiobookPage = privateAudiobook({
 })
 
 beforeEach(async () => {
+  server.getPrivateBookPage.mockImplementation(async () => Promise.reject(new TypeError('Failed to fetch')))
   await clearAudioCopies()
   localStorage.clear()
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
@@ -90,5 +92,19 @@ describe('a downloaded audiobook’s page offline', () => {
   it('still sends a signed-out reader to sign in when online', async () => {
     const router = await open({ offline: false })
     await expect.poll(() => router.state.location.pathname).toBe('/login')
+  })
+})
+
+describe('an audiobook the server says is gone', () => {
+  it('deletes its copy from this device', async () => {
+    await keepAudioCopy(BOOK)
+    server.getPrivateBookPage.mockImplementation(async () => Promise.reject(notFound()))
+    await mountRoute(
+      Route,
+      '/account/books/$id/',
+      { sourceUrl: null },
+      { url: `/account/books/${BOOK_ID}`, context: { viewer: { username: 'ada' } }, wrap: (c) => withPlayer(c) },
+    )
+    await expect.poll(() => audioFolderOf(BOOK_ID)).toBeNull()
   })
 })

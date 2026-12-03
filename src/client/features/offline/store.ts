@@ -2,7 +2,7 @@ import { browserStorage } from '~/client/lib/storage-keys'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import { firstReadingHref } from '~/shared/content/reader-view'
 import { isObject } from '~/shared/lib/json-shape'
-import { AUDIO_CACHE, audioKeyOf } from '~/shared/offline/audio'
+import { AUDIO_CACHE, AUDIO_CHECK_PREFIX, AUDIO_FOLDER, audioKeyOf } from '~/shared/offline/audio'
 import {
   OFFLINE_NAV_URL,
   type OfflineBook,
@@ -14,6 +14,7 @@ import { bookOfUrl } from '~/shared/offline/pictures'
 import { REPO_CHECK_PREFIX, REPOS_CACHE, repoKeyOf } from '~/shared/offline/repo'
 import { decodeSummary, encodeSummary, type OfflineSummary, SUMMARY_HEADER } from '~/shared/offline/summary'
 import { SHARE_CACHE } from '~/shared/share/stash'
+import { announceAudioChange } from './audio-changes'
 
 export const BOOKS_CACHE = 'folio-books-v1'
 export const APP_CACHE_PREFIX = 'folio-app-'
@@ -238,7 +239,25 @@ export async function removeDownload(slug: string, env: OfflineEnv = offlineEnv(
   await afterRemoval(env)
 }
 
-/** Deletes every download tied to an account: private books, and every repository copy, which always is. */
+/**
+ * Deletes every downloaded audiobook, each always an account's: the player is told first, then the audio cache goes,
+ * and the whole folder of files, so a download left half-written goes too.
+ */
+async function forgetAudioCopies(env: OfflineEnv): Promise<void> {
+  const cache = await existingCache(env, AUDIO_CACHE)
+  for (const request of (await cache?.keys()) ?? []) {
+    const key = audioKeyOf(pathOf(request).pathname)
+    if (key?.kind === 'copy') announceAudioChange({ removed: key.id })
+  }
+  await env.caches?.delete(AUDIO_CACHE)
+  const root = await env.files?.()
+  await root?.removeEntry(AUDIO_FOLDER, { recursive: true }).catch(() => {})
+}
+
+/**
+ * Deletes every download tied to an account: private books, and every repository copy and audiobook, which always
+ * are.
+ */
 export async function forgetPrivateDownloads(env: OfflineEnv = offlineEnv()): Promise<void> {
   const cache = await booksCache(env)
   if (cache) {
@@ -248,8 +267,9 @@ export async function forgetPrivateDownloads(env: OfflineEnv = offlineEnv()): Pr
     }
   }
   await env.caches?.delete(REPOS_CACHE)
+  await forgetAudioCopies(env)
   const stale = Object.keys(readChecked(env.storage)).filter(
-    (key) => key.startsWith(REPO_CHECK_PREFIX) || isPrivateBookSlug(key),
+    (key) => key.startsWith(REPO_CHECK_PREFIX) || key.startsWith(AUDIO_CHECK_PREFIX) || isPrivateBookSlug(key),
   )
   forgetChecked(stale, env)
   await afterRemoval(env)
