@@ -3,7 +3,6 @@ import { CloudOff, ExternalLink, FolderTree, MessagesSquare, Play, RefreshCw, X 
 import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice } from '~/client/features/account/ui'
-import { SelectionToolbar } from '~/client/features/highlights/SelectionToolbar'
 import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage'
 import { BottomSheet } from '~/client/features/reader/Sheets'
 import { RunCodeContext } from '~/client/features/run-code/RunButtons'
@@ -22,8 +21,12 @@ import { CodeLines } from './CodeView'
 import { MdView } from './MdView'
 import { EXPLAIN_QUESTION, RepoAsk, type RepoAskOpen } from './RepoAsk'
 import { RepoDownload } from './RepoDownload'
+import { type EditingNote, RepoHighlightsTab } from './RepoHighlightsTab'
+import { RepoMarks } from './RepoMarks'
+import { type PanelTab, RepoPanel } from './RepoPanel'
 import { RefLine, VersionLine } from './ReposPage'
 import { RepoTree, type TreeState } from './RepoTree'
+import type { Placed } from './repo-highlight-list'
 import {
   CAPPED_TEXT,
   EMPTY_REPO_TEXT,
@@ -42,6 +45,7 @@ import {
   sizeText,
 } from './repo-messages'
 import { refreshRepo, repoHref, repoRawHref } from './repos-client'
+import { useRepoHighlights } from './use-repo-highlights'
 
 type Ready = Extract<RepoViewState, { state: 'ready' }>
 
@@ -424,20 +428,57 @@ export function RepoViewer({
   const runEdits = useRunEdits(`${repo.id}:${repo.commit}:${path}`)
   const runCode = useMemo(() => ({ open: setRunTarget }), [])
   const askable = !offline && !repo.goneAt && data.target.kind !== 'empty' && data.target.kind !== 'gone'
-  const [ask, setAsk] = useState<RepoAskOpen | null>(null)
+  const [panel, setPanel] = useState<{ tab: PanelTab; ask: RepoAskOpen } | null>(null)
+  const [editing, setEditing] = useState<EditingNote | null>(null)
   const openAsk = useCallback(
     (quote: string | null = null, question: string | null = null) =>
-      setAsk((open) => ({ id: (open?.id ?? 0) + 1, quote, question })),
+      setPanel((open) => ({ tab: 'ask', ask: { id: (open?.ask.id ?? 0) + 1, quote, question } })),
     [],
   )
+  const openNote = useCallback((key: string) => {
+    setPanel((open) => ({ tab: 'highlights', ask: open?.ask ?? { id: 0, quote: null, question: null } }))
+    setEditing({ key, focus: true })
+  }, [])
   const wide = useMediaQuery('(min-width: 900px)')
   const askPath = (data.target.kind === 'file' || data.target.kind === 'folder') && path ? path : null
   const body = useRef<HTMLDivElement>(null)
-  const bodyRoot = useCallback(
-    (node: Node) => (body.current?.contains(node) ? { el: body.current, path: askPath ?? '' } : null),
-    [askPath],
+  const highlights = useRepoHighlights(repo.id, askable)
+  const [placed, setPlaced] = useState<ReadonlyMap<string, Placed>>(new Map())
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new commit is the trigger: what was placed was in the old one.
+  useEffect(() => setPlaced(new Map()), [repo.commit])
+  const onPlaced = useCallback(
+    (_path: string, found: ReadonlyMap<string, Placed>) =>
+      setPlaced((known) => {
+        const same = [...found].every(([key, at]) => {
+          const was = known.get(key)
+          return was === at || (was && at && was.start === at.start && was.end === at.end)
+        })
+        return same ? known : new Map([...known, ...found])
+      }),
+    [],
   )
-  const panel = ask && <RepoAsk key={repo.id} repo={repo} path={askPath} opened={ask} onClose={() => setAsk(null)} />
+  const shown = data.target.kind === 'file' ? data.target.file : null
+  const file = shown && {
+    path: shown.path,
+    preview: shown.content.kind === 'markdown' && shown.content.view === 'preview',
+  }
+  const panelView = panel && (
+    <RepoPanel
+      tab={panel.tab}
+      onTab={(tab) => setPanel((open) => open && { ...open, tab })}
+      onClose={() => setPanel(null)}
+      ask={<RepoAsk key={repo.id} repo={repo} path={askPath} opened={panel.ask} active={panel.tab === 'ask'} />}
+      highlights={
+        <RepoHighlightsTab
+          repo={repo}
+          highlights={highlights}
+          placed={placed}
+          editing={editing}
+          setEditing={setEditing}
+        />
+      }
+    />
+  )
 
   return (
     <main
@@ -491,8 +532,8 @@ export function RepoViewer({
               <Button
                 type="button"
                 variant="secondary"
-                aria-expanded={ask !== null}
-                onClick={() => (ask ? setAsk(null) : openAsk())}
+                aria-expanded={panel !== null}
+                onClick={() => (panel ? setPanel(null) : openAsk())}
                 data-testid="repo-ask-toggle"
               >
                 <MessagesSquare className="size-4" aria-hidden />
@@ -561,35 +602,36 @@ export function RepoViewer({
               </div>
             </RunCodeContext.Provider>
             {askable && (
-              <SelectionToolbar
-                area={body}
-                rootOf={bodyRoot}
-                highlighting={false}
+              <RepoMarks
+                repo={repo}
+                body={body}
+                file={file}
+                highlights={highlights}
                 onAsk={(quote) => openAsk(quote)}
                 onExplain={(quote) => openAsk(quote, EXPLAIN_QUESTION)}
                 explainDisabled={false}
-                onHighlight={() => {}}
-                lang="en"
+                onNote={openNote}
+                onPlaced={onPlaced}
               />
             )}
           </div>
         </div>
-        {wide && panel && (
+        {wide && panelView && (
           <aside aria-label="Ask about this repository" className="w-[24rem] shrink-0">
             <div className="sticky top-6 h-[calc(100dvh-3rem)] overflow-hidden rounded-xl border border-line">
-              {panel}
+              {panelView}
             </div>
           </aside>
         )}
       </div>
       <BottomSheet
-        open={!wide && panel !== null}
-        onOpenChange={(open) => !open && setAsk(null)}
+        open={!wide && panelView !== null}
+        onOpenChange={(open) => !open && setPanel(null)}
         tone="default"
         data-testid="repo-ask-sheet"
         className="h-[85dvh] max-w-[640px] overflow-hidden bg-surface"
       >
-        {!wide && panel}
+        {!wide && panelView}
       </BottomSheet>
 
       <RunDialog target={runTarget} access={runAccess(viewer)} edits={runEdits} onClose={() => setRunTarget(null)} />

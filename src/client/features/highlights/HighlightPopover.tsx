@@ -26,8 +26,10 @@ export function HighlightPopover({
   explainDisabled,
   onCopy,
   onDelete,
+  onClosed,
 }: {
-  item: HighlightItem | null
+  /** What the popover reads of a highlight, so a repository highlight fits as a book highlight does. */
+  item: Pick<HighlightItem, 'key' | 'color' | 'note'> | null
   rect: DOMRect | null
   tone: Tone
   onClose: () => void
@@ -41,6 +43,8 @@ export function HighlightPopover({
   explainDisabled: boolean
   onCopy: () => void
   onDelete: () => void
+  /** Called once it has finished closing, and focus has gone back: what opens next can take the focus. */
+  onClosed?: () => void
 }) {
   const [confirming, setConfirming] = useState(false)
   const key = item?.key
@@ -51,7 +55,11 @@ export function HighlightPopover({
   const action =
     'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] text-r-ink transition hover:bg-r-line/60'
   return (
-    <Popover.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      onOpenChangeComplete={(next) => !next && onClosed?.()}
+    >
       <Popover.Portal>
         <Popover.Positioner
           anchor={rect ? { getBoundingClientRect: () => rect } : null}

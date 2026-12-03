@@ -1,5 +1,5 @@
 import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
-import type { HighlightView } from '~/shared/highlights/group'
+import type { HighlightPlace, HighlightView } from '~/shared/highlights/group'
 import { type PageText, rangeFor } from './dom-text'
 
 const NAMES = [...HIGHLIGHT_COLORS.map((c) => `hl-${c}`), 'hl-note', 'hl-active', 'hl-flash']
@@ -13,8 +13,10 @@ export function clearPaint(): void {
   for (const name of NAMES) CSS.highlights.delete(name)
 }
 
-export interface Paintable extends Pick<HighlightView, 'color' | 'note' | 'place' | 'createdAt'> {
+/** What painting reads of a highlight: where it is on the page, its colour and whether it has a note. */
+export interface Paintable extends Pick<HighlightView, 'color' | 'note' | 'createdAt'> {
   key: string
+  place: Pick<HighlightPlace, 'start' | 'end'> | null
 }
 
 export function paintPages(

@@ -53,7 +53,7 @@ export const refreshedText = (changed: boolean, commit: string) =>
   changed ? `Updated to ${shortSha(commit)}.` : 'Already up to date.'
 
 export const removeQuestion = (repo: Pick<RepoView, 'owner' | 'name'>) =>
-  `Remove ${repo.owner}/${repo.name} from your repositories? Nothing changes on GitHub.`
+  `Remove ${repo.owner}/${repo.name} from your repositories? Your highlights in it are deleted too. Nothing changes on GitHub.`
 
 export const GONE_TEXT = 'GitHub no longer shows this repository. It may have been deleted or made private.'
 export const EMPTY_LIST_TEXT = 'You haven’t added a repository yet.'

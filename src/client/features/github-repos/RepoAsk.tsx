@@ -63,12 +63,13 @@ export function RepoAsk({
   repo,
   path,
   opened,
-  onClose,
+  active,
 }: {
   repo: RepoView
   path: string | null
   opened: RepoAskOpen
-  onClose: () => void
+  /** Whether its tab shows, so a request to open it takes the focus only then. */
+  active: boolean
 }) {
   const [setup, setSetup] = useState<Setup | null>(null)
   const [turns, setTurns] = useState<readonly ThreadTurn[]>(() => repoThread(repo.id))
@@ -158,7 +159,7 @@ export function RepoAsk({
       return
     }
     if (opened.quote) setQuote(opened.quote)
-    requestAnimationFrame(() => box.current?.focus())
+    if (active) requestAnimationFrame(() => box.current?.focus())
   }, [opened.id])
 
   const blocked = blockedBy(setup)
@@ -196,15 +197,6 @@ export function RepoAsk({
             Clear
           </button>
         )}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close Ask"
-          data-testid="repo-ask-close"
-          className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-panel hover:text-ink"
-        >
-          <X className="size-5" aria-hidden />
-        </button>
       </div>
 
       {blocked ? (

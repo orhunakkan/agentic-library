@@ -79,7 +79,7 @@ describe('the small lines', () => {
     expect(refreshedText(true, 'def5678aaaa')).toBe('Updated to def5678.')
     expect(refreshedText(false, 'def5678aaaa')).toBe('Already up to date.')
     expect(removeQuestion({ owner: 'o', name: 'r' })).toBe(
-      'Remove o/r from your repositories? Nothing changes on GitHub.',
+      'Remove o/r from your repositories? Your highlights in it are deleted too. Nothing changes on GitHub.',
     )
   })
 
