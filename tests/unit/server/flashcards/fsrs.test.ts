@@ -99,6 +99,16 @@ describe('parseState', () => {
     expect(await parseState(JSON.parse(JSON.stringify(state)))).toEqual(state)
   })
 
+  it('only answers states the scheduler can review', async () => {
+    const { state } = await review(await seedFromBox(0, null, NOW, ID), 'good', NOW)
+    for (const stability of [0, 0.0001, 0.001, 2]) {
+      for (const difficulty of [0, 0.5, 1, 11]) {
+        const parsed = parseState(JSON.parse(JSON.stringify({ ...state, stability, difficulty })))
+        if (parsed) await expect(review(parsed, 'good', NOW), `${stability} ${difficulty}`).resolves.toBeTruthy()
+      }
+    }
+  })
+
   it('reads a new card, with no review time', async () => {
     const card = await seedFromBox(0, null, NOW, ID)
     expect(await parseState(JSON.parse(JSON.stringify(card)))).toEqual(card)
@@ -122,6 +132,9 @@ describe('parseState', () => {
       { ...stored, dueAt: 12 },
       { ...stored, lastReviewAt: 'yesterday' },
       { ...stored, cardId: null },
+      { ...stored, stability: 0 },
+      { ...stored, stability: -3 },
+      { ...stored, difficulty: 0.5 },
     ]) {
       expect(await parseState(junk), JSON.stringify(junk)).toBeNull()
     }

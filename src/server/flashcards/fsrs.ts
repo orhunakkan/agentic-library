@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { DefaultScheduler, type DefaultSchedulerCard, type DefaultSchedulerRevlog, Rating, State } from 'ts-fsrs'
+import { DefaultScheduler, type DefaultSchedulerCard, type DefaultSchedulerRevlog, Rating, S_MIN, State } from 'ts-fsrs'
 import type { ReviewResult } from '~/shared/flashcards/schedule'
 import { isObject } from '../../shared/lib/json-shape.ts'
 
@@ -86,6 +86,13 @@ const SCHEDULE_STATUSES = ['new', 'learning', 'review'] as const
 const STATES = [State.New, State.Learning, State.Review, State.Relearning] as const
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+
+/** The lowest difficulty FSRS gives a card it has reviewed; below it, as below `S_MIN` stability, it refuses the card. */
+const D_MIN = 1
+
+/** Whether the scheduler takes this memory: a card it has reviewed needs at least its minimum stability and difficulty. */
+const reviewable = (state: State, stability: number, difficulty: number) =>
+  state === State.New || (stability >= S_MIN && difficulty >= D_MIN)
 const isCount = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0
 
 function dateOf(value: unknown): Date | null {
@@ -96,7 +103,7 @@ function dateOf(value: unknown): Date | null {
 
 /**
  * A stored state read back: the JSON checked field by field against the library's FSRS-6 card, with its dates made
- * dates again. Null for anything that isn't one.
+ * dates again. Null for anything that isn't one, or that the scheduler would refuse to review.
  */
 export function parseState(value: unknown): FsrsState | null {
   if (!isObject(value)) return null
@@ -116,7 +123,8 @@ export function parseState(value: unknown): FsrsState | null {
     !isCount(reps) ||
     !isCount(lapses) ||
     !isCount(scheduledDays) ||
-    !isCount(learningStep)
+    !isCount(learningStep) ||
+    !reviewable(known, stability, difficulty)
   )
     return null
   return {
