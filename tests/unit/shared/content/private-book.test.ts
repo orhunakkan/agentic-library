@@ -306,11 +306,18 @@ describe('buildPrivateAudiobookPage', () => {
     audioBytes: 482 * 1024 * 1024,
     type: 'mp4' as const,
     fileCount: 1,
+    files: [{ n: 1, bytes: 482 * 1024 * 1024, mediaType: 'audio/mp4' as const }],
     chapters: [
       { position: 1, title: 'Opening', fileN: 1, startMs: 0, durationMs: 120_000 },
       { position: 2, title: 'The Storm', fileN: 1, startMs: 120_000, durationMs: 41_400_000 },
     ],
   }
+
+  it('carries each file’s size and type, and the total, for a download to plan by', () => {
+    const page = buildPrivateAudiobookPage(base)
+    expect(page.files).toEqual([{ n: 1, bytes: 482 * 1024 * 1024, mediaType: 'audio/mp4' }])
+    expect(page.audioBytes).toBe(482 * 1024 * 1024)
+  })
 
   it('gives the facts in order, and the player’s book and episodes, with no pages', () => {
     const page = buildPrivateAudiobookPage(base)

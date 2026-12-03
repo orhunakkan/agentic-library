@@ -1,6 +1,7 @@
 import { chapterPageHref } from '~/shared/content/navigation'
 import { siteOf } from '../articles/contract'
 import { formatLength } from '../audiobooks/chapters'
+import type { AudioMediaType } from '../audiobooks/limits'
 import { type RankedChoice, rankEbookChoices } from '../audiobooks/pairing'
 import { type BookDetails, paragraphs } from '../import/details'
 import { shortHash } from '../import/image'
@@ -324,17 +325,28 @@ export interface AudiobookChapterInput {
   durationMs: number
 }
 
+/** One of an audiobook's files, numbered from 1, as a download fetches it. */
+export interface AudiobookFile {
+  n: number
+  bytes: number
+  mediaType: AudioMediaType
+}
+
 export interface PrivateAudiobookPageInput extends Omit<PrivateBookPageInput, 'chapters' | 'imageCount'> {
   narrator: string | null
   audioMs: number
   audioBytes: number
   type: 'mp4' | 'mp3'
   fileCount: number
+  files: readonly AudiobookFile[]
   chapters: readonly AudiobookChapterInput[]
 }
 
 export interface PrivateAudiobookPage extends Omit<PrivateBookPage, 'startHref' | 'toc' | 'audiobook'> {
   narrator: string | null
+  /** Each file's size and type, and their total: what a download to this device plans by. */
+  files: AudiobookFile[]
+  audioBytes: number
   player: AudiobookPlayer
   /** The reader's ebook this audiobook is paired with, or null. */
   ebook: (PairedBookInfo & { href: string }) | null
@@ -402,6 +414,8 @@ export function buildPrivateAudiobookPage(
   return {
     ...header,
     narrator: book.narrator,
+    files: book.files.map(({ n, bytes, mediaType }) => ({ n, bytes, mediaType })),
+    audioBytes: book.audioBytes,
     facts,
     player: privateAudiobookPlayer(book),
     ebook: pair.ebook && { ...pair.ebook, href: privateBookHref(pair.ebook.id) },

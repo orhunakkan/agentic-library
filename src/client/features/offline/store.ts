@@ -24,6 +24,26 @@ export interface OfflineEnv {
   caches: CacheStorage | null
   storage: Storage | null
   now: () => number
+  /**
+   * The root of this origin's private file system, where downloaded audiobooks keep their audio, or null where the
+   * browser can't write files there. A function, since `navigator.storage.getDirectory()` answers asynchronously and
+   * only code that touches the audio needs it; left out where nothing does.
+   */
+  files?: () => Promise<FileSystemDirectoryHandle | null>
+}
+
+let fileRoot: Promise<FileSystemDirectoryHandle | null> | null = null
+
+/**
+ * The origin's private file system, where this browser has one it can write in place: older Safari has the folders
+ * but not `createWritable`, and writing through a worker's sync handle there would be a second way of doing it.
+ */
+export function privateFiles(
+  storage: Pick<StorageManager, 'getDirectory'> | undefined = globalThis.navigator?.storage,
+  handle: { prototype: object } | undefined = globalThis.FileSystemFileHandle,
+): Promise<FileSystemDirectoryHandle | null> {
+  if (!storage?.getDirectory || !handle || !('createWritable' in handle.prototype)) return Promise.resolve(null)
+  return storage.getDirectory().catch(() => null)
 }
 
 export function offlineEnv(): OfflineEnv {
@@ -31,7 +51,15 @@ export function offlineEnv(): OfflineEnv {
   try {
     cacheStorage = typeof caches === 'undefined' ? null : caches
   } catch {}
-  return { caches: cacheStorage, storage: browserStorage(), now: Date.now }
+  return {
+    caches: cacheStorage,
+    storage: browserStorage(),
+    now: Date.now,
+    files: () => {
+      fileRoot ??= privateFiles()
+      return fileRoot
+    },
+  }
 }
 
 /** Download cache `name`, or null when this browser has none: reading downloads never makes an empty cache. */

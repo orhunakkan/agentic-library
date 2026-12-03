@@ -18,7 +18,8 @@ export const SNIFF_BYTES = 64 * KB
 export const NARRATOR_MAX = 200
 
 export type AudioFileType = 'mp4' | 'mp3'
-export const AUDIO_MEDIA_TYPE: Record<AudioFileType, 'audio/mp4' | 'audio/mpeg'> = {
+export type AudioMediaType = 'audio/mp4' | 'audio/mpeg'
+export const AUDIO_MEDIA_TYPE: Record<AudioFileType, AudioMediaType> = {
   mp4: 'audio/mp4',
   mp3: 'audio/mpeg',
 }

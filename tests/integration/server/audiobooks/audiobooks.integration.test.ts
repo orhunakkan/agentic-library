@@ -487,6 +487,7 @@ describe('POST /account/books/<id>/audio/finish', () => {
       audioBytes: M4B.length,
       type: 'mp4',
       fileCount: 1,
+      files: [{ n: 1, bytes: M4B.length, mediaType: 'audio/mp4' }],
     })
     const [event] = await raw<{ event: string; detail: Record<string, unknown> }[]>`
       select event, detail from audit_events where event = 'book.imported'`
@@ -505,7 +506,12 @@ describe('POST /account/books/<id>/audio/finish', () => {
       [2, 10057],
       [3, 10057],
     ])
-    expect(await loadAudiobook(db(), user.id, id)).toMatchObject({ type: 'mp3', fileCount: 3, audioMs: 3 * 10057 })
+    expect(await loadAudiobook(db(), user.id, id)).toMatchObject({
+      type: 'mp3',
+      fileCount: 3,
+      audioMs: 3 * 10057,
+      files: MP3S.map((file, i) => ({ n: i + 1, bytes: file.length, mediaType: 'audio/mpeg' })),
+    })
     expect(await readyAudioFile(db(), user.id, id, 2)).toEqual({ mediaType: 'audio/mpeg', bytes: MP3S[1]?.length })
   })
 

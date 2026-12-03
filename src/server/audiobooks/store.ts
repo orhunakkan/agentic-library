@@ -1,8 +1,8 @@
 import '@tanstack/react-start/server-only'
 import { type AudioChapter, totalMs } from '../../shared/audiobooks/chapters.ts'
 import type { AudiobookStart } from '../../shared/audiobooks/input.ts'
-import { AUDIO_MEDIA_TYPE, type AudioFileType } from '../../shared/audiobooks/limits.ts'
-import type { PrivateCoverMeta } from '../../shared/content/private-book.ts'
+import { AUDIO_MEDIA_TYPE, type AudioFileType, type AudioMediaType } from '../../shared/audiobooks/limits.ts'
+import type { AudiobookFile, PrivateCoverMeta } from '../../shared/content/private-book.ts'
 import type { BookDetails } from '../../shared/import/details.ts'
 import type { InstanceLimits } from '../../shared/limits/limits.ts'
 import { recordEvent } from '../audit.ts'
@@ -12,7 +12,7 @@ import { retryAtLocked } from '../quota.ts'
 import { IMPORT_LIMIT } from '../rate-limit.ts'
 import { COVER_COLUMNS, countedBooks, type DetailColumns, detailsOf, sweepStaleUploads } from '../user-books.ts'
 
-export type MediaType = 'audio/mp4' | 'audio/mpeg'
+export type MediaType = AudioMediaType
 
 export const typeOfMedia = (media: MediaType): AudioFileType => (media === 'audio/mp4' ? 'mp4' : 'mp3')
 
@@ -202,6 +202,7 @@ export interface AudiobookPageData {
   audioBytes: number
   type: AudioFileType
   fileCount: number
+  files: AudiobookFile[]
   chapters: AudiobookChapterRow[]
 }
 
@@ -228,7 +229,11 @@ export async function loadAudiobook(db: Db, userId: number, bookId: string): Pro
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format = 'audio'`
   if (!book) return null
-  const chapters = await audiobookChapters(db, userId, bookId)
+  const [chapters, files] = await Promise.all([
+    audiobookChapters(db, userId, bookId),
+    db<{ n: number; bytes: string; media_type: MediaType }[]>`
+      select n, bytes, media_type from user_book_audio_files where book_id = ${bookId} order by n`,
+  ])
   return {
     id: bookId,
     title: book.title,
@@ -243,6 +248,7 @@ export async function loadAudiobook(db: Db, userId: number, bookId: string): Pro
     audioBytes: Number(book.audio_bytes),
     type: typeOfMedia(book.media_type),
     fileCount: book.file_count,
+    files: files.map((file) => ({ n: file.n, bytes: Number(file.bytes), mediaType: file.media_type })),
     chapters,
   }
 }

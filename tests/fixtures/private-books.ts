@@ -91,6 +91,7 @@ export function privateAudiobook(
       audioBytes: 30 * 1024 * 1024,
       type: 'mp4',
       fileCount: 1,
+      files: [{ n: 1, bytes: 30 * 1024 * 1024, mediaType: 'audio/mp4' }],
       chapters: CHAPTERS,
       ...rest,
     },

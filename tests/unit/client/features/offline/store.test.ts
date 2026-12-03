@@ -13,6 +13,7 @@ import {
   mayOpen,
   type OfflineEnv,
   offlineEnv,
+  privateFiles,
   readChecked,
   readCopy,
   readNav,
@@ -297,5 +298,19 @@ describe('inBatches and offlineEnv', () => {
     await removeDownload('essays', plain)
     await saveNav({}, plain)
     expect(OFFLINE_NAV_URL).toBe('/offline/nav.json')
+    expect(await plain.files?.()).toBeNull()
+  })
+
+  it('finds the private file system only where files there can be written in place', async () => {
+    const root = {} as FileSystemDirectoryHandle
+    const storage = { getDirectory: async () => root }
+    const writable = { prototype: { createWritable() {} } }
+    expect(await privateFiles(storage, writable)).toBe(root)
+    expect(await privateFiles(storage, { prototype: {} })).toBeNull()
+    expect(await privateFiles(storage, undefined)).toBeNull()
+    expect(await privateFiles(undefined, writable)).toBeNull()
+    expect(
+      await privateFiles({ getDirectory: () => Promise.reject(new DOMException('no', 'SecurityError')) }, writable),
+    ).toBeNull()
   })
 })
