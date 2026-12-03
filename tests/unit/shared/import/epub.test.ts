@@ -172,7 +172,7 @@ describe('readEpub: the details', () => {
 })
 
 describe('readEpub: pictures', () => {
-  const png = new Uint8Array(readFileSync(new URL('../../../fixtures/images/wide.png', import.meta.url)))
+  const png = image('wide.png')
 
   it('resolves pictures against the chapter file, and names the ones it can’t read', async () => {
     const epub = makeEpub({

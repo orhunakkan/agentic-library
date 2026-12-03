@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BookBlock, DraftChapter, ListBlock, Run } from '~/shared/import/blocks.ts'
+import type { DraftChapter, ImageBlock, ListBlock, Run } from '~/shared/import/blocks.ts'
 import { FRONT_MATTER, layoutPdf, NOTES } from '~/shared/import/pdf/layout.ts'
 import type { PdfOutlineEntry, PdfPage, PdfText } from '~/shared/import/pdf/types.ts'
 import {
@@ -316,16 +316,12 @@ describe('figures and columns', () => {
           text('Figure 1.1 The lamp room at dusk.', { x: 140, y: 340, size: 9, font: BODY_ITALIC }),
           ...bodyLines(filler(3), { y: 380 }),
         ],
-        {
-          images: [box(120, 160, 180, 160)],
-        },
+        { images: [box(120, 160, 180, 160)] },
       ),
       page(2, [...bodyLines(filler(4), { y: 80 })], { images: [box(120, 160, 180, 120)] }),
     ]
     const { chapters, regions, report } = layoutPdf(pages, [], {}, 'Book')
-    const images = (chapters[0]?.blocks ?? []).filter(
-      (b): b is Extract<BookBlock, { type: 'image' }> => b.type === 'image',
-    )
+    const images = (chapters[0]?.blocks ?? []).filter((b): b is ImageBlock => b.type === 'image')
     expect(images.map((b) => b.image)).toEqual([1, 2])
     expect(regions.map((r) => r.key)).toEqual(['pdf:1:1', 'pdf:2:1'])
     expect(images[0]?.caption).toEqual([{ text: 'Figure 1.1 The lamp room at dusk.' }])

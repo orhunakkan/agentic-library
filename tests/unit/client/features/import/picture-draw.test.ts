@@ -6,43 +6,10 @@ const be16 = (n: number) => [n >> 8, n & 0xff]
 const be32 = (n: number) => [n >>> 24, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff]
 const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0))
 
-function header(type: string, width: number, height: number): number[] {
-  if (type === 'image/png')
-    return [
-      0x89,
-      0x50,
-      0x4e,
-      0x47,
-      0x0d,
-      0x0a,
-      0x1a,
-      0x0a,
-      ...be32(13),
-      ...ascii('IHDR'),
-      ...be32(width),
-      ...be32(height),
-    ]
-  return [
-    0xff,
-    0xd8,
-    0xff,
-    0xc0,
-    ...be16(17),
-    8,
-    ...be16(height),
-    ...be16(width),
-    3,
-    1,
-    0x22,
-    0,
-    2,
-    0x11,
-    1,
-    3,
-    0x11,
-    1,
-  ]
-}
+const header = (type: string, width: number, height: number) =>
+  type === 'image/png'
+    ? [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), ...ascii('IHDR'), ...be32(width), ...be32(height)]
+    : [0xff, 0xd8, 0xff, 0xc0, ...be16(17), 8, ...be16(height), ...be16(width), 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]
 
 interface Encoding {
   width: number

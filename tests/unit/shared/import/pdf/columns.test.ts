@@ -53,7 +53,7 @@ describe('readingOrder', () => {
 
   it('does not split a single-column page with an indented quotation', () => {
     const items = [
-      ...bodyLines(['A paragraph of body text that runs the full width of the page.'.repeat(1)], { y: 100 }),
+      ...bodyLines(['A paragraph of body text that runs the full width of the page.'], { y: 100 }),
       ...bodyLines(filler(6, 'quoted'), { x: 90, y: 128 }),
       ...bodyLines(filler(8, 'after'), { y: 230 }),
     ]

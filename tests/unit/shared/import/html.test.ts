@@ -202,7 +202,6 @@ describe('walkHtml: pictures', () => {
       '<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
         '<title>Flow</title><path d="M0 0L9 9"></path><use xlink:href="#a"></use></svg>',
     )
-    lookup().pictures.svg('x')
     const own = lookup()
     blocks('<svg xmlns="http://www.w3.org/2000/svg"><text>a&nbsp;b</text></svg>', { pictures: own.pictures })
     expect(own.svgs[0]).toBe('<svg xmlns="http://www.w3.org/2000/svg"><text>a&#160;b</text></svg>')
@@ -234,11 +233,7 @@ describe('walkHtml: pictures', () => {
       { heading: 'Plates' },
       { type: 'image', image: 1, alt: '' },
       expect.objectContaining({ type: 'list' }),
-      {
-        type: 'image',
-        image: 2,
-        alt: '',
-      },
+      { type: 'image', image: 2, alt: '' },
     ])
     const table = blocks('<table><tr><td><img src="c.png"/></td></tr><tr><td>v</td></tr></table>', { pictures })
     expect(table.at(-1)).toEqual({ type: 'image', image: 3, alt: '' })
@@ -259,9 +254,7 @@ describe('walkHtml: pictures', () => {
     expect(
       blocks(
         '<figure><p><img src="a.png"/></p><figcaption>See <img src="key.png" alt="the key"/></figcaption></figure>',
-        {
-          pictures,
-        },
+        { pictures },
       ),
     ).toEqual([{ type: 'image', image: 1, alt: '', caption: [{ text: 'See the key' }] }])
   })

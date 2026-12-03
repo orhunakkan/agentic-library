@@ -4,6 +4,13 @@ import { makeZip } from '../../../fixtures/zip'
 
 const text = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes)
 
+/** Rewrites the uncompressed size the central directory gives the archive's first entry. */
+function declareSize(zip: Uint8Array, size: number) {
+  const view = new DataView(zip.buffer)
+  const directory = view.getUint32(zip.length - 22 + 16, true)
+  view.setUint32(directory + 24, size, true)
+}
+
 describe('readZip', () => {
   it('reads stored and deflated entries, and leaves out directories', async () => {
     const zip = makeZip([
@@ -44,16 +51,13 @@ describe('the bomb guard', () => {
 
   it('stops an entry that inflates past the size it declares', async () => {
     const zip = makeZip([{ name: 'bomb', data: '0'.repeat(100_000) }])
-    const view = new DataView(zip.buffer)
-    const directory = view.getUint32(zip.length - 22 + 16, true)
-    view.setUint32(directory + 24, 100, true)
+    declareSize(zip, 100)
     await expect(openZip(zip).get('bomb')?.read()).rejects.toThrow(/more than its declared size/)
   })
 
   it('refuses an entry that comes out shorter than declared', async () => {
     const zip = makeZip([{ name: 'short', data: 'abc' }])
-    const view = new DataView(zip.buffer)
-    view.setUint32(view.getUint32(zip.length - 22 + 16, true) + 24, 10, true)
+    declareSize(zip, 10)
     await expect(openZip(zip).get('short')?.read()).rejects.toThrow(/less than its declared size/)
   })
 })

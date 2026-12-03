@@ -182,9 +182,7 @@ describe('display equations', () => {
   it('leaves inline maths in a body line as text', () => {
     const inline = linesOf(
       [run('where', { x: 45 }), run('x', { x: 80, font: MATH }), run('is the count of nights', { x: 90 })],
-      {
-        y: 274,
-      },
+      { y: 274 },
     )
     const tight = [...prose(2, 246), maths(274), ...prose(2, 288)]
     expect(regionsOf([...prose(2, 246), inline, ...prose(2, 288)]).regions).toEqual([])

@@ -91,6 +91,8 @@ async function fixture(url: string, name: string, type = '') {
 
 const fieldNotes = () => fixture(fieldNotesUrl, 'field-notes.epub', 'application/epub+zip')
 const gardenDiary = () => fixture(gardenDiaryUrl, 'garden-diary.md', 'text/markdown')
+const figures = () => fixture(figuresUrl, 'figures.epub', 'application/epub+zip')
+const pdfPaper = () => fixture(pdfPaperUrl, 'pdf-paper.pdf', 'application/pdf')
 
 function renderImporter(props: Partial<ComponentProps<typeof BookImporter>> = {}) {
   const onImported = vi.fn<(id: string, coverRefusal?: CoverRefusal) => Promise<void>>(async () => {})
@@ -288,7 +290,7 @@ describe('BookImporter', () => {
 
     it('uploads the book’s pictures, and says which it leaves out and why', async () => {
       const onImported = renderImporter()
-      await choose(await fixture(figuresUrl, 'figures.epub', 'application/epub+zip'))
+      await choose(await figures())
 
       /** A summary line under the chapters' legend, with no role of its own. */
       await expect.element(page.getByText('3 pictures · 2 left out')).toBeVisible()
@@ -313,7 +315,7 @@ describe('BookImporter', () => {
 
     it('leaves out the pictures that don’t fit the room left in the library', async () => {
       renderImporter({ imageBytesUsed: DEFAULT_LIMITS.userPictureBytes - 1 })
-      await choose(await fixture(figuresUrl, 'figures.epub', 'application/epub+zip'))
+      await choose(await figures())
 
       await expect.element(page.getByText('0 pictures · 5 left out')).toBeVisible()
       await page.getByText('Why?').click()
@@ -379,7 +381,7 @@ describe('BookImporter', () => {
 
     it('reads a PDF, says how it read it, and reads it again with a correction', async () => {
       renderImporter()
-      await choose(await fixture(pdfPaperUrl, 'pdf-paper.pdf', 'application/pdf'))
+      await choose(await pdfPaper())
 
       const howRead = page.getByRole('region', { name: 'How the PDF was read' })
       await expect.element(howRead).toBeVisible()
@@ -605,7 +607,7 @@ describe('BookImporter', () => {
       answer = (path, init) =>
         path.endsWith('/images/2') ? json(409, { error: 'quota', scope: 'user' }) : acceptEverything(path, init)
       const onImported = renderImporter()
-      await choose(await fixture(figuresUrl, 'figures.epub', 'application/epub+zip'))
+      await choose(await figures())
       await expect.element(page.getByText('3 pictures · 2 left out')).toBeVisible()
 
       await saveButton.click()
@@ -688,7 +690,7 @@ describe('BookImporter', () => {
 
     it('cancels reading a PDF from the keyboard, and ignores the file once it is read', async () => {
       renderImporter()
-      const file = await fixture(pdfPaperUrl, 'pdf-paper.pdf', 'application/pdf')
+      const file = await pdfPaper()
       const reading = slowFile(file)
       drop(file)
 
@@ -768,7 +770,7 @@ describe('BookImporter', () => {
 
     it('opens the list of left-out pictures with the keyboard', async () => {
       renderImporter()
-      await choose(await fixture(figuresUrl, 'figures.epub', 'application/epub+zip'))
+      await choose(await figures())
       await expect.element(page.getByText('3 pictures · 2 left out')).toBeVisible()
       const why = page.getByText('Why?')
 
@@ -781,7 +783,7 @@ describe('BookImporter', () => {
 
     it('closes the read-again warning with Escape and keeps the reader’s chapter edits', async () => {
       renderImporter()
-      await choose(await fixture(pdfPaperUrl, 'pdf-paper.pdf', 'application/pdf'))
+      await choose(await pdfPaper())
       const howRead = page.getByRole('region', { name: 'How the PDF was read' })
       await expect.element(howRead).toBeVisible()
       await page.getByRole('button', { name: 'Drop chapter 5' }).click()

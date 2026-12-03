@@ -4,25 +4,23 @@ import type { ChapterBook } from '~/shared/content/schema'
 import { chapterFixture, metaFor, pagedFixture } from '../../../fixtures/books'
 import { fixtureCatalog } from '../../../fixtures/catalog'
 
-describe('positionOf and labelOf', () => {
-  const ctxFor = (slug: string) => ({ meta: metaFor(slug), catalog: fixtureCatalog })
+const ctx = (slug: string) => ({ meta: metaFor(slug), catalog: fixtureCatalog })
 
+describe('positionOf and labelOf', () => {
   it('give a chapter page as the endpoints take it and as the chips say it', () => {
-    const view = buildReaderView(ctxFor('essays'), chapterFixture, 'history', '3')
+    const view = buildReaderView(ctx('essays'), chapterFixture, 'history', '3')
     if (!view) throw new Error('no view')
     expect(positionOf(view)).toEqual({ chapter: 'history', page: 3 })
     expect(labelOf(view)).toBe('Ch. 1 · p. 3')
   })
 
   it('give a paged book’s printed page', () => {
-    const view = buildReaderView(ctxFor('confessions'), pagedFixture, '10')
+    const view = buildReaderView(ctx('confessions'), pagedFixture, '10')
     if (!view) throw new Error('no view')
     expect(positionOf(view)).toEqual({ printedPage: 10 })
     expect(labelOf(view)).toBe('p. 10')
   })
 })
-
-const ctx = (slug: string) => ({ meta: metaFor(slug), catalog: fixtureCatalog })
 
 describe('buildReaderView — paged books', () => {
   it('returns null for a page outside the book', () => {

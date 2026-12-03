@@ -33,10 +33,7 @@ describe('startAudiobook', () => {
     expect(await startAudiobook(START)).toEqual({ ok: false, problem: { code: 'room', max: 1 } })
     vi.stubGlobal('fetch', reply(201, {}))
     expect(await startAudiobook(START)).toEqual({ ok: false, problem: { code: 'failed' } })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.reject(new TypeError('offline'))),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await startAudiobook(START)).toEqual({ ok: false, problem: { code: 'failed' } })
   })
 })
@@ -83,10 +80,7 @@ describe('sendChunk', () => {
       problem: { code: 'stopped' },
       retry: true,
     })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.reject(new TypeError('offline'))),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await sendChunk('id', 1, 0, new Blob(['x']))).toMatchObject({ retry: true })
     vi.stubGlobal('fetch', reply(409, { error: 'quota', scope: 'server' }))
     expect(await sendChunk('id', 1, 0, new Blob(['x']))).toEqual({
@@ -97,10 +91,7 @@ describe('sendChunk', () => {
   })
 
   it('lets a cancel through as an AbortError', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.reject(new DOMException('stop', 'AbortError'))),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('stop', 'AbortError')))
     await expect(sendChunk('id', 1, 0, new Blob(['x']))).rejects.toThrow('stop')
   })
 })
@@ -111,10 +102,7 @@ describe('finishAudiobook', () => {
     expect(await finishAudiobook('id')).toEqual({ ok: true, value: true })
     vi.stubGlobal('fetch', reply(400, { error: 'drm' }))
     expect(await finishAudiobook('id')).toEqual({ ok: false, problem: { code: 'drm' } })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.reject(new TypeError('offline'))),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await finishAudiobook('id')).toEqual({ ok: false, problem: { code: 'failed' } })
   })
 })

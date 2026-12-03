@@ -98,14 +98,8 @@ describe('readAudiobook', () => {
 
   it('checks the files, the size and the account’s room before reading anything', async () => {
     const parse = parsing(10)
-    expect(
-      await refusal(
-        Array.from({ length: 501 }, (_, i) => sized(`${i}.mp3`, 1)),
-        { parse },
-      ),
-    ).toEqual({
-      code: 'files',
-    })
+    const tooMany = Array.from({ length: 501 }, (_, i) => sized(`${i}.mp3`, 1))
+    expect(await refusal(tooMany, { parse })).toEqual({ code: 'files' })
     const limits = { ...DEFAULT_LIMITS, userAudioBytes: 5000, audiobookBytes: 1000 }
     expect(await refusal([sized('a.m4b', 1001)], { parse, limits })).toEqual({ code: 'large', max: 1000 })
     expect(await refusal([sized('a.mp3', 500), sized('b.mp3', 501)], { parse, limits })).toEqual({
