@@ -17,16 +17,43 @@ function posted(button: string): Record<string, string> {
 
 describe('SsoSection', () => {
   it('offers to link the provider when the account isn’t linked', async () => {
-    mount(<SsoSection sso={{ name: 'Authentik', identity: null }} status={undefined} error={undefined} />)
+    mount(<SsoSection sso={{ name: 'Authentik', identity: null }} hasPassword status={undefined} error={undefined} />)
     await expect.element(page.getByRole('heading', { level: 2, name: 'Single sign-on' })).toBeVisible()
     expect(document.querySelector('section')?.id).toBe('sso')
     await expect.element(page.getByText(/isn’t linked to Authentik/)).toBeVisible()
-    expect(posted('Link Authentik')).toEqual({ action: '/oidc/start', intent: 'link' })
+    expect(posted('Link Authentik')).toEqual({ action: '/oidc/start', intent: 'link', current: '' })
+    await expect.element(page.getByLabelText('Current password')).toHaveAttribute('required')
     expect(page.getByRole('button', { name: 'Unlink' }).query()).toBeNull()
   })
 
+  it('marks the password field when the password was wrong', async () => {
+    mount(<SsoSection sso={{ name: 'Authentik', identity: null }} hasPassword status={undefined} error="sso-current" />)
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Your password is incorrect.')
+    await expect.element(page.getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('keeps an account with no password linked, since single sign-on is how it confirms changes', async () => {
+    mount(<SsoSection sso={LINKED} hasPassword={false} status={undefined} error={undefined} />)
+    await expect.element(page.getByText('ada@id.example.org')).toBeVisible()
+    await expect.element(page.getByText(/Set a password to unlink it/)).toBeVisible()
+    expect(page.getByRole('button', { name: 'Unlink' }).query()).toBeNull()
+  })
+
+  it('sends an account with neither a password nor a link to an admin', async () => {
+    mount(
+      <SsoSection
+        sso={{ name: 'Authentik', identity: null }}
+        hasPassword={false}
+        status={undefined}
+        error={undefined}
+      />,
+    )
+    await expect.element(page.getByText(/ask an admin to set a password/)).toBeVisible()
+    expect(page.getByRole('button', { name: 'Link Authentik' }).query()).toBeNull()
+  })
+
   it('shows the linked identity’s email and dates, with a way to unlink it', async () => {
-    mount(<SsoSection sso={LINKED} status={undefined} error={undefined} />)
+    mount(<SsoSection sso={LINKED} hasPassword status={undefined} error={undefined} />)
     await expect.element(page.getByText('ada@id.example.org')).toBeVisible()
     await expect.element(page.getByText('Linked', { exact: true })).toBeVisible()
     await expect.element(page.getByText('Never')).toBeVisible()
@@ -38,6 +65,7 @@ describe('SsoSection', () => {
     mount(
       <SsoSection
         sso={{ ...LINKED, identity: { ...LINKED.identity, email: null } }}
+        hasPassword
         status={undefined}
         error={undefined}
       />,
@@ -46,19 +74,19 @@ describe('SsoSection', () => {
   })
 
   it('says what just happened, and what went wrong', async () => {
-    const { unmount } = mount(<SsoSection sso={LINKED} status="sso-linked" error={undefined} />)
+    const { unmount } = mount(<SsoSection sso={LINKED} hasPassword status="sso-linked" error={undefined} />)
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('Single sign-on is linked. You can sign in with it now.')
     unmount()
-    mount(<SsoSection sso={{ name: 'Authentik', identity: null }} status={undefined} error="sso-taken" />)
+    mount(<SsoSection sso={{ name: 'Authentik', identity: null }} hasPassword status={undefined} error="sso-taken" />)
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('That single sign-on account is already linked to another Folio account.')
   })
 
   it('leaves errors of other sections to them', async () => {
-    mount(<SsoSection sso={LINKED} status="password-changed" error="email-invalid" />)
+    mount(<SsoSection sso={LINKED} hasPassword status="password-changed" error="email-invalid" />)
     await expect.element(page.getByText('ada@id.example.org')).toBeVisible()
     expect(page.getByRole('alert').query()).toBeNull()
     expect(page.getByRole('status').query()).toBeNull()

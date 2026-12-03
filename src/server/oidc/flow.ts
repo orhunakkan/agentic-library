@@ -8,6 +8,7 @@ import { setRole } from '../admin/store.ts'
 import { recordEvent } from '../audit.ts'
 import { forbidden, loginHref, NO_STORE, readCookie, requestIp, sessionForRequest } from '../auth.ts'
 import { getConfig, type OidcConfig } from '../config.ts'
+import { checkCurrentPassword } from '../current-password.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { parseEmail } from '../email/input.ts'
 import { formField, readForm } from '../json-body.ts'
@@ -141,6 +142,13 @@ export async function handleOidcStart(request: Request, options: OidcOptions = {
       const times = await stateTimes(db, ip, new Date(now.getTime() - OIDC_START_LIMIT.windowMs))
       if (overLimit(times, OIDC_START_LIMIT, now)) return unavailable()
     }
+    /** Linking adds a way in, so like adding a passkey it asks for the password again first. */
+    if (
+      intent === 'link' &&
+      session &&
+      !(await checkCurrentPassword(db, session, formField(form, 'current'), ip, 'sso link'))
+    )
+      return redirect('/account?error=sso-current#sso')
     const found = await oidcClient(oidc, options)
     if (!found.ok) return unavailable()
     const made = await makeState(db, {

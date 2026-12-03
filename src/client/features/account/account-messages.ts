@@ -28,7 +28,7 @@ export const EMAIL_ERROR_CODES = [
 export type EmailError = (typeof EMAIL_ERROR_CODES)[number]
 
 /** The errors the Single sign-on section shows itself. */
-export const SSO_ERROR_CODES = ['sso-taken', 'sso-failed', 'sso-last-way-in'] as const
+export const SSO_ERROR_CODES = ['sso-taken', 'sso-failed', 'sso-current', 'sso-last-way-in'] as const
 export type SsoError = (typeof SSO_ERROR_CODES)[number]
 
 export const ACCOUNT_ERRORS = [
@@ -61,8 +61,9 @@ export const SSO_TAKEN_TEXT = 'That single sign-on account is already linked to 
 export const SSO_ERRORS: Record<SsoError, string> = {
   'sso-taken': SSO_TAKEN_TEXT,
   'sso-failed': 'Single sign-on didn’t work. Try again.',
+  'sso-current': 'Your password is incorrect.',
   'sso-last-way-in':
-    'Single sign-on is the only way into your account. Add a passkey first, or ask an admin to set a password.',
+    'Your account has no password, so single sign-on is how it confirms changes. Set a password before you unlink it.',
 }
 
 export const EMAIL_ERRORS: Record<EmailError, string> = {

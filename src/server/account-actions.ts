@@ -27,7 +27,7 @@ import { identitiesOf, unlinkIdentity } from './oidc/store.ts'
 import { providerIdentity } from './oidc/view.ts'
 import { checkOpenAiKey, isOpenAiKeyShape } from './openai.ts'
 import { parsePasskeyId } from './passkeys/input.ts'
-import { countPasskeys, removePasskey } from './passkeys/store.ts'
+import { removePasskey } from './passkeys/store.ts'
 import { hashPassword, passwordProblem } from './passwords.ts'
 import { take } from './quota.ts'
 import { checkReadwiseKey, readwiseKeyProblem } from './readwise/client.ts'
@@ -149,7 +149,7 @@ export const handleAccount = (request: Request) =>
         const oidc = getConfig().oidc
         if (!oidc) return seeOther('/account?error=invalid')
         const linked = providerIdentity(oidc, await identitiesOf(db, session.userId))
-        if (linked && (await isLastWayIn(db, session.userId))) return seeOther('/account?error=sso-last-way-in#sso')
+        if (linked && (await hasNoPassword(db, session.userId))) return seeOther('/account?error=sso-last-way-in#sso')
         if (linked && (await unlinkIdentity(db, session.userId, linked.issuer)))
           await recordEvent(db, 'identity.unlinked', {
             userId: session.userId,
@@ -169,10 +169,12 @@ export const handleAccount = (request: Request) =>
     }
   })
 
-/** Whether single sign-on is the account's only way in: it has no password and no passkey. */
-async function isLastWayIn(db: Db, userId: number): Promise<boolean> {
-  const user = await findUserById(db, userId)
-  return user?.passwordHash === null && (await countPasskeys(db, userId)) === 0
+/**
+ * Whether the account has no password. Then single sign-on is how it confirms a change, so it stays linked: without
+ * it the account could never change its email, add a passkey or delete itself, and could lose its last way in.
+ */
+async function hasNoPassword(db: Db, userId: number): Promise<boolean> {
+  return (await findUserById(db, userId))?.passwordHash === null
 }
 
 async function saveModel(db: Db, userId: number, ip: string | null, value: string): Promise<Response> {

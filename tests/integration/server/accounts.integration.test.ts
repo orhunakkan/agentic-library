@@ -966,7 +966,7 @@ describe('unlinking single sign-on', () => {
     expect(await raw`select 1 from audit_events where event = 'identity.unlinked'`).toHaveLength(0)
   })
 
-  it('refuses to unlink the only way into an account with no password and no passkey', async () => {
+  it('refuses to unlink single sign-on from an account with no password, even one with a passkey', async () => {
     const user = await testUser(db(), 'ssoonly', null)
     const token = newSessionToken()
     await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
@@ -978,8 +978,8 @@ describe('unlinking single sign-on', () => {
     await raw`
       insert into passkeys (user_id, credential_id, public_key, backed_up, name)
       values (${user.id}, '\\x01', '\\x00', false, 'Phone')`
-    expect((await unlink(cookie)).headers.get('location')).toBe('/account?status=sso-unlinked#sso')
-    expect(await identitiesOf(db(), user.id)).toHaveLength(0)
+    expect((await unlink(cookie)).headers.get('location')).toBe('/account?error=sso-last-way-in#sso')
+    expect(await identitiesOf(db(), user.id)).toHaveLength(1)
   })
 
   it('is not understood while single sign-on is off', async () => {

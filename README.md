@@ -228,14 +228,16 @@ passkeys. It's off unless `OIDC_ISSUER` is set. At the provider, make a client w
 | `OIDC_ALLOWED_GROUPS` | Comma-separated groups allowed to sign in with single sign-on | Unset, which allows everyone the provider lets through |
 
 The defaults are the safe ones. With them, single sign-on signs in only readers who already have an account and have
-linked it in the Single sign-on section of their account page. Nothing is linked or made for anyone else.
+linked it in the Single sign-on section of their account page, which asks for their password first. Nothing is linked
+or made for anyone else.
 
 - `OIDC_LINK_BY_EMAIL=true` trusts the provider to verify addresses. Folio links an account when the provider says
   `email_verified: true` and exactly one enabled account has that confirmed address. Turn it on only if your provider
   never lets a user set an address they haven't proved.
 - `OIDC_NEW_ACCOUNTS=true` makes an account for anyone the provider signs in. `SIGNUP` doesn't govern these accounts,
   only password sign-up and invites, so narrow it with `OIDC_ALLOWED_GROUPS`. The accounts have no password. To change
-  their email, add a passkey or delete themselves, readers confirm by signing in at the provider again.
+  their email, add a passkey or delete themselves, readers confirm by signing in at the provider again, so they can't
+  unlink it until they set a password.
 - With `OIDC_ADMIN_GROUPS` set, roles follow the groups at each single sign-on, and only then: password and passkey
   sign-ins leave them alone. The last enabled admin is never made a member.
 - Password and passkey sign-in stay on, so an admin can still get in while the provider is down.

@@ -104,7 +104,7 @@ function AccountScreen() {
         confirmation={confirmation}
       />
 
-      {account.sso && <SsoSection sso={account.sso} status={status} error={error} />}
+      {account.sso && <SsoSection sso={account.sso} hasPassword={account.hasPassword} status={status} error={error} />}
 
       <SessionsSection sessions={account.sessions} />
 

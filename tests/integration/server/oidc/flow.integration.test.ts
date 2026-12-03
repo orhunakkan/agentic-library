@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { type Config, getConfig, type OidcConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 
@@ -13,6 +13,7 @@ import { recordAttempt } from '~/server/login-attempts'
 import { handleOidcCallback, handleOidcStart } from '~/server/oidc/flow'
 import { findIdentity, linkIdentity } from '~/server/oidc/store'
 import { handleAddOptions } from '~/server/passkeys/actions'
+import { hashPassword } from '~/server/passwords'
 import { OIDC_START_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession, isReauthenticated } from '~/server/sessions'
@@ -55,8 +56,15 @@ afterAll(async () => {
   await closeDb()
 })
 
+/** The password of every account `signedIn` makes, which linking asks for again. */
+const PASSWORD = 'a long enough password for tests'
+let passwordHash = ''
+beforeAll(async () => {
+  passwordHash = await hashPassword(PASSWORD)
+})
+
 async function signedIn(username = 'ann'): Promise<{ user: User; cookie: string }> {
-  const user = await createUser(getDb(), username, 'hash', 'member')
+  const user = await createUser(getDb(), username, passwordHash, 'member')
   const token = newSessionToken()
   await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
   return { user, cookie: `${sessionName}=${token}` }
@@ -149,9 +157,9 @@ describe('starting', () => {
   })
 
   it('needs a session to link, and keeps its user', async () => {
-    expect((await start({ intent: 'link' })).headers.get('location')).toBe('/login?next=%2Faccount')
+    expect((await start({ intent: 'link', current: PASSWORD })).headers.get('location')).toBe('/login?next=%2Faccount')
     const { user, cookie } = await signedIn()
-    expect((await start({ intent: 'link' }, cookie)).status).toBe(303)
+    expect((await start({ intent: 'link', current: PASSWORD }, cookie)).status).toBe(303)
     expect(await raw`select intent, user_id, next from oidc_states`).toEqual([
       { intent: 'link', user_id: String(user.id), next: '/account' },
     ])
@@ -173,7 +181,9 @@ describe('starting', () => {
     config.oidc = { ...OIDC, issuer: 'https://down.test' }
     expect((await start({ intent: 'sign-in' })).headers.get('location')).toBe('/login?error=unavailable')
     const { cookie } = await signedIn()
-    expect((await start({ intent: 'link' }, cookie)).headers.get('location')).toBe('/account?error=unavailable#sso')
+    expect((await start({ intent: 'link', current: PASSWORD }, cookie)).headers.get('location')).toBe(
+      '/account?error=unavailable#sso',
+    )
     expect(await raw`select 1 from oidc_states`).toHaveLength(0)
   })
 })
@@ -338,7 +348,7 @@ describe('linking', () => {
   it('links the provider’s identity to the signed-in account, and records it without tokens', async () => {
     const { user, cookie } = await signedIn()
     oidcStubState.claims = { sub: 'sub-ann', email: 'ann@idp.test', email_verified: true }
-    const trip = await toProvider({ intent: 'link' }, cookie)
+    const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
     const response = await callback(trip.query, both(cookie, trip.stateCookie))
     expect(response.headers.get('location')).toBe('/account?status=sso-linked#sso')
     expect(await findIdentity(getDb(), STUB_ISSUER, 'sub-ann')).toMatchObject({
@@ -351,10 +361,21 @@ describe('linking', () => {
     expect(setCookie(response, sessionName)).toBeUndefined()
   })
 
+  it('asks for the current password before going to the provider', async () => {
+    const { cookie } = await signedIn()
+    for (const current of ['wrong password', '']) {
+      const response = await start({ intent: 'link', current }, cookie)
+      expect(response.headers.get('location')).toBe('/account?error=sso-current#sso')
+      expect(setCookie(response, stateName)).toBeUndefined()
+    }
+    expect(await raw`select 1 from oidc_states`).toHaveLength(0)
+    expect(oidcStubState.requests).toEqual([])
+  })
+
   it('refuses an identity another account holds', async () => {
     await linked('bob', 'sub-1')
     const { user, cookie } = await signedIn()
-    const trip = await toProvider({ intent: 'link' }, cookie)
+    const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
     const response = await callback(trip.query, both(cookie, trip.stateCookie))
     expect(response.headers.get('location')).toBe('/account?error=sso-taken#sso')
     expect((await findIdentity(getDb(), STUB_ISSUER, 'sub-1'))?.username).toBe('bob')
@@ -364,7 +385,7 @@ describe('linking', () => {
   it('refuses a second identity from the same provider', async () => {
     const { user, cookie } = await signedIn()
     await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject: 'older', email: null })
-    const trip = await toProvider({ intent: 'link' }, cookie)
+    const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
     const response = await callback(trip.query, both(cookie, trip.stateCookie))
     expect(response.headers.get('location')).toBe('/account?error=sso-failed#sso')
   })
@@ -372,7 +393,7 @@ describe('linking', () => {
   it('refuses a link finished by another account’s session, so no one can be made to link', async () => {
     const ann = await signedIn('ann')
     const bob = await signedIn('bob')
-    const trip = await toProvider({ intent: 'link' }, ann.cookie)
+    const trip = await toProvider({ intent: 'link', current: PASSWORD }, ann.cookie)
     const response = await callback(trip.query, both(bob.cookie, trip.stateCookie))
     expect(response.headers.get('location')).toBe('/account?error=sso-failed#sso')
     expect(await raw`select 1 from user_identities`).toHaveLength(0)
@@ -380,7 +401,7 @@ describe('linking', () => {
 
   it('refuses a link finished after signing out', async () => {
     const { cookie } = await signedIn()
-    const trip = await toProvider({ intent: 'link' }, cookie)
+    const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
     const response = await callback(trip.query, trip.stateCookie)
     expect(response.headers.get('location')).toBe('/login?error=sso-failed')
     expect(await raw`select 1 from user_identities`).toHaveLength(0)
@@ -389,7 +410,7 @@ describe('linking', () => {
   it('sends a link’s failure back to the account page', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { cookie } = await signedIn()
-    const trip = await toProvider({ intent: 'link' }, cookie)
+    const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
     oidcStubState.fault = 'wrong-nonce'
     const response = await callback(trip.query, both(cookie, trip.stateCookie))
     expect(response.headers.get('location')).toBe('/account?error=sso-failed#sso')
@@ -744,7 +765,7 @@ describe('groups', () => {
     config.oidc = { ...OIDC, adminGroups: ['admins'] }
     const { user, cookie } = await signedIn('ann')
     oidcStubState.claims = { sub: 'sub-9', groups: ['admins'] }
-    const trip = await toProvider({ intent: 'link' }, cookie)
+    const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
     await callback(trip.query, both(cookie, trip.stateCookie))
     expect((await findIdentity(getDb(), STUB_ISSUER, 'sub-9'))?.userId).toBe(user.id)
     expect(await roleOf('ann')).toBe('member')
