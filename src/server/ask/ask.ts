@@ -44,7 +44,7 @@ import { type AskAction, type AskInput, isStudyAction, parseAskInput } from './i
 import { openAiEventMapper, openAiInput, openAiUsage } from './openai-stream.ts'
 import { type AskErrorCode, type AskEvent, askErrorCode, encodeEvent, eventMapper, studyEvent } from './stream.ts'
 import { readStudy, type StudyKind, type StudyRead } from './study-format.ts'
-import { readStudyJson, STUDY_SCHEMAS } from './study-json.ts'
+import { parseStudyAnswer, readStudyJson, STUDY_SCHEMAS } from './study-json.ts'
 
 const MAX_BODY_BYTES = 128 * 1024
 const MAX_TOKENS = 16_000
@@ -404,19 +404,6 @@ interface Answered {
 /** The most text a quiz or flashcards answer is collected to: ten cards in JSON are a few kilobytes. */
 const MAX_STUDY_TEXT = 256 * 1024
 
-/** A JSON answer as a value, from inside a fenced code block if a model put it in one; null if it isn't JSON. */
-function parsedJson(text: string): unknown {
-  const bare = text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '')
-  try {
-    return JSON.parse(bare) as unknown
-  } catch {
-    return null
-  }
-}
-
 /**
  * Where a runner's events go: to the reader as they come, or, for a quiz or flashcards in JSON, into the answer text
  * that is read once the stream ends.
@@ -432,7 +419,7 @@ function collector(job: AnswerJob) {
         overflowed = text.length > MAX_STUDY_TEXT
       }
     },
-    read: () => (job.study && !overflowed ? job.study.readJson(parsedJson(text)) : null),
+    read: () => (job.study && !overflowed ? job.study.readJson(parseStudyAnswer(text)) : null),
   }
 }
 

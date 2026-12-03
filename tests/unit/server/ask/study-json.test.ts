@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { bookText } from '~/server/ask/book-text'
 import { CITED_TEXT_MAX, pageIndexAt, studyScope } from '~/server/ask/context'
 import { CARDS_MAX, QUIZ_COUNT } from '~/server/ask/study-format'
-import { readStudyJson, STUDY_SCHEMAS } from '~/server/ask/study-json'
+import { parseStudyAnswer, readStudyJson, STUDY_SCHEMAS } from '~/server/ask/study-json'
 import { citationMarker } from '~/shared/ask/events'
 import type { ChapterBook } from '~/shared/content/schema'
 
@@ -216,5 +216,25 @@ describe('readStudyJson', () => {
     for (const value of [null, 'text', [], { questions: 'none' }, { cards: [] }, fourCards()])
       expect(read(value), JSON.stringify(value)).toBeNull()
     expect(read(fiveQuestions(), 'cards')).toBeNull()
+  })
+})
+
+describe('parseStudyAnswer', () => {
+  const value = { cards: [{ front: 'F', back: 'B', quote: 'Q' }] }
+  const json = JSON.stringify(value)
+
+  it('reads a JSON answer, or one in a fenced code block', () => {
+    expect(parseStudyAnswer(json)).toEqual(value)
+    expect(parseStudyAnswer(`\n\`\`\`json\n${json}\n\`\`\`\n`)).toEqual(value)
+  })
+
+  it('reads the object after a reasoning model’s thinking, or among other words', () => {
+    expect(parseStudyAnswer(`<think>\nThe {page} says… so { not this }\n</think>\n${json}`)).toEqual(value)
+    expect(parseStudyAnswer(`Here are your cards:\n${json}\nGood luck!`)).toEqual(value)
+  })
+
+  it('answers null for anything that isn’t a JSON object', () => {
+    for (const text of ['', 'no json here', '{"cards": [', '<think>{}</think>', '[1, 2]'])
+      expect(parseStudyAnswer(text), text).toBeNull()
   })
 })

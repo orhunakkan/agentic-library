@@ -203,3 +203,26 @@ export function readStudyJson(
     )
   return cardsOf(firstValid(items, cardOf, isCard, CARDS_MAX).map((c) => studyCard(c, citationsOf(c.quote))))
 }
+
+function objectOf(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text)
+    return isObject(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The JSON object a model answered a quiz or flashcards with: the whole answer, or inside a fenced code block, or,
+ * after a reasoning model's <think> block or among other words, from its first { to its last }. Null when there is
+ * none.
+ */
+export function parseStudyAnswer(text: string): Record<string, unknown> | null {
+  const answer = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
+  const whole = objectOf(answer.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''))
+  if (whole) return whole
+  const from = answer.indexOf('{')
+  const to = answer.lastIndexOf('}')
+  return from >= 0 && to > from ? objectOf(answer.slice(from, to + 1)) : null
+}
