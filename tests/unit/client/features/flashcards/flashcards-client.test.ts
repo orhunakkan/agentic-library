@@ -7,7 +7,6 @@ const CARD = {
   front: 'Who?',
   back: 'Him.',
   source: null,
-  box: 0,
   dueAt: '2026-11-09T10:00:00Z',
   createdAt: '2026-11-09T10:00:00Z',
 } satisfies FlashcardView
@@ -58,8 +57,8 @@ describe('saveCard', () => {
 
 describe('reviewCard and deleteCard', () => {
   it('posts a review and reads back the card', async () => {
-    const fetch = answer(200, { card: { ...CARD, box: 1 } })
-    expect(await reviewCard(CARD.id, 'good')).toEqual({ ok: true, value: { ...CARD, box: 1 } })
+    const fetch = answer(200, { card: { ...CARD, dueAt: '2026-11-12T10:00:00Z' } })
+    expect(await reviewCard(CARD.id, 'good')).toEqual({ ok: true, value: { ...CARD, dueAt: '2026-11-12T10:00:00Z' } })
     expect(fetch).toHaveBeenCalledWith(
       `/account/flashcards/${CARD.id}`,
       expect.objectContaining({ body: '{"review":"good"}' }),

@@ -137,8 +137,18 @@ describe('GET /account/export', () => {
         chapter: 'chapter-1',
         page: 1,
         box: 0,
+        fsrs: null,
         dueAt: expect.any(String),
         createdAt: expect.any(String),
+      },
+    ])
+    expect(data.flashcardReviews).toEqual([
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        front: 'ada-mark card front',
+        grade: 'good',
+        reviewedAt: expect.any(String),
+        revlog: { rating: 3 },
       },
     ])
     expect(data.vocabulary).toEqual([

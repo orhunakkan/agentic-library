@@ -42,6 +42,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     highlights,
     bookmarks,
     flashcards,
+    flashcardReviews,
     vocabulary,
     audioBookmarks,
     readingPlaces,
@@ -190,12 +191,26 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         chapter: string | null
         page: number | null
         box: number
+        fsrs: unknown
         due_at: Date
         created_at: Date
       }[]
     >`
-      select book_slug, user_book_id, front, back, chapter, page, box, due_at, created_at from flashcards
+      select book_slug, user_book_id, front, back, chapter, page, box, fsrs, due_at, created_at from flashcards
       where user_id = ${userId} order by created_at, id`,
+    db<
+      {
+        book_slug: string | null
+        user_book_id: string | null
+        front: string
+        grade: number
+        reviewed_at: Date
+        revlog: unknown
+      }[]
+    >`
+      select f.book_slug, f.user_book_id, f.front, r.grade, r.reviewed_at, r.revlog
+      from flashcard_reviews r join flashcards f on f.id = r.card_id
+      where r.user_id = ${userId} order by r.reviewed_at, r.id`,
     db<
       {
         book_slug: string | null
@@ -437,8 +452,16 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       chapter: flashcard.chapter,
       page: flashcard.page,
       box: flashcard.box,
+      fsrs: flashcard.fsrs,
       dueAt: flashcard.due_at,
       createdAt: flashcard.created_at,
+    })),
+    flashcardReviews: flashcardReviews.map((review) => ({
+      ...bookKey(review),
+      front: review.front,
+      grade: review.grade,
+      reviewedAt: review.reviewed_at,
+      revlog: review.revlog,
     })),
     vocabulary: vocabulary.map((word) => ({
       ...bookKey(word),

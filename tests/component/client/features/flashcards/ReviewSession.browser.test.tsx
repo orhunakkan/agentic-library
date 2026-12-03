@@ -15,7 +15,6 @@ const card = (id: number, front: string, back: string, dueAt: string) =>
     front,
     back,
     source: null,
-    box: 0,
     dueAt,
     createdAt: '2026-11-01T10:00:00Z',
   }) satisfies FlashcardView
@@ -25,8 +24,8 @@ const WHO = card(1, 'Who wrote Walden?', 'Thoreau', '2026-11-01T10:00:00Z')
 const WHERE = card(2, 'Where is Walden Pond?', 'Concord,\nMassachusetts', '2026-11-02T10:00:00Z')
 const LATER = card(3, 'When did he move there?', '1845', '2099-03-01T12:00:00Z')
 
-/** A card the server has moved on to its next box, as the review endpoint answers with it. */
-const reviewed = (view: FlashcardView) => ({ ...view, box: view.box + 1, dueAt: '2099-01-15T12:00:00Z' })
+/** A card the server has scheduled on, as the review endpoint answers with it. */
+const reviewed = (view: FlashcardView) => ({ ...view, dueAt: '2099-01-15T12:00:00Z' })
 
 /**
  * The review endpoint's answers. A card's answer has no contract type of its own (#22 left the flashcards answers

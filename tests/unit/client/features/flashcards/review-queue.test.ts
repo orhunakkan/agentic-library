@@ -14,20 +14,19 @@ const card = (id: string): FlashcardView => ({
   front: `front ${id}`,
   back: `back ${id}`,
   source: null,
-  box: 0,
   dueAt: '2026-11-09T10:00:00Z',
   createdAt: '2026-11-09T10:00:00Z',
 })
-const graded = (c: FlashcardView, box: number) => ({ ...c, box })
+const graded = (c: FlashcardView, dueAt: string) => ({ ...c, dueAt })
 
 describe('a review session', () => {
   it('goes through the due cards in order, with progress', () => {
     let q = startQueue([card('a'), card('b')])
     expect([currentCard(q)?.id, progress(q)]).toEqual(['a', 'Card 1 of 2'])
-    q = grade(q, 'good', graded(card('a'), 1))
+    q = grade(q, 'good', graded(card('a'), '2099-01-02T10:00:00Z'))
     expect([currentCard(q)?.id, progress(q)]).toEqual(['b', 'Card 2 of 2'])
-    expect(q.cards[0]?.box).toBe(1)
-    q = grade(q, 'good', graded(card('b'), 1))
+    expect(q.cards[0]?.dueAt).toBe('2099-01-02T10:00:00Z')
+    q = grade(q, 'good', graded(card('b'), '2099-01-02T10:00:00Z'))
     expect(isFinished(q)).toBe(true)
     expect(currentCard(q)).toBeNull()
     expect(grade(q, 'good', card('x'))).toBe(q)

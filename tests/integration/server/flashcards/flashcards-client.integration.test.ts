@@ -74,7 +74,6 @@ describe('the flashcards client against the flashcards endpoints', () => {
         front: 'Who is Mr. Darcy?',
         back: 'A rich and proud gentleman.',
         source: { pageHref: '/read/pride-and-prejudice/chapter-3/2', label: 'Ch. 3 · p. 2' },
-        box: 0,
         dueAt: expect.any(String),
         createdAt: expect.any(String),
       },
@@ -87,7 +86,8 @@ describe('the flashcards client against the flashcards endpoints', () => {
 
     const reviewed = await reviewCard(saved.value.card.id, 'good')
     if (!reviewed.ok) throw new Error(reviewed.problem)
-    expect(reviewed.value).toMatchObject({ id: saved.value.card.id, box: 1, source: saved.value.card.source })
+    expect(reviewed.value).toMatchObject({ id: saved.value.card.id, source: saved.value.card.source })
+    expect(new Date(reviewed.value.dueAt).getTime()).toBeGreaterThan(Date.now())
     expect(await cards()).toEqual([reviewed.value])
 
     expect(await deleteCard(saved.value.card.id)).toEqual({ ok: true, value: true })

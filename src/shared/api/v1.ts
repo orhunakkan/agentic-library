@@ -87,7 +87,10 @@ export interface ApiCard {
   bookTitle: string
   front: string
   back: string
-  /** The Leitner box, 0 (new or forgotten) to 5. */
+  /**
+   * The Leitner box, 0 to 5, the card was in before Folio scheduled cards with FSRS (#48). No longer changed by a
+   * review, and 0 for every card made since; kept so v1 readers don't break. Use `dueAt` for the schedule.
+   */
   box: number
   dueAt: string
   reviewedAt: string | null

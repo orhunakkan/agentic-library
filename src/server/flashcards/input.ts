@@ -1,7 +1,7 @@
 import { withoutMarkers } from '~/shared/ask/events'
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { BACK_MAX, CARD_ORIGINS, type CardOrigin, FRONT_MAX } from '~/shared/flashcards/limits'
-import type { ReviewResult } from '~/shared/flashcards/schedule'
+import { REVIEW_RESULTS, type ReviewResult } from '~/shared/flashcards/schedule'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, isOneOf, only } from '../../shared/lib/json-shape.ts'
@@ -54,7 +54,7 @@ export function parseCardChange(value: unknown): CardChange | null {
     const edit = parseCardText(value.edit)
     return edit ? { edit } : null
   }
-  if (only(value, ['review']) && (value.review === 'again' || value.review === 'good')) return { review: value.review }
+  if (only(value, ['review']) && isOneOf(value.review, REVIEW_RESULTS)) return { review: value.review }
   if (only(value, ['delete']) && value.delete === true) return { delete: true }
   return null
 }

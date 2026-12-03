@@ -38,7 +38,6 @@ const card = (id: number, front: string, back: string, dueAt: string) =>
     front,
     back,
     source: null,
-    box: 0,
     dueAt,
     createdAt: '2026-11-01T10:00:00Z',
   }) satisfies FlashcardView
@@ -135,7 +134,7 @@ describe('BookFlashcardsPage', () => {
   })
 
   it('shows a graded card’s next review in the list', async () => {
-    fetchSpy.mockResolvedValueOnce(json(200, { card: { ...WHO, box: 1, dueAt: '2099-01-15T12:00:00Z' } }))
+    fetchSpy.mockResolvedValueOnce(json(200, { card: { ...WHO, dueAt: '2099-01-15T12:00:00Z' } }))
     await mountAt('/account/flashcards?book=walden', <BookFlashcardsPage data={BOOK} />)
     const who = allCards.getByRole('listitem').filter({ hasText: WHO.front })
     await expect.element(who.getByText('Due now')).toBeVisible()

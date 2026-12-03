@@ -484,7 +484,7 @@ describe('making flashcards from words', () => {
       front: 'proud — “He was the proudest, most disagreeable man in the world.”',
       back: 'Adjective: Feeling pride.',
       source: { pageHref: '/read/pride-and-prejudice/chapter-3/2', label: 'Ch. 3 · p. 2' },
-      box: 0,
+      dueAt: expect.any(String),
     })
     expect(body.word).toEqual({ ...word, cardId: body.card.id })
     expect(await raw`select origin from flashcards`).toEqual([{ origin: 'vocabulary' }])

@@ -1,4 +1,5 @@
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
+import { REVIEW_RESULTS } from '../../shared/flashcards/schedule.ts'
 import { resolveAiChoice } from '../../shared/lib/ai-models.ts'
 import { resolveSpeechModel } from '../../shared/lib/speech-models.ts'
 import type { TokenScope } from '../access-tokens/input.ts'
@@ -21,6 +22,7 @@ export const USER_TABLES: Record<string, string | null> = {
   highlights: 'highlights',
   bookmarks: 'bookmarks',
   flashcards: 'flashcards',
+  flashcard_reviews: 'flashcardReviews',
   vocabulary_words: 'vocabulary',
   audio_bookmarks: 'audioBookmarks',
   reading_places: 'readingPlaces',
@@ -137,9 +139,12 @@ export interface AccountRows {
     chapter: string | null
     page: number | null
     box: number
+    /** The card's FSRS state as stored, or null before its first review since the switch. */
+    fsrs: unknown
     dueAt: Date
     createdAt: Date
   })[]
+  flashcardReviews: (BookKey & { front: string; grade: number; reviewedAt: Date; revlog: unknown })[]
   vocabulary: (BookKey & {
     term: string
     lemma: string | null
@@ -351,8 +356,16 @@ export function toAccountExport(
       chapter: flashcard.chapter,
       page: flashcard.page,
       box: flashcard.box,
+      fsrs: flashcard.fsrs,
       dueAt: iso(flashcard.dueAt),
       createdAt: iso(flashcard.createdAt),
+    })),
+    flashcardReviews: rows.flashcardReviews.map((review) => ({
+      book: book(review),
+      front: review.front,
+      grade: REVIEW_RESULTS[review.grade - 1] ?? null,
+      reviewedAt: iso(review.reviewedAt),
+      revlog: review.revlog,
     })),
     vocabulary: rows.vocabulary.map((word) => ({
       book: book(word),

@@ -29,14 +29,13 @@ const row: CardRow = {
 }
 
 describe('toCardView', () => {
-  it('links the source from the book’s current pages, and leaves out the origin and the book', () => {
+  it('links the source from the book’s current pages, and leaves out the origin, the book and the old box', () => {
     const pages = [page({}), page({ page: 2, href: '/read/b/one/2', label: 'Ch. 1 · p. 2' })]
     expect(toCardView(row, pages)).toEqual({
       id: 'c1',
       front: 'Front',
       back: 'Back',
       source: { pageHref: '/read/b/one/2', label: 'Ch. 1 · p. 2' },
-      box: 3,
       dueAt: '2026-11-12T10:00:00.000Z',
       createdAt: '2026-11-09T10:00:00.000Z',
     })

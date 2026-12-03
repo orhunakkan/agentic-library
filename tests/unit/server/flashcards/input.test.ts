@@ -86,14 +86,17 @@ describe('parseNewCard, a card written by hand', () => {
 })
 
 describe('parseCardChange', () => {
-  it('takes a review or a delete, exactly', () => {
-    expect(parseCardChange({ review: 'again' })).toEqual({ review: 'again' })
-    expect(parseCardChange({ review: 'good' })).toEqual({ review: 'good' })
+  it('takes a review graded Again, Hard, Good or Easy, or a delete, exactly', () => {
+    for (const review of ['again', 'hard', 'good', 'easy']) {
+      expect(parseCardChange({ review })).toEqual({ review })
+    }
     expect(parseCardChange({ delete: true })).toEqual({ delete: true })
     for (const bad of [
       null,
       {},
-      { review: 'easy' },
+      { review: 'perfect' },
+      { review: 'Good' },
+      { review: 3 },
       { review: 'good', box: 5 },
       { delete: false },
       { delete: 'yes' },

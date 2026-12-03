@@ -11,7 +11,6 @@ export function toCardView(row: CardRow, pages: readonly BookPage[] | null): Fla
     front: row.front,
     back: row.back,
     source: page ? { pageHref: page.href, label: page.label } : null,
-    box: row.box,
     dueAt: row.dueAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
   }

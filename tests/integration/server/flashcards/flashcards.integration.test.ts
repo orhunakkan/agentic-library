@@ -13,7 +13,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 import { type BookRef, refFor } from '~/server/books/ref'
 import { handleCardChange, handleCardSave, handleFlashcardsForm } from '~/server/flashcards/actions'
 import { bookFlashcardsState, flashcardBooksState } from '~/server/flashcards/page'
-import { bookCards, cardBooks, dueCards, reviewCard, saveCard } from '~/server/flashcards/store'
+import { bookCards, cardBooks, deleteBookCards, dueCards, reviewCard, saveCard } from '~/server/flashcards/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
@@ -134,7 +134,6 @@ describe('POST /account/flashcards/new', () => {
         front: 'Who is Mr. Darcy?',
         back: 'A rich and proud gentleman.',
         source: { pageHref: '/read/pride-and-prejudice/chapter-3/2', label: 'Ch. 3 · p. 2' },
-        box: 0,
         dueAt: expect.any(String),
         createdAt: expect.any(String),
       },
@@ -248,27 +247,66 @@ describe('POST /account/flashcards/new, a card written by hand', () => {
 })
 
 describe('POST /account/flashcards/<id>', () => {
-  it('moves a card on from the stored box, whatever the browser thinks, and deletes it', async () => {
+  it('schedules a card in Leitner box 3 from that box on its first review, and stops writing the box', async () => {
     const { cookie } = await signedIn()
     const card = await saved(cookie)
-    await raw`update flashcards set box = 3 where id = ${card.id}`
+    await raw`update flashcards set box = 3, reviewed_at = now() - interval '7 days', due_at = now() where id = ${card.id}`
     const good = await change(cookie, card.id, { review: 'good' })
     expect(good.status).toBe(200)
     const after = ((await good.json()) as { card: FlashcardView }).card
-    expect(after).toMatchObject({ id: card.id, box: 4, source: card.source })
-    const days = (new Date(after.dueAt).getTime() - Date.now()) / DAY
-    expect(days).toBeGreaterThan(15.9)
-    expect(days).toBeLessThanOrEqual(16)
-    const [row] = await raw<{ reviewed_at: Date | null }[]>`select reviewed_at from flashcards where id = ${card.id}`
-    expect(row?.reviewed_at).not.toBeNull()
+    expect(after).toMatchObject({ id: card.id, source: card.source })
+    expect(after).not.toHaveProperty('box')
+    expect((new Date(after.dueAt).getTime() - Date.now()) / DAY).toBeGreaterThan(7)
+    const [row] = await raw<{ box: number; fsrs: { state: number; stability: number; reps: number } }[]>`
+      select box, fsrs from flashcards where id = ${card.id}`
+    expect(row?.box).toBe(3)
+    expect(row?.fsrs).toMatchObject({ state: 2, reps: 4 })
+    expect(row?.fsrs.stability).toBeGreaterThan(7)
+  })
 
-    const again = ((await (await change(cookie, card.id, { review: 'again' })).json()) as { card: FlashcardView }).card
-    expect(again.box).toBe(0)
-    expect(new Date(again.dueAt).getTime()).toBeLessThanOrEqual(Date.now())
+  it('takes every grade, reading the stored state, and writes one review row for each', async () => {
+    const { cookie, user } = await signedIn()
+    const card = await saved(cookie)
+    const dues: number[] = []
+    for (const grade of ['again', 'hard', 'good', 'easy']) {
+      const response = await change(cookie, card.id, { review: grade })
+      expect(response.status).toBe(200)
+      dues.push(new Date(((await response.json()) as { card: FlashcardView }).card.dueAt).getTime())
+    }
+    expect(dues[0]).toBeGreaterThan(Date.now())
+    const reviews = await raw<{ grade: number; user_id: string; revlog: { rating: number; reps?: number } }[]>`
+      select grade, user_id, revlog from flashcard_reviews where card_id = ${card.id} order by reviewed_at`
+    expect(reviews.map((r) => [r.grade, r.revlog.rating, Number(r.user_id)])).toEqual([
+      [1, 1, user.id],
+      [2, 2, user.id],
+      [3, 3, user.id],
+      [4, 4, user.id],
+    ])
+    const [row] = await raw<
+      { fsrs: { reps: number; lapses: number } }[]
+    >`select fsrs from flashcards where id = ${card.id}`
+    expect(row?.fsrs.reps).toBe(4)
+  })
+
+  it('seeds the state again from the box when what is stored isn’t a state', async () => {
+    const { cookie } = await signedIn()
+    const card = await saved(cookie)
+    await raw`update flashcards set fsrs = ${raw.json({ stability: 'high' })} where id = ${card.id}`
+    expect((await change(cookie, card.id, { review: 'good' })).status).toBe(200)
+    const [row] = await raw<{ fsrs: { reps: number } }[]>`select fsrs from flashcards where id = ${card.id}`
+    expect(row?.fsrs.reps).toBe(1)
+  })
+
+  it('still takes good and again from an old client, and refuses anything else', async () => {
+    const { cookie } = await signedIn()
+    const card = await saved(cookie)
+    expect((await change(cookie, card.id, { review: 'good' })).status).toBe(200)
+    expect((await change(cookie, card.id, { review: 'again' })).status).toBe(200)
     expect(await answer(await change(cookie, card.id, { review: 'good', box: 5 }))).toEqual([400, 'invalid'])
-
+    expect(await answer(await change(cookie, card.id, { review: 'perfect' }))).toEqual([400, 'invalid'])
     expect((await change(cookie, card.id, { delete: true })).status).toBe(200)
     expect(await answer(await change(cookie, card.id, { delete: true }))).toEqual([404, 'not_found'])
+    expect(await raw`select 1 from flashcard_reviews`).toHaveLength(0)
   })
 
   it('is a 404 for another user’s card, for a review and a delete, and checks the rest', async () => {
@@ -277,7 +315,8 @@ describe('POST /account/flashcards/<id>', () => {
     const other = await signedIn()
     expect(await answer(await change(other.cookie, card.id, { review: 'good' }))).toEqual([404, 'not_found'])
     expect(await answer(await change(other.cookie, card.id, { delete: true }))).toEqual([404, 'not_found'])
-    expect(await raw`select box from flashcards`).toEqual([{ box: 0 }])
+    expect(await raw`select box, fsrs from flashcards`).toEqual([{ box: 0, fsrs: null }])
+    expect(await raw`select 1 from flashcard_reviews`).toHaveLength(0)
 
     expect(await answer(await change(owner.cookie, 'not-a-uuid', { delete: true }))).toEqual([404, 'not_found'])
     expect(await answer(await change(null, card.id, { delete: true }))).toEqual([401, 'signed_out'])
@@ -443,15 +482,31 @@ describe('the store', () => {
     expect((await bookCards(db(), user.id, PRIDE)).map((c) => c.front)).toEqual(['a', 'b', 'c', 'd'])
   })
 
-  it('goes with the user and with the private book', async () => {
+  it('goes with the user and with the private book, and takes its reviews with it', async () => {
     const { user, cookie } = await signedIn()
     const book = await privateBook(user.id)
-    await saved(cookie, { book: book.slug, position: { chapter: 'only', page: 1 } })
-    await saved(cookie)
+    const own = await saved(cookie, { book: book.slug, position: { chapter: 'only', page: 1 } })
+    const pride = await saved(cookie)
+    await change(cookie, own.id, { review: 'good' })
+    await change(cookie, pride.id, { review: 'good' })
     expect(await deleteBook(db(), user.id, book.id)).toBeTruthy()
     expect(await raw`select book_slug from flashcards`).toEqual([{ book_slug: 'pride-and-prejudice' }])
+    expect(await raw`select card_id from flashcard_reviews`).toEqual([{ card_id: pride.id }])
     await raw`delete from users where id = ${user.id}`
     expect(await raw`select 1 from flashcards`).toHaveLength(0)
+    expect(await raw`select 1 from flashcard_reviews`).toHaveLength(0)
+  })
+
+  it('takes a card’s reviews with it when the card or its book’s cards are deleted', async () => {
+    const { cookie, user } = await signedIn()
+    const first = await saved(cookie)
+    const second = await saved(cookie, { front: 'Who is Elizabeth?' })
+    await change(cookie, first.id, { review: 'good' })
+    await change(cookie, second.id, { review: 'hard' })
+    await change(cookie, first.id, { delete: true })
+    expect(await raw`select card_id from flashcard_reviews`).toEqual([{ card_id: second.id }])
+    expect(await deleteBookCards(db(), user.id, PRIDE)).toBe(1)
+    expect(await raw`select 1 from flashcard_reviews`).toHaveLength(0)
   })
 })
 

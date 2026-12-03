@@ -45,6 +45,7 @@ describe('migrations', () => {
       'bookmarks',
       'email_tokens',
       'finished_books',
+      'flashcard_reviews',
       'flashcards',
       'github_repos',
       'highlights',

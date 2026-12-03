@@ -146,8 +146,19 @@ const rows = (): AccountRows => ({
       chapter: 'chapter-3',
       page: 2,
       box: 2,
+      fsrs: { stability: 3.2, difficulty: 5.1, state: 2 },
       dueAt: at(20),
       createdAt: at(12),
+    },
+  ],
+  flashcardReviews: [
+    {
+      slug: 'pride-and-prejudice',
+      userBookId: null,
+      front: 'Who is Mr. Darcy?',
+      grade: 3,
+      reviewedAt: at(19),
+      revlog: { rating: 3, stability: 1.5 },
     },
   ],
   vocabulary: [
@@ -296,6 +307,7 @@ describe('toAccountExport', () => {
       'highlights',
       'bookmarks',
       'flashcards',
+      'flashcardReviews',
       'vocabulary',
       'audioBookmarks',
       'readingPlaces',
@@ -425,9 +437,19 @@ describe('toAccountExport', () => {
       chapter: 'chapter-3',
       page: 2,
       box: 2,
+      fsrs: { stability: 3.2, difficulty: 5.1, state: 2 },
       dueAt: at(20).toISOString(),
       createdAt: at(12).toISOString(),
     })
+    expect(out.flashcardReviews).toEqual([
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        front: 'Who is Mr. Darcy?',
+        grade: 'good',
+        reviewedAt: at(19).toISOString(),
+        revlog: { rating: 3, stability: 1.5 },
+      },
+    ])
     expect(out.vocabulary).toEqual([
       {
         book: { slug: privateBookSlug(BOOK_ID), title: expect.any(String) },
@@ -630,6 +652,7 @@ describe('toAccountExport', () => {
         highlights: [],
         bookmarks: [],
         flashcards: [],
+        flashcardReviews: [],
         vocabulary: [],
         audioBookmarks: [],
         readingPlaces: [],

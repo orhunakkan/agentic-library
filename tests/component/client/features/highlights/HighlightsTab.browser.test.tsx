@@ -19,7 +19,6 @@ const CARD = {
   front: 'What is history?',
   back: 'What happened.',
   source: { pageHref: VIEW.canonicalPath, label: 'Ch. 1 · p. 2' },
-  box: 0,
   dueAt: '2026-11-01T10:00:00Z',
   createdAt: '2026-11-01T10:00:00Z',
 } satisfies FlashcardView

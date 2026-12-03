@@ -297,7 +297,7 @@ export function folioServer(reader: McpReader): McpServer {
     {
       title: 'List flashcards',
       description:
-        'The reader’s flashcards, oldest first, each with its front, back, Leitner box, when it is due and a link to the page it came from. Answers up to `limit` at a time; when `next` is not null, pass it as `cursor` for the next page.',
+        'The reader’s flashcards, oldest first, each with its front, back, when it is due and a link to the page it came from. Answers up to `limit` at a time; when `next` is not null, pass it as `cursor` for the next page.',
       inputSchema: cardsInput,
       annotations: READ_ONLY,
     },

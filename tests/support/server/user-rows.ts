@@ -75,9 +75,13 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`
     insert into bookmarks (user_id, user_book_id, chapter, page, start_offset, end_offset, exact)
     values (${userId}, ${bookId}, 'one', 1, 0, 5, ${`${mark} bm`})`
-  await raw`
+  const [card] = await raw<{ id: string }[]>`
     insert into flashcards (user_id, book_slug, chapter, page, front, back, origin)
-    values (${userId}, 'pride-and-prejudice', 'chapter-1', 1, ${`${mark} card front`}, ${`${mark} card back`}, 'quiz')`
+    values (${userId}, 'pride-and-prejudice', 'chapter-1', 1, ${`${mark} card front`}, ${`${mark} card back`}, 'quiz')
+    returning id`
+  await raw`
+    insert into flashcard_reviews (card_id, user_id, grade, reviewed_at, revlog)
+    values (${card?.id as string}, ${userId}, 3, now(), ${raw.json({ rating: 3 })})`
   await raw`
     insert into vocabulary_words (user_id, user_book_id, chapter, page, term, term_key, language, sentence, definition)
     values (${userId}, ${bookId}, 'one', 1, 'mark', 'mark', 'en', ${`${mark} sentence`}, ${`${mark} definition`})`
@@ -151,6 +155,7 @@ export const ROWS_PER_USER = {
   highlights: 1,
   bookmarks: 1,
   flashcards: 1,
+  flashcard_reviews: 1,
   vocabulary_words: 1,
   audio_bookmarks: 1,
   reading_places: 1,

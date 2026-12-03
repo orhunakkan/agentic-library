@@ -3,7 +3,6 @@ export interface FlashcardView {
   front: string
   back: string
   source: { pageHref: string; label: string } | null
-  box: number
   dueAt: string
   createdAt: string
 }

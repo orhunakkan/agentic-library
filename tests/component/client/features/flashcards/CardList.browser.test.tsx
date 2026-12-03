@@ -13,7 +13,6 @@ const WHO = {
   front: 'Who wrote Walden?',
   back: 'Thoreau',
   source: { pageHref: '/read/walden/economy/2', label: 'Ch. 1 · p. 2' },
-  box: 0,
   dueAt: '2026-11-01T10:00:00Z',
   createdAt: '2026-11-01T10:00:00Z',
 } satisfies FlashcardView
@@ -22,7 +21,6 @@ const WHERE = {
   front: 'Where is Walden Pond?',
   back: 'Concord, Massachusetts',
   source: null,
-  box: 2,
   dueAt: '2099-03-01T12:00:00Z',
   createdAt: '2026-11-02T10:00:00Z',
 } satisfies FlashcardView

@@ -1,10 +1,11 @@
 import '@tanstack/react-start/server-only'
 import { type CardOrigin, MAX_CARDS_PER_BOOK, MAX_CARDS_PER_USER } from '~/shared/flashcards/limits'
-import { nextReview, type ReviewResult } from '~/shared/flashcards/schedule'
+import type { ReviewResult } from '~/shared/flashcards/schedule'
 import { isUuid } from '../../shared/uuid.ts'
 import { type Capped, type CappedRaw, insertCapped, onBook } from '../books/book.ts'
 import { type BookRef, bookOf } from '../books/ref.ts'
 import { type Db, isUniqueViolation, type PageCursor, type Pool } from '../db.ts'
+import { gradeNumber, parseState, review, seedFromBox } from './fsrs.ts'
 
 export interface CardRow {
   id: string
@@ -15,6 +16,7 @@ export interface CardRow {
   front: string
   back: string
   origin: string
+  /** The Leitner box before FSRS: no longer written, read only to seed a card's first FSRS state. */
   box: number
   dueAt: Date
   reviewedAt: Date | null
@@ -68,6 +70,11 @@ export function saveCard(pool: Pool, userId: number, book: BookRef, card: NewCar
   })
 }
 
+/**
+ * Grades the reader's card and schedules it with FSRS, in one transaction: its stored state, or one seeded from its
+ * Leitner box, is reviewed, the new state and due date are written, and the review is kept in `flashcard_reviews`.
+ * The state and log hold dates, which `json` writes as ISO strings, as `parseState` reads them back.
+ */
 export function reviewCard(
   pool: Pool,
   userId: number,
@@ -77,14 +84,18 @@ export function reviewCard(
 ): Promise<CardRow | null> {
   if (!isUuid(id)) return Promise.resolve(null)
   return pool.begin(async (tx) => {
-    const [row] = await tx<{ box: number }[]>`
-      select box from flashcards where id = ${id} and user_id = ${userId} for update`
+    const [row] = await tx<{ box: number; fsrs: unknown; due_at: Date; reviewed_at: Date | null }[]>`
+      select box, fsrs, due_at, reviewed_at from flashcards where id = ${id} and user_id = ${userId} for update`
     if (!row) return null
-    const next = nextReview(row.box, result, now)
+    const state = parseState(row.fsrs) ?? (await seedFromBox(row.box, row.reviewed_at, row.due_at, id))
+    const next = await review(state, result, now)
     const [updated] = await tx<Raw[]>`
-      update flashcards set box = ${next.box}, due_at = ${next.dueAt}, reviewed_at = ${now}
+      update flashcards set fsrs = ${tx.json(next.state as never)}, due_at = ${next.dueAt}, reviewed_at = ${now}
       where id = ${id} and user_id = ${userId}
       returning ${tx(COLUMNS)}`
+    await tx`
+      insert into flashcard_reviews (card_id, user_id, grade, reviewed_at, revlog)
+      values (${id}, ${userId}, ${gradeNumber(result)}, ${now}, ${tx.json(next.revlog as never)})`
     return updated ? toRow(updated) : null
   })
 }
