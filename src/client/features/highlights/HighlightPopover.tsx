@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
-import { Copy, Lightbulb, MessagesSquare, NotebookPen, Trash2 } from 'lucide-react'
+import { Copy, Layers, Lightbulb, MessagesSquare, NotebookPen, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { Tone } from '~/shared/content/schema'
@@ -20,6 +20,7 @@ export function HighlightPopover({
   onClose,
   onColor,
   onNote,
+  onMakeCard,
   onAsk,
   onExplain,
   explainDisabled,
@@ -32,6 +33,8 @@ export function HighlightPopover({
   onClose: () => void
   onColor: (color: HighlightColor) => void
   onNote: () => void
+  /** Left out where a card couldn't be saved, such as offline. */
+  onMakeCard?: () => void
   /** Left out where Ask can't run, such as offline: the popover then offers neither Ask nor Explain. */
   onAsk?: () => void
   onExplain?: () => void
@@ -104,6 +107,12 @@ export function HighlightPopover({
                     <NotebookPen className="size-4 text-r-muted" aria-hidden />
                     {item.note ? 'Edit note' : 'Add note'}
                   </button>
+                  {onMakeCard && (
+                    <button type="button" data-testid="highlight-popover-card" onClick={onMakeCard} className={action}>
+                      <Layers className="size-4 text-r-muted" aria-hidden />
+                      Make card
+                    </button>
+                  )}
                   {onAsk && (
                     <button type="button" data-testid="highlight-popover-ask" onClick={onAsk} className={action}>
                       <MessagesSquare className="size-4 text-r-muted" aria-hidden />

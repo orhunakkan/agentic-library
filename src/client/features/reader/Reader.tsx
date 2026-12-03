@@ -674,6 +674,14 @@ export function Reader({
           setPopover(null)
           if (popoverItem) openHighlights({ key: popoverItem.key, focus: true })
         }}
+        onMakeCard={
+          offline
+            ? undefined
+            : () => {
+                setPopover(null)
+                if (popoverItem) openHighlights({ key: popoverItem.key, focus: true, card: true })
+              }
+        }
         onAsk={
           offline
             ? undefined

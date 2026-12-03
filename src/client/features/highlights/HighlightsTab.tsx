@@ -1,19 +1,24 @@
 import { Link } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
+import { CardEditor } from '~/client/features/flashcards/CardEditor'
 import { SavedLaterNote, TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
 import { cn } from '~/client/lib/cn'
+import { fromStored } from '~/shared/content/position'
 import { positionOf, type ReaderView } from '~/shared/content/reader-view'
+import { cardBackFromHighlight } from '~/shared/flashcards/card-from-highlight'
 import { COLOR_NAMES } from '~/shared/highlights/colors'
 import { groupByChapter, inReadingOrder } from '~/shared/highlights/group'
 import { SWATCH } from './HighlightPopover'
 import { NoteEditor } from './NoteEditor'
-import { NewReaderCard } from './ReaderCard'
+import { NewReaderCard, saveReaderCard } from './ReaderCard'
 import type { HighlightItem, HighlightsApi } from './use-highlights'
 
+/** The highlight whose editor is open: its note's, or, with `card`, the editor for a card made from it. */
 export interface Editing {
   key: string
   focus: boolean
+  card?: boolean
 }
 
 export function HighlightsTab({
@@ -56,6 +61,8 @@ export function HighlightsTab({
       key={item.key}
       item={item}
       api={api}
+      book={view.book.slug}
+      cards={!savedLater}
       editing={editing?.key === item.key ? editing : null}
       setEditing={setEditing}
       onNavigate={onNavigate}
@@ -124,18 +131,41 @@ export function HighlightsTab({
 function Entry({
   item,
   api,
+  book,
+  cards,
   editing,
   setEditing,
   onNavigate,
 }: {
   item: HighlightItem
   api: HighlightsApi
+  book: string
+  /** Whether cards can be made here: not offline, where they couldn't be saved. */
+  cards: boolean
   editing: Editing | null
   setEditing: (editing: Editing | null) => void
   onNavigate?: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [cardSaved, setCardSaved] = useState(false)
+  const makingCard = editing?.card === true
+  const editingNote = editing !== null && !makingCard
+  const place = item.status === 'missing' ? null : item.place
+  const makeCard = useRef<HTMLButtonElement>(null)
+  /** Set when the card editor closes, so focus goes back to Make card. */
+  const refocus = useRef(false)
+
+  useEffect(() => {
+    if (makingCard || !refocus.current) return
+    refocus.current = false
+    makeCard.current?.focus()
+  }, [makingCard])
+
+  const closeCard = () => {
+    refocus.current = true
+    setEditing(null)
+  }
   const long = item.text.length > 260 || item.text.split('\n').length > 4
   const small =
     'inline-flex min-h-9 items-center rounded-full px-2.5 text-[12.5px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink'
@@ -172,7 +202,24 @@ function Entry({
             This passage changed or moved, so it can’t be shown on the page.
           </p>
         )}
-        {editing ? (
+        {makingCard && place && (
+          <div className="mt-2">
+            <CardEditor
+              initial={{ front: '', back: cardBackFromHighlight(item.text, item.note) }}
+              look="reader"
+              saveLabel="Save card"
+              onCancel={closeCard}
+              onSave={async (text) => {
+                const problem = await saveReaderCard(book, fromStored(place.chapter, place.page), 'highlight', text)
+                if (problem) return problem
+                setCardSaved(true)
+                closeCard()
+                return null
+              }}
+            />
+          </div>
+        )}
+        {editingNote ? (
           <NoteEditor
             initial={item.note ?? ''}
             autoFocus={editing.focus}
@@ -184,7 +231,8 @@ function Entry({
             onCancel={() => setEditing(null)}
           />
         ) : (
-          item.note && (
+          item.note &&
+          !makingCard && (
             <p className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-r-muted [overflow-wrap:anywhere]">
               <span className="sr-only">Note: </span>
               {item.note}
@@ -213,6 +261,18 @@ function Entry({
               className={small}
             >
               {item.note ? 'Edit note' : 'Add note'}
+            </button>
+          )}
+          {cards && place && !editing && (
+            <button
+              ref={makeCard}
+              type="button"
+              data-testid="highlight-make-card"
+              data-key={item.key}
+              onClick={() => setEditing({ key: item.key, focus: true, card: true })}
+              className={small}
+            >
+              {cardSaved ? 'Card saved' : 'Make card'}
             </button>
           )}
           <button

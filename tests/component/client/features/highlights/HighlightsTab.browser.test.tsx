@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { HighlightsTab } from '~/client/features/highlights/HighlightsTab'
+import { type Editing, HighlightsTab } from '~/client/features/highlights/HighlightsTab'
 import type { HighlightItem, HighlightsApi } from '~/client/features/highlights/use-highlights'
 import { buildReaderView, positionOf } from '~/shared/content/reader-view'
 import type { FlashcardView } from '~/shared/flashcards/contract'
@@ -54,12 +55,49 @@ function highlights(items: HighlightItem[] = []): HighlightsApi {
   }
 }
 
-async function mountTab({ items = [], savedLater = false }: { items?: HighlightItem[]; savedLater?: boolean } = {}) {
-  await mountAt(
-    VIEW.canonicalPath,
-    <HighlightsTab api={highlights(items)} view={VIEW} editing={null} setEditing={() => {}} savedLater={savedLater} />,
-  )
+/** The tab with its editing state kept as the Reader keeps it. */
+function Tab({ items, savedLater, editing }: { items: HighlightItem[]; savedLater: boolean; editing: Editing | null }) {
+  const [now, setNow] = useState<Editing | null>(editing)
+  return <HighlightsTab api={highlights(items)} view={VIEW} editing={now} setEditing={setNow} savedLater={savedLater} />
 }
+
+async function mountTab({
+  items = [],
+  savedLater = false,
+  editing = null,
+}: {
+  items?: HighlightItem[]
+  savedLater?: boolean
+  editing?: Editing | null
+} = {}) {
+  await mountAt(VIEW.canonicalPath, <Tab items={items} savedLater={savedLater} editing={editing} />)
+}
+
+/** A highlight on chapter 3, page 4 of the essays, with what the tab shows of it. */
+const highlight = (over: Partial<HighlightItem> = {}): HighlightItem => ({
+  key: 'h1',
+  pending: false,
+  id: '7a1c0000-0000-4000-8000-000000000001',
+  color: 'yellow',
+  note: null,
+  text: 'History is the memory of things said and done.',
+  status: 'ok',
+  place: {
+    chapterIndex: 2,
+    chapterTitle: 'On Memory',
+    chapter: 'memory',
+    page: 4,
+    pageHref: '/read/essays/memory/4',
+    href: '/read/essays/memory/4#h1',
+    label: 'Ch. 3 · p. 4',
+    position: 0,
+    start: 10,
+    end: 57,
+  },
+  createdAt: '2026-11-01T10:00:00Z',
+  updatedAt: '2026-11-01T10:00:00Z',
+  ...over,
+})
 
 describe('HighlightsTab, New card', () => {
   it('writes a card at the page being read', async () => {
@@ -107,5 +145,78 @@ describe('HighlightsTab, New card', () => {
     await mountTab({ savedLater: true })
     await expect.element(page.getByText('Select text on the page to highlight it or add a note.')).toBeVisible()
     await expect.element(page.getByRole('button', { name: 'New card' })).not.toBeInTheDocument()
+  })
+})
+
+describe('HighlightsTab, Make card', () => {
+  const entry = page.getByRole('listitem').filter({ hasText: 'History is the memory' })
+
+  it('opens the editor with the passage and its note as the back, and saves the card at the highlight’s page', async () => {
+    fetchSpy.mockResolvedValueOnce(json(201, { card: CARD, existed: false }))
+    await mountTab({ items: [highlight({ note: 'Cicero, more or less.' })] })
+    await entry.getByRole('button', { name: 'Make card' }).click()
+    const front = entry.getByRole('textbox', { name: 'Front' })
+    await expect.element(front).toHaveFocus()
+    await expect.element(front).toHaveValue('')
+    await expect
+      .element(entry.getByRole('textbox', { name: 'Back' }))
+      .toHaveValue('History is the memory of things said and done.\nCicero, more or less.')
+    await front.fill('What is history?')
+    await entry.getByRole('button', { name: 'Save card' }).click()
+    const saved = entry.getByRole('button', { name: 'Card saved' })
+    await expect.element(saved).toBeVisible()
+    await expect.element(saved).toHaveFocus()
+    await expect.element(front).not.toBeInTheDocument()
+    expect(sent()).toEqual([
+      [
+        '/account/flashcards/new',
+        {
+          book: VIEW.book.slug,
+          front: 'What is history?',
+          back: 'History is the memory of things said and done.\nCicero, more or less.',
+          position: { chapter: 'memory', page: 4 },
+          origin: 'highlight',
+        },
+      ],
+    ])
+  })
+
+  it('says so when the book has a card with that front', async () => {
+    fetchSpy.mockResolvedValueOnce(json(200, { card: CARD, existed: true }))
+    await mountTab({ items: [highlight()] })
+    await entry.getByRole('button', { name: 'Make card' }).click()
+    await entry.getByRole('textbox', { name: 'Front' }).fill(CARD.front)
+    await entry.getByRole('button', { name: 'Save card' }).click()
+    await expect
+      .element(entry.getByRole('alert'))
+      .toHaveTextContent('A card with that front already exists in this book.')
+    await expect.element(entry.getByRole('button', { name: 'Make card' })).not.toBeInTheDocument()
+  })
+
+  it('goes back to Make card on Cancel, sending nothing', async () => {
+    await mountTab({ items: [highlight()] })
+    await entry.getByRole('button', { name: 'Make card' }).click()
+    await entry.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(entry.getByRole('button', { name: 'Make card' })).toHaveFocus()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('opens with the editor already open when the popover asked for it', async () => {
+    await mountTab({ items: [highlight()], editing: { key: 'h1', focus: true, card: true } })
+    await expect.element(entry.getByRole('textbox', { name: 'Front' })).toHaveFocus()
+    await expect.element(entry.getByRole('textbox', { name: 'Back' })).toHaveValue(highlight().text)
+    await expect.element(entry.getByRole('textbox', { name: 'Note' })).not.toBeInTheDocument()
+  })
+
+  it('isn’t offered on a passage no longer found', async () => {
+    await mountTab({ items: [highlight({ status: 'missing' })] })
+    await expect.element(entry.getByText(/^This passage changed or moved/)).toBeVisible()
+    await expect.element(entry.getByRole('button', { name: 'Make card' })).not.toBeInTheDocument()
+  })
+
+  it('isn’t offered offline, when changes wait to be sent', async () => {
+    await mountTab({ items: [highlight()], savedLater: true })
+    await expect.element(entry.getByRole('button', { name: 'Delete' })).toBeVisible()
+    await expect.element(entry.getByRole('button', { name: 'Make card' })).not.toBeInTheDocument()
   })
 })

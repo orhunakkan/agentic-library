@@ -58,6 +58,13 @@ describe('parseNewCard', () => {
   })
 })
 
+describe('parseNewCard, a card made from a highlight', () => {
+  it('takes it at the highlight’s page, and needs that page', () => {
+    expect(parseNewCard({ ...base, origin: 'highlight' })).toEqual({ ...base, origin: 'highlight' })
+    expect(parseNewCard({ ...base, origin: 'highlight', position: undefined })).toBeNull()
+  })
+})
+
 describe('parseNewCard, a card written by hand', () => {
   const manual = { book: base.book, front: base.front, back: base.back, origin: 'manual' }
 
