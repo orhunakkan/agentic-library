@@ -78,6 +78,8 @@ function sized(name: string, size: number, type = 'application/epub+zip') {
 }
 
 const kept = () => storage.caches.get(SHARE_CACHE)?.paths() ?? []
+/** The share's first file as the worker kept it, if it kept one. */
+const storedFile = async () => (await storage.open(SHARE_CACHE)).match(sharedFileUrl(SHARE_ID, 0))
 
 beforeEach(() => {
   storage = new FakeCacheStorage()
@@ -91,7 +93,7 @@ describe('the service worker, given a share', () => {
     expect(answer?.status).toBe(303)
     expect(answer?.headers.get('location')).toBe(`${ORIGIN}/account/books?shared=${SHARE_ID}`)
     expect(kept()).toEqual([sharedFileUrl(SHARE_ID, 0)])
-    const stored = await (await storage.open(SHARE_CACHE)).match(sharedFileUrl(SHARE_ID, 0))
+    const stored = await storedFile()
     expect(await stored?.text()).toBe('book bytes')
     expect(decodeURIComponent(stored?.headers.get(SHARE_NAME_HEADER) ?? '')).toBe('Çalıkuşu.epub')
     const savedAt = Number(stored?.headers.get(SHARE_SAVED_HEADER))
@@ -102,7 +104,7 @@ describe('the service worker, given a share', () => {
 
   it('keeps the file’s type when it has one', async () => {
     await dispatch(share({}, [new File(['%PDF'], 'paper.pdf', { type: 'application/pdf' })]))
-    const stored = await (await storage.open(SHARE_CACHE)).match(sharedFileUrl(SHARE_ID, 0))
+    const stored = await storedFile()
     expect(stored?.headers.get('content-type')).toBe('application/pdf')
   })
 
@@ -112,7 +114,7 @@ describe('the service worker, given a share', () => {
     )
     expect(answer?.headers.get('location')).toBe(`${ORIGIN}/account/books?shared=${SHARE_ID}`)
     expect(kept()).toEqual([sharedFileUrl(SHARE_ID, 0)])
-    const stored = await (await storage.open(SHARE_CACHE)).match(sharedFileUrl(SHARE_ID, 0))
+    const stored = await storedFile()
     expect(stored?.headers.get(SHARE_NAME_HEADER)).toBe('fits.epub')
   })
 
@@ -159,7 +161,7 @@ describe('the service worker, given a share', () => {
   it('keeps a file whose name isn’t well-formed text, under a name that is', async () => {
     const answer = await dispatch(share({}, [new File(['book'], 'broken\uD800.epub')]))
     expect(answer?.headers.get('location')).toBe(`${ORIGIN}/account/books?shared=${SHARE_ID}`)
-    const stored = await (await storage.open(SHARE_CACHE)).match(sharedFileUrl(SHARE_ID, 0))
+    const stored = await storedFile()
     expect(decodeURIComponent(stored?.headers.get(SHARE_NAME_HEADER) ?? '')).toBe('broken\uFFFD.epub')
   })
 

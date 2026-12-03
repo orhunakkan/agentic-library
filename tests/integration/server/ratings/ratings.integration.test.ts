@@ -139,20 +139,14 @@ describe('the store', () => {
   it('treats a private book deleted while it is rated as missing', async () => {
     const user = await newUser()
     const mine = await privateBook(user.id)
-    let deleted: () => void = () => {}
-    let commit: () => void = () => {}
-    const isDeleted = new Promise<void>((resolve) => {
-      deleted = resolve
-    })
-    const canCommit = new Promise<void>((resolve) => {
-      commit = resolve
-    })
+    const deleted = Promise.withResolvers<void>()
+    const canCommit = Promise.withResolvers<void>()
     const deleting = raw.begin(async (tx) => {
       await tx`delete from user_books where id = ${mine.userBookId}`
-      deleted()
-      await canCommit
+      deleted.resolve()
+      await canCommit.promise
     })
-    await isDeleted
+    await deleted.promise
     const rating = setRating(db(), user.id, mine, 4)
     await expect
       .poll(async () => {
@@ -161,7 +155,7 @@ describe('the store', () => {
         return Number(row?.n ?? 0)
       })
       .toBeGreaterThan(0)
-    commit()
+    canCommit.resolve()
     await deleting
     expect(await rating).toBe('missing')
     expect(await rows()).toHaveLength(0)

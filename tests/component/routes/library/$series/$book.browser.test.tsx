@@ -54,15 +54,10 @@ const ESSAYS_AUDIO: AudioBook = {
 }
 
 /** The page getBookPage sends for a fixture book, built by the server's own buildBookPage. */
-function bookPage(
-  content: BookContent,
-  where: { series: string; book: string },
-  audio: AudioBook | null,
-  extra: { removed?: boolean; rating?: RatingState } = {},
-) {
+function bookPage(content: BookContent, where: { series: string; book: string }, audio: AudioBook | null) {
   const built = buildBookPage(fixtureCatalog, content, audio, where.series, where.book)
   if (!built) throw new Error(`No fixture book ${where.book}`)
-  return { ...built, removed: extra.removed ?? false, rating: extra.rating ?? RATING }
+  return { ...built, removed: false, rating: RATING }
 }
 
 const ESSAYS = { series: 'emerson', book: 'essays' }

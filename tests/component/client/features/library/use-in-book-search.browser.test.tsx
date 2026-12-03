@@ -22,15 +22,6 @@ const hitFor = (q: string): BookSearchHit => ({
 
 const useSearch = ({ slug, query }: { slug: string; query: string }) => useInBookSearch(slug, query)
 
-/** A promise the test settles by hand, to hold an answer back until a later one has arrived. */
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {}
-  const promise = new Promise<T>((settle) => {
-    resolve = settle
-  })
-  return { promise, resolve }
-}
-
 beforeEach(() => {
   server.searchInBook.mockImplementation(async ({ data }) => [hitFor(data.q)])
 })
@@ -53,7 +44,7 @@ describe('useInBookSearch', () => {
   })
 
   it('drops an answer that comes back after the query has changed', async () => {
-    const slow = deferred<BookSearchHit[]>()
+    const slow = Promise.withResolvers<BookSearchHit[]>()
     server.searchInBook.mockImplementationOnce(() => slow.promise)
     const search = mountHook(useSearch, { slug: 'essays', query: 'hi' })
     await vi.waitFor(() => expect(server.searchInBook).toHaveBeenCalledTimes(1))

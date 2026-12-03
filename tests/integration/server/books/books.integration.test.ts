@@ -197,21 +197,21 @@ describe('a text book', () => {
       href: '/library/jane-austen/pride-and-prejudice',
       format: 'text',
     })
-    const pages = await book?.pages()
+    const pages = await book.pages()
     expect(pages).toEqual(bookPages(pride()))
-    expect(pages?.[0]?.chapterIndex).toBe(0)
-    expect(pages?.at(-1)?.chapterIndex).toBe(pride().chapters.length - 1)
-    expect(await book?.content()).toEqual(pride())
+    expect(pages[0]?.chapterIndex).toBe(0)
+    expect(pages.at(-1)?.chapterIndex).toBe(pride().chapters.length - 1)
+    expect(await book.content()).toEqual(pride())
   })
 
   it('builds a catalogue book once per slug, for every user', async () => {
     const [first, second] = [await newUser(), await newUser()]
     const a = await textBook(first.id, 'pride-and-prejudice')
     const b = await textBook(second.id, 'pride-and-prejudice')
-    const pages = await a?.pages()
-    expect(pages?.length).toBeGreaterThan(0)
-    expect(await b?.pages()).toBe(pages)
-    expect(await b?.content()).toBe(await a?.content())
+    const pages = await a.pages()
+    expect(pages.length).toBeGreaterThan(0)
+    expect(await b.pages()).toBe(pages)
+    expect(await b.content()).toBe(await a.content())
   })
 
   it('gives a private book to its owner, chapters in position order, built per request', async () => {
@@ -252,14 +252,14 @@ describe('a text book', () => {
       href: `/account/books/${start.id}`,
       format: 'text',
     })
-    const pages = await book?.pages()
-    expect(pages?.map((p) => [p.chapterTitle, p.page, p.text])).toEqual([
+    const pages = await book.pages()
+    expect(pages.map((p) => [p.chapterTitle, p.page, p.text])).toEqual([
       ['Morning', 1, 'dew'],
       ['Morning', 2, 'sun'],
       ['Evening', 1, 'dusk'],
     ])
-    expect(await book?.pages()).toBe(pages)
-    expect(await (await textBook(user.id, slug))?.pages()).not.toBe(pages)
+    expect(await book.pages()).toBe(pages)
+    expect(await (await textBook(user.id, slug)).pages()).not.toBe(pages)
   })
 
   it('opens a saved article as a text book', async () => {
@@ -443,10 +443,10 @@ describe('a text book', () => {
     const id = await importBook(user.id)
     const book = await textBook(user.id, privateBookSlug(id))
     await deleteBook(db(), user.id, id)
-    expect(await book?.pages()).toEqual([])
-    expect(await book?.speechChapter(0)).toBeNull()
-    expect(await book?.readerPage('only', undefined)).toBeNull()
-    expect(await book?.offlineCopy()).toBeNull()
+    expect(await book.pages()).toEqual([])
+    expect(await book.speechChapter(0)).toBeNull()
+    expect(await book.readerPage('only', undefined)).toBeNull()
+    expect(await book.offlineCopy()).toBeNull()
   })
 })
 

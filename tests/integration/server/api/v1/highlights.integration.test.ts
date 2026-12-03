@@ -109,9 +109,9 @@ describe('GET /api/v1/highlights', () => {
     await raw`update highlights set updated_at = '2026-01-01T00:00:00Z'`
     await raw`update highlights set note = 'Edited', updated_at = '2026-06-01T00:00:00.000123Z' where id = ${oldest.id}`
     const after = await page(token, '?updatedAfter=2026-03-01T00:00:00Z')
-    expect(after.items.map((item) => [item.id, item.note])).toEqual([[oldest?.id, 'Edited']])
+    expect(after.items.map((item) => [item.id, item.note])).toEqual([[oldest.id, 'Edited']])
     const all = await page(token)
-    expect(all.items.at(-1)?.id).toBe(oldest?.id)
+    expect(all.items.at(-1)?.id).toBe(oldest.id)
     expect(all.items.at(-1)?.updatedAt).toBe('2026-06-01T00:00:00.000Z')
     const seen = all.items.at(-1)?.updatedAt ?? ''
     expect((await page(token, `?updatedAfter=${seen}`)).items).toEqual([])

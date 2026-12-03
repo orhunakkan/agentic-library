@@ -81,14 +81,12 @@ describe('UsersStore', () => {
   })
 
   it('ignores a second choice on a row while its request is on its way', async () => {
-    let answer: (value: AdminResult<ChangedUser>) => void = () => {}
-    const { store, fakes } = setup({
-      changeUser: vi.fn(() => new Promise<AdminResult<ChangedUser>>((resolve) => (answer = resolve))),
-    })
+    const answer = Promise.withResolvers<AdminResult<ChangedUser>>()
+    const { store, fakes } = setup({ changeUser: vi.fn(() => answer.promise) })
     const first = store.choose('ada', 'unlock')
     await store.choose('ada', 'sign-out')
     expect(fakes.changeUser).toHaveBeenCalledTimes(1)
-    answer(changed(view('ada')))
+    answer.resolve(changed(view('ada')))
     await first
   })
 
@@ -227,16 +225,14 @@ describe('UsersStore invites', () => {
   })
 
   it('revokes after the confirm, removing the row at once', async () => {
-    let finish: (value: AdminResult<string>) => void = () => {}
-    const { store, fakes, now } = setup({
-      revokeInvite: vi.fn(() => new Promise<AdminResult<string>>((resolve) => (finish = resolve))),
-    })
+    const finish = Promise.withResolvers<AdminResult<string>>()
+    const { store, fakes, now } = setup({ revokeInvite: vi.fn(() => finish.promise) })
     store.chooseRevoke('older')
     expect(now().dialog).toEqual({ kind: 'revoke', id: 'older' })
     const done = store.revoke()
     expect(ids(now().invites)).toEqual(['newer'])
     expect(now().dialog).toBeNull()
-    finish(ok('older'))
+    finish.resolve(ok('older'))
     await done
     expect(fakes.revokeInvite).toHaveBeenCalledWith('older')
     expect(now().status).toEqual({ kind: 'success', text: 'The invite was revoked.', signedOut: false })

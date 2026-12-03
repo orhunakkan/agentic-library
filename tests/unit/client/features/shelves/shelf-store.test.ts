@@ -22,14 +22,6 @@ function setup(initial?: ShelfView[]) {
   return { store, deps, changed: deps.changed, shelves, status }
 }
 
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {}
-  const promise = new Promise<T>((r) => {
-    resolve = r
-  })
-  return { promise, resolve }
-}
-
 describe('ShelfStore', () => {
   it('starts loading without an initial list, ready with one, and tells subscribers of changes', () => {
     expect(setup().status()).toBe('loading')
@@ -73,7 +65,7 @@ describe('ShelfStore', () => {
 
   it('shows a new shelf at once under a temporary key, then as the server’s', async () => {
     const { store, deps, changed, shelves } = setup([shelf('c', 'Cherry')])
-    const answer = deferred<ShelfResult<ShelfView>>()
+    const answer = Promise.withResolvers<ShelfResult<ShelfView>>()
     deps.createShelf.mockReturnValue(answer.promise)
     const done = store.create('Banana', 'book')
     expect(deps.createShelf).toHaveBeenCalledWith('Banana', 'book')
@@ -95,7 +87,7 @@ describe('ShelfStore', () => {
 
   it('shows a new shelf once when its create finishes while a reload is on its way', async () => {
     const { store, deps, shelves } = setup()
-    const reload = deferred<ShelvesState>()
+    const reload = Promise.withResolvers<ShelvesState>()
     deps.load.mockReturnValue(reload.promise)
     store.start({ signedIn: true })
     deps.createShelf.mockResolvedValue(ok(shelf('b', 'Banana', ['book'])))
@@ -107,7 +99,7 @@ describe('ShelfStore', () => {
 
   it('keeps a new shelf the page’s list doesn’t have yet, and shows it once when it does', async () => {
     const { store, deps, shelves } = setup([shelf('a', 'Apple')])
-    const answer = deferred<ShelfResult<ShelfView>>()
+    const answer = Promise.withResolvers<ShelfResult<ShelfView>>()
     deps.createShelf.mockReturnValue(answer.promise)
     const done = store.create('Banana', 'book')
     store.loaded([shelf('a', 'Apple')])
@@ -122,7 +114,7 @@ describe('ShelfStore', () => {
 
   it('ticks at once, and unticks when the server refuses', async () => {
     const { store, deps, changed, shelves } = setup([shelf('a', 'A', ['x'])])
-    const answer = deferred<ShelfResult<ShelfView>>()
+    const answer = Promise.withResolvers<ShelfResult<ShelfView>>()
     deps.setShelfBook.mockReturnValue(answer.promise)
     const done = store.toggle('a', 'y', true)
     expect(shelves()[0]?.books).toEqual(['y', 'x'])
@@ -170,7 +162,7 @@ describe('ShelfStore', () => {
     deps.deleteShelf.mockResolvedValue(no('failed'))
     expect(await store.removeShelf('a')).toBe('failed')
     expect(shelves()).toHaveLength(3)
-    const answer = deferred<ShelfResult<true>>()
+    const answer = Promise.withResolvers<ShelfResult<true>>()
     deps.deleteShelf.mockReturnValue(answer.promise)
     const done = store.removeShelf('a')
     expect(shelves()).toHaveLength(3)
