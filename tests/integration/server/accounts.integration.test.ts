@@ -45,22 +45,32 @@ import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../stubs/openai-stub
 import { readwiseKey, readwiseStub, STUB_READWISE_KEYS } from '../../stubs/readwise-stub'
 import { it, raw } from '../../support/server/db-test'
 import { spend } from '../../support/server/quota'
+import { PASSWORD_HASH } from '../../support/server/user-rows'
 import { testUser } from '../../support/server/users'
 
 const db = () => getDb()
 const KEY = 'sk-ant-api03-a-test-key-that-is-long-enough-0001'
+const origin = getConfig().appOrigin
+const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 afterAll(async () => {
   await closeDb()
 })
 
 const newUser = (username = 'reader', role: 'admin' | 'member' = 'member') =>
-  testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdHNhbHQ$aGFzaGhhc2g', role)
+  testUser(db(), username, PASSWORD_HASH, role)
 
 async function newSession(userId: number) {
   const token = newSessionToken()
   await createSession(db(), { tokenHash: hashToken(token), userId, ip: '203.0.113.9', userAgent: 'x'.repeat(500) })
   return hashToken(token)
+}
+
+async function signedIn() {
+  const user = await newUser()
+  const token = newSessionToken()
+  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
+  return { user, cookie: `${cookieName}=${token}` }
 }
 
 describe('users', () => {
@@ -371,8 +381,6 @@ describe('the model for agent features', () => {
   })
 
   describe('the form post', () => {
-    const origin = getConfig().appOrigin
-    const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
     const post = (cookie: string | null, body: Record<string, string>, headers: Record<string, string> = {}) =>
       handleApiKeys(
         new Request(`${origin}/account/api-keys`, {
@@ -386,13 +394,6 @@ describe('the model for agent features', () => {
           body: new URLSearchParams(body),
         }),
       )
-
-    async function signedIn() {
-      const user = await newUser()
-      const token = newSessionToken()
-      await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-      return { user, cookie: `${cookieName}=${token}` }
-    }
 
     it('saves the model and audits a change, but not a save that changes nothing', async () => {
       const { user, cookie } = await signedIn()
@@ -424,8 +425,6 @@ describe('the model for agent features', () => {
 })
 
 describe('the key form posts', () => {
-  const origin = getConfig().appOrigin
-  const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
   const stubs = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input)
     if (url.includes('elevenlabs')) return elevenLabsStub(new Request(url, init))
@@ -444,13 +443,6 @@ describe('the key form posts', () => {
     )
   const save = (cookie: string, provider: string, key: string) => post(cookie, { intent: 'save', provider, key })
   const at = (query: string, anchor: string) => `/account/api-keys?${query}#${anchor}`
-
-  async function signedIn() {
-    const user = await newUser()
-    const token = newSessionToken()
-    await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-    return { user, cookie: `${cookieName}=${token}` }
-  }
 
   const keyEvents = (userId: number) =>
     raw<{ event: string; detail: unknown }[]>`
@@ -794,8 +786,6 @@ describe('the key form posts', () => {
 })
 
 describe('the voice model for read aloud', () => {
-  const origin = getConfig().appOrigin
-  const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
   const post = (cookie: string, model: string) =>
     handleApiKeys(
       new Request(`${origin}/account/api-keys`, {
@@ -804,12 +794,6 @@ describe('the voice model for read aloud', () => {
         body: new URLSearchParams({ intent: 'speech-model', model }),
       }),
     )
-  async function signedIn() {
-    const user = await newUser()
-    const token = newSessionToken()
-    await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-    return { user, cookie: `${cookieName}=${token}` }
-  }
 
   it('is a nullable column, read as Eleven v4 Turbo until chosen and for an id the code no longer lists', async () => {
     const [column] = await raw<{ is_nullable: string; data_type: string }[]>`
@@ -871,8 +855,6 @@ describe('cascades', () => {
 })
 
 describe('deleting your own account', () => {
-  const origin = getConfig().appOrigin
-  const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
   const PASSWORD = 'a long enough password for tests'
 
   async function signedIn(username = 'leaver', role: 'admin' | 'member' = 'member') {

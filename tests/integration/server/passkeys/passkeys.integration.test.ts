@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -587,7 +588,6 @@ describe('setting a password without the old one', () => {
 
   it('with users.ts set-password removes every passkey', async () => {
     const { ann } = await twoAccounts()
-    const { execFileSync } = await import('node:child_process')
     const out = execFileSync(process.execPath, ['scripts/db/users.ts', 'set-password', 'ann'], {
       env: { ...process.env, DATABASE_URL: databaseUrl },
       encoding: 'utf8',

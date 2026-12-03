@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/index'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
@@ -48,10 +48,6 @@ const ACCOUNT: AccountAnswer = {
 }
 
 const CONFIRMED = { email: 'ada@example.com', verifiedAt: '2026-03-10T08:00:00Z' }
-
-beforeEach(() => {
-  server.getAccountPage.mockResolvedValue(ACCOUNT)
-})
 
 function openAccount(query = '', account: Partial<AccountAnswer> = {}, context: TestRouteContext = SIGNED_IN) {
   server.getAccountPage.mockResolvedValue({ ...ACCOUNT, ...account })

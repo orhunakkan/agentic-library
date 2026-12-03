@@ -30,7 +30,6 @@ beforeEach(async () => {
   localStorage.clear()
   for (const name of await caches.keys())
     if (name === BOOKS_CACHE || name.startsWith(APP_CACHE_PREFIX)) await caches.delete(name)
-  server.getSignInAvailable.mockResolvedValue(OPEN)
 })
 
 function openLogin(query = '', available: SignInAvailable = OPEN, context: TestRouteContext = SIGNED_OUT) {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { OVER_LIMIT_TEXT, storageLines } from '~/client/features/account/storage-text'
-import type { AccountStorage } from '~/shared/limits/limits'
-import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { type AccountStorage, DEFAULT_LIMITS } from '~/shared/limits/limits'
 
 const MiB = 1024 ** 2
 const GiB = 1024 ** 3

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/signup'
 import type { SignupPage } from '~/server/signup/actions'
@@ -12,10 +12,6 @@ const server = vi.hoisted(() => ({
 vi.mock('~/server/account-functions', () => server)
 /** The route file also serves the page's POST; that handler is server code, which never runs in the browser. */
 vi.mock('~/server/signup/actions', () => ({ handleSignup: vi.fn() }))
-
-beforeEach(() => {
-  server.getSignInAvailable.mockResolvedValue({ signIn: true, mail: true, signup: 'open' })
-})
 
 function openSignup(state: SignupPage, query = '', signup: SignupMode = 'open') {
   server.getSignupPage.mockResolvedValue(state)

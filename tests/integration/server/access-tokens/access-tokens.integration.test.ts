@@ -188,7 +188,7 @@ describe('making a token', () => {
   })
 
   it('refuses a wrong password, an unknown, disabled or malformed user and a locked name with one answer', async () => {
-    const ann = await newUser()
+    await newUser()
     const disabled = await newUser('bob')
     await raw`update users set disabled_at = now() where id = ${disabled.id}`
     await newUser('cat')
@@ -214,7 +214,6 @@ describe('making a token', () => {
     expect(failed.map((d) => d.reason)).toEqual(['wrong password', 'unknown user', 'disabled', 'malformed'])
     expect(failed.every((d) => d.via === 'token')).toBe(true)
     expect(await events('login.locked')).toEqual([{ username: 'cat', reason: 'username locked', via: 'token' }])
-    void ann
   })
 
   it('counts towards the username’s lock for the sign-in form too', async () => {
@@ -261,7 +260,7 @@ describe('making a token', () => {
   })
 
   it('writes token.created and login.succeeded with via token, and no audit row holds the token or its hash', async () => {
-    const ann = await newUser()
+    await newUser()
     const token = await made('ann', { name: 'CI' })
     await me({ bearer: token.token })
     await revoke('current', { bearer: token.token })
@@ -275,7 +274,6 @@ describe('making a token', () => {
     expect(all).not.toContain(token.token.slice(9))
     expect(all).not.toContain(hashToken(token.token).toString('hex'))
     expect(all).not.toContain(PASSWORD)
-    void ann
   })
 })
 
@@ -427,10 +425,9 @@ describe('the rules', () => {
     expect((await me({ cookie, bearer: newAccessToken() })).status).toBe(401)
     expect((await me({ cookie, authorization: 'Basic dXNlcjpwYXNz' })).status).toBe(401)
     expect((await me({ cookie, authorization: '' })).status).toBe(401)
-    const bob = await newUser('bob')
+    await newUser('bob')
     const bobs = await made('bob')
     expect(await (await me({ cookie, bearer: bobs.token })).json()).toMatchObject({ username: 'bob', via: 'token' })
-    void bob
   })
 
   it('takes a bearer request without an Origin, and the cookie from the app’s own', async () => {
@@ -455,7 +452,7 @@ describe('the rules', () => {
   })
 
   it('is signed out everywhere a token isn’t allowed', async () => {
-    const admin = await newUser('root', 'admin')
+    await newUser('root', 'admin')
     const { token } = await made('root')
     const bearer = { bearer: token, from: origin }
     expect(await sessionForRequest(req('/account', bearer))).toBeNull()
@@ -468,7 +465,6 @@ describe('the rules', () => {
     expect((await handleAsk(req('/account/ask/x', { ...bearer, body: {} }), 'x')).status).toBe(401)
     expect((await handleAddOptions(req('/account/passkeys/options', { ...bearer, body: {} }))).status).toBe(401)
     expect((await raw`select 1 from users where username = 'eve'`).count).toBe(0)
-    void admin
   })
 })
 
