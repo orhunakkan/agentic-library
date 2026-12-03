@@ -14,7 +14,7 @@ function questions(sourceUrl: string | null): { question: string; answer: ReactN
     {
       question: 'What do the AI features cost?',
       answer:
-        'Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads.',
+        'Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads. Or save your own OpenAI-compatible endpoint, such as OpenRouter: your text then goes to that address, under its terms, and costs what it charges.',
     },
     {
       question: 'Are my own books private?',

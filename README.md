@@ -10,7 +10,7 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
 ## What Folio does
 
 - **Ask the AI.** With an account, ask about what you’re reading and get answers from the book itself, each with a link
-  to the page it came from (page links need a Claude model). It only sees the pages you’ve read, unless you ask it to
+  to the page it came from (answers link to pages with a Claude model; quizzes and flashcards do with any). It only sees the pages you’ve read, unless you ask it to
   use the whole book. Select a passage to have it explained, or ask for a recap of the story so far. Ask out loud and
   hear the answer spoken, have it quiz you or make flashcards, and save the prompts you use often.
 - **Listen.** Any book can be read aloud by your device’s own voices, or by the Folio voice: a natural voice in many
@@ -62,9 +62,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     on to Obsidian, Notion and others.
 - **Install it as an app** on your home screen or desktop, with or without an account.
 - **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, and translating or explaining a
-  word) runs on the reader’s own Anthropic or OpenAI key, and ElevenLabs voices on their own ElevenLabs key, which they
-  save in the app. Asking out loud uses the browser’s own speech recognition and voices. Folio has no AI key of its
-  own, and adds no charge.
+  word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
+  OpenRouter, or a model they run with Ollama, LM Studio or vLLM. ElevenLabs voices run on their own ElevenLabs key.
+  Readers save these in the app. Asking out loud uses the browser’s own speech recognition and voices. Folio has no
+  AI key of its own, and adds no charge.
 
 <p>
   <img src=".github/assets/reader-phone-sepia.png" width="270" alt="The same page of Pride and Prejudice on a phone-sized screen, with sepia pages and the reader's controls in one row of icons above the text.">
@@ -111,6 +112,18 @@ agenticlibrary.app uses. The server refuses to start, naming the setting, when a
 Keep secrets out of the environment with systemd credentials: with `LoadCredential=`, the server reads `kek`,
 `kek_previous`, `resend_api_key`, `resend_webhook_secret`, `github_token` and `oidc_client_secret` from the
 credentials directory instead of the matching variables.
+
+### Readers’ own AI endpoints
+
+A reader can save one OpenAI-compatible endpoint under API keys: a base URL, a model, an optional key and the model’s
+context size. Folio calls it from the server, so by default it only reaches public `https://` addresses: it refuses
+private, loopback and link-local addresses, by literal or by what a name resolves to, follows no redirects, and
+refuses its own host. A model on a reader’s own computer can’t be reached from a server on the internet.
+
+When you run Folio for yourself, set `AI_ENDPOINT_PRIVATE_ADDRESSES=allow` to let readers use a model on this machine
+or its network, such as Ollama at `http://localhost:11434/v1`. It allows `http://` too. Link-local addresses, where
+cloud metadata services live, stay refused. Leave it unset on a server open to sign-ups: anyone with an account could
+then make the server call addresses on its own network.
 
 ## Limits
 

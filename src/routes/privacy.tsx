@@ -151,6 +151,10 @@ function PrivacyPage() {
           provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts.
         </p>
         <p>
+          If you choose your own endpoint instead, they go to the address you saved, with your key if you saved one.
+          Folio doesn’t know how that service treats them: its own terms and privacy policy say.
+        </p>
+        <p>
           When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the
           title, ISBN or word. Your IP address isn’t sent to them.
         </p>

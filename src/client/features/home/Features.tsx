@@ -34,8 +34,8 @@ export function Features() {
             prompts you use often.
           </p>
           <p className="text-[15px] text-muted">
-            Uses your own Anthropic or OpenAI key, and they bill you directly; Folio adds nothing. Page links need a
-            Claude model.
+            Uses your own Anthropic or OpenAI key, or your own OpenAI-compatible endpoint, and they bill you directly;
+            Folio adds nothing. Answers link to pages with a Claude model.
           </p>
         </FeatureRow>
         <FeatureRow

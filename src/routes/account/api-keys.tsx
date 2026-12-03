@@ -82,7 +82,7 @@ function ApiKeysScreen() {
       eyebrow="Account"
       title="API keys"
       titleTestId="api-keys-title"
-      lead="Save your own API keys for the agent features, or your own model’s endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full."
+      lead="Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms."
       nav
     >
       {notices(undefined)}
