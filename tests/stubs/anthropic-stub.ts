@@ -81,19 +81,19 @@ const citationDelta = (index: number, documentIndex: number, blockIndex: number)
   },
 })
 
-const text = (index: number, t: string): StubEvent => ({
+const textDelta = (index: number, t: string): StubEvent => ({
   type: 'content_block_delta',
   index,
   delta: { type: 'text_delta', text: t },
 })
 
-const block = (index: number): StubEvent => ({
+const textBlockStart = (index: number): StubEvent => ({
   type: 'content_block_start',
   index,
   content_block: { type: 'text', text: '', citations: null },
 })
 
-const stop = (index: number): StubEvent => ({ type: 'content_block_stop', index })
+const blockStop = (index: number): StubEvent => ({ type: 'content_block_stop', index })
 
 function answerEvents(model: string, docs: StubDocument[], ending: string, lastMessage: unknown): StubEvent[] {
   const pages = docs.flatMap((d) => d.source.content).filter((b) => HEADING.test(b.text)).length
@@ -127,14 +127,14 @@ function answerEvents(model: string, docs: StubDocument[], ending: string, lastM
     { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
     { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: '' } },
     { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'stub' } },
-    stop(0),
+    blockStop(0),
   ]
   const kind = requestKind(lastMessage)
   if ((kind === 'quiz' || kind === 'flashcards') && ending !== STUB_KEYS.badFormat) {
     return [start, ...thinking, ...studyBlocks(kind, last, lastBlock), ...end('end_turn', 900)]
   }
   const seen = `I can see ${pages} pages of the book${sentBesidesTheBook(lastMessage)}`
-  const opening = [block(1), text(1, seen), stop(1)]
+  const opening = [textBlockStart(1), textDelta(1, seen), blockStop(1)]
   if (ending === STUB_KEYS.midStreamError) {
     return [
       start,
@@ -143,12 +143,12 @@ function answerEvents(model: string, docs: StubDocument[], ending: string, lastM
       { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } },
     ]
   }
-  const cited = [block(2), citationDelta(2, last, lastBlock), text(2, 'Your page says so'), stop(2)]
+  const cited = [textBlockStart(2), citationDelta(2, last, lastBlock), textDelta(2, 'Your page says so'), blockStop(2)]
   const words =
     ending === STUB_KEYS.slow
-      ? Array.from({ length: 40 }, (_, i) => text(3, `word${i} `))
-      : [text(3, '.\n\nFor example:\n\n```js\nconst answer = 42\n```')]
-  return [start, ...thinking, ...opening, ...cited, block(3), ...words, stop(3), ...end('end_turn', 64)]
+      ? Array.from({ length: 40 }, (_, i) => textDelta(3, `word${i} `))
+      : [textDelta(3, '.\n\nFor example:\n\n```js\nconst answer = 42\n```')]
+  return [start, ...thinking, ...opening, ...cited, textBlockStart(3), ...words, blockStop(3), ...end('end_turn', 64)]
 }
 
 function studyBlocks(kind: 'quiz' | 'flashcards', documentIndex: number, blockIndex: number): StubEvent[] {
@@ -160,16 +160,16 @@ function studyBlocks(kind: 'quiz' | 'flashcards', documentIndex: number, blockIn
       kind === 'quiz'
         ? `${n === 1 ? 'Here is your quiz.\n\n' : '\n\n'}QUESTION: What does stub question ${n} ask?\nA) ${STUB_RIGHT_ANSWER}\nB) A wrong answer ${n}a\nC) A wrong answer ${n}b\nD) A wrong answer ${n}c\nANSWER: A\nWHY: `
         : `${n === 1 ? '' : '\n\n'}FRONT: Stub card ${n}: what does the page say?\nBACK: `
-    out.push(block(index), text(index, head), stop(index))
+    out.push(textBlockStart(index), textDelta(index, head), blockStop(index))
     index++
     out.push(
-      block(index),
+      textBlockStart(index),
       citationDelta(index, documentIndex, blockIndex),
-      text(index, kind === 'quiz' ? `The page says so (${n})` : `What the page says (${n})`),
-      stop(index),
+      textDelta(index, kind === 'quiz' ? `The page says so (${n})` : `What the page says (${n})`),
+      blockStop(index),
     )
     index++
-    out.push(block(index), text(index, '.'), stop(index))
+    out.push(textBlockStart(index), textDelta(index, '.'), blockStop(index))
     index++
   }
   return out

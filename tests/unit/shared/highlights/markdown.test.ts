@@ -14,7 +14,7 @@ import {
 const origin = 'https://agenticlibrary.app'
 const now = new Date('2026-11-04T23:30:00.000Z')
 
-function h(
+function highlight(
   id: string,
   text: string,
   place: { chapterIndex: number; title: string; label: string; position: number } | null,
@@ -53,8 +53,8 @@ describe('toMarkdown', () => {
     const md = toMarkdown(
       book,
       [
-        h('gone', 'A passage the book no longer has.', null),
-        h(
+        highlight('gone', 'A passage the book no longer has.', null),
+        highlight(
           '6f1c',
           'Mr. Bingley was good looking and gentlemanlike; he had a pleasant countenance, and easy, unaffected manners.',
           { chapterIndex: 2, title: 'Chapter 3', label: 'Ch. 3 · p. 2', position: 5 },
@@ -69,7 +69,13 @@ describe('toMarkdown', () => {
   it('quotes every line, blank ones too, and escapes lines that start with a Markdown marker', () => {
     const md = toMarkdown(
       book,
-      [h('a', '# not a heading\n\n- not a list\n  * nor this\n> nor a quote\n+ plus\n1. one\nplain', CHAPTER_ONE)],
+      [
+        highlight(
+          'a',
+          '# not a heading\n\n- not a list\n  * nor this\n> nor a quote\n+ plus\n1. one\nplain',
+          CHAPTER_ONE,
+        ),
+      ],
       { origin, now },
     )
     expect(md).toContain(
@@ -78,18 +84,22 @@ describe('toMarkdown', () => {
   })
 
   it('keeps a note’s line breaks as written', () => {
-    const md = toMarkdown(book, [h('a', 'x', CHAPTER_ONE, 'line one\nline two')], { origin, now })
+    const md = toMarkdown(book, [highlight('a', 'x', CHAPTER_ONE, 'line one\nline two')], { origin, now })
     expect(md).toContain('> x\n\nline one\nline two\n\n[Ch. 1 · p. 1]')
   })
 
   it('separates highlights with rules, says one highlight in the singular, and handles none', () => {
-    const one = toMarkdown(book, [h('a', 'x', CHAPTER_ONE)], { origin, now })
+    const one = toMarkdown(book, [highlight('a', 'x', CHAPTER_ONE)], { origin, now })
     expect(one).toContain('Jane Austen · 1 highlight ·')
     expect(one.match(/^---$/gm)).toHaveLength(2)
-    const two = toMarkdown(book, [h('a', 'x', CHAPTER_ONE), h('b', 'y', { ...CHAPTER_ONE, position: 1 })], {
-      origin,
-      now,
-    })
+    const two = toMarkdown(
+      book,
+      [highlight('a', 'x', CHAPTER_ONE), highlight('b', 'y', { ...CHAPTER_ONE, position: 1 })],
+      {
+        origin,
+        now,
+      },
+    )
     expect(two.match(/^---$/gm)).toHaveLength(3)
     expect(toMarkdown({ slug: 't', title: 'T', author: '' }, [], { origin, now })).toMatch(
       /\n---\n\n# T\n\n0 highlights · exported from Folio on 2026-11-04\n\nNo highlights yet\.\n$/,
@@ -112,7 +122,7 @@ describe('toMarkdown', () => {
     const md = toMarkdown(
       book,
       [
-        h(
+        highlight(
           'a',
           'A #tag, [[a link]], $x$, %%hidden%%, ==marked==, ^block, &lt; <b>bold</b> *a* _b_ `c` ~d~ a|b \\ done',
           { chapterIndex: 0, title: 'One *two* #three', label: 'Ch. 1 · p. 1', position: 0 },
@@ -157,7 +167,7 @@ describe('toMarkdownAll', () => {
     title: over.slug,
     author: '',
     removed: false,
-    highlights: [h(`${over.slug}-1`, 'x', at(0))],
+    highlights: [highlight(`${over.slug}-1`, 'x', at(0))],
     ...over,
   })
 
@@ -168,7 +178,7 @@ describe('toMarkdownAll', () => {
           slug: 'old-book',
           title: 'A book no longer in the library',
           removed: true,
-          highlights: [h('m', 'y', null)],
+          highlights: [highlight('m', 'y', null)],
         }),
         all({ slug: 'book-10', title: 'Book 10' }),
         all({ slug: 'emile', title: 'Émile' }),
@@ -196,13 +206,13 @@ describe('toMarkdownAll', () => {
           slug: 'pride-and-prejudice',
           title: 'Pride and Prejudice',
           author: 'Jane Austen',
-          highlights: [h('p1', 'First.', at(5), 'A note.'), h('p2', 'Second.', at(6))],
+          highlights: [highlight('p1', 'First.', at(5), 'A note.'), highlight('p2', 'Second.', at(6))],
         }),
         all({
           slug: 'old-book-slug',
           title: 'A book no longer in the library',
           removed: true,
-          highlights: [h('m', 'Gone.', null, 'Kept.')],
+          highlights: [highlight('m', 'Gone.', null, 'Kept.')],
         }),
       ],
       { origin, now },

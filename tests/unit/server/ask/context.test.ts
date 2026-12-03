@@ -52,7 +52,7 @@ function blocks(doc: Anthropic.Beta.BetaRequestDocumentBlock | undefined): strin
 const at = (chapter: string, page: number) => pageIndexAt(pride, { chapter, page }) as number
 
 /** The last message's text: the question, with whatever was sent beside it. */
-const last = (messages: Anthropic.Beta.BetaMessageParam[]) => messages.at(-1)?.content as string
+const lastMessageText = (messages: Anthropic.Beta.BetaMessageParam[]) => messages.at(-1)?.content as string
 
 describe('pageIndexAt', () => {
   it('finds a chapter book page by chapter slug and screen page', () => {
@@ -343,7 +343,7 @@ describe('askMessages with highlights', () => {
   }
 
   it('adds the highlights and notes before the question', () => {
-    const text = last(
+    const text = lastMessageText(
       askMessages({
         ...input,
         highlights: [
@@ -362,8 +362,8 @@ describe('askMessages with highlights', () => {
   })
 
   it('adds nothing without highlights', () => {
-    expect(last(askMessages(input))).not.toContain('<highlights>')
-    expect(last(askMessages({ ...input, highlights: [] }))).not.toContain('<highlights>')
+    expect(lastMessageText(askMessages(input))).not.toContain('<highlights>')
+    expect(lastMessageText(askMessages({ ...input, highlights: [] }))).not.toContain('<highlights>')
   })
 })
 
@@ -390,7 +390,7 @@ describe('askMessages with an action', () => {
     `This is a fixed request from a button in the reader:\n<request kind="${kind}">\n${text}\n</request>`
 
   it('puts the request after the passage and the highlights, and before the question', () => {
-    const text = last(
+    const text = lastMessageText(
       askMessages({
         ...input,
         action: 'explain',
@@ -405,22 +405,22 @@ describe('askMessages with an action', () => {
   })
 
   it('sends each action’s text word for word', () => {
-    expect(last(askMessages({ ...input, action: 'explain' }))).toContain(request('explain', EXPLAIN))
+    expect(lastMessageText(askMessages({ ...input, action: 'explain' }))).toContain(request('explain', EXPLAIN))
     expect(actionPart('explain', true)).toBe(request('explain', EXPLAIN))
-    expect(last(askMessages({ ...input, quote: null, action: 'summary' }))).toContain(
+    expect(lastMessageText(askMessages({ ...input, quote: null, action: 'summary' }))).toContain(
       request('summary', SUMMARY_SO_FAR),
     )
-    expect(last(askMessages({ ...input, quote: null, action: 'recap' }))).toContain(request('recap', RECAP))
-    expect(last(askMessages({ ...input, action: 'define' }))).toContain(request('define', DEFINE))
+    expect(lastMessageText(askMessages({ ...input, quote: null, action: 'recap' }))).toContain(request('recap', RECAP))
+    expect(lastMessageText(askMessages({ ...input, action: 'define' }))).toContain(request('define', DEFINE))
   })
 
   it('summarises the whole chapter only with the whole book', () => {
     expect(actionPart('summary', false)).toBe(request('summary', SUMMARY_SO_FAR))
     expect(actionPart('summary', true)).toBe(request('summary', SUMMARY_WHOLE))
     const whole = built(pride, at('chapter-4', 2), true)
-    expect(last(askMessages({ ...input, context: whole, wholeBook: true, quote: null, action: 'summary' }))).toContain(
-      SUMMARY_WHOLE,
-    )
+    expect(
+      lastMessageText(askMessages({ ...input, context: whole, wholeBook: true, quote: null, action: 'summary' })),
+    ).toContain(SUMMARY_WHOLE)
   })
 
   it('tells the recap to stop at the reader’s page, with or without the whole book', () => {
@@ -431,8 +431,8 @@ describe('askMessages with an action', () => {
   })
 
   it('adds nothing without an action', () => {
-    expect(last(askMessages(input))).not.toContain('<request')
-    expect(last(askMessages({ ...input, action: null }))).not.toContain('<request')
+    expect(lastMessageText(askMessages(input))).not.toContain('<request')
+    expect(lastMessageText(askMessages({ ...input, action: null }))).not.toContain('<request')
   })
 
   it('leaves the first message, the cached prefix, the same with or without an action', () => {
@@ -462,7 +462,9 @@ describe('askMessages with a saved prompt', () => {
   })
 
   it('puts it after the passage and before the question, which is the prompt’s name', () => {
-    const text = last(askMessages({ ...input, prompt: { instruction: 'Use everyday words.\nGive one example.' } }))
+    const text = lastMessageText(
+      askMessages({ ...input, prompt: { instruction: 'Use everyday words.\nGive one example.' } }),
+    )
     expect(text).toContain(PROMPT_PART)
     expect(text.indexOf('</passage>')).toBeLessThan(text.indexOf('<reader-prompt>'))
     expect(text.indexOf('</reader-prompt>')).toBeLessThan(text.indexOf('Their question:\nExplain like I’m new'))
@@ -479,8 +481,8 @@ describe('askMessages with a saved prompt', () => {
   })
 
   it('adds nothing without a prompt', () => {
-    expect(last(askMessages(input))).not.toContain('<reader-prompt>')
-    expect(last(askMessages({ ...input, prompt: null }))).not.toContain('<reader-prompt>')
+    expect(lastMessageText(askMessages(input))).not.toContain('<reader-prompt>')
+    expect(lastMessageText(askMessages({ ...input, prompt: null }))).not.toContain('<reader-prompt>')
   })
 })
 

@@ -68,7 +68,7 @@ beforeEach(() => {
 
 function fakeSession() {
   const handlers = new Map<MediaSessionAction, MediaSessionActionHandler | null>()
-  const ms = {
+  const mediaSession = {
     metadata: null as unknown,
     playbackState: 'none' as MediaSessionPlaybackState,
     setActionHandler: vi.fn((action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
@@ -78,7 +78,7 @@ function fakeSession() {
   const press = (action: MediaSessionAction, details: Partial<MediaSessionActionDetails> = {}) =>
     handlers.get(action)?.({ action, ...details } as MediaSessionActionDetails)
   const offered = () => [...handlers].filter(([, h]) => h).map(([a]) => a)
-  return { ms, press, offered }
+  return { mediaSession, press, offered }
 }
 
 function actions(): LockScreenActions {
@@ -98,21 +98,21 @@ function actions(): LockScreenActions {
 function setup() {
   const fake = fakeSession()
   const acts = actions()
-  const session = createLockScreen({ mediaSession: fake.ms as unknown as MediaSessionLike }, acts)
+  const session = createLockScreen({ mediaSession: fake.mediaSession as unknown as MediaSessionLike }, acts)
   return { ...fake, acts, session }
 }
 
 describe('createLockScreen', () => {
   it('gives a playing audiobook the episode, the book, its cover and the seven controls', () => {
-    const { ms, press, offered, acts, session } = setup()
+    const { mediaSession, press, offered, acts, session } = setup()
     session.update(audiobook(true))
-    expect(ms.metadata).toEqual({
+    expect(mediaSession.metadata).toEqual({
       title: 'The Going',
       artist: 'H. G. Wells',
       album: 'The Time Machine',
       artwork: [{ src: '/covers/time-machine.jpg', sizes: '400x600', type: 'image/webp' }],
     })
-    expect(ms.playbackState).toBe('none')
+    expect(mediaSession.playbackState).toBe('none')
     expect(offered().sort()).toEqual(
       ['nexttrack', 'pause', 'play', 'previoustrack', 'seekbackward', 'seekforward', 'seekto'].sort(),
     )
@@ -131,42 +131,42 @@ describe('createLockScreen', () => {
   })
 
   it("sets a paused audiobook's metadata and controls once while its place moves on", () => {
-    const { ms, session } = setup()
+    const { mediaSession, session } = setup()
     session.update(audiobook(true))
     session.update({ ...audiobook(true), positionMs: 2_000 } as NowPlaying)
     session.update(audiobook(false))
-    expect(ms.playbackState).toBe('none')
+    expect(mediaSession.playbackState).toBe('none')
     expect(made).toBe(1)
-    expect(ms.setActionHandler).toHaveBeenCalledTimes(7)
+    expect(mediaSession.setActionHandler).toHaveBeenCalledTimes(7)
   })
 
   it('sets the metadata again for the next episode or chapter, and the controls only for a new source', () => {
-    const { ms, session } = setup()
+    const { mediaSession, session } = setup()
     const next = { ...episode, id: 'e3', number: 3, title: 'In the Golden Age' }
     session.update(audiobook(true))
     session.update({ ...audiobook(true), episode: next } as NowPlaying)
-    expect(ms.metadata).toMatchObject({ title: 'In the Golden Age' })
+    expect(mediaSession.metadata).toMatchObject({ title: 'In the Golden Age' })
     session.update({ source: null })
     session.update(readAloud('cloud'))
     const history = { index: 0, slug: 'history', title: 'History', number: 1, chapterCount: 2 }
     session.update({ ...readAloud('cloud'), chapter: history } as NowPlaying)
-    expect(ms.metadata).toMatchObject({ title: 'History' })
+    expect(mediaSession.metadata).toMatchObject({ title: 'History' })
     expect(made).toBe(4)
-    expect(ms.setActionHandler).toHaveBeenCalledTimes(21)
+    expect(mediaSession.setActionHandler).toHaveBeenCalledTimes(21)
   })
 
   it.each(['cloud', 'local'] as const)(
     'gives read aloud with a %s voice the chapter, the book and four controls',
     (engine) => {
-      const { ms, press, offered, acts, session } = setup()
+      const { mediaSession, press, offered, acts, session } = setup()
       session.update(readAloud(engine, false))
-      expect(ms.metadata).toEqual({
+      expect(mediaSession.metadata).toEqual({
         title: 'Self-Reliance',
         artist: 'Ralph Waldo Emerson',
         album: 'Essays',
         artwork: [{ src: '/covers/emerson.svg', sizes: '600x900', type: 'image/svg+xml' }],
       })
-      expect(ms.playbackState).toBe('paused')
+      expect(mediaSession.playbackState).toBe('paused')
       expect(offered().sort()).toEqual(['nexttrack', 'pause', 'play', 'previoustrack'])
       press('pause')
       press('play')
@@ -174,7 +174,7 @@ describe('createLockScreen', () => {
       press('nexttrack')
       expect(acts.readAloud.toggle).toHaveBeenCalledOnce()
       session.update(readAloud(engine, true))
-      expect(ms.playbackState).toBe('playing')
+      expect(mediaSession.playbackState).toBe('playing')
       press('play')
       press('pause')
       expect(acts.readAloud.toggle).toHaveBeenCalledTimes(2)
@@ -184,38 +184,38 @@ describe('createLockScreen', () => {
   )
 
   it("titles read aloud with the book's title before it reaches a chapter", () => {
-    const { ms, session } = setup()
+    const { mediaSession, session } = setup()
     session.update({ ...readAloud('cloud'), chapter: null } as NowPlaying)
-    expect(ms.metadata).toMatchObject({ title: 'Essays' })
+    expect(mediaSession.metadata).toMatchObject({ title: 'Essays' })
   })
 
   it("leaves the lock screen alone for read aloud on the device's own engine", () => {
-    const { ms, offered, session } = setup()
+    const { mediaSession, offered, session } = setup()
     session.update(readAloud('device'))
-    expect(ms.metadata).toBeNull()
-    expect(ms.playbackState).toBe('none')
+    expect(mediaSession.metadata).toBeNull()
+    expect(mediaSession.playbackState).toBe('none')
     expect(offered()).toEqual([])
   })
 
   it('clears the lock screen when nothing plays', () => {
-    const { ms, offered, session } = setup()
+    const { mediaSession, offered, session } = setup()
     session.update(audiobook(true))
     session.update({ source: null })
-    expect(ms.metadata).toBeNull()
-    expect(ms.playbackState).toBe('none')
+    expect(mediaSession.metadata).toBeNull()
+    expect(mediaSession.playbackState).toBe('none')
     expect(offered()).toEqual([])
     session.update(readAloud('cloud'))
     session.update(readAloud('device'))
-    expect(ms.metadata).toBeNull()
+    expect(mediaSession.metadata).toBeNull()
     expect(offered()).toEqual([])
   })
 
   it("switches read aloud's lock screen to the audiobook that follows it", () => {
-    const { ms, press, offered, acts, session } = setup()
+    const { mediaSession, press, offered, acts, session } = setup()
     session.update(readAloud('local', true))
     session.update(audiobook(false))
-    expect(ms.metadata).toMatchObject({ title: 'The Going', album: 'The Time Machine' })
-    expect(ms.playbackState).toBe('none')
+    expect(mediaSession.metadata).toMatchObject({ title: 'The Going', album: 'The Time Machine' })
+    expect(mediaSession.playbackState).toBe('none')
     expect(offered()).toHaveLength(7)
     press('play')
     press('nexttrack')
@@ -226,9 +226,9 @@ describe('createLockScreen', () => {
   })
 
   it('skips an action this browser does not support', () => {
-    const { ms, offered, session } = setup()
-    const set = ms.setActionHandler.getMockImplementation()
-    ms.setActionHandler.mockImplementation((action, handler) => {
+    const { mediaSession, offered, session } = setup()
+    const set = mediaSession.setActionHandler.getMockImplementation()
+    mediaSession.setActionHandler.mockImplementation((action, handler) => {
       if (action === 'seekto') throw new TypeError('unsupported')
       set?.(action, handler)
     })
@@ -237,10 +237,10 @@ describe('createLockScreen', () => {
   })
 
   it('clears the lock screen when disposed', () => {
-    const { ms, offered, session } = setup()
+    const { mediaSession, offered, session } = setup()
     session.update(readAloud('cloud'))
     session.dispose()
-    expect(ms.metadata).toBeNull()
+    expect(mediaSession.metadata).toBeNull()
     expect(offered()).toEqual([])
   })
 

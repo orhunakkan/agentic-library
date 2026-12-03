@@ -152,10 +152,10 @@ describe('getTree', () => {
 
 describe('getRaw', () => {
   it('reads a file’s bytes with each segment encoded, and passes a failure through', async () => {
-    const ok = answering(plain('hello'))
-    const read = await getRaw('o', 'r', SHA, 'docs/My Notes#1.md', 100, ok)
+    const helloGitHub = answering(plain('hello'))
+    const read = await getRaw('o', 'r', SHA, 'docs/My Notes#1.md', 100, helloGitHub)
     expect(read.ok && Buffer.from(read.value).toString()).toBe('hello')
-    expect(ok.asked[0]?.url).toBe(`https://raw.github.test/o/r/${SHA}/docs/My%20Notes%231.md`)
+    expect(helloGitHub.asked[0]?.url).toBe(`https://raw.github.test/o/r/${SHA}/docs/My%20Notes%231.md`)
     expect(await getRaw('o', 'r', SHA, 'x', 100, answering(plain('', { status: 404 })))).toEqual({
       ok: false,
       problem: 'not-found',

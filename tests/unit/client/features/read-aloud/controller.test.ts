@@ -136,7 +136,7 @@ function setup(
   const storage = options.storage ?? memoryStorage()
   let clock = 0
   const arbiter = fakeArbiter()
-  const ra = createReadAloud({
+  const readAloud = createReadAloud({
     speaker,
     loadVoices: async () => options.voices ?? [local, online],
     fetchChapter,
@@ -155,7 +155,7 @@ function setup(
       : undefined,
   })
   return {
-    ra,
+    readAloud,
     speaker,
     said,
     cloudSaid,
@@ -167,7 +167,7 @@ function setup(
     fetches,
     storage,
     arbiter,
-    state: () => ra.state(),
+    state: () => readAloud.state(),
     stops: () => stops,
     tick: (ms: number) => {
       clock += ms
@@ -185,7 +185,7 @@ function setup(
       await flush()
     },
     start: async (at: StartAt, slug = 'essays') => {
-      ra.start(slug, at)
+      readAloud.start(slug, at)
       await flush()
     },
   }
@@ -201,7 +201,7 @@ describe('starting again', () => {
   it('keeps the book and chapter on show while a new place in the same book loads', async () => {
     const t = setup()
     await t.start(page(0, 'history', 2))
-    t.ra.start('essays', { kind: 'offset', chapter: 1, position: { chapter: 'self', page: 1 }, offset: 0 })
+    t.readAloud.start('essays', { kind: 'offset', chapter: 1, position: { chapter: 'self', page: 1 }, offset: 0 })
     expect(t.state()).toMatchObject({ status: 'loading', book: { slug: 'essays' }, chapter: { index: 0 }, page: null })
     await flush()
     expect(t.state()).toMatchObject({ status: 'playing', chapter: { index: 1 } })
@@ -210,7 +210,7 @@ describe('starting again', () => {
   it('shows nothing of the old book while another book loads', async () => {
     const t = setup()
     await t.start(page(0, 'history', 2))
-    t.ra.start('other', { kind: 'saved' })
+    t.readAloud.start('other', { kind: 'saved' })
     expect(t.state()).toMatchObject({ status: 'loading', book: null, chapter: null })
   })
 })
@@ -408,7 +408,7 @@ describe('reading on', () => {
     expect(JSON.parse(t.storage.getItem(positionKey('essays')) ?? 'null')).toEqual({ v: 1, done: true, at: 7 })
     expect(readPosition(t.storage, 'essays')).toBeNull()
     expect(onSaved).toHaveBeenLastCalledWith('essays', null)
-    t.ra.toggle()
+    t.readAloud.toggle()
     await flush()
     expect(t.texts().at(-1)).toBe('Chapter 1. History.')
   })
@@ -426,7 +426,7 @@ describe('reading on', () => {
     expect(t.state().status).toBe('playing')
     await t.fail()
     expect(t.state()).toMatchObject({ status: 'paused', problem: { kind: 'voice-failed' } })
-    t.ra.toggle()
+    t.readAloud.toggle()
     expect(t.state()).toMatchObject({ status: 'playing', problem: null })
   })
 
@@ -469,7 +469,7 @@ describe('reading on', () => {
     expect(t.state()).toMatchObject({ status: 'error', problem: { kind: 'load-failed' } })
     expect(t.state().book?.title).toBe('Essays')
     failing = false
-    t.ra.retry()
+    t.readAloud.retry()
     await flush()
     expect(t.texts().at(-1)).toBe('Chapter 2. Self.')
   })
@@ -487,7 +487,7 @@ describe('reading on', () => {
     await t.end()
     expect(t.state().problem).toEqual({ kind: 'load-failed' })
     failing = false
-    t.ra.toggle()
+    t.readAloud.toggle()
     await flush()
     expect(t.texts().at(-1)).toBe('Chapter 2. Self.')
   })
@@ -531,10 +531,10 @@ describe('controls', () => {
   it('pause cancels the sentence, and play says it again from its start', async () => {
     const t = setup()
     await t.start(page(0, 'history', 2))
-    t.ra.toggle()
+    t.readAloud.toggle()
     expect(t.state().status).toBe('paused')
     expect(t.stops()).toBeGreaterThan(0)
-    t.ra.toggle()
+    t.readAloud.toggle()
     expect(t.texts()).toEqual(['Three.', 'Three.'])
     expect(t.state().status).toBe('playing')
   })
@@ -546,14 +546,14 @@ describe('controls', () => {
     await t.end()
     expect(t.texts()).toEqual(['Chapter 1. History.', 'One.', 'Two.'])
     const before = t.state()
-    t.ra.pause()
+    t.readAloud.pause()
     expect(t.state().status).toBe('paused')
     const aside = createAside({
       speaker: t.speaker,
       loadVoices: async () => [local],
       downloaded: async () => [],
       storage: t.storage,
-      pauseBook: t.ra.pause,
+      pauseBook: t.readAloud.pause,
     })
     aside.say(
       ['An answer.'],
@@ -569,29 +569,29 @@ describe('controls', () => {
       before.chapter,
     ])
     expect(readPosition(t.storage, 'essays')?.offset).toBe(before.utterance?.start)
-    t.ra.toggle()
+    t.readAloud.toggle()
     expect(t.texts().at(-1)).toBe('Two.')
-    t.ra.toggle()
+    t.readAloud.toggle()
     const stops = t.stops()
-    t.ra.pause()
+    t.readAloud.pause()
     expect(t.stops()).toBe(stops)
   })
 
   it('goes to the previous and next sentence, across pages, and skips the title', async () => {
     const t = setup()
     await t.start(page(0, 'history', 1))
-    t.ra.nextSentence()
+    t.readAloud.nextSentence()
     expect(t.texts().at(-1)).toBe('One.')
-    t.ra.nextSentence()
-    t.ra.nextSentence()
+    t.readAloud.nextSentence()
+    t.readAloud.nextSentence()
     expect(t.texts().at(-1)).toBe('Three.')
-    t.ra.prevSentence()
+    t.readAloud.prevSentence()
     expect(t.texts().at(-1)).toBe('Two.')
-    t.ra.prevSentence()
-    t.ra.prevSentence()
+    t.readAloud.prevSentence()
+    t.readAloud.prevSentence()
     expect(t.texts().at(-1)).toBe('One.')
-    t.ra.toggle()
-    t.ra.nextSentence()
+    t.readAloud.toggle()
+    t.readAloud.nextSentence()
     expect(t.texts().at(-1)).toBe('One.')
     expect(t.state().utterance).toEqual({ start: 5, end: 9 })
   })
@@ -599,7 +599,7 @@ describe('controls', () => {
   it("goes on to the next chapter from a chapter's last sentence", async () => {
     const t = setup()
     await t.start(page(0, 'history', 2))
-    t.ra.nextSentence()
+    t.readAloud.nextSentence()
     await flush()
     expect(t.texts().at(-1)).toBe('Chapter 2. Self.')
   })
@@ -607,13 +607,13 @@ describe('controls', () => {
   it('goes to the next and previous chapter, with its title', async () => {
     const t = setup()
     await t.start(page(0, 'history', 2))
-    t.ra.nextChapter()
+    t.readAloud.nextChapter()
     await flush()
     expect(t.texts().at(-1)).toBe('Chapter 2. Self.')
-    t.ra.nextChapter()
+    t.readAloud.nextChapter()
     await flush()
     expect(t.state().chapter?.index).toBe(1)
-    t.ra.prevChapter()
+    t.readAloud.prevChapter()
     await flush()
     expect(t.texts().at(-1)).toBe('Chapter 1. History.')
   })
@@ -621,38 +621,38 @@ describe('controls', () => {
   it('stays on the first chapter for Previous chapter, and restarts the first sentence for Previous sentence', async () => {
     const t = setup()
     await t.start({ kind: 'offset', chapter: 0, position: { chapter: 'history', page: 1 }, offset: 0 })
-    t.ra.prevChapter()
+    t.readAloud.prevChapter()
     await flush()
     expect(t.fetches).toEqual([0])
     expect(t.state()).toMatchObject({ status: 'playing', book: { slug: 'essays' }, chapter: { index: 0 } })
-    t.ra.prevSentence()
+    t.readAloud.prevSentence()
     expect(t.texts()).toEqual(['One.', 'One.'])
   })
 
   it('reads any chapter from its start, and keeps an index past either end to the book', async () => {
     const t = setup()
     await t.start(page(0, 'history', 2))
-    t.ra.toggle()
+    t.readAloud.toggle()
     expect(t.state().status).toBe('paused')
-    t.ra.toChapter(1)
+    t.readAloud.toChapter(1)
     await flush()
     expect(t.texts().at(-1)).toBe('Chapter 2. Self.')
     expect(t.state()).toMatchObject({ status: 'playing', chapter: { index: 1 }, page: { index: 0 } })
-    t.ra.toChapter(0)
+    t.readAloud.toChapter(0)
     await flush()
     expect(t.texts().at(-1)).toBe('Chapter 1. History.')
     expect(t.state().page?.index).toBe(0)
-    t.ra.toChapter(99)
+    t.readAloud.toChapter(99)
     await flush()
     expect(t.state().chapter?.index).toBe(1)
-    t.ra.toChapter(-3)
+    t.readAloud.toChapter(-3)
     await flush()
     expect(t.state().chapter?.index).toBe(0)
   })
 
   it('does nothing for Chapters before a book is loaded', () => {
     const t = setup()
-    t.ra.toChapter(1)
+    t.readAloud.toChapter(1)
     expect(t.state().book).toBeNull()
     expect(t.texts()).toEqual([])
   })
@@ -662,7 +662,7 @@ describe('controls', () => {
     await t.start(page(0, 'history', 1))
     expect(t.state().fraction).toBe(0)
     expect(t.state().minutesLeft).toBe(1)
-    t.ra.seekFraction(0.99)
+    t.readAloud.seekFraction(0.99)
     expect(t.texts().at(-1)).toBe('Three.')
     expect(t.state().fraction).toBeCloseTo(8 / 14)
   })
@@ -683,28 +683,28 @@ describe('controls', () => {
     const t = setup({ content: long })
     await t.start(page(0, 'history', 1))
     expect(t.state().minutesLeft).toBe(3)
-    t.ra.setRate(2)
+    t.readAloud.setRate(2)
     expect(t.state().minutesLeft).toBe(2)
   })
 
   it('restarts the sentence with a new speed or voice, and remembers both', async () => {
     const t = setup()
     await t.start(page(0, 'history', 2))
-    t.ra.setRate(1.25)
+    t.readAloud.setRate(1.25)
     expect(t.said.at(-1)).toMatchObject({ text: 'Three.', rate: 1.25 })
     expect(t.storage.getItem(SPEED_KEY)).toBe('1.25')
-    t.ra.setVoice('Local')
+    t.readAloud.setVoice('Local')
     expect(t.said.at(-1)).toMatchObject({ text: 'Three.', voice: 'Local' })
     expect(JSON.parse(t.storage.getItem(VOICE_KEY) ?? '{}')).toEqual({ en: 'Local' })
-    t.ra.setVoice('gone')
+    t.readAloud.setVoice('gone')
     expect(t.state().voice?.name).toBe('Local')
   })
 
   it('takes a new speed while paused without saying anything', async () => {
     const t = setup()
     await t.start(page(0, 'history', 2))
-    t.ra.toggle()
-    t.ra.setRate(1.5)
+    t.readAloud.toggle()
+    t.readAloud.setRate(1.5)
     expect(t.texts()).toEqual(['Three.'])
     expect(t.state()).toMatchObject({ status: 'paused', rate: 1.5 })
   })
@@ -712,9 +712,9 @@ describe('controls', () => {
   it('turns following off and on', async () => {
     const t = setup()
     await t.start(page(0, 'history', 2))
-    t.ra.setFollowing(false)
+    t.readAloud.setFollowing(false)
     expect(t.state().following).toBe(false)
-    t.ra.setFollowing(true)
+    t.readAloud.setFollowing(true)
     expect(t.state().following).toBe(true)
   })
 
@@ -726,18 +726,18 @@ describe('controls', () => {
     await t.end()
     expect(readPosition(t.storage, 'essays')?.offset).toBe(0)
     t.tick(SAVE_EVERY_MS)
-    t.ra.nextSentence()
+    t.readAloud.nextSentence()
     expect(readPosition(t.storage, 'essays')).toMatchObject({
       chapter: 0,
       position: { chapter: 'history', page: 2 },
       offset: 0,
     })
-    t.ra.prevSentence()
-    t.ra.toggle()
+    t.readAloud.prevSentence()
+    t.readAloud.toggle()
     expect(readPosition(t.storage, 'essays')?.offset).toBe(5)
-    t.ra.toggle()
-    t.ra.nextSentence()
-    t.ra.close()
+    t.readAloud.toggle()
+    t.readAloud.nextSentence()
+    t.readAloud.close()
     expect(readPosition(t.storage, 'essays')?.position).toEqual({ chapter: 'history', page: 2 })
     expect(t.state().book).toBeNull()
   })
@@ -746,7 +746,7 @@ describe('controls', () => {
     const t = setup()
     await t.start(page(0, 'history', 1))
     await t.end()
-    t.ra.stopAfterSentence()
+    t.readAloud.stopAfterSentence()
     await t.end()
     expect(t.state().status).toBe('paused')
     expect(t.texts().at(-1)).toBe('One.')
@@ -759,7 +759,7 @@ describe('controls', () => {
     expect(chapterEnd.state()).toMatchObject({ status: 'paused', chapter: { index: 1 } })
     expect(chapterEnd.texts()).toEqual(['Three.'])
     expect(chapterEnd.arbiter.partEnded.mock.results.filter((r) => r.value === 'stop')).toHaveLength(1)
-    chapterEnd.ra.toggle()
+    chapterEnd.readAloud.toggle()
     expect(chapterEnd.texts().at(-1)).toBe('Chapter 2. Self.')
   })
 
@@ -767,10 +767,10 @@ describe('controls', () => {
     const t = setup()
     await t.start(page(0, 'history', 1))
     await t.end()
-    t.ra.stopAfterSentence()
+    t.readAloud.stopAfterSentence()
     await t.end()
     expect(t.state().status).toBe('paused')
-    t.ra.toggle()
+    t.readAloud.toggle()
     await t.end()
     expect(t.texts().slice(-2)).toEqual(['One.', 'Two.'])
     expect(t.state().status).toBe('playing')
@@ -784,7 +784,7 @@ describe('controls', () => {
     chapterEnd.arbiter.endOfChapter()
     await chapterEnd.end()
     expect(chapterEnd.state()).toMatchObject({ status: 'paused', chapter: { index: 1 } })
-    chapterEnd.ra.toggle()
+    chapterEnd.readAloud.toggle()
     await chapterEnd.end()
     await chapterEnd.end()
     await chapterEnd.end()
@@ -795,10 +795,10 @@ describe('controls', () => {
 
   it('tells the arbiter it closed only when it had a book open', async () => {
     const t = setup()
-    t.ra.close()
+    t.readAloud.close()
     expect(t.arbiter.closed).not.toHaveBeenCalled()
     await t.start(page(0, 'history', 1))
-    t.ra.close()
+    t.readAloud.close()
     expect(t.arbiter.closed).toHaveBeenCalledOnce()
   })
 
@@ -807,15 +807,15 @@ describe('controls', () => {
     await t.start(page(0, 'history', 1))
     expect(t.arbiter.beforeReadAloud).toHaveBeenCalledOnce()
     expect(t.arbiter.playing).toHaveBeenLastCalledWith('read-aloud', true)
-    t.ra.pause()
+    t.readAloud.pause()
     expect(t.arbiter.playing).toHaveBeenLastCalledWith('read-aloud', false)
   })
 
   it('ignores a late answer for a book it is no longer reading', async () => {
     let release: (r: FetchResult) => void = () => {}
     const t = setup({ fetch: () => new Promise((r) => (release = r)) })
-    t.ra.start('essays', page(0, 'history', 1))
-    t.ra.close()
+    t.readAloud.start('essays', page(0, 'history', 1))
+    t.readAloud.close()
     const chapter = speechChapter(book, 0)
     if (chapter) release({ ok: true, data: { book: bookInfo, chapter } })
     await flush()
@@ -863,7 +863,7 @@ describe('ElevenLabs voices', () => {
   it('lists the reader’s voices beside the device’s, and never picks one by itself', async () => {
     const t = setup({ cloud: ready })
     expect(t.state().cloudVoices).toBe('off')
-    t.ra.start('essays', page(0, 'history', 2))
+    t.readAloud.start('essays', page(0, 'history', 2))
     expect(t.state().cloudVoices).toBe('loading')
     await flush()
     const list = t.state().cloudVoices
@@ -879,7 +879,7 @@ describe('ElevenLabs voices', () => {
   it('reads with the cloud speaker once one is picked, with the utterance’s place and the next one’s', async () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 1))
-    t.ra.setVoice(ARIA)
+    t.readAloud.setVoice(ARIA)
     expect(t.primes.count).toBe(2)
     expect(t.state().engine).toBe('cloud')
     expect(t.said.at(-1)).toMatchObject({ text: 'Chapter 1. History.', engine: 'cloud', voice: 'Aria' })
@@ -932,12 +932,12 @@ describe('ElevenLabs voices', () => {
     expect(t.state().cloudVoices).toBe('failed')
     expect(t.said.at(-1)).toMatchObject({ text: 'Three.', engine: 'device' })
     answer = VOICES
-    t.ra.retryCloudVoices()
+    t.readAloud.retryCloudVoices()
     expect(t.state().cloudVoices).toBe('loading')
     await flush()
     expect(Array.isArray(t.state().cloudVoices)).toBe(true)
     expect(t.cloudLoads).toEqual(['essays', 'essays'])
-    t.ra.retryCloudVoices()
+    t.readAloud.retryCloudVoices()
     await t.start(page(0, 'history', 1))
     expect(t.cloudLoads).toEqual(['essays', 'essays'])
   })
@@ -970,7 +970,7 @@ describe('ElevenLabs voices', () => {
     ] as const) {
       const t = setup({ cloud: ready })
       await t.start(page(0, 'history', 2))
-      t.ra.setVoice(ARIA)
+      t.readAloud.setVoice(ARIA)
       await t.fail({ kind: 'cloud', code })
       expect(t.state(), code).toMatchObject({
         status: 'paused',
@@ -980,7 +980,7 @@ describe('ElevenLabs voices', () => {
     }
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 2))
-    t.ra.setVoice(ARIA)
+    t.readAloud.setVoice(ARIA)
     await t.fail({ kind: 'cloud', code: 'rate', retryAt: new Date(5000) })
     expect(t.state().problem).toEqual({ kind: 'cloud', code: 'rate', retryAt: 5000 })
   })
@@ -988,7 +988,7 @@ describe('ElevenLabs voices', () => {
   it('counts a failed request as a failed sentence, and closes on a 404', async () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 1))
-    t.ra.setVoice(ARIA)
+    t.readAloud.setVoice(ARIA)
     await t.fail({ kind: 'failed' })
     expect(t.said.at(-1)).toMatchObject({ text: 'One.', engine: 'cloud' })
     await t.fail({ kind: 'not-found' })
@@ -999,11 +999,11 @@ describe('ElevenLabs voices', () => {
   it('pauses when the browser blocks the cloud voice, counting no failure and keeping the voice', async () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 2))
-    t.ra.setVoice(ARIA)
+    t.readAloud.setVoice(ARIA)
     for (let i = 0; i < MAX_FAILURES; i++) {
       await t.fail({ kind: 'blocked' })
       expect(t.state(), `block ${i}`).toMatchObject({ status: 'paused', problem: { kind: 'blocked' }, engine: 'cloud' })
-      t.ra.toggle()
+      t.readAloud.toggle()
       await flush()
       expect(t.said.at(-1), `block ${i}`).toMatchObject({ text: 'Three.', engine: 'cloud' })
     }
@@ -1014,18 +1014,18 @@ describe('ElevenLabs voices', () => {
   it('an ElevenLabs problem in the intro says the intro again on Play', async () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 1))
-    t.ra.setVoice(ARIA)
+    t.readAloud.setVoice(ARIA)
     await t.fail({ kind: 'cloud', code: 'no_credits' })
-    t.ra.toggle()
+    t.readAloud.toggle()
     expect(t.said.at(-1)).toMatchObject({ text: 'Chapter 1. History.' })
   })
 
   it('Use device voice goes on from the same sentence, keeping the remembered choice', async () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 2))
-    t.ra.setVoice(ARIA)
+    t.readAloud.setVoice(ARIA)
     await t.fail({ kind: 'cloud', code: 'no_credits' })
-    t.ra.useDeviceVoice()
+    t.readAloud.useDeviceVoice()
     expect(t.said.at(-1)).toMatchObject({ text: 'Three.', engine: 'device', voice: 'Online (Natural)' })
     expect(t.state()).toMatchObject({ engine: 'device', problem: null, status: 'playing' })
     expect(JSON.parse(t.storage.getItem(VOICE_KEY) ?? '{}')).toEqual({ en: ARIA })
@@ -1033,7 +1033,7 @@ describe('ElevenLabs voices', () => {
 
   it('Use device voice before anything is loaded only changes the voice', () => {
     const t = setup({ cloud: ready })
-    t.ra.useDeviceVoice()
+    t.readAloud.useDeviceVoice()
     expect(t.said).toEqual([])
     expect(t.state().engine).toBe('device')
   })
@@ -1041,10 +1041,10 @@ describe('ElevenLabs voices', () => {
   it('forgets a voice ElevenLabs no longer has', async () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 2))
-    t.ra.setVoice(ARIA)
+    t.readAloud.setVoice(ARIA)
     await t.fail({ kind: 'cloud', code: 'voice_gone' })
     expect(JSON.parse(t.storage.getItem(VOICE_KEY) ?? '{}')).toEqual({})
-    t.ra.setVoice('elevenlabs:Ben02')
+    t.readAloud.setVoice('elevenlabs:Ben02')
     expect(t.state().problem).toBeNull()
   })
 
@@ -1060,9 +1060,9 @@ describe('ElevenLabs voices', () => {
     await t.start(page(0, 'history', 2), slug)
     expect(t.said.at(-1)).toMatchObject({ engine: 'device', voice: 'Local' })
     expect(Array.isArray(t.state().cloudVoices)).toBe(true)
-    t.ra.setVoice(ARIA)
+    t.readAloud.setVoice(ARIA)
     expect(JSON.parse(storage.getItem(VOICE_KEY) ?? '{}')).toEqual({ en: ARIA, 'en:private': ARIA })
-    t.ra.setVoice('Local')
+    t.readAloud.setVoice('Local')
     expect(JSON.parse(storage.getItem(VOICE_KEY) ?? '{}')).toEqual({ en: ARIA, 'en:private': 'Local' })
     await t.start(page(0, 'history', 2), 'essays')
     expect(t.said.at(-1)).toMatchObject({ engine: 'cloud', voice: 'Aria' })
@@ -1072,15 +1072,15 @@ describe('ElevenLabs voices', () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 2))
     expect(t.primes.count).toBe(1)
-    t.ra.toggle()
-    t.ra.toggle()
+    t.readAloud.toggle()
+    t.readAloud.toggle()
     expect(t.primes.count).toBe(1)
-    t.ra.setVoice(ARIA)
-    t.ra.toggle()
-    t.ra.toggle()
+    t.readAloud.setVoice(ARIA)
+    t.readAloud.toggle()
+    t.readAloud.toggle()
     expect(t.primes.count).toBe(3)
     expect(t.said.at(-1)).toMatchObject({ text: 'Three.', engine: 'cloud' })
-    t.ra.close()
+    t.readAloud.close()
     expect(t.closes.count).toBe(1)
   })
 })
@@ -1119,7 +1119,7 @@ describe('the Folio voice', () => {
     const storage = options.storage ?? memoryStorage()
     const notices: unknown[] = []
     const slug = options.slug ?? 'essays'
-    const ra = createReadAloud({
+    const readAloud = createReadAloud({
       speaker: device,
       localSpeaker,
       voiceStore,
@@ -1135,7 +1135,7 @@ describe('the Folio voice', () => {
       locale: 'en-US',
     })
     return {
-      ra,
+      readAloud,
       said,
       primes,
       downloads,
@@ -1143,7 +1143,7 @@ describe('the Folio voice', () => {
       storage,
       notices,
       start: async (at: StartAt = page(0, 'history', 2)) => {
-        ra.start(slug, at)
+        readAloud.start(slug, at)
         await flush()
       },
       end: async () => {
@@ -1165,8 +1165,8 @@ describe('the Folio voice', () => {
     const t = localSetup({ downloaded: ['en_US-ljspeech-medium'] })
     await t.start()
     expect(t.said[0]).toEqual({ text: 'Three.', engine: 'local', voice: LJ, upcoming: [] })
-    expect(t.ra.state().engine).toBe('local')
-    expect(t.ra.state().local).toMatchObject({ offer: false, removable: FOLIO_VOICES[1]?.bytes })
+    expect(t.readAloud.state().engine).toBe('local')
+    expect(t.readAloud.state().local).toMatchObject({ offer: false, removable: FOLIO_VOICES[1]?.bytes })
     expect(t.voiceStore.ensureEngine).toHaveBeenCalled()
     expect(t.primes.count).toBeGreaterThan(0)
     const first = localSetup({ downloaded: ['en_US-ljspeech-medium'] })
@@ -1192,24 +1192,24 @@ describe('the Folio voice', () => {
     const t = localSetup()
     await t.start()
     expect(t.said[0]?.engine).toBe('device')
-    const { local: state } = t.ra.state()
+    const { local: state } = t.readAloud.state()
     expect(state.offer).toBe(true)
     expect(state.voices.map((v) => [v.id, v.state])).toEqual([
       ['en_US-ljspeech-medium', 'absent'],
       ['en_GB-cori-medium', 'absent'],
     ])
     expect(state.voices[0]?.bytes).toBe((FOLIO_VOICES[1]?.bytes ?? 0) + ENGINE_BYTES)
-    t.ra.dismissOffer()
-    expect(t.ra.state().local.offer).toBe(false)
+    t.readAloud.dismissOffer()
+    expect(t.readAloud.state().local.offer).toBe(false)
     const again = localSetup({ storage: t.storage })
     await again.start()
-    expect(again.ra.state().local.offer).toBe(false)
+    expect(again.readAloud.state().local.offer).toBe(false)
   })
 
   it('sizes a later voice without the engine, which is already on the device', async () => {
     const t = localSetup({ downloaded: ['en_US-ljspeech-medium'] })
     await t.start()
-    const cori = t.ra.state().local.voices.find((v) => v.id === 'en_GB-cori-medium')
+    const cori = t.readAloud.state().local.voices.find((v) => v.id === 'en_GB-cori-medium')
     expect(cori).toMatchObject({
       state: 'absent',
       bytes: FOLIO_VOICES.find((v) => v.id === 'en_GB-cori-medium')?.bytes,
@@ -1220,16 +1220,16 @@ describe('the Folio voice', () => {
     const t = localSetup()
     await t.start(page(0, 'history', 1))
     expect(t.said.at(-1)?.engine).toBe('device')
-    t.ra.downloadLocal('en_US-ljspeech-medium')
-    t.ra.downloadLocal('en_US-ljspeech-medium')
+    t.readAloud.downloadLocal('en_US-ljspeech-medium')
+    t.readAloud.downloadLocal('en_US-ljspeech-medium')
     expect(t.downloads).toHaveLength(1)
-    expect(t.ra.state().local.offer).toBe(false)
+    expect(t.readAloud.state().local.offer).toBe(false)
     t.downloads[0]?.progress(45)
-    expect(t.ra.state().local.voices[0]).toMatchObject({ state: 'downloading', percent: 45 })
+    expect(t.readAloud.state().local.voices[0]).toMatchObject({ state: 'downloading', percent: 45 })
     t.downloads[0]?.finish('ok')
     await flush()
     expect(t.notices).toEqual([{ kind: 'ready' }])
-    expect(t.ra.state()).toMatchObject({ engine: 'local', voice: { voiceURI: LJ } })
+    expect(t.readAloud.state()).toMatchObject({ engine: 'local', voice: { voiceURI: LJ } })
     expect(t.said.at(-1)?.engine).toBe('device')
     await t.end()
     await t.end()
@@ -1240,37 +1240,37 @@ describe('the Folio voice', () => {
   it('brings the offer back and says why when a download fails, and says nothing when cancelled', async () => {
     const t = localSetup()
     await t.start()
-    t.ra.downloadLocal('en_US-ljspeech-medium')
+    t.readAloud.downloadLocal('en_US-ljspeech-medium')
     t.downloads[0]?.finish('failed')
     await flush()
     expect(t.notices).toEqual([{ kind: 'failed' }])
-    expect(t.ra.state().local.offer).toBe(true)
-    t.ra.downloadLocal('en_GB-cori-medium')
+    expect(t.readAloud.state().local.offer).toBe(true)
+    t.readAloud.downloadLocal('en_GB-cori-medium')
     t.downloads[1]?.finish('no_room')
     await flush()
     expect(t.notices.at(-1)).toEqual({ kind: 'no_room', bytes: (FOLIO_VOICES[0]?.bytes ?? 0) + ENGINE_BYTES })
-    t.ra.downloadLocal('en_GB-cori-medium')
-    t.ra.cancelDownload()
+    t.readAloud.downloadLocal('en_GB-cori-medium')
+    t.readAloud.cancelDownload()
     await flush()
     expect(t.downloads[2]?.signal?.aborted).toBe(true)
     expect(t.notices).toHaveLength(2)
-    expect(t.ra.state().local.voices[1]?.state).toBe('absent')
+    expect(t.readAloud.state().local.voices[1]?.state).toBe('absent')
   })
 
   it('pauses on its two problems, and Use device voice goes on from the same sentence', async () => {
     const t = localSetup({ downloaded: ['en_US-ljspeech-medium'] })
     await t.start()
     await t.fail({ kind: 'local', code: 'local_failed' })
-    expect(t.ra.state()).toMatchObject({ status: 'paused', problem: { kind: 'local', code: 'local_failed' } })
-    t.ra.useDeviceVoice()
+    expect(t.readAloud.state()).toMatchObject({ status: 'paused', problem: { kind: 'local', code: 'local_failed' } })
+    t.readAloud.useDeviceVoice()
     await flush()
     expect(t.said.at(-1)).toMatchObject({ text: 'Three.', engine: 'device', voice: 'Online (Natural)' })
     const gone = localSetup({ downloaded: ['en_US-ljspeech-medium'] })
     await gone.start()
     await gone.voiceStore.remove(FOLIO_VOICES)
     await gone.fail({ kind: 'local', code: 'local_missing' })
-    expect(gone.ra.state().problem).toEqual({ kind: 'local', code: 'local_missing' })
-    expect(gone.ra.state().local.voices[0]?.state).toBe('absent')
+    expect(gone.readAloud.state().problem).toEqual({ kind: 'local', code: 'local_missing' })
+    expect(gone.readAloud.state().local.voices[0]?.state).toBe('absent')
   })
 
   it('pauses when the browser blocks it, counting no failure and keeping the voice', async () => {
@@ -1278,17 +1278,17 @@ describe('the Folio voice', () => {
     await t.start()
     for (let i = 0; i < MAX_FAILURES; i++) {
       await t.fail({ kind: 'blocked' })
-      expect(t.ra.state(), `block ${i}`).toMatchObject({
+      expect(t.readAloud.state(), `block ${i}`).toMatchObject({
         status: 'paused',
         problem: { kind: 'blocked' },
         engine: 'local',
       })
-      t.ra.toggle()
+      t.readAloud.toggle()
       await flush()
       expect(t.said.at(-1), `block ${i}`).toMatchObject({ text: 'Three.', engine: 'local', voice: LJ })
     }
     await t.fail({ kind: 'failed' })
-    expect(t.ra.state()).toMatchObject({ status: 'playing', problem: null, engine: 'local' })
+    expect(t.readAloud.state()).toMatchObject({ status: 'playing', problem: null, engine: 'local' })
   })
 
   it('says the chapter title again after a problem, rather than passing over it', async () => {
@@ -1296,19 +1296,19 @@ describe('the Folio voice', () => {
     await t.start(page(0, 'history', 1))
     expect(t.said[0]?.text).toBe('Chapter 1. History.')
     await t.fail({ kind: 'local', code: 'local_failed' })
-    t.ra.toggle()
+    t.readAloud.toggle()
     expect(t.said.at(-1)?.text).toBe('Chapter 1. History.')
   })
 
   it('removes the language’s voices, reading on with the device voice, and offers itself again', async () => {
     const t = localSetup({ downloaded: ['en_US-ljspeech-medium'] })
     await t.start()
-    t.ra.setVoice(LJ)
-    t.ra.removeLocal()
+    t.readAloud.setVoice(LJ)
+    t.readAloud.removeLocal()
     await flush()
     expect(t.voiceStore.remove).toHaveBeenCalled()
-    expect(t.ra.state()).toMatchObject({ engine: 'device', voice: { name: 'Online (Natural)' } })
-    expect(t.ra.state().local.offer).toBe(true)
+    expect(t.readAloud.state()).toMatchObject({ engine: 'device', voice: { name: 'Online (Natural)' } })
+    expect(t.readAloud.state().local.offer).toBe(true)
     expect(t.said.at(-1)).toMatchObject({ engine: 'device', text: 'Three.' })
     expect(JSON.parse(t.storage.getItem(VOICE_KEY) ?? '{}')).toEqual({})
   })
@@ -1319,25 +1319,25 @@ describe('the Folio voice', () => {
     const t = localSetup({ downloaded: ['en_US-ljspeech-medium'], storage })
     await t.start()
     const said = t.said.length
-    t.ra.removeLocal()
+    t.readAloud.removeLocal()
     await flush()
-    expect(t.ra.state()).toMatchObject({ engine: 'device', voice: { name: 'Local' } })
-    expect(t.ra.state().local).toMatchObject({ offer: true, removable: 0 })
+    expect(t.readAloud.state()).toMatchObject({ engine: 'device', voice: { name: 'Local' } })
+    expect(t.readAloud.state().local).toMatchObject({ offer: true, removable: 0 })
     expect(t.said).toHaveLength(said)
   })
 
   it('notes a slow device', async () => {
     const t = localSetup({ downloaded: ['en_US-ljspeech-medium'] })
     await t.start()
-    t.ra.noteSlow()
-    expect(t.ra.state().local.slow).toBe(true)
+    t.readAloud.noteSlow()
+    expect(t.readAloud.state().local.slow).toBe(true)
   })
 
   it('reads with a downloaded voice when the device has none for the language', async () => {
     const t = localSetup({ downloaded: ['en_GB-cori-medium'], voices: [voice('Yelda', { lang: 'tr-TR' })] })
-    t.ra.close()
+    t.readAloud.close()
     await t.start()
-    expect(t.ra.state().problem).toBeNull()
+    expect(t.readAloud.state().problem).toBeNull()
     expect(t.said[0]).toMatchObject({ engine: 'local' })
   })
 
@@ -1369,7 +1369,7 @@ describe('the Folio voice', () => {
         pauseBook: () => {},
       })
       const picked = await aside.voiceFor(bookInfo.language, c.slug !== undefined)
-      expect(picked.voice?.voiceURI, JSON.stringify(c)).toBe(t.ra.state().voice?.voiceURI)
+      expect(picked.voice?.voiceURI, JSON.stringify(c)).toBe(t.readAloud.state().voice?.voiceURI)
     }
   })
 })

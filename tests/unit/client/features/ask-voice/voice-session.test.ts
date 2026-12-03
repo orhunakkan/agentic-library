@@ -56,14 +56,14 @@ function fakeAside(options: { skippedCloud?: boolean } = {}) {
 }
 
 function setup(options: Parameters<typeof fakeRecognition>[0] & { skippedCloud?: boolean; none?: boolean } = {}) {
-  const rec = fakeRecognition(options)
+  const recognizer = fakeRecognition(options)
   const speech = fakeAside(options)
   const storage = memoryStorage()
   const send = vi.fn()
   const stopAnswer = vi.fn()
   let busy = false
   const session = createVoiceSession({
-    recognition: options.none ? null : rec.recognition,
+    recognition: options.none ? null : recognizer.recognition,
     aside: () => speech.aside,
     storage,
     send,
@@ -74,7 +74,7 @@ function setup(options: Parameters<typeof fakeRecognition>[0] & { skippedCloud?:
   session.setBook('en-GB', false)
   return {
     session,
-    rec,
+    recognizer,
     speech,
     storage,
     send,
@@ -94,12 +94,12 @@ describe('asking by voice', () => {
     t.session.press()
     expect(t.speech.aside.hush).toHaveBeenCalled()
     await flush()
-    expect(t.rec.recognition.mode).toHaveBeenCalledWith('en-GB')
+    expect(t.recognizer.recognition.mode).toHaveBeenCalledWith('en-GB')
     expect(t.phase()).toBe('listening')
-    expect(t.rec.last()).toMatchObject({ lang: 'en-GB', local: true })
-    t.rec.last()?.handlers.onInterim('Who is')
+    expect(t.recognizer.last()).toMatchObject({ lang: 'en-GB', local: true })
+    t.recognizer.last()?.handlers.onInterim('Who is')
     expect(t.session.state().turn.heard).toBe('Who is')
-    t.rec.last()?.handlers.onFinal('Who is Mr Darcy?')
+    t.recognizer.last()?.handlers.onFinal('Who is Mr Darcy?')
     expect(t.send).toHaveBeenCalledWith('Who is Mr Darcy?')
     expect(t.phase()).toBe('sending')
   })
@@ -111,9 +111,9 @@ describe('asking by voice', () => {
     t.session.press()
     expect(t.phase()).toBe('listening')
     t.session.press()
-    expect(t.rec.last()?.stop).toHaveBeenCalled()
+    expect(t.recognizer.last()?.stop).toHaveBeenCalled()
     t.session.dispatch({ type: 'cancel' })
-    expect(t.rec.last()?.abort).toHaveBeenCalled()
+    expect(t.recognizer.last()?.abort).toHaveBeenCalled()
     expect(t.phase()).toBe('idle')
   })
 
@@ -121,7 +121,7 @@ describe('asking by voice', () => {
     const t = setup()
     t.session.press()
     await flush()
-    t.rec.last()?.handlers.onError('not-allowed')
+    t.recognizer.last()?.handlers.onError('not-allowed')
     expect(t.session.state().turn).toMatchObject({ phase: 'error', error: 'not-allowed' })
   })
 
@@ -132,7 +132,7 @@ describe('asking by voice', () => {
     await flush()
     expect(t.phase()).toBe('offer')
     t.session.dispatch({ type: 'download' })
-    expect(t.rec.recognition.install).toHaveBeenCalledWith('en-GB')
+    expect(t.recognizer.recognition.install).toHaveBeenCalledWith('en-GB')
     expect(t.phase()).toBe('downloading')
     finish(true)
     await flush()
@@ -159,7 +159,7 @@ describe('asking by voice', () => {
     t.session.dispatch({ type: 'consent' })
     expect(t.storage.getItem(ONLINE_KEY)).toBe('yes')
     expect(t.session.state().consented).toBe(true)
-    expect(t.rec.last()?.local).toBe(false)
+    expect(t.recognizer.last()?.local).toBe(false)
     t.session.setConsented(false)
     expect(t.storage.getItem(ONLINE_KEY)).toBeNull()
     expect(t.session.state().consented).toBe(false)
@@ -167,18 +167,18 @@ describe('asking by voice', () => {
 
   it('asks the browser once per language, only when reached for', async () => {
     const t = setup({ online: false })
-    expect(t.rec.recognition.mode).not.toHaveBeenCalled()
+    expect(t.recognizer.recognition.mode).not.toHaveBeenCalled()
     t.session.probe()
     t.session.probe()
     await flush()
-    expect(t.rec.recognition.mode).toHaveBeenCalledTimes(1)
+    expect(t.recognizer.recognition.mode).toHaveBeenCalledTimes(1)
     expect(t.session.state()).toMatchObject({ mode: 'local', online: false })
     t.session.setBook('en-GB', false)
     t.session.setBook('fr', true)
     expect(t.session.state().mode).toBeNull()
     t.session.probe()
     await flush()
-    expect(t.rec.recognition.mode).toHaveBeenLastCalledWith('fr')
+    expect(t.recognizer.recognition.mode).toHaveBeenLastCalledWith('fr')
   })
 
   it('without recognition there is no microphone to press, but Listen still reads', () => {
@@ -199,7 +199,7 @@ describe('asking by voice', () => {
     t.session.cancel()
     t.session.press()
     expect(t.phase()).toBe('listening')
-    expect(t.rec.listens.map((l) => l.local)).toEqual([false, false])
+    expect(t.recognizer.listens.map((l) => l.local)).toEqual([false, false])
   })
 
   it('the same book again changes nothing, so a turn in progress goes on', async () => {
@@ -208,7 +208,7 @@ describe('asking by voice', () => {
     await flush()
     t.session.setBook('en-GB', false)
     expect(t.phase()).toBe('listening')
-    expect(t.rec.last()?.abort).not.toHaveBeenCalled()
+    expect(t.recognizer.last()?.abort).not.toHaveBeenCalled()
     expect(t.session.state().mode).toBe('local')
   })
 
@@ -217,7 +217,7 @@ describe('asking by voice', () => {
     t.session.press()
     await flush()
     t.setBusy(true)
-    t.rec.last()?.handlers.onFinal('Again?')
+    t.recognizer.last()?.handlers.onFinal('Again?')
     expect(t.send).not.toHaveBeenCalled()
     expect(t.phase()).toBe('idle')
   })
@@ -228,7 +228,7 @@ describe('hearing the answer', () => {
     const t = setup()
     t.session.press()
     await flush()
-    t.rec.last()?.handlers.onFinal('Why?')
+    t.recognizer.last()?.handlers.onFinal('Why?')
     return t
   }
 
@@ -311,7 +311,7 @@ describe('hearing the answer', () => {
     expect(t.storage.getItem(SPEAK_KEY)).toBe('off')
     t.session.press()
     await flush()
-    t.rec.last()?.handlers.onFinal('Why?')
+    t.recognizer.last()?.handlers.onFinal('Why?')
     t.session.answer(ANSWER, 'done', null)
     t.session.answer(null, 'done', ANSWER)
     expect(t.speech.said).toEqual([])

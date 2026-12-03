@@ -4,18 +4,18 @@ import type { ChapterBook } from '~/shared/content/schema'
 import { chapterFixture, metaFor, pagedFixture } from '../../../fixtures/books'
 import { fixtureCatalog } from '../../../fixtures/catalog'
 
-const ctx = (slug: string) => ({ meta: metaFor(slug), catalog: fixtureCatalog })
+const readerContext = (slug: string) => ({ meta: metaFor(slug), catalog: fixtureCatalog })
 
 describe('positionOf and labelOf', () => {
   it('give a chapter page as the endpoints take it and as the chips say it', () => {
-    const view = buildReaderView(ctx('essays'), chapterFixture, 'history', '3')
+    const view = buildReaderView(readerContext('essays'), chapterFixture, 'history', '3')
     if (!view) throw new Error('no view')
     expect(positionOf(view)).toEqual({ chapter: 'history', page: 3 })
     expect(labelOf(view)).toBe('Ch. 1 · p. 3')
   })
 
   it('give a paged book’s printed page', () => {
-    const view = buildReaderView(ctx('confessions'), pagedFixture, '10')
+    const view = buildReaderView(readerContext('confessions'), pagedFixture, '10')
     if (!view) throw new Error('no view')
     expect(positionOf(view)).toEqual({ printedPage: 10 })
     expect(labelOf(view)).toBe('p. 10')
@@ -24,33 +24,33 @@ describe('positionOf and labelOf', () => {
 
 describe('buildReaderView — paged books', () => {
   it('returns null for a page outside the book', () => {
-    expect(buildReaderView(ctx('confessions'), pagedFixture, '6')).toBeNull()
-    expect(buildReaderView(ctx('confessions'), pagedFixture, '12')).toBeNull()
-    expect(buildReaderView(ctx('confessions'), pagedFixture, 'intro')).toBeNull()
+    expect(buildReaderView(readerContext('confessions'), pagedFixture, '6')).toBeNull()
+    expect(buildReaderView(readerContext('confessions'), pagedFixture, '12')).toBeNull()
+    expect(buildReaderView(readerContext('confessions'), pagedFixture, 'intro')).toBeNull()
   })
 
   it('locates the chapter and marks the chapter-start page', () => {
-    const view = buildReaderView(ctx('confessions'), pagedFixture, '9')
+    const view = buildReaderView(readerContext('confessions'), pagedFixture, '9')
     expect(view?.chapterIndex).toBe(1)
     expect(view?.isChapterStart).toBe(true)
-    expect(buildReaderView(ctx('confessions'), pagedFixture, '10')?.isChapterStart).toBe(false)
+    expect(buildReaderView(readerContext('confessions'), pagedFixture, '10')?.isChapterStart).toBe(false)
   })
 
   it('highlights sub-sections that start on the page and adds them to the breadcrumbs and title', () => {
-    const view = buildReaderView(ctx('confessions'), pagedFixture, '10')
+    const view = buildReaderView(readerContext('confessions'), pagedFixture, '10')
     expect(view?.toc[1]?.children.map((c) => c.onPage)).toEqual([true, false])
     expect(view?.breadcrumbs).toEqual(['The Confessions of Al Ghazzali', 'The Search', 'Doubt'])
     expect(view?.documentTitle).toBe('The Confessions of Al Ghazzali › The Search › Doubt | The Inner Path')
   })
 
   it('links TOC entries to printed pages', () => {
-    const view = buildReaderView(ctx('confessions'), pagedFixture, '7')
+    const view = buildReaderView(readerContext('confessions'), pagedFixture, '7')
     expect(view?.toc.map((c) => c.href)).toEqual(['/read/confessions/7', '/read/confessions/9'])
     expect(view?.toc[1]?.children[1]?.href).toBe('/read/confessions/11')
   })
 
   it('computes navigation over printed pages', () => {
-    const view = buildReaderView(ctx('confessions'), pagedFixture, '8')
+    const view = buildReaderView(readerContext('confessions'), pagedFixture, '8')
     expect(view?.nav.next).toEqual({ kind: 'chapter', href: '/read/confessions/9', title: 'The Search' })
     expect(view?.nav.progress).toEqual({ position: 2, total: 5 })
   })
@@ -58,24 +58,26 @@ describe('buildReaderView — paged books', () => {
 
 describe('buildReaderView — chapter books', () => {
   it('serves the first screen page without a suffix and later ones with it', () => {
-    expect(buildReaderView(ctx('essays'), chapterFixture, 'history')?.page).toEqual({
+    expect(buildReaderView(readerContext('essays'), chapterFixture, 'history')?.page).toEqual({
       kind: 'chapter',
       html: '<p>h1</p>',
     })
-    expect(buildReaderView(ctx('essays'), chapterFixture, 'history', '3')?.page).toEqual({
+    expect(buildReaderView(readerContext('essays'), chapterFixture, 'history', '3')?.page).toEqual({
       kind: 'chapter',
       html: '<p>h3</p>',
     })
   })
 
   it('rejects unknown chapters, out-of-range pages and an explicit "/1"', () => {
-    expect(buildReaderView(ctx('essays'), chapterFixture, 'nope')).toBeNull()
-    expect(buildReaderView(ctx('essays'), chapterFixture, 'history', '4')).toBeNull()
-    expect(buildReaderView(ctx('essays'), chapterFixture, 'history', '1')).toBeNull()
+    expect(buildReaderView(readerContext('essays'), chapterFixture, 'nope')).toBeNull()
+    expect(buildReaderView(readerContext('essays'), chapterFixture, 'history', '4')).toBeNull()
+    expect(buildReaderView(readerContext('essays'), chapterFixture, 'history', '1')).toBeNull()
   })
 
   it('uses "<Chapter> | <site>" as the document title', () => {
-    expect(buildReaderView(ctx('essays'), chapterFixture, 'self-reliance')?.documentTitle).toBe('Self-Reliance | Folio')
+    expect(buildReaderView(readerContext('essays'), chapterFixture, 'self-reliance')?.documentTitle).toBe(
+      'Self-Reliance | Folio',
+    )
   })
 
   it('gives a link to a chapter by its place that chapter’s address, and a place past the last chapter none', () => {
@@ -91,18 +93,18 @@ describe('buildReaderView — chapter books', () => {
         { id: 'ch_2', slug: 'self-reliance', title: 'Self-Reliance', pages: ['<p><a data-chapter="1">Back</a></p>'] },
       ],
     }
-    expect(buildReaderView(ctx('essays'), linked, 'history')?.page).toEqual({
+    expect(buildReaderView(readerContext('essays'), linked, 'history')?.page).toEqual({
       kind: 'chapter',
       html: '<p>See <a data-chapter="2" href="/read/essays/self-reliance"><em>Self</em>-Reliance</a> and <a data-chapter="3">more</a>.</p>',
     })
-    expect(buildReaderView(ctx('essays'), linked, 'self-reliance')?.page).toEqual({
+    expect(buildReaderView(readerContext('essays'), linked, 'self-reliance')?.page).toEqual({
       kind: 'chapter',
       html: '<p><a data-chapter="1" href="/read/essays/history">Back</a></p>',
     })
   })
 
   it('computes chapter-relative status', () => {
-    const view = buildReaderView(ctx('essays'), chapterFixture, 'history', '2')
+    const view = buildReaderView(readerContext('essays'), chapterFixture, 'history', '2')
     expect(view?.nav.status).toEqual({ chapterNumber: 1, page: 2, pageCount: 3 })
     expect(view?.canonicalPath).toBe('/read/essays/history/2')
   })
@@ -110,12 +112,12 @@ describe('buildReaderView — chapter books', () => {
 
 describe('buildReaderView — the book’s cover', () => {
   it('gives the catalogue image and its address, or the generated cover', () => {
-    const own = buildReaderView(ctx('representative-men'), chapterFixture, 'history')?.book
+    const own = buildReaderView(readerContext('representative-men'), chapterFixture, 'history')?.book
     expect(own).toMatchObject({
       coverUrl: '/covers/representative-men-abcdef12.jpg',
       image: { src: '/covers/representative-men-abcdef12.jpg', width: 600, height: 900 },
     })
-    expect(buildReaderView(ctx('essays'), chapterFixture, 'history')?.book).toMatchObject({
+    expect(buildReaderView(readerContext('essays'), chapterFixture, 'history')?.book).toMatchObject({
       coverUrl: '/covers/essays.svg',
       image: null,
     })
@@ -123,7 +125,7 @@ describe('buildReaderView — the book’s cover', () => {
 
   it('takes the cover the context names instead, as private books do', () => {
     const view = buildReaderView(
-      { ...ctx('representative-men'), coverUrl: 'data:x', image: null },
+      { ...readerContext('representative-men'), coverUrl: 'data:x', image: null },
       chapterFixture,
       'history',
     )
