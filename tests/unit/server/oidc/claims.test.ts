@@ -14,6 +14,7 @@ describe('readClaims', () => {
       emailVerified: true,
       preferredUsername: 'ann',
       name: 'Ann Lee',
+      authTime: null,
     })
   })
 
@@ -46,7 +47,14 @@ describe('readClaims', () => {
   it('ignores claims of the wrong type or length', () => {
     expect(
       readClaims({ sub: 'a', email: ['a@b.test'], preferred_username: 7, name: 'n'.repeat(256) }, 'not an object'),
-    ).toEqual({ subject: 'a', email: null, emailVerified: false, preferredUsername: null, name: null })
+    ).toEqual({ subject: 'a', email: null, emailVerified: false, preferredUsername: null, name: null, authTime: null })
+  })
+
+  it('takes when the reader last signed in at the provider from the ID token alone, in whole seconds', () => {
+    expect(readClaims({ sub: 'a', auth_time: 1_800_000_000 }, null)?.authTime).toBe(1_800_000_000)
+    expect(readClaims({ sub: 'a' }, { auth_time: 1_800_000_000 })?.authTime).toBeNull()
+    expect(readClaims({ sub: 'a', auth_time: '1800000000' }, null)?.authTime).toBeNull()
+    expect(readClaims({ sub: 'a', auth_time: 1.5 }, null)?.authTime).toBeNull()
   })
 })
 

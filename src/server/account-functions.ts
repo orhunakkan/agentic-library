@@ -59,7 +59,7 @@ import { getRating } from './ratings/store.ts'
 import { statsState, summaryState } from './reading-stats/read.ts'
 import { readwiseStatus } from './readwise/sync.ts'
 import { hashToken } from './security.ts'
-import { listSessions } from './sessions.ts'
+import { isReauthenticated, listSessions } from './sessions.ts'
 import { shelvesState } from './shelves/actions.ts'
 import { signedInRead } from './signed-in.ts'
 import { type SignupPage, signupPage } from './signup/actions.ts'
@@ -89,8 +89,9 @@ async function requireSession(next: string) {
 
 export const getAccountPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session, tokenHash } = await requireSession('/account')
-  const [user, sessions, email, passkeys, accessTokens, identities] = await Promise.all([
+  const [user, confirmed, sessions, email, passkeys, accessTokens, identities] = await Promise.all([
     findUserById(getDb(), session.userId),
+    isReauthenticated(getDb(), tokenHash),
     listSessions(getDb(), session.userId, tokenHash),
     emailSection(session.userId),
     listPasskeys(getDb(), session.userId),
@@ -101,6 +102,8 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
     username: session.username,
     role: session.role,
     hasPassword: Boolean(user?.passwordHash),
+    /** Whether this session confirmed at the single sign-on provider in the last 5 minutes, for an account with no password. */
+    confirmed,
     email: email && {
       confirmed: email.confirmed && {
         email: email.confirmed.email,

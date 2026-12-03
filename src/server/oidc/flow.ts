@@ -14,7 +14,7 @@ import { beginAttempt, discardAttempt, ipBlockedUntil } from '../login-attempts.
 import { OIDC_START_LIMIT, overLimit } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
 import { isSameOrigin } from '../security.ts'
-import type { SessionUser } from '../sessions.ts'
+import { markReauthenticated, type SessionUser } from '../sessions.ts'
 import { finishSignIn } from '../sign-in.ts'
 import { findUserByUsername } from '../users.ts'
 import { needsUserInfo, type OidcClaims, readClaims } from './claims.ts'
@@ -39,7 +39,7 @@ import { usernameFromClaims } from './username.ts'
  */
 
 const STATE_COOKIE_SECONDS = 600
-const STARTABLE: readonly StateIntent[] = ['sign-in', 'link']
+const STARTABLE: readonly StateIntent[] = ['sign-in', 'link', 'confirm']
 /** The longest state cookie read back: `openid-client`'s states are 43 characters. */
 const MAX_STATE = 128
 
@@ -72,11 +72,14 @@ export function authorizationParams({
   codeChallenge,
   state,
   nonce,
+  confirm = false,
 }: {
   redirectUri: string
   codeChallenge: string
   state: string
   nonce: string
+  /** To confirm an action: the provider asks the reader to sign in again, whatever session it has. */
+  confirm?: boolean
 }): Record<string, string> {
   return {
     redirect_uri: redirectTo,
@@ -85,6 +88,7 @@ export function authorizationParams({
     code_challenge_method: 'S256',
     state,
     nonce,
+    ...(confirm ? { prompt: 'login', max_age: '0' } : {}),
   }
 }
 
@@ -107,6 +111,13 @@ function loginWith(error: FlowError, next: string): string {
 const failedAt = (intent: StateIntent, error: FlowError, next: string) =>
   intent === 'sign-in' ? loginWith(error, next) : `/account?error=${error}#sso`
 
+/** Where the reader goes back to: the page they signed in from, the account page, or the form that asked to confirm. */
+function startNext(intent: StateIntent, next: string): string {
+  if (intent === 'link') return '/account'
+  if (intent === 'confirm' && !next) return '/account'
+  return safeNext(next)
+}
+
 export async function handleOidcStart(request: Request, options: OidcOptions = {}): Promise<Response> {
   const { oidc, appOrigin } = getConfig()
   if (!oidc) return notFound()
@@ -114,11 +125,11 @@ export async function handleOidcStart(request: Request, options: OidcOptions = {
   const form = await readForm(request)
   const intent = form ? formField(form, 'intent') : ''
   if (!form || !isOneOf(intent, STARTABLE)) return redirect(loginWith('sso-failed', DEFAULT_AFTER_SIGN_IN))
-  const next = intent === 'sign-in' ? safeNext(formField(form, 'next')) : '/account'
+  const next = startNext(intent, formField(form, 'next'))
   const unavailable = () => redirect(failedAt(intent, 'unavailable', next))
   if (!isDatabaseConfigured()) return unavailable()
   const session = await sessionForRequest(request)
-  if (intent === 'link' && !session) return redirect(loginHref('/account'))
+  if (intent !== 'sign-in' && !session) return redirect(loginHref('/account'))
   const ip = requestIp(request)
   try {
     const db = getDb()
@@ -142,6 +153,7 @@ export async function handleOidcStart(request: Request, options: OidcOptions = {
         codeChallenge: await client.calculatePKCECodeChallenge(made.codeVerifier),
         state: made.state,
         nonce: made.nonce,
+        confirm: intent === 'confirm',
       }),
     )
     return redirect(url.href, [stateCookie(made.state)])
@@ -312,6 +324,29 @@ async function linkBack({ db, ip, clear, finish }: Trip, session: SessionUser): 
   return redirect('/account?status=sso-linked#sso', [clear])
 }
 
+/** How long ago, at most, the reader signed in at the provider for it to confirm a change. */
+const CONFIRM_SECONDS = 5 * 60
+/** How far ahead of Folio's clock the provider's may run. */
+const CLOCK_SKEW_SECONDS = 60
+
+/**
+ * The reader signed in again at the provider to confirm a change: as the identity linked to this account, in the last
+ * 5 minutes. The session may then pass one password check without the password.
+ */
+async function confirmBack({ db, taken, clear, finish }: Trip, session: SessionUser): Promise<Response> {
+  const back = (error: FlowError) => redirect(`/account?error=${error}#sso`, [clear])
+  const exchanged = await finish()
+  if (!exchanged.ok) return back(exchanged.problem)
+  const { issuer, claims } = exchanged
+  const identity = await findIdentity(db, issuer, claims.subject)
+  const now = Date.now() / 1000
+  const fresh =
+    claims.authTime !== null && claims.authTime > now - CONFIRM_SECONDS && claims.authTime < now + CLOCK_SKEW_SECONDS
+  if (identity?.userId !== session.userId || !fresh || !session.sessionTokenHash) return back('sso-failed')
+  await markReauthenticated(db, session.sessionTokenHash)
+  return redirect(taken.next, [clear])
+}
+
 export async function handleOidcCallback(request: Request, options: OidcOptions = {}): Promise<Response> {
   const { oidc, appOrigin } = getConfig()
   if (!oidc) return notFound()
@@ -341,6 +376,7 @@ export async function handleOidcCallback(request: Request, options: OidcOptions 
     }
     if (taken.intent === 'sign-in') return await signInBack(trip, oidc)
     if (!session) return early('sso-failed')
+    if (taken.intent === 'confirm') return await confirmBack(trip, session)
     return await linkBack(trip, session)
   } catch (error) {
     logError('oidc callback', error)

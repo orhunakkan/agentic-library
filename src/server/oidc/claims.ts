@@ -8,6 +8,8 @@ export interface OidcClaims {
   emailVerified: boolean
   preferredUsername: string | null
   name: string | null
+  /** When the reader last signed in at the provider, in seconds since 1970, from the ID token alone. */
+  authTime: number | null
 }
 
 const text = (value: unknown, max: number): string | null =>
@@ -31,6 +33,7 @@ export function readClaims(idToken: unknown, userinfo: unknown): OidcClaims | nu
     emailVerified: email !== null && emailSource.email_verified === true,
     preferredUsername: text(token.preferred_username ?? info.preferred_username, 255),
     name: text(token.name ?? info.name, 255),
+    authTime: typeof token.auth_time === 'number' && Number.isSafeInteger(token.auth_time) ? token.auth_time : null,
   }
 }
 

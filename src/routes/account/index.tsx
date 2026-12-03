@@ -15,6 +15,7 @@ import {
   newAddressHeading,
   savedNoticeFor,
 } from '~/client/features/account/account-messages'
+import { type Confirmation, ConfirmFirst } from '~/client/features/account/ConfirmFirst'
 import { SsoSection } from '~/client/features/account/SsoSection'
 import { StorageSection } from '~/client/features/account/StorageSection'
 import { signOutSubmit } from '~/client/features/account/sign-out'
@@ -40,6 +41,9 @@ export const Route = createFileRoute('/account/')({
 
 function AccountScreen() {
   const account = Route.useLoaderData()
+  const confirmation: Confirmation | null = account.hasPassword
+    ? null
+    : { name: account.sso?.name ?? null, confirmed: account.confirmed }
   const { status, error, reason } = Route.useSearch()
   const saved = savedNoticeFor(status)
   return (
@@ -84,12 +88,12 @@ function AccountScreen() {
 
       <StorageSection storage={account.storage} />
 
-      <EmailSection username={account.username} email={account.email} error={error} />
+      <EmailSection username={account.username} email={account.email} error={error} confirmation={confirmation} />
 
-      {account.hasPassword ? (
-        <PasswordSection username={account.username} error={error} reason={reason} />
+      {confirmation ? (
+        <NoPasswordSection username={account.username} error={error} reason={reason} confirmation={confirmation} />
       ) : (
-        <NoPasswordSection />
+        <PasswordSection username={account.username} error={error} reason={reason} />
       )}
 
       <PasskeysSection
@@ -97,6 +101,7 @@ function AccountScreen() {
         initial={account.passkeys}
         max={account.passkeyMax}
         removed={status === 'passkey-removed' ? ACCOUNT_STATUS_TEXT['passkey-removed'] : null}
+        confirmation={confirmation}
       />
 
       {account.sso && <SsoSection sso={account.sso} status={status} error={error} />}
@@ -117,7 +122,7 @@ function AccountScreen() {
 
       <DataSection />
 
-      <DeleteSection username={account.username} error={error} />
+      <DeleteSection username={account.username} error={error} confirmation={confirmation} />
     </AccountPage>
   )
 }
@@ -126,12 +131,15 @@ function EmailSection({
   username,
   email,
   error,
+  confirmation,
 }: {
   username: string
   email: EmailState
   error: AccountSearch['error']
+  confirmation: Confirmation | null
 }) {
-  const shown = isEmailError(error) ? error : undefined
+  /** An account with no password never typed one: it is asked to confirm again instead. */
+  const shown = isEmailError(error) && !(confirmation && error === 'email-current') ? error : undefined
   if (!email)
     return (
       <Section id="email" title="Email">
@@ -204,37 +212,41 @@ function EmailSection({
           </div>
         </div>
       )}
-      <form method="post" action="/account" className="mt-6 space-y-5 first:mt-0">
-        {heading && <h3 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">{heading}</h3>}
-        {confirmed && (
-          <p className="text-[14px] text-muted">Your current address stays in use until you confirm the new one.</p>
-        )}
-        <input type="hidden" name="intent" value="email-add" />
-        <input type="hidden" name="username" autoComplete="username" value={username} />
-        <TextField
-          label="Email address"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          maxLength={254}
-          aria-invalid={shown === 'email-invalid' || shown === 'email-same' || undefined}
-          aria-describedby={shown ? 'email-error' : undefined}
-        />
-        <TextField
-          id="field-email-current"
-          data-testid="account-email-current-password"
-          label="Current password"
-          name="current"
-          type="password"
-          autoComplete="current-password"
-          required
-          maxLength={1024}
-          aria-invalid={shown === 'email-current' || undefined}
-          aria-describedby={shown ? 'email-error' : undefined}
-        />
-        <Button data-testid="account-email-send">Send confirmation link</Button>
-      </form>
+      <ConfirmFirst confirmation={confirmation} next="/account#email" testId="account-email-sso-confirm">
+        <form method="post" action="/account" className="mt-6 space-y-5 first:mt-0">
+          {heading && <h3 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">{heading}</h3>}
+          {confirmed && (
+            <p className="text-[14px] text-muted">Your current address stays in use until you confirm the new one.</p>
+          )}
+          <input type="hidden" name="intent" value="email-add" />
+          <input type="hidden" name="username" autoComplete="username" value={username} />
+          <TextField
+            label="Email address"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            maxLength={254}
+            aria-invalid={shown === 'email-invalid' || shown === 'email-same' || undefined}
+            aria-describedby={shown ? 'email-error' : undefined}
+          />
+          {!confirmation && (
+            <TextField
+              id="field-email-current"
+              data-testid="account-email-current-password"
+              label="Current password"
+              name="current"
+              type="password"
+              autoComplete="current-password"
+              required
+              maxLength={1024}
+              aria-invalid={shown === 'email-current' || undefined}
+              aria-describedby={shown ? 'email-error' : undefined}
+            />
+          )}
+          <Button data-testid="account-email-send">Send confirmation link</Button>
+        </form>
+      </ConfirmFirst>
       {confirmed && (
         <form method="post" action="/account" className="mt-8 border-t border-line pt-6">
           <input type="hidden" name="intent" value="email-remove" />
@@ -281,8 +293,16 @@ function DataSection() {
   )
 }
 
-function DeleteSection({ username, error }: { username: string; error: AccountSearch['error'] }) {
-  const shown = isDeleteError(error) ? error : undefined
+function DeleteSection({
+  username,
+  error,
+  confirmation,
+}: {
+  username: string
+  error: AccountSearch['error']
+  confirmation: Confirmation | null
+}) {
+  const shown = isDeleteError(error) && !(confirmation && error === 'delete-current') ? error : undefined
   return (
     <Section id="delete" title="Delete account">
       <p className={mutedText}>
@@ -294,34 +314,65 @@ function DeleteSection({ username, error }: { username: string; error: AccountSe
           {accountErrorText(shown, undefined)}
         </Notice>
       )}
-      <form method="post" action="/account" className="mt-5 space-y-5">
-        <input type="hidden" name="intent" value="delete-account" />
-        <input type="hidden" name="username" autoComplete="username" value={username} />
-        <TextField
-          id="field-delete-current"
-          data-testid="account-delete-current-password"
-          label="Current password"
-          name="current"
-          type="password"
-          autoComplete="current-password"
-          required
-          maxLength={1024}
-          aria-invalid={shown === 'delete-current' || undefined}
-          aria-describedby={shown ? 'delete-error' : undefined}
-        />
-        <Button variant="danger" data-testid="account-delete">
-          Delete my account
-        </Button>
-      </form>
+      <ConfirmFirst confirmation={confirmation} next="/account#delete" testId="account-delete-sso-confirm">
+        <form method="post" action="/account" className="mt-5 space-y-5">
+          <input type="hidden" name="intent" value="delete-account" />
+          <input type="hidden" name="username" autoComplete="username" value={username} />
+          {!confirmation && (
+            <TextField
+              id="field-delete-current"
+              data-testid="account-delete-current-password"
+              label="Current password"
+              name="current"
+              type="password"
+              autoComplete="current-password"
+              required
+              maxLength={1024}
+              aria-invalid={shown === 'delete-current' || undefined}
+              aria-describedby={shown ? 'delete-error' : undefined}
+            />
+          )}
+          <Button variant="danger" data-testid="account-delete">
+            Delete my account
+          </Button>
+        </form>
+      </ConfirmFirst>
     </Section>
   )
 }
 
-/** An account made by single sign-on has no password to change. An admin can set one on the Users page. */
-function NoPasswordSection() {
+/**
+ * An account made by single sign-on has no password to change. It can set one once it confirms with single sign-on,
+ * and an admin can set one on the Users page.
+ */
+function NoPasswordSection({
+  username,
+  error,
+  reason,
+  confirmation,
+}: {
+  username: string
+  error: AccountSearch['error']
+  reason: AccountSearch['reason']
+  confirmation: Confirmation
+}) {
+  const shown = error === 'mismatch' || error === 'policy' ? error : undefined
   return (
     <Section id="password" title="Password">
       <p className={mutedText}>Signs in with single sign-on only.</p>
+      <ConfirmFirst confirmation={confirmation} next="/account#password" testId="account-password-sso-confirm">
+        {shown && (
+          <Notice kind="error" id="password-error" data-testid="account-password-error">
+            {accountErrorText(shown, reason)}
+          </Notice>
+        )}
+        <form method="post" action="/account" className="mt-5 space-y-5">
+          <input type="hidden" name="intent" value="change-password" />
+          <input type="hidden" name="username" autoComplete="username" value={username} />
+          <NewPasswordFields error={shown} />
+          <Button data-testid="account-password-set">Set password</Button>
+        </form>
+      </ConfirmFirst>
     </Section>
   )
 }
@@ -355,31 +406,40 @@ function PasswordSection({
           aria-invalid={error === 'current' || undefined}
           aria-describedby={error === 'current' ? 'password-error' : undefined}
         />
-        <TextField
-          label="New password"
-          name="password"
-          data-testid="account-new-password"
-          type="password"
-          autoComplete="new-password"
-          hint="At least 15 characters. A few unrelated words make a good one."
-          required
-          minLength={15}
-          maxLength={256}
-          aria-invalid={error === 'policy' || error === 'mismatch' || undefined}
-        />
-        <TextField
-          label="Repeat new password"
-          name="confirm"
-          data-testid="account-confirm-password"
-          type="password"
-          autoComplete="new-password"
-          required
-          aria-invalid={error === 'mismatch' || undefined}
-        />
+        <NewPasswordFields error={error} />
         <p className="text-[13.5px] text-muted">Changing it signs out every other session.</p>
         <Button data-testid="account-change-password">Change password</Button>
       </form>
     </Section>
+  )
+}
+
+/** The new password, twice, marked when it was refused or the two didn't match. */
+function NewPasswordFields({ error }: { error: AccountSearch['error'] }) {
+  return (
+    <>
+      <TextField
+        label="New password"
+        name="password"
+        data-testid="account-new-password"
+        type="password"
+        autoComplete="new-password"
+        hint="At least 15 characters. A few unrelated words make a good one."
+        required
+        minLength={15}
+        maxLength={256}
+        aria-invalid={error === 'policy' || error === 'mismatch' || undefined}
+      />
+      <TextField
+        label="Repeat new password"
+        name="confirm"
+        data-testid="account-confirm-password"
+        type="password"
+        autoComplete="new-password"
+        required
+        aria-invalid={error === 'mismatch' || undefined}
+      />
+    </>
   )
 }
 

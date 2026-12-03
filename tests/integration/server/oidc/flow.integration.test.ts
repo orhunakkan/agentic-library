@@ -7,13 +7,16 @@ vi.mock('~/server/db', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
 
+import { handleAccount } from '~/server/account-actions'
+import { checkCurrentPassword } from '~/server/current-password'
 import { recordAttempt } from '~/server/login-attempts'
 import { handleOidcCallback, handleOidcStart } from '~/server/oidc/flow'
 import { findIdentity, linkIdentity } from '~/server/oidc/store'
+import { handleAddOptions } from '~/server/passkeys/actions'
 import { OIDC_START_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
-import { createSession, findSession } from '~/server/sessions'
-import { createUser, type User } from '~/server/users'
+import { createSession, findSession, isReauthenticated } from '~/server/sessions'
+import { createUser, findUserById, type User } from '~/server/users'
 import {
   authorize,
   oidcStubFetch,
@@ -540,5 +543,126 @@ describe('a first sign-in that no account is linked to', () => {
   it('makes no account unless the operator turned it on', async () => {
     expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
     expect(await raw`select 1 from users`).toHaveLength(0)
+  })
+})
+
+describe('confirming with single sign-on', () => {
+  /** An account single sign-on made: no password, linked to `subject`, signed in. */
+  async function passwordless(username = 'ann', subject = 'sub-1') {
+    const user = await createUser(getDb(), username, null, 'member')
+    await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject, email: null })
+    const token = newSessionToken()
+    const tokenHash = hashToken(token)
+    await createSession(getDb(), { tokenHash, userId: user.id, ip: null, userAgent: 'test' })
+    return { user, tokenHash, cookie: `${sessionName}=${token}` }
+  }
+
+  const confirmedAt = async (tokenHash: Buffer) =>
+    (await raw<{ at: Date | null }[]>`select reauthenticated_at as at from sessions where token_hash = ${tokenHash}`)[0]
+      ?.at ?? null
+
+  async function confirm(cookie: string, next = '/account#delete') {
+    const trip = await toProvider({ intent: 'confirm', next }, cookie)
+    return { trip, back: await callback(trip.query, both(cookie, trip.stateCookie)) }
+  }
+
+  const deleteAccount = (cookie: string) =>
+    handleAccount(
+      new Request(`${origin}/account`, {
+        method: 'POST',
+        headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ intent: 'delete-account', current: '' }),
+      }),
+    )
+
+  const recheck = async (tokenHash: Buffer, password = '') => {
+    const session = await findSession(getDb(), tokenHash)
+    if (!session) throw new Error('signed out')
+    return checkCurrentPassword(getDb(), session, password, IP, 'email')
+  }
+
+  it('asks the provider for a fresh sign-in, then lets an account with no password delete itself', async () => {
+    const { user, tokenHash, cookie } = await passwordless()
+    const { trip, back } = await confirm(cookie)
+    expect(trip.params.get('prompt')).toBe('login')
+    expect(trip.params.get('max_age')).toBe('0')
+    expect([back.status, back.headers.get('location')]).toEqual([303, '/account#delete'])
+    expect(await confirmedAt(tokenHash)).toBeInstanceOf(Date)
+
+    expect((await deleteAccount(cookie)).headers.get('location')).toBe('/login?status=account-deleted')
+    expect(await findUserById(getDb(), user.id)).toBeNull()
+  })
+
+  it('lets an account with no password, once confirmed, start adding a passkey', async () => {
+    const { cookie } = await passwordless()
+    const askOptions = () =>
+      handleAddOptions(
+        new Request(`${origin}/account/passkeys/options`, {
+          method: 'POST',
+          headers: { origin, cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ password: '' }),
+        }),
+      )
+    expect((await askOptions()).status).toBe(400)
+    await confirm(cookie, '/account#passkeys')
+    expect((await askOptions()).status).toBe(200)
+  })
+
+  it('needs a session to start', async () => {
+    expect((await start({ intent: 'confirm', next: '/account#delete' })).headers.get('location')).toBe(
+      '/login?next=%2Faccount',
+    )
+    expect(await raw`select 1 from oidc_states`).toHaveLength(0)
+  })
+
+  it('refuses a sign-in at the provider more than 5 minutes old, or of no known time', async () => {
+    const { tokenHash, cookie } = await passwordless()
+    oidcStubState.claims = { sub: 'sub-1', auth_time: Math.floor(Date.now() / 1000) - 301 }
+    expect((await confirm(cookie)).back.headers.get('location')).toBe('/account?error=sso-failed#sso')
+    oidcStubState.claims = { sub: 'sub-1', auth_time: undefined }
+    expect((await confirm(cookie)).back.headers.get('location')).toBe('/account?error=sso-failed#sso')
+    expect(await confirmedAt(tokenHash)).toBeNull()
+    expect((await deleteAccount(cookie)).headers.get('location')).toBe('/account?error=delete-current#delete')
+  })
+
+  it('refuses a sign-in by an identity that isn’t this account’s', async () => {
+    const { tokenHash, cookie } = await passwordless('ann', 'sub-1')
+    await linked('bob', 'sub-2')
+    for (const sub of ['sub-2', 'sub-3']) {
+      oidcStubState.claims = { sub }
+      expect((await confirm(cookie)).back.headers.get('location')).toBe('/account?error=sso-failed#sso')
+    }
+    expect(await confirmedAt(tokenHash)).toBeNull()
+  })
+
+  it('covers one action, within 5 minutes', async () => {
+    const { tokenHash, cookie } = await passwordless()
+    expect(await isReauthenticated(getDb(), tokenHash)).toBe(false)
+    await confirm(cookie)
+    expect(await isReauthenticated(getDb(), tokenHash)).toBe(true)
+    expect(await recheck(tokenHash)).toBe(true)
+    expect(await isReauthenticated(getDb(), tokenHash)).toBe(false)
+    expect(await recheck(tokenHash)).toBe(false)
+
+    await confirm(cookie)
+    await raw`update sessions set reauthenticated_at = now() - interval '301 seconds' where token_hash = ${tokenHash}`
+    expect(await recheck(tokenHash)).toBe(false)
+  })
+
+  it('covers only the session that confirmed', async () => {
+    const { user, cookie } = await passwordless()
+    const other = hashToken(newSessionToken())
+    await createSession(getDb(), { tokenHash: other, userId: user.id, ip: null, userAgent: 'test' })
+    await confirm(cookie)
+    expect(await recheck(other)).toBe(false)
+  })
+
+  it('still asks an account with a password for it', async () => {
+    const { user, cookie } = await signedIn()
+    await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null })
+    await confirm(cookie)
+    const tokenHash = hashToken(cookie.split('=')[1] ?? '')
+    expect(await confirmedAt(tokenHash)).toBeInstanceOf(Date)
+    expect(await recheck(tokenHash)).toBe(false)
   })
 })

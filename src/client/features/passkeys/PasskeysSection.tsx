@@ -2,6 +2,7 @@ import { KeyRound } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { shortDate } from '~/shared/lib/site'
 import type { PasskeyView } from '~/shared/passkeys/passkeys'
+import { type Confirmation, ConfirmFirst } from '../account/ConfirmFirst'
 import { Button, mutedText, Notice, Section, TextField } from '../account/ui'
 import { addProblemText, QUOTA_TEXT } from './passkey-problems'
 import { addPasskey } from './passkeys-client'
@@ -12,11 +13,14 @@ export function PasskeysSection({
   initial,
   max,
   removed,
+  confirmation = null,
 }: {
   username: string
   initial: PasskeyView[]
   max: number
   removed: string | null
+  /** For an account with no password: how it confirms instead. */
+  confirmation?: Confirmation | null
 }) {
   const [passkeys, setPasskeys] = useState(initial)
   const [supported, setSupported] = useState<boolean | null>(null)
@@ -24,6 +28,8 @@ export function PasskeysSection({
   const [busy, setBusy] = useState(false)
   const [added, setAdded] = useState(false)
   const [problem, setProblem] = useState<{ text: string; password: boolean } | null>(null)
+  /** A confirmation covers one change: once used, or lapsed, the reader confirms again. */
+  const [confirmUsed, setConfirmUsed] = useState(false)
   useEffect(() => setSupported(canUsePasskeys()), [])
   useEffect(() => setPasskeys(initial), [initial])
 
@@ -36,14 +42,17 @@ export function PasskeysSection({
     setAdded(false)
     const result = await addPasskey(typeof password === 'string' ? password : '', navigator.credentials)
     setBusy(false)
+    const passwordRefused = !result.ok && result.problem.kind === 'server' && result.problem.code === 'password'
+    if (confirmation && (result.ok || passwordRefused)) setConfirmUsed(true)
     if (result.ok) {
       setPasskeys((list) => [result.value, ...list])
       setOpen(false)
       setAdded(true)
       return
     }
+    if (confirmation && passwordRefused) return
     const text = addProblemText(result.problem)
-    if (text) setProblem({ text, password: result.problem.kind === 'server' && result.problem.code === 'password' })
+    if (text) setProblem({ text, password: passwordRefused })
   }
 
   const full = passkeys.length >= max
@@ -63,6 +72,14 @@ export function PasskeysSection({
         </p>
       )
     if (!supported) return null
+    if (confirmation && (!confirmation.confirmed || confirmUsed))
+      return (
+        <ConfirmFirst
+          confirmation={{ ...confirmation, confirmed: false }}
+          next="/account#passkeys"
+          testId="passkey-sso-confirm"
+        />
+      )
     if (!open)
       return (
         <Button type="button" variant="secondary" data-testid="passkey-add" onClick={() => setOpen(true)}>
@@ -78,19 +95,21 @@ export function PasskeysSection({
             {problem.text}
           </Notice>
         )}
-        <TextField
-          id="field-passkey-current"
-          data-testid="passkey-current-password"
-          label="Current password"
-          name="current"
-          type="password"
-          autoComplete="current-password"
-          required
-          maxLength={1024}
-          autoFocus
-          aria-invalid={problem?.password || undefined}
-          aria-describedby={problem?.password ? 'passkey-password-error' : undefined}
-        />
+        {!confirmation && (
+          <TextField
+            id="field-passkey-current"
+            data-testid="passkey-current-password"
+            label="Current password"
+            name="current"
+            type="password"
+            autoComplete="current-password"
+            required
+            maxLength={1024}
+            autoFocus
+            aria-invalid={problem?.password || undefined}
+            aria-describedby={problem?.password ? 'passkey-password-error' : undefined}
+          />
+        )}
         <Button disabled={busy} data-testid="passkey-continue">
           {busy ? 'Waiting for your passkey…' : 'Continue'}
         </Button>

@@ -324,6 +324,17 @@ describe('migrations', () => {
     expect(await sql`select password_hash from users where username = 'ssoonly'`).toEqual([{ password_hash: null }])
   })
 
+  it('let a session say when it was last confirmed at the provider, keeping the previous release’s sessions', async () => {
+    await migrateBefore('0038')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('reader', null, 'member') returning id`
+    await sql`
+      insert into sessions (token_hash, user_id, expires_at) values ('\\x01', ${user?.id ?? 0}, now() + interval '1 day')`
+
+    await migrate({ url: databaseUrl })
+    expect(await sql`select reauthenticated_at from sessions`).toEqual([{ reauthenticated_at: null }])
+  })
+
   it('are idempotent', async () => {
     await migrate({ url: databaseUrl })
     expect(await migrate({ url: databaseUrl })).toEqual([])

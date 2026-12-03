@@ -33,6 +33,7 @@ const ACCOUNT: AccountAnswer = {
   username: 'ada',
   role: 'member',
   hasPassword: true,
+  confirmed: false,
   email: { confirmed: null, bounced: false, pending: null },
   passkeys: [],
   passkeyMax: 10,
@@ -47,6 +48,11 @@ const ACCOUNT: AccountAnswer = {
     audiobooks: false,
     limits: DEFAULT_LIMITS,
   },
+}
+
+const LINKED_SSO = {
+  name: 'Keycloak',
+  identity: { email: null, createdAt: '2026-03-01T09:00:00Z', lastUsedAt: '2026-03-14T12:00:00Z' },
 }
 
 const CONFIRMED = { email: 'ada@example.com', verifiedAt: '2026-03-10T08:00:00Z' }
@@ -319,6 +325,49 @@ describe('the account page’s password and delete sections', () => {
     expect(passwordless.getByLabelText('Current password').query()).toBeNull()
     expect(passwordless.getByLabelText('New password').query()).toBeNull()
     expect(password.query()).toBeNull()
+  })
+
+  it('asks an account with no password to confirm with single sign-on before it deletes itself', async () => {
+    await openAccount('', { hasPassword: false, sso: LINKED_SSO })
+    const confirm = deleteSection.getByRole('button', { name: 'Confirm with Keycloak' })
+    await expect.element(confirm).toBeVisible()
+    const form = confirm.element().closest('form')
+    expect(form?.getAttribute('action')).toBe('/oidc/start')
+    expect(Object.fromEntries(new FormData(form ?? undefined))).toEqual({ intent: 'confirm', next: '/account#delete' })
+    expect(deleteSection.getByLabelText('Current password').query()).toBeNull()
+    expect(deleteSection.getByRole('button', { name: 'Delete my account' }).query()).toBeNull()
+  })
+
+  it('lets an account with no password, once confirmed, delete itself, change its email and set a password', async () => {
+    await openAccount('', { hasPassword: false, confirmed: true, sso: LINKED_SSO })
+    await expect.element(deleteSection.getByRole('button', { name: 'Delete my account' })).toBeVisible()
+    expect(deleteSection.getByLabelText('Current password').query()).toBeNull()
+    await expect.element(email.getByRole('button', { name: 'Send confirmation link' })).toBeVisible()
+    expect(email.getByLabelText('Current password').query()).toBeNull()
+    const passwordless = section('Password')
+    await expect.element(passwordless.getByLabelText('New password')).toBeVisible()
+    await expect.element(passwordless.getByRole('button', { name: 'Set password' })).toBeVisible()
+    expect(passwordless.getByLabelText('Current password').query()).toBeNull()
+    expect(page.getByRole('button', { name: 'Confirm with Keycloak' }).query()).toBeNull()
+  })
+
+  it('asks an account with no password to confirm before it changes its email or sets a password', async () => {
+    await openAccount('', { hasPassword: false, sso: LINKED_SSO })
+    await expect.element(email.getByRole('button', { name: 'Confirm with Keycloak' })).toBeVisible()
+    expect(email.getByLabelText('Email address').query()).toBeNull()
+    await expect.element(section('Password').getByRole('button', { name: 'Confirm with Keycloak' })).toBeVisible()
+  })
+
+  it('says to ask an admin when an account has no password and the server no single sign-on', async () => {
+    await openAccount('', { hasPassword: false, sso: null })
+    await expect
+      .element(
+        deleteSection.getByText(
+          'Your account has no password, and this server has no single sign-on now. Ask an admin to set a password.',
+        ),
+      )
+      .toBeVisible()
+    expect(deleteSection.getByRole('button').query()).toBeNull()
   })
 
   it('marks the current password when it was wrong', async () => {

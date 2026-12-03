@@ -41,4 +41,47 @@ describe('PasskeysSection', () => {
     expect(fetchSpy).toHaveBeenCalledWith('/account/passkeys/options', expect.objectContaining({ method: 'POST' }))
     expect(create).not.toHaveBeenCalled()
   })
+
+  it('asks an account with no password to confirm with single sign-on before it adds a passkey', async () => {
+    mount(
+      <PasskeysSection
+        username="reader"
+        initial={[]}
+        max={10}
+        removed={null}
+        confirmation={{ name: 'Keycloak', confirmed: false }}
+      />,
+    )
+    const confirm = section.getByRole('button', { name: 'Confirm with Keycloak' })
+    await expect.element(confirm).toBeVisible()
+    expect(Object.fromEntries(new FormData(confirm.element().closest('form') ?? undefined))).toEqual({
+      intent: 'confirm',
+      next: '/account#passkeys',
+    })
+    expect(section.getByRole('button', { name: 'Add a passkey' }).query()).toBeNull()
+  })
+
+  it('adds a passkey without a password once confirmed, and asks again when the confirmation has lapsed', async () => {
+    fetchSpy.mockResolvedValue(answer(400, { error: 'password' }))
+    mount(
+      <PasskeysSection
+        username="reader"
+        initial={[]}
+        max={10}
+        removed={null}
+        confirmation={{ name: 'Keycloak', confirmed: true }}
+      />,
+    )
+    await page.getByRole('button', { name: 'Add a passkey' }).click()
+    await expect.element(section.getByRole('button', { name: 'Continue' })).toBeVisible()
+    expect(password.query()).toBeNull()
+    await section.getByRole('button', { name: 'Continue' }).click()
+
+    await expect.element(section.getByRole('button', { name: 'Confirm with Keycloak' })).toBeVisible()
+    expect(section.getByRole('alert').query()).toBeNull()
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/account/passkeys/options',
+      expect.objectContaining({ body: JSON.stringify({ password: '' }) }),
+    )
+  })
 })

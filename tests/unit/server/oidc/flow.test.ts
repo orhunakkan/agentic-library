@@ -16,6 +16,20 @@ describe('authorizationParams', () => {
       nonce: 'the-nonce',
     })
   })
+
+  it('make the provider ask the reader to sign in again, there and then, to confirm an action', () => {
+    expect(
+      authorizationParams({
+        ...made,
+        codeChallenge: 'the-challenge',
+        redirectUri: 'https://folio.test/oidc/callback',
+        confirm: true,
+      }),
+    ).toMatchObject({ prompt: 'login', max_age: '0' })
+    expect(
+      authorizationParams({ ...made, codeChallenge: 'c', redirectUri: 'https://folio.test/oidc/callback' }),
+    ).not.toHaveProperty('prompt')
+  })
 })
 
 describe('the state cookie', () => {

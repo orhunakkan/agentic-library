@@ -11,7 +11,12 @@ export interface SessionUser {
   username: string
   role: Role
   expiresAt: Date
+  /** The session's own token hash, when the reader came by the session cookie rather than an access token. */
+  sessionTokenHash?: Buffer
 }
+
+/** How long a confirmation at the single sign-on provider stands in for the password, for one change. */
+const REAUTH_WINDOW = '5 minutes'
 
 export async function createSession(
   db: Db,
@@ -47,7 +52,30 @@ export async function findSession(db: Db, tokenHash: Buffer): Promise<SessionUse
     username: row.username,
     role: row.role,
     expiresAt: row.expires_at,
+    sessionTokenHash: tokenHash,
   }
+}
+
+/** Notes that the session's reader just signed in again at the single sign-on provider. */
+export async function markReauthenticated(db: Db, tokenHash: Buffer): Promise<void> {
+  await db`update sessions set reauthenticated_at = now() where token_hash = ${tokenHash}`
+}
+
+/** Whether the session confirmed at the provider in the last 5 minutes, and hasn't used it yet. */
+export async function isReauthenticated(db: Db, tokenHash: Buffer): Promise<boolean> {
+  const [row] = await db`
+    select 1 from sessions
+    where token_hash = ${tokenHash} and reauthenticated_at > now() - ${REAUTH_WINDOW}::interval`
+  return row !== undefined
+}
+
+/** Uses up the session's confirmation, if it has a fresh one: true once per confirmation. */
+export async function takeReauthentication(db: Db, tokenHash: Buffer): Promise<boolean> {
+  const rows = await db`
+    update sessions set reauthenticated_at = null
+    where token_hash = ${tokenHash} and reauthenticated_at > now() - ${REAUTH_WINDOW}::interval
+    returning 1`
+  return rows.length === 1
 }
 
 export async function deleteSession(db: Db, tokenHash: Buffer): Promise<void> {

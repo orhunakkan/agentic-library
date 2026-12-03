@@ -3,7 +3,7 @@ import { recordEvent } from './audit.ts'
 import type { Db } from './db.ts'
 import { beginAttempt, discardAttempt, markSucceeded, usernameLockedUntil } from './login-attempts.ts'
 import { verifyPassword } from './passwords.ts'
-import type { SessionUser } from './sessions.ts'
+import { type SessionUser, takeReauthentication } from './sessions.ts'
 import { findUserById } from './users.ts'
 
 const MAX_FIELD = 1024
@@ -12,7 +12,8 @@ export type RecheckVia = 'change password' | 'delete account' | 'email' | 'passk
 
 /**
  * Checks a signed-in reader's password again before a change that needs it, counting towards the username's lock as
- * a sign-in does. `locked` while the username is locked, whatever the password.
+ * a sign-in does. `locked` while the username is locked, whatever the password. An account with no password passes
+ * when its session confirmed at the single sign-on provider in the last 5 minutes, which uses the confirmation up.
  */
 export async function recheckPassword(
   db: Db,
@@ -32,8 +33,12 @@ export async function recheckPassword(
     return 'locked'
   }
   const user = await findUserById(db, session.userId)
-  if (!user?.passwordHash || password.length > MAX_FIELD || !(await verifyPassword(password, user.passwordHash)))
-    return 'wrong'
+  /** An account with no password confirms at its single sign-on provider instead, once per change. */
+  const passed =
+    user?.passwordHash === null
+      ? session.sessionTokenHash !== undefined && (await takeReauthentication(db, session.sessionTokenHash))
+      : !!user?.passwordHash && password.length <= MAX_FIELD && (await verifyPassword(password, user.passwordHash))
+  if (!passed) return 'wrong'
   await markSucceeded(db, attempt)
   return 'ok'
 }
