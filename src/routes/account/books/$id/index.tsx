@@ -60,7 +60,7 @@ function BookError(props: ErrorComponentProps) {
   return (
     <OfflineMissingPage
       title="You’re offline"
-      text="This audiobook isn’t downloaded on this device."
+      text="This page needs a connection, unless it’s an audiobook downloaded on this device."
       downloadsLabel="Downloads"
       testId="audiobook-offline"
     />

@@ -90,10 +90,12 @@ describe('a downloaded audiobook’s page offline', () => {
     expect(router.state.location.pathname).toBe(`/account/books/${BOOK_ID}`)
   })
 
-  it('says the audiobook isn’t downloaded here when there’s no copy', async () => {
+  it('says the page needs a connection unless it’s a downloaded audiobook, true of a text book’s page too', async () => {
     await open({ offline: true })
     await expect.element(page.getByTestId('audiobook-offline-title')).toHaveTextContent('You’re offline')
-    await expect.element(page.getByText('This audiobook isn’t downloaded on this device.')).toBeVisible()
+    await expect
+      .element(page.getByText('This page needs a connection, unless it’s an audiobook downloaded on this device.'))
+      .toBeVisible()
     await expect.element(page.getByTestId('audiobook-offline-downloads')).toHaveAttribute('href', '/offline.html')
   })
 
