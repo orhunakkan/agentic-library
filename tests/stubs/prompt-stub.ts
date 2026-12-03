@@ -94,3 +94,28 @@ export function studyJson(kind: 'quiz' | 'flashcards', book: unknown): string {
     })),
   })
 }
+
+/** A marker that makes the stubs answer an X-Ray request for the chapter it is in with text that isn't JSON. */
+export const XRAY_JUNK = '[xray:junk]'
+
+/** Whether a request's system prompt or instructions are X-Ray's. */
+export const isXrayPrompt = (system: unknown) => asText(system).startsWith('You build an index')
+
+/**
+ * The stubs' X-Ray answer to one chapter's message, as JSON to XRAY_SCHEMA, or text that isn't JSON when the chapter
+ * holds XRAY_JUNK. The chapter's own person comes first, so it is the first name the next part knows, then two entries
+ * every chapter shares, so chapters merge, and a term.
+ */
+export function xrayJson(message: unknown): string {
+  const text = asText(message)
+  if (text.includes(XRAY_JUNK)) return 'I found these people: Elizabeth, Darcy.'
+  const chapter = /^This is chapter (\d+)/.exec(text)?.[1] ?? '?'
+  return JSON.stringify({
+    entries: [
+      { name: `Person of chapter ${chapter}`, kind: 'person', aliases: [], note: `Met in chapter ${chapter}.` },
+      { name: 'Elizabeth Bennet', kind: 'person', aliases: ['Lizzy'], note: `Seen in chapter ${chapter}.` },
+      { name: 'Netherfield', kind: 'place', aliases: [], note: `Talked of in chapter ${chapter}.` },
+      { name: 'entail', kind: 'term', aliases: [], note: `Explained in chapter ${chapter}.` },
+    ],
+  })
+}

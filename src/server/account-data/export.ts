@@ -24,6 +24,7 @@ export const USER_TABLES: Record<string, string | null> = {
   flashcards: 'flashcards',
   flashcard_reviews: 'flashcardReviews',
   vocabulary_words: 'vocabulary',
+  xray_chapters: 'xray',
   audio_bookmarks: 'audioBookmarks',
   reading_places: 'readingPlaces',
   listening_places: 'listeningPlaces',
@@ -156,6 +157,14 @@ export interface AccountRows {
     lookups: number
     createdAt: Date
     lastLookedUpAt: Date
+  })[]
+  /** Each X-Ray chapter built: its index from 0, the page index a partial build stopped at, and its entries. */
+  xray: (BookKey & {
+    chapter: number
+    toPage: number | null
+    model: string
+    entries: unknown
+    createdAt: Date
   })[]
   audioBookmarks: (BookKey & {
     kind: string
@@ -379,6 +388,14 @@ export function toAccountExport(
       lookups: word.lookups,
       createdAt: iso(word.createdAt),
       lastLookedUpAt: iso(word.lastLookedUpAt),
+    })),
+    xray: rows.xray.map((chapter) => ({
+      book: book(chapter),
+      chapter: chapter.chapter,
+      toPage: chapter.toPage,
+      model: chapter.model,
+      entries: chapter.entries,
+      createdAt: iso(chapter.createdAt),
     })),
     audioBookmarks: rows.audioBookmarks.map((audioBookmark) => ({
       book: book(audioBookmark),

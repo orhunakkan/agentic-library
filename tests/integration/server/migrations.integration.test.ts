@@ -76,6 +76,7 @@ describe('migrations', () => {
       'user_identities',
       'users',
       'vocabulary_words',
+      'xray_chapters',
     ])
   })
 

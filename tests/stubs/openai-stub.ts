@@ -1,4 +1,12 @@
-import { requestKind, sentBesidesTheBook, studyJson, translated, translationAsk } from './prompt-stub.ts'
+import {
+  isXrayPrompt,
+  requestKind,
+  sentBesidesTheBook,
+  studyJson,
+  translated,
+  translationAsk,
+  xrayJson,
+} from './prompt-stub.ts'
 import { type StubEvent, sseResponse } from './sse-stub.ts'
 
 /** Key endings that make the stub fail, or answer, in a given way. Valid keys start with OPENAI_VALID_PREFIX. */
@@ -73,6 +81,35 @@ function translateProblem(request: Request, body: Body): string | null {
   if (input.length !== 1 || typeof input[0]?.content !== 'string') return 'input'
   if (!/<text>\n[\s\S]+\n<\/text>/.test(input[0].content)) return 'text'
   return null
+}
+
+/** Why an X-Ray request isn't one the stub takes: Luna, not streamed or stored, low reasoning and the strict schema. */
+function xrayProblem(request: Request, body: Body): string | null {
+  const shared = headersOrModelProblem(request, body)
+  if (shared) return shared
+  if (body.model !== 'gpt-6-luna') return 'model'
+  if (body.stream === true || body.max_output_tokens !== 16_000) return 'stream or max_output_tokens'
+  if (JSON.stringify(body.reasoning) !== '{"effort":"low"}') return 'reasoning'
+  if (body.store !== false) return 'store'
+  const format = (body.text as { format?: { type?: string; strict?: boolean; schema?: unknown } } | undefined)?.format
+  if (format?.type !== 'json_schema' || format.strict !== true || typeof format.schema !== 'object') return 'format'
+  const input = inputOf(body)
+  if (input.length !== 1 || typeof input[0]?.content !== 'string') return 'input'
+  return null
+}
+
+/** The stub's X-Ray answer: its JSON, or a refusal. 1,200 tokens in and 300 out. */
+function xray(body: Body, ending: string): Response {
+  const content =
+    ending === STUB_OPENAI_KEYS.refusal
+      ? [{ type: 'refusal', refusal: 'I can’t help with that.' }]
+      : [{ type: 'output_text', text: xrayJson(inputOf(body)[0]?.content), annotations: [] }]
+  return Response.json(
+    responseBody(String(body.model), 'completed', {
+      output: [{ type: 'message', id: 'msg_stub', role: 'assistant', status: 'completed', content }],
+      usage: usage(300),
+    }),
+  )
 }
 
 function seenLine(body: Body): string {
@@ -217,7 +254,12 @@ async function responses(request: Request): Promise<Response> {
   const body = (await request.json().catch(() => null)) as Body | null
   if (!body) return apiError(400, 'invalid_request_error', null, 'body is not JSON')
   const translating = String(body.instructions).startsWith('You translate text from a book')
-  const problem = translating ? translateProblem(request, body) : askProblem(request, body)
+  const indexing = isXrayPrompt(body.instructions)
+  const problem = translating
+    ? translateProblem(request, body)
+    : indexing
+      ? xrayProblem(request, body)
+      : askProblem(request, body)
   if (problem) return apiError(400, 'invalid_request_error', null, `stub: unexpected request shape (${problem})`)
   stats.asked++
   switch (ending) {
@@ -238,6 +280,7 @@ async function responses(request: Request): Promise<Response> {
       )
   }
   if (translating) return translation(body, ending)
+  if (indexing) return xray(body, ending)
   return sseResponse(
     answerEvents(body, ending),
     ending === STUB_OPENAI_KEYS.slow ? 150 : 0,

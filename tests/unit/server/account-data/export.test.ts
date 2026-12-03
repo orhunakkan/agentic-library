@@ -177,6 +177,17 @@ const rows = (): AccountRows => ({
       lastLookedUpAt: at(13),
     },
   ],
+  xray: [
+    {
+      slug: 'pride-and-prejudice',
+      userBookId: null,
+      chapter: 2,
+      toPage: 7,
+      model: 'claude-haiku-5-5',
+      entries: [{ name: 'Mr. Darcy', kind: 'person', aliases: ['Darcy'], note: 'Proud at the assembly.' }],
+      createdAt: at(21),
+    },
+  ],
   audioBookmarks: [
     {
       slug: 'fixture-audio-book',
@@ -309,6 +320,7 @@ describe('toAccountExport', () => {
       'flashcards',
       'flashcardReviews',
       'vocabulary',
+      'xray',
       'audioBookmarks',
       'readingPlaces',
       'listeningPlaces',
@@ -463,6 +475,16 @@ describe('toAccountExport', () => {
         lookups: 3,
         createdAt: at(12).toISOString(),
         lastLookedUpAt: at(13).toISOString(),
+      },
+    ])
+    expect(out.xray).toEqual([
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        chapter: 2,
+        toPage: 7,
+        model: 'claude-haiku-5-5',
+        entries: [{ name: 'Mr. Darcy', kind: 'person', aliases: ['Darcy'], note: 'Proud at the assembly.' }],
+        createdAt: at(21).toISOString(),
       },
     ])
     expect(keysOf(out.audioBookmarks[0])).toEqual([
@@ -654,6 +676,7 @@ describe('toAccountExport', () => {
         flashcards: [],
         flashcardReviews: [],
         vocabulary: [],
+        xray: [],
         audioBookmarks: [],
         readingPlaces: [],
         listeningPlaces: [],

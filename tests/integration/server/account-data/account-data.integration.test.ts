@@ -166,6 +166,16 @@ describe('GET /account/export', () => {
         lastLookedUpAt: expect.any(String),
       },
     ])
+    expect(data.xray).toEqual([
+      {
+        book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' },
+        chapter: 0,
+        toPage: null,
+        model: 'claude-haiku-5-5',
+        entries: [{ name: 'ada-mark name', kind: 'person', aliases: [], note: 'ada-mark note' }],
+        createdAt: expect.any(String),
+      },
+    ])
     expect(data.audioBookmarks[0]).toMatchObject({ kind: 'episode', positionMs: 61000 })
     expect(data.readingPlaces[0]).toMatchObject({ page: 3, device: 'Safari on Mac' })
     expect(data.listeningPlaces[0]).toMatchObject({ kind: 'voice', chapter: 'one' })

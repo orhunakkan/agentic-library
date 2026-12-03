@@ -44,6 +44,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     flashcards,
     flashcardReviews,
     vocabulary,
+    xray,
     audioBookmarks,
     readingPlaces,
     listeningPlaces,
@@ -230,6 +231,19 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       select book_slug, user_book_id, term, lemma, language, sentence, definition, chapter, page, lookups, created_at,
         last_looked_up_at
       from vocabulary_words where user_id = ${userId} order by created_at, id`,
+    db<
+      {
+        book_slug: string | null
+        user_book_id: string | null
+        chapter_index: number
+        to_page: number | null
+        model: string
+        entries: unknown
+        created_at: Date
+      }[]
+    >`
+      select book_slug, user_book_id, chapter_index, to_page, model, entries, created_at
+      from xray_chapters where user_id = ${userId} order by book_slug, user_book_id, chapter_index`,
     db<
       {
         book_slug: string | null
@@ -475,6 +489,14 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       lookups: word.lookups,
       createdAt: word.created_at,
       lastLookedUpAt: word.last_looked_up_at,
+    })),
+    xray: xray.map((chapter) => ({
+      ...bookKey(chapter),
+      chapter: chapter.chapter_index,
+      toPage: chapter.to_page,
+      model: chapter.model,
+      entries: chapter.entries,
+      createdAt: chapter.created_at,
     })),
     audioBookmarks: audioBookmarks.map((audioBookmark) => ({
       ...bookKey(audioBookmark),

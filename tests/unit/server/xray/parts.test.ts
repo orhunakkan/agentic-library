@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { type BookText, bookText } from '~/server/ask/book-text'
-import { chapterParts } from '~/server/xray/parts'
+import { chapterHash, chapterParts } from '~/server/xray/parts'
 import type { ChapterBook } from '~/shared/content/schema'
 import { PART_CHARS_MAX } from '~/shared/xray/limits'
 
@@ -64,6 +64,12 @@ describe('chapterParts', () => {
     expect(parts[1]?.startsWith('😀')).toBe(true)
   })
 
+  it('splits into smaller parts when asked to, for a model with a small context', () => {
+    const parts = chapterParts(bookOf([400, 400, 400]), 0, undefined, 1_000)
+    expect(parts).toHaveLength(2)
+    expect(parts.every((p) => p.length <= 1_000)).toBe(true)
+  })
+
   it('stops at the given page index, inclusive', () => {
     const [part] = chapterParts(pride, 2, pride.chapters[2]?.firstPage as number)
     expect(part).toContain('Chapter 3: Chapter 3, page 1')
@@ -73,5 +79,22 @@ describe('chapterParts', () => {
   it('answers no parts for a chapter with no text, or none at all', () => {
     expect(chapterParts(bookOf([0, 0]), 0)).toEqual([])
     expect(chapterParts(pride, 999)).toEqual([])
+  })
+})
+
+describe('chapterHash', () => {
+  it('is the SHA-256 of the chapter’s text in hex, the same however it is split', () => {
+    const book = bookOf([400, 400, 400])
+    expect(chapterHash(book, 0)).toMatch(/^[0-9a-f]{64}$/)
+    expect(chapterHash(book, 0)).toBe(chapterHash(structuredClone(book), 0))
+  })
+
+  it('changes with the text, and with the page a partial chapter stops at', () => {
+    const book = bookOf([400, 400, 400])
+    const changed = structuredClone(book)
+    ;(changed.pages[1] as { blocks: string[] }).blocks = ['A different page.']
+    expect(chapterHash(changed, 0)).not.toBe(chapterHash(book, 0))
+    expect(chapterHash(book, 0, 1)).not.toBe(chapterHash(book, 0))
+    expect(chapterHash(book, 0, 2)).toBe(chapterHash(book, 0))
   })
 })

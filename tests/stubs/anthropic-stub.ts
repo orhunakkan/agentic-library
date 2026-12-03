@@ -1,4 +1,4 @@
-import { requestKind, sentBesidesTheBook, translated, translationAsk } from './prompt-stub.ts'
+import { isXrayPrompt, requestKind, sentBesidesTheBook, translated, translationAsk, xrayJson } from './prompt-stub.ts'
 import { type StubEvent, sseResponse } from './sse-stub.ts'
 
 export const STUB_KEYS = {
@@ -189,6 +189,54 @@ function translationProblem(request: Request, body: Record<string, unknown>): st
   return null
 }
 
+/**
+ * Why an X-Ray request isn't one the stub takes: Haiku, streamed, with the schema at low effort, plain text and no
+ * fallbacks, which Haiku 5.5 doesn't have.
+ */
+function xrayProblem(request: Request, body: Record<string, unknown>): string | null {
+  if (request.headers.get('anthropic-version') !== '2026-10-21') return 'anthropic-version'
+  if (body.model !== 'claude-haiku-5-5') return 'model'
+  if (body.stream !== true || body.max_tokens !== 16_000) return 'stream or max_tokens'
+  const config = body.output_config as { effort?: unknown; format?: { type?: unknown; schema?: unknown } } | undefined
+  if (config?.effort !== 'low' || config.format?.type !== 'json_schema' || typeof config.format.schema !== 'object')
+    return 'output_config'
+  if ('fallbacks' in body || 'temperature' in body || 'top_p' in body || 'top_k' in body) return 'fallbacks or sampling'
+  const messages = body.messages as { role: string; content: unknown }[] | undefined
+  if (messages?.length !== 1 || typeof messages[0]?.content !== 'string') return 'messages'
+  return null
+}
+
+/** One streamed X-Ray answer: the stub's JSON as one text block, or a refusal. 1,500 tokens in and 300 out. */
+function xrayEvents(model: string, ending: string, message: unknown): StubEvent[] {
+  const usage = { input_tokens: 1_500, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+  const start = {
+    type: 'message_start',
+    message: {
+      id: 'msg_stub',
+      type: 'message',
+      role: 'assistant',
+      model,
+      content: [],
+      stop_reason: null,
+      stop_sequence: null,
+      stop_details: null,
+      usage,
+    },
+  }
+  const refused = ending === STUB_KEYS.refusal
+  const text = refused ? [] : [textBlockStart(0), textDelta(0, xrayJson(message)), blockStop(0)]
+  return [
+    start,
+    ...text,
+    {
+      type: 'message_delta',
+      delta: { stop_reason: refused ? 'refusal' : 'end_turn', stop_sequence: null, stop_details: null },
+      usage: { ...usage, output_tokens: refused ? 0 : 300 },
+    },
+    { type: 'message_stop' },
+  ]
+}
+
 async function translation(request: Request, body: Record<string, unknown>, ending: string): Promise<Response> {
   if (ending === STUB_KEYS.slow) {
     await new Promise((resolve, reject) => {
@@ -227,7 +275,12 @@ async function messages(request: Request): Promise<Response> {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   if (!body) return apiError(400, 'invalid_request_error', 'body is not JSON')
   const translating = String(body.system).startsWith('You translate text from a book')
-  const problem = translating ? translationProblem(request, body) : shapeProblem(request, body)
+  const xray = isXrayPrompt(body.system)
+  const problem = translating
+    ? translationProblem(request, body)
+    : xray
+      ? xrayProblem(request, body)
+      : shapeProblem(request, body)
   if (problem) return apiError(400, 'invalid_request_error', `stub: unexpected request shape (${problem})`)
   switch (ending) {
     case STUB_KEYS.rejected:
@@ -242,6 +295,13 @@ async function messages(request: Request): Promise<Response> {
       return apiError(400, 'invalid_request_error', 'prompt is too long: 1200000 tokens > 1000000 maximum')
   }
   if (translating) return translation(request, body, ending)
+  if (xray)
+    return sseResponse(
+      xrayEvents(String(body.model), ending, lastContent(body)),
+      0,
+      request.signal,
+      () => stats.aborted++,
+    )
   return sseResponse(
     answerEvents(String(body.model), documents(body), ending, lastContent(body)),
     ending === STUB_KEYS.slow ? 150 : 0,

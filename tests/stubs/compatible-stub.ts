@@ -1,6 +1,14 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { requestKind, sentBesidesTheBook, studyJson, translated, translationAsk } from './prompt-stub.ts'
+import {
+  isXrayPrompt,
+  requestKind,
+  sentBesidesTheBook,
+  studyJson,
+  translated,
+  translationAsk,
+  xrayJson,
+} from './prompt-stub.ts'
 
 /** The key the stub's keyed paths take. Its other paths need none, as a local Ollama doesn't. */
 export const STUB_ENDPOINT_KEY = 'sk-stub-endpoint-key-0042'
@@ -170,6 +178,48 @@ function studyProblem(body: Body): string | null {
   return format?.type === 'json_schema' && format.json_schema?.strict === true && named ? null : 'stub: no JSON schema'
 }
 
+/** Why an X-Ray request isn't one the stub takes, or null when it is. */
+function xrayProblem(chat: Body): string | null {
+  const format = chat.response_format
+  if (chat.stream === true) return 'stub: X-Ray is not streamed'
+  if (format?.type === 'json_object')
+    return textOf(chat.messages?.at(-1)?.content).includes('follows this JSON schema')
+      ? null
+      : 'stub: no schema in prompt'
+  if (chat.model === STUB_ENDPOINT_BEHAVIOURS.objectOnly)
+    return 'response_format json_schema is not supported by this model'
+  const named = format?.json_schema?.name === 'xray' && format.json_schema.strict === true
+  return format?.type === 'json_schema' && named ? null : 'stub: no JSON schema'
+}
+
+/**
+ * Answers an X-Ray request, not streamed: the stub's JSON to the strict `xray` schema, or, from `objectOnly`, a 400 to
+ * the schema and the JSON fenced to a JSON object request that carries the schema in its message.
+ */
+function xray(res: ServerResponse, chat: Body): void {
+  const problem = xrayProblem(chat)
+  if (problem) {
+    json(res, 400, { error: { message: problem, type: 'invalid_request_error' } })
+    return
+  }
+  const answer = xrayJson(textOf(chat.messages?.at(-1)?.content))
+  const fenced = chat.response_format?.type === 'json_object'
+  json(res, 200, {
+    id: 'chatcmpl-stub',
+    object: 'chat.completion',
+    created: 1_790_000_000,
+    model: String(chat.model),
+    choices: [
+      {
+        index: 0,
+        message: { role: 'assistant', content: fenced ? `\`\`\`json\n${answer}\n\`\`\`` : answer },
+        finish_reason: 'stop',
+      },
+    ],
+    usage: USAGE,
+  })
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse, rest: string, body: unknown): Promise<void> {
   if (rest === '/models' && req.method === 'GET')
     json(res, 200, { object: 'list', data: STUB_ENDPOINT_MODELS.map((id) => ({ id, object: 'model' })) })
@@ -179,6 +229,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, rest: string, b
       json(res, 503, { error: { message: 'The model is loading', type: 'server_error', code: null } })
     else if (chat.model === STUB_ENDPOINT_BEHAVIOURS.echo)
       json(res, 422, { detail: [{ type: 'value_error', msg: 'unprocessable', input: chat.messages }] })
+    else if (isXrayPrompt(chat.messages?.[0]?.content)) xray(res, chat)
     else if (studyProblem(chat))
       json(res, 400, { error: { message: studyProblem(chat), type: 'invalid_request_error' } })
     else if (chat.stream === true) await streamAnswer(req, res, chat)
