@@ -52,6 +52,19 @@ describe('the card without an answer', () => {
     expect(explainUsesText('anthropic')).toBe('Uses Ask with your Anthropic key.')
     expect(explainUsesText('openai')).toBe('Uses Ask with your OpenAI key.')
   })
+
+  it('names the reader’s own endpoint, and no key, when it translates', () => {
+    expect(noKeyText('compatible')).toBe('Translating uses your own endpoint. Save it on the API keys page.')
+    expect(translatedByText('llama3.3', 'compatible')).toBe('Translated by llama3.3 on your endpoint.')
+    expect(translatePrivacyText('compatible')).toBe(
+      'The text and the sentence around it go to your endpoint. The book doesn’t.',
+    )
+    expect(explainUsesText('compatible')).toBe('Uses Ask with your endpoint.')
+    const rejected = keyRejected('compatible')
+    expect(`${rejected.before}${rejected.link}${rejected.after}`).toBe(
+      'Your endpoint rejected your key. Check it on the API keys page.',
+    )
+  })
 })
 
 describe('wordNotice', () => {
@@ -112,5 +125,24 @@ describe('translateNotice', () => {
       retry: false,
     })
     expect(translateNotice('failed', undefined, 'openai')).toEqual({ text: 'Couldn’t translate that.', retry: true })
+  })
+
+  it('words the endpoint’s failures, and says when Folio couldn’t reach it', () => {
+    expect(translateNotice('unreachable', undefined, 'compatible')).toEqual({
+      text: 'Folio couldn’t reach your endpoint. Check that it’s running.',
+      retry: true,
+    })
+    expect(translateNotice('billing', undefined, 'compatible')).toEqual({
+      text: 'Your endpoint’s account needs credit.',
+      retry: false,
+    })
+    expect(translateNotice('busy', undefined, 'compatible')).toEqual({
+      text: 'Your endpoint is busy. Try again in a moment.',
+      retry: true,
+    })
+    expect(translateNotice('refused', undefined, 'compatible')).toEqual({
+      text: 'Your model didn’t translate this.',
+      retry: false,
+    })
   })
 })

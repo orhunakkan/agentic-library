@@ -29,7 +29,7 @@ export interface CardDraft {
 
 export type StudySpan = 'chapter' | 'two'
 
-export type AskErrorCode = 'key_rejected' | 'billing' | 'busy' | 'too_long' | 'bad_format' | 'failed'
+export type AskErrorCode = 'key_rejected' | 'billing' | 'busy' | 'too_long' | 'bad_format' | 'unreachable' | 'failed'
 
 export type AskEvent =
   | { type: 'text'; text: string }

@@ -1,11 +1,26 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { sentBesidesTheBook, translated, translationAsk } from './prompt-stub.ts'
 
 /** The key the stub's keyed paths take. Its other paths need none, as a local Ollama doesn't. */
 export const STUB_ENDPOINT_KEY = 'sk-stub-endpoint-key-0042'
 
 /** The models the stub lists at /models. */
 export const STUB_ENDPOINT_MODELS = ['stub-llama', 'stub-qwen'] as const
+
+/**
+ * Model names that make /chat/completions answer in a given way; any other name answers normally. `long` stops at
+ * max_tokens, `filtered` is stopped by a content filter, `quiet` leaves usage out, `down` answers 503, `slow` streams
+ * 40 words 150 ms apart, and `cut` ends the stream without saying why it stopped.
+ */
+export const STUB_ENDPOINT_BEHAVIOURS = {
+  long: 'stub-long',
+  filtered: 'stub-filtered',
+  quiet: 'stub-quiet',
+  down: 'stub-down',
+  slow: 'stub-slow',
+  cut: 'stub-cut',
+} as const
 
 export interface SeenRequest {
   method: string
@@ -49,22 +64,97 @@ async function bodyOf(req: IncomingMessage): Promise<unknown> {
 const refused = (res: ServerResponse) =>
   json(res, 401, { error: { message: 'Invalid API key', type: 'invalid_request_error', code: 'invalid_api_key' } })
 
-function handle(req: IncomingMessage, res: ServerResponse, rest: string): void {
+type Message = { role: string; content: unknown }
+type Body = { model?: unknown; messages?: Message[]; stream?: unknown }
+
+const textOf = (content: unknown) => (typeof content === 'string' ? content : '')
+
+/** What the model was sent of the book: how many pages, and whether earlier ones were left out. */
+function seenLine(messages: Message[]): string {
+  const book = textOf(messages.find((m) => m.role === 'user')?.content)
+  const pages = book.match(/(?:^|\n)(Chapter \d+: [^\n]+, page \d+|Page \d+)\n\n/g)?.length ?? 0
+  const leftOut = book.includes('(earlier pages left out)') ? 'Earlier pages left out. ' : ''
+  return `Your model can see ${pages} pages of the book${sentBesidesTheBook(messages.at(-1)?.content)}${leftOut}`
+}
+
+const chunk = (model: string, delta: object, finish: string | null) => ({
+  id: 'chatcmpl-stub',
+  object: 'chat.completion.chunk',
+  created: 1_790_000_000,
+  model,
+  choices: [{ index: 0, delta, finish_reason: finish }],
+})
+
+const USAGE = { prompt_tokens: 900, completion_tokens: 40, total_tokens: 940 }
+
+async function streamAnswer(req: IncomingMessage, res: ServerResponse, body: Body): Promise<void> {
+  const model = String(body.model)
+  const messages = body.messages ?? []
+  res.writeHead(200, { 'content-type': 'text/event-stream' })
+  let open = true
+  req.on('close', () => {
+    open = false
+  })
+  const send = (data: unknown) => open && res.write(`data: ${JSON.stringify(data)}\n\n`)
+  send(chunk(model, { role: 'assistant', content: '' }, null))
+  send(chunk(model, { content: seenLine(messages) }, null))
+  if (model === STUB_ENDPOINT_BEHAVIOURS.slow)
+    for (let i = 0; i < 40 && open; i++) {
+      send(chunk(model, { content: `word${i} ` }, null))
+      await new Promise((done) => setTimeout(done, 150))
+    }
+  const finish =
+    model === STUB_ENDPOINT_BEHAVIOURS.long
+      ? 'length'
+      : model === STUB_ENDPOINT_BEHAVIOURS.filtered
+        ? 'content_filter'
+        : 'stop'
+  if (model !== STUB_ENDPOINT_BEHAVIOURS.cut) send(chunk(model, { content: 'From your own model.' }, finish))
+  const usage = (body as { stream_options?: { include_usage?: unknown } }).stream_options?.include_usage
+  if (usage === true && model !== STUB_ENDPOINT_BEHAVIOURS.quiet)
+    send({ ...chunk(model, {}, null), choices: [], usage: USAGE })
+  if (open) res.end('data: [DONE]\n\n')
+}
+
+function completion(res: ServerResponse, body: Body): void {
+  const model = String(body.model)
+  const messages = body.messages ?? []
+  const answer = translated(translationAsk(messages[0]?.content, messages.at(-1)?.content))
+  const finish = model === STUB_ENDPOINT_BEHAVIOURS.filtered ? 'content_filter' : 'stop'
+  json(res, 200, {
+    id: 'chatcmpl-stub',
+    object: 'chat.completion',
+    created: 1_790_000_000,
+    model,
+    choices: [
+      {
+        index: 0,
+        message: { role: 'assistant', content: finish === 'stop' ? answer : '' },
+        finish_reason: finish,
+      },
+    ],
+    ...(model === STUB_ENDPOINT_BEHAVIOURS.quiet ? {} : { usage: USAGE }),
+  })
+}
+
+async function handle(req: IncomingMessage, res: ServerResponse, rest: string, body: unknown): Promise<void> {
   if (rest === '/models' && req.method === 'GET')
     json(res, 200, { object: 'list', data: STUB_ENDPOINT_MODELS.map((id) => ({ id, object: 'model' })) })
-  else json(res, 404, { error: { message: 'not found' } })
+  else if (rest === '/chat/completions' && req.method === 'POST') {
+    const chat = (typeof body === 'object' && body !== null ? body : {}) as Body
+    if (chat.model === STUB_ENDPOINT_BEHAVIOURS.down)
+      json(res, 503, { error: { message: 'The model is loading', type: 'server_error', code: null } })
+    else if (chat.stream === true) await streamAnswer(req, res, chat)
+    else completion(res, chat)
+  } else json(res, 404, { error: { message: 'not found' } })
 }
 
 export async function startCompatibleStub(): Promise<CompatibleStub> {
   const seen: SeenRequest[] = []
   const server = createServer(async (req, res) => {
     const path = new URL(req.url ?? '/', 'http://stub').pathname
-    seen.push({
-      method: req.method ?? '',
-      path,
-      authorization: req.headers.authorization ?? null,
-      body: await bodyOf(req),
-    })
+    const body = await bodyOf(req)
+    seen.push({ method: req.method ?? '', path, authorization: req.headers.authorization ?? null, body })
     const [, prefix = '', rest = ''] = /^(\/[a-z]+)?\/v1(\/.*)$/.exec(path) ?? []
     if (prefix === '/redirect') {
       res.writeHead(302, { location: `/v1${rest}` })
@@ -72,7 +162,7 @@ export async function startCompatibleStub(): Promise<CompatibleStub> {
     } else if (prefix === '/broken') json(res, 500, { error: { message: 'stub is broken' } })
     else if (prefix === '/keyed' && req.headers.authorization !== `Bearer ${STUB_ENDPOINT_KEY}`) refused(res)
     else if (prefix !== '' && prefix !== '/keyed') json(res, 404, { error: { message: 'not found' } })
-    else handle(req, res, rest)
+    else await handle(req, res, rest, body)
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`

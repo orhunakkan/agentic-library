@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
@@ -8,8 +8,9 @@ vi.mock('~/server/db', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
 
+import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
-import { getConfig } from '~/server/config'
+import { type Config, getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleTranslate, handleWordLookup } from '~/server/lookup/actions'
 import { MAX_IN_FLIGHT, requestsInFlight, resetWikimedia } from '~/server/lookup/wikimedia'
@@ -22,6 +23,12 @@ import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { DictionaryEntry } from '~/shared/lookup/contract'
 import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import {
+  type CompatibleStub,
+  STUB_ENDPOINT_BEHAVIOURS,
+  STUB_ENDPOINT_KEY,
+  startCompatibleStub,
+} from '../../../stubs/compatible-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { STUB_TERMS, wikimediaStub } from '../../../stubs/wikimedia-stub'
 import { brokenPool } from '../../../support/server/broken-db'
@@ -476,6 +483,99 @@ describe('POST /account/lookup/translate on a GPT model', () => {
     expect(logged).toContain('[translate]')
     expect(logged).not.toContain('Netherfield')
     expect(logged).not.toContain('sk-test-openai')
+  })
+})
+
+describe('POST /account/lookup/translate on the reader’s own endpoint', () => {
+  const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+  let stub: CompatibleStub
+  beforeAll(async () => {
+    stub = await startCompatibleStub()
+  })
+  afterAll(() => stub.close())
+  beforeEach(() => {
+    config.aiEndpointPrivate = true
+    stub.seen.length = 0
+  })
+  afterEach(() => {
+    config.aiEndpointPrivate = false
+  })
+
+  async function endpointReader({ model = 'stub-qwen', keyed = false, baseUrl = '' } = {}) {
+    const found = await reader({ withKey: null })
+    await saveEndpoint(db(), found.user.id, {
+      baseUrl: baseUrl || (keyed ? stub.keyed : stub.base),
+      model,
+      contextTokens: 32_000,
+    })
+    if (keyed) await saveKey(db(), found.user.id, 'compatible', STUB_ENDPOINT_KEY)
+    await setAiModel(db(), found.user.id, 'compatible')
+    return found
+  }
+
+  it('translates with one chat completion, credits the saved model, and audits no text', async () => {
+    const { user, cookie } = await endpointReader()
+    const res = await translate(cookie, {
+      book: BOOK,
+      text: 'chaise',
+      context: 'He came down on Monday in a chaise and four.',
+      to: 'tr',
+    })
+    expect([res.status, await res.json()]).toEqual([200, { translation: '[tr] chaise\nSense: He', model: 'stub-qwen' }])
+    const [sent] = stub.seen
+    expect(sent?.path).toBe('/v1/chat/completions')
+    expect(sent?.authorization).toBeNull()
+    const body = sent?.body as { model: string; stream?: boolean; messages: { role: string; content: string }[] }
+    expect(body.model).toBe('stub-qwen')
+    expect(body.stream).toBeUndefined()
+    expect(body.messages.map((m) => m.role)).toEqual(['system', 'user'])
+    expect(body.messages[0]?.content).toMatch(/^You translate text from a book/)
+    expect(await details('word.translated', user.id)).toEqual([
+      {
+        book: BOOK,
+        kind: 'term',
+        to: 'tr',
+        model: 'stub-qwen',
+        provider: 'compatible',
+        servedBy: 'stub-qwen',
+        inputTokens: 900,
+        outputTokens: 40,
+        error: null,
+      },
+    ])
+    expect(JSON.stringify(await raw`select * from audit_events`)).not.toContain('chaise')
+  })
+
+  it('sends a saved key as a bearer token', async () => {
+    const { cookie } = await endpointReader({ keyed: true })
+    expect((await translate(cookie, { book: BOOK, text: 'chaise', to: 'tr' })).status).toBe(200)
+    expect(stub.seen[0]?.authorization).toBe(`Bearer ${STUB_ENDPOINT_KEY}`)
+  })
+
+  it('maps the endpoint’s failures: refused, busy and unreachable', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const stopped = await startCompatibleStub()
+    await stopped.close()
+    const cases = [
+      [{ model: STUB_ENDPOINT_BEHAVIOURS.filtered }, 502, 'refused'],
+      [{ model: STUB_ENDPOINT_BEHAVIOURS.down }, 503, 'busy'],
+      [{ baseUrl: stopped.base }, 502, 'unreachable'],
+    ] as const
+    for (const [fields, status, error] of cases) {
+      const { user, cookie } = await endpointReader(fields)
+      const res = await translate(cookie, { book: BOOK, text: 'Netherfield is let at last', to: 'de' })
+      expect([res.status, await res.json()], error).toEqual([status, { error }])
+      expect((await details('word.translated', user.id))[0]).toMatchObject({ error, provider: 'compatible' })
+    }
+    expect(errors.mock.calls.flat().join(' ')).not.toContain('Netherfield')
+  })
+
+  it('refuses a private address once the setting is off, as unreachable', async () => {
+    const { cookie } = await endpointReader()
+    config.aiEndpointPrivate = false
+    const res = await translate(cookie, { book: BOOK, text: 'chaise', to: 'tr' })
+    expect([res.status, await res.json()]).toEqual([502, { error: 'unreachable' }])
+    expect(stub.seen).toEqual([])
   })
 })
 

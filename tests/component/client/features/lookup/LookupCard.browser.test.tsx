@@ -45,6 +45,7 @@ const CLAUDE: Setup = {
   hasKey: true,
   keys: { anthropic: true, openai: false, compatible: false },
   model: 'claude-opus-5-5',
+  endpointModel: null,
   provider: 'anthropic',
   prompts: [],
   saveWords: true,

@@ -7,16 +7,29 @@ export const SOURCE_NAME: Record<WordSource, string> = { dictionary: 'Wiktionary
 
 export const SIGNED_OUT_TEXT = 'Sign in to look up words and translate passages.'
 
+/** Where the reader's text goes: a provider with their key, or their own endpoint, which may need no key. */
+const withYourKey = (provider: AiProvider) =>
+  provider === 'compatible' ? 'your endpoint' : `${providerName(provider)} with your key`
+
 export const noKeyText = (provider: AiProvider = 'anthropic') =>
-  `Translating uses your own ${providerName(provider)} key.`
+  provider === 'compatible'
+    ? 'Translating uses your own endpoint. Save it on the API keys page.'
+    : `Translating uses your own ${providerName(provider)} key.`
 
 export const translatedByText = (model: string, provider: AiProvider) =>
-  `Translated by ${model} with your ${providerName(provider)} key.`
+  provider === 'compatible'
+    ? `Translated by ${model} on your endpoint.`
+    : `Translated by ${model} with your ${providerName(provider)} key.`
 
 export const translatePrivacyText = (provider: AiProvider) =>
-  `The text and the sentence around it go to ${providerName(provider)} with your key. The book doesn’t.`
+  `The text and the sentence around it go to ${withYourKey(provider)}. The book doesn’t.`
 
-export const explainUsesText = (provider: AiProvider) => `Uses Ask with your ${providerName(provider)} key.`
+export const explainUsesText = (provider: AiProvider) =>
+  provider === 'compatible' ? 'Uses Ask with your endpoint.' : `Uses Ask with your ${providerName(provider)} key.`
+
+/** The provider as a sentence starts with it: "Your endpoint" is the reader's, so it isn't "Your Your endpoint". */
+const ownerOf = (provider: AiProvider) =>
+  provider === 'compatible' ? 'Your endpoint’s' : `Your ${providerName(provider)}`
 
 export const noEntryText = (term: string) => `Wiktionary has no entry for “${term}”.`
 export const NO_ENTRY_HINT = 'Try the Wikipedia tab or Explain in context.'
@@ -27,7 +40,7 @@ export const otherLanguageText = (bookLanguage: string, entryLanguage: string) =
   `No ${bookLanguage} entry. From the ${entryLanguage} entries:`
 
 export const keyRejected = (provider: AiProvider = 'anthropic') => ({
-  before: `${providerName(provider)} rejected your key. Check it on the `,
+  before: `${provider === 'compatible' ? 'Your endpoint' : providerName(provider)} rejected your key. Check it on the `,
   link: 'API keys page',
   after: '.',
 })
@@ -67,9 +80,11 @@ export function translateNotice(
   if (common) return common
   switch (problem) {
     case 'billing':
-      return { text: `Your ${providerName(provider)} account needs credit.`, retry: false }
+      return { text: `${ownerOf(provider)} account needs credit.`, retry: false }
     case 'busy':
       return { text: `${providerName(provider)} is busy. Try again in a moment.`, retry: true }
+    case 'unreachable':
+      return { text: 'Folio couldn’t reach your endpoint. Check that it’s running.', retry: true }
     case 'refused':
       return { text: `${AI_PROVIDERS[provider].family} didn’t translate this.`, retry: false }
     default:

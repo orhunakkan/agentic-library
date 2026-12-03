@@ -30,6 +30,7 @@ export type AskProblem =
   | 'bad_format'
   | 'refusal'
   | 'needs_claude'
+  | 'unreachable'
   | 'failed'
 
 export function historyFor(turns: readonly ThreadTurn[]): { role: 'user' | 'assistant'; text: string }[] {

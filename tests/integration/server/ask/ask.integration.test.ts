@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { afterAll, describe, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
+import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
 import { handleAsk } from '~/server/ask/ask'
 import { askSetup } from '~/server/ask/setup'
 import { createPrompt } from '~/server/ask-prompts/store'
 import { refFor } from '~/server/books/ref'
-import { getConfig } from '~/server/config'
+import { type Config, getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { ASK_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -18,6 +19,12 @@ import { bookPages } from '~/shared/highlights/page-text'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { anthropicStub, STUB_KEYS, STUB_RIGHT_ANSWER } from '../../../stubs/anthropic-stub'
+import {
+  type CompatibleStub,
+  STUB_ENDPOINT_BEHAVIOURS,
+  STUB_ENDPOINT_KEY,
+  startCompatibleStub,
+} from '../../../stubs/compatible-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
@@ -856,6 +863,185 @@ describe('Ask on a GPT model', () => {
     await hangUpAfter(await ask('pride-and-prejudice', cookie), 'word2')
     expect((await askedEvents(user.id))[0]).toMatchObject({ error: 'stopped', provider: 'openai' })
     expect(await stats()).toBe(before + 1)
+  })
+})
+
+describe('Ask on the reader’s own endpoint', () => {
+  const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+  let stub: CompatibleStub
+  beforeAll(async () => {
+    stub = await startCompatibleStub()
+  })
+  afterAll(() => stub.close())
+  beforeEach(() => {
+    config.aiEndpointPrivate = true
+    stub.seen.length = 0
+  })
+  afterEach(() => {
+    config.aiEndpointPrivate = false
+  })
+
+  async function endpointReader({ model = 'stub-llama', contextTokens = 32_000, keyed = false, baseUrl = '' } = {}) {
+    const found = await reader({ withKey: null })
+    await saveEndpoint(db(), found.user.id, {
+      baseUrl: baseUrl || (keyed ? stub.keyed : stub.base),
+      model,
+      contextTokens,
+    })
+    if (keyed) await saveKey(db(), found.user.id, 'compatible', STUB_ENDPOINT_KEY)
+    await setAiModel(db(), found.user.id, 'compatible')
+    return found
+  }
+
+  const chatRequests = () =>
+    stub.seen.filter((r) => r.path.endsWith('/chat/completions')).map((r) => r.body as Record<string, unknown>)
+
+  it('tells the panel the endpoint is ready without a key', async () => {
+    const { cookie } = await endpointReader()
+    const setup = await askSetup(new Request(`${origin}/read/pride-and-prejudice`, { headers: { cookie } }))
+    expect(setup).toMatchObject({
+      hasKey: true,
+      keys: { anthropic: false, openai: false, compatible: true },
+      model: 'compatible',
+      provider: 'compatible',
+    })
+  })
+
+  it('streams the answer from the endpoint with no key, and audits its usage', async () => {
+    const { user, cookie } = await endpointReader()
+    const response = await ask('pride-and-prejudice', cookie)
+    expect(response.status).toBe(200)
+    const out = await events(response)
+    expect(out.map((e) => e.type)).toEqual(['text', 'text', 'done'])
+    expect(out[0]?.text).toMatch(/^Your model can see \d+ pages of the book\. $/)
+    expect(out.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    const [sent] = chatRequests()
+    expect(sent).toMatchObject({
+      model: 'stub-llama',
+      stream: true,
+      stream_options: { include_usage: true },
+      max_tokens: 8_000,
+    })
+    const messages = sent?.messages as { role: string; content: string }[]
+    expect(messages[0]?.role).toBe('system')
+    expect(messages[0]?.content).toMatch(/^You answer a reader/)
+    expect(messages[1]?.content).toMatch(/^<document title="Pride and Prejudice: /)
+    expect(stub.seen.at(-1)?.authorization).toBeNull()
+    expect((await askedEvents(user.id))[0]).toEqual({
+      book: 'pride-and-prejudice',
+      model: 'stub-llama',
+      provider: 'compatible',
+      servedBy: 'stub-llama',
+      inputTokens: 900,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      outputTokens: 40,
+      wholeBook: false,
+      highlights: 0,
+      action: null,
+      items: null,
+      stop: 'end_turn',
+    })
+  })
+
+  it('sends a saved key as a bearer token', async () => {
+    const { cookie } = await endpointReader({ keyed: true })
+    const out = await events(await ask('pride-and-prejudice', cookie))
+    expect(out.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    expect(stub.seen.at(-1)?.authorization).toBe(`Bearer ${STUB_ENDPOINT_KEY}`)
+    const [row] = await raw<{ last_used_at: Date | null }[]>`
+      select last_used_at from api_keys where provider = 'compatible'`
+    expect(row?.last_used_at).not.toBeNull()
+  })
+
+  it('fits the book to the model’s context, the nearest pages first, and still answers', async () => {
+    const { cookie } = await endpointReader({ contextTokens: 8_000 })
+    const late = body({ position: { chapter: 'chapter-40', page: 1 } })
+    const out = await events(await ask('pride-and-prejudice', cookie, late))
+    expect(out[0]?.text).toMatch(/^Your model can see \d+ pages of the book\. Earlier pages left out\. $/)
+    expect(out.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    expect(chatRequests()[0]?.max_tokens).toBe(2_000)
+    const whole = await ask('pride-and-prejudice', cookie, body({ wholeBook: true }))
+    expect([whole.status, await whole.json()]).toEqual([413, { error: 'too_long' }])
+  })
+
+  it('runs Explain, recaps and saved prompts on the endpoint', async () => {
+    const { user, cookie } = await endpointReader()
+    const explained = await events(
+      await ask('pride-and-prejudice', cookie, body({ question: 'Explain', action: 'explain', quote: 'proud' })),
+    )
+    expect(explained[0]?.text).toContain('and the passage you selected')
+    const recap = await events(await ask('pride-and-prejudice', cookie, body({ question: 'Recap', action: 'recap' })))
+    expect(recap[0]?.text).toContain('Request: recap.')
+    const prompt = await createPrompt(db(), user.id, {
+      name: 'Who',
+      instruction: 'List the people',
+      appliesTo: 'pages',
+    })
+    if (typeof prompt === 'string') throw new Error(prompt)
+    const ran = await events(await ask('pride-and-prejudice', cookie, body({ question: 'Who', prompt: prompt.id })))
+    expect(ran[0]?.text).toContain('Prompt: List the people.')
+  })
+
+  it('maps the endpoint’s stops to Claude’s words, and audits zeros when it sends no usage', async () => {
+    const cases: [string, string][] = [
+      [STUB_ENDPOINT_BEHAVIOURS.long, 'max_tokens'],
+      [STUB_ENDPOINT_BEHAVIOURS.filtered, 'refusal'],
+      [STUB_ENDPOINT_BEHAVIOURS.quiet, 'end_turn'],
+    ]
+    for (const [model, stop] of cases) {
+      const { user, cookie } = await endpointReader({ model })
+      const out = await events(await ask('pride-and-prejudice', cookie))
+      expect(out.at(-1), model).toEqual({ type: 'done', stop })
+      if (model === STUB_ENDPOINT_BEHAVIOURS.quiet)
+        expect((await askedEvents(user.id))[0]).toMatchObject({ inputTokens: 0, outputTokens: 0 })
+    }
+  })
+
+  it('says a stream that ends without a stop failed, and a server error is busy', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const cut = await endpointReader({ model: STUB_ENDPOINT_BEHAVIOURS.cut })
+    expect((await events(await ask('pride-and-prejudice', cut.cookie))).at(-1)).toEqual({
+      type: 'error',
+      code: 'failed',
+    })
+    const down = await endpointReader({ model: STUB_ENDPOINT_BEHAVIOURS.down })
+    expect((await events(await ask('pride-and-prejudice', down.cookie))).at(-1)).toEqual({
+      type: 'error',
+      code: 'busy',
+    })
+    expect((await askedEvents(down.user.id))[0]).toMatchObject({ error: 'busy', provider: 'compatible' })
+    errors.mockRestore()
+  })
+
+  it('says an endpoint that is down is unreachable', async () => {
+    const stopped = await startCompatibleStub()
+    await stopped.close()
+    const { user, cookie } = await endpointReader({ baseUrl: stopped.base })
+    const out = await events(await ask('pride-and-prejudice', cookie))
+    expect(out).toEqual([{ type: 'error', code: 'unreachable' }])
+    expect((await askedEvents(user.id))[0]).toMatchObject({ error: 'unreachable', provider: 'compatible' })
+  })
+
+  it('refuses a private address on every call once the setting is off, as unreachable', async () => {
+    const { cookie } = await endpointReader()
+    config.aiEndpointPrivate = false
+    const out = await events(await ask('pride-and-prejudice', cookie))
+    expect(out).toEqual([{ type: 'error', code: 'unreachable' }])
+    expect(stub.seen).toEqual([])
+  })
+
+  it('is 409 no_key with the endpoint chosen but none saved', async () => {
+    const { user, cookie } = await reader({ withKey: key() })
+    await setAiModel(db(), user.id, 'compatible')
+    const response = await ask('pride-and-prejudice', cookie)
+    expect([response.status, await response.json()]).toEqual([409, { error: 'no_key' }])
+  })
+
+  it('aborts the upstream call when the browser goes away, and audits it as stopped', async () => {
+    const { user, cookie } = await endpointReader({ model: STUB_ENDPOINT_BEHAVIOURS.slow })
+    await hangUpAfter(await ask('pride-and-prejudice', cookie), 'word2')
+    expect((await askedEvents(user.id))[0]).toMatchObject({ error: 'stopped', provider: 'compatible' })
   })
 })
 

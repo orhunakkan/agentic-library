@@ -2,8 +2,10 @@ import '@tanstack/react-start/server-only'
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import { englishName, type TranslateLanguage } from '../../shared/lookup/languages.ts'
+import { compatibleClient, compatibleErrorCode } from '../ai-endpoint/client.ts'
+import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
-import { withApiKey } from '../api-keys.ts'
+import { withApiKey, withOptionalKey } from '../api-keys.ts'
 import { openAiUsage } from '../ask/openai-stream.ts'
 import { askErrorCode } from '../ask/stream.ts'
 import { getConfig } from '../config.ts'
@@ -16,6 +18,8 @@ const MAX_TOKENS = 1_000
 /** GPT's reasoning tokens count against max_output_tokens, so it gets room to think as well as to write. */
 const OPENAI_MAX_OUTPUT_TOKENS = 4_000
 const TIMEOUT_MS = 30_000
+/** A model on the reader's own machine may be slow to start, so it gets longer. */
+const ENDPOINT_TIMEOUT_MS = 60_000
 
 type Params = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming
 
@@ -34,6 +38,8 @@ export interface TranslateJob {
   bookTitle: string
   bookLang: string
   model: string
+  /** The reader's own endpoint, when it translates: where to send the text, and how big its context is. */
+  endpoint?: { baseUrl: string; contextTokens: number }
 }
 
 function userText(job: TranslateJob): string {
@@ -70,6 +76,20 @@ export function openAiTranslateRequest(job: TranslateJob): OpenAiParams {
   }
 }
 
+type CompatibleParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
+
+/** The same prompt and text as Claude's request, as one chat completion; its answer is kept to a quarter of the context. */
+export function compatibleTranslateRequest(job: TranslateJob, contextTokens: number): CompatibleParams {
+  return {
+    model: job.model,
+    max_tokens: Math.min(OPENAI_MAX_OUTPUT_TOKENS, Math.floor(contextTokens / 4)),
+    messages: [
+      { role: 'system', content: systemPrompt(job.to) },
+      { role: 'user', content: userText(job) },
+    ],
+  }
+}
+
 const capped = (text: string) => {
   const chars = [...text]
   return chars.length <= TRANSLATION_MAX ? text : `${chars.slice(0, TRANSLATION_MAX - 1).join('')}…`
@@ -96,7 +116,7 @@ export function openAiTranslationOf(response: Pick<OpenAI.Responses.Response, 'o
   return { text: capped(text), refused: !text && parts.some((part) => part.type === 'refusal') }
 }
 
-export type TranslatorErrorCode = 'key_rejected' | 'billing' | 'busy' | 'refused' | 'failed'
+export type TranslatorErrorCode = 'key_rejected' | 'billing' | 'busy' | 'refused' | 'unreachable' | 'failed'
 
 export interface TranslateUsage {
   servedBy: string | null
@@ -115,8 +135,8 @@ interface RunOptions {
   fetch?: typeof globalThis.fetch
 }
 
-const deadlineFor = (signal: AbortSignal | undefined) => {
-  const deadline = AbortSignal.timeout(TIMEOUT_MS)
+const deadlineFor = (signal: AbortSignal | undefined, ms = TIMEOUT_MS) => {
+  const deadline = AbortSignal.timeout(ms)
   return signal ? AbortSignal.any([signal, deadline]) : deadline
 }
 
@@ -201,5 +221,40 @@ export async function runOpenAiTranslation(
     return text ? { ok: true, translation: text, ...usage } : { ok: false, code: 'failed', ...usage }
   } catch (error) {
     return failure(error, signal, openAiErrorCode, OpenAI.APIError)
+  }
+}
+
+/** Translates on the reader's own endpoint, with its key if one is saved, crediting the model as they named it. */
+export async function runCompatibleTranslation(
+  db: Db,
+  userId: number,
+  job: TranslateJob,
+  { signal }: RunOptions = {},
+): Promise<TranslateOutcome> {
+  const { endpoint } = job
+  if (!endpoint) return { ok: false, code: 'failed', ...NO_USAGE }
+  const abort = deadlineFor(signal, ENDPOINT_TIMEOUT_MS)
+  try {
+    const completion = await withOptionalKey(
+      userId,
+      'compatible',
+      (apiKey) =>
+        compatibleClient({ endpoint, apiKey, fetch: readerEndpointFetch() }).chat.completions.create(
+          compatibleTranslateRequest(job, endpoint.contextTokens),
+          { signal: abort },
+        ),
+      db,
+    )
+    const usage: TranslateUsage = {
+      servedBy: completion.model || null,
+      inputTokens: completion.usage?.prompt_tokens ?? 0,
+      outputTokens: completion.usage?.completion_tokens ?? 0,
+    }
+    const choice = completion.choices[0]
+    if (choice?.finish_reason === 'content_filter') return { ok: false, code: 'refused', ...usage }
+    const translation = capped((choice?.message.content ?? '').trim())
+    return translation ? { ok: true, translation, ...usage } : { ok: false, code: 'failed', ...usage }
+  } catch (error) {
+    return failure(error, signal, compatibleErrorCode, OpenAI.APIError)
   }
 }

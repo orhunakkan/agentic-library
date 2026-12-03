@@ -1,0 +1,53 @@
+import '@tanstack/react-start/server-only'
+import OpenAI from 'openai'
+import type { AskErrorCode } from '../../shared/ask/events.ts'
+import { openAiErrorCode } from '../openai.ts'
+import { BlockedAddress } from './guarded-fetch.ts'
+
+/** As long as GPT gets: a slow local model may take minutes over a long answer. */
+export const COMPATIBLE_TIMEOUT_MS = 10 * 60_000
+
+/** The SDK insists on a key; without one the client sends this, and its fetch drops the header that carries it. */
+const NO_KEY = 'no-key'
+
+export interface CompatibleClientOptions {
+  endpoint: { baseUrl: string }
+  apiKey: string | null
+  /** The guarded fetch, so every call is checked as the endpoint was when it was saved. */
+  fetch: typeof fetch
+}
+
+function withoutAuthorization(doFetch: typeof fetch): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(init?.headers)
+    headers.delete('authorization')
+    return doFetch(input, { ...init, headers })
+  }
+}
+
+/**
+ * A client for a reader's OpenAI-compatible endpoint, at the base URL they saved. Like openAiClient it reads nothing
+ * from the environment and never logs, and it doesn't retry: a reader's own server answers once.
+ */
+export function compatibleClient({ endpoint, apiKey, fetch: doFetch }: CompatibleClientOptions): OpenAI {
+  return new OpenAI({
+    apiKey: apiKey ?? NO_KEY,
+    baseURL: endpoint.baseUrl,
+    organization: null,
+    project: null,
+    webhookSecret: null,
+    timeout: COMPATIBLE_TIMEOUT_MS,
+    maxRetries: 0,
+    logLevel: 'off',
+    fetch: apiKey ? doFetch : withoutAuthorization(doFetch),
+  })
+}
+
+/**
+ * An endpoint's failure as Ask reports it: a connection that failed, or an address the guard refused, is unreachable;
+ * an answer from the server is read as GPT's are.
+ */
+export function compatibleErrorCode(error: unknown): Exclude<AskErrorCode, 'bad_format'> | null {
+  if (error instanceof BlockedAddress || error instanceof OpenAI.APIConnectionError) return 'unreachable'
+  return openAiErrorCode(error)
+}

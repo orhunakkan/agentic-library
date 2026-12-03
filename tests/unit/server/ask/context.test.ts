@@ -169,13 +169,84 @@ describe('the size limit', () => {
     })),
   }
 
-  it('refuses a request whose book text is estimated over the limit', () => {
-    expect(buildContext(huge, 19, { bookTitle: 'Huge', wholeBook: false })).toEqual({ ok: false, reason: 'too_long' })
+  const PAGE_TOKENS = Math.ceil((120_000 + 'Chapter 2, page 10\n\n'.length) / CHARS_PER_TOKEN)
+  const pagesOf = (context: BookContext) => context.table.map((doc) => [...new Set(doc.map((b) => b.pageIndex))])
+  const fitted = (pageIndex: number, maxTokens?: number) => {
+    const result = buildContext(huge, pageIndex, { bookTitle: 'Huge', wholeBook: false, maxTokens })
+    if (!result.ok) throw new Error(result.reason)
+    return result.context
+  }
+
+  it('refuses the whole book when it is estimated over the limit', () => {
     expect(buildContext(huge, 0, { bookTitle: 'Huge', wholeBook: true })).toEqual({ ok: false, reason: 'too_long' })
+    expect(buildContext(pride, 0, { bookTitle: TITLE, wholeBook: true, maxTokens: 22_400 })).toEqual({
+      ok: false,
+      reason: 'too_long',
+    })
   })
 
-  it('still answers early in the same book, where less of it is sent', () => {
-    expect(buildContext(huge, 3, { bookTitle: 'Huge', wholeBook: false }).ok).toBe(true)
+  it('sends everything up to the page when it fits, as before', () => {
+    const early = fitted(3)
+    expect(pagesOf(early)).toEqual([[0, 1, 2, 3]])
+    expect(early.documents[0]?.title).toBe("Huge: chapter 1, up to the reader's page")
+  })
+
+  it('keeps the chapter up to the page, then the latest earlier pages that fit, saying the rest is left out', () => {
+    const context = fitted(19)
+    expect(pagesOf(context)).toEqual([
+      [4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    ])
+    expect(context.documents.map((doc) => doc.title)).toEqual([
+      'Huge: pages 5–10 (earlier pages left out)',
+      "Huge: chapter 2, up to the reader's page",
+    ])
+    expect(context.documents[0]?.cache_control).toEqual({ type: 'ephemeral', ttl: '1h' })
+    expect(context.estimatedTokens).toBeLessThanOrEqual(MAX_BOOK_TOKENS)
+  })
+
+  it('sends the chapter alone when no earlier page fits beside it', () => {
+    const context = fitted(19, PAGE_TOKENS * 10 + 10)
+    expect(pagesOf(context)).toEqual([[10, 11, 12, 13, 14, 15, 16, 17, 18, 19]])
+    expect(context.documents[0]?.title).toBe("Huge: chapter 2, up to the reader's page (earlier pages left out)")
+  })
+
+  it('keeps the chapter’s last pages that fit when the chapter itself doesn’t', () => {
+    const context = fitted(19, PAGE_TOKENS * 3 + 10)
+    expect(pagesOf(context)).toEqual([[17, 18, 19]])
+    expect(context.documents[0]?.title).toBe(
+      "Huge: chapter 2, pages 18–20, up to the reader's page (earlier pages left out)",
+    )
+    expect(context.estimatedTokens).toBeLessThanOrEqual(PAGE_TOKENS * 3 + 10)
+  })
+
+  it('refuses when not even the reader’s page fits', () => {
+    expect(buildContext(huge, 19, { bookTitle: 'Huge', wholeBook: false, maxTokens: PAGE_TOKENS - 1 })).toEqual({
+      ok: false,
+      reason: 'too_long',
+    })
+  })
+
+  it('fits a real book to a small model’s context, nearest pages first', () => {
+    const index = at('chapter-20', 2)
+    const result = buildContext(pride, index, { bookTitle: TITLE, wholeBook: false, maxTokens: 22_400 })
+    if (!result.ok) throw new Error(result.reason)
+    const [earlier, current] = result.context.table
+    const chapterStart = pride.chapters[19]?.firstPage ?? -1
+    expect(result.context.estimatedTokens).toBeLessThanOrEqual(22_400)
+    expect(result.context.documents[0]?.title).toMatch(
+      /^Pride and Prejudice: pages \d+–\d+ \(earlier pages left out\)$/,
+    )
+    expect(earlier?.at(-1)?.pageIndex).toBe(chapterStart - 1)
+    expect(earlier?.[0]?.pageIndex).toBeGreaterThan(0)
+    expect(current?.[0]?.pageIndex).toBe(chapterStart)
+    expect(current?.at(-1)?.pageIndex).toBe(index)
+  })
+
+  it('tells the model to say so when a question needs pages that were left out', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      "If a document's title says earlier pages were left out and the question needs them, say that you can't see those pages.",
+    )
   })
 })
 

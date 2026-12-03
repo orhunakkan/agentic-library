@@ -143,7 +143,9 @@ export function AskPanel({
               data-testid="ask-model"
               className="block truncate text-[12px] text-r-muted underline-offset-2 hover:text-r-ink hover:underline"
             >
-              {aiModelName(setup.model)}
+              {setup.model === 'compatible' && setup.endpointModel
+                ? `Your endpoint: ${setup.endpointModel}`
+                : aiModelName(setup.model)}
             </Link>
           )}
         </div>
@@ -675,7 +677,9 @@ function QuestionBox({
       </div>
       <div className="mt-1.5 flex items-start justify-between gap-3 text-[12px] text-r-muted">
         <p id={`${id}-note`} data-testid="ask-privacy">
-          Your question and the book’s text are sent to {providerName(provider)} with your API key.
+          {provider === 'compatible'
+            ? 'Your question and the book’s text are sent to your endpoint.'
+            : `Your question and the book’s text are sent to ${providerName(provider)} with your API key.`}
         </p>
         {count >= COUNT_FROM && (
           <p

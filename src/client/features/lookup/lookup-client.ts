@@ -19,6 +19,7 @@ export type TranslateProblem =
   | 'billing'
   | 'refused'
   | 'busy'
+  | 'unreachable'
   | 'network'
   | 'failed'
 
@@ -34,6 +35,7 @@ const TRANSLATE_CODES: readonly TranslateProblem[] = [
   'billing',
   'refused',
   'busy',
+  'unreachable',
 ]
 
 type Json = Record<string, unknown>

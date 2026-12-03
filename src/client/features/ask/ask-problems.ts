@@ -20,6 +20,7 @@ export const PROBLEM_TEXT: Record<AskProblem, string> = {
   bad_format: 'The answer didn’t come back as a quiz. Try again.',
   refusal: 'Claude couldn’t answer that question.',
   needs_claude: `${NEEDS_CLAUDE_TEXT} Choose one on the API keys page.`,
+  unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
   failed: 'Couldn’t get an answer. Try again.',
 }
 
@@ -34,10 +35,21 @@ const OPENAI_TEXT: Partial<Record<AskProblem, string>> = {
   refusal: 'GPT couldn’t answer that question.',
 }
 
+/** What changes when the question went to the reader's own endpoint: it is theirs, and so is its model. */
+const COMPATIBLE_TEXT: Partial<Record<AskProblem, string>> = {
+  signed_out: 'Sign in and save your endpoint to ask questions about this book.',
+  no_key: 'Save your endpoint on the API keys page to ask questions with it.',
+  too_long: 'The whole book is too long for your endpoint’s model. Ask about the pages up to your place instead.',
+  key_rejected: 'Your endpoint rejected your API key. Update it on the API keys page.',
+  billing: 'Your endpoint’s provider couldn’t bill your account.',
+  busy: 'Your endpoint is busy. Try again in a moment.',
+  refusal: 'Your model couldn’t answer that question.',
+}
+
 const PROVIDER_TEXT: Record<AiProvider, Partial<Record<AskProblem, string>>> = {
   anthropic: {},
   openai: OPENAI_TEXT,
-  compatible: {},
+  compatible: COMPATIBLE_TEXT,
 }
 
 export function problemText(problem: AskProblem, provider: AiProvider = 'anthropic'): string {

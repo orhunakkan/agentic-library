@@ -20,6 +20,7 @@ describe('PROBLEM_TEXT', () => {
       refusal: 'Claude couldn’t answer that question.',
       needs_claude:
         'Quizzes and flashcards need a Claude model, so they can link each one to its page. Choose one on the API keys page.',
+      unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
       failed: 'Couldn’t get an answer. Try again.',
     })
   })
@@ -40,6 +41,22 @@ describe('problemText', () => {
       refusal: 'GPT couldn’t answer that question.',
     })
     for (const p of problems) expect(problemText(p, 'openai')).not.toMatch(/Anthropic|Claude Console/)
+  })
+
+  it('names the reader’s own endpoint and model when the question went there', () => {
+    const problems = Object.keys(PROBLEM_TEXT) as AskProblem[]
+    const own = Object.fromEntries(problems.map((p) => [p, problemText(p, 'compatible')]))
+    expect(own).toEqual({
+      ...PROBLEM_TEXT,
+      signed_out: 'Sign in and save your endpoint to ask questions about this book.',
+      no_key: 'Save your endpoint on the API keys page to ask questions with it.',
+      too_long: 'The whole book is too long for your endpoint’s model. Ask about the pages up to your place instead.',
+      key_rejected: 'Your endpoint rejected your API key. Update it on the API keys page.',
+      billing: 'Your endpoint’s provider couldn’t bill your account.',
+      busy: 'Your endpoint is busy. Try again in a moment.',
+      refusal: 'Your model couldn’t answer that question.',
+    })
+    for (const p of problems) expect(problemText(p, 'compatible')).not.toMatch(/Anthropic|Claude Console/)
   })
 
   it('is Claude’s sentence by default and for Anthropic', () => {

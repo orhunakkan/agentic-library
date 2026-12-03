@@ -19,6 +19,8 @@ export type AskSetup =
       hasKey: boolean
       keys: Record<AiProvider, boolean>
       model: AiChoice
+      /** The model's name on the reader's own endpoint, when they saved one. */
+      endpointModel: string | null
       provider: AiProvider
       prompts: AskPromptChoice[]
       /** Whether the lookup card saves the words the reader looks up in the dictionary. */
@@ -49,6 +51,7 @@ export async function askSetup(request: Request): Promise<AskSetup> {
       hasKey: keys[provider],
       keys,
       model,
+      endpointModel: endpoint?.model ?? null,
       provider,
       prompts: prompts.map(toPromptChoice),
       saveWords,

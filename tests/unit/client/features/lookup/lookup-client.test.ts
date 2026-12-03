@@ -134,6 +134,7 @@ describe('translate', () => {
       [502, 'key_rejected'],
       [502, 'billing'],
       [502, 'refused'],
+      [502, 'unreachable'],
       [503, 'busy'],
     ] as const satisfies readonly (readonly [number, TranslateErrorCode])[]) {
       answer(status, { error })

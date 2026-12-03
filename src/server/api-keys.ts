@@ -89,10 +89,28 @@ export async function withApiKey<T>(
   fn: (key: string) => Promise<T>,
   db: Db = getDb(),
 ): Promise<T> {
+  return withOptionalKey(
+    userId,
+    provider,
+    (key) => {
+      if (key === null) throw new Error(`No ${provider} API key saved for this account`)
+      return fn(key)
+    },
+    db,
+  )
+}
+
+/** Runs `fn` with the provider's key, or with null when none is saved, as a reader's own endpoint may need none. */
+export async function withOptionalKey<T>(
+  userId: number,
+  provider: Provider,
+  fn: (key: string | null) => Promise<T>,
+  db: Db = getDb(),
+): Promise<T> {
   const [row] = await db<SealedRow[]>`
     select id, user_id, provider, ciphertext, iv, auth_tag, kek_id
     from api_keys where user_id = ${userId} and provider = ${provider}`
-  if (!row) throw new Error(`No ${provider} API key saved for this account`)
+  if (!row) return fn(null)
   const { kek, kekPrevious } = getConfig()
   const key = decryptRow(
     row,

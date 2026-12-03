@@ -174,6 +174,25 @@ describe('askResult', () => {
       text: 'Ask the question in words, in 2,000 characters at most.',
     })
   })
+
+  it('says what the reader’s own endpoint’s failure means, naming it as theirs', () => {
+    const text = (over: Parameters<typeof refusal>[0]) => refusal(over).content[0]
+    expect(text({ refusal: 'unreachable', provider: 'compatible' })).toMatchObject({
+      text: 'Folio couldn’t reach your endpoint. Check that it’s running and that the Folio server can reach it.',
+    })
+    expect(text({ refusal: 'too_long', provider: 'compatible' })).toMatchObject({
+      text: 'The whole book is too long for your endpoint’s model. Ask about the pages up to your place instead.',
+    })
+    expect(text({ refusal: 'too_long', provider: 'openai' })).toMatchObject({
+      text: 'This book is too long for Ask on OpenAI for now.',
+    })
+    expect(text({ refusal: 'key_rejected', provider: 'compatible' })).toMatchObject({
+      text: 'Your endpoint rejected your API key. Update it on the API keys page in Folio.',
+    })
+    expect(text({ refusal: 'refusal', provider: 'compatible' })).toMatchObject({
+      text: 'Your model couldn’t answer that question.',
+    })
+  })
 })
 
 describe('highlightsInput', () => {

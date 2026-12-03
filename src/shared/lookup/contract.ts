@@ -68,4 +68,5 @@ export type TranslateErrorCode =
   | 'billing'
   | 'refused'
   | 'busy'
+  | 'unreachable'
   | 'failed'

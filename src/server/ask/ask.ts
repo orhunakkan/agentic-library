@@ -2,9 +2,12 @@ import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
 import type OpenAI from 'openai'
 import type { BookContent } from '~/shared/content/schema'
-import { type AiModelId, type AiProvider, canStudyWith, providerOf } from '~/shared/lib/ai-models'
+import { type AiChoice, type AiModelId, type AiProvider, canStudyWith, providerOf } from '~/shared/lib/ai-models'
+import { compatibleClient, compatibleErrorCode } from '../ai-endpoint/client.ts'
+import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
+import { type AiEndpoint, getEndpoint } from '../ai-endpoint/store.ts'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
-import { canUse, withApiKey } from '../api-keys.ts'
+import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
 import { findPrompt } from '../ask-prompts/store.ts'
 import { NO_STORE, requestIp } from '../auth.ts'
 import { openTextBook, type TextBook } from '../books/book.ts'
@@ -17,6 +20,7 @@ import { logError } from '../redact.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
 import { getAiModel } from '../users.ts'
 import { type BookText, bookText } from './book-text.ts'
+import { compatibleEventMapper, compatibleMessages } from './compatible-stream.ts'
 import {
   type AskHighlight,
   askMessages,
@@ -24,6 +28,7 @@ import {
   buildContext,
   describePosition,
   highlightsForAsk,
+  MAX_BOOK_TOKENS,
   OPENAI_SYSTEM_PROMPT,
   pageIndexAt,
   positionAt,
@@ -59,16 +64,30 @@ const { fail: refuse } = asks
 type AskParams = Omit<Anthropic.Beta.Messages.MessageCreateParamsStreaming, 'stream'>
 type OpenAiAskParams = Omit<OpenAI.Responses.ResponseCreateParamsStreaming, 'stream'>
 
-type AskRequest = { provider: 'anthropic'; params: AskParams } | { provider: 'openai'; params: OpenAiAskParams }
+type CompatibleAskParams = Omit<
+  OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
+  'stream' | 'stream_options'
+>
 
-/** Each provider's request for the same messages: Claude reads the book as cited documents, GPT as plain text. */
-/** The providers Folio has a runner for. */
-type HostedProvider = Exclude<AiProvider, 'compatible'>
+type AskRequest =
+  | { provider: 'anthropic'; params: AskParams }
+  | { provider: 'openai'; params: OpenAiAskParams }
+  | { provider: 'compatible'; params: CompatibleAskParams; baseUrl: string }
 
-const ASK_REQUESTS: {
-  [P in HostedProvider]: (model: AiModelId, messages: AskMessages) => AskRequest & { provider: P }
-} = {
-  anthropic: (model, messages) => ({
+/** The share of a reader's endpoint's context the book may fill, leaving room for the question and the answer. */
+const ENDPOINT_BOOK_SHARE = 0.7
+
+/** What answers: a listed model, or the reader's own endpoint, with the model and context size saved with it. */
+type AskTarget =
+  | { provider: 'anthropic' | 'openai'; model: AiModelId }
+  | { provider: 'compatible'; endpoint: AiEndpoint }
+
+/**
+ * Each provider's request for the same messages: Claude reads the book as cited documents, GPT and the reader's
+ * endpoint as plain text. The endpoint's answer is kept to a quarter of its context.
+ */
+const ASK_REQUESTS = {
+  anthropic: (model: AiModelId, messages: AskMessages): AskRequest => ({
     provider: 'anthropic',
     params: {
       model,
@@ -81,7 +100,7 @@ const ASK_REQUESTS: {
       messages,
     },
   }),
-  openai: (model, messages) => ({
+  openai: (model: AiModelId, messages: AskMessages): AskRequest => ({
     provider: 'openai',
     params: {
       model,
@@ -92,6 +111,27 @@ const ASK_REQUESTS: {
       input: openAiInput(messages),
     },
   }),
+  compatible: (endpoint: AiEndpoint, messages: AskMessages): AskRequest => ({
+    provider: 'compatible',
+    baseUrl: endpoint.baseUrl,
+    params: {
+      model: endpoint.model,
+      max_tokens: Math.min(MAX_TOKENS, Math.floor(endpoint.contextTokens / 4)),
+      messages: compatibleMessages(messages),
+    },
+  }),
+}
+
+const askRequest = (target: AskTarget, messages: AskMessages) =>
+  target.provider === 'compatible'
+    ? ASK_REQUESTS.compatible(target.endpoint, messages)
+    : ASK_REQUESTS[target.provider](target.model, messages)
+
+/** The model that answers for the reader's choice; null when they chose their endpoint and none is saved. */
+async function askTarget(db: Db, userId: number, choice: AiChoice): Promise<AskTarget | null> {
+  if (choice !== 'compatible') return { provider: providerOf(choice) as 'anthropic' | 'openai', model: choice }
+  const endpoint = await getEndpoint(db, userId)
+  return endpoint && { provider: 'compatible', endpoint }
 }
 
 type AskMessages = ReturnType<typeof askMessages>
@@ -195,14 +235,22 @@ export async function prepareAsk(
   if (scope && scope.chars < STUDY_MIN_CHARS) return refused('too_little')
 
   if (!(await canUse(db, userId, provider))) return refused('no_key')
-  if (model === 'compatible') return refused('no_key')
+  const target = await askTarget(db, userId, model)
+  if (!target) return refused('no_key')
 
-  const built = buildContext(text, pageIndex, { bookTitle: found.title, wholeBook: input.wholeBook })
+  const built = buildContext(text, pageIndex, {
+    bookTitle: found.title,
+    wholeBook: input.wholeBook,
+    maxTokens:
+      target.provider === 'compatible'
+        ? Math.floor(target.endpoint.contextTokens * ENDPOINT_BOOK_SHARE)
+        : MAX_BOOK_TOKENS,
+  })
   if (!built.ok) return refused('too_long')
   const highlights = input.highlights ? await readerHighlights(db, userId, found, text, pageIndex, input.wholeBook) : []
 
-  const ask = ASK_REQUESTS[providerOf(model) as HostedProvider](
-    model,
+  const ask = askRequest(
+    target,
     askMessages({
       context: built.context,
       wholeBook: input.wholeBook,
@@ -222,7 +270,7 @@ export async function prepareAsk(
     ip,
     detail: {
       book: found.slug,
-      model,
+      model: target.provider === 'compatible' ? target.endpoint.model : target.model,
       provider,
       wholeBook: input.wholeBook,
       highlights: highlights.length,
@@ -332,8 +380,11 @@ interface Answered {
   blocks: readonly StudyBlock[]
 }
 
+/** The key a runner is given: the reader's endpoint may have none. */
+type KeyFor<R extends AskRequest> = R extends { provider: 'compatible' } ? string | null : string
+
 interface Runner<R extends AskRequest> {
-  run: (job: AnswerJob, request: R, apiKey: string, meter: Meter) => Promise<Answered>
+  run: (job: AnswerJob, request: R, apiKey: KeyFor<R>, meter: Meter) => Promise<Answered>
   errorCode: (error: unknown) => Exclude<AskErrorCode, 'bad_format'> | null
 }
 
@@ -387,7 +438,31 @@ const gpt: Runner<AskRequest & { provider: 'openai' }> = {
   errorCode: openAiErrorCode,
 }
 
-const RUNNERS: { [P in HostedProvider]: Runner<AskRequest & { provider: P }> } = { anthropic: claude, openai: gpt }
+const endpointRunner: Runner<AskRequest & { provider: 'compatible' }> = {
+  async run(job, { params, baseUrl }, apiKey, meter) {
+    const mapper = compatibleEventMapper()
+    const client = compatibleClient({ endpoint: { baseUrl }, apiKey, fetch: readerEndpointFetch() })
+    try {
+      const stream = await client.chat.completions.create(
+        { ...params, stream: true, stream_options: { include_usage: true } },
+        { signal: job.signal },
+      )
+      for await (const chunk of stream) for (const out of mapper.map(chunk)) job.send(out)
+    } finally {
+      Object.assign(meter, mapper.usage(), mapper.servedBy ? { servedBy: mapper.servedBy } : {})
+    }
+    const stop = mapper.stop()
+    if (stop === null) throw new Error('The endpoint’s answer ended without saying why it stopped')
+    return { stop, blocks: [] }
+  },
+  errorCode: compatibleErrorCode,
+}
+
+const RUNNERS: { [P in AiProvider]: Runner<AskRequest & { provider: P }> } = {
+  anthropic: claude,
+  openai: gpt,
+  compatible: endpointRunner,
+}
 
 /** Asks the provider and sends each event of the answer, then settles the question's audit with the outcome. */
 export async function answer(job: AnswerJob): Promise<void> {
@@ -396,12 +471,11 @@ export async function answer(job: AnswerJob): Promise<void> {
   let items: number | null = null
   let outcome: { stop: string } | { error: AskErrorCode | 'stopped' } | { stop: string; error: 'bad_format' }
   try {
-    const { stop, blocks } = await withApiKey(
-      job.userId,
-      job.request.provider,
-      (apiKey) => runner.run(job, job.request, apiKey, meter),
-      job.db,
-    )
+    const run = (apiKey: string | null) => runner.run(job, job.request, apiKey, meter)
+    const { stop, blocks } =
+      job.request.provider === 'compatible'
+        ? await withOptionalKey(job.userId, 'compatible', run, job.db)
+        : await withApiKey(job.userId, job.request.provider, run, job.db)
     outcome = { stop }
     if (job.study && stop !== 'refusal') {
       const kind = job.action === 'quiz' ? 'quiz' : 'cards'

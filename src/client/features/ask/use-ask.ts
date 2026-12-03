@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { browserStorage } from '~/client/lib/storage-keys'
+import type { AskErrorCode } from '~/shared/ask/events'
 import type { PagePosition } from '~/shared/content/position'
 import { citationMarker, cleanModelText } from './answer-format'
 import { type AskAction, type AskProblem, historyFor, isStudyAction, sendQuestion } from './ask-client'
@@ -33,7 +34,16 @@ export interface AskFailure {
   prompt: string | null
 }
 
-const STREAM_ERRORS: readonly AskProblem[] = ['key_rejected', 'billing', 'busy', 'too_long', 'bad_format', 'failed']
+/** Every error a stream can end with, each a problem the panel words; keyed by code so a new one can't be missed. */
+const STREAM_ERRORS: Record<AskErrorCode, AskProblem> = {
+  key_rejected: 'key_rejected',
+  billing: 'billing',
+  busy: 'busy',
+  too_long: 'too_long',
+  bad_format: 'bad_format',
+  unreachable: 'unreachable',
+  failed: 'failed',
+}
 
 /** A question as the thread shows it, pending or saved: the passage it asks about, in quotes, above it. */
 export const questionWithQuote = (question: string, quote: string | null) =>
@@ -144,7 +154,7 @@ export function useAsk(bookSlug: string, position: PagePosition) {
             answer.text += citationMarker(answer.citations.length)
             answer.citations.push({ pageHref: event.pageHref, label: event.label, citedText: event.citedText })
           } else if (event.type === 'error') {
-            fail(STREAM_ERRORS.find((p) => p === event.code) ?? 'failed')
+            fail(Object.hasOwn(STREAM_ERRORS, event.code) ? STREAM_ERRORS[event.code] : 'failed')
             finished = true
             break
           } else if (event.type === 'done') {

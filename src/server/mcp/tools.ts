@@ -155,6 +155,11 @@ const BILLING: Record<AiProvider, string> = {
   compatible: 'Check your account with the provider of your endpoint.',
 }
 const TRY_AGAIN = 'Couldn’t get an answer. Try again.'
+const TOO_LONG: Record<AiProvider, string> = {
+  anthropic: 'This book is too long for Ask for now.',
+  openai: 'This book is too long for Ask on OpenAI for now.',
+  compatible: 'The whole book is too long for your endpoint’s model. Ask about the pages up to your place instead.',
+}
 
 /** A time to try again, to the second and never early, as an agent can read it. */
 const retryTime = (at: Date) => `${new Date(Math.ceil(at.getTime() / 1000) * 1000).toISOString().slice(0, 19)}Z`
@@ -167,11 +172,12 @@ function refusalText(answer: Extract<AgentAnswer, { ok: false }>): string {
     no_place: 'Open this book in Folio first. Ask only reads up to your place.',
     no_key: 'Save an Anthropic or OpenAI key in Folio under API keys first.',
     limit: `You’ve asked ${ASK_LIMIT.max} questions this hour.${answer.retryAt ? ` Try again after ${retryTime(answer.retryAt)}.` : ''}`,
-    too_long: `This book is too long for Ask${provider === 'openai' ? ' on OpenAI' : ''} for now.`,
+    too_long: TOO_LONG[provider],
     key_rejected: `${PROVIDER_NAME[provider]} rejected your API key. Update it on the API keys page in Folio.`,
     billing: `${PROVIDER_NAME[provider]} couldn’t bill your account. ${BILLING[provider]}`,
     busy: `${PROVIDER_NAME[provider]} is busy. Try again in a moment.`,
     refusal: `${MODEL_NAME[provider]} couldn’t answer that question.`,
+    unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that the Folio server can reach it.',
     failed: TRY_AGAIN,
     invalid: 'Ask the question in words, in 2,000 characters at most.',
     no_prompt: TRY_AGAIN,

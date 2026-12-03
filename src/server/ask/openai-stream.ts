@@ -77,7 +77,8 @@ export function openAiUsage(usage: OpenAI.Responses.ResponseUsage | null | undef
 const attribute = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
-function partText(part: Anthropic.Beta.BetaContentBlockParam): string {
+/** A message part as plain text: a document becomes a <document> of its pages. */
+export function partText(part: Anthropic.Beta.BetaContentBlockParam): string {
   if (part.type === 'text') return part.text
   if (part.type === 'document' && part.source.type === 'content' && Array.isArray(part.source.content)) {
     const text = part.source.content.map((b) => (b.type === 'text' ? b.text : '')).join('\n\n')

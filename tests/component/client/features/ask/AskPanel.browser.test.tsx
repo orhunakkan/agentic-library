@@ -33,6 +33,7 @@ const CLAUDE: AskSetup = {
   hasKey: true,
   keys: { anthropic: true, openai: false, compatible: false },
   model: 'claude-opus-5-5',
+  endpointModel: null,
   provider: 'anthropic',
   prompts: [],
   saveWords: true,
@@ -42,6 +43,13 @@ const GPT: AskSetup = {
   keys: { anthropic: false, openai: true, compatible: false },
   model: 'gpt-6.2-astra',
   provider: 'openai',
+}
+const ENDPOINT: AskSetup = {
+  ...CLAUDE,
+  keys: { anthropic: false, openai: false, compatible: true },
+  model: 'compatible',
+  endpointModel: 'llama3.3',
+  provider: 'compatible',
 }
 
 const CITATION = { pageHref: '/read/essays/history/1', label: 'Ch. 1 · p. 1', citedText: 'h1' }
@@ -119,7 +127,8 @@ async function openReadyPanel(options: { quote?: string | null; setup?: AskSetup
   const ready = options.setup ?? CLAUDE
   if (!ready.signedIn) throw new Error('A ready panel needs a signed-in setup')
   const onClose = await openPanel(options)
-  await expect.element(panel.getByRole('link', { name: aiModelName(ready.model) })).toBeVisible()
+  const modelName = ready.endpointModel ? `Your endpoint: ${ready.endpointModel}` : aiModelName(ready.model)
+  await expect.element(panel.getByRole('link', { name: modelName })).toBeVisible()
   return onClose
 }
 
@@ -388,6 +397,24 @@ describe('AskPanel', () => {
         .element(panel.getByText('Answers link to the pages they use.', { exact: false }))
         .not.toBeInTheDocument()
       await expect.element(questionBox).toHaveAccessibleDescription(/sent to OpenAI with your API key/)
+    })
+  })
+
+  describe('on the reader’s own endpoint', () => {
+    it('names the endpoint’s model, and says the question goes to the endpoint, with no key', async () => {
+      await openReadyPanel({ setup: ENDPOINT })
+      await expect.element(panel.getByTestId('ask-model')).toHaveTextContent('Your endpoint: llama3.3')
+      await expect
+        .element(questionBox)
+        .toHaveAccessibleDescription('Your question and the book’s text are sent to your endpoint.')
+    })
+
+    it('says when Folio couldn’t reach the endpoint', async () => {
+      await openReadyPanel({ setup: ENDPOINT })
+      const stream = streamNextAnswer()
+      await askByTyping('Why?')
+      stream.send({ type: 'error', code: 'unreachable' })
+      await expect.element(alert.getByText(PROBLEM_TEXT.unreachable)).toBeVisible()
     })
   })
 
