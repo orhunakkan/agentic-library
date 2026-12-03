@@ -7,7 +7,7 @@ import {
   toMarkdownAll,
 } from '~/shared/highlights/markdown'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
-import { NO_STORE, noStoreText, sessionForRequest, toSignIn } from '../auth.ts'
+import { attachment, noStoreText, sessionForRequest, toSignIn } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
 import { slugOf } from '../books/ref.ts'
 import { getConfig } from '../config.ts'
@@ -18,14 +18,7 @@ import { bookSummaries } from './store.ts'
 
 const FAILED = 'Something went wrong. Try again in a few minutes.'
 
-const attachment = (markdown: string, fileName: string) =>
-  new Response(markdown, {
-    headers: {
-      'content-type': 'text/markdown; charset=utf-8',
-      'content-disposition': `attachment; filename="${fileName}"`,
-      'cache-control': NO_STORE,
-    },
-  })
+const MARKDOWN = 'text/markdown; charset=utf-8'
 
 export async function handleExport(request: Request, slug: string): Promise<Response> {
   if (!isBookSlug(slug)) return noStoreText(404, 'Not found')
@@ -40,7 +33,7 @@ export async function handleExport(request: Request, slug: string): Promise<Resp
       origin: getConfig().appOrigin,
       now: new Date(),
     })
-    return attachment(markdown, exportFileName(slug, book.title))
+    return attachment(markdown, exportFileName(slug, book.title), MARKDOWN)
   } catch (error) {
     logError('highlights export', error)
     return noStoreText(500, FAILED)
@@ -58,7 +51,7 @@ export async function handleExportAll(request: Request): Promise<Response> {
       if (found) books.push({ ...found.book, highlights: found.highlights })
     }
     const now = new Date()
-    return attachment(toMarkdownAll(books, { origin: getConfig().appOrigin, now }), exportAllFileName(now))
+    return attachment(toMarkdownAll(books, { origin: getConfig().appOrigin, now }), exportAllFileName(now), MARKDOWN)
   } catch (error) {
     logError('highlights export all', error)
     return noStoreText(500, FAILED)

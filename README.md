@@ -22,7 +22,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   loud while you listen: the reading pauses, and you hear the answer.
 - **Remember.** With an account, highlight a passage in one of four colours and add a note to it. Highlights follow you
   to every device and gather on one page, and every book’s highlights export as one Markdown file. Bookmark the pages
-  you want to come back to. Flashcards come back for review when they’re due, and Ask makes them from the book.
+  you want to come back to. Flashcards come from Ask, from a highlight or from your own hand, and you can edit them.
+  They come back for review when they’re due: grade each Again, Hard, Good or Easy, and FSRS schedules the next review.
+  Export them for Anki as a text file.
 - **Notes.** With an account, write or draw by hand on an A4 page with a square grid, with a pen (an Apple Pencil
   first) or a mouse. A resting palm leaves no mark and a finger scrolls. Pen and highlighter colours, an eraser, undo
   and redo, and light or dark pages that follow you to every device. Each note saves itself, and the list shows a

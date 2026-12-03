@@ -19,6 +19,22 @@ const NOTICE_TEXT: Record<FlashcardsNotice, string> = {
   unavailable: 'Something went wrong. Try again in a few minutes.',
 }
 
+/** The link that downloads cards as an Anki import file. */
+function AnkiExport({ href }: { href: string }) {
+  return (
+    <div className="mt-5 border-t border-line pt-4 text-[14.5px]">
+      <a
+        href={href}
+        download
+        data-testid="flashcards-export"
+        className="font-medium text-accent underline-offset-2 hover:underline"
+      >
+        Export for Anki
+      </a>
+    </div>
+  )
+}
+
 export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSummary[]; notice?: FlashcardsNotice }) {
   const now = new Date()
   return (
@@ -100,6 +116,7 @@ export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSumm
             ))}
           </ul>
         )}
+        {books.length > 0 && <AnkiExport href="/account/flashcards/export" />}
       </Section>
     </AccountPage>
   )
@@ -209,6 +226,7 @@ export function BookFlashcardsPage({ data }: { data: BookFlashcards }) {
             No cards in this book yet.
           </p>
         )}
+        {cards.length > 0 && <AnkiExport href={`/account/flashcards/export/${data.book.slug}`} />}
       </Section>
     </AccountPage>
   )

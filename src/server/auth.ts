@@ -160,6 +160,17 @@ export function noStoreText(status: number, body: string): Response {
   })
 }
 
+/** A file to download, named `fileName`, of `type`, kept out of every cache. */
+export function attachment(body: string, fileName: string, type: string): Response {
+  return new Response(body, {
+    headers: {
+      'content-type': type,
+      'content-disposition': `attachment; filename="${fileName}"`,
+      'cache-control': NO_STORE,
+    },
+  })
+}
+
 export function toSignIn(next: string): Response {
   return new Response(null, { status: 302, headers: { location: loginHref(next), 'cache-control': NO_STORE } })
 }

@@ -12,6 +12,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { type BookRef, refFor } from '~/server/books/ref'
 import { handleCardChange, handleCardSave, handleFlashcardsForm } from '~/server/flashcards/actions'
+import { handleAnkiExport, handleAnkiExportAll } from '~/server/flashcards/export'
 import { bookFlashcardsState, flashcardBooksState } from '~/server/flashcards/page'
 import { bookCards, cardBooks, deleteBookCards, dueCards, reviewCard, saveCard } from '~/server/flashcards/store'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -581,5 +582,98 @@ describe('the Flashcards page reads', () => {
     const own = await bookFlashcardsState(pageRequest(owner.cookie), book.slug)
     expect(own.kind === 'book' && own.book.href).toBe(`/account/books/${book.id}`)
     expect(user.id).not.toBe(owner.user.id)
+  })
+})
+
+describe('GET /account/flashcards/export, for Anki', () => {
+  const exportBook = (cookie: string | null, slug: string) =>
+    handleAnkiExport(
+      new Request(`${origin}/account/flashcards/export/${slug}`, { headers: cookie ? { cookie } : {} }),
+      slug,
+    )
+  const exportAll = (cookie: string | null) =>
+    handleAnkiExportAll(new Request(`${origin}/account/flashcards/export`, { headers: cookie ? { cookie } : {} }))
+  const HEADER = '#separator:tab\n#html:false\n#notetype:Basic\n#deck column:3\n#tags column:4\n'
+
+  it('downloads one book’s cards as an Anki text file, with line breaks and quotes kept', async () => {
+    const { cookie } = await signedIn()
+    await saved(cookie, { front: 'Who is Mr. Darcy?', back: 'A "proud"\ngentleman.' })
+    await saved(cookie, { front: 'Who is Elizabeth?', back: 'The heroine.' })
+    const response = await exportBook(cookie, 'pride-and-prejudice')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+    expect(response.headers.get('content-disposition')).toBe(
+      'attachment; filename="folio-flashcards-pride-and-prejudice.txt"',
+    )
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(await response.text()).toBe(
+      `${HEADER}Who is Mr. Darcy?\t"A ""proud""\ngentleman."\tFolio::Pride and Prejudice\tfolio\n` +
+        'Who is Elizabeth?\tThe heroine.\tFolio::Pride and Prejudice\tfolio\n',
+    )
+  })
+
+  it('downloads every book’s cards in one file named by the day, each in its own deck', async () => {
+    const { user, cookie } = await signedIn()
+    const book = await privateBook(user.id, 'My Study Book')
+    await saved(cookie)
+    await saved(cookie, { book: book.slug, origin: 'manual', position: undefined, front: 'Mine?', back: 'Yes.' })
+    const other = await signedIn()
+    await saved(other.cookie, { front: 'Not mine' })
+    const response = await exportAll(cookie)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-disposition')).toBe(
+      `attachment; filename="folio-flashcards-${new Date().toISOString().slice(0, 10)}.txt"`,
+    )
+    const lines = (await response.text()).split('\n')
+    expect(lines.slice(5).sort()).toEqual([
+      '',
+      'Mine?\tYes.\tFolio::My Study Book\tfolio',
+      'Who is Mr. Darcy?\tA rich and proud gentleman.\tFolio::Pride and Prejudice\tfolio',
+    ])
+  })
+
+  it('is the header alone for a reader with no cards', async () => {
+    const { cookie } = await signedIn()
+    expect(await (await exportAll(cookie)).text()).toBe(HEADER)
+    expect(await (await exportBook(cookie, 'pride-and-prejudice')).text()).toBe(HEADER)
+  })
+
+  it('sends a signed-out visitor to sign in, and is a 404 for another reader’s book or no book', async () => {
+    const signedOut = await exportBook(null, 'pride-and-prejudice')
+    expect([signedOut.status, signedOut.headers.get('location')]).toEqual([
+      302,
+      `/login?next=${encodeURIComponent('/account/flashcards?book=pride-and-prejudice')}`,
+    ])
+    expect((await exportAll(null)).headers.get('location')).toBe(
+      `/login?next=${encodeURIComponent('/account/flashcards')}`,
+    )
+    const owner = await signedIn()
+    const book = await privateBook(owner.user.id)
+    await saved(owner.cookie, { book: book.slug, position: { chapter: 'only', page: 1 } })
+    const other = await signedIn()
+    expect((await exportBook(other.cookie, book.slug)).status).toBe(404)
+    expect((await exportBook(other.cookie, 'no-such-book')).status).toBe(404)
+    expect((await exportBook(other.cookie, '..%2Fetc')).status).toBe(404)
+  })
+
+  it('answers 500 when the database fails during either export, and logs it', async () => {
+    const { cookie } = await signedIn()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
+      const response = await exportAll(cookie)
+      expect([response.status, await response.text()]).toEqual([
+        500,
+        'Something went wrong. Try again in a few minutes.',
+      ])
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
+      expect((await exportBook(cookie, 'pride-and-prejudice')).status).toBe(500)
+      expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([
+        expect.stringMatching(/^\[flashcards export all\] /),
+        expect.stringMatching(/^\[flashcards export\] /),
+      ])
+    } finally {
+      errors.mockRestore()
+    }
   })
 })

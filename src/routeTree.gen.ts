@@ -95,6 +95,8 @@ import { Route as AccountBooksIdIndexRouteImport } from './routes/account/books/
 import { Route as AccountBooksIdCoverRouteImport } from './routes/account/books/$id/cover'
 import { Route as AccountBooksIdFinishRouteImport } from './routes/account/books/$id/finish'
 import { Route as AccountBooksIdOpenLibraryRouteImport } from './routes/account/books/$id/open-library'
+import { Route as AccountFlashcardsExportIndexRouteImport } from './routes/account/flashcards/export/index'
+import { Route as AccountFlashcardsExportBookRouteImport } from './routes/account/flashcards/export/$book'
 import { Route as AccountHighlightsExportIndexRouteImport } from './routes/account/highlights/export/index'
 import { Route as AccountHighlightsExportBookRouteImport } from './routes/account/highlights/export/$book'
 import { Route as AccountNotesIdIndexRouteImport } from './routes/account/notes/$id/index'
@@ -550,6 +552,18 @@ const AccountBooksIdOpenLibraryRoute =
     path: '/account/books/$id/open-library',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AccountFlashcardsExportIndexRoute =
+  AccountFlashcardsExportIndexRouteImport.update({
+    id: '/account/flashcards/export/',
+    path: '/account/flashcards/export/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountFlashcardsExportBookRoute =
+  AccountFlashcardsExportBookRouteImport.update({
+    id: '/account/flashcards/export/$book',
+    path: '/account/flashcards/export/$book',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AccountHighlightsExportIndexRoute =
   AccountHighlightsExportIndexRouteImport.update({
     id: '/account/highlights/export/',
@@ -747,6 +761,7 @@ export interface FileRoutesByFullPath {
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
+  '/account/flashcards/export/$book': typeof AccountFlashcardsExportBookRoute
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
   '/account/notes/$id/page': typeof AccountNotesIdPageRoute
@@ -759,6 +774,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id/': typeof AccountBooksIdIndexRoute
+  '/account/flashcards/export/': typeof AccountFlashcardsExportIndexRoute
   '/account/highlights/export/': typeof AccountHighlightsExportIndexRoute
   '/account/notes/$id/': typeof AccountNotesIdIndexRoute
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
@@ -856,6 +872,7 @@ export interface FileRoutesByTo {
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
+  '/account/flashcards/export/$book': typeof AccountFlashcardsExportBookRoute
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
   '/account/notes/$id/page': typeof AccountNotesIdPageRoute
@@ -868,6 +885,7 @@ export interface FileRoutesByTo {
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id': typeof AccountBooksIdIndexRoute
+  '/account/flashcards/export': typeof AccountFlashcardsExportIndexRoute
   '/account/highlights/export': typeof AccountHighlightsExportIndexRoute
   '/account/notes/$id': typeof AccountNotesIdIndexRoute
   '/account/repos/$id': typeof AccountReposIdIndexRoute
@@ -966,6 +984,7 @@ export interface FileRoutesById {
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
+  '/account/flashcards/export/$book': typeof AccountFlashcardsExportBookRoute
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
   '/account/notes/$id/page': typeof AccountNotesIdPageRoute
@@ -978,6 +997,7 @@ export interface FileRoutesById {
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id/': typeof AccountBooksIdIndexRoute
+  '/account/flashcards/export/': typeof AccountFlashcardsExportIndexRoute
   '/account/highlights/export/': typeof AccountHighlightsExportIndexRoute
   '/account/notes/$id/': typeof AccountNotesIdIndexRoute
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
@@ -1077,6 +1097,7 @@ export interface FileRouteTypes {
     | '/account/books/$id/cover'
     | '/account/books/$id/finish'
     | '/account/books/$id/open-library'
+    | '/account/flashcards/export/$book'
     | '/account/highlights/export/$book'
     | '/account/notes/$id/delete'
     | '/account/notes/$id/page'
@@ -1089,6 +1110,7 @@ export interface FileRouteTypes {
     | '/api/v1/notes/$id'
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id/'
+    | '/account/flashcards/export/'
     | '/account/highlights/export/'
     | '/account/notes/$id/'
     | '/account/repos/$id/'
@@ -1186,6 +1208,7 @@ export interface FileRouteTypes {
     | '/account/books/$id/cover'
     | '/account/books/$id/finish'
     | '/account/books/$id/open-library'
+    | '/account/flashcards/export/$book'
     | '/account/highlights/export/$book'
     | '/account/notes/$id/delete'
     | '/account/notes/$id/page'
@@ -1198,6 +1221,7 @@ export interface FileRouteTypes {
     | '/api/v1/notes/$id'
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id'
+    | '/account/flashcards/export'
     | '/account/highlights/export'
     | '/account/notes/$id'
     | '/account/repos/$id'
@@ -1295,6 +1319,7 @@ export interface FileRouteTypes {
     | '/account/books/$id/cover'
     | '/account/books/$id/finish'
     | '/account/books/$id/open-library'
+    | '/account/flashcards/export/$book'
     | '/account/highlights/export/$book'
     | '/account/notes/$id/delete'
     | '/account/notes/$id/page'
@@ -1307,6 +1332,7 @@ export interface FileRouteTypes {
     | '/api/v1/notes/$id'
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id/'
+    | '/account/flashcards/export/'
     | '/account/highlights/export/'
     | '/account/notes/$id/'
     | '/account/repos/$id/'
@@ -1405,6 +1431,7 @@ export interface RootRouteChildren {
   AccountBooksIdCoverRoute: typeof AccountBooksIdCoverRoute
   AccountBooksIdFinishRoute: typeof AccountBooksIdFinishRoute
   AccountBooksIdOpenLibraryRoute: typeof AccountBooksIdOpenLibraryRoute
+  AccountFlashcardsExportBookRoute: typeof AccountFlashcardsExportBookRoute
   AccountHighlightsExportBookRoute: typeof AccountHighlightsExportBookRoute
   AccountNotesIdDeleteRoute: typeof AccountNotesIdDeleteRoute
   AccountNotesIdPageRoute: typeof AccountNotesIdPageRoute
@@ -1417,6 +1444,7 @@ export interface RootRouteChildren {
   ApiV1NotesIdRoute: typeof ApiV1NotesIdRoute
   ReadBookPartChar123NChar125Route: typeof ReadBookPartChar123NChar125Route
   AccountBooksIdIndexRoute: typeof AccountBooksIdIndexRoute
+  AccountFlashcardsExportIndexRoute: typeof AccountFlashcardsExportIndexRoute
   AccountHighlightsExportIndexRoute: typeof AccountHighlightsExportIndexRoute
   AccountNotesIdIndexRoute: typeof AccountNotesIdIndexRoute
   AccountReposIdIndexRoute: typeof AccountReposIdIndexRoute
@@ -2033,6 +2061,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountBooksIdOpenLibraryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/flashcards/export/': {
+      id: '/account/flashcards/export/'
+      path: '/account/flashcards/export'
+      fullPath: '/account/flashcards/export/'
+      preLoaderRoute: typeof AccountFlashcardsExportIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/flashcards/export/$book': {
+      id: '/account/flashcards/export/$book'
+      path: '/account/flashcards/export/$book'
+      fullPath: '/account/flashcards/export/$book'
+      preLoaderRoute: typeof AccountFlashcardsExportBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/highlights/export/': {
       id: '/account/highlights/export/'
       path: '/account/highlights/export'
@@ -2269,6 +2311,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountBooksIdCoverRoute: AccountBooksIdCoverRoute,
   AccountBooksIdFinishRoute: AccountBooksIdFinishRoute,
   AccountBooksIdOpenLibraryRoute: AccountBooksIdOpenLibraryRoute,
+  AccountFlashcardsExportBookRoute: AccountFlashcardsExportBookRoute,
   AccountHighlightsExportBookRoute: AccountHighlightsExportBookRoute,
   AccountNotesIdDeleteRoute: AccountNotesIdDeleteRoute,
   AccountNotesIdPageRoute: AccountNotesIdPageRoute,
@@ -2281,6 +2324,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1NotesIdRoute: ApiV1NotesIdRoute,
   ReadBookPartChar123NChar125Route: ReadBookPartChar123NChar125Route,
   AccountBooksIdIndexRoute: AccountBooksIdIndexRoute,
+  AccountFlashcardsExportIndexRoute: AccountFlashcardsExportIndexRoute,
   AccountHighlightsExportIndexRoute: AccountHighlightsExportIndexRoute,
   AccountNotesIdIndexRoute: AccountNotesIdIndexRoute,
   AccountReposIdIndexRoute: AccountReposIdIndexRoute,

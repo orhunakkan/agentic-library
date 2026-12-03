@@ -105,6 +105,18 @@ describe('FlashcardBooksPage', () => {
       .toBeVisible()
   })
 
+  it('offers every card for Anki as one download, when there are cards', async () => {
+    await mountAt('/account/flashcards', <FlashcardBooksPage books={[WALDEN, ESSAYS]} />)
+    const link = page.getByRole('link', { name: 'Export for Anki' })
+    await expect.element(link).toHaveAttribute('href', '/account/flashcards/export')
+    await expect.element(link).toHaveAttribute('download')
+  })
+
+  it('offers no export with no cards', async () => {
+    await mountAt('/account/flashcards', <FlashcardBooksPage books={[]} />)
+    await expect.element(page.getByRole('link', { name: 'Export for Anki' })).not.toBeInTheDocument()
+  })
+
   it('confirms a book’s cards were deleted', async () => {
     await mountAt('/account/flashcards', <FlashcardBooksPage books={[ESSAYS]} notice="deleted-book" />)
     await expect.element(page.getByRole('status')).toHaveTextContent('Deleted every card in that book.')
@@ -225,5 +237,18 @@ describe('BookFlashcardsPage', () => {
     await allCards.getByRole('button', { name: 'Save card' }).click()
     await expect.element(review.getByRole('button', { name: 'Start review (1)' })).toBeVisible()
     await expect.element(allCards.getByText('No cards in this book yet.')).not.toBeInTheDocument()
+  })
+
+  it('offers the book’s cards for Anki as a download, when it has cards', async () => {
+    await mountAt('/account/flashcards?book=walden', <BookFlashcardsPage data={BOOK} />)
+    const link = page.getByRole('link', { name: 'Export for Anki' })
+    await expect.element(link).toHaveAttribute('href', '/account/flashcards/export/walden')
+    await expect.element(link).toHaveAttribute('download')
+  })
+
+  it('offers no export in a book with no cards', async () => {
+    await mountAt('/account/flashcards?book=walden', <BookFlashcardsPage data={{ ...BOOK, cards: [], due: [] }} />)
+    await expect.element(allCards.getByText('No cards in this book yet.')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Export for Anki' })).not.toBeInTheDocument()
   })
 })
