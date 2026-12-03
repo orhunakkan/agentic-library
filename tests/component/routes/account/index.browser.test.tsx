@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/index'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { privateAudiobook } from '../../../fixtures/private-books'
+import { clearAudioCopies, keepAudioCopy } from '../../../support/client/audio-copies'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 /** What getAccountPage sends: the reader, their email, passkeys, sessions, access tokens and storage. */
@@ -130,6 +132,15 @@ describe('the account page', () => {
     const order = [...document.querySelectorAll('section')].map((s) => s.id)
     expect(order.indexOf('sso')).toBe(order.indexOf('passkeys') + 1)
     expect(order.indexOf('sessions')).toBe(order.indexOf('sso') + 1)
+  })
+
+  it('lists what this device keeps offline right after Storage, once a download is kept', async () => {
+    await keepAudioCopy(privateAudiobook({ files: [{ n: 1, bytes: 4096, mediaType: 'audio/mp4' }], audioBytes: 4096 }))
+    onTestFinished(clearAudioCopies)
+    await openAccount()
+    await expect.element(section('On this device').getByText('The Waves')).toBeVisible()
+    const order = [...document.querySelectorAll('section')].map((s) => s.id)
+    expect(order.indexOf('device')).toBe(order.indexOf('storage') + 1)
   })
 })
 

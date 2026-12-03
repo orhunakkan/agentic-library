@@ -70,8 +70,8 @@ const TILES: readonly Tile[] = [
   {
     icon: WifiOff,
     hue: 'coral',
-    title: 'Read offline',
-    text: 'Download a book, or a GitHub repository you’ve added, to read it without a connection.',
+    title: 'Read and listen offline',
+    text: 'Download a book, an audiobook, or a GitHub repository you’ve added, to read or listen without a connection.',
   },
   {
     icon: MonitorDown,

@@ -20,6 +20,7 @@ import { SsoSection } from '~/client/features/account/SsoSection'
 import { StorageSection } from '~/client/features/account/StorageSection'
 import { signOutSubmit } from '~/client/features/account/sign-out'
 import { AccountPage, Button, DateTime, mutedText, Notice, Section, TextField } from '~/client/features/account/ui'
+import { DeviceDownloads } from '~/client/features/offline/DeviceDownloads'
 import { PasskeysSection } from '~/client/features/passkeys/PasskeysSection'
 import { handleAccount } from '~/server/account-actions'
 import { getAccountPage } from '~/server/account-functions'
@@ -87,6 +88,8 @@ function AccountScreen() {
       </Section>
 
       <StorageSection storage={account.storage} />
+
+      <DeviceDownloads />
 
       <EmailSection username={account.username} email={account.email} error={error} confirmation={confirmation} />
 

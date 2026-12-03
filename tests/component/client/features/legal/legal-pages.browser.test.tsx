@@ -133,6 +133,14 @@ describe('Privacy', () => {
       .toMatchTextContent('deleted when you sign out')
   })
 
+  it('says how long downloaded audiobooks stay in the browser', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const audiobooks = main.getByText(/Audiobooks you download stay in this browser until you remove them/)
+    await expect.element(audiobooks).toMatchTextContent('deleted when you sign out')
+    await expect.element(audiobooks).toMatchTextContent('when you delete the audiobook from your account')
+  })
+
   it('says what an access token can read, and until when', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

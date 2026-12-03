@@ -86,7 +86,7 @@ describe.each([
       'Send highlights to Readwise',
       'Reading goals and streaks',
       'Shelves and ratings',
-      'Read offline',
+      'Read and listen offline',
       'Install it as an app',
       'Pick up on any device',
       'Sign in with a passkey',
@@ -103,7 +103,8 @@ describe.each([
     await expect
       .element(tile('Install it as an app'))
       .toMatchTextContent('On Android, the installed app is in the share menu, for links and book files.')
-    await expect.element(tile('Read offline')).toMatchTextContent('a GitHub repository you’ve added')
+    await expect.element(tile('Read and listen offline')).toMatchTextContent('a GitHub repository you’ve added')
+    await expect.element(tile('Read and listen offline')).toMatchTextContent('an audiobook')
     await expect.element(tile('Connect an AI agent')).toMatchTextContent('access token')
     await expect.element(tile('Connect an AI agent')).toMatchTextContent('only up to your place')
     await expect.element(tile('Send highlights to Readwise')).toMatchTextContent('Obsidian, Notion and others')
@@ -123,6 +124,8 @@ describe.each([
     const answer = faq.getByText(/Downloads are removed when you sign out\./)
     await expect.element(answer).toBeVisible()
     await expect.element(answer).toMatchTextContent('a GitHub repository you’ve added')
+    await expect.element(answer).toMatchTextContent('an audiobook')
+    await expect.element(answer).toMatchTextContent('Your account page lists what this device keeps')
   })
 
   it('answers whether a script or an AI agent can use the library, with a token and an account', async () => {
