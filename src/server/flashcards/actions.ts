@@ -30,11 +30,11 @@ export const handleCardSave = (request: Request) =>
       const book = await openTextBook(db, userId, input.book)
       if (!book) return fail(404, 'not_found')
       const pages = await book.pages()
-      const page = pages[pageIndexOf(pages, input.position)]
-      if (!page) return fail(400, 'invalid')
+      const page = input.position ? pages[pageIndexOf(pages, input.position)] : null
+      if (page === undefined) return fail(400, 'invalid')
       const result = await saveCard(db, userId, book.ref, {
-        chapter: page.chapterSlug,
-        page: page.page,
+        chapter: page?.chapterSlug ?? null,
+        page: page?.page ?? null,
         front: input.front,
         back: input.back,
         origin: input.origin,

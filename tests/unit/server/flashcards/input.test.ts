@@ -58,6 +58,26 @@ describe('parseNewCard', () => {
   })
 })
 
+describe('parseNewCard, a card written by hand', () => {
+  const manual = { book: base.book, front: base.front, back: base.back, origin: 'manual' }
+
+  it('takes a card with no page when it was written by hand', () => {
+    expect(parseNewCard(manual)).toEqual({ ...manual, position: null })
+  })
+
+  it('takes a card written by hand at a page, as the reader saves it', () => {
+    expect(parseNewCard({ ...manual, position: base.position })).toEqual({ ...manual, position: base.position })
+  })
+
+  it('needs the page for any other origin, and a good page when one is given', () => {
+    for (const origin of ['quiz', 'flashcards', 'vocabulary']) {
+      expect(parseNewCard({ ...manual, origin }), origin).toBeNull()
+    }
+    expect(parseNewCard({ ...manual, position: null })).toBeNull()
+    expect(parseNewCard({ ...manual, position: { chapter: 'chapter-3' } })).toBeNull()
+  })
+})
+
 describe('parseCardChange', () => {
   it('takes a review or a delete, exactly', () => {
     expect(parseCardChange({ review: 'again' })).toEqual({ review: 'again' })

@@ -1,11 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { Layers } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, Notice, Section } from '~/client/features/account/ui'
 import type { BookFlashcards, FlashcardBookSummary, FlashcardView } from '~/shared/flashcards/contract'
+import { CardEditor } from './CardEditor'
 import { CardList } from './CardList'
 import { bookLine } from './dates'
+import { saveCard } from './flashcards-client'
 import { ReviewSession } from './ReviewSession'
 
 export type FlashcardsNotice = 'deleted-book' | 'missing' | 'invalid' | 'unavailable'
@@ -24,7 +26,7 @@ export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSumm
       eyebrow="Account"
       title="Flashcards"
       titleTestId="flashcards-title"
-      lead="Cards you saved from Ask’s quizzes and flashcards, or made from your words, by book. Review the ones that are due."
+      lead="Cards you saved from Ask, made from your highlights and words, or wrote yourself, by book. Review the ones that are due."
       nav
     >
       {notice && (
@@ -38,8 +40,9 @@ export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSumm
       <Section id="books" title="Your books">
         {books.length === 0 ? (
           <p className="text-[14.5px] text-muted" data-testid="flashcards-empty">
-            No flashcards yet. In a book, open Ask and press Make flashcards, or save a quiz question as a card. You can
-            also make cards from the words you look up, on the Words page.
+            No flashcards yet. In a book, open Ask and press Make flashcards, or save a quiz question as a card. In the
+            reader’s Highlights tab, make a card from a highlight or write one of your own. You can also make cards from
+            the words you look up, on the Words page.
           </p>
         ) : (
           <ul className="divide-y divide-line">
@@ -102,9 +105,60 @@ export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSumm
   )
 }
 
+/** New card, which opens the editor for a card written by hand: one with no page, due now. */
+function NewCard({ book, onSaved }: { book: string; onSaved: (card: FlashcardView) => void }) {
+  const [writing, setWriting] = useState(false)
+  const holder = useRef<HTMLDivElement>(null)
+  /** Set when the editor closes, so focus goes back to New card. */
+  const refocus = useRef(false)
+
+  useEffect(() => {
+    if (writing || !refocus.current) return
+    refocus.current = false
+    holder.current?.querySelector('button')?.focus()
+  }, [writing])
+
+  const close = () => {
+    refocus.current = true
+    setWriting(false)
+  }
+
+  if (writing)
+    return (
+      <div className="mb-5 rounded-xl border border-line p-4">
+        <CardEditor
+          initial={{ front: '', back: '' }}
+          look="page"
+          saveLabel="Save card"
+          onCancel={close}
+          onSave={async (text) => {
+            const result = await saveCard({ book, ...text, origin: 'manual' })
+            if (!result.ok) return result.problem
+            if (result.value.existed) return 'exists'
+            onSaved(result.value.card)
+            close()
+            return null
+          }}
+        />
+      </div>
+    )
+  return (
+    <div ref={holder} className="mb-5">
+      <Button type="button" variant="secondary" data-testid="flashcards-new" onClick={() => setWriting(true)}>
+        New card
+      </Button>
+    </div>
+  )
+}
+
 export function BookFlashcardsPage({ data }: { data: BookFlashcards }) {
   const [cards, setCards] = useState<FlashcardView[]>(data.cards)
+  const [due, setDue] = useState<FlashcardView[]>(data.due)
   const [deleted, setDeleted] = useState<string[]>([])
+  const add = (card: FlashcardView) => {
+    setCards((all) => [...all, card])
+    setDue((all) => [...all, card])
+  }
   const replace = (card: FlashcardView) => setCards((all) => all.map((c) => (c.id === card.id ? card : c)))
   const remove = (id: string) => {
     setCards((all) => all.filter((c) => c.id !== id))
@@ -134,18 +188,27 @@ export function BookFlashcardsPage({ data }: { data: BookFlashcards }) {
           ← All books
         </Link>
       </div>
-      <ReviewSession
-        due={data.due.map((d) => cards.find((c) => c.id === d.id) ?? d)}
-        cards={cards}
-        deleted={deleted}
-        onGraded={replace}
-      />
+      {cards.length > 0 && (
+        <ReviewSession
+          due={due.map((d) => cards.find((c) => c.id === d.id) ?? d)}
+          cards={cards}
+          deleted={deleted}
+          onGraded={replace}
+        />
+      )}
       <Section
         id="cards"
         title={`All cards (${cards.length.toLocaleString('en-GB')})`}
         titleTestId="flashcards-card-count"
       >
-        <CardList cards={cards} onDeleted={remove} onEdited={replace} />
+        <NewCard book={data.book.slug} onSaved={add} />
+        {cards.length > 0 ? (
+          <CardList cards={cards} onDeleted={remove} onEdited={replace} />
+        ) : (
+          <p className="text-[14.5px] text-muted" data-testid="flashcards-book-empty">
+            No cards in this book yet.
+          </p>
+        )}
       </Section>
     </AccountPage>
   )

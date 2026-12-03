@@ -200,6 +200,53 @@ describe('POST /account/flashcards/new', () => {
   })
 })
 
+describe('POST /account/flashcards/new, a card written by hand', () => {
+  const manual = { origin: 'manual', position: undefined }
+
+  it('saves a card with no page and no source, due now', async () => {
+    const { user, cookie } = await signedIn()
+    const card = await saved(cookie, manual)
+    expect(card).toMatchObject({ front: 'Who is Mr. Darcy?', source: null })
+    expect(new Date(card.dueAt).getTime()).toBeLessThanOrEqual(Date.now())
+    const [stored] = await raw`select chapter, page, origin from flashcards where user_id = ${user.id}`
+    expect(stored).toEqual({ chapter: null, page: null, origin: 'manual' })
+    const state = await bookFlashcardsState(pageRequest(cookie), 'pride-and-prejudice')
+    expect(state.kind === 'book' && state.due.map((c) => [c.front, c.source])).toEqual([['Who is Mr. Darcy?', null]])
+  })
+
+  it('saves a card written in the reader at its page', async () => {
+    const { cookie } = await signedIn()
+    const card = await saved(cookie, { origin: 'manual' })
+    expect(card.source).toEqual({ pageHref: '/read/pride-and-prejudice/chapter-3/2', label: 'Ch. 3 · p. 2' })
+  })
+
+  it('needs the page for a card from Ask', async () => {
+    const { cookie } = await signedIn()
+    expect(await answer(await save(cookie, { position: undefined }))).toEqual([400, 'invalid'])
+  })
+
+  it('counts against the book’s cap, and is a 404 on another reader’s book', async () => {
+    const { user, cookie } = await signedIn()
+    await raw`
+      insert into flashcards (user_id, book_slug, chapter, page, front, back, origin)
+      select ${user.id}, 'pride-and-prejudice', 'chapter-1', 1, 'card ' || g, 'b', 'quiz'
+      from generate_series(1, ${MAX_CARDS_PER_BOOK}) g`
+    const full = await save(cookie, manual)
+    expect([full.status, await full.json()]).toEqual([409, { error: 'quota', scope: 'book', max: MAX_CARDS_PER_BOOK }])
+    const owner = await signedIn()
+    const book = await privateBook(owner.user.id)
+    expect(await answer(await save(cookie, { ...manual, book: book.slug }))).toEqual([404, 'not_found'])
+  })
+
+  it('is refused by the table with a chapter but no page', async () => {
+    const { user } = await signedIn()
+    await expect(
+      raw`insert into flashcards (user_id, book_slug, chapter, page, front, back, origin)
+          values (${user.id}, 'pride-and-prejudice', 'chapter-1', null, 'f', 'b', 'manual')`,
+    ).rejects.toThrow(/check/)
+  })
+})
+
 describe('POST /account/flashcards/<id>', () => {
   it('moves a card on from the stored box, whatever the browser thinks, and deletes it', async () => {
     const { cookie } = await signedIn()

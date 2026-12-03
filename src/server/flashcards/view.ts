@@ -5,7 +5,7 @@ import { type BookPage, pageIndexOf } from '~/shared/highlights/page-text'
 import type { CardRow } from './store.ts'
 
 export function toCardView(row: CardRow, pages: readonly BookPage[] | null): FlashcardView {
-  const page = pages ? pages[pageIndexOf(pages, fromStored(row.chapter, row.page))] : undefined
+  const page = pages && row.page !== null ? pages[pageIndexOf(pages, fromStored(row.chapter, row.page))] : undefined
   return {
     id: row.id,
     front: row.front,

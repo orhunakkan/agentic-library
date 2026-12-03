@@ -236,7 +236,7 @@ export interface CappedColumns {
   }
   flashcards: KeyColumns & {
     chapter: string | null
-    page: number
+    page: number | null
     front: string
     back: string
     origin: string

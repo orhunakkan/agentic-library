@@ -135,7 +135,7 @@ export interface AccountRows {
     front: string
     back: string
     chapter: string | null
-    page: number
+    page: number | null
     box: number
     dueAt: Date
     createdAt: Date

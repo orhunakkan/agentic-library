@@ -11,7 +11,8 @@ export interface NewCardInput {
   book: string
   front: string
   back: string
-  position: PagePosition
+  /** The page the card was made on: null only for a card written by hand on the Flashcards page. */
+  position: PagePosition | null
   origin: CardOrigin
 }
 
@@ -25,10 +26,11 @@ const isOrigin = (value: unknown): value is CardOrigin => isOneOf(value, CARD_OR
 
 export function parseNewCard(value: unknown): NewCardInput | null {
   if (!isObject(value) || !only(value, ['book', 'front', 'back', 'position', 'origin'])) return null
-  const position = parsePosition(value.position)
+  const pageless = value.position === undefined && value.origin === 'manual'
+  const position = pageless ? null : parsePosition(value.position)
   const front = text(value.front, FRONT_MAX)
   const back = text(value.back, BACK_MAX)
-  if (!isBookSlug(value.book) || !position || !front || !back || !isOrigin(value.origin)) return null
+  if (!isBookSlug(value.book) || (!pageless && !position) || !front || !back || !isOrigin(value.origin)) return null
   return { book: value.book, front, back, position, origin: value.origin }
 }
 

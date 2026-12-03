@@ -10,7 +10,8 @@ export interface CardRow {
   id: string
   book: BookRef
   chapter: string | null
-  page: number
+  /** Null for a card written by hand on the Flashcards page, which belongs to no page. */
+  page: number | null
   front: string
   back: string
   origin: string

@@ -19,7 +19,8 @@ export interface NewCardRequest {
   book: string
   front: string
   back: string
-  position: PagePosition
+  /** Left out only for a card written by hand on the Flashcards page, which belongs to no page. */
+  position?: PagePosition
   origin: CardOrigin
 }
 

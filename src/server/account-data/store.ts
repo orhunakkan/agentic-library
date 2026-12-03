@@ -188,7 +188,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         front: string
         back: string
         chapter: string | null
-        page: number
+        page: number | null
         box: number
         due_at: Date
         created_at: Date

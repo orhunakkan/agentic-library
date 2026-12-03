@@ -92,10 +92,18 @@ describe('FlashcardBooksPage', () => {
     await expect.element(gone.getByRole('button', { name: 'Delete all cards for A Removed Book' })).toBeVisible()
   })
 
-  it('says how to make flashcards when there are none', async () => {
+  it('says how to make flashcards when there are none: from Ask, from highlights and by hand', async () => {
     await mountAt('/account/flashcards', <FlashcardBooksPage books={[]} />)
-    await expect.element(books.getByText(/^No flashcards yet\./)).toBeVisible()
+    await expect.element(books.getByText(/^No flashcards yet\..* open Ask /)).toBeVisible()
+    await expect.element(books.getByText(/make a card from a highlight or write one of your own/)).toBeVisible()
     await expect.element(books.getByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('says in its lead that cards come from Ask, from highlights and by hand', async () => {
+    await mountAt('/account/flashcards', <FlashcardBooksPage books={[WALDEN]} />)
+    await expect
+      .element(page.getByText(/^Cards you saved from Ask, made from your highlights and words, or wrote yourself/))
+      .toBeVisible()
   })
 
   it('confirms a book’s cards were deleted', async () => {
@@ -170,5 +178,53 @@ describe('BookFlashcardsPage', () => {
     await expect.element(allCards.getByText('Who wrote Walden, and where?')).toBeVisible()
     await review.getByRole('button', { name: 'Start review (2)' }).click()
     await expect.element(review.getByText('Who wrote Walden, and where?')).toBeVisible()
+  })
+
+  it('writes a new card with no page, due now, from New card', async () => {
+    const made = card(4, 'What did he grow?', 'Beans', '2026-11-03T10:00:00Z')
+    fetchSpy.mockResolvedValueOnce(json(201, { card: made, existed: false }))
+    await mountAt('/account/flashcards?book=walden', <BookFlashcardsPage data={BOOK} />)
+    await allCards.getByRole('button', { name: 'New card' }).click()
+    await expect.element(allCards.getByRole('textbox', { name: 'Front' })).toHaveFocus()
+    await allCards.getByRole('textbox', { name: 'Front' }).fill(made.front)
+    await allCards.getByRole('textbox', { name: 'Back' }).fill(made.back)
+    await allCards.getByRole('button', { name: 'Save card' }).click()
+    await expect.element(allCards.getByRole('heading', { name: 'All cards (4)' })).toBeVisible()
+    await expect.element(allCards.getByRole('listitem').filter({ hasText: made.front })).toBeVisible()
+    await expect.element(allCards.getByRole('textbox', { name: 'Front' })).not.toBeInTheDocument()
+    await expect.element(allCards.getByRole('button', { name: 'New card' })).toHaveFocus()
+    await expect.element(review.getByRole('button', { name: 'Start review (3)' })).toBeVisible()
+    const [[path, init]] = fetchSpy.mock.calls as [[string, RequestInit]]
+    expect([path, JSON.parse(String(init.body))]).toEqual([
+      '/account/flashcards/new',
+      { book: 'walden', front: made.front, back: made.back, origin: 'manual' },
+    ])
+  })
+
+  it('says so when a card in the book has that front already, and keeps the editor open', async () => {
+    fetchSpy.mockResolvedValueOnce(json(200, { card: WHO, existed: true }))
+    await mountAt('/account/flashcards?book=walden', <BookFlashcardsPage data={BOOK} />)
+    await allCards.getByRole('button', { name: 'New card' }).click()
+    await allCards.getByRole('textbox', { name: 'Front' }).fill(WHO.front)
+    await allCards.getByRole('textbox', { name: 'Back' }).fill('Someone')
+    await allCards.getByRole('button', { name: 'Save card' }).click()
+    await expect
+      .element(allCards.getByRole('alert'))
+      .toHaveTextContent('A card with that front already exists in this book.')
+    await expect.element(allCards.getByRole('heading', { name: 'All cards (3)' })).toBeVisible()
+  })
+
+  it('offers New card, and no review, in a book with no cards yet', async () => {
+    const made = card(4, 'What did he grow?', 'Beans', '2026-11-03T10:00:00Z')
+    fetchSpy.mockResolvedValueOnce(json(201, { card: made, existed: false }))
+    await mountAt('/account/flashcards?book=walden', <BookFlashcardsPage data={{ ...BOOK, cards: [], due: [] }} />)
+    await expect.element(allCards.getByText('No cards in this book yet.')).toBeVisible()
+    await expect.element(review).not.toBeInTheDocument()
+    await allCards.getByRole('button', { name: 'New card' }).click()
+    await allCards.getByRole('textbox', { name: 'Front' }).fill(made.front)
+    await allCards.getByRole('textbox', { name: 'Back' }).fill(made.back)
+    await allCards.getByRole('button', { name: 'Save card' }).click()
+    await expect.element(review.getByRole('button', { name: 'Start review (1)' })).toBeVisible()
+    await expect.element(allCards.getByText('No cards in this book yet.')).not.toBeInTheDocument()
   })
 })

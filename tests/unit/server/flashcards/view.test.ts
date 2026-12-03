@@ -51,4 +51,10 @@ describe('toCardView', () => {
     expect(toCardView(row, [page({})]).source).toBeNull()
     expect(toCardView(row, null).source).toBeNull()
   })
+
+  it('has no source for a card written by hand with no page, even on a book whose first page would match', () => {
+    const printed = [page({ chapterSlug: null, page: 1, href: '/read/b/1', label: 'p. 1' })]
+    expect(toCardView({ ...row, chapter: null, page: null }, printed).source).toBeNull()
+    expect(toCardView({ ...row, chapter: null, page: null }, [page({})]).source).toBeNull()
+  })
 })

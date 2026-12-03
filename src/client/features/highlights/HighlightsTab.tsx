@@ -3,11 +3,12 @@ import { useId, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { SavedLaterNote, TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
 import { cn } from '~/client/lib/cn'
-import type { ReaderView } from '~/shared/content/reader-view'
+import { positionOf, type ReaderView } from '~/shared/content/reader-view'
 import { COLOR_NAMES } from '~/shared/highlights/colors'
 import { groupByChapter, inReadingOrder } from '~/shared/highlights/group'
 import { SWATCH } from './HighlightPopover'
 import { NoteEditor } from './NoteEditor'
+import { NewReaderCard } from './ReaderCard'
 import type { HighlightItem, HighlightsApi } from './use-highlights'
 
 export interface Editing {
@@ -63,7 +64,11 @@ export function HighlightsTab({
 
   return (
     <div className="space-y-6 px-2 pt-2 pb-4">
-      {savedLater && <SavedLaterNote name="highlights" />}
+      {savedLater ? (
+        <SavedLaterNote name="highlights" />
+      ) : (
+        <NewReaderCard book={view.book.slug} position={positionOf(view)} />
+      )}
       {highlights.length === 0 && (
         <p data-testid="highlights-empty" className={TAB_MESSAGE}>
           Select text on the page to highlight it or add a note.
