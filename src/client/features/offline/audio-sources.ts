@@ -1,4 +1,5 @@
 import { privateBookHref } from '~/shared/content/book-slug'
+import { onAudioCopiesChanged } from './audio-changes'
 import { audioFile, listAudioCopies, mayOpenAudio, readAudioCopy } from './audio-store'
 import { type OfflineEnv, offlineEnv } from './store'
 
@@ -49,4 +50,20 @@ export function forgetAudioSources(id: string): void {
       URL.revokeObjectURL(source)
       sources.delete(url)
     }
+}
+
+/**
+ * Keeps the map in step with the downloaded audiobooks. Before a copy goes, `onRemoving` is told, so what plays from
+ * its files can stop, and its URLs are revoked. Once a copy is saved, or has gone, the map is made again: not before
+ * it has gone, when it could still map the files about to go. Answers the function that stops following.
+ */
+export function followAudioCopies(onRemoving: (id: string) => void, env: OfflineEnv = offlineEnv()): () => void {
+  return onAudioCopiesChanged(({ kind, id }) => {
+    if (kind !== 'removing') {
+      void prepareAudioSources(env)
+      return
+    }
+    onRemoving(id)
+    forgetAudioSources(id)
+  })
 }

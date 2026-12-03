@@ -232,11 +232,14 @@ describe('forgetPrivateDownloads', () => {
     await audio.put(offlineAudioUrl(BOOK_ID), Response.json({}))
     await audio.put(`/account/books/${BOOK_ID}/cover?v=1`, new Response('png'))
     stampChecked([audioCheckKey(BOOK_ID)], env)
-    const removed: string[] = []
-    const stop = onAudioCopiesChanged((change) => change.removed && removed.push(change.removed))
+    const changes: unknown[] = []
+    const stop = onAudioCopiesChanged((change) => changes.push({ ...change, files: opfs.folders().length }))
     await forgetPrivateDownloads(env)
     stop()
-    expect(removed).toEqual([BOOK_ID])
+    expect(changes).toEqual([
+      { kind: 'removing', id: BOOK_ID, files: 3 },
+      { kind: 'removed', id: BOOK_ID, files: 0 },
+    ])
     expect(opfs.folders()).toEqual([])
     expect(await storage.has(AUDIO_CACHE)).toBe(false)
     expect(env.storage?.getItem(CHECKED_KEY)).toBeNull()

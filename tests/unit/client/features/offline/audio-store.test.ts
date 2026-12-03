@@ -132,12 +132,12 @@ describe('reading copies', () => {
 })
 
 describe('onAudioCopiesChanged', () => {
-  it('says when a copy is saved, and when one is removed, before its files go', async () => {
+  it('says when a copy is saved, and when one is removed: before its files go, and once they have', async () => {
     const changes: unknown[] = []
     const filesAtRemoval: number[] = []
     const stop = onAudioCopiesChanged((change) => {
       changes.push(change)
-      if (change.removed) filesAtRemoval.push(Object.keys(opfs.files()).length)
+      if (change.kind !== 'saved') filesAtRemoval.push(Object.keys(opfs.files()).length)
     })
     await writeAll()
     await saveAudioCopy({ id: BOOK_ID, account: 'ada', page }, env)
@@ -145,8 +145,12 @@ describe('onAudioCopiesChanged', () => {
     stop()
     await writeAll()
     await saveAudioCopy({ id: BOOK_ID, account: 'ada', page }, env)
-    expect(changes).toEqual([{ saved: BOOK_ID }, { removed: BOOK_ID }])
-    expect(filesAtRemoval).toEqual([3])
+    expect(changes).toEqual([
+      { kind: 'saved', id: BOOK_ID },
+      { kind: 'removing', id: BOOK_ID },
+      { kind: 'removed', id: BOOK_ID },
+    ])
+    expect(filesAtRemoval).toEqual([3, 0])
   })
 })
 

@@ -10,8 +10,7 @@ import {
 } from 'react'
 import { useToast } from '~/client/components/Toast'
 import type { AudioBookmarkItem } from '~/client/features/bookmarks/audio-bookmark-list'
-import { onAudioCopiesChanged } from '~/client/features/offline/audio-changes'
-import { audioSource, forgetAudioSources, prepareAudioSources } from '~/client/features/offline/audio-sources'
+import { audioSource, followAudioCopies, prepareAudioSources } from '~/client/features/offline/audio-sources'
 import type { Aside } from '~/client/features/read-aloud/aside'
 import { browserReadAloud } from '~/client/features/read-aloud/browser-read-aloud'
 import type { ReadAloudState } from '~/client/features/read-aloud/controller'
@@ -93,14 +92,10 @@ export function PlayerProvider({ children, signedIn = false }: { children: React
    */
   useEffect(() => {
     void prepareAudioSources()
-    return onAudioCopiesChanged((change) => {
-      if (change.saved === undefined) {
-        const { book, current } = player.state().audiobook
-        const fromDevice = current !== null && audioSource(current.audioUrl) !== current.audioUrl
-        if (book?.slug === privateBookSlug(change.removed) && fromDevice) player.audiobook.close()
-        forgetAudioSources(change.removed)
-      }
-      void prepareAudioSources()
+    return followAudioCopies((id) => {
+      const { book, current } = player.state().audiobook
+      const fromDevice = current !== null && audioSource(current.audioUrl) !== current.audioUrl
+      if (book?.slug === privateBookSlug(id) && fromDevice) player.audiobook.close()
     })
   }, [player])
 

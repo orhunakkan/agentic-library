@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { audioSource, forgetAudioSources, prepareAudioSources } from '~/client/features/offline/audio-sources'
+import {
+  audioSource,
+  followAudioCopies,
+  forgetAudioSources,
+  prepareAudioSources,
+} from '~/client/features/offline/audio-sources'
 import { removeAudioCopy, saveAudioCopy } from '~/client/features/offline/audio-store'
 import { CHECK_WINDOW_MS, type OfflineEnv } from '~/client/features/offline/store'
-import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
+import { AUDIO_CACHE } from '~/shared/offline/audio'
+import { type FakeCache, FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { FakeOpfs } from '../../../../support/client/opfs'
 
@@ -116,6 +122,47 @@ describe('forgetAudioSources', () => {
     const url = audioSource(href(BOOK_ID, 1))
     forgetAudioSources(BOOK_ID)
     expect(revoke).toHaveBeenCalledWith(url)
+    expect(audioSource(href(BOOK_ID, 1))).toBe(href(BOOK_ID, 1))
+    expect(audioSource(href(OTHER_ID, 1))).toMatch(/^blob:/)
+  })
+})
+
+describe('followAudioCopies', () => {
+  /** Lets the chain of preparations that a change started run out. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+  it('maps a copy once it is saved', async () => {
+    const stop = followAudioCopies(() => {}, env)
+    await keep(BOOK_ID)
+    await settle()
+    stop()
+    expect(audioSource(href(BOOK_ID, 1))).toMatch(/^blob:/)
+  })
+
+  it('stops what plays from a copy before it goes, and leaves no URL of it once it has', async () => {
+    await keep(BOOK_ID)
+    await keep(OTHER_ID)
+    await prepareAudioSources(env)
+    const cache = caches.caches.get(AUDIO_CACHE) as FakeCache
+    const remove = cache.delete.bind(cache)
+    let open: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    /** The cache is slow to delete, as a browser's can be, so the map is read again while the copy is still whole. */
+    vi.spyOn(cache, 'delete').mockImplementation(async (request) => {
+      await gate
+      return remove(request)
+    })
+    const stopped: { id: string; files: number }[] = []
+    const stop = followAudioCopies((id) => stopped.push({ id, files: Object.keys(opfs.files()).length }), env)
+    const removing = removeAudioCopy(BOOK_ID, env)
+    await settle()
+    open()
+    await removing
+    await settle()
+    stop()
+    expect(stopped).toEqual([{ id: BOOK_ID, files: 4 }])
     expect(audioSource(href(BOOK_ID, 1))).toBe(href(BOOK_ID, 1))
     expect(audioSource(href(OTHER_ID, 1))).toMatch(/^blob:/)
   })

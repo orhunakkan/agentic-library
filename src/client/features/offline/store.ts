@@ -250,17 +250,20 @@ export async function removeDownload(slug: string, env: OfflineEnv = offlineEnv(
 
 /**
  * Deletes every downloaded audiobook, each always an account's: the player is told first, then the audio cache goes,
- * and the whole folder of files, so a download left half-written goes too.
+ * and the whole folder of files, so a download left half-written goes too; then the player is told they've gone.
  */
 async function forgetAudioCopies(env: OfflineEnv): Promise<void> {
   const cache = await existingCache(env, AUDIO_CACHE)
+  const ids: string[] = []
   for (const request of (await cache?.keys()) ?? []) {
     const key = audioKeyOf(pathOf(request).pathname)
-    if (key?.kind === 'copy') announceAudioChange({ removed: key.id })
+    if (key?.kind === 'copy') ids.push(key.id)
   }
+  for (const id of ids) announceAudioChange({ kind: 'removing', id })
   await env.caches?.delete(AUDIO_CACHE)
   const root = await env.files?.()
   await root?.removeEntry(AUDIO_FOLDER, { recursive: true }).catch(() => {})
+  for (const id of ids) announceAudioChange({ kind: 'removed', id })
 }
 
 /**

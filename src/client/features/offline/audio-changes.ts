@@ -1,5 +1,11 @@
-/** A change to the downloaded audiobooks here: one saved, or one about to be removed. */
-export type AudioCopiesChange = { saved: string; removed?: undefined } | { removed: string; saved?: undefined }
+/**
+ * A change to the downloaded audiobooks here: one saved, one about to be removed (`removing`, so what plays from its
+ * files can stop first), or one whose removal is done (`removed`).
+ */
+export interface AudioCopiesChange {
+  kind: 'saved' | 'removing' | 'removed'
+  id: string
+}
 
 const listeners = new Set<(change: AudioCopiesChange) => void>()
 
@@ -9,7 +15,7 @@ export function onAudioCopiesChanged(listener: (change: AudioCopiesChange) => vo
   return () => listeners.delete(listener)
 }
 
-/** Tells every listener of `change`: the player stops playing a removed copy's files before they go. */
+/** Tells every listener of `change`. */
 export function announceAudioChange(change: AudioCopiesChange): void {
   for (const listener of listeners) listener(change)
 }

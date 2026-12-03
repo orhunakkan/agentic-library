@@ -172,7 +172,7 @@ export async function saveAudioCopy(copy: NewAudioCopy, env: OfflineEnv = offlin
     }),
   )
   stampChecked([audioCheckKey(id)], env)
-  announceAudioChange({ saved: id })
+  announceAudioChange({ kind: 'saved', id })
   return saved
 }
 
@@ -188,13 +188,14 @@ async function removeFolder(root: FileSystemDirectoryHandle | null, id: string) 
 
 /**
  * Deletes audiobook `id`'s files and entry, without looking at what downloads are left. It says so first, so the
- * player can stop playing those files before they go.
+ * player can stop playing those files before they go, and again once they have.
  */
 export async function dropAudioCopy(id: string, env: OfflineEnv): Promise<void> {
-  announceAudioChange({ removed: id })
+  announceAudioChange({ kind: 'removing', id })
   await removeKeys(await audioCache(env), id)
   await removeFolder(await audioRoot(env, false), id)
   forgetChecked([audioCheckKey(id)], env)
+  announceAudioChange({ kind: 'removed', id })
 }
 
 export async function removeAudioCopy(id: string, env: OfflineEnv = offlineEnv()): Promise<void> {
