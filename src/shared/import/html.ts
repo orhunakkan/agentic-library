@@ -4,6 +4,7 @@ import {
   ALT_MAX,
   type BookBlock,
   cleanAlt,
+  cleanText,
   type ImageBlock,
   type InlineStyle,
   type ListBlock,
@@ -14,7 +15,7 @@ import {
   type TextRun,
 } from './blocks.ts'
 import { IMAGE_MIN_SIDE, INLINE_IMAGE_MIN_WIDTH } from './limits.ts'
-import { checkMath, MATH_TEXT_MAX, mathFromHtml } from './math.ts'
+import { checkMath, MATH_TEXT_MAX, type MathChild, mathFromHtml } from './math.ts'
 import { hasText, renderBlock, renderRuns } from './render.ts'
 
 const SKIP = new Set(['hr', 'nav', 'script', 'noscript', 'style', 'iframe', 'object', 'embed'])
@@ -117,6 +118,11 @@ function asideLeftOut(el: HTMLElement): boolean {
 /** `<math>`, or `<m:math>` with any namespace prefix. */
 const isMath = (tag: string) => /^(?:[a-z0-9_-]+:)?math$/.test(tag)
 
+/** Whether an anchor is typed as a reference to a note. */
+export function isNoteReference(anchor: HTMLElement): boolean {
+  return epubTypes(anchor).includes('noteref') || anchor.getAttribute('role') === 'doc-noteref'
+}
+
 const TEX = /^(?:application\/x-tex|text\/x-tex|application\/x-latex|tex|latex)$/i
 
 /**
@@ -142,15 +148,28 @@ function mathRun(el: HTMLElement): Run {
   }
 }
 
-function noteMark(anchor: HTMLElement): string {
-  return collapse(anchor.text).trim().slice(0, NOTE_MARK_MAX).trim() || '*'
+/** The text of a link to a note, cleaned as the server cleans a marker. */
+const linkText = (anchor: HTMLElement) => cleanText(collapse(anchor.text)).trim()
+
+/**
+ * What a link to a note becomes: the note, marked with the link's text, or with `*` when it has none. A link that
+ * isn't typed as a reference and holds more words than a marker keeps them, with the note marked `*` after them.
+ */
+function noteLink(anchor: HTMLElement, walk: Walk): { body: Run[][]; mark: string; keepText: boolean } | null {
+  const href = anchor.getAttribute('href')?.trim()
+  const body = href && walk.notes?.(href)
+  if (!body) return null
+  const text = linkText(anchor)
+  if (text.length > NOTE_MARK_MAX && !isNoteReference(anchor)) return { body, mark: '*', keepText: true }
+  return { body, mark: text.slice(0, NOTE_MARK_MAX).trim() || '*', keepText: false }
 }
 
 function linked(anchor: HTMLElement, walk: Walk): Run[] {
-  const href = anchor.getAttribute('href')?.trim()
-  const body = href && walk.notes?.(href)
-  if (body) return [{ note: noteMark(anchor), body }]
+  const note = noteLink(anchor, walk)
+  if (note && !note.keepText) return [{ note: note.mark, body: note.body }]
   const inner = inlineRuns(anchor, walk)
+  if (note) return [...inner, { note: note.mark, body: note.body }]
+  const href = anchor.getAttribute('href')?.trim()
   const link = href && walk.links?.(href)
   return link ? inner.map((run) => ('text' in run ? { ...run, link } : run)) : inner
 }
@@ -377,7 +396,7 @@ function walk(node: Node, out: HtmlItem[], state: Walk, except = ''): void {
       withLifted((lifting) => ({
         kind: 'heading',
         level: Number(heading[1]),
-        title: collapse(el.text).trim(),
+        title: collapse(plainTitle(el, state)).trim(),
         runs: trimRuns(inlineRuns(el, lifting)),
       }))
     else if (tag === 'p') withLifted((lifting) => ({ type: 'paragraph', runs: trimRuns(inlineRuns(el, lifting)) }))
@@ -390,6 +409,32 @@ function walk(node: Node, out: HtmlItem[], state: Walk, except = ''): void {
       if (state.pictures) blockPicture(el, out, state)
     } else if (!SKIP.has(tag) && !(tag === 'aside' && asideLeftOut(el))) walk(el, out, state)
   }
+}
+
+/** A formula as a title names it: by its TeX, else its alt text, else its text. */
+function mathTitle(el: HTMLElement): string {
+  const run = mathRun(el)
+  if ('text' in run) return run.text
+  if (!('math' in run)) return ''
+  const text = (children: readonly MathChild[]): string =>
+    children.map((child) => (typeof child === 'string' ? child : text(child.children))).join('')
+  return run.tex ? `$${run.tex}$` : run.alt || text(run.math)
+}
+
+/**
+ * A heading's text as its title: the text the reader sees, with a formula named as mathTitle names it, and without
+ * note markers or the parts the walker leaves out.
+ */
+function plainTitle(node: Node, walk: Walk): string {
+  if (node instanceof TextNode) return node.text
+  if (node.nodeType !== NodeType.ELEMENT_NODE) return ''
+  const el = node as HTMLElement
+  const tag = tagOf(el)
+  if (SKIP.has(tag) || (tag === 'aside' && asideLeftOut(el))) return ''
+  if (isMath(tag)) return mathTitle(el)
+  const note = tag === 'a' ? noteLink(el, walk) : null
+  if (note && !note.keepText) return ''
+  return el.childNodes.map((child) => plainTitle(child, walk)).join('')
 }
 
 /**

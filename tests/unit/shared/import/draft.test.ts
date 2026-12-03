@@ -20,7 +20,7 @@ import {
   splitOversized,
 } from '~/shared/import/draft'
 import { MAX_CHAPTER_BLOCKS, MAX_CHAPTER_REQUEST_BYTES, MAX_CHAPTERS } from '~/shared/import/limits'
-import { makeEpub, words } from '../../../fixtures/zip'
+import { makeEpub, makeZip, words } from '../../../fixtures/zip'
 
 const para = (text: string) => ({ type: 'paragraph' as const, runs: [{ text }] })
 const chapters: DraftChapter[] = [
@@ -336,6 +336,16 @@ describe('maths in an imported Markdown book', () => {
     await openBook('plain.md', bytes('# Plain\n\nNo maths here.'), { maths })
     expect(loads).toBe(0)
     await openBook('money.md', bytes('# Money\n\nIt costs $5.'), { maths })
+    expect(loads).toBe(1)
+  })
+
+  it('loads Temml for a ZIP of Markdown with maths in it', async () => {
+    let loads = 0
+    const maths = async () => {
+      loads++
+      return () => null
+    }
+    await openBook('book.zip', makeZip([{ name: 'a.md', data: '# A\n\nSee $x$.' }]), { maths })
     expect(loads).toBe(1)
   })
 })

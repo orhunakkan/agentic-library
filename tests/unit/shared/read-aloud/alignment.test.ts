@@ -88,3 +88,35 @@ describe('wordsFrom', () => {
     ])
   })
 })
+
+describe('sayMap with notes and maths', () => {
+  const page = chapterPageBlocks(
+    '<p>One mind<sup class="note-ref"><button type="button" data-note="1">7</button></sup> for all, ' +
+      'and <math alttext="x squared"><msup><mi>x</mi><mn>2</mn></msup></math> grows.</p>' +
+      '<aside class="notes" role="doc-endnotes"><ol><li data-note-body="1"><p>Said.</p></li></ol></aside>',
+  )
+  const [u] = utterances(page, 'en')
+
+  it('builds the say read aloud speaks, without the marker and with the formula’s words', () => {
+    expect(u?.say).toBe('One mind for all, and x squared grows.')
+    expect(u && sayMap(page.text, u.start, u.end, u.gaps).say).toBe(u?.say)
+  })
+
+  it('times a formula’s words over the formula', () => {
+    if (!u) throw new Error('no utterance')
+    const map = sayMap(page.text, u.start, u.end, u.gaps)
+    const words = wordsFrom(map, evenly(map.say))
+    const formula = page.text.indexOf('x2')
+    expect(words.map((w) => page.text.slice(w.start, w.end))).toEqual([
+      'One',
+      'mind',
+      'for',
+      'all,',
+      'and',
+      'x',
+      'x2',
+      'grows.',
+    ])
+    expect(words[5]?.start).toBe(formula)
+  })
+})

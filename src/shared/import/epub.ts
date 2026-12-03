@@ -1,7 +1,15 @@
 import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
 import { cleanDescription, yearFrom } from './details.ts'
 import { type ChapterLevel, chaptersOf, languageTag, titleFromFileName } from './detect.ts'
-import { epubTypes, type HtmlItem, isNoteElement, noteParagraphs, parseHtml, walkHtml } from './html.ts'
+import {
+  epubTypes,
+  type HtmlItem,
+  isNoteElement,
+  isNoteReference,
+  noteParagraphs,
+  parseHtml,
+  walkHtml,
+} from './html.ts'
 import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
 import { MB, PUBLISHER_MAX } from './limits.ts'
@@ -137,9 +145,6 @@ function typedNote(el: Element): boolean {
   return false
 }
 
-const isReference = (anchor: Element) =>
-  epubTypes(anchor).includes('noteref') || anchor.getAttribute('role') === 'doc-noteref'
-
 const isBacklink = (anchor: Element) =>
   epubTypes(anchor).includes('backlink') || anchor.getAttribute('role') === 'doc-backlink'
 
@@ -161,12 +166,18 @@ function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] 
       .querySelectorAll('a[href]')
       .map((anchor) => ({ anchor, target: targetOf(anchor.getAttribute('href') ?? '', path), path })),
   )
+  const noteElements = new Set(notes.values())
+  const inNote = (el: Element) => {
+    for (let up: Element | null = el; up; up = up.parentNode) if (noteElements.has(up)) return true
+    return false
+  }
   for (const { anchor, target } of anchors) {
-    const el = isReference(anchor) && !notes.has(target) ? byId.get(target) : undefined
+    const el = isNoteReference(anchor) && !notes.has(target) && !inNote(anchor) ? byId.get(target) : undefined
     if (!el) continue
     const tag = el.rawTagName?.toLowerCase()
     const block = (tag === 'a' || tag === 'span' || tag === 'sup') && el.parentNode ? el.parentNode : el
     notes.set(target, block)
+    noteElements.add(block)
   }
 
   const references = new Set<string>()

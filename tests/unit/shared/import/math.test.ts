@@ -178,3 +178,32 @@ describe('mathFromHtml', () => {
     ])
   })
 })
+
+describe('sizes in maths attributes', () => {
+  const attr = (tag: string, attrs: Record<string, string>) => () => checkMath([{ tag, attrs, children: [] }])
+
+  it('takes sizes a formula needs, and refuses ones big enough to draw over the page', () => {
+    for (const ok of [
+      attr('mspace', { width: '0.1667em' }),
+      attr('mi', { mathsize: '200%' }),
+      attr('mpadded', { voffset: '-0.5em' }),
+    ])
+      expect(code(ok)).toBe('accepted')
+    for (const big of [
+      attr('mspace', { width: '99999em' }),
+      attr('mpadded', { voffset: '-101em' }),
+      attr('mi', { mathsize: '5000%' }),
+      attr('mpadded', { lspace: '1e9em' }),
+    ])
+      expect(code(big)).toBe('invalid')
+  })
+
+  it('drops such a size when reading a book’s MathML', () => {
+    expect(
+      mathFromHtml(parseHtml('<math><mspace width="99999em"/><mi>x</mi></math>').firstChild as HTMLElement),
+    ).toEqual([
+      { tag: 'mspace', children: [] },
+      { tag: 'mi', children: ['x'] },
+    ])
+  })
+})

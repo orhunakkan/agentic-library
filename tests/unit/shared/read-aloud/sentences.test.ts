@@ -220,3 +220,17 @@ describe('every page the app serves', () => {
     expect(count).toBeGreaterThan(5000)
   })
 })
+
+describe('utterances: notes and maths', () => {
+  it('says a formula longer than an utterance once, and never says nothing', () => {
+    const page = chapterPageBlocks(
+      `<p>Before.</p><p><math display="block"><mrow>${'<mi>x</mi><mo>+</mo>'.repeat(120)}</mrow></math></p><p>After.</p>`,
+    )
+    expect(utterances(page, 'en').map((u) => u.say)).toEqual(['Before.', 'equation', 'After.'])
+  })
+
+  it('keeps a heading that starts with a formula one heading utterance', () => {
+    const list = utterances(chapterPageBlocks('<h3><math><mi>x</mi></math> and the title</h3>'), 'en')
+    expect(list.map((u) => [u.say, u.kind])).toEqual([['equation and the title', 'heading']])
+  })
+})

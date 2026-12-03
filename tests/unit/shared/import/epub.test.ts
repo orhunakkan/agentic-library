@@ -393,3 +393,20 @@ describe('readEpub: maths', () => {
     ])
   })
 })
+
+describe('readEpub: references and back links', () => {
+  it('keeps a reference whose note’s back link is also typed noteref', async () => {
+    const book = await readEpub(
+      makeEpub({
+        files: [
+          { name: 'one.xhtml', body: '<p>Said<a id="r1" epub:type="noteref" href="notes.xhtml#n1">1</a> once.</p>' },
+          { name: 'notes.xhtml', body: '<p><a id="n1" epub:type="noteref" href="one.xhtml#r1">1</a> The note.</p>' },
+        ],
+      }),
+    )
+    expect(book.chapters[0]?.blocks[0]).toEqual({
+      type: 'paragraph',
+      runs: [{ text: 'Said' }, { note: '1', body: [[{ text: 'The note.' }]] }, { text: ' once.' }],
+    })
+  })
+})

@@ -463,16 +463,14 @@
 }
 /**
  * The rules of temml/dist/Temml-Local.css (0.14.0) for the tml- classes Temml writes, which are the only classes the
- * server keeps on maths. Its @font-face and Temml font are left out: maths uses Folio Math.
+ * server keeps on maths. Its @font-face and Temml font are left out, as maths uses Folio Math, and so is
+ * tml-shift-left, whose negative margin could move a formula over the rest of the page.
  */
 .prose-reader .tml-right {
   text-align: right;
 }
 .prose-reader .tml-left {
   text-align: left;
-}
-.prose-reader .tml-shift-left {
-  margin-left: -200%;
 }
 .prose-reader mtable.tml-small mtd {
   padding-top: 0.35ex;
@@ -506,9 +504,6 @@
   }
 }
 @supports (not (-webkit-backdrop-filter: blur(1px))) and (not (-moz-appearance: none)) {
-  .prose-reader .tml-shift-left {
-    margin-left: -100%;
-  }
   .prose-reader .tml-overline {
     padding: 0.1em 0 0 0;
     border-top: 0.065em solid;
@@ -588,20 +583,20 @@
   list-style: none;
 }
 .prose-reader :where(aside.notes) li {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(1.8em, max-content) minmax(0, 1fr);
+  column-gap: 0.6em;
   margin: 0 0 0.6em;
-  padding-left: 2.2em;
 }
-/** The book's own marker, such as 17 or *, which can differ from the list's 1, 2, 3. */
+/** The book's own marker, such as 17 or *, which can differ from the list's 1, 2, 3, beside all its paragraphs. */
 .prose-reader :where(aside.notes) li::before {
   content: attr(data-mark);
-  position: absolute;
-  left: 0;
-  width: 1.8em;
+  grid-row: 1 / span 20;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .prose-reader :where(aside.notes) p {
+  grid-column: 2;
   margin: 0 0 0.4em;
   text-align: left;
 }

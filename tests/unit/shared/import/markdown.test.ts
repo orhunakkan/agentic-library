@@ -278,3 +278,20 @@ describe('maths in Markdown', () => {
     expect(JSON.stringify(book.chapters)).toContain('"tex":"z"')
   })
 })
+
+describe('maths in Markdown titles', () => {
+  it('titles a book whose heading has maths with the TeX, not the converted text', async () => {
+    const book = await readMarkdownFile('# The $x^2$ rule\n\nText.', 'x.md', { maths: loadTemml })
+    expect(book.title).toBe('The $x^2$ rule')
+  })
+})
+
+describe('TeX Temml can’t read', () => {
+  it('keeps it as code', async () => {
+    const book = await readMarkdownFile('Bad $\\frac{1$ here.', 'bad.md', { maths: loadTemml })
+    expect(book.chapters[0]?.blocks[0]).toEqual({
+      type: 'paragraph',
+      runs: [{ text: 'Bad ' }, { text: '\\frac{1', style: 'code' }, { text: ' here.' }],
+    })
+  })
+})

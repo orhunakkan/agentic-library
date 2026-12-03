@@ -390,12 +390,15 @@ describe('walkHtml: notes', () => {
     ])
   })
 
-  it('cuts a marker to 16 characters, and marks a reference with no text with *', () => {
+  it('cuts a typed reference’s marker to 16 characters, and marks a reference with no text with *', () => {
     const runs = (html: string) => {
       const [block] = blocks(html, { notes: notes({ '#n': body }) })
       return block && 'runs' in block ? block.runs : []
     }
-    expect(runs(`<p>a<a href="#n">${'x'.repeat(20)}</a></p>`)).toContainEqual({ note: 'x'.repeat(16), body })
+    expect(runs(`<p>a<a epub:type="noteref" href="#n">${'x'.repeat(20)}</a></p>`)).toContainEqual({
+      note: 'x'.repeat(16),
+      body,
+    })
     expect(runs('<p>a<a href="#n"><img src="star.png"/></a></p>')).toContainEqual({ note: '*', body })
   })
 })
@@ -472,5 +475,49 @@ describe('walkHtml: maths', () => {
     expect(blocks(`<p>A <math>${big}</math></p>`)).toEqual([
       { type: 'paragraph', runs: [{ text: `A ${'x'.repeat(MATH_NODES_MAX)}` }] },
     ])
+  })
+})
+
+describe('walkHtml: heading titles', () => {
+  const titles = (html: string, options: WalkOptions = {}) => {
+    const items: HtmlItem[] = []
+    walkHtml(parseHtml(html), items, options)
+    return items.flatMap((item) => (item.kind === 'heading' ? [item.title] : []))
+  }
+
+  it('names a formula in a title by its TeX, else its alt text, else its text, and leaves its annotations out', () => {
+    expect(
+      titles(
+        '<h2>The <math><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math> rule</h2>' +
+          '<h2>The <math alttext="x squared"><msup><mi>x</mi><mn>2</mn></msup></math> rule</h2>' +
+          '<h2>The <math><msup><mi>x</mi><mn>2</mn></msup></math> rule</h2>',
+      ),
+    ).toEqual(['The $x^2$ rule', 'The x squared rule', 'The x2 rule'])
+  })
+
+  it('leaves a note’s marker out of a title', () => {
+    const notes = (href: string) => (href === '#n1' ? [[{ text: 'Note.' }]] : null)
+    expect(titles('<h2>On it and<a epub:type="noteref" href="#n1">12</a></h2>', { notes })).toEqual(['On it and'])
+  })
+})
+
+describe('walkHtml: links to notes', () => {
+  const runs = (html: string) => {
+    const items: HtmlItem[] = []
+    walkHtml(parseHtml(html), items, { notes: (href) => (href === '#n' ? [[{ text: 'Note.' }]] : null) })
+    const [item] = items
+    return item?.kind === 'block' && item.block.type === 'paragraph' ? item.block.runs : []
+  }
+
+  it('keeps the words of a long link to a note, and marks the note after them', () => {
+    expect(runs('<p>As <a href="#n">the first footnote explains</a>, yes.</p>')).toEqual([
+      { text: 'As the first footnote explains' },
+      { note: '*', body: [[{ text: 'Note.' }]] },
+      { text: ', yes.' },
+    ])
+  })
+
+  it('cleans a marker as the server does, falling back to *', () => {
+    expect(runs('<p>Said<a href="#n">‮</a>.</p>')).toContainEqual({ note: '*', body: [[{ text: 'Note.' }]] })
   })
 })

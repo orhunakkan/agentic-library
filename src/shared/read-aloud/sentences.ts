@@ -1,3 +1,4 @@
+import type { SayGap } from './alignment.ts'
 import type { SpeechBlock, SpeechChapter, SpeechPageText } from './speech-text.ts'
 
 export const MAX_UTTERANCE = 200
@@ -8,7 +9,9 @@ export interface Utterance {
   start: number
   end: number
   say: string
-  kind: Exclude<SpeechBlock['kind'], 'skip'>
+  kind: Exclude<SpeechBlock['kind'], 'skip' | 'math'>
+  /** The markers and formulas inside the span, said as `say` instead of their text; see sayMap. */
+  gaps?: SayGap[]
 }
 
 const ABBREVIATIONS = new Set([
@@ -121,14 +124,9 @@ export const collapse = (text: string) => text.replace(/\s+/g, ' ').trim()
 interface Reading {
   start: number
   end: number
+  /** The kind of the text in the reading, null while it holds only markers and formulas. */
   kind: 'text' | 'heading' | null
-  gaps: Gap[]
-}
-
-interface Gap {
-  start: number
-  end: number
-  say: string
+  gaps: SayGap[]
 }
 
 /** Groups a page's text and heading blocks with the blocks that join them; a code block stands alone. */
@@ -150,10 +148,7 @@ function readings(blocks: readonly SpeechBlock[]): (Reading | SpeechBlock)[] {
       out.push(reading)
     }
     if (block.kind === 'skip') reading.gaps.push({ start: block.start, end: block.end, say: '' })
-    if (block.kind === 'math') {
-      reading.gaps.push({ start: block.start, end: block.end, say: block.say ?? '' })
-      reading.kind ??= 'text'
-    }
+    if (block.kind === 'math') reading.gaps.push({ start: block.start, end: block.end, say: block.say ?? '' })
   }
   return out
 }
@@ -162,7 +157,7 @@ function readings(blocks: readonly SpeechBlock[]): (Reading | SpeechBlock)[] {
  * What is said for `body` from `start` to `end`: its text, with each gap said as its `say` where the gap starts in
  * that stretch. The gaps are in order and count from 0.
  */
-function spoken(body: string, start: number, end: number, gaps: readonly Gap[]): string {
+function spoken(body: string, start: number, end: number, gaps: readonly SayGap[]): string {
   let out = ''
   let at = start
   for (const gap of gaps) {
@@ -176,7 +171,8 @@ function spoken(body: string, start: number, end: number, gaps: readonly Gap[]):
 
 function readingUtterances(page: SpeechPageText, reading: Reading, lang: string, intl: boolean | undefined) {
   const out: Utterance[] = []
-  if (reading.kind === null) return out
+  if (reading.kind === null && !reading.gaps.some((gap) => gap.say)) return out
+  const kind = reading.kind ?? 'text'
   const offset = reading.start
   const body = page.text.slice(reading.start, reading.end)
   const gaps = reading.gaps.map((gap) => ({ ...gap, start: gap.start - offset, end: gap.end - offset }))
@@ -186,9 +182,12 @@ function readingUtterances(page: SpeechPageText, reading: Reading, lang: string,
     spaced = spaced.slice(0, start) + (say ? '0' : ' ').repeat(end - start) + spaced.slice(end)
   for (const [a, b] of sentenceSpans(spaced, lang, { intl })) {
     for (const [s, e] of cutLong(spaced, a, b)) {
-      if (!HAS_WORD.test(spaced.slice(s, e))) continue
       const say = collapse(spoken(body, s, e, gaps))
-      out.push({ start: offset + s, end: offset + e, say, kind: reading.kind })
+      if (!HAS_WORD.test(say)) continue
+      const utterance: Utterance = { start: offset + s, end: offset + e, say, kind }
+      const inside = reading.gaps.filter((gap) => gap.end > utterance.start && gap.start < utterance.end)
+      if (inside.length) utterance.gaps = inside
+      out.push(utterance)
     }
   }
   return out

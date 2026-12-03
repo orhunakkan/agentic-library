@@ -51,6 +51,16 @@ export const MATH_TEXT_MAX = 20_000
 const VALUE_MAX = 100
 const VALUE = /^[A-Za-z0-9 .,%#+-]*$/
 const CLASS = /^tml-[A-Za-z0-9-]+$/
+/** The largest number a length may hold, and a percentage, so a formula can't draw over the rest of the page. */
+const SIZE_MAX = 20
+const PERCENT_MAX = 1000
+
+function modestSizes(value: string): boolean {
+  if (/\d[eE][+-]?\d/.test(value)) return false
+  for (const [, number, percent] of value.matchAll(/(\d+(?:\.\d+)?|\.\d+)(%?)/g))
+    if (Number(number) > (percent ? PERCENT_MAX : SIZE_MAX)) return false
+  return true
+}
 
 const ANYWHERE = ['mathvariant', 'displaystyle', 'scriptlevel', 'mathsize', 'dir', 'class']
 const ACCENTS = ['accent', 'accentunder']
@@ -91,7 +101,7 @@ const isMathTag = (tag: string): tag is MathTag => TAGS.has(tag)
 /** Whether `name="value"` may sit on `tag`: a listed name, and a short value that can't reach CSS or a URL. */
 function allowed(tag: MathTag, name: string, value: string): boolean {
   if (!MATH_ATTRS.get(tag)?.has(name)) return false
-  if (value.length > VALUE_MAX || !VALUE.test(value)) return false
+  if (value.length > VALUE_MAX || !VALUE.test(value) || !modestSizes(value)) return false
   return name !== 'class' || value.split(' ').every((token) => CLASS.test(token))
 }
 

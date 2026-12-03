@@ -11,17 +11,27 @@ export interface SayMap {
   offsets: number[]
 }
 
+/** A stretch of page text read aloud as `say` instead: a note's marker, said as nothing, or a formula. */
+export interface SayGap {
+  start: number
+  end: number
+  say: string
+}
+
 const SPACE = /\s/
 
-export function sayMap(pageText: string, start: number, end: number): SayMap {
+/**
+ * The text an utterance says, each character mapped to its place in the page. A gap that starts in the span is said
+ * as its `say`, whose characters map to the gap, the last one to the gap's end; the rest of a gap is left out.
+ */
+export function sayMap(pageText: string, start: number, end: number, gaps: readonly SayGap[] = []): SayMap {
   let say = ''
   const offsets: number[] = []
   let space = -1
-  for (let i = start; i < end; i++) {
-    const character = pageText[i] ?? ''
+  const add = (character: string, offset: number) => {
     if (SPACE.test(character)) {
-      if (say && space < 0) space = i
-      continue
+      if (say && space < 0) space = offset
+      return
     }
     if (space >= 0) {
       say += ' '
@@ -29,7 +39,20 @@ export function sayMap(pageText: string, start: number, end: number): SayMap {
       space = -1
     }
     say += character
-    offsets.push(i)
+    offsets.push(offset)
+  }
+  for (let i = start; i < end; i++) {
+    const gap = gaps.find((g) => g.start <= i && i < g.end)
+    if (!gap) {
+      add(pageText[i] ?? '', i)
+      continue
+    }
+    if (gap.say && gap.start >= start) {
+      const spoken = ` ${gap.say} `
+      for (const [k, character] of [...spoken].entries())
+        add(character, k >= spoken.length - 2 ? gap.end - 1 : gap.start)
+    }
+    i = gap.end - 1
   }
   return { say, offsets }
 }

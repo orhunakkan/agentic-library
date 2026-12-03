@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { samePosition } from '../../shared/content/position.ts'
-import { sayMap, wordsFrom } from '../../shared/read-aloud/alignment.ts'
+import { type SayGap, sayMap, wordsFrom } from '../../shared/read-aloud/alignment.ts'
 import {
   primarySubtag,
   rankCloudVoices,
@@ -56,7 +56,7 @@ interface Spoken {
   say: string
   previous: string
   next: string
-  words: { text: string; start: number; end: number } | null
+  words: { text: string; start: number; end: number; gaps?: SayGap[] } | null
 }
 
 function around(list: readonly Utterance[], want: number, fromEnd: boolean): string {
@@ -91,7 +91,7 @@ function spokenFor(input: SpeakInput, loaded: LoadedChapter): Spoken | null {
     words:
       utterance.kind === 'code' && utterance.say === CODE_SAY
         ? null
-        : { text: page.text, start: utterance.start, end: utterance.end },
+        : { text: page.text, start: utterance.start, end: utterance.end, gaps: utterance.gaps },
   }
 }
 
@@ -140,7 +140,10 @@ export const handleSpeak = (request: Request, options: SpeechOptions = {}) =>
         return status ? fail(status, result.code) : fail(502, 'failed')
       }
       const words = spoken.words
-        ? wordsFrom(sayMap(spoken.words.text, spoken.words.start, spoken.words.end), result.alignment)
+        ? wordsFrom(
+            sayMap(spoken.words.text, spoken.words.start, spoken.words.end, spoken.words.gaps),
+            result.alignment,
+          )
         : []
       return noStoreJson(200, { audio: result.audio, words, format })
     },
