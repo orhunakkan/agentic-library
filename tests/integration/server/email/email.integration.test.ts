@@ -44,6 +44,9 @@ function mailTo(to: string): CapturedMail[] {
 
 const tokenIn = (text: string) => /\/confirm-email\?token=([A-Za-z0-9_-]{43})/.exec(text)?.[1] ?? ''
 
+/** The token in the first link mailed to `email`. */
+const firstToken = (email: string) => tokenIn(mailTo(email)[0]?.text ?? '')
+
 async function signedIn(username = 'ann') {
   const user = await createUser(getDb(), username, await hashPassword(PASSWORD), 'member')
   const token = newSessionToken()
@@ -170,7 +173,7 @@ describe('adding an address', () => {
   it('replaces the pending address, and the older link stops working', async () => {
     const { user, cookie } = await signedIn()
     await add(cookie, 'first@example.com')
-    const first = tokenIn(mailTo('first@example.com')[0]?.text ?? '')
+    const first = firstToken('first@example.com')
     await add(cookie, 'second@example.com')
     expect((await pendingAddress(getDb(), user.id))?.email).toBe('second@example.com')
     expect(await page(cookie, first)).toEqual({ state: 'invalid' })
@@ -217,7 +220,7 @@ describe('confirming', () => {
     const { cookie } = await signedIn()
     const other = await signedIn('bob')
     await add(cookie, 'ann@example.com')
-    const token = tokenIn(mailTo('ann@example.com')[0]?.text ?? '')
+    const token = firstToken('ann@example.com')
     expect(await page(cookie, token)).toEqual({ state: 'ready', email: 'ann@example.com' })
     expect(await page(null, token)).toEqual({ state: 'signed-out' })
     expect(await page(other.cookie, token)).toEqual({ state: 'other-account' })
@@ -234,7 +237,7 @@ describe('confirming', () => {
     const { user, cookie } = await signedIn()
     const other = await signedIn('bob')
     await add(cookie, 'ann@example.com')
-    const token = tokenIn(mailTo('ann@example.com')[0]?.text ?? '')
+    const token = firstToken('ann@example.com')
     expect((await confirm(cookie, token, { origin: 'https://evil.example' })).status).toBe(403)
     expect(where(await confirm(null, token))).toEqual([
       303,
@@ -249,7 +252,7 @@ describe('confirming', () => {
   it('refuses an expired link and a used one', async () => {
     const { user, cookie } = await signedIn()
     await add(cookie, 'ann@example.com')
-    const token = tokenIn(mailTo('ann@example.com')[0]?.text ?? '')
+    const token = firstToken('ann@example.com')
     await raw`update email_tokens set expires_at = now() - interval '1 second'`
     expect(where(await confirm(cookie, token))).toEqual([303, `/confirm-email?token=${token}`])
     await raw`update email_tokens set expires_at = now() + interval '1 hour'`
@@ -263,7 +266,7 @@ describe('confirming', () => {
     const { user, cookie } = await signedIn()
     await confirmed(cookie, 'old@example.com')
     await add(cookie, 'nora@example.org')
-    const token = tokenIn(mailTo('nora@example.org')[0]?.text ?? '')
+    const token = firstToken('nora@example.org')
     const reset = await createToken(getDb(), {
       userId: user.id,
       purpose: 'reset',
@@ -297,7 +300,7 @@ describe('confirming', () => {
   it('lets only one of two posts of the same link through', async () => {
     const { cookie } = await signedIn()
     await add(cookie, 'ann@example.com')
-    const token = tokenIn(mailTo('ann@example.com')[0]?.text ?? '')
+    const token = firstToken('ann@example.com')
     const answers = await Promise.all([confirm(cookie, token), confirm(cookie, token)])
     expect(answers.map(where).sort()).toEqual([
       [303, '/account?status=email-confirmed#email'],
@@ -309,7 +312,7 @@ describe('confirming', () => {
   it('refuses the second of two posts that both found the link live, once the first has used it', async () => {
     const { user, cookie } = await signedIn()
     await add(cookie, 'ann@example.com')
-    const token = tokenIn(mailTo('ann@example.com')[0]?.text ?? '')
+    const token = firstToken('ann@example.com')
     /**
      * Holding the reader's row makes both posts find the link live and then queue for the row, so the second always
      * takes the path a race takes only sometimes. `for no key update` still lets the session lookup's checks through.

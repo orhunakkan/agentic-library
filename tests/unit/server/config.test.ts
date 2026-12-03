@@ -13,7 +13,10 @@ const PROD = {
   KEK,
   APP_ORIGIN: 'https://agenticlibrary.app',
 }
+const MAIL = { MAIL_TRANSPORT: 'resend', MAIL_FROM: 'no-reply@agenticlibrary.app', RESEND_API_KEY: 're_test_key' }
 const noFiles = () => null
+/** Reads a credential from `files`, keyed by its path with forward slashes, whatever the separator it was joined with. */
+const fromFiles = (files: Record<string, string>) => (path: string) => files[path.replaceAll('\\', '/')] ?? null
 
 describe('parseConfig', () => {
   it('reads a complete production configuration', () => {
@@ -51,9 +54,7 @@ describe('parseConfig', () => {
 
   it('prefers the systemd credential over the KEK variable, and trims its newline', () => {
     const files: Record<string, string> = { '/run/creds/kek': `${KEK2}\n`, '/run/creds/kek_previous': `${KEK}\n` }
-    const config = parseConfig({ ...PROD, KEK: undefined, CREDENTIALS_DIRECTORY: '/run/creds' }, (path) => {
-      return files[path.replaceAll('\\', '/')] ?? null
-    })
+    const config = parseConfig({ ...PROD, KEK: undefined, CREDENTIALS_DIRECTORY: '/run/creds' }, fromFiles(files))
     expect(config.kek?.id).toBe(kekId(Buffer.alloc(32, 9)))
     expect(config.kekPrevious?.id).toBe(kekId(Buffer.alloc(32, 7)))
   })
@@ -289,7 +290,7 @@ describe('mail settings', () => {
     }
     const config = parseConfig(
       { ...RESEND, KEK: undefined, RESEND_API_KEY: 're_from_the_variable', CREDENTIALS_DIRECTORY: '/run/creds' },
-      (path) => files[path.replaceAll('\\', '/')] ?? null,
+      fromFiles(files),
     )
     expect(config.mail).toMatchObject({ apiKey: 're_from_the_file' })
     expect(config.mailWebhookKey).toEqual(Buffer.alloc(24, 3))
@@ -297,8 +298,6 @@ describe('mail settings', () => {
 })
 
 describe('sign-up settings', () => {
-  const MAIL = { MAIL_TRANSPORT: 'resend', MAIL_FROM: 'no-reply@agenticlibrary.app', RESEND_API_KEY: 're_test_key' }
-
   it('are invite only by default, so a deploy changes nothing', () => {
     expect(parseConfig(PROD, noFiles).signup).toBe('invite')
     expect(parseConfig({ ...PROD, SIGNUP: '  ' }, noFiles).signup).toBe('invite')
@@ -322,8 +321,6 @@ describe('sign-up settings', () => {
 })
 
 describe('the privacy contact', () => {
-  const MAIL = { MAIL_TRANSPORT: 'resend', MAIL_FROM: 'no-reply@agenticlibrary.app', RESEND_API_KEY: 're_test_key' }
-
   it('is unset by default', () => {
     expect(parseConfig(PROD, noFiles).siteContact).toBeNull()
   })
@@ -425,7 +422,7 @@ describe('leftover billing settings', () => {
       PADDLE_API_KEY: 'not even a valid key',
       CREDENTIALS_DIRECTORY: '/run/creds',
     }
-    const config = parseConfig(leftover, (path) => files[path.replaceAll('\\', '/')] ?? null)
+    const config = parseConfig(leftover, fromFiles(files))
     expect(config).not.toHaveProperty('billing')
     expect(config).toEqual(parseConfig({ ...PROD, CREDENTIALS_DIRECTORY: '/run/creds' }, noFiles))
   })

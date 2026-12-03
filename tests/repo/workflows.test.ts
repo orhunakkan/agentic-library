@@ -192,11 +192,11 @@ describe('each rule catches its own mistake', () => {
 
 describe('forms that a line-by-line check would miss', () => {
   const CHECKOUT_STEP = `      - uses: actions/checkout@${'3'.repeat(40)} # v7.0.1\n        with:\n          persist-credentials: false\n`
-  /** A workflow that follows every rule, with `steps` as its only job's steps and `extra` added to the job. */
-  const workflow = (steps: string, extra = '', name = 'probe.yml') =>
+  /** A workflow that follows every rule, with `steps` as its only job's steps. */
+  const workflow = (steps: string) =>
     workflowProblems(
-      name,
-      `name: Probe\non: push\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n${extra}    steps:\n${steps}`,
+      'probe.yml',
+      `name: Probe\non: push\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n${steps}`,
     )
   const rulesOf = (problems: string[]) => [...new Set(problems.map((problem) => /\[([a-z-]+)\]/.exec(problem)?.[1]))]
 

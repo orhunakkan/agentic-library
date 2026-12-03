@@ -48,14 +48,20 @@ afterAll(async () => {
 /** A plain member: no grant and no subscription, so the limits here are every account's. */
 const newUser = (username: string) => testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
 
+/** Starts an import of `book` that the test needs to be allowed, under the default limits. */
+async function started(userId: number, book: Parameters<typeof startImport>[2] = META) {
+  const start = await startImport(db(), userId, book, new Date(), DEFAULT_LIMITS)
+  if (!start.ok) throw new Error('could not start')
+  return start
+}
+
 const formerStarterCopy = (userId: number) => raw`
   insert into user_books (user_id, title, author, language, status, chapter_count, ready_at, starter)
   values (${userId}, 'Pride and Prejudice', 'Jane Austen', 'en-GB', 'ready', 1, now(), true)`
 
 async function userWithBook(username: string) {
   const user = await newUser(username)
-  const start = await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS)
-  if (!start.ok) throw new Error('could not start')
+  const start = await started(user.id)
   await storeChapter(
     db(),
     user.id,
@@ -82,8 +88,7 @@ describe('importing', () => {
 
   it('stores chapters with unique slugs, then lists the book once it is ready', async () => {
     const user = await newUser('reader')
-    const start = await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS)
-    if (!start.ok) throw new Error('could not start')
+    const start = await started(user.id)
     await storeChapter(db(), user.id, start.id, 0, { title: 'Intro', pages: ['<p>a</p>'] }, DEFAULT_LIMITS)
     expect(await listBooks(db(), user.id)).toEqual([])
     expect(await loadReaderBook(db(), user.id, start.id, 'intro', 0)).toBeNull()
@@ -110,8 +115,7 @@ describe('importing', () => {
 
   it('replaces a chapter sent again and refuses positions past the count', async () => {
     const user = await newUser('reader')
-    const start = await startImport(db(), user.id, { ...META, chapterCount: 1 }, new Date(), DEFAULT_LIMITS)
-    if (!start.ok) throw new Error('could not start')
+    const start = await started(user.id, { ...META, chapterCount: 1 })
     await storeChapter(db(), user.id, start.id, 0, { title: 'Old', pages: ['<p>old old old</p>'] }, DEFAULT_LIMITS)
     await storeChapter(db(), user.id, start.id, 0, { title: 'New', pages: ['<p>new</p>'] }, DEFAULT_LIMITS)
     expect(
@@ -124,8 +128,7 @@ describe('importing', () => {
 
   it('counts rendered HTML against the 8 MB book limit', async () => {
     const user = await newUser('reader')
-    const start = await startImport(db(), user.id, { ...META, chapterCount: 3 }, new Date(), DEFAULT_LIMITS)
-    if (!start.ok) throw new Error('could not start')
+    const start = await started(user.id, { ...META, chapterCount: 3 })
     const half = 'x'.repeat(MAX_BOOK_HTML_BYTES / 2)
     expect(await storeChapter(db(), user.id, start.id, 0, { title: 'A', pages: [half] }, DEFAULT_LIMITS)).toBe('ok')
     expect(await storeChapter(db(), user.id, start.id, 1, { title: 'B', pages: [half] }, DEFAULT_LIMITS)).toBe('ok')
@@ -164,21 +167,13 @@ describe('importing', () => {
     expect(await imageBytesUsed(db(), user.id)).toBe(kept.pictures)
     expect(await countedArticles(db(), user.id)).toBe(kept.articles)
 
-    const book = await startImport(db(), user.id, { ...META, chapterCount: 1 }, new Date(), DEFAULT_LIMITS)
-    if (!book.ok) throw new Error('could not start')
+    const book = await started(user.id, { ...META, chapterCount: 1 })
     expect(await storeChapter(db(), user.id, book.id, 0, { title: 'A', pages: ['x'.repeat(101)] }, limits)).toBe('ok')
   })
 
   it('lets a reader over a lowered picture limit import a book with no pictures, refuses one with any, and delete', async () => {
     const user = await newUser('reader')
-    const pictured = await startImport(
-      db(),
-      user.id,
-      { ...META, images: { count: 1, bytes: 1000 } },
-      new Date(),
-      DEFAULT_LIMITS,
-    )
-    if (!pictured.ok) throw new Error('could not start')
+    const pictured = await started(user.id, { ...META, images: { count: 1, bytes: 1000 } })
     const picture = newImage(new Uint8Array(1000), { type: 'image/png', width: 10, height: 10 })
     expect(await storeImage(db(), user.id, pictured.id, 1, picture, DEFAULT_LIMITS)).toBe('ok')
     const lowered = { ...DEFAULT_LIMITS, userPictureBytes: 500 }
@@ -213,11 +208,7 @@ describe('importing', () => {
   it('keeps every book of a reader over a lowered limit, lets them delete one, and refuses only new imports', async () => {
     const user = await newUser('reader')
     const ids: string[] = []
-    for (let i = 0; i < 3; i++) {
-      const start = await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS)
-      if (!start.ok) throw new Error('could not start')
-      ids.push(start.id)
-    }
+    for (let i = 0; i < 3; i++) ids.push((await started(user.id)).id)
     const lowered = { ...DEFAULT_LIMITS, books: 2 }
     expect(await countedBooks(db(), user.id)).toBe(3)
     expect(await startImport(db(), user.id, META, new Date(), lowered)).toEqual({ ok: false, reason: 'quota', max: 2 })
@@ -237,10 +228,9 @@ describe('importing', () => {
   it('sweeps uploads still unfinished after 24 hours on the next import, and only that user’s', async () => {
     const user = await newUser('reader')
     const other = await newUser('other')
-    const stale = await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS)
-    const fresh = await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS)
-    const othersStale = await startImport(db(), other.id, META, new Date(), DEFAULT_LIMITS)
-    if (!stale.ok || !fresh.ok || !othersStale.ok) throw new Error('could not start')
+    const stale = await started(user.id)
+    const fresh = await started(user.id)
+    const othersStale = await started(other.id)
     await raw`update user_books set created_at = now() - interval '25 hours' where id in ${raw([stale.id, othersStale.id])}`
     const { bookId: ready } = await userWithBook('third')
     await raw`update user_books set created_at = now() - interval '30 days' where id = ${ready}`
@@ -264,8 +254,7 @@ describe('owner isolation', () => {
     expect(await loadBookText(db(), bob.id, bookId)).toBeNull()
     expect(await deleteBook(db(), bob.id, bookId)).toBe(false)
 
-    const upload = await startImport(db(), alice.id, META, new Date(), DEFAULT_LIMITS)
-    if (!upload.ok) throw new Error('could not start')
+    const upload = await started(alice.id)
     expect(
       await storeChapter(db(), bob.id, upload.id, 0, { title: 'Bob was here', pages: ['<p>x</p>'] }, DEFAULT_LIMITS),
     ).toBe('missing')
@@ -439,6 +428,10 @@ describe('the upload endpoints', () => {
       body: typeof body === 'string' ? body : JSON.stringify(body),
     })
 
+  /** Starts an import through the endpoint, and gives the new book's id. */
+  const newBookId = async (cookie: string, body: object = BODY) =>
+    ((await (await handleNewBook(post(cookie, body))).json()) as { id: string }).id
+
   const chapter = { title: 'Only', blocks: [{ type: 'paragraph', runs: [{ text: '<b>escaped</b>' }] }] }
 
   it('runs an import end to end and renders the blocks on the server', async () => {
@@ -455,7 +448,7 @@ describe('the upload endpoints', () => {
 
   it('stores a listing’s Run code language as the pre’s data-lang, and refuses any other', async () => {
     const { cookie } = await signedIn('reader')
-    const { id } = (await (await handleNewBook(post(cookie, { ...BODY, chapterCount: 1 }))).json()) as { id: string }
+    const id = await newBookId(cookie, { ...BODY, chapterCount: 1 })
     const listing = (lang?: unknown) => ({
       title: 'Code',
       blocks: [lang === undefined ? { type: 'code', text: 'let a = 1' } : { type: 'code', text: 'let a = 1', lang }],
@@ -473,7 +466,7 @@ describe('the upload endpoints', () => {
 
   it('refuses HTML, unknown fields and a chapter over its cap (413 request-too-large)', async () => {
     const { cookie } = await signedIn('reader')
-    const { id } = (await (await handleNewBook(post(cookie, BODY))).json()) as { id: string }
+    const id = await newBookId(cookie)
     const status = async (request: Request) => {
       const response = await handleChapter(request, id, '0')
       return [response.status, ((await response.json()) as { error?: string }).error]
@@ -491,7 +484,7 @@ describe('the upload endpoints', () => {
 
   it('answers 500 failed, logged, when the chapter check fails other than by refusing', async () => {
     const { cookie } = await signedIn('reader')
-    const { id } = (await (await handleNewBook(post(cookie, BODY))).json()) as { id: string }
+    const id = await newBookId(cookie)
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(checkChapterUpload).mockImplementationOnce(() => {
       throw new Error('the check broke')
@@ -508,7 +501,7 @@ describe('the upload endpoints', () => {
   it('answers 404 to another user, to no session and to unknown ids, and lets only the owner delete', async () => {
     const alice = await signedIn('alice')
     const bob = await signedIn('bob')
-    const { id } = (await (await handleNewBook(post(alice.cookie, BODY))).json()) as { id: string }
+    const id = await newBookId(alice.cookie)
     expect((await handleChapter(post(bob.cookie, chapter), id, '0')).status).toBe(404)
     expect((await handleChapter(post(null, chapter), id, '0')).status).toBe(404)
     expect((await handleChapter(post(alice.cookie, chapter), 'not-a-uuid', '0')).status).toBe(404)
@@ -547,8 +540,7 @@ describe('the upload endpoints', () => {
     const { user, cookie } = await signedIn('full')
     const ids: string[] = []
     for (let i = 0; i < getConfig().limits.books; i++) {
-      const start = await startImport(db(), user.id, { ...META, chapterCount: 1 }, new Date(), DEFAULT_LIMITS)
-      if (!start.ok) throw new Error('could not start')
+      const start = await started(user.id, { ...META, chapterCount: 1 })
       if (i < 2) {
         await storeChapter(db(), user.id, start.id, 0, { title: 'Only', pages: ['<p>one</p>'] }, DEFAULT_LIMITS)
         await finishImport(db(), user.id, start.id, null)

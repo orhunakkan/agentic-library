@@ -15,6 +15,17 @@ const tables = async () =>
     select table_name from information_schema.tables where table_schema = 'public' order by table_name`
   ).map((r) => r.table_name)
 
+/** Migrates the empty schema with only the migrations before `next`, as the release before it left the database. */
+async function migrateBefore(next: string): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
+  try {
+    for (const m of readMigrations().filter((m) => m.name < next)) writeFileSync(join(dir, m.name), m.sql)
+    await migrate({ url: databaseUrl, dir })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 describe('migrations', () => {
   beforeEach(async () => {
     await sql.unsafe('drop schema public cascade; create schema public').simple()
@@ -107,13 +118,7 @@ describe('migrations', () => {
   })
 
   it('mark the starter books the previous release gave, and nothing else', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
-    try {
-      for (const m of readMigrations().filter((m) => m.name < '0018')) writeFileSync(join(dir, m.name), m.sql)
-      await migrate({ url: databaseUrl, dir })
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    await migrateBefore('0018')
     const user = async (name: string) => {
       const [row] = await sql<{ id: string }[]>`
         insert into users (username, password_hash, role) values (${name}, 'x', 'member') returning id`
@@ -146,13 +151,7 @@ describe('migrations', () => {
   })
 
   it('add articles to the previous release’s books and audiobooks, all of them not articles', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
-    try {
-      for (const m of readMigrations().filter((m) => m.name < '0027')) writeFileSync(join(dir, m.name), m.sql)
-      await migrate({ url: databaseUrl, dir })
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    await migrateBefore('0027')
     const [user] = await sql<{ id: string }[]>`
       insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
     await sql`
@@ -173,13 +172,7 @@ describe('migrations', () => {
   })
 
   it('drop the billing tables and grant columns, and keep the users, books and audit events', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
-    try {
-      for (const m of readMigrations().filter((m) => m.name < '0029')) writeFileSync(join(dir, m.name), m.sql)
-      await migrate({ url: databaseUrl, dir })
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    await migrateBefore('0029')
     const [granter] = await sql<{ id: string }[]>`
       insert into users (username, password_hash, role) values ('granter', 'x', 'admin') returning id`
     const [granted] = await sql<{ id: string }[]>`
@@ -225,13 +218,7 @@ describe('migrations', () => {
   })
 
   it('add notes and the page colour to the previous release’s users, keeping them as they were', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
-    try {
-      for (const m of readMigrations().filter((m) => m.name < '0030')) writeFileSync(join(dir, m.name), m.sql)
-      await migrate({ url: databaseUrl, dir })
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    await migrateBefore('0030')
     const [user] = await sql<{ id: string }[]>`
       insert into users (username, password_hash, role) values ('writer', 'x', 'member') returning id`
     const userId = user?.id ?? ''
@@ -263,13 +250,7 @@ describe('migrations', () => {
   })
 
   it('bring the previous release’s books and audiobooks through unpaired, and let an audiobook pair', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
-    try {
-      for (const m of readMigrations().filter((m) => m.name < '0031')) writeFileSync(join(dir, m.name), m.sql)
-      await migrate({ url: databaseUrl, dir })
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    await migrateBefore('0031')
     const [user] = await sql<{ id: string }[]>`
       insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
     const userId = user?.id ?? ''
@@ -294,13 +275,7 @@ describe('migrations', () => {
   })
 
   it('make the previous release’s access tokens write tokens, and a new one read only', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
-    try {
-      for (const m of readMigrations().filter((m) => m.name < '0033')) writeFileSync(join(dir, m.name), m.sql)
-      await migrate({ url: databaseUrl, dir })
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    await migrateBefore('0033')
     const [user] = await sql<{ id: string }[]>`
       insert into users (username, password_hash, role) values ('scripter', 'x', 'member') returning id`
     const userId = user?.id ?? ''

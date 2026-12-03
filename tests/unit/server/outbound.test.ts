@@ -30,6 +30,12 @@ function table(answers: Record<string, () => Response>) {
 
 const redirect = (location: string) => () => new Response(null, { status: 302, headers: { location } })
 
+/** A fetch that never answers, and fails only once its signal aborts. */
+const hang = ((_input: RequestInfo | URL, init?: RequestInit) =>
+  new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+  })) as typeof fetch
+
 afterEach(() => {
   vi.useRealTimers()
 })
@@ -137,10 +143,6 @@ describe('fetchCapped', () => {
   it('gives up at the deadline, and says it timed out', async () => {
     vi.useFakeTimers()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const hang = ((_input: RequestInfo | URL, init?: RequestInit) =>
-      new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-      })) as typeof fetch
     const pending = fetchCapped(`${HOST}/slow`, options(hang))
     await vi.advanceTimersByTimeAsync(1000)
     expect(await pending).toEqual({ ok: false, problem: 'unavailable' })
@@ -150,10 +152,6 @@ describe('fetchCapped', () => {
   it('stops when the caller’s signal aborts', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const stop = new AbortController()
-    const hang = ((_input: RequestInfo | URL, init?: RequestInit) =>
-      new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-      })) as typeof fetch
     const pending = fetchCapped(`${HOST}/slow`, options(hang, { signal: stop.signal }))
     stop.abort()
     expect(await pending).toEqual({ ok: false, problem: 'unavailable' })

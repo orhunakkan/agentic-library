@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { ConfigError } from '~/server/config.ts'
 import { startPlan } from '../../../../scripts/docker/start.ts'
-import { ConfigError } from '../../../../src/server/config.ts'
 
 const DATABASE_URL = 'postgres://postgres:secret@postgres:5432/folio'
 
