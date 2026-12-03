@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { type LoadAnswer, PROBLEM_TEXT } from '~/client/features/bookmarks/bookmark-list'
@@ -270,6 +270,8 @@ describe('useBookmarks', () => {
 
 describe('useBookmarks offline', () => {
   beforeEach(forgetOffline)
+  /** The book search reads a downloaded copy before the server, so no copy may outlive its test. */
+  afterEach(forgetOffline)
 
   const offlineAs = (account: string): Props => ({
     book: 'essays',

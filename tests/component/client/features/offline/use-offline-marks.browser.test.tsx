@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '~/client/components/Toast'
 import { useBookmarks } from '~/client/features/bookmarks/use-bookmarks'
 import { useHighlights } from '~/client/features/highlights/use-highlights'
@@ -76,6 +76,12 @@ async function download() {
 
 /** Waits for the next task, so a write the hook should not make has had its chance. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 50))
+
+/** The book search reads a downloaded copy before the server, so no copy may outlive its test. */
+afterEach(async () => {
+  await caches.delete(BOOKS_CACHE)
+  await caches.delete(MARKS_CACHE)
+})
 
 beforeEach(async () => {
   await caches.delete(BOOKS_CACHE)

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { type PendingChange, pendingChanges } from '~/client/features/offline/pending-changes'
@@ -50,6 +50,11 @@ const withToasts = (children: ReactNode) => <ToastProvider>{children}</ToastProv
 
 const mountAs = (username: string | null) =>
   mountHook(({ username: name }: { username: string | null }) => usePendingChanges(name), { username }, withToasts)
+
+afterEach(() => {
+  pendingChanges.forget()
+  localStorage.removeItem(ACCOUNT_KEY)
+})
 
 beforeEach(() => {
   pendingChanges.forget()

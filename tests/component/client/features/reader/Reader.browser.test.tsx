@@ -1,5 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
 import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
@@ -871,13 +871,19 @@ describe('Reader offline, with the book’s highlights and bookmarks kept on thi
     await saveMarks({ account: 'ada', book: 'essays', highlights: [], bookmarks: [] })
   }
 
-  beforeEach(async () => {
+  async function forgetOffline() {
     await caches.delete(BOOKS_CACHE)
     await caches.delete(MARKS_CACHE)
     pendingChanges.forget()
+  }
+
+  beforeEach(async () => {
+    await forgetOffline()
     CSS.highlights.clear()
     await page.viewport(DESKTOP.width, DESKTOP.height)
   })
+  /** The book search reads a downloaded copy before the server, so no copy may outlive its test. */
+  afterEach(forgetOffline)
 
   const queued = () => JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null')?.changes ?? []
 
