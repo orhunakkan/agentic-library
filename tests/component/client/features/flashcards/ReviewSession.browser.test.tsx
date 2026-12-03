@@ -97,7 +97,9 @@ const review = page.getByRole('region', { name: 'Review' })
 const start = review.getByRole('button', { name: /^Start review/ })
 const showAnswer = review.getByRole('button', { name: 'Show answer' })
 const again = review.getByRole('button', { name: 'Again' })
-const gotIt = review.getByRole('button', { name: 'Got it' })
+const hard = review.getByRole('button', { name: 'Hard' })
+const good = review.getByRole('button', { name: 'Good' })
+const easy = review.getByRole('button', { name: 'Easy' })
 const problem = review.getByRole('alert')
 
 /**
@@ -115,7 +117,7 @@ describe('ReviewSession', () => {
     await expect.element(words(WHO.front)).not.toBeInTheDocument()
   })
 
-  it('shows a card’s front, then its answer, and moves on when it’s graded Got it', async () => {
+  it('shows a card’s front, then its answer, and moves on when it’s graded Good', async () => {
     fetchSpy.mockResolvedValueOnce(cardAnswer(reviewed(WHO)))
     const onGraded = await mountReview()
     await start.click()
@@ -125,7 +127,7 @@ describe('ReviewSession', () => {
     await showAnswer.click()
     await expect.element(answer).toHaveTextContent('Answer: Thoreau')
     await expect.element(answer).toHaveFocus()
-    await gotIt.click()
+    await good.click()
     await expect.element(words('Card 2 of 2')).toBeVisible()
     await expect.element(words(WHERE.front)).toHaveFocus()
     expect(sent()).toEqual([[`/account/flashcards/${WHO.id}`, { review: 'good' }]])
@@ -140,18 +142,18 @@ describe('ReviewSession', () => {
     await mountReview()
     await start.click()
     await showAnswer.click()
-    await gotIt.click()
+    await good.click()
     await showAnswer.click()
     await again.click()
     await expect.element(words('Card 3 of 3')).toBeVisible()
     await expect.element(words(WHERE.front)).toBeVisible()
     await showAnswer.click()
-    await gotIt.click()
+    await good.click()
     await expect.element(words('Done for now. Next card due on 15 Jan 2099.')).toBeVisible()
     expect(sent().map(([, body]) => body)).toEqual([{ review: 'good' }, { review: 'again' }, { review: 'good' }])
   })
 
-  it('shows the answer with Space and grades with 1 and 2', async () => {
+  it('shows the answer with Space and grades with 1 to 4', async () => {
     fetchSpy.mockResolvedValueOnce(cardAnswer(WHO)).mockResolvedValueOnce(cardAnswer(reviewed(WHERE)))
     await mountReview()
     await start.click()
@@ -160,13 +162,80 @@ describe('ReviewSession', () => {
     await expect.element(answer).toHaveFocus()
     await userEvent.keyboard('1')
     await expect.element(words('Card 2 of 3')).toBeVisible()
-    await userEvent.keyboard('{Control>}2{/Control}')
-    await userEvent.keyboard('2')
-    await expect.element(gotIt).not.toBeInTheDocument()
+    await userEvent.keyboard('{Control>}3{/Control}')
+    await userEvent.keyboard('3')
+    await expect.element(good).not.toBeInTheDocument()
     await userEvent.keyboard(' ')
-    await userEvent.keyboard('2')
+    await userEvent.keyboard('3')
     await expect.element(words('Card 3 of 3')).toBeVisible()
     expect(sent().map(([, body]) => body)).toEqual([{ review: 'again' }, { review: 'good' }])
+  })
+
+  it.each([
+    ['2', 'hard'],
+    ['3', 'good'],
+    ['4', 'easy'],
+    ['5', null],
+  ] as const)('sends key %s as %s', async (key, grade) => {
+    fetchSpy.mockResolvedValueOnce(cardAnswer(reviewed(WHO)))
+    await mountReview()
+    await start.click()
+    await userEvent.keyboard(' ')
+    await userEvent.keyboard(key)
+    if (grade) await expect.element(words('Card 2 of 2')).toBeVisible()
+    else await expect.element(words('Card 1 of 2')).toBeVisible()
+    expect(sent().map(([, body]) => body)).toEqual(grade ? [{ review: grade }] : [])
+  })
+
+  it.each([
+    ['Again', () => again, 'again'],
+    ['Hard', () => hard, 'hard'],
+    ['Good', () => good, 'good'],
+    ['Easy', () => easy, 'easy'],
+  ] as const)('sends %s as its grade', async (_, button, grade) => {
+    fetchSpy.mockResolvedValueOnce(cardAnswer(reviewed(WHO)))
+    await mountReview()
+    await start.click()
+    await showAnswer.click()
+    await button().click()
+    await expect.element(words(grade === 'again' ? 'Card 2 of 3' : 'Card 2 of 2')).toBeVisible()
+    expect(sent()).toEqual([[`/account/flashcards/${WHO.id}`, { review: grade }]])
+  })
+
+  it('offers the four grades in order, and says which keys do what', async () => {
+    await mountReview()
+    await start.click()
+    await showAnswer.click()
+    const grades = review.getByRole('button').filter({ hasText: /^(Again|Hard|Good|Easy)$/ })
+    expect(grades.elements().map((b) => b.textContent)).toEqual(['Again', 'Hard', 'Good', 'Easy'])
+    await expect
+      .element(review.getByText('Space shows the answer · 1 Again · 2 Hard · 3 Good · 4 Easy'))
+      .toBeInTheDocument()
+    await expect.element(review.getByRole('button', { name: 'Got it' })).not.toBeInTheDocument()
+  })
+
+  it('sends Hard or Easy again on Retry after a failed save', async () => {
+    fetchSpy
+      .mockResolvedValueOnce(refusal(500, { error: 'failed' }))
+      .mockResolvedValueOnce(cardAnswer(reviewed(WHO)))
+      .mockResolvedValueOnce(refusal(500, { error: 'failed' }))
+      .mockResolvedValueOnce(cardAnswer(reviewed(WHERE)))
+    await mountReview()
+    await start.click()
+    await showAnswer.click()
+    await hard.click()
+    await problem.getByRole('button', { name: 'Retry' }).click()
+    await expect.element(words('Card 2 of 2')).toBeVisible()
+    await showAnswer.click()
+    await easy.click()
+    await problem.getByRole('button', { name: 'Retry' }).click()
+    await expect.element(words('Done for now. Next card due on 15 Jan 2099.')).toBeVisible()
+    expect(sent().map(([, body]) => body)).toEqual([
+      { review: 'hard' },
+      { review: 'hard' },
+      { review: 'easy' },
+      { review: 'easy' },
+    ])
   })
 
   it('leaves Space to a focused button rather than showing the answer', async () => {
@@ -183,7 +252,7 @@ describe('ReviewSession', () => {
     await mountReview({ due: [WHO], cards: [WHO, LATER] })
     await start.click()
     await showAnswer.click()
-    await gotIt.click()
+    await good.click()
     const end = words('Done for now. Next card due on 15 Jan 2099.')
     await expect.element(end).toBeVisible()
     await expect.element(end).toHaveFocus()
@@ -198,7 +267,7 @@ describe('ReviewSession', () => {
     await mountReview({ due: [WHO], cards: [] })
     await start.click()
     await showAnswer.click()
-    await gotIt.click()
+    await good.click()
     await expect.element(words('Done for now. You’ve reviewed every card.')).toBeVisible()
   })
 
@@ -230,7 +299,7 @@ describe('ReviewSession', () => {
     const onGraded = await mountReview()
     await start.click()
     await showAnswer.click()
-    await gotIt.click()
+    await good.click()
     await expect.element(problem.getByText(REVIEW_PROBLEM)).toBeVisible()
     await expect.element(words('Card 1 of 2')).toBeVisible()
     expect(onGraded).not.toHaveBeenCalled()
@@ -260,9 +329,8 @@ describe('ReviewSession', () => {
     await mountReview()
     await start.click()
     await showAnswer.click()
-    await gotIt.click()
-    await expect.element(gotIt).toBeDisabled()
-    await expect.element(again).toBeDisabled()
+    await good.click()
+    for (const button of [again, hard, good, easy]) await expect.element(button).toBeDisabled()
     await userEvent.keyboard('1')
     arrive(cardAnswer(reviewed(WHO)))
     await expect.element(words('Card 2 of 2')).toBeVisible()

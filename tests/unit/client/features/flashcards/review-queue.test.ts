@@ -44,6 +44,16 @@ describe('a review session', () => {
     expect(q.cards.map((c) => c.id)).toEqual(['a', 'b', 'c', 'a'])
   })
 
+  it('moves on after Hard, Good or Easy, bringing back only a card graded Again', () => {
+    let q = startQueue([card('a'), card('b'), card('c'), card('d')])
+    q = grade(q, 'hard', card('a'))
+    q = grade(q, 'easy', card('b'))
+    q = grade(q, 'good', card('c'))
+    q = grade(q, 'again', card('d'))
+    expect(q.cards.map((c) => c.id)).toEqual(['a', 'b', 'c', 'd', 'd'])
+    expect(progress(q)).toBe('Card 5 of 5')
+  })
+
   it('is finished at once with nothing due', () => {
     expect(isFinished(startQueue([]))).toBe(true)
   })

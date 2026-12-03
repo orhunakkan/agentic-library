@@ -12,8 +12,22 @@ import { currentCard, grade, isFinished, progress, type ReviewQueue, startQueue,
 const soonest = (cards: readonly FlashcardView[]) =>
   cards.reduce<string | null>((min, c) => (min === null || c.dueAt < min ? c.dueAt : min), null)
 
-const grades =
+const gradeButton =
   'inline-flex h-12 w-full items-center justify-center rounded-xl border px-4 text-[15px] font-semibold transition disabled:opacity-50'
+const plain = 'border-line text-ink hover:bg-panel/60'
+
+/** The four grades, in Anki's words and order, each on its number key. */
+const GRADES: readonly { grade: ReviewResult; label: string; key: string; look: string }[] = [
+  { grade: 'again', label: 'Again', key: '1', look: plain },
+  { grade: 'hard', label: 'Hard', key: '2', look: plain },
+  {
+    grade: 'good',
+    label: 'Good',
+    key: '3',
+    look: 'border-transparent bg-accent-fill text-on-accent hover:brightness-105',
+  },
+  { grade: 'easy', label: 'Easy', key: '4', look: 'border-accent-line text-accent hover:bg-accent/10' },
+]
 
 export function ReviewSession({
   due,
@@ -72,9 +86,11 @@ export function ReviewSession({
     if (event.key === ' ' && !shown && !onControl) {
       event.preventDefault()
       setShown(true)
-    } else if (shown && (event.key === '1' || event.key === '2')) {
+    } else if (shown) {
+      const keyed = GRADES.find((g) => g.key === event.key)
+      if (!keyed) return
       event.preventDefault()
-      void send(event.key === '1' ? 'again' : 'good')
+      void send(keyed.grade)
     }
   }
 
@@ -148,25 +164,19 @@ export function ReviewSession({
               <span className="sr-only">Answer: </span>
               {card.back}
             </p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => void send('again')}
-                disabled={sending !== null}
-                data-testid="review-again"
-                className={`${grades} border-line text-ink hover:bg-panel/60`}
-              >
-                Again
-              </button>
-              <button
-                type="button"
-                onClick={() => void send('good')}
-                disabled={sending !== null}
-                data-testid="review-good"
-                className={`${grades} border-transparent bg-accent-fill text-on-accent hover:brightness-105`}
-              >
-                Got it
-              </button>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {GRADES.map(({ grade, label, look }) => (
+                <button
+                  key={grade}
+                  type="button"
+                  onClick={() => void send(grade)}
+                  disabled={sending !== null}
+                  data-testid={`review-${grade}`}
+                  className={`${gradeButton} ${look}`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
             {failed && (
               <div
@@ -191,7 +201,9 @@ export function ReviewSession({
             Show answer
           </Button>
         )}
-        <p className="hidden text-[12.5px] text-muted min-[900px]:block">Space shows the answer · 1 Again · 2 Got it</p>
+        <p className="hidden text-[12.5px] text-muted min-[900px]:block">
+          Space shows the answer · 1 Again · 2 Hard · 3 Good · 4 Easy
+        </p>
       </div>
     )
   }

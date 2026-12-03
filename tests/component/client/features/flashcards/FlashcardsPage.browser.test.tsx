@@ -140,7 +140,7 @@ describe('BookFlashcardsPage', () => {
     await expect.element(who.getByText('Due now')).toBeVisible()
     await review.getByRole('button', { name: 'Start review (2)' }).click()
     await review.getByRole('button', { name: 'Show answer' }).click()
-    await review.getByRole('button', { name: 'Got it' }).click()
+    await review.getByRole('button', { name: 'Good' }).click()
     await expect.element(who.getByText('Next review 15 Jan 2099')).toBeVisible()
   })
 
