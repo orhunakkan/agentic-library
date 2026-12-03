@@ -181,6 +181,25 @@ describe('fetchPage', () => {
     expect(await fetchPage('http://example.test/', options())).toEqual({ ok: false, problem: 'unavailable' })
   })
 
+  it('says a compressed page that breaks off is unavailable', async () => {
+    const whole = gzipSync(html('<p>Compressed</p>'.repeat(2_000)))
+    handler = (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
+      res.write(whole.subarray(0, whole.length / 2))
+      setTimeout(() => res.destroy(), 20)
+    }
+    expect(await fetchPage('http://example.test/', options())).toEqual({ ok: false, problem: 'unavailable' })
+  })
+
+  it('reads a failure of its own as unavailable', async () => {
+    const failing = options({
+      connect: () => {
+        throw new Error('no route')
+      },
+    })
+    expect(await fetchPage('http://example.test/', failing)).toEqual({ ok: false, problem: 'unavailable' })
+  })
+
   it('stops a compression bomb at the cap', async () => {
     const bomb = gzipSync(Buffer.alloc(6 * 1024 * 1024, 32))
     expect(bomb.length).toBeLessThan(10 * 1024)
