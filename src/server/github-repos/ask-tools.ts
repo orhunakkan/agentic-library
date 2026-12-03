@@ -77,7 +77,7 @@ function lookupWords(path: string, found: Exclude<FileLookup, { ok: true }>): st
 
 /**
  * The read_file tool for one question about a repository. `read` fetches a path, cut at the characters it is given.
- * Each file it tries counts as a read, at most REPO_ASK_READS_MAX, and REPO_ASK_READ_CHARS characters are read in
+ * Each path it looks up counts as a read, at most REPO_ASK_READS_MAX, and REPO_ASK_READ_CHARS characters are read in
  * all. A read that can't happen answers the model in words, so the question carries on. Results are plain text, not
  * cited documents.
  */
@@ -104,9 +104,9 @@ export function repoTools(read: (path: string, maxChars: number) => Promise<File
       if (chars >= REPO_ASK_READ_CHARS)
         return `No more files can be read for this question: ${REPO_ASK_READ_CHARS.toLocaleString('en-US')} characters have been read. ${LIMIT_NOTE}`
       const max = Math.min(REPO_ASK_FILE_CHARS, REPO_ASK_READ_CHARS - chars)
-      const found = await read(path, max)
-      if (!found.ok && 'missing' in found) return lookupWords(path, found)
+      /** Every attempt counts, a path that isn't a file too: looking one up can fetch its folders from GitHub. */
       reads++
+      const found = await read(path, max)
       if (!found.ok) return lookupWords(path, found)
       chars += found.text.length
       const file = `<file path="${path}">\n${found.text}\n</file>`

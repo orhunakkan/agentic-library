@@ -108,10 +108,13 @@ describe('repoTools', () => {
     expect(tools.detail()).toEqual({ reads: REPO_ASK_READS_MAX })
   })
 
-  it('counts a missing path as no read', async () => {
-    const tools = repoTools(async () => ({ ok: false, missing: true }))
-    await tools.call('read_file', { path: 'nope' })
-    expect(tools.detail()).toEqual({ reads: 0 })
+  it('counts a path that isn’t a file as a read, so calls that look up nothing are capped too', async () => {
+    const read = vi.fn(async (): Promise<FileLookup> => ({ ok: false, missing: true }))
+    const tools = repoTools(read)
+    for (let i = 0; i < REPO_ASK_READS_MAX + 4; i++) await tools.call('read_file', { path: `nowhere${i}.ts` })
+    expect(read).toHaveBeenCalledTimes(REPO_ASK_READS_MAX)
+    expect(tools.detail()).toEqual({ reads: REPO_ASK_READS_MAX })
+    expect(tools.done).toBe(true)
   })
 
   it('reads at most REPO_ASK_READ_CHARS characters in all, cutting the last file to what is left', async () => {

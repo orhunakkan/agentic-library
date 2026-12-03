@@ -380,7 +380,7 @@ describe('reading files when the answer needs them', () => {
       'src/missing.ts isn’t a file in this repository at this commit.',
       'docs isn’t a file in this repository at this commit.',
     ])
-    expect(await askedDetail(user.id)).toMatchObject({ reads: 0 })
+    expect(await askedDetail(user.id)).toMatchObject({ reads: 2 })
   })
 
   it('reads at most 8 files, then answers the rest in words and lets Claude call no more tools', async () => {
