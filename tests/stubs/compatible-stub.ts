@@ -24,6 +24,8 @@ export const STUB_ENDPOINT_BEHAVIOURS = {
   objectOnly: 'stub-object-only',
   /** Answers a quiz that is valid JSON, padded with 300 KB of spaces. */
   padded: 'stub-padded',
+  /** Answers 422 with the messages it was sent in its body, as FastAPI servers do. */
+  echo: 'stub-echo',
 } as const
 
 export interface SeenRequest {
@@ -175,6 +177,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, rest: string, b
     const chat = (typeof body === 'object' && body !== null ? body : {}) as Body
     if (chat.model === STUB_ENDPOINT_BEHAVIOURS.down)
       json(res, 503, { error: { message: 'The model is loading', type: 'server_error', code: null } })
+    else if (chat.model === STUB_ENDPOINT_BEHAVIOURS.echo)
+      json(res, 422, { detail: [{ type: 'value_error', msg: 'unprocessable', input: chat.messages }] })
     else if (studyProblem(chat))
       json(res, 400, { error: { message: studyProblem(chat), type: 'invalid_request_error' } })
     else if (chat.stream === true) await streamAnswer(req, res, chat)

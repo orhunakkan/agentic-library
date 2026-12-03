@@ -51,3 +51,12 @@ export function compatibleErrorCode(error: unknown): Exclude<AskErrorCode, 'bad_
   if (error instanceof BlockedAddress || error instanceof OpenAI.APIConnectionError) return 'unreachable'
   return openAiErrorCode(error)
 }
+
+/**
+ * An endpoint's failure as the log may say it: its status, or the kind of error. The SDK puts the whole answer in its
+ * message, and an endpoint may echo back the book text it was sent, or flood the log.
+ */
+export function endpointFailure(error: unknown): Error {
+  if (error instanceof OpenAI.APIError) return new Error(`The endpoint answered ${error.status ?? 'without a status'}`)
+  return new Error(`The endpoint failed (${error instanceof Error ? error.name : typeof error})`)
+}

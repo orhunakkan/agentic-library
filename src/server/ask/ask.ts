@@ -3,7 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import type { BookContent } from '~/shared/content/schema'
 import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
-import { compatibleClient, compatibleErrorCode } from '../ai-endpoint/client.ts'
+import { compatibleClient, compatibleErrorCode, endpointFailure } from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import { type AiEndpoint, getEndpoint } from '../ai-endpoint/store.ts'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
@@ -562,7 +562,7 @@ export async function answer(job: AnswerJob): Promise<void> {
     if (!('error' in outcome)) job.send({ type: 'done', stop })
   } catch (error) {
     const code = job.signal.aborted ? null : runner.errorCode(error)
-    if (code === 'failed') logError('ask', error)
+    if (code === 'failed') logError('ask', job.request.provider === 'compatible' ? endpointFailure(error) : error)
     if (code) job.send({ type: 'error', code })
     outcome = { error: code ?? 'stopped' }
   }

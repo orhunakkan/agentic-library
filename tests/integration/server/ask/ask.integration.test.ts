@@ -1081,6 +1081,19 @@ describe('Ask on the reader’s own endpoint', () => {
     expect((await askedEvents(user.id))[0]).toMatchObject({ error: 'bad_format', items: null })
   })
 
+  it('logs an endpoint’s failure by its status only, never the body it answered with', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { cookie } = await endpointReader({ model: STUB_ENDPOINT_BEHAVIOURS.echo })
+    const out = await events(await ask('pride-and-prejudice', cookie))
+    expect(out).toEqual([{ type: 'error', code: 'failed' }])
+    const logged = errors.mock.calls.flat().join('\n')
+    expect(logged).toContain('[ask] ')
+    expect(logged).toContain('422')
+    expect(logged).not.toContain('truth universally acknowledged')
+    expect(logged).not.toContain('You answer a reader')
+    errors.mockRestore()
+  })
+
   it('says an endpoint that is down is unreachable', async () => {
     const stopped = await startCompatibleStub()
     await stopped.close()
