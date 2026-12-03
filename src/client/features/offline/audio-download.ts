@@ -27,7 +27,7 @@ export interface AudioDownloadOptions
   account: string
 }
 
-/** An answer that asking again won't change, such as a 404, so the file isn't tried again. */
+/** An answer that asking again won't change, such as a 404, so the file isn't tried again. A 5xx may pass, so it is. */
 class Refused extends Error {}
 
 /** A stream that broke partway, with how many bytes the file holds, for the next try to carry on from. */
@@ -62,6 +62,7 @@ async function fetchFrom(href: string, file: AudiobookFile, at: number, run: Fil
   const headers: HeadersInit = at > 0 ? { range: `bytes=${at}-` } : {}
   const response = await fetcher(href, { credentials: 'same-origin', cache: 'no-store', headers, signal })
   let written = at
+  if (response.status >= 500) throw new Error(`${href}: ${response.status}`)
   if (response.status === 200) written = 0
   else if (response.status !== 206 || !startsAt(response, at)) throw new Refused(`${href}: ${response.status}`)
   const body = response.body ?? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() })

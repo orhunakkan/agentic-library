@@ -238,6 +238,13 @@ describe('downloadAudiobook', () => {
     await leftNothing()
   })
 
+  it('asks again after a server error, as a proxy’s passing 502 or 503', async () => {
+    const { fetcher, asked } = audioServer({ 2: [{ status: 502 }, { status: 503 }] })
+    expect((await download(fetcher)).result).toBe('ok')
+    expect(asked.filter((a) => a.n === 2)).toHaveLength(3)
+    await keptWhole()
+  })
+
   it('still says it failed when deleting what it wrote fails too', async () => {
     const { fetcher } = audioServer({ 2: [{ status: 404 }] })
     const folder = await opfs.root.getDirectoryHandle('folio-audio', { create: true })
