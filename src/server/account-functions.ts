@@ -59,6 +59,7 @@ import { toPasskeyView } from './passkeys/view.ts'
 import { getRating } from './ratings/store.ts'
 import { statsState, summaryState } from './reading-stats/read.ts'
 import { readwiseStatus } from './readwise/sync.ts'
+import { type RepoHighlightsState, repoHighlightsState } from './repo-highlights/actions.ts'
 import { hashToken } from './security.ts'
 import { isReauthenticated, listSessions } from './sessions.ts'
 import { shelvesState } from './shelves/actions.ts'
@@ -288,6 +289,10 @@ export const getRepoView = createServerFn({ method: 'GET' })
 export const getRepoFolder = createServerFn({ method: 'GET' })
   .validator(repoInput)
   .handler(({ data }): Promise<RepoFolderState> => repoFolderState(getRequest(), data.id, data.path))
+
+export const getRepoHighlights = createServerFn({ method: 'GET' })
+  .validator((data: { repo: string }) => ({ repo: typeof data?.repo === 'string' ? data.repo : '' }))
+  .handler(({ data }): Promise<RepoHighlightsState> => repoHighlightsState(getRequest(), data.repo))
 
 export const getShelves = createServerFn({ method: 'GET' }).handler(
   (): Promise<ShelvesState> => shelvesState(getRequest()),

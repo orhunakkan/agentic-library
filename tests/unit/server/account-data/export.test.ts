@@ -62,6 +62,19 @@ const rows = (): AccountRows => ({
   githubRepos: [
     { owner: 'addyosmani', name: 'agent-skills', ref: null, addedAt: at(7), openedAt: at(8), goneAt: null },
   ],
+  repoHighlights: [
+    {
+      owner: 'addyosmani',
+      name: 'agent-skills',
+      path: 'docs/guide.md',
+      commit: '1'.repeat(40),
+      text: 'Install it first.',
+      color: 'green',
+      note: 'Step one.',
+      createdAt: at(8),
+      updatedAt: at(9),
+    },
+  ],
   readerSettings: { theme: 'dark', font: 'literata', leading: 'normal', measure: 'normal', extra: 'dropped' },
   privateBooks: [
     {
@@ -313,6 +326,7 @@ describe('toAccountExport', () => {
       'identities',
       'accessTokens',
       'githubRepos',
+      'repoHighlights',
       'readerSettings',
       'privateBooks',
       'highlights',
@@ -396,6 +410,18 @@ describe('toAccountExport', () => {
         addedAt: at(7).toISOString(),
         openedAt: at(8).toISOString(),
         goneAt: null,
+      },
+    ])
+    expect(out.repoHighlights).toEqual([
+      {
+        repository: 'addyosmani/agent-skills',
+        path: 'docs/guide.md',
+        commit: '1'.repeat(40),
+        text: 'Install it first.',
+        color: 'green',
+        note: 'Step one.',
+        createdAt: at(8).toISOString(),
+        updatedAt: at(9).toISOString(),
       },
     ])
     expect(keysOf(out.readerSettings)).toEqual(['theme', 'font', 'leading', 'measure'])
@@ -669,6 +695,7 @@ describe('toAccountExport', () => {
         identities: [],
         accessTokens: [],
         githubRepos: [],
+        repoHighlights: [],
         readerSettings: null,
         privateBooks: [],
         highlights: [],

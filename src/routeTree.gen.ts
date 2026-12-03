@@ -120,6 +120,8 @@ import { Route as AccountBooksIdAudioNRouteImport } from './routes/account/books
 import { Route as AccountBooksIdAudioFinishRouteImport } from './routes/account/books/$id/audio/finish'
 import { Route as AccountBooksIdChaptersPositionRouteImport } from './routes/account/books/$id/chapters/$position'
 import { Route as AccountBooksIdImagesNRouteImport } from './routes/account/books/$id/images/$n'
+import { Route as AccountReposIdHighlightsIndexRouteImport } from './routes/account/repos/$id/highlights/index'
+import { Route as AccountReposIdHighlightsHighlightRouteImport } from './routes/account/repos/$id/highlights/$highlight'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -686,6 +688,18 @@ const AccountBooksIdImagesNRoute = AccountBooksIdImagesNRouteImport.update({
   path: '/account/books/$id/images/$n',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountReposIdHighlightsIndexRoute =
+  AccountReposIdHighlightsIndexRouteImport.update({
+    id: '/account/repos/$id/highlights/',
+    path: '/account/repos/$id/highlights/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountReposIdHighlightsHighlightRoute =
+  AccountReposIdHighlightsHighlightRouteImport.update({
+    id: '/account/repos/$id/highlights/$highlight',
+    path: '/account/repos/$id/highlights/$highlight',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -799,6 +813,8 @@ export interface FileRoutesByFullPath {
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
   '/account/books/$id/images/$n': typeof AccountBooksIdImagesNRoute
+  '/account/repos/$id/highlights/$highlight': typeof AccountReposIdHighlightsHighlightRoute
+  '/account/repos/$id/highlights/': typeof AccountReposIdHighlightsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -912,6 +928,8 @@ export interface FileRoutesByTo {
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
   '/account/books/$id/images/$n': typeof AccountBooksIdImagesNRoute
+  '/account/repos/$id/highlights/$highlight': typeof AccountReposIdHighlightsHighlightRoute
+  '/account/repos/$id/highlights': typeof AccountReposIdHighlightsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1026,6 +1044,8 @@ export interface FileRoutesById {
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
   '/account/books/$id/images/$n': typeof AccountBooksIdImagesNRoute
+  '/account/repos/$id/highlights/$highlight': typeof AccountReposIdHighlightsHighlightRoute
+  '/account/repos/$id/highlights/': typeof AccountReposIdHighlightsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1141,6 +1161,8 @@ export interface FileRouteTypes {
     | '/account/books/$id/audio/finish'
     | '/account/books/$id/chapters/$position'
     | '/account/books/$id/images/$n'
+    | '/account/repos/$id/highlights/$highlight'
+    | '/account/repos/$id/highlights/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1254,6 +1276,8 @@ export interface FileRouteTypes {
     | '/account/books/$id/audio/finish'
     | '/account/books/$id/chapters/$position'
     | '/account/books/$id/images/$n'
+    | '/account/repos/$id/highlights/$highlight'
+    | '/account/repos/$id/highlights'
   id:
     | '__root__'
     | '/'
@@ -1367,6 +1391,8 @@ export interface FileRouteTypes {
     | '/account/books/$id/audio/finish'
     | '/account/books/$id/chapters/$position'
     | '/account/books/$id/images/$n'
+    | '/account/repos/$id/highlights/$highlight'
+    | '/account/repos/$id/highlights/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1481,6 +1507,8 @@ export interface RootRouteChildren {
   AccountBooksIdAudioFinishRoute: typeof AccountBooksIdAudioFinishRoute
   AccountBooksIdChaptersPositionRoute: typeof AccountBooksIdChaptersPositionRoute
   AccountBooksIdImagesNRoute: typeof AccountBooksIdImagesNRoute
+  AccountReposIdHighlightsHighlightRoute: typeof AccountReposIdHighlightsHighlightRoute
+  AccountReposIdHighlightsIndexRoute: typeof AccountReposIdHighlightsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2262,6 +2290,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountBooksIdImagesNRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/repos/$id/highlights/': {
+      id: '/account/repos/$id/highlights/'
+      path: '/account/repos/$id/highlights'
+      fullPath: '/account/repos/$id/highlights/'
+      preLoaderRoute: typeof AccountReposIdHighlightsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/repos/$id/highlights/$highlight': {
+      id: '/account/repos/$id/highlights/$highlight'
+      path: '/account/repos/$id/highlights/$highlight'
+      fullPath: '/account/repos/$id/highlights/$highlight'
+      preLoaderRoute: typeof AccountReposIdHighlightsHighlightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -2377,6 +2419,9 @@ const rootRouteChildren: RootRouteChildren = {
   AccountBooksIdAudioFinishRoute: AccountBooksIdAudioFinishRoute,
   AccountBooksIdChaptersPositionRoute: AccountBooksIdChaptersPositionRoute,
   AccountBooksIdImagesNRoute: AccountBooksIdImagesNRoute,
+  AccountReposIdHighlightsHighlightRoute:
+    AccountReposIdHighlightsHighlightRoute,
+  AccountReposIdHighlightsIndexRoute: AccountReposIdHighlightsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

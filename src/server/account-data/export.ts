@@ -14,6 +14,7 @@ export const USER_TABLES: Record<string, string | null> = {
   passkeys: 'passkeys',
   access_tokens: 'accessTokens',
   github_repos: 'githubRepos',
+  repo_highlights: 'repoHighlights',
   passkey_challenges: null,
   user_identities: 'identities',
   oidc_states: null,
@@ -94,6 +95,17 @@ export interface AccountRows {
     addedAt: Date
     openedAt: Date | null
     goneAt: Date | null
+  }[]
+  repoHighlights: {
+    owner: string
+    name: string
+    path: string
+    commit: string
+    text: string
+    color: string
+    note: string | null
+    createdAt: Date
+    updatedAt: Date
   }[]
   readerSettings: Record<string, unknown> | null
   privateBooks: {
@@ -308,6 +320,16 @@ export function toAccountExport(
       addedAt: iso(repo.addedAt),
       openedAt: isoOrNull(repo.openedAt),
       goneAt: isoOrNull(repo.goneAt),
+    })),
+    repoHighlights: rows.repoHighlights.map((highlight) => ({
+      repository: `${highlight.owner}/${highlight.name}`,
+      path: highlight.path,
+      commit: highlight.commit,
+      text: highlight.text,
+      color: highlight.color,
+      note: highlight.note,
+      createdAt: iso(highlight.createdAt),
+      updatedAt: iso(highlight.updatedAt),
     })),
     readerSettings: settings ? Object.fromEntries(SETTINGS_KEYS.map((key) => [key, settings[key] ?? null])) : null,
     privateBooks: rows.privateBooks.map((privateBook) => ({

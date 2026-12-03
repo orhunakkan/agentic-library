@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseCreate, parseUpdate } from '~/server/highlights/input'
+import { parseUpdate } from '~/server/highlights/change'
+import { parseCreate } from '~/server/highlights/input'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { MAX_NOTE, MAX_PASSAGE } from '~/shared/highlights/limits'
 

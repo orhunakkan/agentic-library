@@ -61,6 +61,7 @@ describe('migrations', () => {
       'reading_time',
       'readwise_sync',
       'removed_books',
+      'repo_highlights',
       'schema_migrations',
       'sessions',
       'shelf_books',

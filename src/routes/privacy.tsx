@@ -87,6 +87,11 @@ function PrivacyPage() {
           come from GitHub each time, and are held only in the server’s memory for a while.
         </p>
         <p>
+          Passages you highlight in a repository’s files are kept with that repository: the file, the commit, the
+          passage with a little text either side, its colour and your note. Removing the repository from your account,
+          or deleting your account, deletes them, and they’re in your data’s download.
+        </p>
+        <p>
           While you’re signed in, Folio counts the time you spend reading and listening for your reading stats: how many
           seconds in each stretch of reading or listening, and on which day, never which book or page. It also keeps the
           books you finished and when, your daily goals, and your device’s time zone, to know which day is today for
@@ -151,6 +156,10 @@ function PrivacyPage() {
           Translate, the passages, your question, the prompt’s text and any highlights sent with it go to Anthropic or
           OpenAI, whichever your chosen model is from, on your own API key and under your own agreement with that
           provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts.
+        </p>
+        <p>
+          When you ask about a GitHub repository, its list of files, its README, the file you have open and any other
+          files the model asks to read go to that provider in the same way, on your own key, with your question.
         </p>
         <p>
           When you build X-Ray for a book, the text of the chapters you’ve read goes to that provider in the same way,

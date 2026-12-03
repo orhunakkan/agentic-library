@@ -35,6 +35,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     identities,
     accessTokens,
     githubRepos,
+    repoHighlights,
     settings,
     books,
     chapters,
@@ -108,6 +109,22 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select owner, name, ref, added_at, opened_at, gone_at from github_repos
       where user_id = ${userId} order by added_at, id`,
+    db<
+      {
+        owner: string
+        name: string
+        path: string
+        commit_sha: string
+        exact: string
+        color: string
+        note: string | null
+        created_at: Date
+        updated_at: Date
+      }[]
+    >`
+      select r.owner, r.name, h.path, h.commit_sha, h.exact, h.color, h.note, h.created_at, h.updated_at
+      from repo_highlights h join github_repos r on r.id = h.repo_id
+      where h.user_id = ${userId} order by r.added_at, r.id, h.path collate "C", h.start_offset, h.id`,
     db<{ settings: Record<string, unknown> }[]>`select settings from reader_settings where user_id = ${userId}`,
     db<
       {
@@ -407,6 +424,17 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       addedAt: repo.added_at,
       openedAt: repo.opened_at,
       goneAt: repo.gone_at,
+    })),
+    repoHighlights: repoHighlights.map((highlight) => ({
+      owner: highlight.owner,
+      name: highlight.name,
+      path: highlight.path,
+      commit: highlight.commit_sha,
+      text: highlight.exact,
+      color: highlight.color,
+      note: highlight.note,
+      createdAt: highlight.created_at,
+      updatedAt: highlight.updated_at,
     })),
     readerSettings: settings[0]?.settings ?? null,
     privateBooks: books.map((book) => ({
