@@ -12,7 +12,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
 - **Ask the AI.** With an account, ask about what you’re reading and get answers from the book itself, each with a link
   to the page it came from (answers link to pages with a Claude model; quizzes and flashcards do with any). It only sees the pages you’ve read, unless you ask it to
   use the whole book. Select a passage to have it explained, or ask for a recap of the story so far. Ask out loud and
-  hear the answer spoken, have it quiz you or make flashcards, and save the prompts you use often.
+  hear the answer spoken, have it quiz you or make flashcards, and save the prompts you use often. Build an X-Ray of
+  the people, places and terms in the chapters you’ve read, with a note from each chapter and the pages that name them,
+  never past your page.
 - **Listen.** Any book can be read aloud by your device’s own voices, or by the Folio voice: a natural voice in many
   languages that runs in your browser, sounds the same on every device and, once downloaded, works offline. Each
   sentence is marked as it’s spoken, the page turns by itself, and the reading carries on while you browse the library.
@@ -63,8 +65,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     your Readwise account, the ones you have and then each new or edited one shortly after. From Readwise they can go
     on to Obsidian, Notion and others.
 - **Install it as an app** on your home screen or desktop, with or without an account.
-- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, and translating or explaining a
-  word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
+- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, and translating or
+  explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
   OpenRouter, or a model they run with Ollama, LM Studio or vLLM. ElevenLabs voices run on their own ElevenLabs key.
   Readers save these in the app. Asking out loud uses the browser’s own speech recognition and voices. Folio has no
   AI key of its own, and adds no charge.

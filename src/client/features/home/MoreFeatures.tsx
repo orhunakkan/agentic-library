@@ -1,5 +1,6 @@
 import {
   BookA,
+  BookUser,
   Bot,
   Fingerprint,
   Flame,
@@ -30,6 +31,12 @@ const TILES: readonly Tile[] = [
     hue: 'violet',
     title: 'Look up any word',
     text: 'See it in Wiktionary and Wikipedia, or have the AI translate it or explain it in context.',
+  },
+  {
+    icon: BookUser,
+    hue: 'coral',
+    title: 'X-Ray: who’s who so far',
+    text: 'The people, places and terms in the chapters you’ve read, with the pages that name them, built on your own AI key.',
   },
   {
     icon: SquareTerminal,

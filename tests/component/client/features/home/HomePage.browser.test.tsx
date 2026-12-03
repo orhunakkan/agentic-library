@@ -70,7 +70,7 @@ describe.each([
     await expect.element(featureRow('Read your way')).not.toMatchTextContent('with an account')
   })
 
-  it('shows the ten smaller features in order, after the rows', async () => {
+  it('shows the smaller features in order, after the rows', async () => {
     await mountHome(viewer)
     await expect.element(more).toBeVisible()
     expect(
@@ -80,6 +80,7 @@ describe.each([
         .map((h) => h.textContent),
     ).toEqual([
       'Look up any word',
+      'X-Ray: who’s who so far',
       'Run the code in a book',
       'Read GitHub repositories',
       'Connect an AI agent',
