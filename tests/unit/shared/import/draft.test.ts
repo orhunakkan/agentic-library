@@ -156,9 +156,20 @@ describe('openBook', () => {
     expect(sourceKind('notes.markdown')).toBe('markdown')
     expect(sourceKind('site.zip')).toBe('zip')
     expect(sourceKind('paper.PDF')).toBe('pdf')
-    expect(sourceKind('notes.txt')).toBeNull()
+    expect(sourceKind('notes.txt')).toBe('text')
+    expect(sourceKind('page.HTM')).toBe('html')
+    expect(sourceKind('page.html')).toBe('html')
+    expect(sourceKind('page.xhtml')).toBe('html')
+    for (const name of ['old.doc', 'book.mobi', 'book.azw3', 'notes']) expect(sourceKind(name)).toBeNull()
     const book = await openBook('notes.md', new TextEncoder().encode('# Notes\n\nHello.'))
     expect(book).toMatchObject({ title: 'Notes', language: 'en', chapters: [{ title: 'Notes' }] })
+  })
+
+  it('reads a plain text file and a web page', async () => {
+    const text = await openBook('notes.txt', new TextEncoder().encode('Hello.\n\nGoodbye.'))
+    expect(text).toMatchObject({ title: 'notes', chapters: [{ title: 'notes', blocks: [{}, {}] }] })
+    const html = await openBook('page.HTM', new TextEncoder().encode('<title>A Page</title><p>Hello.</p>'))
+    expect(html).toMatchObject({ title: 'A Page', chapters: [{ title: 'A Page' }] })
   })
 
   it('carries the file’s cover and details into the draft', async () => {
@@ -182,7 +193,9 @@ describe('openBook', () => {
   })
 
   it('explains what went wrong', async () => {
-    await expect(openBook('notes.txt', new Uint8Array(1))).rejects.toThrow('Choose an .epub, .pdf, .md or .zip file.')
+    await expect(openBook('old.doc', new Uint8Array(1))).rejects.toThrow(
+      'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.',
+    )
     await expect(openBook('broken.epub', new Uint8Array(10))).rejects.toThrow(/couldn’t be read/)
     await expect(openBook('empty.md', new TextEncoder().encode('   '))).rejects.toThrow(
       'No text was found in this file.',

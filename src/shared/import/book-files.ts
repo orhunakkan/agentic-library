@@ -7,6 +7,8 @@ export const BOOK_FILE_TYPES = [
   { type: 'application/pdf', extensions: ['.pdf'] },
   { type: 'text/markdown', extensions: ['.md', '.markdown'] },
   { type: 'application/zip', extensions: ['.zip'] },
+  { type: 'text/plain', extensions: ['.txt'] },
+  { type: 'text/html', extensions: ['.html', '.htm', '.xhtml'] },
 ] as const
 
 export const BOOK_FILE_EXTENSIONS: readonly string[] = BOOK_FILE_TYPES.flatMap((kind) => kind.extensions)

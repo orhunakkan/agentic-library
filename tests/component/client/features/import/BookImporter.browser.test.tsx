@@ -144,7 +144,7 @@ describe('BookImporter', () => {
       renderImporter()
 
       await expect.element(picker).toHaveAttribute('type', 'file')
-      await expect.element(picker).toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip')
+      await expect.element(picker).toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml')
       await expect
         .element(picker)
         .toHaveAccessibleDescription(/Choose an EPUB, PDF, Markdown file or ZIP of Markdown files, up to 100 MB/)
@@ -189,6 +189,15 @@ describe('BookImporter', () => {
         kind: 'ZIP of Markdown files',
         open: () => fixture(teamHandbookUrl, 'team-handbook.zip', 'application/zip'),
         title: 'Team Handbook',
+        chapters: 3,
+      },
+      {
+        kind: 'plain text file',
+        open: async () => {
+          const chapter = (n: string) => `CHAPTER ${n}\n\n${'word '.repeat(150)}\n\n`
+          return new File([`${chapter('I')}${chapter('II')}${chapter('III')}`], 'old-tale.txt', { type: 'text/plain' })
+        },
+        title: 'old tale',
         chapters: 3,
       },
     ])('reads a $kind into the same review', async ({ open, title, chapters }) => {
@@ -453,8 +462,8 @@ describe('BookImporter', () => {
     it.each([
       {
         problemName: 'is not a kind it reads',
-        file: () => new File(['plain words'], 'notes.txt', { type: 'text/plain' }),
-        message: 'Choose an .epub, .pdf, .md or .zip file.',
+        file: () => new File(['old words'], 'notes.doc', { type: 'application/msword' }),
+        message: 'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.',
       },
       {
         problemName: 'is broken',
@@ -535,7 +544,9 @@ describe('BookImporter', () => {
 
     it('hands audio to the audiobook importer when audiobooks are on, and comes back with its problem', async () => {
       renderImporter({ audiobooks: true })
-      await expect.element(picker).toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.m4b,.mp3')
+      await expect
+        .element(picker)
+        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.m4b,.mp3')
       await expect.element(picker).toHaveAccessibleDescription(/An audiobook is one M4B file/)
 
       drop(new File(['not really audio'], 'story.m4b', { type: 'audio/mp4' }))

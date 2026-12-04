@@ -9,6 +9,7 @@ import {
   type FileStart,
   frontMatter,
   languageTag,
+  onlyH1,
   titleFromFileName,
 } from './detect.ts'
 import { type HtmlItem, parseHtml, walkHtml } from './html.ts'
@@ -71,11 +72,6 @@ function linkedPath(href: string, base: string, available: ReadonlySet<string>):
   if (!target || /^[a-z][a-z0-9+.-]*:/i.test(target)) return null
   const path = joinPath(base, target)
   return available.has(path) ? path : null
-}
-
-function onlyH1(items: readonly HtmlItem[]): string | null {
-  const h1 = items.filter((i) => i.kind === 'heading' && i.level === 1)
-  return h1.length === 1 && h1[0]?.kind === 'heading' && h1[0].title ? h1[0].title : null
 }
 
 function detailsFrom(fields: Record<string, string>): BookDetails {

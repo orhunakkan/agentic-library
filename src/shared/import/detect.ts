@@ -159,6 +159,12 @@ export function languageTag(value: string | null | undefined): string | null {
   return tag && LANGUAGE_TAG.test(tag) ? tag : null
 }
 
+/** The title of a book's only top-level heading, or null when it has none or several. */
+export function onlyH1(items: readonly HtmlItem[]): string | null {
+  const h1 = items.filter((i) => i.kind === 'heading' && i.level === 1)
+  return h1.length === 1 && h1[0]?.kind === 'heading' && h1[0].title ? h1[0].title : null
+}
+
 export function titleFromFileName(name: string): string {
   const base = name.split('/').pop() ?? name
   return (

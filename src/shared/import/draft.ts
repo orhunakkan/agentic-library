@@ -2,6 +2,7 @@ import { isObject } from '../lib/json-shape.ts'
 import type { BookBlock, DraftBook, DraftChapter, SourceProblem } from './blocks.ts'
 import { chapterWords } from './detect.ts'
 import { readEpub } from './epub.ts'
+import { readHtmlFile } from './html-file.ts'
 import {
   MAX_BOOK_IMAGE_BYTES,
   MAX_BOOK_IMAGES,
@@ -15,18 +16,21 @@ import { readMarkdownFile, readMarkdownZip } from './markdown.ts'
 import { loadTemml, type MathsLoader } from './markdown-maths.ts'
 import { paginate } from './paginate.ts'
 import { NO_PICTURES, type RenderContext, renderBlocks } from './render.ts'
+import { readTextFile } from './text.ts'
 
 export class ImportError extends Error {
   name = 'ImportError'
 }
 
-export type SourceKind = 'epub' | 'pdf' | 'markdown' | 'zip'
+export type SourceKind = 'epub' | 'pdf' | 'markdown' | 'zip' | 'text' | 'html'
 
 export function sourceKind(fileName: string): SourceKind | null {
   if (/\.epub$/i.test(fileName)) return 'epub'
   if (/\.pdf$/i.test(fileName)) return 'pdf'
   if (/\.(md|markdown)$/i.test(fileName)) return 'markdown'
   if (/\.zip$/i.test(fileName)) return 'zip'
+  if (/\.txt$/i.test(fileName)) return 'text'
+  if (/\.(html?|xhtml)$/i.test(fileName)) return 'html'
   return null
 }
 
@@ -37,7 +41,7 @@ export async function openBook(
   { maths = loadTemml }: { maths?: MathsLoader } = {},
 ): Promise<DraftBook> {
   const kind = sourceKind(fileName)
-  if (!kind) throw new ImportError('Choose an .epub, .pdf, .md or .zip file.')
+  if (!kind) throw new ImportError('Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.')
   if (kind === 'pdf') throw new Error('openBook does not read PDFs; the browser opens them with pdf-open.ts')
   if (bytes.length > MAX_SOURCE_BYTES) throw new ImportError(`The file is larger than ${MAX_SOURCE_BYTES / MB} MB.`)
   let book: DraftBook
@@ -69,6 +73,10 @@ async function readSource(
       return readMarkdownZip(bytes, fileName, { maths })
     case 'markdown':
       return readMarkdownFile(new TextDecoder('utf-8').decode(bytes), fileName, { maths })
+    case 'text':
+      return readTextFile(bytes, fileName)
+    case 'html':
+      return readHtmlFile(bytes, fileName)
   }
 }
 
