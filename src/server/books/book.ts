@@ -1,9 +1,8 @@
 import '@tanstack/react-start/server-only'
 import type { Fragment } from 'postgres'
-import type { BookPage as BookPageView } from '~/shared/content/book-page'
 import { type BookSearchHit, IN_BOOK_HIT_LIMIT, searchBook } from '~/shared/content/book-search'
 import { bookHref } from '~/shared/content/library'
-import { privateBookHref } from '~/shared/content/private-book'
+import { type AudiobookPlayer, privateBookHref } from '~/shared/content/private-book'
 import type { ReaderView } from '~/shared/content/reader-view'
 import type { AudioBook, BookContent, CoverStyle } from '~/shared/content/schema'
 import type { BookPage } from '~/shared/highlights/page-text'
@@ -50,7 +49,8 @@ export type BuiltTextBook = Omit<TextBook, 'search'>
 export interface ReaderPage {
   view: ReaderView
   cover: CoverStyle
-  audio: BookPageView['audio']
+  /** The recording to listen to beside the text: the book's own, or a private ebook's paired audiobook. */
+  audio: AudiobookPlayer | null
   offlineVersion: string
 }
 

@@ -4,18 +4,21 @@ import { page, userEvent } from 'vitest/browser'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
 import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
 import { BOOKS_CACHE } from '~/client/features/offline/store'
+import { writeEpisode } from '~/client/features/player/position-store'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
 import type { ReaderPage } from '~/server/books/book'
+import type { PlayerEpisode } from '~/shared/content/book-page'
 import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
 import { readerParams } from '~/shared/content/position'
+import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
 import type { BookContent, ChapterBook, PagedBook } from '~/shared/content/schema'
 import { offlineBookUrl } from '~/shared/offline/book'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
-import { withPlayer } from '../../../../support/client/player'
+import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountAt } from '../../../../support/client/router'
 
 /**
@@ -134,16 +137,18 @@ function RoutedReader({
   offline,
   signedIn,
   offlineAccount = null,
+  audio = null,
 }: {
   content: BookContent
   offline: boolean
   signedIn: boolean
   offlineAccount?: string | null
+  audio?: AudiobookPlayer | null
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const view = viewAt(content, pathname)
   if (!view) return <p>No such page</p>
-  return <Reader view={view} signedIn={signedIn} offline={offline} offlineAccount={offlineAccount} />
+  return <Reader view={view} signedIn={signedIn} offline={offline} offlineAccount={offlineAccount} audio={audio} />
 }
 
 /** Answers the scroll layout's page loads and the text search from `content`, as the server would. */
@@ -167,18 +172,26 @@ async function mountReader({
   offline = false,
   signedIn = false,
   offlineAccount = null,
+  audio = null,
 }: {
   at?: string
   content?: BookContent
   offline?: boolean
   signedIn?: boolean
   offlineAccount?: string | null
+  audio?: AudiobookPlayer | null
 } = {}) {
   serve(content)
   const router = await mountAt(
     at,
     withPlayer(
-      <RoutedReader content={content} offline={offline} signedIn={signedIn} offlineAccount={offlineAccount} />,
+      <RoutedReader
+        content={content}
+        offline={offline}
+        signedIn={signedIn}
+        offlineAccount={offlineAccount}
+        audio={audio}
+      />,
       false,
     ),
   )
@@ -1190,5 +1203,87 @@ describe('Reader’s Look up, signed in', () => {
       position: { chapter: 'history', page: 1 },
       sentence: 'History page 1, paragraph 1.',
     })
+  })
+})
+
+describe('Reader’s Listen, for a book with a recording mapped to its chapters', () => {
+  const AUDIO = 'my-audiobook'
+  const episode = (id: string, pageHref: string | null): PlayerEpisode => ({
+    id,
+    title: `Part ${id}`,
+    number: Number(id),
+    durationMs: 600_000,
+    audioUrl: `/audio/${id}.mp3`,
+    startMs: 0,
+    pageHref,
+  })
+  /** Credits, then two parts read in History; nothing is read in Self-Reliance. */
+  const audio: AudiobookPlayer = {
+    book: { ...metaFor('essays'), slug: AUDIO, href: '/account/books/a', coverUrl: '/c.svg', image: null },
+    episodes: [episode('1', null), episode('2', '/read/essays/history'), episode('3', '/read/essays/history')],
+  }
+  const listenButtons = page.getByRole('button', { name: 'Listen', exact: true })
+  const audioElement = () => page.getByTestId('audio-element').element() as HTMLAudioElement
+
+  let played: string[]
+  beforeEach(() => {
+    localStorage.clear()
+    played = playAtOnce()
+  })
+
+  it('shows Listen in both toolbars on a chapter the recording reads, and not on one it doesn’t', async () => {
+    const router = await mountReader({ audio })
+    await expect.element(listenButtons.first()).toBeInTheDocument()
+    expect(listenButtons.elements()).toHaveLength(2)
+    await router.navigate({ href: '/read/essays/self-reliance' })
+    await expect.element(words('s1')).toBeInTheDocument()
+    expect(listenButtons.query()).toBeNull()
+  })
+
+  it('shows no Listen without a recording', async () => {
+    await mountReader()
+    await expect.element(words('h1')).toBeInTheDocument()
+    expect(listenButtons.query()).toBeNull()
+  })
+
+  it('plays the chapter’s first part from its start when the listener hasn’t been in it', async () => {
+    writeEpisode(localStorage, AUDIO, '1', 20_000, Date.now())
+    await mountReader({ audio })
+    await listenButtons.first().click()
+    await expect.poll(() => played).toEqual(['/audio/2.mp3'])
+    expect(audioElement().currentTime).toBe(0)
+  })
+
+  it('pauses this chapter’s audio while it plays, and plays it on from there', async () => {
+    /** The stand-in audio fires play and pause but never leaves paused, which is how the player tells them apart. */
+    let paused = true
+    const track = (event: Event) => {
+      paused = event.type === 'pause'
+    }
+    document.addEventListener('play', track, true)
+    document.addEventListener('pause', track, true)
+    onTestFinished(() => {
+      document.removeEventListener('play', track, true)
+      document.removeEventListener('pause', track, true)
+    })
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(() => paused)
+    await mountReader({ audio })
+    await listenButtons.first().click()
+    const pause = page.getByRole('button', { name: 'Pause listening', exact: true })
+    await expect.element(pause.first()).toBeInTheDocument()
+    await pause.first().click()
+    await expect.element(listenButtons.first()).toBeInTheDocument()
+    await listenButtons.first().click()
+    await expect.element(pause.first()).toBeInTheDocument()
+    expect(played).toEqual(['/audio/2.mp3', '/audio/2.mp3'])
+  })
+
+  it('plays from where the listener last was, when that is inside one of the chapter’s parts', async () => {
+    writeEpisode(localStorage, AUDIO, '2', 20_000, Date.now() - 1000)
+    writeEpisode(localStorage, AUDIO, '3', 45_000, Date.now())
+    await mountReader({ audio })
+    await listenButtons.first().click()
+    await expect.poll(() => played).toEqual(['/audio/3.mp3'])
+    await expect.poll(() => audioElement().currentTime).toBe(45)
   })
 })

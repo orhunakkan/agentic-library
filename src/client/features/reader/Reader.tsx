@@ -32,15 +32,18 @@ import { runAccess } from '~/client/features/run-code/run-access'
 import { ReadElsewhere } from '~/client/features/sync/ReadElsewhere'
 import { XrayTab } from '~/client/features/xray/XrayTab'
 import { isEmbedded } from '~/client/lib/embed'
+import { browserStorage } from '~/client/lib/storage-keys'
 import { useMediaQuery } from '~/client/lib/use-media-query'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import type { NavTarget } from '~/shared/content/navigation'
 import { toStored } from '~/shared/content/position'
+import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { labelOf, positionOf, type ReaderView } from '~/shared/content/reader-view'
-import { AskButton, IconButton, ReadAloudButton } from './ChromeButtons'
+import { AskButton, IconButton, ListenButton, ReadAloudButton } from './ChromeButtons'
 import { ContentsDrawer, TocPanel, type TocTab } from './Contents'
 import { useChapterLinks } from './chapter-links'
 import { rememberReading } from './continue-reading'
+import { episodeForChapter } from './listen'
 import * as navigation from './navigation-intent'
 import { useNoteLinks } from './note-links'
 import { type Direction, type OnRoot, Page, type PageRoot, type Turn, turnFor } from './Page'
@@ -64,10 +67,13 @@ export function Reader({
   signedIn,
   offline = false,
   offlineAccount = null,
+  audio = null,
 }: {
   view: ReaderView
   signedIn: boolean
   offline?: boolean
+  /** The recording read in this book's chapters: the book's own, or a private ebook's paired audiobook. */
+  audio?: AudiobookPlayer | null
   /**
    * Offline, the account whose highlights and bookmarks are kept with this download: the reader can highlight and
    * bookmark, and the changes wait to be sent. Null shows neither offline.
@@ -189,6 +195,7 @@ export function Reader({
     scrollMode ? column : null,
     intent,
   )
+  const { canListen, listeningHere, listenHere } = useListenHere(view, audio, embedded)
 
   const toggleAsk = () => {
     if (!desktop) {
@@ -523,6 +530,7 @@ export function Reader({
         <IconButton label="Share" data-testid="reader-share" onClick={share}>
           <Share2 className="size-[18px]" />
         </IconButton>
+        {canListen && <ListenButton listening={listeningHere} onClick={listenHere} compact />}
         {canReadAloud && <ReadAloudButton reading={readingHere} onClick={readAloudHere} compact />}
         {offline ? <OfflineChip /> : <AskButton onClick={toggleAsk} expanded={askSheetOpen} compact />}
         {settingsPopover('toolbar')}
@@ -558,6 +566,7 @@ export function Reader({
             data-chrome
             className="sticky top-[calc(var(--site-nav-h)+16px)] z-20 float-right mr-4 flex items-center gap-2 max-[899px]:hidden"
           >
+            {canListen && <ListenButton listening={listeningHere} onClick={listenHere} />}
             {canReadAloud && <ReadAloudButton reading={readingHere} onClick={readAloudHere} />}
             {offline ? <OfflineChip /> : <AskButton ref={askButton} onClick={toggleAsk} expanded={prefs.askOpen} />}
             {settingsPopover('floating')}
@@ -815,6 +824,29 @@ function useHighlightArrival(
       setFlash(null)
     }
   }, [hash, pageItems, pageRoot, path, reduce, setFlash])
+}
+
+/**
+ * Listen on a chapter the recording reads: plays where the listener last was when that is inside this chapter's
+ * audio, or else the chapter's first part from its start. While this chapter's audio plays, it pauses instead.
+ */
+function useListenHere(view: ReaderView, audio: AudiobookPlayer | null, embedded: boolean) {
+  const player = usePlayer()
+  const tocHref = view.toc[view.chapterIndex]?.href ?? null
+  const canListen = !embedded && tocHref !== null && !!audio?.episodes.some((e) => e.pageHref === tocHref)
+  const onAudio = audio !== null && player.book?.slug === audio.book.slug
+  const hereNow = onAudio && tocHref !== null && player.current?.pageHref === tocHref
+  const listeningHere = hereNow && player.playing
+  const listenHere = () => {
+    if (!audio || tocHref === null) return
+    if (listeningHere) return player.toggle()
+    const target = episodeForChapter(audio, tocHref, browserStorage())
+    if (!target) return
+    if (onAudio && player.current?.id === target.episodeId) return player.toggle()
+    if (target.from === 'saved') player.play(audio.book, audio.episodes, target.episodeId)
+    else player.playAt(audio.book, audio.episodes, target.episodeId, 0)
+  }
+  return { canListen, listeningHere, listenHere }
 }
 
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', ' ', 'Home', 'End', 'ArrowUp', 'ArrowDown'])

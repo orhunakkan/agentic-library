@@ -1,10 +1,11 @@
 import '@tanstack/react-start/server-only'
 import { autoMap, type ChapterMap, parseChapterMap } from '../../shared/audiobooks/chapter-map.ts'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
-import type { PairChapterMap, PrivateCoverMeta } from '../../shared/content/private-book.ts'
+import type { AudiobookPlayerInput, PairChapterMap, PrivateCoverMeta } from '../../shared/content/private-book.ts'
 import { type CoverColumns, coverMetaOf } from '../book-details/store.ts'
 import type { Db, Pool } from '../db.ts'
 import { COVER_COLUMNS } from '../user-books.ts'
+import { audiobookChapters } from './store.ts'
 
 /** One side of an audiobook and ebook pair, as the other side's page names it. */
 export interface PairedBook {
@@ -168,6 +169,24 @@ export async function pairedAudiobook(
     where e.id = ${ebookId} and e.user_id = ${userId} and e.status = 'ready'
       and a.status = 'ready' and a.format = 'audio'`
   return row ? { id: row.id, title: row.title, author: row.author, cover: coverMetaOf(row) } : null
+}
+
+/**
+ * The ready audiobook paired with the reader's ready ebook, with the chapters it plays and the map into the ebook, or
+ * null. Only the pair is looked up for an ebook without one.
+ */
+export async function pairedListening(
+  db: Db,
+  userId: number,
+  ebookId: string,
+): Promise<(AudiobookPlayerInput & { chapterMap: PairChapterMap | null }) | null> {
+  const audiobook = await pairedAudiobook(db, userId, ebookId)
+  if (!audiobook) return null
+  const [chapters, map] = await Promise.all([
+    audiobookChapters(db, userId, audiobook.id),
+    chapterMap(db, userId, audiobook.id),
+  ])
+  return chapters.length ? { ...audiobook, chapters, chapterMap: map } : null
 }
 
 /** The reader's ready text books that aren't articles and no audiobook has yet, by title. */

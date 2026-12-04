@@ -1,4 +1,4 @@
-import { AudioLines, MessagesSquare, Pause } from 'lucide-react'
+import { AudioLines, Headphones, MessagesSquare, Pause } from 'lucide-react'
 import { cn } from '~/client/lib/cn'
 
 const pillClass = (compact: boolean | undefined) =>
@@ -52,6 +52,33 @@ export function ReadAloudButton({
     <button
       type="button"
       data-testid="reader-read-aloud"
+      onClick={onClick}
+      aria-label={compact ? label : undefined}
+      title={label}
+      className={pillClass(compact)}
+    >
+      <Icon className="size-[18px]" aria-hidden />
+      {!compact && <span>{label}</span>}
+    </button>
+  )
+}
+
+/** Plays the recording of the chapter on the page: the book's own, or a paired audiobook's. */
+export function ListenButton({
+  listening,
+  onClick,
+  compact,
+}: {
+  listening: boolean
+  onClick: () => void
+  compact?: boolean
+}) {
+  const label = listening ? 'Pause listening' : 'Listen'
+  const Icon = listening ? Pause : Headphones
+  return (
+    <button
+      type="button"
+      data-testid="reader-listen"
       onClick={onClick}
       aria-label={compact ? label : undefined}
       title={label}

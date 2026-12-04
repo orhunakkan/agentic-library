@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, describe, expect, vi } from 'vitest'
+import { pairAudiobook, saveChapterMap } from '~/server/audiobooks/pairing'
 import { newCover, setCover } from '~/server/book-details/store'
 import {
   insertCapped,
@@ -26,7 +27,7 @@ import { sniffImage } from '~/shared/import/image'
 import { MAX_CHAPTERS } from '~/shared/import/limits'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { speechChapter } from '~/shared/read-aloud/speech-text'
-import { readyAudiobook } from '../../../support/server/audiobooks'
+import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
@@ -373,6 +374,40 @@ describe('a text book', () => {
     expect(covered?.view.book.image).toMatchObject({ width: 400, height: 600 })
     expect(covered?.offlineVersion).not.toBe(first?.offlineVersion)
     expect((await book.speechChapter(0))?.book.image?.src).toBe(covered?.view.book.coverUrl)
+  })
+
+  it('carries a paired audiobook on a private reader page, each episode linked to its mapped chapter', async () => {
+    const user = await newUser()
+    const id = await importBook(user.id, [
+      { title: 'Morning', pages: ['<p>dew</p>'] },
+      { title: 'Evening', pages: ['<p>dusk</p>'] },
+    ])
+    const audiobookId = await readyAudiobook(raw, user.id, [60_000, 90_000, 30_000], ['Morning', 'Evening', 'Credits'])
+    const slug = privateBookSlug(id)
+    expect((await (await textBook(user.id, slug)).readerPage('morning', undefined))?.audio).toBeNull()
+
+    expect(await pairAudiobook(db(), user.id, audiobookId, id)).toBe('ok')
+    const page = await (await textBook(user.id, slug)).readerPage('evening', undefined)
+    expect(page?.audio?.book).toMatchObject({ slug: privateBookSlug(audiobookId), title: 'Heard' })
+    expect(page?.audio?.episodes.map((e) => [e.id, e.startMs, e.pageHref])).toEqual([
+      ['1', 0, `/read/${slug}/morning`],
+      ['2', 60_000, `/read/${slug}/evening`],
+      ['3', 150_000, null],
+    ])
+    await saveChapterMap(db(), user.id, audiobookId, [1, 1, null])
+    expect(
+      (await (await textBook(user.id, slug)).readerPage('evening', undefined))?.audio?.episodes.map((e) => e.pageHref),
+    ).toEqual([`/read/${slug}/evening`, `/read/${slug}/evening`, null])
+  })
+
+  it('carries no audiobook on an unpaired ebook’s reader page, while another reader’s books are paired', async () => {
+    const user = await newUser()
+    const id = await importBook(user.id)
+    await readyAudiobook(raw, user.id)
+    const stranger = await newUser()
+    const theirs = await readyAudiobook(raw, stranger.id, [60_000], ['Only'])
+    await pairAudiobook(db(), stranger.id, theirs, await readyEbook(raw, stranger.id, { chapters: ['Only'] }))
+    expect((await (await textBook(user.id, privateBookSlug(id))).readerPage('only', undefined))?.audio).toBeNull()
   })
 
   it.each([

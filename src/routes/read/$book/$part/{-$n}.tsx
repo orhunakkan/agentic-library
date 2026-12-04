@@ -55,7 +55,7 @@ export const Route = createFileRoute('/read/$book/$part/{-$n}')({
 })
 
 function ReaderRoute() {
-  const { view, offline, offlineVersion, offlineAccount } = Route.useLoaderData()
+  const { view, offline, offlineVersion, offlineAccount, audio } = Route.useLoaderData()
   const { viewer } = Route.useRouteContext()
   useEffect(() => {
     if (!offline) void refreshIfOld(view.book.slug, offlineVersion)
@@ -66,6 +66,7 @@ function ReaderRoute() {
       signedIn={viewer !== null && !offline}
       offline={offline}
       offlineAccount={offline ? offlineAccount : null}
+      audio={offline ? null : audio}
     />
   )
 }

@@ -1,9 +1,10 @@
 import '@tanstack/react-start/server-only'
-import { partialChapterBook } from '~/shared/content/private-book'
+import { partialChapterBook, privateAudiobookPlayer } from '~/shared/content/private-book'
 import { buildReaderView } from '~/shared/content/reader-view'
 import type { BookContent } from '~/shared/content/schema'
 import { type BookPage, bookPages } from '~/shared/highlights/page-text'
 import { chapterBookChapter } from '~/shared/read-aloud/speech-text'
+import { pairedListening } from '../audiobooks/pairing.ts'
 import type { Db } from '../db.ts'
 import { privateVersion } from '../downloads/version.ts'
 import { loadBookText, loadReaderBook, loadSpeechChapter, toChapterBook } from '../user-books.ts'
@@ -37,7 +38,10 @@ export function openPrivateText(db: Db, userId: number, bookId: string, opened: 
       )
         return null
       const pageIndex = pageNumber === undefined ? 0 : Number(pageNumber) - 1
-      const book = await loadReaderBook(db, userId, bookId, part, pageIndex)
+      const [book, listening] = await Promise.all([
+        loadReaderBook(db, userId, bookId, part, pageIndex),
+        pairedListening(db, userId, bookId),
+      ])
       if (!book || book.html === null) return null
       const context = privateContext(bookId, book, book.chapters.length)
       const partial = partialChapterBook(opened.slug, book.chapters, {
@@ -46,9 +50,9 @@ export function openPrivateText(db: Db, userId: number, bookId: string, opened: 
         html: book.html,
       })
       const view = buildReaderView(context, partial, part, pageNumber)
-      return (
-        view && { view, cover: context.meta.cover, audio: null, offlineVersion: privateVersion(context, book.chapters) }
-      )
+      /** The paired audiobook, as its own page plays it; listening positions stay under its own slug. */
+      const audio = listening && privateAudiobookPlayer(listening, listening.chapterMap)
+      return view && { view, cover: context.meta.cover, audio, offlineVersion: privateVersion(context, book.chapters) }
     },
     offlineCopy: () => privateOfflineBook(db, userId, bookId),
     speechChapter: async (index) => {
