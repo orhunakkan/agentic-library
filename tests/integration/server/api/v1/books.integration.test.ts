@@ -114,8 +114,10 @@ describe('GET /api/v1/books', () => {
       listening: [],
       settings: null,
     })
-    await raw`insert into finished_books (user_id, book_slug, finished_at)
-      values (${user.id}, 'pride-and-prejudice', '2026-12-01T08:00:00Z')`
+    await raw`insert into book_reads (user_id, book_slug, finished_at)
+      values (${user.id}, 'pride-and-prejudice', '2025-06-01T08:00:00Z'),
+        (${user.id}, 'pride-and-prejudice', '2026-12-01T08:00:00Z')`
+    await raw`insert into book_status (user_id, book_slug, status) values (${user.id}, 'pride-and-prejudice', 'finished')`
     for (const exact of ['one', 'two'])
       await raw`
         insert into highlights

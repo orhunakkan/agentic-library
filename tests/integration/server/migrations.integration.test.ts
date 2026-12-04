@@ -42,6 +42,8 @@ describe('migrations', () => {
       'audio_bookmarks',
       'audit_events',
       'book_ratings',
+      'book_reads',
+      'book_status',
       'bookmarks',
       'email_tokens',
       'finished_books',
@@ -349,6 +351,63 @@ describe('migrations', () => {
       'note_links_user_book_idx',
       'note_links_user_slug_idx',
     ])
+  })
+
+  it('make every finished book Finished, with one read on the day it was finished, and keep finished_books', async () => {
+    await migrateBefore('0047')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('finisher', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    const [book] = await sql<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, status, chapter_count, ready_at)
+      values (${userId}, 'Mine', 'Ada', 'en', 'ready', 1, now()) returning id`
+    const bookId = book?.id ?? ''
+    await sql`
+      insert into finished_books (user_id, book_slug, user_book_id, finished_at)
+      values (${userId}, 'pride-and-prejudice', null, '2026-03-04T05:06:07Z'),
+        (${userId}, null, ${bookId}, '2025-12-31T23:00:00Z')`
+
+    await migrate({ url: databaseUrl })
+    expect(
+      await sql`
+        select book_slug, user_book_id, status, stopped_chapter, stopped_page, changed_at from book_status
+        order by changed_at desc`,
+    ).toEqual([
+      {
+        book_slug: 'pride-and-prejudice',
+        user_book_id: null,
+        status: 'finished',
+        stopped_chapter: null,
+        stopped_page: null,
+        changed_at: new Date('2026-03-04T05:06:07Z'),
+      },
+      {
+        book_slug: null,
+        user_book_id: bookId,
+        status: 'finished',
+        stopped_chapter: null,
+        stopped_page: null,
+        changed_at: new Date('2025-12-31T23:00:00Z'),
+      },
+    ])
+    expect(await sql`select book_slug, user_book_id, finished_at from book_reads order by finished_at desc`).toEqual([
+      { book_slug: 'pride-and-prejudice', user_book_id: null, finished_at: new Date('2026-03-04T05:06:07Z') },
+      { book_slug: null, user_book_id: bookId, finished_at: new Date('2025-12-31T23:00:00Z') },
+    ])
+    expect(await sql`select 1 from finished_books`).toHaveLength(2)
+
+    const status = (fields: { status?: string; chapter?: string | null; page?: number | null }) => sql`
+      insert into book_status (user_id, book_slug, status, stopped_chapter, stopped_page)
+      values (${userId}, 'emma', ${fields.status ?? 'did_not_finish'}, ${fields.chapter ?? null}, ${fields.page ?? null})`
+    await expect(status({ status: 'abandoned' })).rejects.toThrow(/book_status_status_check/)
+    await expect(status({ status: 'reading', page: 3 })).rejects.toThrow(/book_status_check/)
+    await expect(status({ chapter: 'one' })).rejects.toThrow(/book_status_check/)
+    await expect(status({ page: 0 })).rejects.toThrow(/book_status_stopped_page_check/)
+    await status({ chapter: 'one', page: 3 })
+    await expect(status({})).rejects.toThrow(/book_status_user_slug_idx/)
+    await sql`delete from user_books where id = ${bookId}`
+    expect(await sql`select 1 from book_status where user_book_id is not null`).toHaveLength(0)
+    expect(await sql`select 1 from book_reads where user_book_id is not null`).toHaveLength(0)
   })
 
   it('bring the previous release’s books and audiobooks through unpaired, and let an audiobook pair', async () => {

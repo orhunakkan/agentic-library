@@ -33,12 +33,14 @@ describe('toStatsState', () => {
       title: `Book ${i}`,
       href: `/library/s/book-${i}`,
       finishedAt: new Date(Date.UTC(2026, 10, 20, 12) - i * 3_600_000),
+      reads: i === 0 ? 3 : 1,
     }))
     finished.push({
       book: 'late',
       title: 'Late',
       href: '/library/s/late',
       finishedAt: new Date('2025-12-31T23:30:00Z'),
+      reads: 1,
     })
     const utc = toStatsState({ ...base, totals: [], finished })
     expect(utc.finished).toHaveLength(MAX_FINISHED_SHOWN)
@@ -47,6 +49,7 @@ describe('toStatsState', () => {
       title: 'Book 0',
       href: '/library/s/book-0',
       finishedAt: '2026-11-20T12:00:00.000Z',
+      reads: 3,
     })
     expect(utc.finishedThisYear).toBe(MAX_FINISHED_SHOWN + 5)
     const east = toStatsState({ ...base, zone: 'Pacific/Kiritimati', totals: [], finished })

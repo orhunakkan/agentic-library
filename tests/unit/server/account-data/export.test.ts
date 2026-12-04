@@ -289,6 +289,16 @@ const rows = (): AccountRows => ({
     { day: '2026-11-05', readingSeconds: 60, listeningSeconds: 0 },
   ],
   finishedBooks: [{ slug: 'pride-and-prejudice', userBookId: null, finishedAt: at(24) }],
+  readingStatus: [
+    {
+      slug: null,
+      userBookId: BOOK_ID,
+      status: 'did_not_finish',
+      stopped: { chapter: 'one', page: 3 },
+      changedAt: at(29),
+    },
+    { slug: 'pride-and-prejudice', userBookId: null, status: 'finished', stopped: null, changedAt: at(24) },
+  ],
   readingGoals: [{ fromDay: '2026-11-01', minutes: 30, setAt: at(25) }],
   readwiseSync: {
     sent: 12,
@@ -360,6 +370,7 @@ describe('toAccountExport', () => {
       'speechUsage',
       'readingTime',
       'finishedBooks',
+      'readingStatus',
       'readingGoals',
       'readwiseSync',
       'activity',
@@ -597,6 +608,20 @@ describe('toAccountExport', () => {
     expect(out.finishedBooks).toEqual([
       { book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' }, finishedAt: at(24).toISOString() },
     ])
+    expect(out.readingStatus).toEqual([
+      {
+        book: { slug: privateBookSlug(BOOK_ID), title: 'My notes' },
+        status: 'did_not_finish',
+        stopped: { chapter: 'one', page: 3 },
+        changedAt: at(29).toISOString(),
+      },
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        status: 'finished',
+        stopped: null,
+        changedAt: at(24).toISOString(),
+      },
+    ])
     expect(out.readingGoals).toEqual([{ fromDay: '2026-11-01', minutes: 30, setAt: at(25).toISOString() }])
     expect(out.readwiseSync).toEqual({
       sent: 12,
@@ -650,6 +675,7 @@ describe('toAccountExport', () => {
       ...out.removedBooks,
       ...out.ratings,
       ...out.finishedBooks,
+      ...out.readingStatus,
     ].map((row) => keysOf(row.book))
     expect(everyBook.every((keys) => keys.join() === 'slug,title')).toBe(true)
   })
@@ -699,6 +725,12 @@ describe('toAccountExport', () => {
     expect(USER_TABLES.ai_endpoints).toBe('aiEndpoint')
   })
 
+  it('lists each read from book_reads and each status, and leaves the superseded finished_books out', () => {
+    expect(USER_TABLES.book_reads).toBe('finishedBooks')
+    expect(USER_TABLES.book_status).toBe('readingStatus')
+    expect(USER_TABLES).toHaveProperty('finished_books', null)
+  })
+
   it('keeps the endpoint as the chosen model', () => {
     const chosen = toAccountExport({ ...rows(), account: { ...rows().account, aiModel: 'compatible' } }, options)
     expect(chosen.account.aiModel).toBe('compatible')
@@ -744,6 +776,7 @@ describe('toAccountExport', () => {
         speechUsage: [],
         readingTime: [],
         finishedBooks: [],
+        readingStatus: [],
         readingGoals: [],
         readwiseSync: null,
         activity: [],

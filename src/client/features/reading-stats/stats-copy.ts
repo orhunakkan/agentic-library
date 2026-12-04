@@ -68,6 +68,10 @@ export function finishedDateLine(iso: string, now = new Date()): string {
   return `Finished ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })}`
 }
 
+/** How many times a book was read, for a book read more than once; null otherwise. */
+export const finishedReadsLine = (reads: number): string | null =>
+  reads > 1 ? `Read ${reads.toLocaleString('en-GB')} times` : null
+
 export function goalChoiceLabel(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60

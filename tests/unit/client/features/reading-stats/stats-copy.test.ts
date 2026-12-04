@@ -8,6 +8,7 @@ import {
   FINISHED_ERRORS,
   finishedCountLine,
   finishedDateLine,
+  finishedReadsLine,
   finishedToast,
   formatDuration,
   GOAL_ERRORS,
@@ -98,6 +99,13 @@ describe('finished books', () => {
     const now = new Date(2026, 10, 21, 12)
     expect(finishedDateLine(new Date(2026, 10, 3, 9).toISOString(), now)).toBe('Finished 3 November')
     expect(finishedDateLine(new Date(2025, 5, 30, 9).toISOString(), now)).toBe('Finished 30 June 2025')
+  })
+
+  it('say how many times a book was read, only once it was read more than once', () => {
+    expect(finishedReadsLine(0)).toBeNull()
+    expect(finishedReadsLine(1)).toBeNull()
+    expect(finishedReadsLine(2)).toBe('Read 2 times')
+    expect(finishedReadsLine(12)).toBe('Read 12 times')
   })
 
   it('toast a newly finished book, and confirm taking the mark off', () => {

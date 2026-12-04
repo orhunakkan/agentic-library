@@ -80,7 +80,7 @@ describe('the stats client against the reading-stats endpoints', () => {
     expect(await saveGoal(30, 'Mars/Olympus')).toEqual({ ok: false, problem: 'invalid' })
     expect(await setFinished('Not A Slug', true)).toEqual({ ok: false, problem: 'invalid' })
     expect(await setFinished('no-such-book', true)).toEqual({ ok: false, problem: 'not_found' })
-    expect(await raw`select 1 from reading_goals union all select 1 from finished_books`).toHaveLength(0)
+    expect(await raw`select 1 from reading_goals union all select 1 from book_reads`).toHaveLength(0)
   })
 
   it('reads a signed-out answer as signed out', async () => {

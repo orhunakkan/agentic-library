@@ -221,7 +221,15 @@ describe('GET /account/export', () => {
     ])
     expect(data.readingTime).toEqual([{ day: '2026-11-20', readingSeconds: 1234, listeningSeconds: 0 }])
     expect(data.finishedBooks).toEqual([
-      { book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' }, finishedAt: expect.any(String) },
+      { book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' }, finishedAt: '2026-11-25T09:00:00.000Z' },
+    ])
+    expect(data.readingStatus).toEqual([
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        status: 'did_not_finish',
+        stopped: { chapter: 'chapter-1', page: 3 },
+        changedAt: '2026-11-26T09:00:00.000Z',
+      },
     ])
     expect(data.readingGoals).toEqual([{ fromDay: '2026-11-01', minutes: 30, setAt: expect.any(String) }])
     expect(data.readwiseSync).toEqual({

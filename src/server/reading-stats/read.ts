@@ -3,8 +3,9 @@ import type { ReadingStatsState, ReadingSummaryState } from '~/shared/reading-st
 import { dayIn, isTimeZone } from '~/shared/reading-stats/days'
 import { labelRows } from '../books/book.ts'
 import type { Db } from '../db.ts'
+import { type FinishedRow, listFinished } from '../reading-status/store.ts'
 import { signedInRead } from '../signed-in.ts'
-import { dayTotals, type FinishedRow, goalHistory, listFinished, timeZoneOf } from './store.ts'
+import { dayTotals, goalHistory, timeZoneOf } from './store.ts'
 import { type ResolvedFinished, toStatsState, toSummaryState } from './view.ts'
 
 async function zoneOf(db: Db, userId: number): Promise<string> {
@@ -15,7 +16,7 @@ async function zoneOf(db: Db, userId: number): Promise<string> {
 async function resolveFinished(db: Db, userId: number, rows: readonly FinishedRow[]): Promise<ResolvedFinished[]> {
   const labelled = await labelRows(db, userId, rows, (r) => r.ref)
   return labelled.flatMap(({ row, slug: book, label }) =>
-    label.href ? [{ book, title: label.title, href: label.href, finishedAt: row.finishedAt }] : [],
+    label.href ? [{ book, title: label.title, href: label.href, finishedAt: row.finishedAt, reads: row.reads }] : [],
   )
 }
 

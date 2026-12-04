@@ -69,6 +69,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     speechUsage,
     readingTime,
     finishedBooks,
+    readingStatus,
     readingGoals,
     [readwiseSync],
     aiEndpoint,
@@ -356,8 +357,20 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         coalesce(sum(seconds) filter (where kind = 'listening'), 0) as listening
       from reading_time where user_id = ${userId} group by day order by day desc`,
     db<{ book_slug: string | null; user_book_id: string | null; finished_at: Date }[]>`
-      select book_slug, user_book_id, finished_at from finished_books
+      select book_slug, user_book_id, finished_at from book_reads
       where user_id = ${userId} order by finished_at desc, id`,
+    db<
+      {
+        book_slug: string | null
+        user_book_id: string | null
+        status: string
+        stopped_chapter: string | null
+        stopped_page: number | null
+        changed_at: Date
+      }[]
+    >`
+      select book_slug, user_book_id, status, stopped_chapter, stopped_page, changed_at from book_status
+      where user_id = ${userId} order by changed_at desc, book_slug, user_book_id`,
     db<{ from_day: string; minutes: number; set_at: Date }[]>`
       select from_day::text as from_day, minutes, set_at from reading_goals
       where user_id = ${userId} order by from_day desc`,
@@ -611,6 +624,12 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       listeningSeconds: Number(r.listening),
     })),
     finishedBooks: finishedBooks.map((f) => ({ ...bookKey(f), finishedAt: f.finished_at })),
+    readingStatus: readingStatus.map((r) => ({
+      ...bookKey(r),
+      status: r.status,
+      stopped: r.stopped_page === null ? null : { chapter: r.stopped_chapter, page: r.stopped_page },
+      changedAt: r.changed_at,
+    })),
     readingGoals: readingGoals.map((g) => ({ fromDay: g.from_day, minutes: g.minutes, setAt: g.set_at })),
     readwiseSync: readwiseSync
       ? {

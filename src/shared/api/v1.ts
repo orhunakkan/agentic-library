@@ -37,6 +37,7 @@ export interface ApiBook {
   articleUrl: string | null
   /** Where the reader is, from their reading places. */
   place: ApiPlace | null
+  /** When the reader last finished the book (the newest finish, after a re-read), or null. */
   finishedAt: string | null
   highlights: number
   cards: number

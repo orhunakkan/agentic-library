@@ -6,7 +6,7 @@ import { Notice } from '~/client/features/account/ui'
 import type { FinishedBook } from '~/shared/reading-stats/contract'
 import { forgetFinished } from './finish'
 import { type FinishedProblem, setFinished } from './stats-client'
-import { FINISHED_ERRORS, finishedCountLine, finishedDateLine, unfinishedLine } from './stats-copy'
+import { FINISHED_ERRORS, finishedCountLine, finishedDateLine, finishedReadsLine, unfinishedLine } from './stats-copy'
 
 export function FinishedList({ books, thisYear }: { books: FinishedBook[]; thisYear: number }) {
   const router = useRouter()
@@ -58,6 +58,7 @@ export function FinishedList({ books, thisYear }: { books: FinishedBook[]; thisY
                     {finishedDateLine(book.finishedAt)}
                   </time>
                 </p>
+                {book.reads > 1 && <p className="text-muted">{finishedReadsLine(book.reads)}</p>}
               </div>
               <button
                 type="button"

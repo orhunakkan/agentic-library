@@ -105,9 +105,13 @@ export function toStatsState(
       year: sum((day) => day.slice(0, 4) === year),
       all: sum(() => true),
     },
-    finished: rows.finished
-      .slice(0, MAX_FINISHED_SHOWN)
-      .map((f) => ({ book: f.book, title: f.title, href: f.href, finishedAt: f.finishedAt.toISOString() })),
+    finished: rows.finished.slice(0, MAX_FINISHED_SHOWN).map((f) => ({
+      book: f.book,
+      title: f.title,
+      href: f.href,
+      finishedAt: f.finishedAt.toISOString(),
+      reads: f.reads,
+    })),
     finishedThisYear: rows.finished.filter((f) => dayIn(f.finishedAt, zone).slice(0, 4) === year).length,
     hasAny: summary.days.size > 0 || rows.finished.length > 0,
   }

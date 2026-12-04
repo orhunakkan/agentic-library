@@ -638,7 +638,7 @@ describe('the SQL for rows about a book', () => {
       expect(await ownsBook(tx, user.id, ref)).toBe(false)
       expect(await ownsBook(tx, user.id, PRIDE)).toBe(true)
       return tx`
-        insert into finished_books (user_id, book_slug, user_book_id)
+        insert into book_reads (user_id, book_slug, user_book_id)
         select ${user.id}::bigint, null, ${id}::uuid where ${ownedBook(tx, user.id, ref)} returning 1`
     })
     expect(written).toHaveLength(0)
@@ -662,10 +662,10 @@ describe('the SQL for rows about a book', () => {
       [null, uploading],
       [null, theirs],
     ] as const) {
-      await raw`insert into finished_books (user_id, book_slug, user_book_id) values (${owner.id}, ${slug}, ${bookId})`
+      await raw`insert into book_reads (user_id, book_slug, user_book_id) values (${owner.id}, ${slug}, ${bookId})`
     }
     const readable = await db()<{ book_slug: string | null; user_book_id: string | null }[]>`
-      select f.book_slug, f.user_book_id from finished_books f
+      select f.book_slug, f.user_book_id from book_reads f
       where f.user_id = ${owner.id} and ${onReadableBook(db(), owner.id, 'f')}
       order by f.book_slug nulls last`
     expect(readable).toEqual([
@@ -673,7 +673,7 @@ describe('the SQL for rows about a book', () => {
       { book_slug: null, user_book_id: mine },
     ])
     const inMine = await db()`
-      select 1 from finished_books where user_id = ${owner.id} and ${onBook(db(), refFor(privateBookSlug(mine)))}`
+      select 1 from book_reads where user_id = ${owner.id} and ${onBook(db(), refFor(privateBookSlug(mine)))}`
     expect(inMine).toHaveLength(1)
     expect(() => onReadableBook(db(), owner.id, 'f; drop table users')).toThrow('not a table alias')
   })

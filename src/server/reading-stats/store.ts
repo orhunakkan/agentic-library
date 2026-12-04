@@ -3,8 +3,6 @@ import { MAX_SESSIONS_PER_DAY } from '~/shared/reading-stats/contract'
 import type { Day } from '~/shared/reading-stats/days'
 import type { GoalChange } from '~/shared/reading-stats/goals'
 import type { TimeWrite } from '~/shared/sync/sync'
-import { onBook, onBookConflict, ownedBook } from '../books/book.ts'
-import { type BookRef, bookOf } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
 
 const keepZone = (db: Db, userId: number, zone: string) =>
@@ -67,34 +65,4 @@ export async function setGoal(pool: Pool, userId: number, fromDay: Day, minutes:
 export async function timeZoneOf(db: Db, userId: number): Promise<string | null> {
   const [row] = await db<{ time_zone: string | null }[]>`select time_zone from users where id = ${userId}`
   return row?.time_zone ?? null
-}
-
-export async function markFinished(db: Db, userId: number, ref: BookRef): Promise<'added' | 'exists' | 'missing'> {
-  const added = await db`
-    insert into finished_books (user_id, book_slug, user_book_id)
-    select ${userId}::bigint, ${ref.slug}::text, ${ref.userBookId}::uuid
-    where ${ownedBook(db, userId, ref)}
-    on conflict ${onBookConflict(db, ref)} do nothing
-    returning 1`
-  if (added.length) return 'added'
-  const there = await db`select 1 from finished_books where user_id = ${userId} and ${onBook(db, ref)}`
-  return there.length ? 'exists' : 'missing'
-}
-
-export async function unmarkFinished(db: Db, userId: number, ref: BookRef): Promise<boolean> {
-  const gone = await db`delete from finished_books where user_id = ${userId} and ${onBook(db, ref)} returning 1`
-  return gone.length > 0
-}
-
-export interface FinishedRow {
-  ref: BookRef
-  finishedAt: Date
-}
-
-export async function listFinished(db: Db, userId: number): Promise<FinishedRow[]> {
-  const rows = await db<{ book_slug: string | null; user_book_id: string | null; finished_at: Date }[]>`
-    select book_slug, user_book_id, finished_at from finished_books
-    where user_id = ${userId}
-    order by finished_at desc, id`
-  return rows.map((r) => ({ ref: bookOf(r), finishedAt: r.finished_at }))
 }

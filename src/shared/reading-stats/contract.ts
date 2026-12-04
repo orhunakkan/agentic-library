@@ -27,7 +27,10 @@ export interface FinishedBook {
   book: string
   title: string
   href: string
+  /** The newest finish. */
   finishedAt: string
+  /** How many times the reader finished the book: more than one after a re-read. */
+  reads: number
 }
 
 export type ReadingStatsState =

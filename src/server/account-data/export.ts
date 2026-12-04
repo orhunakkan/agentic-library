@@ -39,7 +39,10 @@ export const USER_TABLES: Record<string, string | null> = {
   note_links: 'notes',
   speech_usage: 'speechUsage',
   reading_time: 'readingTime',
-  finished_books: 'finishedBooks',
+  book_reads: 'finishedBooks',
+  book_status: 'readingStatus',
+  /** Superseded by book_reads and book_status, and kept until a later migration drops it: not exported. */
+  finished_books: null,
   reading_goals: 'readingGoals',
   readwise_sync: 'readwiseSync',
 }
@@ -228,7 +231,13 @@ export interface AccountRows {
   }[]
   speechUsage: { minute: Date; characters: number; requests: number }[]
   readingTime: { day: string; readingSeconds: number; listeningSeconds: number }[]
+  /** Each time the reader finished a book, so a book read twice is listed twice. */
   finishedBooks: (BookKey & { finishedAt: Date })[]
+  readingStatus: (BookKey & {
+    status: string
+    stopped: { chapter: string | null; page: number } | null
+    changedAt: Date
+  })[]
   readingGoals: { fromDay: string; minutes: number; setAt: Date }[]
   /** How far Folio has sent the reader's highlights to Readwise; null when it never has. */
   readwiseSync: {
@@ -502,6 +511,12 @@ export function toAccountExport(
       listeningSeconds: t.listeningSeconds,
     })),
     finishedBooks: rows.finishedBooks.map((f) => ({ book: book(f), finishedAt: iso(f.finishedAt) })),
+    readingStatus: rows.readingStatus.map((r) => ({
+      book: book(r),
+      status: r.status,
+      stopped: r.stopped,
+      changedAt: iso(r.changedAt),
+    })),
     readingGoals: rows.readingGoals.map((g) => ({ fromDay: g.fromDay, minutes: g.minutes, setAt: iso(g.setAt) })),
     readwiseSync: rows.readwiseSync && {
       sent: rows.readwiseSync.sent,

@@ -5,7 +5,6 @@ import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
-import { privateRef } from '../../../support/server/refs'
 import { testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
@@ -15,7 +14,8 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { handleFinished, handleGoal } from '~/server/reading-stats/actions'
 import { statsState, summaryState } from '~/server/reading-stats/read'
-import { listFinished, markFinished, saveTime, unmarkFinished } from '~/server/reading-stats/store'
+import { saveTime } from '~/server/reading-stats/store'
+import { readAgain } from '~/server/reading-status/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
@@ -99,28 +99,6 @@ const setGoalRow = (userId: number, fromDay: string, minutes: number) =>
   raw`insert into reading_goals (user_id, from_day, minutes) values (${userId}, ${fromDay}::date, ${minutes})`
 
 describe('the store', () => {
-  it('marks a book finished once, takes the mark off, and keeps each reader’s to themselves', async () => {
-    const ada = await newUser()
-    const bob = await newUser()
-    const ref = refFor(PRIDE)
-    expect(await markFinished(db(), ada.id, ref)).toBe('added')
-    expect(await markFinished(db(), ada.id, ref)).toBe('exists')
-    expect(await markFinished(db(), bob.id, ref)).toBe('added')
-    expect(await unmarkFinished(db(), bob.id, ref)).toBe(true)
-    expect(await unmarkFinished(db(), bob.id, ref)).toBe(false)
-    expect((await listFinished(db(), ada.id)).map((r) => r.ref)).toEqual([ref])
-    expect(await listFinished(db(), bob.id)).toEqual([])
-  })
-
-  it('marks a private book only for its owner', async () => {
-    const ada = await newUser()
-    const bob = await newUser()
-    const id = await privateBook(ada.id)
-    expect(await markFinished(db(), bob.id, privateRef(id))).toBe('missing')
-    expect(await markFinished(db(), ada.id, privateRef(id))).toBe('added')
-    expect(await listFinished(db(), ada.id)).toEqual([{ ref: privateRef(id), finishedAt: expect.any(Date) }])
-  })
-
   it('refuses a session outside the column’s checks', async () => {
     const user = await newUser()
     await expect(addTime(user.id, [session('2026-11-21', 14_401)])).rejects.toThrow(/reading_time_seconds_check/)
@@ -245,13 +223,17 @@ describe('statsState', () => {
   it('lists finished books newest first with their titles and pages, leaving out a book that left the library', async () => {
     const { user, cookie } = await signedIn()
     const id = await privateBook(user.id, 'My notes')
-    await raw`insert into finished_books (user_id, book_slug, finished_at) values (${user.id}, ${PRIDE}, now() - interval '1 day')`
-    await raw`insert into finished_books (user_id, user_book_id) values (${user.id}, ${id})`
-    await raw`insert into finished_books (user_id, book_slug) values (${user.id}, 'a-book-no-longer-here')`
+    await raw`
+      insert into book_reads (user_id, book_slug, finished_at)
+      values (${user.id}, ${PRIDE}, now() - interval '1 day'), (${user.id}, ${PRIDE}, now() - interval '400 days')`
+    await raw`insert into book_status (user_id, book_slug, status) values (${user.id}, ${PRIDE}, 'finished')`
+    await raw`insert into book_reads (user_id, user_book_id) values (${user.id}, ${id})`
+    await raw`insert into book_status (user_id, user_book_id, status) values (${user.id}, ${id}, 'finished')`
+    await raw`insert into book_reads (user_id, book_slug) values (${user.id}, 'a-book-no-longer-here')`
     const stats = await ready(cookie)
-    expect(stats.finished.map((f) => [f.book, f.title, f.href])).toEqual([
-      [privateBookSlug(id), 'My notes', `/account/books/${id}`],
-      [PRIDE, 'Pride and Prejudice', expect.stringMatching(new RegExp(`^/library/[^/]+/${PRIDE}$`))],
+    expect(stats.finished.map((f) => [f.book, f.title, f.href, f.reads])).toEqual([
+      [privateBookSlug(id), 'My notes', `/account/books/${id}`, 1],
+      [PRIDE, 'Pride and Prejudice', expect.stringMatching(new RegExp(`^/library/[^/]+/${PRIDE}$`)), 2],
     ])
     expect(stats.hasAny).toBe(true)
     expect(stats.finishedThisYear).toBeGreaterThanOrEqual(1)
@@ -331,7 +313,7 @@ describe('POST /account/stats/finished', () => {
     expect(await answer(await finished(null, body))).toEqual([401, { error: 'signed_out' }])
     expect(await answer(await finished(cookie, '{'))).toEqual([400, { error: 'invalid' }])
     expect(await answer(await finished(cookie, { book: PRIDE }))).toEqual([400, { error: 'invalid' }])
-    expect(await raw`select 1 from finished_books`).toHaveLength(0)
+    expect(await raw`select 1 from book_reads`).toHaveLength(0)
   })
 
   it('marks a book finished once, and takes the mark off', async () => {
@@ -349,8 +331,22 @@ describe('POST /account/stats/finished', () => {
       200,
       { book: PRIDE, finished: false, added: false },
     ])
-    expect(await raw`select 1 from finished_books where user_id = ${user.id}`).toHaveLength(0)
+    expect(await raw`select 1 from book_reads where user_id = ${user.id}`).toHaveLength(0)
     expect((await finished(cookie, { book: PRIDE, finished: false })).status).toBe(200)
+  })
+
+  it('takes only the re-read off with Not finished, keeping the first read, and leaves the book reading', async () => {
+    const { user, cookie } = await signedIn()
+    await finished(cookie, { book: PRIDE, finished: true })
+    expect(await readAgain(db(), user.id, refFor(PRIDE))).toBe('ok')
+    expect(await answer(await finished(cookie, { book: PRIDE, finished: true }))).toEqual([
+      200,
+      { book: PRIDE, finished: true, added: true },
+    ])
+    expect((await ready(cookie)).finished).toEqual([expect.objectContaining({ book: PRIDE, reads: 2 })])
+    expect((await finished(cookie, { book: PRIDE, finished: false })).status).toBe(200)
+    expect((await ready(cookie)).finished).toEqual([expect.objectContaining({ book: PRIDE, reads: 1 })])
+    expect(await raw`select status from book_status where user_id = ${user.id}`).toEqual([{ status: 'reading' }])
   })
 
   it('is a 404 for an unknown book, one that left the library, and another reader’s private book', async () => {
@@ -359,7 +355,7 @@ describe('POST /account/stats/finished', () => {
     const id = await privateBook(ada.user.id)
     const notFound = [404, { error: 'not_found' }]
     expect(await answer(await finished(bob.cookie, { book: 'no-such-book', finished: true }))).toEqual(notFound)
-    await raw`insert into finished_books (user_id, book_slug) values (${bob.user.id}, 'a-book-no-longer-here')`
+    await raw`insert into book_status (user_id, book_slug, status) values (${bob.user.id}, 'a-book-no-longer-here', 'finished')`
     expect(await answer(await finished(bob.cookie, { book: 'a-book-no-longer-here', finished: false }))).toEqual(
       notFound,
     )
@@ -377,7 +373,7 @@ describe('POST /account/stats/finished', () => {
     await finished(cookie, { book: privateBookSlug(id), finished: true })
     await addTime(user.id, [session(dayIn(new Date(), 'UTC'), 600)])
     expect(await deleteBook(db(), user.id, id)).toBe(true)
-    expect(await raw`select 1 from finished_books`).toHaveLength(0)
+    expect(await raw`select 1 from book_status union all select 1 from book_reads`).toHaveLength(0)
     expect(await raw`select seconds from reading_time where user_id = ${user.id}`).toEqual([{ seconds: 600 }])
   })
 
@@ -405,7 +401,7 @@ describe('the account', () => {
     await setGoalRow(user.id, '2026-11-21', 30)
     await raw`delete from users where id = ${user.id}`
     expect(await raw`select 1 from reading_time`).toHaveLength(0)
-    expect(await raw`select 1 from finished_books`).toHaveLength(0)
+    expect(await raw`select 1 from book_status union all select 1 from book_reads`).toHaveLength(0)
     expect(await raw`select 1 from reading_goals`).toHaveLength(0)
   })
 })
