@@ -1,8 +1,9 @@
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
+import { cn } from '~/client/lib/cn'
 import type { EditorNote, NoteLinkRequest } from '~/shared/notes/contract'
 import type { Stroke } from '~/shared/notes/format'
 import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
@@ -132,11 +133,14 @@ interface Shown {
 function showPage({ pageId, always, focus }: Shown): void {
   const slot = document.querySelector<HTMLElement>(`[data-page-id="${CSS.escape(pageId)}"]`)
   if (!slot) return
+  /** Beside the reader the note scrolls in its panel, not the window. */
+  const scroller = slot.closest<HTMLElement>('[data-note-scroller]')
   /** The sticky toolbar covers the top of the screen, three rows tall on a phone, so a page shows below it. */
-  const covered = document.querySelector('[data-note-toolbar]')?.getBoundingClientRect().bottom ?? 0
+  const covered = (scroller ?? document).querySelector('[data-note-toolbar]')?.getBoundingClientRect().bottom ?? 0
+  const bottom = scroller?.getBoundingClientRect().bottom ?? window.innerHeight
   const rect = slot.getBoundingClientRect()
-  if (always || rect.bottom < covered || rect.top > window.innerHeight)
-    window.scrollBy({ top: rect.top - covered - 12 })
+  if (always || rect.bottom < covered || rect.top > bottom)
+    (scroller ?? window).scrollBy({ top: rect.top - covered - 12 })
   if (!focus) return
   const button = focus === 'page' ? null : slot.querySelector<HTMLElement>(`[data-move="${focus}"]`)
   ;(button ?? slot).focus({ preventScroll: true })
@@ -150,17 +154,29 @@ function showPage({ pageId, always, focus }: Shown): void {
 export function NoteEditor({
   note,
   attach = null,
+  layout = 'page',
   pageColor: pageColorChoice,
   onCreated,
   onReload,
+  onDeleted,
+  onDetached,
 }: {
   note: EditorNote | null
   /** Where a new note is to be attached; it is stored attached, with its first change. */
   attach?: NoteAttachment | null
+  /**
+   * `page`, the note's own page; `panel`, beside the reader, where the panel names the note and links back, the page
+   * colour is left to the full page, and turning the reader's page never asks to leave: the note stays open across it.
+   */
+  layout?: 'page' | 'panel'
   pageColor: PageColorChoice
   onCreated: (id: string) => void
   /** Opens the note afresh, after a save found it changed elsewhere. */
   onReload: (id: string) => void
+  /** After the note is deleted; the notes list by default. */
+  onDeleted?: () => void
+  /** After the note is detached from its book. */
+  onDetached?: () => void
 }) {
   const [history, setHistory] = useState<History>(() => startHistory(openingPages(note)))
   const [tools, setTools] = useState<ToolState>(INITIAL_TOOLS)
@@ -327,7 +343,15 @@ export function NoteEditor({
    */
   const leaving = useRef(false)
   const unsaved = () => (autosaveRef.current?.unsaved ?? false) && !leaving.current
-  useBlocker({ shouldBlockFn: () => unsaved() && !window.confirm(LEAVE_QUESTION), enableBeforeUnload: unsaved })
+  /**
+   * Beside the reader, a route change is a page turn, which the note stays open across, so only the page asks; both
+   * ask before the tab is closed, and the panel saves at once when it closes, as the effect's cleanup flushes.
+   */
+  const panel = layout === 'panel'
+  useBlocker({
+    shouldBlockFn: () => !panel && unsaved() && !window.confirm(LEAVE_QUESTION),
+    enableBeforeUnload: unsaved,
+  })
 
   const change = (next: (current: History) => History) => {
     historyRef.current = next(historyRef.current)
@@ -404,7 +428,13 @@ export function NoteEditor({
   const deleted = () => {
     leaving.current = true
     autosaveRef.current?.dispose()
-    void navigate({ to: '/account/notes' })
+    if (onDeleted) onDeleted()
+    else void navigate({ to: '/account/notes' })
+  }
+
+  const detached = () => {
+    setLink(null)
+    onDetached?.()
   }
 
   const chooseColor = (choice: PageColorChoice) => {
@@ -415,22 +445,23 @@ export function NoteEditor({
   const name = title ?? (createdAt === null ? 'New note' : noteName({ title: null, createdAt }))
 
   const total = history.pages.length
+  const Frame = panel ? PanelFrame : PageFrame
   return (
-    <main
-      id="main"
-      className="mx-auto w-full max-w-[960px] px-3 pt-6 md:px-6 md:pt-10"
-      style={{ paddingBottom: 'calc(96px + var(--player-h))' }}
-    >
-      <Link
-        to="/account/notes"
-        className="mb-3 inline-flex items-center gap-1.5 text-[14px] font-medium text-muted transition hover:text-ink"
-        data-testid="note-back"
+    <Frame>
+      {!panel && (
+        <Link
+          to="/account/notes"
+          className="mb-3 inline-flex items-center gap-1.5 text-[14px] font-medium text-muted transition hover:text-ink"
+          data-testid="note-back"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          Notes
+        </Link>
+      )}
+      <div
+        className={panel ? 'mb-3 flex items-center justify-end gap-2' : 'mb-4 flex items-center justify-between gap-3'}
       >
-        <ArrowLeft className="size-4" aria-hidden />
-        Notes
-      </Link>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <NoteTitle name={name} title={title} onRename={rename} />
+        {!panel && <NoteTitle name={name} title={title} onRename={rename} />}
         <div className="flex shrink-0 items-center gap-2">
           <p role="status" aria-label="Save status" className="text-[13.5px] text-muted" data-testid="note-save-status">
             {STATUS_TEXT[status]}
@@ -449,7 +480,7 @@ export function NoteEditor({
         </div>
       </div>
       {link ? (
-        <NoteLinkLine link={link} onDetached={() => setLink(null)} />
+        <NoteLinkLine link={link} onDetached={detached} />
       ) : (
         attach && <NewNoteLinkLine bookTitle={attach.bookTitle} made={noteId !== null} />
       )}
@@ -479,7 +510,10 @@ export function NoteEditor({
           )}
         </Notice>
       )}
-      <div className="sticky top-[calc(var(--site-nav-h,0px)+8px)] z-10 my-4" data-note-toolbar>
+      <div
+        className={cn('sticky z-10 my-4', panel ? 'top-0' : 'top-[calc(var(--site-nav-h,0px)+8px)]')}
+        data-note-toolbar
+      >
         <Toolbar
           tools={tools}
           pageColor={pageColor}
@@ -491,8 +525,12 @@ export function NoteEditor({
             onRedo: () => step(redo, redoPageId(history)),
           }}
         >
-          <Divider />
-          <PageColorPicker choice={colorChoice} onChoose={chooseColor} />
+          {!panel && (
+            <>
+              <Divider />
+              <PageColorPicker choice={colorChoice} onChoose={chooseColor} />
+            </>
+          )}
         </Toolbar>
       </div>
       <div className="flex flex-col gap-8">
@@ -541,6 +579,28 @@ export function NoteEditor({
           </p>
         )}
       </div>
+    </Frame>
+  )
+}
+
+/** The note's own page: the main content, centred, clear of the player at the bottom. */
+function PageFrame({ children }: { children: ReactNode }) {
+  return (
+    <main
+      id="main"
+      className="mx-auto w-full max-w-[960px] px-3 pt-6 md:px-6 md:pt-10"
+      style={{ paddingBottom: 'calc(96px + var(--player-h))' }}
+    >
+      {children}
     </main>
+  )
+}
+
+/** The note beside the reader: it fills the panel and scrolls in it, under the panel's own header. */
+function PanelFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="h-full overflow-y-auto px-3 pt-3 pb-8" data-note-scroller>
+      {children}
+    </div>
   )
 }

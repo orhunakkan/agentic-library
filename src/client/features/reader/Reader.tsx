@@ -23,7 +23,7 @@ import { type HighlightItem, type NewHighlight, useHighlights } from '~/client/f
 import { LookupCard } from '~/client/features/lookup/LookupCard'
 import { useLookup } from '~/client/features/lookup/use-lookup'
 import { newNoteSearch } from '~/client/features/notes/link-search'
-import { NotesPanel } from '~/client/features/notes/NotesPanel'
+import { NotesPanel, type PanelView } from '~/client/features/notes/NotesPanel'
 import { useHandwrittenNotes } from '~/client/features/notes/use-note-links'
 import { useOfflineMarks } from '~/client/features/offline/use-offline-marks'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
@@ -35,6 +35,7 @@ import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-co
 import { runAccess } from '~/client/features/run-code/run-access'
 import { ReadElsewhere } from '~/client/features/sync/ReadElsewhere'
 import { XrayTab } from '~/client/features/xray/XrayTab'
+import { cn } from '~/client/lib/cn'
 import { isEmbedded } from '~/client/lib/embed'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { useMediaQuery } from '~/client/lib/use-media-query'
@@ -135,6 +136,8 @@ export function Reader({
   const notesEnabled = signedIn && online && !offline && !embedded
   const notes = useHandwrittenNotes(view.book.slug, view.canonicalPath, notesEnabled)
   const [notesOpen, setNotesOpen] = useState(false)
+  /** The list, or the note open beside the page, which stays open as the pages turn. */
+  const [notesView, setNotesView] = useState<PanelView>({ kind: 'list' })
   const [notesSheetOpen, setNotesSheetOpen] = useState(false)
   const notesPanelOpen = desktop && notesOpen && notesEnabled
   const notesHere = notes.split.here.length > 0
@@ -218,7 +221,7 @@ export function Reader({
       return
     }
     askFocus.current = prefs.askOpen ? 'button' : 'box'
-    if (!prefs.askOpen) setNotesOpen(false)
+    if (!prefs.askOpen) closeNotes()
     update({ askOpen: !prefs.askOpen })
   }
   /** Opens or closes the notes: beside the page on a wide screen, where they take Ask's place, or in a sheet. */
@@ -229,6 +232,11 @@ export function Reader({
     }
     if (!notesOpen && prefs.askOpen) update({ askOpen: false })
     setNotesOpen(!notesOpen)
+    setNotesView({ kind: 'list' })
+  }
+  const closeNotes = () => {
+    setNotesOpen(false)
+    setNotesView({ kind: 'list' })
   }
   const notesButton = (where: 'toolbar' | 'floating') =>
     notesEnabled && (
@@ -246,6 +254,7 @@ export function Reader({
   const notesPanelProps = {
     notes,
     newNote: newNoteSearch(view.book.slug, positionOf(view)),
+    bookTitle: view.book.title,
   }
   const openAsk = () => {
     if (!desktop) {
@@ -255,7 +264,7 @@ export function Reader({
     if (prefs.askOpen) askBox.current?.focus()
     else {
       askFocus.current = 'box'
-      setNotesOpen(false)
+      closeNotes()
       update({ askOpen: true })
     }
   }
@@ -714,12 +723,18 @@ export function Reader({
           <aside
             aria-label="Handwritten notes"
             data-chrome
-            className="sticky top-[var(--site-nav-h)] flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[380px] shrink-0 flex-col border-l border-r-line bg-r-page"
+            data-testid="reader-notes-panel"
+            className={cn(
+              'sticky top-[var(--site-nav-h)] flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] shrink-0 flex-col border-l border-r-line bg-r-page',
+              notesView.kind === 'list' ? 'w-[380px]' : 'w-[440px]',
+            )}
           >
             <NotesPanel
               {...notesPanelProps}
               heading={<h2 className="font-display text-[16px] font-semibold">Handwritten notes</h2>}
-              onClose={() => setNotesOpen(false)}
+              onClose={closeNotes}
+              view={notesView}
+              onView={setNotesView}
             />
           </aside>
         )}

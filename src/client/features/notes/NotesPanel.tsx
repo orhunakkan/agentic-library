@@ -1,13 +1,14 @@
 import { Link } from '@tanstack/react-router'
 import { Plus, X } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
-import { AppLink } from '~/client/components/AppLink'
+import { type MouseEvent, type ReactNode, useId } from 'react'
+import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import type { NoteLinkView } from '~/shared/notes/contract'
 import { resolvePageColor } from '~/shared/notes/palette'
-import type { NewNoteSearch } from './link-search'
+import { linkOfSearch, type NewNoteSearch } from './link-search'
 import { NoteThumbnail } from './NoteCard'
 import { noteName } from './note-dates'
 import type { SplitNoteLinks } from './note-links'
+import { PanelNote, type PanelNoteView } from './PanelNote'
 import { useSiteDark } from './use-site-dark'
 
 /** The notes the panel lists: loading, ready, or not loaded, which a retry loads again. */
@@ -16,6 +17,14 @@ export interface PanelNotes {
   split: SplitNoteLinks
   reload: () => void
 }
+
+/** What the panel shows: the list, or one note, a session apart from any opened before, so it opens afresh. */
+export type PanelView = { kind: 'list' } | (PanelNoteView & { session: number })
+
+const LIST: PanelView = { kind: 'list' }
+
+/** Counts the notes opened in a panel, so each opens as its own session. */
+let sessions = 0
 
 const ROW = 'flex min-h-11 items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-r-line/40'
 
@@ -44,19 +53,49 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function NotesPanel({
   notes,
   newNote,
+  bookTitle,
   heading,
   onClose,
   onNavigate,
+  view = LIST,
+  onView,
 }: {
   notes: PanelNotes
   /** The new note page's params for a note on this page. */
   newNote: NewNoteSearch
+  /** The book's title, which a new note names until it is made. */
+  bookTitle: string
   heading: ReactNode
   onClose: () => void
   /** Called as a link here is followed, so a sheet can close. */
   onNavigate?: () => void
+  /** What the panel shows: the list, or one note. Without `onView` it is always the list, and notes open on their page. */
+  view?: PanelView
+  onView?: (view: PanelView) => void
 }) {
   const pageColor = resolvePageColor('auto', useSiteDark())
+  if (view.kind !== 'list') {
+    return (
+      <PanelNote
+        key={view.session}
+        view={view}
+        bookTitle={bookTitle}
+        onBack={() => onView?.(LIST)}
+        onClose={onClose}
+        onChanged={notes.reload}
+      />
+    )
+  }
+  /** Opens a note in the panel on a plain click when the panel can show one; any other click follows the link. */
+  const openHere = (next: PanelNoteView) => (event: MouseEvent) => {
+    if (onView && isPlainClick(event)) {
+      event.preventDefault()
+      onView({ ...next, session: ++sessions })
+      return
+    }
+    onNavigate?.()
+  }
+  const newLink = linkOfSearch(newNote)
   const { here, elsewhere, missing } = notes.split
   return (
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink" data-testid="notes-panel">
@@ -100,7 +139,7 @@ export function NotesPanel({
                     to="/account/notes/$id"
                     params={{ id: link.noteId }}
                     className={ROW}
-                    onClick={onNavigate}
+                    onClick={openHere({ kind: 'note', id: link.noteId })}
                     data-testid="notes-panel-note"
                   >
                     <NoteThumbnail
@@ -121,7 +160,7 @@ export function NotesPanel({
             <Link
               to="/account/notes/new"
               search={newNote}
-              onClick={onNavigate}
+              onClick={newLink ? openHere({ kind: 'new', link: newLink }) : onNavigate}
               className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
               data-testid="reader-new-note"
             >
@@ -153,7 +192,7 @@ export function NotesPanel({
                     <Link
                       to="/account/notes/$id"
                       params={{ id: link.noteId }}
-                      onClick={onNavigate}
+                      onClick={openHere({ kind: 'note', id: link.noteId })}
                       className={ROW}
                       data-testid="notes-panel-missing"
                     >

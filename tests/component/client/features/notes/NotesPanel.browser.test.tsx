@@ -1,10 +1,17 @@
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import { NotesPanel } from '~/client/features/notes/NotesPanel'
+import { NotesPanel, type PanelView } from '~/client/features/notes/NotesPanel'
 import { splitNoteLinks } from '~/client/features/notes/note-links'
 import { forgetThumbnails } from '~/client/features/notes/thumbnails'
-import type { NoteLinkView } from '~/shared/notes/contract'
+import type { NewNoteState, NoteEditorState, NoteLinkView } from '~/shared/notes/contract'
 import { mountAt } from '../../../../support/client/router'
+
+const server = vi.hoisted(() => ({
+  getNoteEditor: vi.fn<(options: { data: { id: string } }) => Promise<Extract<NoteEditorState, { kind: 'note' }>>>(),
+  getNewNote: vi.fn<(options: { data: { book: string | null } }) => Promise<Extract<NewNoteState, { kind: 'new' }>>>(),
+}))
+vi.mock('~/server/account-functions', () => server)
 
 const HERE = '/read/pride-and-prejudice/chapter-6/2'
 const idOf = (n: number) => `6f1c0000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -77,7 +84,13 @@ function open(
       : { state: 'ready' as const, split: splitNoteLinks(links, HERE), reload: onRetry }
   return mountAt(
     HERE,
-    <NotesPanel notes={notes} newNote={NEW_NOTE} heading={<h2>Handwritten notes</h2>} onClose={onClose} />,
+    <NotesPanel
+      notes={notes}
+      newNote={NEW_NOTE}
+      bookTitle="Pride and Prejudice"
+      heading={<h2>Handwritten notes</h2>}
+      onClose={onClose}
+    />,
     { viewer: { username: 'ada' } },
   )
 }
@@ -138,5 +151,177 @@ describe('NotesPanel', () => {
     await open([], { onClose })
     await panel.getByRole('button', { name: 'Close handwritten notes' }).click()
     expect(onClose).toHaveBeenCalled()
+  })
+})
+
+/** Lets a test close the panel, as the reader's Notes button or close button does. */
+interface Controls {
+  close?: () => void
+}
+
+/** The panel as the reader docks it: it keeps which view is open, and can be closed. */
+function Docked({ links, controls }: { links: NoteLinkView[]; controls: Controls }) {
+  const [view, setView] = useState<PanelView>({ kind: 'list' })
+  const [shown, setShown] = useState(true)
+  controls.close = () => setShown(false)
+  if (!shown) return <p>Closed</p>
+  return (
+    <NotesPanel
+      notes={{ state: 'ready', split: splitNoteLinks(links, HERE), reload: () => {} }}
+      newNote={NEW_NOTE}
+      bookTitle="Pride and Prejudice"
+      heading={<h2>Handwritten notes</h2>}
+      onClose={() => setShown(false)}
+      view={view}
+      onView={setView}
+    />
+  )
+}
+
+describe('NotesPanel beside the reader', () => {
+  const NOTE_ID = idOf(1)
+  const PAGE_ID = idOf(50)
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  const notePage = page.getByRole('img', { name: 'Page 1 of 1' })
+  const saveStatus = page.getByRole('status', { name: 'Save status' })
+
+  async function dock(links: NoteLinkView[] = [link(1, { title: 'Darcy' })]) {
+    const controls: Controls = {}
+    const router = await mountAt(HERE, <Docked links={links} controls={controls} />, { viewer: { username: 'ada' } })
+    return { controls, router }
+  }
+
+  /** Draws a short line across the page with a pen. */
+  function draw() {
+    const target = notePage.element()
+    const rect = target.getBoundingClientRect()
+    const at = (type: string, across: number) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 7,
+          pointerType: 'pen',
+          isPrimary: true,
+          button: type === 'pointermove' ? -1 : 0,
+          pressure: 0.6,
+          clientX: rect.left + rect.width * across,
+          clientY: rect.top + rect.height * 0.2,
+        }),
+      )
+    at('pointerdown', 0.2)
+    at('pointermove', 0.3)
+    at('pointerup', 0.4)
+  }
+
+  const sent = () =>
+    fetchSpy.mock.calls
+      .filter(([path]) => !String(path).endsWith('?first'))
+      .map(([path, init]) => ({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined }))
+
+  beforeEach(() => {
+    server.getNoteEditor.mockResolvedValue({
+      kind: 'note',
+      pageColor: 'light',
+      note: {
+        id: NOTE_ID,
+        title: 'Darcy',
+        pages: [{ id: PAGE_ID, page: { version: 1, strokes: [] } }],
+        revision: 4,
+        createdAt: '2026-11-20T10:00:00.000Z',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+        link: null,
+      },
+    })
+    server.getNewNote.mockResolvedValue({
+      kind: 'new',
+      pageColor: 'dark',
+      book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+    })
+  })
+
+  it('opens a note in the panel, draws on it and saves it, and goes back to the list', async () => {
+    await dock()
+    await panel.getByRole('link', { name: 'Darcy' }).click()
+    await expect.element(notePage).toBeVisible()
+    expect(server.getNoteEditor).toHaveBeenCalledWith({ data: { id: NOTE_ID } })
+    await expect.element(panel.getByRole('heading', { name: 'Darcy' })).toBeVisible()
+    await expect
+      .element(panel.getByRole('link', { name: 'Open full page' }))
+      .toHaveAttribute('href', `/account/notes/${NOTE_ID}`)
+    expect(page.getByRole('main').query()).toBeNull()
+    expect(page.getByTestId('note-back').query()).toBeNull()
+    expect(page.getByRole('group', { name: 'Page colour' }).query()).toBeNull()
+    fetchSpy.mockImplementation(async () => json(200, { revision: 5 }))
+    draw()
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    expect(sent()).toEqual([
+      { path: `/account/notes/${NOTE_ID}`, body: { pageId: PAGE_ID, page: expect.any(Object), revision: 4 } },
+    ])
+    await panel.getByRole('button', { name: 'Back to notes' }).click()
+    await expect.element(panel.getByRole('list', { name: 'On this page' })).toBeVisible()
+  })
+
+  it('starts a new note on this page in the panel, stored with its first stroke already attached', async () => {
+    await dock([])
+    await panel.getByTestId('reader-new-note').click()
+    await expect.element(notePage).toBeVisible()
+    expect(server.getNewNote).toHaveBeenCalledWith({ data: { book: 'pride-and-prejudice' } })
+    await expect.element(panel.getByTestId('note-link')).toHaveTextContent('New note on Pride and Prejudice')
+    expect(panel.getByRole('link', { name: 'Open full page' }).query()).toBeNull()
+    fetchSpy
+      .mockImplementationOnce(async (_path, init) =>
+        json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
+      )
+      .mockImplementation(async () => json(200, { revision: 2 }))
+    draw()
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    const [created] = sent()
+    expect(created).toMatchObject({
+      path: '/account/notes',
+      body: { link: { book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 } } },
+    })
+    await expect
+      .element(panel.getByRole('link', { name: 'Open full page' }))
+      .toHaveAttribute('href', `/account/notes/${created?.body.id}`)
+  })
+
+  it('keeps the note open, and asks nothing, when the reader turns the page with a change unsaved', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { router } = await dock()
+    await panel.getByRole('link', { name: 'Darcy' }).click()
+    await expect.element(notePage).toBeVisible()
+    fetchSpy.mockImplementation(() => new Promise(() => {}))
+    draw()
+    await expect.element(saveStatus).toHaveTextContent('Saving…')
+    await router.navigate({ href: '/read/pride-and-prejudice/chapter-6/3' })
+    expect(router.state.location.pathname).toBe('/read/pride-and-prejudice/chapter-6/3')
+    expect(confirm).not.toHaveBeenCalled()
+    await expect.element(notePage).toHaveAttribute('data-strokes', '1')
+  })
+
+  it('saves at once when the panel is closed with a change not yet saved', async () => {
+    const { controls } = await dock()
+    await panel.getByRole('link', { name: 'Darcy' }).click()
+    await expect.element(notePage).toBeVisible()
+    fetchSpy.mockImplementation(async () => json(200, { revision: 5 }))
+    draw()
+    await expect.element(saveStatus).toHaveTextContent('Saving…')
+    controls.close?.()
+    await expect.element(page.getByText('Closed')).toBeVisible()
+    expect(sent()).toEqual([
+      { path: `/account/notes/${NOTE_ID}`, body: { pageId: PAGE_ID, page: expect.any(Object), revision: 4 } },
+    ])
+  })
+
+  it('says so when a note can’t be opened in the panel, with a way to its own page', async () => {
+    server.getNoteEditor.mockRejectedValue(new Error('offline'))
+    await dock()
+    await panel.getByRole('link', { name: 'Darcy' }).click()
+    await expect.element(panel.getByTestId('notes-panel-note-failed')).toBeVisible()
+    await expect
+      .element(panel.getByRole('link', { name: 'Open full page' }))
+      .toHaveAttribute('href', `/account/notes/${NOTE_ID}`)
   })
 })
