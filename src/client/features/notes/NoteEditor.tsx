@@ -332,8 +332,7 @@ export function NoteEditor({
     document.addEventListener('visibilitychange', saveWhenHidden)
     return () => {
       document.removeEventListener('visibilitychange', saveWhenHidden)
-      autosave.flush()
-      autosave.dispose()
+      autosave.close()
       autosaveRef.current = null
     }
   }, [])

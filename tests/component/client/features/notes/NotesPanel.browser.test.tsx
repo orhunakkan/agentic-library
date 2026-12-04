@@ -338,6 +338,25 @@ describe('NotesPanel beside the reader', () => {
     ])
   })
 
+  it('still sends what was drawn during a save when the panel is closed before that save is through', async () => {
+    const { controls } = await dock()
+    await panel.getByRole('link', { name: 'Darcy' }).click()
+    await expect.element(notePage).toBeVisible()
+    let answerFirst: (response: Response) => void = () => {}
+    fetchSpy
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+      .mockImplementation(async () => json(200, { revision: 6 }))
+    draw()
+    await expect.poll(() => sent().length, { timeout: 3000 }).toBe(1)
+    draw()
+    controls.close?.()
+    await expect.element(page.getByText('Closed')).toBeVisible()
+    answerFirst(json(200, { revision: 5 }))
+    await expect.poll(() => sent().length).toBe(2)
+    expect(sent()[1]).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { pageId: PAGE_ID, revision: 5 } })
+    expect(sent()[1]?.body.page.strokes).toHaveLength(2)
+  })
+
   it('says so when a note can’t be opened in the panel, with a way to its own page', async () => {
     server.getNoteEditor.mockRejectedValue(new Error('offline'))
     await dock()

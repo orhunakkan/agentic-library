@@ -30,6 +30,8 @@ export class Autosave {
   private inFlight = false
   private failures = 0
   private ended = false
+  /** Closed: no more changes are taken, and what is left unsaved is sent once, without retries. */
+  private closing = false
   problem: NoteProblem | null = null
 
   constructor(private readonly options: { save: () => Promise<SaveResult>; onStatus: (status: SaveStatus) => void }) {}
@@ -41,7 +43,7 @@ export class Autosave {
 
   /** Marks the page changed: it saves a second after the last change. */
   changed(): void {
-    if (this.ended) return
+    if (this.ended || this.closing) return
     this.dirty = true
     this.options.onStatus('saving')
     if (!this.inFlight && this.failures === 0) this.wait(SAVE_DELAY_MS)
@@ -52,6 +54,18 @@ export class Autosave {
     if (this.ended || !this.dirty || this.inFlight) return
     clearTimeout(this.timer)
     void this.run()
+  }
+
+  /**
+   * Ends, sending what is left unsaved once: at once, or as soon as a save in flight is through, so a change made
+   * while it was under way isn't lost. Nothing is retried after, and no change is taken.
+   */
+  close(): void {
+    if (this.ended || this.closing) return
+    this.closing = true
+    clearTimeout(this.timer)
+    if (this.dirty && !this.inFlight) void this.run()
+    else if (!this.inFlight) this.ended = true
   }
 
   dispose(): void {
@@ -84,6 +98,11 @@ export class Autosave {
     }
     this.inFlight = false
     if (this.ended) return
+    if (this.closing) {
+      if (result.ok && this.dirty) void this.run()
+      else this.ended = true
+      return
+    }
     if (result.ok) {
       this.failures = 0
       if (this.dirty) this.wait(SAVE_DELAY_MS)
