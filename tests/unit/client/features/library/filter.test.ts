@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countBooks, filterShelves, resolveFilter, shelfRowFor } from '~/client/features/library/filter'
+import { countBooks, filterByStatus, filterShelves, resolveFilter, shelfRowFor } from '~/client/features/library/filter'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { buildLibrary } from '~/shared/content/library'
 import { myArticles, myShelf } from '~/shared/content/private-book'
@@ -162,5 +162,28 @@ describe('resolveFilter', () => {
     for (const filter of ['all', 'audio', 'inner-path', 'unknown-collection']) {
       expect(resolveFilter(filter, [shelf])).toBe(filter)
     }
+  })
+})
+
+describe('filterByStatus', () => {
+  const statuses = { walden: 'reading', essays: 'finished', rumi: 'finished', confessions: 'to_read' } as const
+
+  it('keeps only the books with the chosen status, and drops shelves left empty', () => {
+    expect(slugs(filterByStatus(shelves, 'finished', statuses))).toEqual(['rumi', 'essays'])
+    expect(filterByStatus(shelves, 'finished', statuses).map((s) => s.slug)).toEqual(['inner-path', 'emerson'])
+    expect(slugs(filterByStatus(shelves, 'reading', statuses))).toEqual(['walden'])
+    expect(slugs(filterByStatus(shelves, 'to_read', statuses))).toEqual(['confessions'])
+    expect(slugs(filterByStatus(shelves, 'did_not_finish', statuses))).toEqual([])
+  })
+
+  it('keeps the books with no status for none', () => {
+    expect(slugs(filterByStatus(shelves, 'none', statuses))).toEqual(['representative-men', 'meditations'])
+    expect(countBooks(filterByStatus(shelves, 'none', {}))).toBe(6)
+  })
+
+  it('applies after the search and filter, so both narrow the books', () => {
+    expect(slugs(filterByStatus(filterShelves(shelves, 'emerson', 'all'), 'none', statuses))).toEqual([
+      'representative-men',
+    ])
   })
 })

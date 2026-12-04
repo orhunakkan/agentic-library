@@ -7,18 +7,20 @@ import { myArticles, myShelf } from '~/shared/content/private-book'
 import { removedShelfBooks, withoutRemoved } from '~/shared/content/removed'
 import type { Catalog } from '~/shared/content/schema'
 import type { ReadingSummaryState } from '~/shared/reading-stats/contract'
+import type { ReadingStatus } from '~/shared/reading-status/status'
 import type { ShelfView, ShelvesState } from '~/shared/shelves/contract'
 import { shelfFilter } from '~/shared/shelves/shelves'
 import { fixtureCatalog } from '../../../fixtures/catalog'
 import { BOOK_ID } from '../../../fixtures/private-books'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
-/** The loader's four server functions, and the reading summary the stats card asks for. */
+/** The loader's five server functions, and the reading summary the stats card asks for. */
 const server = vi.hoisted(() => ({
   getLibrary: vi.fn<() => Promise<unknown>>(),
   getMyShelf: vi.fn<() => Promise<unknown>>(),
   getMyArticles: vi.fn<() => Promise<unknown>>(),
   getShelves: vi.fn<() => Promise<ShelvesState>>(),
+  getReadingStatuses: vi.fn<() => Promise<Record<string, ReadingStatus>>>(),
   getReadingSummary: vi.fn<() => Promise<ReadingSummaryState>>(),
 }))
 vi.mock('~/server/functions', () => ({ getLibrary: server.getLibrary }))
@@ -26,6 +28,7 @@ vi.mock('~/server/account-functions', () => ({
   getMyShelf: server.getMyShelf,
   getMyArticles: server.getMyArticles,
   getShelves: server.getShelves,
+  getReadingStatuses: server.getReadingStatuses,
   getReadingSummary: server.getReadingSummary,
 }))
 
@@ -63,6 +66,7 @@ beforeEach(() => {
   server.getMyShelf.mockResolvedValue(null)
   server.getMyArticles.mockResolvedValue(null)
   server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
+  server.getReadingStatuses.mockResolvedValue({})
   server.getReadingSummary.mockResolvedValue({ state: 'unavailable' })
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 })
@@ -77,6 +81,7 @@ const count = page.getByTestId('library-count')
 const shelves = page.getByTestId('library-shelf')
 const chip = (name: string) => filters.getByRole('button', { name, exact: true })
 const sortMenu = page.getByRole('combobox', { name: 'Sort' })
+const statusMenu = page.getByRole('combobox', { name: 'Status' })
 /** The slugs of the books on the shelf named `name`, in the order the page shows them. */
 const booksOn = (name: string) =>
   page
@@ -291,6 +296,61 @@ describe('the library’s Sort menu', () => {
     readRecently({ essays: 300, 'representative-men': 200 })
     for (const listener of synced.listeners) listener(['reading'])
     await expect.poll(() => booksOn('Emerson')).toEqual(['essays', 'representative-men'])
+  })
+})
+
+describe('the library’s Status menu', () => {
+  beforeEach(() => {
+    server.getReadingStatuses.mockResolvedValue({ walden: 'reading', essays: 'finished', rumi: 'finished' })
+  })
+
+  it('isn’t there for a visitor who is signed out, and a status in the address is ignored', async () => {
+    await openLibrary(SIGNED_OUT, '?status=finished')
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    expect(statusMenu.query()).toBeNull()
+    expect(server.getReadingStatuses).not.toHaveBeenCalled()
+  })
+
+  it('offers any status, each status and none, and keeps only the books with the one picked', async () => {
+    const router = await openLibrary(SIGNED_IN)
+    await expect.element(statusMenu).toHaveDisplayValue('Any status')
+    expect(
+      statusMenu
+        .getByRole('option')
+        .elements()
+        .map((option) => option.textContent),
+    ).toEqual(['Any status', 'To read', 'Reading', 'Finished', 'Did not finish', 'No status'])
+    await expect.element(page.getByRole('region', { name: 'Listen' })).toBeVisible()
+    await userEvent.selectOptions(statusMenu, 'Finished')
+    await expect.element(count).toHaveTextContent('Showing 2 books')
+    expect(router.state.location.search).toEqual({ status: 'finished' })
+    expect(booksOn('Emerson')).toEqual(['essays'])
+    expect(page.getByRole('region', { name: 'Listen' }).query()).toBeNull()
+    await userEvent.selectOptions(statusMenu, 'No status')
+    await expect.element(count).toHaveTextContent('Showing 3 books')
+    expect(router.state.location.search).toEqual({ status: 'none' })
+    await userEvent.selectOptions(statusMenu, 'Any status')
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    expect(router.state.location.search).toEqual({})
+  })
+
+  it('starts filtered from the address, with each book’s status read again', async () => {
+    server.getReadingStatuses
+      .mockResolvedValueOnce({ walden: 'reading' })
+      .mockResolvedValue({ walden: 'reading', essays: 'reading' })
+    await openLibrary(SIGNED_IN, '?status=reading&filter=classics')
+    await expect.element(statusMenu).toHaveDisplayValue('Reading')
+    await expect.element(count).toHaveTextContent('Showing 2 books')
+    expect(server.getReadingStatuses).toHaveBeenCalledTimes(2)
+  })
+
+  it('says when no book has the status, and Clear filters takes it off', async () => {
+    const router = await openLibrary(SIGNED_IN, '?status=did_not_finish')
+    await expect.element(page.getByTestId('library-no-results')).toHaveTextContent('No books match these filters.')
+    await userEvent.click(page.getByRole('button', { name: 'Clear filters' }))
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    await expect.element(statusMenu).toHaveDisplayValue('Any status')
+    expect(router.state.location.search).toEqual({})
   })
 })
 

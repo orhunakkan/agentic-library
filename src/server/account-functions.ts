@@ -21,7 +21,7 @@ import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { SpeechVoicesState } from '~/shared/read-aloud/cloud'
 import type { ReadingStatsState, ReadingSummaryState } from '~/shared/reading-stats/contract'
-import type { BookStatusState } from '~/shared/reading-status/status'
+import type { BookStatusState, ReadingStatus } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import type { SyncState } from '~/shared/sync/sync'
 import { isUuid } from '../shared/uuid.ts'
@@ -60,7 +60,7 @@ import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating } from './ratings/store.ts'
 import { statsState, summaryState } from './reading-stats/read.ts'
-import { statusState } from './reading-status/read.ts'
+import { libraryStatuses, statusState } from './reading-status/read.ts'
 import { readwiseStatus } from './readwise/sync.ts'
 import { type RepoHighlightsState, repoHighlightsState } from './repo-highlights/actions.ts'
 import { hashToken } from './security.ts'
@@ -301,6 +301,15 @@ export const getRepoHighlights = createServerFn({ method: 'GET' })
 
 export const getShelves = createServerFn({ method: 'GET' }).handler(
   (): Promise<ShelvesState> => shelvesState(getRequest()),
+)
+
+/** Each book's reading status by slug, for the library's Status menu: only books with one, and none signed out. */
+export const getReadingStatuses = createServerFn({ method: 'GET' }).handler(
+  (): Promise<Record<string, ReadingStatus>> =>
+    signedInRead(getRequest(), 'library statuses', ({ session, db }) => libraryStatuses(db, session.userId), {
+      signedOut: {},
+      unavailable: {},
+    }),
 )
 
 export const getAskPrompts = createServerFn({ method: 'GET' }).handler(

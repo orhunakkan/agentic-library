@@ -56,7 +56,7 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     citations to its files, highlight and note its Markdown files, and hear one read aloud. Folio never changes
     anything on GitHub.
   - **Reading goals and streaks**: a daily goal, your streak, and the books you finished this year.
-  - **Shelves and ratings** for your books.
+  - **Shelves, ratings and reading status** (to read, reading, finished, did not finish, and re-reads) for your books.
   - **Read and listen offline**: download a book, an audiobook, or a GitHub repository you’ve added, to read or listen
     without a connection. Highlight, add notes and bookmark in a downloaded book offline too: the changes are saved to
     your account once you’re back online. Your account page lists what each device keeps. Downloads are removed when

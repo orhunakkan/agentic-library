@@ -6,10 +6,14 @@ import { BookCard } from '~/client/components/BookCard'
 import { primaryButton, secondaryButton } from '~/client/features/home/buttons'
 import { ContinueReading } from '~/client/features/library/ContinueReading'
 import { emptyLibrary, libraryHeading, SIGNED_OUT_EMPTY } from '~/client/features/library/empty-state'
-import { countBooks, filterShelves, resolveFilter } from '~/client/features/library/filter'
+import { countBooks, filterByStatus, filterShelves, resolveFilter } from '~/client/features/library/filter'
 import {
+  ANY_STATUS_LABEL,
   type FilterChip,
+  LIBRARY_STATUS_FILTERS,
+  LIBRARY_STATUS_LABELS,
   type LibrarySearch,
+  type LibraryStatusFilter,
   libraryChips,
   librarySearch,
   libraryStats,
@@ -26,24 +30,26 @@ import { type ShelvesApi, useShelves } from '~/client/features/shelves/use-shelv
 import { onSynced } from '~/client/features/sync/engine'
 import { cn } from '~/client/lib/cn'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
-import { getMyArticles, getMyShelf, getShelves } from '~/server/account-functions'
+import { getMyArticles, getMyShelf, getReadingStatuses, getShelves } from '~/server/account-functions'
 import { getLibrary } from '~/server/functions'
 import type { Shelf } from '~/shared/content/library'
 import { SITE_NAME } from '~/shared/lib/site'
+import type { ReadingStatus } from '~/shared/reading-status/status'
 import type { ShelfView } from '~/shared/shelves/contract'
 import { shelfFilter, shelfIdOf } from '~/shared/shelves/shelves'
 
 export const Route = createFileRoute('/library/')({
   validateSearch: librarySearch,
   loader: async ({ context }) => {
-    const [library, myShelf, myArticles, shelves] = await Promise.all([
+    const [library, myShelf, myArticles, shelves, statuses] = await Promise.all([
       getLibrary(),
       context.viewer ? getMyShelf() : null,
       context.viewer ? getMyArticles() : null,
       context.viewer ? getShelves() : null,
+      context.viewer ? getReadingStatuses() : {},
     ])
     const readerShelves: ShelfView[] = shelves?.state === 'ready' ? shelves.shelves : []
-    return { ...library, myShelf, myArticles, readerShelves }
+    return { ...library, myShelf, myArticles, readerShelves, statuses }
   },
   staleTime: Number.POSITIVE_INFINITY,
   head: ({ loaderData }) => ({
@@ -62,7 +68,10 @@ export const Route = createFileRoute('/library/')({
 function LibraryPage() {
   const library = Route.useLoaderData()
   const signedIn = Route.useRouteContext().viewer !== null
-  const { q: urlQuery, filter: asked = 'all', sort = 'shelf' } = Route.useSearch()
+  const { q: urlQuery, filter: asked = 'all', sort = 'shelf', status: askedStatus } = Route.useSearch()
+  /** Signed out there are no statuses to filter by, so a status in the address is ignored. */
+  const status = signedIn ? askedStatus : undefined
+  const statuses = useStatuses(library.statuses, status)
   const navigate = useNavigate({ from: '/library/' })
   const router = useRouter()
   const [text, setText] = useState(urlQuery ?? '')
@@ -90,10 +99,10 @@ function LibraryPage() {
       if (kinds.includes('reading')) read()
     })
   }, [])
-  const shelves = useMemo(
-    () => sortShelfBooks(filterShelves(allShelves, deferredQuery, filter, readerShelves.shelves), sort, recent),
-    [allShelves, deferredQuery, filter, readerShelves.shelves, sort, recent],
-  )
+  const shelves = useMemo(() => {
+    const found = filterShelves(allShelves, deferredQuery, filter, readerShelves.shelves)
+    return sortShelfBooks(status ? filterByStatus(found, status, statuses) : found, sort, recent)
+  }, [allShelves, deferredQuery, filter, readerShelves.shelves, status, statuses, sort, recent])
   const pressedShelf = readerShelves.shelves.find((s) => s.id === shelfIdOf(filter))
   const shown = countBooks(shelves)
   const covers = useMemo(
@@ -117,7 +126,7 @@ function LibraryPage() {
   }, [urlQuery, router])
 
   const hasAudio = library.stats.audiobooks > 0
-  const browsing = !text && filter === 'all'
+  const browsing = !text && filter === 'all' && !status
   const chips = libraryChips({
     collections: library.collections,
     myArticles: library.myArticles,
@@ -167,6 +176,8 @@ function LibraryPage() {
         onSelect={(next) => setSearch({ filter: next })}
         sort={sort}
         onSort={(next) => setSearch({ sort: next === 'shelf' ? undefined : next })}
+        status={signedIn ? (status ?? null) : undefined}
+        onStatus={(next) => setSearch({ status: next ?? undefined })}
       />
 
       {browsing && (
@@ -185,7 +196,7 @@ function LibraryPage() {
           query={deferredQuery}
           onClear={() => {
             setText('')
-            setSearch({ q: undefined, filter: undefined })
+            setSearch({ q: undefined, filter: undefined, status: undefined })
           }}
         />
       ) : (
@@ -341,6 +352,33 @@ function SearchBox({ query, onChange }: { query: string; onChange: (query: strin
 
 const ALL_CHIP_ID = 'library-filter-all'
 
+const MENU_CLASS =
+  'h-11 rounded-full border border-line bg-surface px-4 text-[14px] font-semibold text-body outline-none transition hover:border-accent-line hover:text-ink focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent/15'
+
+/**
+ * The reader's statuses by book slug. The loader's are kept as long as the page is, so each time a status is picked
+ * they are read again: a book opened or finished since then is filtered by where the reader is now.
+ */
+function useStatuses(
+  loaded: Readonly<Record<string, ReadingStatus>>,
+  status: LibraryStatusFilter | undefined,
+): Readonly<Record<string, ReadingStatus>> {
+  const [fresh, setFresh] = useState<{ from: typeof loaded; statuses: typeof loaded } | null>(null)
+  useEffect(() => {
+    if (!status) return
+    let live = true
+    getReadingStatuses()
+      .then((statuses) => {
+        if (live) setFresh({ from: loaded, statuses })
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [status, loaded])
+  return fresh && fresh.from === loaded ? fresh.statuses : loaded
+}
+
 function FilterChips({
   chips,
   shelfChips,
@@ -349,6 +387,8 @@ function FilterChips({
   onSelect,
   sort,
   onSort,
+  status,
+  onStatus,
 }: {
   chips: FilterChip[]
   shelfChips: FilterChip[]
@@ -357,6 +397,9 @@ function FilterChips({
   onSelect: (filter: string | undefined) => void
   sort: LibrarySort
   onSort: (sort: LibrarySort) => void
+  /** The status picked, null for any; undefined leaves the menu out, as for a visitor who is signed out. */
+  status: LibraryStatusFilter | null | undefined
+  onStatus: (status: LibraryStatusFilter | null) => void
 }) {
   const chip = (filterChip: FilterChip) => {
     const active = filter === filterChip.value
@@ -397,7 +440,7 @@ function FilterChips({
               const next = LIBRARY_SORTS.find((s) => s === e.target.value)
               if (next) onSort(next)
             }}
-            className="h-11 rounded-full border border-line bg-surface px-4 text-[14px] font-semibold text-body outline-none transition hover:border-accent-line hover:text-ink focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent/15"
+            className={MENU_CLASS}
           >
             {LIBRARY_SORTS.map((option) => (
               <option key={option} value={option}>
@@ -406,6 +449,24 @@ function FilterChips({
             ))}
           </select>
         </label>
+        {status !== undefined && (
+          <label className="flex items-center gap-2 text-[14px] text-subtle">
+            Status
+            <select
+              data-testid="library-status"
+              value={status ?? ''}
+              onChange={(e) => onStatus(LIBRARY_STATUS_FILTERS.find((s) => s === e.target.value) ?? null)}
+              className={MENU_CLASS}
+            >
+              <option value="">{ANY_STATUS_LABEL}</option>
+              {LIBRARY_STATUS_FILTERS.map((option) => (
+                <option key={option} value={option}>
+                  {LIBRARY_STATUS_LABELS[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       {shelfChips.length > 0 && (
         <>
@@ -420,7 +481,10 @@ function FilterChips({
 
 function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
   return (
-    <EmptyCard testId="library-no-results" title={<>No results for “{query.trim()}”. Try another word.</>}>
+    <EmptyCard
+      testId="library-no-results"
+      title={query.trim() ? <>No results for “{query.trim()}”. Try another word.</> : 'No books match these filters.'}
+    >
       <button
         type="button"
         onClick={onClear}

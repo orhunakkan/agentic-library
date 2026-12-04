@@ -2,23 +2,40 @@ import { queryOf } from '~/client/features/library/search-text'
 import { isLibrarySort, type LibrarySort } from '~/client/features/library/sort'
 import type { CollectionSummary, Shelf } from '~/shared/content/library'
 import { ARTICLES_HREF, MY_BOOKS_HREF } from '~/shared/content/private-book'
+import { isOneOf } from '~/shared/lib/json-shape'
+import { STATUS_LABELS } from '~/shared/reading-status/status'
 
-/** The library page's query string: what's typed in the search box, the filter chip pressed, and the sort chosen. */
+/** What the library's Status menu filters by: a reading status, or `none` for the books with no status. */
+export const LIBRARY_STATUS_FILTERS = ['to_read', 'reading', 'finished', 'did_not_finish', 'none'] as const
+
+export type LibraryStatusFilter = (typeof LIBRARY_STATUS_FILTERS)[number]
+
+export const LIBRARY_STATUS_LABELS: Record<LibraryStatusFilter, string> = { ...STATUS_LABELS, none: 'No status' }
+
+/** The status menu's choice for any status, which keeps no `status` in the address. */
+export const ANY_STATUS_LABEL = 'Any status'
+
+/**
+ * The library page's query string: what's typed in the search box, the filter chip pressed, the sort chosen, and the
+ * reading status picked.
+ */
 export interface LibrarySearch {
   q?: string
   filter?: string
   sort?: LibrarySort
+  status?: LibraryStatusFilter
 }
 
 /**
- * Keeps a search of at most `QUERY_MAX` characters, any filter but `all`, and a sort the menu offers but `shelf`; `all`
- * and `shelf` are the page's defaults.
+ * Keeps a search of at most `QUERY_MAX` characters, any filter but `all`, a sort the menu offers but `shelf`, and a
+ * status the menu offers; `all`, `shelf` and any status are the page's defaults.
  */
 export function librarySearch(search: Record<string, unknown>): LibrarySearch {
   return {
     q: typeof search.q === 'string' ? queryOf(search.q) : undefined,
     filter: typeof search.filter === 'string' && search.filter !== 'all' ? search.filter : undefined,
     sort: isLibrarySort(search.sort) && search.sort !== 'shelf' ? search.sort : undefined,
+    status: isOneOf(search.status, LIBRARY_STATUS_FILTERS) ? search.status : undefined,
   }
 }
 

@@ -1,6 +1,8 @@
+import type { LibraryStatusFilter } from '~/client/features/library/library-view'
 import { READER_SHELF_HUE } from '~/shared/content/hues'
 import type { Shelf, ShelfBook } from '~/shared/content/library'
 import { matchesQuery } from '~/shared/lib/search'
+import type { ReadingStatus } from '~/shared/reading-status/status'
 import type { ShelfView } from '~/shared/shelves/contract'
 import { shelfFilter, shelfIdOf } from '~/shared/shelves/shelves'
 
@@ -51,6 +53,19 @@ export function filterShelves(
       (book) =>
         (filter !== 'audio' || book.hasAudio) && (seriesMatches || matchesQuery(query, [book.title, book.author])),
     )
+    return books.length > 0 ? [{ ...shelf, books }] : []
+  })
+}
+
+/** The books whose reading status is `status` (none for `none`), by `statuses`, the reader's per book slug. */
+export function filterByStatus(
+  shelves: readonly Shelf[],
+  status: LibraryStatusFilter,
+  statuses: Readonly<Record<string, ReadingStatus>>,
+): Shelf[] {
+  const wanted = status === 'none' ? undefined : status
+  return shelves.flatMap((shelf) => {
+    const books = shelf.books.filter((book) => statuses[book.slug] === wanted)
     return books.length > 0 ? [{ ...shelf, books }] : []
   })
 }

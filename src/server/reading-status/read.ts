@@ -1,7 +1,12 @@
 import '@tanstack/react-start/server-only'
-import { type BookStatusState, effectiveStatus, type StatusView } from '~/shared/reading-status/status'
+import {
+  type BookStatusState,
+  effectiveStatus,
+  type ReadingStatus,
+  type StatusView,
+} from '~/shared/reading-status/status'
 import { onBook } from '../books/book.ts'
-import { type BookRef, refFor } from '../books/ref.ts'
+import { type BookRef, bookOf, refFor, slugOf } from '../books/ref.ts'
 import type { Db } from '../db.ts'
 import { signedInRead } from '../signed-in.ts'
 import { newPlaceCache, placeForRead } from '../sync/places.ts'
@@ -42,3 +47,40 @@ export const statusState = (request: Request, slug: string): Promise<BookStatusS
     async ({ session, db }) => ({ state: 'ready' as const, ...(await statusView(db, session.userId, slug)) }),
     { signedOut: { state: 'hidden' } },
   )
+
+interface BookRow {
+  book_slug: string | null
+  user_book_id: string | null
+}
+
+/**
+ * Every book the reader has a status for, by slug, as the library filters them: each stored status, and the newest
+ * reading or listening place per book, put through `effectiveStatus`. Three queries, whatever the size of the library.
+ */
+export async function libraryStatuses(db: Db, userId: number): Promise<Record<string, ReadingStatus>> {
+  const [stored, read, heard] = await Promise.all([
+    db<(BookRow & { status: ReadingStatus; changed_at: Date })[]>`
+      select book_slug, user_book_id, status, changed_at from book_status where user_id = ${userId}`,
+    db<(BookRow & { at: Date })[]>`
+      select book_slug, user_book_id, at from reading_places where user_id = ${userId}`,
+    db<(BookRow & { at: Date })[]>`
+      select book_slug, user_book_id, max(at) as at from listening_places
+      where user_id = ${userId} group by book_slug, user_book_id`,
+  ])
+  const placeAt = new Map<string, number>()
+  for (const row of [...read, ...heard]) {
+    const slug = slugOf(bookOf(row))
+    placeAt.set(slug, Math.max(placeAt.get(slug) ?? 0, row.at.getTime()))
+  }
+  const statuses: Record<string, ReadingStatus> = {}
+  const storedBy = new Map(stored.map((row) => [slugOf(bookOf(row)), row]))
+  for (const slug of new Set([...storedBy.keys(), ...placeAt.keys()])) {
+    const row = storedBy.get(slug)
+    const status = effectiveStatus(
+      row ? { status: row.status, changedAt: row.changed_at.getTime() } : null,
+      placeAt.get(slug) ?? null,
+    )
+    if (status !== null) statuses[slug] = status
+  }
+  return statuses
+}
