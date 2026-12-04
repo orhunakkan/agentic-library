@@ -1,4 +1,5 @@
 import type { AnyRouter } from '@tanstack/react-router'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { BookStatus } from '~/client/features/reading-status/BookStatus'
@@ -43,6 +44,22 @@ async function show(state: BookStatusState): Promise<AnyRouter> {
   return mountAt(`/library/novels/${SLUG}`, <BookStatus slug={SLUG} status={state} />, {
     viewer: { username: 'ada' },
   })
+}
+
+/** A book page whose loader answers again: first no status, then a finished book, twice. */
+function Reloading() {
+  const [state, setState] = useState<BookStatusState>(ready(NONE))
+  return (
+    <>
+      <button type="button" onClick={() => setState(ready({ ...FINISHED }))}>
+        Load again
+      </button>
+      <button type="button" onClick={() => setState(ready({ ...FINISHED }))}>
+        Load the same again
+      </button>
+      <BookStatus slug={SLUG} status={state} />
+    </>
+  )
 }
 
 describe('BookStatus', () => {
@@ -174,5 +191,18 @@ describe('BookStatus', () => {
     await vi.waitFor(() => expect(sent()).toHaveLength(2))
     expect(sent()[1]).toEqual(['/account/reading-status', { book: SLUG, status: 'reading' }])
     await expect.element(select).toHaveValue('reading')
+  })
+
+  it('takes the page’s newer status when its data loads again, as after reaching the end of the book', async () => {
+    await mountAt(`/library/novels/${SLUG}`, <Reloading />, { viewer: { username: 'ada' } })
+    await expect.element(select).toHaveValue('')
+    await userEvent.click(page.getByRole('button', { name: 'Load again' }))
+    await expect.element(select).toHaveValue('finished')
+    await expect.element(line).toHaveTextContent('Finished 3 Dec 2026')
+    fetchSpy.mockResolvedValueOnce(answer(200, { ...NONE, status: 'to_read' }))
+    await userEvent.selectOptions(select, 'To read')
+    await expect.element(select).toHaveValue('to_read')
+    await userEvent.click(page.getByRole('button', { name: 'Load the same again' }))
+    await expect.element(select).toHaveValue('to_read')
   })
 })
