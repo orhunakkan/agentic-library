@@ -1,6 +1,12 @@
 import type { Sql } from 'postgres'
 
-export async function readyAudiobook(raw: Sql, userId: number, lengths: readonly number[] = [60_000, 90_000]) {
+/** A ready audiobook of one file, a chapter per length, titled "Chapter 1…n" unless given titles. */
+export async function readyAudiobook(
+  raw: Sql,
+  userId: number,
+  lengths: readonly number[] = [60_000, 90_000],
+  titles: readonly string[] = lengths.map((_, i) => `Chapter ${i + 1}`),
+) {
   const total = lengths.reduce((n, ms) => n + ms, 0)
   const [book] = await raw<{ id: string }[]>`
     insert into user_books (user_id, title, author, language, status, chapter_count, ready_at, format, audio_ms,
@@ -15,7 +21,7 @@ export async function readyAudiobook(raw: Sql, userId: number, lengths: readonly
   for (const [i, ms] of lengths.entries()) {
     await raw`
       insert into user_book_audio_chapters (book_id, position, title, file_n, start_ms, duration_ms)
-      values (${id}, ${i + 1}, ${`Chapter ${i + 1}`}, 1, ${start}, ${ms})`
+      values (${id}, ${i + 1}, ${titles[i] ?? `Chapter ${i + 1}`}, 1, ${start}, ${ms})`
     start += ms
   }
   return id
@@ -26,22 +32,28 @@ export interface EbookRow {
   author?: string
   uploading?: boolean
   articleUrl?: string | null
+  /** Its chapters' titles, each one page long, slugged "one", "two"…; one "Chapter one" if not given. */
+  chapters?: readonly string[]
 }
 
-/** A text book of one chapter, ready unless asked otherwise, or an article when given its address. */
+const SLUGS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+
+/** A text book of one chapter unless given more, ready unless asked otherwise, or an article when given its address. */
 export async function readyEbook(
   raw: Sql,
   userId: number,
-  { title = 'Read', author = 'Ada', uploading = false, articleUrl = null }: EbookRow = {},
+  { title = 'Read', author = 'Ada', uploading = false, articleUrl = null, chapters = ['Chapter one'] }: EbookRow = {},
 ) {
   const [book] = await raw<{ id: string }[]>`
     insert into user_books (user_id, title, author, language, status, chapter_count, ready_at, article_url)
-    values (${userId}, ${title}, ${author}, 'en', ${uploading ? 'uploading' : 'ready'}, 1, ${uploading ? null : new Date()},
+    values (${userId}, ${title}, ${author}, 'en', ${uploading ? 'uploading' : 'ready'}, ${chapters.length},
+      ${uploading ? null : new Date()},
       ${articleUrl})
     returning id`
   const id = book?.id as string
-  await raw`
-    insert into user_book_chapters (book_id, position, slug, title, pages)
-    values (${id}, 0, 'one', 'Chapter one', ${raw.json(['<p>Once.</p>'])})`
+  for (const [position, chapter] of chapters.entries())
+    await raw`
+      insert into user_book_chapters (book_id, position, slug, title, pages)
+      values (${id}, ${position}, ${SLUGS[position] ?? `c${position}`}, ${chapter}, ${raw.json(['<p>Once.</p>'])})`
   return id
 }

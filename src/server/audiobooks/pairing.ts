@@ -1,4 +1,6 @@
 import '@tanstack/react-start/server-only'
+import { autoMap, type ChapterMap, parseChapterMap } from '../../shared/audiobooks/chapter-map.ts'
+import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import type { PrivateCoverMeta } from '../../shared/content/private-book.ts'
 import { type CoverColumns, coverMetaOf } from '../book-details/store.ts'
 import type { Db, Pool } from '../db.ts'
@@ -36,16 +38,119 @@ export function pairAudiobook(pool: Pool, userId: number, audiobookId: string, e
       select 1 from user_books where ebook_id = ${ebookId} and user_id = ${userId} and id <> ${audiobookId}`
     if (holder.length) return 'taken'
     await tx`update user_books set ebook_id = ${ebookId} where id = ${audiobookId}`
+    await writeMap(tx, audiobookId, await matchChapters(tx, audiobookId, ebookId))
     return 'ok'
   })
 }
 
-/** Unpairs the reader's ready audiobook; false when there is no such audiobook. */
+/** Unpairs the reader's ready audiobook and clears its chapter map; false when there is no such audiobook. */
 export async function unpairAudiobook(db: Db, userId: number, audiobookId: string): Promise<boolean> {
+  /** One statement, so the pair and its map go together. */
   const result = await db`
-    update user_books set ebook_id = null
-    where id = ${audiobookId} and user_id = ${userId} and status = 'ready' and format = 'audio'`
-  return result.count > 0
+    with unpaired as (
+      update user_books set ebook_id = null
+      where id = ${audiobookId} and user_id = ${userId} and status = 'ready' and format = 'audio'
+      returning id
+    ), cleared as (
+      update user_book_audio_chapters set ebook_chapter = null
+      where book_id in (select id from unpaired) and ebook_chapter is not null
+    )
+    select 1 from unpaired`
+  return result.length > 0
+}
+
+/** The audiobook's chapters matched to the ebook's by autoMap. */
+async function matchChapters(db: Db, audiobookId: string, ebookId: string): Promise<ChapterMap> {
+  const audio = await db<{ title: string; durationMs: number }[]>`
+    select title, duration_ms as "durationMs" from user_book_audio_chapters
+    where book_id = ${audiobookId} order by position`
+  const text = await db<{ title: string; pageCount: number }[]>`
+    select title, jsonb_array_length(pages) as "pageCount" from user_book_chapters
+    where book_id = ${ebookId} order by position`
+  return autoMap(audio, text)
+}
+
+/** Stores a map, entry `i` on audio chapter `i + 1`, in one statement. */
+async function writeMap(db: Db, audiobookId: string, map: ChapterMap): Promise<void> {
+  await db`
+    update user_book_audio_chapters c set ebook_chapter = m.chapter
+    from unnest(${map as number[]}::int[]) with ordinality as m (chapter, p)
+    where c.book_id = ${audiobookId} and c.position = m.p`
+}
+
+/** A paired audiobook's ebook, its chapters and the stored map between them. */
+export interface PairChapterMap {
+  ebookId: string
+  ebookSlug: string
+  textChapters: { slug: string; title: string }[]
+  map: ChapterMap
+}
+
+/** The reader's ready, paired audiobook's chapter map with its ready ebook, or null when it has none. */
+export async function chapterMap(db: Db, userId: number, audiobookId: string): Promise<PairChapterMap | null> {
+  const [pair] = await db<{ ebookId: string }[]>`
+    select e.id as "ebookId"
+    from user_books a join user_books e on e.id = a.ebook_id and e.user_id = a.user_id
+    where a.id = ${audiobookId} and a.user_id = ${userId} and a.status = 'ready' and a.format = 'audio'
+      and e.status = 'ready'`
+  if (!pair) return null
+  const textChapters = await db<{ slug: string; title: string }[]>`
+    select slug, title from user_book_chapters where book_id = ${pair.ebookId} order by position`
+  const audio = await db<{ ebookChapter: number | null }[]>`
+    select ebook_chapter as "ebookChapter" from user_book_audio_chapters
+    where book_id = ${audiobookId} order by position`
+  return {
+    ebookId: pair.ebookId,
+    ebookSlug: privateBookSlug(pair.ebookId),
+    textChapters: [...textChapters],
+    /** A match past the ebook's last chapter can't be followed, so it reads as none. */
+    map: audio.map(({ ebookChapter }) =>
+      ebookChapter !== null && ebookChapter < textChapters.length ? ebookChapter : null,
+    ),
+  }
+}
+
+/** The ebook the reader's ready audiobook is paired with, under the user-row lock, with both books' chapter counts. */
+async function lockedPair(tx: Db, userId: number, audiobookId: string) {
+  await tx`select id from users where id = ${userId} for update`
+  const [pair] = await tx<{ ebookId: string; audioCount: number; textCount: number }[]>`
+    select e.id as "ebookId",
+      (select count(*)::int from user_book_audio_chapters where book_id = a.id) as "audioCount",
+      (select count(*)::int from user_book_chapters where book_id = e.id) as "textCount"
+    from user_books a join user_books e on e.id = a.ebook_id and e.user_id = a.user_id
+    where a.id = ${audiobookId} and a.user_id = ${userId} and a.status = 'ready' and a.format = 'audio'
+      and e.status = 'ready'`
+  return pair ?? null
+}
+
+/**
+ * Saves the reader's own matches for their paired audiobook: 'missing' when it isn't paired, 'invalid' when the map
+ * doesn't have one entry per audio chapter, each none or one of the ebook's chapters.
+ */
+export function saveChapterMap(
+  pool: Pool,
+  userId: number,
+  audiobookId: string,
+  map: ChapterMap,
+): Promise<'ok' | 'missing' | 'invalid'> {
+  return pool.begin(async (tx) => {
+    const pair = await lockedPair(tx, userId, audiobookId)
+    if (!pair) return 'missing'
+    const checked = parseChapterMap(map, pair.audioCount, pair.textCount)
+    if (!checked) return 'invalid'
+    await writeMap(tx, audiobookId, checked)
+    return 'ok'
+  })
+}
+
+/** Matches the reader's paired audiobook to its ebook again, undoing their own matches; 'missing' when unpaired. */
+export function rematch(pool: Pool, userId: number, audiobookId: string): Promise<'ok' | 'missing'> {
+  return pool.begin(async (tx) => {
+    const pair = await lockedPair(tx, userId, audiobookId)
+    if (!pair) return 'missing'
+    await writeMap(tx, audiobookId, await matchChapters(tx, audiobookId, pair.ebookId))
+    return 'ok'
+  })
 }
 
 /** The ready ebook the reader's ready audiobook is paired with, or null. */

@@ -346,6 +346,38 @@ describe('migrations', () => {
     expect(await sql`select ebook_id from user_books`).toEqual([{ ebook_id: null }])
   })
 
+  it('bring the previous release’s audio chapters through matched to no ebook chapter', async () => {
+    await migrateBefore('0045')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('listener', 'x', 'member') returning id`
+    const [book] = await sql<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count, status, format)
+      values (${user?.id ?? ''}, 'Heard', 'a', 'en', 2, 'ready', 'audio') returning id`
+    const bookId = book?.id ?? ''
+    await sql`
+      insert into user_book_audio_files (book_id, n, media_type, bytes, received, duration_ms)
+      values (${bookId}, 1, 'audio/mp4', 10, 10, 120000)`
+    await sql`
+      insert into user_book_audio_chapters (book_id, position, title, file_n, start_ms, duration_ms)
+      values (${bookId}, 1, 'One', 1, 0, 60000), (${bookId}, 2, 'Two', 1, 60000, 60000)`
+    const kept = () => sql`select book_id, position, title, file_n, start_ms, duration_ms from user_book_audio_chapters`
+    const before = await kept()
+
+    await migrate({ url: databaseUrl })
+    expect(await kept()).toEqual(before)
+    expect(await sql`select ebook_chapter from user_book_audio_chapters order by position`).toEqual([
+      { ebook_chapter: null },
+      { ebook_chapter: null },
+    ])
+    await sql`update user_book_audio_chapters set ebook_chapter = 999 where position = 1`
+    await expect(sql`update user_book_audio_chapters set ebook_chapter = 1000 where position = 2`).rejects.toThrow(
+      /ebook_chapter_check/,
+    )
+    await expect(sql`update user_book_audio_chapters set ebook_chapter = -1 where position = 2`).rejects.toThrow(
+      /ebook_chapter_check/,
+    )
+  })
+
   it('make the previous release’s access tokens write tokens, and a new one read only', async () => {
     await migrateBefore('0033')
     const [user] = await sql<{ id: string }[]>`
