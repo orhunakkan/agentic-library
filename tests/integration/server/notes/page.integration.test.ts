@@ -1,6 +1,8 @@
 import { afterAll, describe, expect } from 'vitest'
+import { refFor } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import type { NewNoteLink } from '~/server/notes/links'
 import {
   loadNewNote,
   loadNoteEditor,
@@ -26,6 +28,18 @@ const origin = getConfig().appOrigin
 const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 const PAGE: NotePage = { version: 1, strokes: [{ tool: 'pen', color: 'red', width: 'bold', points: [5, 6, 70] }] }
+/** A highlight's passage found in no book, so its place is missing however the book's pages are. */
+const LINK: NewNoteLink = {
+  kind: 'passage',
+  highlightId: null,
+  chapter: 'chapter-1',
+  page: 1,
+  start: 0,
+  end: 23,
+  exact: 'Words in no book at all',
+  prefix: '',
+  suffix: '',
+}
 
 let users = 0
 async function signedIn() {
@@ -57,6 +71,53 @@ describe('the note editor pages', () => {
         revision: 1,
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
+        link: null,
+      },
+    })
+  })
+
+  it('open an attached note with its book and its place in it as the book’s pages are now', async () => {
+    const { user, request } = await signedIn()
+    const created = await createNote(db(), user.id, {
+      id: null,
+      title: null,
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+      link: { book: refFor('pride-and-prejudice'), row: { ...LINK, chapter: 'chapter-6', page: 2 } },
+    })
+    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    const state = await noteEditorState(request, created.id)
+    expect(state).toMatchObject({
+      note: {
+        link: {
+          noteId: created.id,
+          title: null,
+          revision: 1,
+          book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+          kind: 'passage',
+          passage: 'Words in no book at all',
+          status: 'missing',
+          place: null,
+        },
+      },
+    })
+  })
+
+  it('open a note attached to a book no longer in the library, whose place can’t be found', async () => {
+    const { user, request } = await signedIn()
+    const created = await createNote(db(), user.id, {
+      id: null,
+      title: 'Orphan',
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+      link: { book: refFor('gone-from-the-library'), row: LINK },
+    })
+    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    expect(await noteEditorState(request, created.id)).toMatchObject({
+      note: {
+        link: {
+          book: { slug: 'gone-from-the-library', title: 'A book no longer in the library' },
+          status: 'missing',
+          place: null,
+        },
       },
     })
   })

@@ -1,9 +1,9 @@
 import '@tanstack/react-start/server-only'
 import type { HighlightView } from '~/shared/highlights/group'
 import { labelsFor, openTextBook, type TextBook } from '../books/book.ts'
-import { refFor } from '../books/ref.ts'
+import { type BookRef, refFor, slugOf } from '../books/ref.ts'
 import type { Db } from '../db.ts'
-import { listForBook } from './store.ts'
+import { getHighlight, type HighlightRow, listForBook } from './store.ts'
 import { toViews } from './view.ts'
 
 export async function resolvedHighlights(db: Db, userId: number, book: TextBook): Promise<HighlightView[]> {
@@ -38,4 +38,10 @@ export async function highlightsFor(db: Db, userId: number, slug: string): Promi
     book: { slug, title: label.title, author: label.author, removed: label.removed },
     highlights: toViews(rows, null),
   }
+}
+
+/** The reader's highlight `id` as stored, when it is in `book`; null when it isn't theirs or is in another book. */
+export async function highlightInBook(db: Db, userId: number, book: BookRef, id: string): Promise<HighlightRow | null> {
+  const highlight = await getHighlight(db, userId, id)
+  return highlight && slugOf(highlight.book) === slugOf(book) ? highlight : null
 }

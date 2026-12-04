@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { privateBookSlug } from '~/shared/content/book-slug'
 import { NOTE_CREATE, NOTES_PAGE_COLOR, noteChange, noteDeletePath, notePagePath } from '~/shared/notes/contract'
 import type { NotePage } from '~/shared/notes/format'
 import { MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
@@ -53,6 +54,39 @@ describe('the notes endpoints', () => {
     expect(NOTE_CREATE.parse({ pages: [PAGE] })).toBeNull()
     expect(NOTE_CREATE.parse({ pages: PAGE })).toBeNull()
     expect(NOTE_CREATE.parse({ page: PAGE })).toBeNull()
+  })
+
+  it('read a new note attached to a page, a printed page or a highlight', () => {
+    const pages = [{ id: P1, page: PAGE }]
+    const onPage = { book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 } }
+    expect(NOTE_CREATE.parse({ pages, link: onPage })).toEqual({ id: null, title: null, pages, link: onPage })
+    const printed = { book: 'confessions-of-al-ghazzali', position: { printedPage: 112 } }
+    expect(NOTE_CREATE.parse({ pages, link: printed })?.link).toEqual(printed)
+    const onHighlight = { book: privateBookSlug(P2), highlight: ID }
+    expect(NOTE_CREATE.parse({ pages, link: onHighlight })?.link).toEqual(onHighlight)
+    expect(NOTE_CREATE.parse({ pages })).not.toHaveProperty('link')
+  })
+
+  it('refuse a link that names no book, no page, a bad highlight, or both a page and a highlight', () => {
+    const pages = [{ id: P1, page: PAGE }]
+    const parse = (link: unknown) => NOTE_CREATE.parse({ pages, link })
+    const position = { chapter: 'chapter-6', page: 2 }
+    expect(parse({ position })).toBeNull()
+    expect(parse({ book: 'Not A Slug', position })).toBeNull()
+    expect(parse({ book: 'pride-and-prejudice' })).toBeNull()
+    expect(parse({ book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 0 } })).toBeNull()
+    expect(parse({ book: 'pride-and-prejudice', highlight: 'not-a-uuid' })).toBeNull()
+    expect(parse({ book: 'pride-and-prejudice', position, highlight: ID })).toBeNull()
+    expect(parse({ book: 'pride-and-prejudice', position, text: 'trust me' })).toBeNull()
+    expect(parse(null)).toBeNull()
+    expect(parse('pride-and-prejudice')).toBeNull()
+  })
+
+  it('read a detach, and refuse any other change to the link', () => {
+    const change = noteChange(ID)
+    expect(change.parse({ link: null })).toEqual({ kind: 'unlink' })
+    expect(change.parse({ link: { book: 'pride-and-prejudice', highlight: ID } })).toBeNull()
+    expect(change.parse({ link: null, title: 'Both' })).toBeNull()
   })
 
   it('read a change: one page by its id, the page list, or a title, each page change on its revision', () => {

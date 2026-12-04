@@ -59,6 +59,7 @@ const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
   invalid: 'This note couldn’t be saved: the page wasn’t understood. Reload it to go on from its last saved version.',
   not_found: 'This note was deleted, perhaps in another tab, so it can’t be saved.',
   signed_out: 'You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one.',
+  linked: 'This highlight already has a note, so this one wasn’t saved.',
   limited: 'This note can’t be saved right now. Try again in a minute.',
   offline: 'This note can’t be saved without a connection.',
   failed: 'This note couldn’t be saved. Try again in a few minutes.',

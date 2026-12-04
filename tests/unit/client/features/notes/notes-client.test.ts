@@ -7,6 +7,7 @@ import {
   saveNotePage,
   setNotePages,
   setNotesPageColor,
+  unlinkNote,
 } from '~/client/features/notes/notes-client'
 import type { NotePage } from '~/shared/notes/format'
 
@@ -47,6 +48,22 @@ describe('the notes client', () => {
       ok: true,
       value: { id: ID, revision: 3, existed: true },
     })
+  })
+
+  it('sends where to attach a new note, and reads a highlight that has a note already with that note’s id', async () => {
+    const pages = [{ id: P1, page: PAGE }]
+    const link = { book: 'pride-and-prejudice', highlight: P2 }
+    fetchSpy.mockResolvedValueOnce(json(409, { error: 'linked', noteId: ID }))
+    expect(await createNote({ pages, link })).toEqual({ ok: false, problem: 'linked', noteId: ID })
+    expect(sent().body).toEqual({ pages, link })
+    fetchSpy.mockResolvedValueOnce(json(409, { error: 'linked' }))
+    expect(await createNote({ pages, link })).toEqual({ ok: false, problem: 'failed' })
+  })
+
+  it('detaches a note, and answers its revision', async () => {
+    fetchSpy.mockResolvedValue(json(200, { revision: 2 }))
+    expect(await unlinkNote(ID)).toEqual({ ok: true, value: { revision: 2 } })
+    expect(sent()).toEqual({ method: 'POST', path: `/account/notes/${ID}`, body: { link: null } })
   })
 
   it('saves one page by its id on the revision, and answers the new one', async () => {

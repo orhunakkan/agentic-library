@@ -1,4 +1,3 @@
-import type { ChangeResult } from '~/client/lib/post'
 import { isObject } from '~/shared/lib/json-shape'
 import {
   NOTE_CREATE,
@@ -24,17 +23,26 @@ const PROBLEMS = [
   'page_quota',
   'conflict',
   'limited',
+  'linked',
   'offline',
   'failed',
 ] as const
 
 /**
  * Why a notes request didn't go through: a refusal's code, `offline` when it never arrived, or `failed`. A quota
- * refusal past the account's pages, rather than its notes, is `page_quota`.
+ * refusal past the account's pages, rather than its notes, is `page_quota`. `linked` is a new note's highlight that
+ * has a note already, and names it.
  */
 export type NoteProblem = (typeof PROBLEMS)[number]
 
-export type NoteResult<T> = ChangeResult<T, NoteProblem>
+/** A problem that carries nothing more than its code: any but `linked`, which names the note. */
+const isPlainProblem = (value: unknown): value is Exclude<NoteProblem, 'linked'> =>
+  value !== 'linked' && PROBLEMS.some((problem) => problem === value)
+
+export type NoteResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; problem: Exclude<NoteProblem, 'linked'> }
+  | { ok: false; problem: 'linked'; noteId: string }
 
 /**
  * Sends one request and reads its answer as unknown: `pick` checks a success's body and finds the value in it, or
@@ -58,8 +66,13 @@ async function request<T>(
     return value === undefined ? { ok: false, problem: 'failed' } : { ok: true, value }
   }
   if (!isObject(body)) return { ok: false, problem: 'failed' }
+  if (body.error === 'linked') {
+    return typeof body.noteId === 'string'
+      ? { ok: false, problem: 'linked', noteId: body.noteId }
+      : { ok: false, problem: 'failed' }
+  }
   const code = body.error === 'quota' && body.scope === 'pages' ? 'page_quota' : body.error
-  return { ok: false, problem: PROBLEMS.find((problem) => problem === code) ?? 'failed' }
+  return { ok: false, problem: isPlainProblem(code) ? code : 'failed' }
 }
 
 const postJson = (body: unknown): RequestInit => ({
@@ -103,6 +116,11 @@ export function setNotePages(id: string, pages: string[], revision: number): Pro
 
 export function renameNote(id: string, title: string | null): Promise<NoteResult<NoteSavedAnswer>> {
   return request(noteChange(id).path, postJson({ title }), revisionOf)
+}
+
+/** Detaches a note from the book it is attached to, keeping the note. */
+export function unlinkNote(id: string): Promise<NoteResult<NoteSavedAnswer>> {
+  return request(noteChange(id).path, postJson({ link: null }), revisionOf)
 }
 
 export function deleteNote(id: string): Promise<NoteResult<true>> {

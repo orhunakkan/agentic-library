@@ -1,10 +1,28 @@
 import '@tanstack/react-start/server-only'
 import { notFound, redirect } from '@tanstack/react-router'
 import { isObject } from '~/shared/lib/json-shape'
-import type { NewNoteState, NoteEditorState, NotesListState } from '~/shared/notes/contract'
+import type { NewNoteState, NoteEditorState, NoteLinkView, NotesListState } from '~/shared/notes/contract'
 import { loginHref, sessionForRequest } from '../auth.ts'
-import { getDb } from '../db.ts'
-import { getNote, getNotesPageColor, listNotes } from './store.ts'
+import { labelsFor, openTextBook } from '../books/book.ts'
+import { slugOf } from '../books/ref.ts'
+import { type Db, getDb } from '../db.ts'
+import { getLink } from './links.ts'
+import { toNoteLinkView } from './read-links.ts'
+import { getNote, getNotesPageColor, listNotes, type NoteSummary } from './store.ts'
+
+/**
+ * Where the reader's note is attached, found in its book's pages as they are now, or null when it isn't attached. A
+ * book that can't be opened any more leaves the place missing, under the title the library lists it by.
+ */
+async function linkOf(db: Db, userId: number, note: NoteSummary): Promise<NoteLinkView | null> {
+  const link = await getLink(db, userId, note.id)
+  if (!link) return null
+  const slug = slugOf(link.book)
+  const book = await openTextBook(db, userId, slug)
+  if (book) return toNoteLinkView(link, note, { slug, title: book.title }, await book.pages())
+  const label = (await labelsFor(db, userId, [link.book])).get(slug)
+  return toNoteLinkView(link, note, { slug, title: label?.title ?? slug }, [])
+}
 
 /** A stored note for the editor, with the page colour the account draws notes on. */
 export async function noteEditorState(request: Request, id: string): Promise<NoteEditorState> {
@@ -13,6 +31,7 @@ export async function noteEditorState(request: Request, id: string): Promise<Not
   const db = getDb()
   const [note, pageColor] = await Promise.all([getNote(db, session.userId, id), getNotesPageColor(db, session.userId)])
   if (!note) return { kind: 'not_found' }
+  const link = await linkOf(db, session.userId, note)
   return {
     kind: 'note',
     pageColor,
@@ -23,6 +42,7 @@ export async function noteEditorState(request: Request, id: string): Promise<Not
       revision: note.revision,
       createdAt: note.createdAt.toISOString(),
       updatedAt: note.updatedAt.toISOString(),
+      link,
     },
   }
 }

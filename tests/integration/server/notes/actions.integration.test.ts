@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeEach, describe, expect } from 'vitest'
+import { refFor } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { createHighlight } from '~/server/highlights/store'
 import {
   handleNoteChange,
   handleNoteCreate,
@@ -8,11 +11,19 @@ import {
   handleNoteRead,
   handleNotesPageColor,
 } from '~/server/notes/actions'
+import { getLink } from '~/server/notes/links'
 import { resetPacing } from '~/server/notes/pacing'
 import { getNotesPageColor } from '~/server/notes/store'
 import { NOTE_SAVE_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
+import { finishImport, startImport, storeChapter } from '~/server/user-books'
+import { pageAnchor } from '~/shared/bookmarks/bookmarks'
+import { privateBookSlug } from '~/shared/content/book-slug'
+import type { ChapterBook } from '~/shared/content/schema'
+import { bookPages } from '~/shared/highlights/page-text'
+import { NO_DETAILS } from '~/shared/import/details.ts'
+import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { NotePage } from '~/shared/notes/format'
 import {
   MAX_NOTE_PAGES_PER_USER,
@@ -376,5 +387,127 @@ describe('the notes endpoints', () => {
     expect(await getNotesPageColor(db(), user.id)).toBe('auto')
     expect(await json(await pageColor(cookie, { color: 'sepia' }))).toEqual([400, { error: 'invalid' }])
     expect(await getNotesPageColor(db(), user.id)).toBe('auto')
+  })
+})
+
+describe('attaching a note to a book', () => {
+  const pride = JSON.parse(readFileSync('tests/fixtures/content/books/pride-and-prejudice.json', 'utf8')) as ChapterBook
+  const chapter6Page2 = bookPages(pride).find((p) => p.chapterSlug === 'chapter-6' && p.page === 2)
+  if (!chapter6Page2) throw new Error('fixture page missing')
+  const ON_PAGE = { book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 } }
+
+  const createLinked = (cookie: string | null, link: unknown) =>
+    create(cookie, { id: crypto.randomUUID(), pages: [entry(pageWith(1))], link })
+
+  async function highlightIn(userId: number, book = 'pride-and-prejudice'): Promise<string> {
+    const made = await createHighlight(db(), userId, refFor(book), {
+      chapter: 'chapter-6',
+      page: 2,
+      start: 3,
+      end: 15,
+      exact: 'marked words',
+      prefix: 'the ',
+      suffix: ' and',
+      color: 'green',
+      note: 'typed',
+    })
+    if (typeof made === 'string') throw new Error(made)
+    return made.row.id
+  }
+
+  async function privateBook(userId: number): Promise<string> {
+    const start = await startImport(
+      db(),
+      userId,
+      { title: 'Drafts', author: 'Ada', language: 'en', details: NO_DETAILS, chapterCount: 1 },
+      new Date(),
+      DEFAULT_LIMITS,
+    )
+    if (!start.ok) throw new Error('could not start')
+    await storeChapter(db(), userId, start.id, 0, { title: 'Only', pages: ['<p>one</p>'] }, DEFAULT_LIMITS)
+    expect(await finishImport(db(), userId, start.id, null)).toBe('ok')
+    return privateBookSlug(start.id)
+  }
+
+  it('attaches a new note to a page with the server’s own anchor, as a bookmark is', async () => {
+    const { user, cookie } = await signedIn()
+    const [status, answer] = await json(await createLinked(cookie, ON_PAGE))
+    expect([status, answer]).toEqual([201, { id: expect.any(String), revision: 1, existed: false }])
+    expect(await getLink(db(), user.id, answer.id)).toEqual({
+      noteId: answer.id,
+      book: refFor('pride-and-prejudice'),
+      kind: 'page',
+      highlightId: null,
+      chapter: 'chapter-6',
+      page: 2,
+      ...pageAnchor(chapter6Page2.text),
+    })
+  })
+
+  it('attaches a new note to the reader’s highlight, copying its passage', async () => {
+    const { user, cookie } = await signedIn()
+    const highlightId = await highlightIn(user.id)
+    const [status, answer] = await json(
+      await createLinked(cookie, { book: 'pride-and-prejudice', highlight: highlightId }),
+    )
+    expect(status).toBe(201)
+    expect(await getLink(db(), user.id, answer.id)).toEqual({
+      noteId: answer.id,
+      book: refFor('pride-and-prejudice'),
+      kind: 'passage',
+      highlightId,
+      chapter: 'chapter-6',
+      page: 2,
+      start: 3,
+      end: 15,
+      exact: 'marked words',
+      prefix: 'the ',
+      suffix: ' and',
+    })
+  })
+
+  it('refuses a second note on one highlight with the first note’s id, and stores nothing', async () => {
+    const { user, cookie } = await signedIn()
+    const highlight = { book: 'pride-and-prejudice', highlight: await highlightIn(user.id) }
+    const [, first] = await json(await createLinked(cookie, highlight))
+    expect(await json(await createLinked(cookie, highlight))).toEqual([409, { error: 'linked', noteId: first.id }])
+    expect(await raw`select 1 from notes`).toHaveLength(1)
+  })
+
+  it('refuses another reader’s highlight or book, a highlight in another book, and a page not in the book', async () => {
+    const alice = await signedIn()
+    const bob = await signedIn()
+    const alicesHighlight = await highlightIn(alice.user.id)
+    const codeHighlight = await highlightIn(bob.user.id, 'fixture-code-book')
+    const alicesBook = await privateBook(alice.user.id)
+    const refusals: [unknown, number, string][] = [
+      [{ book: 'pride-and-prejudice', highlight: alicesHighlight }, 404, 'not_found'],
+      [{ book: 'pride-and-prejudice', highlight: codeHighlight }, 404, 'not_found'],
+      [{ book: alicesBook, position: { chapter: 'only', page: 1 } }, 404, 'not_found'],
+      [{ book: 'no-such-book', position: { chapter: 'chapter-1', page: 1 } }, 404, 'not_found'],
+      [{ book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 99 } }, 400, 'invalid'],
+      [{ book: 'pride-and-prejudice', position: { printedPage: 2 } }, 400, 'invalid'],
+      [{ book: 'pride-and-prejudice', text: 'trust me' }, 400, 'invalid'],
+    ]
+    for (const [link, status, error] of refusals) {
+      expect([link, await json(await createLinked(bob.cookie, link))]).toEqual([link, [status, { error }]])
+    }
+    expect(await raw`select 1 from notes`).toHaveLength(0)
+    expect(
+      (await createLinked(alice.cookie, { book: alicesBook, position: { chapter: 'only', page: 1 } })).status,
+    ).toBe(201)
+  })
+
+  it('detaches a note and keeps it, answering its revision; another reader’s note is not found', async () => {
+    const owner = await signedIn()
+    const stranger = await signedIn()
+    const [, note] = await json(await createLinked(owner.cookie, ON_PAGE))
+    expect(await json(await change(stranger.cookie, note.id, { link: null }))).toEqual([404, { error: 'not_found' }])
+    expect(await getLink(db(), owner.user.id, note.id)).not.toBeNull()
+    expect(await json(await change(owner.cookie, note.id, { link: null }))).toEqual([200, { revision: 1 }])
+    expect(await getLink(db(), owner.user.id, note.id)).toBeNull()
+    expect(await json(await change(owner.cookie, note.id, { link: null }))).toEqual([200, { revision: 1 }])
+    expect(await raw`select 1 from notes`).toHaveLength(1)
+    expect(await json(await change(owner.cookie, NOWHERE, { link: null }))).toEqual([404, { error: 'not_found' }])
   })
 })

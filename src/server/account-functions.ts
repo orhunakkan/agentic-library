@@ -52,6 +52,7 @@ import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
 import { mailAvailable } from './mail/mail.ts'
 import { loadNewNote, loadNoteEditor, loadNotesList, noteIdInput } from './notes/page.ts'
+import { bookNoteLinksState } from './notes/read-links.ts'
 import { identitiesOf } from './oidc/store.ts'
 import { signInSso, ssoView } from './oidc/view.ts'
 import { listPasskeys } from './passkeys/store.ts'
@@ -314,6 +315,10 @@ export const getBookHighlights = createServerFn({ method: 'GET' })
 export const getBookBookmarks = createServerFn({ method: 'GET' })
   .validator(bookInput)
   .handler(({ data }) => bookBookmarksState(getRequest(), data.book))
+
+export const getBookNoteLinks = createServerFn({ method: 'GET' })
+  .validator(bookInput)
+  .handler(({ data }) => bookNoteLinksState(getRequest(), data.book))
 
 export const getAudioBookmarks = createServerFn({ method: 'GET' })
   .validator(bookInput)

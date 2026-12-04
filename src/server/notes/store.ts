@@ -276,6 +276,12 @@ export async function setNotePages(
   })
 }
 
+/** The reader's note's revision, or `'missing'` when it isn't theirs. */
+export async function noteRevision(db: Db, userId: number, id: string): Promise<{ revision: number } | 'missing'> {
+  const [note] = await db<{ revision: number }[]>`select revision from notes where id = ${id} and user_id = ${userId}`
+  return note ?? 'missing'
+}
+
 /** Renames a note, or clears its title with null. The revision counts page changes, so a rename leaves it as it is. */
 export async function renameNote(
   db: Db,
