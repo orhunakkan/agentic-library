@@ -2,6 +2,9 @@ import { Link } from '@tanstack/react-router'
 import { Plus, X } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useId } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
+import { SWATCH } from '~/client/features/highlights/HighlightPopover'
+import { cn } from '~/client/lib/cn'
+import type { HighlightColor } from '~/shared/highlights/colors'
 import type { NoteLinkView } from '~/shared/notes/contract'
 import { resolvePageColor } from '~/shared/notes/palette'
 import { linkOfSearch, type NewNoteSearch } from './link-search'
@@ -26,9 +29,43 @@ const LIST: PanelView = { kind: 'list' }
 /** Counts the notes opened in a panel, so each opens as its own session. */
 let sessions = 0
 
+/** The panel's view of one note, opened afresh. */
+export const panelViewOf = (view: PanelNoteView): PanelView => ({ ...view, session: ++sessions })
+
 const ROW = 'flex min-h-11 items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-r-line/40'
 
-const nameOf = (link: NoteLinkView) => noteName({ title: link.title, createdAt: link.createdAt })
+/**
+ * A note's name, its title or the day it was made, and for a note on a highlight the first line of the passage, marked
+ * in the highlight's colour while the highlight is there.
+ */
+function NoteLabel({
+  link,
+  highlightColor,
+}: {
+  link: NoteLinkView
+  highlightColor?: (highlightId: string) => HighlightColor | undefined
+}) {
+  const color = link.highlightId === null ? undefined : highlightColor?.(link.highlightId)
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="truncate text-[14.5px] font-medium">
+        {noteName({ title: link.title, createdAt: link.createdAt })}
+      </span>
+      {link.kind === 'passage' && (
+        <span
+          className={cn(
+            'mt-0.5 truncate self-start rounded px-1 text-[12.5px] text-r-muted',
+            color && `${SWATCH[color]} text-r-ink`,
+          )}
+          data-color={color}
+          data-testid="notes-panel-passage"
+        >
+          {link.passage}
+        </span>
+      )}
+    </span>
+  )
+}
 
 /** A list of notes under its heading, named for the list's screen readers. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -57,6 +94,7 @@ export function NotesPanel({
   heading,
   onClose,
   onNavigate,
+  highlightColor,
   view = LIST,
   onView,
 }: {
@@ -69,6 +107,8 @@ export function NotesPanel({
   onClose: () => void
   /** Called as a link here is followed, so a sheet can close. */
   onNavigate?: () => void
+  /** The colour of a highlight in this book, by its id, for a note made from it; none once it is deleted. */
+  highlightColor?: (highlightId: string) => HighlightColor | undefined
   /** What the panel shows: the list, or one note. Without `onView` it is always the list, and notes open on their page. */
   view?: PanelView
   onView?: (view: PanelView) => void
@@ -90,7 +130,7 @@ export function NotesPanel({
   const openHere = (next: PanelNoteView) => (event: MouseEvent) => {
     if (onView && isPlainClick(event)) {
       event.preventDefault()
-      onView({ ...next, session: ++sessions })
+      onView(panelViewOf(next))
       return
     }
     onNavigate?.()
@@ -147,7 +187,7 @@ export function NotesPanel({
                       pageColor={pageColor}
                       className="w-9 shrink-0 rounded-sm"
                     />
-                    <span className="min-w-0 truncate text-[14.5px] font-medium">{nameOf(link)}</span>
+                    <NoteLabel link={link} highlightColor={highlightColor} />
                   </Link>
                 </li>
               ))}
@@ -178,7 +218,7 @@ export function NotesPanel({
                       className={`${ROW} justify-between`}
                       data-testid="notes-panel-elsewhere"
                     >
-                      <span className="min-w-0 truncate text-[14.5px] font-medium">{nameOf(link)}</span>
+                      <NoteLabel link={link} highlightColor={highlightColor} />
                       <span className="shrink-0 text-[12.5px] text-r-muted">{link.place?.label}</span>
                     </AppLink>
                   </li>
@@ -196,7 +236,7 @@ export function NotesPanel({
                       className={ROW}
                       data-testid="notes-panel-missing"
                     >
-                      <span className="min-w-0 truncate text-[14.5px] font-medium">{nameOf(link)}</span>
+                      <NoteLabel link={link} highlightColor={highlightColor} />
                     </Link>
                   </li>
                 ))}

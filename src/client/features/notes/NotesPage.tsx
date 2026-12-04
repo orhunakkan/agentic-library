@@ -29,7 +29,7 @@ export function NotesPage({ notes: loaded, pageColor }: { notes: NoteListRow[]; 
           </h1>
           <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-muted">
             Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as
-            you go.
+            you go. Start one from a page of a book you’re reading, or from a highlight, and it stays attached there.
           </p>
         </div>
         <Link

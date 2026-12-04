@@ -33,7 +33,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   first) or a mouse. A note holds up to 50 pages, one under the other: add a page, move one up or down, or delete one.
   A resting palm leaves no mark and a finger scrolls. Pen and highlighter colours, an eraser, undo and redo across
   every page, and light or dark pages that follow you to every device. Each note saves itself, sending only the page
-  that changed, and the list shows each note's first page and how many pages it has.
+  that changed, and the list shows each note's first page and how many pages it has. Start a note from the page you're
+  reading, or with Draw a note on a highlight, and it stays attached there: the reader's Notes button lists the notes
+  on this page and elsewhere in the book, and on a wide screen opens them in a panel beside the text to draw in as the
+  pages turn. A note's own page links back to its place in the book, which is found again after a re-import.
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown. Your browser reads
   the file, so the file itself is never uploaded, and the book is yours alone: no one else can open it. An EPUB keeps
   its footnotes, which open from their markers, and its equations, and Markdown's `$…$` and `$$…$$` maths shows as

@@ -15,6 +15,7 @@ import { readerParams } from '~/shared/content/position'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
 import type { BookContent, ChapterBook, PagedBook } from '~/shared/content/schema'
+import type { HighlightView } from '~/shared/highlights/group'
 import type { NoteLinkView } from '~/shared/notes/contract'
 import { offlineBookUrl } from '~/shared/offline/book'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
@@ -43,6 +44,8 @@ const account = vi.hoisted(() => ({
   getBookBookmarks: vi.fn(),
   getBookHighlights: vi.fn(),
   getBookNoteLinks: vi.fn(),
+  getNewNote: vi.fn(),
+  getNoteEditor: vi.fn(),
   getReadingPlace: vi.fn(),
   getSpeechVoices: vi.fn(),
 }))
@@ -1270,6 +1273,145 @@ describe('Reader’s handwritten notes, signed in', () => {
     await expect.element(notesSheet).toBeVisible()
     await expect.element(notesSheet.getByTestId('notes-panel-none-here')).toBeVisible()
     expect(notesPanel.query()).toBeNull()
+  })
+})
+
+describe('Reader’s handwritten notes from a highlight', () => {
+  const HIGHLIGHT_ID = '7a1c0000-0000-4000-8000-000000000001'
+  const NOTE_ID = '6f1c0000-0000-4000-8000-000000000001'
+  /** Paragraph 3 of the first page, after two paragraphs of 28 characters each. */
+  const saved: HighlightView = {
+    id: HIGHLIGHT_ID,
+    color: 'green',
+    note: null,
+    text: passage,
+    status: 'ok',
+    place: {
+      chapterIndex: 0,
+      chapterTitle: 'History',
+      chapter: 'history',
+      page: 1,
+      pageHref: '/read/essays/history',
+      href: `/read/essays/history#h-${HIGHLIGHT_ID}`,
+      label: 'Ch. 1 · p. 1',
+      position: 0,
+      start: 56,
+      end: 84,
+    },
+    createdAt: '2026-11-01T10:00:00Z',
+    updatedAt: '2026-11-01T10:00:00Z',
+  }
+  const drawnNote = page.getByTestId('highlight-popover-drawn-note')
+  const press = (locator: ReturnType<typeof page.getByTestId>) => (locator.element() as HTMLElement).click()
+
+  beforeEach(() => {
+    CSS.highlights.clear()
+    for (const load of [
+      account.getAudioBookmarks,
+      account.getBookBookmarks,
+      account.getReadingPlace,
+      account.getSpeechVoices,
+      account.getAskSetup,
+    ])
+      load.mockRejectedValue(new Error('Not needed here'))
+    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [saved] })
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    account.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book: { slug: 'essays', title: 'Essays' } })
+  })
+
+  /** Opens the saved highlight's popover, as selecting it and pressing Highlight does. */
+  async function openPopover() {
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size).toBe(1))
+    select(passage)
+    await page.getByRole('button', { name: 'Highlight', exact: true }).click()
+    await expect.element(page.getByTestId('highlight-popover')).toBeVisible()
+  }
+
+  it('starts a note attached to the highlight in the panel beside the page at desktop width', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: longEssays, signedIn: true })
+    await openPopover()
+    await expect.element(drawnNote).toHaveTextContent('Draw a note')
+    press(drawnNote)
+    const notesPanel = page.getByRole('complementary', { name: 'Handwritten notes' })
+    await expect.element(notesPanel.getByTestId('note-link')).toHaveTextContent('New note on Essays')
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementationOnce(async (_path, init) =>
+        Response.json({ id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }, { status: 201 }),
+      )
+      .mockImplementation(async () => Response.json({ revision: 2 }))
+    /** Browser tests load no CSS, so the panel sits under the page, not beside it: it is scrolled to, as a reader would. */
+    notesPanel.getByTestId('note-link').element().scrollIntoView()
+    const notePage = notesPanel.getByRole('img', { name: 'Page 1 of 1' })
+    await expect.element(notePage).toBeVisible()
+    const target = notePage.element()
+    const rect = target.getBoundingClientRect()
+    for (const [type, across] of [
+      ['pointerdown', 0.2],
+      ['pointermove', 0.3],
+      ['pointerup', 0.4],
+    ] as const)
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 7,
+          pointerType: 'pen',
+          isPrimary: true,
+          button: type === 'pointermove' ? -1 : 0,
+          pressure: 0.6,
+          clientX: rect.left + rect.width * across,
+          clientY: rect.top + rect.height * 0.2,
+        }),
+      )
+    const creates = () => fetchSpy.mock.calls.filter(([path]) => path === '/account/notes')
+    await expect.poll(() => creates().length, { timeout: 3000 }).toBe(1)
+    expect(JSON.parse(String(creates()[0]?.[1]?.body)).link).toEqual({ book: 'essays', highlight: HIGHLIGHT_ID })
+  })
+
+  it('opens the drawn note a highlight has on its own page at phone width', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    account.getBookNoteLinks.mockResolvedValue({
+      state: 'ready',
+      links: [
+        {
+          noteId: NOTE_ID,
+          title: 'On history',
+          revision: 2,
+          createdAt: '2026-11-20T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+          book: { slug: 'essays', title: 'Essays' },
+          kind: 'passage',
+          highlightId: HIGHLIGHT_ID,
+          passage,
+          status: 'ok',
+          place: {
+            chapterIndex: 0,
+            chapterTitle: 'History',
+            chapter: 'history',
+            page: 1,
+            pageHref: '/read/essays/history',
+            label: 'Ch. 1',
+            position: 0,
+          },
+        } satisfies NoteLinkView,
+      ],
+    })
+    const router = await mountReader({ content: longEssays, signedIn: true })
+    await openPopover()
+    await expect.element(drawnNote).toHaveTextContent('Open drawn note')
+    press(drawnNote)
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/account/notes/${NOTE_ID}`))
+  })
+
+  it('starts a note on the highlight on the new note page at phone width', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    const router = await mountReader({ content: longEssays, signedIn: true })
+    await openPopover()
+    press(drawnNote)
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/account/notes/new'))
+    expect(router.state.location.search).toEqual({ book: 'essays', highlight: HIGHLIGHT_ID })
   })
 })
 

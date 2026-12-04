@@ -17,11 +17,15 @@ const ITEM: HighlightItem = {
   updatedAt: '2026-11-01T10:00:00Z',
 }
 
-async function mountPopover(onMakeCard?: () => void) {
+async function mountPopover(
+  onMakeCard?: () => void,
+  { item = ITEM, drawnNote }: { item?: HighlightItem; drawnNote?: { exists: boolean; onOpen: () => void } } = {},
+) {
   await mountAt(
     '/read/essays/history/2',
     <HighlightPopover
-      item={ITEM}
+      item={item}
+      drawnNote={drawnNote}
       rect={new DOMRect(40, 40, 120, 20)}
       tone="default"
       onClose={() => {}}
@@ -51,5 +55,39 @@ describe('HighlightPopover, Make card', () => {
     await mountPopover()
     await expect.element(page.getByTestId('highlight-popover-note')).toBeInTheDocument()
     await expect.element(page.getByTestId('highlight-popover-card')).not.toBeInTheDocument()
+  })
+})
+
+describe('HighlightPopover, the drawn note', () => {
+  const drawn = page.getByTestId('highlight-popover-drawn-note')
+
+  it('offers to draw a note on a highlight that has none, apart from its typed note', async () => {
+    const onOpen = vi.fn()
+    await mountPopover(undefined, { drawnNote: { exists: false, onOpen } })
+    await expect.element(drawn).toHaveTextContent('Draw a note')
+    await expect.element(page.getByTestId('highlight-popover-note')).toHaveTextContent('Add note')
+    press('highlight-popover-drawn-note')
+    expect(onOpen).toHaveBeenCalledOnce()
+  })
+
+  it('offers to open the drawn note a highlight has', async () => {
+    const onOpen = vi.fn()
+    await mountPopover(undefined, { item: { ...ITEM, note: 'Typed' }, drawnNote: { exists: true, onOpen } })
+    await expect.element(drawn).toHaveTextContent('Open drawn note')
+    await expect.element(page.getByTestId('highlight-popover-note')).toHaveTextContent('Edit note')
+    press('highlight-popover-drawn-note')
+    expect(onOpen).toHaveBeenCalledOnce()
+  })
+
+  it('leaves it out for a highlight not saved yet, which has no id to attach a note to', async () => {
+    await mountPopover(undefined, { item: { ...ITEM, pending: true }, drawnNote: { exists: false, onOpen: () => {} } })
+    await expect.element(page.getByTestId('highlight-popover-note')).toBeInTheDocument()
+    expect(drawn.query()).toBeNull()
+  })
+
+  it('leaves it out where the reader can’t draw notes, offline or embedded', async () => {
+    await mountPopover()
+    await expect.element(page.getByTestId('highlight-popover-note')).toBeInTheDocument()
+    expect(drawn.query()).toBeNull()
   })
 })

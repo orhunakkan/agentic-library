@@ -23,7 +23,7 @@ import { type HighlightItem, type NewHighlight, useHighlights } from '~/client/f
 import { LookupCard } from '~/client/features/lookup/LookupCard'
 import { useLookup } from '~/client/features/lookup/use-lookup'
 import { newNoteSearch } from '~/client/features/notes/link-search'
-import { NotesPanel, type PanelView } from '~/client/features/notes/NotesPanel'
+import { NotesPanel, type PanelView, panelViewOf } from '~/client/features/notes/NotesPanel'
 import { useHandwrittenNotes } from '~/client/features/notes/use-note-links'
 import { useOfflineMarks } from '~/client/features/offline/use-offline-marks'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
@@ -238,6 +238,29 @@ export function Reader({
     setNotesOpen(false)
     setNotesView({ kind: 'list' })
   }
+  /**
+   * Opens the handwritten note drawn from a saved highlight, or a new one attached to it: beside the page on a wide
+   * screen, and on the note's own page on a narrow one, where drawing in a sheet would fight its swipe to close.
+   */
+  const openDrawnNote = (highlightId: string) => {
+    const noteId = notes.links.find((link) => link.highlightId === highlightId)?.noteId
+    if (!desktop) {
+      if (noteId) void router.navigate({ to: '/account/notes/$id', params: { id: noteId } })
+      else
+        void router.navigate({
+          to: '/account/notes/new',
+          search: newNoteSearch(view.book.slug, { highlight: highlightId }),
+        })
+      return
+    }
+    if (prefs.askOpen) update({ askOpen: false })
+    setNotesOpen(true)
+    setNotesView(
+      panelViewOf(
+        noteId ? { kind: 'note', id: noteId } : { kind: 'new', link: { book: view.book.slug, highlight: highlightId } },
+      ),
+    )
+  }
   const notesButton = (where: 'toolbar' | 'floating') =>
     notesEnabled && (
       <IconButton
@@ -255,6 +278,7 @@ export function Reader({
     notes,
     newNote: newNoteSearch(view.book.slug, positionOf(view)),
     bookTitle: view.book.title,
+    highlightColor: (id: string) => highlights.items.find((item) => item.id === id)?.color,
   }
   const openAsk = () => {
     if (!desktop) {
@@ -758,6 +782,17 @@ export function Reader({
           setPopover(null)
           if (popoverItem) openHighlights({ key: popoverItem.key, focus: true })
         }}
+        drawnNote={
+          notesEnabled && popoverItem
+            ? {
+                exists: notes.links.some((link) => link.highlightId === popoverItem.id),
+                onOpen: () => {
+                  setPopover(null)
+                  openDrawnNote(popoverItem.id)
+                },
+              }
+            : undefined
+        }
         onMakeCard={
           offline
             ? undefined

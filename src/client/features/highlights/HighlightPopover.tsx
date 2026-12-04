@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
-import { Copy, Layers, Lightbulb, MessagesSquare, NotebookPen, Trash2 } from 'lucide-react'
+import { Copy, Layers, Lightbulb, MessagesSquare, NotebookPen, PenLine, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { Tone } from '~/shared/content/schema'
@@ -20,6 +20,7 @@ export function HighlightPopover({
   onClose,
   onColor,
   onNote,
+  drawnNote,
   onMakeCard,
   onAsk,
   onExplain,
@@ -28,13 +29,21 @@ export function HighlightPopover({
   onDelete,
   onClosed,
 }: {
-  /** What the popover reads of a highlight, so a repository highlight fits as a book highlight does. */
-  item: Pick<HighlightItem, 'key' | 'color' | 'note'> | null
+  /**
+   * What the popover reads of a highlight, so a repository highlight fits as a book highlight does. One still
+   * `pending` has no id on the server yet, so no handwritten note can be attached to it.
+   */
+  item: (Pick<HighlightItem, 'key' | 'color' | 'note'> & { pending?: boolean }) | null
   rect: DOMRect | null
   tone: Tone
   onClose: () => void
   onColor: (color: HighlightColor) => void
   onNote: () => void
+  /**
+   * The handwritten note drawn from this highlight: "Draw a note" while it has none, "Open drawn note" once it has.
+   * Left out where notes can't be drawn: offline and embedded. The typed note keeps "Add note" and "Edit note".
+   */
+  drawnNote?: { exists: boolean; onOpen: () => void }
   /** Left out where a card couldn't be saved, such as offline. */
   onMakeCard?: () => void
   /** Left out where Ask can't run, such as offline: the popover then offers neither Ask nor Explain. */
@@ -115,6 +124,17 @@ export function HighlightPopover({
                     <NotebookPen className="size-4 text-r-muted" aria-hidden />
                     {item.note ? 'Edit note' : 'Add note'}
                   </button>
+                  {drawnNote && !item.pending && (
+                    <button
+                      type="button"
+                      data-testid="highlight-popover-drawn-note"
+                      onClick={drawnNote.onOpen}
+                      className={action}
+                    >
+                      <PenLine className="size-4 text-r-muted" aria-hidden />
+                      {drawnNote.exists ? 'Open drawn note' : 'Draw a note'}
+                    </button>
+                  )}
                   {onMakeCard && (
                     <button type="button" data-testid="highlight-popover-card" onClick={onMakeCard} className={action}>
                       <Layers className="size-4 text-r-muted" aria-hidden />

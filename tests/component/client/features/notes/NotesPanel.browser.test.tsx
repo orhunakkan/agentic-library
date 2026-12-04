@@ -146,6 +146,29 @@ describe('NotesPanel', () => {
     expect(onRetry).toHaveBeenCalled()
   })
 
+  it('shows a note on a highlight with its passage in the highlight’s colour, or plain once the highlight is gone', async () => {
+    const onHighlight = link(5, { title: 'Marked', kind: 'passage', highlightId: idOf(80), passage: 'It is a truth' })
+    const orphan = link(6, { title: 'Was marked', kind: 'passage', highlightId: null, passage: 'universally known' })
+    await mountAt(
+      HERE,
+      <NotesPanel
+        notes={{ state: 'ready', split: splitNoteLinks([onHighlight, orphan], HERE), reload: () => {} }}
+        newNote={NEW_NOTE}
+        bookTitle="Pride and Prejudice"
+        heading={<h2>Handwritten notes</h2>}
+        onClose={() => {}}
+        highlightColor={(id) => (id === idOf(80) ? 'green' : undefined)}
+      />,
+      { viewer: { username: 'ada' } },
+    )
+    const passages = panel.getByTestId('notes-panel-passage')
+    await expect.element(passages.nth(0)).toHaveTextContent('It is a truth')
+    await expect.element(passages.nth(0)).toHaveAttribute('data-color', 'green')
+    await expect.element(passages.nth(1)).toHaveTextContent('universally known')
+    expect(passages.nth(1).element().hasAttribute('data-color')).toBe(false)
+    await expect.element(panel.getByRole('link', { name: /^Marked/ })).toBeVisible()
+  })
+
   it('closes', async () => {
     const onClose = vi.fn()
     await open([], { onClose })
