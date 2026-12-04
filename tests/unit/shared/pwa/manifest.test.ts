@@ -48,6 +48,8 @@ describe('webManifest', () => {
                 '.html',
                 '.htm',
                 '.xhtml',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                '.docx',
               ],
             },
           ],

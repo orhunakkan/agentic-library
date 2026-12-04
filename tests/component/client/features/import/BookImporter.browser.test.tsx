@@ -18,6 +18,7 @@ import { PDF_SCANNED } from '~/shared/import/pdf/extract'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
 import notAnImageUrl from '../../../../fixtures/images/not-an-image.jpg?url'
+import fieldNotesDocxUrl from '../../../../fixtures/imports/field-notes.docx?url'
 import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import figuresUrl from '../../../../fixtures/imports/figures.epub?url'
 import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
@@ -144,7 +145,9 @@ describe('BookImporter', () => {
       renderImporter()
 
       await expect.element(picker).toHaveAttribute('type', 'file')
-      await expect.element(picker).toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml')
+      await expect
+        .element(picker)
+        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx')
       await expect
         .element(picker)
         .toHaveAccessibleDescription(/Choose an EPUB, PDF, Markdown file or ZIP of Markdown files, up to 100 MB/)
@@ -206,6 +209,24 @@ describe('BookImporter', () => {
 
       await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue(title)
       expect(chapterCount()).toBe(chapters)
+    })
+
+    it('reads a Word document’s details, chapters and picture into the review', async () => {
+      renderImporter()
+      await choose(
+        await fixture(
+          fieldNotesDocxUrl,
+          'field-notes.docx',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ),
+      )
+
+      await expect.element(review).toBeVisible()
+      await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Field Notes')
+      await expect.element(page.getByRole('textbox', { name: 'Author' })).toHaveValue('Ada Tester')
+      await expect.element(page.getByRole('group', { name: 'Chapters (4)' })).toBeVisible()
+      await expect.element(chapterTitle(1)).toHaveValue('Getting Started')
+      await expect.element(page.getByText('1 picture', { exact: true })).toBeVisible()
     })
 
     it('previews a chapter as the reader would see it', async () => {
@@ -546,7 +567,7 @@ describe('BookImporter', () => {
       renderImporter({ audiobooks: true })
       await expect
         .element(picker)
-        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.m4b,.mp3')
+        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.m4b,.mp3')
       await expect.element(picker).toHaveAccessibleDescription(/An audiobook is one M4B file/)
 
       drop(new File(['not really audio'], 'story.m4b', { type: 'audio/mp4' }))

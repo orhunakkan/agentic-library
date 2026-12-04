@@ -9,6 +9,7 @@ export const BOOK_FILE_TYPES = [
   { type: 'application/zip', extensions: ['.zip'] },
   { type: 'text/plain', extensions: ['.txt'] },
   { type: 'text/html', extensions: ['.html', '.htm', '.xhtml'] },
+  { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', extensions: ['.docx'] },
 ] as const
 
 export const BOOK_FILE_EXTENSIONS: readonly string[] = BOOK_FILE_TYPES.flatMap((kind) => kind.extensions)

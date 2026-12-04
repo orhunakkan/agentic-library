@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { chromium } from 'playwright'
-import { makeEpub, makeZip } from '../zip.ts'
+import { makeDocx, makeEpub, makeZip } from '../zip.ts'
 
 const DIR = import.meta.dirname
 const VOCABULARY =
@@ -102,6 +102,19 @@ writeFileSync(
 )
 
 const fixtureImage = (name: string) => new Uint8Array(readFileSync(join(DIR, '../images', name)))
+
+writeFileSync(
+  join(DIR, 'field-notes.docx'),
+  makeDocx({
+    core: { title: 'Field Notes', author: 'Ada Tester', language: 'en', description: 'Notes kept by a keeper.' },
+    paragraphs: epubChapters.flatMap((c, i) => [
+      { heading: c.title },
+      { runs: [`${c.marker}. `, { text: 'Kept in bold', bold: true }, ' and ', { text: 'in italic', italic: true }] },
+      ...(i === 0 ? [{ image: fixtureImage('wide.png'), alt: 'The lighthouse' }] : []),
+      ...paragraphs(i).map((p) => ({ runs: [p] })),
+    ]),
+  }),
+)
 
 function pngChunk(type: string, data: Uint8Array): Buffer {
   const length = Buffer.alloc(4)

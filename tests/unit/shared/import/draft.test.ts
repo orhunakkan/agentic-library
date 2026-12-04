@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { BookBlock, DraftChapter } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details'
+import { loadMammoth } from '~/shared/import/docx'
 import {
   BOOK_ROOM,
   chapterRequest,
@@ -20,7 +21,7 @@ import {
   splitOversized,
 } from '~/shared/import/draft'
 import { MAX_CHAPTER_BLOCKS, MAX_CHAPTER_REQUEST_BYTES, MAX_CHAPTERS } from '~/shared/import/limits'
-import { makeEpub, makeZip, words } from '../../../fixtures/zip'
+import { makeDocx, makeEpub, makeZip, words } from '../../../fixtures/zip'
 
 const para = (text: string) => ({ type: 'paragraph' as const, runs: [{ text }] })
 const chapters: DraftChapter[] = [
@@ -160,6 +161,7 @@ describe('openBook', () => {
     expect(sourceKind('page.HTM')).toBe('html')
     expect(sourceKind('page.html')).toBe('html')
     expect(sourceKind('page.xhtml')).toBe('html')
+    expect(sourceKind('Report.DOCX')).toBe('docx')
     for (const name of ['old.doc', 'book.mobi', 'book.azw3', 'notes']) expect(sourceKind(name)).toBeNull()
     const book = await openBook('notes.md', new TextEncoder().encode('# Notes\n\nHello.'))
     expect(book).toMatchObject({ title: 'Notes', language: 'en', chapters: [{ title: 'Notes' }] })
@@ -170,6 +172,15 @@ describe('openBook', () => {
     expect(text).toMatchObject({ title: 'notes', chapters: [{ title: 'notes', blocks: [{}, {}] }] })
     const html = await openBook('page.HTM', new TextEncoder().encode('<title>A Page</title><p>Hello.</p>'))
     expect(html).toMatchObject({ title: 'A Page', chapters: [{ title: 'A Page' }] })
+  })
+
+  it('loads the Word converter only to read a Word document', async () => {
+    const mammoth = vi.fn(loadMammoth)
+    await openBook('notes.txt', new TextEncoder().encode('Hello.'), { mammoth })
+    expect(mammoth).not.toHaveBeenCalled()
+    const book = await openBook('report.docx', makeDocx({ paragraphs: [{ runs: ['Hello.'] }] }), { mammoth })
+    expect(mammoth).toHaveBeenCalledOnce()
+    expect(book).toMatchObject({ title: 'report', chapters: [{ blocks: [{ runs: [{ text: 'Hello.' }] }] }] })
   })
 
   it('carries the file’s cover and details into the draft', async () => {
