@@ -5,7 +5,7 @@ export interface PageNotice {
   testId: string
 }
 
-const STATUSES = ['imported', 'saved', 'cover-removed', 'paired', 'unpaired'] as const
+const STATUSES = ['imported', 'saved', 'cover-removed', 'paired', 'unpaired', 'chapters-saved'] as const
 const ERRORS = ['invalid', 'invalid-isbn', 'too-long', 'missing', 'not-ebook', 'taken', 'unavailable'] as const
 const COVER_PROBLEMS = ['type', 'small', 'large', 'unavailable'] as const
 
@@ -29,6 +29,7 @@ const STATUS_TEXT: Record<NonNullable<BookSearch['status']>, string> = {
   'cover-removed': 'The generated cover is back.',
   paired: 'Paired. Each book’s page now links to the other.',
   unpaired: 'Unpaired. The two books are separate again.',
+  'chapters-saved': 'Chapter matches saved.',
 }
 
 const ERROR_TEXT: Record<NonNullable<BookSearch['error']>, string> = {

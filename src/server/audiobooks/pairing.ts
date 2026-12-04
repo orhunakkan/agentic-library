@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { autoMap, type ChapterMap, parseChapterMap } from '../../shared/audiobooks/chapter-map.ts'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
-import type { PrivateCoverMeta } from '../../shared/content/private-book.ts'
+import type { PairChapterMap, PrivateCoverMeta } from '../../shared/content/private-book.ts'
 import { type CoverColumns, coverMetaOf } from '../book-details/store.ts'
 import type { Db, Pool } from '../db.ts'
 import { COVER_COLUMNS } from '../user-books.ts'
@@ -76,14 +76,6 @@ async function writeMap(db: Db, audiobookId: string, map: ChapterMap): Promise<v
     update user_book_audio_chapters c set ebook_chapter = m.chapter
     from unnest(${map as number[]}::int[]) with ordinality as m (chapter, p)
     where c.book_id = ${audiobookId} and c.position = m.p`
-}
-
-/** A paired audiobook's ebook, its chapters and the stored map between them. */
-export interface PairChapterMap {
-  ebookId: string
-  ebookSlug: string
-  textChapters: { slug: string; title: string }[]
-  map: ChapterMap
 }
 
 /** The reader's ready, paired audiobook's chapter map with its ready ebook, or null when it has none. */

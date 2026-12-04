@@ -14,6 +14,7 @@ import { useMounted } from '~/client/lib/use-mounted'
 import { formatLength } from '~/shared/audiobooks/chapters'
 import { type AudiobookPlayer, MY_BOOKS_HREF, type PrivateAudiobookPage as Page } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
+import { ChapterMatch, ChapterMatchEditor } from './ChapterMatches'
 import { PairedEbook } from './PairedEbook'
 import {
   About,
@@ -97,14 +98,16 @@ function Header({ page, rating, offline }: { page: Page; rating: RatingState; of
   )
 }
 
-function Chapters({ page }: { page: Page }) {
+function Chapters({ page, offline }: { page: Page; offline: boolean }) {
   const player = usePlayer()
   const { book, episodes } = page.player
+  /** An offline copy saved before chapter maps has none. */
+  const chapterMap = page.chapterMap ?? null
   return (
     <section aria-labelledby="chapters-title">
       <SectionTitle id="chapters-title">Chapters</SectionTitle>
       <ol className="mt-4 space-y-2">
-        {episodes.map((episode) => {
+        {episodes.map((episode, i) => {
           const current = player.book?.slug === page.slug && player.current?.id === episode.id
           const playing = current && player.playing
           const Icon = playing ? Pause : Play
@@ -138,6 +141,7 @@ function Chapters({ page }: { page: Page }) {
                   <span className="sr-only">{playing ? 'Pause' : 'Play'} </span>
                   {episode.number}. {episode.title}
                   <span className="font-normal text-subtle"> · {formatLength(episode.durationMs)}</span>
+                  {chapterMap && <ChapterMatch chapterMap={chapterMap} index={i} />}
                 </span>
                 {current && (
                   <span
@@ -152,6 +156,7 @@ function Chapters({ page }: { page: Page }) {
           )
         })}
       </ol>
+      {chapterMap && !offline && <ChapterMatchEditor page={page} chapterMap={chapterMap} />}
     </section>
   )
 }
@@ -186,7 +191,7 @@ export function PrivateAudiobookPage({
       <div className="grid gap-12 py-12">
         <About page={page} />
         {!offline && <PairedEbook page={page} />}
-        <Chapters page={page} />
+        <Chapters page={page} offline={offline} />
         {!offline && <CoverAndDetails page={page} actions={hydrated ? actions : null} />}
       </div>
       {!offline && (

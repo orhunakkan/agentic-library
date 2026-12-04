@@ -379,6 +379,35 @@ describe('buildPrivateAudiobookPage', () => {
     expect(page.ebookChoices).toEqual([])
   })
 
+  it('has no chapter map unless given one', () => {
+    expect(buildPrivateAudiobookPage(base).chapterMap).toBeNull()
+    expect(
+      buildPrivateAudiobookPage(base, { ebook: { id: EBOOK_ID, title: 'Heard', author: 'Ada' }, choices: [] })
+        .chapterMap,
+    ).toBeNull()
+  })
+
+  it('carries the chapter map with the ebook’s link and its chapters’ titles', () => {
+    const page = buildPrivateAudiobookPage(base, {
+      ebook: { id: EBOOK_ID, title: 'Heard', author: 'Ada' },
+      choices: [],
+      chapterMap: {
+        ebookId: EBOOK_ID,
+        ebookSlug: privateBookSlug(EBOOK_ID),
+        textChapters: [
+          { slug: 'one', title: 'Contents' },
+          { slug: 'two', title: 'The Storm' },
+        ],
+        map: [null, 1],
+      },
+    })
+    expect(page.chapterMap).toEqual({
+      ebookHref: `/account/books/${EBOOK_ID}`,
+      textChapters: [{ title: 'Contents' }, { title: 'The Storm' }],
+      map: [null, 1],
+    })
+  })
+
   it('ranks the choices while unpaired, suggesting the same title', () => {
     const page = buildPrivateAudiobookPage(base, {
       ebook: null,

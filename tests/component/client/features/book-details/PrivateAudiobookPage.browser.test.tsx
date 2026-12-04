@@ -243,3 +243,64 @@ describe('the private audiobook page’s paired ebook', () => {
       .toHaveTextContent('That ebook is already paired with another audiobook. Unpair it there first.')
   })
 })
+
+describe('the private audiobook page’s chapter matches', () => {
+  const paired = () =>
+    privateAudiobook({
+      pair: {
+        ebook: { id: EBOOK_ID, title: 'The Waves', author: 'V. Woolf' },
+        choices: [],
+        chapterMap: {
+          ebookId: EBOOK_ID,
+          ebookSlug: privateBookSlug(EBOOK_ID),
+          textChapters: [
+            { slug: 'contents', title: 'Contents' },
+            { slug: 'one', title: 'Chapter One' },
+          ],
+          map: [1, null],
+        },
+      },
+    })
+  const editor = page.getByTestId('chapter-map-edit')
+
+  it('says under each chapter which ebook chapter it is read in, or that it isn’t in the ebook', async () => {
+    await openAudiobook(paired())
+    await expect.element(departure.getByTestId('chapter-map-match')).toHaveTextContent('In the ebook: Chapter One')
+    await expect.element(atSea.getByTestId('chapter-map-match')).toHaveTextContent('Not in the ebook')
+  })
+
+  it('edits the matches in a form with one select per chapter, the stored match chosen', async () => {
+    await openAudiobook(paired())
+    await userEvent.click(editor.getByText('Edit chapter matches'))
+    const first = editor.getByRole('combobox', { name: '1. Departure' })
+    const second = editor.getByRole('combobox', { name: '2. At Sea' })
+    await expect.element(first).toHaveValue('1')
+    await expect.element(second).toHaveValue('')
+    const options = [...(first.element() as HTMLSelectElement).options].map((o) => [o.value, o.text])
+    expect(options).toEqual([
+      ['', 'Not in the ebook'],
+      ['0', '1. Contents'],
+      ['1', '2. Chapter One'],
+    ])
+    const save = editor.getByRole('button', { name: 'Save' }).element().closest('form')
+    expect(save?.getAttribute('method')).toBe('post')
+    expect(save && Object.fromEntries(new FormData(save))).toEqual({ intent: 'chapter-map', c1: '1', c2: '' })
+    await userEvent.selectOptions(second, '0')
+    expect(save && Object.fromEntries(new FormData(save))).toEqual({ intent: 'chapter-map', c1: '1', c2: '0' })
+    const again = editor.getByRole('button', { name: 'Match again' }).element().closest('form')
+    expect(again?.getAttribute('method')).toBe('post')
+    expect(again && Object.fromEntries(new FormData(again))).toEqual({ intent: 'rematch' })
+  })
+
+  it('shows neither the matches nor the editor while unpaired', async () => {
+    await openAudiobook()
+    await expect.element(departure).toBeVisible()
+    expect(chapters.element().textContent).not.toContain('in the ebook')
+    expect(editor.query()).toBeNull()
+  })
+
+  it('says the matches were saved', async () => {
+    await openAudiobook(paired(), '?status=chapters-saved')
+    await expect.element(main.getByRole('status')).toHaveTextContent('Chapter matches saved.')
+  })
+})

@@ -1,5 +1,6 @@
 import { chapterPageHref } from '~/shared/content/navigation'
 import { siteOf } from '../articles/contract'
+import type { ChapterMap } from '../audiobooks/chapter-map'
 import { formatLength } from '../audiobooks/chapters'
 import type { AudioMediaType } from '../audiobooks/limits'
 import { type RankedChoice, rankEbookChoices } from '../audiobooks/pairing'
@@ -352,6 +353,8 @@ export interface PrivateAudiobookPage extends Omit<PrivateBookPage, 'startHref' 
   ebook: (PairedBookInfo & { href: string }) | null
   /** The reader's ebooks it could pair with, best match first; empty while it is paired. */
   ebookChoices: RankedChoice<PairedBookInfo>[]
+  /** While paired: the ebook chapter each audio chapter is read in, and the ebook's chapters to choose from. */
+  chapterMap: { ebookHref: string; textChapters: { title: string }[]; map: ChapterMap } | null
 }
 
 /** What the player needs of a private audiobook: the book and its chapters. */
@@ -380,10 +383,19 @@ export function privateAudiobookPlayer(book: AudiobookPlayerInput): AudiobookPla
   }
 }
 
-/** An audiobook's pair: its ebook, or the reader's ebooks it could pair with. */
+/** A paired audiobook's chapter map, as the server reads it through the pair: the ebook, its chapters, the map. */
+export interface PairChapterMap {
+  ebookId: string
+  ebookSlug: string
+  textChapters: { slug: string; title: string }[]
+  map: ChapterMap
+}
+
+/** An audiobook's pair: its ebook and the chapter map between them, or the reader's ebooks it could pair with. */
 export interface AudiobookPair {
   ebook: PairedBookInfo | null
   choices: readonly PairedBookInfo[]
+  chapterMap?: PairChapterMap | null
 }
 
 const UNPAIRED: AudiobookPair = { ebook: null, choices: [] }
@@ -420,5 +432,12 @@ export function buildPrivateAudiobookPage(
     player: privateAudiobookPlayer(book),
     ebook: pair.ebook && { ...pair.ebook, href: privateBookHref(pair.ebook.id) },
     ebookChoices: pair.ebook ? [] : rankEbookChoices(book, pair.choices),
+    chapterMap: pair.chapterMap
+      ? {
+          ebookHref: privateBookHref(pair.chapterMap.ebookId),
+          textChapters: pair.chapterMap.textChapters.map(({ title }) => ({ title })),
+          map: pair.chapterMap.map,
+        }
+      : null,
   }
 }

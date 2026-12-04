@@ -60,6 +60,21 @@ describe('loadPrivateBookPage', () => {
     })
   })
 
+  it('gives a paired audiobook’s page its chapter map, and an unpaired one none', async () => {
+    const user = await newUser('reader')
+    const audiobookId = await readyAudiobook(raw, user.id, [60_000, 90_000], ['Credits', 'Chapter 1'])
+    const ebookId = await readyEbook(raw, user.id, { title: 'Heard', chapters: ['Contents', 'Chapter One'] })
+    const unpaired = await loadPrivateBookPage(db(), user.id, audiobookId)
+    expect(unpaired?.format === 'audio' && unpaired.page.chapterMap).toBeNull()
+    await pairAudiobook(db(), user.id, audiobookId, ebookId)
+    const paired = await loadPrivateBookPage(db(), user.id, audiobookId)
+    expect(paired?.format === 'audio' && paired.page.chapterMap).toEqual({
+      ebookHref: `/account/books/${ebookId}`,
+      textChapters: [{ title: 'Contents' }, { title: 'Chapter One' }],
+      map: [null, 1],
+    })
+  })
+
   it('gives an article no audiobook, and nothing for someone else’s book or no book', async () => {
     const user = await newUser('reader')
     const article = await readyEbook(raw, user.id, { articleUrl: 'https://news.test/a' })
