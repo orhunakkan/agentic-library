@@ -127,16 +127,6 @@ export async function getNote(
   return raw ? { ...summaryOf(raw), pages: raw.pages } : null
 }
 
-/** The id of a note's first page, or null when the note isn't the reader's or isn't there. */
-export async function firstNotePageId(db: Db, userId: number, noteId: string): Promise<string | null> {
-  if (!isUuid(noteId)) return null
-  const [row] = await db<{ id: string }[]>`
-    select p.id from note_pages p join notes n on n.id = p.note_id
-    where n.id = ${noteId} and n.user_id = ${userId}
-    order by p.position limit 1`
-  return row?.id ?? null
-}
-
 /** The account's notes, newest-updated first, without their pages. */
 export async function listNotes(db: Db, userId: number): Promise<NoteSummary[]> {
   const rows = await db<RawNote[]>`
@@ -182,6 +172,31 @@ export async function saveNotePage(
     const saved = await tx`
       update note_pages set page = ${pageJson(tx, page)} where id = ${pageId} and note_id = ${noteId}`
     return saved.count === 0 ? 'no-page' : bumpRevision(tx, noteId, baseRevision)
+  })
+}
+
+/**
+ * Stores the note's first page, saved on `baseRevision`, for the release before pages: its editor sends one page with
+ * no id. A note that release made while the deploy switched over has no page yet, and this gives it one.
+ */
+export async function saveFirstNotePage(
+  pool: Pool,
+  userId: number,
+  noteId: string,
+  page: NotePage,
+  baseRevision: number,
+): Promise<{ revision: number } | 'conflict' | 'missing'> {
+  if (!isUuid(noteId)) return 'missing'
+  return pool.begin(async (tx) => {
+    const refused = await lockNote(tx, userId, noteId, baseRevision)
+    if (refused) return refused
+    /** The first page is always at position 0. The note's lock keeps another page from being added meanwhile. */
+    const saved =
+      await tx`update note_pages set page = ${pageJson(tx, page)} where note_id = ${noteId} and position = 0`
+    if (saved.count === 0) {
+      await tx`insert into note_pages (note_id, position, page) values (${noteId}, 0, ${pageJson(tx, page)})`
+    }
+    return bumpRevision(tx, noteId, baseRevision)
   })
 }
 

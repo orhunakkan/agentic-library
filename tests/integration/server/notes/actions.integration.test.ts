@@ -272,15 +272,20 @@ describe('the notes endpoints', () => {
     expect(await json(await change(cookie, note.id, withOneMore))).toEqual(quota)
   })
 
-  it('reads a note with no page yet, made by the release before pages, as no pages, and answers 404 to its old save', async () => {
+  it('reads a note with no page yet, made by the release before pages, as no pages, and gives it one on its old save', async () => {
     const { user, cookie } = await signedIn()
     const [made] = await raw<{ id: string }[]>`
       insert into notes (user_id, page) values (${user.id}, '{"version":1,"strokes":[]}'::jsonb) returning id`
     const id = made?.id ?? ''
     expect(await (await read(cookie, id)).json()).toMatchObject({ pages: [], revision: 1 })
-    expect(await json(await change(cookie, id, { page: pageWith(1), revision: 1 }))).toEqual([
-      404,
-      { error: 'not_found' },
+    expect(await json(await change(cookie, id, { page: pageWith(1), revision: 1 }))).toEqual([200, { revision: 2 }])
+    expect(await (await read(cookie, id)).json()).toMatchObject({
+      pages: [{ id: expect.any(String), page: pageWith(1) }],
+      revision: 2,
+    })
+    expect(await json(await change(cookie, id, { page: pageWith(2), revision: 1 }))).toEqual([
+      409,
+      { error: 'conflict' },
     ])
   })
 

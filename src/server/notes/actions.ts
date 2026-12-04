@@ -17,9 +17,9 @@ import { takeSave } from './pacing.ts'
 import {
   createNote,
   deleteNote,
-  firstNotePageId,
   getNote,
   renameNote,
+  saveFirstNotePage,
   saveNotePage,
   setNotePages,
   setNotesPageColor,
@@ -66,8 +66,8 @@ const pageQuota = () => fail(409, 'quota', { scope: 'pages', max: MAX_NOTE_PAGES
 /** Makes one change to a note's pages, or answers the refusal the store gave. */
 async function changePages(db: Pool, userId: number, id: string, input: PagesChange) {
   if (input.kind === 'pages') return setNotePages(db, userId, id, input.pages, input.revision)
-  const pageId = input.kind === 'page' ? input.pageId : await firstNotePageId(db, userId, id)
-  return pageId === null ? 'missing' : saveNotePage(db, userId, id, pageId, input.page, input.revision)
+  if (input.kind === 'first-page') return saveFirstNotePage(db, userId, id, input.page, input.revision)
+  return saveNotePage(db, userId, id, input.pageId, input.page, input.revision)
 }
 
 export const handleNoteChange = (request: Request, id: string) =>

@@ -3,11 +3,11 @@ import { closeDb, getDb } from '~/server/db'
 import {
   createNote,
   deleteNote,
-  firstNotePageId,
   getNote,
   getNotesPageColor,
   listNotes,
   renameNote,
+  saveFirstNotePage,
   saveNotePage,
   setNotePages,
   setNotesPageColor,
@@ -140,7 +140,6 @@ describe('the notes store', () => {
       { id: ids[1], page: EMPTY_PAGE },
       { id: ids[2], page: pageWith(1, 2) },
     ])
-    expect(await firstNotePageId(db(), user.id, created.id)).toBe(ids[0])
   })
 
   it('refuses a create past 2,000 pages in the account, and one with a page id another note has', async () => {
@@ -207,6 +206,27 @@ describe('the notes store', () => {
       { id: second, page: pageWith(7, 8) },
       { id: third, page: pageWith(3) },
     ])
+  })
+
+  it('saves the first page of several by place, for the release before pages, on the current revision', async () => {
+    const user = await newUser()
+    const created = await noteWithPages(user.id, 2)
+    const [first, second] = created.pageIds
+    await setNotePages(db(), user.id, created.id, [second ?? '', first ?? ''], 1)
+    expect(await saveFirstNotePage(db(), user.id, created.id, pageWith(7), 2)).toEqual({ revision: 3 })
+    expect(await saveFirstNotePage(db(), user.id, created.id, pageWith(8), 2)).toBe('conflict')
+    expect(await pagesOf(user.id, created.id)).toEqual([
+      { id: second, page: pageWith(7) },
+      { id: first, page: pageWith(1) },
+    ])
+  })
+
+  it('gives a note with no page, made by the release before pages, its first page on such a save', async () => {
+    const user = await newUser()
+    const [made] = await raw<{ id: string }[]>`insert into notes (user_id) values (${user.id}) returning id`
+    const id = made?.id ?? ''
+    expect(await saveFirstNotePage(db(), user.id, id, pageWith(4), 1)).toEqual({ revision: 2 })
+    expect(await getNote(db(), user.id, id)).toMatchObject({ revision: 2, pages: [{ page: pageWith(4) }] })
   })
 
   it("refuses to save a page the note doesn't have, changing nothing", async () => {
@@ -298,7 +318,7 @@ describe('the notes store', () => {
     const created = await note(owner.id, pageWith(1), 'Mine')
     for (const id of [created.id, NOWHERE, 'not-a-uuid']) {
       expect(await getNote(db(), stranger.id, id)).toBeNull()
-      expect(await firstNotePageId(db(), stranger.id, id)).toBeNull()
+      expect(await saveFirstNotePage(db(), stranger.id, id, pageWith(9), 1)).toBe('missing')
       expect(await saveNotePage(db(), stranger.id, id, created.pageId, pageWith(9), 1)).toBe('missing')
       expect(await setNotePages(db(), stranger.id, id, [created.pageId], 1)).toBe('missing')
       expect(await renameNote(db(), stranger.id, id, 'Theirs')).toBe('missing')
