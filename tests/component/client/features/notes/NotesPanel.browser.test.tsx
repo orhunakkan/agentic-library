@@ -180,6 +180,8 @@ describe('NotesPanel', () => {
 /** Lets a test close the panel, as the reader's Notes button or close button does. */
 interface Controls {
   close?: () => void
+  /** What the panel shows, as its parent keeps it. */
+  view?: PanelView
 }
 
 /** The panel as the reader docks it: it keeps which view is open, and can be closed. */
@@ -187,6 +189,7 @@ function Docked({ links, controls }: { links: NoteLinkView[]; controls: Controls
   const [view, setView] = useState<PanelView>({ kind: 'list' })
   const [shown, setShown] = useState(true)
   controls.close = () => setShown(false)
+  controls.view = view
   if (!shown) return <p>Closed</p>
   return (
     <NotesPanel
@@ -308,6 +311,23 @@ describe('NotesPanel beside the reader', () => {
     await expect
       .element(panel.getByRole('link', { name: 'Open full page' }))
       .toHaveAttribute('href', `/account/notes/${created?.body.id}`)
+  })
+
+  it('makes a note made in the panel the stored note its parent keeps, so it opens again as itself', async () => {
+    const { controls } = await dock([])
+    await panel.getByTestId('reader-new-note').click()
+    await expect.element(notePage).toBeVisible()
+    const session = controls.view?.kind === 'new' ? controls.view.session : -1
+    fetchSpy
+      .mockImplementationOnce(async (_path, init) =>
+        json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
+      )
+      .mockImplementation(async () => json(200, { revision: 2 }))
+    draw()
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    expect(controls.view).toEqual({ kind: 'note', id: sent()[0]?.body.id, session })
+    await expect.element(panel.getByTestId('note-link')).toHaveTextContent('On Pride and Prejudice')
+    expect(server.getNoteEditor).not.toHaveBeenCalled()
   })
 
   it('keeps the note open, and asks nothing, when the reader turns the page with a change unsaved', async () => {

@@ -123,6 +123,7 @@ export function NotesPanel({
         onBack={() => onView?.(LIST)}
         onClose={onClose}
         onChanged={notes.reload}
+        onCreated={(id) => onView?.({ kind: 'note', id, session: view.session })}
       />
     )
   }

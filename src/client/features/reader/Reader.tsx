@@ -139,7 +139,11 @@ export function Reader({
   /** The list, or the note open beside the page, which stays open as the pages turn. */
   const [notesView, setNotesView] = useState<PanelView>({ kind: 'list' })
   const [notesSheetOpen, setNotesSheetOpen] = useState(false)
-  const notesPanelOpen = desktop && notesOpen && notesEnabled
+  /**
+   * The panel stays open, with any note in it, when the connection drops: its editor keeps the strokes and retries,
+   * as the note's own page does. Only the button, and loading the list, need the connection.
+   */
+  const notesPanelOpen = desktop && notesOpen && signedIn && !offline && !embedded
   const notesHere = notes.split.here.length > 0
   const audioBookmarks = useAudioBookmarks(view.book.slug)
   const listening = embedded ? null : audioBookmarks

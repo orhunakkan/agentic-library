@@ -1266,6 +1266,48 @@ describe('Reader’s handwritten notes, signed in', () => {
     await expect.element(notesSheet).not.toBeInTheDocument()
   })
 
+  /** Opens the note on this page in the docked panel, as a reader at desktop width does. */
+  async function openNoteInPanel() {
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [linkOn('/read/essays/history', 'Here')] })
+    account.getNoteEditor.mockResolvedValue({
+      kind: 'note',
+      pageColor: 'auto',
+      note: {
+        id: '6f1c0000-0000-4000-8000-000000000001',
+        title: 'Here',
+        pages: [{ id: '6f1c0000-0000-4000-8000-000000000050', page: { version: 1, strokes: [] } }],
+        revision: 1,
+        createdAt: '2026-11-20T10:00:00.000Z',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+        link: null,
+      },
+    })
+    const router = await mountReader({ signedIn: true })
+    await desktopNotesButton.click()
+    await notesPanel.getByRole('link', { name: 'Here' }).click()
+    await expect.element(notesPanel.getByRole('link', { name: 'Open full page' })).toBeInTheDocument()
+    return router
+  }
+
+  it('keeps a note open in the panel as the pages turn', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    const router = await openNoteInPanel()
+    await router.navigate({ href: '/read/essays/history/2' })
+    await expect.element(words('h2')).toBeVisible()
+    await expect.element(notesPanel.getByRole('link', { name: 'Open full page' })).toBeInTheDocument()
+    expect(account.getNoteEditor).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a note open in the panel when the connection drops, and hides Notes until it is back', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await openNoteInPanel()
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    window.dispatchEvent(new Event('offline'))
+    await expect.element(desktopNotesButton).not.toBeInTheDocument()
+    await expect.element(notesPanel.getByRole('link', { name: 'Open full page' })).toBeInTheDocument()
+    expect(account.getNoteEditor).toHaveBeenCalledTimes(1)
+  })
+
   it('opens the notes in a sheet at phone width', async () => {
     await page.viewport(PHONE.width, PHONE.height)
     await mountReader({ signedIn: true })

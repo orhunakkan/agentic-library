@@ -29,12 +29,15 @@ export function PanelNote({
   onBack,
   onClose,
   onChanged,
+  onCreated,
 }: {
   view: PanelNoteView
   bookTitle: string
   onBack: () => void
   onClose: () => void
   onChanged: () => void
+  /** A new note was made: the panel's view becomes that note, so it opens again as itself. */
+  onCreated: (id: string) => void
 }) {
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })
   /** The note's id: a stored note's, or a new note's once it is made. */
@@ -42,6 +45,8 @@ export function PanelNote({
   const [createdAt, setCreatedAt] = useState<string | null>(null)
   /** Counts loads: a save that found the note changed elsewhere loads it again, as its page does. */
   const [attempt, setAttempt] = useState(0)
+  /** Where a new note is attached, kept from when it opened: the view becomes the stored note once it is made. */
+  const [attach] = useState(() => (view.kind === 'new' ? { link: view.link, bookTitle } : null))
   const noteIdRef = useRef(noteId)
   noteIdRef.current = noteId
 
@@ -124,11 +129,12 @@ export function PanelNote({
             key={attempt}
             layout="panel"
             note={loaded.note}
-            attach={view.kind === 'new' && loaded.note === null ? { link: view.link, bookTitle } : null}
+            attach={loaded.note === null ? attach : null}
             pageColor={loaded.pageColor}
             onCreated={(id) => {
               setNoteId(id)
               setCreatedAt(new Date().toISOString())
+              onCreated(id)
               onChanged()
             }}
             onReload={(id) => {
