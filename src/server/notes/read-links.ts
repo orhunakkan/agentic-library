@@ -7,7 +7,7 @@ import { bookmarkPlace } from '../bookmarks/view.ts'
 import { openTextBook } from '../books/book.ts'
 import { signedInRead } from '../signed-in.ts'
 import { listLinksForBook, type NoteLinkRow } from './links.ts'
-import { listNotes, type NoteSummary } from './store.ts'
+import { type NoteSummary, noteNames } from './store.ts'
 
 export type BookNoteLinksState =
   | { state: 'signed_out' }
@@ -55,12 +55,12 @@ export const bookNoteLinksState = (request: Request, slug: string): Promise<Book
   signedInRead(request, 'book note links', async ({ session, db }): Promise<BookNoteLinksState> => {
     const book = await openTextBook(db, session.userId, slug)
     if (!book) return { state: 'not_found' }
-    const [rows, pages, notes] = await Promise.all([
-      listLinksForBook(db, session.userId, book.ref),
-      book.pages(),
-      listNotes(db, session.userId),
-    ])
-    const byId = new Map(notes.map((note) => [note.id, note]))
+    const [rows, pages] = await Promise.all([listLinksForBook(db, session.userId, book.ref), book.pages()])
+    const byId = await noteNames(
+      db,
+      session.userId,
+      rows.map((row) => row.noteId),
+    )
     const label = { slug: book.slug, title: book.title }
     const links = rows.flatMap((row) => {
       const note = byId.get(row.noteId)

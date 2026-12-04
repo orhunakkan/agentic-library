@@ -276,6 +276,24 @@ export async function setNotePages(
   })
 }
 
+/** The reader's notes with these ids, without their pages or page counts, by id. */
+export async function noteNames(
+  db: Db,
+  userId: number,
+  ids: readonly string[],
+): Promise<Map<string, Omit<NoteSummary, 'pageCount'>>> {
+  if (ids.length === 0) return new Map()
+  const rows = await db<Omit<RawNote, 'page_count'>[]>`
+    select id, title, revision, created_at, updated_at from notes
+    where id = any(${[...ids]}::uuid[]) and user_id = ${userId}`
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { id: row.id, title: row.title, revision: row.revision, createdAt: row.created_at, updatedAt: row.updated_at },
+    ]),
+  )
+}
+
 /** The reader's note's revision, or `'missing'` when it isn't theirs. */
 export async function noteRevision(db: Db, userId: number, id: string): Promise<{ revision: number } | 'missing'> {
   const [note] = await db<{ revision: number }[]>`select revision from notes where id = ${id} and user_id = ${userId}`
