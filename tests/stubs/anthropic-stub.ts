@@ -286,8 +286,8 @@ function translationProblem(request: Request, body: Record<string, unknown>): st
   if (messages?.length !== 1 || typeof messages[0]?.content !== 'string') return 'messages'
   const { to, text } = translationAsk(body.system, firstContent(body))
   if (!to || !text) return 'text or target'
-  /** A passage over 1,000 characters gets 8,000 tokens; a term or a shorter passage 1,000. */
-  const budget = [...text].length > 1_000 ? 8_000 : 1_000
+  /** A passage over 1,000 characters, counted with its whitespace collapsed, gets 8,000 tokens; anything shorter 1,000. */
+  const budget = [...text.replace(/\s+/gu, ' ').trim()].length > 1_000 ? 8_000 : 1_000
   if (body.stream === true || body.max_tokens !== budget) return 'stream or max_tokens'
   return null
 }

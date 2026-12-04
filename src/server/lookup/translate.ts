@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { englishName, type TranslateLanguage } from '../../shared/lookup/languages.ts'
-import { PASSAGE_MAX } from '../../shared/lookup/term.ts'
+import { collapse, PASSAGE_MAX } from '../../shared/lookup/term.ts'
 import { compatibleClient, compatibleErrorCode } from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
@@ -49,8 +49,11 @@ export interface TranslateJob {
   endpoint?: { baseUrl: string; contextTokens: number }
 }
 
-/** A passage longer than the short budgets were set for: a term, or a passage of up to a long paragraph. */
-const isLong = (job: TranslateJob) => codePointCount(job.text) > PASSAGE_MAX
+/**
+ * A passage longer than the short budgets were set for: a term, or a passage of up to a long paragraph. It is counted
+ * with its whitespace collapsed, as the passage limits are.
+ */
+const isLong = (job: TranslateJob) => codePointCount(collapse(job.text)) > PASSAGE_MAX
 
 export function translateTimeoutMs(job: TranslateJob): number {
   if (isLong(job)) return LONG_TIMEOUT_MS

@@ -95,6 +95,12 @@ describe('a long passage’s budget', () => {
     expect(translateRequest({ ...JOB, text: passage(1000), context: null }).max_tokens).toBe(1000)
   })
 
+  it('counts a passage’s length as the limits do, with its line breaks collapsed', () => {
+    const paragraphs = `${passage(500)}\n\n\n\n${passage(499)}`
+    expect([...paragraphs]).toHaveLength(1003)
+    expect(translateRequest({ ...JOB, text: paragraphs, context: null }).max_tokens).toBe(1000)
+  })
+
   it('gives GPT 12,000 output tokens for a passage over 1,000 characters, and 4,000 otherwise', () => {
     const gpt = { ...JOB, model: 'gpt-6-luna', context: null }
     expect(openAiTranslateRequest({ ...gpt, text: passage(1001) }).max_output_tokens).toBe(12_000)
