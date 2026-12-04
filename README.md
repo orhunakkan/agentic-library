@@ -72,12 +72,14 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     your Readwise account, the ones you have and then each new or edited one shortly after. From Readwise they can go
     on to Obsidian, Notion and others.
 - **Install it as an app** on your home screen or desktop, with or without an account.
-- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, and translating or
-  explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
+- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, translating a word or a
+  passage, and explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
   OpenRouter, or a model they run with Ollama, LM Studio or vLLM (asking about a repository needs a Claude or GPT
   model). ElevenLabs voices run on their own ElevenLabs key.
-  Readers save these in the app. Asking out loud uses the browser’s own speech recognition and voices. Folio has no
-  AI key of its own, and adds no charge.
+  Readers save these in the app. Asking out loud uses the browser’s own speech recognition and voices. Words and
+  passages can also be translated on the device, without a key, in browsers that offer it (Chrome on desktop): the
+  browser downloads a translation model once, and the text isn’t sent anywhere. Folio has no AI key of its own, and
+  adds no charge.
 
 <p>
   <img src=".github/assets/reader-phone-sepia.png" width="270" alt="The same page of Pride and Prejudice on a phone-sized screen, with sepia pages and the reader's controls in one row of icons above the text.">

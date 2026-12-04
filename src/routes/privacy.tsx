@@ -160,6 +160,10 @@ function PrivacyPage() {
           provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts.
         </p>
         <p>
+          If you translate on this device, the text stays on your device. Your browser downloads its translation model
+          from its maker (Google, for Chrome) the first time, and the text isn’t sent with it.
+        </p>
+        <p>
           When you ask about a GitHub repository, its list of files, its README, the file you have open and any other
           files the model asks to read go to that provider in the same way, on your own key, with your question.
         </p>
