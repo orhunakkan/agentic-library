@@ -1,36 +1,46 @@
 import '@tanstack/react-start/server-only'
-import type { NotePage } from '~/shared/notes/format'
-import { MAX_NOTES_PER_USER } from '~/shared/notes/limits'
+import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
+import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
 import type { PageColorChoice } from '~/shared/notes/palette'
 import { isUuid } from '../../shared/uuid.ts'
 import type { Db, Pool } from '../db.ts'
 
-/** A note as the list shows it: everything but its page. */
+/** A note as the list shows it: everything but its pages. */
 export interface NoteSummary {
   id: string
   title: string | null
+  /** Counts saves of any of the note's pages and changes to its page list. A rename leaves it as it is. */
   revision: number
+  pageCount: number
   createdAt: Date
   updatedAt: Date
 }
 
-export interface NoteRow extends NoteSummary {
+/** One page of a note, by the id it keeps however the pages move. */
+export interface StoredNotePage {
+  id: string
   page: NotePage
+}
+
+export interface NoteRow extends NoteSummary {
+  /** In position order, the first page first. */
+  pages: StoredNotePage[]
 }
 
 interface RawNote {
   id: string
   title: string | null
   revision: number
+  page_count: number
   created_at: Date
   updated_at: Date
-  page?: NotePage
 }
 
 const summaryOf = (raw: RawNote): NoteSummary => ({
   id: raw.id,
   title: raw.title,
   revision: raw.revision,
+  pageCount: raw.page_count,
   createdAt: raw.created_at,
   updatedAt: raw.updated_at,
 })
@@ -38,19 +48,33 @@ const summaryOf = (raw: RawNote): NoteSummary => ({
 /** Saved pages are checked by the shared parser before they are stored, so a stored page is read as one. */
 const pageJson = (db: Db, page: NotePage) => db.json(page as never)
 
+/** How many pages the account's notes hold in all. Count it under the user-row lock, as the 2,000 cap is. */
+async function accountPageCount(db: Db, userId: number): Promise<number> {
+  const [{ pages = 0 } = {}] = await db<{ pages: number }[]>`
+    select count(*)::int as pages from note_pages p join notes n on n.id = p.note_id where n.user_id = ${userId}`
+  return pages
+}
+
 export interface NewNote {
   /** The id the client chose, or null for the database to choose one. */
   id: string | null
   title: string | null
-  page: NotePage
+  /** In order, each with the id the client chose for it. */
+  pages: StoredNotePage[]
 }
 
-export type CreateResult = { id: string; revision: number; existed: boolean } | 'limit' | 'taken'
+export type CreateResult =
+  | { id: string; revision: number; existed: boolean }
+  | 'limit'
+  | 'page-limit'
+  | 'taken'
+  | 'invalid'
 
 /**
- * Makes a note at revision 1, or refuses it when the account already has its 1,000, counted under the user-row lock.
- * A create sent again with the same id answers the note it made the first time (`existed`); an id another account's
- * note has is `'taken'`.
+ * Makes a note and its pages at revision 1, or refuses it when the account already has its 1,000 notes (`'limit'`) or
+ * the pages would take it past 2,000 (`'page-limit'`), both counted under the user-row lock. A create sent again with
+ * the same id answers the note it made the first time (`existed`); an id another account's note has is `'taken'`, and
+ * a page id another note has is `'invalid'`.
  */
 export function createNote(pool: Pool, userId: number, note: NewNote): Promise<CreateResult> {
   return pool.begin(async (tx): Promise<CreateResult> => {
@@ -61,53 +85,146 @@ export function createNote(pool: Pool, userId: number, note: NewNote): Promise<C
       if (made)
         return Number(made.user_id) === userId ? { id: note.id, revision: made.revision, existed: true } : 'taken'
     }
+    const [{ notes = 0 } = {}] = await tx<{ notes: number }[]>`
+      select count(*)::int as notes from notes where user_id = ${userId}`
+    if (notes >= MAX_NOTES_PER_USER) return 'limit'
+    if ((await accountPageCount(tx, userId)) + note.pages.length > MAX_NOTE_PAGES_PER_USER) return 'page-limit'
+    const ids = note.pages.map((page) => page.id)
+    if ((await tx`select 1 from note_pages where id = any(${ids}::uuid[])`).count > 0) return 'invalid'
     const [created] = await tx<{ id: string; revision: number }[]>`
-      insert into notes (id, user_id, title, page)
-      select coalesce(${note.id}::uuid, gen_random_uuid()), ${userId}, ${note.title}, ${pageJson(tx, note.page)}
-      where (select count(*) from notes where user_id = ${userId}) < ${MAX_NOTES_PER_USER}
+      insert into notes (id, user_id, title)
+      values (coalesce(${note.id}::uuid, gen_random_uuid()), ${userId}, ${note.title})
       returning id, revision`
-    return created ? { ...created, existed: false } : 'limit'
+    if (!created) throw new Error('insert returned no row')
+    await tx`
+      insert into note_pages (id, note_id, position, page)
+      select (entry ->> 'id')::uuid, ${created.id}, (place - 1)::int, entry -> 'page'
+      from jsonb_array_elements(${tx.json(note.pages as never)}) with ordinality as sent (entry, place)`
+    return { ...created, existed: false }
   })
 }
 
 export async function getNote(db: Db, userId: number, id: string): Promise<NoteRow | null> {
   if (!isUuid(id)) return null
-  const [raw] = await db<(RawNote & { page: NotePage })[]>`
-    select id, title, page, revision, created_at, updated_at from notes where id = ${id} and user_id = ${userId}`
-  return raw ? { ...summaryOf(raw), page: raw.page } : null
+  const [raw] = await db<(Omit<RawNote, 'page_count'> & { pages: StoredNotePage[] })[]>`
+    select n.id, n.title, n.revision, n.created_at, n.updated_at,
+      coalesce(
+        (select json_agg(json_build_object('id', p.id, 'page', p.page) order by p.position)
+         from note_pages p where p.note_id = n.id),
+        '[]'
+      ) as pages
+    from notes n where n.id = ${id} and n.user_id = ${userId}`
+  return raw ? { ...summaryOf({ ...raw, page_count: raw.pages.length }), pages: raw.pages } : null
+}
+
+/** The id of a note's first page, or null when the note isn't the reader's or isn't there. */
+export async function firstNotePageId(db: Db, userId: number, noteId: string): Promise<string | null> {
+  if (!isUuid(noteId)) return null
+  const [row] = await db<{ id: string }[]>`
+    select p.id from note_pages p join notes n on n.id = p.note_id
+    where n.id = ${noteId} and n.user_id = ${userId}
+    order by p.position limit 1`
+  return row?.id ?? null
 }
 
 /** The account's notes, newest-updated first, without their pages. */
 export async function listNotes(db: Db, userId: number): Promise<NoteSummary[]> {
   const rows = await db<RawNote[]>`
-    select id, title, revision, created_at, updated_at from notes
-    where user_id = ${userId}
-    order by updated_at desc, id`
+    select n.id, n.title, n.revision, n.created_at, n.updated_at,
+      (select count(*)::int from note_pages p where p.note_id = n.id) as page_count
+    from notes n
+    where n.user_id = ${userId}
+    order by n.updated_at desc, n.id`
   return rows.map(summaryOf)
 }
 
-/**
- * Stores a page saved on `baseRevision`, and answers the new revision. A note saved since (in another tab or on
- * another device) is a `'conflict'`, and nothing changes.
- */
-export async function saveNotePage(
-  db: Db,
-  userId: number,
-  id: string,
-  page: NotePage,
-  baseRevision: number,
-): Promise<{ revision: number } | 'conflict' | 'missing'> {
-  if (!isUuid(id)) return 'missing'
-  const [saved] = await db<{ revision: number }[]>`
-    update notes set page = ${pageJson(db, page)}, revision = revision + 1, updated_at = now()
-    where id = ${id} and user_id = ${userId} and revision = ${baseRevision}
-    returning revision`
-  if (saved) return saved
-  const [exists] = await db`select 1 from notes where id = ${id} and user_id = ${userId}`
-  return exists ? 'conflict' : 'missing'
+/** Locks the reader's note for a change on `baseRevision`: `'missing'` when it isn't theirs, `'conflict'` when stale. */
+async function lockNote(db: Db, userId: number, noteId: string, baseRevision: number) {
+  const [current] = await db<{ revision: number }[]>`
+    select revision from notes where id = ${noteId} and user_id = ${userId} for update`
+  if (!current) return 'missing'
+  return current.revision === baseRevision ? null : 'conflict'
 }
 
-/** Renames a note, or clears its title with null. The revision counts page saves, so a rename leaves it as it is. */
+/** Moves a note locked on `baseRevision` to the next, as every page save and page-list change does. */
+async function bumpRevision(db: Db, noteId: string, baseRevision: number): Promise<{ revision: number }> {
+  await db`update notes set revision = revision + 1, updated_at = now() where id = ${noteId}`
+  return { revision: baseRevision + 1 }
+}
+
+/**
+ * Stores one page of a note, saved on `baseRevision`, and answers the note's new revision. A note saved since (in
+ * another tab or on another device) is a `'conflict'`, and a page the note doesn't have is `'no-page'`; either way
+ * nothing changes.
+ */
+export async function saveNotePage(
+  pool: Pool,
+  userId: number,
+  noteId: string,
+  pageId: string,
+  page: NotePage,
+  baseRevision: number,
+): Promise<{ revision: number } | 'conflict' | 'missing' | 'no-page'> {
+  if (!isUuid(noteId)) return 'missing'
+  return pool.begin(async (tx) => {
+    const refused = await lockNote(tx, userId, noteId, baseRevision)
+    if (refused) return refused
+    const saved = await tx`
+      update note_pages set page = ${pageJson(tx, page)} where id = ${pageId} and note_id = ${noteId}`
+    return saved.count === 0 ? 'no-page' : bumpRevision(tx, noteId, baseRevision)
+  })
+}
+
+const isPageList = (pageIds: readonly string[]) =>
+  pageIds.length >= 1 &&
+  pageIds.length <= MAX_PAGES_PER_NOTE &&
+  new Set(pageIds).size === pageIds.length &&
+  pageIds.every(isUuid)
+
+/**
+ * Makes a note's pages exactly `pageIds`, in that order, on `baseRevision`: it deletes the pages not listed, adds an
+ * empty page for each id the note doesn't have yet, and answers the new revision. An id another note's page has, or a
+ * list that isn't 1 to 50 distinct ids, is `'invalid'`; added pages that would take the account past 2,000 are
+ * `'page-limit'`. Nothing changes when it refuses.
+ */
+export async function setNotePages(
+  pool: Pool,
+  userId: number,
+  noteId: string,
+  pageIds: readonly string[],
+  baseRevision: number,
+): Promise<{ revision: number } | 'conflict' | 'missing' | 'invalid' | 'page-limit'> {
+  if (!isUuid(noteId)) return 'missing'
+  return pool.begin(async (tx) => {
+    await tx`select id from users where id = ${userId} for update`
+    const refused = await lockNote(tx, userId, noteId, baseRevision)
+    if (refused) return refused
+    if (!isPageList(pageIds)) return 'invalid'
+    const ids = [...pageIds]
+    const held = await tx<{ id: string; note_id: string }[]>`
+      select id, note_id from note_pages where id = any(${ids}::uuid[])`
+    if (held.some((page) => page.note_id !== noteId)) return 'invalid'
+    const added = ids.filter((id) => !held.some((page) => page.id === id))
+    if (added.length > 0) {
+      const [{ pages = 0 } = {}] = await tx<{ pages: number }[]>`
+        select count(*)::int as pages from note_pages where note_id = ${noteId}`
+      if ((await accountPageCount(tx, userId)) - pages + ids.length > MAX_NOTE_PAGES_PER_USER) return 'page-limit'
+    }
+    await tx`delete from note_pages where note_id = ${noteId} and id <> all(${ids}::uuid[])`
+    await tx`
+      insert into note_pages (id, note_id, position, page)
+      select listed.id, ${noteId}, (listed.place - 1)::int, ${pageJson(tx, EMPTY_PAGE)}
+      from unnest(${ids}::uuid[]) with ordinality as listed (id, place)
+      where listed.id = any(${added}::uuid[])`
+    await tx`
+      update note_pages set position = (listed.place - 1)::int
+      from unnest(${ids}::uuid[]) with ordinality as listed (id, place)
+      where note_pages.id = listed.id and note_pages.note_id = ${noteId}`
+    return bumpRevision(tx, noteId, baseRevision)
+  })
+}
+
+/** Renames a note, or clears its title with null. The revision counts page changes, so a rename leaves it as it is. */
 export async function renameNote(
   db: Db,
   userId: number,

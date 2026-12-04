@@ -325,8 +325,13 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select name, applies_to, instruction, position, created_at, updated_at from ask_prompts
       where user_id = ${userId} order by position, created_at, id`,
-    db<{ title: string | null; page: unknown; created_at: Date; updated_at: Date }[]>`
-      select title, page, created_at, updated_at from notes where user_id = ${userId} order by created_at, id`,
+    db<{ title: string | null; pages: unknown[]; created_at: Date; updated_at: Date }[]>`
+      select n.title, n.created_at, n.updated_at,
+        coalesce(
+          (select json_agg(p.page order by p.position) from note_pages p where p.note_id = n.id),
+          '[]'
+        ) as pages
+      from notes n where n.user_id = ${userId} order by n.created_at, n.id`,
     db<{ minute: Date; characters: number; requests: number }[]>`
       select minute, characters, requests from speech_usage where user_id = ${userId} order by minute`,
     db<{ day: string; reading: string; listening: string }[]>`
@@ -571,7 +576,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     })),
     notes: notes.map((note) => ({
       title: note.title,
-      page: note.page,
+      pages: note.pages,
       createdAt: note.created_at,
       updatedAt: note.updated_at,
     })),

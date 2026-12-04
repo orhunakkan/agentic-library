@@ -24,7 +24,7 @@ export async function notesData(db: Db, userId: number): Promise<ApiPage<ApiNote
  */
 export async function noteData(db: Db, userId: number, id: string): Promise<ApiNoteDetail | null> {
   const note = await getNote(db, userId, id)
-  return note && { ...toApiNote(note), pages: [note.page] }
+  return note && { ...toApiNote(note), pages: note.pages.slice(0, 1).map((stored) => stored.page) }
 }
 
 export const handleNotes = (request: Request) =>

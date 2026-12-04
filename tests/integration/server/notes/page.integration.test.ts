@@ -40,7 +40,11 @@ const signedOut = () => new Request(`${origin}/account/notes`)
 describe('the note editor pages', () => {
   it('open a stored note with its page and the account’s page colour', async () => {
     const { user, request } = await signedIn()
-    const created = await createNote(db(), user.id, { id: null, title: 'Ideas', page: PAGE })
+    const created = await createNote(db(), user.id, {
+      id: null,
+      title: 'Ideas',
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    })
     if (typeof created === 'string') throw new Error(created)
     await setNotesPageColor(db(), user.id, 'dark')
     expect(await noteEditorState(request, created.id)).toEqual({
@@ -57,10 +61,21 @@ describe('the note editor pages', () => {
     })
   })
 
+  it('open a note with no page yet, made by the release before pages, as a blank page', async () => {
+    const { user, request } = await signedIn()
+    const [made] = await raw<{ id: string }[]>`insert into notes (user_id) values (${user.id}) returning id`
+    const id = made?.id ?? ''
+    expect(await noteEditorState(request, id)).toMatchObject({ note: { id, page: { version: 1, strokes: [] } } })
+  })
+
   it("find no note that isn't the reader's, or isn't there", async () => {
     const owner = await signedIn()
     const stranger = await signedIn()
-    const created = await createNote(db(), owner.user.id, { id: null, title: null, page: PAGE })
+    const created = await createNote(db(), owner.user.id, {
+      id: null,
+      title: null,
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    })
     if (typeof created === 'string') throw new Error(created)
     expect(await noteEditorState(stranger.request, created.id)).toEqual({ kind: 'not_found' })
     expect(await noteEditorState(owner.request, NOWHERE)).toEqual({ kind: 'not_found' })
@@ -81,7 +96,11 @@ describe('the note editor pages', () => {
 
   it('load the editor, or send a signed-out visitor to sign in and back, or answer not found', async () => {
     const { user, request } = await signedIn()
-    const created = await createNote(db(), user.id, { id: null, title: null, page: PAGE })
+    const created = await createNote(db(), user.id, {
+      id: null,
+      title: null,
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    })
     if (typeof created === 'string') throw new Error(created)
     expect(await loadNoteEditor(request, created.id)).toMatchObject({ kind: 'note', note: { id: created.id } })
     expect(await loadNewNote(request)).toEqual({ kind: 'new', pageColor: 'auto' })
@@ -103,9 +122,21 @@ describe('the note editor pages', () => {
   it('list the reader’s notes newest-updated first, without their pages, in the account’s page colour', async () => {
     const { user, request } = await signedIn()
     const other = await signedIn()
-    const older = await createNote(db(), user.id, { id: null, title: 'Older', page: PAGE })
-    const newer = await createNote(db(), user.id, { id: null, title: null, page: PAGE })
-    await createNote(db(), other.user.id, { id: null, title: 'Not mine', page: PAGE })
+    const older = await createNote(db(), user.id, {
+      id: null,
+      title: 'Older',
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    })
+    const newer = await createNote(db(), user.id, {
+      id: null,
+      title: null,
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    })
+    await createNote(db(), other.user.id, {
+      id: null,
+      title: 'Not mine',
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    })
     if (typeof older === 'string' || typeof newer === 'string') throw new Error('not made')
     await raw`update notes set updated_at = now() - interval '1 hour' where id = ${older.id}`
     await setNotesPageColor(db(), user.id, 'dark')

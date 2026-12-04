@@ -14,7 +14,12 @@ import { NOTE_SAVE_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import type { NotePage } from '~/shared/notes/format'
-import { MAX_NOTES_PER_USER, NOTE_REQUEST_MAX_BYTES } from '~/shared/notes/limits'
+import {
+  MAX_NOTE_PAGES_PER_USER,
+  MAX_NOTES_PER_USER,
+  MAX_PAGES_PER_NOTE,
+  NOTE_REQUEST_MAX_BYTES,
+} from '~/shared/notes/limits'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
@@ -143,6 +148,30 @@ describe('the notes endpoints', () => {
       insert into notes (user_id, page)
       select ${user.id}, '{"version":1,"strokes":[]}'::jsonb from generate_series(1, ${MAX_NOTES_PER_USER})`
     expect(await json(await create(cookie))).toEqual([409, { error: 'quota', max: MAX_NOTES_PER_USER }])
+  })
+
+  it('refuses a note that would take the account past 2,000 pages with 409 quota', async () => {
+    const { user, cookie } = await signedIn()
+    const notes = await raw<{ id: string }[]>`
+      insert into notes (user_id)
+      select ${user.id} from generate_series(1, ${MAX_NOTE_PAGES_PER_USER / MAX_PAGES_PER_NOTE}) returning id`
+    await raw`
+      insert into note_pages (note_id, position, page)
+      select note.id, n, '{"version":1,"strokes":[]}'::jsonb
+      from unnest(${notes.map((note) => note.id)}::uuid[]) as note (id), generate_series(0, ${MAX_PAGES_PER_NOTE - 1}) n`
+    expect(await json(await create(cookie))).toEqual([409, { error: 'quota', max: MAX_NOTE_PAGES_PER_USER }])
+  })
+
+  it('reads a note with no page yet, made by the release before pages, as blank, and answers 404 to its save', async () => {
+    const { user, cookie } = await signedIn()
+    const [made] = await raw<{ id: string }[]>`
+      insert into notes (user_id, page) values (${user.id}, '{"version":1,"strokes":[]}'::jsonb) returning id`
+    const id = made?.id ?? ''
+    expect(await (await read(cookie, id)).json()).toMatchObject({ page: { version: 1, strokes: [] }, revision: 1 })
+    expect(await json(await change(cookie, id, { page: pageWith(1), revision: 1 }))).toEqual([
+      404,
+      { error: 'not_found' },
+    ])
   })
 
   it('refuses an invalid body with 400 and one over 4 MB with 413', async () => {

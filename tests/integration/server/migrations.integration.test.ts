@@ -51,6 +51,7 @@ describe('migrations', () => {
       'highlights',
       'listening_places',
       'login_attempts',
+      'note_pages',
       'notes',
       'oidc_states',
       'passkey_challenges',
@@ -280,6 +281,44 @@ describe('migrations', () => {
     expect(indexes[0]?.indexdef).toMatch(/\(user_id, updated_at DESC\)/)
     await sql`delete from users where id = ${userId}`
     expect(await sql`select 1 from notes`).toHaveLength(0)
+  })
+
+  it('give each of the previous release’s notes one page, holding its strokes, at the same revision', async () => {
+    await migrateBefore('0044')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('writer', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    const inked = { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50] }] }
+    const blank = { version: 1, strokes: [] }
+    await sql`
+      insert into notes (user_id, title, page, revision)
+      values (${userId}, 'Inked', ${sql.json(inked)}, 7), (${userId}, null, ${sql.json(blank)}, 1)`
+    const before = await sql`select id, title, revision, created_at, updated_at from notes order by id`
+
+    await migrate({ url: databaseUrl })
+    expect(await sql`select id, title, revision, created_at, updated_at from notes order by id`).toEqual(before)
+    const pages = await sql<{ note_id: string; position: number; page: unknown; revision: number }[]>`
+      select p.note_id, p.position, p.page, n.revision from note_pages p join notes n on n.id = p.note_id
+      order by n.revision desc`
+    expect(pages.map(({ position, page, revision }) => ({ position, page, revision }))).toEqual([
+      { position: 0, page: inked, revision: 7 },
+      { position: 0, page: blank, revision: 1 },
+    ])
+
+    const noteId = pages[0]?.note_id ?? ''
+    await sql`insert into notes (user_id, page) values (${userId}, null)`
+    await expect(
+      sql`insert into note_pages (note_id, position, page) values (${noteId}, 0, ${sql.json(blank)})`,
+    ).rejects.toThrow(/note_pages_position_key/)
+    await expect(
+      sql`insert into note_pages (note_id, position, page) values (${noteId}, -1, ${sql.json(blank)})`,
+    ).rejects.toThrow(/note_pages_position_check/)
+    await sql.begin(async (tx) => {
+      await tx`insert into note_pages (note_id, position, page) values (${noteId}, 0, ${tx.json(blank)})`
+      await tx`update note_pages set position = 1 where note_id = ${noteId} and page <> ${tx.json(blank)}`
+    })
+    await sql`delete from notes where id = ${noteId}`
+    expect(await sql`select 1 from note_pages`).toHaveLength(1)
   })
 
   it('bring the previous release’s books and audiobooks through unpaired, and let an audiobook pair', async () => {

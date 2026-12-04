@@ -19,9 +19,8 @@ const PAGE: NotePage = {
 
 async function note(userId: number, title: string | null, updatedAt: string) {
   const [row] = await raw<{ id: string; created_at: Date }[]>`
-    insert into notes (user_id, title, page, updated_at)
-    values (${userId}, ${title}, ${raw.json(PAGE as never)}, ${updatedAt})
-    returning id, created_at`
+    insert into notes (user_id, title, updated_at) values (${userId}, ${title}, ${updatedAt}) returning id, created_at`
+  await raw`insert into note_pages (note_id, position, page) values (${row?.id ?? ''}, 0, ${raw.json(PAGE as never)})`
   return { id: row?.id as string, createdAt: row?.created_at.toISOString() }
 }
 

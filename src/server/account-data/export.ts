@@ -44,7 +44,7 @@ export const USER_TABLES: Record<string, string | null> = {
 }
 
 export const EXPORT_FORMAT = 'folio-account'
-export const EXPORT_VERSION = 1
+export const EXPORT_VERSION = 2
 
 export interface BookKey {
   slug: string | null
@@ -208,8 +208,8 @@ export interface AccountRows {
     createdAt: Date
     updatedAt: Date
   }[]
-  /** Each note's page as stored, already checked by the notes parser when it was saved. */
-  notes: { title: string | null; page: unknown; createdAt: Date; updatedAt: Date }[]
+  /** Each note's pages in order, as stored, each already checked by the notes parser when it was saved. */
+  notes: { title: string | null; pages: unknown[]; createdAt: Date; updatedAt: Date }[]
   speechUsage: { minute: Date; characters: number; requests: number }[]
   readingTime: { day: string; readingSeconds: number; listeningSeconds: number }[]
   finishedBooks: (BookKey & { finishedAt: Date })[]
@@ -465,7 +465,7 @@ export function toAccountExport(
       title: note.title,
       createdAt: iso(note.createdAt),
       updatedAt: iso(note.updatedAt),
-      page: note.page,
+      pages: note.pages,
     })),
     speechUsage: rows.speechUsage.map((u) => ({
       minute: iso(u.minute),

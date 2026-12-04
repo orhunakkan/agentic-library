@@ -1,6 +1,12 @@
 /** How many notes one account may keep. */
 export const MAX_NOTES_PER_USER = 1_000
 
+/** How many pages one note may hold. */
+export const MAX_PAGES_PER_NOTE = 50
+
+/** How many pages one account may keep, across all its notes. */
+export const MAX_NOTE_PAGES_PER_USER = 2_000
+
 /** How many strokes one page may hold. */
 export const MAX_STROKES_PER_PAGE = 10_000
 

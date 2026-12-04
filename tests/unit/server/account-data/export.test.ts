@@ -263,11 +263,15 @@ const rows = (): AccountRows => ({
   notes: [
     {
       title: 'Sketches',
-      page: { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50] }] },
+      pages: [
+        { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50] }] },
+        { version: 1, strokes: [] },
+        { version: 1, strokes: [{ tool: 'highlighter', color: 'yellow', width: 'bold', points: [5, 6, 0] }] },
+      ],
       createdAt: at(30),
       updatedAt: at(31),
     },
-    { title: null, page: { version: 1, strokes: [] }, createdAt: at(32), updatedAt: at(33) },
+    { title: null, pages: [{ version: 1, strokes: [] }], createdAt: at(32), updatedAt: at(33) },
   ],
   speechUsage: [{ minute: at(21), characters: 1234, requests: 12 }],
   readingTime: [
@@ -553,13 +557,17 @@ describe('toAccountExport', () => {
         title: 'Sketches',
         createdAt: at(30).toISOString(),
         updatedAt: at(31).toISOString(),
-        page: { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50] }] },
+        pages: [
+          { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50] }] },
+          { version: 1, strokes: [] },
+          { version: 1, strokes: [{ tool: 'highlighter', color: 'yellow', width: 'bold', points: [5, 6, 0] }] },
+        ],
       },
       {
         title: null,
         createdAt: at(32).toISOString(),
         updatedAt: at(33).toISOString(),
-        page: { version: 1, strokes: [] },
+        pages: [{ version: 1, strokes: [] }],
       },
     ])
     expect(keysOf(out.speechUsage[0])).toEqual(['minute', 'characters', 'requests'])
@@ -586,7 +594,9 @@ describe('toAccountExport', () => {
 
   it('has no secret or internal anywhere', () => {
     const forbidden = /hash|ciphertext|^iv$|auth_?tag|offset|prefix|suffix|^pages$|bytes|token|password$/i
-    expect(allKeys(out).filter((key) => key !== 'accessTokens' && forbidden.test(key))).toEqual([])
+    /** A note's `pages` are the reader's own drawings, which the export is for; a book's pages (its text) stay out. */
+    const withoutNotePages = { ...out, notes: out.notes.map(({ pages: _, ...note }) => note) }
+    expect(allKeys(withoutNotePages).filter((key) => key !== 'accessTokens' && forbidden.test(key))).toEqual([])
   })
 
   it('carries every table that references users in a section', () => {
@@ -640,7 +650,7 @@ describe('toAccountExport', () => {
   it('stamps the format, the version, the site and the time, and resolves the model', () => {
     expect(out).toMatchObject({
       format: 'folio-account',
-      version: 1,
+      version: 2,
       exportedAt: '2026-11-06T12:30:00.000Z',
       site: 'https://agenticlibrary.app',
     })

@@ -73,7 +73,7 @@ describe('GET /account/export', () => {
     const text = await response.text()
     expect(text).toContain('\n  "format": "folio-account",')
     const data = JSON.parse(text)
-    expect(data).toMatchObject({ format: 'folio-account', version: 1, site: origin })
+    expect(data).toMatchObject({ format: 'folio-account', version: 2, site: origin })
     expect(data.account).toMatchObject({
       username: 'ada',
       role: 'member',
@@ -208,7 +208,7 @@ describe('GET /account/export', () => {
         title: 'ada-mark note',
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
-        page: { version: 1, strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }] },
+        pages: [{ version: 1, strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }] }],
       },
     ])
     expect(data.readingTime).toEqual([{ day: '2026-11-20', readingSeconds: 1234, listeningSeconds: 0 }])
