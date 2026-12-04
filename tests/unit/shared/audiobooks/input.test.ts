@@ -21,6 +21,14 @@ const body = (over: Record<string, unknown> = {}) => ({
 })
 
 describe('parseAudiobookStart', () => {
+  it('takes a series and its number', () => {
+    const details = { description: null, series: ' The Expanse ', seriesNumber: 3 }
+    expect(parseAudiobookStart(body({ details }), MAX_BYTES)?.details).toMatchObject({
+      series: 'The Expanse',
+      seriesNumber: 3,
+    })
+  })
+
   it('takes details that carry an empty series, as the importer sends them', () => {
     const details = {
       description: null,
@@ -101,6 +109,9 @@ describe('parseAudiobookStart', () => {
       { cover: 'yes' },
       { details: { isbn: '123' } },
       { details: { publishedYear: 3000 } },
+      { details: { seriesNumber: 2 } },
+      { details: { series: 'S', seriesNumber: -1 } },
+      { details: { series: 's'.repeat(201) } },
       { details: 'none' },
     ])
       expect(parseAudiobookStart(body(over), MAX_BYTES), JSON.stringify(over)).toBeNull()

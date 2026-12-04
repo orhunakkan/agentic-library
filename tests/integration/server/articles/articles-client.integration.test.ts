@@ -101,6 +101,8 @@ const book = (article: string) => ({
   isbn: null,
   publisher: null,
   publishedYear: null,
+  series: null,
+  seriesNumber: null,
   images: { count: 0, bytes: 0 },
   article,
 })

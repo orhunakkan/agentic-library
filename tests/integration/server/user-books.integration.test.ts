@@ -115,6 +115,26 @@ describe('importing', () => {
     expect(event).toEqual({ event: 'book.imported', detail: { bookId: start.id, chapters: 2, htmlBytes: 24 } })
   })
 
+  it('stores the series and number a start carries, and lists them with the book', async () => {
+    const user = await newUser('reader')
+    const details = { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 2 }
+    const start = await started(user.id, { ...META, chapterCount: 1, details })
+    await storeChapter(db(), user.id, start.id, 0, { title: 'One', pages: ['<p>one</p>'] }, DEFAULT_LIMITS)
+    expect(await finishImport(db(), user.id, start.id, null)).toBe('ok')
+    expect((await listBooks(db(), user.id))[0]?.details).toMatchObject({ series: 'The Expanse', seriesNumber: 2 })
+  })
+
+  it('stores no series for an article, whatever its start carries', async () => {
+    const user = await newUser('reader')
+    const details = { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 2 }
+    const start = await startImport(db(), user.id, { ...META, details }, new Date(), DEFAULT_LIMITS, {
+      url: 'https://a.test/post',
+    })
+    if (!start.ok) throw new Error('could not start')
+    const [row] = await raw<{ series: string | null }[]>`select series from user_books where id = ${start.id}`
+    expect(row?.series).toBeNull()
+  })
+
   it('replaces a chapter sent again and refuses positions past the count', async () => {
     const user = await newUser('reader')
     const start = await started(user.id, { ...META, chapterCount: 1 })

@@ -169,6 +169,72 @@ describe('readEpub: the details', () => {
     })
   })
 
+  const collection = (id: string, name: string, type?: string, position?: string) =>
+    `<meta property="belongs-to-collection" id="${id}">${name}</meta>` +
+    (type ? `<meta refines="#${id}" property="collection-type">${type}</meta>` : '') +
+    (position ? `<meta refines="#${id}" property="group-position">${position}</meta>` : '')
+  const calibre = (name: string, index?: string) =>
+    `<meta name="calibre:series" content="${name}"/>` +
+    (index ? `<meta name="calibre:series_index" content="${index}"/>` : '')
+  const seriesOf = async (meta: string) => {
+    const { series, seriesNumber } = (await readEpub(makeEpub({ files: chapters, meta }))).details
+    return { series, seriesNumber }
+  }
+
+  it('reads an EPUB 3 series and the book’s position in it', async () => {
+    expect(await seriesOf(collection('c01', 'The Expanse', 'series', '2'))).toEqual({
+      series: 'The Expanse',
+      seriesNumber: 2,
+    })
+  })
+
+  it('takes an EPUB 3 collection with no type as a series, and skips one typed set', async () => {
+    expect(await seriesOf(collection('c01', 'The Expanse', undefined, '1.5'))).toEqual({
+      series: 'The Expanse',
+      seriesNumber: 1.5,
+    })
+    expect(await seriesOf(collection('c01', 'Penguin Classics', 'set', '7'))).toEqual({
+      series: null,
+      seriesNumber: null,
+    })
+    expect(
+      await seriesOf(collection('c01', 'Penguin Classics', 'set', '7') + collection('c02', 'Earthsea', 'series', '3')),
+    ).toEqual({ series: 'Earthsea', seriesNumber: 3 })
+  })
+
+  it('reads Calibre’s series tags, with an index of 2.0 as 2', async () => {
+    expect(await seriesOf(calibre('The Expanse', '2.0'))).toEqual({ series: 'The Expanse', seriesNumber: 2 })
+  })
+
+  it('takes EPUB 3’s collection over Calibre’s tags when both are there', async () => {
+    expect(await seriesOf(calibre('Calibre Name', '9') + collection('c01', 'The Expanse', 'series', '2'))).toEqual({
+      series: 'The Expanse',
+      seriesNumber: 2,
+    })
+    expect(await seriesOf(collection('c01', 'A Set', 'set') + calibre('The Expanse', '4'))).toEqual({
+      series: 'The Expanse',
+      seriesNumber: 4,
+    })
+  })
+
+  it('reads a series with no number, or a number that isn’t one, as the series alone', async () => {
+    expect(await seriesOf(collection('c01', 'The Expanse', 'series'))).toEqual({
+      series: 'The Expanse',
+      seriesNumber: null,
+    })
+    expect(await seriesOf(calibre('The Expanse', 'Book three'))).toEqual({ series: 'The Expanse', seriesNumber: null })
+  })
+
+  it('cleans the name: entities decoded, control characters dropped, spaces collapsed, cut to 200', async () => {
+    expect(await seriesOf(collection('c01', ' Tom &amp; Jerry\u0007\n  Tales ', 'series'))).toEqual({
+      series: 'Tom & Jerry Tales',
+      seriesNumber: null,
+    })
+    const long = (await seriesOf(calibre('x'.repeat(250)))).series
+    expect(long).toHaveLength(200)
+    expect(await seriesOf(calibre('   ', '2'))).toEqual({ series: null, seriesNumber: null })
+  })
+
   it('leaves out a URL identifier and gives empty details when the OPF has none', async () => {
     const book = await readEpub(makeEpub({ files: chapters, identifiers: ['urn:uuid:1234', 'https://example.com'] }))
     expect(book.details).toEqual(NO_DETAILS)

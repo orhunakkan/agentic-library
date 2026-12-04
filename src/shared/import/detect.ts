@@ -141,7 +141,9 @@ export function bookToml(toml: string): Record<string, string> {
       continue
     }
     if (section !== 'book') continue
-    const pair = /^(title|authors|language|description|isbn|publisher|date|year)\s*=\s*(.+)$/.exec(line)
+    const pair = /^(title|authors|language|description|isbn|publisher|date|year|series|series_index)\s*=\s*(.+)$/.exec(
+      line,
+    )
     if (!pair?.[1] || !pair[2]) continue
     const value = pair[2].trim()
     if (pair[1] === 'authors') {

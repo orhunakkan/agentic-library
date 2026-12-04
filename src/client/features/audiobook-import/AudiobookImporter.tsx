@@ -9,6 +9,7 @@ import { StatusLine } from '~/client/features/import/StatusLine'
 import { formatLength } from '~/shared/audiobooks/chapters'
 import { fileSize } from '~/shared/content/private-book'
 import { isBadIsbn } from '~/shared/import/isbn'
+import { seriesForUpload } from '~/shared/import/series'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { finishAudiobook, sendChunk, startAudiobook } from './audiobook-client'
 import { type AudiobookProblem, isResumable, problemText } from './audiobook-problems'
@@ -136,8 +137,7 @@ export function AudiobookImporter({
         isbn: isbn?.trim() || null,
         publisher: publisher?.trim() || null,
         publishedYear,
-        series: null,
-        seriesNumber: null,
+        ...seriesForUpload(draft.details),
       },
       files: draft.files.map((f) => ({ type: draft.type, bytes: f.size })),
       chapters,

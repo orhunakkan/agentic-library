@@ -3,6 +3,7 @@ import {
   parseSeriesNumber,
   SERIES_MAX,
   SERIES_NUMBER_PATTERN,
+  seriesForUpload,
   seriesLine,
   seriesNumberText,
 } from '~/shared/import/series'
@@ -67,5 +68,16 @@ describe('seriesLine', () => {
 describe('SERIES_MAX', () => {
   it('matches the database’s limit on a series name', () => {
     expect(SERIES_MAX).toBe(200)
+  })
+})
+
+describe('seriesForUpload', () => {
+  it('trims the name, and sends no number without one', () => {
+    expect(seriesForUpload({ series: ' The Expanse ', seriesNumber: 2 })).toEqual({
+      series: 'The Expanse',
+      seriesNumber: 2,
+    })
+    expect(seriesForUpload({ series: '  ', seriesNumber: 2 })).toEqual({ series: null, seriesNumber: null })
+    expect(seriesForUpload({ series: null, seriesNumber: null })).toEqual({ series: null, seriesNumber: null })
   })
 })

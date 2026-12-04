@@ -1,3 +1,4 @@
+import { codePointCount } from '../lib/code-point-count.ts'
 import { isInt, isObject } from '../lib/json-shape.ts'
 import { isRunLang, type RunLang } from '../run-code/langs.ts'
 import { type BookDetails, CONTROL, cleanDescription } from './details.ts'
@@ -13,6 +14,7 @@ import {
   PUBLISHER_MAX,
 } from './limits.ts'
 import { checkMath, MATH_TEXT_MAX, type MathChild } from './math.ts'
+import { cleanSeriesName, parseSeriesNumber, SERIES_MAX } from './series.ts'
 
 export type InlineStyle = 'em' | 'strong' | 'code' | 'sup' | 'sub'
 export const INLINE_STYLES: readonly InlineStyle[] = ['em', 'strong', 'code', 'sup', 'sub']
@@ -334,7 +336,16 @@ export function checkDetails(book: Record<string, unknown>, now = new Date()): B
     if (!isInt(year, 1, now.getUTCFullYear() + 1)) throw invalid('publishedYear must be a year from 1 to next year')
     publishedYear = year
   }
-  return { description, isbn, publisher, publishedYear, series: null, seriesNumber: null }
+  const series = cleanSeriesName(optionalText(book.series, 'series'))
+  if (series && codePointCount(series) > SERIES_MAX) throw invalid(`series: longer than ${SERIES_MAX} characters`)
+  let seriesNumber: number | null = null
+  if (!optional(book.seriesNumber)) {
+    const number = book.seriesNumber
+    seriesNumber = typeof number === 'number' ? parseSeriesNumber(String(number)) : null
+    if (seriesNumber === null) throw invalid('seriesNumber must be a number from 0 to 9999.99')
+    if (!series) throw invalid('seriesNumber needs a series')
+  }
+  return { description, isbn, publisher, publishedYear, series, seriesNumber }
 }
 
 export function checkBookUpload(value: unknown, maxChapters: number): BookUpload {

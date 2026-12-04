@@ -1,5 +1,6 @@
+import { NodeType } from 'node-html-parser'
 import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
-import { cleanDescription, yearFrom } from './details.ts'
+import { type BookDetails, cleanDescription, yearFrom } from './details.ts'
 import { type ChapterLevel, chaptersOf, languageTag, titleFromFileName } from './detect.ts'
 import {
   epubTypes,
@@ -15,6 +16,7 @@ import { normalizeIsbn } from './isbn.ts'
 import { MB, PUBLISHER_MAX } from './limits.ts'
 import { decodePath, dirname, joinPath } from './path.ts'
 import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
+import { parseSeriesNumber, seriesNameFrom } from './series.ts'
 import { openZip, type ZipEntry, type ZipOptions } from './zip.ts'
 
 export interface EpubOptions {
@@ -51,6 +53,42 @@ function coverHref(opf: Opf): string | null {
   const id = opf.querySelectorAll('metadata meta').find((m) => m.getAttribute('name') === 'cover')
   const named = id && items.find((i) => i.getAttribute('id') === id.getAttribute('content'))
   return named?.getAttribute('href') ?? null
+}
+
+/**
+ * `<meta>` is a void element to an HTML parser, so the text of an EPUB 3 `<meta property="…">text</meta>` is the text
+ * after it, up to the next element, not the meta's own.
+ */
+function metaText(meta: Opf): string {
+  const siblings = meta.parentNode?.childNodes ?? []
+  let text = ''
+  for (let i = siblings.indexOf(meta) + 1; siblings[i]?.nodeType === NodeType.TEXT_NODE; i++) text += siblings[i]?.text
+  return text.trim()
+}
+
+/**
+ * The book's series and its number in it: EPUB 3's `belongs-to-collection` first, typed `series` or not typed at all
+ * (a `set` isn't a series), with its `group-position`; then Calibre's `calibre:series` and `calibre:series_index`.
+ */
+function seriesOf(opf: Opf): Pick<BookDetails, 'series' | 'seriesNumber'> {
+  const metas = opf.querySelectorAll('metadata meta')
+  const refinement = (id: string | undefined, property: string) => {
+    const meta =
+      id && metas.find((m) => m.getAttribute('refines') === `#${id}` && m.getAttribute('property') === property)
+    return meta ? metaText(meta) : null
+  }
+  const numberOf = (text: string | null | undefined) => (text ? parseSeriesNumber(text) : null)
+  for (const meta of metas) {
+    if (meta.getAttribute('property') !== 'belongs-to-collection') continue
+    const id = meta.getAttribute('id')
+    const type = refinement(id, 'collection-type')
+    const name = seriesNameFrom(metaText(meta))
+    if ((type && type !== 'series') || !name) continue
+    return { series: name, seriesNumber: numberOf(refinement(id, 'group-position')) }
+  }
+  const named = (name: string) => metas.find((m) => m.getAttribute('name') === name)?.getAttribute('content')
+  const series = seriesNameFrom(named('calibre:series'))
+  return { series, seriesNumber: series ? numberOf(named('calibre:series_index')) : null }
 }
 
 export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Promise<EpubBook> {
@@ -97,8 +135,7 @@ export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Pro
     isbn,
     publisher: dc('publisher')?.slice(0, PUBLISHER_MAX) ?? null,
     publishedYear: yearFrom(dc('date')),
-    series: null,
-    seriesNumber: null,
+    ...seriesOf(opf),
   }
 
   const href = coverHref(opf)

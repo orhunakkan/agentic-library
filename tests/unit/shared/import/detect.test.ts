@@ -170,6 +170,14 @@ describe('metadata', () => {
     expect(bookToml(toml)).toEqual({ title: 'Rust Notes', author: 'Ada, Grace', language: 'en' })
   })
 
+  it('reads a series and its index from book.toml, the index quoted or not', () => {
+    expect(bookToml('[book]\nseries = "The Expanse"\nseries_index = 2.5\n')).toEqual({
+      series: 'The Expanse',
+      series_index: '2.5',
+    })
+    expect(bookToml('[book]\nseries_index = "3"\n')).toEqual({ series_index: '3' })
+  })
+
   it('accepts only language tags', () => {
     expect(languageTag('pt_BR')).toBe('pt-BR')
     expect(languageTag(' en ')).toBe('en')

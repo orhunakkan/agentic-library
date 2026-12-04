@@ -24,6 +24,8 @@ const draftOf = (more: Partial<PrivateBookDraft> = {}): PrivateBookDraft => ({
     isbn: '9780141439518',
     publisher: 'House',
     publishedYear: 2026,
+    series: 'The Expanse',
+    seriesNumber: 2,
   },
   chapters,
   pictures: [blob(3), blob(4)],
@@ -88,6 +90,8 @@ describe('savePrivateBook', () => {
       isbn: '9780141439518',
       publisher: 'House',
       publishedYear: 2026,
+      series: 'The Expanse',
+      seriesNumber: 2,
       images: { count: 2, bytes: 7 },
     })
     expect(steps.uploadChapter).toHaveBeenCalledWith('b1', 0, expect.stringContaining('"image":1'))
@@ -270,15 +274,23 @@ describe('savePrivateBook', () => {
 
   it('trims the details, and an empty one is null', async () => {
     const { steps } = stepsOf()
-    const book = { ...draftOf().book, description: '  About it. ', isbn: '  ', publisher: '' }
+    const book = { ...draftOf().book, description: '  About it. ', isbn: '  ', publisher: '', series: ' Saga ' }
     await run(draftOf({ book, pictures: [] }), steps)
     expect(steps.start).toHaveBeenCalledWith(
       expect.objectContaining({
         description: 'About it.',
         isbn: null,
         publisher: null,
+        series: 'Saga',
+        seriesNumber: 2,
         images: { count: 0, bytes: 0 },
       }),
     )
+  })
+
+  it('sends no number when the series was left empty, as a number needs a series', async () => {
+    const { steps } = stepsOf()
+    await run(draftOf({ book: { ...draftOf().book, series: '  ', seriesNumber: 2 }, pictures: [] }), steps)
+    expect(steps.start).toHaveBeenCalledWith(expect.objectContaining({ series: null, seriesNumber: null }))
   })
 })

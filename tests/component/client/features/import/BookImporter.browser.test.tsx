@@ -91,6 +91,12 @@ async function fixture(url: string, name: string, type = '') {
 
 const fieldNotes = () => fixture(fieldNotesUrl, 'field-notes.epub', 'application/epub+zip')
 const gardenDiary = () => fixture(gardenDiaryUrl, 'garden-diary.md', 'text/markdown')
+/** The garden diary with a series in its front matter, as a Markdown book may name one. */
+const gardenSeries = async () => {
+  const text = await (await realFetch(gardenDiaryUrl)).text()
+  const named = text.replace('---\n', '---\nseries: Garden Year\nseries_index: 2\n')
+  return new File([named], 'garden-diary.md', { type: 'text/markdown' })
+}
 const figures = () => fixture(figuresUrl, 'figures.epub', 'application/epub+zip')
 const pdfPaper = () => fixture(pdfPaperUrl, 'pdf-paper.pdf', 'application/pdf')
 
@@ -288,6 +294,37 @@ describe('BookImporter', () => {
       })
       expect(bodySentTo(`/account/books/${BOOK_ID}/chapters/0`)).toMatchObject({ title: 'Beginnings' })
       expect(bodySentTo(`/account/books/${BOOK_ID}/chapters/1`)).toMatchObject({ title: 'Second Thoughts' })
+    })
+
+    it('fills Series and Number from the file, and sends them', async () => {
+      const onImported = renderImporter()
+      await choose(await gardenSeries())
+      await expect.element(page.getByRole('textbox', { name: 'Series', exact: true })).toHaveValue('Garden Year')
+      await expect.element(page.getByRole('textbox', { name: 'Number in series' })).toHaveValue('2')
+
+      await saveButton.click()
+
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalled())
+      expect(bodySentTo('/account/books/new')).toMatchObject({ series: 'Garden Year', seriesNumber: 2 })
+    })
+
+    it('sends the series and number as the reader writes them, and marks a number that isn’t one', async () => {
+      const onImported = renderImporter()
+      await choose(await fieldNotes())
+      const series = page.getByRole('textbox', { name: 'Series', exact: true })
+      const number = page.getByRole('textbox', { name: 'Number in series' })
+      await expect.element(series).toHaveValue('')
+      await series.fill('Field Guides')
+      await number.fill('Book 3')
+      await expect.element(number).toHaveAttribute('aria-invalid', 'true')
+      await expect.element(number).toHaveAccessibleDescription('Write a number, such as 2 or 1.5.')
+      await number.fill('1.5')
+      await expect.element(number).not.toHaveAttribute('aria-invalid')
+
+      await saveButton.click()
+
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalled())
+      expect(bodySentTo('/account/books/new')).toMatchObject({ series: 'Field Guides', seriesNumber: 1.5 })
     })
 
     it('uploads the book’s pictures, and says which it leaves out and why', async () => {

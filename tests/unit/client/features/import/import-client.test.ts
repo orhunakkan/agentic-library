@@ -33,6 +33,8 @@ const BOOK = {
   isbn: null,
   publisher: null,
   publishedYear: null,
+  series: 'The Expanse',
+  seriesNumber: 1.5,
   images: { count: 3, bytes: 1000 },
 }
 

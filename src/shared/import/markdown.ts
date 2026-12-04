@@ -18,6 +18,7 @@ import { MB, PUBLISHER_MAX } from './limits.ts'
 import { type MathsLoader, mathsExtension, needsMaths } from './markdown-maths.ts'
 import { decodePath, dirname, joinPath } from './path.ts'
 import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
+import { parseSeriesNumber, seriesNameFrom } from './series.ts'
 import { openZip, type ZipEntry, type ZipOptions } from './zip.ts'
 
 export interface MarkdownBook extends DraftBook {
@@ -78,13 +79,14 @@ function onlyH1(items: readonly HtmlItem[]): string | null {
 }
 
 function detailsFrom(fields: Record<string, string>): BookDetails {
+  const series = seriesNameFrom(fields.series)
   return {
     description: cleanDescription(fields.description),
     isbn: fields.isbn ? normalizeIsbn(fields.isbn) : null,
     publisher: fields.publisher?.trim().slice(0, PUBLISHER_MAX) || null,
     publishedYear: yearFrom(fields.year ?? fields.date),
-    series: null,
-    seriesNumber: null,
+    series,
+    seriesNumber: series && fields.series_index ? parseSeriesNumber(fields.series_index) : null,
   }
 }
 

@@ -39,6 +39,7 @@ import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, MAX_BOOK_IMAGES, MAX_SOURCE_BYTES, MB, PUBLISHER_MAX } from '~/shared/import/limits'
 import type { PdfOverrides } from '~/shared/import/pdf/types'
 import type { RenderContext } from '~/shared/import/render'
+import { parseSeriesNumber, SERIES_MAX, seriesNumberText } from '~/shared/import/series'
 import { formatBytes } from '~/shared/lib/format-bytes'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { BOOK_STEPS } from './import-client'
@@ -857,6 +858,11 @@ export function CoverAndDetails<T extends ReviewBook>({
   }
 
   const descriptionLength = (details.description ?? '').length
+  /** The number as typed, so "1." can be on its way to "1.5"; the draft holds what it parses to, or null. */
+  const [seriesNumber, setSeriesNumber] = useState(
+    details.seriesNumber === null ? '' : seriesNumberText(details.seriesNumber),
+  )
+  const badSeriesNumber = seriesNumber.trim() !== '' && parseSeriesNumber(seriesNumber) === null
   return (
     <fieldset disabled={busy} className="space-y-5">
       <legend className="text-[16px] font-semibold text-ink">
@@ -949,6 +955,46 @@ export function CoverAndDetails<T extends ReviewBook>({
           />
         </label>
       </div>
+      <div className="grid gap-4 sm:grid-cols-[1fr_100px]">
+        <label className="block text-[14px] font-medium text-ink">
+          Series
+          <input
+            maxLength={SERIES_MAX}
+            value={details.series ?? ''}
+            onChange={(e) => setDetails({ series: e.target.value })}
+            className={cn(reviewField, 'h-12')}
+            data-testid="import-series"
+          />
+        </label>
+        <div>
+          <label htmlFor="review-series-number" className="block text-[14px] font-medium text-ink">
+            Number in series
+          </label>
+          <input
+            id="review-series-number"
+            inputMode="decimal"
+            maxLength={12}
+            value={seriesNumber}
+            onChange={(e) => {
+              setSeriesNumber(e.target.value)
+              setDetails({ seriesNumber: parseSeriesNumber(e.target.value) })
+            }}
+            aria-invalid={badSeriesNumber || undefined}
+            aria-describedby={badSeriesNumber ? 'review-series-number-error' : undefined}
+            className={cn(reviewField, 'h-12 w-[100px]')}
+            data-testid="import-series-number"
+          />
+        </div>
+      </div>
+      {badSeriesNumber && (
+        <p
+          id="review-series-number-error"
+          className="-mt-3 text-[13px] text-red-700 dark:text-red-300"
+          data-testid="import-series-number-error"
+        >
+          Write a number, such as 2 or 1.5.
+        </p>
+      )}
     </fieldset>
   )
 }

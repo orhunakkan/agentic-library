@@ -331,6 +331,16 @@ describe('the start’s limits', () => {
   })
   const book = { title: 'Text', author: 'Ada', language: 'en', details: NO_DETAILS, chapterCount: 1 }
 
+  it('stores the series and number a start carries', async () => {
+    const { user } = await signedIn()
+    const details = { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 1.5 }
+    const start = await startAudiobook(db(), user.id, { ...stored(), details }, new Date(), DEFAULT_LIMITS)
+    if (!start.ok) throw new Error('could not start')
+    const [row] = await raw<{ series: string; series_number: string }[]>`
+      select series, series_number from user_books where id = ${start.id}`
+    expect(row).toEqual({ series: 'The Expanse', series_number: '1.50' })
+  })
+
   it('holds a start to the books limit it is given, counting books and audiobooks alike', async () => {
     const limits = { ...DEFAULT_LIMITS, books: 2 }
     const { user } = await signedIn()

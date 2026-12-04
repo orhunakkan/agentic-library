@@ -39,6 +39,27 @@ describe('a single Markdown file', () => {
     expect((await readMarkdownFile('---\nisbn: 123\n---\nText.', 'x.md')).details.isbn).toBeNull()
   })
 
+  it('takes a series and its index from front matter', async () => {
+    const book = await readMarkdownFile(
+      '---\ntitle: Leviathan Wakes\nseries: "The  Expanse"\nseries_index: 1.5\n---\n# Start\n\nText.',
+      'expanse.md',
+    )
+    expect(book.details).toMatchObject({ series: 'The Expanse', seriesNumber: 1.5 })
+    const unnumbered = await readMarkdownFile('---\nseries: Earthsea\nseries_index: first\n---\nText.', 'x.md')
+    expect(unnumbered.details).toMatchObject({ series: 'Earthsea', seriesNumber: null })
+    const nameless = await readMarkdownFile('---\nseries_index: 2\n---\nText.', 'x.md')
+    expect(nameless.details).toMatchObject({ series: null, seriesNumber: null })
+  })
+
+  it('takes book.toml’s series and index', async () => {
+    const zip = makeZip([
+      { name: 'book/book.toml', data: '[book]\ntitle = "Zipped"\nseries = "Handbooks"\nseries_index = 4\n' },
+      { name: 'book/src/SUMMARY.md', data: '- [A](a.md)\n' },
+      { name: 'book/src/a.md', data: `# A\n\n${words(320)}` },
+    ])
+    expect((await readMarkdownZip(zip, 'zipped.zip')).details).toMatchObject({ series: 'Handbooks', seriesNumber: 4 })
+  })
+
   it('falls back to the only h1, then the file name, for the title', async () => {
     expect((await readMarkdownFile('# The Title\n\nText.', 'x.md')).title).toBe('The Title')
     expect((await readMarkdownFile('# A\n\n# B\n\nText.', 'two_heads.md')).title).toBe('two heads')

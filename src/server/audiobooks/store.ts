@@ -45,9 +45,10 @@ export function startAudiobook(
     const [row] = await tx<{ id: string }[]>`
       insert into user_books
         (user_id, title, author, language, chapter_count, description, isbn, publisher, published_year,
-          format, narrator, audio_ms, audio_bytes)
+          series, series_number, format, narrator, audio_ms, audio_bytes)
       values (${userId}, ${book.title}, ${book.author}, ${book.language}, ${book.chapters.length},
         ${details.description}, ${details.isbn}, ${details.publisher}, ${details.publishedYear},
+        ${details.series}, ${details.seriesNumber},
         'audio', ${book.narrator}, ${totalMs(book.chapters)}, ${bytes})
       returning id`
     if (!row) throw new Error('insert returned no row')

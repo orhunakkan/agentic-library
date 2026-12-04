@@ -172,6 +172,36 @@ describe('checkBookUpload', () => {
     expect(empty.details).toEqual(NO_DETAILS)
   })
 
+  it('accepts a series, cleaned, and its number, rounded to two places', () => {
+    const upload = checkBookUpload({ ...book, series: ' The\u202e  Expanse\u0007 ', seriesNumber: 1.5 }, 1000)
+    expect(upload.details).toMatchObject({ series: 'The Expanse', seriesNumber: 1.5 })
+    expect(checkBookUpload({ ...book, series: 'S', seriesNumber: 2.004 }, 1000).details.seriesNumber).toBe(2)
+    expect(checkBookUpload({ ...book, series: 'S', seriesNumber: null }, 1000).details).toMatchObject({
+      series: 'S',
+      seriesNumber: null,
+    })
+    expect(checkBookUpload({ ...book, series: '  ', seriesNumber: null }, 1000).details.series).toBeNull()
+    expect(checkBookUpload({ ...book, series: 's'.repeat(200) }, 1000).details.series).toHaveLength(200)
+  })
+
+  it('refuses a series too long or not text, a number out of range or not a number, and a number with no series', () => {
+    for (const bad of [
+      { series: 's'.repeat(201) },
+      { series: 3 },
+      { series: ['x'] },
+      { series: 'S', seriesNumber: -1 },
+      { series: 'S', seriesNumber: 10000 },
+      { series: 'S', seriesNumber: '2' },
+      { series: 'S', seriesNumber: 1e-7 },
+      { seriesNumber: 2 },
+      { series: ' ', seriesNumber: 2 },
+    ])
+      expect(
+        code(() => checkBookUpload({ ...book, ...bad }, 1000)),
+        JSON.stringify(bad),
+      ).toBe('invalid')
+  })
+
   it('refuses a bad ISBN, a long description or publisher, a future year and the wrong types', () => {
     const next = new Date().getUTCFullYear() + 1
     expect(checkBookUpload({ ...book, publishedYear: next }, 1000).details.publishedYear).toBe(next)

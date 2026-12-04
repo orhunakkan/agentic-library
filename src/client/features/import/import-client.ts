@@ -70,6 +70,8 @@ export interface BookStart {
   isbn: string | null
   publisher: string | null
   publishedYear: number | null
+  series: string | null
+  seriesNumber: number | null
   images: { count: number; bytes: number }
 }
 

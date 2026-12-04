@@ -135,9 +135,10 @@ export async function startImport(
     const [row] = await tx<{ id: string }[]>`
       insert into user_books
         (user_id, title, author, language, chapter_count, description, isbn, publisher, published_year,
-          image_count, image_bytes, article_url)
+          series, series_number, image_count, image_bytes, article_url)
       values (${userId}, ${book.title}, ${book.author}, ${book.language}, ${book.chapterCount},
         ${book.details.description}, ${book.details.isbn}, ${book.details.publisher}, ${book.details.publishedYear},
+        ${article ? null : book.details.series}, ${article ? null : book.details.seriesNumber},
         ${images.count}, ${images.bytes}, ${article?.url ?? null})
       returning id`
     if (!row) throw new Error('insert returned no row')
