@@ -785,6 +785,29 @@ describe('LookupCard', () => {
       expect(sentTo(TRANSLATE_URL)).toEqual([])
     })
 
+    it('waits for the reader’s setup before translating, so a reader with a key isn’t translated on the device too', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      const setup = Promise.withResolvers<Setup>()
+      setupMock.getAskSetup.mockReturnValue(setup.promise)
+      replies.translate = () => translateJson(200, { translation: 'Es gibt einen Geist.', model: 'claude-opus-5-5' })
+      const translator = deviceTranslator('available')
+      await openCard({ target: PASSAGE })
+      await expect.poll(() => translator.availability.mock.calls.length).toBeGreaterThan(0)
+      setup.resolve(CLAUDE)
+      await expect.element(passageCard.getByText('Es gibt einen Geist.')).toBeVisible()
+      expect(translator.create).not.toHaveBeenCalled()
+    })
+
+    it('translates nothing on the device when the session turns out to have ended', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      setupMock.getAskSetup.mockResolvedValue({ signedIn: false })
+      const translator = deviceTranslator('available')
+      await openCard({ target: PASSAGE })
+      await expect.element(passageCard.getByRole('link', { name: 'Sign in' })).toBeVisible()
+      await expect.poll(() => translator.availability.mock.calls.length).toBeGreaterThan(0)
+      expect(translator.create).not.toHaveBeenCalled()
+    })
+
     it('still asks a signed-out reader to sign in, and asks nothing of the device', async () => {
       const translator = deviceTranslator('available')
       await openCard({ target: PASSAGE, signedIn: false })

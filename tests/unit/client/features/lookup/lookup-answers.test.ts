@@ -116,6 +116,12 @@ describe('the way a passage is translated', () => {
     expect(engineFor({ canTranslate: false, engine: 'device', device: 'unavailable' })).toBeNull()
   })
 
+  it('waits for the reader’s setup, so a reader with a key never starts on the device by mistake', () => {
+    expect(engineFor({ canTranslate: null, engine: null, device: 'available' })).toBe('checking')
+    expect(engineFor({ canTranslate: null, engine: 'device', device: 'available' })).toBe('checking')
+    expect(nextRequest({ ...VIEW, tab: 'translate', canTranslate: null, device: 'available' })).toBeNull()
+  })
+
   it('asks the device for the text from the book’s language, once its model is on the device', () => {
     const view: CardView = { ...VIEW, lang: 'fr-CA', target: PASSAGE, term: null, tab: 'translate', to: 'de' }
     expect(nextRequest({ ...view, engine: 'device', device: 'available' })).toEqual({

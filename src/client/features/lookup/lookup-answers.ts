@@ -57,8 +57,8 @@ export interface CardView {
   to: TranslateLanguage | null
   /** The way to translate the reader chose in this browser, or null when they never chose. */
   engine: TranslateEngine | null
-  /** Whether the reader's key, or endpoint, can translate. */
-  canTranslate: boolean
+  /** Whether the reader's key, or endpoint, can translate; null until their setup says, and when signed out. */
+  canTranslate: boolean | null
   /** What the browser's own translator can do for this pair, or null while it is being asked. */
   device: DeviceAvailability | null
 }
@@ -75,7 +75,7 @@ export function engineFor({
   device,
 }: Pick<CardView, 'canTranslate' | 'engine' | 'device'>): TranslateEngine | 'checking' | null {
   if (canTranslate && engine !== 'device') return 'key'
-  if (device === null) return 'checking'
+  if (canTranslate === null || device === null) return 'checking'
   return device !== 'unavailable' || canTranslate ? 'device' : null
 }
 

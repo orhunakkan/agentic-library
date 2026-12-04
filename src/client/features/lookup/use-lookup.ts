@@ -95,7 +95,8 @@ export function useLookup({ book, lang, signedIn }: { book: string; lang: string
       ? deviceAnswer.availability
       : null
 
-  const canTranslate = setup?.signedIn === true && setup.hasKey
+  /** Unknown until the setup comes, so neither way starts before it says whether the reader has a key. */
+  const canTranslate = setup?.signedIn ? setup.hasKey : null
   const view: CardView = { book, lang, signedIn, canTranslate, device, ...card }
   const next = nextRequest(view)
   useEffect(() => store.send(next))
