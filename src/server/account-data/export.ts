@@ -218,7 +218,7 @@ export interface AccountRows {
     /** Where the note is attached in a book, or null when it isn't. */
     link:
       | (BookKey & {
-          kind: string
+          kind: 'page' | 'passage'
           chapter: string | null
           page: number
           passage: string

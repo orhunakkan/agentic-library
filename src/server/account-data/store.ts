@@ -10,7 +10,7 @@ import type { AccountRows } from './export.ts'
 interface NoteLinkJson {
   book_slug: string | null
   user_book_id: string | null
-  kind: string
+  kind: 'page' | 'passage'
   chapter: string | null
   page: number
   exact: string

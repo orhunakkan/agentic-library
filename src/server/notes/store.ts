@@ -125,7 +125,10 @@ function insertNote(pool: Pool, userId: number, note: NewNote): Promise<CreateRe
       from jsonb_array_elements(${tx.json(note.pages as never)}) with ordinality as sent (entry, place)`
     const { link } = note
     if (link && (await linkNote(tx, userId, created.id, link.book, link.row)) === 'linked') {
-      throw new HighlightHasNote((await noteOfHighlight(tx, userId, link.row.highlightId ?? '')) ?? '')
+      /** Only a highlight's unique link refuses one, so the highlight is named and has its note. */
+      const holder = link.row.highlightId && (await noteOfHighlight(tx, userId, link.row.highlightId))
+      if (!holder) throw new Error('a note link was refused with no note on its highlight')
+      throw new HighlightHasNote(holder)
     }
     return { ...created, existed: false }
   })
