@@ -55,26 +55,41 @@ function romanValue(token: string): number | null {
   return total
 }
 
-/** Reads a run of number words from `start` ("twenty one", "one hundred and two"): its value and length, or null. */
+/** A number word's value when it is one of `words` from `from`, as "five" is 5 in UNITS; else -1. */
+const valueIn = (words: readonly string[], token: string | undefined, from: number) => {
+  const value = words.indexOf(token ?? '')
+  return value >= from ? value : -1
+}
+
+/**
+ * Reads one number written in words from `start`: "five", "twenty one", "one hundred and two". Words that don't make
+ * one number together, such as "one two" or "five one", are read one at a time. Its value and length, or null.
+ */
 function wordsValue(tokens: readonly string[], start: number): { value: number; length: number } | null {
   let value = 0
   let i = start
-  let read = false
-  for (;;) {
-    const token = tokens[i] ?? ''
-    const unit = UNITS.indexOf(token)
-    const ten = TENS.indexOf(token)
-    if (unit >= 0) value += unit
-    else if (ten >= 2) value += ten * 10
-    else if (token === 'hundred' && read) value *= 100
-    else if (token === 'and' && read && UNITS.concat(TENS).includes(tokens[i + 1] ?? '-')) {
+  const hundreds = valueIn(UNITS, tokens[i], 1)
+  if (hundreds > 0 && tokens[i + 1] === 'hundred') {
+    value = hundreds * 100
+    i += 2
+    const next = tokens[i + 1]
+    if (tokens[i] === 'and' && (valueIn(UNITS, next, 1) > 0 || valueIn(TENS, next, 2) > 0)) i++
+  }
+  const tens = valueIn(TENS, tokens[i], 2)
+  const unit = valueIn(UNITS, tokens[i], 0)
+  if (tens > 0) {
+    value += tens * 10
+    i++
+    const after = valueIn(UNITS, tokens[i], 1)
+    if (after > 0 && after < 10) {
+      value += after
       i++
-      continue
-    } else break
-    read = true
+    }
+  } else if (unit >= 0) {
+    value += unit
     i++
   }
-  return read ? { value, length: i - start } : null
+  return i > start ? { value, length: i - start } : null
 }
 
 /** Number words, roman numerals and digits as plain digits, each run of number words as one token. */
@@ -115,12 +130,12 @@ const isDigits = (token: string | undefined) => token !== undefined && /^\d+$/.t
  */
 function parseTitle(title: string): ParsedTitle {
   const folded = title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]/g, '').trim()
-  const words = folded
-    .replace(/[\p{P}\p{S}]+/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean)
   const leadSetOff = /^\d/.test(folded) || /^[\p{L}\d]+\s*(?:[\p{P}\p{S}]|$)/u.test(folded)
-  const tokens = numbersAsDigits(words)
+  /** Numbers are read within each stretch between punctuation, so "Five: One Last Time" isn't six; "twenty-one" is one. */
+  const tokens = folded
+    .replace(/(\p{L})-(?=\p{L})/gu, '$1 ')
+    .split(/[\p{P}\p{S}]+/u)
+    .flatMap((stretch) => numbersAsDigits(stretch.split(/\s+/).filter(Boolean)))
   const prefixed = (at: number): ParsedTitle | null => {
     const kind = PREFIXES[tokens[at] ?? '']
     return kind && isDigits(tokens[at + 1])

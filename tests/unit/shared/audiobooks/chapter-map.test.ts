@@ -103,6 +103,39 @@ describe('autoMap', () => {
     expect(autoMap(audio('Chapter One Hundred and Two'), text('Chapter 101', 'Chapter 102'))).toEqual([1])
   })
 
+  it('reads a chapter number only up to the punctuation after it', () => {
+    const chapters = text('Chapter 1', 'Chapter 2', 'Chapter 3', 'Chapter 4', 'Chapter 5: One Last Time', 'Chapter 6')
+    expect(autoMap(audio('Chapter Five: One Last Time'), chapters)).toEqual([4])
+    expect(autoMap(audio('Chapter One: Hundred Acre Wood'), text('Chapter 1', 'Chapter 100'))).toEqual([0])
+  })
+
+  it('never adds up number words that don’t make one number', () => {
+    expect(
+      autoMap(
+        audio(
+          'Opening Credits',
+          'Chapter 1',
+          'Chapter 2',
+          'Chapter 3',
+          'Chapter 4',
+          'Chapter 5',
+          'Chapter 6',
+          'End Credits',
+        ),
+        text(
+          'Copyright',
+          'Chapter One: Two Strangers',
+          'Chapter Two',
+          'Chapter Three',
+          'Chapter Four: One Night',
+          'Chapter Five',
+          'Chapter Six',
+        ),
+      ),
+    ).toEqual([null, 1, 2, 3, 4, 5, 6, null])
+    expect(autoMap(audio('Chapter Five One'), text('Chapter 5', 'Chapter 6'))).toEqual([0])
+  })
+
   it('keeps a leading number word that isn’t set off as part of the name', () => {
     /** "One Fine Day" names a chapter rather than numbering it, so it is filled: page 15 of the 30-page prologue. */
     expect(
