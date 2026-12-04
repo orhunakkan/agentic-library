@@ -39,7 +39,7 @@ import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, MAX_BOOK_IMAGES, MAX_SOURCE_BYTES, MB, PUBLISHER_MAX } from '~/shared/import/limits'
 import type { PdfOverrides } from '~/shared/import/pdf/types'
 import type { RenderContext } from '~/shared/import/render'
-import { parseSeriesNumber, SERIES_MAX, seriesNumberText } from '~/shared/import/series'
+import { parseSeriesNumber, SERIES_MAX, SERIES_NUMBER_PATTERN, seriesNumberText } from '~/shared/import/series'
 import { formatBytes } from '~/shared/lib/format-bytes'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { BOOK_STEPS } from './import-client'
@@ -974,6 +974,7 @@ export function CoverAndDetails<T extends ReviewBook>({
             id="review-series-number"
             inputMode="decimal"
             maxLength={12}
+            pattern={SERIES_NUMBER_PATTERN}
             value={seriesNumber}
             onChange={(e) => {
               setSeriesNumber(e.target.value)

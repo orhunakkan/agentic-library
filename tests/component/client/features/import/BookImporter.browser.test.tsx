@@ -327,6 +327,19 @@ describe('BookImporter', () => {
       expect(bodySentTo('/account/books/new')).toMatchObject({ series: 'Field Guides', seriesNumber: 1.5 })
     })
 
+    it('won’t save while the number in series isn’t a number, as with a bad ISBN', async () => {
+      const onImported = renderImporter()
+      await choose(await fieldNotes())
+      await page.getByRole('textbox', { name: 'Series', exact: true }).fill('Field Guides')
+      await page.getByRole('textbox', { name: 'Number in series' }).fill('Book 3')
+
+      await saveButton.click()
+
+      await expect.element(saveButton).toBeEnabled()
+      expect(sentPaths()).not.toContain('/account/books/new')
+      expect(onImported).not.toHaveBeenCalled()
+    })
+
     it('uploads the book’s pictures, and says which it leaves out and why', async () => {
       const onImported = renderImporter()
       await choose(await figures())
