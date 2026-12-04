@@ -347,6 +347,19 @@ describe('POST /account/stats/finished', () => {
     expect((await finished(cookie, { book: PRIDE, finished: false })).status).toBe(200)
     expect((await ready(cookie)).finished).toEqual([expect.objectContaining({ book: PRIDE, reads: 1 })])
     expect(await raw`select status from book_status where user_id = ${user.id}`).toEqual([{ status: 'reading' }])
+    expect((await finished(cookie, { book: PRIDE, finished: false })).status).toBe(200)
+    expect((await ready(cookie)).finished).toEqual([])
+    expect(await raw`select status from book_status where user_id = ${user.id}`).toEqual([{ status: 'reading' }])
+  })
+
+  it('takes a book whose status moved on off the list, keeping its status', async () => {
+    const { user, cookie } = await signedIn()
+    await raw`insert into book_reads (user_id, book_slug) values (${user.id}, ${PRIDE})`
+    await raw`insert into book_status (user_id, book_slug, status) values (${user.id}, ${PRIDE}, 'to_read')`
+    expect((await ready(cookie)).finished.map((f) => f.book)).toEqual([PRIDE])
+    expect((await finished(cookie, { book: PRIDE, finished: false })).status).toBe(200)
+    expect((await ready(cookie)).finished).toEqual([])
+    expect(await raw`select status from book_status where user_id = ${user.id}`).toEqual([{ status: 'to_read' }])
   })
 
   it('is a 404 for an unknown book, one that left the library, and another reader’s private book', async () => {

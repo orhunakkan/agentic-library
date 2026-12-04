@@ -3,7 +3,7 @@ import type { FinishedErrorCode, GoalErrorCode } from '~/shared/reading-stats/co
 import { dayIn } from '~/shared/reading-stats/days'
 import { noStoreJson } from '../auth.ts'
 import { openBook } from '../books/book.ts'
-import { finishBook, getStatus, setStatus } from '../reading-status/store.ts'
+import { finishBook, unfinish } from '../reading-status/store.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { parseFinished, parseGoal } from './input.ts'
 import { setGoal } from './store.ts'
@@ -26,7 +26,7 @@ export const handleFinished = (request: Request) =>
     if (!found) return stats.fail(404, 'not_found')
     const { ref } = found
     if (!input.finished) {
-      if ((await getStatus(db, userId, ref)).stored?.status === 'finished') await setStatus(db, userId, ref, 'reading')
+      if ((await unfinish(db, userId, ref)) === 'missing') return stats.fail(404, 'not_found')
       return noStoreJson(200, { book: input.book, finished: false, added: false })
     }
     const result = await finishBook(db, userId, ref)

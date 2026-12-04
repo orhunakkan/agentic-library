@@ -62,10 +62,24 @@ async function addRead(tx: Db, userId: number, ref: BookRef): Promise<void> {
     where (select count(*) from book_reads where user_id = ${userId} and ${onBook(tx, ref)}) < ${MAX_READS_PER_BOOK}`
 }
 
+/** Takes the book's newest read off. */
 async function dropNewestRead(tx: Db, userId: number, ref: BookRef): Promise<void> {
   await tx`
     delete from book_reads where id = (
       select id from book_reads where user_id = ${userId} and ${onBook(tx, ref)}
+      order by finished_at desc, id desc limit 1)`
+}
+
+/**
+ * Takes off the read the book's current finish logged. That read is dated when the book became finished, in the same
+ * transaction; a finish past the cap logged none, so every read is older and none is taken.
+ */
+async function dropFinishRead(tx: Db, userId: number, ref: BookRef): Promise<void> {
+  await tx`
+    delete from book_reads where id = (
+      select id from book_reads
+      where user_id = ${userId} and ${onBook(tx, ref)}
+        and finished_at >= (select changed_at from book_status where user_id = ${userId} and ${onBook(tx, ref)})
       order by finished_at desc, id desc limit 1)`
 }
 
@@ -88,7 +102,7 @@ async function changeStatus(
 ) {
   if (from === 'finished' && to === 'finished') return
   if (to === 'finished') await addRead(tx, userId, ref)
-  if (from === 'finished') await dropNewestRead(tx, userId, ref)
+  if (from === 'finished') await dropFinishRead(tx, userId, ref)
   if (to === null) await tx`delete from book_status where user_id = ${userId} and ${onBook(tx, ref)}`
   else await writeStatus(tx, userId, ref, to)
 }
@@ -107,6 +121,20 @@ export function setStatus(
     const from = await lockedFor(tx, userId, ref)
     if (from === 'missing') return 'missing'
     await changeStatus(tx, userId, ref, from, status)
+    return 'ok'
+  })
+}
+
+/**
+ * "Not finished" on the Stats page: a finished book goes back to reading, its finish taken off; a book finished before
+ * but not now keeps its status and loses its newest read, so the list it is on always loses it.
+ */
+export function unfinish(pool: Pool, userId: number, ref: BookRef): Promise<'ok' | 'missing'> {
+  return pool.begin(async (tx) => {
+    const from = await lockedFor(tx, userId, ref)
+    if (from === 'missing') return 'missing'
+    if (from === 'finished') await changeStatus(tx, userId, ref, from, 'reading')
+    else await dropNewestRead(tx, userId, ref)
     return 'ok'
   })
 }

@@ -1,7 +1,15 @@
 import { afterAll, describe, expect } from 'vitest'
 import { refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
-import { finishBook, getStatus, listFinished, listReads, readAgain, setStatus } from '~/server/reading-status/store'
+import {
+  finishBook,
+  getStatus,
+  listFinished,
+  listReads,
+  readAgain,
+  setStatus,
+  unfinish,
+} from '~/server/reading-status/store'
 import { deleteBook } from '~/server/user-books'
 import { MAX_READS_PER_BOOK } from '~/shared/reading-status/status'
 import { readyEbook } from '../../../support/server/audiobooks'
@@ -83,6 +91,19 @@ describe('setStatus', () => {
     expect(await readCount(user.id)).toBe(MAX_READS_PER_BOOK)
   })
 
+  it('keeps every earlier read when a finish past the cap, which logged none, is undone', async () => {
+    const user = await newUser()
+    await raw`
+      insert into book_reads (user_id, book_slug, finished_at)
+      select ${user.id}, ${PRIDE.slug}, now() - make_interval(days => n)
+      from generate_series(1, ${MAX_READS_PER_BOOK}) as n`
+    await setStatus(db(), user.id, PRIDE, 'finished')
+    await setStatus(db(), user.id, PRIDE, 'reading')
+    expect(await readCount(user.id)).toBe(MAX_READS_PER_BOOK)
+    expect(await unfinish(db(), user.id, PRIDE)).toBe('ok')
+    expect(await readCount(user.id)).toBe(MAX_READS_PER_BOOK - 1)
+  })
+
   it('refuses another reader’s private book, and keeps each reader’s statuses to themselves', async () => {
     const ada = await newUser()
     const bob = await newUser()
@@ -129,6 +150,37 @@ describe('finishBook', () => {
     expect(await finishBook(db(), user.id, PRIDE)).toBe('exists')
     expect(await readCount(user.id)).toBe(1)
     expect(await statusOf(user.id)).toBe('finished')
+  })
+})
+
+describe('unfinish', () => {
+  it('moves a finished book to reading and takes its finish off', async () => {
+    const user = await newUser()
+    await setStatus(db(), user.id, PRIDE, 'finished')
+    expect(await unfinish(db(), user.id, PRIDE)).toBe('ok')
+    expect(await getStatus(db(), user.id, PRIDE)).toMatchObject({ stored: { status: 'reading' }, reads: 0 })
+  })
+
+  it('takes the newest read off a book that isn’t finished now, leaving its status, and is fine with none', async () => {
+    const user = await newUser()
+    await setStatus(db(), user.id, PRIDE, 'finished')
+    await readAgain(db(), user.id, PRIDE)
+    await finishBook(db(), user.id, PRIDE)
+    await setStatus(db(), user.id, PRIDE, 'did_not_finish')
+    expect(await getStatus(db(), user.id, PRIDE)).toMatchObject({ stored: { status: 'did_not_finish' }, reads: 1 })
+    expect(await unfinish(db(), user.id, PRIDE)).toBe('ok')
+    expect(await getStatus(db(), user.id, PRIDE)).toMatchObject({ stored: { status: 'did_not_finish' }, reads: 0 })
+    expect(await unfinish(db(), user.id, PRIDE)).toBe('ok')
+    expect(await getStatus(db(), user.id, PRIDE)).toMatchObject({ stored: { status: 'did_not_finish' }, reads: 0 })
+  })
+
+  it('refuses another reader’s private book', async () => {
+    const ada = await newUser()
+    const bob = await newUser()
+    const ref = privateRef(await readyEbook(raw, ada.id))
+    await setStatus(db(), ada.id, ref, 'finished')
+    expect(await unfinish(db(), bob.id, ref)).toBe('missing')
+    expect(await getStatus(db(), ada.id, ref)).toMatchObject({ stored: { status: 'finished' }, reads: 1 })
   })
 })
 
