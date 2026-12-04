@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type NotePage, parseNotePage, parseNoteTitle, type Stroke, splitStroke } from '~/shared/notes/format'
-import { MAX_POINTS_PER_NOTE, MAX_POINTS_PER_STROKE, MAX_STROKES_PER_NOTE, NOTE_TITLE_MAX } from '~/shared/notes/limits'
+import { MAX_POINTS_PER_PAGE, MAX_POINTS_PER_STROKE, MAX_STROKES_PER_PAGE, NOTE_TITLE_MAX } from '~/shared/notes/limits'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 
 const penStroke = (points: number[] = [10, 20, 50, 30, 40, 60]): Stroke => ({
@@ -82,7 +82,7 @@ describe('parseNotePage', () => {
   })
 
   it('refuses more than 10,000 strokes', () => {
-    const atLimit = Array.from({ length: MAX_STROKES_PER_NOTE }, () => penStroke([1, 1, 1]))
+    const atLimit = Array.from({ length: MAX_STROKES_PER_PAGE }, () => penStroke([1, 1, 1]))
     expect(parseNotePage(pageOf(atLimit))).not.toBeNull()
     expect(parseNotePage(pageOf([...atLimit, penStroke([1, 1, 1])]))).toBeNull()
   })
@@ -93,7 +93,7 @@ describe('parseNotePage', () => {
   })
 
   it('refuses more than 200,000 points in a note', () => {
-    const strokes = MAX_POINTS_PER_NOTE / MAX_POINTS_PER_STROKE
+    const strokes = MAX_POINTS_PER_PAGE / MAX_POINTS_PER_STROKE
     const full = Array.from({ length: strokes }, () => penStroke(pointsOf(MAX_POINTS_PER_STROKE)))
     expect(parseNotePage(pageOf(full))).not.toBeNull()
     expect(parseNotePage(pageOf([...full, penStroke([1, 1, 1])]))).toBeNull()

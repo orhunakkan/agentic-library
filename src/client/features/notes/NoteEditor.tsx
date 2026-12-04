@@ -5,7 +5,7 @@ import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
 import type { EditorNote } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
-import { MAX_NOTES_PER_USER, MAX_POINTS_PER_NOTE, MAX_STROKES_PER_NOTE } from '~/shared/notes/limits'
+import { MAX_NOTES_PER_USER, MAX_POINTS_PER_PAGE, MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { Autosave, type SaveResult, type SaveStatus } from './autosave'
 import { ERASER_RADIUS, strokesHitBy } from './canvas/eraser'
@@ -46,7 +46,7 @@ const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
   failed: 'This note couldn’t be saved. Try again in a few minutes.',
 }
 
-const PAGE_FULL_TEXT = `This page is full: a note holds up to ${count(MAX_STROKES_PER_NOTE)} strokes and ${count(MAX_POINTS_PER_NOTE)} points. Erase something to keep drawing, or start a new note.`
+const PAGE_FULL_TEXT = `This page is full: a note holds up to ${count(MAX_STROKES_PER_PAGE)} strokes and ${count(MAX_POINTS_PER_PAGE)} points. Erase something to keep drawing, or start a new note.`
 
 const LEAVE_QUESTION = 'This note has changes that aren’t saved yet. Leave anyway?'
 

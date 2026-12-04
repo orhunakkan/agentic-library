@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ERASER_RADIUS, strokesHitBy } from '~/client/features/notes/canvas/eraser'
 import type { Stroke } from '~/shared/notes/format'
-import { MAX_STROKES_PER_NOTE } from '~/shared/notes/limits'
+import { MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
 
 const pen = (points: number[], width: Stroke['width'] = 'fine'): Stroke => ({
   tool: 'pen',
@@ -50,7 +50,7 @@ describe('strokesHitBy', () => {
   })
 
   it('checks a full page of 10,000 strokes within a frame', () => {
-    const strokes = Array.from({ length: MAX_STROKES_PER_NOTE }, (_, i) => {
+    const strokes = Array.from({ length: MAX_STROKES_PER_PAGE }, (_, i) => {
       const x = (i % 100) * 21
       const y = Math.floor(i / 100) * 29
       return pen(Array.from({ length: 20 }, (_, j) => [x + j, y + (j % 3), 50]).flat())

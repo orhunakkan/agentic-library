@@ -1,10 +1,10 @@
 import { codePointCount } from '../lib/code-point-count.ts'
 import { exactly, isInt, isObject, isOneOf } from '../lib/json-shape.ts'
 import {
-  MAX_POINTS_PER_NOTE,
+  MAX_POINTS_PER_PAGE,
   MAX_POINTS_PER_STROKE,
   MAX_PRESSURE,
-  MAX_STROKES_PER_NOTE,
+  MAX_STROKES_PER_PAGE,
   NOTE_TITLE_MAX,
 } from './limits.ts'
 import { PAGE_HEIGHT, PAGE_WIDTH } from './page.ts'
@@ -66,14 +66,14 @@ function parseStroke(value: unknown): Stroke | null {
 export function parseNotePage(value: unknown): NotePage | null {
   if (!isObject(value) || !exactly(value, ['version', 'strokes'])) return null
   if (value.version !== 1 || !Array.isArray(value.strokes)) return null
-  if (value.strokes.length > MAX_STROKES_PER_NOTE) return null
+  if (value.strokes.length > MAX_STROKES_PER_PAGE) return null
   const strokes: Stroke[] = []
   let points = 0
   for (const raw of value.strokes) {
     const stroke = parseStroke(raw)
     if (!stroke) return null
     points += pointCount(stroke)
-    if (points > MAX_POINTS_PER_NOTE) return null
+    if (points > MAX_POINTS_PER_PAGE) return null
     strokes.push(stroke)
   }
   return { version: 1, strokes }
