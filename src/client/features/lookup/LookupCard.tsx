@@ -3,7 +3,7 @@ import { Popover } from '@base-ui/react/popover'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link } from '@tanstack/react-router'
 import { Copy, Lightbulb, X } from 'lucide-react'
-import { type ElementType, useId, useRef, useState } from 'react'
+import { type ElementType, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { BottomSheet } from '~/client/features/reader/Sheets'
 import { cn } from '~/client/lib/cn'
@@ -425,8 +425,25 @@ const translating = (
   </p>
 )
 
+/**
+ * How much of the model has downloaded. It takes the place of the button that started the download, so it takes that
+ * button's focus too, rather than leaving focus on the page. It is no live region: each percent would be read out.
+ */
+function DownloadProgress({ loaded, focus }: { loaded: number; focus: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (focus) ref.current?.focus()
+  }, [focus])
+  return (
+    <p ref={ref} tabIndex={-1} data-testid="lookup-device-progress" className="py-2 text-r-muted outline-none">
+      {downloadingText(loaded)}
+    </p>
+  )
+}
+
 /** The device's translation, or, before its model is on the device, the tap that downloads it. */
 function DeviceBody({ lookup, to, hasKey }: { lookup: LookupState; to: TranslateLanguage; hasKey: boolean }) {
+  const [tapped, setTapped] = useState(false)
   const from = primaryLanguage(lookup.lang)
   const text = translationText(lookup.target, lookup.term)
   if (lookup.device === 'unavailable') return <Notice>{deviceUnavailableText(from, to)}</Notice>
@@ -437,7 +454,15 @@ function DeviceBody({ lookup, to, hasKey }: { lookup: LookupState; to: Translate
       <div className="space-y-3">
         {!hasKey && <NoKey provider={providerFor(lookup.setup)} device />}
         <p>{deviceDownloadText(to)}</p>
-        <button type="button" data-testid="lookup-device-download" className={primary} onClick={lookup.download}>
+        <button
+          type="button"
+          data-testid="lookup-device-download"
+          className={primary}
+          onClick={() => {
+            setTapped(true)
+            lookup.download()
+          }}
+        >
           Download and translate
         </button>
       </div>
@@ -446,11 +471,7 @@ function DeviceBody({ lookup, to, hasKey }: { lookup: LookupState; to: Translate
   if (translation.status === 'loading') {
     const loaded = text ? lookup.store.progress(deviceKey(from, to, text)) : null
     if (loaded === null || loaded >= 1) return translating
-    return (
-      <p data-testid="lookup-device-progress" role="status" className="py-2 text-r-muted">
-        {downloadingText(loaded)}
-      </p>
-    )
+    return <DownloadProgress loaded={loaded} focus={tapped} />
   }
   if (!translation.ok) return <Shown notice={DEVICE_FAILED} onRetry={() => lookup.store.retry()} />
   return <Translation text={translation.value} credit={DEVICE_CREDIT_TEXT} lang={to} lookup={lookup} />

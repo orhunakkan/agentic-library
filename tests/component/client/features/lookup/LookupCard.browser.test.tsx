@@ -691,7 +691,8 @@ describe('LookupCard', () => {
       expect(translator.create).not.toHaveBeenCalled()
 
       await passageCard.getByRole('button', { name: 'Download and translate' }).click()
-      await expect.element(passageCard.getByText('Downloading… 40%')).toBeVisible()
+      /** The tapped button goes, so focus moves to the progress line in its place rather than falling to the page. */
+      await expect.element(passageCard.getByText('Downloading… 40%')).toHaveFocus()
       await expect.element(passageCard.getByRole('button', { name: 'Download and translate' })).not.toBeInTheDocument()
       download.resolve()
       await expect.element(passageCard.getByText(`[de] ${PASSAGE_TEXT}`)).toBeVisible()
