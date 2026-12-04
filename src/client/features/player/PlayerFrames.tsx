@@ -233,14 +233,23 @@ export function SpeedButton({ speed, onClick }: { speed: number; onClick: () => 
   )
 }
 
-export function SheetSettings({ onGoToPage, children }: { onGoToPage?: () => void; children: ReactNode }) {
+export function SheetSettings({
+  onGoToPage,
+  goToLabel = 'Go to page',
+  children,
+}: {
+  onGoToPage?: () => void
+  /** "Read this chapter" when the page is in another book, such as a paired ebook. */
+  goToLabel?: string
+  children: ReactNode
+}) {
   return (
     <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-6">
       {children}
       {onGoToPage && (
         <button type="button" onClick={onGoToPage} className={pill} data-testid="player-go-to-page">
           <FileText className="size-4" aria-hidden />
-          Go to page
+          {goToLabel}
         </button>
       )}
       <span className="ml-auto hidden text-[13px] text-subtle md:block">Esc to minimize</span>

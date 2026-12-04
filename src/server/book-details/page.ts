@@ -12,12 +12,15 @@ import { loadBookPage } from '../user-books.ts'
 
 export type PrivatePage = { format: 'text'; page: PrivateBookPage } | { format: 'audio'; page: PrivateAudiobookPage }
 
-/** The audiobook paired with the reader's ebook, with the chapters it plays, or null. */
+/** The audiobook paired with the reader's ebook, with the chapters it plays and the map into the ebook, or null. */
 async function audiobookFor(db: Db, userId: number, ebookId: string) {
   const audiobook = await pairedAudiobook(db, userId, ebookId)
   if (!audiobook) return null
-  const chapters = await audiobookChapters(db, userId, audiobook.id)
-  return chapters.length ? { ...audiobook, chapters } : null
+  const [chapters, map] = await Promise.all([
+    audiobookChapters(db, userId, audiobook.id),
+    chapterMap(db, userId, audiobook.id),
+  ])
+  return chapters.length ? { ...audiobook, chapters, chapterMap: map } : null
 }
 
 /**

@@ -104,6 +104,32 @@ export function cataloguePlayerBook(meta: BookMeta): PlayerBook {
   }
 }
 
+/** What the player needs of one recorded chapter, from either kind of audiobook. */
+export interface EpisodeSource {
+  id: string
+  title: string
+  number: number
+  durationMs: number
+  audioUrl: string
+  startMs?: number
+}
+
+/** Recorded chapters as the player plays them, each linked to the reader page `pageHref` gives it, or to none. */
+export function playerEpisodes<T extends EpisodeSource>(
+  sources: readonly T[],
+  pageHref: (source: T) => string | null,
+): PlayerEpisode[] {
+  return sources.map((source) => ({
+    id: source.id,
+    title: source.title,
+    number: source.number,
+    durationMs: source.durationMs,
+    audioUrl: source.audioUrl,
+    startMs: source.startMs ?? 0,
+    pageHref: pageHref(source),
+  }))
+}
+
 /** A catalogue book's audiobook as the player shows it, each episode linked to the page its chapter starts on. */
 export function bookAudio(meta: BookMeta, content: BookContent, audio: AudioBook): NonNullable<BookPage['audio']> {
   const startHref = firstReadingHref(content)
@@ -120,15 +146,7 @@ export function bookAudio(meta: BookMeta, content: BookContent, audio: AudioBook
     credit: audio.credit,
     sourceUrl: audio.sourceUrl,
     totalMs: audio.episodes.reduce((n, e) => n + e.durationMs, 0),
-    episodes: audio.episodes.map((episode) => ({
-      id: episode.id,
-      title: episode.title,
-      number: episode.number,
-      durationMs: episode.durationMs,
-      audioUrl: episode.audioUrl,
-      startMs: 0,
-      pageHref: pageHref(episode.chapterRef),
-    })),
+    episodes: playerEpisodes(audio.episodes, (episode) => pageHref(episode.chapterRef)),
   }
 }
 

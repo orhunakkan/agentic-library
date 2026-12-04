@@ -1,12 +1,12 @@
 import { chapterPageHref } from '~/shared/content/navigation'
 import { siteOf } from '../articles/contract'
-import type { ChapterMap } from '../audiobooks/chapter-map'
+import { type ChapterMap, textFor } from '../audiobooks/chapter-map'
 import { formatLength } from '../audiobooks/chapters'
 import type { AudioMediaType } from '../audiobooks/limits'
 import { type RankedChoice, rankEbookChoices } from '../audiobooks/pairing'
 import { type BookDetails, paragraphs } from '../import/details'
 import { shortHash } from '../import/image'
-import type { PlayerBook, PlayerEpisode } from './book-page'
+import { type PlayerBook, type PlayerEpisode, playerEpisodes } from './book-page'
 import { MY_BOOKS_HREF, privateBookHref, privateBookSlug } from './book-slug'
 import { renderCoverSvg } from './cover'
 import { PRIVATE_SHELF_HUE } from './hues'
@@ -280,7 +280,7 @@ function pageHeader(
 
 export function buildPrivateBookPage(
   book: PrivateBookPageInput,
-  audiobook: AudiobookPlayerInput | null = null,
+  audiobook: (AudiobookPlayerInput & { chapterMap?: PairChapterMap | null }) | null = null,
 ): PrivateBookPage {
   const header = pageHeader(book)
   const { slug } = header
@@ -309,7 +309,7 @@ export function buildPrivateBookPage(
             id: audiobook.id,
             title: audiobook.title,
             href: privateBookHref(audiobook.id),
-            player: privateAudiobookPlayer(audiobook),
+            player: privateAudiobookPlayer(audiobook, audiobook.chapterMap),
           }
         : null,
     facts,
@@ -366,21 +366,29 @@ export interface AudiobookPlayerInput {
   chapters: readonly AudiobookChapterInput[]
 }
 
-/** A private audiobook as the player plays it, from its own page or its paired ebook's. */
-export function privateAudiobookPlayer(book: AudiobookPlayerInput): AudiobookPlayer {
+/**
+ * A private audiobook as the player plays it, from its own page, its paired ebook's or the ebook's reader. While
+ * paired, each episode the chapter map matches links to its ebook chapter's first page.
+ */
+export function privateAudiobookPlayer(
+  book: AudiobookPlayerInput,
+  chapterMap: PairChapterMap | null = null,
+): AudiobookPlayer {
   const href = privateBookHref(book.id)
-  return {
-    book: privatePlayerBook(book.id, book),
-    episodes: book.chapters.map((chapter) => ({
-      id: String(chapter.position),
-      title: chapter.title,
-      number: chapter.position,
-      durationMs: chapter.durationMs,
-      audioUrl: `${href}/audio/${chapter.fileN}`,
-      startMs: chapter.startMs,
-      pageHref: null,
-    })),
+  const sources = book.chapters.map((chapter) => ({
+    id: String(chapter.position),
+    title: chapter.title,
+    number: chapter.position,
+    durationMs: chapter.durationMs,
+    audioUrl: `${href}/audio/${chapter.fileN}`,
+    startMs: chapter.startMs,
+  }))
+  const pageHref = (source: { number: number }) => {
+    const textIndex = chapterMap && textFor(chapterMap.map, source.number)
+    const chapter = textIndex === null ? undefined : chapterMap?.textChapters[textIndex]
+    return chapterMap && chapter ? chapterPageHref(chapterMap.ebookSlug, chapter.slug, 1) : null
   }
+  return { book: privatePlayerBook(book.id, book), episodes: playerEpisodes(sources, pageHref) }
 }
 
 /** A paired audiobook's chapter map, as the server reads it through the pair: the ebook, its chapters, the map. */
@@ -429,7 +437,7 @@ export function buildPrivateAudiobookPage(
     files: book.files.map(({ n, bytes, mediaType }) => ({ n, bytes, mediaType })),
     audioBytes: book.audioBytes,
     facts,
-    player: privateAudiobookPlayer(book),
+    player: privateAudiobookPlayer(book, pair.chapterMap),
     ebook: pair.ebook && { ...pair.ebook, href: privateBookHref(pair.ebook.id) },
     ebookChoices: pair.ebook ? [] : rankEbookChoices(book, pair.choices),
     chapterMap: pair.chapterMap

@@ -48,9 +48,11 @@ describe('loadPrivateBookPage', () => {
       slug: privateBookSlug(audiobookId),
       image: { src: `/account/books/${audiobookId}/cover?v=cccccccc`, width: 600, height: 900 },
     })
+    /** Both audio chapters are read in the ebook's one chapter, "Chapter one". */
+    const chapterOne = `/read/${privateBookSlug(ebookId)}/one`
     expect(audiobook?.player.episodes.map((e) => [e.id, e.startMs, e.durationMs, e.pageHref])).toEqual([
-      ['1', 0, 60_000, null],
-      ['2', 60_000, 90_000, null],
+      ['1', 0, 60_000, chapterOne],
+      ['2', 60_000, 90_000, chapterOne],
     ])
 
     const audio = await loadPrivateBookPage(db(), user.id, audiobookId)
@@ -73,6 +75,10 @@ describe('loadPrivateBookPage', () => {
       textChapters: [{ title: 'Contents' }, { title: 'Chapter One' }],
       map: [null, 1],
     })
+    expect(paired?.format === 'audio' && paired.page.player.episodes.map((e) => e.pageHref)).toEqual([
+      null,
+      `/read/${privateBookSlug(ebookId)}/two`,
+    ])
   })
 
   it('gives an article no audiobook, and nothing for someone else’s book or no book', async () => {

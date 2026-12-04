@@ -22,6 +22,7 @@ import {
   SpeedButton,
 } from './PlayerFrames'
 import { usePlayer } from './PlayerProvider'
+import { readHref, readLabel } from './read-link'
 import { SleepMenu } from './SleepMenu'
 import { label } from './sleep'
 
@@ -107,8 +108,10 @@ function ExpandedPlayer() {
     player.setExpanded(false)
     void router.navigate({ href })
   }
-  const pageHref = current.pageHref
-  const goToPage = pageHref ? () => open(pageHref) : undefined
+  const { pageHref } = current
+  /** The saved place is read when the button is pressed, so a page read since the sheet opened counts. */
+  const goToPage = pageHref ? () => open(readHref(pageHref)) : undefined
+  const goToLabel = pageHref ? readLabel(pageHref, book.slug) : undefined
 
   return (
     <SheetFrame cover={book} onClose={player.close} onToggle={player.toggle}>
@@ -178,7 +181,7 @@ function ExpandedPlayer() {
         </button>
       </div>
 
-      <SheetSettings onGoToPage={goToPage}>
+      <SheetSettings onGoToPage={goToPage} goToLabel={goToLabel}>
         <ChaptersMenu />
         <SpeedButton speed={player.speed} onClick={player.cycleSpeed} />
         <SleepMenu part="episode" />

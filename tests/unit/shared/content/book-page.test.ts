@@ -78,4 +78,28 @@ describe('buildBookPage', () => {
     expect(page?.audio?.totalMs).toBe(5000)
     expect(page?.audio?.episodes.map((e) => e.pageHref)).toEqual(['/read/essays/history', '/read/essays/history'])
   })
+
+  it('plays each catalogue episode from its start, with every field the player reads', () => {
+    const page = buildBookPage(fixtureCatalog, chapterFixture, audio, 'emerson', 'essays')
+    expect(page?.audio?.episodes).toEqual([
+      {
+        id: 'ep_1',
+        title: 'History',
+        number: 1,
+        durationMs: 2000,
+        audioUrl: 'https://a/1.mp3',
+        startMs: 0,
+        pageHref: '/read/essays/history',
+      },
+      {
+        id: 'ep_2',
+        title: 'Self-Reliance',
+        number: 2,
+        durationMs: 3000,
+        audioUrl: 'https://a/2.mp3',
+        startMs: 0,
+        pageHref: '/read/essays/history',
+      },
+    ])
+  })
 })

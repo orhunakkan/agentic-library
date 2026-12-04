@@ -279,6 +279,30 @@ describe('the ebook page’s paired audiobook', () => {
   it('is always null for an article', () => {
     expect(buildPrivateBookPage({ ...base, articleUrl: 'https://a.test/' }, audiobook).audiobook).toBeNull()
   })
+
+  it('links each mapped episode to its ebook chapter’s first page, and an unmapped one to nothing', () => {
+    const chapterMap = {
+      ebookId: ID,
+      ebookSlug: SLUG,
+      textChapters: [
+        { slug: 'front', title: 'Contents' },
+        { slug: 'one', title: 'One' },
+      ],
+      map: [null, 1, 1],
+    }
+    const chapters = [
+      { position: 1, title: 'Credits', fileN: 1, startMs: 0, durationMs: 5_000 },
+      { position: 2, title: 'One', fileN: 1, startMs: 5_000, durationMs: 60_000 },
+      { position: 3, title: 'One, continued', fileN: 1, startMs: 65_000, durationMs: 60_000 },
+    ]
+    const player = privateAudiobookPlayer({ ...audiobook, chapters }, chapterMap)
+    expect(player.episodes.map((e) => e.pageHref)).toEqual([null, `/read/${SLUG}/one`, `/read/${SLUG}/one`])
+    expect(
+      buildPrivateBookPage(base, { ...audiobook, chapters, chapterMap }).audiobook?.player.episodes.map(
+        (e) => e.pageHref,
+      ),
+    ).toEqual([null, `/read/${SLUG}/one`, `/read/${SLUG}/one`])
+  })
 })
 
 describe('fileSize', () => {
@@ -385,6 +409,21 @@ describe('buildPrivateAudiobookPage', () => {
       buildPrivateAudiobookPage(base, { ebook: { id: EBOOK_ID, title: 'Heard', author: 'Ada' }, choices: [] })
         .chapterMap,
     ).toBeNull()
+  })
+
+  it('links the player’s episodes into the ebook while paired, and to nothing while not', () => {
+    const paired = buildPrivateAudiobookPage(base, {
+      ebook: { id: EBOOK_ID, title: 'Heard', author: 'Ada' },
+      choices: [],
+      chapterMap: {
+        ebookId: EBOOK_ID,
+        ebookSlug: privateBookSlug(EBOOK_ID),
+        textChapters: [{ slug: 'storm', title: 'The Storm' }],
+        map: [null, 0],
+      },
+    })
+    expect(paired.player.episodes.map((e) => e.pageHref)).toEqual([null, `/read/${privateBookSlug(EBOOK_ID)}/storm`])
+    expect(buildPrivateAudiobookPage(base).player.episodes.map((e) => e.pageHref)).toEqual([null, null])
   })
 
   it('carries the chapter map with the ebook’s link and its chapters’ titles', () => {
