@@ -37,7 +37,7 @@ describe('isAudioName and pickerAccept', () => {
 
   it('offers the same book files the installed app takes from the share sheet', () => {
     const shared = webManifest().share_target.params.files.flatMap((f) => f.accept)
-    expect(pickerAccept(false)).toBe('.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx')
+    expect(pickerAccept(false)).toBe('.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.fb2,.fb2.zip')
     expect(pickerAccept(false)).toBe(shared.filter((accept) => accept.startsWith('.')).join(','))
   })
 })

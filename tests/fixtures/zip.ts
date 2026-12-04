@@ -215,3 +215,91 @@ export function makeDocx({
     ...(coreXml ? [{ name: 'docProps/core.xml', data: coreXml }] : []),
   ])
 }
+
+/** A FictionBook author: a first, middle and last name, or a nickname alone. */
+export type Fb2Author = { first?: string; middle?: string; last?: string; nickname?: string }
+
+export interface Fb2Binary {
+  id: string
+  type: string
+  data: Uint8Array
+}
+
+/** Windows-1251, enough of it for ASCII and the Russian alphabet, as Russian-language libraries save FictionBook. */
+function windows1251(text: string): Uint8Array {
+  return new Uint8Array(
+    [...text].map((char) => {
+      const code = char.codePointAt(0) as number
+      if (code < 0x80) return code
+      if (code >= 0x410 && code <= 0x44f) return code - 0x410 + 0xc0
+      if (code === 0x401) return 0xa8
+      if (code === 0x451) return 0xb8
+      throw new Error(`windows1251 has no byte for ${char}`)
+    }),
+  )
+}
+
+/**
+ * A FictionBook 2 file: `description` from the fields given, `body` as raw FB2 markup inside the main `<body>`,
+ * `notes` as raw sections inside `<body name="notes">`, and each binary as base64. Written in `encoding`, which the
+ * XML declaration names.
+ */
+export function makeFb2({
+  title = 'A Test Book',
+  authors = [{ first: 'Ada', last: 'Tester' }],
+  lang = 'en',
+  annotation,
+  sequence,
+  publisher,
+  year,
+  isbn,
+  cover,
+  body,
+  notes,
+  binaries = [],
+  encoding = 'utf-8',
+}: {
+  title?: string
+  authors?: Fb2Author[]
+  lang?: string
+  annotation?: string
+  sequence?: { name: string; number?: string }
+  publisher?: string
+  year?: string
+  isbn?: string
+  /** The id of the binary the cover page shows. */
+  cover?: string
+  body: string
+  notes?: string
+  binaries?: Fb2Binary[]
+  encoding?: 'utf-8' | 'windows-1251'
+}): Uint8Array {
+  const tag = (name: string, value: string | undefined) => (value ? `<${name}>${escapeXml(value)}</${name}>` : '')
+  const author = (a: Fb2Author) =>
+    `<author>${tag('first-name', a.first)}${tag('middle-name', a.middle)}${tag('last-name', a.last)}${tag('nickname', a.nickname)}</author>`
+  const titleInfo = [
+    '<genre>prose</genre>',
+    ...authors.map(author),
+    tag('book-title', title),
+    annotation ? `<annotation>${annotation}</annotation>` : '',
+    cover ? `<coverpage><image l:href="#${cover}"/></coverpage>` : '',
+    tag('lang', lang),
+    sequence ? `<sequence name="${escapeXml(sequence.name)}" number="${sequence.number ?? ''}"/>` : '',
+  ].join('')
+  const publishInfo =
+    publisher || year || isbn
+      ? `<publish-info>${tag('publisher', publisher)}${tag('year', year)}${tag('isbn', isbn)}</publish-info>`
+      : ''
+  const xml = [
+    `<?xml version="1.0" encoding="${encoding}"?>`,
+    '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">',
+    `<description><title-info>${titleInfo}</title-info>${publishInfo}</description>`,
+    `<body>${body}</body>`,
+    notes ? `<body name="notes">${notes}</body>` : '',
+    ...binaries.map(
+      (b) => `<binary id="${b.id}" content-type="${b.type}">\n${Buffer.from(b.data).toString('base64')}\n</binary>`,
+    ),
+    '</FictionBook>',
+  ].join('\n')
+  return encoding === 'utf-8' ? new TextEncoder().encode(xml) : windows1251(xml)
+}

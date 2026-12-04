@@ -12,6 +12,23 @@ export function bomEncoding(bytes: Uint8Array): 'utf-8' | 'utf-16le' | 'utf-16be
 }
 
 /**
+ * Text in the encoding its byte-order mark names, else the one its markup declares in its first 1,024 bytes (read as
+ * Latin-1, as `declaration` finds it), else UTF-8. A label the browser doesn't know is passed over.
+ */
+export function decodeDeclared(bytes: Uint8Array, declaration: RegExp): string {
+  const declared = declaration.exec(new TextDecoder('latin1').decode(bytes.subarray(0, 1024)))?.[1]
+  for (const label of [bomEncoding(bytes), declared]) {
+    if (!label) continue
+    try {
+      return new TextDecoder(label).decode(bytes)
+    } catch {
+      /** An encoding the browser doesn't know: try the next. */
+    }
+  }
+  return new TextDecoder('utf-8').decode(bytes)
+}
+
+/**
  * A text file's text, with `\n` for every line end: in the encoding its byte-order mark names, else UTF-8 when the
  * bytes are valid UTF-8, else Windows-1252, which reads any byte and is what older Western text files mostly are.
  */

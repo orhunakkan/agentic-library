@@ -21,7 +21,7 @@ import {
   splitOversized,
 } from '~/shared/import/draft'
 import { MAX_CHAPTER_BLOCKS, MAX_CHAPTER_REQUEST_BYTES, MAX_CHAPTERS } from '~/shared/import/limits'
-import { makeDocx, makeEpub, makeZip, words } from '../../../fixtures/zip'
+import { makeDocx, makeEpub, makeFb2, makeZip, words } from '../../../fixtures/zip'
 
 const para = (text: string) => ({ type: 'paragraph' as const, runs: [{ text }] })
 const chapters: DraftChapter[] = [
@@ -162,6 +162,9 @@ describe('openBook', () => {
     expect(sourceKind('page.html')).toBe('html')
     expect(sourceKind('page.xhtml')).toBe('html')
     expect(sourceKind('Report.DOCX')).toBe('docx')
+    expect(sourceKind('book.fb2')).toBe('fb2')
+    expect(sourceKind('book.fb2.zip')).toBe('fb2')
+    expect(sourceKind('book.FB2.ZIP')).toBe('fb2')
     for (const name of ['old.doc', 'book.mobi', 'book.azw3', 'notes']) expect(sourceKind(name)).toBeNull()
     const book = await openBook('notes.md', new TextEncoder().encode('# Notes\n\nHello.'))
     expect(book).toMatchObject({ title: 'Notes', language: 'en', chapters: [{ title: 'Notes' }] })
@@ -172,6 +175,13 @@ describe('openBook', () => {
     expect(text).toMatchObject({ title: 'notes', chapters: [{ title: 'notes', blocks: [{}, {}] }] })
     const html = await openBook('page.HTM', new TextEncoder().encode('<title>A Page</title><p>Hello.</p>'))
     expect(html).toMatchObject({ title: 'A Page', chapters: [{ title: 'A Page' }] })
+  })
+
+  it('reads a FictionBook file, zipped or not', async () => {
+    const fb2 = makeFb2({ title: 'Tale', body: '<section><p>Once.</p></section>' })
+    expect(await openBook('tale.fb2', fb2)).toMatchObject({ title: 'Tale', chapters: [{ title: 'Tale' }] })
+    const zipped = await openBook('tale.fb2.zip', makeZip([{ name: 'tale.fb2', data: fb2 }]))
+    expect(zipped).toMatchObject({ title: 'Tale' })
   })
 
   it('loads the Word converter only to read a Word document', async () => {

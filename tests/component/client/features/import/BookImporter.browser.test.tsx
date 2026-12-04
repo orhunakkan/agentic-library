@@ -147,10 +147,12 @@ describe('BookImporter', () => {
       await expect.element(picker).toHaveAttribute('type', 'file')
       await expect
         .element(picker)
-        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx')
+        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.fb2,.fb2.zip')
       await expect
         .element(picker)
-        .toHaveAccessibleDescription(/Choose an EPUB, PDF, Markdown file or ZIP of Markdown files, up to 100 MB/)
+        .toHaveAccessibleDescription(
+          /Choose an EPUB, PDF, Markdown, text, HTML, Word \(\.docx\) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here\. The file is read in your browser and is not uploaded\./,
+        )
       await expect.element(picker).toHaveAccessibleDescription(expect.stringContaining(problemText(problem('off'))))
       await expect.element(alert).not.toBeInTheDocument()
       await expect.element(review).not.toBeInTheDocument()
@@ -567,7 +569,7 @@ describe('BookImporter', () => {
       renderImporter({ audiobooks: true })
       await expect
         .element(picker)
-        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.m4b,.mp3')
+        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.fb2,.fb2.zip,.m4b,.mp3')
       await expect.element(picker).toHaveAccessibleDescription(/An audiobook is one M4B file/)
 
       drop(new File(['not really audio'], 'story.m4b', { type: 'audio/mp4' }))

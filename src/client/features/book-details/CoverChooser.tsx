@@ -21,6 +21,7 @@ export function coverSourceText(source: CoverSource | null): string {
     case 'zip':
     case 'pdf':
     case 'audio':
+    case 'fb2':
       return 'From the book’s file'
     case 'upload':
       return 'Your image'

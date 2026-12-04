@@ -3,6 +3,7 @@ import type { BookBlock, DraftBook, DraftChapter, SourceProblem } from './blocks
 import { chapterWords } from './detect.ts'
 import { loadMammoth, type MammothLoader, readDocx } from './docx.ts'
 import { readEpub } from './epub.ts'
+import { readFb2 } from './fb2.ts'
 import { readHtmlFile } from './html-file.ts'
 import {
   MAX_BOOK_IMAGE_BYTES,
@@ -23,12 +24,13 @@ export class ImportError extends Error {
   name = 'ImportError'
 }
 
-export type SourceKind = 'epub' | 'pdf' | 'markdown' | 'zip' | 'text' | 'html' | 'docx'
+export type SourceKind = 'epub' | 'pdf' | 'markdown' | 'zip' | 'text' | 'html' | 'docx' | 'fb2'
 
 export function sourceKind(fileName: string): SourceKind | null {
   if (/\.epub$/i.test(fileName)) return 'epub'
   if (/\.pdf$/i.test(fileName)) return 'pdf'
   if (/\.(md|markdown)$/i.test(fileName)) return 'markdown'
+  if (/\.fb2(\.zip)?$/i.test(fileName)) return 'fb2'
   if (/\.zip$/i.test(fileName)) return 'zip'
   if (/\.txt$/i.test(fileName)) return 'text'
   if (/\.(html?|xhtml)$/i.test(fileName)) return 'html'
@@ -84,6 +86,8 @@ async function readSource(
       return readHtmlFile(bytes, fileName)
     case 'docx':
       return readDocx(bytes, fileName, { mammoth })
+    case 'fb2':
+      return readFb2(bytes, fileName)
   }
 }
 

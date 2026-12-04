@@ -247,7 +247,7 @@ function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] 
 }
 
 /** A note's paragraphs, cut to the most paragraphs and text the server takes in one note. */
-function capped(paragraphs: readonly Run[][]): Run[][] {
+export function capped(paragraphs: readonly Run[][]): Run[][] {
   let left = NOTE_TEXT_MAX
   const out: Run[][] = []
   for (const paragraph of paragraphs.slice(0, NOTE_PARAGRAPHS_MAX)) {

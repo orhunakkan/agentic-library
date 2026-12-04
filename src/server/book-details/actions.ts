@@ -45,7 +45,7 @@ const details = signedInEndpoints<DetailsErrorCode>({
 const { fail } = details
 const notFound = () => fail(404, 'not_found')
 
-const UPLOAD_SOURCES: readonly CoverSource[] = ['epub', 'zip', 'pdf', 'audio', 'upload']
+const UPLOAD_SOURCES: readonly CoverSource[] = ['epub', 'zip', 'pdf', 'audio', 'fb2', 'upload']
 
 export const handleCoverUpload = (request: Request, id: string) =>
   details.post(

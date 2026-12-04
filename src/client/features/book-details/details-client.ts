@@ -34,7 +34,7 @@ const errorOf = (data: Record<string, unknown>) => (typeof data.error === 'strin
 export async function uploadCover(
   id: string,
   blob: Blob,
-  source: 'epub' | 'zip' | 'pdf' | 'audio' | 'upload',
+  source: Exclude<CoverSource, 'open-library'>,
 ): Promise<ChangeResult<UploadedCover, UploadProblem>> {
   const answer = await postBody(
     `/account/books/${encodeURIComponent(id)}/cover?source=${source}`,

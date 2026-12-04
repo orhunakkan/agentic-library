@@ -37,9 +37,11 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   reading, or with Draw a note on a highlight, and it stays attached there: the reader's Notes button lists the notes
   on this page and elsewhere in the book, and on a wide screen opens them in a panel beside the text to draw in as the
   pages turn. A note's own page links back to its place in the book, which is found again after a re-import.
-- **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown. Your browser reads
-  the file, so the file itself is never uploaded, and the book is yours alone: no one else can open it. An EPUB keeps
-  its footnotes, which open from their markers, and its equations, and Markdown's `$…$` and `$$…$$` maths shows as
+- **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file
+  (a Project Gutenberg text keeps its title, author and language, without Gutenberg's header and footer), a saved web
+  page, a Word document (.docx) or a FictionBook file (.fb2 or .fb2.zip). Your browser reads the file, so the file
+  itself is never uploaded, and the book is yours alone: no one else can open it. An EPUB or FictionBook file keeps
+  its footnotes, which open from their markers, an EPUB its equations, and Markdown's `$…$` and `$$…$$` maths shows as
   equations too. Add an
   audiobook as one M4B file or the MP3 files of one book (its audio is uploaded to your account), and save web
   articles to read later, in an inbox you archive them from. On Android, share a link or a book file to the installed

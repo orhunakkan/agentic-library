@@ -60,7 +60,7 @@ export function privateCoverUrl(title: string, author: string): string {
 export const coverUrlOf = (image: CoverImage | null, title: string, author: string) =>
   image?.src ?? privateCoverUrl(title, author)
 
-export type CoverSource = 'epub' | 'zip' | 'pdf' | 'audio' | 'upload' | 'open-library'
+export type CoverSource = 'epub' | 'zip' | 'pdf' | 'audio' | 'fb2' | 'upload' | 'open-library'
 
 export interface PrivateCoverMeta {
   width: number

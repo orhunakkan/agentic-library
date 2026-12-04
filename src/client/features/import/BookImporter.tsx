@@ -435,8 +435,8 @@ function Picker({
               </label>
             </div>
             <p id={`${id}-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
-              Choose an EPUB, PDF, Markdown file or ZIP of Markdown files, up to {MAX_SOURCE_BYTES / MB} MB, or drop it
-              here. The file is read in your browser and is not uploaded.
+              Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files,
+              up to {MAX_SOURCE_BYTES / MB} MB, or drop it here. The file is read in your browser and is not uploaded.
             </p>
             <p id={`${id}-audio-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
               {audiobooks

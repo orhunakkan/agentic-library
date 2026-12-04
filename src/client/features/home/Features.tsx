@@ -78,8 +78,9 @@ export function Features() {
           preview={<ImportPreview />}
         >
           <p>
-            With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown. Your browser reads the file,
-            so the file itself is never uploaded, and the book is yours alone: no one else can open it.
+            With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file, a saved web
+            page, a Word document or a FictionBook file. Your browser reads the file, so the file itself is never
+            uploaded, and the book is yours alone: no one else can open it.
           </p>
           <p>
             Add an audiobook as one M4B file or the MP3 files of one book; its audio is uploaded to your account. Save

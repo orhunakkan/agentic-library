@@ -92,7 +92,7 @@ function BooksScreen() {
       eyebrow="Account"
       title="My books"
       titleTestId="my-books-title"
-      lead="Import your own EPUB, PDF and Markdown books, and M4B and MP3 audiobooks, and read or listen to them here."
+      lead="Import your own EPUB, PDF, Markdown, text, HTML, Word and FictionBook books, and M4B and MP3 audiobooks, and read or listen to them here."
       nav
     >
       {status === 'imported' && (
