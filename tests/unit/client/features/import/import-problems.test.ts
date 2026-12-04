@@ -7,12 +7,23 @@ import {
   PICTURE_FAILED,
   SAVE_FAILED,
 } from '~/client/features/import/import-problems'
+import { timeOfDay } from '~/client/lib/format'
 
 describe('the importer’s save problems', () => {
   it('says the book limit it is given, and the hourly limit, with their numbers', () => {
     expect(bookQuotaText(25)).toBe('Your library holds up to 25 books. Delete one to import another.')
     expect(bookQuotaText(1)).toBe('Your library holds up to 1 book. Delete one to import another.')
-    expect(IMPORT_PROBLEM_TEXT.rate).toBe('You’ve imported 10 books in the last hour. Try again later.')
+    expect(IMPORT_PROBLEM_TEXT.rate()).toBe('You’ve imported 10 books in the last hour. Try again later.')
+  })
+
+  it('says when the hourly limit lets the next import through, when the server named the time', () => {
+    const at = '2026-12-04T14:32:00.000Z'
+    expect(IMPORT_PROBLEM_TEXT.rate(at)).toBe(
+      `You’ve imported 10 books in the last hour. Try again after ${timeOfDay(at)}.`,
+    )
+    expect(importSaveText({ ok: false, at: 'start', refused: { ok: false, problem: 'rate', retryAt: at } })).toBe(
+      IMPORT_PROBLEM_TEXT.rate(at),
+    )
   })
 
   it('says every other problem in plain words', () => {
@@ -53,7 +64,7 @@ describe('the importer’s save problems', () => {
 
   it('says what stopped a save, by the step', () => {
     const refused = (problem: string) => ({ ok: false as const, problem: problem as 'rate' })
-    expect(importSaveText({ ok: false, at: 'start', refused: refused('rate') })).toBe(IMPORT_PROBLEM_TEXT.rate)
+    expect(importSaveText({ ok: false, at: 'start', refused: refused('rate') })).toBe(IMPORT_PROBLEM_TEXT.rate())
     expect(importSaveText({ ok: false, at: 'start', refused: { ok: false, problem: 'quota', max: 2 } })).toBe(
       'Your library holds up to 2 books. Delete one to import another.',
     )

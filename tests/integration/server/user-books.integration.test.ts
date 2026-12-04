@@ -242,7 +242,13 @@ describe('importing', () => {
   it('allows 10 finished imports an hour', async () => {
     const user = await newUser('reader')
     for (let i = 0; i < 10; i++) await recordEvent(db(), 'book.imported', { userId: user.id })
-    expect(await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS)).toEqual({ ok: false, reason: 'rate' })
+    await raw`update audit_events set at = now() - make_interval(mins => 50 - (id % 10)::int)`
+    const [oldest] = await raw<{ at: Date }[]>`select min(at) as at from audit_events`
+    expect(await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS)).toEqual({
+      ok: false,
+      reason: 'rate',
+      retryAt: new Date((oldest?.at.getTime() ?? 0) + 60 * 60_000),
+    })
     await raw`update audit_events set at = now() - interval '61 minutes'`
     expect((await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS)).ok).toBe(true)
   })
@@ -652,8 +658,13 @@ describe('the upload endpoints', () => {
   it('says quota and rate for the limits', async () => {
     const { user, cookie } = await signedIn('reader')
     for (let i = 0; i < 10; i++) await recordEvent(db(), 'book.imported', { userId: user.id })
+    await raw`update audit_events set at = now() - make_interval(mins => 30 + (id % 10)::int)`
+    const [oldest] = await raw<{ at: Date }[]>`select min(at) as at from audit_events`
     const rate = await handleNewBook(post(cookie, BODY))
-    expect([rate.status, await rate.json()]).toEqual([429, { error: 'rate' }])
+    expect([rate.status, await rate.json()]).toEqual([
+      429,
+      { error: 'rate', retryAt: new Date((oldest?.at.getTime() ?? 0) + 60 * 60_000).toISOString() },
+    ])
     await raw`delete from audit_events`
     for (let i = 0; i < getConfig().limits.books; i++)
       await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS)

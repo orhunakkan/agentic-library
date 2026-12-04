@@ -56,6 +56,13 @@ describe('startBook', () => {
     expect(await startBook(BOOK)).toEqual({ ok: false, problem: 'quota' })
   })
 
+  it('keeps the time an hourly refusal names, for its message', async () => {
+    answer(429, { error: 'rate', retryAt: '2026-12-04T14:32:00.000Z' })
+    expect(await startBook(BOOK)).toEqual({ ok: false, problem: 'rate', retryAt: '2026-12-04T14:32:00.000Z' })
+    answer(429, { error: 'rate', retryAt: 1234 })
+    expect(await startBook(BOOK)).toEqual({ ok: false, problem: 'rate' })
+  })
+
   it.each([
     [409, { error: 'quota' }, 'quota'],
     [429, { error: 'rate' }, 'rate'],

@@ -126,7 +126,8 @@ export async function startImport(
       if ((await countedArticles(tx, userId)) >= limits.articles)
         return { ok: false, reason: 'quota', max: limits.articles }
     } else {
-      if (await retryAtLocked(tx, userId, 'import', now)) return { ok: false, reason: 'rate' }
+      const retryAt = await retryAtLocked(tx, userId, 'import', now)
+      if (retryAt) return { ok: false, reason: 'rate', retryAt }
       if ((await countedBooks(tx, userId)) >= limits.books) return { ok: false, reason: 'quota', max: limits.books }
     }
     const left = limits.userPictureBytes - (await imageBytesUsed(tx, userId))

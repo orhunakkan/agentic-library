@@ -641,7 +641,7 @@ describe('BookImporter', () => {
         refusal: 'too many imports this hour',
         at: '/account/books/new',
         reply: () => json(429, { error: 'rate' }),
-        message: IMPORT_PROBLEM_TEXT.rate,
+        message: IMPORT_PROBLEM_TEXT.rate(),
       },
       {
         refusal: 'the reader was signed out',

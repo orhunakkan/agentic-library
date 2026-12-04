@@ -12,6 +12,9 @@ export const MAX_ZIP_TOTAL_BYTES = 300 * MB
 
 export const STALE_UPLOAD_HOURS = 24
 
+/** Books and audiobooks a reader can import in an hour, checked on the server and named in the importer. */
+export const IMPORTS_PER_HOUR = 10
+
 export const MAX_COVER_BYTES = 512 * KB
 export const COVER_MAX_WIDTH = 600
 export const COVER_MAX_HEIGHT = 900

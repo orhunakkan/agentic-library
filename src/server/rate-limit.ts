@@ -1,3 +1,5 @@
+import { IMPORTS_PER_HOUR } from '../shared/import/limits.ts'
+
 export interface Limit {
   max: number
   windowMs: number
@@ -9,7 +11,7 @@ const MINUTE = 60_000
 export const USERNAME_LIMIT: Limit = { max: 5, windowMs: 15 * MINUTE, blockMs: 15 * MINUTE }
 export const IP_LIMIT: Limit = { max: 30, windowMs: 15 * MINUTE, blockMs: 15 * MINUTE }
 export const API_KEY_LIMIT: Limit = { max: 10, windowMs: 60 * MINUTE, blockMs: 0 }
-export const IMPORT_LIMIT: Limit = { max: 10, windowMs: 60 * MINUTE, blockMs: 0 }
+export const IMPORT_LIMIT: Limit = { max: IMPORTS_PER_HOUR, windowMs: 60 * MINUTE, blockMs: 0 }
 
 export const ASK_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
 

@@ -75,8 +75,8 @@ export const handleNewBook = (request: Request) =>
       if (result.reason === 'exists') return noStoreJson(409, { error: 'exists', id: result.id })
       const scope = start ? 'articles' : 'books'
       if (result.reason === 'quota') return noStoreJson(409, { error: 'quota', scope, max: result.max })
-      if (start) return noStoreJson(429, { error: 'limited', retryAt: result.retryAt?.toISOString() ?? null })
-      return fail(429, 'rate')
+      const retryAt = result.retryAt?.toISOString() ?? null
+      return noStoreJson(429, start ? { error: 'limited', retryAt } : { error: 'rate', retryAt })
     }
     return noStoreJson(201, { id: result.id, imageBytesLeft: result.imageBytesLeft })
   })

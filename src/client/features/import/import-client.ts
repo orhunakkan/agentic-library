@@ -33,16 +33,23 @@ const IMPORT_PROBLEMS: readonly ImportProblem[] = [
 
 export type PictureProblem = 'not-found' | 'quota-book' | 'quota-user' | 'too-large' | 'type' | 'invalid' | 'failed'
 
-/** A refused step, with the limit it was refused at when the answer names one, so its message can name it too. */
-export type Refusal<P extends string> = { ok: false; problem: P; max?: number }
+/**
+ * A refused step, with the limit it was refused at when the answer names one, and the time an hourly limit lets the
+ * next one through, so its message can name them too.
+ */
+export type Refusal<P extends string> = { ok: false; problem: P; max?: number; retryAt?: string }
 
 /** What an import step came to: its value, or its refusal. */
 export type ImportResult<T, P extends string = ImportProblem> = { ok: true; value: T } | Refusal<P>
 
 const failed = { ok: false, problem: 'failed' } as const
 
-const refused = <P extends string>(problem: P, data: Record<string, unknown>): Refusal<P> =>
-  typeof data.max === 'number' ? { ok: false, problem, max: data.max } : { ok: false, problem }
+const refused = <P extends string>(problem: P, data: Record<string, unknown>): Refusal<P> => ({
+  ok: false,
+  problem,
+  ...(typeof data.max === 'number' ? { max: data.max } : {}),
+  ...(typeof data.retryAt === 'string' ? { retryAt: data.retryAt } : {}),
+})
 
 function importProblem(data: Record<string, unknown>): ImportProblem {
   if (data.error === 'quota' && data.scope === 'user') return 'quota-user'

@@ -1,5 +1,6 @@
+import { timeOfDay } from '~/client/lib/format'
 import type { ChapterProblem } from '~/shared/import/draft'
-import { MAX_CHAPTERS, MAX_SOURCE_BYTES, MB } from '~/shared/import/limits'
+import { IMPORTS_PER_HOUR, MAX_CHAPTERS, MAX_SOURCE_BYTES, MB } from '~/shared/import/limits'
 import type { ImportProblem, Refusal } from './import-client'
 import type { PrivateBookResult } from './private-book-save'
 
@@ -18,9 +19,15 @@ const LIBRARY_FULL = 'Your library is full. Delete a book to import another.'
 
 const FAILED_TEXT = 'Something went wrong while saving. Try again in a few minutes.'
 
-export const IMPORT_PROBLEM_TEXT: Record<Exclude<ImportProblem, 'quota'>, string> = {
+/** The hourly import limit, with the time the server says it lets the next import through, when it says one. */
+const rateText = (retryAt?: string) =>
+  `You’ve imported ${IMPORTS_PER_HOUR} books in the last hour. Try again ${retryAt ? `after ${timeOfDay(retryAt)}` : 'later'}.`
+
+export const IMPORT_PROBLEM_TEXT: Record<Exclude<ImportProblem, 'quota' | 'rate'>, string> & {
+  rate: typeof rateText
+} = {
   'quota-user': 'This book’s pictures no longer fit the room left in your library. Choose the file again to review it.',
-  rate: 'You’ve imported 10 books in the last hour. Try again later.',
+  rate: rateText,
   'book-too-large': 'This book is over 8 MB of text, the most a book can hold. Drop some chapters and try again.',
   'request-too-large': 'A chapter is too long to upload. Drop it, or merge less into it, and try again.',
   'too-long': 'Part of this book is longer than the importer allows. Drop the chapter it is in and try again.',
@@ -51,14 +58,15 @@ export type ImportSaveFailure =
   | { ok: false; problem: ChapterProblem }
   | Exclude<PrivateBookResult<Refusal<ImportProblem>>, { ok: true }>
 
-function problemText(problem: ImportProblem, max?: number): string {
-  if (problem === 'quota') return max === undefined ? LIBRARY_FULL : bookQuotaText(max)
+function problemText(problem: ImportProblem, refusal: { max?: number; retryAt?: string } = {}): string {
+  if (problem === 'quota') return refusal.max === undefined ? LIBRARY_FULL : bookQuotaText(refusal.max)
+  if (problem === 'rate') return rateText(refusal.retryAt)
   return IMPORT_PROBLEM_TEXT[problem] ?? SAVE_FAILED
 }
 
 export function importSaveText(failure: ImportSaveFailure): string {
   if (!('at' in failure)) return CHECK_TEXT[failure.problem]
-  if (failure.at === 'start') return problemText(failure.refused.problem, failure.refused.max)
+  if (failure.at === 'start') return problemText(failure.refused.problem, failure.refused)
   if (failure.at === 'picture') return PICTURE_FAILED
   return problemText(failure.problem)
 }
