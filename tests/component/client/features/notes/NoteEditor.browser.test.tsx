@@ -11,6 +11,7 @@ const notePage = page.getByRole('img', { name: 'Note page' })
 const saveStatus = page.getByRole('status', { name: 'Save status' })
 
 const NOTE_ID = '6f1c0000-0000-4000-8000-0000000000aa'
+const PAGE_ID = '6f1c0000-0000-4000-8000-0000000000bb'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -28,13 +29,18 @@ const sent = () =>
 const STORED: EditorNote = {
   id: NOTE_ID,
   title: 'Ideas',
-  page: {
-    version: 1,
-    strokes: [
-      { tool: 'pen', color: 'ink', width: 'bold', points: [300, 300, 50, 900, 300, 50] },
-      { tool: 'pen', color: 'blue', width: 'bold', points: [300, 900, 50, 900, 900, 50] },
-    ],
-  },
+  pages: [
+    {
+      id: PAGE_ID,
+      page: {
+        version: 1,
+        strokes: [
+          { tool: 'pen', color: 'ink', width: 'bold', points: [300, 300, 50, 900, 300, 50] },
+          { tool: 'pen', color: 'blue', width: 'bold', points: [300, 900, 50, 900, 900, 50] },
+        ],
+      },
+    },
+  ],
   revision: 3,
   createdAt: '2026-11-20T10:00:00.000Z',
   updatedAt: '2026-11-29T10:00:00.000Z',
@@ -266,12 +272,19 @@ describe('NoteEditor', () => {
     await expect.element(saveStatus).toHaveTextContent('Saving…')
     expect(fetchSpy).not.toHaveBeenCalled()
     await expect.element(saveStatus).toHaveTextContent('Saved')
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
     expect(sent()).toEqual([
-      { path: '/account/notes', body: { id: expect.any(String), page: expect.objectContaining({ version: 1 }) } },
+      {
+        path: '/account/notes',
+        body: {
+          id: expect.stringMatching(uuid),
+          pages: [{ id: expect.stringMatching(uuid), page: expect.any(Object) }],
+        },
+      },
     ])
     const id = sent()[0]?.body.id
-    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-    expect(sent()[0]?.body.page.strokes).toHaveLength(1)
+    expect(sent()[0]?.body.pages[0].id).not.toBe(id)
+    expect(sent()[0]?.body.pages[0].page.strokes).toHaveLength(1)
     expect(onCreated).toHaveBeenCalledWith(id)
   })
 
@@ -290,9 +303,9 @@ describe('NoteEditor', () => {
     drawLine('pen', [0.2, 0.6], [0.4, 0.6])
     await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(2)
     const [first, second] = sent()
-    expect(first).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { revision: 3 } })
+    expect(first).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { pageId: PAGE_ID, revision: 3 } })
     expect(first?.body.page.strokes).toHaveLength(3)
-    expect(second).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { revision: 4 } })
+    expect(second).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { pageId: PAGE_ID, revision: 4 } })
     expect(second?.body.page.strokes).toHaveLength(4)
   })
 
@@ -487,7 +500,7 @@ describe('NoteEditor', () => {
 
   it('explains the limit when a new note is refused for being past the 1,000 an account keeps', async () => {
     await openEditor()
-    fetchSpy.mockImplementation(async () => json(409, { error: 'quota', max: 1000 }))
+    fetchSpy.mockImplementation(async () => json(409, { error: 'quota', scope: 'notes', max: 1000 }))
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
     const alert = page.getByRole('alert')
     await expect.element(alert, { timeout: 3000 }).toBeVisible()
@@ -495,18 +508,32 @@ describe('NoteEditor', () => {
     await expect.element(saveStatus).toHaveTextContent('Not saved')
   })
 
+  it('says so when the account already holds its 2,000 pages', async () => {
+    await openEditor()
+    fetchSpy.mockImplementation(async () => json(409, { error: 'quota', scope: 'pages', max: 2000 }))
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    const alert = page.getByRole('alert')
+    await expect.element(alert, { timeout: 3000 }).toBeVisible()
+    expect(alert.element().textContent).toContain('2,000 pages')
+  })
+
   it('stops drawing on a page at its point limit, says why, and lets the eraser make room', async () => {
     const full: EditorNote = {
       ...STORED,
-      page: {
-        version: 1,
-        strokes: Array.from({ length: 100 }, (_, i) => ({
-          tool: 'pen' as const,
-          color: 'ink' as const,
-          width: 'fine' as const,
-          points: Array.from({ length: 2000 }, (_, j) => [j % 2000, 20 + i * 29, 50]).flat(),
-        })),
-      },
+      pages: [
+        {
+          id: PAGE_ID,
+          page: {
+            version: 1,
+            strokes: Array.from({ length: 100 }, (_, i) => ({
+              tool: 'pen' as const,
+              color: 'ink' as const,
+              width: 'fine' as const,
+              points: Array.from({ length: 2000 }, (_, j) => [j % 2000, 20 + i * 29, 50]).flat(),
+            })),
+          },
+        },
+      ],
     }
     await openEditor(full)
     const notice = page.getByTestId('note-full')
@@ -531,7 +558,12 @@ describe('NoteEditor', () => {
       })
       .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
       .mockImplementationOnce(async () =>
-        json(200, { title: 'Ideas', page: storedPage, revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
+        json(200, {
+          title: 'Ideas',
+          pages: [{ id: PAGE_ID, page: storedPage }],
+          revision: 4,
+          updatedAt: '2026-11-30T10:00:00.000Z',
+        }),
       )
       .mockImplementationOnce(async () => json(200, { revision: 5 }))
     drawLine('pen', [0.2, 0.5], [0.4, 0.5])
@@ -555,7 +587,7 @@ describe('NoteEditor', () => {
       })
       .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
       .mockImplementationOnce(async () =>
-        json(200, { title: 'Ideas', page: STORED.page, revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
+        json(200, { title: 'Ideas', pages: STORED.pages, revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
       )
     drawLine('pen', [0.2, 0.5], [0.4, 0.5])
     await expect.element(page.getByRole('alert'), { timeout: 6000 }).toBeVisible()
@@ -576,7 +608,11 @@ describe('NoteEditor', () => {
     await expect.element(saveStatus, { timeout: 6000 }).toHaveTextContent('Saved')
     const [first, second, third] = sent()
     expect(second?.body.id).toBe(first?.body.id)
-    expect(third).toMatchObject({ path: `/account/notes/${first?.body.id}`, body: { revision: 1 } })
+    expect(third).toMatchObject({
+      path: `/account/notes/${first?.body.id}`,
+      body: { pageId: first?.body.pages[0].id, revision: 1 },
+    })
+    expect(second?.body.pages[0].id).toBe(first?.body.pages[0].id)
     expect(third?.body.page.strokes).toHaveLength(1)
     expect(onCreated).toHaveBeenCalledTimes(1)
   })
@@ -654,7 +690,12 @@ describe('NoteEditor', () => {
       .mockImplementationOnce(offline)
       .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
       .mockImplementationOnce(async () =>
-        json(200, { title: 'Ideas', page: storedPage, revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
+        json(200, {
+          title: 'Ideas',
+          pages: [{ id: PAGE_ID, page: storedPage }],
+          revision: 4,
+          updatedAt: '2026-11-30T10:00:00.000Z',
+        }),
       )
       .mockImplementationOnce(async () => json(200, { revision: 5 }))
     drawLine('pen', [0.2, 0.5], [0.4, 0.5])

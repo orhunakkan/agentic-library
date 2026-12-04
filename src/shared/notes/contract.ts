@@ -2,6 +2,7 @@ import { endpoint } from '../lib/endpoint.ts'
 import { exactly, isObject, isOneOf, only } from '../lib/json-shape.ts'
 import { isUuid } from '../uuid.ts'
 import { type NotePage, parseNotePage, parseNoteTitle } from './format.ts'
+import { MAX_PAGES_PER_NOTE } from './limits.ts'
 import { PAGE_COLOR_CHOICES, type PageColorChoice } from './palette.ts'
 
 /** `'quota'` and `'limited'` are the app-wide wire codes for a limit refusal and a rate limit. */
@@ -17,17 +18,32 @@ export type NoteErrorCode =
 
 export type NoteErrorAnswer =
   | { error: Exclude<NoteErrorCode, 'quota' | 'limited'> }
-  | { error: 'quota'; max: number }
+  /** Past the account's notes, or past its pages across all its notes. */
+  | { error: 'quota'; scope: 'notes' | 'pages'; max: number }
   | { error: 'limited'; retryAt: string }
+
+/** One page of a note, by the id it keeps however the pages move. The client chooses it when it adds the page. */
+export interface NotePageEntry {
+  id: string
+  page: NotePage
+}
 
 export interface NoteCreateBody {
   /** The id the client chose, so a create sent again after a lost answer finds the note it made instead of a second. */
   id?: string
   title?: string | null
-  page: NotePage
+  /** 1 to 50 pages, in order, with distinct ids. */
+  pages: NotePageEntry[]
 }
 
-export type NoteChangeBody = { page: NotePage; revision: number } | { title: string | null }
+export type NoteChangeBody =
+  /** Saves one page. */
+  | { pageId: string; page: NotePage; revision: number }
+  /** Makes the note's pages exactly these ids, in this order: 1 to 50, distinct. A new id is an empty page. */
+  | { pages: string[]; revision: number }
+  | { title: string | null }
+  /** The release before pages' save, kept for one release so an editor tab opened before it keeps saving: the first page. */
+  | { page: NotePage; revision: number }
 
 export interface NoteCreatedAnswer {
   id: string
@@ -40,10 +56,10 @@ export interface NoteSavedAnswer {
   revision: number
 }
 
-/** A note as the editor opens it. */
+/** A note as the editor opens it, or with its first page only, for a thumbnail. */
 export interface NotePageAnswer {
   title: string | null
-  page: NotePage
+  pages: NotePageEntry[]
   revision: number
   updatedAt: string
 }
@@ -52,7 +68,8 @@ export interface NotePageAnswer {
 export interface EditorNote {
   id: string
   title: string | null
-  page: NotePage
+  /** In order, the first page first. */
+  pages: NotePageEntry[]
   revision: number
   createdAt: string
   updatedAt: string
@@ -63,11 +80,12 @@ export type NoteEditorState =
   | { kind: 'not_found' }
   | { kind: 'note'; note: EditorNote; pageColor: PageColorChoice }
 
-/** A note as the list shows it: everything but its page, which its thumbnail fetches when it scrolls into view. */
+/** A note as the list shows it: everything but its pages. Its thumbnail fetches the first when it scrolls into view. */
 export interface NoteListRow {
   id: string
   title: string | null
   revision: number
+  pageCount: number
   createdAt: string
   updatedAt: string
 }
@@ -79,21 +97,46 @@ export type NewNoteState = { kind: 'signed_out' } | { kind: 'new'; pageColor: Pa
 export interface NoteCreateInput {
   id: string | null
   title: string | null
-  page: NotePage
+  pages: NotePageEntry[]
+}
+
+const isPageId = (value: unknown): value is string => typeof value === 'string' && isUuid(value)
+
+const isRevision = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
+
+/** Whether `ids` are 1 to 50 distinct page ids. */
+const arePageIds = (ids: readonly unknown[]): ids is string[] =>
+  ids.length >= 1 && ids.length <= MAX_PAGES_PER_NOTE && ids.every(isPageId) && new Set(ids).size === ids.length
+
+/** Reads a note's pages: 1 to 50 of `{ id, page }`, with distinct ids and every page a page. */
+function parsePageEntries(value: unknown): NotePageEntry[] | null {
+  if (!Array.isArray(value) || value.length > MAX_PAGES_PER_NOTE) return null
+  const entries: NotePageEntry[] = []
+  for (const entry of value) {
+    if (!isObject(entry) || !exactly(entry, ['id', 'page']) || !isPageId(entry.id)) return null
+    const page = parseNotePage(entry.page)
+    if (!page) return null
+    entries.push({ id: entry.id, page })
+  }
+  return arePageIds(entries.map((entry) => entry.id)) ? entries : null
 }
 
 export function parseNoteCreate(value: unknown): NoteCreateInput | null {
-  if (!isObject(value) || !only(value, ['id', 'title', 'page'])) return null
+  if (!isObject(value) || !only(value, ['id', 'title', 'pages'])) return null
   const { id } = value
-  if (id !== undefined && (typeof id !== 'string' || !isUuid(id))) return null
-  const page = parseNotePage(value.page)
+  if (id !== undefined && !isPageId(id)) return null
+  const pages = parsePageEntries(value.pages)
   const title = value.title === undefined ? null : parseNoteTitle(value.title)
-  return page && title !== undefined ? { id: id ?? null, title, page } : null
+  return pages && title !== undefined ? { id: id ?? null, title, pages } : null
 }
 
 export type NoteChangeInput =
-  | { kind: 'page'; page: NotePage; revision: number }
+  | { kind: 'page'; pageId: string; page: NotePage; revision: number }
+  | { kind: 'pages'; pages: string[]; revision: number }
   | { kind: 'title'; title: string | null }
+  /** The release before pages' body: a save of the note's first page. */
+  | { kind: 'first-page'; page: NotePage; revision: number }
 
 export function parseNoteChange(value: unknown): NoteChangeInput | null {
   if (!isObject(value)) return null
@@ -101,11 +144,17 @@ export function parseNoteChange(value: unknown): NoteChangeInput | null {
     const title = parseNoteTitle(value.title)
     return title === undefined ? null : { kind: 'title', title }
   }
-  if (!exactly(value, ['page', 'revision'])) return null
-  const { revision } = value
-  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) return null
+  const { revision, pages, pageId } = value
+  if (!isRevision(revision)) return null
+  if (exactly(value, ['pages', 'revision'])) {
+    return Array.isArray(pages) && arePageIds(pages) ? { kind: 'pages', pages, revision } : null
+  }
   const page = parseNotePage(value.page)
-  return page ? { kind: 'page', page, revision } : null
+  if (!page) return null
+  if (exactly(value, ['pageId', 'page', 'revision'])) {
+    return isPageId(pageId) ? { kind: 'page', pageId, page, revision } : null
+  }
+  return exactly(value, ['page', 'revision']) ? { kind: 'first-page', page, revision } : null
 }
 
 export function parsePageColorChoice(value: unknown): PageColorChoice | null {
@@ -115,19 +164,19 @@ export function parsePageColorChoice(value: unknown): PageColorChoice | null {
 
 const notePath = (id: string) => `/account/notes/${encodeURIComponent(id)}`
 
-/** Where a note's page is read from, with a GET. */
+/** Where a note's pages are read from, with a GET: every page, or the first alone with `?first`. */
 export const notePagePath = (id: string) => `${notePath(id)}/page`
 
 /** Where a note is deleted, with a POST and no body. */
 export const noteDeletePath = (id: string) => `${notePath(id)}/delete`
 
-/** Makes a note from its first page. */
+/** Makes a note from its pages. */
 export const NOTE_CREATE = endpoint<NoteCreateBody, NoteCreatedAnswer, NoteErrorAnswer>()({
   path: '/account/notes',
   parse: parseNoteCreate,
 })
 
-/** Saves a note's page on the revision it was based on, or renames it. */
+/** Saves one of a note's pages or its page list on the revision it was based on, or renames it. */
 export const noteChange = (id: string) =>
   endpoint<NoteChangeBody, NoteSavedAnswer, NoteErrorAnswer>()({ path: notePath(id), parse: parseNoteChange })
 

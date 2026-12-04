@@ -104,17 +104,27 @@ export function createNote(pool: Pool, userId: number, note: NewNote): Promise<C
   })
 }
 
-export async function getNote(db: Db, userId: number, id: string): Promise<NoteRow | null> {
+/**
+ * A note with its pages in order, or with its first page alone (`first`), as a thumbnail draws it. Its `pageCount`
+ * counts every page either way.
+ */
+export async function getNote(
+  db: Db,
+  userId: number,
+  id: string,
+  { first = false }: { first?: boolean } = {},
+): Promise<NoteRow | null> {
   if (!isUuid(id)) return null
-  const [raw] = await db<(Omit<RawNote, 'page_count'> & { pages: StoredNotePage[] })[]>`
+  const [raw] = await db<(RawNote & { pages: StoredNotePage[] })[]>`
     select n.id, n.title, n.revision, n.created_at, n.updated_at,
+      (select count(*)::int from note_pages p where p.note_id = n.id) as page_count,
       coalesce(
         (select json_agg(json_build_object('id', p.id, 'page', p.page) order by p.position)
-         from note_pages p where p.note_id = n.id),
+         from (select id, page, position from note_pages where note_id = n.id order by position limit ${first ? 1 : null}) p),
         '[]'
       ) as pages
     from notes n where n.id = ${id} and n.user_id = ${userId}`
-  return raw ? { ...summaryOf({ ...raw, page_count: raw.pages.length }), pages: raw.pages } : null
+  return raw ? { ...summaryOf(raw), pages: raw.pages } : null
 }
 
 /** The id of a note's first page, or null when the note isn't the reader's or isn't there. */

@@ -17,10 +17,16 @@ const PAGE: NotePage = {
   strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50, 30, 40, 60] }],
 }
 
-async function note(userId: number, title: string | null, updatedAt: string) {
+const BLANK: NotePage = { version: 1, strokes: [] }
+
+/** A note holding `pages`, one page of PAGE unless told otherwise. */
+async function note(userId: number, title: string | null, updatedAt: string, pages: NotePage[] = [PAGE]) {
   const [row] = await raw<{ id: string; created_at: Date }[]>`
     insert into notes (user_id, title, updated_at) values (${userId}, ${title}, ${updatedAt}) returning id, created_at`
-  await raw`insert into note_pages (note_id, position, page) values (${row?.id ?? ''}, 0, ${raw.json(PAGE as never)})`
+  for (const [position, page] of pages.entries()) {
+    await raw`
+      insert into note_pages (note_id, position, page) values (${row?.id ?? ''}, ${position}, ${raw.json(page as never)})`
+  }
   return { id: row?.id as string, createdAt: row?.created_at.toISOString() }
 }
 
@@ -28,7 +34,7 @@ describe('GET /api/v1/notes', () => {
   it('lists the reader’s notes, newest change first, with absolute links and no pages', async () => {
     const { user, token } = await apiReader()
     const older = await note(user.id, 'Older', '2026-11-01T10:00:00Z')
-    const newer = await note(user.id, null, '2026-11-02T10:00:00Z')
+    const newer = await note(user.id, null, '2026-11-02T10:00:00Z', [PAGE, BLANK, PAGE])
     expect(await read(await handleNotes(get('/api/v1/notes', { bearer: token })))).toEqual([
       200,
       {
@@ -37,6 +43,7 @@ describe('GET /api/v1/notes', () => {
             id: newer.id,
             title: null,
             revision: 1,
+            pageCount: 3,
             createdAt: newer.createdAt,
             updatedAt: '2026-11-02T10:00:00.000Z',
             url: `${origin}/account/notes/${newer.id}`,
@@ -45,6 +52,7 @@ describe('GET /api/v1/notes', () => {
             id: older.id,
             title: 'Older',
             revision: 1,
+            pageCount: 1,
             createdAt: older.createdAt,
             updatedAt: '2026-11-01T10:00:00.000Z',
             url: `${origin}/account/notes/${older.id}`,
@@ -72,19 +80,20 @@ describe('GET /api/v1/notes', () => {
 })
 
 describe('GET /api/v1/notes/<id>', () => {
-  it('answers one note with its pages as a list', async () => {
+  it('answers one note with every page, in order', async () => {
     const { user, token } = await apiReader()
-    const mine = await note(user.id, 'Sketch', '2026-11-01T10:00:00Z')
+    const mine = await note(user.id, 'Sketch', '2026-11-01T10:00:00Z', [BLANK, PAGE])
     expect(await read(await handleNote(get(`/api/v1/notes/${mine.id}`, { bearer: token }), mine.id))).toEqual([
       200,
       {
         id: mine.id,
         title: 'Sketch',
         revision: 1,
+        pageCount: 2,
         createdAt: mine.createdAt,
         updatedAt: '2026-11-01T10:00:00.000Z',
         url: `${origin}/account/notes/${mine.id}`,
-        pages: [PAGE],
+        pages: [BLANK, PAGE],
       },
     ])
   })

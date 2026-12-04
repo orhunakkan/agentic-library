@@ -2,15 +2,16 @@ import '@tanstack/react-start/server-only'
 import {
   NOTE_CREATE,
   NOTES_PAGE_COLOR,
+  type NoteChangeInput,
   type NoteErrorAnswer,
   type NoteErrorCode,
   type NotePageAnswer,
   noteChange,
 } from '~/shared/notes/contract'
-import { EMPTY_PAGE } from '~/shared/notes/format'
 import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, NOTE_REQUEST_MAX_BYTES } from '~/shared/notes/limits'
 import { isUuid } from '../../shared/uuid.ts'
 import { NO_STORE, noStoreJson } from '../auth.ts'
+import type { Pool } from '../db.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { takeSave } from './pacing.ts'
 import {
@@ -20,8 +21,11 @@ import {
   getNote,
   renameNote,
   saveNotePage,
+  setNotePages,
   setNotesPageColor,
 } from './store.ts'
+
+type PagesChange = Exclude<NoteChangeInput, { kind: 'title' }>
 
 const notes = signedInEndpoints<NoteErrorCode, NoteErrorAnswer>({
   maxBytes: NOTE_REQUEST_MAX_BYTES,
@@ -49,39 +53,47 @@ export const handleNoteCreate = (request: Request) =>
   notes.serve(NOTE_CREATE, request, { log: 'note create' }, async ({ session, db, input }) => {
     const limited = overPace(session.userId)
     if (limited) return limited
-    const page = { id: crypto.randomUUID(), page: input.page }
-    const created = await createNote(db, session.userId, { id: input.id, title: input.title, pages: [page] })
-    if (created === 'limit') return fail(409, 'quota', { max: MAX_NOTES_PER_USER })
-    if (created === 'page-limit') return fail(409, 'quota', { max: MAX_NOTE_PAGES_PER_USER })
+    const created = await createNote(db, session.userId, input)
+    if (created === 'limit') return fail(409, 'quota', { scope: 'notes', max: MAX_NOTES_PER_USER })
+    if (created === 'page-limit') return pageQuota()
     if (created === 'taken') return fail(409, 'conflict')
     if (created === 'invalid') return fail(400, 'invalid')
     return { status: created.existed ? 200 : 201, answer: created }
   })
 
+const pageQuota = () => fail(409, 'quota', { scope: 'pages', max: MAX_NOTE_PAGES_PER_USER })
+
+/** Makes one change to a note's pages, or answers the refusal the store gave. */
+async function changePages(db: Pool, userId: number, id: string, input: PagesChange) {
+  if (input.kind === 'pages') return setNotePages(db, userId, id, input.pages, input.revision)
+  const pageId = input.kind === 'page' ? input.pageId : await firstNotePageId(db, userId, id)
+  return pageId === null ? 'missing' : saveNotePage(db, userId, id, pageId, input.page, input.revision)
+}
+
 export const handleNoteChange = (request: Request, id: string) =>
   notes.serve(noteChange(id), request, { log: 'note change', before: noteId(id) }, async ({ session, db, input }) => {
     const limited = overPace(session.userId)
     if (limited) return limited
-    if (input.kind === 'title') {
-      const renamed = await renameNote(db, session.userId, id, input.title)
-      return renamed === 'missing' ? fail(404, 'not_found') : { status: 200, answer: renamed }
-    }
-    const pageId = await firstNotePageId(db, session.userId, id)
-    if (!pageId) return fail(404, 'not_found')
-    const saved = await saveNotePage(db, session.userId, id, pageId, input.page, input.revision)
+    const saved =
+      input.kind === 'title'
+        ? await renameNote(db, session.userId, id, input.title)
+        : await changePages(db, session.userId, id, input)
     if (saved === 'missing') return fail(404, 'not_found')
     if (saved === 'conflict') return fail(409, 'conflict')
-    if (saved === 'no-page') return fail(400, 'invalid')
+    if (saved === 'no-page' || saved === 'invalid') return fail(400, 'invalid')
+    if (saved === 'page-limit') return pageQuota()
     return { status: 200, answer: saved }
   })
 
+/** Every page of the note, or the first alone with `?first`, for a thumbnail. */
 export const handleNoteRead = (request: Request, id: string) =>
   notes.post(request, { log: 'note read', body: 'none', before: noteId(id) }, async ({ session, db }) => {
-    const note = await getNote(db, session.userId, id)
+    const first = new URL(request.url).searchParams.has('first')
+    const note = await getNote(db, session.userId, id, { first })
     if (!note) return fail(404, 'not_found')
     const answer: NotePageAnswer = {
       title: note.title,
-      page: note.pages[0]?.page ?? EMPTY_PAGE,
+      pages: note.pages,
       revision: note.revision,
       updatedAt: note.updatedAt.toISOString(),
     }

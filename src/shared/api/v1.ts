@@ -103,13 +103,14 @@ export interface ApiNote {
   id: string
   title: string | null
   revision: number
+  pageCount: number
   createdAt: string
   updatedAt: string
   /** Absolute link to the note in Folio. */
   url: string
 }
 
-/** One note with its pages in order. A note has one page for now; the list is ready for more. */
+/** One note with every page, in order. */
 export interface ApiNoteDetail extends ApiNote {
   pages: NotePage[]
 }

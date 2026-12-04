@@ -8,6 +8,7 @@ const toApiNote = (note: NoteSummary): ApiNote => ({
   id: note.id,
   title: note.title,
   revision: note.revision,
+  pageCount: note.pageCount,
   createdAt: note.createdAt.toISOString(),
   updatedAt: note.updatedAt.toISOString(),
   url: absolute(`/account/notes/${note.id}`),
@@ -18,13 +19,10 @@ export async function notesData(db: Db, userId: number): Promise<ApiPage<ApiNote
   return { items: (await listNotes(db, userId)).map(toApiNote), next: null }
 }
 
-/**
- * One note with its pages in order, or null when it isn't the reader's or isn't there. A note has one page until
- * "Several pages per note" (#51) lands, so the list holds that page alone.
- */
+/** One note with every page in order, or null when it isn't the reader's or isn't there. */
 export async function noteData(db: Db, userId: number, id: string): Promise<ApiNoteDetail | null> {
   const note = await getNote(db, userId, id)
-  return note && { ...toApiNote(note), pages: note.pages.slice(0, 1).map((stored) => stored.page) }
+  return note && { ...toApiNote(note), pages: note.pages.map((stored) => stored.page) }
 }
 
 export const handleNotes = (request: Request) =>

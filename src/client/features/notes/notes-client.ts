@@ -6,6 +6,7 @@ import {
   type NoteCreateBody,
   type NoteCreatedAnswer,
   type NotePageAnswer,
+  type NotePageEntry,
   type NoteSavedAnswer,
   noteChange,
   noteDeletePath,
@@ -20,13 +21,17 @@ const PROBLEMS = [
   'invalid',
   'too_large',
   'quota',
+  'page_quota',
   'conflict',
   'limited',
   'offline',
   'failed',
 ] as const
 
-/** Why a notes request didn't go through: a refusal's code, `offline` when it never arrived, or `failed`. */
+/**
+ * Why a notes request didn't go through: a refusal's code, `offline` when it never arrived, or `failed`. A quota
+ * refusal past the account's pages, rather than its notes, is `page_quota`.
+ */
 export type NoteProblem = (typeof PROBLEMS)[number]
 
 export type NoteResult<T> = ChangeResult<T, NoteProblem>
@@ -52,7 +57,8 @@ async function request<T>(
     const value = pick(body)
     return value === undefined ? { ok: false, problem: 'failed' } : { ok: true, value }
   }
-  const code = isObject(body) ? body.error : undefined
+  if (!isObject(body)) return { ok: false, problem: 'failed' }
+  const code = body.error === 'quota' && body.scope === 'pages' ? 'page_quota' : body.error
   return { ok: false, problem: PROBLEMS.find((problem) => problem === code) ?? 'failed' }
 }
 
@@ -80,8 +86,19 @@ export function createNote(body: NoteCreateBody): Promise<NoteResult<NoteCreated
   )
 }
 
-export function saveNotePage(id: string, page: NotePage, revision: number): Promise<NoteResult<NoteSavedAnswer>> {
-  return request(noteChange(id).path, postJson({ page, revision }), revisionOf)
+/** Saves one page of a note, by its id, on the revision the note was at. */
+export function saveNotePage(
+  id: string,
+  pageId: string,
+  page: NotePage,
+  revision: number,
+): Promise<NoteResult<NoteSavedAnswer>> {
+  return request(noteChange(id).path, postJson({ pageId, page, revision }), revisionOf)
+}
+
+/** Makes a note's pages exactly `pages`, in that order, on the revision the note was at: a new id is an empty page. */
+export function setNotePages(id: string, pages: string[], revision: number): Promise<NoteResult<NoteSavedAnswer>> {
+  return request(noteChange(id).path, postJson({ pages, revision }), revisionOf)
 }
 
 export function renameNote(id: string, title: string | null): Promise<NoteResult<NoteSavedAnswer>> {
@@ -96,13 +113,25 @@ export function setNotesPageColor(color: PageColorChoice): Promise<NoteResult<tr
   return request(NOTES_PAGE_COLOR.path, postJson({ color }), noContent)
 }
 
-/** Reads a note's page, checked with the same parser the server stores it with. */
-export function readNote(id: string): Promise<NoteResult<NotePageAnswer>> {
-  return request(notePagePath(id), { method: 'GET' }, (answer) => {
+/** Reads an answer's pages, each checked with the same parser the server stores it with, or undefined. */
+function pagesOf(value: unknown): NotePageEntry[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const pages: NotePageEntry[] = []
+  for (const entry of value) {
+    const page = isObject(entry) && typeof entry.id === 'string' ? parseNotePage(entry.page) : null
+    if (!page) return undefined
+    pages.push({ id: entry.id, page })
+  }
+  return pages
+}
+
+/** Reads a note's pages in order, or its first page alone (`first`), as a thumbnail draws it. */
+export function readNote(id: string, { first = false } = {}): Promise<NoteResult<NotePageAnswer>> {
+  return request(`${notePagePath(id)}${first ? '?first' : ''}`, { method: 'GET' }, (answer) => {
     if (!isObject(answer)) return undefined
-    const page = parseNotePage(answer.page)
+    const pages = pagesOf(answer.pages)
     const { title, revision, updatedAt } = answer
-    if (!page || (title !== null && typeof title !== 'string') || !isRevision(revision)) return undefined
-    return typeof updatedAt === 'string' ? { title, page, revision, updatedAt } : undefined
+    if (!pages || (title !== null && typeof title !== 'string') || !isRevision(revision)) return undefined
+    return typeof updatedAt === 'string' ? { title, pages, revision, updatedAt } : undefined
   })
 }

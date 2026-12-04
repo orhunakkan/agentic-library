@@ -5,7 +5,12 @@ import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
 import type { EditorNote } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
-import { MAX_NOTES_PER_USER, MAX_POINTS_PER_PAGE, MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
+import {
+  MAX_NOTE_PAGES_PER_USER,
+  MAX_NOTES_PER_USER,
+  MAX_POINTS_PER_PAGE,
+  MAX_STROKES_PER_PAGE,
+} from '~/shared/notes/limits'
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { Autosave, type SaveResult, type SaveStatus } from './autosave'
 import { ERASER_RADIUS, strokesHitBy } from './canvas/eraser'
@@ -37,6 +42,7 @@ const count = (n: number) => n.toLocaleString('en-GB')
 /** Why saving stopped, for a refusal a retry can't fix. A conflict has its own notice, with its reload offer. */
 const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
   quota: `You already have ${count(MAX_NOTES_PER_USER)} notes, the most one account can keep, so this one wasn’t saved. Delete a note you no longer need, then start this one again.`,
+  page_quota: `Your notes already hold ${count(MAX_NOTE_PAGES_PER_USER)} pages, the most one account can keep, so this change wasn’t saved. Delete pages or notes you no longer need, then reload this one.`,
   too_large: 'This note is larger than a note may be, so its latest changes weren’t saved.',
   invalid: 'This note couldn’t be saved: the page wasn’t understood. Reload it to go on from its last saved version.',
   not_found: 'This note was deleted, perhaps in another tab, so it can’t be saved.',
@@ -77,15 +83,21 @@ function samePage(a: NotePage, b: NotePage): boolean {
 }
 
 /**
- * The revision a note is at if the save whose answer was lost went through: the stored page is the one it sent, one
- * revision on. Anything else is a save from elsewhere, a real conflict, and answers null; a note that couldn't be
- * read answers `'unread'`, to try again.
+ * The revision a note is at if the save whose answer was lost went through: the stored page with that id is the one it
+ * sent, one revision on. Anything else is a save from elsewhere, a real conflict, and answers null; a note that
+ * couldn't be read answers `'unread'`, to try again.
  */
-async function storedSince(id: string, revision: number, sent: NotePage): Promise<number | null | 'unread'> {
+async function storedSince(
+  id: string,
+  revision: number,
+  pageId: string,
+  sent: NotePage,
+): Promise<number | null | 'unread'> {
   const stored = await readNote(id)
   if (!stored.ok) return 'unread'
   if (stored.value.revision !== revision + 1) return null
-  return samePage(stored.value.page, sent) ? stored.value.revision : null
+  const page = stored.value.pages.find((entry) => entry.id === pageId)
+  return page && samePage(page.page, sent) ? stored.value.revision : null
 }
 
 /**
@@ -104,7 +116,7 @@ export function NoteEditor({
   /** Opens the note afresh, after a save found it changed elsewhere. */
   onReload: (id: string) => void
 }) {
-  const [history, setHistory] = useState<History>(() => startHistory(note?.page.strokes ?? []))
+  const [history, setHistory] = useState<History>(() => startHistory(note?.pages[0]?.page.strokes ?? []))
   const [tools, setTools] = useState<ToolState>(INITIAL_TOOLS)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const [stopped, setStopped] = useState<NoteProblem | null>(null)
@@ -125,6 +137,8 @@ export function NoteEditor({
   const strokesRef = useRef(history.strokes)
   strokesRef.current = history.strokes
   const savedRef = useRef({ id: note?.id ?? null, revision: note?.revision ?? 0 })
+  /** The id of the page shown, chosen here for a new note's page. */
+  const pageIdRef = useRef(note?.pages[0]?.id ?? newSessionId())
   /** The id the note will have, chosen here so that a create sent again after a lost answer finds the same note. */
   const newIdRef = useRef(note === null ? newSessionId() : null)
   /** A title given before the first stroke goes with the note when it is made. */
@@ -165,11 +179,12 @@ export function NoteEditor({
     async function savePage(): Promise<SaveResult> {
       const page: NotePage = { version: 1, strokes: [...strokesRef.current] }
       const { id, revision } = savedRef.current
+      const pageId = pageIdRef.current
       if (id === null) {
         if (page.strokes.length === 0) return { ok: true }
         const newId = newIdRef.current as string
         const sentTitle = titleRef.current
-        const body = { id: newId, page, ...(sentTitle === null ? {} : { title: sentTitle }) }
+        const body = { id: newId, pages: [{ id: pageId, page }], ...(sentTitle === null ? {} : { title: sentTitle }) }
         const created = await createNote(body)
         if (!created.ok) return created
         /** A title given while the note was being made went with neither the create nor a rename, so it goes now. */
@@ -180,16 +195,16 @@ export function NoteEditor({
         onCreatedRef.current(newId)
         if (!created.value.existed) return { ok: true }
         /** A create sent before went through: the page drawn since is saved over what it stored. */
-        const saved = await saveNotePage(newId, page, created.value.revision)
+        const saved = await saveNotePage(newId, pageId, page, created.value.revision)
         if (!saved.ok) return saved
         savedRef.current = { id: newId, revision: saved.value.revision }
         return { ok: true }
       }
-      let saved = await saveNotePage(id, page, revision)
+      let saved = await saveNotePage(id, pageId, page, revision)
       if (!saved.ok && saved.problem === 'conflict' && unanswered.current?.revision === revision) {
-        const stored = await storedSince(id, revision, unanswered.current.page)
+        const stored = await storedSince(id, revision, pageId, unanswered.current.page)
         if (stored === 'unread') return { ok: false, problem: 'offline' }
-        if (stored !== null) saved = await saveNotePage(id, page, stored)
+        if (stored !== null) saved = await saveNotePage(id, pageId, page, stored)
       }
       if (!saved.ok) {
         if (saved.problem === 'offline' || saved.problem === 'failed') unanswered.current = { page, revision }

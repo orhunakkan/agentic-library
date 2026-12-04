@@ -2,7 +2,6 @@ import '@tanstack/react-start/server-only'
 import { notFound, redirect } from '@tanstack/react-router'
 import { isObject } from '~/shared/lib/json-shape'
 import type { NewNoteState, NoteEditorState, NotesListState } from '~/shared/notes/contract'
-import { EMPTY_PAGE } from '~/shared/notes/format'
 import { loginHref, sessionForRequest } from '../auth.ts'
 import { getDb } from '../db.ts'
 import { getNote, getNotesPageColor, listNotes } from './store.ts'
@@ -20,7 +19,7 @@ export async function noteEditorState(request: Request, id: string): Promise<Not
     note: {
       id: note.id,
       title: note.title,
-      page: note.pages[0]?.page ?? EMPTY_PAGE,
+      pages: note.pages,
       revision: note.revision,
       createdAt: note.createdAt.toISOString(),
       updatedAt: note.updatedAt.toISOString(),
@@ -71,6 +70,7 @@ export async function loadNotesList(request: Request): Promise<NotesListState> {
       id: note.id,
       title: note.title,
       revision: note.revision,
+      pageCount: note.pageCount,
       createdAt: note.createdAt.toISOString(),
       updatedAt: note.updatedAt.toISOString(),
     })),

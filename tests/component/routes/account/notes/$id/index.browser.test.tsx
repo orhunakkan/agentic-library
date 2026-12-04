@@ -13,6 +13,7 @@ vi.mock('~/server/account-functions', () => server)
 vi.mock('~/server/notes/actions', () => ({ handleNoteChange: vi.fn() }))
 
 const ID = '6f1c0000-0000-4000-8000-0000000000aa'
+const PAGE_ID = '6f1c0000-0000-4000-8000-0000000000bb'
 const SIGNED_IN = { viewer: { username: 'ada' } }
 
 const open = (context: { viewer: { username: string } | null } = SIGNED_IN) =>
@@ -25,7 +26,12 @@ beforeEach(() => {
     note: {
       id: ID,
       title: 'Ideas',
-      page: { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] }] },
+      pages: [
+        {
+          id: PAGE_ID,
+          page: { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] }] },
+        },
+      ],
       revision: 2,
       createdAt: '2026-11-20T10:00:00.000Z',
       updatedAt: '2026-11-29T10:00:00.000Z',
@@ -69,13 +75,18 @@ describe('the note page', () => {
         note: {
           id: ID,
           title: 'Ideas',
-          page: {
-            version: 1,
-            strokes: [
-              { tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] },
-              { tool: 'pen', color: 'ink', width: 'fine', points: [90, 90, 50] },
-            ],
-          },
+          pages: [
+            {
+              id: PAGE_ID,
+              page: {
+                version: 1,
+                strokes: [
+                  { tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] },
+                  { tool: 'pen', color: 'ink', width: 'fine', points: [90, 90, 50] },
+                ],
+              },
+            },
+          ],
           revision: 3,
           createdAt: '2026-11-20T10:00:00.000Z',
           updatedAt: '2026-11-30T10:00:00.000Z',

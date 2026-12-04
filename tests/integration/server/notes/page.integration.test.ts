@@ -38,13 +38,13 @@ async function signedIn() {
 const signedOut = () => new Request(`${origin}/account/notes`)
 
 describe('the note editor pages', () => {
-  it('open a stored note with its page and the account’s page colour', async () => {
+  it('open a stored note with every page, in order, and the account’s page colour', async () => {
     const { user, request } = await signedIn()
-    const created = await createNote(db(), user.id, {
-      id: null,
-      title: 'Ideas',
-      pages: [{ id: crypto.randomUUID(), page: PAGE }],
-    })
+    const pages = [
+      { id: crypto.randomUUID(), page: PAGE },
+      { id: crypto.randomUUID(), page: { version: 1 as const, strokes: [] } },
+    ]
+    const created = await createNote(db(), user.id, { id: null, title: 'Ideas', pages })
     if (typeof created === 'string') throw new Error(created)
     await setNotesPageColor(db(), user.id, 'dark')
     expect(await noteEditorState(request, created.id)).toEqual({
@@ -53,7 +53,7 @@ describe('the note editor pages', () => {
       note: {
         id: created.id,
         title: 'Ideas',
-        page: PAGE,
+        pages,
         revision: 1,
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
@@ -61,11 +61,11 @@ describe('the note editor pages', () => {
     })
   })
 
-  it('open a note with no page yet, made by the release before pages, as a blank page', async () => {
+  it('open a note with no page yet, made by the release before pages, with no pages', async () => {
     const { user, request } = await signedIn()
     const [made] = await raw<{ id: string }[]>`insert into notes (user_id) values (${user.id}) returning id`
     const id = made?.id ?? ''
-    expect(await noteEditorState(request, id)).toMatchObject({ note: { id, page: { version: 1, strokes: [] } } })
+    expect(await noteEditorState(request, id)).toMatchObject({ note: { id, pages: [] } })
   })
 
   it("find no note that isn't the reader's, or isn't there", async () => {
@@ -130,7 +130,10 @@ describe('the note editor pages', () => {
     const newer = await createNote(db(), user.id, {
       id: null,
       title: null,
-      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+      pages: [
+        { id: crypto.randomUUID(), page: PAGE },
+        { id: crypto.randomUUID(), page: PAGE },
+      ],
     })
     await createNote(db(), other.user.id, {
       id: null,
@@ -144,8 +147,22 @@ describe('the note editor pages', () => {
       kind: 'list',
       pageColor: 'dark',
       notes: [
-        { id: newer.id, title: null, revision: 1, createdAt: expect.any(String), updatedAt: expect.any(String) },
-        { id: older.id, title: 'Older', revision: 1, createdAt: expect.any(String), updatedAt: expect.any(String) },
+        {
+          id: newer.id,
+          title: null,
+          revision: 1,
+          pageCount: 2,
+          createdAt: expect.any(String),
+          updatedAt: expect.any(String),
+        },
+        {
+          id: older.id,
+          title: 'Older',
+          revision: 1,
+          pageCount: 1,
+          createdAt: expect.any(String),
+          updatedAt: expect.any(String),
+        },
       ],
     })
     await expect(loadNotesList(signedOut())).rejects.toMatchObject({

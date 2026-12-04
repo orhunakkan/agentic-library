@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { NOTE_CREATE, NOTES_PAGE_COLOR, noteChange, noteDeletePath, notePagePath } from '~/shared/notes/contract'
 import type { NotePage } from '~/shared/notes/format'
+import { MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
 
 const ID = '6f1c0000-0000-4000-8000-000000000000'
+const P1 = '6f1c0000-0000-4000-8000-000000000001'
+const P2 = '6f1c0000-0000-4000-8000-000000000002'
+/** `count` distinct page ids. */
+const pageIds = (count: number) =>
+  Array.from({ length: count }, (_, i) => `6f1c0000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`)
 const PAGE: NotePage = { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [1, 2, 3] }] }
 
 describe('the notes endpoints', () => {
@@ -15,31 +21,76 @@ describe('the notes endpoints', () => {
     expect(noteChange('a/b').path).toBe('/account/notes/a%2Fb')
   })
 
-  it('read a new note: a page, a title or none, and the id the client chose for it or none', () => {
-    expect(NOTE_CREATE.parse({ page: PAGE })).toEqual({ id: null, title: null, page: PAGE })
-    expect(NOTE_CREATE.parse({ page: PAGE, title: '  Ideas ' })).toEqual({ id: null, title: 'Ideas', page: PAGE })
-    expect(NOTE_CREATE.parse({ page: PAGE, title: null })).toEqual({ id: null, title: null, page: PAGE })
-    expect(NOTE_CREATE.parse({ id: ID, page: PAGE })).toEqual({ id: ID, title: null, page: PAGE })
-    expect(NOTE_CREATE.parse({ id: 'not-a-uuid', page: PAGE })).toBeNull()
-    expect(NOTE_CREATE.parse({ id: 7, page: PAGE })).toBeNull()
-    expect(NOTE_CREATE.parse({ page: PAGE, title: 'x'.repeat(101) })).toBeNull()
-    expect(NOTE_CREATE.parse({ page: { version: 2, strokes: [] } })).toBeNull()
+  it('read a new note: its pages with the ids the client chose, a title or none, and its own id or none', () => {
+    const pages = [{ id: P1, page: PAGE }]
+    expect(NOTE_CREATE.parse({ pages })).toEqual({ id: null, title: null, pages })
+    expect(NOTE_CREATE.parse({ pages, title: '  Ideas ' })).toEqual({ id: null, title: 'Ideas', pages })
+    expect(NOTE_CREATE.parse({ pages, title: null })).toEqual({ id: null, title: null, pages })
+    expect(NOTE_CREATE.parse({ id: ID, pages })).toEqual({ id: ID, title: null, pages })
+    const two = [
+      { id: P2, page: { version: 1, strokes: [] } },
+      { id: P1, page: PAGE },
+    ]
+    expect(NOTE_CREATE.parse({ pages: two })).toEqual({ id: null, title: null, pages: two })
+    const fifty = pageIds(MAX_PAGES_PER_NOTE).map((id) => ({ id, page: PAGE }))
+    expect(NOTE_CREATE.parse({ pages: fifty })?.pages).toHaveLength(MAX_PAGES_PER_NOTE)
+    expect(NOTE_CREATE.parse({ id: 'not-a-uuid', pages })).toBeNull()
+    expect(NOTE_CREATE.parse({ id: 7, pages })).toBeNull()
+    expect(NOTE_CREATE.parse({ pages, title: 'x'.repeat(101) })).toBeNull()
     expect(NOTE_CREATE.parse({ title: 'No page' })).toBeNull()
-    expect(NOTE_CREATE.parse({ page: PAGE, image: 'data:image/png;base64,' })).toBeNull()
+    expect(NOTE_CREATE.parse({ pages, image: 'data:image/png;base64,' })).toBeNull()
     expect(NOTE_CREATE.parse('page')).toBeNull()
   })
 
-  it('read a change: a page with the revision it was based on, or a title', () => {
+  it('refuse a new note whose pages are none, over 50, repeated, wrongly named or not pages', () => {
+    const page = (id: unknown, value: unknown = PAGE) => ({ id, page: value })
+    expect(NOTE_CREATE.parse({ pages: [] })).toBeNull()
+    expect(NOTE_CREATE.parse({ pages: pageIds(MAX_PAGES_PER_NOTE + 1).map((id) => page(id)) })).toBeNull()
+    expect(NOTE_CREATE.parse({ pages: [page(P1), page(P1)] })).toBeNull()
+    expect(NOTE_CREATE.parse({ pages: [page('page-1')] })).toBeNull()
+    expect(NOTE_CREATE.parse({ pages: [page(P1, { version: 2, strokes: [] })] })).toBeNull()
+    expect(NOTE_CREATE.parse({ pages: [{ ...page(P1), title: 'Extra' }] })).toBeNull()
+    expect(NOTE_CREATE.parse({ pages: [PAGE] })).toBeNull()
+    expect(NOTE_CREATE.parse({ pages: PAGE })).toBeNull()
+    expect(NOTE_CREATE.parse({ page: PAGE })).toBeNull()
+  })
+
+  it('read a change: one page by its id, the page list, or a title, each page change on its revision', () => {
     const change = noteChange(ID)
-    expect(change.parse({ page: PAGE, revision: 3 })).toEqual({ kind: 'page', page: PAGE, revision: 3 })
+    expect(change.parse({ pageId: P1, page: PAGE, revision: 3 })).toEqual({
+      kind: 'page',
+      pageId: P1,
+      page: PAGE,
+      revision: 3,
+    })
+    expect(change.parse({ pages: [P2, P1], revision: 4 })).toEqual({ kind: 'pages', pages: [P2, P1], revision: 4 })
+    expect(change.parse({ pages: pageIds(MAX_PAGES_PER_NOTE), revision: 1 })).toMatchObject({ kind: 'pages' })
     expect(change.parse({ title: 'Renamed' })).toEqual({ kind: 'title', title: 'Renamed' })
     expect(change.parse({ title: '' })).toEqual({ kind: 'title', title: null })
     expect(change.parse({ title: null })).toEqual({ kind: 'title', title: null })
+  })
+
+  it("read the release before's change, a page with no id, as a save of the note's first page", () => {
+    expect(noteChange(ID).parse({ page: PAGE, revision: 3 })).toEqual({ kind: 'first-page', page: PAGE, revision: 3 })
+  })
+
+  it('refuse a change that is none of these', () => {
+    const change = noteChange(ID)
     expect(change.parse({ page: PAGE })).toBeNull()
     expect(change.parse({ page: PAGE, revision: 0 })).toBeNull()
     expect(change.parse({ page: PAGE, revision: 1.5 })).toBeNull()
     expect(change.parse({ page: PAGE, revision: '2' })).toBeNull()
     expect(change.parse({ page: PAGE, revision: 2, title: 'Both' })).toBeNull()
+    expect(change.parse({ pageId: 'page-1', page: PAGE, revision: 2 })).toBeNull()
+    expect(change.parse({ pageId: P1, page: { version: 2, strokes: [] }, revision: 2 })).toBeNull()
+    expect(change.parse({ pageId: P1, page: PAGE })).toBeNull()
+    expect(change.parse({ pages: [], revision: 2 })).toBeNull()
+    expect(change.parse({ pages: pageIds(MAX_PAGES_PER_NOTE + 1), revision: 2 })).toBeNull()
+    expect(change.parse({ pages: [P1, P1], revision: 2 })).toBeNull()
+    expect(change.parse({ pages: [P1, 'page-2'], revision: 2 })).toBeNull()
+    expect(change.parse({ pages: [P1], revision: 0 })).toBeNull()
+    expect(change.parse({ pages: P1, revision: 2 })).toBeNull()
+    expect(change.parse({ pages: [P1], pageId: P1, page: PAGE, revision: 2 })).toBeNull()
     expect(change.parse({ title: 7 })).toBeNull()
     expect(change.parse(null)).toBeNull()
   })

@@ -58,10 +58,13 @@ function request(method: 'GET' | 'POST', path: string, cookie: string | null, bo
   })
 }
 
-const create = (cookie: string | null, body: unknown = { page: pageWith(1) }) =>
+/** A page entry with a fresh id. */
+const entry = (page: NotePage) => ({ id: crypto.randomUUID(), page })
+
+const create = (cookie: string | null, body: unknown = { pages: [entry(pageWith(1))] }) =>
   handleNoteCreate(request('POST', '/account/notes', cookie, body))
-const read = (cookie: string | null, id: string) =>
-  handleNoteRead(request('GET', `/account/notes/${id}/page`, cookie), id)
+const read = (cookie: string | null, id: string, query = '') =>
+  handleNoteRead(request('GET', `/account/notes/${id}/page${query}`, cookie), id)
 const change = (cookie: string | null, id: string, body: unknown) =>
   handleNoteChange(request('POST', `/account/notes/${id}`, cookie, body), id)
 const remove = (cookie: string | null, id: string) =>
@@ -71,36 +74,43 @@ const pageColor = (cookie: string | null, body: unknown) =>
 
 const json = async (response: Response) => [response.status, await response.json()]
 
-async function created(cookie: string, body?: unknown): Promise<{ id: string; revision: number }> {
-  const response = await create(cookie, body)
+/** Makes a note from `pages` and answers its id, revision and page ids. */
+async function created(cookie: string, pages = [entry(pageWith(1))], title?: string) {
+  const response = await create(cookie, { pages, ...(title === undefined ? {} : { title }) })
   expect(response.status).toBe(201)
-  return (await response.json()) as { id: string; revision: number }
+  const answer = (await response.json()) as { id: string; revision: number }
+  return { ...answer, pageIds: pages.map((page) => page.id) }
 }
+
+/** The ids of a note's pages, in order, as a read answers them. */
+const pageIdsOf = async (cookie: string, id: string) =>
+  ((await (await read(cookie, id)).json()) as { pages: { id: string }[] }).pages.map((page) => page.id)
 
 describe('the notes endpoints', () => {
   it('create, read, save, rename and delete a note', async () => {
     const { cookie } = await signedIn()
-    const note = await created(cookie, { page: pageWith(1), title: 'Sketches' })
-    expect(note).toEqual({ id: expect.any(String), revision: 1, existed: false })
+    const note = await created(cookie, [entry(pageWith(1))], 'Sketches')
+    expect(note).toEqual({ id: expect.any(String), revision: 1, existed: false, pageIds: [expect.any(String)] })
+    const [pageId] = note.pageIds
 
     const opened = await read(cookie, note.id)
     expect(opened.status).toBe(200)
     expect(opened.headers.get('cache-control')).toBe('private, no-store')
     expect(await opened.json()).toEqual({
       title: 'Sketches',
-      page: pageWith(1),
+      pages: [{ id: pageId, page: pageWith(1) }],
       revision: 1,
       updatedAt: expect.any(String),
     })
 
-    expect(await json(await change(cookie, note.id, { page: pageWith(2), revision: 1 }))).toEqual([
+    expect(await json(await change(cookie, note.id, { pageId, page: pageWith(2), revision: 1 }))).toEqual([
       200,
       { revision: 2 },
     ])
     expect(await json(await change(cookie, note.id, { title: 'Renamed' }))).toEqual([200, { revision: 2 }])
     expect(await (await read(cookie, note.id)).json()).toMatchObject({
       title: 'Renamed',
-      page: pageWith(2),
+      pages: [{ id: pageId, page: pageWith(2) }],
       revision: 2,
     })
     expect(await json(await change(cookie, note.id, { title: '' }))).toEqual([200, { revision: 2 }])
@@ -112,19 +122,109 @@ describe('the notes endpoints', () => {
     expect(await json(await read(cookie, note.id))).toEqual([404, { error: 'not_found' }])
   })
 
+  it('make a note of several pages, save one, and read every page or the first alone', async () => {
+    const { cookie } = await signedIn()
+    const pages = [entry(pageWith(1)), entry({ version: 1, strokes: [] }), entry(pageWith(3))]
+    const note = await created(cookie, pages)
+    expect(await json(await change(cookie, note.id, { pageId: pages[1]?.id, page: pageWith(2), revision: 1 }))).toEqual(
+      [200, { revision: 2 }],
+    )
+    const everyPage = [pages[0], { id: pages[1]?.id, page: pageWith(2) }, pages[2]]
+    expect(await (await read(cookie, note.id)).json()).toMatchObject({ pages: everyPage, revision: 2 })
+    expect(await (await read(cookie, note.id, '?first')).json()).toEqual({
+      title: null,
+      pages: [pages[0]],
+      revision: 2,
+      updatedAt: expect.any(String),
+    })
+  })
+
+  it('set the page list: move, delete and add pages, each on the revision before', async () => {
+    const { cookie } = await signedIn()
+    const note = await created(cookie, [entry(pageWith(1)), entry(pageWith(2))])
+    const [first, second] = note.pageIds
+    const added = crypto.randomUUID()
+    expect(await json(await change(cookie, note.id, { pages: [second, first], revision: 1 }))).toEqual([
+      200,
+      { revision: 2 },
+    ])
+    expect(await json(await change(cookie, note.id, { pages: [second, added], revision: 2 }))).toEqual([
+      200,
+      { revision: 3 },
+    ])
+    expect(await (await read(cookie, note.id)).json()).toMatchObject({
+      pages: [
+        { id: second, page: pageWith(2) },
+        { id: added, page: { version: 1, strokes: [] } },
+      ],
+      revision: 3,
+    })
+    expect(await json(await change(cookie, note.id, { pages: [added], revision: 2 }))).toEqual([
+      409,
+      { error: 'conflict' },
+    ])
+  })
+
+  it("save the release before's body, a page with no id, to the note's first page", async () => {
+    const { cookie } = await signedIn()
+    const note = await created(cookie, [entry(pageWith(1)), entry(pageWith(2))])
+    expect(await json(await change(cookie, note.id, { page: pageWith(5), revision: 1 }))).toEqual([
+      200,
+      { revision: 2 },
+    ])
+    expect(await (await read(cookie, note.id)).json()).toMatchObject({
+      pages: [
+        { id: note.pageIds[0], page: pageWith(5) },
+        { id: note.pageIds[1], page: pageWith(2) },
+      ],
+    })
+  })
+
+  it("refuse a page the note doesn't have, and another note's page, with 400", async () => {
+    const { cookie } = await signedIn()
+    const [mine, other] = [await created(cookie), await created(cookie)]
+    const [theirs] = other.pageIds
+    for (const pageId of [crypto.randomUUID(), theirs]) {
+      expect(await json(await change(cookie, mine.id, { pageId, page: pageWith(9), revision: 1 }))).toEqual([
+        400,
+        { error: 'invalid' },
+      ])
+    }
+    expect(await json(await change(cookie, mine.id, { pages: [mine.pageIds[0], theirs], revision: 1 }))).toEqual([
+      400,
+      { error: 'invalid' },
+    ])
+    expect(await json(await create(cookie, { pages: [{ id: theirs, page: pageWith(9) }] }))).toEqual([
+      400,
+      { error: 'invalid' },
+    ])
+    expect(await pageIdsOf(cookie, mine.id)).toEqual(mine.pageIds)
+    expect(await pageIdsOf(cookie, other.id)).toEqual(other.pageIds)
+  })
+
+  it('refuse a note of 51 pages, and an empty page list, with 400', async () => {
+    const { cookie } = await signedIn()
+    const tooMany = Array.from({ length: MAX_PAGES_PER_NOTE + 1 }, () => entry(pageWith(1)))
+    expect(await json(await create(cookie, { pages: tooMany }))).toEqual([400, { error: 'invalid' }])
+    const note = await created(cookie)
+    const ids = tooMany.map((page) => page.id)
+    expect(await json(await change(cookie, note.id, { pages: ids, revision: 1 }))).toEqual([400, { error: 'invalid' }])
+    expect(await json(await change(cookie, note.id, { pages: [], revision: 1 }))).toEqual([400, { error: 'invalid' }])
+  })
+
   it('answers the note it already made when a create with the same id comes again, and refuses another account’s id', async () => {
     const { cookie } = await signedIn()
     const other = await signedIn()
     const chosen = '6f1c0000-0000-4000-8000-0000000000c2'
-    expect(await json(await create(cookie, { id: chosen, page: pageWith(1) }))).toEqual([
+    expect(await json(await create(cookie, { id: chosen, pages: [entry(pageWith(1))] }))).toEqual([
       201,
       { id: chosen, revision: 1, existed: false },
     ])
-    expect(await json(await create(cookie, { id: chosen, page: pageWith(2) }))).toEqual([
+    expect(await json(await create(cookie, { id: chosen, pages: [entry(pageWith(2))] }))).toEqual([
       200,
       { id: chosen, revision: 1, existed: true },
     ])
-    expect(await json(await create(other.cookie, { id: chosen, page: pageWith(3) }))).toEqual([
+    expect(await json(await create(other.cookie, { id: chosen, pages: [entry(pageWith(3))] }))).toEqual([
       409,
       { error: 'conflict' },
     ])
@@ -134,40 +234,50 @@ describe('the notes endpoints', () => {
   it('refuses a save based on a stale revision with 409, and keeps the newer page', async () => {
     const { cookie } = await signedIn()
     const note = await created(cookie)
-    await change(cookie, note.id, { page: pageWith(2), revision: 1 })
-    expect(await json(await change(cookie, note.id, { page: pageWith(3), revision: 1 }))).toEqual([
+    const [pageId] = note.pageIds
+    await change(cookie, note.id, { pageId, page: pageWith(2), revision: 1 })
+    expect(await json(await change(cookie, note.id, { pageId, page: pageWith(3), revision: 1 }))).toEqual([
       409,
       { error: 'conflict' },
     ])
-    expect(await (await read(cookie, note.id)).json()).toMatchObject({ page: pageWith(2), revision: 2 })
+    expect(await (await read(cookie, note.id)).json()).toMatchObject({
+      pages: [{ id: pageId, page: pageWith(2) }],
+      revision: 2,
+    })
   })
 
   it('refuses a note past 1,000 with 409 quota', async () => {
     const { user, cookie } = await signedIn()
-    await raw`
-      insert into notes (user_id, page)
-      select ${user.id}, '{"version":1,"strokes":[]}'::jsonb from generate_series(1, ${MAX_NOTES_PER_USER})`
-    expect(await json(await create(cookie))).toEqual([409, { error: 'quota', max: MAX_NOTES_PER_USER }])
+    await raw`insert into notes (user_id) select ${user.id} from generate_series(1, ${MAX_NOTES_PER_USER})`
+    expect(await json(await create(cookie))).toEqual([409, { error: 'quota', scope: 'notes', max: MAX_NOTES_PER_USER }])
   })
 
-  it('refuses a note that would take the account past 2,000 pages with 409 quota', async () => {
+  it('refuses a note or a page that would take the account past 2,000 pages with 409 quota', async () => {
     const { user, cookie } = await signedIn()
+    const note = await created(cookie)
     const notes = await raw<{ id: string }[]>`
       insert into notes (user_id)
-      select ${user.id} from generate_series(1, ${MAX_NOTE_PAGES_PER_USER / MAX_PAGES_PER_NOTE}) returning id`
+      select ${user.id} from generate_series(1, ${MAX_NOTE_PAGES_PER_USER / MAX_PAGES_PER_NOTE - 1}) returning id`
     await raw`
       insert into note_pages (note_id, position, page)
       select note.id, n, '{"version":1,"strokes":[]}'::jsonb
-      from unnest(${notes.map((note) => note.id)}::uuid[]) as note (id), generate_series(0, ${MAX_PAGES_PER_NOTE - 1}) n`
-    expect(await json(await create(cookie))).toEqual([409, { error: 'quota', max: MAX_NOTE_PAGES_PER_USER }])
+      from unnest(${notes.map((filler) => filler.id)}::uuid[]) as note (id), generate_series(0, ${MAX_PAGES_PER_NOTE - 1}) n`
+    await raw`
+      insert into note_pages (note_id, position, page)
+      select ${notes[0]?.id ?? ''}, n, '{"version":1,"strokes":[]}'::jsonb
+      from generate_series(${MAX_PAGES_PER_NOTE}::int, ${2 * MAX_PAGES_PER_NOTE - 2}::int) n`
+    const quota = [409, { error: 'quota', scope: 'pages', max: MAX_NOTE_PAGES_PER_USER }]
+    expect(await json(await create(cookie))).toEqual(quota)
+    const withOneMore = { pages: [...note.pageIds, crypto.randomUUID()], revision: 1 }
+    expect(await json(await change(cookie, note.id, withOneMore))).toEqual(quota)
   })
 
-  it('reads a note with no page yet, made by the release before pages, as blank, and answers 404 to its save', async () => {
+  it('reads a note with no page yet, made by the release before pages, as no pages, and answers 404 to its old save', async () => {
     const { user, cookie } = await signedIn()
     const [made] = await raw<{ id: string }[]>`
       insert into notes (user_id, page) values (${user.id}, '{"version":1,"strokes":[]}'::jsonb) returning id`
     const id = made?.id ?? ''
-    expect(await (await read(cookie, id)).json()).toMatchObject({ page: { version: 1, strokes: [] }, revision: 1 })
+    expect(await (await read(cookie, id)).json()).toMatchObject({ pages: [], revision: 1 })
     expect(await json(await change(cookie, id, { page: pageWith(1), revision: 1 }))).toEqual([
       404,
       { error: 'not_found' },
@@ -176,7 +286,10 @@ describe('the notes endpoints', () => {
 
   it('refuses an invalid body with 400 and one over 4 MB with 413', async () => {
     const { cookie } = await signedIn()
-    expect(await json(await create(cookie, { page: { version: 2, strokes: [] } }))).toEqual([400, { error: 'invalid' }])
+    expect(await json(await create(cookie, { pages: [entry({ version: 2, strokes: [] } as never)] }))).toEqual([
+      400,
+      { error: 'invalid' },
+    ])
     expect(await json(await create(cookie, 'not json'))).toEqual([400, { error: 'invalid' }])
     const note = await created(cookie)
     expect(await json(await change(cookie, note.id, { page: pageWith(1), revision: 'one' }))).toEqual([
@@ -184,20 +297,25 @@ describe('the notes endpoints', () => {
       { error: 'invalid' },
     ])
     expect(await json(await change(cookie, note.id, { title: 'x'.repeat(101) }))).toEqual([400, { error: 'invalid' }])
-    const huge = JSON.stringify({ page: pageWith(1), title: 'x'.repeat(NOTE_REQUEST_MAX_BYTES) })
+    const huge = JSON.stringify({ pages: [entry(pageWith(1))], title: 'x'.repeat(NOTE_REQUEST_MAX_BYTES) })
     expect(await json(await create(cookie, huge))).toEqual([413, { error: 'too_large' }])
   })
 
   it("answers 404 for another account's note, or one that doesn't exist, on read, save, rename and delete", async () => {
     const owner = await signedIn()
     const stranger = await signedIn()
-    const note = await created(owner.cookie, { page: pageWith(1), title: 'Mine' })
+    const note = await created(owner.cookie, [entry(pageWith(1))], 'Mine')
+    const [pageId] = note.pageIds
     for (const id of [note.id, NOWHERE, 'not-a-uuid']) {
       expect(await json(await read(stranger.cookie, id))).toEqual([404, { error: 'not_found' }])
-      expect(await json(await change(stranger.cookie, id, { page: pageWith(9), revision: 1 }))).toEqual([
-        404,
-        { error: 'not_found' },
-      ])
+      expect(await json(await read(stranger.cookie, id, '?first'))).toEqual([404, { error: 'not_found' }])
+      for (const body of [
+        { pageId, page: pageWith(9), revision: 1 },
+        { pages: [pageId], revision: 1 },
+        { page: pageWith(9), revision: 1 },
+      ]) {
+        expect(await json(await change(stranger.cookie, id, body))).toEqual([404, { error: 'not_found' }])
+      }
       expect(await json(await change(stranger.cookie, id, { title: 'Theirs' }))).toEqual([404, { error: 'not_found' }])
       expect(await json(await remove(stranger.cookie, id))).toEqual([404, { error: 'not_found' }])
     }
@@ -215,7 +333,7 @@ describe('the notes endpoints', () => {
     const elsewhere = new Request(`${origin}/account/notes`, {
       method: 'POST',
       headers: { origin: 'https://evil.example', cookie, 'content-type': 'application/json' },
-      body: JSON.stringify({ page: pageWith(1) }),
+      body: JSON.stringify({ pages: [entry(pageWith(1))] }),
     })
     expect((await handleNoteCreate(elsewhere)).status).toBe(403)
   })
@@ -223,11 +341,13 @@ describe('the notes endpoints', () => {
   it('refuses the 121st save in a minute with when to retry', async () => {
     const { cookie } = await signedIn()
     const note = await created(cookie)
+    const [pageId] = note.pageIds
     for (let revision = 1; revision < NOTE_SAVE_LIMIT.max; revision++) {
-      expect((await change(cookie, note.id, { page: pageWith(revision), revision })).status).toBe(200)
+      const body = revision % 2 ? { pageId, page: pageWith(revision), revision } : { pages: [pageId], revision }
+      expect((await change(cookie, note.id, body)).status).toBe(200)
     }
     const [status, body] = await json(
-      await change(cookie, note.id, { page: pageWith(999), revision: NOTE_SAVE_LIMIT.max }),
+      await change(cookie, note.id, { pageId, page: pageWith(999), revision: NOTE_SAVE_LIMIT.max }),
     )
     expect(status).toBe(429)
     expect(body).toEqual({ error: 'limited', retryAt: expect.any(String) })

@@ -13,6 +13,7 @@ const row = (n: number, title: string | null, updatedAt = '2026-11-29T10:00:00.0
   id: idOf(n),
   title,
   revision: 2,
+  pageCount: 1,
   createdAt: '2026-11-20T10:00:00.000Z',
   updatedAt,
 })
@@ -29,10 +30,18 @@ beforeEach(() => {
   forgetThumbnails()
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
     async () =>
-      new Response(JSON.stringify({ title: null, page: PAGE, revision: 2, updatedAt: '2026-11-29T10:00:00.000Z' }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
+      new Response(
+        JSON.stringify({
+          title: null,
+          pages: [{ id: '6f1c0000-0000-4000-8000-0000000000bb', page: PAGE }],
+          revision: 2,
+          updatedAt: '2026-11-29T10:00:00.000Z',
+        }),
+        {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        },
+      ),
   )
 })
 
