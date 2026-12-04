@@ -1,9 +1,9 @@
 import '@tanstack/react-start/server-only'
 import type { ReadingStatsState, ReadingSummaryState } from '~/shared/reading-stats/contract'
-import { dayIn, isTimeZone } from '~/shared/reading-stats/days'
+import { dayIn, dayStartIn, isTimeZone } from '~/shared/reading-stats/days'
 import { labelRows } from '../books/book.ts'
 import type { Db } from '../db.ts'
-import { type FinishedRow, listFinished, listReads } from '../reading-status/store.ts'
+import { countReads, type FinishedRow, listFinished, listReads } from '../reading-status/store.ts'
 import { signedInRead } from '../signed-in.ts'
 import { dayTotals, goalHistory, reviewYears, timeZoneOf, yearGoalOf } from './store.ts'
 import { type ResolvedFinished, toStatsState, toSummaryState } from './view.ts'
@@ -55,5 +55,11 @@ export const summaryState = (request: Request): Promise<ReadingSummaryState> =>
       goalHistory(db, userId),
       zoneOf(db, userId),
     ])
-    return toSummaryState({ today: dayIn(new Date(), zone), zone, totals, history })
+    const today = dayIn(new Date(), zone)
+    const year = Number(today.slice(0, 4))
+    const [readsThisYear, yearGoal] = await Promise.all([
+      countReads(db, userId, dayStartIn(`${year}-01-01`, zone), dayStartIn(`${year + 1}-01-01`, zone)),
+      yearGoalOf(db, userId, year),
+    ])
+    return toSummaryState({ today, zone, totals, history, readsThisYear, yearGoal })
   })

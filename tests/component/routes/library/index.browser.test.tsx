@@ -432,3 +432,29 @@ describe('the library page, signed in', () => {
     await expect.element(page.getByRole('complementary', { name: 'Library stats' })).toBeVisible()
   })
 })
+
+describe('the library’s reading card', () => {
+  const summary = (yearBooks: Extract<ReadingSummaryState, { state: 'ready' }>['yearBooks']): ReadingSummaryState => ({
+    state: 'ready',
+    todaySeconds: 600,
+    goalMinutes: 15,
+    current: 3,
+    todayMet: false,
+    yearBooks,
+  })
+  const card = page.getByTestId('library-stats')
+
+  it('shows this year’s books against the goal when the reader set one', async () => {
+    server.getReadingSummary.mockResolvedValue(summary({ done: 7, goal: 24, met: false, ahead: -2 }))
+    await openLibrary(SIGNED_IN)
+    await expect.element(card.getByTestId('library-stats-today')).toHaveTextContent('Today: 10 of 15 min')
+    await expect.element(card.getByTestId('library-stats-year')).toHaveTextContent('7 of 24 books this year')
+  })
+
+  it('leaves the line out without a books goal', async () => {
+    server.getReadingSummary.mockResolvedValue(summary(null))
+    await openLibrary(SIGNED_IN)
+    await expect.element(card.getByTestId('library-stats-streak')).toHaveTextContent('3-day streak')
+    expect(card.getByTestId('library-stats-year').elements()).toHaveLength(0)
+  })
+})

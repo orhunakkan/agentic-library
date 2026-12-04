@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { getReadingSummary } from '~/server/account-functions'
 import type { ReadingSummaryState } from '~/shared/reading-stats/contract'
 import { flushReadingTime } from './reading-time'
-import { cardStreakLine, cardTodayLine } from './stats-copy'
+import { cardStreakLine, cardTodayLine, cardYearLine } from './stats-copy'
 
 type Summary = Extract<ReadingSummaryState, { state: 'ready' }>
 
@@ -40,6 +40,11 @@ export function LibraryStatsCard() {
         {streak && (
           <p className="mt-1 text-[14.5px] text-muted" data-testid="library-stats-streak">
             {streak}
+          </p>
+        )}
+        {summary.yearBooks && (
+          <p className="mt-1 text-[14.5px] text-muted" data-testid="library-stats-year">
+            {cardYearLine(summary.yearBooks)}
           </p>
         )}
       </div>

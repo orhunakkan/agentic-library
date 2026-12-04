@@ -196,3 +196,10 @@ export async function listReads(db: Db, userId: number): Promise<ReadRow[]> {
     where user_id = ${userId} order by finished_at desc, id`
   return rows.map((r) => ({ ref: bookOf(r), finishedAt: r.finished_at }))
 }
+
+/** How many reads finished from `from` up to `to`: a year's, when those are its first instants in the reader's zone. */
+export async function countReads(db: Db, userId: number, from: Date, to: Date): Promise<number> {
+  const [row] = await db<{ n: string }[]>`
+    select count(*) as n from book_reads where user_id = ${userId} and finished_at >= ${from} and finished_at < ${to}`
+  return Number(row?.n ?? 0)
+}

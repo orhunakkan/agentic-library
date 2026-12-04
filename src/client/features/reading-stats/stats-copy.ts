@@ -145,5 +145,9 @@ export function cardTodayLine(todaySeconds: number, goalMinutes: number, met: bo
   return met ? `Today: ${minutes} min · goal met` : `Today: ${minutes} of ${goalMinutes} min`
 }
 
+/** "7 of 24 books this year": the books goal's progress on the library card. */
+export const cardYearLine = (pace: YearPace): string =>
+  `${pace.done.toLocaleString('en-GB')} of ${plural(pace.goal, 'book', 'books')} this year`
+
 export const cardStreakLine = (current: number): string | null =>
   current >= 1 ? `${current.toLocaleString('en-GB')}-day streak` : null

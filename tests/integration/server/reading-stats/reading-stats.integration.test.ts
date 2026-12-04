@@ -21,7 +21,7 @@ import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { ReadingStatsState } from '~/shared/reading-stats/contract'
-import { addDays, dayIn } from '~/shared/reading-stats/days'
+import { addDays, dayIn, dayStartIn } from '~/shared/reading-stats/days'
 import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
@@ -186,6 +186,7 @@ describe('statsState', () => {
       goalMinutes: 15,
       current: 1,
       todayMet: true,
+      yearBooks: null,
     })
   })
 
@@ -431,6 +432,33 @@ describe('POST /account/stats/year-goal', () => {
     expect((await ready(cookie)).yearGoal.books).toMatchObject({ done: 1, goal: 2, met: false })
     await addTime(user.id, [session(dayIn(new Date(), 'UTC'), 3_600, 'listening')])
     expect((await ready(cookie)).yearGoal.hours).toMatchObject({ done: 1, goal: 1, met: true })
+  })
+
+  it('counts this year’s reads for the library card from the zone’s new year, re-reads included', async () => {
+    const { user, cookie } = await signedIn()
+    const zone = 'Pacific/Kiritimati'
+    const year = Number(dayIn(new Date(), zone).slice(0, 4))
+    const start = dayStartIn(`${year}-01-01`, zone)
+    const next = dayStartIn(`${year + 1}-01-01`, zone)
+    await yearGoal(cookie, { books: 24, hours: null, zone })
+    const readAt = (at: Date) =>
+      raw`insert into book_reads (user_id, book_slug, finished_at) values (${user.id}, ${PRIDE}, ${at})`
+    await readAt(new Date(start.getTime() - 1_000))
+    await readAt(start)
+    await readAt(new Date())
+    await readAt(new Date())
+    await readAt(next)
+    const summary = await summaryState(get(cookie))
+    expect(summary).toMatchObject({ state: 'ready', yearBooks: { done: 3, goal: 24 } })
+    expect((await ready(cookie)).yearGoal.books?.done).toBe(3)
+  })
+
+  it('gives the library card no books pace without a books goal', async () => {
+    const { cookie } = await signedIn()
+    await finished(cookie, { book: PRIDE, finished: true })
+    expect(await summaryState(get(cookie))).toMatchObject({ yearBooks: null })
+    await yearGoal(cookie, { books: null, hours: 100, zone: 'UTC' })
+    expect(await summaryState(get(cookie))).toMatchObject({ yearBooks: null })
   })
 
   it('starts the new year with no goal on 1 January, in the reader’s zone', async () => {

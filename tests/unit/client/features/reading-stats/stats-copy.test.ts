@@ -3,6 +3,7 @@ import {
   bestLine,
   cardStreakLine,
   cardTodayLine,
+  cardYearLine,
   dayLabel,
   dayName,
   FINISHED_ERRORS,
@@ -136,6 +137,13 @@ describe('the goal', () => {
   it('confirms a saved goal', () => {
     expect(goalSavedLine(30)).toBe('Saved. Your goal is 30 minutes a day from today.')
     expect(goalSavedLine(60)).toBe('Saved. Your goal is 1 hour a day from today.')
+  })
+})
+
+describe('cardYearLine', () => {
+  it('reads this year’s books against the goal, for the library card', () => {
+    expect(cardYearLine({ done: 7, goal: 24, met: false, ahead: -2 })).toBe('7 of 24 books this year')
+    expect(cardYearLine({ done: 1, goal: 1, met: true, ahead: 0 })).toBe('1 of 1 book this year')
   })
 })
 

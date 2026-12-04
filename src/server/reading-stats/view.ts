@@ -53,14 +53,22 @@ function summaryOf({ today, totals, history }: Rows) {
   }
 }
 
-export function toSummaryState(rows: Rows): Extract<ReadingSummaryState, { state: 'ready' }> {
+/** The rows the library card adds to the summary's: how many reads finished this year, and this year's goal. */
+interface SummaryRows extends Rows {
+  readsThisYear: number
+  yearGoal: YearGoalCounts | null
+}
+
+export function toSummaryState(rows: SummaryRows): Extract<ReadingSummaryState, { state: 'ready' }> {
   const summary = summaryOf(rows)
+  const books = rows.yearGoal?.books
   return {
     state: 'ready',
     todaySeconds: summary.todaySeconds,
     goalMinutes: summary.goalMinutes,
     current: summary.current,
     todayMet: summary.todayMet,
+    yearBooks: books ? paceOf(rows.readsThisYear, books, rows.today) : null,
   }
 }
 

@@ -60,7 +60,6 @@ describe('toStatsState', () => {
 
 describe('toStatsState’s yearly goal', () => {
   const HOUR = 3_600
-  /** 21 November 2026 is day 325, so a goal of 24 books expects floor(24 × 325 / 365) = 21 by today. */
   /** 112 hours and 59:59 this year, each day under its 24-hour cap, and a day of last year's that doesn't count. */
   const totals = [
     { day: TODAY, kind: 'reading' as const, seconds: 20 * HOUR },
@@ -85,6 +84,7 @@ describe('toStatsState’s yearly goal', () => {
   })
 
   it('counts this year’s reads in the zone against a books goal', () => {
+    /** 21 November 2026 is day 325, so a goal of 24 books expects floor(24 × 325 / 365) = 21 by today. */
     expect(stateFor({ books: 24, hours: null })).toEqual({
       year: 2026,
       books: { done: 3, goal: 24, met: false, ahead: 3 - 21 },
@@ -126,13 +126,27 @@ describe('toSummaryState', () => {
       ],
     }
     const stats = toStatsState({ ...rows, reads: [], yearGoal: null, finished: [] })
-    expect(toSummaryState(rows)).toEqual({
+    expect(toSummaryState({ ...rows, readsThisYear: 0, yearGoal: null })).toEqual({
       state: 'ready',
       todaySeconds: stats.todaySeconds,
       goalMinutes: 5,
       current: 2,
       todayMet: true,
+      yearBooks: null,
     })
     expect(stats.current).toBe(2)
+  })
+
+  it('gives the books goal’s pace from this year’s reads when one is set', () => {
+    /** 21 November 2026 is day 325, so a goal of 24 books expects floor(24 × 325 / 365) = 21 by today. */
+    const summary = toSummaryState({ ...base, totals: [], readsThisYear: 7, yearGoal: { books: 24, hours: 200 } })
+    expect(summary.yearBooks).toEqual({ done: 7, goal: 24, met: false, ahead: 7 - 21 })
+  })
+
+  it('gives no books pace without a goal, or with an hours goal only', () => {
+    expect(toSummaryState({ ...base, totals: [], readsThisYear: 7, yearGoal: null }).yearBooks).toBeNull()
+    expect(
+      toSummaryState({ ...base, totals: [], readsThisYear: 7, yearGoal: { books: null, hours: 200 } }).yearBooks,
+    ).toBeNull()
   })
 })
