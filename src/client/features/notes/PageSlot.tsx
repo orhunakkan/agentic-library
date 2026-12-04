@@ -49,7 +49,7 @@ export function PageSlot({
   const label = `Page ${number} of ${total}`
   const full = canvas.room !== undefined && isFull(canvas.room)
   return (
-    <section ref={slotRef} aria-label={`Page ${number}`} data-page-id={id} className="scroll-mt-28">
+    <section ref={slotRef} aria-label={`Page ${number}`} data-page-id={id} tabIndex={-1} className="outline-none">
       <div className="mx-auto mb-2 flex max-w-[900px] items-center justify-between gap-3">
         <p className="text-[13.5px] font-medium text-muted" data-testid="note-page-caption">
           Page {number}

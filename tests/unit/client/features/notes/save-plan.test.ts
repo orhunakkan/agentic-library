@@ -62,6 +62,14 @@ describe('planSave', () => {
     ])
   })
 
+  it('sends only the page list for a deleted page', () => {
+    expect(planSave(savedAs([first, second]), [second])).toEqual([{ kind: 'order', pages: [P2] }])
+  })
+
+  it('sends only the page list for a moved page', () => {
+    expect(planSave(savedAs([first, second]), [second, first])).toEqual([{ kind: 'order', pages: [P2, P1] }])
+  })
+
   it('sends every page when what the server holds is not known, an empty one too', () => {
     const unknown: SavedNote = { order: [], strokes: new Map() }
     const blank = { id: P2, strokes: [] }

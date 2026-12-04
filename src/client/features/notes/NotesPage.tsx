@@ -28,7 +28,8 @@ export function NotesPage({ notes: loaded, pageColor }: { notes: NoteListRow[]; 
             Notes
           </h1>
           <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-muted">
-            Pages you write and draw on by hand, with a pen or a mouse. Each one saves itself as you go.
+            Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as
+            you go.
           </p>
         </div>
         <Link
@@ -42,7 +43,7 @@ export function NotesPage({ notes: loaded, pageColor }: { notes: NoteListRow[]; 
       </div>
       {notes.length === 0 ? (
         <p className="mt-10 text-[14.5px] text-muted" data-testid="notes-empty">
-          No notes yet. Start one with New note: write or draw on the page, and it saves itself.
+          No notes yet. Start one with New note: write or draw on its first page, and it saves itself.
         </p>
       ) : (
         <ul

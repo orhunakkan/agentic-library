@@ -18,8 +18,10 @@ import {
   type EditorPage,
   eraseStrokes,
   type History,
+  movePage,
   redo,
   redoPageId,
+  removePage,
   startHistory,
   undo,
   undoPageId,
@@ -28,6 +30,7 @@ import { NoteTitle } from './NoteTitle'
 import { noteName } from './note-dates'
 import type { NoteProblem } from './notes-client'
 import { createNote, readNote, renameNote, saveNotePage, setNotePages, setNotesPageColor } from './notes-client'
+import { PageMenu } from './PageMenu'
 import { PageSlot } from './PageSlot'
 import { pageRoom } from './room'
 import { afterStep, planSave, type SavedNote, type SaveStep, storedMatches } from './save-plan'
@@ -103,12 +106,28 @@ const UNKNOWN: SavedNote = { order: [], strokes: new Map() }
 const strokesOn = (pages: readonly EditorPage[], pageId: string) =>
   pages.find((page) => page.id === pageId)?.strokes ?? []
 
-/** Scrolls a page's slot to the top of the screen, or only when it is off screen. */
-function showPage(pageId: string, always: boolean): void {
-  const slot = document.querySelector(`[data-page-id="${CSS.escape(pageId)}"]`)
+/**
+ * A page to bring into view once it is rendered: always, as after Add page, or only when it is off screen. `focus`
+ * moves focus to it, to the menu button that moved it (`up` or `down`, or the page when that button is gone), so a
+ * keyboard isn't left on a button that went away.
+ */
+interface Shown {
+  pageId: string
+  always: boolean
+  focus?: 'page' | 'up' | 'down'
+}
+
+function showPage({ pageId, always, focus }: Shown): void {
+  const slot = document.querySelector<HTMLElement>(`[data-page-id="${CSS.escape(pageId)}"]`)
   if (!slot) return
+  /** The sticky toolbar covers the top of the screen, three rows tall on a phone, so a page shows below it. */
+  const covered = document.querySelector('[data-note-toolbar]')?.getBoundingClientRect().bottom ?? 0
   const rect = slot.getBoundingClientRect()
-  if (always || rect.bottom < 0 || rect.top > window.innerHeight) slot.scrollIntoView({ block: 'start' })
+  if (always || rect.bottom < covered || rect.top > window.innerHeight)
+    window.scrollBy({ top: rect.top - covered - 12 })
+  if (!focus) return
+  const button = focus === 'page' ? null : slot.querySelector<HTMLElement>(`[data-move="${focus}"]`)
+  ;(button ?? slot).focus({ preventScroll: true })
 }
 
 /**
@@ -145,10 +164,9 @@ export function NoteEditor({
   const [createdAt, setCreatedAt] = useState(note?.createdAt ?? null)
   const navigate = useNavigate()
 
-  /** A page to scroll to once it is on the page: always, as after Add page, or only when it is off screen. */
-  const [shown, setShown] = useState<{ pageId: string; always: boolean } | null>(null)
+  const [shown, setShown] = useState<Shown | null>(null)
   useEffect(() => {
-    if (shown) showPage(shown.pageId, shown.always)
+    if (shown) showPage(shown)
   }, [shown])
   const limitId = useId()
 
@@ -310,6 +328,20 @@ export function NoteEditor({
     setShown({ pageId, always: true })
   }
 
+  const onMovePage = (pageId: string, by: -1 | 1) => {
+    change((current) => movePage(current, pageId, by))
+    setShown({ pageId, always: false, focus: by < 0 ? 'up' : 'down' })
+  }
+
+  /** Deletes a page, and moves focus to the page that takes its place, or the one before when it was the last. */
+  const onDeletePage = (pageId: string) => {
+    const { pages } = historyRef.current
+    const index = pages.findIndex((page) => page.id === pageId)
+    const next = pages[index + 1] ?? pages[index - 1]
+    change((current) => removePage(current, pageId))
+    if (next) setShown({ pageId: next.id, always: false, focus: 'page' })
+  }
+
   /** Undoes or redoes, and scrolls the page it changed into view when it is off screen. */
   const step = (move: (current: History) => History, pageId: string | null) => {
     change(move)
@@ -393,7 +425,7 @@ export function NoteEditor({
           {STOPPED_TEXT[stopped]}
         </Notice>
       )}
-      <div className="sticky top-[calc(var(--site-nav-h,0px)+8px)] z-10 my-4">
+      <div className="sticky top-[calc(var(--site-nav-h,0px)+8px)] z-10 my-4" data-note-toolbar>
         <Toolbar
           tools={tools}
           pageColor={pageColor}
@@ -417,6 +449,15 @@ export function NoteEditor({
             number={index + 1}
             total={total}
             nearAtFirst={index === 0}
+            actions={
+              <PageMenu
+                number={index + 1}
+                total={total}
+                inked={page.strokes.length > 0}
+                onMove={(by) => onMovePage(page.id, by)}
+                onDelete={() => onDeletePage(page.id)}
+              />
+            }
             canvas={{
               strokes: hidden.size === 0 ? page.strokes : page.strokes.filter((stroke) => !hidden.has(stroke)),
               pageColor,

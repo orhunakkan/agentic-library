@@ -846,4 +846,105 @@ describe('NoteEditor', () => {
     await expect.poll(() => last.element().getBoundingClientRect().top).toBeLessThan(window.innerHeight)
     await expect.element(fourth).toHaveAttribute('data-strokes', '0')
   })
+
+  describe('page menus', () => {
+    const inked = (count: number): Stroke[] =>
+      Array.from({ length: count }, (_, i) => ({
+        tool: 'pen',
+        color: 'ink',
+        width: 'fine',
+        points: [100 + i * 10, 100, 50],
+      }))
+    /** A note whose page n holds n strokes, so a page can be told by its stroke count wherever it goes. */
+    function countedNote(count: number): EditorNote {
+      const note = noteOfPages(count)
+      return {
+        ...note,
+        pages: note.pages.map((entry, i) => ({ ...entry, page: { version: 1, strokes: inked(i + 1) } })),
+      }
+    }
+    /** The page n of `countedNote` each slot shows, in order, read from the ids of the slots, mounted or not. */
+    const strokeCounts = () =>
+      [...document.querySelectorAll('[data-page-id]')].map((slot) =>
+        Number(slot.getAttribute('data-page-id')?.slice(-12)),
+      )
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+
+    it('moves a page down and up again, saving the page list each time', async () => {
+      const note = countedNote(3)
+      const ids = note.pages.map((entry) => entry.id)
+      await openEditor(note)
+      fetchSpy.mockResolvedValueOnce(json(200, { revision: 4 })).mockResolvedValueOnce(json(200, { revision: 5 }))
+      await expect.poll(strokeCounts).toEqual([1, 2, 3])
+      await button('Move page 1 down').click()
+      await expect.poll(strokeCounts).toEqual([2, 1, 3])
+      await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+      await button('Move page 3 up').click()
+      await expect.poll(strokeCounts).toEqual([2, 3, 1])
+      await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(2)
+      expect(sent()).toEqual([
+        { path: `/account/notes/${NOTE_ID}`, body: { pages: [ids[1], ids[0], ids[2]], revision: 3 } },
+        { path: `/account/notes/${NOTE_ID}`, body: { pages: [ids[1], ids[2], ids[0]], revision: 4 } },
+      ])
+    })
+
+    it('offers no Move up on the first page, no Move down on the last, and nothing on an only page', async () => {
+      await openEditor(countedNote(2))
+      const menus = page.getByTestId('note-page-menu')
+      await expect.element(menus.nth(1)).toBeVisible()
+      expect(button('Move page 1 up').query()).toBeNull()
+      expect(button('Move page 1 down').query()).not.toBeNull()
+      expect(button('Move page 2 up').query()).not.toBeNull()
+      expect(button('Move page 2 down').query()).toBeNull()
+      expect(button('Delete page 1').query()).not.toBeNull()
+    })
+
+    it("offers no Delete on a note's only page", async () => {
+      await openEditor(STORED)
+      expect(page.getByTestId('note-page-menu').query()).toBeNull()
+      expect(button('Delete page 1').query()).toBeNull()
+    })
+
+    it('deletes an empty page at once, and saves the page list', async () => {
+      const note = {
+        ...STORED,
+        pages: [...STORED.pages, { id: noteOfPages(1).pages[0]?.id ?? '', page: { version: 1 as const, strokes: [] } }],
+      }
+      await openEditor(note)
+      fetchSpy.mockResolvedValueOnce(json(200, { revision: 4 }))
+      await button('Delete page 2').click()
+      expect(page.getByRole('dialog').query()).toBeNull()
+      await expect.element(notePage).toBeVisible()
+      await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+      expect(sent()).toEqual([{ path: `/account/notes/${NOTE_ID}`, body: { pages: [PAGE_ID], revision: 3 } }])
+    })
+
+    it('asks before deleting a page with ink, and Undo brings it back', async () => {
+      const note = countedNote(3)
+      await openEditor(note)
+      fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+      await button('Delete page 2').click()
+      const dialog = page.getByRole('dialog')
+      await expect.element(dialog).toBeVisible()
+      expect(dialog.element().textContent).toContain('Delete page 2?')
+      expect(dialog.element().textContent).toContain('You can undo this until you leave the note.')
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect.poll(strokeCounts).toEqual([1, 2, 3])
+      await button('Delete page 2').click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Delete page' }).click()
+      await expect.poll(strokeCounts).toEqual([1, 3])
+      expect(page.getByRole('dialog').query()).toBeNull()
+      await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+      const ids = note.pages.map((entry) => entry.id)
+      expect(sent()).toEqual([{ path: `/account/notes/${NOTE_ID}`, body: { pages: [ids[0], ids[2]], revision: 3 } }])
+      await page.getByRole('button', { name: 'Undo', exact: true }).click()
+      await expect.poll(strokeCounts).toEqual([1, 2, 3])
+      /** The server deleted the page, so it is made again, empty, by the page list, and its ink is sent after. */
+      await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(3)
+      expect(sent().slice(1)).toEqual([
+        { path: `/account/notes/${NOTE_ID}`, body: { pages: ids, revision: 4 } },
+        { path: `/account/notes/${NOTE_ID}`, body: { pageId: ids[1], page: note.pages[1]?.page, revision: 4 } },
+      ])
+    })
+  })
 })

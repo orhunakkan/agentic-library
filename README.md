@@ -27,10 +27,11 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   you want to come back to. Flashcards come from Ask, from a highlight or from your own hand, and you can edit them.
   They come back for review when they’re due: grade each Again, Hard, Good or Easy, and FSRS schedules the next review.
   Export them for Anki as a text file.
-- **Notes.** With an account, write or draw by hand on an A4 page with a square grid, with a pen (an Apple Pencil
-  first) or a mouse. A resting palm leaves no mark and a finger scrolls. Pen and highlighter colours, an eraser, undo
-  and redo, and light or dark pages that follow you to every device. Each note saves itself, and the list shows a
-  thumbnail of every page.
+- **Notes.** With an account, write or draw by hand on A4 pages with a square grid, with a pen (an Apple Pencil
+  first) or a mouse. A note holds up to 50 pages, one under the other: add a page, move one up or down, or delete one.
+  A resting palm leaves no mark and a finger scrolls. Pen and highlighter colours, an eraser, undo and redo across
+  every page, and light or dark pages that follow you to every device. Each note saves itself, sending only the page
+  that changed, and the list shows each note's first page and how many pages it has.
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown. Your browser reads
   the file, so the file itself is never uploaded, and the book is yours alone: no one else can open it. An EPUB keeps
   its footnotes, which open from their markers, and its equations, and Markdown's `$…$` and `$$…$$` maths shows as

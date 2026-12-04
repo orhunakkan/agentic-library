@@ -8,12 +8,15 @@ export interface EditorPage {
 
 /**
  * One change to the note: strokes drawn on a page (more than one when a long stroke was split), strokes the eraser took
- * off a page, or a page added at `index`.
+ * off a page, a page added or removed at `index` (a removed page is kept whole, so undo puts it back), or a page moved
+ * from one place to another.
  */
 type Change =
   | { kind: 'add'; pageId: string; strokes: Stroke[] }
   | { kind: 'erase'; pageId: string; removed: { index: number; stroke: Stroke }[] }
   | { kind: 'addPage'; page: EditorPage; index: number }
+  | { kind: 'removePage'; page: EditorPage; index: number }
+  | { kind: 'movePage'; pageId: string; from: number; to: number }
 
 /** The note's pages and the changes that can be undone or redone, across every page, for this editing session only. */
 export interface History {
@@ -36,8 +39,14 @@ function onPage(
   return pages.map((page) => (page.id === pageId ? { id: page.id, strokes: change(page.strokes) } : page))
 }
 
+/** Moves the page at `from` to `to`. */
+const moved = (pages: readonly EditorPage[], from: number, to: number) =>
+  pages.toSpliced(from, 1).toSpliced(to, 0, pages[from] as EditorPage)
+
 function apply(pages: readonly EditorPage[], change: Change): EditorPage[] {
   if (change.kind === 'addPage') return pages.toSpliced(change.index, 0, change.page)
+  if (change.kind === 'removePage') return pages.toSpliced(change.index, 1)
+  if (change.kind === 'movePage') return moved(pages, change.from, change.to)
   if (change.kind === 'add') return onPage(pages, change.pageId, (strokes) => [...strokes, ...change.strokes])
   const gone = new Set(change.removed.map((removed) => removed.index))
   return onPage(pages, change.pageId, (strokes) => strokes.filter((_, index) => !gone.has(index)))
@@ -45,6 +54,8 @@ function apply(pages: readonly EditorPage[], change: Change): EditorPage[] {
 
 function revert(pages: readonly EditorPage[], change: Change): EditorPage[] {
   if (change.kind === 'addPage') return pages.toSpliced(change.index, 1)
+  if (change.kind === 'removePage') return pages.toSpliced(change.index, 0, change.page)
+  if (change.kind === 'movePage') return moved(pages, change.to, change.from)
   if (change.kind === 'add') {
     return onPage(pages, change.pageId, (strokes) => strokes.slice(0, strokes.length - change.strokes.length))
   }
@@ -75,11 +86,32 @@ export function eraseStrokes(history: History, pageId: string, indices: Readonly
 export const addPage = (history: History, id: string): History =>
   record(history, { kind: 'addPage', page: { id, strokes: [] }, index: history.pages.length })
 
+/** Takes page `pageId` out of the note, keeping it whole so undo puts it back. A note's only page stays. */
+export function removePage(history: History, pageId: string): History {
+  const index = history.pages.findIndex((page) => page.id === pageId)
+  if (index < 0 || history.pages.length === 1) return history
+  return record(history, { kind: 'removePage', page: history.pages[index] as EditorPage, index })
+}
+
+/** Moves page `pageId` up (-1) or down (1) by one. The first page can't move up, nor the last down. */
+export function movePage(history: History, pageId: string, by: -1 | 1): History {
+  const from = history.pages.findIndex((page) => page.id === pageId)
+  const to = from + by
+  if (from < 0 || to < 0 || to >= history.pages.length) return history
+  return record(history, { kind: 'movePage', pageId, from, to })
+}
+
 /** The page a change leaves something to see on once it is made, or null when it takes its page away. */
-const shownAfterApply = (change: Change): string | null => (change.kind === 'addPage' ? change.page.id : change.pageId)
+function shownAfterApply(change: Change): string | null {
+  if (change.kind === 'removePage') return null
+  return change.kind === 'addPage' ? change.page.id : change.pageId
+}
 
 /** The page a change leaves something to see on once it is undone, or null when undoing takes its page away. */
-const shownAfterRevert = (change: Change): string | null => (change.kind === 'addPage' ? null : change.pageId)
+function shownAfterRevert(change: Change): string | null {
+  if (change.kind === 'addPage') return null
+  return change.kind === 'removePage' ? change.page.id : change.pageId
+}
 
 /** The page Undo would change and leave in place, to show it; null when there is none. */
 export function undoPageId(history: History): string | null {

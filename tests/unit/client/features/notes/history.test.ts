@@ -7,8 +7,10 @@ import {
   type EditorPage,
   eraseStrokes,
   type History,
+  movePage,
   redo,
   redoPageId,
+  removePage,
   startHistory,
   undo,
   undoPageId,
@@ -20,6 +22,18 @@ const [a, b, c, d, e] = [stroke(1), stroke(2), stroke(3), stroke(4), stroke(5)]
 
 const P1 = 'page-1'
 const P2 = 'page-2'
+const P3 = 'page-3'
+
+/** The ids of the pages, in order. */
+const order = (history: History) => history.pages.map((page) => page.id)
+
+/** A history of three pages, P1 to P3, holding a, b and c. */
+const threePages = () =>
+  startHistory([
+    { id: P1, strokes: [a] },
+    { id: P2, strokes: [b] },
+    { id: P3, strokes: [c] },
+  ])
 
 /** A history of one page, P1, holding `strokes`. */
 const onePage = (strokes: Stroke[]) => startHistory([{ id: P1, strokes }])
@@ -154,5 +168,64 @@ describe('the editing history', () => {
   it('answers no page to show when there is nothing to undo or redo', () => {
     expect(undoPageId(onePage([a]))).toBeNull()
     expect(redoPageId(onePage([a]))).toBeNull()
+  })
+
+  it('removes a page, and undo puts it back where it was with its strokes', () => {
+    const removed = removePage(threePages(), P2)
+    expect(order(removed)).toEqual([P1, P3])
+    expect(undoPageId(removed)).toBe(P2)
+    const undone = undo(removed)
+    expect(undone.pages).toEqual(threePages().pages)
+    expect(redoPageId(undone)).toBeNull()
+    expect(order(redo(undone))).toEqual([P1, P3])
+  })
+
+  it('puts back a removed page with ink drawn on it before, and undoes that ink after', () => {
+    let history = addStrokes(threePages(), P3, [d])
+    history = removePage(history, P3)
+    history = undo(history)
+    expect(strokesOf(history, P3)).toEqual([c, d])
+    history = undo(history)
+    expect(strokesOf(history, P3)).toEqual([c])
+  })
+
+  it("doesn't remove a note's only page, or a page it doesn't have", () => {
+    const single = onePage([a])
+    expect(removePage(single, P1)).toBe(single)
+    const history = threePages()
+    expect(removePage(history, 'gone')).toBe(history)
+  })
+
+  it('moves a page up or down by one, and undo moves it back', () => {
+    const down = movePage(threePages(), P1, 1)
+    expect(order(down)).toEqual([P2, P1, P3])
+    expect(undoPageId(down)).toBe(P1)
+    expect(order(undo(down))).toEqual([P1, P2, P3])
+    expect(redoPageId(undo(down))).toBe(P1)
+    expect(order(redo(undo(down)))).toEqual([P2, P1, P3])
+    const up = movePage(threePages(), P3, -1)
+    expect(order(up)).toEqual([P1, P3, P2])
+    expect(strokesOf(up, P3)).toEqual([c])
+  })
+
+  it("doesn't move the first page up, the last page down, or a page it doesn't have", () => {
+    const history = threePages()
+    expect(movePage(history, P1, -1)).toBe(history)
+    expect(movePage(history, P3, 1)).toBe(history)
+    expect(movePage(history, 'gone', 1)).toBe(history)
+  })
+
+  it('walks back through moves, removals and ink across pages', () => {
+    let history = threePages()
+    history = movePage(history, P3, -1)
+    history = removePage(history, P1)
+    history = addStrokes(history, P2, [e])
+    history = movePage(history, P2, -1)
+    expect(order(history)).toEqual([P2, P3])
+    while (canUndo(history)) history = undo(history)
+    expect(history.pages).toEqual(threePages().pages)
+    while (canRedo(history)) history = redo(history)
+    expect(order(history)).toEqual([P2, P3])
+    expect(strokesOf(history, P2)).toEqual([b, e])
   })
 })
