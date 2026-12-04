@@ -64,7 +64,7 @@ export function toSummaryState(rows: Rows): Extract<ReadingSummaryState, { state
 
 export function toStatsState(
   rows: Rows & { finished: readonly ResolvedFinished[] },
-): Extract<ReadingStatsState, { state: 'ready' }> {
+): Omit<Extract<ReadingStatsState, { state: 'ready' }>, 'years'> {
   const { today, zone, history } = rows
   const summary = summaryOf(rows)
   const week: DayStats[] = Array.from({ length: 7 }, (_, i) => {

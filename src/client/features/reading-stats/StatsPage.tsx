@@ -1,7 +1,9 @@
 import { useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Notice, Section } from '~/client/features/account/ui'
 import type { ReadingStatsState } from '~/shared/reading-stats/contract'
+import { yearReviewHref } from '~/shared/reading-stats/year-copy'
 import { FinishedList } from './FinishedList'
 import { GoalForm } from './GoalForm'
 import { flushReadingTime } from './reading-time'
@@ -110,6 +112,42 @@ function ReadyStats({ data }: { data: Ready }) {
       <Section id="finished" title="Books finished">
         <FinishedList books={data.finished} thisYear={data.finishedThisYear} />
       </Section>
+
+      <Section id="year-review" title="Year in review">
+        <YearReviewLinks today={data.today} years={data.years} />
+      </Section>
+    </>
+  )
+}
+
+const yearLinkClass =
+  'inline-flex min-h-10 items-center rounded-full border border-line px-4 text-[14px] font-semibold text-ink transition hover:bg-panel'
+
+function YearReviewLinks({ today, years }: { today: string; years: number[] }) {
+  const current = Number(today.slice(0, 4))
+  const earlier = years.filter((year) => year < current)
+  return (
+    <>
+      <AppLink
+        href={yearReviewHref(current)}
+        data-testid="stats-year-review"
+        className="text-[16px] font-semibold text-ink underline decoration-line underline-offset-4 transition hover:text-accent"
+      >
+        See your {current} in reading
+      </AppLink>
+      {earlier.length > 0 && (
+        <nav aria-label="Earlier years" className="mt-4">
+          <ul className="flex flex-wrap gap-2">
+            {earlier.map((year) => (
+              <li key={year}>
+                <AppLink href={yearReviewHref(year)} data-testid="stats-year-review-year" className={yearLinkClass}>
+                  {year}
+                </AppLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </>
   )
 }

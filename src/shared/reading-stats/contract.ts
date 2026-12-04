@@ -50,6 +50,8 @@ export type ReadingStatsState =
       finished: FinishedBook[]
       finishedThisYear: number
       hasAny: boolean
+      /** The years the reader can review, newest first, always with the current year. */
+      years: number[]
     }
 
 export type ReadingSummaryState =

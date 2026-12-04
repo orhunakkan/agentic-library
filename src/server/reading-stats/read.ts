@@ -5,7 +5,7 @@ import { labelRows } from '../books/book.ts'
 import type { Db } from '../db.ts'
 import { type FinishedRow, listFinished } from '../reading-status/store.ts'
 import { signedInRead } from '../signed-in.ts'
-import { dayTotals, goalHistory, timeZoneOf } from './store.ts'
+import { dayTotals, goalHistory, reviewYears, timeZoneOf } from './store.ts'
 import { type ResolvedFinished, toStatsState, toSummaryState } from './view.ts'
 
 /** The reader's time zone, or UTC when none is known. */
@@ -30,7 +30,11 @@ export const statsState = (request: Request): Promise<ReadingStatsState> =>
       listFinished(db, userId),
     ])
     const today = dayIn(new Date(), zone)
-    return toStatsState({ today, zone, totals, history, finished: await resolveFinished(db, userId, finished) })
+    const [resolved, years] = await Promise.all([
+      resolveFinished(db, userId, finished),
+      reviewYears(db, userId, zone, today),
+    ])
+    return { ...toStatsState({ today, zone, totals, history, finished: resolved }), years }
   })
 
 export const summaryState = (request: Request): Promise<ReadingSummaryState> =>

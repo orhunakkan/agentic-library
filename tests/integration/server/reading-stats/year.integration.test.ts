@@ -2,6 +2,7 @@ import { afterAll, describe, expect } from 'vitest'
 import { refFor } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { statsState } from '~/server/reading-stats/read'
 import { activeYears, saveTime, yearHighlights } from '~/server/reading-stats/store'
 import { yearReviewState } from '~/server/reading-stats/year'
 import { finishBook, readAgain, unfinish } from '~/server/reading-status/store'
@@ -213,6 +214,17 @@ describe('yearReviewState', () => {
     expect(await deleteBook(db(), user.id, notes)).toBe(true)
     const found = await ready(cookie, THIS_YEAR)
     expect(found.review.finished.map((b) => b.book)).toEqual([PRIDE])
+  })
+})
+
+describe('statsState', () => {
+  it('lists the years the reader can review, as the year’s page does', async () => {
+    const { cookie, user } = await signedIn()
+    await addRead(user.id, PRIDE, `${LAST_YEAR - 2}-06-01T12:00:00Z`)
+    const stats = await statsState(get(cookie))
+    if (stats.state !== 'ready') throw new Error(stats.state)
+    expect(stats.years).toEqual([THIS_YEAR, LAST_YEAR - 2])
+    expect(stats.years).toEqual((await ready(cookie, THIS_YEAR)).years)
   })
 })
 

@@ -1,24 +1,13 @@
 import '@tanstack/react-start/server-only'
-import { type Day, dayIn, dayStartIn } from '~/shared/reading-stats/days'
-import { isReviewYear, type YearReviewState } from '~/shared/reading-stats/year-review'
+import { dayIn, dayStartIn } from '~/shared/reading-stats/days'
+import type { YearReviewState } from '~/shared/reading-stats/year-review'
 import { labelRows } from '../books/book.ts'
 import type { Db } from '../db.ts'
 import { listReads } from '../reading-status/store.ts'
 import { signedInRead } from '../signed-in.ts'
 import { zoneOf } from './read.ts'
-import { activeYears, dayTotals, yearHighlights } from './store.ts'
+import { dayTotals, reviewYears, yearHighlights } from './store.ts'
 import { type ResolvedHighlights, type ResolvedRead, toYearReview } from './year-view.ts'
-
-/**
- * The years a reader can review, newest first: every year with their data, and always the current one. A year after
- * today's is left out, as a session may be dated a day ahead.
- */
-export async function reviewYears(db: Db, userId: number, zone: string, today: Day): Promise<number[]> {
-  const current = Number(today.slice(0, 4))
-  const years = new Set((await activeYears(db, userId, zone)).filter((y) => isReviewYear(y) && y <= current))
-  years.add(current)
-  return [...years].sort((a, b) => b - a)
-}
 
 async function readsFor(db: Db, userId: number): Promise<ResolvedRead[]> {
   const labelled = await labelRows(db, userId, await listReads(db, userId), (r) => r.ref)

@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import { MAX_SESSIONS_PER_DAY } from '~/shared/reading-stats/contract'
 import type { Day } from '~/shared/reading-stats/days'
 import type { GoalChange } from '~/shared/reading-stats/goals'
+import { isReviewYear } from '~/shared/reading-stats/year-review'
 import type { TimeWrite } from '~/shared/sync/sync'
 import { type BookRef, bookOf } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
@@ -92,4 +93,15 @@ export async function activeYears(db: Db, userId: number, zone: string): Promise
     select extract(year from created_at at time zone ${zone})::int from highlights where user_id = ${userId}
     order by year desc`
   return rows.map((r) => r.year)
+}
+
+/**
+ * The years a reader can review, newest first: every year with their data, and always the current one. A year after
+ * today's is left out, as a session may be dated a day ahead.
+ */
+export async function reviewYears(db: Db, userId: number, zone: string, today: Day): Promise<number[]> {
+  const current = Number(today.slice(0, 4))
+  const years = new Set((await activeYears(db, userId, zone)).filter((y) => isReviewYear(y) && y <= current))
+  years.add(current)
+  return [...years].sort((a, b) => b - a)
 }
