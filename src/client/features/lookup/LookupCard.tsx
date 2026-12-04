@@ -38,6 +38,7 @@ import {
   wordNotice,
 } from './lookup-messages'
 import { type TranslateEngine, writeTarget } from './lookup-prefs'
+import { type ParagraphPair, pairParagraphs } from './paragraphs'
 import type { Loaded, LookupState, LookupTab, SavedWord, Setup } from './use-lookup'
 
 /** The provider the reader's chosen model uses, and so the one their text goes to; Anthropic until known. */
@@ -337,7 +338,40 @@ function TranslateFailure({
   return <Shown notice={translateNotice(problem, retryAt, provider)} onRetry={onRetry} />
 }
 
-function Translation({ text, credit, lang }: { text: string; credit: string; lang: TranslateLanguage }) {
+/**
+ * The translation the card shows now, from whichever way it translates, once it has come; null before then, after a
+ * failure and for a word.
+ */
+function translationShown(lookup: LookupState): string | null {
+  const { to, translateWith } = lookup
+  const text = translationText(lookup.target, lookup.term)
+  if (translateWith === 'device') {
+    const loaded = lookup.store.deviceTranslation(primaryLanguage(lookup.lang), to, text)
+    return loaded?.status === 'done' && loaded.ok ? loaded.value : null
+  }
+  const loaded = translateWith === 'key' ? lookup.store.translation(to, text) : null
+  return loaded?.status === 'done' && loaded.ok ? loaded.value.translation : null
+}
+
+/** A passage's paragraphs, each above its translation, when the translation's paragraphs line up with them. */
+function pairsShown(lookup: LookupState): ParagraphPair[] | null {
+  const { target } = lookup
+  const shown = target?.kind === 'passage' ? translationShown(lookup) : null
+  return target && shown ? pairParagraphs(target.text, shown) : null
+}
+
+function Translation({
+  text,
+  credit,
+  lang,
+  lookup,
+}: {
+  text: string
+  credit: string
+  lang: TranslateLanguage
+  lookup: LookupState
+}) {
+  const pairs = pairsShown(lookup)
   const toast = useToast()
   const copy = async () => {
     try {
@@ -349,12 +383,28 @@ function Translation({ text, credit, lang }: { text: string; credit: string; lan
   }
   return (
     <div>
-      <div lang={lang} dir="auto" data-testid="lookup-translation" className="space-y-2">
-        {text.split(/\n+/).map((paragraph, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the paragraphs of one fixed answer, in order
-          <p key={i}>{paragraph}</p>
-        ))}
-      </div>
+      {pairs ? (
+        <div data-testid="lookup-translation" className="space-y-4">
+          {pairs.map((pair, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the paragraphs of one fixed answer, in order
+            <div key={i} data-testid="lookup-translation-pair" className="space-y-1">
+              <p lang={lookup.lang} dir="auto" className="font-serif text-r-muted">
+                {pair.original}
+              </p>
+              <p lang={lang} dir="auto">
+                {pair.translation}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div lang={lang} dir="auto" data-testid="lookup-translation" className="space-y-2">
+          {text.split(/\n+/).map((paragraph, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the paragraphs of one fixed answer, in order
+            <p key={i}>{paragraph}</p>
+          ))}
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-r-line pt-3 text-[13px]">
         <span className="text-r-muted" data-testid="lookup-translated-by">
           {credit}
@@ -401,7 +451,7 @@ function DeviceBody({ lookup, to, hasKey }: { lookup: LookupState; to: Translate
     )
   }
   if (!translation.ok) return <Shown notice={DEVICE_FAILED} onRetry={() => lookup.store.retry()} />
-  return <Translation text={translation.value} credit={DEVICE_CREDIT_TEXT} lang={to} />
+  return <Translation text={translation.value} credit={DEVICE_CREDIT_TEXT} lang={to} lookup={lookup} />
 }
 
 function TranslateBody({ lookup, currentHref }: { lookup: LookupState; currentHref: string }) {
@@ -432,7 +482,7 @@ function TranslateBody({ lookup, currentHref }: { lookup: LookupState; currentHr
     )
   const { model } = translation.value
   const credit = translatedByText(isAiModel(model) ? aiModelName(model) : model, provider)
-  return <Translation text={translation.value.translation} credit={credit} lang={to} />
+  return <Translation text={translation.value.translation} credit={credit} lang={to} lookup={lookup} />
 }
 
 /** Where the reader has a key and the browser can translate the pair: which of the two translates. */
@@ -583,7 +633,7 @@ function CardBody({
     return (
       <>
         {header}
-        <QuotedPassage text={target.text} />
+        {!pairsShown(lookup) && <QuotedPassage text={target.text} />}
         {translatePanel}
       </>
     )

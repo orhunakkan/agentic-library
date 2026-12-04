@@ -585,6 +585,50 @@ describe('LookupCard', () => {
     expect(sentTo(TRANSLATE_URL)).toEqual([{ book: BOOK, text: PASSAGE_TEXT, to: 'de' }])
   })
 
+  describe('a passage of several paragraphs', () => {
+    const PARAGRAPHS = 'There is one mind common to all individual men.\n\nEvery man is an inlet to the same.'
+    const TWO_PARAGRAPHS: Omit<LookupTarget, 'rect'> = { ...PASSAGE, text: PARAGRAPHS }
+    const passageCard = card('Translate passage')
+    const pairs = passageCard.getByTestId('lookup-translation-pair')
+
+    it('shows each original paragraph above its translation, without the folded passage', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      replies.translate = () =>
+        translateJson(200, {
+          translation: 'Es gibt einen Geist für alle.\n\nJeder Mensch ist ein Zugang.',
+          model: 'claude-opus-5-5',
+        })
+      await openCard({ target: TWO_PARAGRAPHS })
+      await expect.element(pairs.nth(1)).toBeVisible()
+      expect(pairs.all()).toHaveLength(2)
+      const first = pairs.nth(0).getByText('There is one mind common to all individual men.')
+      await expect.element(first).toHaveAttribute('lang', 'en')
+      await expect.element(pairs.nth(0).getByText('Es gibt einen Geist für alle.')).toHaveAttribute('lang', 'de')
+      await expect.element(pairs.nth(1).getByText('Every man is an inlet to the same.')).toBeVisible()
+      await expect.element(pairs.nth(1).getByText('Jeder Mensch ist ein Zugang.')).toBeVisible()
+      await expect.element(passageCard.getByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
+    })
+
+    it('pairs the device’s translation, which keeps the paragraphs in step', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      setupMock.getAskSetup.mockResolvedValue(NO_KEY)
+      deviceTranslator('available')
+      await openCard({ target: TWO_PARAGRAPHS })
+      await expect.element(pairs.nth(1).getByText('[de] Every man is an inlet to the same.')).toBeVisible()
+      expect(pairs.all()).toHaveLength(2)
+    })
+
+    it('shows the passage folded and the translation whole when the paragraphs don’t line up', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      replies.translate = () =>
+        translateJson(200, { translation: 'Es gibt einen Geist, und jeder ist ein Zugang.', model: 'claude-opus-5-5' })
+      await openCard({ target: TWO_PARAGRAPHS })
+      await expect.element(passageCard.getByText('Es gibt einen Geist, und jeder ist ein Zugang.')).toBeVisible()
+      await expect.element(pairs).not.toBeInTheDocument()
+      await expect.element(passageCard.getByRole('button', { name: 'Show more' })).toBeVisible()
+    })
+  })
+
   it('hands the word and its sentence to Explain in context', async () => {
     const onExplain = await openCard()
     await wordCard.getByRole('button', { name: 'Explain in context' }).click()

@@ -21,10 +21,13 @@ function ReadingPage({
   offsetTop,
   align,
   onLookUp = vi.fn(),
+  text = SENTENCE,
 }: {
   offsetTop: number
   align: 'left' | 'center' | 'right'
   onLookUp?: (target: LookupTarget) => void
+  /** The page's one paragraph. */
+  text?: string
 }) {
   const area = useRef<HTMLDivElement>(null)
   const rootOf = useCallback((node: Node): PageRoot | null => {
@@ -34,7 +37,7 @@ function ReadingPage({
   return (
     <>
       <div ref={area} style={{ margin: 0, paddingTop: offsetTop, textAlign: align }}>
-        <p style={{ margin: 0 }}>{SENTENCE}</p>
+        <p style={{ margin: 0 }}>{text}</p>
       </div>
       <SelectionToolbar
         area={area}
@@ -137,6 +140,29 @@ describe('SelectionToolbar’s Look up', () => {
       path: PAGE_PATH,
       rect: expect.any(DOMRect),
     })
+  })
+})
+
+describe('SelectionToolbar’s Translate', () => {
+  /** Selects the whole paragraph, as a reader would by dragging from its first word to its last. */
+  function selectParagraph() {
+    const paragraph = document.querySelector('p')
+    if (!paragraph) throw new Error('The page has no paragraph to select')
+    const range = document.createRange()
+    range.selectNodeContents(paragraph)
+    const selection = document.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+  }
+
+  it('offers Translate for a selection of 3,000 characters, and hands the passage over', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    const onLookUp = vi.fn<(target: LookupTarget) => void>()
+    const passage = `${SENTENCE} `.repeat(Math.ceil(3000 / (SENTENCE.length + 1))).slice(0, 3000)
+    mount(<ReadingPage offsetTop={400} align="left" onLookUp={onLookUp} text={passage} />)
+    selectParagraph()
+    await toolbar.getByRole('button', { name: 'Translate' }).click()
+    expect(onLookUp).toHaveBeenCalledWith(expect.objectContaining({ kind: 'passage', text: passage }))
   })
 })
 

@@ -403,6 +403,26 @@ describe('POST /account/lookup/translate', () => {
     const { cookie } = await reader()
     expect((await translate(cookie, { book: BOOK, text: 'chaise', to: 'tlh' })).status).toBe(400)
   })
+
+  it('translates a passage of about two pages, keeping its three paragraphs, as one translation', async () => {
+    const { user, cookie } = await reader()
+    const paragraph = (word: string) => `${word} `.repeat(1330 / (word.length + 1)).trim()
+    const text = [paragraph('Elizabeth'), paragraph('Darcy'), paragraph('Netherfield')].join('\n\n')
+    expect(text.length).toBeGreaterThan(3900)
+    expect(text.length).toBeLessThanOrEqual(4000)
+    const res = await translate(cookie, { book: BOOK, text, to: 'de' })
+    expect([res.status, await res.json()]).toEqual([200, { translation: `[de] ${text}`, model: 'claude-opus-5-5' }])
+    expect(await details('word.translated', user.id)).toHaveLength(1)
+  })
+
+  it('takes 5,000 characters of a script that needs three bytes each, and refuses 5,001 as invalid', async () => {
+    const { cookie } = await reader()
+    const longest = 'あ'.repeat(5000)
+    const res = await translate(cookie, { book: BOOK, text: longest, to: 'en' })
+    expect([res.status, await res.json()]).toEqual([200, { translation: `[en] ${longest}`, model: 'claude-opus-5-5' }])
+    const over = await translate(cookie, { book: BOOK, text: 'x'.repeat(5001), to: 'en' })
+    expect([over.status, await over.json()]).toEqual([400, { error: 'invalid' }])
+  })
 })
 
 describe('POST /account/lookup/translate on a GPT model', () => {

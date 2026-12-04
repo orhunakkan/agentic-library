@@ -65,9 +65,10 @@ describe('parseTranslateInput', () => {
     })
   })
 
-  it('takes up to 1,000 characters after whitespace is collapsed, and a context up to 1,000', () => {
-    expect(parseTranslateInput({ book: BOOK, text: 'é '.repeat(500), to: 'tr' })).toMatchObject({ kind: 'passage' })
-    expect(parseTranslateInput({ book: BOOK, text: 'é'.repeat(1001), to: 'tr' })).toBeNull()
+  it('takes up to 5,000 characters after whitespace is collapsed, and a context up to 1,000', () => {
+    expect(parseTranslateInput({ book: BOOK, text: 'é '.repeat(2500), to: 'tr' })).toMatchObject({ kind: 'passage' })
+    expect(parseTranslateInput({ book: BOOK, text: 'é'.repeat(5000), to: 'tr' })).toMatchObject({ kind: 'passage' })
+    expect(parseTranslateInput({ book: BOOK, text: 'é'.repeat(5001), to: 'tr' })).toBeNull()
     expect(parseTranslateInput({ book: BOOK, text: 'chaise', context: 'é'.repeat(1000), to: 'tr' })).not.toBeNull()
     expect(parseTranslateInput({ book: BOOK, text: 'chaise', context: 'é'.repeat(1001), to: 'tr' })).toBeNull()
   })

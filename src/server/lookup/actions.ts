@@ -22,7 +22,8 @@ import {
 } from './wikimedia.ts'
 
 const WORD_BODY_BYTES = 4 * 1024
-const TRANSLATE_BODY_BYTES = 8 * 1024
+/** A passage of 5,000 characters, at up to four bytes each in UTF-8, with room for the rest of the body. */
+const TRANSLATE_BODY_BYTES = 32 * 1024
 
 const lookups = signedInEndpoints<WordErrorCode | TranslateErrorCode>({ maxBytes: WORD_BODY_BYTES })
 const { fail } = lookups

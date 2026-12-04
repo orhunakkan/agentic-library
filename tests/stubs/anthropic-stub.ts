@@ -279,7 +279,6 @@ function studyBlocks(kind: 'quiz' | 'flashcards', documentIndex: number, blockIn
 function translationProblem(request: Request, body: Record<string, unknown>): string | null {
   const shared = headersOrModelProblem(request, body)
   if (shared) return shared
-  if (body.stream === true || body.max_tokens !== 1_000) return 'stream or max_tokens'
   if (JSON.stringify(body.thinking) !== '{"type":"adaptive"}') return 'thinking'
   if (JSON.stringify(body.output_config) !== '{"effort":"low"}') return 'effort'
   if (body.fallbacks !== 'default') return 'fallbacks'
@@ -287,6 +286,9 @@ function translationProblem(request: Request, body: Record<string, unknown>): st
   if (messages?.length !== 1 || typeof messages[0]?.content !== 'string') return 'messages'
   const { to, text } = translationAsk(body.system, firstContent(body))
   if (!to || !text) return 'text or target'
+  /** A passage over 1,000 characters gets 8,000 tokens; a term or a shorter passage 1,000. */
+  const budget = [...text].length > 1_000 ? 8_000 : 1_000
+  if (body.stream === true || body.max_tokens !== budget) return 'stream or max_tokens'
   return null
 }
 

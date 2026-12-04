@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lookupTerm, PASSAGE_MAX, selectionKind, TERM_MAX } from '~/shared/lookup/term'
+import { lookupTerm, selectionKind, TERM_MAX, TRANSLATE_PASSAGE_MAX } from '~/shared/lookup/term'
 
 describe('lookupTerm', () => {
   it('strips punctuation, symbols and typographic quotes from either end', () => {
@@ -42,12 +42,13 @@ describe('lookupTerm', () => {
 })
 
 describe('selectionKind', () => {
-  it('is a term for a word, a passage for anything else up to 1,000 characters, and nothing past it', () => {
+  it('is a term for a word, a passage for anything else up to 5,000 characters, and nothing past it', () => {
+    expect(TRANSLATE_PASSAGE_MAX).toBe(5_000)
     expect(selectionKind('Netherfield')).toBe('term')
     expect(selectionKind('It is a truth universally acknowledged.')).toBe('passage')
-    expect(selectionKind('x '.repeat(PASSAGE_MAX / 2))).toBe('passage')
-    expect(selectionKind('é'.repeat(PASSAGE_MAX))).toBe('passage')
-    expect(selectionKind('é'.repeat(PASSAGE_MAX + 1))).toBeNull()
+    expect(selectionKind('x '.repeat(TRANSLATE_PASSAGE_MAX / 2))).toBe('passage')
+    expect(selectionKind('é'.repeat(TRANSLATE_PASSAGE_MAX))).toBe('passage')
+    expect(selectionKind('é'.repeat(TRANSLATE_PASSAGE_MAX + 1))).toBeNull()
     expect(selectionKind('   ')).toBeNull()
   })
 

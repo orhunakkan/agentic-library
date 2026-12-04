@@ -1,12 +1,14 @@
 import type OpenAI from 'openai'
 import { describe, expect, it } from 'vitest'
 import {
+  compatibleTranslateRequest,
   openAiTranslateRequest,
   openAiTranslateUsage,
   openAiTranslationOf,
   systemPrompt,
   TRANSLATION_MAX,
   translateRequest,
+  translateTimeoutMs,
   translationOf,
 } from '~/server/lookup/translate'
 
@@ -76,10 +78,43 @@ describe('translationOf', () => {
     expect(translationOf(message as never)).toBe('çekince\nSense: x')
   })
 
-  it('cuts a long answer to 2,000 characters', () => {
+  it('cuts a long answer to 12,000 characters, as a translation can run longer than its original', () => {
+    expect(TRANSLATION_MAX).toBe(12_000)
     const cut = translationOf({ content: [text('é'.repeat(TRANSLATION_MAX + 10))] } as never)
     expect([...cut]).toHaveLength(TRANSLATION_MAX)
     expect(cut.endsWith('…')).toBe(true)
+  })
+})
+
+/** A passage of `length` characters, with no term in it. */
+const passage = (length: number) => 'é'.repeat(length)
+
+describe('a long passage’s budget', () => {
+  it('gives Claude 8,000 tokens for a passage over 1,000 characters, and a term or shorter passage 1,000', () => {
+    expect(translateRequest({ ...JOB, text: passage(1001), context: null }).max_tokens).toBe(8000)
+    expect(translateRequest({ ...JOB, text: passage(1000), context: null }).max_tokens).toBe(1000)
+  })
+
+  it('gives GPT 12,000 output tokens for a passage over 1,000 characters, and 4,000 otherwise', () => {
+    const gpt = { ...JOB, model: 'gpt-6-luna', context: null }
+    expect(openAiTranslateRequest({ ...gpt, text: passage(1001) }).max_output_tokens).toBe(12_000)
+    expect(openAiTranslateRequest({ ...gpt, text: passage(1000) }).max_output_tokens).toBe(4000)
+  })
+
+  it('gives an endpoint up to 12,000 tokens for a long passage, and 4,000 otherwise, within a quarter of its context', () => {
+    const endpoint = { ...JOB, model: 'qwen', context: null }
+    expect(compatibleTranslateRequest({ ...endpoint, text: passage(1001) }, 128_000).max_tokens).toBe(12_000)
+    expect(compatibleTranslateRequest({ ...endpoint, text: passage(1001) }, 32_000).max_tokens).toBe(8000)
+    expect(compatibleTranslateRequest({ ...endpoint, text: passage(1000) }, 128_000).max_tokens).toBe(4000)
+    expect(compatibleTranslateRequest(JOB, 8_000).max_tokens).toBe(2000)
+  })
+
+  it('waits 90 seconds for a long passage, 60 for a short one on an endpoint, and 30 otherwise', () => {
+    const endpoint = { baseUrl: 'http://127.0.0.1:1234/v1', contextTokens: 32_000 }
+    expect(translateTimeoutMs({ ...JOB, text: passage(1001) })).toBe(90_000)
+    expect(translateTimeoutMs({ ...JOB, text: passage(1001), endpoint })).toBe(90_000)
+    expect(translateTimeoutMs({ ...JOB, endpoint })).toBe(60_000)
+    expect(translateTimeoutMs(JOB)).toBe(30_000)
   })
 })
 

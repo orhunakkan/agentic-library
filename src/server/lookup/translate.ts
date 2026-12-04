@@ -1,7 +1,9 @@
 import '@tanstack/react-start/server-only'
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
+import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { englishName, type TranslateLanguage } from '../../shared/lookup/languages.ts'
+import { PASSAGE_MAX } from '../../shared/lookup/term.ts'
 import { compatibleClient, compatibleErrorCode } from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
@@ -13,13 +15,18 @@ import type { Db } from '../db.ts'
 import { openAiClient, openAiErrorCode } from '../openai.ts'
 import { logError } from '../redact.ts'
 
-export const TRANSLATION_MAX = 2_000
+/** A translation can run longer than its original, so it is kept to more than a passage's 5,000 characters. */
+export const TRANSLATION_MAX = 12_000
 const MAX_TOKENS = 1_000
 /** GPT's reasoning tokens count against max_output_tokens, so it gets room to think as well as to write. */
 const OPENAI_MAX_OUTPUT_TOKENS = 4_000
+/** A passage over 1,000 characters, up to about two pages, gets room for its whole translation. */
+const LONG_MAX_TOKENS = 8_000
+const LONG_OPENAI_MAX_OUTPUT_TOKENS = 12_000
 const TIMEOUT_MS = 30_000
 /** A model on the reader's own machine may be slow to start, so it gets longer. */
 const ENDPOINT_TIMEOUT_MS = 60_000
+const LONG_TIMEOUT_MS = 90_000
 
 type Params = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming
 
@@ -42,6 +49,14 @@ export interface TranslateJob {
   endpoint?: { baseUrl: string; contextTokens: number }
 }
 
+/** A passage longer than the short budgets were set for: a term, or a passage of up to a long paragraph. */
+const isLong = (job: TranslateJob) => codePointCount(job.text) > PASSAGE_MAX
+
+export function translateTimeoutMs(job: TranslateJob): number {
+  if (isLong(job)) return LONG_TIMEOUT_MS
+  return job.endpoint ? ENDPOINT_TIMEOUT_MS : TIMEOUT_MS
+}
+
 function userText(job: TranslateJob): string {
   const parts = [`<book title="${escapeAttribute(job.bookTitle)}" language="${escapeAttribute(job.bookLang)}"/>`]
   if (job.context) parts.push(`<context>\n${escapeText(job.context)}\n</context>`)
@@ -52,7 +67,7 @@ function userText(job: TranslateJob): string {
 export function translateRequest(job: TranslateJob): Params {
   return {
     model: job.model,
-    max_tokens: MAX_TOKENS,
+    max_tokens: isLong(job) ? LONG_MAX_TOKENS : MAX_TOKENS,
     system: systemPrompt(job.to),
     thinking: { type: 'adaptive' },
     output_config: { effort: 'low' },
@@ -68,7 +83,7 @@ type OpenAiParams = OpenAI.Responses.ResponseCreateParamsNonStreaming
 export function openAiTranslateRequest(job: TranslateJob): OpenAiParams {
   return {
     model: job.model,
-    max_output_tokens: OPENAI_MAX_OUTPUT_TOKENS,
+    max_output_tokens: isLong(job) ? LONG_OPENAI_MAX_OUTPUT_TOKENS : OPENAI_MAX_OUTPUT_TOKENS,
     instructions: systemPrompt(job.to),
     reasoning: { effort: 'low' },
     store: false,
@@ -82,7 +97,10 @@ type CompatibleParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStr
 export function compatibleTranslateRequest(job: TranslateJob, contextTokens: number): CompatibleParams {
   return {
     model: job.model,
-    max_tokens: Math.min(OPENAI_MAX_OUTPUT_TOKENS, Math.floor(contextTokens / 4)),
+    max_tokens: Math.min(
+      isLong(job) ? LONG_OPENAI_MAX_OUTPUT_TOKENS : OPENAI_MAX_OUTPUT_TOKENS,
+      Math.floor(contextTokens / 4),
+    ),
     messages: [
       { role: 'system', content: systemPrompt(job.to) },
       { role: 'user', content: userText(job) },
@@ -135,7 +153,7 @@ interface RunOptions {
   fetch?: typeof globalThis.fetch
 }
 
-const deadlineFor = (signal: AbortSignal | undefined, ms = TIMEOUT_MS) => {
+const deadlineFor = (signal: AbortSignal | undefined, ms: number) => {
   const deadline = AbortSignal.timeout(ms)
   return signal ? AbortSignal.any([signal, deadline]) : deadline
 }
@@ -163,7 +181,7 @@ export async function runTranslation(
   { signal, fetch: doFetch }: RunOptions = {},
 ): Promise<TranslateOutcome> {
   const params = translateRequest(job)
-  const abort = deadlineFor(signal)
+  const abort = deadlineFor(signal, translateTimeoutMs(job))
   try {
     const message = await withApiKey(
       userId,
@@ -199,7 +217,8 @@ export async function runOpenAiTranslation(
   { signal, fetch: doFetch }: RunOptions = {},
 ): Promise<TranslateOutcome> {
   const params = openAiTranslateRequest(job)
-  const abort = deadlineFor(signal)
+  const timeoutMs = translateTimeoutMs(job)
+  const abort = deadlineFor(signal, timeoutMs)
   try {
     const response = await withApiKey(
       userId,
@@ -208,7 +227,7 @@ export async function runOpenAiTranslation(
         const client = openAiClient({
           apiKey,
           apiBase: getConfig().openAiApiBase,
-          timeoutMs: TIMEOUT_MS,
+          timeoutMs,
           fetch: doFetch,
         })
         return client.responses.create(params, { signal: abort })
@@ -233,7 +252,7 @@ export async function runCompatibleTranslation(
 ): Promise<TranslateOutcome> {
   const { endpoint } = job
   if (!endpoint) return { ok: false, code: 'failed', ...NO_USAGE }
-  const abort = deadlineFor(signal, ENDPOINT_TIMEOUT_MS)
+  const abort = deadlineFor(signal, translateTimeoutMs(job))
   try {
     const completion = await withOptionalKey(
       userId,
