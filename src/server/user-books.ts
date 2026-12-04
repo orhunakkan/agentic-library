@@ -50,6 +50,9 @@ export interface DetailColumns {
   isbn: string | null
   publisher: string | null
   published_year: number | null
+  series: string | null
+  /** Postgres answers `numeric` as text, so "1.50". */
+  series_number: string | null
 }
 
 export const detailsOf = (detailColumns: DetailColumns): BookDetails => ({
@@ -57,6 +60,8 @@ export const detailsOf = (detailColumns: DetailColumns): BookDetails => ({
   isbn: detailColumns.isbn,
   publisher: detailColumns.publisher,
   publishedYear: detailColumns.published_year,
+  series: detailColumns.series,
+  seriesNumber: detailColumns.series_number === null ? null : Number(detailColumns.series_number),
 })
 
 export const COVER_COLUMNS =
@@ -245,7 +250,7 @@ export async function listBooks(db: Db, userId: number): Promise<UserBook[]> {
       CoverColumns)[]
   >`
     select b.id, b.title, b.author, b.language, b.chapter_count, b.html_bytes, b.ready_at, b.format, b.audio_ms,
-      b.description, b.isbn, b.publisher, b.published_year, ${db.unsafe(COVER_COLUMNS)},
+      b.description, b.isbn, b.publisher, b.published_year, b.series, b.series_number, ${db.unsafe(COVER_COLUMNS)},
       (select c.slug from user_book_chapters c where c.book_id = b.id and c.position = 0) as first_chapter
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.user_id = ${userId} and b.status = 'ready' and b.article_url is null
@@ -465,7 +470,8 @@ export async function loadBookPage(db: Db, userId: number, bookId: string): Prom
       CoverColumns)[]
   >`
     select b.title, b.author, b.language, b.ready_at, b.open_library_work, b.image_count, b.article_url, b.article_words,
-      b.archived_at, b.description, b.isbn, b.publisher, b.published_year, ${db.unsafe(COVER_COLUMNS)}
+      b.archived_at, b.description, b.isbn, b.publisher, b.published_year, b.series, b.series_number,
+      ${db.unsafe(COVER_COLUMNS)}
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
   if (!book) return null

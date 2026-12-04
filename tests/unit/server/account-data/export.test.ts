@@ -89,6 +89,8 @@ const rows = (): AccountRows => ({
       isbn: null,
       publisher: null,
       publishedYear: null,
+      series: null,
+      seriesNumber: null,
       openLibraryWork: null,
       cover: { source: 'epub', width: 600, height: 900 },
       imageCount: 2,
@@ -110,6 +112,8 @@ const rows = (): AccountRows => ({
       isbn: null,
       publisher: null,
       publishedYear: null,
+      series: 'The Expanse',
+      seriesNumber: 1.5,
       openLibraryWork: null,
       cover: null,
       imageCount: 0,
@@ -468,6 +472,8 @@ describe('toAccountExport', () => {
       'isbn',
       'publisher',
       'publishedYear',
+      'series',
+      'seriesNumber',
       'openLibraryWork',
       'cover',
       'imageCount',
@@ -486,6 +492,8 @@ describe('toAccountExport', () => {
       archivedAt: at(9).toISOString(),
     })
     expect(out.privateBooks[1]).toMatchObject({ articleUrl: null, articleWords: null, archivedAt: null })
+    expect(out.privateBooks[0]).toMatchObject({ series: null, seriesNumber: null })
+    expect(out.privateBooks[1]).toMatchObject({ series: 'The Expanse', seriesNumber: 1.5 })
     expect(out.privateBooks[1]?.audio).toEqual({
       narrator: 'Rex',
       lengthMs: 9000,

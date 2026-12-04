@@ -145,6 +145,8 @@ export function draftArticle(article: ReadabilityResult | null, finalUrl: string
       isbn: null,
       publisher: capped(siteName || site, PUBLISHER_MAX),
       publishedYear: yearFrom(article.publishedTime),
+      series: null,
+      seriesNumber: null,
     },
     cover: null,
     chapters: [{ title, blocks }],

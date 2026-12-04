@@ -228,6 +228,36 @@ describe('migrations', () => {
     )
   })
 
+  it('add a series and number to the previous release’s books, none of them in one, and never to an article', async () => {
+    await migrateBefore('0050')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    await sql`
+      insert into user_books (user_id, title, author, language, chapter_count, article_url)
+      values (${user?.id ?? ''}, 'A book', 'a', 'en', 1, null), (${user?.id ?? ''}, 'Saved', 'a', 'en', 1, 'https://a.test/')`
+    await migrate({ url: databaseUrl })
+    const rows = await sql<{ series: string | null; series_number: string | null }[]>`
+      select series, series_number from user_books order by title`
+    expect(rows).toEqual([
+      { series: null, series_number: null },
+      { series: null, series_number: null },
+    ])
+    const [check] = await sql<{ validated: boolean }[]>`
+      select convalidated as validated from pg_constraint where conname = 'user_books_article_no_series'`
+    expect(check?.validated).toBe(true)
+    await sql`update user_books set series = 'The Expanse', series_number = 1.5 where title = 'A book'`
+    const [saved] = await sql<{ series_number: string }[]>`select series_number from user_books where title = 'A book'`
+    expect(saved?.series_number).toBe('1.50')
+    await expect(sql`update user_books set series = 'The Expanse' where title = 'Saved'`).rejects.toThrow(
+      /user_books_article_no_series/,
+    )
+    await expect(sql`update user_books set series = null where title = 'A book'`).rejects.toThrow(
+      /user_books_series_number_needs_series/,
+    )
+    await expect(sql`update user_books set series_number = -1 where title = 'A book'`).rejects.toThrow(/check/)
+    await expect(sql`update user_books set series = '' where title = 'A book'`).rejects.toThrow(/check/)
+  })
+
   it('drop the billing tables and grant columns, and keep the users, books and audit events', async () => {
     await migrateBefore('0029')
     const [granter] = await sql<{ id: string }[]>`

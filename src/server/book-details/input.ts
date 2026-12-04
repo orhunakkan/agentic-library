@@ -2,6 +2,7 @@ import { AUTHOR_MAX, cleanText, TITLE_MAX } from '../../shared/import/blocks.ts'
 import { type BookDetails, cleanDescription } from '../../shared/import/details.ts'
 import { normalizeIsbn } from '../../shared/import/isbn.ts'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '../../shared/import/limits.ts'
+import { parseSeriesNumber, SERIES_MAX } from '../../shared/import/series.ts'
 import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 
@@ -10,7 +11,17 @@ export type DetailsForm =
   | { intent: 'remove-cover' }
   | { problem: 'invalid' | 'invalid-isbn' | 'too-long' }
 
-const FORM_FIELDS = new Set(['intent', 'title', 'author', 'description', 'isbn', 'publisher', 'year'])
+const FORM_FIELDS = new Set([
+  'intent',
+  'title',
+  'author',
+  'description',
+  'isbn',
+  'publisher',
+  'year',
+  'series',
+  'series_number',
+])
 
 const line = (value: string) => cleanText(value).replace(/\s+/g, ' ').trim()
 
@@ -26,9 +37,10 @@ export function parseDetailsForm(form: FormData, now = new Date()): DetailsForm 
   if (intent === 'remove-cover') return { intent: 'remove-cover' }
   if (intent !== 'details') return { problem: 'invalid' }
 
-  const fields = ['title', 'author', 'description', 'isbn', 'publisher', 'year'].map(field)
+  const fields = ['title', 'author', 'description', 'isbn', 'publisher', 'year', 'series', 'series_number'].map(field)
   if (fields.some((f) => f === null)) return { problem: 'invalid' }
-  const [rawTitle, rawAuthor, rawDescription, rawIsbn, rawPublisher, rawYear] = fields as string[]
+  const [rawTitle, rawAuthor, rawDescription, rawIsbn, rawPublisher, rawYear, rawSeries, rawSeriesNumber] =
+    fields as string[]
   const title = line(rawTitle ?? '')
   const author = line(rawAuthor ?? '')
   if (!title || !author || codePointCount(title) > TITLE_MAX || codePointCount(author) > AUTHOR_MAX)
@@ -48,7 +60,19 @@ export function parseDetailsForm(form: FormData, now = new Date()): DetailsForm 
     publishedYear = Number(yearText)
     if (publishedYear < 1 || publishedYear > now.getUTCFullYear() + 1) return { problem: 'invalid' }
   }
-  return { intent: 'details', title, author, details: { description, isbn, publisher, publishedYear } }
+  const series = line(rawSeries ?? '') || null
+  if (series && codePointCount(series) > SERIES_MAX) return { problem: 'invalid' }
+  const numberText = (rawSeriesNumber ?? '').trim()
+  const parsedNumber = numberText ? parseSeriesNumber(numberText) : null
+  if (numberText && parsedNumber === null) return { problem: 'invalid' }
+  /** A number needs a name, so a number left beside an emptied series goes with it. */
+  const seriesNumber = series ? parsedNumber : null
+  return {
+    intent: 'details',
+    title,
+    author,
+    details: { description, isbn, publisher, publishedYear, series, seriesNumber },
+  }
 }
 
 export type LookupQuery = { by: 'isbn'; isbn: string } | { by: 'title'; title: string; author: string }

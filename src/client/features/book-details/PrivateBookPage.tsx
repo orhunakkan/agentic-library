@@ -43,6 +43,7 @@ import {
 } from '~/shared/content/private-book'
 import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
+import { SERIES_MAX, SERIES_NUMBER_PATTERN, seriesLine, seriesNumberText } from '~/shared/import/series'
 import { matchesQuery } from '~/shared/lib/search'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
@@ -120,6 +121,11 @@ export function BookHeader({
           {page.title}
         </h1>
         <p className="mt-2 text-[15px] text-muted">{page.author}</p>
+        {page.details.series && (
+          <p className="mt-1 text-[15px] text-muted" data-testid="private-book-series">
+            {seriesLine(page.details.series, page.details.seriesNumber)}
+          </p>
+        )}
         {narrator && <p className="mt-1 text-[15px] text-muted">Read by {narrator}</p>}
         {page.article && <ArticleLine article={page.article} />}
         {first ? (
@@ -344,6 +350,35 @@ function Contents({ page }: { page: Page }) {
 const inputClass =
   'mt-2 w-full rounded-xl border border-line bg-page px-4 text-[16px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15 aria-[invalid=true]:border-red-500'
 
+/** A series' name and the book's number in it. The pattern is `parseSeriesNumber`'s, so a form posted without JavaScript is checked too. */
+function SeriesFields({ details }: { details: DetailsPage['details'] }) {
+  return (
+    <div className="grid gap-5 sm:grid-cols-[1fr_100px]">
+      <label className="block text-[14px] font-medium text-ink">
+        Series
+        <input
+          name="series"
+          maxLength={SERIES_MAX}
+          defaultValue={details.series ?? ''}
+          className={cn(inputClass, 'h-12')}
+          data-testid="private-book-details-series"
+        />
+      </label>
+      <label className="block text-[14px] font-medium text-ink">
+        Number in series
+        <input
+          name="series_number"
+          inputMode="decimal"
+          pattern={SERIES_NUMBER_PATTERN}
+          defaultValue={details.seriesNumber === null ? '' : seriesNumberText(details.seriesNumber)}
+          className={cn(inputClass, 'h-12 w-[100px]')}
+          data-testid="private-book-details-series-number"
+        />
+      </label>
+    </div>
+  )
+}
+
 function DetailsForm({ page }: { page: DetailsPage }) {
   const [description, setDescription] = useState(page.details.description ?? '')
   const [isbn, setIsbn] = useState(page.details.isbn ?? '')
@@ -449,6 +484,7 @@ function DetailsForm({ page }: { page: DetailsPage }) {
           />
         </label>
       </div>
+      {!page.article && <SeriesFields details={page.details} />}
       <div>
         <Button data-testid="private-book-details-save">Save details</Button>
       </div>

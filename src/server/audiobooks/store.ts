@@ -223,7 +223,7 @@ export async function loadAudiobook(db: Db, userId: number, bookId: string): Pro
       CoverColumns)[]
   >`
     select b.title, b.author, b.narrator, b.language, b.ready_at, b.open_library_work, b.description, b.isbn,
-      b.publisher, b.published_year, b.audio_ms, b.audio_bytes, ${db.unsafe(COVER_COLUMNS)},
+      b.publisher, b.published_year, b.series, b.series_number, b.audio_ms, b.audio_bytes, ${db.unsafe(COVER_COLUMNS)},
       (select f.media_type from user_book_audio_files f where f.book_id = b.id and f.n = 1) as media_type,
       (select count(*)::int from user_book_audio_files f where f.book_id = b.id) as file_count
     from user_books b left join user_book_covers k on k.book_id = b.id

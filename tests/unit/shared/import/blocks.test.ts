@@ -145,6 +145,10 @@ describe('checkBookUpload', () => {
       ).toBe('invalid')
   })
 
+  it('accepts a start whose details carry an empty series, as the importer sends them', () => {
+    expect(checkBookUpload({ ...book, series: null, seriesNumber: null }, 1000).details).toEqual(NO_DETAILS)
+  })
+
   it('accepts the four details, cleaned and normalised, and empty ones as null', () => {
     const upload = checkBookUpload(
       {
@@ -161,6 +165,8 @@ describe('checkBookUpload', () => {
       isbn: '9780141439518',
       publisher: 'Penguin Classics',
       publishedYear: 2003,
+      series: null,
+      seriesNumber: null,
     })
     const empty = checkBookUpload({ ...book, description: ' ', isbn: '', publisher: '', publishedYear: null }, 1000)
     expect(empty.details).toEqual(NO_DETAILS)

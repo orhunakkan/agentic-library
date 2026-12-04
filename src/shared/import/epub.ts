@@ -97,6 +97,8 @@ export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Pro
     isbn,
     publisher: dc('publisher')?.slice(0, PUBLISHER_MAX) ?? null,
     publishedYear: yearFrom(dc('date')),
+    series: null,
+    seriesNumber: null,
   }
 
   const href = coverHref(opf)

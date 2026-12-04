@@ -57,7 +57,8 @@ export function parseAudiobookStart(value: unknown, maxBytes: number, now = new 
   }
 
   const raw = value.details
-  if (!isObject(raw) || !only(raw, ['description', 'isbn', 'publisher', 'publishedYear'])) return null
+  if (!isObject(raw) || !only(raw, ['description', 'isbn', 'publisher', 'publishedYear', 'series', 'seriesNumber']))
+    return null
   let details: BookDetails
   try {
     details = checkDetails(raw, now)

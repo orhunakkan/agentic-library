@@ -136,6 +136,8 @@ export function AudiobookImporter({
         isbn: isbn?.trim() || null,
         publisher: publisher?.trim() || null,
         publishedYear,
+        series: null,
+        seriesNumber: null,
       },
       files: draft.files.map((f) => ({ type: draft.type, bytes: f.size })),
       chapters,

@@ -21,13 +21,32 @@ const body = (over: Record<string, unknown> = {}) => ({
 })
 
 describe('parseAudiobookStart', () => {
+  it('takes details that carry an empty series, as the importer sends them', () => {
+    const details = {
+      description: null,
+      isbn: null,
+      publisher: null,
+      publishedYear: null,
+      series: null,
+      seriesNumber: null,
+    }
+    expect(parseAudiobookStart(body({ details }), MAX_BYTES)?.details).toEqual(details)
+  })
+
   it('takes a well-formed start, cleaned', () => {
     expect(parseAudiobookStart(body(), MAX_BYTES)).toEqual({
       title: 'The Fixture Audiobook',
       author: 'Ada Fixture',
       narrator: 'Rex Reader',
       language: 'en',
-      details: { description: 'Three chapters.', isbn: null, publisher: null, publishedYear: 2023 },
+      details: {
+        description: 'Three chapters.',
+        isbn: null,
+        publisher: null,
+        publishedYear: 2023,
+        series: null,
+        seriesNumber: null,
+      },
       type: 'mp4',
       files: [36453],
       chapters: [

@@ -93,6 +93,8 @@ const EDITABLE: readonly (keyof EditableDetails)[] = [
   'isbn',
   'publisher',
   'publishedYear',
+  'series',
+  'seriesNumber',
 ]
 
 export function saveDetails(
@@ -110,17 +112,26 @@ export function saveDetails(
         isbn: string | null
         publisher: string | null
         publishedYear: number | null
+        series: string | null
+        seriesNumber: string | null
+        article: boolean
       }[]
     >`
-      select title, author, description, isbn, publisher, published_year as "publishedYear" from user_books
+      select title, author, description, isbn, publisher, published_year as "publishedYear", series,
+        series_number as "seriesNumber", article_url is not null as article
+      from user_books
       where id = ${bookId} and user_id = ${userId} and status = 'ready'
       for update`
     if (!old) return 'missing' as const
+    /** An article has no series, so a crafted form post that sends one saves the rest without it. */
+    const saved = old.article ? { ...details, series: null, seriesNumber: null } : details
     await tx`
-      update user_books set title = ${details.title}, author = ${details.author}, description = ${details.description},
-        isbn = ${details.isbn}, publisher = ${details.publisher}, published_year = ${details.publishedYear}
+      update user_books set title = ${saved.title}, author = ${saved.author}, description = ${saved.description},
+        isbn = ${saved.isbn}, publisher = ${saved.publisher}, published_year = ${saved.publishedYear},
+        series = ${saved.series}, series_number = ${saved.seriesNumber}
       where id = ${bookId}`
-    return { changed: EDITABLE.filter((key) => old[key] !== details[key]) }
+    const before = { ...old, seriesNumber: old.seriesNumber === null ? null : Number(old.seriesNumber) }
+    return { changed: EDITABLE.filter((key) => before[key] !== saved[key]) }
   })
 }
 

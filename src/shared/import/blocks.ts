@@ -334,14 +334,14 @@ export function checkDetails(book: Record<string, unknown>, now = new Date()): B
     if (!isInt(year, 1, now.getUTCFullYear() + 1)) throw invalid('publishedYear must be a year from 1 to next year')
     publishedYear = year
   }
-  return { description, isbn, publisher, publishedYear }
+  return { description, isbn, publisher, publishedYear, series: null, seriesNumber: null }
 }
 
 export function checkBookUpload(value: unknown, maxChapters: number): BookUpload {
   const book = shape(
     value,
     ['title', 'author', 'language', 'chapterCount'],
-    ['description', 'isbn', 'publisher', 'publishedYear', 'images'],
+    ['description', 'isbn', 'publisher', 'publishedYear', 'series', 'seriesNumber', 'images'],
   )
   const title = string(book.title, TITLE_MAX, 'title').trim()
   const author = string(book.author, AUTHOR_MAX, 'author').trim()

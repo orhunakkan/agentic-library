@@ -40,7 +40,14 @@ const coverOf = (name: string, source: 'epub' | 'upload' | 'open-library' = 'upl
   return newCover(bytes, sniffImage(bytes) as NonNullable<ReturnType<typeof sniffImage>>, source)
 }
 
-const DETAILS = { description: 'About it.', isbn: '9780141439518', publisher: 'Penguin', publishedYear: 2003 }
+const DETAILS = {
+  description: 'About it.',
+  isbn: '9780141439518',
+  publisher: 'Penguin',
+  publishedYear: 2003,
+  series: null,
+  seriesNumber: null,
+}
 const META = { title: 'Field Notes', author: 'Ada', language: 'en', details: NO_DETAILS, chapterCount: 1 }
 
 afterAll(async () => {
@@ -146,6 +153,21 @@ describe('the store', () => {
       author: 'New Author',
       details: { description: null, isbn: null, publisher: 'Mine', publishedYear: null },
     })
+  })
+
+  it('saves a series and its number, lists and loads them as numbers, and clears them', async () => {
+    const { user, bookId } = await ready('reader')
+    const named = { title: 'Field Notes', author: 'Ada', ...NO_DETAILS, series: 'The Expanse', seriesNumber: 1.5 }
+    expect(await saveDetails(db(), user.id, bookId, named)).toEqual({ changed: ['series', 'seriesNumber'] })
+    expect(await saveDetails(db(), user.id, bookId, named)).toEqual({ changed: [] })
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toMatchObject({
+      series: 'The Expanse',
+      seriesNumber: 1.5,
+    })
+    expect((await listBooks(db(), user.id))[0]?.details).toMatchObject({ series: 'The Expanse', seriesNumber: 1.5 })
+    const cleared = { ...named, series: null, seriesNumber: null }
+    expect(await saveDetails(db(), user.id, bookId, cleared)).toEqual({ changed: ['series', 'seriesNumber'] })
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toMatchObject({ series: null, seriesNumber: null })
   })
 
   it('applies a match: the description and cover replace, the ISBN and year only fill empty ones', async () => {
@@ -352,6 +374,38 @@ describe('the book page’s form', () => {
     expect(JSON.stringify(event)).not.toMatch(/small|9780141439518|Mine/)
     await post(cookie, bookId, details)
     expect(await events('book.details_changed')).toHaveLength(1)
+  })
+
+  it('saves a series and number from the form, and clears them', async () => {
+    const { user, bookId } = await ready('reader')
+    const cookie = await signIn(user.id)
+    const named = { ...details, series: ' The  Expanse ', series_number: '2.0' }
+    expect(location(await post(cookie, bookId, named))).toEqual([303, `/account/books/${bookId}?status=saved`])
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toMatchObject({
+      series: 'The Expanse',
+      seriesNumber: 2,
+    })
+    expect((await events('book.details_changed')).at(-1)?.detail).toMatchObject({
+      fields: expect.arrayContaining(['series', 'seriesNumber']),
+    })
+    await post(cookie, bookId, { ...details, series: '', series_number: '' })
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toMatchObject({ series: null, seriesNumber: null })
+  })
+
+  it('saves an article’s other details from a form that carries a series, and no series', async () => {
+    const user = await newUser('reader')
+    const start = await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS, { url: 'https://a.test/post' })
+    if (!start.ok) throw new Error('could not start')
+    await storeChapter(db(), user.id, start.id, 0, { title: 'Post', pages: ['<p>one</p>'] }, DEFAULT_LIMITS)
+    expect(await finishImport(db(), user.id, start.id, null)).toBe('ok')
+    const cookie = await signIn(user.id)
+    const res = await post(cookie, start.id, { ...details, series: 'The Expanse', series_number: '2' })
+    expect(location(res)).toEqual([303, `/account/books/${start.id}?status=saved`])
+    expect((await loadBookPage(db(), user.id, start.id))?.details).toMatchObject({
+      publisher: 'Mine',
+      series: null,
+      seriesNumber: null,
+    })
   })
 
   it('goes back to the generated cover', async () => {

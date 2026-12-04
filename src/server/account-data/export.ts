@@ -124,6 +124,8 @@ export interface AccountRows {
     isbn: string | null
     publisher: string | null
     publishedYear: number | null
+    series: string | null
+    seriesNumber: number | null
     openLibraryWork: string | null
     cover: { source: string; width: number; height: number } | null
     imageCount: number
@@ -373,6 +375,8 @@ export function toAccountExport(
       isbn: privateBook.isbn,
       publisher: privateBook.publisher,
       publishedYear: privateBook.publishedYear,
+      series: privateBook.series,
+      seriesNumber: privateBook.seriesNumber,
       openLibraryWork: privateBook.openLibraryWork,
       cover: privateBook.cover && {
         source: privateBook.cover.source,

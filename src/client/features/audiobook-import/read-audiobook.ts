@@ -200,7 +200,7 @@ export async function readAudiobook(picked: readonly File[], options: ReadOption
     author: author.slice(0, 200),
     narrator: composer && composer !== author ? composer.slice(0, 200) : '',
     language: LANGUAGE_TAG.test(language) ? language : 'en',
-    details: { description, isbn: null, publisher: null, publishedYear: year },
+    details: { description, isbn: null, publisher: null, publishedYear: year, series: null, seriesNumber: null },
     cover: await coverOf(first.file, parse),
     chapters: built.chapters,
     from: built.from,

@@ -4,6 +4,7 @@ import { writeEpisode } from '~/client/features/player/position-store'
 import { Route } from '~/routes/account/books/$id/index'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
+import { NO_DETAILS } from '~/shared/import/details'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
@@ -77,6 +78,15 @@ describe('the private audiobook page', () => {
         ),
       )
       .toBeVisible()
+  })
+
+  it('names its place in its series under the author, lists the series, and fills the series fields', async () => {
+    await openAudiobook(privateAudiobook({ details: { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 3 } }))
+    await expect.element(main.getByTestId('private-book-series')).toHaveTextContent('Book 3 of The Expanse')
+    await expect.element(main.getByText('The Expanse, book 3')).toBeVisible()
+    const details = page.getByRole('region', { name: 'Cover and details' })
+    await expect.element(details.getByRole('textbox', { name: 'Series', exact: true })).toHaveValue('The Expanse')
+    await expect.element(details.getByRole('textbox', { name: 'Number in series' })).toHaveValue('3')
   })
 
   it('shows the audiobook’s reading status', async () => {

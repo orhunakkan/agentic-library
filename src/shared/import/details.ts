@@ -6,9 +6,20 @@ export interface BookDetails {
   isbn: string | null
   publisher: string | null
   publishedYear: number | null
+  /** The series' name, as the reader or the book's metadata gives it. */
+  series: string | null
+  /** The book's number in its series, which may be fractional; null without a series. */
+  seriesNumber: number | null
 }
 
-export const NO_DETAILS: BookDetails = { description: null, isbn: null, publisher: null, publishedYear: null }
+export const NO_DETAILS: BookDetails = {
+  description: null,
+  isbn: null,
+  publisher: null,
+  publishedYear: null,
+  series: null,
+  seriesNumber: null,
+}
 
 const range = (from: number, to: number) => `${String.fromCharCode(from)}-${String.fromCharCode(to)}`
 /** Control characters and bidi embeddings, overrides and isolates, but not tab or newline: callers handle those. */

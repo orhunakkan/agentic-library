@@ -5,6 +5,7 @@ import {
   sendChunk,
   startAudiobook,
 } from '~/client/features/audiobook-import/audiobook-client'
+import { NO_DETAILS } from '~/shared/import/details'
 
 const reply = (status: number, body: unknown) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }))
@@ -14,7 +15,7 @@ const START = {
   author: 'A',
   narrator: null,
   language: 'en',
-  details: { description: null, isbn: null, publisher: null, publishedYear: null },
+  details: NO_DETAILS,
   files: [{ type: 'mp4' as const, bytes: 10 }],
   chapters: [{ title: 'One', fileN: 1, startMs: 0, durationMs: 1000 }],
   cover: false,

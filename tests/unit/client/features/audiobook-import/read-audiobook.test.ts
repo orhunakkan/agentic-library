@@ -145,6 +145,8 @@ describe('readAudiobook', () => {
       isbn: null,
       publisher: null,
       publishedYear: null,
+      series: null,
+      seriesNumber: null,
     })
     let calls = 0
     const coverFails = vi.fn(async (file: Blob, options: object) => {

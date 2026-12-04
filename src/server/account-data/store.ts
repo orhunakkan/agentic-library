@@ -150,6 +150,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         isbn: string | null
         publisher: string | null
         published_year: number | null
+        series: string | null
+        series_number: string | null
         open_library_work: string | null
         created_at: Date
         ready_at: Date | null
@@ -169,7 +171,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       }[]
     >`
       select b.id, b.title, b.author, b.language, b.status, b.description, b.isbn, b.publisher, b.published_year,
-        b.open_library_work, b.created_at, b.ready_at, b.format, b.narrator, b.audio_ms, b.audio_bytes,
+        b.series, b.series_number, b.open_library_work, b.created_at, b.ready_at, b.format, b.narrator, b.audio_ms, b.audio_bytes,
         b.article_url, b.article_words, b.archived_at, b.ebook_id,
         (select count(*)::int from user_book_audio_files f where f.book_id = b.id) as audio_files,
         c.source as cover_source, c.width as cover_width, c.height as cover_height,
@@ -486,6 +488,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       isbn: book.isbn,
       publisher: book.publisher,
       publishedYear: book.published_year,
+      series: book.series,
+      seriesNumber: book.series_number === null ? null : Number(book.series_number),
       openLibraryWork: book.open_library_work,
       cover:
         book.cover_source === null

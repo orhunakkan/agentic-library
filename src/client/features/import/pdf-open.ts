@@ -1,5 +1,6 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import type { DraftBook, SourceCover, SourcePicture } from '~/shared/import/blocks'
+import { NO_DETAILS } from '~/shared/import/details'
 import { finishDraft, ImportError } from '~/shared/import/draft'
 import { sniffImage } from '~/shared/import/image'
 import { IMAGE_MAX_HEIGHT, IMAGE_MAX_WIDTH } from '~/shared/import/limits'
@@ -170,7 +171,7 @@ export async function openPdf(fileName: string, bytes: Uint8Array, options: Open
       title: meta.title,
       author: meta.author,
       language: meta.language,
-      details: { description: null, isbn: meta.isbn, publisher: null, publishedYear: null },
+      details: { ...NO_DETAILS, isbn: meta.isbn },
       cover,
       chapters: layout.chapters,
       pictures,

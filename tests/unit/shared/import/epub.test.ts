@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { checkBlock, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX } from '~/shared/import/blocks'
+import { NO_DETAILS } from '~/shared/import/details'
 import { chapterNumber, readEpub } from '~/shared/import/epub'
 import { renderBlocks } from '~/shared/import/render'
 import { makeEpub, words } from '../../../fixtures/zip'
@@ -163,12 +164,14 @@ describe('readEpub: the details', () => {
       isbn: '9780141439518',
       publisher: 'Penguin Classics',
       publishedYear: 2003,
+      series: null,
+      seriesNumber: null,
     })
   })
 
   it('leaves out a URL identifier and gives empty details when the OPF has none', async () => {
     const book = await readEpub(makeEpub({ files: chapters, identifiers: ['urn:uuid:1234', 'https://example.com'] }))
-    expect(book.details).toEqual({ description: null, isbn: null, publisher: null, publishedYear: null })
+    expect(book.details).toEqual(NO_DETAILS)
   })
 })
 

@@ -64,6 +64,7 @@ describe('GET /account/export', () => {
     await userWithEveryRow(raw, 'bob')
     await raw`insert into reading_year_goals (user_id, year, books, hours) values (${ada.userId}, 2025, null, 150)`
     await raw`update user_books set ebook_id = ${ada.bookId} where id = ${ada.audiobookId}`
+    await raw`update user_books set series = 'ada-mark series', series_number = 2.5 where id = ${ada.bookId}`
     const response = await download(ada.cookie)
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8')
@@ -106,12 +107,16 @@ describe('GET /account/export', () => {
         cover: { source: 'epub', width: 600, height: 900 },
         imageCount: 1,
         status: 'ready',
+        series: 'ada-mark series',
+        seriesNumber: 2.5,
         audio: null,
       }),
       expect.objectContaining({
         slug: privateBookSlug(ada.audiobookId),
         title: 'ada-mark audiobook',
         chapters: [],
+        series: null,
+        seriesNumber: null,
         audio: {
           narrator: 'Rex Reader',
           lengthMs: 9000,

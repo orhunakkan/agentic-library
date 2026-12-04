@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CROP_PADDING, cropScale, openPdf, paddedBox } from '~/client/features/import/pdf-open'
+import { NO_DETAILS } from '~/shared/import/details'
 import { ImportError } from '~/shared/import/draft'
 import { OP, PDF_PASSWORD } from '~/shared/import/pdf/extract'
 
@@ -106,7 +107,7 @@ describe('openPdf', () => {
     expect(workerOptions.workerSrc).toBe('/assets/pdf.worker.min.mjs')
     expect(getDocument).toHaveBeenCalledWith(expect.objectContaining({ fontExtraProperties: true }))
     expect(book.draft.title).toBe('Lamp Notes')
-    expect(book.draft.details).toEqual({ description: null, isbn: null, publisher: null, publishedYear: null })
+    expect(book.draft.details).toEqual(NO_DETAILS)
     expect(book.draft.cover).toBeNull()
     const blocks = book.draft.chapters.flatMap((c) => c.blocks)
     expect(blocks.filter((b) => b.type === 'image').map((b) => b.type === 'image' && b.image)).toEqual([1])

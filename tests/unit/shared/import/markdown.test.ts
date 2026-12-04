@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { DraftChapter } from '~/shared/import/blocks'
+import { NO_DETAILS } from '~/shared/import/details'
 import { readMarkdownFile, readMarkdownZip, summaryOrder } from '~/shared/import/markdown'
 import { loadTemml } from '~/shared/import/markdown-maths'
 import { renderBlocks } from '~/shared/import/render'
@@ -31,6 +32,8 @@ describe('a single Markdown file', () => {
       isbn: '9780141439518',
       publisher: 'Me',
       publishedYear: 2024,
+      series: null,
+      seriesNumber: null,
     })
     expect(book.cover).toBeNull()
     expect((await readMarkdownFile('---\nisbn: 123\n---\nText.', 'x.md')).details.isbn).toBeNull()
@@ -134,6 +137,8 @@ describe('a ZIP of Markdown files', () => {
       isbn: '9780141439518',
       publisher: 'Ourselves',
       publishedYear: 2021,
+      series: null,
+      seriesNumber: null,
     })
     expect(book.cover).toMatchObject({ from: 'zip', info: { type: 'image/png', width: 900, height: 600 } })
   })
@@ -151,7 +156,7 @@ describe('a ZIP of Markdown files', () => {
     ])
     const book = await readMarkdownZip(broken, 'a.zip')
     expect(book.cover).toBeNull()
-    expect(book.details).toEqual({ description: null, isbn: null, publisher: null, publishedYear: null })
+    expect(book.details).toEqual(NO_DETAILS)
   })
 
   it('refuses a ZIP with no Markdown in it', async () => {

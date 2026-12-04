@@ -3,6 +3,7 @@ import type { ArticleDraft } from '~/client/features/articles/article-draft'
 import type { SaveStage } from '~/client/features/articles/article-messages'
 import { type SaveSteps, saveArticle } from '~/client/features/articles/article-save'
 import type { DraftBook } from '~/shared/import/blocks'
+import { NO_DETAILS } from '~/shared/import/details'
 
 const PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 20, 0, 0, 0, 20,
@@ -12,7 +13,7 @@ const book = (pictures: number): DraftBook => ({
   title: 'A long read',
   author: 'Ada',
   language: 'en',
-  details: { description: 'About it.', isbn: null, publisher: 'Site', publishedYear: 2026 },
+  details: { ...NO_DETAILS, description: 'About it.', publisher: 'Site', publishedYear: 2026 },
   cover: null,
   chapters: [
     {

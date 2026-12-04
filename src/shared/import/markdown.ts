@@ -83,6 +83,8 @@ function detailsFrom(fields: Record<string, string>): BookDetails {
     isbn: fields.isbn ? normalizeIsbn(fields.isbn) : null,
     publisher: fields.publisher?.trim().slice(0, PUBLISHER_MAX) || null,
     publishedYear: yearFrom(fields.year ?? fields.date),
+    series: null,
+    seriesNumber: null,
   }
 }
 

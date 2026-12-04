@@ -196,7 +196,13 @@ describe('buildPrivateBookPage', () => {
   })
 
   it('adds the ISBN, publisher and year, the cover and the Open Library link', () => {
-    const details = { description: 'One.', isbn: '9780141439518', publisher: 'Penguin', publishedYear: 1813 }
+    const details = {
+      ...NO_DETAILS,
+      description: 'One.',
+      isbn: '9780141439518',
+      publisher: 'Penguin',
+      publishedYear: 1813,
+    }
     const page = buildPrivateBookPage({
       ...base,
       details,
@@ -215,6 +221,17 @@ describe('buildPrivateBookPage', () => {
       aboutParagraphs: ['One.'],
       hasMore: false,
     })
+  })
+
+  it('adds the series, with the book’s number in it when it has one', () => {
+    const numbered = { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 1.5 }
+    expect(buildPrivateBookPage({ ...base, details: numbered }).facts.slice(3)).toEqual([
+      { label: 'Series', value: 'The Expanse, book 1.5' },
+    ])
+    const unnumbered = { ...NO_DETAILS, series: 'The Expanse' }
+    expect(buildPrivateBookPage({ ...base, details: unnumbered }).facts.slice(3)).toEqual([
+      { label: 'Series', value: 'The Expanse' },
+    ])
   })
 
   it('has more to read with a second paragraph or a long first one', () => {

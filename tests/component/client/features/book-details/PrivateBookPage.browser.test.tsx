@@ -6,6 +6,7 @@ import { Route } from '~/routes/account/books/$id/index'
 import type { BookSearchHit } from '~/shared/content/book-search'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateBookPage } from '~/shared/content/private-book'
+import { NO_DETAILS } from '~/shared/import/details'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
@@ -124,7 +125,7 @@ describe('the private book page', () => {
   })
 
   it('offers to add a description when the book has none, with no About section', async () => {
-    await openBook(privateBook({ details: { description: null, isbn: null, publisher: null, publishedYear: null } }))
+    await openBook(privateBook({ details: NO_DETAILS }))
     await expect.element(main.getByText(/^No description yet\./)).toBeVisible()
     await expect.element(main.getByRole('link', { name: 'Add one' })).toHaveAttribute('href', '#details')
     expect(page.getByRole('region', { name: 'About this book' }).query()).toBeNull()
@@ -134,7 +135,13 @@ describe('the private book page', () => {
   it('lists the ISBN, publisher and year among the facts, and a link to Open Library', async () => {
     await openBook(
       privateBook({
-        details: { description: 'Short.', isbn: '9780141182827', publisher: 'Penguin', publishedYear: 1915 },
+        details: {
+          ...NO_DETAILS,
+          description: 'Short.',
+          isbn: '9780141182827',
+          publisher: 'Penguin',
+          publishedYear: 1915,
+        },
         openLibraryWork: 'OL123W',
       }),
     )
@@ -147,6 +154,24 @@ describe('the private book page', () => {
       .element(main.getByRole('link', { name: 'Details from Open Library' }))
       .toHaveAttribute('href', 'https://openlibrary.org/works/OL123W')
     expect(main.getByRole('link', { name: 'Read more' }).query()).toBeNull()
+  })
+
+  it('names the book’s place in its series under the author, and lists the series among the facts', async () => {
+    await openBook(privateBook({ details: { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 2 } }))
+    await expect.element(main.getByTestId('private-book-series')).toHaveTextContent('Book 2 of The Expanse')
+    await expect.element(main.getByRole('term').nth(3)).toHaveTextContent('Series')
+    await expect.element(main.getByRole('definition').nth(3)).toHaveTextContent('The Expanse, book 2')
+  })
+
+  it('says only the series when the book has no number in it', async () => {
+    await openBook(privateBook({ details: { ...NO_DETAILS, series: 'The Expanse' } }))
+    await expect.element(main.getByTestId('private-book-series')).toHaveTextContent('Part of The Expanse')
+  })
+
+  it('says nothing of a series when the book is in none', async () => {
+    await openBook()
+    await expect.element(title).toHaveTextContent('The Voyage Out')
+    expect(main.getByTestId('private-book-series').query()).toBeNull()
   })
 
   it('shows the notices the form posted back, with failures as alerts', async () => {
@@ -327,7 +352,13 @@ describe('the private book page’s details form', () => {
   it('fills the fields with the book’s details', async () => {
     await openBook(
       privateBook({
-        details: { description: 'Short.', isbn: '9780141182827', publisher: 'Penguin', publishedYear: 1915 },
+        details: {
+          ...NO_DETAILS,
+          description: 'Short.',
+          isbn: '9780141182827',
+          publisher: 'Penguin',
+          publishedYear: 1915,
+        },
       }),
     )
     await expect.element(detailsRegion.getByRole('textbox', { name: 'Title' })).toHaveValue('The Voyage Out')
@@ -336,10 +367,23 @@ describe('the private book page’s details form', () => {
     await expect.element(detailsRegion.getByRole('textbox', { name: 'ISBN' })).toHaveValue('9780141182827')
     await expect.element(detailsRegion.getByRole('textbox', { name: 'Publisher' })).toHaveValue('Penguin')
     await expect.element(detailsRegion.getByRole('textbox', { name: 'Year' })).toHaveValue('1915')
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'Series', exact: true })).toHaveValue('')
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'Number in series' })).toHaveValue('')
+  })
+
+  it('fills the series and its number, as the reader writes it, for the form to post', async () => {
+    await openBook(privateBook({ details: { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 1.5 } }))
+    const series = detailsRegion.getByRole('textbox', { name: 'Series', exact: true })
+    const number = detailsRegion.getByRole('textbox', { name: 'Number in series' })
+    await expect.element(series).toHaveValue('The Expanse')
+    await expect.element(series).toHaveAttribute('name', 'series')
+    await expect.element(number).toHaveValue('1.5')
+    await expect.element(number).toHaveAttribute('name', 'series_number')
+    await expect.element(number).toHaveAttribute('inputmode', 'decimal')
   })
 
   it('counts the description’s characters as the reader types', async () => {
-    await openBook(privateBook({ details: { description: null, isbn: null, publisher: null, publishedYear: null } }))
+    await openBook(privateBook({ details: NO_DETAILS }))
     const description = detailsRegion.getByRole('textbox', { name: 'Description' })
     await expect.element(description).toHaveAccessibleDescription('0 of 4,000')
     await userEvent.fill(description, 'Twelve chars')
@@ -418,6 +462,14 @@ describe('a saved article’s page', () => {
     await openBook(article())
     await expect.element(main.getByTestId('book-rating')).toBeVisible()
     expect(main.getByTestId('book-status').query()).toBeNull()
+  })
+
+  it('offers no series fields and shows no series', async () => {
+    await openBook(article())
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'Publisher' })).toBeVisible()
+    expect(main.getByTestId('private-book-details-series').query()).toBeNull()
+    expect(main.getByTestId('private-book-details-series-number').query()).toBeNull()
+    expect(main.getByTestId('private-book-series').query()).toBeNull()
   })
 
   it('asks for no cover and offers no Open Library search, and deletes as an article', async () => {

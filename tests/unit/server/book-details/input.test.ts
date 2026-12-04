@@ -25,7 +25,14 @@ describe('parseDetailsForm', () => {
       intent: 'details',
       title: 'Field Notes',
       author: 'Ada',
-      details: { description: null, isbn: null, publisher: null, publishedYear: null },
+      details: {
+        description: null,
+        isbn: null,
+        publisher: null,
+        publishedYear: null,
+        series: null,
+        seriesNumber: null,
+      },
     })
     const full = {
       ...details,
@@ -37,6 +44,30 @@ describe('parseDetailsForm', () => {
     expect(parseDetailsForm(form(full), now)).toMatchObject({
       details: { description: 'One line.\n\nTwo.', isbn: '9780141439518', publisher: 'Me', publishedYear: 2027 },
     })
+  })
+
+  it('takes a series, cleaned, and its number', () => {
+    expect(
+      parseDetailsForm(form({ ...details, series: '  The \u0007 Expanse ', series_number: ' 1.50 ' }), now),
+    ).toMatchObject({ details: { series: 'The Expanse', seriesNumber: 1.5 } })
+    expect(parseDetailsForm(form({ ...details, series: 'The Expanse', series_number: '' }), now)).toMatchObject({
+      details: { series: 'The Expanse', seriesNumber: null },
+    })
+  })
+
+  it('drops a series number with no series', () => {
+    expect(parseDetailsForm(form({ ...details, series: ' ', series_number: '2' }), now)).toMatchObject({
+      details: { series: null, seriesNumber: null },
+    })
+  })
+
+  it('refuses a series number that isn’t one, and a series name too long', () => {
+    for (const bad of ['Book 3', '-1', '10000'])
+      expect(parseDetailsForm(form({ ...details, series: 'The Expanse', series_number: bad }), now), bad).toEqual({
+        problem: 'invalid',
+      })
+    expect(parseDetailsForm(form({ ...details, series: 's'.repeat(201) }), now)).toEqual({ problem: 'invalid' })
+    expect(parseDetailsForm(form({ ...details, series: ['a', 'b'] }), now)).toEqual({ problem: 'invalid' })
   })
 
   it('takes remove-cover on its own', () => {

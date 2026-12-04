@@ -246,6 +246,8 @@ describe('BookImporter', () => {
         isbn: '9780141439518',
         publisher: 'Tester Press',
         publishedYear: 2019,
+        series: null,
+        seriesNumber: null,
         images: { count: 0, bytes: 0 },
       })
       expect(bodySentTo(`/account/books/${BOOK_ID}/chapters/0`)).toMatchObject({ title: 'Getting Started' })

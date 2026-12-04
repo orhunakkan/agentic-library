@@ -6,6 +6,7 @@ import type { AudioMediaType } from '../audiobooks/limits'
 import { type RankedChoice, rankEbookChoices } from '../audiobooks/pairing'
 import { type BookDetails, paragraphs } from '../import/details'
 import { shortHash } from '../import/image'
+import { seriesNumberText } from '../import/series'
 import { type PlayerBook, type PlayerEpisode, playerEpisodes } from './book-page'
 import { MY_BOOKS_HREF, privateBookHref, privateBookSlug } from './book-slug'
 import { renderCoverSvg } from './cover'
@@ -253,6 +254,10 @@ function detailFacts(details: BookDetails): PrivateBookFact[] {
   if (details.isbn) facts.push({ label: 'ISBN', value: details.isbn })
   if (details.publisher) facts.push({ label: 'Publisher', value: details.publisher })
   if (details.publishedYear) facts.push({ label: 'Published', value: String(details.publishedYear) })
+  if (details.series) {
+    const number = details.seriesNumber === null ? '' : `, book ${seriesNumberText(details.seriesNumber)}`
+    facts.push({ label: 'Series', value: `${details.series}${number}` })
+  }
   return facts
 }
 

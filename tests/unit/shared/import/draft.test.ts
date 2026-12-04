@@ -176,6 +176,8 @@ describe('openBook', () => {
       isbn: '9780141439518',
       publisher: null,
       publishedYear: null,
+      series: null,
+      seriesNumber: null,
     })
   })
 
