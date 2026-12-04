@@ -49,11 +49,14 @@ function BookScreen() {
         page={data.page}
         notices={noticesFor(search, true)}
         rating={data.rating}
+        status={data.status}
         offline={data.offline}
         editChapters={search.edit === 'chapters'}
       />
     )
-  return <PrivateBookPage page={data.page} notices={noticesFor(search, false)} rating={data.rating} />
+  return (
+    <PrivateBookPage page={data.page} notices={noticesFor(search, false)} rating={data.rating} status={data.status} />
+  )
 }
 
 function BookError(props: ErrorComponentProps) {

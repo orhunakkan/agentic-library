@@ -59,6 +59,8 @@ describe('a downloaded audiobook’s page offline', () => {
     expect(main.getByTestId('book-add-to-shelf').query()).toBeNull()
     expect(main.getByTestId('book-rating').query()).toBeNull()
     expect(main.getByTestId('book-rating-unavailable').query()).toBeNull()
+    expect(main.getByTestId('book-status').query()).toBeNull()
+    expect(main.getByTestId('book-status-unavailable').query()).toBeNull()
     expect(main.getByRole('heading', { name: 'Cover and details' }).query()).toBeNull()
     expect(main.getByTestId('cover-prompt').query()).toBeNull()
     expect(main.getByTestId('private-book-delete').query()).toBeNull()

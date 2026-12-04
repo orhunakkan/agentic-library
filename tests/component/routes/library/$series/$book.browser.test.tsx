@@ -5,6 +5,7 @@ import { buildBookPage } from '~/shared/content/book-page'
 import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
 import type { AudioBook, BookContent } from '~/shared/content/schema'
 import type { RatingState } from '~/shared/ratings/ratings'
+import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import { chapterFixture, pagedFixture } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
@@ -27,6 +28,7 @@ vi.mock('~/server/account-functions', () => ({ getShelves: server.getShelves }))
 const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
 const SIGNED_OUT: TestRouteContext = { viewer: null }
 const RATING: RatingState = { state: 'hidden' }
+const HIDDEN: BookStatusState = { state: 'hidden' }
 
 const ESSAYS_AUDIO: AudioBook = {
   bookSlug: 'essays',
@@ -57,7 +59,7 @@ const ESSAYS_AUDIO: AudioBook = {
 function bookPage(content: BookContent, where: { series: string; book: string }, audio: AudioBook | null) {
   const built = buildBookPage(fixtureCatalog, content, audio, where.series, where.book)
   if (!built) throw new Error(`No fixture book ${where.book}`)
-  return { ...built, removed: false, rating: RATING }
+  return { ...built, removed: false, rating: RATING, status: HIDDEN }
 }
 
 const ESSAYS = { series: 'emerson', book: 'essays' }
@@ -151,6 +153,22 @@ describe('a catalogue book’s page', () => {
     await expect
       .element(contents.getByRole('link', { name: '02The Search' }))
       .toHaveAttribute('href', '/read/confessions/9')
+  })
+
+  it('shows a signed-out reader no reading status', async () => {
+    await openBook()
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Essays')
+    expect(main.getByTestId('book-status').query()).toBeNull()
+  })
+
+  it('shows a signed-in reader the book’s reading status under the rating', async () => {
+    server.getBookPage.mockResolvedValue({
+      ...bookPage(chapterFixture, ESSAYS, ESSAYS_AUDIO),
+      status: { state: 'ready', status: 'finished', reads: 2, finishedAt: '2026-12-03T12:00:00.000Z', stopped: null },
+    })
+    await openBook(ESSAYS, { context: SIGNED_IN })
+    await expect.element(main.getByRole('combobox', { name: 'Status' })).toHaveValue('finished')
+    await expect.element(main.getByTestId('book-status-line')).toHaveTextContent('Finished 3 Dec 2026 · read 2 times')
   })
 
   it('offers a reader who is signed in to remove it from their library', async () => {

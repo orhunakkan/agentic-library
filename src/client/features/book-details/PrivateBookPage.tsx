@@ -26,6 +26,7 @@ import { StartOrContinue } from '~/client/features/library/StartOrContinue'
 import { useInBookSearch } from '~/client/features/library/use-in-book-search'
 import { DownloadButton } from '~/client/features/offline/DownloadButton'
 import { BookRating } from '~/client/features/ratings/BookRating'
+import { BookStatus } from '~/client/features/reading-status/BookStatus'
 import { AddToShelf } from '~/client/features/shelves/AddToShelf'
 import { cn } from '~/client/lib/cn'
 import { pad2 } from '~/client/lib/format'
@@ -44,6 +45,7 @@ import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
 import { matchesQuery } from '~/shared/lib/search'
 import type { RatingState } from '~/shared/ratings/ratings'
+import type { BookStatusState } from '~/shared/reading-status/status'
 
 export type DetailsPage = Omit<Page, 'startHref' | 'toc' | 'audiobook'>
 
@@ -211,7 +213,7 @@ function ListenButton({ audio }: { audio: AudiobookPlayer }) {
   )
 }
 
-function Header({ page, rating }: { page: Page; rating: RatingState }) {
+function Header({ page, rating, status }: { page: Page; rating: RatingState; status: BookStatusState }) {
   return (
     <BookHeader
       page={page}
@@ -226,6 +228,8 @@ function Header({ page, rating }: { page: Page; rating: RatingState }) {
         <DownloadButton slug={page.slug} title={page.title} />
       </StartOrContinue>
       <BookRating slug={page.slug} rating={rating} />
+      {/** An article gets its own read and archive controls, not a book's reading status. */}
+      {!page.article && <BookStatus slug={page.slug} status={status} />}
     </BookHeader>
   )
 }
@@ -627,7 +631,17 @@ export function CoverPrompt({ actions }: { actions: CoverActions }) {
   )
 }
 
-export function PrivateBookPage({ page, notices, rating }: { page: Page; notices: PageNotice[]; rating: RatingState }) {
+export function PrivateBookPage({
+  page,
+  notices,
+  rating,
+  status,
+}: {
+  page: Page
+  notices: PageNotice[]
+  rating: RatingState
+  status: BookStatusState
+}) {
   const hydrated = useMounted()
   const actions = useCoverActions(page)
   return (
@@ -642,7 +656,7 @@ export function PrivateBookPage({ page, notices, rating }: { page: Page; notices
           {n.text}
         </Notice>
       ))}
-      <Header page={page} rating={rating} />
+      <Header page={page} rating={rating} status={status} />
       {hydrated && !page.image && !page.article && <CoverPrompt actions={actions} />}
       <div className="grid gap-12 py-12">
         <About page={page} />

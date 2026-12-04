@@ -21,6 +21,7 @@ import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { SpeechVoicesState } from '~/shared/read-aloud/cloud'
 import type { ReadingStatsState, ReadingSummaryState } from '~/shared/reading-stats/contract'
+import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import type { SyncState } from '~/shared/sync/sync'
 import { isUuid } from '../shared/uuid.ts'
@@ -59,6 +60,7 @@ import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating } from './ratings/store.ts'
 import { statsState, summaryState } from './reading-stats/read.ts'
+import { statusState } from './reading-status/read.ts'
 import { readwiseStatus } from './readwise/sync.ts'
 import { type RepoHighlightsState, repoHighlightsState } from './repo-highlights/actions.ts'
 import { hashToken } from './security.ts'
@@ -232,17 +234,19 @@ export const getPrivateBookPage = createServerFn({ method: 'GET' })
     async ({
       data,
     }): Promise<
-      | { format: 'text'; page: PrivateBookPage; rating: RatingState }
-      | { format: 'audio'; page: PrivateAudiobookPage; rating: RatingState }
+      | { format: 'text'; page: PrivateBookPage; rating: RatingState; status: BookStatusState }
+      | { format: 'audio'; page: PrivateAudiobookPage; rating: RatingState; status: BookStatusState }
     > => {
       const { session } = await requireSession(privateBookHref(data.id))
       if (!isUuid(data.id)) throw notFound()
-      const [book, stars] = await Promise.all([
+      const slug = privateBookSlug(data.id)
+      const [book, stars, status] = await Promise.all([
         loadPrivateBookPage(getDb(), session.userId, data.id),
-        getRating(getDb(), session.userId, refFor(privateBookSlug(data.id))),
+        getRating(getDb(), session.userId, refFor(slug)),
+        statusState(getRequest(), slug),
       ])
       if (!book) throw notFound()
-      return { ...book, rating: { state: 'ready', stars } }
+      return { ...book, rating: { state: 'ready', stars }, status }
     },
   )
 

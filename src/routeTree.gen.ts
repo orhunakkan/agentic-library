@@ -27,6 +27,7 @@ import { Route as AccountIndexRouteImport } from './routes/account/index'
 import { Route as AccountApiKeysRouteImport } from './routes/account/api-keys'
 import { Route as AccountExportRouteImport } from './routes/account/export'
 import { Route as AccountRatingsRouteImport } from './routes/account/ratings'
+import { Route as AccountReadingStatusRouteImport } from './routes/account/reading-status'
 import { Route as AccountRemovedBooksRouteImport } from './routes/account/removed-books'
 import { Route as AccountSyncRouteImport } from './routes/account/sync'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
@@ -211,6 +212,11 @@ const AccountExportRoute = AccountExportRouteImport.update({
 const AccountRatingsRoute = AccountRatingsRouteImport.update({
   id: '/account/ratings',
   path: '/account/ratings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountReadingStatusRoute = AccountReadingStatusRouteImport.update({
+  id: '/account/reading-status',
+  path: '/account/reading-status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountRemovedBooksRoute = AccountRemovedBooksRouteImport.update({
@@ -719,6 +725,7 @@ export interface FileRoutesByFullPath {
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/export': typeof AccountExportRoute
   '/account/ratings': typeof AccountRatingsRoute
+  '/account/reading-status': typeof AccountReadingStatusRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -834,6 +841,7 @@ export interface FileRoutesByTo {
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/export': typeof AccountExportRoute
   '/account/ratings': typeof AccountRatingsRoute
+  '/account/reading-status': typeof AccountReadingStatusRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -950,6 +958,7 @@ export interface FileRoutesById {
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/export': typeof AccountExportRoute
   '/account/ratings': typeof AccountRatingsRoute
+  '/account/reading-status': typeof AccountReadingStatusRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -1067,6 +1076,7 @@ export interface FileRouteTypes {
     | '/account/api-keys'
     | '/account/export'
     | '/account/ratings'
+    | '/account/reading-status'
     | '/account/removed-books'
     | '/account/sync'
     | '/api/mcp'
@@ -1182,6 +1192,7 @@ export interface FileRouteTypes {
     | '/account/api-keys'
     | '/account/export'
     | '/account/ratings'
+    | '/account/reading-status'
     | '/account/removed-books'
     | '/account/sync'
     | '/api/mcp'
@@ -1297,6 +1308,7 @@ export interface FileRouteTypes {
     | '/account/api-keys'
     | '/account/export'
     | '/account/ratings'
+    | '/account/reading-status'
     | '/account/removed-books'
     | '/account/sync'
     | '/api/mcp'
@@ -1413,6 +1425,7 @@ export interface RootRouteChildren {
   AccountApiKeysRoute: typeof AccountApiKeysRoute
   AccountExportRoute: typeof AccountExportRoute
   AccountRatingsRoute: typeof AccountRatingsRoute
+  AccountReadingStatusRoute: typeof AccountReadingStatusRoute
   AccountRemovedBooksRoute: typeof AccountRemovedBooksRoute
   AccountSyncRoute: typeof AccountSyncRoute
   ApiMcpRoute: typeof ApiMcpRoute
@@ -1637,6 +1650,13 @@ declare module '@tanstack/react-router' {
       path: '/account/ratings'
       fullPath: '/account/ratings'
       preLoaderRoute: typeof AccountRatingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/reading-status': {
+      id: '/account/reading-status'
+      path: '/account/reading-status'
+      fullPath: '/account/reading-status'
+      preLoaderRoute: typeof AccountReadingStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/removed-books': {
@@ -2325,6 +2345,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountApiKeysRoute: AccountApiKeysRoute,
   AccountExportRoute: AccountExportRoute,
   AccountRatingsRoute: AccountRatingsRoute,
+  AccountReadingStatusRoute: AccountReadingStatusRoute,
   AccountRemovedBooksRoute: AccountRemovedBooksRoute,
   AccountSyncRoute: AccountSyncRoute,
   ApiMcpRoute: ApiMcpRoute,

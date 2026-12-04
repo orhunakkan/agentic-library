@@ -6,6 +6,7 @@ import { AudioDownloadButton } from '~/client/features/offline/AudioDownloadButt
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { continueEpisode } from '~/client/features/player/position-store'
 import { BookRating } from '~/client/features/ratings/BookRating'
+import { BookStatus } from '~/client/features/reading-status/BookStatus'
 import { AddToShelf } from '~/client/features/shelves/AddToShelf'
 import { onSynced } from '~/client/features/sync/engine'
 import { cn } from '~/client/lib/cn'
@@ -14,6 +15,7 @@ import { useMounted } from '~/client/lib/use-mounted'
 import { formatLength } from '~/shared/audiobooks/chapters'
 import { type AudiobookPlayer, MY_BOOKS_HREF, type PrivateAudiobookPage as Page } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
+import type { BookStatusState } from '~/shared/reading-status/status'
 import { ChapterMatch, ChapterMatchEditLink, ChapterMatchEditor } from './ChapterMatches'
 import { PairedEbook } from './PairedEbook'
 import {
@@ -61,7 +63,17 @@ export function useListen(audio: AudiobookPlayer): { resume: string | null; list
   return { resume, listen }
 }
 
-function Header({ page, rating, offline }: { page: Page; rating: RatingState; offline: boolean }) {
+function Header({
+  page,
+  rating,
+  status,
+  offline,
+}: {
+  page: Page
+  rating: RatingState
+  status: BookStatusState
+  offline: boolean
+}) {
   const { resume, listen } = useListen(page.player)
   return (
     <BookHeader
@@ -94,6 +106,7 @@ function Header({ page, rating, offline }: { page: Page; rating: RatingState; of
         <AudioDownloadButton page={page} offline={offline} />
       </div>
       {!offline && <BookRating slug={page.slug} rating={rating} />}
+      {!offline && <BookStatus slug={page.slug} status={status} />}
     </BookHeader>
   )
 }
@@ -165,18 +178,21 @@ function Chapters({ page, offline, editing }: { page: Page; offline: boolean; ed
 
 /**
  * A private audiobook's page. Offline, opened from this device's copy, it keeps what plays from the device, Listen and
- * the chapters, and leaves out what needs the server: rating, shelves, pairing, the cover and details, and deleting.
+ * the chapters, and leaves out what needs the server: rating, reading status, shelves, pairing, the cover and details,
+ * and deleting.
  */
 export function PrivateAudiobookPage({
   page,
   notices,
   rating,
+  status,
   offline = false,
   editChapters = false,
 }: {
   page: Page
   notices: PageNotice[]
   rating: RatingState
+  status: BookStatusState
   offline?: boolean
   /** Open the chapter match editor, which the page renders only when asked: it lists every ebook chapter per chapter. */
   editChapters?: boolean
@@ -191,7 +207,7 @@ export function PrivateAudiobookPage({
           {n.text}
         </Notice>
       ))}
-      <Header page={page} rating={rating} offline={offline} />
+      <Header page={page} rating={rating} status={status} offline={offline} />
       {hydrated && !offline && !page.image && <CoverPrompt actions={actions} />}
       <div className="grid gap-12 py-12">
         <About page={page} />

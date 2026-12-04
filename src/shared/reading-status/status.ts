@@ -32,20 +32,19 @@ export function effectiveStatus(
   return stored.status
 }
 
+/** A book's status as its page shows it, and as a change to it answers. */
+export interface StatusView {
+  status: ReadingStatus | null
+  /** How many times the reader finished the book. */
+  reads: number
+  /** The newest finish, as an ISO date, or null when there is none. */
+  finishedAt: string | null
+  /** Where the reader stopped when they didn't finish it: null when there is no place, or it is gone. */
+  stopped: { label: string; href: string } | null
+}
+
 /** What a book's page shows of its status: nothing signed out, a notice when it can't be read, and otherwise the status. */
-export type BookStatusState =
-  | { state: 'hidden' }
-  | { state: 'unavailable' }
-  | {
-      state: 'ready'
-      status: ReadingStatus | null
-      /** How many times the reader finished the book. */
-      reads: number
-      /** The newest finish, as an ISO date, or null when there is none. */
-      finishedAt: string | null
-      /** Where the reader stopped when they didn't finish it: null when there is no place, or it is gone. */
-      stopped: { label: string; href: string } | null
-    }
+export type BookStatusState = { state: 'hidden' } | { state: 'unavailable' } | ({ state: 'ready' } & StatusView)
 
 export type StatusBody = { book: string; status: ReadingStatus | null } | { book: string; intent: 'read_again' }
 

@@ -12,6 +12,7 @@ import { useInBookSearch } from '~/client/features/library/use-in-book-search'
 import { DownloadButton } from '~/client/features/offline/DownloadButton'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { BookRating } from '~/client/features/ratings/BookRating'
+import { BookStatus } from '~/client/features/reading-status/BookStatus'
 import { RemoveFromLibrary } from '~/client/features/removed-books/RemoveFromLibrary'
 import { AddToShelf } from '~/client/features/shelves/AddToShelf'
 import { cn } from '~/client/lib/cn'
@@ -136,6 +137,7 @@ function BookHero({ onListen }: { onListen: () => void }) {
             <RemoveFromLibrary slug={meta.slug} removed={page.removed} />
           </StartOrContinue>
           <BookRating slug={meta.slug} rating={page.rating} />
+          <BookStatus slug={meta.slug} status={page.status} />
         </div>
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3 md:col-span-2 xl:col-span-1 xl:grid-cols-1">
           <Fact label="Chapters" value={String(meta.chapterCount)} />

@@ -12,11 +12,12 @@ export class AudioOfflineMissing extends Error {
 export const isAudioOfflineMissing = (error: unknown): error is AudioOfflineMissing =>
   error instanceof Error && error.name === 'AudioOfflineMissing'
 
-/** The audiobook page offline: the page the copy kept, with no rating to show, since rating needs the server. */
+/** The audiobook page offline: the page the copy kept, with no rating or reading status, since both need the server. */
 export interface OfflineAudiobookPage {
   format: 'audio'
   page: PrivateAudiobookPage
   rating: { state: 'hidden' }
+  status: { state: 'hidden' }
   offline: true
 }
 
@@ -31,5 +32,5 @@ export async function audiobookPageFromCopy(id: string, env: OfflineEnv = offlin
     await removeAudioCopy(id, env)
     throw new AudioOfflineMissing(id)
   }
-  return { format: 'audio', page: copy.page, rating: { state: 'hidden' }, offline: true }
+  return { format: 'audio', page: copy.page, rating: { state: 'hidden' }, status: { state: 'hidden' }, offline: true }
 }

@@ -7,6 +7,7 @@ import type { BookSearchHit } from '~/shared/content/book-search'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateBookPage } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
+import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
 import { AUDIOBOOK_ID, BOOK_ID, PAIRED_AUDIOBOOK, privateBook } from '../../../../fixtures/private-books'
@@ -28,6 +29,7 @@ const functions = vi.hoisted(() => ({
 vi.mock('~/server/functions', () => ({ searchInBook: functions.searchInBook, getSpeechChapter: vi.fn() }))
 
 const READY: RatingState = { state: 'ready', stars: null }
+const STATUS: BookStatusState = { state: 'ready', status: 'to_read', reads: 0, finishedAt: null, stopped: null }
 const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
 const SLUG = privateBookSlug(BOOK_ID)
 
@@ -63,7 +65,7 @@ beforeEach(() => {
 })
 
 async function openBook(book: PrivateBookPage = privateBook(), query = '', rating: RatingState = READY) {
-  server.getPrivateBookPage.mockResolvedValue({ format: 'text', page: book, rating })
+  server.getPrivateBookPage.mockResolvedValue({ format: 'text', page: book, rating, status: STATUS })
   return mountRoute(
     Route,
     '/account/books/$id/',
@@ -153,6 +155,11 @@ describe('the private book page', () => {
     await expect
       .element(main.getByRole('alert'))
       .toHaveTextContent('That ISBN isn’t valid. Check it, or leave it empty.')
+  })
+
+  it('shows the book’s reading status under the rating', async () => {
+    await openBook()
+    await expect.element(main.getByRole('combobox', { name: 'Status' })).toHaveValue('to_read')
   })
 
   it('shows an unavailable rating as a note, in place of the stars', async () => {
@@ -369,6 +376,12 @@ describe('a saved article’s page', () => {
       .toHaveAttribute('href', 'https://example.com/on-reading')
     await expect.element(main.getByRole('definition').nth(2)).toHaveTextContent('14 Mar 2026')
     await expect.element(main.getByRole('term').nth(2)).toHaveTextContent('Saved')
+  })
+
+  it('has a rating but no reading status', async () => {
+    await openBook(article())
+    await expect.element(main.getByTestId('book-rating')).toBeVisible()
+    expect(main.getByTestId('book-status').query()).toBeNull()
   })
 
   it('asks for no cover and offers no Open Library search, and deletes as an article', async () => {

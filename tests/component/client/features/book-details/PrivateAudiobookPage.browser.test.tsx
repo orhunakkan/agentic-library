@@ -5,6 +5,7 @@ import { Route } from '~/routes/account/books/$id/index'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
+import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import { BOOK_ID, EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
@@ -23,6 +24,7 @@ vi.mock('~/server/functions', () => ({ getSpeechChapter: vi.fn() }))
 
 const READY: RatingState = { state: 'ready', stars: null }
 const SLUG = privateBookSlug(BOOK_ID)
+const STATUS: BookStatusState = { state: 'ready', status: 'did_not_finish', reads: 0, finishedAt: null, stopped: null }
 
 /** Where the player was asked to play, as the audio element's address. */
 let playing: string[]
@@ -36,7 +38,7 @@ beforeEach(async () => {
 })
 
 async function openAudiobook(book: PrivateAudiobookPage = privateAudiobook(), query = '') {
-  server.getPrivateBookPage.mockResolvedValue({ format: 'audio', page: book, rating: READY })
+  server.getPrivateBookPage.mockResolvedValue({ format: 'audio', page: book, rating: READY, status: STATUS })
   await mountRoute(
     Route,
     '/account/books/$id/',
@@ -75,6 +77,12 @@ describe('the private audiobook page', () => {
         ),
       )
       .toBeVisible()
+  })
+
+  it('shows the audiobook’s reading status', async () => {
+    await openAudiobook()
+    await expect.element(main.getByRole('combobox', { name: 'Status' })).toHaveValue('did_not_finish')
+    await expect.element(main.getByTestId('book-status-line')).toHaveTextContent('Stopped')
   })
 
   it('offers the audiobook for download with its size, beside Listen', async () => {
