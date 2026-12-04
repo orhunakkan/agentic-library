@@ -40,6 +40,8 @@ export interface UserArticle {
   url: string
   words: number
   savedAt: Date
+  /** When the reader archived it, or null while it is in their inbox. */
+  archivedAt: Date | null
   firstChapter: string
 }
 
@@ -264,7 +266,17 @@ export async function listBooks(db: Db, userId: number): Promise<UserBook[]> {
   }))
 }
 
-export async function listArticles(db: Db, userId: number): Promise<UserArticle[]> {
+/**
+ * The reader's ready articles, newest saved first: every one when `archived` is left out, the inbox for false and the
+ * archive for true.
+ */
+export async function listArticles(
+  db: Db,
+  userId: number,
+  { archived }: { archived?: boolean } = {},
+): Promise<UserArticle[]> {
+  const filed =
+    archived === undefined ? db`` : archived ? db`and b.archived_at is not null` : db`and b.archived_at is null`
   const rows = await db<
     ({
       id: string
@@ -274,13 +286,15 @@ export async function listArticles(db: Db, userId: number): Promise<UserArticle[
       article_url: string
       article_words: number | null
       ready_at: Date
+      archived_at: Date | null
       first_chapter: string | null
     } & CoverColumns)[]
   >`
-    select b.id, b.title, b.author, b.language, b.article_url, b.article_words, b.ready_at, ${db.unsafe(COVER_COLUMNS)},
+    select b.id, b.title, b.author, b.language, b.article_url, b.article_words, b.ready_at, b.archived_at,
+      ${db.unsafe(COVER_COLUMNS)},
       (select c.slug from user_book_chapters c where c.book_id = b.id and c.position = 0) as first_chapter
     from user_books b left join user_book_covers k on k.book_id = b.id
-    where b.user_id = ${userId} and b.status = 'ready' and b.article_url is not null
+    where b.user_id = ${userId} and b.status = 'ready' and b.article_url is not null ${filed}
     order by b.ready_at desc, b.id`
   return rows.map((article) => ({
     id: article.id,
@@ -291,8 +305,21 @@ export async function listArticles(db: Db, userId: number): Promise<UserArticle[
     url: article.article_url,
     words: article.article_words ?? 0,
     savedAt: article.ready_at,
+    archivedAt: article.archived_at,
     firstChapter: article.first_chapter ?? 'chapter-1',
   }))
+}
+
+/**
+ * Archives the reader's ready article, or with false moves it back to their inbox; false when they have no such
+ * article. Archiving one already archived keeps the date it was first archived.
+ */
+export async function setArchived(db: Db, userId: number, bookId: string, archived: boolean): Promise<boolean> {
+  const result = await db`
+    update user_books
+    set archived_at = ${archived ? db`coalesce(archived_at, now())` : db`null`}
+    where id = ${bookId} and user_id = ${userId} and status = 'ready' and article_url is not null`
+  return result.count > 0
 }
 
 /** The address of each of the reader's saved articles among `ids`, by book id; a book or someone else's is left out. */

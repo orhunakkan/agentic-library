@@ -209,6 +209,25 @@ describe('migrations', () => {
     expect(indexes).toHaveLength(1)
   })
 
+  it('add an archive date to the previous release’s articles and books, all of them in the inbox, and only for articles', async () => {
+    await migrateBefore('0049')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    await sql`
+      insert into user_books (user_id, title, author, language, chapter_count, article_url)
+      values (${user?.id ?? ''}, 'A book', 'a', 'en', 1, null), (${user?.id ?? ''}, 'Saved', 'a', 'en', 1, 'https://a.test/')`
+    await migrate({ url: databaseUrl })
+    const rows = await sql<{ archived_at: Date | null }[]>`select archived_at from user_books order by title`
+    expect(rows).toEqual([{ archived_at: null }, { archived_at: null }])
+    const [check] = await sql<{ validated: boolean }[]>`
+      select convalidated as validated from pg_constraint where conname = 'user_books_archived_article'`
+    expect(check?.validated).toBe(true)
+    await sql`update user_books set archived_at = now() where title = 'Saved'`
+    await expect(sql`update user_books set archived_at = now() where title = 'A book'`).rejects.toThrow(
+      /user_books_archived_article/,
+    )
+  })
+
   it('drop the billing tables and grant columns, and keep the users, books and audit events', async () => {
     await migrateBefore('0029')
     const [granter] = await sql<{ id: string }[]>`

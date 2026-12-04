@@ -129,6 +129,8 @@ export interface AccountRows {
     imageCount: number
     articleUrl: string | null
     articleWords: number | null
+    /** When the reader archived the article; null for a book and for an article in their inbox. */
+    archivedAt: Date | null
     audio: {
       narrator: string | null
       lengthMs: number
@@ -380,6 +382,7 @@ export function toAccountExport(
       imageCount: privateBook.imageCount,
       articleUrl: privateBook.articleUrl,
       articleWords: privateBook.articleWords,
+      archivedAt: isoOrNull(privateBook.archivedAt),
       audio: privateBook.audio && {
         narrator: privateBook.audio.narrator,
         lengthMs: privateBook.audio.lengthMs,

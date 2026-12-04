@@ -94,6 +94,7 @@ const rows = (): AccountRows => ({
       imageCount: 2,
       articleUrl: 'https://news.example/a-long-read',
       articleWords: 1840,
+      archivedAt: at(9),
       audio: null,
       createdAt: at(7),
       readyAt: at(8),
@@ -114,6 +115,7 @@ const rows = (): AccountRows => ({
       imageCount: 0,
       articleUrl: null,
       articleWords: null,
+      archivedAt: null,
       audio: {
         narrator: 'Rex',
         lengthMs: 9000,
@@ -471,14 +473,19 @@ describe('toAccountExport', () => {
       'imageCount',
       'articleUrl',
       'articleWords',
+      'archivedAt',
       'audio',
       'createdAt',
       'readyAt',
     ])
     expect(keysOf(out.privateBooks[0]?.cover)).toEqual(['source', 'width', 'height'])
     expect(out.privateBooks[0]?.audio).toBeNull()
-    expect(out.privateBooks[0]).toMatchObject({ articleUrl: 'https://news.example/a-long-read', articleWords: 1840 })
-    expect(out.privateBooks[1]).toMatchObject({ articleUrl: null, articleWords: null })
+    expect(out.privateBooks[0]).toMatchObject({
+      articleUrl: 'https://news.example/a-long-read',
+      articleWords: 1840,
+      archivedAt: at(9).toISOString(),
+    })
+    expect(out.privateBooks[1]).toMatchObject({ articleUrl: null, articleWords: null, archivedAt: null })
     expect(out.privateBooks[1]?.audio).toEqual({
       narrator: 'Rex',
       lengthMs: 9000,

@@ -164,12 +164,13 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         audio_files: number
         article_url: string | null
         article_words: number | null
+        archived_at: Date | null
         ebook_id: string | null
       }[]
     >`
       select b.id, b.title, b.author, b.language, b.status, b.description, b.isbn, b.publisher, b.published_year,
         b.open_library_work, b.created_at, b.ready_at, b.format, b.narrator, b.audio_ms, b.audio_bytes,
-        b.article_url, b.article_words, b.ebook_id,
+        b.article_url, b.article_words, b.archived_at, b.ebook_id,
         (select count(*)::int from user_book_audio_files f where f.book_id = b.id) as audio_files,
         c.source as cover_source, c.width as cover_width, c.height as cover_height,
         (select count(*) from user_book_images i where i.book_id = b.id) as image_count
@@ -493,6 +494,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       imageCount: Number(book.image_count),
       articleUrl: book.article_url,
       articleWords: book.article_words,
+      archivedAt: book.archived_at,
       audio:
         book.format === 'audio'
           ? {

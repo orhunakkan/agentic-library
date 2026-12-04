@@ -19,11 +19,13 @@ import {
   countedBooks,
   deleteBook,
   finishImport,
+  listArticles,
   listBooks,
   listSearchEntries,
   loadBookText,
   loadReaderBook,
   MAX_OWN_SEARCH_ENTRIES,
+  setArchived,
   startImport,
   storeChapter,
   sweepStaleUploads,
@@ -277,6 +279,62 @@ describe('articleUrls', () => {
     const ids = [mine?.id ?? '', theirs?.id ?? '', bookId]
     expect(await articleUrls(db(), alice.id, ids)).toEqual(new Map([[mine?.id, 'https://news.test/mine']]))
     expect(await articleUrls(db(), alice.id, [])).toEqual(new Map())
+  })
+})
+
+describe('the inbox and the archive', () => {
+  /** A ready article saved at `readyAt`, archived at `archivedAt` when one is given. */
+  const article = async (userId: number, url: string, readyAt: string, archivedAt: string | null = null) => {
+    const [row] = await raw<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count, status, ready_at, article_url, archived_at)
+      values (${userId}, ${url}, 'A. Writer', 'en', 1, 'ready', ${readyAt}, ${url}, ${archivedAt}) returning id`
+    return row?.id ?? ''
+  }
+  const archivedAt = async (id: string) =>
+    (await raw<{ archived_at: Date | null }[]>`select archived_at from user_books where id = ${id}`)[0]?.archived_at
+
+  it('lists every article, the inbox alone or the archive alone, newest saved first', async () => {
+    const reader = await newUser('reader')
+    const older = await article(reader.id, 'https://a.test/older', '2026-01-01', '2026-03-01')
+    const newer = await article(reader.id, 'https://a.test/newer', '2026-02-01')
+    const kept = await article(reader.id, 'https://a.test/kept', '2026-01-15')
+    const ids = async (options?: { archived?: boolean }) =>
+      (await listArticles(db(), reader.id, options)).map((a) => a.id)
+    expect(await ids()).toEqual([newer, kept, older])
+    expect(await ids({})).toEqual([newer, kept, older])
+    expect(await ids({ archived: false })).toEqual([newer, kept])
+    expect(await ids({ archived: true })).toEqual([older])
+    const [archived] = await listArticles(db(), reader.id, { archived: true })
+    expect(archived?.archivedAt).toEqual(new Date('2026-03-01'))
+    expect((await listArticles(db(), reader.id, { archived: false }))[0]?.archivedAt).toBeNull()
+  })
+
+  it('archives the reader’s article once, keeping its first date, and moves it back', async () => {
+    const reader = await newUser('reader')
+    const id = await article(reader.id, 'https://a.test/x', '2026-01-01')
+    expect(await setArchived(db(), reader.id, id, true)).toBe(true)
+    const first = await archivedAt(id)
+    expect(first).toBeInstanceOf(Date)
+    await raw`select pg_sleep(0.01)`
+    expect(await setArchived(db(), reader.id, id, true)).toBe(true)
+    expect(await archivedAt(id)).toEqual(first)
+    expect(await setArchived(db(), reader.id, id, false)).toBe(true)
+    expect(await archivedAt(id)).toBeNull()
+    expect(await setArchived(db(), reader.id, id, false)).toBe(true)
+  })
+
+  it('archives no book, no article still saving, and no other reader’s article', async () => {
+    const { user: alice, bookId } = await userWithBook('alice')
+    expect(await setArchived(db(), alice.id, bookId, true)).toBe(false)
+    expect(await archivedAt(bookId)).toBeNull()
+    const [saving] = await raw<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count, article_url)
+      values (${alice.id}, 'Saving', 'a', 'en', 1, 'https://a.test/saving') returning id`
+    expect(await setArchived(db(), alice.id, saving?.id ?? '', true)).toBe(false)
+    const bob = await newUser('bob')
+    const theirs = await article(bob.id, 'https://a.test/theirs', '2026-01-01')
+    expect(await setArchived(db(), alice.id, theirs, true)).toBe(false)
+    expect(await archivedAt(theirs)).toBeNull()
   })
 })
 

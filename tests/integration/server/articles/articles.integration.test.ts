@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
-import { privateBookSlug } from '~/shared/content/book-slug'
+import { privateBookSlug, refFor } from '~/shared/content/book-slug'
+import { privateBookHref } from '~/shared/content/private-book'
 import { it, raw } from '../../../support/server/db-test'
 
 vi.mock('~/server/db', async (importOriginal) => {
@@ -25,6 +26,7 @@ import { handleChapter, handleFinish, handleNewBook } from '~/server/book-action
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { ARTICLE_FETCH_LIMIT, ARTICLE_PICTURE_LIMIT, ARTICLE_SAVE_LIMIT, IMPORT_LIMIT } from '~/server/rate-limit'
+import { getStatus } from '~/server/reading-status/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import {
@@ -33,7 +35,9 @@ import {
   finishImport,
   listArticles,
   listBooks,
+  listSearchEntries,
   loadBookPage,
+  setArchived,
   startImport,
   storeChapter,
 } from '~/server/user-books'
@@ -476,6 +480,19 @@ describe('reads and bookkeeping', () => {
     expect(await loadBookPage(db(), other.user.id, first)).toBeNull()
   })
 
+  it('shows the inbox alone on the Articles shelf, and no shelf once every article is archived', async () => {
+    const { user, cookie } = await signedIn()
+    const kept = await saved(cookie, 'http://news.test/article?kept')
+    const filed = await saved(cookie, 'http://news.test/article?filed')
+    await setArchived(db(), user.id, filed, true)
+    const shelf = await myArticlesState(get(cookie))
+    expect(shelf?.books.map((b) => b.slug)).toEqual([privateBookSlug(kept)])
+    await setArchived(db(), user.id, kept, true)
+    expect(await myArticlesState(get(cookie))).toBeNull()
+    const found = await listSearchEntries(db(), user.id)
+    expect(found.map((entry) => entry.href).sort()).toEqual([privateBookHref(filed), privateBookHref(kept)].sort())
+  })
+
   it('answers signed_out and unavailable', async () => {
     expect(await articlesState(get(null))).toEqual({ state: 'signed_out' })
     expect(await myArticlesState(get(null))).toBeNull()
@@ -494,7 +511,11 @@ describe('reads and bookkeeping', () => {
     const { user, cookie } = await signedIn()
     const id = await saved(cookie)
     const rows = await readAccount(db(), user.id)
-    expect(rows?.privateBooks).toMatchObject([{ id, articleUrl: 'http://news.test/article', articleWords: 4 }])
+    expect(rows?.privateBooks).toMatchObject([
+      { id, articleUrl: 'http://news.test/article', articleWords: 4, archivedAt: null },
+    ])
+    await setArchived(db(), user.id, id, true)
+    expect((await readAccount(db(), user.id))?.privateBooks[0]?.archivedAt).toBeInstanceOf(Date)
     await raw`delete from users where id = ${user.id}`
     expect(await raw`select 1 from user_books where id = ${id}`).toHaveLength(0)
   })
@@ -535,6 +556,52 @@ describe('POST /account/articles (Delete)', () => {
       '/account/articles?error=missing',
     ])
     expect(await listArticles(db(), other.user.id)).toHaveLength(1)
+  })
+
+  it('archives the reader’s article and moves it back, staying on the tab the form came from', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await saved(cookie)
+    expect(where(await form(cookie, { intent: 'archive', id }))).toEqual([303, '/account/articles?status=archived'])
+    expect((await listArticles(db(), user.id, { archived: true })).map((a) => a.id)).toEqual([id])
+    expect(where(await form(cookie, { intent: 'unarchive', id, view: 'archive' }))).toEqual([
+      303,
+      '/account/articles?view=archive&status=unarchived',
+    ])
+    expect((await listArticles(db(), user.id, { archived: false })).map((a) => a.id)).toEqual([id])
+    expect(where(await form(cookie, { intent: 'archive', id, view: 'inbox' }))).toEqual([
+      303,
+      '/account/articles?status=archived',
+    ])
+  })
+
+  it('marks the reader’s article read, as finished with a read, and unread, with no status', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await saved(cookie)
+    const ref = refFor(privateBookSlug(id))
+    expect(where(await form(cookie, { intent: 'read', id }))).toEqual([303, '/account/articles?status=read'])
+    expect(await getStatus(db(), user.id, ref)).toMatchObject({ stored: { status: 'finished' }, reads: 1 })
+    expect(where(await form(cookie, { intent: 'unread', id, view: 'archive' }))).toEqual([
+      303,
+      '/account/articles?view=archive&status=unread',
+    ])
+    expect(await getStatus(db(), user.id, ref)).toMatchObject({ stored: null, reads: 0 })
+  })
+
+  it('archives and marks no book, and no other reader’s article', async () => {
+    const { user, cookie } = await signedIn()
+    const book = await startImport(db(), user.id, { ...META, details: NO_DETAILS }, new Date(), DEFAULT_LIMITS)
+    if (!book.ok) throw new Error('refused')
+    const other = await signedIn()
+    const theirs = await saved(other.cookie)
+    for (const intent of ['archive', 'unarchive', 'read', 'unread'])
+      for (const id of [book.id, theirs])
+        expect(where(await form(cookie, { intent, id, view: 'archive' }))).toEqual([
+          303,
+          '/account/articles?view=archive&error=missing',
+        ])
+    expect(await getStatus(db(), user.id, refFor(privateBookSlug(book.id)))).toMatchObject({ stored: null })
+    expect(await getStatus(db(), other.user.id, refFor(privateBookSlug(theirs)))).toMatchObject({ stored: null })
+    expect(await listArticles(db(), other.user.id, { archived: false })).toHaveLength(1)
   })
 
   it('refuses no session and a bad form, and says when the database is down', async () => {

@@ -7,7 +7,7 @@ import {
   siteOf,
   type WebFetchProblem,
 } from '../../shared/articles/contract.ts'
-import { privateBookSlug } from '../../shared/content/book-slug.ts'
+import { privateBookSlug, refFor } from '../../shared/content/book-slug.ts'
 import type { Shelf } from '../../shared/content/library.ts'
 import { chapterPageHref } from '../../shared/content/navigation.ts'
 import { myArticles } from '../../shared/content/private-book.ts'
@@ -19,9 +19,11 @@ import { noStoreJson, requestIp, seeOther } from '../auth.ts'
 import { COVER_HEADERS } from '../book-details/actions.ts'
 import { imageBytesUsed } from '../book-images/store.ts'
 import { getConfig } from '../config.ts'
+import type { Pool } from '../db.ts'
 import { folioUserAgent } from '../outbound.ts'
+import { setStatus } from '../reading-status/store.ts'
 import { signedInEndpoints, signedInForm, signedInRead } from '../signed-in.ts'
-import { deleteArticle, findArticle, listArticles, type UserArticle } from '../user-books.ts'
+import { articleUrls, deleteArticle, findArticle, listArticles, setArchived, type UserArticle } from '../user-books.ts'
 import { enter, takeFetch } from './pacing.ts'
 import { decodePage, pictureAddresses } from './page.ts'
 import { hold, pictureAllowed } from './pending.ts'
@@ -110,14 +112,41 @@ export const handleArticlePicture = (request: Request, extra: WebFetchOptions = 
     },
   )
 
+/** Each change the Articles page's buttons post beside Delete, and the notice it lands on. */
+const CHANGES = {
+  archive: 'archived',
+  unarchive: 'unarchived',
+  read: 'read',
+  unread: 'unread',
+} as const
+type Change = keyof typeof CHANGES
+
+const isChange = (intent: unknown): intent is Change => typeof intent === 'string' && Object.hasOwn(CHANGES, intent)
+
+/** Archives, moves back, or marks the reader's article read or unread; false when it isn't their article. */
+async function change(db: Pool, userId: number, id: string, intent: Change): Promise<boolean> {
+  if (intent === 'archive' || intent === 'unarchive') return setArchived(db, userId, id, intent === 'archive')
+  if (!(await articleUrls(db, userId, [id])).has(id)) return false
+  const ref = refFor(privateBookSlug(id))
+  return (await setStatus(db, userId, ref, intent === 'read' ? 'finished' : null)) === 'ok'
+}
+
 export const handleArticlesForm = (request: Request) =>
-  signedInForm(request, { log: 'article delete', next: '/account/articles' }, async ({ session, db, form }) => {
+  signedInForm(request, { log: 'article change', next: '/account/articles' }, async ({ session, db, form }) => {
     const id = form.get('id')
-    if (form.get('intent') !== 'delete' || typeof id !== 'string' || !isUuid(id))
-      return seeOther('/account/articles?error=invalid')
-    if (!(await deleteArticle(db, session.userId, id))) return seeOther('/account/articles?error=missing')
-    await recordEvent(db, 'book.deleted', { userId: session.userId, ip: requestIp(request), detail: { bookId: id } })
-    return seeOther('/account/articles?status=deleted')
+    const intent = form.get('intent')
+    /** The Archive tab, when the form was posted from it, so the reader lands back there. */
+    const back = (query: string) =>
+      seeOther(`/account/articles?${form.get('view') === 'archive' ? 'view=archive&' : ''}${query}`)
+    if ((intent !== 'delete' && !isChange(intent)) || typeof id !== 'string' || !isUuid(id))
+      return back('error=invalid')
+    if (intent === 'delete') {
+      if (!(await deleteArticle(db, session.userId, id))) return back('error=missing')
+      await recordEvent(db, 'book.deleted', { userId: session.userId, ip: requestIp(request), detail: { bookId: id } })
+      return back('status=deleted')
+    }
+    if (!(await change(db, session.userId, id, intent))) return back('error=missing')
+    return back(`status=${CHANGES[intent]}`)
   })
 
 function toArticleView(article: UserArticle): ArticleView {
@@ -152,8 +181,8 @@ export const myArticlesState = (request: Request): Promise<Shelf | null> =>
     request,
     'my articles',
     async ({ session, db }) => {
-      const articles = await listArticles(db, session.userId)
-      return articles.length ? myArticles(articles) : null
+      const inbox = await listArticles(db, session.userId, { archived: false })
+      return inbox.length ? myArticles(inbox) : null
     },
     { signedOut: null, unavailable: null },
   )
