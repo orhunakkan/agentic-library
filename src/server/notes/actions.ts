@@ -58,6 +58,7 @@ export const handleNoteCreate = (request: Request) =>
     if (created === 'page-limit') return pageQuota()
     if (created === 'taken') return fail(409, 'conflict')
     if (created === 'invalid') return fail(400, 'invalid')
+    if ('linked' in created) return fail(409, 'conflict')
     return { status: created.existed ? 200 : 201, answer: created }
   })
 

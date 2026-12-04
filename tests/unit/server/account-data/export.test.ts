@@ -5,6 +5,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 6, 12, minute))
 const BOOK_ID = '6f1c0000-0000-4000-8000-000000000001'
 const AUDIOBOOK_ID = '6f1c0000-0000-4000-8000-000000000002'
+const NOTE_HIGHLIGHT_ID = '6f1c0000-0000-4000-8000-000000000003'
 
 const rows = (): AccountRows => ({
   account: {
@@ -270,8 +271,17 @@ const rows = (): AccountRows => ({
       ],
       createdAt: at(30),
       updatedAt: at(31),
+      link: {
+        slug: null,
+        userBookId: BOOK_ID,
+        kind: 'passage',
+        chapter: 'one',
+        page: 2,
+        passage: 'It is a truth',
+        highlightId: NOTE_HIGHLIGHT_ID,
+      },
     },
-    { title: null, pages: [{ version: 1, strokes: [] }], createdAt: at(32), updatedAt: at(33) },
+    { title: null, pages: [{ version: 1, strokes: [] }], createdAt: at(32), updatedAt: at(33), link: null },
   ],
   speechUsage: [{ minute: at(21), characters: 1234, requests: 12 }],
   readingTime: [
@@ -562,12 +572,21 @@ describe('toAccountExport', () => {
           { version: 1, strokes: [] },
           { version: 1, strokes: [{ tool: 'highlighter', color: 'yellow', width: 'bold', points: [5, 6, 0] }] },
         ],
+        link: {
+          book: { slug: privateBookSlug(BOOK_ID), title: 'My notes' },
+          kind: 'passage',
+          chapter: 'one',
+          page: 2,
+          passage: 'It is a truth',
+          highlight: NOTE_HIGHLIGHT_ID,
+        },
       },
       {
         title: null,
         createdAt: at(32).toISOString(),
         updatedAt: at(33).toISOString(),
         pages: [{ version: 1, strokes: [] }],
+        link: null,
       },
     ])
     expect(keysOf(out.speechUsage[0])).toEqual(['minute', 'characters', 'requests'])

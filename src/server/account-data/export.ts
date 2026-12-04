@@ -36,6 +36,7 @@ export const USER_TABLES: Record<string, string | null> = {
   book_ratings: 'ratings',
   ask_prompts: 'askPrompts',
   notes: 'notes',
+  note_links: 'notes',
   speech_usage: 'speechUsage',
   reading_time: 'readingTime',
   finished_books: 'finishedBooks',
@@ -209,7 +210,22 @@ export interface AccountRows {
     updatedAt: Date
   }[]
   /** Each note's pages in order, as stored, each already checked by the notes parser when it was saved. */
-  notes: { title: string | null; pages: unknown[]; createdAt: Date; updatedAt: Date }[]
+  notes: {
+    title: string | null
+    pages: unknown[]
+    createdAt: Date
+    updatedAt: Date
+    /** Where the note is attached in a book, or null when it isn't. */
+    link:
+      | (BookKey & {
+          kind: string
+          chapter: string | null
+          page: number
+          passage: string
+          highlightId: string | null
+        })
+      | null
+  }[]
   speechUsage: { minute: Date; characters: number; requests: number }[]
   readingTime: { day: string; readingSeconds: number; listeningSeconds: number }[]
   finishedBooks: (BookKey & { finishedAt: Date })[]
@@ -466,6 +482,14 @@ export function toAccountExport(
       createdAt: iso(note.createdAt),
       updatedAt: iso(note.updatedAt),
       pages: note.pages,
+      link: note.link && {
+        book: book(note.link),
+        kind: note.link.kind,
+        chapter: note.link.chapter,
+        page: note.link.page,
+        passage: note.link.passage,
+        highlight: note.link.highlightId,
+      },
     })),
     speechUsage: rows.speechUsage.map((u) => ({
       minute: iso(u.minute),

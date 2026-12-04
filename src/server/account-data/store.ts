@@ -6,6 +6,17 @@ import { identitiesOf } from '../oidc/store.ts'
 import { SESSION_IDLE } from '../sessions.ts'
 import type { AccountRows } from './export.ts'
 
+/** A note's link as the export query builds it, a row of `note_links` as JSON. */
+interface NoteLinkJson {
+  book_slug: string | null
+  user_book_id: string | null
+  kind: string
+  chapter: string | null
+  page: number
+  exact: string
+  highlight_id: string | null
+}
+
 export async function readAccount(db: Db, userId: number): Promise<AccountRows | null> {
   const [account] = await db<
     {
@@ -325,13 +336,18 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select name, applies_to, instruction, position, created_at, updated_at from ask_prompts
       where user_id = ${userId} order by position, created_at, id`,
-    db<{ title: string | null; pages: unknown[]; created_at: Date; updated_at: Date }[]>`
+    db<{ title: string | null; pages: unknown[]; created_at: Date; updated_at: Date; link: NoteLinkJson | null }[]>`
       select n.title, n.created_at, n.updated_at,
         coalesce(
           (select json_agg(p.page order by p.position) from note_pages p where p.note_id = n.id),
           '[]'
-        ) as pages
-      from notes n where n.user_id = ${userId} order by n.created_at, n.id`,
+        ) as pages,
+        case when l.note_id is null then null else json_build_object(
+          'book_slug', l.book_slug, 'user_book_id', l.user_book_id, 'kind', l.kind, 'chapter', l.chapter,
+          'page', l.page, 'exact', l.exact, 'highlight_id', l.highlight_id
+        ) end as link
+      from notes n left join note_links l on l.note_id = n.id
+      where n.user_id = ${userId} order by n.created_at, n.id`,
     db<{ minute: Date; characters: number; requests: number }[]>`
       select minute, characters, requests from speech_usage where user_id = ${userId} order by minute`,
     db<{ day: string; reading: string; listening: string }[]>`
@@ -579,6 +595,14 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       pages: note.pages,
       createdAt: note.created_at,
       updatedAt: note.updated_at,
+      link: note.link && {
+        ...bookKey(note.link),
+        kind: note.link.kind,
+        chapter: note.link.chapter,
+        page: note.link.page,
+        passage: note.link.exact,
+        highlightId: note.link.highlight_id,
+      },
     })),
     speechUsage,
     readingTime: readingTime.map((r) => ({

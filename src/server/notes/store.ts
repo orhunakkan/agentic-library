@@ -3,7 +3,9 @@ import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
 import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
 import type { PageColorChoice } from '~/shared/notes/palette'
 import { isUuid } from '../../shared/uuid.ts'
+import type { BookRef } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
+import { linkNote, type NewNoteLink, noteOfHighlight } from './links.ts'
 
 /** A note as the list shows it: everything but its pages. */
 export interface NoteSummary {
@@ -61,22 +63,43 @@ export interface NewNote {
   title: string | null
   /** In order, each with the id the client chose for it. */
   pages: StoredNotePage[]
+  /** Where in a book to attach the note, stored with it or not at all. */
+  link?: { book: BookRef; row: NewNoteLink } | null
 }
 
 export type CreateResult =
   | { id: string; revision: number; existed: boolean }
+  /** The highlight to attach to has a note already: this one. */
+  | { linked: string }
   | 'limit'
   | 'page-limit'
   | 'taken'
   | 'invalid'
 
+/** Thrown inside a create's transaction to roll it back when its highlight has a note already. */
+class HighlightHasNote extends Error {
+  constructor(readonly noteId: string) {
+    super('the highlight has a note already')
+  }
+}
+
 /**
- * Makes a note and its pages at revision 1, or refuses it when the account already has its 1,000 notes (`'limit'`) or
- * the pages would take it past 2,000 (`'page-limit'`), both counted under the user-row lock. A create sent again with
- * the same id answers the note it made the first time (`existed`); an id another account's note has is `'taken'`, and
- * a page id another note has is `'invalid'`.
+ * Makes a note and its pages at revision 1, attached where `link` says, or refuses it when the account already has its
+ * 1,000 notes (`'limit'`) or the pages would take it past 2,000 (`'page-limit'`), both counted under the user-row lock.
+ * A create sent again with the same id answers the note it made the first time (`existed`); an id another account's
+ * note has is `'taken'`, and a page id another note has is `'invalid'`. A link to a highlight that has a note already
+ * answers that note (`linked`), and stores nothing.
  */
-export function createNote(pool: Pool, userId: number, note: NewNote): Promise<CreateResult> {
+export async function createNote(pool: Pool, userId: number, note: NewNote): Promise<CreateResult> {
+  try {
+    return await insertNote(pool, userId, note)
+  } catch (error) {
+    if (error instanceof HighlightHasNote) return { linked: error.noteId }
+    throw error
+  }
+}
+
+function insertNote(pool: Pool, userId: number, note: NewNote): Promise<CreateResult> {
   return pool.begin(async (tx): Promise<CreateResult> => {
     await tx`select id from users where id = ${userId} for update`
     if (note.id !== null) {
@@ -100,6 +123,10 @@ export function createNote(pool: Pool, userId: number, note: NewNote): Promise<C
       insert into note_pages (id, note_id, position, page)
       select (entry ->> 'id')::uuid, ${created.id}, (place - 1)::int, entry -> 'page'
       from jsonb_array_elements(${tx.json(note.pages as never)}) with ordinality as sent (entry, place)`
+    const { link } = note
+    if (link && (await linkNote(tx, userId, created.id, link.book, link.row)) === 'linked') {
+      throw new HighlightHasNote((await noteOfHighlight(tx, userId, link.row.highlightId ?? '')) ?? '')
+    }
     return { ...created, existed: false }
   })
 }

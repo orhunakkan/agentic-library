@@ -51,6 +51,7 @@ describe('migrations', () => {
       'highlights',
       'listening_places',
       'login_attempts',
+      'note_links',
       'note_pages',
       'notes',
       'oidc_states',
@@ -319,6 +320,35 @@ describe('migrations', () => {
     })
     await sql`delete from notes where id = ${noteId}`
     expect(await sql`select 1 from note_pages`).toHaveLength(1)
+  })
+
+  it('add note links beside the previous release’s notes, keeping them as they were and unattached', async () => {
+    await migrateBefore('0046')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('writer', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    const [note] = await sql<{ id: string }[]>`
+      insert into notes (user_id, title, revision) values (${userId}, 'Kept', 3) returning id`
+    const noteId = note?.id ?? ''
+    await sql`insert into note_pages (note_id, position, page) values (${noteId}, 0, ${sql.json({ version: 1, strokes: [] })})`
+    const before = await sql`select id, title, revision, created_at, updated_at from notes order by id`
+    const pagesBefore = await sql`select id, note_id, position, page from note_pages order by id`
+
+    await migrate({ url: databaseUrl })
+    expect(await sql`select id, title, revision, created_at, updated_at from notes order by id`).toEqual(before)
+    expect(await sql`select id, note_id, position, page from note_pages order by id`).toEqual(pagesBefore)
+    expect(await sql`select 1 from note_links`).toHaveLength(0)
+    await sql`
+      insert into note_links (note_id, user_id, book_slug, kind, page, start_offset, end_offset, exact)
+      values (${noteId}, ${userId}, 'pride-and-prejudice', 'page', 1, 0, 4, 'Once')`
+    const indexes = await sql<{ indexname: string }[]>`
+      select indexname from pg_indexes where tablename = 'note_links' order by indexname`
+    expect(indexes.map((index) => index.indexname)).toEqual([
+      'note_links_highlight_idx',
+      'note_links_pkey',
+      'note_links_user_book_idx',
+      'note_links_user_slug_idx',
+    ])
   })
 
   it('bring the previous release’s books and audiobooks through unpaired, and let an audiobook pair', async () => {

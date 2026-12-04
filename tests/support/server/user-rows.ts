@@ -9,6 +9,8 @@ export interface FilledUser {
   bookId: string
   audiobookId: string
   shelfId: string
+  /** The highlight the user's note is linked to. */
+  highlightId: string
 }
 
 export async function userWithEveryRow(raw: Sql, username: string, role = 'member'): Promise<FilledUser> {
@@ -67,11 +69,12 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into user_book_audio_chapters (book_id, position, title, file_n, start_ms, duration_ms)
     values (${audiobookId}, 1, ${`${mark} audio chapter`}, 1, 0, 9000)`
 
-  await raw`
+  const [highlight] = await raw<{ id: string }[]>`
     insert into highlights (user_id, book_slug, chapter, page, start_offset, end_offset, exact, prefix, suffix, color,
       note)
     values (${userId}, 'pride-and-prejudice', 'chapter-1', 1, 0, 9, ${`${mark} highlight`}, 'pre', 'suf', 'yellow',
-      ${`${mark} note`})`
+      ${`${mark} note`})
+    returning id`
   await raw`
     insert into bookmarks (user_id, user_book_id, chapter, page, start_offset, end_offset, exact)
     values (${userId}, ${bookId}, 'one', 1, 0, 5, ${`${mark} bm`})`
@@ -129,6 +132,11 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
       version: 1,
       strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }],
     })})`
+  await raw`
+    insert into note_links (note_id, user_id, book_slug, kind, highlight_id, chapter, page, start_offset, end_offset,
+      exact, prefix, suffix)
+    values (${note?.id ?? ''}, ${userId}, 'pride-and-prejudice', 'passage', ${highlight?.id ?? ''}, 'chapter-1', 1, 0, 9,
+      ${`${mark} highlight`}, 'pre', 'suf')`
   await raw`update users set time_zone = 'Europe/Istanbul', notes_page_color = 'dark' where id = ${userId}`
   await raw`
     insert into reading_time (user_id, id, kind, day, seconds)
@@ -143,7 +151,7 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
 
-  return { userId, username, bookId, audiobookId, shelfId }
+  return { userId, username, bookId, audiobookId, shelfId, highlightId: highlight?.id ?? '' }
 }
 
 export const ROWS_PER_USER = {
@@ -175,6 +183,7 @@ export const ROWS_PER_USER = {
   ask_prompts: 1,
   notes: 1,
   note_pages: 1,
+  note_links: 1,
   github_repos: 1,
   speech_usage: 1,
   reading_time: 1,

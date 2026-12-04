@@ -39,7 +39,7 @@ const pageId = () => `6f1c0000-0000-4000-8000-${String(++pageIds).padStart(12, '
 
 async function note(userId: number, page: NotePage = pageWith(1), title: string | null = null) {
   const created = await createNote(db(), userId, { id: null, title, pages: [{ id: pageId(), page }] })
-  if (typeof created === 'string') throw new Error(created)
+  if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
   return { ...created, pageId: await onlyPage(created.id) }
 }
 
@@ -54,7 +54,7 @@ async function onlyPage(noteId: string): Promise<string> {
 async function noteWithPages(userId: number, count: number) {
   const pages = Array.from({ length: count }, (_, i) => ({ id: pageId(), page: pageWith(i + 1) }))
   const created = await createNote(db(), userId, { id: null, title: null, pages })
-  if (typeof created === 'string') throw new Error(created)
+  if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
   return { ...created, pageIds: pages.map((page) => page.id) }
 }
 
@@ -134,7 +134,7 @@ describe('the notes store', () => {
         { id: ids[2] ?? '', page: pageWith(1, 2) },
       ],
     })
-    if (typeof created === 'string') throw new Error(created)
+    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
     expect(await pagesOf(user.id, created.id)).toEqual([
       { id: ids[0], page: pageWith(3) },
       { id: ids[1], page: EMPTY_PAGE },

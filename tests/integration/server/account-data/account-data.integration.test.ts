@@ -209,6 +209,14 @@ describe('GET /account/export', () => {
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
         pages: [{ version: 1, strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }] }],
+        link: {
+          book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+          kind: 'passage',
+          chapter: 'chapter-1',
+          page: 1,
+          passage: 'ada-mark highlight',
+          highlight: ada.highlightId,
+        },
       },
     ])
     expect(data.readingTime).toEqual([{ day: '2026-11-20', readingSeconds: 1234, listeningSeconds: 0 }])

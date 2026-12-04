@@ -45,7 +45,7 @@ describe('the note editor pages', () => {
       { id: crypto.randomUUID(), page: { version: 1 as const, strokes: [] } },
     ]
     const created = await createNote(db(), user.id, { id: null, title: 'Ideas', pages })
-    if (typeof created === 'string') throw new Error(created)
+    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
     await setNotesPageColor(db(), user.id, 'dark')
     expect(await noteEditorState(request, created.id)).toEqual({
       kind: 'note',
@@ -76,7 +76,7 @@ describe('the note editor pages', () => {
       title: null,
       pages: [{ id: crypto.randomUUID(), page: PAGE }],
     })
-    if (typeof created === 'string') throw new Error(created)
+    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
     expect(await noteEditorState(stranger.request, created.id)).toEqual({ kind: 'not_found' })
     expect(await noteEditorState(owner.request, NOWHERE)).toEqual({ kind: 'not_found' })
     expect(await noteEditorState(owner.request, 'not-a-uuid')).toEqual({ kind: 'not_found' })
@@ -101,7 +101,7 @@ describe('the note editor pages', () => {
       title: null,
       pages: [{ id: crypto.randomUUID(), page: PAGE }],
     })
-    if (typeof created === 'string') throw new Error(created)
+    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
     expect(await loadNoteEditor(request, created.id)).toMatchObject({ kind: 'note', note: { id: created.id } })
     expect(await loadNewNote(request)).toEqual({ kind: 'new', pageColor: 'auto' })
     await expect(loadNoteEditor(request, NOWHERE)).rejects.toMatchObject({ isNotFound: true })
@@ -140,7 +140,8 @@ describe('the note editor pages', () => {
       title: 'Not mine',
       pages: [{ id: crypto.randomUUID(), page: PAGE }],
     })
-    if (typeof older === 'string' || typeof newer === 'string') throw new Error('not made')
+    if (typeof older === 'string' || 'linked' in older || typeof newer === 'string' || 'linked' in newer)
+      throw new Error('not made')
     await raw`update notes set updated_at = now() - interval '1 hour' where id = ${older.id}`
     await setNotesPageColor(db(), user.id, 'dark')
     expect(await loadNotesList(request)).toEqual({
