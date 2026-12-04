@@ -4,6 +4,7 @@ import {
   deviceTranslatorSupported,
   translateOnDevice,
 } from '~/client/features/lookup/device-translator'
+import { pairParagraphs } from '~/client/features/lookup/paragraphs'
 
 interface CreateOptions {
   sourceLanguage: string
@@ -109,14 +110,22 @@ describe('translateOnDevice', () => {
     expect(onProgress.mock.calls).toEqual([[0], [0.25], [1]])
   })
 
-  it('translates paragraph by paragraph, so they come back in step', async () => {
+  it('translates line by line, keeping each break and each blank line between paragraphs, so they come back in step', async () => {
     const fake = fakeTranslator()
-    const text = 'Premier.\nToujours le premier.\n\n\nDeuxième.\n \nTroisième.'
+    const text = 'Premier vers,\nsecond vers.\n\n\nDeuxième.\n \nTroisième.\n'
     const result = await translateOnDevice({ text, from: 'fr', to: 'de' }, fake.env)
     expect(result).toEqual({
       ok: true,
-      translation: '[de] Premier.\nToujours le premier.\n\n[de] Deuxième.\n\n[de] Troisième.',
+      translation: '[de] Premier vers,\n[de] second vers.\n\n[de] Deuxième.\n\n[de] Troisième.',
     })
+  })
+
+  it('answers a translation whose lines pair with the passage’s, verse included', async () => {
+    const text = 'Tyger Tyger, burning bright,\nIn the forests of the night;\n\nWhat immortal hand or eye,'
+    /** A translator that runs a text's lines together, as the browser's is free to: only one line at a time keeps them. */
+    const flattening = fakeTranslator({ translate: async (line) => `[de] ${line.replace(/\s+/g, ' ')}` })
+    const result = await translateOnDevice({ text, from: 'en', to: 'de' }, flattening.env)
+    expect(result.ok && pairParagraphs(text, result.translation)).toHaveLength(3)
   })
 
   it('takes a throw while translating as failed', async () => {

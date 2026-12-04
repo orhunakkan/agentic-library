@@ -93,8 +93,20 @@ function translatorFor(factory: TranslatorFactory, from: string, to: string, onP
   return making
 }
 
-/** Paragraphs are split on blank lines and translated one at a time, so the translation's paragraphs line up. */
-const paragraphsOf = (text: string) => text.trim().split(/\n[^\S\n]*\n\s*/u)
+/**
+ * The text's lines, each with the break that follows it: a blank line between paragraphs, or a single line break, as
+ * in verse. Each line is translated alone, so the translation has the same lines as the passage, whatever the browser
+ * does with a line break inside a text, and pairParagraphs can set each line above its translation.
+ */
+function linesOf(text: string): { line: string; after: string }[] {
+  const parts = text.trim().split(/([^\S\n]*\n\s*)/u)
+  const lines: { line: string; after: string }[] = []
+  for (let i = 0; i < parts.length; i += 2) {
+    const after = parts[i + 1] ?? ''
+    lines.push({ line: parts[i] ?? '', after: !after ? '' : /\n\s*\n/u.test(after) ? '\n\n' : '\n' })
+  }
+  return lines
+}
 
 export async function translateOnDevice(
   { text, from, to, signal, onProgress }: DeviceRequest,
@@ -104,14 +116,14 @@ export async function translateOnDevice(
   if (!factory) return { ok: false, problem: 'unavailable' }
   try {
     const translator = await translatorFor(factory, from, to, onProgress)
-    const translated: string[] = []
-    for (const paragraph of paragraphsOf(text)) {
+    let translation = ''
+    for (const { line, after } of linesOf(text)) {
       if (signal?.aborted) return { ok: false, problem: 'failed' }
-      const answer: unknown = await translator.translate(paragraph, { signal })
+      const answer: unknown = await translator.translate(line, { signal })
       if (typeof answer !== 'string') return { ok: false, problem: 'failed' }
-      translated.push(answer)
+      translation += answer + after
     }
-    return { ok: true, translation: translated.join('\n\n') }
+    return { ok: true, translation }
   } catch {
     return { ok: false, problem: 'failed' }
   }
