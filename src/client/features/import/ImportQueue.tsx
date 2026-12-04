@@ -1,0 +1,150 @@
+import { CircleAlert, CircleCheck, Clock, LoaderCircle } from 'lucide-react'
+import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { Button } from '~/client/features/account/ui'
+import type { QueueItem, QueueState } from './import-queue'
+import type { SaveProgress } from './private-book-save'
+
+/** What a book being saved is doing, in the review and in the queue. */
+export function savingText({ stage, done, total }: SaveProgress): string {
+  if (stage === 'cover') return 'Saving the cover…'
+  if (stage === 'pictures') return `Uploading pictures… ${done} of ${total}`
+  return `Saving chapter ${Math.min(done + 1, total)} of ${total}…`
+}
+
+const ICON = 'size-4 shrink-0'
+
+/** A file's state as an icon, which only repeats the words, and the words. */
+function statusOf(state: QueueState): { icon: ReactNode; text: string } {
+  switch (state.kind) {
+    case 'waiting':
+      return { icon: <Clock className={`${ICON} text-subtle`} aria-hidden />, text: 'Waiting' }
+    case 'reading':
+      return { icon: <LoaderCircle className={`${ICON} animate-spin`} aria-hidden />, text: 'Reading…' }
+    case 'saving':
+      return { icon: <LoaderCircle className={`${ICON} animate-spin`} aria-hidden />, text: savingText(state.progress) }
+    case 'imported':
+      return { icon: <CircleCheck className={`${ICON} text-accent`} aria-hidden />, text: 'Imported' }
+    case 'held':
+      return { icon: <Clock className={ICON} aria-hidden />, text: state.message }
+    case 'refused':
+      return { icon: <CircleAlert className={ICON} aria-hidden />, text: state.message }
+  }
+}
+
+/**
+ * The files a reader chose together, imported one after another: each with what is happening to it, a link to it once
+ * imported, or why it wasn't. The summary is a polite live region, so a screen reader hears each book as it lands.
+ */
+export function ImportQueue({
+  items,
+  running,
+  stopping,
+  onStop,
+  onRetry,
+  onDone,
+}: {
+  items: readonly QueueItem[]
+  running: boolean
+  stopping: boolean
+  onStop: () => void
+  onRetry: () => void
+  onDone: () => void
+}) {
+  const headingId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const actions = useRef<HTMLDivElement>(null)
+  const imported = items.filter((item) => item.state.kind === 'imported').length
+  const held = items.some((item) => item.state.kind === 'held')
+
+  /** The picker that started the queue is gone, so focus moves to what replaced it. */
+  useEffect(() => heading.current?.focus(), [])
+  /** The Stop button goes when the queue does: focus moves to the next thing to do, unless the reader is elsewhere. */
+  useEffect(() => {
+    if (!running && document.activeElement === document.body) actions.current?.querySelector('button')?.focus()
+  }, [running])
+
+  return (
+    <section aria-labelledby={headingId} className="mt-4 space-y-4">
+      <div>
+        <h3
+          id={headingId}
+          ref={heading}
+          tabIndex={-1}
+          className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink outline-none"
+        >
+          Importing {items.length} books
+        </h3>
+        <p role="status" className="mt-1 text-[14px] text-muted" data-testid="import-queue-summary">
+          {imported} of {items.length} imported
+        </p>
+      </div>
+      <ol
+        aria-labelledby={headingId}
+        className="divide-y divide-line rounded-xl border border-line"
+        data-testid="import-queue"
+      >
+        {items.map(({ key, fileName, state }) => (
+          <li
+            key={key}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 sm:px-4"
+            data-testid="import-queue-row"
+            data-key={key}
+          >
+            <span className="min-w-0 flex-[1_1_200px] text-[14.5px] font-medium break-words text-ink">{fileName}</span>
+            <span
+              className={
+                state.kind === 'refused'
+                  ? 'flex items-center gap-1.5 text-[13.5px] text-red-700 dark:text-red-300'
+                  : 'flex items-center gap-1.5 text-[13.5px] text-muted'
+              }
+              data-testid="import-queue-status"
+            >
+              {statusOf(state).icon}
+              {statusOf(state).text}
+            </span>
+            {state.kind === 'imported' && (
+              <a
+                href={`/account/books/${encodeURIComponent(state.id)}`}
+                className="inline-flex h-11 items-center rounded-full border border-line px-4 text-[13.5px] font-medium text-ink transition hover:border-accent hover:text-accent"
+                data-testid="import-queue-open"
+              >
+                Open<span className="sr-only"> {state.title}</span>
+              </a>
+            )}
+          </li>
+        ))}
+      </ol>
+      <div ref={actions} className="flex flex-wrap items-center gap-3">
+        {running ? (
+          <Button
+            type="button"
+            variant="secondary"
+            aria-disabled={stopping || undefined}
+            onClick={() => {
+              if (!stopping) onStop()
+            }}
+            data-testid="import-queue-stop"
+          >
+            {stopping ? 'Stopping after this book…' : 'Stop after this book'}
+          </Button>
+        ) : (
+          <>
+            {held && (
+              <Button type="button" onClick={onRetry} data-testid="import-queue-retry">
+                Try the rest again
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant={held ? 'secondary' : 'primary'}
+              onClick={onDone}
+              data-testid="import-queue-done"
+            >
+              Import more books
+            </Button>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}

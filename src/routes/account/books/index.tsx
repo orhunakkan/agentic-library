@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
 import { BookOpen, Headphones } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -62,6 +62,7 @@ function BooksScreen() {
   const { books, articleIds, imageBytesUsed, audiobooks, audioBytesUsed, bookCount, limits } = Route.useLoaderData()
   const { status, error, shared } = Route.useSearch()
   const navigate = useNavigate({ from: '/account/books/' })
+  const router = useRouter()
   const hydrated = useMounted()
   const [sharedPick, setSharedPick] = useState<SharedPick | null>(null)
   const shareTaken = useRef(false)
@@ -133,6 +134,7 @@ function BooksScreen() {
                 initialFile={sharedPick && 'file' in sharedPick ? sharedPick.file : undefined}
                 initialProblem={sharedPick && 'problem' in sharedPick ? sharedPick.problem : undefined}
                 onImported={imported}
+                onQueueDone={() => void router.invalidate()}
               />
             </div>
           </Suspense>

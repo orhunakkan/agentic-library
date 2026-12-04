@@ -41,6 +41,7 @@ import type { RenderContext } from '~/shared/import/render'
 import { parseSeriesNumber, SERIES_MAX, SERIES_NUMBER_PATTERN, seriesNumberText } from '~/shared/import/series'
 import { formatBytes } from '~/shared/lib/format-bytes'
 import type { InstanceLimits } from '~/shared/limits/limits'
+import { ImportQueue, savingText } from './ImportQueue'
 import { BOOK_STEPS } from './import-client'
 import {
   BAD_ISBN,
@@ -50,13 +51,14 @@ import {
   SHARED_FILE_GONE,
   SOURCE_TOO_LARGE,
 } from './import-problems'
+import { type QueueItem, type QueueRead, type QueueSteps, queueFiles, runQueue } from './import-queue'
 import { latestPick, type PickToken } from './latest-pick'
 import { PdfReading } from './PdfReading'
 import type { PdfBook, PdfProgress, PdfRead } from './pdf-open'
 import { plural } from './pdf-reading'
 import { pickerAccept, pickRefusal, routePick } from './pick'
 import { drawPicture } from './picture-draw'
-import { drawPictures, isPicture, type ReviewPicture } from './prepare-draft'
+import { drawPictures, isPicture, prepareDraft, type ReviewPicture } from './prepare-draft'
 import {
   type CoverFrom,
   type CoverRefusal,
@@ -91,6 +93,7 @@ type Stage =
   | { kind: 'reading'; fileName: string; progress?: PdfProgress; cancel?: () => void }
   | { kind: 'review'; draft: DraftBook; fileName: string; error?: string; pdf?: PdfReview }
   | { kind: 'saving'; draft: DraftBook; fileName: string; progress: SaveProgress; pdf?: PdfReview }
+  | { kind: 'queue'; items: QueueItem[]; running: boolean }
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
@@ -103,6 +106,7 @@ export function BookImporter({
   initialFile,
   initialProblem,
   onImported,
+  onQueueDone,
 }: {
   imageBytesUsed: number
   bookCount?: number
@@ -114,6 +118,8 @@ export function BookImporter({
   audiobooks?: boolean
   audioBytesUsed?: number
   onImported: (id: string, coverRefusal?: CoverRefusal) => Promise<void>
+  /** Called each time a queue of several files stops, so the page can list the books it imported. */
+  onQueueDone?: () => void
 }) {
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const backToPicker = (error?: string) => setStage({ kind: 'pick', error })
@@ -201,6 +207,40 @@ export function BookImporter({
     }
   }
 
+  const queueRun = useRef<AbortController | null>(null)
+  const [stopping, setStopping] = useState(false)
+  useEffect(() => () => queueRun.current?.abort(), [])
+  const queueRunning = stage.kind === 'queue' && stage.running
+  useEffect(() => {
+    if (!queueRunning) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [queueRunning])
+
+  /** Imports the waiting files one after another, as they were read, and lists what came of each. */
+  async function runFiles(items: QueueItem[]) {
+    const controller = new AbortController()
+    queueRun.current = controller
+    setStopping(false)
+    setStage({ kind: 'queue', items, running: true })
+    const steps: QueueSteps = {
+      imageBytesLeft: Math.max(0, limits.userPictureBytes - imageBytesUsed),
+      read: readForQueue,
+      prepare: (draft, left) => prepareDraft(draft, { imageBytesLeft: left }),
+      book: BOOK_STEPS,
+    }
+    const done = await runQueue(
+      items,
+      steps,
+      (next) => setStage({ kind: 'queue', items: next, running: true }),
+      controller.signal,
+    )
+    if (queueRun.current === controller) queueRun.current = null
+    setStage({ kind: 'queue', items: done, running: false })
+    onQueueDone?.()
+  }
+
   async function save(
     draft: DraftBook,
     fileName: string,
@@ -237,6 +277,7 @@ export function BookImporter({
     }
     if (route.kind === 'book') return void read(route.file)
     picks.invalidate()
+    if (route.kind === 'books') return void runFiles(queueFiles(route.files, { bookCount, maxBooks: limits.books }))
     if (route.kind === 'mixed') return backToPicker(problemText(problem('mixed')))
     if (!audiobooks) return backToPicker(problemText(problem('off')))
     setStage({ kind: 'audio', files: route.files })
@@ -255,6 +296,20 @@ export function BookImporter({
   if (stage.kind === 'reading')
     return (
       <Picker reading={{ progress: stage.progress, cancel: stage.cancel }} audiobooks={audiobooks} onFiles={pick} />
+    )
+  if (stage.kind === 'queue')
+    return (
+      <ImportQueue
+        items={stage.items}
+        running={stage.running}
+        stopping={stopping}
+        onStop={() => {
+          setStopping(true)
+          queueRun.current?.abort()
+        }}
+        onRetry={() => void runFiles(stage.items)}
+        onDone={() => backToPicker()}
+      />
     )
   if (stage.kind === 'audio')
     return (
@@ -312,6 +367,15 @@ export function BookImporter({
       }}
     />
   )
+}
+
+/** Reads a file for the queue as the review would first read it, keeping a PDF open until its book is saved. */
+async function readForQueue(file: File): Promise<QueueRead> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  if (sourceKind(file.name) !== 'pdf') return { draft: await openBook(file.name, bytes) }
+  const { openPdf } = await import('./pdf-open')
+  const book = await openPdf(file.name, bytes)
+  return { draft: book.draft, close: () => book.close() }
 }
 
 interface Reading {
@@ -414,7 +478,7 @@ function Picker({
                 multiple
                 className="peer sr-only"
                 data-testid="import-file"
-                aria-describedby={`${id}-hint ${id}-audio-hint${error ? ` ${id}-error` : ''}`}
+                aria-describedby={`${id}-hint ${id}-several-hint ${id}-audio-hint${error ? ` ${id}-error` : ''}`}
                 onChange={(e) => {
                   const files = [...(e.currentTarget.files ?? [])]
                   e.currentTarget.value = ''
@@ -425,12 +489,15 @@ function Picker({
                 htmlFor={`${id}-file`}
                 className="inline-flex h-12 cursor-pointer items-center rounded-xl bg-accent-fill px-5 text-[15px] font-semibold text-on-accent transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface hover:brightness-105"
               >
-                Choose a book file
+                Choose book files
               </label>
             </div>
             <p id={`${id}-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
               Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files,
               up to {MAX_SOURCE_BYTES / MB} MB, or drop it here. The file is read in your browser and is not uploaded.
+            </p>
+            <p id={`${id}-several-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
+              Choose several to import them one after another, as they are. Choose one to review it first.
             </p>
             <p id={`${id}-audio-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
               {audiobooks
@@ -661,12 +728,6 @@ function Review({
       </div>
     </form>
   )
-}
-
-function savingText({ stage, done, total }: SaveProgress): string {
-  if (stage === 'cover') return 'Saving the cover…'
-  if (stage === 'pictures') return `Uploading pictures… ${done} of ${total}`
-  return `Saving chapter ${Math.min(done + 1, total)} of ${total}…`
 }
 
 function reasonText(reason: LeftOutReason, n: number, imageBytesLeft: number, userPictureBytes: number): string {

@@ -108,7 +108,7 @@ function renderImporter(props: Partial<ComponentProps<typeof BookImporter>> = {}
 }
 
 /** The file input is visually hidden behind its label, and is a button named by that label to assistive tech. */
-const picker = page.getByRole('button', { name: 'Choose a book file' })
+const picker = page.getByRole('button', { name: 'Choose book files' })
 const review = page.getByRole('form', { name: 'Review before saving' })
 const saveButton = page.getByRole('button', { name: 'Save to my shelf' })
 const chooseAnother = page.getByRole('button', { name: 'Choose another file' })
@@ -152,6 +152,13 @@ describe('BookImporter', () => {
         .element(picker)
         .toHaveAccessibleDescription(
           /Choose an EPUB, PDF, Markdown, text, HTML, Word \(\.docx\) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here\. The file is read in your browser and is not uploaded\./,
+        )
+      await expect
+        .element(picker)
+        .toHaveAccessibleDescription(
+          expect.stringContaining(
+            'Choose several to import them one after another, as they are. Choose one to review it first.',
+          ),
         )
       await expect.element(picker).toHaveAccessibleDescription(expect.stringContaining(problemText(problem('off'))))
       await expect.element(alert).not.toBeInTheDocument()
@@ -743,6 +750,176 @@ describe('BookImporter', () => {
       await chooseAnother.click()
       await expect.element(picker).toBeVisible()
       await expect.element(review).not.toBeInTheDocument()
+    })
+  })
+
+  describe('importing several files', () => {
+    /** The server accepting every import, giving each new book the next id: book-1, book-2 and so on. */
+    function numberedBooks(): Answer {
+      let n = 0
+      return (path, init) => {
+        if (path === '/account/books/new')
+          return json(201, { id: `book-${++n}`, imageBytesLeft: DEFAULT_LIMITS.userPictureBytes })
+        if (path.endsWith('/cover')) return json(200, { cover: { width: 600, height: 900 } })
+        return acceptEverything(path, init)
+      }
+    }
+
+    const queue = page.getByRole('list', { name: /^Importing \d+ books$/ })
+    const rows = page.getByTestId('import-queue-row')
+    const row = (fileName: string) => queue.getByRole('listitem').filter({ hasText: fileName })
+    const summary = page.getByTestId('import-queue-summary')
+    const stop = page.getByRole('button', { name: 'Stop after this book' })
+    const retry = page.getByRole('button', { name: 'Try the rest again' })
+    const importMore = page.getByRole('button', { name: 'Import more books' })
+    const named = (name: string) => async () => fixture(fieldNotesUrl, name, 'application/epub+zip')
+    const starts = () => sentPaths().filter((path) => path === '/account/books/new' || path.endsWith('/finish'))
+
+    /** Whether closing the tab would ask first, as the browser decides from a beforeunload handler. */
+    const asksBeforeClosing = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+
+    it('imports three EPUBs one after another, without the review, and links each to its page', async () => {
+      answer = numberedBooks()
+      const onQueueDone = vi.fn()
+      const onImported = renderImporter({ onQueueDone })
+      await userEvent.upload(picker, [await named('one.epub')(), await figures(), await named('three.epub')()])
+
+      await expect.element(page.getByRole('heading', { name: 'Importing 3 books' })).toHaveFocus()
+      await expect.element(summary).toHaveTextContent('3 of 3 imported')
+      await expect.element(summary).toHaveAttribute('role', 'status')
+      expect(rows.elements().map((element) => element.dataset.key)).toEqual(['file-0', 'file-1', 'file-2'])
+      for (const fileName of ['one.epub', 'figures.epub', 'three.epub'])
+        await expect.element(row(fileName).getByTestId('import-queue-status')).toHaveTextContent('Imported')
+      const opens = page.getByTestId('import-queue-open').elements()
+      expect(opens.map((link) => link.getAttribute('href'))).toEqual([
+        '/account/books/book-1',
+        '/account/books/book-2',
+        '/account/books/book-3',
+      ])
+      await expect.element(row('one.epub').getByRole('link', { name: 'Open Field Notes' })).toBeVisible()
+      expect(starts()).toEqual([
+        '/account/books/new',
+        '/account/books/book-1/finish',
+        '/account/books/new',
+        '/account/books/book-2/finish',
+        '/account/books/new',
+        '/account/books/book-3/finish',
+      ])
+      await expect.element(review).not.toBeInTheDocument()
+      await expect.element(stop).not.toBeInTheDocument()
+      expect(onImported).not.toHaveBeenCalled()
+      expect(onQueueDone).toHaveBeenCalledOnce()
+      expect(asksBeforeClosing()).toBe(false)
+
+      await importMore.click()
+      await expect.element(picker).toBeVisible()
+    }, 30_000)
+
+    it('lists a file that can’t be read with its reason, and imports the others', async () => {
+      answer = numberedBooks()
+      renderImporter()
+      const broken = new File(['not a zip at all'], 'broken.epub', { type: 'application/epub+zip' })
+      await userEvent.upload(picker, [await named('one.epub')(), broken, await gardenDiary()])
+
+      await expect.element(summary).toHaveTextContent('2 of 3 imported')
+      await expect
+        .element(row('broken.epub').getByTestId('import-queue-status'))
+        .toMatchTextContent(/^This file couldn’t be read: .+\.$/)
+      await expect.element(row('garden-diary.md').getByTestId('import-queue-status')).toHaveTextContent('Imported')
+    }, 30_000)
+
+    it('holds the rest at the hourly limit with the time, and tries them again', async () => {
+      const retryAt = '2026-12-04T14:32:00.000Z'
+      const accept = numberedBooks()
+      let starts = 0
+      answer = (path, init) =>
+        path === '/account/books/new' && ++starts === 2 ? json(429, { error: 'rate', retryAt }) : accept(path, init)
+      renderImporter()
+      await userEvent.upload(picker, [
+        await named('one.epub')(),
+        await named('two.epub')(),
+        await named('three.epub')(),
+      ])
+
+      await expect.element(retry).toBeVisible()
+      await expect.element(summary).toHaveTextContent('1 of 3 imported')
+      for (const fileName of ['two.epub', 'three.epub'])
+        await expect
+          .element(row(fileName).getByTestId('import-queue-status'))
+          .toHaveTextContent(IMPORT_PROBLEM_TEXT.rate(retryAt))
+      await expect.element(importMore).toBeVisible()
+
+      const finishing = deferred<Response>()
+      answer = (path, init) => (path === '/account/books/book-2/finish' ? finishing.promise : accept(path, init))
+      await retry.click()
+      await expect.element(stop).toHaveFocus()
+      finishing.resolve(json(200, { ok: true }))
+      await expect.element(summary).toHaveTextContent('3 of 3 imported')
+      await expect.element(retry).not.toBeInTheDocument()
+      await expect.element(importMore).toHaveFocus()
+    }, 30_000)
+
+    it('stops after the book being saved, leaving the rest waiting, and asks before the tab closes while it runs', async () => {
+      const accept = numberedBooks()
+      const finishing = deferred<Response>()
+      answer = (path, init) => (path === '/account/books/book-1/finish' ? finishing.promise : accept(path, init))
+      renderImporter()
+      await userEvent.upload(picker, [
+        await named('one.epub')(),
+        await named('two.epub')(),
+        await named('three.epub')(),
+      ])
+
+      await expect.element(row('one.epub').getByTestId('import-queue-status')).toMatchTextContent(/^Saving chapter/)
+      expect(asksBeforeClosing()).toBe(true)
+      await stop.click()
+      await expect.element(page.getByRole('button', { name: 'Stopping after this book…' })).toBeVisible()
+      finishing.resolve(json(200, { ok: true }))
+
+      await expect.element(importMore).toBeVisible()
+      await expect.element(row('one.epub').getByTestId('import-queue-status')).toHaveTextContent('Imported')
+      for (const fileName of ['two.epub', 'three.epub'])
+        await expect.element(row(fileName).getByTestId('import-queue-status')).toHaveTextContent('Waiting')
+      expect(sentPaths().filter((path) => path === '/account/books/new')).toHaveLength(1)
+      expect(asksBeforeClosing()).toBe(false)
+      await expect.element(importMore).toHaveFocus()
+    }, 30_000)
+
+    it('imports a PDF in the queue as it was first read', async () => {
+      answer = numberedBooks()
+      renderImporter()
+      await userEvent.upload(picker, [await pdfPaper(), await named('one.epub')()])
+
+      await expect.element(summary).toHaveTextContent('2 of 2 imported')
+      expect(sentPaths().filter((path) => path === '/account/books/new')).toHaveLength(2)
+    }, 60_000)
+
+    it('queues several files dropped together', async () => {
+      answer = numberedBooks()
+      renderImporter()
+      drop(await named('one.epub')(), await gardenDiary())
+
+      await expect.element(page.getByRole('heading', { name: 'Importing 2 books' })).toBeVisible()
+      await expect.element(summary).toHaveTextContent('2 of 2 imported')
+    }, 30_000)
+
+    it('lists the files past the room left in the library as not imported, naming the limit', async () => {
+      answer = numberedBooks()
+      renderImporter({ bookCount: DEFAULT_LIMITS.books - 1 })
+      await userEvent.upload(picker, [await named('one.epub')(), await named('two.epub')()])
+
+      await expect.element(summary).toHaveTextContent('1 of 2 imported')
+      await expect
+        .element(row('two.epub').getByTestId('import-queue-status'))
+        .toHaveTextContent(bookQuotaText(DEFAULT_LIMITS.books))
+    }, 30_000)
+
+    it('still opens the review for one file', async () => {
+      renderImporter()
+      await userEvent.upload(picker, [await named('one.epub')()])
+
+      await expect.element(review).toBeVisible()
+      await expect.element(queue).not.toBeInTheDocument()
     })
   })
 

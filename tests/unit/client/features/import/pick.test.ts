@@ -5,10 +5,14 @@ import { webManifest } from '~/shared/pwa/manifest'
 const file = (name: string) => new File(['x'], name)
 
 describe('routePick', () => {
-  it('sends a book file to the book importer, the first of several', () => {
+  it('sends one book file to the review', () => {
     const epub = file('book.epub')
     expect(routePick([epub])).toEqual({ kind: 'book', file: epub })
-    expect(routePick([epub, file('other.pdf')])).toEqual({ kind: 'book', file: epub })
+  })
+
+  it('sends several book files to the queue, in the order chosen, whatever their kinds', () => {
+    const books = [file('book.epub'), file('other.pdf'), file('notes.jpg')]
+    expect(routePick(books)).toEqual({ kind: 'books', files: books })
   })
 
   it('sends one M4B, or any number of MP3s, to the audiobook importer', () => {
@@ -50,5 +54,10 @@ describe('pickRefusal', () => {
     expect(pickRefusal('audio', 2, 2)).toBe('Your library holds up to 2 books. Delete one to import another.')
     expect(pickRefusal('book', 30, 25)).toBe('Your library holds up to 25 books. Delete one to import another.')
     expect(pickRefusal('mixed', 30, 2)).toBeNull()
+  })
+
+  it('refuses several books only when the library has no room for any', () => {
+    expect(pickRefusal('books', 24, 25)).toBeNull()
+    expect(pickRefusal('books', 25, 25)).toBe('Your library holds up to 25 books. Delete one to import another.')
   })
 })
