@@ -269,9 +269,16 @@ describe('the private audiobook page’s chapter matches', () => {
     await expect.element(atSea.getByTestId('chapter-map-match')).toHaveTextContent('Not in the ebook')
   })
 
-  it('edits the matches in a form with one select per chapter, the stored match chosen', async () => {
+  it('offers a link to edit the matches, and renders no editor until it is followed', async () => {
     await openAudiobook(paired())
-    await userEvent.click(editor.getByText('Edit chapter matches'))
+    await expect
+      .element(chapters.getByRole('link', { name: 'Edit chapter matches' }))
+      .toHaveAttribute('href', `/account/books/${BOOK_ID}?edit=chapters#chapter-map-edit`)
+    expect(editor.query()).toBeNull()
+  })
+
+  it('edits the matches in a form with one select per chapter, the stored match chosen', async () => {
+    await openAudiobook(paired(), '?edit=chapters')
     const first = editor.getByRole('combobox', { name: '1. Departure' })
     const second = editor.getByRole('combobox', { name: '2. At Sea' })
     await expect.element(first).toHaveValue('1')
@@ -290,13 +297,18 @@ describe('the private audiobook page’s chapter matches', () => {
     const again = editor.getByRole('button', { name: 'Match again' }).element().closest('form')
     expect(again?.getAttribute('method')).toBe('post')
     expect(again && Object.fromEntries(new FormData(again))).toEqual({ intent: 'rematch' })
+    await expect
+      .element(editor.getByRole('link', { name: 'Cancel' }))
+      .toHaveAttribute('href', `/account/books/${BOOK_ID}#chapters-title`)
+    expect(chapters.getByRole('link', { name: 'Edit chapter matches' }).query()).toBeNull()
   })
 
-  it('shows neither the matches nor the editor while unpaired', async () => {
-    await openAudiobook()
+  it('shows neither the matches nor the editor while unpaired, even when asked to edit them', async () => {
+    await openAudiobook(privateAudiobook(), '?edit=chapters')
     await expect.element(departure).toBeVisible()
     expect(chapters.element().textContent).not.toContain('in the ebook')
     expect(editor.query()).toBeNull()
+    expect(chapters.getByRole('link', { name: 'Edit chapter matches' }).query()).toBeNull()
   })
 
   it('says the matches were saved', async () => {

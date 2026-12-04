@@ -14,13 +14,16 @@ export interface BookSearch {
   status?: (typeof STATUSES)[number]
   error?: (typeof ERRORS)[number]
   cover?: (typeof COVER_PROBLEMS)[number]
+  /** `chapters` opens the audiobook's chapter match editor, which is rendered only when asked for. */
+  edit?: 'chapters'
 }
 
-/** Keeps the query's `status`, `error` and `cover` only when each is one the page knows, and drops the rest. */
+/** Keeps the query's `status`, `error`, `cover` and `edit` only when each is one the page knows, and drops the rest. */
 export const bookSearch = (search: Record<string, unknown>): BookSearch => ({
   status: STATUSES.find((s) => s === search.status),
   error: ERRORS.find((e) => e === search.error),
   cover: COVER_PROBLEMS.find((c) => c === search.cover),
+  edit: search.edit === 'chapters' ? 'chapters' : undefined,
 })
 
 const STATUS_TEXT: Record<NonNullable<BookSearch['status']>, string> = {

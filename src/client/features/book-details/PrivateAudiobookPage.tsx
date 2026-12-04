@@ -14,7 +14,7 @@ import { useMounted } from '~/client/lib/use-mounted'
 import { formatLength } from '~/shared/audiobooks/chapters'
 import { type AudiobookPlayer, MY_BOOKS_HREF, type PrivateAudiobookPage as Page } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
-import { ChapterMatch, ChapterMatchEditor } from './ChapterMatches'
+import { ChapterMatch, ChapterMatchEditLink, ChapterMatchEditor } from './ChapterMatches'
 import { PairedEbook } from './PairedEbook'
 import {
   About,
@@ -98,7 +98,7 @@ function Header({ page, rating, offline }: { page: Page; rating: RatingState; of
   )
 }
 
-function Chapters({ page, offline }: { page: Page; offline: boolean }) {
+function Chapters({ page, offline, editing }: { page: Page; offline: boolean; editing: boolean }) {
   const player = usePlayer()
   const { book, episodes } = page.player
   /** An offline copy saved before chapter maps has none. */
@@ -156,7 +156,9 @@ function Chapters({ page, offline }: { page: Page; offline: boolean }) {
           )
         })}
       </ol>
-      {chapterMap && !offline && <ChapterMatchEditor page={page} chapterMap={chapterMap} />}
+      {chapterMap &&
+        !offline &&
+        (editing ? <ChapterMatchEditor page={page} chapterMap={chapterMap} /> : <ChapterMatchEditLink page={page} />)}
     </section>
   )
 }
@@ -170,11 +172,14 @@ export function PrivateAudiobookPage({
   notices,
   rating,
   offline = false,
+  editChapters = false,
 }: {
   page: Page
   notices: PageNotice[]
   rating: RatingState
   offline?: boolean
+  /** Open the chapter match editor, which the page renders only when asked: it lists every ebook chapter per chapter. */
+  editChapters?: boolean
 }) {
   const hydrated = useMounted()
   const actions = useCoverActions(page)
@@ -191,7 +196,7 @@ export function PrivateAudiobookPage({
       <div className="grid gap-12 py-12">
         <About page={page} />
         {!offline && <PairedEbook page={page} />}
-        <Chapters page={page} offline={offline} />
+        <Chapters page={page} offline={offline} editing={editChapters} />
         {!offline && <CoverAndDetails page={page} actions={hydrated ? actions : null} />}
       </div>
       {!offline && (

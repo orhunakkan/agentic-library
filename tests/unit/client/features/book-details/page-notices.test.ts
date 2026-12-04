@@ -15,7 +15,13 @@ describe('bookSearch', () => {
       status: 'saved',
       error: 'too-long',
       cover: 'small',
+      edit: undefined,
     })
+  })
+
+  it('keeps a request to edit the chapter matches, and nothing else to edit', () => {
+    expect(bookSearch({ edit: 'chapters' }).edit).toBe('chapters')
+    expect(bookSearch({ edit: 'details' }).edit).toBeUndefined()
   })
 
   it('drops values it doesn’t know, and anything else in the query', () => {
@@ -23,6 +29,7 @@ describe('bookSearch', () => {
       status: undefined,
       error: undefined,
       cover: undefined,
+      edit: undefined,
     })
   })
 })
