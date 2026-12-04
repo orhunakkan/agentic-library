@@ -9,6 +9,13 @@ import { KB } from '../../shared/import/limits.ts'
 export const HIGHLIGHT_MAX_BYTES = 256 * KB
 export const HIGHLIGHT_MAX_LINES = 10_000
 const MAX_LINE_LENGTH = 5000
+/**
+ * How long one line may take to tokenize before the rest of it is left in one colour. Shiki's default, 500 ms, is less
+ * than a cold grammar can take on a busy machine: the JavaScript engine compiles each pattern the first time it's used,
+ * and a TypeScript line took about a second on a loaded CI runner, so the same file came out in other colours. This
+ * still stops a pathological line.
+ */
+const TOKENIZE_LINE_MS = 5000
 
 const LIGHT = 'github-light-default'
 const DARK = 'github-dark-default'
@@ -142,6 +149,7 @@ export async function highlight(text: string, lang: string | null): Promise<Code
     lang,
     themes: { light: LIGHT, dark: DARK },
     tokenizeMaxLineLength: MAX_LINE_LENGTH,
+    tokenizeTimeLimit: TOKENIZE_LINE_MS,
   })
   const palette: [string, string][] = []
   const index = new Map<string, number>()

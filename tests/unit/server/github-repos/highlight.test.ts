@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   HIGHLIGHT_MAX_BYTES,
   HIGHLIGHT_MAX_LINES,
@@ -55,6 +55,22 @@ describe('highlight', () => {
       expect(dark).toMatch(/^#[0-9A-Fa-f]{6}/)
     }
     expect(new Set(line?.map((r) => r[1])).size).toBeGreaterThan(1)
+  })
+
+  it('colours a line the same when tokenizing it is slow, as a cold grammar on a busy machine is', async () => {
+    const code = 'const answer: number = 42\n'
+    const coloured = await highlight(code, 'typescript')
+    /** The tokenizer times each line by the clock: the first line it starts seems to take a second. */
+    const realNow = Date.now.bind(Date)
+    let started = false
+    vi.spyOn(Date, 'now').mockImplementation(() => {
+      const now = realNow()
+      if (started) return now + 1_000
+      started = true
+      return now
+    })
+    expect(await highlight(code, 'typescript')).toEqual(coloured)
+    expect(started).toBe(true)
   })
 
   it('is plain text without a language', async () => {
