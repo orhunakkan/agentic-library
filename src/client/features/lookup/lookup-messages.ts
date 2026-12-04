@@ -36,6 +36,9 @@ export const DEVICE_CREDIT_TEXT = 'Translated on this device by your browser.'
 export const deviceDownloadText = (to: string) =>
   `Your browser needs to download its ${englishName(to)} translation model once.`
 
+export const deviceUnavailableText = (from: string, to: string) =>
+  `Your browser can’t translate ${englishName(from)} into ${englishName(to)} on this device.`
+
 export const downloadingText = (loaded: number) => `Downloading… ${Math.round(Math.min(loaded, 1) * 100)}%`
 
 export const explainUsesText = (provider: AiProvider) =>

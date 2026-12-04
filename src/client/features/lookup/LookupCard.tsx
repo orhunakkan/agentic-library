@@ -19,6 +19,7 @@ import {
   DEVICE_FAILED,
   DEVICE_PRIVACY_TEXT,
   deviceDownloadText,
+  deviceUnavailableText,
   downloadingText,
   explainUsesText,
   keyChoiceText,
@@ -428,6 +429,7 @@ const translating = (
 function DeviceBody({ lookup, to, hasKey }: { lookup: LookupState; to: TranslateLanguage; hasKey: boolean }) {
   const from = primaryLanguage(lookup.lang)
   const text = translationText(lookup.target, lookup.term)
+  if (lookup.device === 'unavailable') return <Notice>{deviceUnavailableText(from, to)}</Notice>
   const translation = lookup.store.deviceTranslation(from, to, text)
   if (!translation) {
     if (lookup.device === 'available') return translating
@@ -521,9 +523,14 @@ function EngineChoice({ lookup, setup }: { lookup: LookupState; setup: Extract<S
 }
 
 function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentHref: string }) {
-  const { to, setup, device } = lookup
+  const { to, setup, device, translateWith } = lookup
   const options = translateOptions()
-  const choosing = setup?.signedIn === true && setup.hasKey && device !== null && device !== 'unavailable'
+  /** Offered where the device can translate the pair, and where the reader chose it and it can't, to choose again. */
+  const choosing =
+    setup?.signedIn === true &&
+    setup.hasKey &&
+    device !== null &&
+    (device !== 'unavailable' || translateWith === 'device')
   return (
     <div className="space-y-3">
       <label className="block">

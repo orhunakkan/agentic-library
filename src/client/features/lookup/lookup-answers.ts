@@ -66,7 +66,8 @@ export interface CardView {
 /**
  * The way this card translates: the reader's key when they have one and didn't choose the device, the device when
  * they chose it or have no key and it can translate the pair, 'checking' while that depends on the device's answer,
- * and null when neither can.
+ * and null when neither can. A reader with a key who chose the device keeps the device even where it can't translate
+ * the pair: the card says so, and nothing goes to their provider until they choose their key.
  */
 export function engineFor({
   canTranslate,
@@ -75,8 +76,7 @@ export function engineFor({
 }: Pick<CardView, 'canTranslate' | 'engine' | 'device'>): TranslateEngine | 'checking' | null {
   if (canTranslate && engine !== 'device') return 'key'
   if (device === null) return 'checking'
-  if (device !== 'unavailable') return 'device'
-  return canTranslate ? 'key' : null
+  return device !== 'unavailable' || canTranslate ? 'device' : null
 }
 
 /** The device's request for the card's text, whether or not its model is downloaded yet. */

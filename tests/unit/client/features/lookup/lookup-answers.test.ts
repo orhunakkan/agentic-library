@@ -109,10 +109,10 @@ describe('the way a passage is translated', () => {
     expect(engineFor({ canTranslate: false, engine: 'key', device: 'downloading' })).toBe('device')
   })
 
-  it('waits while the device is asked, and falls back to the key, or nothing, where it can’t translate', () => {
+  it('waits while the device is asked, and keeps a reader’s choice of the device even where it can’t translate', () => {
     expect(engineFor({ canTranslate: true, engine: 'device', device: null })).toBe('checking')
     expect(engineFor({ canTranslate: false, engine: null, device: null })).toBe('checking')
-    expect(engineFor({ canTranslate: true, engine: 'device', device: 'unavailable' })).toBe('key')
+    expect(engineFor({ canTranslate: true, engine: 'device', device: 'unavailable' })).toBe('device')
     expect(engineFor({ canTranslate: false, engine: 'device', device: 'unavailable' })).toBeNull()
   })
 
@@ -135,8 +135,8 @@ describe('the way a passage is translated', () => {
     expect(nextRequest({ ...view, canTranslate: false, engine: null, device: null })).toBeNull()
   })
 
-  it('sends to the key when the reader chose the device but it can’t translate this pair', () => {
-    expect(nextRequest({ ...VIEW, tab: 'translate', engine: 'device', device: 'unavailable' })?.kind).toBe('translate')
+  it('sends nothing, not even to the key, when the reader chose the device and it can’t translate this pair', () => {
+    expect(nextRequest({ ...VIEW, tab: 'translate', engine: 'device', device: 'unavailable' })).toBeNull()
   })
 })
 

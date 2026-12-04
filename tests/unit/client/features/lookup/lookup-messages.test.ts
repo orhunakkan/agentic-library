@@ -5,6 +5,7 @@ import {
   DEVICE_FAILED,
   DEVICE_PRIVACY_TEXT,
   deviceDownloadText,
+  deviceUnavailableText,
   downloadingText,
   explainUsesText,
   keyChoiceText,
@@ -36,6 +37,9 @@ describe('translating on this device', () => {
     expect(DEVICE_PRIVACY_TEXT).toBe('The text is translated on this device. It isn’t sent anywhere.')
     expect(DEVICE_CREDIT_TEXT).toBe('Translated on this device by your browser.')
     expect(DEVICE_FAILED).toEqual({ text: 'Your browser couldn’t translate that.', retry: true })
+    expect(deviceUnavailableText('fr', 'zh-Hans')).toBe(
+      'Your browser can’t translate French into Simplified Chinese on this device.',
+    )
   })
 
   it('says a model must be downloaded once, then how much of it has come, in whole percent', () => {

@@ -740,6 +740,22 @@ describe('LookupCard', () => {
       expect(localStorage.getItem(LOOKUP_PREFS_KEY)).toBe(JSON.stringify({ engine: 'key', to: 'de' }))
     })
 
+    it('keeps a reader’s choice of this device where it can’t translate the pair, sending nothing until they choose their key', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de', engine: 'device' }))
+      replies.translate = () => translateJson(200, { translation: 'Es gibt einen Geist.', model: 'claude-opus-5-5' })
+      deviceTranslator('unavailable')
+      await openCard({ target: PASSAGE })
+      await expectNotice('Your browser can’t translate English into German on this device.')
+      await expect.element(retry).not.toBeInTheDocument()
+      await expect.element(engines.getByRole('radio', { name: 'This device' })).toBeChecked()
+      await expect.element(passageCard.getByText(DEVICE_PRIVACY)).toBeVisible()
+      expect(sentTo(TRANSLATE_URL)).toEqual([])
+
+      await engines.getByRole('radio', { name: 'Your key (Claude Opus 5.5)' }).click()
+      await expect.element(passageCard.getByText('Es gibt einen Geist.')).toBeVisible()
+      expect(sentTo(TRANSLATE_URL)).toHaveLength(1)
+    })
+
     it('names the reader’s endpoint and its model in the choice', async () => {
       localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de', engine: 'device' }))
       setupMock.getAskSetup.mockResolvedValue({
