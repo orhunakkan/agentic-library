@@ -2,17 +2,21 @@ import { type Dispatch, useEffect, useMemo, useReducer, useRef, useState } from 
 import { deleteWord, saveWord } from '~/client/features/vocabulary/vocabulary-client'
 import { getAskSetup } from '~/server/account-functions'
 import type { PagePosition } from '~/shared/content/position'
-import { defaultTarget } from '~/shared/lookup/languages'
+import { defaultTarget, primaryLanguage } from '~/shared/lookup/languages'
+import { type DeviceAvailability, deviceAvailability, deviceTranslatorSupported } from './device-translator'
 import {
   AnswerStore,
   type CardAction,
   type CardState,
+  type CardView,
   CLOSED,
   cardReducer,
+  deviceRequest,
+  engineFor,
   type LookupTarget,
   nextRequest,
 } from './lookup-answers'
-import { readTarget } from './lookup-prefs'
+import { readEngine, readTarget, type TranslateEngine, writeEngine } from './lookup-prefs'
 import { isRemoved, type SavedState, saveAnswered, saveDue, savedFor, type WordSave, withState } from './word-save'
 
 export type { Loaded, LookupTab, LookupTarget } from './lookup-answers'
@@ -35,7 +39,21 @@ export interface LookupState extends CardState {
   setup: Setup | null
   /** Null until the card's word is saved, and when it isn't saved at all. */
   saved: SavedWord | null
+  /** What the browser's own translator can do for the book's language and the target, or null while it is asked. */
+  device: DeviceAvailability | null
+  /** The way the card translates now, from the reader's key, their choice and the device. */
+  translateWith: TranslateEngine | 'checking' | null
   open: (target: LookupTarget, position: PagePosition) => void
+  /** Remembers the way to translate in this browser and translates that way. */
+  chooseEngine: (engine: TranslateEngine) => void
+  /** Downloads the device's model and translates; called from a tap, as the browser downloads only from one. */
+  download: () => void
+}
+
+interface DeviceAnswer {
+  target: LookupTarget
+  pair: string
+  availability: DeviceAvailability
 }
 
 export function useLookup({ book, lang, signedIn }: { book: string; lang: string; signedIn: boolean }): LookupState {
@@ -55,8 +73,31 @@ export function useLookup({ book, lang, signedIn }: { book: string; lang: string
       .catch(() => setSetup({ signedIn: false }))
   }, [card.target, signedIn, asked])
 
+  /** The device is asked afresh each time the card opens on Translate, and when the target language changes. */
+  const [deviceAnswer, setDeviceAnswer] = useState<DeviceAnswer | null>(null)
+  const supported = deviceTranslatorSupported()
+  const from = primaryLanguage(lang)
+  const pair = card.to && `${from}|${card.to}`
+  const askDevice = supported && signedIn && card.tab === 'translate' ? card.target : null
+  useEffect(() => {
+    if (!askDevice || !card.to || !pair) return
+    let current = true
+    void deviceAvailability(from, card.to).then((availability) => {
+      if (current) setDeviceAnswer({ target: askDevice, pair, availability })
+    })
+    return () => {
+      current = false
+    }
+  }, [askDevice, from, card.to, pair])
+  const device: DeviceAvailability | null = !supported
+    ? 'unavailable'
+    : deviceAnswer?.target === card.target && deviceAnswer?.pair === pair
+      ? deviceAnswer.availability
+      : null
+
   const canTranslate = setup?.signedIn === true && setup.hasKey
-  const next = nextRequest({ book, lang, signedIn, canTranslate, ...card })
+  const view: CardView = { book, lang, signedIn, canTranslate, device, ...card }
+  const next = nextRequest(view)
   useEffect(() => store.send(next))
 
   const { target } = card
@@ -84,7 +125,18 @@ export function useLookup({ book, lang, signedIn }: { book: string; lang: string
 
   const open = (target: LookupTarget, at: PagePosition) => {
     position.current = at
-    dispatch({ type: 'open', target, to: readTarget() ?? defaultTarget(navigator.languages ?? [], lang) })
+    dispatch({
+      type: 'open',
+      target,
+      to: readTarget() ?? defaultTarget(navigator.languages ?? [], lang),
+      engine: readEngine(),
+    })
   }
-  return { ...card, dispatch, store, lang, setup, saved, open }
+  const chooseEngine = (engine: TranslateEngine) => {
+    writeEngine(engine)
+    dispatch({ type: 'engine', engine })
+  }
+  const download = () => store.send(deviceRequest(view))
+  const translateWith = engineFor(view)
+  return { ...card, dispatch, store, lang, setup, saved, device, translateWith, open, chooseEngine, download }
 }

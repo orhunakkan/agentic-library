@@ -88,6 +88,11 @@ const signedIn: Props = { book: 'a-book', lang: 'de', signedIn: true }
 
 beforeEach(() => {
   localStorage.removeItem(LOOKUP_PREFS_KEY)
+  /**
+   * The test Chromium has the built-in translator, whose answer depends on what that browser has downloaded; these
+   * tests are of the key route, so the browser here has none. LookupCard's tests cover the device route.
+   */
+  vi.stubGlobal('Translator', undefined)
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer for this request'))
 })
 

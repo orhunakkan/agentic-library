@@ -4,6 +4,8 @@ import {
   type CardView,
   CLOSED,
   cardReducer,
+  deviceKey,
+  engineFor,
   type LookupTarget,
   nextRequest,
   openingTab,
@@ -39,7 +41,9 @@ const VIEW: CardView = {
   term: 'chaise',
   tab: 'dictionary',
   to: 'tr',
+  engine: null,
   canTranslate: true,
+  device: 'unavailable',
 }
 
 describe('the card’s requests', () => {
@@ -91,6 +95,51 @@ describe('the card’s requests', () => {
   })
 })
 
+describe('the way a passage is translated', () => {
+  it('uses the reader’s key when they have one and chose it, or chose nothing', () => {
+    expect(engineFor({ canTranslate: true, engine: null, device: 'available' })).toBe('key')
+    expect(engineFor({ canTranslate: true, engine: 'key', device: 'available' })).toBe('key')
+    expect(engineFor({ canTranslate: true, engine: null, device: null })).toBe('key')
+  })
+
+  it('uses the device when the reader chose it, or has no key and the device can translate', () => {
+    expect(engineFor({ canTranslate: true, engine: 'device', device: 'available' })).toBe('device')
+    expect(engineFor({ canTranslate: true, engine: 'device', device: 'downloadable' })).toBe('device')
+    expect(engineFor({ canTranslate: false, engine: null, device: 'available' })).toBe('device')
+    expect(engineFor({ canTranslate: false, engine: 'key', device: 'downloading' })).toBe('device')
+  })
+
+  it('waits while the device is asked, and falls back to the key, or nothing, where it can’t translate', () => {
+    expect(engineFor({ canTranslate: true, engine: 'device', device: null })).toBe('checking')
+    expect(engineFor({ canTranslate: false, engine: null, device: null })).toBe('checking')
+    expect(engineFor({ canTranslate: true, engine: 'device', device: 'unavailable' })).toBe('key')
+    expect(engineFor({ canTranslate: false, engine: 'device', device: 'unavailable' })).toBeNull()
+  })
+
+  it('asks the device for the text from the book’s language, once its model is on the device', () => {
+    const view: CardView = { ...VIEW, lang: 'fr-CA', target: PASSAGE, term: null, tab: 'translate', to: 'de' }
+    expect(nextRequest({ ...view, engine: 'device', device: 'available' })).toEqual({
+      key: deviceKey('fr', 'de', PASSAGE.text),
+      kind: 'device',
+      request: { text: PASSAGE.text, from: 'fr', to: 'de' },
+    })
+    expect(nextRequest({ ...view, canTranslate: false, device: 'available' })?.kind).toBe('device')
+    expect(deviceKey('fr', 'de', 'x')).toBe('device|fr|de|x')
+  })
+
+  it('sends nothing to the device until its model is downloaded with a tap, nor while it is asked', () => {
+    const view: CardView = { ...VIEW, tab: 'translate', engine: 'device' }
+    expect(nextRequest({ ...view, device: 'downloadable' })).toBeNull()
+    expect(nextRequest({ ...view, device: 'downloading' })).toBeNull()
+    expect(nextRequest({ ...view, device: null })).toBeNull()
+    expect(nextRequest({ ...view, canTranslate: false, engine: null, device: null })).toBeNull()
+  })
+
+  it('sends to the key when the reader chose the device but it can’t translate this pair', () => {
+    expect(nextRequest({ ...VIEW, tab: 'translate', engine: 'device', device: 'unavailable' })?.kind).toBe('translate')
+  })
+})
+
 describe('AnswerStore', () => {
   const found = { state: 'not-found' } as const
 
@@ -129,22 +178,30 @@ describe('AnswerStore', () => {
 
 describe('cardReducer', () => {
   it('opens on a selection, keeping a target already chosen over the default', () => {
-    const opened = cardReducer(CLOSED, { type: 'open', target: TERM, to: 'tr' })
-    expect(opened).toEqual({ target: TERM, term: 'chaise', tab: 'dictionary', to: 'tr' })
-    const chosen = cardReducer({ ...opened, to: 'de' }, { type: 'open', target: PASSAGE, to: 'tr' })
-    expect(chosen).toEqual({ target: PASSAGE, term: null, tab: 'translate', to: 'de' })
-    expect(cardReducer(CLOSED, { type: 'open', target: TERM, to: null }).to).toBeNull()
+    const opened = cardReducer(CLOSED, { type: 'open', target: TERM, to: 'tr', engine: 'device' })
+    expect(opened).toEqual({ target: TERM, term: 'chaise', tab: 'dictionary', to: 'tr', engine: 'device' })
+    const chosen = cardReducer(
+      { ...opened, to: 'de', engine: 'key' },
+      { type: 'open', target: PASSAGE, to: 'tr', engine: 'device' },
+    )
+    expect(chosen).toEqual({ target: PASSAGE, term: null, tab: 'translate', to: 'de', engine: 'key' })
+    expect(cardReducer(CLOSED, { type: 'open', target: TERM, to: null, engine: null })).toMatchObject({
+      to: null,
+      engine: null,
+    })
   })
 
   it('changes tab, follows a lemma back to Dictionary, picks a target and closes, keeping the target', () => {
-    let state = cardReducer(CLOSED, { type: 'open', target: TERM, to: null })
+    let state = cardReducer(CLOSED, { type: 'open', target: TERM, to: null, engine: null })
     state = cardReducer(state, { type: 'tab', tab: 'wikipedia' })
     expect(state.tab).toBe('wikipedia')
     state = cardReducer(state, { type: 'lemma', lemma: 'acknowledge' })
     expect(state).toMatchObject({ term: 'acknowledge', tab: 'dictionary' })
     state = cardReducer(state, { type: 'to', to: 'fr' })
     expect(state.to).toBe('fr')
-    expect(cardReducer(state, { type: 'close' })).toMatchObject({ target: null, to: 'fr' })
+    state = cardReducer(state, { type: 'engine', engine: 'device' })
+    expect(state.engine).toBe('device')
+    expect(cardReducer(state, { type: 'close' })).toMatchObject({ target: null, to: 'fr', engine: 'device' })
   })
 })
 
@@ -154,6 +211,7 @@ describe('AnswerStore.send', () => {
     const requests = {
       lookUpWord: vi.fn(async () => ({ ok: true as const, value: { state: 'not-found' as const } })),
       translate: vi.fn(async () => ({ ok: true as const, value: { translation: '[tr] chaise', model: 'm' } })),
+      translateOnDevice: vi.fn(),
     }
     store.send(nextRequest(VIEW), requests)
     store.send(nextRequest({ ...VIEW, tab: 'translate' }), requests)
@@ -164,7 +222,53 @@ describe('AnswerStore.send', () => {
       source: 'dictionary',
     })
     expect(requests.translate).toHaveBeenCalledOnce()
+    expect(requests.translateOnDevice).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(store.translation('tr', 'chaise')).toMatchObject({ ok: true }))
+  })
+
+  it('sends a device request to the device alone, never to the translate route, and holds its progress', async () => {
+    const changed = vi.fn()
+    const store = new AnswerStore(changed)
+    const download = Promise.withResolvers<void>()
+    const requests = {
+      lookUpWord: vi.fn(),
+      translate: vi.fn(),
+      translateOnDevice: vi.fn(async ({ text, onProgress }: { text: string; onProgress?: (n: number) => void }) => {
+        onProgress?.(0.5)
+        await download.promise
+        return { ok: true as const, translation: `[de] ${text}` }
+      }),
+    }
+    const next = nextRequest({ ...VIEW, tab: 'translate', to: 'de', engine: 'device', device: 'available' })
+    store.send(next, requests)
+    expect(requests.translateOnDevice).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'chaise', from: 'en', to: 'de' }),
+    )
+    expect(store.deviceTranslation('en', 'de', 'chaise')).toEqual({ status: 'loading' })
+    expect(store.progress(deviceKey('en', 'de', 'chaise'))).toBe(0.5)
+    download.resolve()
+    await vi.waitFor(() =>
+      expect(store.deviceTranslation('en', 'de', 'chaise')).toEqual({ status: 'done', ok: true, value: '[de] chaise' }),
+    )
+    expect(requests.translate).not.toHaveBeenCalled()
+    expect(store.deviceTranslation('en', 'de', null)).toBeNull()
+    expect(store.progress('nothing')).toBeNull()
+  })
+
+  it('holds the device’s failure as its problem', async () => {
+    const store = new AnswerStore(() => {})
+    const requests = {
+      lookUpWord: vi.fn(),
+      translate: vi.fn(),
+      translateOnDevice: vi.fn(async () => ({ ok: false as const, problem: 'failed' as const })),
+    }
+    store.send(
+      { key: deviceKey('en', 'de', 'x'), kind: 'device', request: { text: 'x', from: 'en', to: 'de' } },
+      requests,
+    )
+    await vi.waitFor(() =>
+      expect(store.deviceTranslation('en', 'de', 'x')).toEqual({ status: 'done', ok: false, problem: 'failed' }),
+    )
   })
 })
 

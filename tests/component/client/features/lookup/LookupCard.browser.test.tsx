@@ -154,6 +154,11 @@ beforeEach(() => {
   const forget = () => localStorage.removeItem(LOOKUP_PREFS_KEY)
   forget()
   setupMock.getAskSetup.mockResolvedValue(CLAUDE)
+  /**
+   * A browser with no built-in translator, as every browser but Chrome on desktop. The test Chromium has one, whose
+   * answer depends on what it has downloaded, so a test that needs one stubs its own.
+   */
+  vi.stubGlobal('Translator', undefined)
   replies.word = wordReply
   replies.translate = translateReply
   replies.save = saveReply
@@ -242,6 +247,37 @@ async function openCard({
   await page.getByRole('button', { name: 'Look up' }).click()
   return onExplain
 }
+
+interface CreateOptions {
+  sourceLanguage: string
+  targetLanguage: string
+  monitor?: (monitor: EventTarget) => void
+}
+
+/**
+ * The browser's built-in translator, standing in for Chrome's: it answers `availability` for every pair, and a
+ * translator it makes marks each text with its target language. When making one it reports `progress`, then waits for
+ * `downloaded` before it is ready.
+ */
+function deviceTranslator(
+  availability: 'available' | 'downloadable' | 'unavailable',
+  { progress = [], downloaded }: { progress?: number[]; downloaded?: Promise<void> } = {},
+) {
+  const create = vi.fn(async ({ targetLanguage, monitor }: CreateOptions) => {
+    const events = new EventTarget()
+    monitor?.(events)
+    for (const loaded of progress) events.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded }))
+    await downloaded
+    return { translate: async (text: string) => `[${targetLanguage}] ${text}` }
+  })
+  const translator = { availability: vi.fn(async () => availability), create }
+  vi.stubGlobal('Translator', translator)
+  return translator
+}
+
+const NO_KEY: Setup = { ...CLAUDE, hasKey: false, keys: { anthropic: false, openai: false, compatible: false } }
+const DEVICE_CREDIT = 'Translated on this device by your browser.'
+const DEVICE_PRIVACY = 'The text is translated on this device. It isn’t sent anywhere.'
 
 /** The notice is a status region with no name; its message is plain text inside it. */
 async function expectNotice(text: string) {
@@ -561,6 +597,140 @@ describe('LookupCard', () => {
     await expect.element(explain).toBeDisabled()
     await expect.element(explain).toHaveAccessibleDescription('Wait for the current answer to finish')
     expect(onExplain).not.toHaveBeenCalled()
+  })
+
+  describe('translating on this device', () => {
+    const passageCard = card('Translate passage')
+    const engines = page.getByRole('radiogroup', { name: 'Translate with' })
+
+    it('translates a passage on the device for a reader without a key, and posts nothing to Folio', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      setupMock.getAskSetup.mockResolvedValue(NO_KEY)
+      const translator = deviceTranslator('available')
+      await openCard({ target: PASSAGE })
+      await expect.element(passageCard.getByText(`[de] ${PASSAGE_TEXT}`)).toBeVisible()
+      /** The credit and privacy lines are plain text in the panel. */
+      await expect.element(passageCard.getByText(DEVICE_CREDIT)).toBeVisible()
+      await expect.element(passageCard.getByText(DEVICE_PRIVACY)).toBeVisible()
+      await expect.element(engines).not.toBeInTheDocument()
+      await expect.element(passageCard.getByRole('link', { name: 'Add a key' })).not.toBeInTheDocument()
+      expect(translator.availability).toHaveBeenCalledWith({ sourceLanguage: 'en', targetLanguage: 'de' })
+      expect(translator.create).toHaveBeenCalledWith(
+        expect.objectContaining({ sourceLanguage: 'en', targetLanguage: 'de' }),
+      )
+      expect(sentTo(TRANSLATE_URL)).toEqual([])
+    })
+
+    it('translates a word on its Translate tab on the device', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'fr' }))
+      setupMock.getAskSetup.mockResolvedValue(NO_KEY)
+      deviceTranslator('available')
+      await openCard()
+      await tab('Translate').click()
+      await expect.element(panel.getByText('[fr] serendipity')).toBeVisible()
+      expect(sentTo(TRANSLATE_URL)).toEqual([])
+    })
+
+    it('downloads the model only when tapped, showing its progress, then translates', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      setupMock.getAskSetup.mockResolvedValue(NO_KEY)
+      const download = Promise.withResolvers<void>()
+      const translator = deviceTranslator('downloadable', { progress: [0, 0.4], downloaded: download.promise })
+      await openCard({ target: PASSAGE })
+      /** The way to a key stays, with a line saying the device needs none. */
+      await expect.element(passageCard.getByText('Translating uses your own Anthropic key.')).toBeVisible()
+      await expect.element(passageCard.getByText('Or translate on this device, without a key.')).toBeVisible()
+      await expect.element(passageCard.getByRole('link', { name: 'Add a key' })).toBeVisible()
+      await expect
+        .element(passageCard.getByText('Your browser needs to download its German translation model once.'))
+        .toBeVisible()
+      expect(translator.create).not.toHaveBeenCalled()
+
+      await passageCard.getByRole('button', { name: 'Download and translate' }).click()
+      await expect.element(passageCard.getByText('Downloading… 40%')).toBeVisible()
+      await expect.element(passageCard.getByRole('button', { name: 'Download and translate' })).not.toBeInTheDocument()
+      download.resolve()
+      await expect.element(passageCard.getByText(`[de] ${PASSAGE_TEXT}`)).toBeVisible()
+      await expect.element(passageCard.getByText(DEVICE_CREDIT)).toBeVisible()
+      expect(translator.create).toHaveBeenCalledOnce()
+      expect(sentTo(TRANSLATE_URL)).toEqual([])
+    })
+
+    it('says the device couldn’t translate, and Retry tries again', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      setupMock.getAskSetup.mockResolvedValue(NO_KEY)
+      const translator = deviceTranslator('available')
+      translator.create.mockRejectedValueOnce(new DOMException('No model', 'NotSupportedError'))
+      await openCard({ target: PASSAGE })
+      await expectNotice('Your browser couldn’t translate that.')
+      await retry.click()
+      await expect.element(passageCard.getByText(`[de] ${PASSAGE_TEXT}`)).toBeVisible()
+    })
+
+    it('lets a reader with a key choose this device, and remembers the choice', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      replies.translate = () => translateJson(200, { translation: 'Es gibt einen Geist.', model: 'claude-opus-5-5' })
+      deviceTranslator('available')
+      await openCard({ target: PASSAGE })
+      const key = engines.getByRole('radio', { name: 'Your key (Claude Opus 5.5)' })
+      const device = engines.getByRole('radio', { name: 'This device' })
+      await expect.element(key).toBeChecked()
+      await expect.element(passageCard.getByText('Es gibt einen Geist.')).toBeVisible()
+      await expect.element(passageCard.getByText(translatePrivacyText('anthropic'))).toBeVisible()
+
+      await device.click()
+      await expect.element(device).toBeChecked()
+      await expect.element(passageCard.getByText(`[de] ${PASSAGE_TEXT}`)).toBeVisible()
+      await expect.element(passageCard.getByText(DEVICE_CREDIT)).toBeVisible()
+      await expect.element(passageCard.getByText(DEVICE_PRIVACY)).toBeVisible()
+      expect(localStorage.getItem(LOOKUP_PREFS_KEY)).toBe(JSON.stringify({ engine: 'device', to: 'de' }))
+
+      await userEvent.keyboard('{Escape}')
+      await expect.element(passageCard).not.toBeInTheDocument()
+      await page.getByRole('button', { name: 'Look up' }).click()
+      await expect.element(engines.getByRole('radio', { name: 'This device' })).toBeChecked()
+      expect(sentTo(TRANSLATE_URL)).toHaveLength(1)
+
+      await engines.getByRole('radio', { name: 'Your key (Claude Opus 5.5)' }).click()
+      await expect.element(passageCard.getByText('Es gibt einen Geist.')).toBeVisible()
+      expect(localStorage.getItem(LOOKUP_PREFS_KEY)).toBe(JSON.stringify({ engine: 'key', to: 'de' }))
+    })
+
+    it('names the reader’s endpoint and its model in the choice', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de', engine: 'device' }))
+      setupMock.getAskSetup.mockResolvedValue({
+        ...CLAUDE,
+        keys: { anthropic: false, openai: false, compatible: true },
+        model: 'compatible',
+        endpointModel: 'llama-4-scout',
+        provider: 'compatible',
+      })
+      deviceTranslator('available')
+      await openCard({ target: PASSAGE })
+      await expect.element(engines.getByRole('radio', { name: 'Your endpoint (llama-4-scout)' })).not.toBeChecked()
+      await expect.element(engines.getByRole('radio', { name: 'This device' })).toBeChecked()
+      await expect.element(passageCard.getByText(`[de] ${PASSAGE_TEXT}`)).toBeVisible()
+      expect(sentTo(TRANSLATE_URL)).toEqual([])
+    })
+
+    it('asks for a key as before, offering no choice, where the device can’t translate the pair', async () => {
+      localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de' }))
+      setupMock.getAskSetup.mockResolvedValue(NO_KEY)
+      deviceTranslator('unavailable')
+      await openCard({ target: PASSAGE })
+      await expect.element(passageCard.getByText('Translating uses your own Anthropic key.')).toBeVisible()
+      await expect.element(passageCard.getByText('Or translate on this device, without a key.')).not.toBeInTheDocument()
+      await expect.element(engines).not.toBeInTheDocument()
+      await expect.element(passageCard.getByText(translatePrivacyText('anthropic'))).toBeVisible()
+      expect(sentTo(TRANSLATE_URL)).toEqual([])
+    })
+
+    it('still asks a signed-out reader to sign in, and asks nothing of the device', async () => {
+      const translator = deviceTranslator('available')
+      await openCard({ target: PASSAGE, signedIn: false })
+      await expect.element(passageCard.getByText(SIGNED_OUT_TEXT)).toBeVisible()
+      expect(translator.availability).not.toHaveBeenCalled()
+    })
   })
 
   describe('keyboard', () => {

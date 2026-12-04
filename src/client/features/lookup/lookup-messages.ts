@@ -1,6 +1,7 @@
 import { timeOfDay } from '~/client/lib/format'
 import { AI_PROVIDERS, type AiProvider, providerName } from '~/shared/lib/ai-models'
 import type { WordSource } from '~/shared/lookup/contract'
+import { englishName } from '~/shared/lookup/languages'
 import type { TranslateProblem, WordProblem } from './lookup-client'
 
 export const SOURCE_NAME: Record<WordSource, string> = { dictionary: 'Wiktionary', wikipedia: 'Wikipedia' }
@@ -23,6 +24,19 @@ export const translatedByText = (model: string, provider: AiProvider) =>
 
 export const translatePrivacyText = (provider: AiProvider) =>
   `The text and the sentence around it go to ${withYourKey(provider)}. The book doesn’t.`
+
+/** The reader's own way to translate, as the choice beside "This device" names it. */
+export const keyChoiceText = (model: string, provider: AiProvider) =>
+  provider === 'compatible' ? `Your endpoint (${model})` : `Your key (${model})`
+
+export const NO_KEY_DEVICE_TEXT = 'Or translate on this device, without a key.'
+export const DEVICE_PRIVACY_TEXT = 'The text is translated on this device. It isn’t sent anywhere.'
+export const DEVICE_CREDIT_TEXT = 'Translated on this device by your browser.'
+
+export const deviceDownloadText = (to: string) =>
+  `Your browser needs to download its ${englishName(to)} translation model once.`
+
+export const downloadingText = (loaded: number) => `Downloading… ${Math.round(Math.min(loaded, 1) * 100)}%`
 
 export const explainUsesText = (provider: AiProvider) =>
   provider === 'compatible' ? 'Uses Ask with your endpoint.' : `Uses Ask with your ${providerName(provider)} key.`
@@ -63,6 +77,8 @@ function commonNotice(
     }
   return null
 }
+
+export const DEVICE_FAILED: Notice = { text: 'Your browser couldn’t translate that.', retry: true }
 
 export function wordNotice(source: WordSource, problem: Exclude<WordProblem, 'signed_out'>, retryAt?: Date): Notice {
   const common = commonNotice(problem, retryAt, 'You’ve looked up 300 words this hour.')

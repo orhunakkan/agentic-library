@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   ambiguousText,
+  DEVICE_CREDIT_TEXT,
+  DEVICE_FAILED,
+  DEVICE_PRIVACY_TEXT,
+  deviceDownloadText,
+  downloadingText,
   explainUsesText,
+  keyChoiceText,
   keyRejected,
   NO_ENTRY_HINT,
+  NO_KEY_DEVICE_TEXT,
   noArticleText,
   noEntryText,
   noKeyText,
@@ -16,6 +23,31 @@ import {
 } from '~/client/features/lookup/lookup-messages'
 
 const AT = new Date(2026, 10, 9, 14, 5)
+
+describe('translating on this device', () => {
+  it('names the two ways to translate, the reader’s with its model', () => {
+    expect(keyChoiceText('Claude Opus 5.5', 'anthropic')).toBe('Your key (Claude Opus 5.5)')
+    expect(keyChoiceText('GPT-6 Luna', 'openai')).toBe('Your key (GPT-6 Luna)')
+    expect(keyChoiceText('llama-4-scout', 'compatible')).toBe('Your endpoint (llama-4-scout)')
+  })
+
+  it('says the device needs no key, keeps the text, and credits the browser', () => {
+    expect(NO_KEY_DEVICE_TEXT).toBe('Or translate on this device, without a key.')
+    expect(DEVICE_PRIVACY_TEXT).toBe('The text is translated on this device. It isn’t sent anywhere.')
+    expect(DEVICE_CREDIT_TEXT).toBe('Translated on this device by your browser.')
+    expect(DEVICE_FAILED).toEqual({ text: 'Your browser couldn’t translate that.', retry: true })
+  })
+
+  it('says a model must be downloaded once, then how much of it has come, in whole percent', () => {
+    expect(deviceDownloadText('zh-Hant')).toBe(
+      'Your browser needs to download its Traditional Chinese translation model once.',
+    )
+    expect(downloadingText(0)).toBe('Downloading… 0%')
+    expect(downloadingText(0.404)).toBe('Downloading… 40%')
+    expect(downloadingText(1)).toBe('Downloading… 100%')
+    expect(downloadingText(1.2)).toBe('Downloading… 100%')
+  })
+})
 
 describe('the card without an answer', () => {
   it('says why when signed out or without a key', () => {

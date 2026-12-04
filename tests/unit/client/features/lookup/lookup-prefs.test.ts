@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { LOOKUP_PREFS_KEY, readTarget, writeTarget } from '~/client/features/lookup/lookup-prefs'
+import {
+  LOOKUP_PREFS_KEY,
+  readEngine,
+  readTarget,
+  writeEngine,
+  writeTarget,
+} from '~/client/features/lookup/lookup-prefs'
 
 function memoryStorage(entries: Record<string, string> = {}): Storage {
   const map = new Map(Object.entries(entries))
@@ -38,10 +44,36 @@ describe('lookup prefs', () => {
     }
   })
 
+  it('round-trips the way to translate beside the target language, each keeping the other', () => {
+    const storage = memoryStorage()
+    expect(readEngine(storage)).toBeNull()
+    writeEngine('device', storage)
+    expect(storage.getItem(LOOKUP_PREFS_KEY)).toBe('{"engine":"device"}')
+    writeTarget('tr', storage)
+    expect(readEngine(storage)).toBe('device')
+    writeEngine('key', storage)
+    expect(readEngine(storage)).toBe('key')
+    expect(readTarget(storage)).toBe('tr')
+  })
+
+  it('reads an unknown way to translate, or a broken store, as no choice, and drops it when writing', () => {
+    for (const value of ['{"engine":"cloud"}', '{"engine":true}', '"device"', '{broken']) {
+      const storage = memoryStorage({ [LOOKUP_PREFS_KEY]: value })
+      expect(readEngine(storage), value).toBeNull()
+    }
+    const storage = memoryStorage({ [LOOKUP_PREFS_KEY]: '{"engine":"cloud","to":"tlh"}' })
+    writeTarget('de', storage)
+    expect(storage.getItem(LOOKUP_PREFS_KEY)).toBe('{"to":"de"}')
+  })
+
   it('never throws when storage is blocked or missing', () => {
     expect(readTarget(blocked)).toBeNull()
     expect(() => writeTarget('tr', blocked)).not.toThrow()
     expect(readTarget(null)).toBeNull()
     expect(() => writeTarget('tr', null)).not.toThrow()
+    expect(readEngine(blocked)).toBeNull()
+    expect(() => writeEngine('device', blocked)).not.toThrow()
+    expect(readEngine(null)).toBeNull()
+    expect(() => writeEngine('device', null)).not.toThrow()
   })
 })

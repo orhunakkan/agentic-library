@@ -3,7 +3,7 @@ import { Popover } from '@base-ui/react/popover'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link } from '@tanstack/react-router'
 import { Copy, Lightbulb, X } from 'lucide-react'
-import { type ElementType, useRef, useState } from 'react'
+import { type ElementType, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { BottomSheet } from '~/client/features/reader/Sheets'
 import { cn } from '~/client/lib/cn'
@@ -11,13 +11,20 @@ import type { Tone } from '~/shared/content/schema'
 import { type AiProvider, aiModelName, isAiModel } from '~/shared/lib/ai-models'
 import type { DictionaryEntry, WordAnswer, WordSource } from '~/shared/lookup/contract'
 import { englishName, primaryLanguage, type TranslateLanguage, translateOptions } from '~/shared/lookup/languages'
-import { translationText } from './lookup-answers'
+import { deviceKey, translationText } from './lookup-answers'
 import type { TranslateProblem, WordProblem } from './lookup-client'
 import {
   ambiguousText,
+  DEVICE_CREDIT_TEXT,
+  DEVICE_FAILED,
+  DEVICE_PRIVACY_TEXT,
+  deviceDownloadText,
+  downloadingText,
   explainUsesText,
+  keyChoiceText,
   keyRejected,
   NO_ENTRY_HINT,
+  NO_KEY_DEVICE_TEXT,
   type Notice as NoticeText,
   noArticleText,
   noEntryText,
@@ -30,7 +37,7 @@ import {
   translatePrivacyText,
   wordNotice,
 } from './lookup-messages'
-import { writeTarget } from './lookup-prefs'
+import { type TranslateEngine, writeTarget } from './lookup-prefs'
 import type { Loaded, LookupState, LookupTab, SavedWord, Setup } from './use-lookup'
 
 /** The provider the reader's chosen model uses, and so the one their text goes to; Anthropic until known. */
@@ -87,11 +94,15 @@ function SignedOut({ currentHref }: { currentHref: string }) {
   )
 }
 
-function NoKey({ provider }: { provider: AiProvider }) {
+/** Asks for a key; where the device can translate instead, says so, and the device's download comes first. */
+function NoKey({ provider, device = false }: { provider: AiProvider; device?: boolean }) {
   return (
     <div className="space-y-3 py-2">
-      <p>{noKeyText(provider)}</p>
-      <Link to="/account/api-keys" data-testid="lookup-add-key" className={primary}>
+      <div>
+        <p>{noKeyText(provider)}</p>
+        {device && <p>{NO_KEY_DEVICE_TEXT}</p>}
+      </div>
+      <Link to="/account/api-keys" data-testid="lookup-add-key" className={device ? secondary : primary}>
         Add a key
       </Link>
     </div>
@@ -326,17 +337,7 @@ function TranslateFailure({
   return <Shown notice={translateNotice(problem, retryAt, provider)} onRetry={onRetry} />
 }
 
-function Translation({
-  text,
-  model,
-  lang,
-  provider,
-}: {
-  text: string
-  model: string
-  lang: TranslateLanguage
-  provider: AiProvider
-}) {
+function Translation({ text, credit, lang }: { text: string; credit: string; lang: TranslateLanguage }) {
   const toast = useToast()
   const copy = async () => {
     try {
@@ -356,7 +357,7 @@ function Translation({
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-r-line pt-3 text-[13px]">
         <span className="text-r-muted" data-testid="lookup-translated-by">
-          {translatedByText(isAiModel(model) ? aiModelName(model) : model, provider)}
+          {credit}
         </span>
         <button type="button" data-testid="lookup-copy" className={secondary} onClick={copy}>
           <Copy className="size-4" aria-hidden />
@@ -367,23 +368,56 @@ function Translation({
   )
 }
 
+const translating = (
+  <p data-testid="lookup-loading" className="py-2 text-r-muted">
+    Translating…
+  </p>
+)
+
+/** The device's translation, or, before its model is on the device, the tap that downloads it. */
+function DeviceBody({ lookup, to, hasKey }: { lookup: LookupState; to: TranslateLanguage; hasKey: boolean }) {
+  const from = primaryLanguage(lookup.lang)
+  const text = translationText(lookup.target, lookup.term)
+  const translation = lookup.store.deviceTranslation(from, to, text)
+  if (!translation) {
+    if (lookup.device === 'available') return translating
+    return (
+      <div className="space-y-3">
+        {!hasKey && <NoKey provider={providerFor(lookup.setup)} device />}
+        <p>{deviceDownloadText(to)}</p>
+        <button type="button" data-testid="lookup-device-download" className={primary} onClick={lookup.download}>
+          Download and translate
+        </button>
+      </div>
+    )
+  }
+  if (translation.status === 'loading') {
+    const loaded = text ? lookup.store.progress(deviceKey(from, to, text)) : null
+    if (loaded === null || loaded >= 1) return translating
+    return (
+      <p data-testid="lookup-device-progress" role="status" className="py-2 text-r-muted">
+        {downloadingText(loaded)}
+      </p>
+    )
+  }
+  if (!translation.ok) return <Shown notice={DEVICE_FAILED} onRetry={() => lookup.store.retry()} />
+  return <Translation text={translation.value} credit={DEVICE_CREDIT_TEXT} lang={to} />
+}
+
 function TranslateBody({ lookup, currentHref }: { lookup: LookupState; currentHref: string }) {
-  const { setup, to } = lookup
+  const { setup, to, translateWith } = lookup
   const provider = providerFor(setup)
-  const translating = (
-    <p data-testid="lookup-loading" className="py-2 text-r-muted">
-      Translating…
-    </p>
-  )
   if (setup === null) return translating
   if (!setup.signedIn) return <SignedOut currentHref={currentHref} />
-  if (!setup.hasKey) return <NoKey provider={provider} />
+  if (translateWith === null) return <NoKey provider={provider} />
   if (!to)
     return (
       <p data-testid="lookup-choose-language" className="py-2">
         Choose a language to translate into.
       </p>
     )
+  if (translateWith === 'checking') return translating
+  if (translateWith === 'device') return <DeviceBody lookup={lookup} to={to} hasKey={setup.hasKey} />
   const translation = lookup.store.translation(to, translationText(lookup.target, lookup.term))
   if (!translation || translation.status === 'loading') return translating
   if (!translation.ok)
@@ -396,14 +430,50 @@ function TranslateBody({ lookup, currentHref }: { lookup: LookupState; currentHr
         provider={provider}
       />
     )
+  const { model } = translation.value
+  const credit = translatedByText(isAiModel(model) ? aiModelName(model) : model, provider)
+  return <Translation text={translation.value.translation} credit={credit} lang={to} />
+}
+
+/** Where the reader has a key and the browser can translate the pair: which of the two translates. */
+function EngineChoice({ lookup, setup }: { lookup: LookupState; setup: Extract<Setup, { signedIn: true }> }) {
+  const id = useId()
+  const model =
+    setup.provider === 'compatible' ? (setup.endpointModel ?? aiModelName(setup.model)) : aiModelName(setup.model)
+  const choices: [TranslateEngine, string][] = [
+    ['key', keyChoiceText(model, setup.provider)],
+    ['device', 'This device'],
+  ]
   return (
-    <Translation text={translation.value.translation} model={translation.value.model} lang={to} provider={provider} />
+    <div role="radiogroup" aria-labelledby={`${id}-engine`}>
+      <span id={`${id}-engine`} className="block text-[13px] font-medium text-r-muted">
+        Translate with
+      </span>
+      <div className="flex flex-wrap gap-x-4">
+        {choices.map(([engine, label]) => (
+          <label key={engine} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-[14px]">
+            <input
+              type="radio"
+              name={`${id}-engine`}
+              value={engine}
+              checked={lookup.translateWith === engine}
+              onChange={() => lookup.chooseEngine(engine)}
+              className="size-4 shrink-0 accent-r-accent"
+              data-testid="lookup-engine"
+              data-key={engine}
+            />
+            <span className="break-words">{label}</span>
+          </label>
+        ))}
+      </div>
+    </div>
   )
 }
 
 function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentHref: string }) {
-  const { to } = lookup
+  const { to, setup, device } = lookup
   const options = translateOptions()
+  const choosing = setup?.signedIn === true && setup.hasKey && device !== null && device !== 'unavailable'
   return (
     <div className="space-y-3">
       <label className="block">
@@ -427,8 +497,9 @@ function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentH
           ))}
         </select>
       </label>
+      {choosing && <EngineChoice lookup={lookup} setup={setup} />}
       <p className="text-[13px] text-r-muted" data-testid="lookup-privacy">
-        {translatePrivacyText(providerFor(lookup.setup))}
+        {lookup.translateWith === 'device' ? DEVICE_PRIVACY_TEXT : translatePrivacyText(providerFor(setup))}
       </p>
       <TranslateBody lookup={lookup} currentHref={currentHref} />
     </div>
