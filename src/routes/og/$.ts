@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { Resvg } from '@resvg/resvg-js'
 import { createFileRoute } from '@tanstack/react-router'
+import { renderCardPng } from '~/server/card-image'
 import { type OgCard, renderOgSvg } from '~/server/og'
 import { catalogueBook, coverFile, loadCatalog } from '~/server/repository'
 import { SITE_NAME } from '~/shared/lib/site'
@@ -11,13 +11,7 @@ export const Route = createFileRoute('/og/$')({
       GET: async ({ params }) => {
         const card = await cardFor(params._splat ?? '')
         if (!card) return new Response('Not found', { status: 404 })
-        const png = new Resvg(renderOgSvg(card), {
-          fitTo: { mode: 'width', value: 1200 },
-          font: { loadSystemFonts: true, defaultFontFamily: 'DejaVu Serif' },
-        })
-          .render()
-          .asPng()
-        return new Response(new Uint8Array(png), {
+        return new Response(renderCardPng(renderOgSvg(card), 1200), {
           headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' },
         })
       },

@@ -8,9 +8,12 @@ import {
   rereadsNote,
   runLine,
   yearEmptyLine,
+  yearImageAlt,
+  yearNumberLines,
   yearReviewHref,
   yearTitle,
 } from '~/shared/reading-stats/year-copy'
+import type { YearReview } from '~/shared/reading-stats/year-review'
 
 describe('the year in review’s copy', () => {
   it('titles a finished year, and a year still running as so far', () => {
@@ -54,4 +57,47 @@ describe('the year in review’s copy', () => {
   it('links to a year’s page', () => {
     expect(yearReviewHref(2026)).toBe('/account/stats/year/2026')
   })
+
+  it('lists the year’s numbers that aren’t nought, as the card shows them', () => {
+    expect(yearNumberLines(review())).toEqual([
+      '142 days with reading',
+      '23 days in a row',
+      '2 books finished',
+      '318 highlights',
+    ])
+    expect(yearNumberLines(review({ daysRead: 0, longestRun: 0, finished: [], highlights: 0 }))).toEqual([])
+  })
+
+  it('describes the image with its numbers, and its most-highlighted book only with titles', () => {
+    expect(yearImageAlt(review(), true)).toBe(
+      'Your 2025 in reading: 142 hours reading and listening, 142 days with reading, 23 days in a row, 2 books finished, 318 highlights. Most highlighted: Walden.',
+    )
+    expect(yearImageAlt(review({ complete: false }), false)).toBe(
+      'Your 2025 so far: 142 hours reading and listening, 142 days with reading, 23 days in a row, 2 books finished, 318 highlights.',
+    )
+  })
 })
+
+function review(fields: Partial<YearReview> = {}): YearReview {
+  const book = {
+    book: 'walden',
+    title: 'Walden',
+    author: 'Thoreau',
+    href: null,
+    finishedAt: '2025-01-01T00:00:00.000Z',
+    reread: false,
+  }
+  return {
+    year: 2025,
+    complete: true,
+    readingSeconds: 400_000,
+    listeningSeconds: 111_200,
+    daysRead: 142,
+    longestRun: 23,
+    busiestMonth: { month: 3, seconds: 60_000 },
+    finished: [book, { ...book, reread: true }],
+    highlights: 318,
+    mostHighlighted: { book: 'walden', title: 'Walden', href: null, count: 40 },
+    ...fields,
+  }
+}

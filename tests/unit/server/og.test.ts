@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { Resvg } from '@resvg/resvg-js'
 import { describe, expect, it } from 'vitest'
+import { cardOptions } from '~/server/card-image'
 import { renderOgSvg } from '~/server/og'
 import { metaFor } from '../../fixtures/books'
 
@@ -56,5 +57,26 @@ describe('renderOgSvg', () => {
 
   it('escapes text', () => {
     expect(renderOgSvg({ eyebrow: 'a', title: 'Tom & <Jerry>', subtitle: '' })).toContain('Tom &amp; &lt;Jerry&gt;')
+  })
+
+  it('draws every line of text with the shipped font alone, as in the Docker image', () => {
+    const svg = renderOgSvg({ eyebrow: 'Series', title: 'Walden', subtitle: 'Henry David Thoreau' })
+    const rendered = new Resvg(svg, cardOptions(1200, { loadSystemFonts: false })).render()
+    /** Read once: each read of `pixels` copies the whole image. */
+    const { pixels, width } = rendered
+    /** How many near-white or bright-green pixels sit in a band of the card, where only text is drawn. */
+    const bright = (top: number, bottom: number) => {
+      let count = 0
+      for (let y = top; y < bottom; y++) {
+        for (let x = 80; x < 700; x++) {
+          if ((pixels[(y * width + x) * 4 + 1] ?? 0) > 150) count++
+        }
+      }
+      return count
+    }
+    expect(bright(135, 165)).toBeGreaterThan(100)
+    expect(bright(190, 265)).toBeGreaterThan(100)
+    expect(bright(295, 330)).toBeGreaterThan(100)
+    expect(bright(535, 565)).toBeGreaterThan(50)
   })
 })

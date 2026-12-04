@@ -13,6 +13,7 @@ import {
 } from '~/shared/reading-stats/year-copy'
 import type { YearBook, YearReview, YearReviewState } from '~/shared/reading-stats/year-review'
 import { finishedDateLine, formatDuration, totalsLine } from './stats-copy'
+import { YearImage } from './YearImage'
 
 type Shown = Exclude<YearReviewState, { state: 'signed_out' } | { state: 'not_found' }>
 
@@ -45,6 +46,7 @@ export function YearReviewPage({ data }: { data: Shown }) {
         </p>
       ) : (
         <>
+          <YearImage review={review} />
           <Section id="numbers" title="The year in numbers">
             <YearNumbers review={review} />
           </Section>

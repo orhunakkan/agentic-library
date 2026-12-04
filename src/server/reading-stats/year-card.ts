@@ -1,0 +1,81 @@
+import '@tanstack/react-start/server-only'
+import { type CoverInput, escapeXml, renderCoverSvg, wrapTitle } from '~/shared/content/cover'
+import { cardTimeLine, yearNumberLines } from '~/shared/reading-stats/year-copy'
+import type { YearReview } from '~/shared/reading-stats/year-review'
+import { OG_COLORS, type OgImage } from '../og.ts'
+
+/** A cover on the card: the book's own image, embedded, or the inputs for a generated cover. */
+export type CardCover = { image: Pick<OgImage, 'type' | 'base64'> } | { generated: CoverInput }
+
+export const MAX_CARD_COVERS = 6
+
+const WIDTH = 1080
+const HEIGHT = 1350
+const LEFT = 90
+const FONT = 'font-family="Literata"'
+
+const COVER = { top: 800, width: 132, height: 198, gap: 21.6 }
+/** The most-highlighted title's longest line, in characters, before it is cut. */
+const TITLE_CHARS = 30
+
+const text = (x: number, y: number, attributes: string, content: string) =>
+  `<text x="${x}" y="${y}" ${FONT} ${attributes}>${content}</text>`
+
+function coverArt(cover: CardCover, i: number): string {
+  const x = (LEFT + i * (COVER.width + COVER.gap)).toFixed(1)
+  const box = `x="${x}" y="${COVER.top}" width="${COVER.width}" height="${COVER.height}"`
+  if ('generated' in cover)
+    return renderCoverSvg(cover.generated, { fontFamily: 'Literata' }).replace('<svg ', `<svg ${box} `)
+  const { type, base64 } = cover.image
+  return `<clipPath id="cover-${i}"><rect ${box} rx="4"/></clipPath><image ${box} preserveAspectRatio="xMidYMid slice" clip-path="url(#cover-${i})" href="data:${type};base64,${base64}"/>`
+}
+
+/** The title on one line, cut with an ellipsis when it would wrap. */
+function oneLine(title: string): string {
+  const [first = '', ...rest] = wrapTitle(title, TITLE_CHARS)
+  return rest.length > 0 ? `${first}…` : first
+}
+
+/**
+ * The year in review as a 1080×1350 card, in the link previews' colours and Literata throughout. With `titles`, it shows
+ * up to six covers and the most-highlighted book; without, it names no book. It never carries the reader's name.
+ */
+export function renderYearCardSvg(
+  review: YearReview,
+  covers: readonly CardCover[],
+  options: { titles: boolean },
+): string {
+  const { from, to, glow, eyebrow: accent, subtitle: muted } = OG_COLORS
+  const eyebrow = `FOLIO · ${review.year}${review.complete ? '' : ' SO FAR'}`
+  const lines = yearNumberLines(review)
+  const numbers = lines.map((line, i) => text(LEFT, 490 + i * 66, 'fill="#ffffff" font-size="44"', escapeXml(line)))
+  const shownCovers = options.titles ? covers.slice(0, MAX_CARD_COVERS).map(coverArt).join('') : ''
+  const most =
+    options.titles && review.mostHighlighted
+      ? text(
+          LEFT,
+          1100,
+          `fill="${muted}" font-size="36"`,
+          `Most highlighted: <tspan font-style="italic" fill="#ffffff">${escapeXml(oneLine(review.mostHighlighted.title))}</tspan>`,
+        )
+      : ''
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">`,
+    `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient><radialGradient id="glow" cx=".85" cy=".08" r=".75"><stop offset="0" stop-color="${glow}" stop-opacity=".18"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs>`,
+    `<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#bg)"/><rect width="${WIDTH}" height="${HEIGHT}" fill="url(#glow)"/>`,
+    text(LEFT, 160, `fill="${accent}" font-size="28" font-weight="600" letter-spacing="6"`, escapeXml(eyebrow)),
+    text(
+      LEFT,
+      310,
+      'fill="#ffffff" font-size="132" font-weight="600"',
+      escapeXml(cardTimeLine(review.readingSeconds + review.listeningSeconds)),
+    ),
+    text(LEFT, 375, `fill="${muted}" font-size="36"`, 'reading and listening'),
+    ...numbers,
+    shownCovers,
+    most,
+    `<circle cx="${LEFT + 10}" cy="1251" r="10" fill="${glow}"/>`,
+    text(LEFT + 34, 1262, 'fill="#ffffff" font-size="34" font-weight="600"', 'Folio'),
+    '</svg>',
+  ].join('')
+}

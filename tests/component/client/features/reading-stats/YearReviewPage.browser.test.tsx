@@ -1,8 +1,30 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
+
+const sharing = vi.hoisted(() => ({
+  can: false,
+  result: 'shared' as 'shared' | 'cancelled' | 'unsupported' | 'failed',
+  calls: [] as unknown[][],
+}))
+
+vi.mock('~/client/lib/share-file', () => ({
+  canShareImage: () => sharing.can,
+  shareImage: async (...args: unknown[]) => {
+    sharing.calls.push(args)
+    return sharing.result
+  },
+}))
+
 import { YearReviewPage } from '~/client/features/reading-stats/YearReviewPage'
+import { yearImageAlt } from '~/shared/reading-stats/year-copy'
 import type { YearBook, YearReview } from '~/shared/reading-stats/year-review'
 import { mountAt } from '../../../../support/client/router'
+
+beforeEach(() => {
+  sharing.can = false
+  sharing.result = 'shared'
+  sharing.calls = []
+})
 
 const book = (slug: string, fields: Partial<YearBook> = {}): YearBook => ({
   book: slug,
@@ -131,5 +153,75 @@ describe('YearReviewPage', () => {
   it('says the review can’t be loaded when unavailable', async () => {
     await mountAt('/account/stats/year/2026', <YearReviewPage data={{ state: 'unavailable' }} />)
     await expect.element(page.getByTestId('year-review-unavailable')).toBeVisible()
+  })
+
+  it('shows the year’s image above the numbers, described by its numbers', async () => {
+    await mountReview(review())
+    const image = page.getByTestId('year-review-image')
+    await expect.element(image).toHaveAttribute('src', '/account/stats/year/2025/image')
+    await expect.element(image).toHaveAttribute('alt', yearImageAlt(review(), true))
+    const order = page
+      .getByTestId('year-review-image')
+      .element()
+      .compareDocumentPosition(page.getByTestId('year-review-stat').first().element())
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('drops covers and titles from the image when the box is unchecked, and brings them back', async () => {
+    await mountReview(review())
+    const box = page.getByTestId('year-review-titles')
+    await expect.element(box).toBeChecked()
+    await expect.element(page.getByRole('checkbox', { name: 'Show book covers and titles' })).toBeVisible()
+    await box.click()
+    await expect
+      .element(page.getByTestId('year-review-image'))
+      .toHaveAttribute('src', '/account/stats/year/2025/image?titles=0')
+    await expect.element(page.getByTestId('year-review-image')).toHaveAttribute('alt', yearImageAlt(review(), false))
+    await expect
+      .element(page.getByTestId('year-review-download'))
+      .toHaveAttribute('href', '/account/stats/year/2025/image?titles=0')
+    await box.click()
+    await expect.element(page.getByTestId('year-review-image')).toHaveAttribute('src', '/account/stats/year/2025/image')
+  })
+
+  it('downloads the image under the year’s file name', async () => {
+    await mountReview(review())
+    const download = page.getByTestId('year-review-download')
+    await expect.element(download).toHaveTextContent('Download image')
+    await expect.element(download).toHaveAttribute('download', 'folio-2025.png')
+    await expect.element(download).toHaveAttribute('href', '/account/stats/year/2025/image')
+  })
+
+  it('offers to share the image only where the device can share files', async () => {
+    await mountReview(review())
+    await expect.element(page.getByTestId('year-review-download')).toBeVisible()
+    expect(page.getByTestId('year-review-share').elements()).toHaveLength(0)
+  })
+
+  it('shares the image as it is shown, and says nothing after a cancelled share', async () => {
+    sharing.can = true
+    sharing.result = 'cancelled'
+    await mountReview(review())
+    await page.getByTestId('year-review-share').click()
+    await expect
+      .poll(() => sharing.calls)
+      .toEqual([['/account/stats/year/2025/image', 'folio-2025.png', 'My 2025 in reading']])
+    expect(page.getByTestId('year-review-share-error').elements()).toHaveLength(0)
+  })
+
+  it('says to download the image when sharing fails', async () => {
+    sharing.can = true
+    sharing.result = 'failed'
+    await mountReview(review())
+    await page.getByTestId('year-review-share').click()
+    await expect
+      .element(page.getByTestId('year-review-share-error'))
+      .toHaveTextContent('Couldn’t share the image. Download it instead.')
+  })
+
+  it('shows no image for a year with nothing in it', async () => {
+    await mountReview(EMPTY, [2026])
+    await expect.element(page.getByTestId('year-review-empty')).toBeVisible()
+    expect(page.getByTestId('year-review-image').elements()).toHaveLength(0)
   })
 })

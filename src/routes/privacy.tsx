@@ -99,7 +99,8 @@ function PrivacyPage() {
           books you finished and when, each book’s reading status (to read, reading, finished or did not finish), the
           page you stopped at when you didn’t finish one, and each time you finished a book again, your daily goals, and
           your device’s time zone, to know which day is today for you. They’re in your data’s download, they’re deleted
-          with your account, and nobody else sees them.
+          with your account, and nobody else sees them. Your year in review is worked out from these when you open it.
+          Its image is made when you ask for it, and Folio doesn’t keep it or share it.
         </p>
         <p>To keep accounts safe, Folio keeps:</p>
         <ul className="list-disc space-y-2 pl-6">

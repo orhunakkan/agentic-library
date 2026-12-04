@@ -36,17 +36,21 @@ async function highlightsFor(db: Db, userId: number, year: number, zone: string)
   }))
 }
 
+type Found = Extract<YearReviewState, { state: 'ready' } | { state: 'not_found' }>
+
 /** The reader's review of one year, or not found for a year after the current one or before their first. */
+export async function yearReviewFor(db: Db, userId: number, year: number): Promise<Found> {
+  const zone = await zoneOf(db, userId)
+  const today = dayIn(new Date(), zone)
+  const years = await reviewYears(db, userId, zone, today)
+  if (year > (years[0] ?? year) || year < (years.at(-1) ?? year)) return { state: 'not_found' }
+  const [totals, finished, highlights] = await Promise.all([
+    dayTotals(db, userId),
+    readsFor(db, userId),
+    highlightsFor(db, userId, year, zone),
+  ])
+  return { state: 'ready', review: toYearReview({ year, today, zone, totals, finished, highlights }), years }
+}
+
 export const yearReviewState = (request: Request, year: number): Promise<YearReviewState> =>
-  signedInRead(request, 'year review read', async ({ session: { userId }, db }) => {
-    const zone = await zoneOf(db, userId)
-    const today = dayIn(new Date(), zone)
-    const years = await reviewYears(db, userId, zone, today)
-    if (year > (years[0] ?? year) || year < (years.at(-1) ?? year)) return { state: 'not_found' }
-    const [totals, finished, highlights] = await Promise.all([
-      dayTotals(db, userId),
-      readsFor(db, userId),
-      highlightsFor(db, userId, year, zone),
-    ])
-    return { state: 'ready', review: toYearReview({ year, today, zone, totals, finished, highlights }), years }
-  })
+  signedInRead(request, 'year review read', ({ session: { userId }, db }) => yearReviewFor(db, userId, year))

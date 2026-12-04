@@ -194,6 +194,15 @@ describe('yearReviewState', () => {
     ])
   })
 
+  it('lists no year after the current one, though a session may be dated a day ahead', async () => {
+    const { cookie, user } = await signedIn()
+    await raw`
+      insert into reading_time (user_id, id, kind, day, seconds)
+      values (${user.id}, gen_random_uuid(), 'reading', ${`${THIS_YEAR + 1}-01-01`}::date, 600)`
+    expect((await ready(cookie, THIS_YEAR)).years).toEqual([THIS_YEAR])
+    expect(await yearReviewState(get(cookie), THIS_YEAR + 1)).toEqual({ state: 'not_found' })
+  })
+
   it('never counts another reader’s rows', async () => {
     const { cookie } = await signedIn()
     const other = await newUser()

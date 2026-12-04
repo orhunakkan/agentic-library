@@ -1,5 +1,7 @@
 /** The year in review's words, shared by its page and the card the server draws. */
 
+import type { YearReview } from './year-review.ts'
+
 const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 
 export const MONTH_NAMES = [
@@ -46,3 +48,20 @@ export const yearEmptyLine = (year: number, complete: boolean) =>
   complete
     ? `Nothing read in ${year}.`
     : `Nothing read in ${year} yet. Time you spend reading while signed in shows here.`
+
+/** The card's short lines, each left out when its number is nought. */
+export function yearNumberLines(review: YearReview): string[] {
+  return [
+    review.daysRead > 0 ? daysReadLine(review.daysRead) : null,
+    review.longestRun > 0 ? runLine(review.longestRun) : null,
+    review.finished.length > 0 ? booksFinishedLine(review.finished.length) : null,
+    review.highlights > 0 ? highlightsLine(review.highlights) : null,
+  ].filter((line) => line !== null)
+}
+
+/** The image's alt text: what the card says, with the most-highlighted book only when the card names books. */
+export function yearImageAlt(review: YearReview, titles: boolean): string {
+  const time = `${cardTimeLine(review.readingSeconds + review.listeningSeconds)} reading and listening`
+  const numbers = `${yearTitle(review.year, review.complete)}: ${[time, ...yearNumberLines(review)].join(', ')}.`
+  return titles && review.mostHighlighted ? `${numbers} Most highlighted: ${review.mostHighlighted.title}.` : numbers
+}

@@ -175,6 +175,9 @@ importers:
       '@diffusionstudio/piper-wasm':
         specifier: 1.0.0
         version: 1.0.0
+      '@expo-google-fonts/literata':
+        specifier: 0.4.3
+        version: 0.4.3
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: 5.3.0
         version: 5.3.0
@@ -529,6 +532,9 @@ packages:
 
   '@diffusionstudio/piper-wasm@1.0.0':
     resolution: {integrity: sha512-4Hgh7wJ1PuGEVgVi1CpducESnyXwjFRJN4zXjYRpxgquM+Zh6Eqq8ZaiGpCKm4yXvT1Y2SPQXbv0dEckFD9NaQ==}
+
+  '@expo-google-fonts/literata@0.4.3':
+    resolution: {integrity: sha512-AuxE7NB6Ae1laRK8uTcap5xI2MYTZOXrAWul4SNGBiq4igP7r/q8IO3vdvO/P1MGiRczuyZ1zhTwSm/CaYeq9A==}
 
   '@floating-ui/core@1.8.0':
     resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
@@ -2672,6 +2678,8 @@ snapshots:
   '@borewit/text-codec@0.2.3': {}
 
   '@diffusionstudio/piper-wasm@1.0.0': {}
+
+  '@expo-google-fonts/literata@0.4.3': {}
 
   '@floating-ui/core@1.8.0':
     dependencies:

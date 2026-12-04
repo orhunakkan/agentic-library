@@ -124,6 +124,7 @@ import { Route as AccountBooksIdImagesNRouteImport } from './routes/account/book
 import { Route as AccountReposIdHighlightsIndexRouteImport } from './routes/account/repos/$id/highlights/index'
 import { Route as AccountReposIdHighlightsHighlightRouteImport } from './routes/account/repos/$id/highlights/$highlight'
 import { Route as AccountStatsYearYearIndexRouteImport } from './routes/account/stats/year/$year/index'
+import { Route as AccountStatsYearYearImageRouteImport } from './routes/account/stats/year/$year/image'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -713,6 +714,12 @@ const AccountStatsYearYearIndexRoute =
     path: '/account/stats/year/$year/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AccountStatsYearYearImageRoute =
+  AccountStatsYearYearImageRouteImport.update({
+    id: '/account/stats/year/$year/image',
+    path: '/account/stats/year/$year/image',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -828,6 +835,7 @@ export interface FileRoutesByFullPath {
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
   '/account/books/$id/images/$n': typeof AccountBooksIdImagesNRoute
   '/account/repos/$id/highlights/$highlight': typeof AccountReposIdHighlightsHighlightRoute
+  '/account/stats/year/$year/image': typeof AccountStatsYearYearImageRoute
   '/account/repos/$id/highlights/': typeof AccountReposIdHighlightsIndexRoute
   '/account/stats/year/$year/': typeof AccountStatsYearYearIndexRoute
 }
@@ -945,6 +953,7 @@ export interface FileRoutesByTo {
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
   '/account/books/$id/images/$n': typeof AccountBooksIdImagesNRoute
   '/account/repos/$id/highlights/$highlight': typeof AccountReposIdHighlightsHighlightRoute
+  '/account/stats/year/$year/image': typeof AccountStatsYearYearImageRoute
   '/account/repos/$id/highlights': typeof AccountReposIdHighlightsIndexRoute
   '/account/stats/year/$year': typeof AccountStatsYearYearIndexRoute
 }
@@ -1063,6 +1072,7 @@ export interface FileRoutesById {
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
   '/account/books/$id/images/$n': typeof AccountBooksIdImagesNRoute
   '/account/repos/$id/highlights/$highlight': typeof AccountReposIdHighlightsHighlightRoute
+  '/account/stats/year/$year/image': typeof AccountStatsYearYearImageRoute
   '/account/repos/$id/highlights/': typeof AccountReposIdHighlightsIndexRoute
   '/account/stats/year/$year/': typeof AccountStatsYearYearIndexRoute
 }
@@ -1182,6 +1192,7 @@ export interface FileRouteTypes {
     | '/account/books/$id/chapters/$position'
     | '/account/books/$id/images/$n'
     | '/account/repos/$id/highlights/$highlight'
+    | '/account/stats/year/$year/image'
     | '/account/repos/$id/highlights/'
     | '/account/stats/year/$year/'
   fileRoutesByTo: FileRoutesByTo
@@ -1299,6 +1310,7 @@ export interface FileRouteTypes {
     | '/account/books/$id/chapters/$position'
     | '/account/books/$id/images/$n'
     | '/account/repos/$id/highlights/$highlight'
+    | '/account/stats/year/$year/image'
     | '/account/repos/$id/highlights'
     | '/account/stats/year/$year'
   id:
@@ -1416,6 +1428,7 @@ export interface FileRouteTypes {
     | '/account/books/$id/chapters/$position'
     | '/account/books/$id/images/$n'
     | '/account/repos/$id/highlights/$highlight'
+    | '/account/stats/year/$year/image'
     | '/account/repos/$id/highlights/'
     | '/account/stats/year/$year/'
   fileRoutesById: FileRoutesById
@@ -1534,6 +1547,7 @@ export interface RootRouteChildren {
   AccountBooksIdChaptersPositionRoute: typeof AccountBooksIdChaptersPositionRoute
   AccountBooksIdImagesNRoute: typeof AccountBooksIdImagesNRoute
   AccountReposIdHighlightsHighlightRoute: typeof AccountReposIdHighlightsHighlightRoute
+  AccountStatsYearYearImageRoute: typeof AccountStatsYearYearImageRoute
   AccountReposIdHighlightsIndexRoute: typeof AccountReposIdHighlightsIndexRoute
   AccountStatsYearYearIndexRoute: typeof AccountStatsYearYearIndexRoute
 }
@@ -2345,6 +2359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountStatsYearYearIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/stats/year/$year/image': {
+      id: '/account/stats/year/$year/image'
+      path: '/account/stats/year/$year/image'
+      fullPath: '/account/stats/year/$year/image'
+      preLoaderRoute: typeof AccountStatsYearYearImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -2463,6 +2484,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountBooksIdImagesNRoute: AccountBooksIdImagesNRoute,
   AccountReposIdHighlightsHighlightRoute:
     AccountReposIdHighlightsHighlightRoute,
+  AccountStatsYearYearImageRoute: AccountStatsYearYearImageRoute,
   AccountReposIdHighlightsIndexRoute: AccountReposIdHighlightsIndexRoute,
   AccountStatsYearYearIndexRoute: AccountStatsYearYearIndexRoute,
 }

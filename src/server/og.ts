@@ -24,7 +24,7 @@ function coverArt(book: NonNullable<OgCard['book']>): string {
   return `<clipPath id="cover-clip"><rect ${COVER_BOX} rx="6"/></clipPath><image ${COVER_BOX} preserveAspectRatio="xMidYMid slice" clip-path="url(#cover-clip)" href="data:${type};base64,${base64}"/>`
 }
 
-const OG_COLORS = {
+export const OG_COLORS = {
   from: '#0B0D17',
   to: '#1F2550',
   glow: '#B8F35C',
