@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { type ArticlesNotice, ArticlesPage } from '~/client/features/articles/ArticlesPage'
+import { type ArticlesError, ArticlesPage } from '~/client/features/articles/ArticlesPage'
+import { type ArticlesDone, DONE_TEXT } from '~/client/features/articles/article-messages'
 import { getArticles } from '~/server/account-functions'
 import { handleArticlesForm } from '~/server/articles/actions'
 import { MAX_ARTICLE_URL_LENGTH } from '~/shared/articles/contract'
@@ -10,17 +11,21 @@ interface ArticlesSearch {
   url?: string
   /** The share the page was opened from, which saves `url` without a click if the service worker marked it. */
   shared?: string
-  status?: 'deleted'
-  error?: Exclude<ArticlesNotice, 'deleted'>
+  /** The Archive tab; the inbox is the default. */
+  view?: 'archive'
+  status?: ArticlesDone
+  error?: ArticlesError
 }
 
 const ERRORS = ['missing', 'invalid', 'unavailable'] as const
+const STATUSES = Object.keys(DONE_TEXT) as ArticlesDone[]
 
 export const Route = createFileRoute('/account/articles/')({
   validateSearch: (search: Record<string, unknown>): ArticlesSearch => ({
     url: typeof search.url === 'string' && search.url.length <= MAX_ARTICLE_URL_LENGTH ? search.url : undefined,
     shared: typeof search.shared === 'string' && isUuid(search.shared) ? search.shared : undefined,
-    status: search.status === 'deleted' ? 'deleted' : undefined,
+    view: search.view === 'archive' ? 'archive' : undefined,
+    status: STATUSES.find((s) => s === search.status),
     error: ERRORS.find((e) => e === search.error),
   }),
   beforeLoad: ({ context, location }) => {
@@ -35,6 +40,14 @@ export const Route = createFileRoute('/account/articles/')({
 })
 
 function ArticlesScreen() {
-  const { url, shared, status, error } = Route.useSearch()
-  return <ArticlesPage state={Route.useLoaderData()} initialUrl={url} shareId={shared} notice={status ?? error} />
+  const { url, shared, view, status, error } = Route.useSearch()
+  return (
+    <ArticlesPage
+      state={Route.useLoaderData()}
+      view={view ?? 'inbox'}
+      initialUrl={url}
+      shareId={shared}
+      notice={status ?? error}
+    />
+  )
 }

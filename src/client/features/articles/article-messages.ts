@@ -1,5 +1,11 @@
 import { timeOfDay } from '~/client/lib/format'
-import { type ArticleUrlProblem, MAX_ARTICLE_PICTURES, type WebFetchProblem } from '~/shared/articles/contract'
+import {
+  type ArticleReadState,
+  type ArticlesView,
+  type ArticleUrlProblem,
+  MAX_ARTICLE_PICTURES,
+  type WebFetchProblem,
+} from '~/shared/articles/contract'
 import { readTimeText } from '~/shared/articles/read-time'
 import { formatBytes } from '~/shared/lib/format-bytes'
 
@@ -18,7 +24,8 @@ export type ArticleProblem =
 
 export const INTRO =
   'Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. On Android, you can also share a page to Folio from the share menu once Folio is installed.'
-export const EMPTY_TEXT = 'You haven’t saved an article yet.'
+export const EMPTY_INBOX = 'Nothing in your inbox. Articles you save land here.'
+export const EMPTY_ARCHIVE = 'Nothing archived yet. Archive an article when you’re done with it.'
 export const NEEDS_JAVASCRIPT = 'Saving articles needs JavaScript.'
 export const DELETE_NOTE = 'Deleted articles are removed at once. Nightly backups keep a copy for up to 14 days.'
 
@@ -103,3 +110,21 @@ export function savedText(failed: number, capped: number): string {
 }
 
 export const cardLine = (site: string, words: number) => `From ${site} · ${readTimeText(words)}`
+
+const VIEW_NAMES: Record<ArticlesView, string> = { inbox: 'Inbox', archive: 'Archive' }
+
+/** A tab's link text, with how many articles it holds. */
+export const viewLabel = (view: ArticlesView, count: number) => `${VIEW_NAMES[view]} (${count})`
+
+export const READ_STATE_TEXT: Record<ArticleReadState, string> = { unread: 'Unread', started: 'Started', read: 'Read' }
+
+/** What the Articles page says after each of its buttons. */
+export const DONE_TEXT = {
+  deleted: 'Article deleted.',
+  archived: 'Archived.',
+  unarchived: 'Moved to your inbox.',
+  read: 'Marked as read.',
+  unread: 'Marked as unread.',
+} as const
+
+export type ArticlesDone = keyof typeof DONE_TEXT

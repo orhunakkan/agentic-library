@@ -22,6 +22,8 @@ const SAVED_ARTICLE: ArticleView = {
   words: 900,
   savedAt: '2026-03-14T12:00:00Z',
   readHref: `/read/${privateBookSlug(SAVED_ID)}/chapter-1`,
+  archivedAt: null,
+  read: 'unread',
 }
 
 const json = (status: number, body: unknown) =>

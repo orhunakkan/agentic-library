@@ -26,7 +26,7 @@ import { handleChapter, handleFinish, handleNewBook } from '~/server/book-action
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { ARTICLE_FETCH_LIMIT, ARTICLE_PICTURE_LIMIT, ARTICLE_SAVE_LIMIT, IMPORT_LIMIT } from '~/server/rate-limit'
-import { getStatus } from '~/server/reading-status/store'
+import { finishBook, getStatus, setStatus } from '~/server/reading-status/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import {
@@ -480,6 +480,33 @@ describe('reads and bookkeeping', () => {
     expect(await loadBookPage(db(), other.user.id, first)).toBeNull()
   })
 
+  it('says whether each article is unread, started or read, and when it was archived, listing every one', async () => {
+    const { user, cookie } = await signedIn()
+    const ids: Record<string, string> = {}
+    for (const name of ['none', 'toRead', 'placed', 'reading', 'gaveUp', 'finished', 'readToEnd'])
+      ids[name] = await saved(cookie, `http://news.test/article?${name}`)
+    const ref = (name: string) => refFor(privateBookSlug(ids[name] ?? ''))
+    await setStatus(db(), user.id, ref('toRead'), 'to_read')
+    await setStatus(db(), user.id, ref('reading'), 'reading')
+    await setStatus(db(), user.id, ref('gaveUp'), 'did_not_finish')
+    await setStatus(db(), user.id, ref('finished'), 'finished')
+    await finishBook(db(), user.id, ref('readToEnd'))
+    await raw`
+      insert into reading_places (user_id, user_book_id, chapter, page, at, device)
+      values (${user.id}, ${ids.placed ?? ''}, 'a-long-read', 1, now(), 'test')`
+    await setArchived(db(), user.id, ids.finished ?? '', true)
+    const state = await articlesState(get(cookie))
+    if (state.state !== 'ready') throw new Error(state.state)
+    const by = new Map(state.articles.map((a) => [a.id, a]))
+    const read = (name: string) => by.get(ids[name] ?? '')?.read
+    expect([read('none'), read('toRead')]).toEqual(['unread', 'unread'])
+    expect([read('placed'), read('reading'), read('gaveUp')]).toEqual(['started', 'started', 'started'])
+    expect([read('finished'), read('readToEnd')]).toEqual(['read', 'read'])
+    expect(state.articles).toHaveLength(7)
+    expect(by.get(ids.finished ?? '')?.archivedAt).toMatch(/^\d{4}-\d\d-\d\dT.*Z$/)
+    expect(by.get(ids.none ?? '')?.archivedAt).toBeNull()
+  })
+
   it('shows the inbox alone on the Articles shelf, and no shelf once every article is archived', async () => {
     const { user, cookie } = await signedIn()
     const kept = await saved(cookie, 'http://news.test/article?kept')
@@ -584,7 +611,28 @@ describe('POST /account/articles (Delete)', () => {
       303,
       '/account/articles?view=archive&status=unread',
     ])
-    expect(await getStatus(db(), user.id, ref)).toMatchObject({ stored: null, reads: 0 })
+    expect(await getStatus(db(), user.id, ref)).toMatchObject({ stored: { status: 'to_read' }, reads: 0 })
+  })
+
+  it('shows an article read to its end as unread once marked so, until it is opened again', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await saved(cookie)
+    const ref = refFor(privateBookSlug(id))
+    const place = (at: string) => raw`
+      insert into reading_places (user_id, user_book_id, chapter, page, at, device)
+      values (${user.id}, ${id}, 'a-long-read', 1, ${at}, 'test')
+      on conflict (user_id, user_book_id) where user_book_id is not null do update set at = excluded.at`
+    const readState = async () => {
+      const state = await articlesState(get(cookie))
+      return state.state === 'ready' ? state.articles[0]?.read : state.state
+    }
+    await place('2026-01-01T00:00:00Z')
+    await finishBook(db(), user.id, ref)
+    expect(await readState()).toBe('read')
+    await form(cookie, { intent: 'unread', id })
+    expect(await readState()).toBe('unread')
+    await place('2999-01-01T00:00:00Z')
+    expect(await readState()).toBe('started')
   })
 
   it('archives and marks no book, and no other reader’s article', async () => {

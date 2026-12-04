@@ -5,9 +5,14 @@ import {
   canRetry,
   cardLine,
   countText,
+  DONE_TEXT,
+  EMPTY_ARCHIVE,
+  EMPTY_INBOX,
   INTRO,
   progressText,
+  READ_STATE_TEXT,
   savedText,
+  viewLabel,
 } from '~/client/features/articles/article-messages'
 
 describe('articleProblemText', () => {
@@ -96,4 +101,28 @@ describe('the page’s lines', () => {
     )
   })
   it('describes a card', () => expect(cardLine('example.com', 1840)).toBe('From example.com · 8 min read'))
+})
+
+describe('the inbox and the archive', () => {
+  it('labels each tab with its count', () => {
+    expect(viewLabel('inbox', 12)).toBe('Inbox (12)')
+    expect(viewLabel('archive', 40)).toBe('Archive (40)')
+    expect(viewLabel('archive', 0)).toBe('Archive (0)')
+  })
+  it('says what an empty tab holds', () => {
+    expect(EMPTY_INBOX).toBe('Nothing in your inbox. Articles you save land here.')
+    expect(EMPTY_ARCHIVE).toBe('Nothing archived yet. Archive an article when you’re done with it.')
+  })
+  it('names each read state', () => {
+    expect(READ_STATE_TEXT).toEqual({ unread: 'Unread', started: 'Started', read: 'Read' })
+  })
+  it('says what each button did', () => {
+    expect(DONE_TEXT).toEqual({
+      deleted: 'Article deleted.',
+      archived: 'Archived.',
+      unarchived: 'Moved to your inbox.',
+      read: 'Marked as read.',
+      unread: 'Marked as unread.',
+    })
+  })
 })

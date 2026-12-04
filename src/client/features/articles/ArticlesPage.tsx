@@ -1,25 +1,78 @@
+import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Notice } from '~/client/features/account/ui'
+import { cn } from '~/client/lib/cn'
 import { useMounted } from '~/client/lib/use-mounted'
-import type { ArticlesState } from '~/shared/articles/contract'
+import type { ArticlesState, ArticlesView, ArticleView } from '~/shared/articles/contract'
 import { ArticleCard } from './ArticleCard'
-import { articleProblemText, countText, DELETE_NOTE, EMPTY_TEXT, INTRO, NEEDS_JAVASCRIPT } from './article-messages'
+import {
+  type ArticlesDone,
+  articleProblemText,
+  countText,
+  DELETE_NOTE,
+  DONE_TEXT,
+  EMPTY_ARCHIVE,
+  EMPTY_INBOX,
+  INTRO,
+  NEEDS_JAVASCRIPT,
+  viewLabel,
+} from './article-messages'
 import { SaveArticleForm } from './SaveArticleForm'
 
-export type ArticlesNotice = 'deleted' | 'missing' | 'invalid' | 'unavailable'
+export type ArticlesError = 'missing' | 'invalid' | 'unavailable'
+export type ArticlesNotice = ArticlesDone | ArticlesError
 
-const NOTICE_TEXT: Record<Exclude<ArticlesNotice, 'deleted'>, string> = {
+const isDone = (notice: ArticlesNotice): notice is ArticlesDone => Object.hasOwn(DONE_TEXT, notice)
+
+const NOTICE_TEXT: Record<ArticlesError, string> = {
   missing: 'That article wasn’t found. It may have been deleted already.',
   invalid: 'That request wasn’t understood. Try again.',
   unavailable: 'Something went wrong. Try again in a few minutes.',
 }
 
+const VIEW_HREFS: Record<ArticlesView, string> = {
+  inbox: '/account/articles',
+  archive: '/account/articles?view=archive',
+}
+
+/** The inbox newest saved first, as the server lists them, and the archive newest archived first. */
+function split(articles: readonly ArticleView[]): Record<ArticlesView, ArticleView[]> {
+  const archive = articles.filter((article) => article.archivedAt !== null)
+  archive.sort((a, b) => (b.archivedAt ?? '').localeCompare(a.archivedAt ?? ''))
+  return { inbox: articles.filter((article) => article.archivedAt === null), archive }
+}
+
+function ViewTabs({ open, counts }: { open: ArticlesView; counts: Record<ArticlesView, number> }) {
+  return (
+    <nav aria-label="Saved articles" className="mt-8 flex w-fit gap-1 rounded-xl bg-inset p-1">
+      {(['inbox', 'archive'] as const).map((view) => (
+        <AppLink
+          key={view}
+          href={VIEW_HREFS[view]}
+          preload={false}
+          aria-current={view === open ? 'page' : undefined}
+          data-testid="articles-view"
+          data-key={view}
+          className={cn(
+            'inline-flex h-9 items-center rounded-lg px-3 text-[14px] font-semibold transition',
+            view === open ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
+          )}
+        >
+          {viewLabel(view, counts[view])}
+        </AppLink>
+      ))}
+    </nav>
+  )
+}
+
 export function ArticlesPage({
   state,
+  view = 'inbox',
   initialUrl,
   shareId,
   notice,
 }: {
   state: ArticlesState
+  view?: ArticlesView
   initialUrl?: string
   shareId?: string
   notice?: ArticlesNotice
@@ -27,54 +80,76 @@ export function ArticlesPage({
   const hydrated = useMounted()
   return (
     <AccountPage eyebrow="Account" title="Articles" titleTestId="articles-title" lead={INTRO}>
-      {notice === 'deleted' && (
-        <Notice kind="success" data-testid="articles-deleted">
-          Article deleted.
+      {notice && isDone(notice) && (
+        <Notice kind="success" data-testid="articles-done">
+          {DONE_TEXT[notice]}
         </Notice>
       )}
-      {notice && notice !== 'deleted' && (
+      {notice && !isDone(notice) && (
         <Notice kind="error" data-testid="articles-notice">
           {NOTICE_TEXT[notice]}
         </Notice>
       )}
       {state.state === 'ready' ? (
-        <>
-          {hydrated ? (
-            <SaveArticleForm
-              initialUrl={initialUrl}
-              shareId={shareId}
-              max={state.max}
-              testHosts={state.testHosts}
-              imageBytesUsed={state.imageBytesUsed}
-              limits={state.limits}
-              articles={state.articles}
-            />
-          ) : (
-            <p className="mt-8 text-[14.5px] font-medium text-ink" data-testid="articles-needs-javascript">
-              {NEEDS_JAVASCRIPT}
-            </p>
-          )}
-          <p className="mt-10 text-[14px] font-medium text-muted" data-testid="articles-count">
-            {countText(state.articles.length, state.max)}
-          </p>
-          {state.articles.length === 0 ? (
-            <p className="mt-4 text-[15px] text-body" data-testid="articles-empty">
-              {EMPTY_TEXT}
-            </p>
-          ) : (
-            <ul className="mt-4 flex flex-col gap-4">
-              {state.articles.map((article) => (
-                <ArticleCard key={article.id} article={article} />
-              ))}
-            </ul>
-          )}
-          <p className="mt-5 text-[13.5px] text-muted">{DELETE_NOTE}</p>
-        </>
+        <ReadyArticles state={state} view={view} hydrated={hydrated} initialUrl={initialUrl} shareId={shareId} />
       ) : (
         <Notice kind="error" data-testid="articles-error">
           {articleProblemText(state.state === 'signed_out' ? 'signed_out' : 'failed')}
         </Notice>
       )}
     </AccountPage>
+  )
+}
+
+function ReadyArticles({
+  state,
+  view,
+  hydrated,
+  initialUrl,
+  shareId,
+}: {
+  state: Extract<ArticlesState, { state: 'ready' }>
+  view: ArticlesView
+  hydrated: boolean
+  initialUrl?: string
+  shareId?: string
+}) {
+  const tabs = split(state.articles)
+  const shown = tabs[view]
+  return (
+    <>
+      <ViewTabs open={view} counts={{ inbox: tabs.inbox.length, archive: tabs.archive.length }} />
+      {view === 'inbox' &&
+        (hydrated ? (
+          <SaveArticleForm
+            initialUrl={initialUrl}
+            shareId={shareId}
+            max={state.max}
+            testHosts={state.testHosts}
+            imageBytesUsed={state.imageBytesUsed}
+            limits={state.limits}
+            articles={state.articles}
+          />
+        ) : (
+          <p className="mt-8 text-[14.5px] font-medium text-ink" data-testid="articles-needs-javascript">
+            {NEEDS_JAVASCRIPT}
+          </p>
+        ))}
+      <p className="mt-10 text-[14px] font-medium text-muted" data-testid="articles-count">
+        {countText(state.articles.length, state.max)}
+      </p>
+      {shown.length === 0 ? (
+        <p className="mt-4 text-[15px] text-body" data-testid="articles-empty">
+          {view === 'inbox' ? EMPTY_INBOX : EMPTY_ARCHIVE}
+        </p>
+      ) : (
+        <ul className="mt-4 flex flex-col gap-4">
+          {shown.map((article) => (
+            <ArticleCard key={article.id} article={article} view={view} />
+          ))}
+        </ul>
+      )}
+      <p className="mt-5 text-[13.5px] text-muted">{DELETE_NOTE}</p>
+    </>
   )
 }

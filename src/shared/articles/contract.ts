@@ -57,7 +57,16 @@ export interface ArticleView {
   words: number
   savedAt: string
   readHref: string
+  /** When the reader archived it, or null while it is in their inbox. */
+  archivedAt: string | null
+  read: ArticleReadState
 }
+
+/** How far the reader got: read is finished; started is reading or did not finish; anything else is unread. */
+export type ArticleReadState = 'unread' | 'started' | 'read'
+
+/** The Articles page's tabs. */
+export type ArticlesView = 'inbox' | 'archive'
 
 export type ArticlesState =
   | { state: 'signed_out' }

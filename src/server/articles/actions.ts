@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import { canonicalArticleUrl, parseArticleUrl } from '../../shared/articles/article-url.ts'
 import {
   type ArticleErrorCode,
+  type ArticleReadState,
   type ArticlesState,
   type ArticleView,
   siteOf,
@@ -13,6 +14,7 @@ import { chapterPageHref } from '../../shared/content/navigation.ts'
 import { myArticles } from '../../shared/content/private-book.ts'
 import { sniffImage } from '../../shared/import/image.ts'
 import { exactly, isObject } from '../../shared/lib/json-shape.ts'
+import type { ReadingStatus } from '../../shared/reading-status/status.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther } from '../auth.ts'
@@ -21,6 +23,7 @@ import { imageBytesUsed } from '../book-images/store.ts'
 import { getConfig } from '../config.ts'
 import type { Pool } from '../db.ts'
 import { folioUserAgent } from '../outbound.ts'
+import { libraryStatuses } from '../reading-status/read.ts'
 import { setStatus } from '../reading-status/store.ts'
 import { signedInEndpoints, signedInForm, signedInRead } from '../signed-in.ts'
 import { articleUrls, deleteArticle, findArticle, listArticles, setArchived, type UserArticle } from '../user-books.ts'
@@ -123,12 +126,16 @@ type Change = keyof typeof CHANGES
 
 const isChange = (intent: unknown): intent is Change => typeof intent === 'string' && Object.hasOwn(CHANGES, intent)
 
-/** Archives, moves back, or marks the reader's article read or unread; false when it isn't their article. */
+/**
+ * Archives, moves back, or marks the reader's article read or unread; false when it isn't their article. Unread is To
+ * read rather than no status: an article read to its end keeps its place, which makes one with no status Reading,
+ * while To read stays unread until the reader opens it again.
+ */
 async function change(db: Pool, userId: number, id: string, intent: Change): Promise<boolean> {
   if (intent === 'archive' || intent === 'unarchive') return setArchived(db, userId, id, intent === 'archive')
   if (!(await articleUrls(db, userId, [id])).has(id)) return false
   const ref = refFor(privateBookSlug(id))
-  return (await setStatus(db, userId, ref, intent === 'read' ? 'finished' : null)) === 'ok'
+  return (await setStatus(db, userId, ref, intent === 'read' ? 'finished' : 'to_read')) === 'ok'
 }
 
 export const handleArticlesForm = (request: Request) =>
@@ -149,7 +156,13 @@ export const handleArticlesForm = (request: Request) =>
     return back(`status=${CHANGES[intent]}`)
   })
 
-function toArticleView(article: UserArticle): ArticleView {
+/** An article's read state from its reading status, as `libraryStatuses` gives it. */
+function readStateOf(status: ReadingStatus | undefined): ArticleReadState {
+  if (status === 'finished') return 'read'
+  return status === 'reading' || status === 'did_not_finish' ? 'started' : 'unread'
+}
+
+function toArticleView(article: UserArticle, statuses: Record<string, ReadingStatus>): ArticleView {
   return {
     id: article.id,
     title: article.title,
@@ -158,16 +171,22 @@ function toArticleView(article: UserArticle): ArticleView {
     words: article.words,
     savedAt: article.savedAt.toISOString(),
     readHref: chapterPageHref(privateBookSlug(article.id), article.firstChapter, 1),
+    archivedAt: article.archivedAt?.toISOString() ?? null,
+    read: readStateOf(statuses[privateBookSlug(article.id)]),
   }
 }
 
 export function articlesState(request: Request): Promise<ArticlesState> {
   return signedInRead(request, 'articles', async ({ session, db }): Promise<ArticlesState> => {
-    const [articles, used] = await Promise.all([listArticles(db, session.userId), imageBytesUsed(db, session.userId)])
+    const [articles, used, statuses] = await Promise.all([
+      listArticles(db, session.userId),
+      imageBytesUsed(db, session.userId),
+      libraryStatuses(db, session.userId),
+    ])
     const { limits, articleTestHosts } = getConfig()
     return {
       state: 'ready',
-      articles: articles.map(toArticleView),
+      articles: articles.map((article) => toArticleView(article, statuses)),
       max: limits.articles,
       limits,
       testHosts: articleTestHosts,

@@ -1,8 +1,8 @@
 import { AppLink } from '~/client/components/AppLink'
-import { Button } from '~/client/features/account/ui'
 import { agoText } from '~/client/features/github-repos/repo-messages'
-import type { ArticleView } from '~/shared/articles/contract'
-import { cardLine } from './article-messages'
+import { cn } from '~/client/lib/cn'
+import type { ArticlesView, ArticleView } from '~/shared/articles/contract'
+import { cardLine, READ_STATE_TEXT } from './article-messages'
 
 function Ago({ iso }: { iso: string }) {
   return (
@@ -12,14 +12,75 @@ function Ago({ iso }: { iso: string }) {
   )
 }
 
-export function ArticleCard({ article }: { article: ArticleView }) {
+function ReadState({ article }: { article: ArticleView }) {
+  return (
+    <p
+      className={cn(
+        'mt-1.5 inline-flex items-center gap-1.5 text-[13.5px] font-medium',
+        article.read === 'unread' ? 'text-ink' : 'text-muted',
+      )}
+      data-testid="article-read-state"
+      data-key={article.read}
+    >
+      {article.read === 'unread' && (
+        <span className="size-2 rounded-full bg-accent" aria-hidden data-testid="article-unread-dot" />
+      )}
+      {READ_STATE_TEXT[article.read]}
+    </p>
+  )
+}
+
+/**
+ * One of the card's buttons: a plain form post to the Articles page, so it works without JavaScript. It carries the
+ * tab it was on, so the reader lands back there, and says the article's title to a screen reader.
+ */
+function CardAction({
+  intent,
+  label,
+  article,
+  view,
+  danger = false,
+  'data-testid': testId,
+}: {
+  intent: string
+  label: string
+  article: ArticleView
+  view: ArticlesView
+  danger?: boolean
+  'data-testid': string
+}) {
+  return (
+    <form method="post" action="/account/articles">
+      <input type="hidden" name="intent" value={intent} />
+      <input type="hidden" name="id" value={article.id} />
+      <input type="hidden" name="view" value={view} />
+      <button
+        type="submit"
+        className={cn(
+          'inline-flex h-10 items-center justify-center rounded-xl px-4 text-[14px] font-semibold transition',
+          danger
+            ? 'border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40'
+            : 'border border-line bg-surface text-ink hover:border-accent-line hover:bg-panel',
+        )}
+        data-testid={testId}
+        data-key={article.id}
+      >
+        {label}
+        <span className="sr-only"> {article.title}</span>
+      </button>
+    </form>
+  )
+}
+
+export function ArticleCard({ article, view }: { article: ArticleView; view: ArticlesView }) {
+  const archived = article.archivedAt !== null
   return (
     <li
       className="flex flex-wrap items-start gap-3 rounded-[22px] border border-line bg-surface p-5 md:p-6"
       data-testid="article-card"
       data-key={article.id}
     >
-      <div className="min-w-0 flex-[1_1_220px]">
+      <div className="min-w-0 flex-[1_1_360px]">
         <h2 className="font-display text-[19px] leading-snug font-bold tracking-[-0.01em] break-words text-ink">
           <AppLink
             href={article.readHref}
@@ -34,14 +95,39 @@ export function ArticleCard({ article }: { article: ArticleView }) {
         <p className="mt-2 text-[14px] text-muted">
           {cardLine(article.site, article.words)} · saved <Ago iso={article.savedAt} />
         </p>
+        <ReadState article={article} />
       </div>
-      <form method="post" action="/account/articles">
-        <input type="hidden" name="intent" value="delete" />
-        <input type="hidden" name="id" value={article.id} />
-        <Button variant="danger" data-testid="article-delete" data-key={article.id}>
-          Delete<span className="sr-only"> {article.title}</span>
-        </Button>
-      </form>
+      <div className="flex flex-wrap gap-2">
+        {archived ? (
+          <CardAction
+            intent="unarchive"
+            label="Move to inbox"
+            article={article}
+            view={view}
+            data-testid="article-unarchive"
+          />
+        ) : (
+          <CardAction intent="archive" label="Archive" article={article} view={view} data-testid="article-archive" />
+        )}
+        {article.read === 'read' ? (
+          <CardAction
+            intent="unread"
+            label="Mark as unread"
+            article={article}
+            view={view}
+            data-testid="article-mark-unread"
+          />
+        ) : (
+          <CardAction
+            intent="read"
+            label="Mark as read"
+            article={article}
+            view={view}
+            data-testid="article-mark-read"
+          />
+        )}
+        <CardAction intent="delete" label="Delete" article={article} view={view} danger data-testid="article-delete" />
+      </div>
     </li>
   )
 }
