@@ -159,6 +159,10 @@ describe('the private book page', () => {
   it('names the book’s place in its series under the author, and lists the series among the facts', async () => {
     await openBook(privateBook({ details: { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 2 } }))
     await expect.element(main.getByTestId('private-book-series')).toHaveTextContent('Book 2 of The Expanse')
+    await expect
+      .element(main.getByRole('link', { name: 'Book 2 of The Expanse' }))
+      .toHaveAttribute('href', '/library?q=The+Expanse&sort=series')
+    await expect.element(main.getByTestId('private-book-series-link')).toBeVisible()
     await expect.element(main.getByRole('term').nth(3)).toHaveTextContent('Series')
     await expect.element(main.getByRole('definition').nth(3)).toHaveTextContent('The Expanse, book 2')
   })

@@ -160,6 +160,7 @@ export function myShelf(
     author: string
     cover: PrivateCoverMeta | null
     format?: 'audio' | null
+    details?: Pick<BookDetails, 'series' | 'seriesNumber'>
   }[],
 ): Shelf {
   return {
@@ -173,6 +174,7 @@ export function myShelf(
         ...privatePlayerBook(book.id, book),
         order: i + 1,
         hasAudio: book.format === 'audio',
+        ...(book.details?.series ? { series: { name: book.details.series, number: book.details.seriesNumber } } : {}),
       }),
     ),
   }

@@ -19,6 +19,8 @@ export interface ShelfBook {
   hasAudio: boolean
   cover: CoverStyle
   image: CoverImage | null
+  /** The reader's own book's series and number. Catalogue books leave it out: their shelf is their series. */
+  series?: { name: string; number: number | null }
 }
 
 export interface Shelf {

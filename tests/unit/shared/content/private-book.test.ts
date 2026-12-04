@@ -102,6 +102,21 @@ describe('the My shelf row', () => {
     expect(shelf.books.map((b) => b.hasAudio)).toEqual([true, false])
   })
 
+  it('gives a book in a series its series and number, and leaves a book in none without one', () => {
+    const shelf = myShelf([
+      {
+        id: ID,
+        title: 'Caliban’s War',
+        author: 'Ada',
+        cover: null,
+        details: { series: 'The Expanse', seriesNumber: 2 },
+      },
+      { id: '0f8e2a9c-1b3d-4c5e-8f70-123456789abd', title: 'Alone', author: 'Ada', cover: null, details: NO_DETAILS },
+    ])
+    expect(shelf.books[0]?.series).toEqual({ name: 'The Expanse', number: 2 })
+    expect(shelf.books[1]).not.toHaveProperty('series')
+  })
+
   it('shows a book’s own cover from its account route', () => {
     const shelf = myShelf([{ id: ID, title: 'Field Notes', author: 'Ada', cover: COVER }])
     expect(shelf.books[0]?.image?.src).toBe(`/account/books/${ID}/cover?v=abcdef12`)

@@ -1,3 +1,4 @@
+import { defaultParseSearch } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
 import {
   LIBRARY_STATUS_FILTERS,
@@ -6,6 +7,7 @@ import {
   librarySearch,
   libraryStats,
   privateShelfHref,
+  seriesHref,
 } from '~/client/features/library/library-view'
 import { QUERY_MAX } from '~/client/features/library/search-text'
 
@@ -38,6 +40,7 @@ describe('librarySearch', () => {
     expect(librarySearch({ sort: 'title' }).sort).toBe('title')
     expect(librarySearch({ sort: 'recent' }).sort).toBe('recent')
     expect(librarySearch({ sort: 'author' }).sort).toBe('author')
+    expect(librarySearch({ sort: 'series' }).sort).toBe('series')
     expect(librarySearch({ sort: 'shelf' }).sort).toBeUndefined()
   })
 
@@ -116,5 +119,20 @@ describe('privateShelfHref', () => {
   it('leaves every other shelf, and a signed-out reader’s, to the library’s own links', () => {
     expect(privateShelfHref('walden', own)).toBeUndefined()
     expect(privateShelfHref('my-shelf', { myShelf: null, myArticles: null })).toBeUndefined()
+  })
+})
+
+describe('seriesHref', () => {
+  const searchOf = (href: string) => librarySearch(defaultParseSearch(href.slice(href.indexOf('?'))))
+
+  it('opens the library searched for the series and sorted by it', () => {
+    const href = seriesHref('The Expanse')
+    expect(href.startsWith('/library?')).toBe(true)
+    expect(searchOf(href)).toEqual({ q: 'The Expanse', sort: 'series' })
+  })
+
+  it('keeps a name the address would otherwise read as a number or JSON as text', () => {
+    for (const name of ['1984', 'true', 'null', '"Quoted"', 'Tom & Jerry #1'])
+      expect(searchOf(seriesHref(name)).q, name).toBe(name)
   })
 })

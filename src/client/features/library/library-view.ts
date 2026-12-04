@@ -1,3 +1,4 @@
+import { defaultStringifySearch } from '@tanstack/react-router'
 import { queryOf } from '~/client/features/library/search-text'
 import { isLibrarySort, type LibrarySort } from '~/client/features/library/sort'
 import type { CollectionSummary, Shelf } from '~/shared/content/library'
@@ -38,6 +39,13 @@ export function librarySearch(search: Record<string, unknown>): LibrarySearch {
     status: isOneOf(search.status, LIBRARY_STATUS_FILTERS) ? search.status : undefined,
   }
 }
+
+/**
+ * The library searched for a series' name and sorted by series, which lists the reader's books in it in order. The
+ * router's own serialiser quotes a name such as "1984" that its parser would otherwise read as a number.
+ */
+export const seriesHref = (name: string): string =>
+  `/library${defaultStringifySearch({ q: name, sort: 'series' satisfies LibrarySort })}`
 
 export interface FilterChip {
   value: string

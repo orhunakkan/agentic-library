@@ -63,6 +63,13 @@ describe('filterShelves by author', () => {
     { id: '0b5e0000-0000-4000-8000-000000000001', title: 'Emma', author: 'Jane Austen', cover: null },
     { id: '0b5e0000-0000-4000-8000-000000000002', title: 'Persuasion', author: 'Jane Austen', cover: null },
     { id: '0b5e0000-0000-4000-8000-000000000003', title: 'Middlemarch', author: 'George Eliot', cover: null },
+    {
+      id: '0b5e0000-0000-4000-8000-000000000005',
+      title: 'Leviathan Wakes',
+      author: 'James S. A. Corey',
+      cover: null,
+      details: { series: 'The Éxpanse', seriesNumber: 1 },
+    },
   ])
   const articles = myArticles([
     { id: '0b5e0000-0000-4000-8000-000000000004', title: 'On Reading', author: 'Ada Lovelace', cover: null },
@@ -84,6 +91,23 @@ describe('filterShelves by author', () => {
     ])
     expect(slugs(filterShelves(all, 'lovelace', 'all'))).toEqual([
       privateBookSlug('0b5e0000-0000-4000-8000-000000000004'),
+    ])
+  })
+
+  it('finds a book by its series’ name, accents aside', () => {
+    expect(slugs(filterShelves(all, 'expanse', 'all'))).toEqual([
+      privateBookSlug('0b5e0000-0000-4000-8000-000000000005'),
+    ])
+  })
+
+  it('finds a book on a reader’s shelf by its series’ name', () => {
+    const shelf: ShelfView = {
+      id: '6f1c0000-0000-4000-8000-000000000000',
+      name: 'To read',
+      books: ['walden', privateBookSlug('0b5e0000-0000-4000-8000-000000000005')],
+    }
+    expect(slugs(filterShelves(all, 'expanse', shelfFilter(shelf.id), [shelf]))).toEqual([
+      privateBookSlug('0b5e0000-0000-4000-8000-000000000005'),
     ])
   })
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { SyncKind } from '~/client/features/sync/engine'
 import { Route } from '~/routes/library/index'
+import { privateBookSlug } from '~/shared/content/book-slug'
 import { buildLibrary } from '~/shared/content/library'
 import { myArticles, myShelf } from '~/shared/content/private-book'
 import { removedShelfBooks, withoutRemoved } from '~/shared/content/removed'
@@ -251,7 +252,7 @@ describe('the library’s Sort menu', () => {
     server.getLibrary.mockResolvedValue(libraryOf(SORTABLE))
   })
 
-  it('starts in shelf order, and offers recently read, title and author', async () => {
+  it('starts in shelf order, and offers recently read, title, author and series', async () => {
     await openLibrary()
     await expect.element(sortMenu).toHaveDisplayValue('Shelf order')
     expect(
@@ -259,7 +260,7 @@ describe('the library’s Sort menu', () => {
         .getByRole('option')
         .elements()
         .map((option) => option.textContent),
-    ).toEqual(['Shelf order', 'Recently read', 'Title', 'Author'])
+    ).toEqual(['Shelf order', 'Recently read', 'Title', 'Author', 'Series'])
     expect(booksOn('Emerson')).toEqual(['essays', 'representative-men'])
   })
 
@@ -373,6 +374,59 @@ describe('the library page, signed in', () => {
     await expect.element(count).toHaveTextContent('Showing 8 books')
     await expect.element(page.getByRole('region', { name: 'My shelf' }).getByText('Private')).toBeVisible()
     await expect.poll(() => server.getReadingSummary.mock.calls.length).toBeGreaterThan(0)
+  })
+
+  describe('the reader’s series', () => {
+    const id = (n: number) => `5e7e0000-0000-4000-8000-00000000000${n}`
+    const expanse = (n: number, title: string, number: number) => ({
+      id: id(n),
+      title,
+      author: 'James S. A. Corey',
+      cover: null,
+      details: { series: 'The Expanse', seriesNumber: number },
+    })
+    const mine = () =>
+      myShelf([
+        expanse(1, 'Caliban’s War', 2),
+        { id: id(2), title: 'Alone', author: 'Ada', cover: null },
+        expanse(3, 'Leviathan Wakes', 1),
+        expanse(4, 'The Churn', 1.5),
+        {
+          id: id(5),
+          title: 'A Wizard',
+          author: 'Ada',
+          cover: null,
+          details: { series: 'Earthsea', seriesNumber: null },
+        },
+      ])
+    const shelf = page.getByRole('region', { name: 'My shelf' })
+
+    it('shows each book’s series and number on its card', async () => {
+      server.getMyShelf.mockResolvedValue(mine())
+      await openLibrary(SIGNED_IN)
+      const cards = shelf.getByTestId('book-card-series')
+      await expect.element(cards.nth(0)).toHaveTextContent('The Expanse · 2')
+      await expect.element(cards.nth(2)).toHaveTextContent('The Expanse · 1.5')
+      await expect.element(cards.nth(3)).toHaveTextContent('Earthsea')
+      expect(cards.elements()).toHaveLength(4)
+    })
+
+    it('finds a series by its name, and the Series sort puts it in order, 1, 1.5, 2', async () => {
+      server.getMyShelf.mockResolvedValue(mine())
+      const router = await openLibrary(SIGNED_IN)
+      await userEvent.fill(search, 'expanse')
+      await expect.poll(() => booksOn('My shelf')).toEqual([id(1), id(3), id(4)].map(privateBookSlug))
+      await userEvent.selectOptions(sortMenu, 'Series')
+      await expect.poll(() => booksOn('My shelf')).toEqual([id(3), id(4), id(1)].map(privateBookSlug))
+      expect(router.state.location.search).toMatchObject({ q: 'expanse', sort: 'series' })
+    })
+
+    it('opens on a series in order from the address the book page links to', async () => {
+      server.getMyShelf.mockResolvedValue(mine())
+      await openLibrary(SIGNED_IN, `?q=${encodeURIComponent('The Expanse')}&sort=series`)
+      await expect.element(sortMenu).toHaveDisplayValue('Series')
+      await expect.poll(() => booksOn('My shelf')).toEqual([id(3), id(4), id(1)].map(privateBookSlug))
+    })
   })
 
   it('lists the reader’s shelves as chips, and shows one shelf’s books when it’s pressed', async () => {

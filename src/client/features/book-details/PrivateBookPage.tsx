@@ -21,6 +21,7 @@ import { appliedText } from '~/client/features/book-details/lookup-problems'
 import { useListen } from '~/client/features/book-details/PrivateAudiobookPage'
 import type { PageNotice } from '~/client/features/book-details/page-notices'
 import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearch'
+import { seriesHref } from '~/client/features/library/library-view'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
 import { StartOrContinue } from '~/client/features/library/StartOrContinue'
 import { useInBookSearch } from '~/client/features/library/use-in-book-search'
@@ -123,7 +124,13 @@ export function BookHeader({
         <p className="mt-2 text-[15px] text-muted">{page.author}</p>
         {page.details.series && (
           <p className="mt-1 text-[15px] text-muted" data-testid="private-book-series">
-            {seriesLine(page.details.series, page.details.seriesNumber)}
+            <AppLink
+              href={seriesHref(page.details.series)}
+              className="underline decoration-line underline-offset-4 transition hover:text-ink hover:decoration-accent"
+              data-testid="private-book-series-link"
+            >
+              {seriesLine(page.details.series, page.details.seriesNumber)}
+            </AppLink>
           </p>
         )}
         {narrator && <p className="mt-1 text-[15px] text-muted">Read by {narrator}</p>}

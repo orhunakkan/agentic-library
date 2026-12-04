@@ -37,8 +37,14 @@ const series = shelf('series', [
 const other = shelf('other', [book('persuasion', 'Persuasion', 'Jane Austen'), book('aeneid', 'Aeneid', 'Virgil')])
 
 describe('LIBRARY_SORTS', () => {
-  it('lists shelf order, recently read, title and author, each with its label', () => {
-    expect(LIBRARY_SORTS.map((sort) => SORT_LABELS[sort])).toEqual(['Shelf order', 'Recently read', 'Title', 'Author'])
+  it('lists shelf order, recently read, title, author and series, each with its label', () => {
+    expect(LIBRARY_SORTS.map((sort) => SORT_LABELS[sort])).toEqual([
+      'Shelf order',
+      'Recently read',
+      'Title',
+      'Author',
+      'Series',
+    ])
   })
 
   it('knows its own values and nothing else', () => {
@@ -114,5 +120,49 @@ describe('sortShelves', () => {
 
   it('leaves a shelf in its order when none of its books has been read', () => {
     expect(slugsOf(sortShelfBooks([series], 'recent', NONE))).toEqual([['walden', 'essays', 'emma']])
+  })
+})
+
+describe('the series sort', () => {
+  const inSeries = (slug: string, title: string, name: string, number: number | null): ShelfBook => ({
+    ...book(slug, title, 'Ada'),
+    series: { name, number },
+  })
+
+  it('puts books in a series first, by series, then number, with fractional numbers between whole ones', () => {
+    const mine = shelf('mine', [
+      book('alone', 'Alone', 'Ada'),
+      inSeries('cibola', 'Cibola Burn', 'The Expanse', 4),
+      inSeries('wind', 'The Farthest Shore', 'earthsea', 3),
+      inSeries('leviathan', 'Leviathan Wakes', 'The Expanse', 1),
+      inSeries('churn', 'The Churn', 'The Expanse', 1.5),
+      inSeries('calibans', 'Caliban’s War', 'The Expanse', 2),
+      book('another', 'Another', 'Ada'),
+    ])
+    expect(slugsOf(sortShelfBooks([mine], 'series', NONE))).toEqual([
+      ['wind', 'leviathan', 'churn', 'calibans', 'cibola', 'alone', 'another'],
+    ])
+  })
+
+  it('puts a book with no number after the numbered ones of its series, by title', () => {
+    const mine = shelf('mine', [
+      inSeries('zeta', 'Zeta', 'Saga', null),
+      inSeries('alpha', 'Alpha', 'Saga', null),
+      inSeries('two', 'Two', 'Saga', 2),
+      inSeries('ten', 'Ten', 'Saga', 10),
+    ])
+    expect(slugsOf(sortShelfBooks([mine], 'series', NONE))).toEqual([['two', 'ten', 'alpha', 'zeta']])
+  })
+
+  it('orders books with the same series and number by title', () => {
+    const mine = shelf('mine', [inSeries('b', 'Beta', 'Saga', 1), inSeries('a', 'Alpha', 'Saga', 1)])
+    expect(slugsOf(sortShelfBooks([mine], 'series', NONE))).toEqual([['a', 'b']])
+  })
+
+  it('keeps a shelf with no series, as a catalogue shelf is, in its order', () => {
+    expect(slugsOf(sortShelfBooks([series, other], 'series', NONE))).toEqual([
+      ['walden', 'essays', 'emma'],
+      ['persuasion', 'aeneid'],
+    ])
   })
 })
