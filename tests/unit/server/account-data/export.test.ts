@@ -300,6 +300,10 @@ const rows = (): AccountRows => ({
     { slug: 'pride-and-prejudice', userBookId: null, status: 'finished', stopped: null, changedAt: at(24) },
   ],
   readingGoals: [{ fromDay: '2026-11-01', minutes: 30, setAt: at(25) }],
+  readingYearGoals: [
+    { year: 2025, books: 12, hours: null, setAt: at(30) },
+    { year: 2026, books: 24, hours: 200, setAt: at(31) },
+  ],
   readwiseSync: {
     sent: 12,
     sentThroughAt: at(26),
@@ -372,6 +376,7 @@ describe('toAccountExport', () => {
       'finishedBooks',
       'readingStatus',
       'readingGoals',
+      'readingYearGoals',
       'readwiseSync',
       'activity',
     ])
@@ -623,6 +628,10 @@ describe('toAccountExport', () => {
       },
     ])
     expect(out.readingGoals).toEqual([{ fromDay: '2026-11-01', minutes: 30, setAt: at(25).toISOString() }])
+    expect(out.readingYearGoals).toEqual([
+      { year: 2025, books: 12, hours: null, setAt: at(30).toISOString() },
+      { year: 2026, books: 24, hours: 200, setAt: at(31).toISOString() },
+    ])
     expect(out.readwiseSync).toEqual({
       sent: 12,
       sentThroughAt: at(26).toISOString(),
@@ -731,6 +740,10 @@ describe('toAccountExport', () => {
     expect(USER_TABLES).toHaveProperty('finished_books', null)
   })
 
+  it('lists each yearly goal from reading_year_goals', () => {
+    expect(USER_TABLES.reading_year_goals).toBe('readingYearGoals')
+  })
+
   it('keeps the endpoint as the chosen model', () => {
     const chosen = toAccountExport({ ...rows(), account: { ...rows().account, aiModel: 'compatible' } }, options)
     expect(chosen.account.aiModel).toBe('compatible')
@@ -778,6 +791,7 @@ describe('toAccountExport', () => {
         finishedBooks: [],
         readingStatus: [],
         readingGoals: [],
+        readingYearGoals: [],
         readwiseSync: null,
         activity: [],
       },
@@ -785,6 +799,7 @@ describe('toAccountExport', () => {
     )
     expect(empty.highlights).toEqual([])
     expect(empty.readwiseSync).toBeNull()
+    expect(empty.readingYearGoals).toEqual([])
     expect(empty.aiEndpoint).toBeNull()
     expect(empty.account.username).toBe('ada')
   })

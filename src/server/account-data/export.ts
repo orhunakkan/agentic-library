@@ -44,6 +44,7 @@ export const USER_TABLES: Record<string, string | null> = {
   /** Superseded by book_reads and book_status, and kept until a later migration drops it: not exported. */
   finished_books: null,
   reading_goals: 'readingGoals',
+  reading_year_goals: 'readingYearGoals',
   readwise_sync: 'readwiseSync',
 }
 
@@ -239,6 +240,8 @@ export interface AccountRows {
     changedAt: Date
   })[]
   readingGoals: { fromDay: string; minutes: number; setAt: Date }[]
+  /** Each calendar year's goal the reader set, oldest first; a past year keeps its own. */
+  readingYearGoals: { year: number; books: number | null; hours: number | null; setAt: Date }[]
   /** How far Folio has sent the reader's highlights to Readwise; null when it never has. */
   readwiseSync: {
     sent: number
@@ -518,6 +521,12 @@ export function toAccountExport(
       changedAt: iso(r.changedAt),
     })),
     readingGoals: rows.readingGoals.map((g) => ({ fromDay: g.fromDay, minutes: g.minutes, setAt: iso(g.setAt) })),
+    readingYearGoals: rows.readingYearGoals.map((goal) => ({
+      year: goal.year,
+      books: goal.books,
+      hours: goal.hours,
+      setAt: iso(goal.setAt),
+    })),
     readwiseSync: rows.readwiseSync && {
       sent: rows.readwiseSync.sent,
       sentThroughAt: isoOrNull(rows.readwiseSync.sentThroughAt),

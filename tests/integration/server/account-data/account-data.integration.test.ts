@@ -62,6 +62,7 @@ describe('GET /account/export', () => {
   it('downloads every section of the account, none of another user’s rows, and no secret', async () => {
     const ada = await signedIn('ada')
     await userWithEveryRow(raw, 'bob')
+    await raw`insert into reading_year_goals (user_id, year, books, hours) values (${ada.userId}, 2025, null, 150)`
     await raw`update user_books set ebook_id = ${ada.bookId} where id = ${ada.audiobookId}`
     const response = await download(ada.cookie)
     expect(response.status).toBe(200)
@@ -232,6 +233,10 @@ describe('GET /account/export', () => {
       },
     ])
     expect(data.readingGoals).toEqual([{ fromDay: '2026-11-01', minutes: 30, setAt: expect.any(String) }])
+    expect(data.readingYearGoals).toEqual([
+      { year: 2025, books: null, hours: 150, setAt: expect.any(String) },
+      { year: 2026, books: 24, hours: null, setAt: expect.any(String) },
+    ])
     expect(data.readwiseSync).toEqual({
       sent: 7,
       sentThroughAt: null,

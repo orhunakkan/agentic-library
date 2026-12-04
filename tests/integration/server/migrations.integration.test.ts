@@ -63,6 +63,7 @@ describe('migrations', () => {
       'reading_goals',
       'reading_places',
       'reading_time',
+      'reading_year_goals',
       'readwise_sync',
       'removed_books',
       'repo_highlights',

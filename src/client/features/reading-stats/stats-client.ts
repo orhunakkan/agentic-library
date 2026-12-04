@@ -5,6 +5,7 @@ import {
   type FinishedErrorCode,
   GOAL_ERROR_CODES,
   type GoalErrorCode,
+  type YearGoalCounts,
 } from '~/shared/reading-stats/contract'
 
 export type GoalProblem = GoalErrorCode
@@ -13,6 +14,10 @@ export type FinishedProblem = FinishedErrorCode
 export interface SavedGoal {
   minutes: number
   fromDay: string
+}
+
+export interface SavedYearGoal extends YearGoalCounts {
+  year: number
 }
 
 export interface FinishedAnswer {
@@ -41,6 +46,15 @@ const goalOf = (body: Record<string, unknown>): SavedGoal | undefined => {
     : undefined
 }
 
+const isCount = (value: unknown): value is number | null => value === null || typeof value === 'number'
+
+const yearGoalOf = (body: Record<string, unknown>): SavedYearGoal | undefined => {
+  const { goal } = body
+  return isObject(goal) && typeof goal.year === 'number' && isCount(goal.books) && isCount(goal.hours)
+    ? { year: goal.year, books: goal.books, hours: goal.hours }
+    : undefined
+}
+
 const finishedOf = (body: Record<string, unknown>): FinishedAnswer | undefined =>
   typeof body.book === 'string' && typeof body.finished === 'boolean' && typeof body.added === 'boolean'
     ? { book: body.book, finished: body.finished, added: body.added }
@@ -48,6 +62,15 @@ const finishedOf = (body: Record<string, unknown>): FinishedAnswer | undefined =
 
 export function saveGoal(minutes: number, zone: string): Promise<ChangeResult<SavedGoal, GoalProblem>> {
   return send('/account/stats/goal', { minutes, zone }, goalOf, GOAL_ERROR_CODES)
+}
+
+/** Sets this year's goal, the year being today's in the zone; both null clears it. */
+export function saveYearGoal(
+  books: number | null,
+  hours: number | null,
+  zone: string,
+): Promise<ChangeResult<SavedYearGoal, GoalProblem>> {
+  return send('/account/stats/year-goal', { books, hours, zone }, yearGoalOf, GOAL_ERROR_CODES)
 }
 
 export function setFinished(book: string, finished: boolean): Promise<ChangeResult<FinishedAnswer, FinishedProblem>> {

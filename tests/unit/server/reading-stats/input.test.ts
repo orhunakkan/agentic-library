@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseFinished, parseGoal } from '~/server/reading-stats/input'
+import { parseFinished, parseGoal, parseYearGoal } from '~/server/reading-stats/input'
 import { privateBookSlug } from '~/shared/content/book-slug'
 
 describe('parseGoal', () => {
@@ -46,6 +46,46 @@ describe('parseFinished', () => {
       null,
     ]) {
       expect(parseFinished(value)).toBeNull()
+    }
+  })
+})
+
+describe('parseYearGoal', () => {
+  it('takes books, hours or both as whole numbers in range, and a time zone', () => {
+    expect(parseYearGoal({ books: 24, hours: 200, zone: 'Europe/Istanbul' })).toEqual({
+      books: 24,
+      hours: 200,
+      zone: 'Europe/Istanbul',
+    })
+    expect(parseYearGoal({ books: 1, hours: null, zone: 'UTC' })).toEqual({ books: 1, hours: null, zone: 'UTC' })
+    expect(parseYearGoal({ books: null, hours: 5000, zone: 'UTC' })).toEqual({ books: null, hours: 5000, zone: 'UTC' })
+    expect(parseYearGoal({ books: 1000, hours: 1, zone: 'UTC' })).toEqual({ books: 1000, hours: 1, zone: 'UTC' })
+  })
+
+  it('takes both null, which clears the year’s goal', () => {
+    expect(parseYearGoal({ books: null, hours: null, zone: 'UTC' })).toEqual({ books: null, hours: null, zone: 'UTC' })
+  })
+
+  it('refuses numbers out of range or not whole, a bad zone, missing or extra fields, and anything else', () => {
+    for (const value of [
+      { books: 0, hours: null, zone: 'UTC' },
+      { books: 1001, hours: null, zone: 'UTC' },
+      { books: null, hours: 0, zone: 'UTC' },
+      { books: null, hours: 5001, zone: 'UTC' },
+      { books: -3, hours: 10, zone: 'UTC' },
+      { books: 2.5, hours: null, zone: 'UTC' },
+      { books: null, hours: Number.NaN, zone: 'UTC' },
+      { books: '24', hours: null, zone: 'UTC' },
+      { books: 24, hours: null, zone: 'Mars/Olympus' },
+      { books: 24, hours: null },
+      { books: 24, zone: 'UTC' },
+      { hours: 10, zone: 'UTC' },
+      { books: 24, hours: null, zone: 'UTC', year: 2026 },
+      [24, null, 'UTC'],
+      null,
+      'goal',
+    ]) {
+      expect(parseYearGoal(value)).toBeNull()
     }
   })
 })

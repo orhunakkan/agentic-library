@@ -71,6 +71,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     finishedBooks,
     readingStatus,
     readingGoals,
+    readingYearGoals,
     [readwiseSync],
     aiEndpoint,
     activity,
@@ -374,6 +375,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     db<{ from_day: string; minutes: number; set_at: Date }[]>`
       select from_day::text as from_day, minutes, set_at from reading_goals
       where user_id = ${userId} order by from_day desc`,
+    db<{ year: number; books: number | null; hours: number | null; set_at: Date }[]>`
+      select year, books, hours, set_at from reading_year_goals where user_id = ${userId} order by year`,
     db<
       {
         sent: number
@@ -631,6 +634,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       changedAt: r.changed_at,
     })),
     readingGoals: readingGoals.map((g) => ({ fromDay: g.from_day, minutes: g.minutes, setAt: g.set_at })),
+    readingYearGoals: readingYearGoals.map((g) => ({ year: g.year, books: g.books, hours: g.hours, setAt: g.set_at })),
     readwiseSync: readwiseSync
       ? {
           sent: readwiseSync.sent,

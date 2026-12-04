@@ -74,6 +74,7 @@ import { Route as AccountShelvesNewRouteImport } from './routes/account/shelves/
 import { Route as AccountStatsIndexRouteImport } from './routes/account/stats/index'
 import { Route as AccountStatsFinishedRouteImport } from './routes/account/stats/finished'
 import { Route as AccountStatsGoalRouteImport } from './routes/account/stats/goal'
+import { Route as AccountStatsYearGoalRouteImport } from './routes/account/stats/year-goal'
 import { Route as AccountTokensNewRouteImport } from './routes/account/tokens/new'
 import { Route as AccountUsersIndexRouteImport } from './routes/account/users/index'
 import { Route as AccountUsersUsernameRouteImport } from './routes/account/users/$username'
@@ -452,6 +453,11 @@ const AccountStatsGoalRoute = AccountStatsGoalRouteImport.update({
   path: '/account/stats/goal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountStatsYearGoalRoute = AccountStatsYearGoalRouteImport.update({
+  id: '/account/stats/year-goal',
+  path: '/account/stats/year-goal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountTokensNewRoute = AccountTokensNewRouteImport.update({
   id: '/account/tokens/new',
   path: '/account/tokens/new',
@@ -779,6 +785,7 @@ export interface FileRoutesByFullPath {
   '/account/shelves/new': typeof AccountShelvesNewRoute
   '/account/stats/finished': typeof AccountStatsFinishedRoute
   '/account/stats/goal': typeof AccountStatsGoalRoute
+  '/account/stats/year-goal': typeof AccountStatsYearGoalRoute
   '/account/tokens/new': typeof AccountTokensNewRoute
   '/account/users/$username': typeof AccountUsersUsernameRoute
   '/account/users/new': typeof AccountUsersNewRoute
@@ -897,6 +904,7 @@ export interface FileRoutesByTo {
   '/account/shelves/new': typeof AccountShelvesNewRoute
   '/account/stats/finished': typeof AccountStatsFinishedRoute
   '/account/stats/goal': typeof AccountStatsGoalRoute
+  '/account/stats/year-goal': typeof AccountStatsYearGoalRoute
   '/account/tokens/new': typeof AccountTokensNewRoute
   '/account/users/$username': typeof AccountUsersUsernameRoute
   '/account/users/new': typeof AccountUsersNewRoute
@@ -1016,6 +1024,7 @@ export interface FileRoutesById {
   '/account/shelves/new': typeof AccountShelvesNewRoute
   '/account/stats/finished': typeof AccountStatsFinishedRoute
   '/account/stats/goal': typeof AccountStatsGoalRoute
+  '/account/stats/year-goal': typeof AccountStatsYearGoalRoute
   '/account/tokens/new': typeof AccountTokensNewRoute
   '/account/users/$username': typeof AccountUsersUsernameRoute
   '/account/users/new': typeof AccountUsersNewRoute
@@ -1136,6 +1145,7 @@ export interface FileRouteTypes {
     | '/account/shelves/new'
     | '/account/stats/finished'
     | '/account/stats/goal'
+    | '/account/stats/year-goal'
     | '/account/tokens/new'
     | '/account/users/$username'
     | '/account/users/new'
@@ -1254,6 +1264,7 @@ export interface FileRouteTypes {
     | '/account/shelves/new'
     | '/account/stats/finished'
     | '/account/stats/goal'
+    | '/account/stats/year-goal'
     | '/account/tokens/new'
     | '/account/users/$username'
     | '/account/users/new'
@@ -1372,6 +1383,7 @@ export interface FileRouteTypes {
     | '/account/shelves/new'
     | '/account/stats/finished'
     | '/account/stats/goal'
+    | '/account/stats/year-goal'
     | '/account/tokens/new'
     | '/account/users/$username'
     | '/account/users/new'
@@ -1491,6 +1503,7 @@ export interface RootRouteChildren {
   AccountShelvesNewRoute: typeof AccountShelvesNewRoute
   AccountStatsFinishedRoute: typeof AccountStatsFinishedRoute
   AccountStatsGoalRoute: typeof AccountStatsGoalRoute
+  AccountStatsYearGoalRoute: typeof AccountStatsYearGoalRoute
   AccountTokensNewRoute: typeof AccountTokensNewRoute
   AccountUsersUsernameRoute: typeof AccountUsersUsernameRoute
   AccountUsersNewRoute: typeof AccountUsersNewRoute
@@ -2009,6 +2022,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountStatsGoalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/stats/year-goal': {
+      id: '/account/stats/year-goal'
+      path: '/account/stats/year-goal'
+      fullPath: '/account/stats/year-goal'
+      preLoaderRoute: typeof AccountStatsYearGoalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/tokens/new': {
       id: '/account/tokens/new'
       path: '/account/tokens/new'
@@ -2427,6 +2447,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountShelvesNewRoute: AccountShelvesNewRoute,
   AccountStatsFinishedRoute: AccountStatsFinishedRoute,
   AccountStatsGoalRoute: AccountStatsGoalRoute,
+  AccountStatsYearGoalRoute: AccountStatsYearGoalRoute,
   AccountTokensNewRoute: AccountTokensNewRoute,
   AccountUsersUsernameRoute: AccountUsersUsernameRoute,
   AccountUsersNewRoute: AccountUsersNewRoute,

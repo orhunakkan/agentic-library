@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { MAX_SESSIONS_PER_DAY } from '~/shared/reading-stats/contract'
+import { MAX_SESSIONS_PER_DAY, type YearGoalCounts } from '~/shared/reading-stats/contract'
 import type { Day } from '~/shared/reading-stats/days'
 import type { GoalChange } from '~/shared/reading-stats/goals'
 import { isReviewYear } from '~/shared/reading-stats/year-review'
@@ -61,6 +61,33 @@ export async function setGoal(pool: Pool, userId: number, fromDay: Day, minutes:
     await tx`
       insert into reading_goals (user_id, from_day, minutes) values (${userId}, ${fromDay}::date, ${minutes})
       on conflict (user_id, from_day) do update set minutes = excluded.minutes, set_at = now()`
+  })
+}
+
+/** The reader's goal for a calendar year, or null when they set none for it. */
+export async function yearGoalOf(db: Db, userId: number, year: number): Promise<YearGoalCounts | null> {
+  const [row] = await db<YearGoalCounts[]>`
+    select books, hours from reading_year_goals where user_id = ${userId} and year = ${year}`
+  return row ? { books: row.books, hours: row.hours } : null
+}
+
+/** Sets the reader's goal for a year, or with both counts null deletes it, and keeps their zone as `setGoal` does. */
+export async function setYearGoal(
+  pool: Pool,
+  userId: number,
+  year: number,
+  goal: YearGoalCounts,
+  zone: string,
+): Promise<void> {
+  await pool.begin(async (tx) => {
+    await keepZone(tx, userId, zone)
+    if (goal.books === null && goal.hours === null) {
+      await tx`delete from reading_year_goals where user_id = ${userId} and year = ${year}`
+      return
+    }
+    await tx`
+      insert into reading_year_goals (user_id, year, books, hours) values (${userId}, ${year}, ${goal.books}, ${goal.hours})
+      on conflict (user_id, year) do update set books = excluded.books, hours = excluded.hours, set_at = now()`
   })
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { saveGoal, setFinished } from '~/client/features/reading-stats/stats-client'
+import { saveGoal, saveYearGoal, setFinished } from '~/client/features/reading-stats/stats-client'
 import type { FinishedErrorCode, GoalErrorCode } from '~/shared/reading-stats/contract'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 
@@ -70,5 +70,51 @@ describe('setFinished', () => {
       }),
     )
     expect(await setFinished('emma', true)).toEqual({ ok: false, problem: 'failed' })
+  })
+})
+
+describe('saveYearGoal', () => {
+  it('posts the books, the hours and the zone, and gives the saved goal', async () => {
+    const fetch = answer(200, { goal: { year: 2026, books: 24, hours: null } })
+    expect(await saveYearGoal(24, null, 'Europe/Istanbul')).toEqual({
+      ok: true,
+      value: { year: 2026, books: 24, hours: null },
+    })
+    expect(fetch).toHaveBeenCalledWith('/account/stats/year-goal', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ books: 24, hours: null, zone: 'Europe/Istanbul' }),
+    })
+  })
+
+  it('gives a cleared goal as both null', async () => {
+    answer(200, { goal: { year: 2027, books: null, hours: null } })
+    expect(await saveYearGoal(null, null, 'UTC')).toEqual({ ok: true, value: { year: 2027, books: null, hours: null } })
+  })
+
+  it('maps each refusal, a garbled answer and a network failure', async () => {
+    for (const code of ['invalid', 'signed_out', 'failed'] as const satisfies GoalErrorCode[]) {
+      answer(code === 'signed_out' ? 401 : 400, { error: code })
+      expect(await saveYearGoal(24, 200, 'UTC')).toEqual({ ok: false, problem: code })
+    }
+    /** A proxy's error page and garbled goals, all left untyped on purpose. */
+    answer(502, 'Bad gateway')
+    expect(await saveYearGoal(24, 200, 'UTC')).toEqual({ ok: false, problem: 'failed' })
+    for (const goal of [
+      { year: '2026', books: 24, hours: 200 },
+      { year: 2026, books: '24', hours: 200 },
+      { year: 2026, books: 24 },
+      null,
+    ]) {
+      answer(200, { goal })
+      expect(await saveYearGoal(24, 200, 'UTC')).toEqual({ ok: false, problem: 'failed' })
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch')
+      }),
+    )
+    expect(await saveYearGoal(24, 200, 'UTC')).toEqual({ ok: false, problem: 'failed' })
   })
 })

@@ -12,9 +12,9 @@ vi.mock('~/server/db', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
 
-import { handleFinished, handleGoal } from '~/server/reading-stats/actions'
+import { handleFinished, handleGoal, handleYearGoal } from '~/server/reading-stats/actions'
 import { statsState, summaryState } from '~/server/reading-stats/read'
-import { saveTime } from '~/server/reading-stats/store'
+import { saveTime, yearGoalOf } from '~/server/reading-stats/store'
 import { readAgain } from '~/server/reading-status/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
@@ -79,6 +79,8 @@ const post = (path: string, cookie: string | null, body: unknown, headers: Recor
   })
 const goal = (cookie: string | null, body: unknown, headers?: Record<string, string>) =>
   handleGoal(post('/account/stats/goal', cookie, body, headers))
+const yearGoal = (cookie: string | null, body: unknown, headers?: Record<string, string>) =>
+  handleYearGoal(post('/account/stats/year-goal', cookie, body, headers))
 const finished = (cookie: string | null, body: unknown, headers?: Record<string, string>) =>
   handleFinished(post('/account/stats/finished', cookie, body, headers))
 const answer = async (response: Response) => [
@@ -306,6 +308,132 @@ describe('POST /account/stats/goal', () => {
   })
 })
 
+describe('POST /account/stats/year-goal', () => {
+  const yearGoalRows = (userId: number) =>
+    raw`select year, books, hours from reading_year_goals where user_id = ${userId} order by year`
+
+  /** Runs `body` with the clock at `iso`, faking only Date so Postgres and timers carry on. */
+  async function at<T>(iso: string, body: () => Promise<T>): Promise<T> {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(iso))
+    try {
+      return await body()
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+
+  it('refuses a signed-out request, bad bodies and numbers out of range', async () => {
+    const { cookie } = await signedIn()
+    const body = { books: 24, hours: 200, zone: 'UTC' }
+    expect(await answer(await yearGoal(null, body))).toEqual([401, { error: 'signed_out' }])
+    expect(await answer(await yearGoal(cookie, '{'))).toEqual([400, { error: 'invalid' }])
+    expect(await answer(await yearGoal(cookie, { books: 0, hours: 200, zone: 'UTC' }))).toEqual([
+      400,
+      { error: 'invalid' },
+    ])
+    expect(await answer(await yearGoal(cookie, { books: 24, hours: 5001, zone: 'UTC' }))).toEqual([
+      400,
+      { error: 'invalid' },
+    ])
+    expect(await answer(await yearGoal(cookie, { ...body, zone: 'Mars/Olympus' }))).toEqual([400, { error: 'invalid' }])
+    expect(await raw`select 1 from reading_year_goals`).toHaveLength(0)
+  })
+
+  it('sets, changes and clears the current year’s goal, and keeps the zone', async () => {
+    const { user, cookie } = await signedIn()
+    const zone = 'Asia/Kolkata'
+    const year = Number(dayIn(new Date(), zone).slice(0, 4))
+    expect(await answer(await yearGoal(cookie, { books: 24, hours: 200, zone }))).toEqual([
+      200,
+      { goal: { year, books: 24, hours: 200 } },
+    ])
+    expect(await yearGoalOf(db(), user.id, year)).toEqual({ books: 24, hours: 200 })
+    expect((await raw`select time_zone from users where id = ${user.id}`)[0]?.time_zone).toBe(zone)
+
+    expect(await answer(await yearGoal(cookie, { books: null, hours: 150, zone }))).toEqual([
+      200,
+      { goal: { year, books: null, hours: 150 } },
+    ])
+    expect(await yearGoalRows(user.id)).toEqual([{ year, books: null, hours: 150 }])
+
+    expect(await answer(await yearGoal(cookie, { books: null, hours: null, zone }))).toEqual([
+      200,
+      { goal: { year, books: null, hours: null } },
+    ])
+    expect(await yearGoalRows(user.id)).toEqual([])
+    expect(await yearGoalOf(db(), user.id, year)).toBeNull()
+  })
+
+  it('takes the year from the zone sent, on 31 December and 1 January, and keeps the past year’s goal', async () => {
+    const { user, cookie } = await signedIn()
+    await at('2026-12-31T20:00:00Z', async () => {
+      expect(await answer(await yearGoal(cookie, { books: 12, hours: null, zone: 'UTC' }))).toEqual([
+        200,
+        { goal: { year: 2026, books: 12, hours: null } },
+      ])
+      expect(await answer(await yearGoal(cookie, { books: 30, hours: null, zone: 'Pacific/Kiritimati' }))).toEqual([
+        200,
+        { goal: { year: 2027, books: 30, hours: null } },
+      ])
+    })
+    await at('2027-01-01T05:00:00Z', async () => {
+      expect(await answer(await yearGoal(cookie, { books: null, hours: 90, zone: 'America/Los_Angeles' }))).toEqual([
+        200,
+        { goal: { year: 2026, books: null, hours: 90 } },
+      ])
+      expect(await answer(await yearGoal(cookie, { books: 40, hours: null, zone: 'UTC' }))).toEqual([
+        200,
+        { goal: { year: 2027, books: 40, hours: null } },
+      ])
+    })
+    expect(await yearGoalRows(user.id)).toEqual([
+      { year: 2026, books: null, hours: 90 },
+      { year: 2027, books: 40, hours: null },
+    ])
+    expect(await yearGoalOf(db(), user.id, 2028)).toBeNull()
+  })
+
+  it('leaves another reader’s goal untouched', async () => {
+    const ada = await signedIn()
+    const bob = await signedIn()
+    const year = Number(dayIn(new Date(), 'UTC').slice(0, 4))
+    await yearGoal(ada.cookie, { books: 24, hours: 200, zone: 'UTC' })
+    await yearGoal(bob.cookie, { books: 5, hours: null, zone: 'UTC' })
+    await yearGoal(bob.cookie, { books: null, hours: null, zone: 'UTC' })
+    expect(await yearGoalRows(ada.user.id)).toEqual([{ year, books: 24, hours: 200 }])
+    expect(await yearGoalRows(bob.user.id)).toEqual([])
+  })
+
+  it('refuses a row outside the table’s checks', async () => {
+    const user = await newUser()
+    await expect(
+      raw`insert into reading_year_goals (user_id, year, books) values (${user.id}, 1999, 3)`,
+    ).rejects.toThrow(/reading_year_goals_year_check/)
+    await expect(
+      raw`insert into reading_year_goals (user_id, year, books, hours) values (${user.id}, 2026, null, null)`,
+    ).rejects.toThrow(/reading_year_goals_check/)
+  })
+
+  it('answers 500 failed when the database fails, logged without the body', async () => {
+    const { cookie } = await signedIn()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const real = getDb()
+    try {
+      vi.mocked(getDb).mockReturnValueOnce(real).mockReturnValueOnce(brokenPool)
+      expect(await answer(await yearGoal(cookie, { books: 24, hours: 200, zone: 'Europe/Istanbul' }))).toEqual([
+        500,
+        { error: 'failed' },
+      ])
+      const lines = errors.mock.calls.map((call) => String(call[0]))
+      expect(lines).toEqual([expect.stringMatching(/^\[yearly goal\] /)])
+      expect(lines.join('\n')).not.toContain('Istanbul')
+    } finally {
+      errors.mockRestore()
+    }
+  })
+})
+
 describe('POST /account/stats/finished', () => {
   it('refuses a signed-out request and bad bodies', async () => {
     const { cookie } = await signedIn()
@@ -412,9 +540,11 @@ describe('the account', () => {
     await addTime(user.id, [session('2026-11-21', 60)], 'UTC')
     await finished(cookie, { book: PRIDE, finished: true })
     await setGoalRow(user.id, '2026-11-21', 30)
+    await yearGoal(cookie, { books: 24, hours: 200, zone: 'UTC' })
     await raw`delete from users where id = ${user.id}`
     expect(await raw`select 1 from reading_time`).toHaveLength(0)
     expect(await raw`select 1 from book_status union all select 1 from book_reads`).toHaveLength(0)
     expect(await raw`select 1 from reading_goals`).toHaveLength(0)
+    expect(await raw`select 1 from reading_year_goals`).toHaveLength(0)
   })
 })

@@ -59,6 +59,15 @@ export type ReadingSummaryState =
   | { state: 'unavailable' }
   | { state: 'ready'; todaySeconds: number; goalMinutes: number; current: number; todayMet: boolean }
 
+/** The bounds of a yearly goal, as `reading_year_goals` checks them. A blank count means no goal. */
+export const YEAR_GOAL_LIMITS = { books: { min: 1, max: 1000 }, hours: { min: 1, max: 5000 } } as const
+
+/** A year's goal: books to finish and hours to read and listen, each null when the reader set none. */
+export interface YearGoalCounts {
+  books: number | null
+  hours: number | null
+}
+
 export const GOAL_ERROR_CODES = ['invalid', 'signed_out', 'failed'] as const
 export type GoalErrorCode = (typeof GOAL_ERROR_CODES)[number]
 
