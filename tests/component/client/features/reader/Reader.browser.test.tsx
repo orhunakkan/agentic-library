@@ -1,4 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
@@ -138,15 +139,24 @@ function RoutedReader({
   signedIn,
   offlineAccount = null,
   audio = null,
+  loadMs = 0,
 }: {
   content: BookContent
   offline: boolean
   signedIn: boolean
   offlineAccount?: string | null
   audio?: AudiobookPlayer | null
+  /** How long a new address takes to show, as the app's route waits for the server's page; none by default. */
+  loadMs?: number
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const view = viewAt(content, pathname)
+  const [shown, setShown] = useState(pathname)
+  useEffect(() => {
+    if (!loadMs) return setShown(pathname)
+    const timer = setTimeout(() => setShown(pathname), loadMs)
+    return () => clearTimeout(timer)
+  }, [pathname, loadMs])
+  const view = viewAt(content, loadMs ? shown : pathname)
   if (!view) return <p>No such page</p>
   return <Reader view={view} signedIn={signedIn} offline={offline} offlineAccount={offlineAccount} audio={audio} />
 }
@@ -173,6 +183,7 @@ async function mountReader({
   signedIn = false,
   offlineAccount = null,
   audio = null,
+  loadMs = 0,
 }: {
   at?: string
   content?: BookContent
@@ -180,6 +191,7 @@ async function mountReader({
   signedIn?: boolean
   offlineAccount?: string | null
   audio?: AudiobookPlayer | null
+  loadMs?: number
 } = {}) {
   serve(content)
   const router = await mountAt(
@@ -191,6 +203,7 @@ async function mountReader({
         signedIn={signedIn}
         offlineAccount={offlineAccount}
         audio={audio}
+        loadMs={loadMs}
       />,
       false,
     ),
@@ -1285,5 +1298,98 @@ describe('Reader’s Listen, for a book with a recording mapped to its chapters'
     await listenButtons.first().click()
     await expect.poll(() => played).toEqual(['/audio/3.mp3'])
     await expect.poll(() => audioElement().currentTime).toBe(45)
+  })
+})
+
+describe('Reader following the narrator to the next chapter', () => {
+  const AUDIO = 'my-audiobook'
+  /** The essays with a third chapter, so a reader can be somewhere neither playing chapter is. */
+  const essays: ChapterBook = {
+    ...chapterFixture,
+    chapters: [...chapterFixture.chapters, { id: 'ch_3', slug: 'circles', title: 'Circles', pages: ['<p>c1</p>'] }],
+  }
+  const episode = (id: string, pageHref: string | null): PlayerEpisode => ({
+    id,
+    title: `Part ${id}`,
+    number: Number(id),
+    durationMs: 600_000,
+    audioUrl: `/audio/${id}.mp3`,
+    startMs: 0,
+    pageHref,
+  })
+  /** History, then Circles: the narrator skips Self-Reliance. */
+  const audio: AudiobookPlayer = {
+    book: { ...metaFor('essays'), slug: AUDIO, href: '/account/books/a', coverUrl: '/c.svg', image: null },
+    episodes: [episode('1', '/read/essays/history'), episode('2', '/read/essays/circles')],
+  }
+  const listen = page.getByRole('button', { name: 'Listen', exact: true }).first()
+  const pathname = (router: Awaited<ReturnType<typeof mountReader>>) => router.state.location.pathname
+  /** The first part plays to its end, and the player moves on to the next. */
+  const narratorReachesNext = () =>
+    (page.getByTestId('audio-element').element() as HTMLAudioElement).dispatchEvent(new Event('ended'))
+
+  let played: string[]
+  beforeEach(() => {
+    localStorage.clear()
+    played = playAtOnce()
+  })
+
+  it('turns to the chapter the narrator reaches, while the reader is at the chapter that was playing', async () => {
+    const router = await mountReader({ content: essays, audio })
+    await listen.click()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3'])
+    await nextLink.click()
+    await expect.element(words('h2')).toBeInTheDocument()
+    narratorReachesNext()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3', '/audio/2.mp3'])
+    await expect.element(words('c1')).toBeInTheDocument()
+    expect(pathname(router)).toBe('/read/essays/circles')
+  })
+
+  it.each([
+    ['at once', 0],
+    ['after the next chapter takes a while to load', 300],
+  ])('keeps following from chapter to chapter, each shown %s', async (_, loadMs) => {
+    const throughEvery = {
+      ...audio,
+      episodes: [
+        episode('1', '/read/essays/history'),
+        episode('2', '/read/essays/self-reliance'),
+        episode('3', '/read/essays/circles'),
+      ],
+    }
+    const router = await mountReader({ content: essays, audio: throughEvery, loadMs })
+    await listen.click()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3'])
+    narratorReachesNext()
+    await expect.element(words('s1')).toBeInTheDocument()
+    narratorReachesNext()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3', '/audio/2.mp3', '/audio/3.mp3'])
+    await expect.element(words('c1')).toBeInTheDocument()
+    expect(pathname(router)).toBe('/read/essays/circles')
+  })
+
+  it('stays where the reader browsed to when the narrator reaches the next chapter', async () => {
+    const router = await mountReader({ content: essays, audio })
+    await listen.click()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3'])
+    await router.navigate({ href: '/read/essays/self-reliance' })
+    await expect.element(words('s1')).toBeInTheDocument()
+    narratorReachesNext()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3', '/audio/2.mp3'])
+    expect(pathname(router)).toBe('/read/essays/self-reliance')
+  })
+
+  it('stops following once the reader leaves the chapter by hand, until Listen is pressed again', async () => {
+    const router = await mountReader({ content: essays, audio })
+    await listen.click()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3'])
+    await router.navigate({ href: '/read/essays/self-reliance' })
+    await expect.element(words('s1')).toBeInTheDocument()
+    await router.navigate({ href: '/read/essays/history' })
+    await expect.element(words('h1')).toBeInTheDocument()
+    narratorReachesNext()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3', '/audio/2.mp3'])
+    expect(pathname(router)).toBe('/read/essays/history')
   })
 })

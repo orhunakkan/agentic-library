@@ -195,7 +195,7 @@ export function Reader({
     scrollMode ? column : null,
     intent,
   )
-  const { canListen, listeningHere, listenHere } = useListenHere(view, audio, embedded)
+  const { canListen, listeningHere, listenHere } = useListenHere(view, audio, embedded, intent)
 
   const toggleAsk = () => {
     if (!desktop) {
@@ -829,23 +829,50 @@ function useHighlightArrival(
 /**
  * Listen on a chapter the recording reads: plays where the listener last was when that is inside this chapter's
  * audio, or else the chapter's first part from its start. While this chapter's audio plays, it pauses instead.
+ *
+ * Listen also follows the narrator, as read aloud's `following` does: when the playing part moves on to another
+ * chapter while the reader is still at the chapter that was playing, the reader turns to that chapter's first page.
+ * Turning pages inside the chapter keeps following; leaving it by hand stops following until Listen is pressed again.
  */
-function useListenHere(view: ReaderView, audio: AudiobookPlayer | null, embedded: boolean) {
+function useListenHere(view: ReaderView, audio: AudiobookPlayer | null, embedded: boolean, intent: NavigationIntent) {
+  const router = useRouter()
   const player = usePlayer()
   const tocHref = view.toc[view.chapterIndex]?.href ?? null
   const canListen = !embedded && tocHref !== null && !!audio?.episodes.some((e) => e.pageHref === tocHref)
   const onAudio = audio !== null && player.book?.slug === audio.book.slug
-  const hereNow = onAudio && tocHref !== null && player.current?.pageHref === tocHref
-  const listeningHere = hereNow && player.playing
+  const playingChapter = onAudio ? (player.current?.pageHref ?? null) : null
+  const listeningHere = tocHref !== null && playingChapter === tocHref && player.playing
+  /** The chapter the reader is following the narrator in, or null when not following. */
+  const [followed, setFollowed] = useState<string | null>(null)
+
   const listenHere = () => {
     if (!audio || tocHref === null) return
     if (listeningHere) return player.toggle()
     const target = episodeForChapter(audio, tocHref, browserStorage())
     if (!target) return
+    setFollowed(tocHref)
     if (onAudio && player.current?.id === target.episodeId) return player.toggle()
     if (target.from === 'saved') player.play(audio.book, audio.episodes, target.episodeId)
     else player.playAt(audio.book, audio.episodes, target.episodeId, 0)
   }
+
+  /**
+   * Arriving at another chapter than the followed one means the reader left it by hand, and ends following. Only the
+   * reader's own moves count: a turn this hook makes moves `followed` first, and the page arrives later, once loaded.
+   */
+  const followedRef = useRef(followed)
+  followedRef.current = followed
+  useEffect(() => {
+    if (followedRef.current !== null && tocHref !== followedRef.current) setFollowed(null)
+  }, [tocHref])
+
+  useEffect(() => {
+    if (followed === null || playingChapter === null || playingChapter === followed) return
+    setFollowed(playingChapter)
+    intent.send({ type: 'voiceTurned' })
+    router.navigate({ href: playingChapter, replace: true }).catch(() => intent.send({ type: 'voiceTurnFailed' }))
+  }, [playingChapter, followed, router, intent])
+
   return { canListen, listeningHere, listenHere }
 }
 
