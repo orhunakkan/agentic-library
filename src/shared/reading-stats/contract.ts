@@ -1,4 +1,5 @@
 import type { Day } from './days.ts'
+import type { YearPace } from './year-goal.ts'
 
 export const TICK_MS = 5_000
 export const IDLE_MS = 180_000
@@ -52,6 +53,8 @@ export type ReadingStatsState =
       hasAny: boolean
       /** The years the reader can review, newest first, always with the current year. */
       years: number[]
+      /** This year's goals and how far along each is; null where the reader set none. */
+      yearGoal: { year: number; books: YearPace | null; hours: YearPace | null }
     }
 
 export type ReadingSummaryState =

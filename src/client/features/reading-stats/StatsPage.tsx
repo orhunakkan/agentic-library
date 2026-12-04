@@ -19,6 +19,7 @@ import {
   totalsLine,
 } from './stats-copy'
 import { WeekBars } from './WeekBars'
+import { YearGoalForm } from './YearGoalForm'
 
 type Ready = Extract<ReadingStatsState, { state: 'ready' }>
 
@@ -70,8 +71,10 @@ function ReadyStats({ data }: { data: Ready }) {
         )}
       </Section>
 
-      <Section id="goal" title="Daily goal">
+      <Section id="goal" title="Goals">
         <GoalForm goalMinutes={data.goalMinutes} />
+        {/** Keyed by year, so the boxes start blank for a new year rather than keep last year's numbers. */}
+        <YearGoalForm key={data.yearGoal.year} yearGoal={data.yearGoal} />
       </Section>
 
       {data.hasAny ? (

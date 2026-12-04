@@ -3,9 +3,9 @@ import type { ReadingStatsState, ReadingSummaryState } from '~/shared/reading-st
 import { dayIn, isTimeZone } from '~/shared/reading-stats/days'
 import { labelRows } from '../books/book.ts'
 import type { Db } from '../db.ts'
-import { type FinishedRow, listFinished } from '../reading-status/store.ts'
+import { type FinishedRow, listFinished, listReads } from '../reading-status/store.ts'
 import { signedInRead } from '../signed-in.ts'
-import { dayTotals, goalHistory, reviewYears, timeZoneOf } from './store.ts'
+import { dayTotals, goalHistory, reviewYears, timeZoneOf, yearGoalOf } from './store.ts'
 import { type ResolvedFinished, toStatsState, toSummaryState } from './view.ts'
 
 /** The reader's time zone, or UTC when none is known. */
@@ -23,18 +23,29 @@ async function resolveFinished(db: Db, userId: number, rows: readonly FinishedRo
 
 export const statsState = (request: Request): Promise<ReadingStatsState> =>
   signedInRead(request, 'reading stats read', async ({ session: { userId }, db }) => {
-    const [totals, history, zone, finished] = await Promise.all([
+    const [totals, history, zone, finished, reads] = await Promise.all([
       dayTotals(db, userId),
       goalHistory(db, userId),
       zoneOf(db, userId),
       listFinished(db, userId),
+      listReads(db, userId),
     ])
     const today = dayIn(new Date(), zone)
-    const [resolved, years] = await Promise.all([
+    const [resolved, years, yearGoal] = await Promise.all([
       resolveFinished(db, userId, finished),
       reviewYears(db, userId, zone, today),
+      yearGoalOf(db, userId, Number(today.slice(0, 4))),
     ])
-    return { ...toStatsState({ today, zone, totals, history, finished: resolved }), years }
+    const state = toStatsState({
+      today,
+      zone,
+      totals,
+      history,
+      finished: resolved,
+      reads: reads.map((read) => read.finishedAt),
+      yearGoal,
+    })
+    return { ...state, years }
   })
 
 export const summaryState = (request: Request): Promise<ReadingSummaryState> =>

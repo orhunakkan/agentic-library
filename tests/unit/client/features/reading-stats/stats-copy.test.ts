@@ -14,10 +14,14 @@ import {
   GOAL_ERRORS,
   goalChoiceLabel,
   goalSavedLine,
+  paceLine,
   streakLine,
   todayLine,
   totalsLine,
   unfinishedLine,
+  YEAR_GOAL_ERRORS,
+  yearGoalLine,
+  yearGoalSavedLine,
 } from '~/client/features/reading-stats/stats-copy'
 
 describe('formatDuration', () => {
@@ -135,12 +139,51 @@ describe('the goal', () => {
   })
 })
 
+describe('yearGoalLine', () => {
+  it('reads the count against the goal for the year, in books or hours', () => {
+    expect(yearGoalLine({ done: 7, goal: 24, met: false, ahead: 0 }, 'books', 2026)).toBe('7 of 24 books in 2026')
+    expect(yearGoalLine({ done: 112, goal: 200, met: false, ahead: 0 }, 'hours', 2026)).toBe('112 of 200 hours in 2026')
+    expect(yearGoalLine({ done: 0, goal: 1, met: false, ahead: 0 }, 'books', 2027)).toBe('0 of 1 book in 2027')
+    expect(yearGoalLine({ done: 1_204, goal: 1_000, met: true, ahead: 0 }, 'hours', 2026)).toBe(
+      '1,204 of 1,000 hours in 2026',
+    )
+  })
+})
+
+describe('paceLine', () => {
+  it('says on track, behind, ahead or met, in books or hours', () => {
+    expect(paceLine({ done: 12, goal: 24, met: false, ahead: 0 }, 'books')).toBe('On track')
+    expect(paceLine({ done: 10, goal: 24, met: false, ahead: -2 }, 'books')).toBe('2 books behind')
+    expect(paceLine({ done: 11, goal: 24, met: false, ahead: -1 }, 'books')).toBe('1 book behind')
+    expect(paceLine({ done: 15, goal: 24, met: false, ahead: 3 }, 'books')).toBe('3 books ahead')
+    expect(paceLine({ done: 99, goal: 200, met: false, ahead: 1 }, 'hours')).toBe('1 hour ahead')
+    expect(paceLine({ done: 80, goal: 200, met: false, ahead: -18 }, 'hours')).toBe('18 hours behind')
+    expect(paceLine({ done: 24, goal: 24, met: true, ahead: 12 }, 'books')).toBe('Goal met')
+  })
+})
+
+describe('yearGoalSavedLine', () => {
+  it('names the goals that are set, or says there is none', () => {
+    expect(yearGoalSavedLine({ year: 2026, books: 24, hours: 200 })).toBe(
+      'Saved. Your 2026 goals are 24 books and 200 hours.',
+    )
+    expect(yearGoalSavedLine({ year: 2026, books: 1, hours: null })).toBe('Saved. Your 2026 goal is 1 book.')
+    expect(yearGoalSavedLine({ year: 2026, books: null, hours: 1 })).toBe('Saved. Your 2026 goal is 1 hour.')
+    expect(yearGoalSavedLine({ year: 2026, books: null, hours: null })).toBe('Saved. You have no yearly goal for 2026.')
+  })
+})
+
 describe('the errors', () => {
   it('have a sentence for every code', () => {
     expect(GOAL_ERRORS).toEqual({
       invalid: 'That goal isn’t one of the choices.',
       signed_out: 'Sign in again to change your goal.',
       failed: 'Couldn’t save your goal. Try again.',
+    })
+    expect(YEAR_GOAL_ERRORS).toEqual({
+      invalid: 'Enter whole numbers: up to 1,000 books and 5,000 hours.',
+      signed_out: 'Sign in again to change your goals.',
+      failed: 'Couldn’t save your goals. Try again.',
     })
     expect(FINISHED_ERRORS).toEqual({
       not_found: 'That book isn’t in your library any more.',

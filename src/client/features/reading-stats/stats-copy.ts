@@ -1,4 +1,6 @@
+import type { YearGoalCounts } from '~/shared/reading-stats/contract'
 import { type Day, weekdayOf } from '~/shared/reading-stats/days'
+import type { YearPace } from '~/shared/reading-stats/year-goal'
 import type { FinishedProblem, GoalProblem } from './stats-client'
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
@@ -82,6 +84,35 @@ export function goalChoiceLabel(minutes: number): string {
 
 export const goalSavedLine = (minutes: number) => `Saved. Your goal is ${goalChoiceLabel(minutes)} a day from today.`
 
+export type YearGoalKind = 'books' | 'hours'
+
+const YEAR_UNITS: Record<YearGoalKind, [one: string, many: string]> = {
+  books: ['book', 'books'],
+  hours: ['hour', 'hours'],
+}
+
+const countOf = (n: number, kind: YearGoalKind) => plural(n, ...YEAR_UNITS[kind])
+
+/** "7 of 24 books in 2026": the year's count against its goal. */
+export const yearGoalLine = (pace: YearPace, kind: YearGoalKind, year: number): string =>
+  `${pace.done.toLocaleString('en-GB')} of ${countOf(pace.goal, kind)} in ${year}`
+
+/** Where the count stands against the year's linear pace: on track, behind, ahead, or met. */
+export function paceLine(pace: YearPace, kind: YearGoalKind): string {
+  if (pace.met) return 'Goal met'
+  if (pace.ahead === 0) return 'On track'
+  return pace.ahead < 0 ? `${countOf(-pace.ahead, kind)} behind` : `${countOf(pace.ahead, kind)} ahead`
+}
+
+export function yearGoalSavedLine({ year, books, hours }: YearGoalCounts & { year: number }): string {
+  const parts = [books === null ? null : countOf(books, 'books'), hours === null ? null : countOf(hours, 'hours')]
+  const set = parts.filter((part) => part !== null)
+  if (set.length === 0) return `Saved. You have no yearly goal for ${year}.`
+  return set.length === 1
+    ? `Saved. Your ${year} goal is ${set[0]}.`
+    : `Saved. Your ${year} goals are ${set.join(' and ')}.`
+}
+
 export const finishedToast = (title: string) => `Finished ${title}. It’s in your reading stats.`
 
 export const unfinishedLine = (title: string) => `${title} is no longer marked finished.`
@@ -90,6 +121,12 @@ export const GOAL_ERRORS: Record<GoalProblem, string> = {
   invalid: 'That goal isn’t one of the choices.',
   signed_out: 'Sign in again to change your goal.',
   failed: 'Couldn’t save your goal. Try again.',
+}
+
+export const YEAR_GOAL_ERRORS: Record<GoalProblem, string> = {
+  invalid: 'Enter whole numbers: up to 1,000 books and 5,000 hours.',
+  signed_out: 'Sign in again to change your goals.',
+  failed: 'Couldn’t save your goals. Try again.',
 }
 
 export const FINISHED_ERRORS: Record<FinishedProblem, string> = {

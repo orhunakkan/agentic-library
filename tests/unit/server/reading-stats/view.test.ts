@@ -3,7 +3,7 @@ import { toStatsState, toSummaryState } from '~/server/reading-stats/view'
 import { MAX_DAY_SECONDS, MAX_FINISHED_SHOWN } from '~/shared/reading-stats/contract'
 
 const TODAY = '2026-11-21'
-const base = { today: TODAY, zone: 'UTC', history: [] }
+const base = { today: TODAY, zone: 'UTC', history: [], reads: [], yearGoal: null }
 
 describe('toStatsState', () => {
   it('reads a day as at most 24 hours, reading first, and leaves out days after today', () => {
@@ -58,6 +58,63 @@ describe('toStatsState', () => {
   })
 })
 
+describe('toStatsState’s yearly goal', () => {
+  const HOUR = 3_600
+  /** 21 November 2026 is day 325, so a goal of 24 books expects floor(24 × 325 / 365) = 21 by today. */
+  /** 112 hours and 59:59 this year, each day under its 24-hour cap, and a day of last year's that doesn't count. */
+  const totals = [
+    { day: TODAY, kind: 'reading' as const, seconds: 20 * HOUR },
+    { day: '2026-11-20', kind: 'reading' as const, seconds: 20 * HOUR },
+    { day: '2026-11-19', kind: 'reading' as const, seconds: 10 * HOUR },
+    { day: '2026-03-02', kind: 'listening' as const, seconds: 20 * HOUR },
+    { day: '2026-03-03', kind: 'listening' as const, seconds: 20 * HOUR },
+    { day: '2026-03-04', kind: 'listening' as const, seconds: 22 * HOUR + 3_599 },
+    { day: '2025-12-31', kind: 'reading' as const, seconds: 20 * HOUR },
+  ]
+  const reads = [
+    new Date('2026-11-20T10:00:00Z'),
+    new Date('2026-06-01T10:00:00Z'),
+    new Date('2026-01-01T00:30:00Z'),
+    new Date('2025-12-31T23:30:00Z'),
+  ]
+  const stateFor = (yearGoal: { books: number | null; hours: number | null } | null, zone = 'UTC') =>
+    toStatsState({ ...base, zone, totals, reads, yearGoal, finished: [] }).yearGoal
+
+  it('is empty for this year when the reader set no goal', () => {
+    expect(stateFor(null)).toEqual({ year: 2026, books: null, hours: null })
+  })
+
+  it('counts this year’s reads in the zone against a books goal', () => {
+    expect(stateFor({ books: 24, hours: null })).toEqual({
+      year: 2026,
+      books: { done: 3, goal: 24, met: false, ahead: 3 - 21 },
+      hours: null,
+    })
+    expect(stateFor({ books: 24, hours: null }, 'Pacific/Kiritimati').books?.done).toBe(4)
+    expect(stateFor({ books: 24, hours: null }, 'America/Los_Angeles').books?.done).toBe(2)
+  })
+
+  it('counts this year’s whole hours of reading and listening against an hours goal', () => {
+    expect(stateFor({ books: null, hours: 120 })).toEqual({
+      year: 2026,
+      books: null,
+      hours: { done: 112, goal: 120, met: false, ahead: 112 - 106 },
+    })
+  })
+
+  it('gives both when both are set', () => {
+    const both = stateFor({ books: 3, hours: 100 })
+    expect(both.books).toEqual({ done: 3, goal: 3, met: true, ahead: 3 - 2 })
+    expect(both.hours).toEqual({ done: 112, goal: 100, met: true, ahead: 112 - 89 })
+  })
+
+  it('counts a book read twice this year twice', () => {
+    const twice = [new Date('2026-11-01T10:00:00Z'), new Date('2026-02-01T10:00:00Z')]
+    const stats = toStatsState({ ...base, totals: [], reads: twice, yearGoal: { books: 2, hours: null }, finished: [] })
+    expect(stats.yearGoal.books).toEqual({ done: 2, goal: 2, met: true, ahead: 1 })
+  })
+})
+
 describe('toSummaryState', () => {
   it('agrees with the stats on today, the goal and the streak', () => {
     const rows = {
@@ -68,7 +125,7 @@ describe('toSummaryState', () => {
         { day: '2026-11-20', kind: 'listening' as const, seconds: 300 },
       ],
     }
-    const stats = toStatsState({ ...rows, finished: [] })
+    const stats = toStatsState({ ...rows, reads: [], yearGoal: null, finished: [] })
     expect(toSummaryState(rows)).toEqual({
       state: 'ready',
       todaySeconds: stats.todaySeconds,

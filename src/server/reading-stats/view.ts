@@ -7,10 +7,12 @@ import {
   type ReadingStatsState,
   type ReadingSummaryState,
   type TotalStats,
+  type YearGoalCounts,
 } from '~/shared/reading-stats/contract'
 import { addDays, type Day, dayIn } from '~/shared/reading-stats/days'
 import { type GoalChange, goalOn } from '~/shared/reading-stats/goals'
 import { streaks } from '~/shared/reading-stats/streak'
+import { paceOf } from '~/shared/reading-stats/year-goal'
 import type { DayTotal } from './store.ts'
 
 export interface ResolvedFinished extends Omit<FinishedBook, 'finishedAt'> {
@@ -62,9 +64,17 @@ export function toSummaryState(rows: Rows): Extract<ReadingSummaryState, { state
   }
 }
 
-export function toStatsState(
-  rows: Rows & { finished: readonly ResolvedFinished[] },
-): Omit<Extract<ReadingStatsState, { state: 'ready' }>, 'years'> {
+const HOUR_SECONDS = 3_600
+
+/** The rows the Stats page adds to the summary's: the finished books, every read, and this year's goal. */
+interface StatsRows extends Rows {
+  finished: readonly ResolvedFinished[]
+  /** When each read finished, re-reads included, as `listReads` gives them. */
+  reads: readonly Date[]
+  yearGoal: YearGoalCounts | null
+}
+
+export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, { state: 'ready' }>, 'years'> {
   const { today, zone, history } = rows
   const summary = summaryOf(rows)
   const week: DayStats[] = Array.from({ length: 7 }, (_, i) => {
@@ -90,6 +100,12 @@ export function toStatsState(
   }
   const weekStart = addDays(today, -6)
   const year = today.slice(0, 4)
+  const yearTotal = sum((day) => day.slice(0, 4) === year)
+  const inYear = (at: Date) => dayIn(at, zone).slice(0, 4) === year
+  /** Every read this year counts toward the books goal, so a re-read counts again, unlike `finishedThisYear`. */
+  const readsThisYear = rows.reads.filter(inYear).length
+  const hoursThisYear = Math.floor((yearTotal.reading + yearTotal.listening) / HOUR_SECONDS)
+  const goal = rows.yearGoal
   return {
     state: 'ready',
     today,
@@ -103,7 +119,7 @@ export function toStatsState(
     totals: {
       week: sum((day) => day >= weekStart),
       month: sum((day) => day.slice(0, 7) === today.slice(0, 7)),
-      year: sum((day) => day.slice(0, 4) === year),
+      year: yearTotal,
       all: sum(() => true),
     },
     finished: rows.finished.slice(0, MAX_FINISHED_SHOWN).map((f) => ({
@@ -113,7 +129,12 @@ export function toStatsState(
       finishedAt: f.finishedAt.toISOString(),
       reads: f.reads,
     })),
-    finishedThisYear: rows.finished.filter((f) => dayIn(f.finishedAt, zone).slice(0, 4) === year).length,
+    finishedThisYear: rows.finished.filter((f) => inYear(f.finishedAt)).length,
     hasAny: summary.days.size > 0 || rows.finished.length > 0,
+    yearGoal: {
+      year: Number(year),
+      books: goal?.books ? paceOf(readsThisYear, goal.books, today) : null,
+      hours: goal?.hours ? paceOf(hoursThisYear, goal.hours, today) : null,
+    },
   }
 }

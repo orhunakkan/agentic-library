@@ -415,6 +415,39 @@ describe('POST /account/stats/year-goal', () => {
     ).rejects.toThrow(/reading_year_goals_check/)
   })
 
+  it('shows the goal’s progress on the Stats page, counting each finish, re-reads too, and Not finished', async () => {
+    const { user, cookie } = await signedIn()
+    const year = Number(dayIn(new Date(), 'UTC').slice(0, 4))
+    expect((await ready(cookie)).yearGoal).toEqual({ year, books: null, hours: null })
+    await yearGoal(cookie, { books: 2, hours: 1, zone: 'UTC' })
+    await finished(cookie, { book: PRIDE, finished: true })
+    expect((await ready(cookie)).yearGoal.books).toMatchObject({ done: 1, goal: 2, met: false })
+    expect(await readAgain(db(), user.id, refFor(PRIDE))).toBe('ok')
+    await finished(cookie, { book: PRIDE, finished: true })
+    const stats = await ready(cookie)
+    expect(stats.yearGoal.books).toMatchObject({ done: 2, goal: 2, met: true })
+    expect(stats.finishedThisYear).toBe(1)
+    await finished(cookie, { book: PRIDE, finished: false })
+    expect((await ready(cookie)).yearGoal.books).toMatchObject({ done: 1, goal: 2, met: false })
+    await addTime(user.id, [session(dayIn(new Date(), 'UTC'), 3_600, 'listening')])
+    expect((await ready(cookie)).yearGoal.hours).toMatchObject({ done: 1, goal: 1, met: true })
+  })
+
+  it('starts the new year with no goal on 1 January, in the reader’s zone', async () => {
+    const { user, cookie } = await signedIn()
+    await at('2026-12-31T20:00:00Z', async () => {
+      await yearGoal(cookie, { books: 24, hours: null, zone: 'America/Los_Angeles' })
+      expect((await ready(cookie)).yearGoal).toMatchObject({ year: 2026, books: { goal: 24 } })
+    })
+    await at('2027-01-01T07:59:00Z', async () => {
+      expect((await ready(cookie)).yearGoal).toMatchObject({ year: 2026, books: { goal: 24 } })
+    })
+    await at('2027-01-01T08:00:00Z', async () => {
+      expect((await ready(cookie)).yearGoal).toEqual({ year: 2027, books: null, hours: null })
+    })
+    expect(await yearGoalRows(user.id)).toEqual([{ year: 2026, books: 24, hours: null }])
+  })
+
   it('answers 500 failed when the database fails, logged without the body', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
