@@ -93,4 +93,14 @@ describe('loadPrivateBookPage', () => {
     expect(await loadPrivateBookPage(db(), stranger.id, article)).toBeNull()
     expect(await loadPrivateBookPage(db(), user.id, crypto.randomUUID())).toBeNull()
   })
+
+  it('says when an article was archived, and null while it is in the inbox', async () => {
+    const user = await newUser('reader')
+    const article = await readyEbook(raw, user.id, { articleUrl: 'https://news.test/a' })
+    const inbox = await loadPrivateBookPage(db(), user.id, article)
+    expect(inbox?.format === 'text' && inbox.page.article?.archivedAt).toBeNull()
+    await raw`update user_books set archived_at = '2026-11-20T08:30:00Z' where id = ${article}`
+    const archived = await loadPrivateBookPage(db(), user.id, article)
+    expect(archived?.format === 'text' && archived.page.article?.archivedAt).toBe('2026-11-20T08:30:00.000Z')
+  })
 })

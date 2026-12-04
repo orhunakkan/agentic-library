@@ -151,10 +151,18 @@ describe('buildPrivateBookPage', () => {
       site: 'news.example',
       words: 1840,
       savedAt: '2026-11-05T10:00:00.000Z',
+      archivedAt: null,
     })
     expect(page.facts.map((f) => f.label)).toContain('Saved')
     expect(buildPrivateBookPage({ ...base, articleUrl: 'https://a.test/', articleWords: null }).article?.words).toBe(0)
     expect(buildPrivateBookPage(base).article).toBeNull()
+  })
+
+  it('says when an article was archived', () => {
+    const archivedAt = new Date('2026-11-20T08:30:00Z')
+    const page = buildPrivateBookPage({ ...base, articleUrl: 'https://a.test/', articleWords: 10, archivedAt })
+    expect(page.article?.archivedAt).toBe('2026-11-20T08:30:00.000Z')
+    expect(buildPrivateBookPage({ ...base, archivedAt }).article).toBeNull()
   })
 
   it('counts the pictures after the chapters when the book has any', () => {

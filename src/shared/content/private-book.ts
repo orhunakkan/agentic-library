@@ -207,7 +207,7 @@ export interface PrivateBookPage {
   startHref: string
   toc: { number: number; title: string; href: string }[]
   openLibraryUrl: string | null
-  article?: { url: string; site: string; words: number; savedAt: string } | null
+  article?: { url: string; site: string; words: number; savedAt: string; archivedAt: string | null } | null
   /** The reader's audiobook paired with this ebook, to listen to from its page; always null for an article. */
   audiobook: PairedAudiobook | null
 }
@@ -244,6 +244,8 @@ export interface PrivateBookPageInput {
   imageCount?: number
   articleUrl?: string | null
   articleWords?: number | null
+  /** When the reader archived the article, or null while it is in their inbox. */
+  archivedAt?: Date | null
 }
 
 function detailFacts(details: BookDetails): PrivateBookFact[] {
@@ -259,7 +261,10 @@ const showsMore = (about: readonly string[]) => about.length > 1 || (about[0]?.l
 type PageHeader = Omit<PrivateBookPage, 'facts' | 'startHref' | 'toc' | 'audiobook'>
 
 function pageHeader(
-  book: Omit<PrivateBookPageInput, 'readyAt' | 'chapters' | 'imageCount' | 'articleUrl' | 'articleWords'>,
+  book: Omit<
+    PrivateBookPageInput,
+    'readyAt' | 'chapters' | 'imageCount' | 'articleUrl' | 'articleWords' | 'archivedAt'
+  >,
 ): PageHeader {
   const about = book.details.description ? paragraphs(book.details.description) : []
   return {
@@ -290,6 +295,7 @@ export function buildPrivateBookPage(
         site: siteOf(book.articleUrl),
         words: book.articleWords ?? 0,
         savedAt: book.readyAt.toISOString(),
+        archivedAt: book.archivedAt?.toISOString() ?? null,
       }
     : null
   const facts: PrivateBookFact[] = [

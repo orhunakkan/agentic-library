@@ -71,6 +71,9 @@ describe('articleProblemText', () => {
 })
 
 describe('the page’s lines', () => {
+  it('says archiving keeps an article’s highlights and notes', () => {
+    expect(INTRO).toContain(' Archive an article when you’re done with it; it keeps its highlights and notes. ')
+  })
   it('tells an Android reader about the share menu', () => {
     expect(INTRO).toMatch(
       / On Android, you can also share a page to Folio from the share menu once Folio is installed\.$/,

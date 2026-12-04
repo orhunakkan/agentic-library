@@ -162,6 +162,13 @@ describe('the private book page', () => {
     await expect.element(main.getByRole('combobox', { name: 'Status' })).toHaveValue('to_read')
   })
 
+  it('has no archive button and no article line, as a book is never archived', async () => {
+    await openBook()
+    await expect.element(main.getByTestId('private-book-title')).toBeVisible()
+    expect(main.getByTestId('article-page-archive').query()).toBeNull()
+    expect(main.getByTestId('article-line').query()).toBeNull()
+  })
+
   it('shows an unavailable rating as a note, in place of the stars', async () => {
     await openBook(privateBook(), '', { state: 'unavailable' })
     await expect.element(page.getByTestId('book-rating-unavailable')).toBeVisible()
@@ -376,6 +383,35 @@ describe('a saved article’s page', () => {
       .toHaveAttribute('href', 'https://example.com/on-reading')
     await expect.element(main.getByRole('definition').nth(2)).toHaveTextContent('14 Mar 2026')
     await expect.element(main.getByRole('term').nth(2)).toHaveTextContent('Saved')
+  })
+
+  it('archives from the page while in the inbox, without saying it is archived', async () => {
+    await openBook(article())
+    await expect.element(main.getByTestId('article-line')).not.toHaveTextContent('archived')
+    const archive = main.getByTestId('article-page-archive')
+    await expect.element(archive).toHaveTextContent('Archive')
+    const form = archive.element().closest('form')
+    expect(form?.getAttribute('method')).toBe('post')
+    expect(form?.getAttribute('action')).toBe('/account/articles')
+    expect(form && Object.fromEntries(new FormData(form))).toEqual({ intent: 'archive', id: BOOK_ID })
+  })
+
+  it('says it is archived after the read time, and moves it back to the inbox', async () => {
+    await openBook(
+      privateBook({
+        title: 'On Reading',
+        articleUrl: 'https://example.com/on-reading',
+        articleWords: 900,
+        archivedAt: new Date('2026-03-20T10:00:00Z'),
+      }),
+    )
+    await expect
+      .element(main.getByText(/^From example\.com · saved 14 Mar 2026 · 4 min read · archived · Original article$/))
+      .toBeVisible()
+    const unarchive = main.getByTestId('article-page-archive')
+    await expect.element(unarchive).toHaveTextContent('Move to inbox')
+    const form = unarchive.element().closest('form')
+    expect(form && Object.fromEntries(new FormData(form))).toEqual({ intent: 'unarchive', id: BOOK_ID })
   })
 
   it('has a rating but no reading status', async () => {

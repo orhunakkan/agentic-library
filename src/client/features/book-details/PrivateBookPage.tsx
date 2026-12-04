@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
-import { Headphones, Search, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Headphones, Search, X } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
@@ -182,6 +182,7 @@ function ArticleLine({ article }: { article: NonNullable<Page['article']> }) {
   return (
     <p className="mt-1 text-[15px] text-muted" data-testid="article-line">
       From {article.site} · saved <LocalDate iso={article.savedAt} /> · {readTimeText(article.words)} ·{' '}
+      {article.archivedAt !== null && 'archived · '}
       <a
         href={article.url}
         target="_blank"
@@ -192,6 +193,29 @@ function ArticleLine({ article }: { article: NonNullable<Page['article']> }) {
         Original article
       </a>
     </p>
+  )
+}
+
+/**
+ * Archives the article, or moves it back to the inbox: a plain form post that lands on the Articles page with its
+ * notice, so it works without JavaScript.
+ */
+function ArchiveButton({ id, article }: { id: string; article: NonNullable<Page['article']> }) {
+  const archived = article.archivedAt !== null
+  const Icon = archived ? ArchiveRestore : Archive
+  return (
+    <form method="post" action={ARTICLES_HREF}>
+      <input type="hidden" name="intent" value={archived ? 'unarchive' : 'archive'} />
+      <input type="hidden" name="id" value={id} />
+      <button
+        type="submit"
+        data-testid="article-page-archive"
+        className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5 hover:bg-panel active:scale-[.98]"
+      >
+        <Icon className="size-[18px]" aria-hidden />
+        {archived ? 'Move to inbox' : 'Archive'}
+      </button>
+    </form>
   )
 }
 
@@ -226,6 +250,7 @@ function Header({ page, rating, status }: { page: Page; rating: RatingState; sta
         {page.audiobook && <ListenButton audio={page.audiobook.player} />}
         <AddToShelf slug={page.slug} />
         <DownloadButton slug={page.slug} title={page.title} />
+        {page.article && <ArchiveButton id={page.id} article={page.article} />}
       </StartOrContinue>
       <BookRating slug={page.slug} rating={rating} />
       {/** An article gets its own read and archive controls, not a book's reading status. */}

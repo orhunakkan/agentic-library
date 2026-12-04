@@ -445,6 +445,7 @@ export interface BookPageData {
   imageCount: number
   articleUrl: string | null
   articleWords: number | null
+  archivedAt: Date | null
 }
 
 export async function loadBookPage(db: Db, userId: number, bookId: string): Promise<BookPageData | null> {
@@ -459,11 +460,12 @@ export async function loadBookPage(db: Db, userId: number, bookId: string): Prom
       image_count: number | null
       article_url: string | null
       article_words: number | null
+      archived_at: Date | null
     } & DetailColumns &
       CoverColumns)[]
   >`
     select b.title, b.author, b.language, b.ready_at, b.open_library_work, b.image_count, b.article_url, b.article_words,
-      b.description, b.isbn, b.publisher, b.published_year, ${db.unsafe(COVER_COLUMNS)}
+      b.archived_at, b.description, b.isbn, b.publisher, b.published_year, ${db.unsafe(COVER_COLUMNS)}
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
   if (!book) return null
@@ -485,6 +487,7 @@ export async function loadBookPage(db: Db, userId: number, bookId: string): Prom
     imageCount: book.image_count ?? 0,
     articleUrl: book.article_url,
     articleWords: book.article_url === null ? null : (book.article_words ?? 0),
+    archivedAt: book.archived_at,
   }
 }
 

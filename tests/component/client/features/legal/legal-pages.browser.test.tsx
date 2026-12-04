@@ -133,6 +133,14 @@ describe('Privacy', () => {
       .toMatchTextContent('deleted when you sign out')
   })
 
+  it('says the account keeps whether and when each saved article was archived', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    await expect
+      .element(main.getByText(/It also holds what you add: your own books/))
+      .toMatchTextContent('your own books (and whether you archived each saved article, and when), highlights')
+  })
+
   it('says how long downloaded audiobooks stay in the browser', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */
