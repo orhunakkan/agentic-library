@@ -86,15 +86,21 @@ export async function chapterMap(db: Db, userId: number, audiobookId: string): P
     from user_books a join user_books e on e.id = a.ebook_id and e.user_id = a.user_id
     where a.id = ${audiobookId} and a.user_id = ${userId} and a.status = 'ready' and a.format = 'audio'
       and e.status = 'ready'`
-  if (!pair) return null
-  const textChapters = await db<{ slug: string; title: string }[]>`
-    select slug, title from user_book_chapters where book_id = ${pair.ebookId} order by position`
-  const audio = await db<{ ebookChapter: number | null }[]>`
-    select ebook_chapter as "ebookChapter" from user_book_audio_chapters
-    where book_id = ${audiobookId} order by position`
+  return pair ? readMap(db, audiobookId, pair.ebookId) : null
+}
+
+/** The stored map between an audiobook and the ebook it is paired with, read once the pair is known. */
+async function readMap(db: Db, audiobookId: string, ebookId: string): Promise<PairChapterMap> {
+  const [textChapters, audio] = await Promise.all([
+    db<{ slug: string; title: string }[]>`
+      select slug, title from user_book_chapters where book_id = ${ebookId} order by position`,
+    db<{ ebookChapter: number | null }[]>`
+      select ebook_chapter as "ebookChapter" from user_book_audio_chapters
+      where book_id = ${audiobookId} order by position`,
+  ])
   return {
-    ebookId: pair.ebookId,
-    ebookSlug: privateBookSlug(pair.ebookId),
+    ebookId,
+    ebookSlug: privateBookSlug(ebookId),
     textChapters: [...textChapters],
     /** A match past the ebook's last chapter can't be followed, so it reads as none. */
     map: audio.map(({ ebookChapter }) =>
@@ -173,7 +179,7 @@ export async function pairedAudiobook(
 
 /**
  * The ready audiobook paired with the reader's ready ebook, with the chapters it plays and the map into the ebook, or
- * null. Only the pair is looked up for an ebook without one.
+ * null. An ebook without one costs one query; with one, the chapters and the map follow in a second round trip.
  */
 export async function pairedListening(
   db: Db,
@@ -184,7 +190,7 @@ export async function pairedListening(
   if (!audiobook) return null
   const [chapters, map] = await Promise.all([
     audiobookChapters(db, userId, audiobook.id),
-    chapterMap(db, userId, audiobook.id),
+    readMap(db, audiobook.id, ebookId),
   ])
   return chapters.length ? { ...audiobook, chapters, chapterMap: map } : null
 }
