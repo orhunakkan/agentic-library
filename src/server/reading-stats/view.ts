@@ -24,7 +24,8 @@ interface Rows {
   history: readonly GoalChange[]
 }
 
-function perDay(totals: readonly DayTotal[], today: Day): Map<Day, TotalStats> {
+/** Each day's reading and listening up to today, together at most 24 hours, reading first. */
+export function perDay(totals: readonly DayTotal[], today: Day): Map<Day, TotalStats> {
   const days = new Map<Day, TotalStats>()
   for (const row of totals) {
     if (row.day > today) continue

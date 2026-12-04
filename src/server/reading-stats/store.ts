@@ -3,6 +3,7 @@ import { MAX_SESSIONS_PER_DAY } from '~/shared/reading-stats/contract'
 import type { Day } from '~/shared/reading-stats/days'
 import type { GoalChange } from '~/shared/reading-stats/goals'
 import type { TimeWrite } from '~/shared/sync/sync'
+import { type BookRef, bookOf } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
 
 const keepZone = (db: Db, userId: number, zone: string) =>
@@ -65,4 +66,30 @@ export async function setGoal(pool: Pool, userId: number, fromDay: Day, minutes:
 export async function timeZoneOf(db: Db, userId: number): Promise<string | null> {
   const [row] = await db<{ time_zone: string | null }[]>`select time_zone from users where id = ${userId}`
   return row?.time_zone ?? null
+}
+
+/** The reader's highlights made from `from` up to `to`, counted per book: a year's, when those are its first instants. */
+export async function yearHighlights(
+  db: Db,
+  userId: number,
+  from: Date,
+  to: Date,
+): Promise<{ ref: BookRef; count: number }[]> {
+  const rows = await db<{ book_slug: string | null; user_book_id: string | null; n: string }[]>`
+    select book_slug, user_book_id, count(*) as n from highlights
+    where user_id = ${userId} and created_at >= ${from} and created_at < ${to}
+    group by book_slug, user_book_id`
+  return rows.map((r) => ({ ref: bookOf(r), count: Number(r.n) }))
+}
+
+/** Every year, in the reader's zone, with reading time, a finished read or a highlight, newest first. */
+export async function activeYears(db: Db, userId: number, zone: string): Promise<number[]> {
+  const rows = await db<{ year: number }[]>`
+    select extract(year from day)::int as year from reading_time where user_id = ${userId}
+    union
+    select extract(year from finished_at at time zone ${zone})::int from book_reads where user_id = ${userId}
+    union
+    select extract(year from created_at at time zone ${zone})::int from highlights where user_id = ${userId}
+    order by year desc`
+  return rows.map((r) => r.year)
 }

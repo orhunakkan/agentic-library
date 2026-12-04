@@ -21,6 +21,7 @@ import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { SpeechVoicesState } from '~/shared/read-aloud/cloud'
 import type { ReadingStatsState, ReadingSummaryState } from '~/shared/reading-stats/contract'
+import { isReviewYear, type YearReviewState } from '~/shared/reading-stats/year-review'
 import type { BookStatusState, ReadingStatus } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import type { SyncState } from '~/shared/sync/sync'
@@ -60,6 +61,7 @@ import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating } from './ratings/store.ts'
 import { statsState, summaryState } from './reading-stats/read.ts'
+import { yearReviewState } from './reading-stats/year.ts'
 import { libraryStatuses, statusState } from './reading-status/read.ts'
 import { readwiseStatus } from './readwise/sync.ts'
 import { type RepoHighlightsState, repoHighlightsState } from './repo-highlights/actions.ts'
@@ -346,6 +348,13 @@ export const getSyncState = createServerFn({ method: 'GET' }).handler((): Promis
 export const getReadingStats = createServerFn({ method: 'GET' }).handler(
   (): Promise<ReadingStatsState> => statsState(getRequest()),
 )
+
+export const getYearReview = createServerFn({ method: 'GET' })
+  .validator((data: { year: number }) => {
+    if (!isReviewYear(data?.year)) throw notFound()
+    return { year: data.year }
+  })
+  .handler(({ data }): Promise<YearReviewState> => yearReviewState(getRequest(), data.year))
 
 export const getReadingSummary = createServerFn({ method: 'GET' }).handler(
   (): Promise<ReadingSummaryState> => summaryState(getRequest()),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dayIn, daysBetween, isDay, isTimeZone, weekdayOf } from '~/shared/reading-stats/days'
+import { addDays, dayIn, dayStartIn, daysBetween, isDay, isTimeZone, weekdayOf } from '~/shared/reading-stats/days'
 
 describe('dayIn', () => {
   it('reads the date in UTC', () => {
@@ -14,6 +14,22 @@ describe('dayIn', () => {
     expect(dayIn(new Date('2026-11-21T10:00:00Z'), 'Pacific/Kiritimati')).toBe('2026-11-22')
     expect(dayIn(new Date('2026-11-21T18:29:00Z'), 'Asia/Kolkata')).toBe('2026-11-21')
     expect(dayIn(new Date('2026-11-21T18:30:00Z'), 'Asia/Kolkata')).toBe('2026-11-22')
+  })
+})
+
+describe('dayStartIn', () => {
+  it('finds the first instant of a local day, east and west of UTC', () => {
+    expect(dayStartIn('2027-01-01', 'UTC').toISOString()).toBe('2027-01-01T00:00:00.000Z')
+    expect(dayStartIn('2027-01-01', 'Asia/Tokyo').toISOString()).toBe('2026-12-31T15:00:00.000Z')
+    expect(dayStartIn('2027-01-01', 'America/Los_Angeles').toISOString()).toBe('2027-01-01T08:00:00.000Z')
+    expect(dayStartIn('2027-01-01', 'Asia/Kolkata').toISOString()).toBe('2026-12-31T18:30:00.000Z')
+    expect(dayStartIn('2026-01-01', 'Pacific/Kiritimati').toISOString()).toBe('2025-12-31T10:00:00.000Z')
+  })
+
+  it('takes the day’s offset, not the offset a day earlier, on a daylight-saving day', () => {
+    expect(dayStartIn('2026-03-08', 'America/New_York').toISOString()).toBe('2026-03-08T05:00:00.000Z')
+    expect(dayStartIn('2026-03-09', 'America/New_York').toISOString()).toBe('2026-03-09T04:00:00.000Z')
+    expect(dayStartIn('2026-10-25', 'Europe/London').toISOString()).toBe('2026-10-24T23:00:00.000Z')
   })
 })
 

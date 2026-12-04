@@ -8,7 +8,8 @@ import { signedInRead } from '../signed-in.ts'
 import { dayTotals, goalHistory, timeZoneOf } from './store.ts'
 import { type ResolvedFinished, toStatsState, toSummaryState } from './view.ts'
 
-async function zoneOf(db: Db, userId: number): Promise<string> {
+/** The reader's time zone, or UTC when none is known. */
+export async function zoneOf(db: Db, userId: number): Promise<string> {
   const zone = await timeZoneOf(db, userId)
   return zone && isTimeZone(zone) ? zone : 'UTC'
 }

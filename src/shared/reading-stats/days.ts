@@ -25,6 +25,37 @@ export function dayIn(date: Date, zone: string): Day {
   return `${parts.year}-${parts.month}-${parts.day}`
 }
 
+const clocks = new Map<string, Intl.DateTimeFormat>()
+
+/** The wall-clock time in the zone at an instant, read as if it were UTC, in milliseconds. */
+function wallClock(ms: number, zone: string): number {
+  let format = clocks.get(zone)
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+    clocks.set(zone, format)
+  }
+  const parts = new Map(format.formatToParts(new Date(ms)).map((p) => [p.type, Number(p.value)]))
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.get(type) ?? 0
+  return Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'))
+}
+
+/** The first instant of a local day in the zone: its midnight, found by correcting a UTC guess by the zone's offset. */
+export function dayStartIn(day: Day, zone: string): Date {
+  const midnight = utcOf(day)
+  let guess = midnight
+  for (let i = 0; i < 2; i++) guess += midnight - wallClock(guess, zone)
+  return new Date(guess)
+}
+
 const utcOf = (day: Day) => Date.parse(`${day}T00:00:00Z`)
 const dayOf = (ms: number): Day => new Date(ms).toISOString().slice(0, 10)
 
