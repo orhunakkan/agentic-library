@@ -1,6 +1,6 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router'
-import { ArrowLeft, CloudOff, List, Maximize, Minimize, Share2 } from 'lucide-react'
+import { ArrowLeft, CloudOff, List, Maximize, Minimize, PenLine, Share2 } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
@@ -22,8 +22,12 @@ import { type Selected, SelectionToolbar } from '~/client/features/highlights/Se
 import { type HighlightItem, type NewHighlight, useHighlights } from '~/client/features/highlights/use-highlights'
 import { LookupCard } from '~/client/features/lookup/LookupCard'
 import { useLookup } from '~/client/features/lookup/use-lookup'
+import { newNoteSearch } from '~/client/features/notes/link-search'
+import { NotesPanel } from '~/client/features/notes/NotesPanel'
+import { useHandwrittenNotes } from '~/client/features/notes/use-note-links'
 import { useOfflineMarks } from '~/client/features/offline/use-offline-marks'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
+import { useOnline } from '~/client/features/read-aloud/FolioOffer'
 import { type WordSpan, wordMark } from '~/client/features/read-aloud/word-mark'
 import { noteFinished } from '~/client/features/reading-stats/finish'
 import { RunCodeContext } from '~/client/features/run-code/RunButtons'
@@ -52,7 +56,7 @@ import { PictureViewer, usePictureLinks } from './PictureViewer'
 import { keyTurn, TYPING_OR_DIALOG } from './page-keys'
 import { type ColumnHandle, ScrollColumn } from './ScrollColumn'
 import { SettingsPopover } from './SettingsPopover'
-import { AskSheet, FootnoteSheet, type OpenNote } from './Sheets'
+import { AskSheet, FootnoteSheet, NotesSheet, type OpenNote } from './Sheets'
 import type { ColumnPage } from './scroll-column'
 import { useReaderPrefs } from './use-reader-prefs'
 
@@ -123,6 +127,17 @@ export function Reader({
   const highlights = useHighlights(view.book.slug, { signedIn, embedded, offline: keptAs })
   const bookmarks = useBookmarks(view.book.slug, { signedIn, embedded, offline: keptAs })
   const lookup = useLookup({ book: view.book.slug, lang: view.book.language, signedIn })
+  /**
+   * Handwritten notes need the server: signed in, online, and not in an offline copy or an embed. The panel's open
+   * state is the reader's own, not a saved setting, so it never comes back by itself after a reload.
+   */
+  const online = useOnline()
+  const notesEnabled = signedIn && online && !offline && !embedded
+  const notes = useHandwrittenNotes(view.book.slug, view.canonicalPath, notesEnabled)
+  const [notesOpen, setNotesOpen] = useState(false)
+  const [notesSheetOpen, setNotesSheetOpen] = useState(false)
+  const notesPanelOpen = desktop && notesOpen && notesEnabled
+  const notesHere = notes.split.here.length > 0
   const audioBookmarks = useAudioBookmarks(view.book.slug)
   const listening = embedded ? null : audioBookmarks
   const [tocTab, setTocTab] = useState<TocTab>('contents')
@@ -203,7 +218,34 @@ export function Reader({
       return
     }
     askFocus.current = prefs.askOpen ? 'button' : 'box'
+    if (!prefs.askOpen) setNotesOpen(false)
     update({ askOpen: !prefs.askOpen })
+  }
+  /** Opens or closes the notes: beside the page on a wide screen, where they take Ask's place, or in a sheet. */
+  const toggleNotes = () => {
+    if (!desktop) {
+      setNotesSheetOpen(true)
+      return
+    }
+    if (!notesOpen && prefs.askOpen) update({ askOpen: false })
+    setNotesOpen(!notesOpen)
+  }
+  const notesButton = (where: 'toolbar' | 'floating') =>
+    notesEnabled && (
+      <IconButton
+        label={notesHere ? 'Handwritten notes, some on this page' : 'Handwritten notes'}
+        data-testid="reader-notes"
+        onClick={toggleNotes}
+        expanded={where === 'toolbar' ? notesSheetOpen : notesOpen}
+        bordered={where === 'floating'}
+        dot={notesHere}
+      >
+        <PenLine className="size-[18px]" />
+      </IconButton>
+    )
+  const notesPanelProps = {
+    notes,
+    newNote: newNoteSearch(view.book.slug, positionOf(view)),
   }
   const openAsk = () => {
     if (!desktop) {
@@ -213,6 +255,7 @@ export function Reader({
     if (prefs.askOpen) askBox.current?.focus()
     else {
       askFocus.current = 'box'
+      setNotesOpen(false)
       update({ askOpen: true })
     }
   }
@@ -533,6 +576,7 @@ export function Reader({
         {canListen && <ListenButton listening={listeningHere} onClick={listenHere} compact />}
         {canReadAloud && <ReadAloudButton reading={readingHere} onClick={readAloudHere} compact />}
         {offline ? <OfflineChip /> : <AskButton onClick={toggleAsk} expanded={askSheetOpen} compact />}
+        {notesButton('toolbar')}
         {settingsPopover('toolbar')}
         <IconButton label="Read fullscreen" data-testid="reader-fullscreen" onClick={toggleFullscreen}>
           <Maximize className="size-[18px]" />
@@ -569,6 +613,7 @@ export function Reader({
             {canListen && <ListenButton listening={listeningHere} onClick={listenHere} />}
             {canReadAloud && <ReadAloudButton reading={readingHere} onClick={readAloudHere} />}
             {offline ? <OfflineChip /> : <AskButton ref={askButton} onClick={toggleAsk} expanded={prefs.askOpen} />}
+            {notesButton('floating')}
             {settingsPopover('floating')}
             <IconButton
               label="Read fullscreen"
@@ -665,6 +710,19 @@ export function Reader({
             />
           </aside>
         )}
+        {notesPanelOpen && (
+          <aside
+            aria-label="Handwritten notes"
+            data-chrome
+            className="sticky top-[var(--site-nav-h)] flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[380px] shrink-0 flex-col border-l border-r-line bg-r-page"
+          >
+            <NotesPanel
+              {...notesPanelProps}
+              heading={<h2 className="font-display text-[16px] font-semibold">Handwritten notes</h2>}
+              onClose={() => setNotesOpen(false)}
+            />
+          </aside>
+        )}
       </div>
 
       <BottomBar view={view} goTo={goTo} onShare={share} />
@@ -750,6 +808,18 @@ export function Reader({
           onNavigate={() => setAskSheetOpen(false)}
         />
       </AskSheet>
+      <NotesSheet
+        open={notesSheetOpen && !desktop && notesEnabled}
+        onOpenChange={setNotesSheetOpen}
+        tone={view.book.tone}
+      >
+        <NotesPanel
+          {...notesPanelProps}
+          heading={<Drawer.Title className="font-display text-[16px] font-semibold">Handwritten notes</Drawer.Title>}
+          onClose={() => setNotesSheetOpen(false)}
+          onNavigate={() => setNotesSheetOpen(false)}
+        />
+      </NotesSheet>
     </div>
   )
 }

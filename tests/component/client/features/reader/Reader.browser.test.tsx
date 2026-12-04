@@ -15,6 +15,7 @@ import { readerParams } from '~/shared/content/position'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
 import type { BookContent, ChapterBook, PagedBook } from '~/shared/content/schema'
+import type { NoteLinkView } from '~/shared/notes/contract'
 import { offlineBookUrl } from '~/shared/offline/book'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
@@ -41,6 +42,7 @@ const account = vi.hoisted(() => ({
   getAudioBookmarks: vi.fn(),
   getBookBookmarks: vi.fn(),
   getBookHighlights: vi.fn(),
+  getBookNoteLinks: vi.fn(),
   getReadingPlace: vi.fn(),
   getSpeechVoices: vi.fn(),
 }))
@@ -1149,6 +1151,125 @@ describe('Reader’s fullscreen', () => {
     document.dispatchEvent(new Event('fullscreenchange'))
     await expect.element(exit).not.toBeInTheDocument()
     expect(sessionStorage.getItem('reader-fullscreen')).toBeNull()
+  })
+})
+
+describe('Reader’s handwritten notes, signed in', () => {
+  const notesButtons = page.getByTestId('reader-notes')
+  /** The phone bar's Notes button comes first on the page, and the desktop's floating one after it. */
+  const phoneNotesButton = notesButtons.first()
+  const desktopNotesButton = notesButtons.last()
+  const notesPanel = page.getByRole('complementary', { name: 'Handwritten notes' })
+  const notesSheet = page.getByRole('dialog', { name: 'Handwritten notes' })
+
+  const linkOn = (pageHref: string, title: string): NoteLinkView => ({
+    noteId: '6f1c0000-0000-4000-8000-000000000001',
+    title,
+    revision: 1,
+    createdAt: '2026-11-20T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    book: { slug: 'essays', title: 'Essays' },
+    kind: 'page',
+    highlightId: null,
+    passage: 'History page 1',
+    status: 'ok',
+    place: {
+      chapterIndex: 0,
+      chapterTitle: 'History',
+      chapter: 'history',
+      page: 1,
+      pageHref,
+      label: 'Ch. 1',
+      position: 0,
+    },
+  })
+
+  beforeEach(() => {
+    for (const load of [
+      account.getAudioBookmarks,
+      account.getBookBookmarks,
+      account.getBookHighlights,
+      account.getReadingPlace,
+      account.getSpeechVoices,
+      account.getAskSetup,
+    ])
+      load.mockRejectedValue(new Error('Not needed here'))
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+  })
+
+  it('offers Notes to a signed-in reader, and loads the book’s notes', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ signedIn: true })
+    await expect.element(desktopNotesButton).toBeVisible()
+    expect(account.getBookNoteLinks).toHaveBeenCalledWith({ data: { book: 'essays' } })
+  })
+
+  it.each([
+    ['signed out', { signedIn: false }],
+    ['reading an offline copy', { signedIn: true, offline: true, offlineAccount: 'ada' }],
+  ])('offers no Notes to a reader %s', async (_, options) => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader(options)
+    expect(notesButtons.query()).toBeNull()
+    expect(account.getBookNoteLinks).not.toHaveBeenCalled()
+  })
+
+  it('offers no Notes while the browser is offline', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    await mountReader({ signedIn: true })
+    expect(notesButtons.query()).toBeNull()
+  })
+
+  it('shows a dot on Notes when this page has notes', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [linkOn('/read/essays/history', 'Here')] })
+    await mountReader({ signedIn: true })
+    await expect.element(desktopNotesButton.getByTestId('reader-notes-dot')).toBeInTheDocument()
+    await expect.element(desktopNotesButton).toHaveAccessibleName('Handwritten notes, some on this page')
+  })
+
+  it('shows no dot when only other pages have notes', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    account.getBookNoteLinks.mockResolvedValue({
+      state: 'ready',
+      links: [linkOn('/read/essays/self-reliance', 'Later')],
+    })
+    await mountReader({ signedIn: true })
+    await expect.poll(() => account.getBookNoteLinks.mock.calls.length).toBe(1)
+    await expect.element(desktopNotesButton).toHaveAccessibleName('Handwritten notes')
+    expect(desktopNotesButton.getByTestId('reader-notes-dot').query()).toBeNull()
+  })
+
+  it('docks the notes beside the page at desktop width, where Ask and Notes close each other', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [linkOn('/read/essays/history', 'Here')] })
+    await mountReader({ signedIn: true })
+    await desktopNotesButton.click()
+    await expect.element(notesPanel).toBeVisible()
+    await expect.element(desktopNotesButton).toHaveAttribute('aria-expanded', 'true')
+    await expect.element(notesPanel.getByRole('link', { name: 'Here' })).toBeVisible()
+    await expect
+      .element(notesPanel.getByTestId('reader-new-note'))
+      .toHaveAttribute('href', '/account/notes/new?book=essays&chapter=history&page=1')
+    await desktopAskButton.click()
+    await vi.waitFor(() => expect(askState()).toBe('open'))
+    await expect.element(notesPanel).not.toBeInTheDocument()
+    await desktopNotesButton.click()
+    await expect.element(notesPanel).toBeVisible()
+    expect(askState()).toBe('closed')
+    await notesPanel.getByRole('button', { name: 'Close handwritten notes' }).click()
+    await expect.element(notesPanel).not.toBeInTheDocument()
+    await expect.element(notesSheet).not.toBeInTheDocument()
+  })
+
+  it('opens the notes in a sheet at phone width', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    await mountReader({ signedIn: true })
+    await phoneNotesButton.click()
+    await expect.element(notesSheet).toBeVisible()
+    await expect.element(notesSheet.getByTestId('notes-panel-none-here')).toBeVisible()
+    expect(notesPanel.query()).toBeNull()
   })
 })
 

@@ -21,7 +21,7 @@ export type BookNoteLinksState =
  */
 export function toNoteLinkView(
   row: NoteLinkRow,
-  note: Pick<NoteSummary, 'title' | 'revision' | 'updatedAt'>,
+  note: Pick<NoteSummary, 'title' | 'revision' | 'createdAt' | 'updatedAt'>,
   book: { slug: string; title: string },
   pages: readonly BookPage[],
 ): NoteLinkView {
@@ -31,6 +31,7 @@ export function toNoteLinkView(
     noteId: row.noteId,
     title: note.title,
     revision: note.revision,
+    createdAt: note.createdAt.toISOString(),
     updatedAt: note.updatedAt.toISOString(),
     book,
     kind: row.kind,

@@ -80,6 +80,7 @@ describe('the notes attached to a book', () => {
       noteId: later,
       title: 'Later',
       revision: 1,
+      createdAt: expect.any(String),
       updatedAt: expect.any(String),
       book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
       kind: 'page',

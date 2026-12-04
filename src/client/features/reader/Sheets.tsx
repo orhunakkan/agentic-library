@@ -86,6 +86,32 @@ export function FootnoteSheet({ tone, note, onClose }: { tone: Tone; note?: Open
   )
 }
 
+/** The reader's handwritten notes on a phone, from the bottom of the screen. */
+export function NotesSheet({
+  open,
+  onOpenChange,
+  tone,
+  children,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  tone: Tone
+  children: React.ReactNode
+}) {
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      tone={tone}
+      data-testid="reader-notes-sheet"
+      className="flex h-[70dvh] max-w-[640px] flex-col overflow-hidden bg-r-page"
+    >
+      <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-r-line" aria-hidden />
+      <div className="min-h-0 flex-1">{children}</div>
+    </BottomSheet>
+  )
+}
+
 export function AskSheet({
   open,
   onOpenChange,

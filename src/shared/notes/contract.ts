@@ -39,6 +39,7 @@ export interface NoteLinkView {
   noteId: string
   title: string | null
   revision: number
+  createdAt: string
   updatedAt: string
   book: { slug: string; title: string }
   kind: 'page' | 'passage'

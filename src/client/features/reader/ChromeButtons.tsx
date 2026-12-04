@@ -97,6 +97,7 @@ export function IconButton({
   children,
   expanded,
   bordered,
+  dot,
   'data-testid': testId,
 }: {
   label: string
@@ -105,6 +106,8 @@ export function IconButton({
   children: React.ReactNode
   expanded?: boolean
   bordered?: boolean
+  /** A dot in the corner, when there is something to see; say so in `label` too. */
+  dot?: boolean
   'data-testid': string
 }) {
   return (
@@ -117,13 +120,20 @@ export function IconButton({
       aria-haspopup={expanded === undefined ? undefined : 'dialog'}
       onClick={onClick}
       className={cn(
-        'grid size-11 shrink-0 place-items-center rounded-full text-r-ink transition',
+        'relative grid size-11 shrink-0 place-items-center rounded-full text-r-ink transition',
         bordered
           ? 'border border-r-line bg-r-paper/90 shadow-sm backdrop-blur hover:border-r-accent/50'
           : 'hover:bg-r-line/60',
       )}
     >
       {children}
+      {dot && (
+        <span
+          className="absolute top-2 right-2 size-2 rounded-full bg-r-accent ring-2 ring-r-paper"
+          data-testid={`${testId}-dot`}
+          aria-hidden
+        />
+      )}
     </button>
   )
 }

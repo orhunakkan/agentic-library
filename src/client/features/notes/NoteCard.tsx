@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { cn } from '~/client/lib/cn'
 import type { NoteListRow } from '~/shared/notes/contract'
 import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
@@ -21,10 +22,19 @@ function drawThumbnail(canvas: HTMLCanvasElement, page: NotePage, pageColor: Pag
 }
 
 /**
- * A note's thumbnail: a blank page at once, and the note's first page once the card scrolls into view, fetched once a
+ * A note's thumbnail: a blank page at once, and the note's first page once it scrolls into view, fetched once a
  * revision and drawn with the editor's renderer, so it matches the page.
  */
-function NoteThumbnail({ note, pageColor }: { note: NoteListRow; pageColor: PageColor }) {
+export function NoteThumbnail({
+  note,
+  pageColor,
+  className = 'w-full rounded-md',
+}: {
+  note: { id: string; revision: number }
+  pageColor: PageColor
+  /** Its width and corners; it is always as tall as A4 for its width. */
+  className?: string
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = canvasRef.current
@@ -47,7 +57,7 @@ function NoteThumbnail({ note, pageColor }: { note: NoteListRow; pageColor: Page
   return (
     <canvas
       ref={canvasRef}
-      className="block aspect-[210/297] w-full rounded-md shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
+      className={cn('block aspect-[210/297] shadow-[0_1px_3px_rgb(0_0_0/0.18)]', className)}
       aria-hidden
     />
   )
