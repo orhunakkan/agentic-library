@@ -17,7 +17,7 @@ import { CoverChooser, coverSourceText, IMAGE_PROBLEM_TEXT } from '~/client/feat
 import { drawCover } from '~/client/features/book-details/cover-image'
 import { cn } from '~/client/lib/cn'
 import { privateCover } from '~/shared/content/private-book'
-import type { BookBlock, DraftBook, DraftChapter, ImageBlock } from '~/shared/import/blocks'
+import type { DraftBook, DraftChapter } from '~/shared/import/blocks'
 import {
   BOOK_ROOM,
   chapterWords,
@@ -28,7 +28,6 @@ import {
   mergeIntoPrevious,
   openBook,
   type PicturePlan,
-  type PictureState,
   planPictures,
   previewPages,
   renameChapter,
@@ -57,6 +56,7 @@ import type { PdfBook, PdfProgress, PdfRead } from './pdf-open'
 import { plural } from './pdf-reading'
 import { pickerAccept, pickRefusal, routePick } from './pick'
 import { drawPicture } from './picture-draw'
+import { drawPictures, isPicture, type ReviewPicture } from './prepare-draft'
 import {
   type CoverFrom,
   type CoverRefusal,
@@ -93,12 +93,6 @@ type Stage =
   | { kind: 'saving'; draft: DraftBook; fileName: string; progress: SaveProgress; pdf?: PdfReview }
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
-
-interface ReviewPicture {
-  state: PictureState
-  blob?: Blob
-  url?: string
-}
 
 export function BookImporter({
   imageBytesUsed,
@@ -468,47 +462,28 @@ interface ReviewProps {
   onCancel: () => void
 }
 
-/** A block that shows one of the book's pictures, not a figure kept only for its caption. */
-const isPicture = (block: BookBlock): block is ImageBlock => block.type === 'image' && block.image > 0
-
 function useReviewPictures(draft: DraftBook): { pictures: ReadonlyMap<number, ReviewPicture>; ready: boolean } {
   const [pictures, setPictures] = useState<ReadonlyMap<number, ReviewPicture>>(new Map())
   const [ready, setReady] = useState(false)
   const opened = useRef(draft.chapters)
   const sources = draft.pictures
   useEffect(() => {
-    let live = true
+    const controller = new AbortController()
     const urls: string[] = []
-    const wanted = [...new Set(opened.current.flatMap((c) => c.blocks.filter(isPicture).map((b) => b.image)))]
-    void (async () => {
-      const drawn = new Map<number, ReviewPicture>()
-      for (const pictureNumber of wanted) {
-        const source = sources[pictureNumber - 1]
-        if (!source || 'problem' in source) {
-          drawn.set(pictureNumber, { state: { ok: false, problem: source?.problem ?? 'missing' } })
-          continue
+    drawPictures({ chapters: opened.current, pictures: sources }, drawPicture, controller.signal).then(
+      (drawn) => {
+        for (const picture of drawn.values()) {
+          if (!picture.blob) continue
+          picture.url = URL.createObjectURL(picture.blob)
+          urls.push(picture.url)
         }
-        const result = await drawPicture(source.bytes, source.type)
-        if (!live) return
-        if ('problem' in result) {
-          drawn.set(pictureNumber, { state: { ok: false, problem: result.problem } })
-          continue
-        }
-        const url = URL.createObjectURL(result.blob)
-        urls.push(url)
-        const { width, height } = result
-        drawn.set(pictureNumber, {
-          state: { ok: true, bytes: result.blob.size, width, height },
-          blob: result.blob,
-          url,
-        })
-      }
-      if (!live) return
-      setPictures(drawn)
-      setReady(true)
-    })()
+        setPictures(drawn)
+        setReady(true)
+      },
+      () => {},
+    )
     return () => {
-      live = false
+      controller.abort()
       for (const url of urls) URL.revokeObjectURL(url)
     }
   }, [sources])

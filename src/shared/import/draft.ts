@@ -38,6 +38,9 @@ export function sourceKind(fileName: string): SourceKind | null {
   return null
 }
 
+/** What a reader is told about a file the importer doesn't read. */
+export const UNKNOWN_FILE_TEXT = 'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.'
+
 /**
  * `maths` loads the TeX converter for Markdown maths, and is only called for a book with maths in it; `mammoth` loads
  * the Word converter, and is only called for a Word document.
@@ -48,7 +51,7 @@ export async function openBook(
   { maths = loadTemml, mammoth = loadMammoth }: { maths?: MathsLoader; mammoth?: MammothLoader } = {},
 ): Promise<DraftBook> {
   const kind = sourceKind(fileName)
-  if (!kind) throw new ImportError('Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.')
+  if (!kind) throw new ImportError(UNKNOWN_FILE_TEXT)
   if (kind === 'pdf') throw new Error('openBook does not read PDFs; the browser opens them with pdf-open.ts')
   if (bytes.length > MAX_SOURCE_BYTES) throw new ImportError(`The file is larger than ${MAX_SOURCE_BYTES / MB} MB.`)
   let book: DraftBook

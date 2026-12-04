@@ -11,6 +11,9 @@ export const bookQuotaText = (max: number) =>
 /** What a reader is told about a book file over the importer's size limit, whether chosen or shared. */
 export const SOURCE_TOO_LARGE = `The file is larger than ${MAX_SOURCE_BYTES / MB} MB.`
 
+/** What a reader is told about a file that couldn't be read for a reason the reader can't act on. */
+export const READ_FAILED = 'This file couldn’t be read.'
+
 /** What a reader is told when a file shared to Folio was swept, or already taken, before the importer opened it. */
 export const SHARED_FILE_GONE = 'That shared file is no longer here. Share it again, or choose it below.'
 
