@@ -295,29 +295,55 @@ describe('NoteEditor', () => {
     await expect.poll(() => hex(pixelAt(600 / 2100, 300 / 2970))).toBe(inkShade({ tool: 'pen', color: 'ink' }, 'light'))
   })
 
-  it('makes the note with its first stroke a second later, says so, and hands over its id for the address', async () => {
+  it('makes the note with its first stroke a second later, then sends the ink, and hands over its id', async () => {
     const { onCreated } = await openEditor()
-    fetchSpy.mockImplementationOnce(async (_path, init) =>
-      json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
-    )
+    fetchSpy
+      .mockImplementationOnce(async (_path, init) =>
+        json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
+      )
+      .mockImplementationOnce(async () => json(200, { revision: 2 }))
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
     await expect.element(saveStatus).toHaveTextContent('Saving…')
     expect(fetchSpy).not.toHaveBeenCalled()
     await expect.element(saveStatus).toHaveTextContent('Saved')
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-    expect(sent()).toEqual([
-      {
-        path: '/account/notes',
-        body: {
-          id: expect.stringMatching(uuid),
-          pages: [{ id: expect.stringMatching(uuid), page: expect.any(Object) }],
-        },
+    const [created, ink] = sent()
+    const id = created?.body.id
+    const pageId = created?.body.pages[0].id
+    /** The create names the pages and holds no ink, so it can't outgrow the request limit; the ink goes a page at a time. */
+    expect(created).toEqual({
+      path: '/account/notes',
+      body: {
+        id: expect.stringMatching(uuid),
+        pages: [{ id: expect.stringMatching(uuid), page: { version: 1, strokes: [] } }],
       },
-    ])
-    const id = sent()[0]?.body.id
-    expect(sent()[0]?.body.pages[0].id).not.toBe(id)
-    expect(sent()[0]?.body.pages[0].page.strokes).toHaveLength(1)
+    })
+    expect(pageId).not.toBe(id)
+    expect(ink).toMatchObject({ path: `/account/notes/${id}`, body: { pageId, revision: 1 } })
+    expect(ink?.body.page.strokes).toHaveLength(1)
     expect(onCreated).toHaveBeenCalledWith(id)
+  })
+
+  it('sends the ink of a new note one page per request after the create, never all of it in one', async () => {
+    await openEditor()
+    fetchSpy
+      .mockImplementationOnce(async (_path, init) =>
+        json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
+      )
+      .mockImplementationOnce(async () => json(200, { revision: 2 }))
+      .mockImplementationOnce(async () => json(200, { revision: 3 }))
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    await addPageButton.click()
+    const second = pageOf(2, 2)
+    await expect.element(second).toBeVisible()
+    drawLine('pen', [0.2, 0.3], [0.4, 0.3], second)
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    const [created, first, other] = sent()
+    expect(created?.body.pages.map((entry: { page: NotePage }) => entry.page.strokes)).toEqual([[], []])
+    expect([first?.body.pageId, other?.body.pageId]).toEqual(
+      created?.body.pages.map((entry: { id: string }) => entry.id),
+    )
+    expect([first?.body.revision, other?.body.revision]).toEqual([1, 2])
   })
 
   it("stores nothing for a new note that hasn't been drawn on", async () => {
@@ -482,7 +508,9 @@ describe('NoteEditor', () => {
 
   it('sends a title given before the first stroke with the new note', async () => {
     await openEditor()
-    fetchSpy.mockResolvedValueOnce(json(201, { id: NOTE_ID, revision: 1, existed: false }))
+    fetchSpy
+      .mockResolvedValueOnce(json(201, { id: NOTE_ID, revision: 1, existed: false }))
+      .mockResolvedValueOnce(json(200, { revision: 2 }))
     await page.getByRole('button', { name: 'Rename note' }).click()
     await page.getByRole('textbox', { name: 'Title' }).fill('First thoughts')
     await page.getByRole('button', { name: 'Save title' }).click()
@@ -683,6 +711,7 @@ describe('NoteEditor', () => {
     fetchSpy
       .mockImplementationOnce(() => createAnswer.promise)
       .mockImplementationOnce(async () => json(200, { revision: 1 }))
+      .mockImplementationOnce(async () => json(200, { revision: 2 }))
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
     await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
     await page.getByRole('button', { name: 'Rename note' }).click()
@@ -690,8 +719,9 @@ describe('NoteEditor', () => {
     await page.getByRole('button', { name: 'Save title' }).click()
     const id = sent()[0]?.body.id
     createAnswer.resolve(json(201, { id, revision: 1, existed: false }))
-    await expect.poll(() => fetchSpy.mock.calls.length).toBe(2)
+    await expect.poll(() => fetchSpy.mock.calls.length).toBe(3)
     expect(sent()[1]).toEqual({ path: `/account/notes/${id}`, body: { title: 'Late title' } })
+    expect(sent()[2]?.body.page.strokes).toHaveLength(1)
   })
 
   it('waits for a save still under way when React hid and showed the editor, then saves on its revision', async () => {

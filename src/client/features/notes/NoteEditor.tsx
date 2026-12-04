@@ -226,22 +226,24 @@ export function NoteEditor({
       if (pages.length === 1 && pages[0]?.strokes.length === 0) return { ok: true }
       const newId = newIdRef.current as string
       const sentTitle = titleRef.current
-      const sentPages = pages.map((page) => ({
-        id: page.id,
-        page: { version: 1 as const, strokes: [...page.strokes] },
-      }))
+      /**
+       * The create names the pages and holds no ink: with several pages drawn before it goes, as offline, their ink could
+       * outgrow the request limit. The ink follows one page a request.
+       */
+      const blank = pages.map((page) => ({ id: page.id, strokes: [] }))
+      const sentPages = blank.map((page) => ({ id: page.id, page: { version: 1 as const, strokes: [] } }))
       const body = { id: newId, pages: sentPages, ...(sentTitle === null ? {} : { title: sentTitle }) }
       const created = await createNote(body)
       if (!created.ok) return created
       /** A title given while the note was being made went with neither the create nor a rename, so it goes now. */
       if (titleRef.current !== sentTitle) void renameNote(newId, titleRef.current)
-      /** A create sent before went through, with pages drawn since unknown to it: every page is sent again. */
-      const stored = created.value.existed ? UNKNOWN : savedAs(pages)
+      /** A create sent before went through, with pages added since unknown to it: every page is sent again. */
+      const stored = created.value.existed ? UNKNOWN : savedAs(blank)
       savedRef.current = { id: newId, revision: created.value.revision, note: stored }
       setNoteId(newId)
       setCreatedAt(new Date().toISOString())
       onCreatedRef.current(newId)
-      return created.value.existed ? sendSteps(newId) : { ok: true }
+      return sendSteps(newId)
     }
     /** Sends the steps that bring the server to the editor's pages, in order, each on the revision the last answered. */
     async function sendSteps(id: string): Promise<SaveResult> {
