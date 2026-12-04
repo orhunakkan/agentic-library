@@ -76,15 +76,15 @@ function placesOf(strokes: readonly Stroke[], touched: ReadonlySet<Stroke>): Set
 }
 
 /**
- * The revision a note is at if the step whose answer was lost went through: the stored note holds what it sent, one
- * revision on. Anything else is a save from elsewhere, a real conflict, and answers null; a note that couldn't be read
- * answers `'unread'`, to try again.
+ * What became of a step whose answer was lost, sent on `revision`: `'stored'` when the note holds what it sent one
+ * revision on, `'missed'` when the note is still at that revision, and `'conflict'` for anything else, a save from
+ * elsewhere. A note that couldn't be read answers `'unread'`, to try again.
  */
-async function storedSince(id: string, revision: number, sent: SaveStep): Promise<number | null | 'unread'> {
+async function lostStep(id: string, revision: number, sent: SaveStep) {
   const stored = await readNote(id)
   if (!stored.ok) return 'unread'
-  if (stored.value.revision !== revision + 1) return null
-  return storedMatches(sent, stored.value.pages) ? stored.value.revision : null
+  if (stored.value.revision === revision) return 'missed'
+  return stored.value.revision === revision + 1 && storedMatches(sent, stored.value.pages) ? 'stored' : 'conflict'
 }
 
 /** The pages a note opens with: its stored ones, or one empty page with a new id. */
@@ -245,6 +245,20 @@ export function NoteEditor({
     }
     /** Sends the steps that bring the server to the editor's pages, in order, each on the revision the last answered. */
     async function sendSteps(id: string): Promise<SaveResult> {
+      /**
+       * A step whose answer was lost is settled before the next plan, which is made against what the server holds: an
+       * Undo since may have taken the change back, and only the server still has it.
+       */
+      const lost = unanswered.current
+      if (lost) {
+        const outcome = await lostStep(id, lost.revision, lost.step)
+        if (outcome === 'unread') return { ok: false, problem: 'offline' }
+        if (outcome === 'conflict') return { ok: false, problem: 'conflict' }
+        unanswered.current = null
+        if (outcome === 'stored') {
+          savedRef.current = { id, revision: lost.revision + 1, note: afterStep(savedRef.current.note, lost.step) }
+        }
+      }
       for (const step of planSave(savedRef.current.note, historyRef.current.pages)) {
         const sent = await sendStep(id, step)
         if (!sent.ok) return sent
@@ -252,19 +266,11 @@ export function NoteEditor({
       return { ok: true }
     }
     async function sendStep(id: string, step: SaveStep): Promise<SaveResult> {
-      const send = (base: number) =>
-        step.kind === 'order' ? setNotePages(id, step.pages, base) : saveNotePage(id, step.pageId, step.page, base)
       const { revision } = savedRef.current
-      let saved = await send(revision)
-      const lost = unanswered.current
-      if (!saved.ok && saved.problem === 'conflict' && lost?.revision === revision) {
-        const stored = await storedSince(id, revision, lost.step)
-        if (stored === 'unread') return { ok: false, problem: 'offline' }
-        if (stored !== null) {
-          savedRef.current = { id, revision: stored, note: afterStep(savedRef.current.note, lost.step) }
-          saved = await send(stored)
-        }
-      }
+      const saved =
+        step.kind === 'order'
+          ? await setNotePages(id, step.pages, revision)
+          : await saveNotePage(id, step.pageId, step.page, revision)
       if (!saved.ok) {
         if (saved.problem === 'offline' || saved.problem === 'failed') unanswered.current = { step, revision }
         return saved

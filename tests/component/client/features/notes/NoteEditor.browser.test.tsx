@@ -353,10 +353,21 @@ describe('NoteEditor', () => {
 
   it('says when a save failed and tries it again', async () => {
     await openEditor(STORED)
-    fetchSpy.mockResolvedValueOnce(json(500, { error: 'failed' })).mockResolvedValueOnce(json(200, { revision: 4 }))
+    fetchSpy
+      .mockResolvedValueOnce(json(500, { error: 'failed' }))
+      .mockResolvedValueOnce(
+        json(200, { title: 'Ideas', pages: STORED.pages, revision: 3, updatedAt: '2026-11-30T10:00:00.000Z' }),
+      )
+      .mockResolvedValueOnce(json(200, { revision: 4 }))
     drawLine('pen', [0.2, 0.5], [0.4, 0.5])
     await expect.element(saveStatus).toHaveTextContent('Couldn’t save, retrying')
     await expect.element(saveStatus, { timeout: 4000 }).toHaveTextContent('Saved')
+    /** A failure may come after the server stored the save, so the note is read back before it is sent again. */
+    expect(sent().map((request) => request.path)).toEqual([
+      `/account/notes/${NOTE_ID}`,
+      `/account/notes/${NOTE_ID}/page`,
+      `/account/notes/${NOTE_ID}`,
+    ])
   })
 
   it('stops saving on a 409 and offers to reload the note instead of overwriting it', async () => {
@@ -573,7 +584,6 @@ describe('NoteEditor', () => {
         storedPage = JSON.parse(String(init?.body)).page
         throw new TypeError('Network connection lost')
       })
-      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
       .mockImplementationOnce(async () =>
         json(200, {
           title: 'Ideas',
@@ -589,11 +599,25 @@ describe('NoteEditor', () => {
     const requests = sent()
     expect(requests.map((request) => request.path)).toEqual([
       `/account/notes/${NOTE_ID}`,
-      `/account/notes/${NOTE_ID}`,
       `/account/notes/${NOTE_ID}/page`,
-      `/account/notes/${NOTE_ID}`,
     ])
-    expect(requests[3]?.body.revision).toBe(4)
+  })
+
+  it('sends a step again when its answer was lost and the note shows it never arrived', async () => {
+    await openEditor(STORED)
+    fetchSpy
+      .mockImplementationOnce(async () => {
+        throw new TypeError('Network connection lost')
+      })
+      .mockImplementationOnce(async () =>
+        json(200, { title: 'Ideas', pages: STORED.pages, revision: 3, updatedAt: '2026-11-30T10:00:00.000Z' }),
+      )
+      .mockImplementationOnce(async () => json(200, { revision: 4 }))
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    await expect.element(saveStatus, { timeout: 6000 }).toHaveTextContent('Saved')
+    const [lost, read, again] = sent()
+    expect(read?.path).toBe(`/account/notes/${NOTE_ID}/page`)
+    expect(again?.body).toEqual(lost?.body)
   })
 
   it('still calls it a conflict when the stored page is not the one whose answer was lost', async () => {
@@ -602,7 +626,6 @@ describe('NoteEditor', () => {
       .mockImplementationOnce(async () => {
         throw new TypeError('Network connection lost')
       })
-      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
       .mockImplementationOnce(async () =>
         json(200, { title: 'Ideas', pages: STORED.pages, revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
       )
@@ -704,9 +727,7 @@ describe('NoteEditor', () => {
         storedPage = JSON.parse(String(init?.body)).page
         throw new TypeError('Network connection lost')
       })
-      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
       .mockImplementationOnce(offline)
-      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
       .mockImplementationOnce(async () =>
         json(200, {
           title: 'Ideas',
@@ -719,7 +740,11 @@ describe('NoteEditor', () => {
     drawLine('pen', [0.2, 0.5], [0.4, 0.5])
     await expect.element(saveStatus, { timeout: 12_000 }).toHaveTextContent('Saved')
     expect(page.getByRole('alert').query()).toBeNull()
-    expect(sent()[5]?.body.revision).toBe(4)
+    expect(sent().map((request) => request.path)).toEqual([
+      `/account/notes/${NOTE_ID}`,
+      `/account/notes/${NOTE_ID}/page`,
+      `/account/notes/${NOTE_ID}/page`,
+    ])
   }, 20_000)
 
   it('adds a page under the last, scrolls to it, and saves only the page list and the page drawn on', async () => {
@@ -769,6 +794,31 @@ describe('NoteEditor', () => {
     expect(onCreated).toHaveBeenCalledWith(sent()[0]?.body.id)
   })
 
+  it('repairs a page list whose answer was lost when Undo takes the change back before the retry', async () => {
+    const second = { id: '6f1c0000-0000-4000-8000-0000000000cc', page: STORED.pages[0]?.page as NotePage }
+    await openEditor({ ...STORED, pages: [...STORED.pages, second] })
+    fetchSpy
+      .mockImplementationOnce(async () => {
+        /** The server deletes page 2, but the answer never comes back. */
+        throw new TypeError('Network connection lost')
+      })
+      .mockImplementationOnce(async () =>
+        json(200, { title: 'Ideas', pages: [STORED.pages[0]], revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
+      )
+      .mockImplementationOnce(async () => json(200, { revision: 5 }))
+      .mockImplementationOnce(async () => json(200, { revision: 6 }))
+    await page.getByRole('button', { name: 'Delete page 2', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete page' }).click()
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 6000 }).toBe(4)
+    await expect.element(saveStatus).toHaveTextContent('Saved')
+    const [, read, order, ink] = sent()
+    expect(read?.path).toBe(`/account/notes/${NOTE_ID}/page`)
+    expect(order?.body).toEqual({ pages: [PAGE_ID, second.id], revision: 4 })
+    expect(ink?.body).toEqual({ pageId: second.id, page: second.page, revision: 5 })
+  })
+
   it('carries on when the answer to a page list was lost, instead of calling it a conflict', async () => {
     await openEditor(STORED)
     let storedOrder: string[] = []
@@ -777,7 +827,6 @@ describe('NoteEditor', () => {
         storedOrder = JSON.parse(String(init?.body)).pages
         throw new TypeError('Network connection lost')
       })
-      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
       .mockImplementationOnce(async () =>
         json(200, {
           title: 'Ideas',
@@ -789,11 +838,13 @@ describe('NoteEditor', () => {
           updatedAt: '2026-11-30T10:00:00.000Z',
         }),
       )
-      .mockImplementationOnce(async () => json(200, { revision: 5 }))
     await addPageButton.click()
     await expect.element(saveStatus, { timeout: 6000 }).toHaveTextContent('Saved')
     expect(page.getByRole('alert').query()).toBeNull()
-    expect(sent().map((request) => request.body?.revision)).toEqual([3, 3, undefined, 4])
+    expect(sent().map((request) => request.path)).toEqual([
+      `/account/notes/${NOTE_ID}`,
+      `/account/notes/${NOTE_ID}/page`,
+    ])
   })
 
   it('stops ink on a full page with a notice naming it, while the next page still takes ink', async () => {
