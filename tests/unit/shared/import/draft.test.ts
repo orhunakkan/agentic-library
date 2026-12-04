@@ -218,6 +218,8 @@ describe('openBook', () => {
       'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.',
     )
     await expect(openBook('broken.epub', new Uint8Array(10))).rejects.toThrow(/couldn’t be read/)
+    /** mammoth's own message ends in a question mark, and gains no full stop after it. */
+    await expect(openBook('fake.docx', makeZip([{ name: 'a.txt', data: 'x' }]))).rejects.toThrow(/\?$/)
     await expect(openBook('empty.md', new TextEncoder().encode('   '))).rejects.toThrow(
       'No text was found in this file.',
     )

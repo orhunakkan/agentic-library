@@ -49,6 +49,17 @@ describe('readHtmlFile', () => {
     expect(old.chapters[0]?.blocks).toEqual([{ type: 'paragraph', runs: [{ text: 'Привет' }] }])
   })
 
+  it('reads a page that declares UTF-16 in bytes that can’t be UTF-16 as UTF-8, as browsers do', () => {
+    expect(readHtmlFile(page('<meta charset="utf-16"><title>Café</title>', '<p>x</p>'), 'a.html').title).toBe('Café')
+  })
+
+  it('reads a page with no charset that isn’t UTF-8 as Windows-1252, as browsers do', () => {
+    const latin = new Uint8Array([...utf8('<title>Caf'), 0xe9, ...utf8('</title><p>na'), 0xef, ...utf8('ve</p>')])
+    const book = readHtmlFile(latin, 'a.html')
+    expect(book.title).toBe('Café')
+    expect(book.chapters[0]?.blocks).toEqual([{ type: 'paragraph', runs: [{ text: 'naïve' }] }])
+  })
+
   it('reads UTF-8 when the charset is missing or unknown', () => {
     expect(readHtmlFile(page('<title>Café</title>', ''), 'a.html').title).toBe('Café')
     expect(readHtmlFile(page('<meta charset="no-such-thing"><title>Café</title>', ''), 'a.html').title).toBe('Café')

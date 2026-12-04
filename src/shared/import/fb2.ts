@@ -8,7 +8,7 @@ import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
 import { MB, PUBLISHER_MAX } from './limits.ts'
 import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
-import { escapeHtml } from './render.ts'
+import { escapeAttribute, escapeHtml } from './render.ts'
 import { parseSeriesNumber, seriesNameFrom } from './series.ts'
 import { decodeDeclared } from './text.ts'
 import { openZip, type ZipOptions } from './zip.ts'
@@ -24,7 +24,6 @@ const MAX_FB2_COVER_BYTES = 10 * MB
 const tagOf = (node: Node) =>
   node.nodeType === NodeType.ELEMENT_NODE ? ((node as HTMLElement).rawTagName ?? '').toLowerCase() : ''
 const elements = (el: HTMLElement, tag: string) => el.childNodes.filter((c) => tagOf(c) === tag) as HTMLElement[]
-const attribute = (text: string) => escapeHtml(text).replace(/"/g, '&quot;')
 const tidy = (text: string | null | undefined) => text?.replace(/\s+/g, ' ').trim() || null
 
 /** An element's link, from an `href` in any namespace: FictionBook writes `l:href`, and some tools `xlink:href`. */
@@ -47,7 +46,7 @@ const INLINE_TAGS = new Map([
 function imageHtml(el: HTMLElement): string {
   const src = targetOf(hrefOf(el))
   if (!src) return ''
-  return `<img src="${attribute(src)}" alt="${attribute(el.getAttribute('alt') ?? '')}" title="${attribute(el.getAttribute('title') ?? '')}">`
+  return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(el.getAttribute('alt') ?? '')}" title="${escapeAttribute(el.getAttribute('title') ?? '')}">`
 }
 
 /** A FictionBook inline element as HTML. A link typed as a note is marked as a note reference, as EPUB marks one. */
@@ -61,7 +60,7 @@ function inline(node: Node): string {
   if (html) return `<${html}>${inner}</${html}>`
   if (tag === 'a') {
     const note = el.getAttribute('type') === 'note' ? ' epub:type="noteref"' : ''
-    return `<a href="${attribute(hrefOf(el))}"${note}>${inner}</a>`
+    return `<a href="${escapeAttribute(hrefOf(el))}"${note}>${inner}</a>`
   }
   if (tag === 'image') return imageHtml(el)
   return inner
@@ -215,7 +214,12 @@ export async function readFb2(
   fileName: string,
   options: { zip?: ZipOptions } = {},
 ): Promise<DraftBook> {
-  const root = parseHtml(decodeDeclared(await fb2Bytes(bytes, options.zip), DECLARATION))
+  /** An HTML parser reads a `<style>` as raw text, but FictionBook's `<style name>` is inline markup like any other. */
+  const xml = decodeDeclared(await fb2Bytes(bytes, options.zip), DECLARATION).replace(
+    /<(\/?)style(?=[\s/>])/gi,
+    '<$1x-style',
+  )
+  const root = parseHtml(xml)
   const bodies = root.querySelectorAll('body')
   const main = bodies.find((b) => !b.getAttribute('name'))
   if (!main) throw new Fb2Error('missing <body>')

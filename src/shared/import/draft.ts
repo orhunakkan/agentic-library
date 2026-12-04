@@ -55,7 +55,8 @@ export async function openBook(
   try {
     book = await readSource(kind, bytes, fileName, { maths, mammoth })
   } catch (error) {
-    throw new ImportError(`This file couldn’t be read: ${(error as Error).message}.`)
+    const { message } = error as Error
+    throw new ImportError(`This file couldn’t be read: ${message}${/[.?!]$/.test(message) ? '' : '.'}`)
   }
   return finishDraft(book)
 }

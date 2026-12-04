@@ -50,6 +50,15 @@ describe('readFb2', () => {
     ])
   })
 
+  it('reads the text of a named style, with the markup inside it', async () => {
+    const blocks = await blocksOf(
+      '<section><p>Hello <style name="x">styled <emphasis>here</emphasis></style> end</p></section>',
+    )
+    expect(blocks).toEqual<BookBlock[]>([
+      { type: 'paragraph', runs: [{ text: 'Hello styled ' }, { text: 'here', style: 'em' }, { text: ' end' }] },
+    ])
+  })
+
   it('makes each stanza of a poem a paragraph with a line break after each line', async () => {
     const blocks = await blocksOf(
       '<section><poem><title><p>Song</p></title><stanza><v>First line,</v><v>second line.</v></stanza><stanza><v>Again.</v></stanza></poem></section>',

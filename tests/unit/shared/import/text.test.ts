@@ -71,6 +71,38 @@ describe('readTextFile', () => {
     expect(book.chapters[2]?.blocks.at(-1)).toMatchObject({ type: 'paragraph' })
   })
 
+  it('takes a paragraph that starts with a heading word as a heading only when it is one line', () => {
+    const book = readTextFile(utf8('Part of the reason\nwas the rain.\n\nPart Two'), 'x.txt')
+    expect(book.chapters[0]?.blocks).toEqual([
+      { type: 'paragraph', runs: [{ text: 'Part of the reason was the rain.' }] },
+      { type: 'heading', level: 3, runs: [{ text: 'Part Two' }] },
+    ])
+  })
+
+  it('reads a chapter label with its title on the next line as one heading, as Gutenberg often writes them', () => {
+    const chapter = (label: string, title: string) => `${label}\n${title}\n\n${words(150)}\n\n`
+    const text =
+      chapter('CHAPTER I.', 'Down the Rabbit-Hole') +
+      chapter('CHAPTER II.', 'The Pool of Tears') +
+      chapter('III', 'A Caucus-Race')
+    const book = readTextFile(utf8(text), 'alice.txt')
+    expect(book.chapters.map((c) => c.title)).toEqual([
+      'CHAPTER I. Down the Rabbit-Hole',
+      'CHAPTER II. The Pool of Tears',
+      'III A Caucus-Race',
+    ])
+  })
+
+  it('keeps two lines as a paragraph when the first is more than a chapter label', () => {
+    const book = readTextFile(
+      utf8(
+        'Chapter and verse\nwere quoted.\n\nBook 2: The Sea\nand what came after it in a very long line of text indeed.',
+      ),
+      'x.txt',
+    )
+    expect(book.chapters[0]?.blocks.map((b) => b.type)).toEqual(['paragraph', 'paragraph'])
+  })
+
   it('keeps a book with no headings as one chapter named for the file', () => {
     const book = readTextFile(utf8(`${words(300)}\n\n${words(300)}`), 'my_long-essay.txt')
     expect(book.title).toBe('my long essay')
