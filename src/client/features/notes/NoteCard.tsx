@@ -84,6 +84,11 @@ export function NoteCard({
         >
           {name}
         </span>
+        {note.book && (
+          <span className="block truncate text-[13px] text-muted" data-testid="note-card-book">
+            On {note.book.title}
+          </span>
+        )}
         <span className="block text-[13px] text-muted" suppressHydrationWarning>
           {editedLine(note.updatedAt, now)}
           {note.pageCount > 1 && ` · ${note.pageCount} pages`}

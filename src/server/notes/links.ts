@@ -114,3 +114,10 @@ export async function unlinkNote(db: Db, userId: number, noteId: string): Promis
   const result = await db`delete from note_links where note_id = ${noteId} and user_id = ${userId}`
   return result.count > 0
 }
+
+/** The book each of the reader's attached notes is attached to, by note. */
+export async function linkedBooks(db: Db, userId: number): Promise<Map<string, BookRef>> {
+  const rows = await db<Pick<Raw, 'note_id' | 'book_slug' | 'user_book_id'>[]>`
+    select note_id, book_slug, user_book_id from note_links where user_id = ${userId}`
+  return new Map(rows.map((row) => [row.note_id, bookOf(row)]))
+}

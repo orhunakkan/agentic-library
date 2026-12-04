@@ -22,6 +22,7 @@ beforeEach(() => {
         pageCount: 1,
         createdAt: '2026-11-20T10:00:00.000Z',
         updatedAt: '2026-11-29T10:00:00.000Z',
+        book: null,
       },
     ],
   })

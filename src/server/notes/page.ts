@@ -1,12 +1,13 @@
 import '@tanstack/react-start/server-only'
 import { notFound, redirect } from '@tanstack/react-router'
+import { isBookSlug } from '~/shared/content/book-slug'
 import { isObject } from '~/shared/lib/json-shape'
 import type { NewNoteState, NoteEditorState, NoteLinkView, NotesListState } from '~/shared/notes/contract'
 import { loginHref, sessionForRequest } from '../auth.ts'
 import { labelsFor, openTextBook } from '../books/book.ts'
 import { slugOf } from '../books/ref.ts'
 import { type Db, getDb } from '../db.ts'
-import { getLink } from './links.ts'
+import { getLink, linkedBooks } from './links.ts'
 import { toNoteLinkView } from './read-links.ts'
 import { getNote, getNotesPageColor, listNotes, type NoteSummary } from './store.ts'
 
@@ -47,11 +48,19 @@ export async function noteEditorState(request: Request, id: string): Promise<Not
   }
 }
 
-/** A blank page for a new note, in the account's page colour. Nothing is stored until its first stroke. */
-export async function newNoteState(request: Request): Promise<NewNoteState> {
+/**
+ * A blank page for a new note, in the account's page colour, with the title of the book it is to be attached to; none
+ * when the reader can't open that book. Nothing is stored until its first stroke.
+ */
+export async function newNoteState(request: Request, slug: string | null = null): Promise<NewNoteState> {
   const session = await sessionForRequest(request)
   if (!session) return { kind: 'signed_out' }
-  return { kind: 'new', pageColor: await getNotesPageColor(getDb(), session.userId) }
+  const db = getDb()
+  const [pageColor, book] = await Promise.all([
+    getNotesPageColor(db, session.userId),
+    slug === null ? null : openTextBook(db, session.userId, slug),
+  ])
+  return { kind: 'new', pageColor, book: book && { slug: book.slug, title: book.title } }
 }
 
 /** The editor's loader: a stored note, or a redirect to sign in, or not found for one that isn't the reader's. */
@@ -66,8 +75,11 @@ export async function loadNoteEditor(
 }
 
 /** The new note page's loader: the account's page colour, or a redirect to sign in. */
-export async function loadNewNote(request: Request): Promise<Extract<NewNoteState, { kind: 'new' }>> {
-  const state = await newNoteState(request)
+export async function loadNewNote(
+  request: Request,
+  slug: string | null = null,
+): Promise<Extract<NewNoteState, { kind: 'new' }>> {
+  const state = await newNoteState(request, slug)
   if (state.kind === 'signed_out') throw redirect({ href: loginHref('/account/notes/new') })
   return state
 }
@@ -77,12 +89,28 @@ export const noteIdInput = (data: unknown): { id: string } => ({
   id: isObject(data) && typeof data.id === 'string' ? data.id : '',
 })
 
+/** The new note loader's input as sent over RPC: the slug of the book to attach the note to, or null. */
+export const newNoteInput = (data: unknown): { book: string | null } => ({
+  book: isObject(data) && isBookSlug(data.book) ? data.book : null,
+})
+
 /** The list's loader: the reader's notes, newest-updated first, and their page colour, or a redirect to sign in. */
 export async function loadNotesList(request: Request): Promise<NotesListState> {
   const session = await sessionForRequest(request)
   if (!session) throw redirect({ href: loginHref('/account/notes') })
   const db = getDb()
-  const [notes, pageColor] = await Promise.all([listNotes(db, session.userId), getNotesPageColor(db, session.userId)])
+  const [notes, pageColor, books] = await Promise.all([
+    listNotes(db, session.userId),
+    getNotesPageColor(db, session.userId),
+    linkedBooks(db, session.userId),
+  ])
+  const labels = await labelsFor(db, session.userId, [...books.values()])
+  const bookOf = (noteId: string) => {
+    const ref = books.get(noteId)
+    const slug = ref && slugOf(ref)
+    const label = slug === undefined ? undefined : labels.get(slug)
+    return slug !== undefined && label ? { slug, title: label.title } : null
+  }
   return {
     kind: 'list',
     pageColor,
@@ -93,6 +121,7 @@ export async function loadNotesList(request: Request): Promise<NotesListState> {
       pageCount: note.pageCount,
       createdAt: note.createdAt.toISOString(),
       updatedAt: note.updatedAt.toISOString(),
+      book: bookOf(note.id),
     })),
   }
 }

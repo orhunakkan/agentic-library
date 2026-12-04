@@ -7,6 +7,7 @@ import {
   loadNewNote,
   loadNoteEditor,
   loadNotesList,
+  newNoteInput,
   newNoteState,
   noteEditorState,
   noteIdInput,
@@ -14,6 +15,7 @@ import {
 import { createNote, setNotesPageColor } from '~/server/notes/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
+import { privateBookSlug } from '~/shared/content/book-slug'
 import type { NotePage } from '~/shared/notes/format'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
@@ -145,9 +147,24 @@ describe('the note editor pages', () => {
 
   it('open a new note in the account’s page colour, Auto until one is chosen', async () => {
     const { user, request } = await signedIn()
-    expect(await newNoteState(request)).toEqual({ kind: 'new', pageColor: 'auto' })
+    expect(await newNoteState(request)).toEqual({ kind: 'new', pageColor: 'auto', book: null })
     await setNotesPageColor(db(), user.id, 'light')
-    expect(await newNoteState(request)).toEqual({ kind: 'new', pageColor: 'light' })
+    expect(await newNoteState(request)).toEqual({ kind: 'new', pageColor: 'light', book: null })
+  })
+
+  it('open a new note on a book with the book’s title, and on a book the reader can’t open with none', async () => {
+    const { request } = await signedIn()
+    expect(await newNoteState(request, 'pride-and-prejudice')).toEqual({
+      kind: 'new',
+      pageColor: 'auto',
+      book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+    })
+    expect(await newNoteState(request, 'no-such-book')).toMatchObject({ book: null })
+    expect(await newNoteState(request, privateBookSlug(NOWHERE))).toMatchObject({ book: null })
+    expect(await loadNewNote(request, 'pride-and-prejudice')).toMatchObject({ book: { title: 'Pride and Prejudice' } })
+    expect(newNoteInput({ book: 'pride-and-prejudice' })).toEqual({ book: 'pride-and-prejudice' })
+    expect(newNoteInput({ book: 'Not A Slug' })).toEqual({ book: null })
+    expect(newNoteInput(undefined)).toEqual({ book: null })
   })
 
   it('say when the visitor is signed out', async () => {
@@ -164,7 +181,7 @@ describe('the note editor pages', () => {
     })
     if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
     expect(await loadNoteEditor(request, created.id)).toMatchObject({ kind: 'note', note: { id: created.id } })
-    expect(await loadNewNote(request)).toEqual({ kind: 'new', pageColor: 'auto' })
+    expect(await loadNewNote(request)).toEqual({ kind: 'new', pageColor: 'auto', book: null })
     await expect(loadNoteEditor(request, NOWHERE)).rejects.toMatchObject({ isNotFound: true })
     await expect(loadNoteEditor(signedOut(), created.id)).rejects.toMatchObject({
       options: { href: `/login?next=${encodeURIComponent(`/account/notes/${created.id}`)}` },
@@ -195,11 +212,13 @@ describe('the note editor pages', () => {
         { id: crypto.randomUUID(), page: PAGE },
         { id: crypto.randomUUID(), page: PAGE },
       ],
+      link: { book: refFor('pride-and-prejudice'), row: LINK },
     })
     await createNote(db(), other.user.id, {
       id: null,
       title: 'Not mine',
       pages: [{ id: crypto.randomUUID(), page: PAGE }],
+      link: { book: refFor('pride-and-prejudice'), row: LINK },
     })
     if (typeof older === 'string' || 'linked' in older || typeof newer === 'string' || 'linked' in newer)
       throw new Error('not made')
@@ -216,6 +235,7 @@ describe('the note editor pages', () => {
           pageCount: 2,
           createdAt: expect.any(String),
           updatedAt: expect.any(String),
+          book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
         },
         {
           id: older.id,
@@ -224,6 +244,7 @@ describe('the note editor pages', () => {
           pageCount: 1,
           createdAt: expect.any(String),
           updatedAt: expect.any(String),
+          book: null,
         },
       ],
     })

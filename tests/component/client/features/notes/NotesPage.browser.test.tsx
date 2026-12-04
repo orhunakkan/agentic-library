@@ -16,6 +16,7 @@ const row = (n: number, title: string | null, updatedAt = '2026-11-29T10:00:00.0
   pageCount: 1,
   createdAt: '2026-11-20T10:00:00.000Z',
   updatedAt,
+  book: null,
 })
 
 /** A page with one bold red stroke across the middle, so a thumbnail that drew it has red in it. */
@@ -63,6 +64,16 @@ function Reloading({ first, controls }: { first: NoteListRow[]; controls: ListCo
 }
 
 describe('NotesPage', () => {
+  it('names the book an attached note is on under its name, and nothing for a note on none', async () => {
+    await open([
+      { ...row(1, 'Darcy'), book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' } },
+      row(2, 'Loose'),
+    ])
+    const cards = page.getByTestId('note-card')
+    await expect.element(cards.nth(0).getByTestId('note-card-book')).toHaveTextContent('On Pride and Prejudice')
+    expect(cards.nth(1).getByTestId('note-card-book').query()).toBeNull()
+  })
+
   it('lists the notes in the order given, each by its title or the day it was made, with when it was edited', async () => {
     await open([row(1, 'Sketches', new Date(Date.now() - 3 * 3600_000).toISOString()), row(2, null)])
     await expect.element(page.getByRole('heading', { level: 1, name: 'Notes' })).toBeVisible()

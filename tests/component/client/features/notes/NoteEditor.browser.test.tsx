@@ -1,8 +1,8 @@
 import { Activity, useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { NoteEditor } from '~/client/features/notes/NoteEditor'
-import type { EditorNote } from '~/shared/notes/contract'
+import { type NoteAttachment, NoteEditor } from '~/client/features/notes/NoteEditor'
+import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
 import { inkShade, pageShades } from '~/shared/notes/palette'
 import { mountAt } from '../../../../support/client/router'
@@ -50,13 +50,16 @@ const STORED: EditorNote = {
   link: null,
 }
 
-/** Opens the editor on a new note, or on `note`, and hands back what it calls when a note is made or reloaded. */
-async function openEditor(note: EditorNote | null = null) {
+/**
+ * Opens the editor on a new note, attached where `attach` says, or on `note`, and hands back what it calls when a note
+ * is made or reloaded.
+ */
+async function openEditor(note: EditorNote | null = null, attach: NoteAttachment | null = null) {
   const onCreated = vi.fn<(id: string) => void>()
   const onReload = vi.fn<(id: string) => void>()
   const router = await mountAt(
     note ? `/account/notes/${note.id}` : '/account/notes/new',
-    <NoteEditor note={note} pageColor="auto" onCreated={onCreated} onReload={onReload} />,
+    <NoteEditor note={note} attach={attach} pageColor="auto" onCreated={onCreated} onReload={onReload} />,
     { viewer: { username: 'ada' } },
   )
   await expect.element(page.getByTestId('note-page').first()).toBeVisible()
@@ -1028,5 +1031,133 @@ describe('NoteEditor', () => {
         { path: `/account/notes/${NOTE_ID}`, body: { pageId: ids[1], page: note.pages[1]?.page, revision: 4 } },
       ])
     })
+  })
+})
+
+describe('a note attached to a book', () => {
+  const noteLink = page.getByTestId('note-link')
+  const PLACE = {
+    chapterIndex: 5,
+    chapterTitle: 'Chapter 6',
+    chapter: 'chapter-6',
+    page: 2,
+    pageHref: '/read/pride-and-prejudice/chapter-6/2',
+    label: 'Ch. 6 · p. 2',
+    position: 40,
+  }
+  const linkOf = (over: Partial<NoteLinkView> = {}): NoteLinkView => ({
+    noteId: NOTE_ID,
+    title: 'Ideas',
+    revision: 3,
+    updatedAt: '2026-11-29T10:00:00.000Z',
+    book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+    kind: 'page',
+    highlightId: null,
+    passage: 'It is a truth universally acknowledged',
+    status: 'ok',
+    place: PLACE,
+    ...over,
+  })
+
+  it('says which book and page the note is on, and opens the book there', async () => {
+    await openEditor({ ...STORED, link: linkOf() })
+    await expect
+      .element(noteLink.getByTestId('note-link-text'))
+      .toHaveTextContent('On Pride and Prejudice, Ch. 6 · p. 2')
+    await expect
+      .element(noteLink.getByRole('link', { name: 'Open in the book' }))
+      .toHaveAttribute('href', '/read/pride-and-prejudice/chapter-6/2')
+  })
+
+  it('shows a highlight’s passage, cut to its first 80 characters', async () => {
+    const passage =
+      'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.'
+    await openEditor({ ...STORED, link: linkOf({ kind: 'passage', highlightId: NOTE_ID, passage }) })
+    await expect
+      .element(noteLink.getByTestId('note-link-text'))
+      .toHaveTextContent('On a highlight in Pride and Prejudice')
+    expect(noteLink.element().textContent).toContain(`${passage.slice(0, 80).trimEnd()}…`)
+    expect(noteLink.element().textContent).not.toContain('want of a wife')
+  })
+
+  it('says when its page can’t be found in the book any more, and offers no way to open it', async () => {
+    await openEditor({ ...STORED, link: linkOf({ status: 'missing', place: null }) })
+    await expect
+      .element(noteLink.getByTestId('note-link-text'))
+      .toHaveTextContent('On Pride and Prejudice. Its page can’t be found in the book any more.')
+    expect(noteLink.getByRole('link', { name: 'Open in the book' }).query()).toBeNull()
+  })
+
+  it('detaches after asking, keeping the note; cancelling keeps it attached', async () => {
+    await openEditor({ ...STORED, link: linkOf() })
+    await noteLink.getByRole('button', { name: 'Detach' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Detach this note?' })
+    await expect.element(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockResolvedValueOnce(json(200, { revision: 3 }))
+    await noteLink.getByRole('button', { name: 'Detach' }).click()
+    await page.getByRole('dialog', { name: 'Detach this note?' }).getByRole('button', { name: 'Detach' }).click()
+    await expect.element(noteLink).not.toBeInTheDocument()
+    expect(sent()).toEqual([{ path: `/account/notes/${NOTE_ID}`, body: { link: null } }])
+  })
+
+  it('keeps the note attached and says so when a detach doesn’t go through', async () => {
+    await openEditor({ ...STORED, link: linkOf() })
+    fetchSpy.mockRejectedValueOnce(new TypeError('offline'))
+    await noteLink.getByRole('button', { name: 'Detach' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Detach this note?' })
+    await dialog.getByRole('button', { name: 'Detach' }).click()
+    await expect.element(dialog.getByTestId('note-detach-error')).toBeVisible()
+    await expect.element(noteLink).toBeInTheDocument()
+  })
+
+  it('says which book a new note is for, and sends the link with its create', async () => {
+    const link = { book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 } }
+    await openEditor(null, { link, bookTitle: 'Pride and Prejudice' })
+    await expect.element(noteLink).toHaveTextContent('New note on Pride and Prejudice')
+    fetchSpy
+      .mockImplementationOnce(async (_path, init) =>
+        json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
+      )
+      .mockImplementationOnce(async () => json(200, { revision: 2 }))
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    expect(sent()[0]).toMatchObject({ path: '/account/notes', body: { link } })
+    await expect.element(noteLink).toHaveTextContent('On Pride and Prejudice')
+  })
+
+  it('stops saving when the highlight already has a note, and links to that note', async () => {
+    const first = '6f1c0000-0000-4000-8000-0000000000cc'
+    await openEditor(null, {
+      link: { book: 'pride-and-prejudice', highlight: first },
+      bookTitle: 'Pride and Prejudice',
+    })
+    fetchSpy.mockImplementation(async () => json(409, { error: 'linked', noteId: first }))
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    const notice = page.getByTestId('note-not-saved')
+    await expect
+      .element(notice, { timeout: 3000 })
+      .toHaveTextContent('This highlight already has a note, so this one wasn’t saved. Open that note')
+    await expect
+      .element(notice.getByRole('link', { name: 'Open that note' }))
+      .toHaveAttribute('href', `/account/notes/${first}`)
+    await expect.element(saveStatus).toHaveTextContent('Not saved')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the book or highlight can’t be found when a new note’s create is refused as not found', async () => {
+    await openEditor(null, {
+      link: { book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 } },
+      bookTitle: 'Pride and Prejudice',
+    })
+    fetchSpy.mockImplementation(async () => json(404, { error: 'not_found' }))
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2])
+    await expect
+      .element(page.getByTestId('note-not-saved'), { timeout: 3000 })
+      .toHaveTextContent(
+        'The place in the book this note was for can’t be found, so the note wasn’t saved. Start it again from the book.',
+      )
   })
 })

@@ -123,11 +123,16 @@ export interface NoteListRow {
   pageCount: number
   createdAt: string
   updatedAt: string
+  /** The book the note is attached to, or null. */
+  book: { slug: string; title: string } | null
 }
 
 export type NotesListState = { kind: 'list'; notes: NoteListRow[]; pageColor: PageColorChoice }
 
-export type NewNoteState = { kind: 'signed_out' } | { kind: 'new'; pageColor: PageColorChoice }
+export type NewNoteState =
+  | { kind: 'signed_out' }
+  /** `book` is the book the new note is to be attached to, or null when none was asked for or it can't be opened. */
+  | { kind: 'new'; pageColor: PageColorChoice; book: { slug: string; title: string } | null }
 
 export interface NoteCreateInput {
   id: string | null

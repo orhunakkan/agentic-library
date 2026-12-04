@@ -3,7 +3,7 @@ import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
-import type { EditorNote } from '~/shared/notes/contract'
+import type { EditorNote, NoteLinkRequest } from '~/shared/notes/contract'
 import type { Stroke } from '~/shared/notes/format'
 import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
@@ -26,6 +26,7 @@ import {
   undo,
   undoPageId,
 } from './history'
+import { NewNoteLinkLine, NoteLinkLine } from './NoteLinkLine'
 import { NoteTitle } from './NoteTitle'
 import { noteName } from './note-dates'
 import type { NoteProblem } from './notes-client'
@@ -63,6 +64,16 @@ const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
   limited: 'This note can’t be saved right now. Try again in a minute.',
   offline: 'This note can’t be saved without a connection.',
   failed: 'This note couldn’t be saved. Try again in a few minutes.',
+}
+
+/** A new note's create refused as not found: the book or the highlight it was to be attached to is gone. */
+const PLACE_NOT_FOUND =
+  'The place in the book this note was for can’t be found, so the note wasn’t saved. Start it again from the book.'
+
+/** Where a new note is to be attached, sent with its create, and the book's title to name until then. */
+export interface NoteAttachment {
+  link: NoteLinkRequest
+  bookTitle: string
 }
 
 const LEAVE_QUESTION = 'This note has changes that aren’t saved yet. Leave anyway?'
@@ -138,11 +149,14 @@ function showPage({ pageId, always, focus }: Shown): void {
  */
 export function NoteEditor({
   note,
+  attach = null,
   pageColor: pageColorChoice,
   onCreated,
   onReload,
 }: {
   note: EditorNote | null
+  /** Where a new note is to be attached; it is stored attached, with its first change. */
+  attach?: NoteAttachment | null
   pageColor: PageColorChoice
   onCreated: (id: string) => void
   /** Opens the note afresh, after a save found it changed elsewhere. */
@@ -163,6 +177,9 @@ export function NoteEditor({
   const [noteId, setNoteId] = useState(note?.id ?? null)
   const [title, setTitle] = useState(note?.title ?? null)
   const [createdAt, setCreatedAt] = useState(note?.createdAt ?? null)
+  const [link, setLink] = useState(note?.link ?? null)
+  /** The note a new note's highlight has already, when its create was refused for it. */
+  const [linkedTo, setLinkedTo] = useState<string | null>(null)
   const navigate = useNavigate()
 
   const [shown, setShown] = useState<Shown | null>(null)
@@ -188,6 +205,7 @@ export function NoteEditor({
   /** A title given before the first stroke goes with the note when it is made. */
   const titleRef = useRef(title)
   titleRef.current = title
+  const attachRef = useRef(attach)
   const onCreatedRef = useRef(onCreated)
   onCreatedRef.current = onCreated
   /**
@@ -233,9 +251,18 @@ export function NoteEditor({
        */
       const blank = pages.map((page) => ({ id: page.id, strokes: [] }))
       const sentPages = blank.map((page) => ({ id: page.id, page: { version: 1 as const, strokes: [] } }))
-      const body = { id: newId, pages: sentPages, ...(sentTitle === null ? {} : { title: sentTitle }) }
+      const sentLink = attachRef.current?.link
+      const body = {
+        id: newId,
+        pages: sentPages,
+        ...(sentTitle === null ? {} : { title: sentTitle }),
+        ...(sentLink ? { link: sentLink } : {}),
+      }
       const created = await createNote(body)
-      if (!created.ok) return created
+      if (!created.ok) {
+        if (created.problem === 'linked') setLinkedTo(created.noteId)
+        return created
+      }
       /** A title given while the note was being made went with neither the create nor a rename, so it goes now. */
       if (titleRef.current !== sentTitle) void renameNote(newId, titleRef.current)
       /** A create sent before went through, with pages added since unknown to it: every page is sent again. */
@@ -421,6 +448,11 @@ export function NoteEditor({
           )}
         </div>
       </div>
+      {link ? (
+        <NoteLinkLine link={link} onDetached={() => setLink(null)} />
+      ) : (
+        attach && <NewNoteLinkLine bookTitle={attach.bookTitle} made={noteId !== null} />
+      )}
       {status === 'conflict' && (
         <Notice kind="error" data-testid="note-conflict">
           This note was changed in another tab or on another device, so the changes here weren’t saved over it.{' '}
@@ -431,7 +463,20 @@ export function NoteEditor({
       )}
       {status === 'stopped' && stopped !== null && stopped !== 'conflict' && (
         <Notice kind="error" data-testid="note-not-saved">
-          {STOPPED_TEXT[stopped]}
+          {stopped === 'not_found' && noteId === null && attach ? PLACE_NOT_FOUND : STOPPED_TEXT[stopped]}
+          {stopped === 'linked' && linkedTo !== null && (
+            <>
+              {' '}
+              <Link
+                to="/account/notes/$id"
+                params={{ id: linkedTo }}
+                className="font-medium underline underline-offset-2"
+                data-testid="note-linked-open"
+              >
+                Open that note
+              </Link>
+            </>
+          )}
         </Notice>
       )}
       <div className="sticky top-[calc(var(--site-nav-h,0px)+8px)] z-10 my-4" data-note-toolbar>

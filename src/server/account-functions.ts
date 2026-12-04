@@ -51,7 +51,7 @@ import { parseView } from './github-repos/input.ts'
 import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
 import { mailAvailable } from './mail/mail.ts'
-import { loadNewNote, loadNoteEditor, loadNotesList, noteIdInput } from './notes/page.ts'
+import { loadNewNote, loadNoteEditor, loadNotesList, newNoteInput, noteIdInput } from './notes/page.ts'
 import { bookNoteLinksState } from './notes/read-links.ts'
 import { identitiesOf } from './oidc/store.ts'
 import { signInSso, ssoView } from './oidc/view.ts'
@@ -392,7 +392,9 @@ export const getBookVocabulary = createServerFn({ method: 'GET' })
     return state
   })
 
-export const getNewNote = createServerFn({ method: 'GET' }).handler(() => loadNewNote(getRequest()))
+export const getNewNote = createServerFn({ method: 'GET' })
+  .validator((data: { book: string | null }) => newNoteInput(data))
+  .handler(({ data }) => loadNewNote(getRequest(), data.book))
 
 export const getNoteEditor = createServerFn({ method: 'GET' })
   .validator((data: { id: string }) => noteIdInput(data))
