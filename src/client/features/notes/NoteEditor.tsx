@@ -1,27 +1,36 @@
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
 import type { EditorNote } from '~/shared/notes/contract'
-import type { NotePage, Stroke } from '~/shared/notes/format'
-import {
-  MAX_NOTE_PAGES_PER_USER,
-  MAX_NOTES_PER_USER,
-  MAX_POINTS_PER_PAGE,
-  MAX_STROKES_PER_PAGE,
-} from '~/shared/notes/limits'
+import type { Stroke } from '~/shared/notes/format'
+import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { Autosave, type SaveResult, type SaveStatus } from './autosave'
 import { ERASER_RADIUS, strokesHitBy } from './canvas/eraser'
 import { DeleteNote } from './DeleteNote'
-import { addStrokes, canRedo, canUndo, eraseStrokes, type History, redo, startHistory, undo } from './history'
+import {
+  addPage,
+  addStrokes,
+  canRedo,
+  canUndo,
+  type EditorPage,
+  eraseStrokes,
+  type History,
+  redo,
+  redoPageId,
+  startHistory,
+  undo,
+  undoPageId,
+} from './history'
 import { NoteTitle } from './NoteTitle'
 import { noteName } from './note-dates'
 import type { NoteProblem } from './notes-client'
-import { createNote, readNote, renameNote, saveNotePage, setNotesPageColor } from './notes-client'
-import { PageCanvas } from './PageCanvas'
-import { isFull, pageRoom } from './room'
+import { createNote, readNote, renameNote, saveNotePage, setNotePages, setNotesPageColor } from './notes-client'
+import { PageSlot } from './PageSlot'
+import { pageRoom } from './room'
+import { afterStep, planSave, type SavedNote, type SaveStep, storedMatches } from './save-plan'
 import { Divider, PageColorPicker, Toolbar } from './Toolbar'
 import { INITIAL_TOOLS, inkOf, type ToolState } from './tools'
 import { useSiteDark } from './use-site-dark'
@@ -52,8 +61,6 @@ const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
   failed: 'This note couldn’t be saved. Try again in a few minutes.',
 }
 
-const PAGE_FULL_TEXT = `This page is full: a note holds up to ${count(MAX_STROKES_PER_PAGE)} strokes and ${count(MAX_POINTS_PER_PAGE)} points. Erase something to keep drawing, or start a new note.`
-
 const LEAVE_QUESTION = 'This note has changes that aren’t saved yet. Leave anyway?'
 
 /** Where in `strokes` each of `touched` still is; one an undo or redo took away meanwhile has no place. */
@@ -65,44 +72,49 @@ function placesOf(strokes: readonly Stroke[], touched: ReadonlySet<Stroke>): Set
   return places
 }
 
-/** Whether two pages hold the same strokes, in the same order, with the same ink and points. */
-function samePage(a: NotePage, b: NotePage): boolean {
-  return (
-    a.strokes.length === b.strokes.length &&
-    a.strokes.every((stroke, i) => {
-      const other = b.strokes[i] as Stroke
-      return (
-        stroke.tool === other.tool &&
-        stroke.color === other.color &&
-        stroke.width === other.width &&
-        stroke.points.length === other.points.length &&
-        stroke.points.every((value, j) => value === other.points[j])
-      )
-    })
-  )
-}
-
 /**
- * The revision a note is at if the save whose answer was lost went through: the stored page with that id is the one it
- * sent, one revision on. Anything else is a save from elsewhere, a real conflict, and answers null; a note that
- * couldn't be read answers `'unread'`, to try again.
+ * The revision a note is at if the step whose answer was lost went through: the stored note holds what it sent, one
+ * revision on. Anything else is a save from elsewhere, a real conflict, and answers null; a note that couldn't be read
+ * answers `'unread'`, to try again.
  */
-async function storedSince(
-  id: string,
-  revision: number,
-  pageId: string,
-  sent: NotePage,
-): Promise<number | null | 'unread'> {
+async function storedSince(id: string, revision: number, sent: SaveStep): Promise<number | null | 'unread'> {
   const stored = await readNote(id)
   if (!stored.ok) return 'unread'
   if (stored.value.revision !== revision + 1) return null
-  const page = stored.value.pages.find((entry) => entry.id === pageId)
-  return page && samePage(page.page, sent) ? stored.value.revision : null
+  return storedMatches(sent, stored.value.pages) ? stored.value.revision : null
+}
+
+/** The pages a note opens with: its stored ones, or one empty page with a new id. */
+function openingPages(note: EditorNote | null): EditorPage[] {
+  const stored = note?.pages ?? []
+  if (stored.length === 0) return [{ id: newSessionId(), strokes: [] }]
+  return stored.map((entry) => ({ id: entry.id, strokes: entry.page.strokes }))
+}
+
+/** What the server holds once `pages` are stored, sharing their stroke lists so a save plan sees them as saved. */
+const savedAs = (pages: readonly EditorPage[]): SavedNote => ({
+  order: pages.map((page) => page.id),
+  strokes: new Map(pages.map((page) => [page.id, page.strokes])),
+})
+
+/** A note whose pages aren't known: every page is sent, the page list first. */
+const UNKNOWN: SavedNote = { order: [], strokes: new Map() }
+
+const strokesOn = (pages: readonly EditorPage[], pageId: string) =>
+  pages.find((page) => page.id === pageId)?.strokes ?? []
+
+/** Scrolls a page's slot to the top of the screen, or only when it is off screen. */
+function showPage(pageId: string, always: boolean): void {
+  const slot = document.querySelector(`[data-page-id="${CSS.escape(pageId)}"]`)
+  if (!slot) return
+  const rect = slot.getBoundingClientRect()
+  if (always || rect.bottom < 0 || rect.top > window.innerHeight) slot.scrollIntoView({ block: 'start' })
 }
 
 /**
- * The note editor: an A4 page with a square grid, drawn on with a pen or a mouse. Each change saves itself a second
- * later. A new note (`note` null) is stored with its first stroke, and `onCreated` gets its id for the address.
+ * The note editor: up to 50 A4 pages with a square grid, one under the other, drawn on with a pen or a mouse. Each
+ * change saves itself a second later, sending only the pages that changed. A new note (`note` null) is stored with its
+ * first change, a stroke or an added page, and `onCreated` gets its id for the address.
  */
 export function NoteEditor({
   note,
@@ -116,7 +128,7 @@ export function NoteEditor({
   /** Opens the note afresh, after a save found it changed elsewhere. */
   onReload: (id: string) => void
 }) {
-  const [history, setHistory] = useState<History>(() => startHistory(note?.pages[0]?.page.strokes ?? []))
+  const [history, setHistory] = useState<History>(() => startHistory(openingPages(note)))
   const [tools, setTools] = useState<ToolState>(INITIAL_TOOLS)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const [stopped, setStopped] = useState<NoteProblem | null>(null)
@@ -133,12 +145,25 @@ export function NoteEditor({
   const [createdAt, setCreatedAt] = useState(note?.createdAt ?? null)
   const navigate = useNavigate()
 
-  /** What a save reads: the latest strokes, and the note's id and revision as the server last answered them. */
-  const strokesRef = useRef(history.strokes)
-  strokesRef.current = history.strokes
-  const savedRef = useRef({ id: note?.id ?? null, revision: note?.revision ?? 0 })
-  /** The id of the page shown, chosen here for a new note's page. */
-  const pageIdRef = useRef(note?.pages[0]?.id ?? newSessionId())
+  /** A page to scroll to once it is on the page: always, as after Add page, or only when it is off screen. */
+  const [shown, setShown] = useState<{ pageId: string; always: boolean } | null>(null)
+  useEffect(() => {
+    if (shown) showPage(shown.pageId, shown.always)
+  }, [shown])
+  const limitId = useId()
+
+  /**
+   * What a save reads: the latest history, and the note's id, revision and pages as the server last answered them. The
+   * history is kept here as each change is made, not at the next render, so a save that starts before React renders
+   * (as when the page is hidden at once) sends the change. The first render's pages are what the server holds, so the
+   * plan sees them as saved.
+   */
+  const historyRef = useRef(history)
+  const savedRef = useRef({
+    id: note?.id ?? null,
+    revision: note?.revision ?? 0,
+    note: note?.pages.length ? savedAs(history.pages) : UNKNOWN,
+  })
   /** The id the note will have, chosen here so that a create sent again after a lost answer finds the same note. */
   const newIdRef = useRef(note === null ? newSessionId() : null)
   /** A title given before the first stroke goes with the note when it is made. */
@@ -156,8 +181,8 @@ export function NoteEditor({
    * two saves never race on the same revision.
    */
   const underWay = useRef<Promise<unknown> | null>(null)
-  /** A page whose save got no answer, and the revision it was sent on: it may have been stored all the same. */
-  const unanswered = useRef<{ page: NotePage; revision: number } | null>(null)
+  /** A step whose save got no answer, and the revision it was sent on: it may have been stored all the same. */
+  const unanswered = useRef<{ step: SaveStep; revision: number } | null>(null)
   useEffect(() => {
     const autosave = new Autosave({
       onStatus: (next) => {
@@ -177,41 +202,57 @@ export function NoteEditor({
       },
     })
     async function savePage(): Promise<SaveResult> {
-      const page: NotePage = { version: 1, strokes: [...strokesRef.current] }
-      const { id, revision } = savedRef.current
-      const pageId = pageIdRef.current
-      if (id === null) {
-        if (page.strokes.length === 0) return { ok: true }
-        const newId = newIdRef.current as string
-        const sentTitle = titleRef.current
-        const body = { id: newId, pages: [{ id: pageId, page }], ...(sentTitle === null ? {} : { title: sentTitle }) }
-        const created = await createNote(body)
-        if (!created.ok) return created
-        /** A title given while the note was being made went with neither the create nor a rename, so it goes now. */
-        if (titleRef.current !== sentTitle) void renameNote(newId, titleRef.current)
-        savedRef.current = { id: newId, revision: created.value.revision }
-        setNoteId(newId)
-        setCreatedAt(new Date().toISOString())
-        onCreatedRef.current(newId)
-        if (!created.value.existed) return { ok: true }
-        /** A create sent before went through: the page drawn since is saved over what it stored. */
-        const saved = await saveNotePage(newId, pageId, page, created.value.revision)
-        if (!saved.ok) return saved
-        savedRef.current = { id: newId, revision: saved.value.revision }
-        return { ok: true }
+      const { pages } = historyRef.current
+      const { id } = savedRef.current
+      if (id !== null) return sendSteps(id)
+      if (pages.length === 1 && pages[0]?.strokes.length === 0) return { ok: true }
+      const newId = newIdRef.current as string
+      const sentTitle = titleRef.current
+      const sentPages = pages.map((page) => ({
+        id: page.id,
+        page: { version: 1 as const, strokes: [...page.strokes] },
+      }))
+      const body = { id: newId, pages: sentPages, ...(sentTitle === null ? {} : { title: sentTitle }) }
+      const created = await createNote(body)
+      if (!created.ok) return created
+      /** A title given while the note was being made went with neither the create nor a rename, so it goes now. */
+      if (titleRef.current !== sentTitle) void renameNote(newId, titleRef.current)
+      /** A create sent before went through, with pages drawn since unknown to it: every page is sent again. */
+      const stored = created.value.existed ? UNKNOWN : savedAs(pages)
+      savedRef.current = { id: newId, revision: created.value.revision, note: stored }
+      setNoteId(newId)
+      setCreatedAt(new Date().toISOString())
+      onCreatedRef.current(newId)
+      return created.value.existed ? sendSteps(newId) : { ok: true }
+    }
+    /** Sends the steps that bring the server to the editor's pages, in order, each on the revision the last answered. */
+    async function sendSteps(id: string): Promise<SaveResult> {
+      for (const step of planSave(savedRef.current.note, historyRef.current.pages)) {
+        const sent = await sendStep(id, step)
+        if (!sent.ok) return sent
       }
-      let saved = await saveNotePage(id, pageId, page, revision)
-      if (!saved.ok && saved.problem === 'conflict' && unanswered.current?.revision === revision) {
-        const stored = await storedSince(id, revision, pageId, unanswered.current.page)
+      return { ok: true }
+    }
+    async function sendStep(id: string, step: SaveStep): Promise<SaveResult> {
+      const send = (base: number) =>
+        step.kind === 'order' ? setNotePages(id, step.pages, base) : saveNotePage(id, step.pageId, step.page, base)
+      const { revision } = savedRef.current
+      let saved = await send(revision)
+      const lost = unanswered.current
+      if (!saved.ok && saved.problem === 'conflict' && lost?.revision === revision) {
+        const stored = await storedSince(id, revision, lost.step)
         if (stored === 'unread') return { ok: false, problem: 'offline' }
-        if (stored !== null) saved = await saveNotePage(id, pageId, page, stored)
+        if (stored !== null) {
+          savedRef.current = { id, revision: stored, note: afterStep(savedRef.current.note, lost.step) }
+          saved = await send(stored)
+        }
       }
       if (!saved.ok) {
-        if (saved.problem === 'offline' || saved.problem === 'failed') unanswered.current = { page, revision }
+        if (saved.problem === 'offline' || saved.problem === 'failed') unanswered.current = { step, revision }
         return saved
       }
       unanswered.current = null
-      savedRef.current = { id, revision: saved.value.revision }
+      savedRef.current = { id, revision: saved.value.revision, note: afterStep(savedRef.current.note, step) }
       return { ok: true }
     }
     autosaveRef.current = autosave
@@ -235,25 +276,44 @@ export function NoteEditor({
   useBlocker({ shouldBlockFn: () => unsaved() && !window.confirm(LEAVE_QUESTION), enableBeforeUnload: unsaved })
 
   const change = (next: (current: History) => History) => {
-    setHistory(next)
+    historyRef.current = next(historyRef.current)
+    setHistory(historyRef.current)
     autosaveRef.current?.changed()
   }
 
-  const onStrokes = (ended: Stroke[]) => change((current) => addStrokes(current, ended))
+  const onStrokes = (pageId: string, ended: Stroke[]) => change((current) => addStrokes(current, pageId, ended))
 
-  const onErase = (path: number[] | null) => {
+  const onErase = (pageId: string, path: number[] | null) => {
     if (path === null) {
       const touched = erasing.current
       erasing.current = NOTHING_ERASED
       setHidden(NOTHING_ERASED)
-      if (touched.size > 0) change((current) => eraseStrokes(current, placesOf(current.strokes, touched)))
+      if (touched.size > 0) {
+        change((current) => eraseStrokes(current, pageId, placesOf(strokesOn(current.pages, pageId), touched)))
+      }
       return
     }
-    const hit = [...strokesHitBy(history.strokes, path, ERASER_RADIUS)].map((index) => history.strokes[index] as Stroke)
+    const strokes = strokesOn(history.pages, pageId)
+    const hit = [...strokesHitBy(strokes, path, ERASER_RADIUS)].map((index) => strokes[index] as Stroke)
     const fresh = hit.filter((stroke) => !erasing.current.has(stroke))
     if (fresh.length === 0) return
     erasing.current = new Set([...erasing.current, ...fresh])
     setHidden(erasing.current)
+  }
+
+  const atPageLimit = history.pages.length >= MAX_PAGES_PER_NOTE
+
+  const onAddPage = () => {
+    if (atPageLimit) return
+    const pageId = newSessionId()
+    change((current) => addPage(current, pageId))
+    setShown({ pageId, always: true })
+  }
+
+  /** Undoes or redoes, and scrolls the page it changed into view when it is off screen. */
+  const step = (move: (current: History) => History, pageId: string | null) => {
+    change(move)
+    if (pageId !== null) setShown({ pageId, always: false })
   }
 
   const reload = () => {
@@ -286,8 +346,7 @@ export function NoteEditor({
 
   const name = title ?? (createdAt === null ? 'New note' : noteName({ title: null, createdAt }))
 
-  const room = pageRoom(history.strokes)
-  const strokes = hidden.size === 0 ? history.strokes : history.strokes.filter((stroke) => !hidden.has(stroke))
+  const total = history.pages.length
   return (
     <main
       id="main"
@@ -334,11 +393,6 @@ export function NoteEditor({
           {STOPPED_TEXT[stopped]}
         </Notice>
       )}
-      {isFull(room) && (
-        <Notice kind="warning" data-testid="note-full">
-          {PAGE_FULL_TEXT}
-        </Notice>
-      )}
       <div className="sticky top-[calc(var(--site-nav-h,0px)+8px)] z-10 my-4">
         <Toolbar
           tools={tools}
@@ -347,22 +401,51 @@ export function NoteEditor({
           history={{
             canUndo: canUndo(history),
             canRedo: canRedo(history),
-            onUndo: () => change(undo),
-            onRedo: () => change(redo),
+            onUndo: () => step(undo, undoPageId(history)),
+            onRedo: () => step(redo, redoPageId(history)),
           }}
         >
           <Divider />
           <PageColorPicker choice={colorChoice} onChoose={chooseColor} />
         </Toolbar>
       </div>
-      <PageCanvas
-        strokes={strokes}
-        pageColor={pageColor}
-        ink={inkOf(tools)}
-        room={room}
-        onStrokes={onStrokes}
-        onErase={onErase}
-      />
+      <div className="flex flex-col gap-8">
+        {history.pages.map((page, index) => (
+          <PageSlot
+            key={page.id}
+            id={page.id}
+            number={index + 1}
+            total={total}
+            nearAtFirst={index === 0}
+            canvas={{
+              strokes: hidden.size === 0 ? page.strokes : page.strokes.filter((stroke) => !hidden.has(stroke)),
+              pageColor,
+              ink: inkOf(tools),
+              room: pageRoom(page.strokes),
+              onStrokes: (ended) => onStrokes(page.id, ended),
+              onErase: (path) => onErase(page.id, path),
+            }}
+          />
+        ))}
+      </div>
+      <div className="mt-8 flex flex-col items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onAddPage}
+          disabled={atPageLimit}
+          aria-describedby={atPageLimit ? limitId : undefined}
+          data-testid="note-add-page"
+        >
+          <Plus className="size-[18px]" aria-hidden />
+          Add page
+        </Button>
+        {atPageLimit && (
+          <p id={limitId} className="text-[13.5px] text-muted" data-testid="note-page-limit">
+            A note holds up to {MAX_PAGES_PER_NOTE} pages. Start a new note to keep writing.
+          </p>
+        )}
+      </div>
     </main>
   )
 }

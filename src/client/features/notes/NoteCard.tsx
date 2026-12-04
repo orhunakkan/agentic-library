@@ -21,7 +21,7 @@ function drawThumbnail(canvas: HTMLCanvasElement, page: NotePage, pageColor: Pag
 }
 
 /**
- * A note's thumbnail: a blank page at once, and the note's own page once the card scrolls into view, fetched once a
+ * A note's thumbnail: a blank page at once, and the note's first page once the card scrolls into view, fetched once a
  * revision and drawn with the editor's renderer, so it matches the page.
  */
 function NoteThumbnail({ note, pageColor }: { note: NoteListRow; pageColor: PageColor }) {
@@ -53,7 +53,10 @@ function NoteThumbnail({ note, pageColor }: { note: NoteListRow; pageColor: Page
   )
 }
 
-/** One note in the list: its thumbnail, its title (or the day it was made), and when it was last edited. */
+/**
+ * One note in the list: its thumbnail (its first page), its title (or the day it was made), when it was last edited,
+ * and how many pages it holds when that is more than one.
+ */
 export function NoteCard({
   note,
   pageColor,
@@ -83,6 +86,7 @@ export function NoteCard({
         </span>
         <span className="block text-[13px] text-muted" suppressHydrationWarning>
           {editedLine(note.updatedAt, now)}
+          {note.pageCount > 1 && ` · ${note.pageCount} pages`}
         </span>
       </Link>
       <DeleteNote

@@ -3,11 +3,14 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { NoteEditor } from '~/client/features/notes/NoteEditor'
 import type { EditorNote } from '~/shared/notes/contract'
-import type { NotePage } from '~/shared/notes/format'
+import type { NotePage, Stroke } from '~/shared/notes/format'
 import { inkShade, pageShades } from '~/shared/notes/palette'
 import { mountAt } from '../../../../support/client/router'
 
-const notePage = page.getByRole('img', { name: 'Note page' })
+const notePage = page.getByRole('img', { name: 'Page 1 of 1' })
+/** Page `n` of a note of `total` pages, mounted near the viewport. */
+const pageOf = (n: number, total: number) => page.getByRole('img', { name: `Page ${n} of ${total}`, exact: true })
+const addPageButton = page.getByTestId('note-add-page')
 const saveStatus = page.getByRole('status', { name: 'Save status' })
 
 const NOTE_ID = '6f1c0000-0000-4000-8000-0000000000aa'
@@ -55,13 +58,20 @@ async function openEditor(note: EditorNote | null = null) {
     <NoteEditor note={note} pageColor="auto" onCreated={onCreated} onReload={onReload} />,
     { viewer: { username: 'ada' } },
   )
-  await expect.element(notePage).toBeVisible()
+  await expect.element(page.getByTestId('note-page').first()).toBeVisible()
   return { onCreated, onReload, router }
 }
 
 /** Sends one pointer event to the page at a point given as a fraction of its width and height. */
-function pointerAt(type: string, pointerType: string, across: number, down: number, extra: PointerEventInit = {}) {
-  const target = notePage.element()
+function pointerAt(
+  type: string,
+  pointerType: string,
+  across: number,
+  down: number,
+  extra: PointerEventInit = {},
+  on = notePage,
+) {
+  const target = on.element()
   const rect = target.getBoundingClientRect()
   const event = new PointerEvent(type, {
     bubbles: true,
@@ -80,8 +90,8 @@ function pointerAt(type: string, pointerType: string, across: number, down: numb
 }
 
 /** Draws a short line across the page with one pointer, from `from` to `to` (fractions of the page). */
-function drawLine(pointerType: string, from: [number, number], to: [number, number]) {
-  pointerAt('pointerdown', pointerType, ...from)
+function drawLine(pointerType: string, from: [number, number], to: [number, number], on = notePage) {
+  pointerAt('pointerdown', pointerType, ...from, {}, on)
   for (let step = 1; step <= 5; step++) {
     const fraction = step / 5
     pointerAt(
@@ -89,9 +99,31 @@ function drawLine(pointerType: string, from: [number, number], to: [number, numb
       pointerType,
       from[0] + (to[0] - from[0]) * fraction,
       from[1] + (to[1] - from[1]) * fraction,
+      {},
+      on,
     )
   }
-  pointerAt('pointerup', pointerType, ...to)
+  pointerAt('pointerup', pointerType, ...to, {}, on)
+}
+
+/** A stored note of `count` pages, each with an id of its own and `strokes` on it. */
+function noteOfPages(count: number, strokes: Stroke[] = []): EditorNote {
+  const pages = Array.from({ length: count }, (_, i) => ({
+    id: `6f1c0000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    page: { version: 1 as const, strokes },
+  }))
+  return { ...STORED, pages }
+}
+
+/** A page at its point limit: 100 strokes of 2,000 points. */
+const FULL_PAGE: NotePage = {
+  version: 1,
+  strokes: Array.from({ length: 100 }, (_, i) => ({
+    tool: 'pen' as const,
+    color: 'ink' as const,
+    width: 'fine' as const,
+    points: Array.from({ length: 2000 }, (_, j) => [j % 2000, 20 + i * 29, 50]).flat(),
+  })),
 }
 
 /** The colour of the base canvas at a point given as a fraction of the page. */
@@ -518,27 +550,12 @@ describe('NoteEditor', () => {
   })
 
   it('stops drawing on a page at its point limit, says why, and lets the eraser make room', async () => {
-    const full: EditorNote = {
-      ...STORED,
-      pages: [
-        {
-          id: PAGE_ID,
-          page: {
-            version: 1,
-            strokes: Array.from({ length: 100 }, (_, i) => ({
-              tool: 'pen' as const,
-              color: 'ink' as const,
-              width: 'fine' as const,
-              points: Array.from({ length: 2000 }, (_, j) => [j % 2000, 20 + i * 29, 50]).flat(),
-            })),
-          },
-        },
-      ],
-    }
-    await openEditor(full)
+    await openEditor({ ...STORED, pages: [{ id: PAGE_ID, page: FULL_PAGE }] })
     const notice = page.getByTestId('note-full')
     await expect.element(notice).toBeVisible()
+    expect(notice.element().textContent).toContain('Page 1 is full')
     expect(notice.element().textContent).toContain('200,000 points')
+    expect(notice.element().textContent).toContain('add a page to keep writing')
     drawLine('pen', [0.5, 0.995], [0.6, 0.995])
     await expect.element(notePage).toHaveAttribute('data-strokes', '100')
     await page.getByRole('button', { name: 'Eraser', exact: true }).click()
@@ -594,7 +611,7 @@ describe('NoteEditor', () => {
     expect(page.getByRole('alert').element().textContent).toContain('changed in another tab')
   })
 
-  it('makes one note, not two, when the answer to its create was lost, and saves the page drawn since on it', async () => {
+  it('makes one note, not two, when the answer to its create was lost, and saves its pages again on it', async () => {
     const { onCreated } = await openEditor()
     fetchSpy
       .mockImplementationOnce(async () => {
@@ -604,16 +621,17 @@ describe('NoteEditor', () => {
         json(200, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: true }),
       )
       .mockImplementationOnce(async () => json(200, { revision: 2 }))
+      .mockImplementationOnce(async () => json(200, { revision: 3 }))
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
     await expect.element(saveStatus, { timeout: 6000 }).toHaveTextContent('Saved')
-    const [first, second, third] = sent()
+    const [first, second, third, fourth] = sent()
+    const pageId = first?.body.pages[0].id
     expect(second?.body.id).toBe(first?.body.id)
-    expect(third).toMatchObject({
-      path: `/account/notes/${first?.body.id}`,
-      body: { pageId: first?.body.pages[0].id, revision: 1 },
-    })
-    expect(second?.body.pages[0].id).toBe(first?.body.pages[0].id)
-    expect(third?.body.page.strokes).toHaveLength(1)
+    expect(second?.body.pages[0].id).toBe(pageId)
+    /** What the lost create stored isn't known, so the page list and every page are sent again. */
+    expect(third).toEqual({ path: `/account/notes/${first?.body.id}`, body: { pages: [pageId], revision: 1 } })
+    expect(fourth).toMatchObject({ path: `/account/notes/${first?.body.id}`, body: { pageId, revision: 2 } })
+    expect(fourth?.body.page.strokes).toHaveLength(1)
     expect(onCreated).toHaveBeenCalledTimes(1)
   })
 
@@ -703,4 +721,129 @@ describe('NoteEditor', () => {
     expect(page.getByRole('alert').query()).toBeNull()
     expect(sent()[5]?.body.revision).toBe(4)
   }, 20_000)
+
+  it('adds a page under the last, scrolls to it, and saves only the page list and the page drawn on', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockResolvedValueOnce(json(200, { revision: 4 })).mockResolvedValueOnce(json(200, { revision: 5 }))
+    await addPageButton.click()
+    const second = pageOf(2, 2)
+    await expect.element(second).toBeVisible()
+    await expect.element(pageOf(1, 2)).toHaveAttribute('data-strokes', '2')
+    expect(
+      page
+        .getByTestId('note-page-caption')
+        .elements()
+        .map((caption) => caption.textContent),
+    ).toEqual(['Page 1', 'Page 2'])
+    await expect.poll(() => second.element().getBoundingClientRect().top).toBeLessThan(window.innerHeight)
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2], second)
+    await expect.element(second).toHaveAttribute('data-strokes', '1')
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    const [order, drawn] = sent()
+    const added = order?.body.pages[1]
+    expect(order).toEqual({ path: `/account/notes/${NOTE_ID}`, body: { pages: [PAGE_ID, added], revision: 3 } })
+    expect(drawn).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { pageId: added, revision: 4 } })
+    expect(drawn?.body.page.strokes).toHaveLength(1)
+    expect(sent()).toHaveLength(2)
+  })
+
+  it('makes a new note with its pages when its first change is an added page', async () => {
+    const { onCreated } = await openEditor()
+    fetchSpy.mockImplementationOnce(async (_path, init) =>
+      json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
+    )
+    await addPageButton.click()
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    expect(sent()).toEqual([
+      {
+        path: '/account/notes',
+        body: {
+          id: expect.any(String),
+          pages: [
+            { id: expect.any(String), page: { version: 1, strokes: [] } },
+            { id: expect.any(String), page: { version: 1, strokes: [] } },
+          ],
+        },
+      },
+    ])
+    expect(onCreated).toHaveBeenCalledWith(sent()[0]?.body.id)
+  })
+
+  it('carries on when the answer to a page list was lost, instead of calling it a conflict', async () => {
+    await openEditor(STORED)
+    let storedOrder: string[] = []
+    fetchSpy
+      .mockImplementationOnce(async (_path, init) => {
+        storedOrder = JSON.parse(String(init?.body)).pages
+        throw new TypeError('Network connection lost')
+      })
+      .mockImplementationOnce(async () => json(409, { error: 'conflict' }))
+      .mockImplementationOnce(async () =>
+        json(200, {
+          title: 'Ideas',
+          pages: storedOrder.map((id) => ({
+            id,
+            page: id === PAGE_ID ? STORED.pages[0]?.page : { version: 1, strokes: [] },
+          })),
+          revision: 4,
+          updatedAt: '2026-11-30T10:00:00.000Z',
+        }),
+      )
+      .mockImplementationOnce(async () => json(200, { revision: 5 }))
+    await addPageButton.click()
+    await expect.element(saveStatus, { timeout: 6000 }).toHaveTextContent('Saved')
+    expect(page.getByRole('alert').query()).toBeNull()
+    expect(sent().map((request) => request.body?.revision)).toEqual([3, 3, undefined, 4])
+  })
+
+  it('stops ink on a full page with a notice naming it, while the next page still takes ink', async () => {
+    const note = { ...STORED, pages: [{ id: PAGE_ID, page: FULL_PAGE }] }
+    await openEditor(note)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    const first = pageOf(1, 1)
+    drawLine('pen', [0.5, 0.995], [0.6, 0.995], first)
+    await expect.element(first).toHaveAttribute('data-strokes', '100')
+    await addPageButton.click()
+    const second = pageOf(2, 2)
+    await expect.element(second).toBeVisible()
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2], second)
+    await expect.element(second).toHaveAttribute('data-strokes', '1')
+    expect(page.getByTestId('note-full').elements()).toHaveLength(1)
+    expect(page.getByTestId('note-full').element().textContent).toContain('Page 1 is full')
+  })
+
+  it('mounts only the pages near the screen, and refuses a 51st page, saying why', async () => {
+    const note = noteOfPages(49)
+    await openEditor({ ...note, pages: note.pages })
+    await expect.element(pageOf(1, 49)).toBeVisible()
+    expect(page.getByTestId('note-page').elements().length).toBeLessThan(10)
+    expect(page.getByTestId('note-page-placeholder').elements().length).toBeGreaterThan(39)
+    await addPageButton.click()
+    await expect.element(pageOf(50, 50)).toBeVisible()
+    await expect.element(addPageButton).toBeDisabled()
+    await expect
+      .element(page.getByTestId('note-page-limit'))
+      .toHaveTextContent('A note holds up to 50 pages. Start a new note to keep writing.')
+    expect(addPageButton.element().getAttribute('aria-describedby')).toBe(
+      page.getByTestId('note-page-limit').element().id,
+    )
+    expect(page.getByTestId('note-page').elements().length).toBeLessThan(10)
+    expect(pageOf(1, 50).query()).toBeNull()
+  })
+
+  it('scrolls the page an undo changes back into view', async () => {
+    await openEditor(noteOfPages(4))
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    const last = page.getByRole('region', { name: 'Page 4' })
+    last.element().scrollIntoView()
+    const fourth = pageOf(4, 4)
+    await expect.element(fourth).toBeVisible()
+    drawLine('pen', [0.2, 0.2], [0.4, 0.2], fourth)
+    await expect.element(fourth).toHaveAttribute('data-strokes', '1')
+    window.scrollTo(0, 0)
+    await expect.poll(() => last.element().getBoundingClientRect().top).toBeGreaterThan(window.innerHeight)
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect.poll(() => last.element().getBoundingClientRect().top).toBeLessThan(window.innerHeight)
+    await expect.element(fourth).toHaveAttribute('data-strokes', '0')
+  })
 })

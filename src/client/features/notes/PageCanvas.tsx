@@ -29,7 +29,7 @@ const NO_SELECTION: CSSProperties = {
 }
 
 /** The page is never drawn wider than this on screen, in CSS pixels. */
-const MAX_PAGE_WIDTH = 900
+export const MAX_PAGE_WIDTH = 900
 
 /**
  * What the pointer that is down is doing: drawing a stroke (with the parts of it already ended at their point limit),
@@ -61,6 +61,7 @@ function pointsOf(event: PointerEvent): PointerEvent[] {
  * scrolls and never draws.
  */
 export function PageCanvas({
+  label = 'Note page',
   strokes,
   pageColor,
   ink,
@@ -68,6 +69,8 @@ export function PageCanvas({
   onStrokes,
   onErase,
 }: {
+  /** The page's accessible name, such as "Page 2 of 5". */
+  label?: string
   strokes: readonly Stroke[]
   pageColor: PageColor
   /** The ink of the next stroke, or null while the eraser is in hand. */
@@ -203,7 +206,8 @@ export function PageCanvas({
       <div
         ref={frameRef}
         role="img"
-        aria-label="Note page"
+        aria-label={label}
+        data-testid="note-page"
         data-strokes={strokes.length}
         className="relative mx-auto overflow-hidden rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
         style={{ width, height, cursor: ink ? 'crosshair' : 'cell', ...NO_SELECTION }}

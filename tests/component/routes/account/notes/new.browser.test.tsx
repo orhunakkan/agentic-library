@@ -21,7 +21,7 @@ describe('the new note page', () => {
 
   it('opens a blank page for a signed-in reader', async () => {
     await mountRoute(Route, '/account/notes/new', { sourceUrl: null }, { context: { viewer: { username: 'ada' } } })
-    await expect.element(page.getByRole('img', { name: 'Note page' })).toHaveAttribute('data-strokes', '0')
+    await expect.element(page.getByRole('img', { name: 'Page 1 of 1' })).toHaveAttribute('data-strokes', '0')
     await expect.element(page.getByRole('heading', { level: 1, name: 'New note' })).toBeVisible()
   })
 })

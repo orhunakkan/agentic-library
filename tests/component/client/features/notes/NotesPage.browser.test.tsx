@@ -79,6 +79,15 @@ describe('NotesPage', () => {
     await expect.element(notes.getByText('Edited 3 hours ago')).toBeVisible()
   })
 
+  it('shows how many pages a note holds beside when it was edited, when it holds more than one', async () => {
+    const edited = new Date(Date.now() - 3 * 3600_000).toISOString()
+    await open([{ ...row(1, 'Sketches', edited), pageCount: 3 }, row(2, 'Single', edited)])
+    const [several, single] = notes.getByTestId('note-card').elements()
+    expect(several?.textContent).toContain('Edited 3 hours ago · 3 pages')
+    expect(single?.textContent).toContain('Edited 3 hours ago')
+    expect(single?.textContent).not.toContain('page')
+  })
+
   it('offers a new note', async () => {
     await open([])
     await expect.element(page.getByRole('link', { name: 'New note' })).toHaveAttribute('href', '/account/notes/new')

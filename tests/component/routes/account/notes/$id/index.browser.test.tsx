@@ -49,7 +49,7 @@ describe('the note page', () => {
   it('opens the stored note with its strokes', async () => {
     await open()
     expect(server.getNoteEditor).toHaveBeenCalledWith({ data: { id: ID } })
-    await expect.element(page.getByRole('img', { name: 'Note page' })).toHaveAttribute('data-strokes', '1')
+    await expect.element(page.getByRole('img', { name: 'Page 1 of 1' })).toHaveAttribute('data-strokes', '1')
     await expect.element(page.getByRole('heading', { level: 1, name: 'Ideas' })).toBeVisible()
   })
 
@@ -59,12 +59,12 @@ describe('the note page', () => {
     })
     await open()
     await expect.element(page.getByText('Not Found')).toBeVisible()
-    expect(page.getByRole('img', { name: 'Note page' }).query()).toBeNull()
+    expect(page.getByRole('img', { name: 'Page 1 of 1' }).query()).toBeNull()
   })
 
   it('opens a note afresh every time, never on the copy it loaded before, so an editor never starts on an old revision', async () => {
     const router = await open()
-    await expect.element(page.getByRole('img', { name: 'Note page' })).toHaveAttribute('data-strokes', '1')
+    await expect.element(page.getByRole('img', { name: 'Page 1 of 1' })).toHaveAttribute('data-strokes', '1')
     await router.navigate({ to: '/library' })
     /** The note was saved since, with a second stroke, and loading it again takes a moment. */
     server.getNoteEditor.mockImplementation(async () => {
@@ -94,6 +94,6 @@ describe('the note page', () => {
       }
     })
     await router.navigate({ to: '/account/notes/$id', params: { id: ID } })
-    expect(document.querySelector('[aria-label="Note page"]')?.getAttribute('data-strokes')).toBe('2')
+    expect(document.querySelector('[aria-label="Page 1 of 1"]')?.getAttribute('data-strokes')).toBe('2')
   })
 })
