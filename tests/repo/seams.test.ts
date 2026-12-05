@@ -184,6 +184,7 @@ const SEAMS: Seam[] = [
       'src/server/github-repos/pacing.ts': 'in-memory pacing of outbound GitHub calls, not a quota on users',
       'src/server/notes/pacing.ts': 'in-memory pacing of note saves: an audit row per auto-save would be too heavy',
       'src/server/api/pacing.ts': 'in-memory pacing of public API reads, as the repository views are paced',
+      'src/server/quote-card/pacing.ts': 'in-memory pacing of quote card images, as the public API reads are paced',
     },
   },
   {

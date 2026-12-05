@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { type HighlightColor, knownColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
 import { labelsFor, openTextBook, type TextBook } from '../books/book.ts'
 import { type BookRef, refFor, slugOf } from '../books/ref.ts'
@@ -44,4 +45,25 @@ export async function highlightsFor(db: Db, userId: number, slug: string): Promi
 export async function highlightInBook(db: Db, userId: number, book: BookRef, id: string): Promise<HighlightRow | null> {
   const highlight = await getHighlight(db, userId, id)
   return highlight && slugOf(highlight.book) === slugOf(book) ? highlight : null
+}
+
+/** What a quote card shows of a highlight: its passage and colour, and its book's title and author. */
+export interface HighlightQuote {
+  text: string
+  color: HighlightColor
+  title: string
+  author: string
+}
+
+/** The reader's highlight `id` as a quote card shows it, never with its note; null when it isn't theirs. */
+export async function highlightQuote(db: Db, userId: number, id: string): Promise<HighlightQuote | null> {
+  const highlight = await getHighlight(db, userId, id)
+  if (!highlight) return null
+  const label = (await labelsFor(db, userId, [highlight.book])).get(slugOf(highlight.book))
+  return {
+    text: highlight.exact,
+    color: knownColor(highlight.color),
+    title: label?.title ?? '',
+    author: label?.author ?? '',
+  }
 }

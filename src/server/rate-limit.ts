@@ -25,6 +25,9 @@ export const WORD_LOOKUP_LIMIT: Limit = { max: 300, windowMs: 60 * MINUTE, block
 /** Reads of the public API (/api/v1/), by token or cookie, per reader. */
 export const API_READ_LIMIT: Limit = { max: 600, windowMs: 60 * MINUTE, blockMs: 0 }
 
+/** Quote card images (/account/highlights/image/), per reader: each takes a few tens of milliseconds of CPU. */
+export const QUOTE_CARD_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
+
 export const EXPORT_LIMIT: Limit = { max: 10, windowMs: 60 * MINUTE, blockMs: 0 }
 
 export const TRANSLATE_LIMIT: Limit = { max: 120, windowMs: 60 * MINUTE, blockMs: 0 }
