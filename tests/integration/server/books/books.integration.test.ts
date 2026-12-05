@@ -13,13 +13,15 @@ import {
   ownsBook,
 } from '~/server/books/book'
 import { type BookRef, refFor } from '~/server/books/ref'
+import { privateContext } from '~/server/books/views'
 import { closeDb, getDb } from '~/server/db'
-import { catalogueVersion } from '~/server/downloads/version'
+import { catalogueVersion, privateVersion } from '~/server/downloads/version'
 import { catalogueBook, loadCatalog } from '~/server/repository'
-import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
+import { deleteBook, finishImport, loadReaderBook, startImport, storeChapter } from '~/server/user-books'
 import { buildBookPage } from '~/shared/content/book-page'
 import { IN_BOOK_HIT_LIMIT } from '~/shared/content/book-search'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import { pageWords, wordsLeft } from '~/shared/content/page-words'
 import type { AudioBook, ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
 import { NO_DETAILS } from '~/shared/import/details'
@@ -328,6 +330,7 @@ describe('a text book', () => {
       expect(pridePage?.cover).toEqual((await catalogueBook('pride-and-prejudice'))?.cover)
       expect(pridePage?.audio).toBeNull()
       expect(pridePage?.offlineVersion).toBe(await catalogueVersion('pride-and-prejudice'))
+      expect(pridePage?.view.words).toEqual(wordsLeft(pageWords(pride()), 0, 0))
       expect(
         (await (await textBook(reader, 'pride-and-prejudice')).readerPage('chapter-1', '2'))?.view.page,
       ).not.toEqual(pridePage?.view.page)
@@ -361,6 +364,11 @@ describe('a text book', () => {
     const evening = await book.readerPage('evening', undefined)
     expect(evening?.view.chapterTitle).toBe('Evening')
     expect(evening?.offlineVersion).toBe(first?.offlineVersion)
+    expect(first?.view.words).toEqual({ page: 4, chapter: 5, book: 6 })
+    expect(evening?.view.words).toEqual({ page: 1, chapter: 1, book: 1 })
+    const stored = await loadReaderBook(db(), user.id, id, 'morning', 0)
+    if (!stored) throw new Error('no stored book')
+    expect(first?.offlineVersion).toBe(privateVersion(privateContext(id, stored, 2), stored.chapters))
 
     const bytes = new Uint8Array(readFileSync('tests/fixtures/images/cover.jpg'))
     await setCover(

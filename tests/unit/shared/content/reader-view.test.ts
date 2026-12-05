@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ESTIMATED_PAGE_WORDS } from '~/shared/content/page-words'
 import { buildReaderView, firstReadingHref, labelOf, positionOf } from '~/shared/content/reader-view'
 import type { ChapterBook } from '~/shared/content/schema'
 import { chapterFixture, metaFor, pagedFixture } from '../../../fixtures/books'
@@ -137,5 +138,27 @@ describe('firstReadingHref', () => {
   it('opens paged books at the first chapter’s start page and chapter books at the first chapter', () => {
     expect(firstReadingHref(pagedFixture)).toBe('/read/confessions/7')
     expect(firstReadingHref(chapterFixture)).toBe('/read/essays/history')
+  })
+})
+
+describe('buildReaderView — words left', () => {
+  it('counts a chapter book’s words from this page', () => {
+    const view = buildReaderView(readerContext('essays'), chapterFixture, 'history', '2')
+    expect(view?.words).toEqual({ page: 1, chapter: 2, book: 3 })
+  })
+
+  it('counts a paged book’s words from this printed page', () => {
+    const view = buildReaderView(readerContext('confessions'), pagedFixture, '10')
+    expect(view?.words).toEqual({ page: 2, chapter: 4, book: 4 })
+  })
+
+  it('takes the context’s counts over the content’s, estimating a chapter it lacks', () => {
+    const view = buildReaderView(
+      { ...readerContext('essays'), pageWords: [[500, 400, 300], null] },
+      chapterFixture,
+      'history',
+      '2',
+    )
+    expect(view?.words).toEqual({ page: 400, chapter: 700, book: 700 + ESTIMATED_PAGE_WORDS })
   })
 })

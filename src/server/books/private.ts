@@ -49,7 +49,8 @@ export function openPrivateText(db: Db, userId: number, bookId: string, opened: 
         index: pageIndex,
         html: book.html,
       })
-      const view = buildReaderView(context, partial, part, pageNumber)
+      /** The counts reach the view only: the offline version hashes the context, and they mustn't change it. */
+      const view = buildReaderView({ ...context, pageWords: book.pageWords }, partial, part, pageNumber)
       /** The paired audiobook, as its own page plays it; listening positions stay under its own slug. */
       const audio = listening && privateAudiobookPlayer(listening, listening.chapterMap)
       return view && { view, cover: context.meta.cover, audio, offlineVersion: privateVersion(context, book.chapters) }

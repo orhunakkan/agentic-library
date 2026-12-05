@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { BookBlock, ImageBlock } from '~/shared/import/blocks'
 import { pageWeight } from '~/shared/import/image'
 import {
+  countWords,
   escapeAttribute,
   escapeHtml,
   type RenderContext,
@@ -254,5 +255,19 @@ describe('maths', () => {
     const long = [{ tag: 'mi' as const, children: ['abcdefghijklmnopq'] }]
     expect(renderBlock({ type: 'paragraph', runs: [{ text: 'Two words' }, { math: long }] })?.words).toBe(5)
     expect(renderBlock({ type: 'paragraph', runs: [{ math: x2 }] })?.words).toBe(1)
+  })
+})
+
+describe('countWords', () => {
+  it('counts the words of a page’s text and not its tags, taking an entity as one word', () => {
+    expect(countWords('<p class="x">It’s <em>well-known</em> that 3 &amp; four</p><p>Five</p>')).toBe(7)
+  })
+
+  it('weighs a formula one word per 8 characters of its text', () => {
+    expect(countWords('<p>Let <math><mi>abcdefghi</mi></math> be</p>')).toBe(4)
+  })
+
+  it('counts a page with no text as none', () => {
+    expect(countWords('<figure><img src="a.png"></figure>')).toBe(0)
   })
 })

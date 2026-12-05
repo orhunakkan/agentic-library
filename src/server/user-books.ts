@@ -7,6 +7,7 @@ import type { SearchEntry } from '../shared/content/search-index.ts'
 import type { BookUpload } from '../shared/import/blocks.ts'
 import type { BookDetails } from '../shared/import/details.ts'
 import { MAX_BOOK_HTML_BYTES, STALE_UPLOAD_HOURS } from '../shared/import/limits.ts'
+import { countWords } from '../shared/import/render.ts'
 import { slugify, uniqueSlug } from '../shared/import/slug.ts'
 import type { InstanceLimits } from '../shared/limits/limits.ts'
 import { isUuid } from '../shared/uuid.ts'
@@ -181,9 +182,10 @@ export async function storeChapter(
       select slug from user_book_chapters where book_id = ${bookId} and position <> ${position}`
     const slug = uniqueSlug(slugify(chapter.title) || `chapter-${position + 1}`, new Set(others.map((o) => o.slug)))
     await tx`
-      insert into user_book_chapters (book_id, position, slug, title, pages)
-      values (${bookId}, ${position}, ${slug}, ${chapter.title}, ${tx.json(chapter.pages)})
-      on conflict (book_id, position) do update set slug = excluded.slug, title = excluded.title, pages = excluded.pages`
+      insert into user_book_chapters (book_id, position, slug, title, pages, page_words)
+      values (${bookId}, ${position}, ${slug}, ${chapter.title}, ${tx.json(chapter.pages)}, ${chapter.pages.map(countWords)})
+      on conflict (book_id, position) do update
+      set slug = excluded.slug, title = excluded.title, pages = excluded.pages, page_words = excluded.page_words`
     await tx`update user_books set html_bytes = ${total} where id = ${bookId}`
     return 'ok'
   })
@@ -405,6 +407,8 @@ export interface ReaderBook {
   description: string | null
   cover: PrivateCoverMeta | null
   chapters: BookChapterRow[]
+  /** The words on each page, per chapter; null for a chapter stored without counts. */
+  pageWords: (number[] | null)[]
   html: string | null
 }
 
@@ -422,8 +426,10 @@ export async function loadReaderBook(
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
   if (!book) return null
-  const rows = await db<{ slug: string; title: string; page_count: number; html: string | null }[]>`
-    select c.slug, c.title, jsonb_array_length(c.pages) as page_count,
+  const rows = await db<
+    { slug: string; title: string; page_count: number; page_words: number[] | null; html: string | null }[]
+  >`
+    select c.slug, c.title, jsonb_array_length(c.pages) as page_count, c.page_words,
       case when c.slug = ${chapterSlug} then c.pages ->> ${pageIndex}::int end as html
     from user_book_chapters c join user_books b on b.id = c.book_id
     where c.book_id = ${bookId} and b.user_id = ${userId}
@@ -435,6 +441,7 @@ export async function loadReaderBook(
     description: book.description,
     cover: coverMetaOf(book),
     chapters: rows.map(chapterRowOf),
+    pageWords: rows.map((r) => r.page_words),
     html: rows.find((r) => r.slug === chapterSlug)?.html ?? null,
   }
 }

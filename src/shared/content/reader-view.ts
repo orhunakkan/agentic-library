@@ -1,4 +1,12 @@
-import { buildNavigation, chapterPageHref, type Navigation, pagedHref, pageLabel } from '~/shared/content/navigation'
+import {
+  buildNavigation,
+  chapterPageHref,
+  type NavChapter,
+  type Navigation,
+  pagedHref,
+  pageLabel,
+} from '~/shared/content/navigation'
+import { fitPageWords, pageWords, type WordsLeft, wordsLeft } from '~/shared/content/page-words'
 import { type PagePosition, readerParams } from '~/shared/content/position'
 import { escapeAttribute } from '~/shared/import/render'
 import { SITE_NAME } from '~/shared/lib/site'
@@ -47,6 +55,7 @@ export interface ReaderView {
   documentTitle: string
   canonicalPath: string
   nav: Navigation
+  words: WordsLeft
   page: ReaderPage
 }
 
@@ -56,6 +65,8 @@ export interface ReaderContext {
   bookHref?: string
   coverUrl?: string
   image?: CoverImage | null
+  /** The words on each page, per chapter, when the content holds only some pages' text; null for a chapter not counted. */
+  pageWords?: readonly (readonly number[] | null)[]
 }
 
 export function positionOf(view: ReaderView): PagePosition {
@@ -73,6 +84,21 @@ export function firstReadingHref(content: BookContent): string {
   if (content.kind === 'paged') return pagedHref(content.slug, content.chapters[0]?.startPage ?? content.startPage)
   const first = content.chapters[0]
   return first ? chapterPageHref(content.slug, first.slug, 1) : `/read/${content.slug}`
+}
+
+/** The words left from this page, by the context's counts or else the content's, fitted to the chapters' pages. */
+function wordsFrom(
+  ctx: ReaderContext,
+  content: BookContent,
+  chapters: readonly NavChapter[],
+  chapterIndex: number,
+  pageIndex: number,
+): WordsLeft {
+  const counts = fitPageWords(
+    ctx.pageWords ?? pageWords(content),
+    chapters.map((c) => c.pageHrefs.length),
+  )
+  return wordsLeft(counts, chapterIndex, pageIndex)
 }
 
 export function buildReaderView(ctx: ReaderContext, content: BookContent, part: string, n?: string): ReaderView | null {
@@ -111,6 +137,7 @@ function pagedView(ctx: ReaderContext, content: PagedBook, part: string, n?: str
   const breadcrumbs = [book.title, chapter.title, ...onPage.map((c) => c.title)]
   const range = (from: number, to: number) =>
     Array.from({ length: to - from + 1 }, (_, i) => pagedHref(content.slug, from + i))
+  const navChapters = content.chapters.map((c) => ({ title: c.title, pageHrefs: range(c.startPage, c.endPage) }))
 
   return {
     book,
@@ -131,11 +158,8 @@ function pagedView(ctx: ReaderContext, content: PagedBook, part: string, n?: str
     breadcrumbs,
     documentTitle: `${breadcrumbs.join(' › ')} | ${book.collectionTitle}`,
     canonicalPath: pagedHref(content.slug, pageNumber),
-    nav: buildNavigation(
-      content.chapters.map((c) => ({ title: c.title, pageHrefs: range(c.startPage, c.endPage) })),
-      chapterIndex,
-      pageNumber - chapter.startPage,
-    ),
+    nav: buildNavigation(navChapters, chapterIndex, pageNumber - chapter.startPage),
+    words: wordsFrom(ctx, content, navChapters, chapterIndex, pageNumber - chapter.startPage),
     page: { kind: 'paged', pageNumber, blocks: page.blocks, footnotes: page.footnotes },
   }
 }
@@ -151,6 +175,7 @@ function chapterView(ctx: ReaderContext, content: ChapterBook, part: string, n?:
   const book = bookInfo(ctx)
   const hrefs = (c: ChapterBook['chapters'][number]) =>
     c.pages.map((_, i) => chapterPageHref(content.slug, c.slug, i + 1))
+  const navChapters = content.chapters.map((c) => ({ title: c.title, pageHrefs: hrefs(c) }))
   const toc = content.chapters.map((c) => ({
     id: c.id,
     title: c.title,
@@ -167,11 +192,8 @@ function chapterView(ctx: ReaderContext, content: ChapterBook, part: string, n?:
     breadcrumbs: [book.title, chapter.title],
     documentTitle: `${chapter.title} | ${SITE_NAME}`,
     canonicalPath: chapterPageHref(content.slug, chapter.slug, pageIndex + 1),
-    nav: buildNavigation(
-      content.chapters.map((c) => ({ title: c.title, pageHrefs: hrefs(c) })),
-      chapterIndex,
-      pageIndex,
-    ),
+    nav: buildNavigation(navChapters, chapterIndex, pageIndex),
+    words: wordsFrom(ctx, content, navChapters, chapterIndex, pageIndex),
     page: { kind: 'chapter', html: withChapterLinks(html, toc) },
   }
 }

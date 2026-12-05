@@ -31,7 +31,7 @@ export function escapeAttribute(text: string): string {
 const CHARACTERS_PER_MATH_WORD = 8
 
 /** A formula weighs one word per 8 characters of its text, so a page of equations isn't too long. */
-function countWords(html: string): number {
+export function countWords(html: string): number {
   let formulas = 0
   const prose = html.replace(/<math\b[^>]*>([\s\S]*?)<\/math>/g, (_, inner: string) => {
     const length = inner.replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, 'x').length

@@ -8,6 +8,7 @@ import {
 } from '~/client/features/offline/offline-reader'
 import { BOOKS_CACHE, CHECK_WINDOW_MS, type OfflineEnv, readCopy, saveBook } from '~/client/features/offline/store'
 import { ACCOUNT_KEY } from '~/client/features/sync/local'
+import { pageWords } from '~/shared/content/page-words'
 import { partialChapterBook } from '~/shared/content/private-book'
 import { buildReaderView } from '~/shared/content/reader-view'
 import { speechChapter } from '~/shared/read-aloud/speech-text'
@@ -42,7 +43,7 @@ describe('readerPageFromCopy', () => {
     })
   })
 
-  it('gives the server’s view of a private page, which it builds from that page alone', async () => {
+  it('gives the server’s view of a private page, which it builds from that page alone and the stored counts', async () => {
     const copy = privateCopy()
     await saveBook(copy, {}, env)
     const page = await readerPageFromCopy(PRIVATE_SLUG, 'morning', '2', env)
@@ -53,7 +54,8 @@ describe('readerPageFromCopy', () => {
       index: 1,
       html: chapters[0]?.pages[1] ?? null,
     })
-    expect(page.view).toEqual(buildReaderView(copy.context, partial, 'morning', '2'))
+    const stored = { ...copy.context, pageWords: pageWords(copy.content) }
+    expect(page.view).toEqual(buildReaderView(stored, partial, 'morning', '2'))
   })
 
   it('lets the device’s account highlight offline when the book’s snapshot is that account’s, and no one else', async () => {

@@ -90,6 +90,7 @@ function viewOf(printedPage: number): ReaderView {
       progress: { position: printedPage, total: 40 },
       dots: [],
     },
+    words: { page: 0, chapter: 0, book: 0 },
     page: { kind: 'paged', pageNumber: printedPage, blocks: [], footnotes: [] },
   }
 }

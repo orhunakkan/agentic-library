@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import postgres from 'postgres'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { countWords } from '~/shared/import/render'
 import { MIGRATIONS_DIR, migrate, readMigrations } from '../../../scripts/db/migrate'
 import { databaseUrl, freshDatabase } from '../../support/server/db'
 
@@ -596,6 +597,37 @@ describe('migrations', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  it('count the words on each page of the previous release’s chapters as the import does', async () => {
+    await migrateBefore('0051')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('importer', 'x', 'member') returning id`
+    const [book] = await sql<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count, status)
+      values (${user?.id ?? ''}, 'Prose', 'a', 'en', 3, 'ready') returning id`
+    const bookId = book?.id ?? ''
+    const prose = [
+      '<p>It’s a truth <em>universally</em> acknowledged, that a single man in possession of a good fortune,</p>',
+      '<h3>Chapter 2</h3><p>Mr. Bennet was among the earliest of those who waited on Mr. Bingley.</p>',
+      "<blockquote><p>A well-known saying; don't forget it.</p></blockquote>",
+    ]
+    const insert = (position: number, slug: string, pages: string[]) => sql`
+      insert into user_book_chapters (book_id, position, slug, title, pages)
+      values (${bookId}, ${position}, ${slug}, ${slug}, ${sql.json(pages)})`
+    await insert(0, 'one', prose.slice(0, 2))
+    await insert(1, 'two', prose.slice(2))
+    await insert(2, 'none', [])
+    const kept = () => sql`select book_id, position, slug, title, pages from user_book_chapters order by position`
+    const before = await kept()
+
+    await migrate({ url: databaseUrl })
+    expect(await kept()).toEqual(before)
+    expect(await sql`select page_words from user_book_chapters order by position`).toEqual([
+      { page_words: prose.slice(0, 2).map(countWords) },
+      { page_words: prose.slice(2).map(countWords) },
+      { page_words: [] },
+    ])
   })
 
   it('roll a failing file back completely', async () => {

@@ -36,6 +36,7 @@ import { privateBookHref } from '~/shared/content/private-book'
 import { checkChapterUpload } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { MAX_BOOK_HTML_BYTES } from '~/shared/import/limits'
+import { countWords } from '~/shared/import/render'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { testUser } from '../../support/server/users'
 
@@ -113,6 +114,32 @@ describe('importing', () => {
 
     const [event] = await raw<{ event: string; detail: object }[]>`select event, detail from audit_events`
     expect(event).toEqual({ event: 'book.imported', detail: { bookId: start.id, chapters: 2, htmlBytes: 24 } })
+  })
+
+  it('stores the words on each page as the import counts them, and gives them to the reader', async () => {
+    const user = await newUser('reader')
+    const start = await started(user.id)
+    const pages = ['<p>It’s a <em>well-known</em> truth.</p>', '<p>Two words</p>']
+    await storeChapter(db(), user.id, start.id, 0, { title: 'One', pages: ['<p>old old old</p>'] }, DEFAULT_LIMITS)
+    await storeChapter(db(), user.id, start.id, 0, { title: 'One', pages }, DEFAULT_LIMITS)
+    await storeChapter(db(), user.id, start.id, 1, { title: 'Two', pages: ['<p>last</p>'] }, DEFAULT_LIMITS)
+    expect(await raw`select page_words from user_book_chapters order by position`).toEqual([
+      { page_words: pages.map(countWords) },
+      { page_words: [1] },
+    ])
+    expect(await finishImport(db(), user.id, start.id, null)).toBe('ok')
+
+    const reader = await loadReaderBook(db(), user.id, start.id, 'two', 0)
+    expect(reader?.pageWords).toEqual([[4, 2], [1]])
+  })
+
+  it('gives the reader no counts for a chapter stored without them', async () => {
+    const user = await newUser('reader')
+    const start = await started(user.id, { ...META, chapterCount: 1 })
+    await storeChapter(db(), user.id, start.id, 0, { title: 'One', pages: ['<p>a b</p>'] }, DEFAULT_LIMITS)
+    await raw`update user_book_chapters set page_words = null`
+    expect(await finishImport(db(), user.id, start.id, null)).toBe('ok')
+    expect((await loadReaderBook(db(), user.id, start.id, 'one', 0))?.pageWords).toEqual([null])
   })
 
   it('stores the series and number a start carries, and lists them with the book', async () => {
