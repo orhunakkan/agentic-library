@@ -23,18 +23,19 @@ export type BookUpdateInput =
   | { intent: 'delete' }
 
 export function parseUpdate(value: unknown): UpdateInput | null {
-  return parseChange(value, false)
+  return parseChange(value, ['intent', 'color', 'note'])
 }
 
 /** `parseUpdate` for a book's highlight, which can be tagged. */
 export function parseBookUpdate(value: unknown): BookUpdateInput | null {
-  return parseChange(value, true)
+  return parseChange(value, ['intent', 'color', 'note', 'tags'])
 }
 
-function parseChange(value: unknown, tagged: boolean): BookUpdateInput | null {
+/** A change of the `fields` an update may carry. */
+function parseChange(value: unknown, fields: readonly string[]): BookUpdateInput | null {
   if (!isObject(value)) return null
   if (value.intent === 'delete') return only(value, ['intent']) ? { intent: 'delete' } : null
-  if (value.intent !== 'update' || !only(value, ['intent', 'color', 'note', ...(tagged ? ['tags'] : [])])) return null
+  if (value.intent !== 'update' || !only(value, fields)) return null
   if (!('color' in value) && !('note' in value) && !('tags' in value)) return null
   const out: BookUpdateInput = { intent: 'update' }
   if ('color' in value) {
