@@ -226,7 +226,8 @@ interface AnchorColumns {
  * `user_id` is left out: `insertCapped` sets it and no store reads it back.
  */
 export interface CappedColumns {
-  highlights: KeyColumns & AnchorColumns & { color: string; note: string | null; created_at: Date; updated_at: Date }
+  highlights: KeyColumns &
+    AnchorColumns & { color: string; note: string | null; tags: string[]; created_at: Date; updated_at: Date }
   bookmarks: KeyColumns & AnchorColumns & { created_at: Date }
   audio_bookmarks: KeyColumns & { [C in keyof AnchorColumns]: AnchorColumns[C] | null } & {
     kind: 'voice' | 'episode'
@@ -272,7 +273,7 @@ export type CappedRaw<T extends CappedTable, C extends CappedColumn<T>> = Pick<C
 /** The columns a caller sets: not the id, nor the book columns `insertCapped` adds. */
 type OwnColumns<T extends CappedTable> = Omit<CappedColumns[T], keyof KeyColumns>
 
-type Value = string | number | Date | null
+type Value = string | number | Date | readonly string[] | null
 
 export interface CappedRow<
   T extends CappedTable,

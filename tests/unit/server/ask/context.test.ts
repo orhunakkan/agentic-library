@@ -342,6 +342,7 @@ describe('highlightsForAsk', () => {
     id: `h${n}-${position}`,
     color: 'yellow',
     note,
+    tags: [],
     text,
     status,
     place:

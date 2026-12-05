@@ -52,6 +52,7 @@ const TAGS = [slugify(SITE_NAME), 'highlights']
 function highlightBlock(h: HighlightView, origin: string): string {
   const parts = [quote(h.text)]
   if (h.note) parts.push(h.note)
+  if (h.tags.length) parts.push(h.tags.map((tag) => `#${tag}`).join(' '))
   if (h.place) parts.push(`[${h.place.label}](${origin}${h.place.href})`)
   return parts.join('\n\n')
 }

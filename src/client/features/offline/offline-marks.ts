@@ -37,6 +37,7 @@ export function highlightViewAt(
     id,
     color: request.color,
     note: request.note ?? null,
+    tags: [],
     text: request.text,
     status: 'ok',
     place: {

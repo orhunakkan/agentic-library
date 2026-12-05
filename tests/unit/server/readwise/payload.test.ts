@@ -9,6 +9,7 @@ const view = (patch: Partial<HighlightView> = {}): HighlightView => ({
   id: ID,
   color: 'yellow',
   note: null,
+  tags: [],
   text: 'It is a truth universally acknowledged.',
   status: 'ok',
   place: {

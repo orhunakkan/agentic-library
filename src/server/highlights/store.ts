@@ -18,12 +18,19 @@ export interface HighlightRow {
   suffix: string
   color: string
   note: string | null
+  tags: string[]
   createdAt: Date
   updatedAt: Date
 }
 
-/** A highlight to make; `id` when the browser chose it, so the same create sent again makes one highlight. */
-export type NewHighlight = Omit<HighlightRow, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+/**
+ * A highlight to make; `id` when the browser chose it, so the same create sent again makes one highlight. Without
+ * `tags` it gets none.
+ */
+export type NewHighlight = Omit<HighlightRow, 'id' | 'tags' | 'createdAt' | 'updatedAt'> & {
+  id?: string
+  tags?: string[]
+}
 
 const COLUMNS = [
   'id',
@@ -36,6 +43,7 @@ const COLUMNS = [
   'suffix',
   'color',
   'note',
+  'tags',
   'created_at',
   'updated_at',
 ] as const
@@ -57,6 +65,7 @@ const toRow = (highlight: Raw): HighlightRow => ({
   suffix: highlight.suffix,
   color: highlight.color,
   note: highlight.note,
+  tags: highlight.tags,
   createdAt: highlight.created_at,
   updatedAt: highlight.updated_at,
 })
@@ -85,6 +94,7 @@ export function createHighlight(
       suffix: row.suffix,
       color: row.color,
       note: row.note,
+      ...(row.tags ? { tags: row.tags } : {}),
     },
     returning: COLUMNS,
     toRow,
@@ -114,13 +124,15 @@ export async function updateHighlight(
   db: Db,
   userId: number,
   id: string,
-  change: { color?: string; note?: string | null },
+  change: { color?: string; note?: string | null; tags?: readonly string[] },
 ): Promise<(HighlightRow & { book: BookRef }) | null> {
-  if (!isHighlightId(id) || (change.color === undefined && change.note === undefined)) return null
+  const { color, note, tags } = change
+  if (!isHighlightId(id) || (color === undefined && note === undefined && tags === undefined)) return null
   const [row] = await db<RawWithBook[]>`
     update highlights set
-      color = coalesce(${change.color ?? null}, color),
-      note = ${change.note === undefined ? db`note` : change.note},
+      color = coalesce(${color ?? null}, color),
+      note = ${note === undefined ? db`note` : note},
+      tags = ${tags === undefined ? db`tags` : db`${[...tags]}::text[]`},
       updated_at = now()
     where id = ${id} and user_id = ${userId}
     returning ${db(WITH_BOOK)}`

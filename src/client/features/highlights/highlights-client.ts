@@ -15,6 +15,7 @@ export interface NewHighlightRequest {
   text: string
   color: HighlightColor
   note?: string | null
+  tags?: string[]
 }
 
 const highlightOf = (body: Record<string, unknown>) =>
@@ -38,7 +39,7 @@ export function createHighlight(request: NewHighlightRequest): Promise<ChangeRes
 
 export function updateHighlight(
   id: string,
-  change: { color?: HighlightColor; note?: string | null },
+  change: { color?: HighlightColor; note?: string | null; tags?: string[] },
 ): Promise<ChangeResult<HighlightView, HighlightProblem>> {
   return send(`/account/highlights/${encodeURIComponent(id)}`, { intent: 'update', ...change }, highlightOf)
 }

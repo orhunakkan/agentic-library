@@ -22,6 +22,7 @@ export async function highlightsData(db: Db, userId: number, query: HighlightsQu
       bookTitle,
       text: view.text,
       note: view.note,
+      tags: view.tags,
       color: view.color,
       chapterTitle: view.place?.chapterTitle ?? null,
       label: view.place?.label ?? null,

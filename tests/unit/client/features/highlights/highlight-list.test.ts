@@ -30,6 +30,7 @@ const saved = (n: number, page: number, over: Partial<HighlightView> = {}): High
   id: ID(n),
   color: 'yellow',
   note: null,
+  tags: [],
   text: `Passage ${n}`,
   status: 'ok',
   place: { ...place(page, 10), href: place(page, 10).pageHref },

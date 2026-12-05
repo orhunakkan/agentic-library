@@ -47,6 +47,7 @@ describe('highlightViewAt', () => {
       id: ID,
       color: 'green',
       note: null,
+      tags: [],
       text: 'one mind',
       status: 'ok',
       place: {

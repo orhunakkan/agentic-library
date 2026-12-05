@@ -35,6 +35,7 @@ const row = (over: Partial<HighlightRow> = {}): HighlightRow => ({
   suffix: ' brown',
   color: 'green',
   note: 'a note',
+  tags: [],
   createdAt: new Date('2026-01-01T00:00:00Z'),
   updatedAt: new Date('2026-01-02T00:00:00Z'),
   ...over,
@@ -42,11 +43,12 @@ const row = (over: Partial<HighlightRow> = {}): HighlightRow => ({
 
 describe('toView', () => {
   it('places a highlight on its page and links to it, sending nothing else of the stored row', () => {
-    const view = toView(row(), pages)
+    const view = toView(row({ tags: ['stoicism', 'quotes'] }), pages)
     expect(view).toEqual({
       id: 'h1',
       color: 'green',
       note: 'a note',
+      tags: ['stoicism', 'quotes'],
       text: 'quick',
       status: 'ok',
       place: {

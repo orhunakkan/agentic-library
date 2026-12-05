@@ -64,9 +64,9 @@ describe('GET /api/v1/highlights', () => {
     const exact = first?.text.slice(0, 40) ?? ''
     const [row] = await raw<{ id: string; created_at: Date; updated_at: Date }[]>`
       insert into highlights
-        (user_id, book_slug, chapter, page, start_offset, end_offset, exact, prefix, suffix, color, note)
+        (user_id, book_slug, chapter, page, start_offset, end_offset, exact, prefix, suffix, color, note, tags)
       values (${user.id}, 'pride-and-prejudice', 'chapter-1', 1, 0, 40, ${exact}, '', ${first?.text.slice(40, 72) ?? ''},
-        'blue', 'A note')
+        'blue', 'A note', '{stoicism,quotes}')
       returning id, created_at, updated_at`
     const { items, next } = await page(token)
     expect(next).toBeNull()
@@ -77,6 +77,7 @@ describe('GET /api/v1/highlights', () => {
         bookTitle: 'Pride and Prejudice',
         text: exact,
         note: 'A note',
+        tags: ['stoicism', 'quotes'],
         color: 'blue',
         chapterTitle: 'Chapter 1',
         label: 'Ch. 1 · p. 1',
@@ -95,6 +96,7 @@ describe('GET /api/v1/highlights', () => {
       book: 'gone-book',
       bookTitle: 'A book no longer in the library',
       text: 'Text 1',
+      tags: [],
       chapterTitle: null,
       label: null,
       url: null,

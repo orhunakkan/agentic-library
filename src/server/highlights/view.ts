@@ -12,6 +12,7 @@ export function toView(row: HighlightRow, pages: readonly BookPage[] | null): Hi
     id: row.id,
     color: knownColor(row.color),
     note: row.note,
+    tags: row.tags,
     text: row.exact,
     status: page ? found.status : 'missing',
     place:

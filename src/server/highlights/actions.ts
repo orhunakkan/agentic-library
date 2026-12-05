@@ -9,7 +9,8 @@ import { openTextBook } from '../books/book.ts'
 import { refFor, slugOf } from '../books/ref.ts'
 import { scheduleReadwisePush } from '../readwise/schedule.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
-import { parseCreate, parseUpdate } from './input.ts'
+import { parseBookUpdate } from './change.ts'
+import { parseCreate } from './input.ts'
 import {
   createHighlight,
   deleteForBook,
@@ -50,6 +51,7 @@ export const handleCreate = (request: Request) =>
         ...context,
         color: input.color,
         note: input.note,
+        tags: input.tags,
       })
       if (result === 'missing') return fail(404, 'not_found')
       if (result === 'limit-book') return fail(409, 'quota', { scope: 'book', max: MAX_HIGHLIGHTS_PER_BOOK })
@@ -66,14 +68,14 @@ export const handleChange = (request: Request, id: string) =>
     {
       log: 'highlight change',
       before: () => (isHighlightId(id) ? undefined : fail(404, 'not_found')),
-      parse: parseUpdate,
+      parse: parseBookUpdate,
     },
     async ({ session, db, input }) => {
       const { userId } = session
       if (input.intent === 'delete') {
         return (await deleteHighlight(db, userId, id)) ? noStoreJson(200, { ok: true }) : fail(404, 'not_found')
       }
-      const row = await updateHighlight(db, userId, id, { color: input.color, note: input.note })
+      const row = await updateHighlight(db, userId, id, { color: input.color, note: input.note, tags: input.tags })
       if (!row) return fail(404, 'not_found')
       scheduleReadwisePush(userId)
       const book = await openTextBook(db, userId, slugOf(row.book))

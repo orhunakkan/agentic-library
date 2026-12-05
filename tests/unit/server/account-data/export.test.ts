@@ -141,6 +141,7 @@ const rows = (): AccountRows => ({
       text: 'It is a truth',
       color: 'yellow',
       note: 'A note',
+      tags: ['stoicism', 'quotes'],
       createdAt: at(9),
       updatedAt: at(10),
     },
@@ -152,6 +153,7 @@ const rows = (): AccountRows => ({
       text: 'Old text',
       color: 'blue',
       note: null,
+      tags: [],
       createdAt: at(11),
       updatedAt: at(11),
     },
@@ -509,9 +511,11 @@ describe('toAccountExport', () => {
       'text',
       'color',
       'note',
+      'tags',
       'createdAt',
       'updatedAt',
     ])
+    expect(out.highlights.map((h) => h.tags)).toEqual([['stoicism', 'quotes'], []])
     expect(keysOf(out.bookmarks[0])).toEqual(['book', 'chapter', 'page', 'text', 'createdAt'])
     expect(out.flashcards[0]).toEqual({
       book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },

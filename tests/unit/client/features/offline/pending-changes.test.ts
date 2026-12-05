@@ -22,6 +22,7 @@ const highlightView = (id = ID, over: Partial<HighlightView> = {}): HighlightVie
   id,
   color: 'yellow',
   note: null,
+  tags: [],
   text: 'a passage',
   status: 'ok',
   place: {

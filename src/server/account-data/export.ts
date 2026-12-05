@@ -151,6 +151,7 @@ export interface AccountRows {
     text: string
     color: string
     note: string | null
+    tags: string[]
     createdAt: Date
     updatedAt: Date
   })[]
@@ -405,6 +406,7 @@ export function toAccountExport(
       text: highlight.text,
       color: highlight.color,
       note: highlight.note,
+      tags: highlight.tags,
       createdAt: iso(highlight.createdAt),
       updatedAt: iso(highlight.updatedAt),
     })),

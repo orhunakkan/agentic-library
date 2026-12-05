@@ -17,6 +17,8 @@ export interface HighlightView {
   id: string
   color: HighlightColor
   note: string | null
+  /** Its tags, as `normaliseTag` keeps them, in the order the reader gave them. */
+  tags: string[]
   text: string
   status: 'ok' | 'moved' | 'missing'
   place: HighlightPlace | null

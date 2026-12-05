@@ -22,6 +22,7 @@ function view(id: string, text: string, color: HighlightView['color'], note: str
     id: `6f1c0000-0000-4000-8000-00000000000${id}`,
     color,
     note,
+    tags: [],
     text,
     status: 'ok',
     place: {

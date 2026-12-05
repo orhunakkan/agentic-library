@@ -69,6 +69,8 @@ export interface ApiHighlight {
   bookTitle: string
   text: string
   note: string | null
+  /** Its tags, lower case, in the order the reader gave them. */
+  tags: string[]
   color: HighlightColor
   chapterTitle: string | null
   /** The page label the reader sees, null when the passage can't be found. */

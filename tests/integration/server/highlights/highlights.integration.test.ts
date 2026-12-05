@@ -129,6 +129,10 @@ describe('the store', () => {
     })
     expect(await updateHighlight(db(), user.id, first.id, { note: null })).toMatchObject({ color: 'green', note: null })
     expect(await updateHighlight(db(), user.id, first.id, {})).toBeNull()
+    expect(await updateHighlight(db(), user.id, first.id, { tags: ['a', 'b'] })).toMatchObject({
+      tags: ['a', 'b'],
+      color: 'green',
+    })
     expect(await getHighlight(db(), user.id, first.id)).toMatchObject({ id: first.id, book: PRIDE })
 
     expect(await deleteHighlight(db(), user.id, first.id)).toBe(true)
@@ -433,6 +437,49 @@ describe('the endpoints', () => {
     const deleted = await change(cookie, highlight.id, { intent: 'delete' })
     expect([deleted.status, await deleted.json()]).toEqual([200, { ok: true }])
     expect(await answer(await change(cookie, highlight.id, { intent: 'delete' }))).toEqual([404, 'not_found'])
+  })
+
+  it('creates a highlight with tags, normalised, and one without has none', async () => {
+    const { user, cookie } = await signedIn()
+    const tagged = await create(cookie, { tags: ['Stoicism', '#quotes', 'stoicism'] })
+    expect(tagged.status).toBe(201)
+    expect((await highlightOf(tagged)).tags).toEqual(['stoicism', 'quotes'])
+    expect((await highlightOf(await create(cookie))).tags).toEqual([])
+    expect((await listForBook(db(), user.id, PRIDE)).map((h) => h.tags)).toEqual([['stoicism', 'quotes'], []])
+  })
+
+  it('changes a highlight’s tags, alone or with its colour, clears them with [], and moves its updatedAt', async () => {
+    const { user, cookie } = await signedIn()
+    const highlight = await highlightOf(await create(cookie, { note: 'Kept.' }))
+    const tagged = await change(cookie, highlight.id, { intent: 'update', tags: ['later', 'To-Research'] })
+    expect(tagged.status).toBe(200)
+    const view = await highlightOf(tagged)
+    expect(view).toMatchObject({ tags: ['later', 'to-research'], color: 'yellow', note: 'Kept.' })
+    expect(view.updatedAt > highlight.updatedAt).toBe(true)
+    expect(scheduleReadwisePush).toHaveBeenLastCalledWith(user.id)
+
+    const both = await highlightOf(await change(cookie, highlight.id, { intent: 'update', color: 'pink', tags: ['x'] }))
+    expect(both).toMatchObject({ tags: ['x'], color: 'pink', note: 'Kept.' })
+    const note = await highlightOf(await change(cookie, highlight.id, { intent: 'update', note: 'New.' }))
+    expect(note).toMatchObject({ tags: ['x'], note: 'New.' })
+    const cleared = await highlightOf(await change(cookie, highlight.id, { intent: 'update', tags: [] }))
+    expect(cleared.tags).toEqual([])
+    expect((await getHighlight(db(), user.id, highlight.id))?.tags).toEqual([])
+  })
+
+  it('answers 400 invalid for bad tags, on a create or a change, and saves nothing', async () => {
+    const { user, cookie } = await signedIn()
+    const eleven = Array.from({ length: 11 }, (_, i) => `t${i}`)
+    for (const tags of [['two words'], ['a'.repeat(33)], eleven, 'stoicism']) {
+      expect(await answer(await create(cookie, { tags })), JSON.stringify(tags)).toEqual([400, 'invalid'])
+    }
+    expect(await listForBook(db(), user.id, PRIDE)).toHaveLength(0)
+    const highlight = await highlightOf(await create(cookie, { tags: ['kept'] }))
+    for (const tags of [['two words'], ['a'.repeat(33)], eleven, null]) {
+      const answered = await answer(await change(cookie, highlight.id, { intent: 'update', color: 'pink', tags }))
+      expect(answered, JSON.stringify(tags)).toEqual([400, 'invalid'])
+    }
+    expect(await getHighlight(db(), user.id, highlight.id)).toMatchObject({ tags: ['kept'], color: 'yellow' })
   })
 
   it('answers 201 for a highlight made with its own id, and 200 with that one when the create comes again', async () => {

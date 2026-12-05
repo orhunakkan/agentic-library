@@ -24,6 +24,7 @@ function highlight(
     id,
     color: 'yellow',
     note,
+    tags: [],
     text,
     status: place ? 'ok' : 'missing',
     place: place && {
@@ -86,6 +87,14 @@ describe('toMarkdown', () => {
   it('keeps a note’s line breaks as written', () => {
     const md = toMarkdown(book, [highlight('a', 'x', CHAPTER_ONE, 'line one\nline two')], { origin, now })
     expect(md).toContain('> x\n\nline one\nline two\n\n[Ch. 1 · p. 1]')
+  })
+
+  it('writes a highlight’s tags as Obsidian tags on a line after the note', () => {
+    const tagged = { ...highlight('a', 'x', CHAPTER_ONE, 'A note.'), tags: ['stoicism', 'to-research', 'café'] }
+    const md = toMarkdown(book, [tagged], { origin, now })
+    expect(md).toContain('> x\n\nA note.\n\n#stoicism #to-research #café\n\n[Ch. 1 · p. 1]')
+    const unnoted = toMarkdown(book, [{ ...highlight('a', 'x', CHAPTER_ONE), tags: ['quotes'] }], { origin, now })
+    expect(unnoted).toContain('> x\n\n#quotes\n\n[Ch. 1 · p. 1]')
   })
 
   it('separates highlights with rules, says one highlight in the singular, and handles none', () => {

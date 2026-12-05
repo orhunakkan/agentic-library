@@ -30,6 +30,7 @@ const create: PendingChange = {
     id: ID,
     color: 'yellow',
     note: null,
+    tags: [],
     text: 'one mind',
     status: 'ok',
     place: null,

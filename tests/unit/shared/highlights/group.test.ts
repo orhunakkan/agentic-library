@@ -10,6 +10,7 @@ function view(
     id,
     color: 'yellow',
     note: null,
+    tags: [],
     text: id,
     status: at ? 'ok' : 'missing',
     place: at && {

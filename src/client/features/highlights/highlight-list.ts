@@ -71,6 +71,7 @@ export class HighlightList extends OptimisticCollection<
             id: key,
             color: input.color,
             note: null,
+            tags: [],
             text: input.text,
             status: 'ok',
             place: { ...input.place, href: input.place.pageHref },

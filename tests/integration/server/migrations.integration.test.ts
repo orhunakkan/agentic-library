@@ -630,6 +630,25 @@ describe('migrations', () => {
     ])
   })
 
+  it('give the previous release’s highlights no tags, and take ten tags at most', async () => {
+    await migrateBefore('0052')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('tagger', 'x', 'member') returning id`
+    await sql`
+      insert into highlights (user_id, book_slug, page, start_offset, end_offset, exact, color, note)
+      values (${user?.id ?? ''}, 'pride-and-prejudice', 1, 0, 1, 'x', 'yellow', 'kept')`
+    const kept = () => sql`select book_slug, exact, color, note, updated_at from highlights`
+    const before = await kept()
+
+    await migrate({ url: databaseUrl })
+    expect(await kept()).toEqual(before)
+    expect(await sql`select tags from highlights`).toEqual([{ tags: [] }])
+    const ten = Array.from({ length: 10 }, (_, i) => `t${i}`)
+    await sql`update highlights set tags = ${ten}::text[]`
+    await expect(sql`update highlights set tags = ${[...ten, 'eleven']}::text[]`).rejects.toThrow(/check/)
+    await expect(sql`update highlights set tags = null`).rejects.toThrow(/null/)
+  })
+
   it('roll a failing file back completely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
     try {

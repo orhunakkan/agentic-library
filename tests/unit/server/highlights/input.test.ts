@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseUpdate } from '~/server/highlights/change'
+import { parseBookUpdate, parseUpdate } from '~/server/highlights/change'
 import { parseCreate } from '~/server/highlights/input'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { MAX_NOTE, MAX_PASSAGE } from '~/shared/highlights/limits'
@@ -58,6 +58,21 @@ describe('parseCreate', () => {
       '0b6f3c1e-2a4d-4e8f-9a1b-3c5d7e9f1a2',
     ]) {
       expect(parseCreate({ ...base, id }), JSON.stringify(id)).toBeNull()
+    }
+  })
+
+  it('accepts tags, normalised, so an offline create with tags is one request', () => {
+    expect(parseCreate({ ...base, tags: ['Stoicism', '#quotes', 'stoicism'] })).toEqual({
+      ...base,
+      note: null,
+      tags: ['stoicism', 'quotes'],
+    })
+    expect(parseCreate({ ...base, tags: [] })).toEqual({ ...base, note: null, tags: [] })
+  })
+
+  it('refuses bad tags', () => {
+    for (const tags of [['two words'], 'stoicism', null, Array.from({ length: 11 }, (_, i) => `t${i}`)]) {
+      expect(parseCreate({ ...base, tags }), JSON.stringify(tags)).toBeNull()
     }
   })
 
@@ -121,6 +136,51 @@ describe('parseUpdate', () => {
       { intent: 'remove' },
     ]) {
       expect(parseUpdate(bad), JSON.stringify(bad)).toBeNull()
+    }
+  })
+
+  it('refuses tags, which repository highlights don’t have', () => {
+    expect(parseUpdate({ intent: 'update', tags: ['stoicism'] })).toBeNull()
+    expect(parseUpdate({ intent: 'update', color: 'green', tags: [] })).toBeNull()
+  })
+})
+
+describe('parseBookUpdate', () => {
+  it('accepts tags alone, normalised, and an empty list to clear them', () => {
+    expect(parseBookUpdate({ intent: 'update', tags: ['#Stoicism', 'quotes'] })).toEqual({
+      intent: 'update',
+      tags: ['stoicism', 'quotes'],
+    })
+    expect(parseBookUpdate({ intent: 'update', tags: [] })).toEqual({ intent: 'update', tags: [] })
+  })
+
+  it('accepts tags with a colour and a note', () => {
+    expect(parseBookUpdate({ intent: 'update', color: 'pink', note: 'x', tags: ['later'] })).toEqual({
+      intent: 'update',
+      color: 'pink',
+      note: 'x',
+      tags: ['later'],
+    })
+  })
+
+  it('accepts everything parseUpdate does', () => {
+    expect(parseBookUpdate({ intent: 'update', color: 'green' })).toEqual({ intent: 'update', color: 'green' })
+    expect(parseBookUpdate({ intent: 'delete' })).toEqual({ intent: 'delete' })
+  })
+
+  it('refuses bad tags, and everything parseUpdate refuses', () => {
+    for (const bad of [
+      { intent: 'update', tags: ['two words'] },
+      { intent: 'update', tags: 'stoicism' },
+      { intent: 'update', tags: null },
+      { intent: 'update', tags: Array.from({ length: 11 }, (_, i) => `t${i}`) },
+      { intent: 'update', color: 'green', tags: ['a'.repeat(33)] },
+      { intent: 'update' },
+      { intent: 'update', color: 'purple' },
+      { intent: 'update', tags: [], text: 'changed' },
+      { intent: 'delete', tags: [] },
+    ]) {
+      expect(parseBookUpdate(bad), JSON.stringify(bad)).toBeNull()
     }
   })
 })

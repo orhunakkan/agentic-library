@@ -43,6 +43,7 @@ function highlight(id: string, color: HighlightColor = 'yellow'): HighlightView 
     id,
     color,
     note: null,
+    tags: [],
     text: `Passage ${id}`,
     status: 'ok',
     place: {

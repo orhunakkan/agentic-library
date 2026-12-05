@@ -132,6 +132,7 @@ describe('GET /account/export', () => {
         book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
         text: 'ada-mark highlight',
         note: 'ada-mark note',
+        tags: ['quotes'],
       }),
     ])
     expect(data.bookmarks[0]).toMatchObject({ book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' } })

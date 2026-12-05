@@ -839,6 +839,7 @@ describe('Reader’s tap zones on a highlight, signed in', () => {
     id: HIGHLIGHT_ID,
     color: 'green',
     note: null,
+    tags: [],
     text: deep,
     status: 'ok',
     place: {
@@ -1727,6 +1728,7 @@ describe('Reader’s handwritten notes from a highlight', () => {
     id: HIGHLIGHT_ID,
     color: 'green',
     note: null,
+    tags: [],
     text: passage,
     status: 'ok',
     place: {

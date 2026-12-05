@@ -1,5 +1,6 @@
 import { type HighlightColor, isHighlightColor } from '../../shared/highlights/colors.ts'
 import { MAX_NOTE } from '../../shared/highlights/limits.ts'
+import { parseTags } from '../../shared/highlights/tags.ts'
 import { cleanText } from '../../shared/import/blocks.ts'
 import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
@@ -16,12 +17,26 @@ export function parseNote(value: unknown): string | null | undefined {
   return text || null
 }
 
+/** A change to a book's highlight: as `UpdateInput`, and its tags too, the whole list each time. */
+export type BookUpdateInput =
+  | { intent: 'update'; color?: HighlightColor; note?: string | null; tags?: string[] }
+  | { intent: 'delete' }
+
 export function parseUpdate(value: unknown): UpdateInput | null {
+  return parseChange(value, false)
+}
+
+/** `parseUpdate` for a book's highlight, which can be tagged. */
+export function parseBookUpdate(value: unknown): BookUpdateInput | null {
+  return parseChange(value, true)
+}
+
+function parseChange(value: unknown, tagged: boolean): BookUpdateInput | null {
   if (!isObject(value)) return null
   if (value.intent === 'delete') return only(value, ['intent']) ? { intent: 'delete' } : null
-  if (value.intent !== 'update' || !only(value, ['intent', 'color', 'note'])) return null
-  if (!('color' in value) && !('note' in value)) return null
-  const out: UpdateInput = { intent: 'update' }
+  if (value.intent !== 'update' || !only(value, ['intent', 'color', 'note', ...(tagged ? ['tags'] : [])])) return null
+  if (!('color' in value) && !('note' in value) && !('tags' in value)) return null
+  const out: BookUpdateInput = { intent: 'update' }
   if ('color' in value) {
     if (!isHighlightColor(value.color)) return null
     out.color = value.color
@@ -30,6 +45,11 @@ export function parseUpdate(value: unknown): UpdateInput | null {
     const cleaned = value.note === undefined ? undefined : parseNote(value.note)
     if (cleaned === undefined) return null
     out.note = cleaned
+  }
+  if ('tags' in value) {
+    const tags = parseTags(value.tags)
+    if (tags === null) return null
+    out.tags = tags
   }
   return out
 }
