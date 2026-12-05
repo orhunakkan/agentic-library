@@ -89,11 +89,13 @@ const PAGE = '/account/highlights'
 /** The book's list on the Highlights page, with `outcome` and the filter the form carried, as the reader left it. */
 function backToBook(book: BookRef, outcome: Record<string, string>, form: FormData): Response {
   const back = new URLSearchParams({ book: slugOf(book), ...outcome })
+  /** A field the form didn't send is none; FormData answers null for it, which the filter reads as the tag "null". */
+  const field = (name: string) => form.get(name) ?? undefined
   const { q, color, noted, tag } = parseHighlightFilter({
-    q: form.get('q'),
-    color: form.get('color'),
-    noted: form.get('noted'),
-    tag: form.get('tag'),
+    q: field('q'),
+    color: field('color'),
+    noted: field('noted'),
+    tag: field('tag'),
   })
   if (q) back.set('q', q)
   if (color) back.set('color', color)
