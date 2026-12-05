@@ -24,7 +24,14 @@ async function mountReaderPage() {
         areaRef={null}
         onRoot={vi.fn()}
       />
-      <BottomBar view={view} goTo={vi.fn()} onShare={vi.fn()} />
+      <BottomBar
+        view={view}
+        goTo={vi.fn()}
+        onShare={vi.fn()}
+        progressMode="page"
+        wordsPerMinute={null}
+        onProgressMode={vi.fn()}
+      />
     </div>,
   )
   await expect.element(page.getByText('h2', { exact: true })).toBeVisible()

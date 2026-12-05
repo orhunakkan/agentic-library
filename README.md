@@ -46,10 +46,11 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   audiobook as one M4B file or the MP3 files of one book (its audio is uploaded to your account), and save web
   articles to read later, in an inbox you archive them from. On Android, share a link or a book file to the installed
   app to save or import it; iPhones and iPads don’t offer this to web apps.
-- **Read your way.** Light, sepia or dark pages, five reading fonts, and your own type size, line spacing, column width,
-  and turning or scrolling pages. Pages turn with the arrow keys, PageUp, PageDown, Space, a Bluetooth page turner, or a
-  tap on the edge of the page. With an account, your theme, font, line spacing and column width follow you to every
-  device.
+- **Read your way.** Light, sepia or dark pages, five reading fonts, your own type size, line spacing, column width,
+  turning or scrolling pages, and a progress line that shows the page, the percentage, or the time left in the chapter
+  and the book at your own reading speed. Pages turn with the arrow keys, PageUp, PageDown, Space, a Bluetooth page
+  turner, or a tap on the edge of the page. With an account, your theme, font, line spacing and column width follow you
+  to every device.
 - **And everything around the reading**, with an account:
   - **Look up any word** in Wiktionary and Wikipedia, or have the AI translate it or explain it in context. The words
     you look up in the dictionary gather on a Words page, by book, with the sentence you met them in, and turn into

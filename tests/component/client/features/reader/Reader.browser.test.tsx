@@ -8,6 +8,7 @@ import { BOOKS_CACHE } from '~/client/features/offline/store'
 import { writeEpisode } from '~/client/features/player/position-store'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
+import { SPEED_KEY } from '~/client/features/reader/reading-speed'
 import type { ReaderPage } from '~/server/books/book'
 import type { PlayerEpisode } from '~/shared/content/book-page'
 import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
@@ -63,6 +64,7 @@ const SIZES = [
 beforeEach(() => {
   localStorage.removeItem(PREFS_KEY)
   localStorage.removeItem(PREFS_AT_KEY)
+  localStorage.removeItem(SPEED_KEY)
 })
 
 /** Thirty paragraphs a page, so a page is taller than the window and the scroll layout has somewhere to scroll. */
@@ -434,6 +436,57 @@ describe('Reader when the window crosses 900px', () => {
     await expect.element(askSheet).toBeVisible()
     await page.viewport(DESKTOP.width, DESKTOP.height)
     await expect.element(askSheet).not.toBeInTheDocument()
+  })
+})
+
+/** What the progress line shows, as saved in this device's reader settings. */
+const savedProgress = (): unknown => {
+  const saved: unknown = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null')
+  return saved && typeof saved === 'object' && 'progress' in saved ? saved.progress : undefined
+}
+
+describe.each(SIZES)('Reader’s progress line at %s width', (size, { width, height }) => {
+  beforeEach(async () => {
+    await page.viewport(width, height)
+  })
+
+  const progressMode = page.getByTestId('reader-progress-mode')
+
+  it('cycles the page, the percentage and the time left when tapped, keeping the choice on this device', async () => {
+    await mountReader({ content: longEssays })
+    await expect.element(pageLabel).toHaveTextContent('History. Chapter 1 · Page 1 of 3')
+    await expect
+      .element(progressMode)
+      .toHaveAccessibleDescription('Changes what progress shows: the page, the percentage or the time left')
+
+    await progressMode.click()
+    await expect.element(pageLabel).toHaveTextContent('History. Chapter 1 · 25%')
+    expect(savedProgress()).toBe('percent')
+
+    await progressMode.click()
+    await expect.element(pageLabel).toHaveTextContent('History. Chapter 1 · 2 min left in chapter')
+    expect(savedProgress()).toBe('time')
+    await expect
+      .element(progressMode)
+      .toHaveTextContent(
+        size === 'desktop'
+          ? 'History. Chapter 1 · 2 min left in chapter · 3 min left in book'
+          : 'History. Chapter 1 · 2 min left in chapter',
+      )
+
+    await progressMode.click()
+    await expect.element(pageLabel).toHaveTextContent('History. Chapter 1 · Page 1 of 3')
+    expect(savedProgress()).toBe('page')
+  })
+
+  it('opens on the time left when this device chose it, giving the progress line its words as its name', async () => {
+    savePrefs({ progress: 'time' })
+    await mountReader({ content: longEssays, at: '/read/essays/history/3' })
+    await expect.element(pageLabel).toHaveTextContent('History. Chapter 1 · under a minute left in chapter')
+    await expect
+      .element(page.getByRole('button', { name: 'History. Chapter 1 · under a minute left in chapter', exact: false }))
+      .toBeInTheDocument()
+    await expectNoAxeViolations()
   })
 })
 

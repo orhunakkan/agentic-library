@@ -6,6 +6,8 @@ export type Leading = (typeof LEADINGS)[number]
 export type Measure = (typeof MEASURES)[number]
 export type ReaderFont = (typeof READER_FONTS)[number]
 export type ReaderLayout = 'pages' | 'scroll'
+/** What the reader's progress line shows: the page in the chapter, the percentage of the book, or the time left. */
+export type ProgressMode = 'page' | 'percent' | 'time'
 
 export interface ReaderPrefs {
   theme: ReaderTheme
@@ -14,6 +16,7 @@ export interface ReaderPrefs {
   leading: Leading
   measure: Measure
   layout: ReaderLayout
+  progress: ProgressMode
   sidebarHidden: boolean
   askOpen: boolean
 }
@@ -58,6 +61,12 @@ export const LAYOUT_OPTIONS: { value: ReaderLayout; label: string }[] = [
   { value: 'pages', label: 'Pages' },
   { value: 'scroll', label: 'Scroll' },
 ]
+export const PROGRESS_OPTIONS: { value: ProgressMode; label: string }[] = [
+  { value: 'page', label: 'Page' },
+  { value: 'percent', label: 'Percent' },
+  { value: 'time', label: 'Time left' },
+]
+
 export const DEFAULT_PREFS: ReaderPrefs = {
   theme: 'light',
   font: 'literata',
@@ -65,6 +74,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   leading: 'normal',
   measure: 'normal',
   layout: 'pages',
+  progress: 'page',
   sidebarHidden: false,
   askOpen: false,
 }
@@ -87,6 +97,11 @@ export function parsePrefs(raw: string | null, siteDark: boolean): ReaderPrefs {
     leading: oneOf(saved.leading, LEADINGS, DEFAULT_PREFS.leading),
     measure: oneOf(saved.measure, MEASURES, DEFAULT_PREFS.measure),
     layout: oneOf(saved.layout, ['pages', 'scroll'], DEFAULT_PREFS.layout),
+    progress: oneOf(
+      saved.progress,
+      PROGRESS_OPTIONS.map((o) => o.value),
+      DEFAULT_PREFS.progress,
+    ),
     sidebarHidden: saved.sidebarHidden === true,
     askOpen: saved.askOpen === true,
   }

@@ -123,7 +123,7 @@ export function Reader({
   })
   const reduce = useReducedMotion()
   /** Learns the reader's pace on this device from the pages they turn, not while read aloud or an audiobook plays. */
-  useReadingSpeed(view, usePlayer().playing)
+  const wordsPerMinute = useReadingSpeed(view, usePlayer().playing)
 
   const embedded = useEmbedded()
   /** Highlights and bookmarks offline, from the copy's snapshot, with changes queued to send later. */
@@ -816,7 +816,14 @@ export function Reader({
         )}
       </div>
 
-      <BottomBar view={view} goTo={goTo} onShare={share} />
+      <BottomBar
+        view={view}
+        goTo={goTo}
+        onShare={share}
+        progressMode={prefs.progress}
+        wordsPerMinute={wordsPerMinute}
+        onProgressMode={(progress) => update({ progress })}
+      />
 
       <ContentsDrawer
         view={view}

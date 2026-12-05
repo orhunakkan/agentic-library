@@ -136,6 +136,23 @@ describe('SettingsPopover', () => {
     expect(update).toHaveBeenCalledExactlyOnceWith({ layout: 'scroll' })
   })
 
+  it('offers page, percent and time left for the progress line, checking the one shown', async () => {
+    await openSettings({ prefs: { progress: 'percent' } })
+    const progress = group('Progress')
+    await expect.element(progress).toHaveAttribute('data-testid', 'reader-settings-progress')
+    expect(progress.getByRole('radio').elements()).toHaveLength(3)
+    await expect.element(progress.getByRole('radio', { name: 'Page' })).not.toBeChecked()
+    await expect.element(progress.getByRole('radio', { name: 'Percent' })).toBeChecked()
+    await expect.element(progress.getByRole('radio', { name: 'Time left' })).not.toBeChecked()
+  })
+
+  it('changes what the progress line shows when a choice is made', async () => {
+    const update = await openSettings()
+    await expect.element(group('Progress').getByRole('radio', { name: 'Page' })).toBeChecked()
+    await group('Progress').getByRole('radio', { name: 'Time left' }).click()
+    expect(update).toHaveBeenCalledExactlyOnceWith({ progress: 'time' })
+  })
+
   it('moves to the next theme with the arrow keys', async () => {
     const update = await openSettings()
     ;(group('Theme').getByRole('radio', { name: 'Light' }).element() as HTMLInputElement).focus()

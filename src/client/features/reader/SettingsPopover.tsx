@@ -10,6 +10,7 @@ import {
   LAYOUT_OPTIONS as LAYOUTS,
   LEADING_OPTIONS as LEADINGS,
   MEASURE_OPTIONS as MEASURES,
+  PROGRESS_OPTIONS,
   type ReaderPrefs,
   stepFontSize,
   THEME_OPTIONS as THEMES,
@@ -167,7 +168,6 @@ export function SettingsPopover({
               value={prefs.layout}
               onChange={(layout) => update({ layout })}
               columns={2}
-              last={!showPanel}
             >
               {(layout) => (
                 <>
@@ -179,6 +179,19 @@ export function SettingsPopover({
                   <span className="text-[13px]">{layout.label}</span>
                 </>
               )}
+            </RadioGroup>
+
+            <RadioGroup
+              label="Progress"
+              name="reader-progress"
+              testId="reader-settings-progress"
+              options={PROGRESS_OPTIONS}
+              value={prefs.progress}
+              onChange={(progress) => update({ progress })}
+              columns={3}
+              last={!showPanel}
+            >
+              {(option) => <span className="text-[13px]">{option.label}</span>}
             </RadioGroup>
 
             {showPanel && (

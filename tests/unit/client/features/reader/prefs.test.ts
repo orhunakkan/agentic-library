@@ -9,6 +9,7 @@ import {
   LAYOUT_OPTIONS,
   LEADING_OPTIONS,
   MEASURE_VALUES,
+  PROGRESS_OPTIONS,
   parsePrefs,
   pickSynced,
   type ReaderPrefs,
@@ -175,5 +176,33 @@ describe('synced settings', () => {
     expect(sorted(THEME_OPTIONS.map((o) => o.value))).toEqual(sorted(READER_THEMES))
     expect(sorted(LEADING_OPTIONS.map((o) => o.value))).toEqual(sorted(LEADINGS))
     expect(sorted(Object.keys(MEASURE_VALUES))).toEqual(sorted(MEASURES))
+  })
+})
+
+describe('progress', () => {
+  it('shows the page by default, and keeps a saved page, percent or time left', () => {
+    expect(DEFAULT_PREFS.progress).toBe('page')
+    for (const progress of ['page', 'percent', 'time'] as const) {
+      expect(parsePrefs(JSON.stringify({ progress }), false).progress).toBe(progress)
+    }
+  })
+
+  it('falls back to the page for any other value', () => {
+    for (const progress of ['minutes', 3, null, 'toString']) {
+      expect(parsePrefs(JSON.stringify({ progress }), false).progress).toBe('page')
+    }
+  })
+
+  it('stays on this device', () => {
+    expect(changesSynced({ progress: 'time' }, DEFAULT_PREFS)).toBe(false)
+    expect(pickSynced({ ...DEFAULT_PREFS, progress: 'time' })).toEqual(pickSynced(DEFAULT_PREFS))
+  })
+
+  it('offers page, percent and time left, in that order', () => {
+    expect(PROGRESS_OPTIONS).toEqual([
+      { value: 'page', label: 'Page' },
+      { value: 'percent', label: 'Percent' },
+      { value: 'time', label: 'Time left' },
+    ])
   })
 })

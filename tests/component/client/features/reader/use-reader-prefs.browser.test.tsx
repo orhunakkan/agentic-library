@@ -28,6 +28,7 @@ const sepiaPrefs: ReaderPrefs = {
   leading: 'relaxed',
   measure: 'wide',
   layout: 'scroll',
+  progress: 'time',
   sidebarHidden: true,
   askOpen: true,
 }

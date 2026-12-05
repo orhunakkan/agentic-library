@@ -65,7 +65,17 @@ async function mountBottomBar() {
   await page.viewport(1280, 800)
   const href = '/read/essays/history/2'
   const view = readerViewAt(chapterFixture, href)
-  await mountAt(href, <BottomBar view={view} goTo={vi.fn()} onShare={vi.fn()} />)
+  await mountAt(
+    href,
+    <BottomBar
+      view={view}
+      goTo={vi.fn()}
+      onShare={vi.fn()}
+      progressMode="page"
+      wordsPerMinute={null}
+      onProgressMode={vi.fn()}
+    />,
+  )
   await expect.element(page.getByRole('navigation', { name: 'Page navigation' })).toBeVisible()
 }
 

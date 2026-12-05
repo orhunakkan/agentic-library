@@ -26,6 +26,10 @@ function PrivacyPage() {
           on your device, and Folio’s server doesn’t receive them until you sign in and they’re saved to your account.
         </p>
         <p>
+          To show the time left, Folio learns how fast you read from how long you spend on each page. That stays in this
+          browser and is never sent to Folio.
+        </p>
+        <p>
           Every request passes through Cloudflare, which carries the site to Folio’s server. The server’s access log
           records your IP address and the page you asked for, and keeps them for up to 14 days.
         </p>

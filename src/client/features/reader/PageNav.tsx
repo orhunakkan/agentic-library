@@ -1,9 +1,13 @@
 import { ChevronLeft, ChevronRight, Share2 } from 'lucide-react'
+import { useId } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { cn } from '~/client/lib/cn'
+import { useMediaQuery } from '~/client/lib/use-media-query'
 import type { NavTarget } from '~/shared/content/navigation'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { type Direction, type Turn, turnFor } from './Page'
+import type { ProgressMode } from './prefs'
+import { nextProgress, progressLabel } from './progress-label'
 
 function navLabel(target: NavTarget, direction: Direction): string {
   if (target.kind === 'start') return 'Start of book'
@@ -16,13 +20,24 @@ export function BottomBar({
   view,
   goTo,
   onShare,
+  progressMode,
+  wordsPerMinute,
+  onProgressMode,
 }: {
   view: ReaderView
   goTo: (t: NavTarget, d: Turn) => void
   onShare: () => void
+  progressMode: ProgressMode
+  /** The reader's speed on this device, or null before mount, when time left shows the page instead. */
+  wordsPerMinute: number | null
+  onProgressMode: (mode: ProgressMode) => void
 }) {
-  const { prev, next, status, progress, dots } = view.nav
+  const { prev, next, progress, dots } = view.nav
   const ratio = progress.position / progress.total
+  const label = progressLabel(view, progressMode, wordsPerMinute)
+  /** Tailwind's `sm` width. Measured here rather than in CSS: the book's time only exists after mount anyway. */
+  const wide = useMediaQuery('(min-width: 640px)')
+  const hintId = useId()
 
   return (
     <nav
@@ -48,14 +63,24 @@ export function BottomBar({
       <div className="mx-auto flex h-full max-w-[1100px] items-center justify-between gap-2 px-3 md:px-6">
         <PageLink target={prev} direction="prev" goTo={goTo} />
         <div className="flex min-w-0 items-center gap-4">
-          <p
-            aria-live="polite"
-            data-testid="reader-page-label"
-            className="text-[13px] whitespace-nowrap text-r-muted tabular"
-          >
-            <span className="sr-only">{view.chapterTitle}. </span>
-            Chapter {status.chapterNumber} · Page {status.page} of {status.pageCount}
+          <p aria-live="polite" className="text-[13px] whitespace-nowrap text-r-muted tabular">
+            <button
+              type="button"
+              data-testid="reader-progress-mode"
+              aria-describedby={hintId}
+              onClick={() => onProgressMode(nextProgress(progressMode))}
+              className="rounded-md px-1.5 py-1 transition hover:text-r-ink"
+            >
+              <span data-testid="reader-page-label">
+                <span className="sr-only">{view.chapterTitle}. </span>
+                {label.text}
+              </span>
+              {wide && label.wide && <span> · {label.wide}</span>}
+            </button>
           </p>
+          <span id={hintId} hidden>
+            Changes what progress shows: the page, the percentage or the time left
+          </span>
           {dots.length > 1 && dots.length <= 24 && (
             <ol className="hidden items-center gap-1.5 sm:flex" aria-label="Pages in this chapter">
               {dots.map((dot, i) => (
