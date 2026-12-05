@@ -29,3 +29,13 @@ export function screenStep(direction: Direction, band: ScreenBand): ScreenMove {
   const above = band.viewTop - band.pageTop
   return above > END_SLACK ? { kind: 'scroll', by: -Math.min(screen, above) } : { kind: 'turn' }
 }
+
+/** The share of the screen's width, from either edge, where a tap steps back or forward. */
+const TAP_EDGE = 0.3
+
+/** Which way a tap at `x` across a screen `width` wide steps: back on the left edge, forward on the right, else none. */
+export function tapZone(x: number, width: number): Direction | null {
+  if (x < TAP_EDGE * width) return 'prev'
+  if (x > (1 - TAP_EDGE) * width) return 'next'
+  return null
+}

@@ -47,7 +47,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   articles to read later, in an inbox you archive them from. On Android, share a link or a book file to the installed
   app to save or import it; iPhones and iPads don’t offer this to web apps.
 - **Read your way.** Light, sepia or dark pages, five reading fonts, and your own type size, line spacing, column width,
-  and turning or scrolling pages. With an account, your theme, font, line spacing and column width follow you to every
+  and turning or scrolling pages. Pages turn with the arrow keys, PageUp, PageDown, Space, a Bluetooth page turner, or a
+  tap on the edge of the page. With an account, your theme, font, line spacing and column width follow you to every
   device.
 - **And everything around the reading**, with an account:
   - **Look up any word** in Wiktionary and Wikipedia, or have the AI translate it or explain it in context. The words

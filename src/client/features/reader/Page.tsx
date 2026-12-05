@@ -9,6 +9,16 @@ export type Direction = 'prev' | 'next'
 
 export const turnFor = (direction: Direction): Turn => (direction === 'next' ? 'forward' : 'back')
 
+/** Where a finger tapped the page, in viewport pixels, and what it tapped. */
+export interface PageTap {
+  x: number
+  y: number
+  target: EventTarget | null
+}
+
+/** Handles a tap on the page, and answers whether it acted, so the browser sends no click after it. */
+export type OnTap = (tap: PageTap) => boolean
+
 export interface PageRoot {
   el: HTMLElement
   path: string
@@ -24,6 +34,7 @@ export function Page({
   turn,
   onFootnote,
   onSwipe,
+  onTap,
   areaRef,
   onRoot,
   corner,
@@ -32,12 +43,13 @@ export function Page({
   turn: Turn
   onFootnote: (id: string) => void
   onSwipe: (direction: Direction) => void
+  onTap: OnTap
   areaRef: React.Ref<HTMLDivElement>
   onRoot: OnRoot
   corner?: React.ReactNode
 }) {
   const reduce = useReducedMotion()
-  const swipe = useSwipe(onSwipe)
+  const touches = useTouchTurns({ onSwipe, onTap })
 
   return (
     <div ref={areaRef} className="px-0 pt-0 md:px-6 md:pt-6 [perspective:2000px]">
@@ -54,8 +66,8 @@ export function Page({
           initial="enter"
           animate="center"
           exit="exit"
-          onTouchStart={swipe.onTouchStart}
-          onTouchEnd={swipe.onTouchEnd}
+          onTouchStart={touches.onTouchStart}
+          onTouchEnd={touches.onTouchEnd}
           className={`${ARTICLE_CLASS} md:mt-12 fullscreen:md:mt-6`}
         >
           <PageBody view={view} onFootnote={onFootnote} onRoot={onRoot} corner={corner} />
@@ -153,7 +165,16 @@ const REDUCED_VARIANTS = {
   exit: () => ({ opacity: 0, transition: { duration: 0.08 } }),
 }
 
-function useSwipe(onSwipe: (direction: Direction) => void) {
+/** A touch that moves less than this many pixels either way is a tap. */
+const TAP_SLOP = 10
+/** A tap ends within this many milliseconds; a longer press is the start of selecting a word. */
+const TAP_MS = 500
+
+/**
+ * Turns on touch: a quick horizontal swipe turns a whole page, and a tap is handed to `onTap`. Only touch makes a tap,
+ * so a mouse click on the page never moves it. When `onTap` acts, the browser is kept from sending a click after it.
+ */
+function useTouchTurns({ onSwipe, onTap }: { onSwipe: (direction: Direction) => void; onTap: OnTap }) {
   const touch = useRef<{ x: number; y: number; at: number } | null>(null)
   return {
     onTouchStart: (e: React.TouchEvent) => {
@@ -164,11 +185,16 @@ function useSwipe(onSwipe: (direction: Direction) => void) {
       const start = touch.current
       const endTouch = e.changedTouches[0]
       touch.current = null
-      if (!start || !endTouch || window.getSelection()?.toString()) return
+      if (!start || !endTouch) return
       const dx = endTouch.clientX - start.x
       const dy = endTouch.clientY - start.y
-      if (Math.abs(dx) >= 64 && Math.abs(dx) >= 1.5 * Math.abs(dy) && Date.now() - start.at <= 800)
-        onSwipe(dx < 0 ? 'next' : 'prev')
+      const elapsed = Date.now() - start.at
+      if (Math.abs(dx) < TAP_SLOP && Math.abs(dy) < TAP_SLOP && elapsed <= TAP_MS) {
+        if (onTap({ x: endTouch.clientX, y: endTouch.clientY, target: e.target })) e.preventDefault()
+        return
+      }
+      if (window.getSelection()?.toString()) return
+      if (Math.abs(dx) >= 64 && Math.abs(dx) >= 1.5 * Math.abs(dy) && elapsed <= 800) onSwipe(dx < 0 ? 'next' : 'prev')
     },
   }
 }

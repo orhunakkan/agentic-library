@@ -278,6 +278,9 @@ function keepBarsOnScreen() {
 /** The words of a page are plain paragraphs, with no role or name of their own, so they're found by their text. */
 const words = (t: string) => page.getByText(t, { exact: true })
 
+/** The third paragraph of the long first page, which the highlight tests highlight. */
+const passage = 'History page 1, paragraph 3.'
+
 describe('Reader at phone width', () => {
   it('opens Contents as a drawer over the page', async () => {
     await page.viewport(PHONE.width, PHONE.height)
@@ -327,6 +330,18 @@ function swipe(dx: number, dy = 0) {
   const touch = (x: number, y: number) => new Touch({ identifier: 1, target: article, clientX: x, clientY: y })
   article.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(200, 300)] }))
   article.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [touch(200 + dx, 300 + dy)] }))
+}
+
+/**
+ * A finger put down on the screen at (`x`, `y`) and lifted at once, on whatever is there. Answers whether the browser
+ * would go on to send a click, as it does unless the page took the tap.
+ */
+function tap(x: number, y: number): boolean {
+  const target = document.elementFromPoint(x, y)
+  if (!target) throw new Error(`Nothing on screen at ${x}, ${y}`)
+  const touch = new Touch({ identifier: 2, target, clientX: x, clientY: y })
+  target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touch] }))
+  return target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, changedTouches: [touch] }))
 }
 
 describe('Reader’s search in the Contents tab', () => {
@@ -643,6 +658,174 @@ describe.each(SIZES)('Reader’s screen keys in the pages layout at %s width', (
     await expect.element(page.getByRole('article', { name: 'Page 1 of 2' })).toBeVisible()
     await userEvent.keyboard('{PageDown}')
     expect(await settledScroll()).toBeGreaterThan(0)
+    expect(router.state.location.pathname).toBe('/read/essays/history')
+  })
+})
+
+describe('Reader’s tap zones at phone width', () => {
+  const RIGHT_EDGE = PHONE.width - 20
+  const LEFT_EDGE = 20
+  const MIDDLE = PHONE.height / 2
+
+  /** A second page that opens with a link and a note's marker at its left edge, where a tap steps back. */
+  const marked: ChapterBook = {
+    kind: 'chapter',
+    slug: 'essays',
+    chapters: [
+      {
+        id: 'ch_1',
+        slug: 'history',
+        title: 'History',
+        pages: [
+          paragraphs('History page 1', 90),
+          '<p><a href="/read/essays/history">Back</a> to the start of the essay.</p>' +
+            '<p><sup class="note-ref"><button type="button" data-note="1" aria-label="Note 1">1</button></sup> A noted line.</p>' +
+            paragraphs('History page 2', 90) +
+            '<aside class="notes" role="doc-endnotes"><ol><li data-note-body="1" data-mark="1"><p>The note.</p></li></ol></aside>',
+        ],
+      },
+    ],
+  }
+
+  beforeEach(async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    keepBarsOnScreen()
+    fixPageBar()
+    window.scrollTo({ top: 0 })
+  })
+
+  it('moves down a screen on a tap on the right edge, and turns the page from its bottom', async () => {
+    const router = await mountReader({ content: tallEssays })
+    await expect.element(words('History page 1, paragraph 1.')).toBeVisible()
+    expect(tap(RIGHT_EDGE, MIDDLE), 'the tap is taken, so no click follows').toBe(false)
+    expect(await settledScroll()).toBeCloseTo(pageBand().viewBottom * 0.9, 0)
+    expect(router.state.location.pathname).toBe('/read/essays/history')
+    window.scrollBy({ top: pageBand().bottom - pageBand().viewBottom })
+    await settledScroll()
+    tap(RIGHT_EDGE, MIDDLE)
+    await expect.poll(() => router.state.location.pathname).toBe('/read/essays/history/2')
+    await expect.element(words('History page 2, paragraph 1.')).toBeVisible()
+  })
+
+  it('goes back to the previous page on a tap on the left edge at the top of a page', async () => {
+    const router = await mountReader({ at: '/read/essays/history/2', content: tallEssays })
+    await expect.element(words('History page 2, paragraph 1.')).toBeVisible()
+    tap(LEFT_EDGE, MIDDLE)
+    await expect.poll(() => router.state.location.pathname).toBe('/read/essays/history')
+  })
+
+  it('does nothing on a tap in the middle of the page', async () => {
+    const router = await mountReader({ at: '/read/essays/history/2', content: tallEssays })
+    await expect.element(words('History page 2, paragraph 1.')).toBeVisible()
+    expect(tap(PHONE.width / 2, MIDDLE)).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(await settledScroll()).toBe(0)
+    expect(router.state.location.pathname).toBe('/read/essays/history/2')
+  })
+
+  it.each([
+    ['a link', () => page.getByRole('link', { name: 'Back' })],
+    ['a note’s marker', () => page.getByRole('button', { name: 'Note 1' })],
+  ])('leaves a tap on %s to it, at the edge of the page', async (_, find) => {
+    const router = await mountReader({ at: '/read/essays/history/2', content: marked })
+    const rect = (await find().element()).getBoundingClientRect()
+    const [x, y] = [rect.left + 2, rect.top + rect.height / 2]
+    expect(x, 'in the left edge’s zone').toBeLessThan(PHONE.width * 0.3)
+    expect(tap(x, y), 'the click follows, so the link or button acts').toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(router.state.location.pathname).toBe('/read/essays/history/2')
+  })
+
+  it('leaves a tap to the selection while text is selected', async () => {
+    const router = await mountReader({ at: '/read/essays/history/2', content: tallEssays })
+    await expect.element(words('History page 2, paragraph 1.')).toBeVisible()
+    select('History page 2, paragraph 2.')
+    expect(tap(LEFT_EDGE, MIDDLE)).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(router.state.location.pathname).toBe('/read/essays/history/2')
+  })
+
+  it('never turns on a mouse click on the edge of the page', async () => {
+    const router = await mountReader({ at: '/read/essays/history/2', content: tallEssays })
+    await expect.element(words('History page 2, paragraph 1.')).toBeVisible()
+    document
+      .elementFromPoint(LEFT_EDGE, MIDDLE)
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: LEFT_EDGE, clientY: MIDDLE }))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(router.state.location.pathname).toBe('/read/essays/history/2')
+  })
+})
+
+describe('Reader’s tap zones on a highlight, signed in', () => {
+  const HIGHLIGHT_ID = '7a1c0000-0000-4000-8000-000000000002'
+  /** Paragraph 30 of the first page, after nine paragraphs of 28 characters and twenty of 29: far enough down to scroll. */
+  const deep = 'History page 1, paragraph 30.'
+  const saved: HighlightView = {
+    id: HIGHLIGHT_ID,
+    color: 'green',
+    note: null,
+    text: deep,
+    status: 'ok',
+    place: {
+      chapterIndex: 0,
+      chapterTitle: 'History',
+      chapter: 'history',
+      page: 1,
+      pageHref: '/read/essays/history',
+      href: `/read/essays/history#h-${HIGHLIGHT_ID}`,
+      label: 'Ch. 1 · p. 1',
+      position: 0,
+      start: 832,
+      end: 861,
+    },
+    createdAt: '2026-11-01T10:00:00Z',
+    updatedAt: '2026-11-01T10:00:00Z',
+  }
+
+  beforeEach(async () => {
+    CSS.highlights.clear()
+    for (const load of [
+      account.getAudioBookmarks,
+      account.getBookBookmarks,
+      account.getReadingPlace,
+      account.getSpeechVoices,
+      account.getAskSetup,
+    ])
+      load.mockRejectedValue(new Error('Not needed here'))
+    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [saved] })
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    await page.viewport(PHONE.width, PHONE.height)
+    keepBarsOnScreen()
+    fixPageBar()
+    window.scrollTo({ top: 0 })
+  })
+
+  it('opens the highlight’s popover on a tap, without moving, and takes no tap on the edge while it is open', async () => {
+    const router = await mountReader({ content: tallEssays, signedIn: true })
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size).toBe(1))
+    const painted = () => {
+      const [range] = [...(CSS.highlights.get('hl-green') ?? [])]
+      if (!(range instanceof Range)) throw new Error('No painted highlight')
+      return range.getBoundingClientRect()
+    }
+    /** The highlight in the middle of the window, with the page's top above it, where a tap on the left steps back. */
+    window.scrollBy({ top: painted().top - PHONE.height / 2 })
+    const scrolled = await settledScroll()
+    expect(pageBand().top).toBeLessThan(-8)
+    const [x, y] = [painted().left + 3, painted().top + painted().height / 2]
+    expect(x, 'in the left edge’s zone').toBeLessThan(PHONE.width * 0.3)
+
+    expect(tap(x, y), 'the click follows, to open the popover').toBe(true)
+    document.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }))
+    await expect.element(page.getByTestId('highlight-popover')).toBeVisible()
+    expect(await settledScroll()).toBe(scrolled)
+
+    /** Above the highlight: the popover opens below it, and the page bar is below that. */
+    const above = PHONE.height / 4
+    expect(document.elementFromPoint(PHONE.width - 20, above)?.closest('#reader-content')).not.toBeNull()
+    expect(tap(PHONE.width - 20, above), 'no step while the popover is open').toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(await settledScroll()).toBe(scrolled)
     expect(router.state.location.pathname).toBe('/read/essays/history')
   })
 })
@@ -1019,8 +1202,6 @@ function select(phrase: string) {
   }
   throw new Error(`“${phrase}” isn’t on the page`)
 }
-
-const passage = 'History page 1, paragraph 3.'
 
 /** Signed out, Ask asks the reader to sign in rather than taking the passage, so these check where Ask opens. */
 describe('Reader’s actions on a selected passage, signed out', () => {

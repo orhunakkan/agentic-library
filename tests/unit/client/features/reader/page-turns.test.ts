@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type ScreenBand, screenStep } from '~/client/features/reader/page-turns'
+import { type ScreenBand, screenStep, tapZone } from '~/client/features/reader/page-turns'
 
 /** A window whose free part runs from 64 px, under the site's bar, to 740 px, above the page bar: 676 px tall. */
 const VIEW = { viewTop: 64, viewBottom: 740 }
@@ -44,5 +44,25 @@ describe('screenStep back', () => {
   it('turns when the page’s top is within 8 px above the window', () => {
     expect(screenStep('prev', band(56, 900))).toEqual({ kind: 'turn' })
     expect(screenStep('prev', band(55, 900))).toEqual({ kind: 'scroll', by: -9 })
+  })
+})
+
+describe('tapZone', () => {
+  const WIDTH = 400
+
+  it('steps back on the left 30% of the screen', () => {
+    expect(tapZone(0, WIDTH)).toBe('prev')
+    expect(tapZone(WIDTH * 0.29, WIDTH)).toBe('prev')
+  })
+
+  it('leaves the middle to words, footnotes and highlights', () => {
+    expect(tapZone(WIDTH * 0.3, WIDTH)).toBeNull()
+    expect(tapZone(WIDTH * 0.5, WIDTH)).toBeNull()
+    expect(tapZone(WIDTH * 0.7, WIDTH)).toBeNull()
+  })
+
+  it('steps forward on the right 30% of the screen', () => {
+    expect(tapZone(WIDTH * 0.71, WIDTH)).toBe('next')
+    expect(tapZone(WIDTH, WIDTH)).toBe('next')
   })
 })

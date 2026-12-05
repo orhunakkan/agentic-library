@@ -51,11 +51,11 @@ import { rememberReading } from './continue-reading'
 import { episodeForChapter } from './listen'
 import * as navigation from './navigation-intent'
 import { useNoteLinks } from './note-links'
-import { type Direction, type OnRoot, Page, type PageRoot, type Turn, turnFor } from './Page'
+import { type Direction, type OnRoot, type OnTap, Page, type PageRoot, type Turn, turnFor } from './Page'
 import { BottomBar, SideArrows } from './PageNav'
 import { PictureViewer, usePictureLinks } from './PictureViewer'
-import { keyStep, TYPING_OR_DIALOG } from './page-keys'
-import { screenStep } from './page-turns'
+import { keyStep, type ReaderOverlays, TYPING_OR_DIALOG } from './page-keys'
+import { screenStep, tapZone } from './page-turns'
 import { type ColumnHandle, ScrollColumn } from './ScrollColumn'
 import { SettingsPopover } from './SettingsPopover'
 import { AskSheet, FootnoteSheet, NotesSheet, type OpenNote } from './Sheets'
@@ -427,6 +427,34 @@ export function Reader({
     [turnPage, reduce],
   )
 
+  const overlays: ReaderOverlays = useMemo(
+    () => ({
+      settings: Boolean(settingsOpen),
+      contents: tocOpen,
+      footnote: Boolean(footnoteAt),
+      askSheet: askSheetOpen,
+      popover: Boolean(popover),
+      lookup: Boolean(lookup.target),
+      picture: Boolean(picture),
+      runCode: Boolean(runTarget),
+    }),
+    [settingsOpen, tocOpen, footnoteAt, askSheetOpen, popover, lookup.target, picture, runTarget],
+  )
+
+  /**
+   * A tap on the page's left or right edge steps back or forward a screen, as PageUp and PageDown do. A tap is left to
+   * the browser while an overlay is open or text is selected, and on a link, a control or a painted highlight, whose
+   * click then does what it always does.
+   */
+  const tapPage: OnTap = ({ x, y, target }) => {
+    if (Object.values(overlays).some(Boolean) || document.getSelection()?.isCollapsed === false) return false
+    if ((target as Element | null)?.closest?.(TAP_KEEPS) || hitTest(ranges.current, x, y)) return false
+    const direction = tapZone(x, window.innerWidth)
+    if (!direction) return false
+    stepScreen(direction)
+    return true
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per page.
   useEffect(() => {
     const arrived = intent.arrival(view.canonicalPath, false)
@@ -445,20 +473,7 @@ export function Reader({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const step = keyStep(
-        event,
-        {
-          settings: Boolean(settingsOpen),
-          contents: tocOpen,
-          footnote: Boolean(footnoteAt),
-          askSheet: askSheetOpen,
-          popover: Boolean(popover),
-          lookup: Boolean(lookup.target),
-          picture: Boolean(picture),
-          runCode: Boolean(runTarget),
-        },
-        { layout: prefs.layout },
-      )
+      const step = keyStep(event, overlays, { layout: prefs.layout })
       if (!step) return
       event.preventDefault()
       if (step.by === 'page') turnPage(step.direction)
@@ -466,19 +481,7 @@ export function Reader({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [
-    turnPage,
-    stepScreen,
-    settingsOpen,
-    tocOpen,
-    footnoteAt,
-    askSheetOpen,
-    popover,
-    lookup.target,
-    picture,
-    runTarget,
-    prefs.layout,
-  ])
+  }, [turnPage, stepScreen, overlays, prefs.layout])
 
   const [fullscreen, toggleFullscreen] = useFullscreen()
 
@@ -735,6 +738,7 @@ export function Reader({
                 turn={turn}
                 onFootnote={(id) => setFootnoteAt({ kind: 'paged', path: view.canonicalPath, id })}
                 onSwipe={turnPage}
+                onTap={tapPage}
                 areaRef={readingArea}
                 onRoot={onRoot}
                 corner={ribbonFor(view)}
@@ -918,6 +922,9 @@ export function Reader({
     </div>
   )
 }
+
+/** What a tap on the page is left to: links, controls and the code runner's layer. Footnote markers are buttons. */
+const TAP_KEEPS = 'a, button, input, textarea, select, summary, label, [role="button"], [data-run-layer]'
 
 function OfflineChip() {
   return (
