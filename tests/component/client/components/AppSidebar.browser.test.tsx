@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { type NavData, SidebarContent } from '~/client/components/AppSidebar'
+import { expectNoAxeViolations } from '../../../support/client/axe'
 import { mountAt } from '../../../support/client/router'
 
 /** The search button's palette loads its indexes from server functions, which never run in the browser. */
@@ -29,5 +30,17 @@ describe('SidebarContent', () => {
     await mountAt('/library', <SidebarContent nav={NAV} viewer={null} />, { viewer: null })
     await expect.element(main.getByRole('link', { name: 'Library' })).toBeVisible()
     expect(main.getByRole('link', { name: 'Notes' }).query()).toBeNull()
+  })
+
+  it('has no accessibility problems for a signed-in reader', async () => {
+    await mountAt('/account/notes/new', <SidebarContent nav={NAV} viewer={VIEWER} />, { viewer: VIEWER })
+    await expect.element(main.getByRole('link', { name: 'Notes' })).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems for a visitor who is signed out', async () => {
+    await mountAt('/library', <SidebarContent nav={NAV} viewer={null} />, { viewer: null })
+    await expect.element(main.getByRole('link', { name: 'Library' })).toBeVisible()
+    await expectNoAxeViolations()
   })
 })

@@ -3,6 +3,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/signup'
 import type { SignupPage } from '~/server/signup/actions'
 import type { SignupMode } from '~/shared/signup/signup'
+import { expectNoAxeViolations } from '../../support/client/axe'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -73,6 +74,32 @@ describe('the sign-up page, asking for a link', () => {
     await openSignup({ state: 'request' }, '?error=taken')
     await expect.element(emailField).toBeVisible()
     expect(alert.query()).toBeNull()
+  })
+})
+
+describe('the sign-up page’s accessibility', () => {
+  it('has no accessibility problems in the empty address form', async () => {
+    await openSignup({ state: 'request' })
+    await expect.element(emailField).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems in the address form showing an error', async () => {
+    await openSignup({ state: 'request' }, '?error=invalid')
+    await expect.element(alert).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems in the empty account form', async () => {
+    await openSignup({ state: 'ready', kind: 'email', email: 'ada@example.com' }, '?token=t1')
+    await expect.element(usernameField).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems in the account form showing an error', async () => {
+    await openSignup({ state: 'ready', kind: 'invite', email: null }, '?token=t1&error=mismatch')
+    await expect.element(alert).toBeVisible()
+    await expectNoAxeViolations()
   })
 })
 

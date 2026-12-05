@@ -9,6 +9,7 @@ import { encodeSummary, SUMMARY_HEADER } from '~/shared/offline/summary'
 import { SHARE_CACHE, sharedFileUrl } from '~/shared/share/stash'
 import type { SignupMode } from '~/shared/signup/signup'
 import { BOOK_ID } from '../../fixtures/private-books'
+import { expectNoAxeViolations } from '../../support/client/axe'
 import { mountRoute, type TestRouteContext } from '../../support/client/router'
 
 /** What getSignInAvailable sends: whether sign-in, mail and sign-up are set up on this server. */
@@ -96,6 +97,20 @@ describe('the sign-in page', () => {
       .element(page.getByText('Accounts are by invitation: the site’s owner sends you a link to create one.'))
       .toBeVisible()
     expect(page.getByRole('link', { name: 'Create an account' }).query()).toBeNull()
+  })
+})
+
+describe('the sign-in page’s accessibility', () => {
+  it('has no accessibility problems in the empty form', async () => {
+    await openLogin()
+    await expect.element(username).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems in the form showing an error', async () => {
+    await openLogin('?error=invalid')
+    await expect.element(page.getByRole('alert')).toBeVisible()
+    await expectNoAxeViolations()
   })
 })
 

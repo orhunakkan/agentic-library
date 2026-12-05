@@ -13,6 +13,7 @@ import type { ShelvesState } from '~/shared/shelves/contract'
 import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
 import { AUDIOBOOK_ID, BOOK_ID, PAIRED_AUDIOBOOK, privateBook } from '../../../../fixtures/private-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
@@ -202,6 +203,21 @@ describe('the private book page', () => {
     await openBook(privateBook(), '', { state: 'unavailable' })
     await expect.element(page.getByTestId('book-rating-unavailable')).toBeVisible()
     expect(main.getByRole('group', { name: 'Your rating' }).query()).toBeNull()
+  })
+})
+
+describe('the private book page’s accessibility', () => {
+  it('has no accessibility problems on the page, with its details form', async () => {
+    await openBook()
+    await expect.element(detailsRegion.getByRole('textbox', { name: 'Title' })).toHaveValue('The Voyage Out')
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems with Find cover and details open', async () => {
+    await openBook()
+    await userEvent.click(findButton)
+    await expect.element(lookupPanel.getByRole('textbox', { name: 'Title' })).toHaveFocus()
+    await expectNoAxeViolations()
   })
 })
 

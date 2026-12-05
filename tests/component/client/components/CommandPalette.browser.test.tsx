@@ -4,6 +4,7 @@ import { CommandPaletteProvider, forgetSearchIndex, useCommandPalette } from '~/
 import { privateBookHref, privateBookSlug } from '~/shared/content/book-slug'
 import { chapterPageHref } from '~/shared/content/navigation'
 import type { SearchEntry } from '~/shared/content/search-index'
+import { expectNoAxeViolations } from '../../../support/client/axe'
 import { mountAt, type TestRouteContext } from '../../../support/client/router'
 
 /** The catalogue's index, cached for the page, and the reader's own, asked for each time the palette opens. */
@@ -89,6 +90,13 @@ describe('the search palette, signed in', () => {
     await expect.element(page.getByRole('dialog', { name: 'Search your books, series and chapters' })).toBeVisible()
     await expect.element(input).toHaveAttribute('placeholder', 'Search your books, series and chapters')
     await expect.element(input).toHaveAccessibleName('Search your books, series and chapters')
+  })
+
+  it('has no accessibility problems open with results', async () => {
+    await openPage(SIGNED_IN)
+    await openPalette()
+    await expect.poll(titles).toEqual(['Emma', 'Personal Essays', 'Essays', 'Emerson'])
+    await expectNoAxeViolations()
   })
 
   it('lists the reader’s own books before the catalogue’s', async () => {

@@ -21,6 +21,7 @@ import { offlineBookUrl } from '~/shared/offline/book'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountAt } from '../../../../support/client/router'
 
@@ -293,6 +294,14 @@ describe('Reader at phone width', () => {
     await expect.element(phoneContentsButton).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('has no accessibility problems with the Contents drawer open', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    await mountReader()
+    await phoneContentsButton.click()
+    await expect.element(contentsDrawer).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('opens Ask this book as a sheet, and leaves the docked panel closed', async () => {
     await page.viewport(PHONE.width, PHONE.height)
     await mountReader()
@@ -441,6 +450,19 @@ describe.each(SIZES)('Reader in the pages layout at %s width', (size, { width, h
     await expect
       .element(page.getByRole('progressbar', { name: 'Progress in book' }))
       .toHaveAttribute('aria-valuenow', '1')
+  })
+
+  it('has no accessibility problems on a page', async () => {
+    await mountReader()
+    await expect.element(words('h1')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems with the settings open', async () => {
+    await mountReader()
+    await settingsButton(size).click()
+    await expect.element(settingsDialog).toBeVisible()
+    await expectNoAxeViolations()
   })
 
   it('turns to the next and the previous page with the buttons below the page', async () => {

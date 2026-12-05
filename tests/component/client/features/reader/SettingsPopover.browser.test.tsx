@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { DEFAULT_PREFS, FONT_SIZES, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { SettingsPopover } from '~/client/features/reader/SettingsPopover'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mount } from '../../../../support/client/mount'
 
 function Harness({
@@ -67,6 +68,11 @@ describe('SettingsPopover', () => {
     await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
     await expect.element(dialog).toHaveRole('dialog')
     await expect.element(dialog).toHaveAccessibleName('Reading settings')
+  })
+
+  it('has no accessibility problems open', async () => {
+    await openSettings()
+    await expectNoAxeViolations()
   })
 
   it('opens with Enter on the focused Settings button', async () => {

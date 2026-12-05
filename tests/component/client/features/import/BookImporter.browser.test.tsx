@@ -25,6 +25,7 @@ import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
 import pdfPaperUrl from '../../../../fixtures/imports/pdf-paper.pdf?url'
 import pdfScannedUrl from '../../../../fixtures/imports/pdf-scanned.pdf?url'
 import teamHandbookUrl from '../../../../fixtures/imports/team-handbook.zip?url'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mount } from '../../../../support/client/mount'
 
 /**
@@ -236,6 +237,13 @@ describe('BookImporter', () => {
       await expect.element(page.getByRole('group', { name: 'Chapters (4)' })).toBeVisible()
       await expect.element(chapterTitle(1)).toHaveValue('Getting Started')
       await expect.element(page.getByText('1 picture', { exact: true })).toBeVisible()
+    })
+
+    it('has no accessibility problems in the review', async () => {
+      renderImporter()
+      await choose(await fieldNotes())
+      await expect.element(review).toBeVisible()
+      await expectNoAxeViolations()
     })
 
     it('previews a chapter as the reader would see it', async () => {

@@ -14,6 +14,7 @@ import { buildReaderView, positionOf } from '~/shared/content/reader-view'
 import { aiModelName } from '~/shared/lib/ai-models'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
 /** Which model and key the reader has, as the server function reports it. The panel asks for it when it opens. */
@@ -173,6 +174,22 @@ async function askByTyping(question: string) {
 }
 
 describe('AskPanel', () => {
+  it('has no accessibility problems empty', async () => {
+    await openReadyPanel()
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems with an answer and its sources', async () => {
+    await openReadyPanel()
+    const stream = streamNextAnswer()
+    await askByTyping('Why does history matter?')
+    stream.send({ type: 'text', text: 'Every mind is one mind.' }, { type: 'citation', ...CITATION })
+    stream.send({ type: 'done', stop: 'end_turn' })
+    await expect.element(thread.getByRole('link', { name: 'Source: Ch. 1 · p. 1' })).toBeVisible()
+    await expect.element(thread.getByRole('button', { name: 'Copy' })).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('streams the answer in as it comes, with its source, and keeps it in the thread', async () => {
     await openReadyPanel()
     const stream = streamNextAnswer()
