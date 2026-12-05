@@ -30,6 +30,7 @@ import {
   listForBook,
   listForSearch,
   type NewHighlight,
+  tagsInUse,
   updateHighlight,
 } from '~/server/highlights/store'
 import { catchUpReadwise, scheduleReadwisePush } from '~/server/readwise/schedule'
@@ -272,6 +273,50 @@ describe('the rows to search (listForSearch)', () => {
     })
     expect(await listForSearch(db(), (await newUser()).id, {})).toEqual([])
   })
+
+  it('narrows to one tag in SQL, and answers each row’s tags', async () => {
+    const user = await newUser()
+    await created(user.id, PRIDE, { exact: 'one', tags: ['stoicism', 'quotes'] })
+    await created(user.id, CODE_BOOK, { exact: 'two', tags: ['stoicism'], color: 'green' })
+    await created(user.id, PRIDE, { exact: 'three' })
+    const listed = async (filter: { color?: 'green'; tag?: string }) =>
+      (await listForSearch(db(), user.id, filter)).map((h) => [h.exact, h.tags]).sort()
+    expect(await listed({ tag: 'stoicism' })).toEqual([
+      ['one', ['stoicism', 'quotes']],
+      ['two', ['stoicism']],
+    ])
+    expect(await listed({ tag: 'stoicism', color: 'green' })).toEqual([['two', ['stoicism']]])
+    expect(await listed({ tag: 'stoic' })).toEqual([])
+  })
+})
+
+describe('the tags in use (tagsInUse)', () => {
+  it('counts the reader’s own tags across books, most used first, then by name', async () => {
+    const [user, other] = [await newUser(), await newUser()]
+    await created(user.id, PRIDE, { tags: ['quotes', 'stoicism'] })
+    await created(user.id, CODE_BOOK, { tags: ['stoicism', 'later'] })
+    await created(user.id, PRIDE, { tags: ['stoicism', 'later', 'art'] })
+    await created(user.id, PRIDE)
+    await created(other.id, PRIDE, { tags: ['theirs', 'stoicism'] })
+    expect(await tagsInUse(db(), user.id)).toEqual([
+      { tag: 'stoicism', count: 3 },
+      { tag: 'later', count: 2 },
+      { tag: 'art', count: 1 },
+      { tag: 'quotes', count: 1 },
+    ])
+    expect(await tagsInUse(db(), (await newUser()).id)).toEqual([])
+  })
+
+  it('answers the 50 most used at most', async () => {
+    const user = await newUser()
+    const tags = Array.from({ length: 60 }, (_, i) => `t${String(i).padStart(2, '0')}`)
+    for (let i = 0; i < tags.length; i += 10) await created(user.id, PRIDE, { tags: tags.slice(i, i + 10) })
+    await created(user.id, PRIDE, { tags: ['t59'] })
+    const used = await tagsInUse(db(), user.id)
+    expect(used).toHaveLength(50)
+    expect(used[0]).toEqual({ tag: 't59', count: 2 })
+    expect(used.slice(1).map((t) => t.tag)).toEqual(tags.slice(0, 49))
+  })
 })
 
 describe('a book’s highlights, resolved (highlightsFor)', () => {
@@ -451,11 +496,14 @@ describe('the endpoints', () => {
   it('changes a highlight’s tags, alone or with its colour, clears them with [], and moves its updatedAt', async () => {
     const { user, cookie } = await signedIn()
     const highlight = await highlightOf(await create(cookie, { note: 'Kept.' }))
+    /** Views carry milliseconds, so a change in the create's millisecond would show the same time. */
+    const [before] = await raw<{ at: Date }[]>`
+      update highlights set updated_at = now() - interval '1 minute' where id = ${highlight.id} returning updated_at as at`
     const tagged = await change(cookie, highlight.id, { intent: 'update', tags: ['later', 'To-Research'] })
     expect(tagged.status).toBe(200)
     const view = await highlightOf(tagged)
     expect(view).toMatchObject({ tags: ['later', 'to-research'], color: 'yellow', note: 'Kept.' })
-    expect(view.updatedAt > highlight.updatedAt).toBe(true)
+    expect(view.updatedAt > (before?.at.toISOString() ?? '')).toBe(true)
     expect(scheduleReadwisePush).toHaveBeenLastCalledWith(user.id)
 
     const both = await highlightOf(await change(cookie, highlight.id, { intent: 'update', color: 'pink', tags: ['x'] }))
@@ -723,6 +771,54 @@ describe('the endpoints', () => {
     expect(await shown({ q: 'nothing like this' })).toEqual([[], 3])
   })
 
+  it('narrows one book’s highlights to a tag, and counts the tags in that book alone', async () => {
+    const { user, cookie } = await signedIn()
+    await created(user.id, PRIDE, { exact: 'A truth', tags: ['stoicism', 'quotes'] })
+    await created(user.id, PRIDE, { exact: 'A single man', tags: ['quotes'], color: 'green' })
+    await created(user.id, PRIDE, { exact: 'Of a good fortune' })
+    await created(user.id, CODE_BOOK, { exact: 'Code', tags: ['stoicism', 'elsewhere'] })
+    const state = async (filter: HighlightFilter) => {
+      const found = await highlightsPage(cookie, 'pride-and-prejudice', filter)
+      if (found.kind !== 'book') throw new Error(found.kind)
+      return found
+    }
+    const all = await state({})
+    expect(all.tags).toEqual([
+      { tag: 'quotes', count: 2 },
+      { tag: 'stoicism', count: 1 },
+    ])
+    expect(all.tagsInUse).toEqual(['quotes', 'stoicism', 'elsewhere'])
+    const stoic = await state({ tag: 'stoicism' })
+    expect([stoic.highlights.map((h) => h.text), stoic.total]).toEqual([['A truth'], 3])
+    expect(stoic.tags).toEqual(all.tags)
+    expect((await state({ tag: 'quotes', color: 'green' })).highlights.map((h) => h.text)).toEqual(['A single man'])
+    expect((await state({ q: 'stoicism' })).highlights.map((h) => h.text)).toEqual(['A truth'])
+  })
+
+  it('narrows every book to a tag from the main page, offering the tags in use there too', async () => {
+    const { user, cookie } = await signedIn()
+    const code = await created(user.id, CODE_BOOK, { exact: 'Code', tags: ['stoicism'], color: 'green' })
+    await created(user.id, PRIDE, { exact: 'A truth', tags: ['stoicism', 'quotes'] })
+    await created(user.id, PRIDE, { exact: 'Not tagged' })
+    await raw`update highlights set updated_at = now() + interval '1 minute' where id = ${code.id}`
+    const found = await highlightsPage(cookie, undefined, { tag: 'stoicism' })
+    if (found.kind !== 'search') throw new Error(found.kind)
+    expect(found.hits.map((h) => [h.text, h.tags])).toEqual([
+      ['Code', ['stoicism']],
+      ['A truth', ['stoicism', 'quotes']],
+    ])
+    expect(found.tags).toEqual([
+      { tag: 'stoicism', count: 2 },
+      { tag: 'quotes', count: 1 },
+    ])
+    const green = await highlightsPage(cookie, undefined, { tag: 'stoicism', color: 'green' })
+    expect(green.kind === 'search' && green.hits.map((h) => h.text)).toEqual(['Code'])
+    const typed = await highlightsPage(cookie, undefined, { q: 'quotes' })
+    expect(typed.kind === 'search' && typed.hits.map((h) => h.text)).toEqual(['A truth'])
+    const books = await highlightsPage(cookie)
+    expect(books.kind === 'all' && books.tags).toEqual(found.tags)
+  })
+
   it('searches every book from the main page: the reader’s own, newest changed first, naming each book', async () => {
     const { user, cookie } = await signedIn()
     const bob = await signedIn()
@@ -777,6 +873,7 @@ describe('the endpoints', () => {
       filter: { q: 'acknowledged' },
       hits: [],
       more: false,
+      tags: [],
     })
     expect((await highlightsPage(cookie)).kind).toBe('all')
   })
@@ -826,7 +923,7 @@ describe('the endpoints', () => {
       ['pride-and-prejudice', 'Pride and Prejudice', false, 1],
       [slug, 'Notes', false, 1],
     ])
-    expect(await highlightsPage(bob.cookie)).toEqual({ kind: 'all', books: [], readwise: false })
+    expect(await highlightsPage(bob.cookie)).toEqual({ kind: 'all', books: [], readwise: false, tags: [] })
   })
 
   it('exports Markdown as an attachment for a plain member, and sends a signed-out visitor to sign in', async () => {
@@ -999,5 +1096,68 @@ describe('the endpoints', () => {
     )
     expect(await listForBook(db(), user.id, PRIDE)).toHaveLength(0)
     expect((await form({ intent: 'nope' })).headers.get('location')).toBe('/account/highlights?error=invalid')
+  })
+
+  const postForm = (cookie: string, fields: Record<string, string>) =>
+    handleHighlightsForm(
+      new Request(`${origin}/account/highlights`, {
+        method: 'POST',
+        headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(fields),
+      }),
+    )
+
+  it('keeps the tag filter when a highlight is deleted from the account page', async () => {
+    const { user, cookie } = await signedIn()
+    const highlight = await created(user.id, PRIDE, { tags: ['quotes'] })
+    const location = (await postForm(cookie, { intent: 'delete', id: highlight.id, tag: 'Quotes' })).headers.get(
+      'location',
+    )
+    expect(location).toBe('/account/highlights?book=pride-and-prejudice&status=deleted&tag=quotes')
+  })
+
+  it('saves the tags typed on the account page, keeping the filter, and asks for a Readwise push', async () => {
+    const { user, cookie } = await signedIn()
+    const highlight = await created(user.id, PRIDE, { tags: ['old'] })
+    vi.mocked(scheduleReadwisePush).mockClear()
+    const response = await postForm(cookie, {
+      intent: 'tags',
+      id: highlight.id,
+      tags: ' Stoicism, quotes  #later ',
+      q: 'truth',
+      color: 'pink',
+      noted: '1',
+      tag: 'old',
+    })
+    expect(response.headers.get('location')).toBe(
+      '/account/highlights?book=pride-and-prejudice&status=tagged&q=truth&color=pink&noted=1&tag=old',
+    )
+    expect((await getHighlight(db(), user.id, highlight.id))?.tags).toEqual(['stoicism', 'quotes', 'later'])
+    expect(scheduleReadwisePush).toHaveBeenCalledWith(user.id)
+
+    const cleared = await postForm(cookie, { intent: 'tags', id: highlight.id, tags: '' })
+    expect(cleared.headers.get('location')).toBe('/account/highlights?book=pride-and-prejudice&status=tagged')
+    expect((await getHighlight(db(), user.id, highlight.id))?.tags).toEqual([])
+  })
+
+  it('refuses tags that don’t parse, saving nothing, and a highlight that isn’t the reader’s', async () => {
+    const { user, cookie } = await signedIn()
+    const highlight = await created(user.id, PRIDE, { tags: ['kept'] })
+    const eleven = Array.from({ length: 11 }, (_, i) => `t${i}`).join(' ')
+    for (const tags of ['what?', 'a'.repeat(33), eleven]) {
+      const response = await postForm(cookie, { intent: 'tags', id: highlight.id, tags, color: 'pink' })
+      expect(response.headers.get('location'), tags).toBe(
+        '/account/highlights?book=pride-and-prejudice&error=tags&color=pink',
+      )
+    }
+    expect((await getHighlight(db(), user.id, highlight.id))?.tags).toEqual(['kept'])
+    const other = await signedIn()
+    expect(
+      (await postForm(other.cookie, { intent: 'tags', id: highlight.id, tags: 'x' })).headers.get('location'),
+    ).toBe('/account/highlights?error=missing')
+    expect((await postForm(cookie, { intent: 'tags', id: 'nope', tags: 'x' })).headers.get('location')).toBe(
+      '/account/highlights?error=invalid',
+    )
+    expect((await getHighlight(db(), user.id, highlight.id))?.tags).toEqual(['kept'])
   })
 })

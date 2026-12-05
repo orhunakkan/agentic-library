@@ -24,6 +24,17 @@ describe('parseHighlightFilter', () => {
     for (const noted of ['0', 'false', 0, false, 'yes', '', 2]) expect(parseHighlightFilter({ noted })).toEqual({})
   })
 
+  it('keeps a tag as it is stored: lower case, without a #', () => {
+    expect(parseHighlightFilter({ tag: '#Stoicism' })).toEqual({ tag: 'stoicism' })
+    expect(parseHighlightFilter({ tag: ' to-research ' })).toEqual({ tag: 'to-research' })
+  })
+
+  it('drops a tag that can’t be one', () => {
+    for (const tag of ['two words', 'a'.repeat(33), '', '1984', 1984, ['quotes'], null]) {
+      expect(parseHighlightFilter({ tag }), JSON.stringify(tag)).toEqual({})
+    }
+  })
+
   it('drops bad values and anything it doesn’t know', () => {
     expect(
       parseHighlightFilter({ q: ['a', 'b'], color: ['green'], noted: { on: true }, book: 'pride', status: 'deleted' }),
@@ -32,10 +43,11 @@ describe('parseHighlightFilter', () => {
   })
 
   it('combines every field', () => {
-    expect(parseHighlightFilter({ q: 'dance', color: 'pink', noted: '1' })).toEqual({
+    expect(parseHighlightFilter({ q: 'dance', color: 'pink', noted: '1', tag: 'quotes' })).toEqual({
       q: 'dance',
       color: 'pink',
       noted: true,
+      tag: 'quotes',
     })
   })
 })
@@ -46,6 +58,7 @@ describe('isFiltering', () => {
     expect(isFiltering({ q: 'a' })).toBe(true)
     expect(isFiltering({ color: 'blue' })).toBe(true)
     expect(isFiltering({ noted: true })).toBe(true)
+    expect(isFiltering({ tag: 'quotes' })).toBe(true)
   })
 })
 
@@ -54,6 +67,7 @@ describe('matchesHighlight', () => {
     text: 'It is a truth universally acknowledged',
     note: 'The café opening',
     color: 'yellow' as const,
+    tags: ['stoicism', 'to-research'],
   }
 
   it('matches everything with no filter', () => {
@@ -86,11 +100,25 @@ describe('matchesHighlight', () => {
     expect(matchesHighlight({ noted: true }, { ...highlight, note: null })).toBe(false)
   })
 
+  it('needs the tag to be one of the highlight’s', () => {
+    expect(matchesHighlight({ tag: 'stoicism' }, highlight)).toBe(true)
+    expect(matchesHighlight({ tag: 'stoic' }, highlight)).toBe(false)
+    expect(matchesHighlight({ tag: 'stoicism' }, { ...highlight, tags: [] })).toBe(false)
+  })
+
+  it('finds a query in the tags', () => {
+    expect(matchesHighlight({ q: 'stoicism' }, highlight)).toBe(true)
+    expect(matchesHighlight({ q: 'research truth' }, highlight)).toBe(true)
+    expect(matchesHighlight({ q: 'stoicism' }, { ...highlight, tags: [] })).toBe(false)
+  })
+
   it('needs every field to match when they are combined', () => {
     const filter = { q: 'truth', color: 'yellow', noted: true } as const
     expect(matchesHighlight(filter, highlight)).toBe(true)
     expect(matchesHighlight(filter, { ...highlight, color: 'pink' })).toBe(false)
     expect(matchesHighlight(filter, { ...highlight, note: null })).toBe(false)
     expect(matchesHighlight({ ...filter, q: 'lies' }, highlight)).toBe(false)
+    expect(matchesHighlight({ ...filter, tag: 'stoicism' }, highlight)).toBe(true)
+    expect(matchesHighlight({ ...filter, tag: 'quotes' }, highlight)).toBe(false)
   })
 })

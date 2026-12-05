@@ -5,6 +5,7 @@ import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { cn } from '~/client/lib/cn'
 import { COLOR_NAMES, HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
 import { HIGHLIGHT_QUERY_MAX, type HighlightFilter, parseHighlightFilter } from '~/shared/highlights/filter'
+import type { TagCount } from '~/shared/highlights/tags'
 
 const ACTION = '/account/highlights'
 
@@ -25,15 +26,25 @@ const chipClass = (pressed: boolean) =>
  * The search box and chips above a list of highlights, with the filter in the URL. Without JavaScript the box and
  * each chip submit a plain GET form, so the page reloads filtered. Each chip group submits a hidden form of its own
  * that carries the other fields, since one form can't carry the current colour and also offer a chip for another.
- * With JavaScript, typing updates the URL `TYPING_DELAY_MS` after the last key and a chip updates it at once.
+ * With JavaScript, typing updates the URL `TYPING_DELAY_MS` after the last key and a chip updates it at once. The tag
+ * chips show only when some highlight has a tag.
  */
-export function HighlightFilters({ filter, book }: { filter: HighlightFilter; book?: string }) {
+export function HighlightFilters({
+  filter,
+  book,
+  tags,
+}: {
+  filter: HighlightFilter
+  book?: string
+  tags: readonly TagCount[]
+}) {
   const navigate = useNavigate()
   const router = useRouter()
   const [text, setText] = useState(filter.q ?? '')
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const colorForm = useId()
   const notedForm = useId()
+  const tagForm = useId()
 
   const stopTyping = () => {
     clearTimeout(timer.current)
@@ -105,14 +116,19 @@ export function HighlightFilters({ filter, book }: { filter: HighlightFilter; bo
             Search
           </button>
         </div>
-        {hidden({ color: filter.color, noted: filter.noted ? '1' : undefined })}
+        {hidden({ color: filter.color, noted: filter.noted ? '1' : undefined, tag: filter.tag })}
       </form>
       <form id={colorForm} method="get" action={ACTION} hidden>
-        {hidden({ book, q: filter.q, noted: filter.noted ? '1' : undefined })}
+        {hidden({ book, q: filter.q, noted: filter.noted ? '1' : undefined, tag: filter.tag })}
       </form>
       <form id={notedForm} method="get" action={ACTION} hidden>
-        {hidden({ book, q: filter.q, color: filter.color })}
+        {hidden({ book, q: filter.q, color: filter.color, tag: filter.tag })}
       </form>
+      {tags.length > 0 && (
+        <form id={tagForm} method="get" action={ACTION} hidden>
+          {hidden({ book, q: filter.q, color: filter.color, noted: filter.noted ? '1' : undefined })}
+        </form>
+      )}
       <fieldset aria-label="Filter highlights" className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
         <Chip
           form={colorForm}
@@ -147,6 +163,36 @@ export function HighlightFilters({ filter, book }: { filter: HighlightFilter; bo
           With a note
         </Chip>
       </fieldset>
+      {tags.length > 0 && (
+        <fieldset aria-label="Filter by tag" className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+          <Chip
+            form={tagForm}
+            testId="my-highlights-tag"
+            pressed={!filter.tag}
+            onClick={(event) => pick(event, { ...filter, tag: undefined })}
+          >
+            All tags
+          </Chip>
+          {tags.map(({ tag, count }) => (
+            <Chip
+              key={tag}
+              form={tagForm}
+              name="tag"
+              value={tag}
+              testId="my-highlights-tag"
+              dataKey={tag}
+              pressed={filter.tag === tag}
+              onClick={(event) => pick(event, { ...filter, tag })}
+            >
+              <span className="truncate">#{tag}</span>{' '}
+              <span className="tabular-nums opacity-75">
+                {count}
+                <span className="sr-only"> {count === 1 ? 'highlight' : 'highlights'}</span>
+              </span>
+            </Chip>
+          ))}
+        </fieldset>
+      )}
     </search>
   )
 }
@@ -155,6 +201,7 @@ function Chip({
   form,
   name,
   value,
+  testId = 'my-highlights-color',
   dataKey = 'all',
   pressed,
   onClick,
@@ -163,6 +210,7 @@ function Chip({
   form: string
   name?: string
   value?: string
+  testId?: string
   dataKey?: string
   pressed: boolean
   onClick: (event: MouseEvent) => void
@@ -175,7 +223,7 @@ function Chip({
       name={name}
       value={name ? value : undefined}
       aria-pressed={pressed}
-      data-testid="my-highlights-color"
+      data-testid={testId}
       data-key={dataKey}
       onClick={onClick}
       className={chipClass(pressed)}

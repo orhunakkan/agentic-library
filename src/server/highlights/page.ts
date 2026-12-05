@@ -2,13 +2,14 @@ import '@tanstack/react-start/server-only'
 import { type HighlightColor, knownColor } from '~/shared/highlights/colors'
 import { type HighlightFilter, isFiltering, matchesHighlight } from '~/shared/highlights/filter'
 import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
+import { countTags, type TagCount } from '~/shared/highlights/tags'
 import { canUse } from '../api-keys.ts'
 import { sessionForRequest } from '../auth.ts'
 import { labelRows } from '../books/book.ts'
 import { type Db, getDb } from '../db.ts'
 import { catchUpReadwise } from '../readwise/schedule.ts'
 import { type BookHighlights, highlightsFor } from './resolve.ts'
-import { bookSummaries, listForSearch } from './store.ts'
+import { bookSummaries, listForSearch, tagsInUse } from './store.ts'
 
 /** One highlight found by a search across books, with the book it is in. */
 export interface HighlightHit {
@@ -16,6 +17,7 @@ export interface HighlightHit {
   color: HighlightColor
   text: string
   note: string | null
+  tags: string[]
   updatedAt: string
   book: { slug: string; title: string; author: string; removed: boolean }
 }
@@ -33,14 +35,21 @@ export interface HighlightsSummary {
 export type HighlightsPageState =
   | { kind: 'signed_out' }
   | { kind: 'not_found' }
-  | ({ kind: 'book'; total: number } & BookHighlights)
-  | { kind: 'all'; books: HighlightsSummary[]; readwise: boolean }
-  | { kind: 'search'; filter: HighlightFilter; hits: HighlightHit[]; more: boolean }
+  | ({
+      kind: 'book'
+      total: number
+      /** The tags in this book, to filter by. */
+      tags: TagCount[]
+      /** The reader's tags in every book, most used first, to offer when tagging. */
+      tagsInUse: string[]
+    } & BookHighlights)
+  | { kind: 'all'; books: HighlightsSummary[]; readwise: boolean; tags: TagCount[] }
+  | { kind: 'search'; filter: HighlightFilter; hits: HighlightHit[]; more: boolean; tags: TagCount[] }
 
 /**
  * The Highlights page for the signed-in reader: one book's highlights, narrowed by `filter`, with `total` counting
- * them all; with no book, the highlights in every book that match a filter, or with no filter the books that have
- * highlights.
+ * them all and `tags` the tags among them; with no book, the highlights in every book that match a filter, or with no
+ * filter the books that have highlights, both with the reader's tags in use.
  */
 export async function highlightsPageState(
   request: Request,
@@ -55,15 +64,26 @@ export async function highlightsPageState(
     const found = await highlightsFor(db, session.userId, book)
     if (!found) return { kind: 'not_found' }
     const highlights = found.highlights.filter((highlight) => matchesHighlight(filter, highlight))
-    return { kind: 'book', ...found, highlights, total: found.highlights.length }
+    const used = await tagsInUse(db, session.userId)
+    return {
+      kind: 'book',
+      ...found,
+      highlights,
+      total: found.highlights.length,
+      tags: countTags(found.highlights),
+      tagsInUse: used.map((t) => t.tag),
+    }
   }
-  if (isFiltering(filter)) return { kind: 'search', filter, ...(await searchEveryBook(db, session.userId, filter)) }
+  const tags = await tagsInUse(db, session.userId)
+  if (isFiltering(filter)) {
+    return { kind: 'search', filter, tags, ...(await searchEveryBook(db, session.userId, filter)) }
+  }
   const labelled = await labelRows(db, session.userId, await bookSummaries(db, session.userId), (s) => s.book)
   const books = labelled.map(({ row, slug, label: { title, author, removed } }): HighlightsSummary => {
     const { highlights, notes, updatedAt } = row
     return { slug, title, author, removed, highlights, notes, updatedAt: updatedAt.toISOString() }
   })
-  return { kind: 'all', books, readwise: await canUse(db, session.userId, 'readwise') }
+  return { kind: 'all', books, readwise: await canUse(db, session.userId, 'readwise'), tags }
 }
 
 /**
@@ -75,8 +95,8 @@ async function searchEveryBook(
   userId: number,
   filter: HighlightFilter,
 ): Promise<{ hits: HighlightHit[]; more: boolean }> {
-  const rows = await listForSearch(db, userId, { color: filter.color, noted: filter.noted })
-  const matching = rows.filter((row) => matchesHighlight(filter, { text: row.exact, note: row.note, color: row.color }))
+  const rows = await listForSearch(db, userId, { color: filter.color, noted: filter.noted, tag: filter.tag })
+  const matching = rows.filter((row) => matchesHighlight(filter, { ...row, text: row.exact }))
   const labelled = await labelRows(db, userId, matching, (row) => row.book)
   const hits = labelled.slice(0, MAX_SEARCH_HITS).map(
     ({ row, slug, label: { title, author, removed } }): HighlightHit => ({
@@ -84,6 +104,7 @@ async function searchEveryBook(
       color: knownColor(row.color),
       text: row.exact,
       note: row.note,
+      tags: row.tags,
       updatedAt: row.updatedAt.toISOString(),
       book: { slug, title, author, removed },
     }),

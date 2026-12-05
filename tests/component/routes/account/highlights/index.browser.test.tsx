@@ -5,10 +5,11 @@ import type { HighlightHit, HighlightsPageState } from '~/server/highlights/page
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { isFiltering, matchesHighlight, parseHighlightFilter } from '~/shared/highlights/filter'
 import type { HighlightView } from '~/shared/highlights/group'
+import { countTags } from '~/shared/highlights/tags'
 import { mountRoute } from '../../../../support/client/router'
 
 type PageData = Exclude<HighlightsPageState, { kind: 'signed_out' } | { kind: 'not_found' }>
-type PageArgs = { data: { book?: string; q?: string; color?: string; noted?: true } }
+type PageArgs = { data: { book?: string; q?: string; color?: string; noted?: true; tag?: string } }
 
 const server = vi.hoisted(() => ({ getHighlightsPage: vi.fn<(args: PageArgs) => Promise<PageData>>() }))
 vi.mock('~/server/account-functions', () => server)
@@ -17,12 +18,19 @@ vi.mock('~/server/highlights/actions', () => ({ handleHighlightsForm: vi.fn() })
 
 const BOOK = { slug: 'pride-and-prejudice', title: 'Pride and Prejudice', author: 'Jane Austen', removed: false }
 
-function view(id: string, text: string, color: HighlightView['color'], note: string | null, position: number) {
+function view(
+  id: string,
+  text: string,
+  color: HighlightView['color'],
+  note: string | null,
+  position: number,
+  tags: string[] = [],
+) {
   const highlight: HighlightView = {
     id: `6f1c0000-0000-4000-8000-00000000000${id}`,
     color,
     note,
-    tags: [],
+    tags,
     text,
     status: 'ok',
     place: {
@@ -44,8 +52,8 @@ function view(id: string, text: string, color: HighlightView['color'], note: str
 }
 
 const HIGHLIGHTS = [
-  view('1', 'It is a truth universally acknowledged', 'yellow', 'The café opening', 1),
-  view('2', 'A single man in possession of a good fortune', 'green', null, 2),
+  view('1', 'It is a truth universally acknowledged', 'yellow', 'The café opening', 1, ['stoicism', 'quotes']),
+  view('2', 'A single man in possession of a good fortune', 'green', null, 2, ['quotes']),
   view('3', 'Must be in want of a wife', 'green', 'Money', 3),
 ]
 
@@ -60,6 +68,8 @@ beforeEach(() => {
       book: BOOK,
       total: HIGHLIGHTS.length,
       highlights: HIGHLIGHTS.filter((highlight) => matchesHighlight(filter, highlight)),
+      tags: countTags(HIGHLIGHTS),
+      tagsInUse: ['quotes', 'stoicism', 'elsewhere'],
     }
   })
 })
@@ -80,6 +90,11 @@ const filters = page.getByRole('group', { name: 'Filter highlights' })
 const chip = (name: string) => filters.getByRole('button', { name, exact: true })
 const items = page.getByTestId('my-highlights-item')
 const count = page.getByTestId('my-highlights-count')
+const tagFilters = page.getByRole('group', { name: 'Filter by tag' })
+/** The chip for `tag`, named "#tag" then its count. */
+const tagChip = (tag: string) => tagFilters.getByRole('button', { name: new RegExp(`^#${tag} \\d`) })
+const allTags = tagFilters.getByRole('button', { name: 'All tags', exact: true })
+const itemTags = page.getByTestId('my-highlights-item-tag')
 
 describe('filtering one book’s highlights', () => {
   it('shows every highlight with the filters above them, and no count until something is filtered', async () => {
@@ -206,8 +221,120 @@ describe('filtering one book’s highlights', () => {
     ])
   })
 
+  it('narrows to a tag from its chip, with the others, and All tags clears it', async () => {
+    const router = await open()
+    await expect.element(tagChip('quotes')).toHaveTextContent('#quotes 2 highlights')
+    await expect.element(tagChip('stoicism')).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(allTags).toHaveAttribute('aria-pressed', 'true')
+
+    await tagChip('quotes').click()
+    await expect.poll(() => router.state.location.search).toEqual({ book: BOOK.slug, tag: 'quotes' })
+    await expect.element(tagChip('quotes')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(count).toHaveTextContent('Showing 2 of 3')
+
+    await chip('Yellow').click()
+    await expect.poll(() => router.state.location.search).toEqual({ book: BOOK.slug, tag: 'quotes', color: 'yellow' })
+    await expect.element(count).toHaveTextContent('Showing 1 of 3')
+
+    await allTags.click()
+    await expect.poll(() => router.state.location.search).toEqual({ book: BOOK.slug, color: 'yellow' })
+    await expect.element(allTags).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('submits a tag chip as a plain form that keeps the other filters, and the others keep the tag', async () => {
+    await open('?book=pride-and-prejudice&q=truth&color=yellow&tag=quotes')
+    const sent = (button: Element) => {
+      if (!(button instanceof HTMLButtonElement) || !button.form) throw new Error('not a form button')
+      expect([button.form.method, new URL(button.form.action).pathname]).toEqual(['get', '/account/highlights'])
+      return [...new FormData(button.form, button).entries()]
+    }
+    expect(sent(tagChip('stoicism').element())).toEqual([
+      ['book', BOOK.slug],
+      ['q', 'truth'],
+      ['color', 'yellow'],
+      ['tag', 'stoicism'],
+    ])
+    expect(sent(allTags.element())).toEqual([
+      ['book', BOOK.slug],
+      ['q', 'truth'],
+      ['color', 'yellow'],
+    ])
+    expect(sent(chip('Green').element())).toContainEqual(['tag', 'quotes'])
+    expect(sent(chip('With a note').element())).toContainEqual(['tag', 'quotes'])
+    const main = search.element()
+    if (!(main instanceof HTMLInputElement) || !main.form) throw new Error('no search form')
+    expect([...new FormData(main.form).entries()]).toContainEqual(['tag', 'quotes'])
+  })
+
+  it('shows no tag chips when no highlight has a tag', async () => {
+    server.getHighlightsPage.mockResolvedValue({
+      kind: 'book',
+      book: BOOK,
+      total: 1,
+      highlights: [view('9', 'Untagged', 'yellow', null, 1)],
+      tags: [],
+      tagsInUse: [],
+    })
+    await open()
+    await expect.element(search).toBeVisible()
+    expect(tagFilters.query()).toBeNull()
+    expect(itemTags.elements()).toHaveLength(0)
+  })
+
+  it('shows a highlight’s tags under it, each linking to that tag in every book', async () => {
+    await open()
+    const first = items.first()
+    const tags = first.getByTestId('my-highlights-item-tag')
+    expect(tags.elements().map((tag) => tag.textContent)).toEqual(['#stoicism', '#quotes'])
+    const href = new URL(tags.first().element().getAttribute('href') ?? '', 'http://folio.test')
+    expect([href.pathname, Object.fromEntries(href.searchParams)]).toEqual(['/account/highlights', { tag: 'stoicism' }])
+    expect(items.nth(2).getByTestId('my-highlights-item-tag').elements()).toHaveLength(0)
+  })
+
+  it('edits a highlight’s tags in a plain POST form that keeps the filter, offering the tags in use', async () => {
+    await open('?book=pride-and-prejudice&q=truth&tag=quotes')
+    const first = items.first()
+    await first.getByTestId('my-highlights-tags-open').click()
+    const input = first.getByTestId('my-highlights-tags-input')
+    await expect.element(input).toBeVisible()
+    await expect.element(input).toHaveValue('stoicism quotes')
+    await expect.element(input).toHaveAccessibleName('Tags')
+    const field = input.element()
+    if (!(field instanceof HTMLInputElement) || !field.form) throw new Error('no tags form')
+    expect([...(field.list?.options ?? [])].map((option) => option.value)).toEqual(['quotes', 'stoicism', 'elsewhere'])
+    await userEvent.clear(input)
+    await userEvent.type(input, 'stoicism, later')
+    const { form } = field
+    expect([form.method, new URL(form.action).pathname]).toEqual(['post', '/account/highlights'])
+    const save = first.getByTestId('my-highlights-tags-save').element()
+    expect(save instanceof HTMLButtonElement && save.form).toBe(form)
+    expect([...new FormData(form).entries()]).toEqual([
+      ['intent', 'tags'],
+      ['id', HIGHLIGHTS[0]?.id],
+      ['q', 'truth'],
+      ['tag', 'quotes'],
+      ['tags', 'stoicism, later'],
+    ])
+  })
+
+  it('says the tags were saved, or why they weren’t', async () => {
+    await open('?book=pride-and-prejudice&status=tagged')
+    await expect.element(page.getByTestId('my-highlights-tagged')).toHaveTextContent('Tags saved.')
+    await open('?book=pride-and-prejudice&error=tags')
+    await expect
+      .element(page.getByTestId('my-highlights-error'))
+      .toHaveTextContent('Tags are single words of up to 32 letters, numbers, hyphens or underscores, ten at most.')
+  })
+
   it('leaves out the filters for a book with no highlights', async () => {
-    server.getHighlightsPage.mockResolvedValue({ kind: 'book', book: BOOK, total: 0, highlights: [] })
+    server.getHighlightsPage.mockResolvedValue({
+      kind: 'book',
+      book: BOOK,
+      total: 0,
+      highlights: [],
+      tags: [],
+      tagsInUse: [],
+    })
     await open()
     await expect.element(page.getByTestId('my-highlights-empty')).toHaveTextContent('No highlights in this book.')
     expect(search.elements()).toHaveLength(0)
@@ -228,6 +355,7 @@ describe('searching every book from the main page', () => {
       color: 'yellow',
       text: 'It is a truth universally acknowledged',
       note: 'The café opening',
+      tags: ['stoicism'],
       updatedAt: '2026-11-29T10:00:00.000Z',
       book: BOOK,
     },
@@ -236,6 +364,7 @@ describe('searching every book from the main page', () => {
       color: 'green',
       text: 'The truth in my own notes',
       note: null,
+      tags: [],
       updatedAt: '2026-11-28T10:00:00.000Z',
       book: PRIVATE,
     },
@@ -244,6 +373,7 @@ describe('searching every book from the main page', () => {
       color: 'pink',
       text: 'A truth from a removed book',
       note: null,
+      tags: ['stoicism', 'later'],
       updatedAt: '2026-11-27T10:00:00.000Z',
       book: GONE,
     },
@@ -261,13 +391,39 @@ describe('searching every book from the main page', () => {
     /** Searches as the server does, so the results follow the URL. */
     server.getHighlightsPage.mockImplementation(async ({ data }) => {
       const filter = parseHighlightFilter(data)
-      if (!isFiltering(filter)) return { kind: 'all', books: BOOKS, readwise }
-      return { kind: 'search', filter, hits: HITS.filter((hit) => matchesHighlight(filter, hit)), more }
+      const tags = countTags(HITS)
+      if (!isFiltering(filter)) return { kind: 'all', books: BOOKS, readwise, tags }
+      return { kind: 'search', filter, hits: HITS.filter((hit) => matchesHighlight(filter, hit)), more, tags }
     })
   })
 
   const hits = page.getByTestId('my-highlights-hit')
   const bookLinks = page.getByTestId('my-highlights-hit-book')
+
+  it('offers the tags in use as chips on the list of books, and a chip lists that tag’s highlights in every book', async () => {
+    const router = await open('')
+    await expect.element(tagChip('stoicism')).toHaveTextContent('#stoicism 2 highlights')
+    await tagChip('stoicism').click()
+    await expect.poll(() => router.state.location.search).toEqual({ tag: 'stoicism' })
+    await expect.poll(() => hits.elements().length).toBe(2)
+    await expect.element(tagChip('stoicism')).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      hits
+        .first()
+        .getByTestId('my-highlights-item-tag')
+        .elements()
+        .map((tag) => tag.textContent),
+    ).toEqual(['#stoicism'])
+    expect(page.getByTestId('my-highlights-tags-open').elements()).toHaveLength(0)
+  })
+
+  it('finds a tag’s word typed in the box', async () => {
+    const router = await open('')
+    await userEvent.type(search, 'later')
+    await expect.poll(() => router.state.location.search).toEqual({ q: 'later' })
+    await expect.poll(() => hits.elements().length).toBe(1)
+    await expect.element(hits.first()).toMatchTextContent('A truth from a removed book')
+  })
 
   it('offers the filters above the list of books', async () => {
     await open('')

@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '../../shared/highlights/limits.ts'
+import { MAX_TAGS_IN_USE, type TagCount } from '../../shared/highlights/tags.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { type Capped, type CappedRaw, insertCapped, onBook } from '../books/book.ts'
 import { type BookRef, bookOf } from '../books/ref.ts'
@@ -254,17 +255,19 @@ export interface SearchRow {
   color: string
   exact: string
   note: string | null
+  tags: string[]
   updatedAt: Date
 }
 
 /**
- * Every highlight of the reader's that a search across books looks through, newest changed first, with the colour
- * and "has a note" filters applied here. The words are matched in Node, which folds accents as the other searches do.
+ * Every highlight of the reader's that a search across books looks through, newest changed first, with the colour,
+ * "has a note" and tag filters applied here. The words are matched in Node, which folds accents as the other searches
+ * do.
  */
 export async function listForSearch(
   db: Db,
   userId: number,
-  { color, noted }: { color?: string; noted?: true },
+  { color, noted, tag }: { color?: string; noted?: true; tag?: string },
 ): Promise<SearchRow[]> {
   const rows = await db<
     {
@@ -274,14 +277,16 @@ export async function listForSearch(
       color: string
       exact: string
       note: string | null
+      tags: string[]
       updated_at: Date
     }[]
   >`
-    select id, book_slug, user_book_id, color, exact, note, updated_at
+    select id, book_slug, user_book_id, color, exact, note, tags, updated_at
     from highlights
     where user_id = ${userId}
       ${color === undefined ? db`` : db`and color = ${color}`}
       ${noted ? db`and note is not null` : db``}
+      ${tag === undefined ? db`` : db`and ${tag} = any(tags)`}
     order by updated_at desc, id`
   return rows.map((row) => ({
     id: row.id,
@@ -289,6 +294,18 @@ export async function listForSearch(
     color: row.color,
     exact: row.exact,
     note: row.note,
+    tags: row.tags,
     updatedAt: row.updated_at,
   }))
+}
+
+/** The reader's tags across every book, most used first, then by name, at most `MAX_TAGS_IN_USE`. */
+export function tagsInUse(db: Db, userId: number): Promise<TagCount[]> {
+  return db<TagCount[]>`
+    select tag, count(*)::int as count
+    from highlights, unnest(tags) as tag
+    where user_id = ${userId}
+    group by tag
+    order by count desc, tag collate "C"
+    limit ${MAX_TAGS_IN_USE}`
 }

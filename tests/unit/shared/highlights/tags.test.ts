@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_TAGS, normaliseTag, parseTags, TAG_MAX, tagsFromText } from '~/shared/highlights/tags'
+import {
+  countTags,
+  MAX_TAGS,
+  MAX_TAGS_IN_USE,
+  normaliseTag,
+  parseTags,
+  TAG_MAX,
+  tagsFromText,
+} from '~/shared/highlights/tags'
 
 describe('normaliseTag', () => {
   it('folds case and trims', () => {
@@ -92,5 +100,32 @@ describe('tagsFromText', () => {
   it('refuses the whole text when one tag is bad or there are too many', () => {
     expect(tagsFromText('good what?')).toBeNull()
     expect(tagsFromText(Array.from({ length: 11 }, (_, i) => `t${i}`).join(' '))).toBeNull()
+  })
+})
+
+describe('countTags', () => {
+  it('counts each tag, most used first, then by name', () => {
+    const highlights = [
+      { tags: ['quotes', 'stoicism'] },
+      { tags: ['stoicism', 'art'] },
+      { tags: [] },
+      { tags: ['zen'] },
+    ]
+    expect(countTags(highlights)).toEqual([
+      { tag: 'stoicism', count: 2 },
+      { tag: 'art', count: 1 },
+      { tag: 'quotes', count: 1 },
+      { tag: 'zen', count: 1 },
+    ])
+    expect(countTags([])).toEqual([])
+  })
+
+  it('keeps the MAX_TAGS_IN_USE most used', () => {
+    expect(MAX_TAGS_IN_USE).toBe(50)
+    const tags = Array.from({ length: 60 }, (_, i) => `t${String(i).padStart(2, '0')}`)
+    const counted = countTags([{ tags }, { tags: ['t59'] }])
+    expect(counted).toHaveLength(50)
+    expect(counted[0]).toEqual({ tag: 't59', count: 2 })
+    expect(counted.at(-1)).toEqual({ tag: 't48', count: 1 })
   })
 })

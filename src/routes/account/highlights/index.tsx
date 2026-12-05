@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { Download, Highlighter, Send } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
 import { HighlightFilters } from '~/client/features/highlights/HighlightFilters'
@@ -12,19 +12,20 @@ import { COLOR_NAMES, type HighlightColor } from '~/shared/highlights/colors'
 import { type HighlightFilter, isFiltering, parseHighlightFilter } from '~/shared/highlights/filter'
 import { groupByChapter, type HighlightView } from '~/shared/highlights/group'
 import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
+import { TAG_ERROR } from '~/shared/highlights/tags'
 import { SITE_NAME } from '~/shared/lib/site'
 
 interface HighlightsSearch extends HighlightFilter {
   book?: string
-  status?: 'deleted' | 'deleted-book'
-  error?: 'missing' | 'invalid' | 'unavailable'
+  status?: 'deleted' | 'deleted-book' | 'tagged'
+  error?: 'missing' | 'invalid' | 'unavailable' | 'tags'
 }
 
-const ERRORS = ['missing', 'invalid', 'unavailable'] as const
-const STATUSES = ['deleted', 'deleted-book'] as const
+const ERRORS = ['missing', 'invalid', 'unavailable', 'tags'] as const
+const STATUSES = ['deleted', 'deleted-book', 'tagged'] as const
 
 type HighlightsData = Awaited<ReturnType<typeof getHighlightsPage>>
-type BookData = Pick<Extract<HighlightsData, { kind: 'book' }>, 'book' | 'highlights' | 'total'>
+type BookData = Pick<Extract<HighlightsData, { kind: 'book' }>, 'book' | 'highlights' | 'total' | 'tags' | 'tagsInUse'>
 type AllData = Extract<HighlightsData, { kind: 'all' }>
 type SearchData = Extract<HighlightsData, { kind: 'search' }>
 
@@ -32,6 +33,7 @@ const ERROR_TEXT: Record<NonNullable<HighlightsSearch['error']>, string> = {
   missing: 'That highlight wasn’t found. It may have been deleted already.',
   invalid: 'That request wasn’t understood. Try again.',
   unavailable: 'Something went wrong. Try again in a few minutes.',
+  tags: TAG_ERROR,
 }
 
 export const Route = createFileRoute('/account/highlights/')({
@@ -45,7 +47,7 @@ export const Route = createFileRoute('/account/highlights/')({
     const next = search.book ? `/account/highlights?book=${search.book}` : '/account/highlights'
     if (!context.viewer) throw redirect({ to: '/login', search: { next } })
   },
-  loaderDeps: ({ search: { book, q, color, noted } }) => ({ book, q, color, noted }),
+  loaderDeps: ({ search: { book, q, color, noted, tag } }) => ({ book, q, color, noted, tag }),
   loader: ({ deps }) => getHighlightsPage({ data: deps }),
   head: () => ({ meta: [{ title: `Highlights | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
@@ -63,6 +65,11 @@ function HighlightsScreen() {
       {status === 'deleted' && (
         <Notice kind="success" data-testid="my-highlights-deleted">
           Highlight deleted.
+        </Notice>
+      )}
+      {status === 'tagged' && (
+        <Notice kind="success" data-testid="my-highlights-tagged">
+          Tags saved.
         </Notice>
       )}
       {status === 'deleted-book' && (
@@ -84,6 +91,8 @@ function HighlightsScreen() {
       book={page.book}
       highlights={page.highlights}
       total={page.total}
+      tags={page.tags}
+      tagsInUse={page.tagsInUse}
       filter={filter}
       notices={notices}
     />
@@ -96,11 +105,14 @@ function BookHighlights({
   book,
   highlights,
   total,
+  tags,
+  tagsInUse,
   filter,
   notices,
 }: BookData & { filter: HighlightFilter; notices: ReactNode }) {
   const { chapters, missing } = groupByChapter(highlights)
   const filtering = isFiltering(filter)
+  const tagList = useId()
   return (
     <AccountPage
       eyebrow="Highlights"
@@ -129,7 +141,12 @@ function BookHighlights({
         )}
       </div>
       {notices}
-      {total > 0 && <HighlightFilters filter={filter} book={book.slug} />}
+      {total > 0 && <HighlightFilters filter={filter} book={book.slug} tags={tags} />}
+      <datalist id={tagList}>
+        {tagsInUse.map((tag) => (
+          <option key={tag} value={tag} />
+        ))}
+      </datalist>
       {filtering && total > 0 && (
         <p className="mt-4 text-[14px] text-subtle" aria-live="polite" data-testid="my-highlights-count">
           Showing {highlights.length.toLocaleString('en-US')} of {total.toLocaleString('en-US')}
@@ -147,12 +164,12 @@ function BookHighlights({
           id={`chapter-${chapter.chapterIndex + 1}`}
           title={`${chapter.chapterIndex + 1}. ${chapter.chapterTitle}`}
         >
-          <HighlightList highlights={chapter.highlights} linked={!book.removed} filter={filter} />
+          <HighlightList highlights={chapter.highlights} linked={!book.removed} filter={filter} tagList={tagList} />
         </Section>
       ))}
       {missing.length > 0 && (
         <Section id="missing" title="Passages no longer found">
-          <HighlightList highlights={missing} linked={false} filter={filter} />
+          <HighlightList highlights={missing} linked={false} filter={filter} tagList={tagList} />
         </Section>
       )}
       {total > 0 && (
@@ -230,7 +247,7 @@ function MainPage({
         </div>
       )}
       {notices}
-      {hasHighlights && <HighlightFilters filter={filter} />}
+      {hasHighlights && <HighlightFilters filter={filter} tags={page.tags} />}
       {page.kind === 'search' ? (
         <SearchResults hits={page.hits} more={page.more} filter={page.filter} />
       ) : (
@@ -312,7 +329,7 @@ function SearchResults({ hits, more, filter }: Pick<SearchData, 'hits' | 'more' 
           >
             <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[hit.color])} />
             <div className="min-w-0 flex-1 text-[14.5px]">
-              <HighlightBody color={hit.color} text={hit.text} note={hit.note} />
+              <HighlightBody color={hit.color} text={hit.text} note={hit.note} tags={hit.tags} />
               <p className="mt-2 text-[13.5px] text-muted">
                 {hit.book.removed ? (
                   <span className="font-medium text-ink">{hit.book.title}</span>
@@ -356,8 +373,18 @@ function NoMatch({ book }: { book?: string }) {
   )
 }
 
-/** A highlight's colour for screen readers, its passage, and its note. */
-function HighlightBody({ color, text, note }: { color: HighlightColor; text: string; note: string | null }) {
+/** A highlight's colour for screen readers, its passage, its note, and its tags, each a link to that tag's list. */
+function HighlightBody({
+  color,
+  text,
+  note,
+  tags,
+}: {
+  color: HighlightColor
+  text: string
+  note: string | null
+  tags: readonly string[]
+}) {
   return (
     <>
       <span className="sr-only">{COLOR_NAMES[color]} highlight: </span>
@@ -370,7 +397,90 @@ function HighlightBody({ color, text, note }: { color: HighlightColor; text: str
           {note}
         </p>
       )}
+      {tags.length > 0 && (
+        <ul aria-label="Tags" className="mt-2 flex flex-wrap gap-1.5">
+          {tags.map((tag) => (
+            <li key={tag} className="min-w-0">
+              <Link
+                to="/account/highlights"
+                search={{ tag }}
+                data-testid="my-highlights-item-tag"
+                data-key={tag}
+                className="inline-flex min-h-6 max-w-full items-center rounded-full bg-panel px-2.5 text-[12.5px] font-medium text-muted transition [overflow-wrap:anywhere] hover:text-accent"
+              >
+                #{tag}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
+  )
+}
+
+/** The filter as hidden fields, so a form posted from a filtered list comes back to the same list. */
+function FilterFields({ filter }: { filter: HighlightFilter }) {
+  return (
+    <>
+      {filter.q && <input type="hidden" name="q" value={filter.q} />}
+      {filter.color && <input type="hidden" name="color" value={filter.color} />}
+      {filter.noted && <input type="hidden" name="noted" value="1" />}
+      {filter.tag && <input type="hidden" name="tag" value={filter.tag} />}
+    </>
+  )
+}
+
+/**
+ * "Edit tags" under a highlight: a plain POST form, so it works without JavaScript, with the tags in one field and
+ * the reader's tags in use offered from `tagList`.
+ */
+function TagForm({
+  highlight,
+  filter,
+  tagList,
+}: {
+  highlight: HighlightView
+  filter: HighlightFilter
+  tagList: string
+}) {
+  const hint = useId()
+  return (
+    <details className="mt-1">
+      <summary
+        data-testid="my-highlights-tags-open"
+        data-key={highlight.id}
+        className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full px-3 text-[13px] font-medium text-accent transition hover:bg-accent/10 [&::-webkit-details-marker]:hidden"
+      >
+        Edit tags<span className="sr-only"> of this highlight</span>
+      </summary>
+      <form method="post" action="/account/highlights" className="mt-2 flex max-w-[520px] flex-wrap items-end gap-2">
+        <input type="hidden" name="intent" value="tags" />
+        <input type="hidden" name="id" value={highlight.id} />
+        <FilterFields filter={filter} />
+        <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-[13px] font-medium text-body">
+          Tags
+          <input
+            type="text"
+            name="tags"
+            defaultValue={highlight.tags.join(' ')}
+            list={tagList}
+            aria-describedby={hint}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            data-testid="my-highlights-tags-input"
+            data-key={highlight.id}
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-[15px] font-normal text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
+          />
+        </label>
+        <Button variant="secondary" className="h-11" data-testid="my-highlights-tags-save">
+          Save
+        </Button>
+        <p id={hint} className="w-full text-[12.5px] text-subtle">
+          Single words, separated by spaces or commas. Leave it empty to remove them all.
+        </p>
+      </form>
+    </details>
   )
 }
 
@@ -378,10 +488,13 @@ function HighlightList({
   highlights,
   linked,
   filter,
+  tagList,
 }: {
   highlights: HighlightView[]
   linked: boolean
   filter: HighlightFilter
+  /** The id of the datalist of tags in use. */
+  tagList: string
 }) {
   return (
     <ul className="divide-y divide-line">
@@ -394,7 +507,7 @@ function HighlightList({
         >
           <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[highlight.color])} />
           <div className="min-w-0 flex-1 text-[14.5px]">
-            <HighlightBody color={highlight.color} text={highlight.text} note={highlight.note} />
+            <HighlightBody color={highlight.color} text={highlight.text} note={highlight.note} tags={highlight.tags} />
             {highlight.status === 'missing' && (
               <p className="mt-2 text-[13.5px] text-muted" data-testid="my-highlights-missing" data-key={highlight.id}>
                 This passage changed or moved, so it can’t be shown on the page.
@@ -415,9 +528,7 @@ function HighlightList({
               <form method="post" action="/account/highlights">
                 <input type="hidden" name="intent" value="delete" />
                 <input type="hidden" name="id" value={highlight.id} />
-                {filter.q && <input type="hidden" name="q" value={filter.q} />}
-                {filter.color && <input type="hidden" name="color" value={filter.color} />}
-                {filter.noted && <input type="hidden" name="noted" value="1" />}
+                <FilterFields filter={filter} />
                 <button
                   type="submit"
                   data-testid="my-highlights-delete"
@@ -428,6 +539,7 @@ function HighlightList({
                 </button>
               </form>
             </div>
+            <TagForm highlight={highlight} filter={filter} tagList={tagList} />
           </div>
         </li>
       ))}

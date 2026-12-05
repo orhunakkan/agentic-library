@@ -3,10 +3,11 @@ import { contextAt } from '~/shared/highlights/anchor'
 import { parseHighlightFilter } from '~/shared/highlights/filter'
 import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
 import { pageIndexOf } from '~/shared/highlights/page-text'
+import { tagsFromText } from '~/shared/highlights/tags'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { noStoreJson, seeOther } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
-import { refFor, slugOf } from '../books/ref.ts'
+import { type BookRef, refFor, slugOf } from '../books/ref.ts'
 import { scheduleReadwisePush } from '../readwise/schedule.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { parseBookUpdate } from './change.ts'
@@ -85,6 +86,22 @@ export const handleChange = (request: Request, id: string) =>
 
 const PAGE = '/account/highlights'
 
+/** The book's list on the Highlights page, with `outcome` and the filter the form carried, as the reader left it. */
+function backToBook(book: BookRef, outcome: Record<string, string>, form: FormData): Response {
+  const back = new URLSearchParams({ book: slugOf(book), ...outcome })
+  const { q, color, noted, tag } = parseHighlightFilter({
+    q: form.get('q'),
+    color: form.get('color'),
+    noted: form.get('noted'),
+    tag: form.get('tag'),
+  })
+  if (q) back.set('q', q)
+  if (color) back.set('color', color)
+  if (noted) back.set('noted', '1')
+  if (tag) back.set('tag', tag)
+  return seeOther(`${PAGE}?${back}`)
+}
+
 export const handleHighlightsForm = (request: Request) =>
   signedInForm(request, { log: 'highlights form', next: PAGE }, async ({ session, db, form }) => {
     const intent = form.get('intent')
@@ -93,16 +110,17 @@ export const handleHighlightsForm = (request: Request) =>
     if (intent === 'delete' && typeof id === 'string' && isHighlightId(id)) {
       const row = await getHighlight(db, session.userId, id)
       if (!row || !(await deleteHighlight(db, session.userId, id))) return seeOther(`${PAGE}?error=missing`)
-      const back = new URLSearchParams({ book: slugOf(row.book), status: 'deleted' })
-      const { q, color, noted } = parseHighlightFilter({
-        q: form.get('q'),
-        color: form.get('color'),
-        noted: form.get('noted'),
-      })
-      if (q) back.set('q', q)
-      if (color) back.set('color', color)
-      if (noted) back.set('noted', '1')
-      return seeOther(`${PAGE}?${back}`)
+      return backToBook(row.book, { status: 'deleted' }, form)
+    }
+    const text = form.get('tags')
+    if (intent === 'tags' && typeof id === 'string' && isHighlightId(id) && typeof text === 'string') {
+      const row = await getHighlight(db, session.userId, id)
+      if (!row) return seeOther(`${PAGE}?error=missing`)
+      const tags = tagsFromText(text)
+      if (!tags) return backToBook(row.book, { error: 'tags' }, form)
+      if (!(await updateHighlight(db, session.userId, id, { tags }))) return seeOther(`${PAGE}?error=missing`)
+      scheduleReadwisePush(session.userId)
+      return backToBook(row.book, { status: 'tagged' }, form)
     }
     if (intent === 'delete-book' && isBookSlug(slug)) {
       const deleted = await deleteForBook(db, session.userId, refFor(slug))

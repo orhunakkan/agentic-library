@@ -365,9 +365,10 @@ export const getReadingPlace = createServerFn({ method: 'GET' })
   .handler(({ data }): Promise<ReadingPlaceState> => readingPlaceState(getRequest(), data.book))
 
 export const getHighlightsPage = createServerFn({ method: 'GET' })
-  .validator((data: { book?: string; q?: string; color?: string; noted?: true }) => {
+  .validator((data: { book?: string; q?: string; color?: string; noted?: true; tag?: string }) => {
     if (data?.book !== undefined && !isBookSlug(data.book)) throw notFound()
-    return { book: data?.book, filter: parseHighlightFilter({ q: data?.q, color: data?.color, noted: data?.noted }) }
+    const { q, color, noted, tag } = data ?? {}
+    return { book: data?.book, filter: parseHighlightFilter({ q, color, noted, tag }) }
   })
   .handler(async ({ data }) => {
     const state = await highlightsPageState(getRequest(), data.book, data.filter)
