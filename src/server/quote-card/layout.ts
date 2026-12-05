@@ -54,21 +54,26 @@ function paragraphsOf(text: string): string[] {
   return kept
 }
 
-/** The passage cut to at most QUOTE_MAX characters, at the last word break, with an ellipsis when it was longer. */
+/** The passage cut to at most QUOTE_MAX characters, at a word break near the end, with an ellipsis when it was longer. */
 function cutPassage(text: string): string {
-  const characters = [...text]
-  if (characters.length <= QUOTE_MAX) return text
-  return cutShort(text, characters.slice(0, QUOTE_MAX - 1).join(''))
+  const parts = graphemesOf(text)
+  if (parts.length <= QUOTE_MAX) return text
+  return cutShort(text, parts.slice(0, QUOTE_MAX - 1).join(''))
 }
 
+/** How far back from a cut a word break is looked for: past that, the text is cut between characters instead. */
+const BREAK_WINDOW = 30
+
 /**
- * `text` cut to `kept`, its start, and ended with an ellipsis: at the last word break in `kept`, unless `kept` already
- * ends a word, and between characters when it has no break.
+ * `text` cut to `kept`, its start, and ended with an ellipsis: at the last word break near the end of `kept`, unless
+ * `kept` already ends a word, and between characters when there is none near it, as in Chinese or a long address.
  */
 function cutShort(text: string, kept: string): string {
   const endsWord = /^\s/.test(text.slice(kept.length))
   const lastBreak = endsWord ? -1 : kept.search(/\s\S*$/)
-  return `${(lastBreak > 0 ? kept.slice(0, lastBreak) : kept).trimEnd()}${ELLIPSIS}`
+  const window = Math.min(BREAK_WINDOW, Math.ceil(kept.length / 3))
+  const nearEnd = lastBreak > 0 && kept.length - lastBreak <= window
+  return `${(nearEnd ? kept.slice(0, lastBreak) : kept).trimEnd()}${ELLIPSIS}`
 }
 
 /** One paragraph wrapped into lines no wider than `units`, breaking a word too long for a line between graphemes. */

@@ -55,6 +55,28 @@ describe('layoutQuote, a long passage', () => {
   })
 })
 
+describe('layoutQuote, a long passage with few spaces', () => {
+  it.each([
+    ['Chinese after a heading', `第一章 ${'天'.repeat(700)}`],
+    ['Japanese after a short paragraph', `短い段落。\n${'あ'.repeat(700)}`],
+    ['a long address', `See https://example.com/${'a'.repeat(700)}`],
+  ])('cuts %s between characters, not at a word break far back, filling the card', (_case, passage) => {
+    const { lines } = layoutQuote(passage)
+    expect(lines.join('').endsWith('…')).toBe(true)
+    /** Wide characters fill the 16 lines before 600 of them; an address fits whole. */
+    expect([...lines.join('')].length).toBeGreaterThan(300)
+    expect(lines.length).toBeGreaterThanOrEqual(14)
+  })
+
+  it('cuts between graphemes, never inside one', () => {
+    const family = '👨‍👩‍👧'
+    const passage = `${'x'.repeat(598)}${family}${'y'.repeat(50)}`
+    const text = layoutQuote(passage).lines.join('')
+    expect(text.endsWith(`x${family}…`) || text.endsWith('x…')).toBe(true)
+    expect(text).not.toMatch(/👨…|‍…/u)
+  })
+})
+
 describe('layoutQuote, the passage’s own lines', () => {
   it('keeps its line breaks, with at most one blank line in a row', () => {
     const { lines } = layoutQuote('First line.\nSecond line.\n\n\n\nA new  paragraph.\r\n')
@@ -106,5 +128,9 @@ describe('oneLine', () => {
 
   it('cuts a word longer than the line by character', () => {
     expect(oneLine('Supercalifragilisticexpialidocious', 10)).toBe('Supercali…')
+  })
+
+  it('cuts by character a title whose only space is far back', () => {
+    expect(oneLine(`第一章 ${'天'.repeat(40)}`, 38)).toBe(`第一章 ${'天'.repeat(15)}…`)
   })
 })
