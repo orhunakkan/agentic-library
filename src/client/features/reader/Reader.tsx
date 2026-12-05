@@ -54,7 +54,8 @@ import { useNoteLinks } from './note-links'
 import { type Direction, type OnRoot, Page, type PageRoot, type Turn, turnFor } from './Page'
 import { BottomBar, SideArrows } from './PageNav'
 import { PictureViewer, usePictureLinks } from './PictureViewer'
-import { keyTurn, TYPING_OR_DIALOG } from './page-keys'
+import { keyStep, TYPING_OR_DIALOG } from './page-keys'
+import { screenStep } from './page-turns'
 import { type ColumnHandle, ScrollColumn } from './ScrollColumn'
 import { SettingsPopover } from './SettingsPopover'
 import { AskSheet, FootnoteSheet, NotesSheet, type OpenNote } from './Sheets'
@@ -405,6 +406,27 @@ export function Reader({
     [goTo],
   )
 
+  /** One screen down or up the page, the way a page turner reads, and the next or previous page past its end. */
+  const stepScreen = useCallback(
+    (direction: Direction) => {
+      const page = document.getElementById('reader-content')?.getBoundingClientRect()
+      if (!page) return
+      const root = document.documentElement
+      /** Fullscreen hides the page bar, which then has no box: the window is free to its bottom. */
+      const bar = document.querySelector('nav[aria-label="Page navigation"]')?.getBoundingClientRect()
+      const barTop = bar && bar.height > 0 ? bar.top : Number.POSITIVE_INFINITY
+      const move = screenStep(direction, {
+        pageTop: page.top,
+        pageBottom: page.bottom,
+        viewTop: Number.parseFloat(getComputedStyle(root).getPropertyValue('--site-nav-h')) || 0,
+        viewBottom: Math.min(window.innerHeight, barTop),
+      })
+      if (move.kind === 'turn') turnPage(direction)
+      else window.scrollBy({ top: move.by, behavior: reduce ? 'auto' : 'smooth' })
+    },
+    [turnPage, reduce],
+  )
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per page.
   useEffect(() => {
     const arrived = intent.arrival(view.canonicalPath, false)
@@ -423,21 +445,40 @@ export function Reader({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const direction = keyTurn(event, {
-        settings: Boolean(settingsOpen),
-        contents: tocOpen,
-        footnote: Boolean(footnoteAt),
-        askSheet: askSheetOpen,
-        popover: Boolean(popover),
-        lookup: Boolean(lookup.target),
-        picture: Boolean(picture),
-        runCode: Boolean(runTarget),
-      })
-      if (direction) turnPage(direction)
+      const step = keyStep(
+        event,
+        {
+          settings: Boolean(settingsOpen),
+          contents: tocOpen,
+          footnote: Boolean(footnoteAt),
+          askSheet: askSheetOpen,
+          popover: Boolean(popover),
+          lookup: Boolean(lookup.target),
+          picture: Boolean(picture),
+          runCode: Boolean(runTarget),
+        },
+        { layout: prefs.layout },
+      )
+      if (!step) return
+      event.preventDefault()
+      if (step.by === 'page') turnPage(step.direction)
+      else stepScreen(step.direction)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [turnPage, settingsOpen, tocOpen, footnoteAt, askSheetOpen, popover, lookup.target, picture, runTarget])
+  }, [
+    turnPage,
+    stepScreen,
+    settingsOpen,
+    tocOpen,
+    footnoteAt,
+    askSheetOpen,
+    popover,
+    lookup.target,
+    picture,
+    runTarget,
+    prefs.layout,
+  ])
 
   const [fullscreen, toggleFullscreen] = useFullscreen()
 

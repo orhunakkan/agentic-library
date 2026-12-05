@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { keyTurn, type PageKey, type ReaderOverlays, TYPING_OR_DIALOG } from '~/client/features/reader/page-keys'
+import {
+  keyStep,
+  type PageKey,
+  PRESSABLE,
+  type ReaderOverlays,
+  SIDE_PANEL,
+  TYPING_OR_DIALOG,
+} from '~/client/features/reader/page-keys'
 
 const NONE_OPEN: ReaderOverlays = {
   settings: false,
@@ -12,10 +19,13 @@ const NONE_OPEN: ReaderOverlays = {
   runCode: false,
 }
 
-/** A key target whose `closest` answers as an element inside a field or dialog would, or as one outside. */
-const targetIn = (typingOrDialog: boolean) =>
+const PAGES = { layout: 'pages' } as const
+const SCROLL = { layout: 'scroll' } as const
+
+/** A key target whose `closest` finds an ancestor for each of `inside`, as an element within them would. */
+const targetIn = (...inside: string[]) =>
   ({
-    closest: (selectors: string) => (typingOrDialog && selectors === TYPING_OR_DIALOG ? {} : null),
+    closest: (selectors: string) => (inside.includes(selectors) ? {} : null),
   }) as unknown as EventTarget
 
 const press = (key: string, extra: Partial<PageKey> = {}): PageKey => ({
@@ -24,43 +34,91 @@ const press = (key: string, extra: Partial<PageKey> = {}): PageKey => ({
   ctrlKey: false,
   metaKey: false,
   shiftKey: false,
-  target: targetIn(false),
+  target: targetIn(),
   ...extra,
 })
 
-describe('keyTurn', () => {
-  it('turns to the next page on ArrowRight and the previous on ArrowLeft', () => {
-    expect(keyTurn(press('ArrowRight'), NONE_OPEN)).toBe('next')
-    expect(keyTurn(press('ArrowLeft'), NONE_OPEN)).toBe('prev')
+const NEXT_PAGE = { direction: 'next', by: 'page' }
+const PREV_PAGE = { direction: 'prev', by: 'page' }
+const NEXT_SCREEN = { direction: 'next', by: 'screen' }
+const PREV_SCREEN = { direction: 'prev', by: 'screen' }
+
+describe('keyStep', () => {
+  it.each([PAGES, SCROLL])('turns a whole page on ArrowRight and ArrowLeft in the $layout layout', (options) => {
+    expect(keyStep(press('ArrowRight'), NONE_OPEN, options)).toEqual(NEXT_PAGE)
+    expect(keyStep(press('ArrowLeft'), NONE_OPEN, options)).toEqual(PREV_PAGE)
   })
 
-  it('ignores keys other than the left and right arrows', () => {
-    for (const key of ['ArrowUp', 'ArrowDown', ' ', 'Enter', 'PageDown', 'j'])
-      expect(keyTurn(press(key), NONE_OPEN), key).toBeNull()
+  it('moves forward one screen on PageDown and Space, and back on PageUp and Shift+Space', () => {
+    expect(keyStep(press('PageDown'), NONE_OPEN, PAGES)).toEqual(NEXT_SCREEN)
+    expect(keyStep(press(' '), NONE_OPEN, PAGES)).toEqual(NEXT_SCREEN)
+    expect(keyStep(press('PageUp'), NONE_OPEN, PAGES)).toEqual(PREV_SCREEN)
+    expect(keyStep(press(' ', { shiftKey: true }), NONE_OPEN, PAGES)).toEqual(PREV_SCREEN)
   })
 
-  it.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const)('ignores an arrow pressed with %s', (modifier) => {
-    expect(keyTurn(press('ArrowRight', { [modifier]: true }), NONE_OPEN)).toBeNull()
-    expect(keyTurn(press('ArrowLeft', { [modifier]: true }), NONE_OPEN)).toBeNull()
+  it('leaves the screen keys to the browser in the scroll layout, where it scrolls the column', () => {
+    for (const key of ['PageDown', 'PageUp', ' ']) expect(keyStep(press(key), NONE_OPEN, SCROLL), key).toBeNull()
+    expect(keyStep(press(' ', { shiftKey: true }), NONE_OPEN, SCROLL)).toBeNull()
   })
 
-  it.each(Object.keys(NONE_OPEN) as (keyof ReaderOverlays)[])('ignores the arrows while %s is open', (overlay) => {
+  it('ignores keys that neither turn nor move a screen', () => {
+    for (const key of ['ArrowUp', 'ArrowDown', 'Enter', 'Home', 'End', 'j'])
+      expect(keyStep(press(key), NONE_OPEN, PAGES), key).toBeNull()
+  })
+
+  it('allows Shift only with Space', () => {
+    for (const key of ['PageDown', 'PageUp', 'ArrowRight', 'ArrowLeft'])
+      expect(keyStep(press(key, { shiftKey: true }), NONE_OPEN, PAGES), key).toBeNull()
+  })
+
+  it.each(['altKey', 'ctrlKey', 'metaKey'] as const)('ignores every key pressed with %s', (modifier) => {
+    for (const key of ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' '])
+      expect(keyStep(press(key, { [modifier]: true }), NONE_OPEN, PAGES), key).toBeNull()
+  })
+
+  it.each(Object.keys(NONE_OPEN) as (keyof ReaderOverlays)[])('ignores every key while %s is open', (overlay) => {
     const overlays = { ...NONE_OPEN, [overlay]: true }
-    expect(keyTurn(press('ArrowRight'), overlays)).toBeNull()
-    expect(keyTurn(press('ArrowLeft'), overlays)).toBeNull()
+    for (const key of ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' '])
+      expect(keyStep(press(key), overlays, PAGES), key).toBeNull()
   })
 
-  it('ignores the arrows while typing in a field or working in a dialog', () => {
-    expect(keyTurn(press('ArrowRight', { target: targetIn(true) }), NONE_OPEN)).toBeNull()
-    expect(keyTurn(press('ArrowLeft', { target: targetIn(true) }), NONE_OPEN)).toBeNull()
+  it('ignores every key while typing in a field or working in a dialog', () => {
+    for (const key of ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' '])
+      expect(keyStep(press(key, { target: targetIn(TYPING_OR_DIALOG) }), NONE_OPEN, PAGES), key).toBeNull()
   })
 
-  it('turns when the key has no target', () => {
-    expect(keyTurn(press('ArrowRight', { target: null }), NONE_OPEN)).toBe('next')
+  it('leaves Space and Shift+Space to a focused button, link or tab, so they still press it', () => {
+    const target = targetIn(PRESSABLE)
+    expect(keyStep(press(' ', { target }), NONE_OPEN, PAGES)).toBeNull()
+    expect(keyStep(press(' ', { target, shiftKey: true }), NONE_OPEN, PAGES)).toBeNull()
+  })
+
+  it('still moves on PageDown and PageUp, and turns on the arrows, from a focused button', () => {
+    const target = targetIn(PRESSABLE)
+    expect(keyStep(press('PageDown', { target }), NONE_OPEN, PAGES)).toEqual(NEXT_SCREEN)
+    expect(keyStep(press('PageUp', { target }), NONE_OPEN, PAGES)).toEqual(PREV_SCREEN)
+    expect(keyStep(press('ArrowRight', { target }), NONE_OPEN, PAGES)).toEqual(NEXT_PAGE)
+  })
+
+  it('leaves the screen keys to the Ask and Notes panels, so they scroll the panel and not the book', () => {
+    const target = targetIn(SIDE_PANEL)
+    for (const key of ['PageDown', 'PageUp', ' '])
+      expect(keyStep(press(key, { target }), NONE_OPEN, PAGES), key).toBeNull()
+    expect(keyStep(press(' ', { target, shiftKey: true }), NONE_OPEN, PAGES)).toBeNull()
+  })
+
+  it('moves when the key has no target', () => {
+    expect(keyStep(press('ArrowRight', { target: null }), NONE_OPEN, PAGES)).toEqual(NEXT_PAGE)
+    expect(keyStep(press('PageDown', { target: null }), NONE_OPEN, PAGES)).toEqual(NEXT_SCREEN)
   })
 
   it('counts form fields, editable text and dialogs as typing or dialog', () => {
     for (const selector of ['input', 'textarea', 'select', '[contenteditable="true"]', '[role="dialog"]', 'dialog'])
       expect(TYPING_OR_DIALOG, selector).toContain(selector)
+  })
+
+  it('counts buttons, links, disclosure summaries, sliders and tabs as what Space presses', () => {
+    for (const selector of ['button', 'a', 'summary', '[role="button"]', '[role="slider"]', '[role="tab"]'])
+      expect(PRESSABLE, selector).toContain(selector)
   })
 })

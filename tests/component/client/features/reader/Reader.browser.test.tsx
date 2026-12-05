@@ -65,8 +65,8 @@ beforeEach(() => {
 })
 
 /** Thirty paragraphs a page, so a page is taller than the window and the scroll layout has somewhere to scroll. */
-const paragraphs = (label: string) =>
-  Array.from({ length: 30 }, (_, i) => `<p>${label}, paragraph ${i + 1}.</p>`).join('')
+const paragraphs = (label: string, count = 30) =>
+  Array.from({ length: count }, (_, i) => `<p>${label}, paragraph ${i + 1}.</p>`).join('')
 
 const PICTURE =
   '<figure><a href="/images/essays/concord.svg"><img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2230%22/%3E" alt="A map of Concord"></a><figcaption>Concord in 1840</figcaption></figure>'
@@ -499,6 +499,151 @@ describe.each(SIZES)('Reader in the pages layout at %s width', (size, { width, h
     await expect.element(page.getByRole('article', { name: 'Page 2 of 3' })).toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Show earlier pages' })).toBeVisible()
     expect(router.state.location.pathname).toBe('/read/essays/history/2')
+  })
+})
+
+/**
+ * The app's CSS fixes the page bar to the window's bottom, and these tests don't load it. This stand-in puts it there,
+ * so a screen of the page ends where the bar starts, as it does for a reader.
+ */
+function fixPageBar() {
+  const style = document.createElement('style')
+  style.textContent = 'nav[aria-label="Page navigation"] { position: fixed; bottom: 0; left: 0; right: 0; }'
+  document.head.append(style)
+  onTestFinished(() => style.remove())
+}
+
+/** The page's top and bottom, and the bottom of the window above the page bar, in viewport pixels. */
+function pageBand() {
+  const article = document.getElementById('reader-content')?.getBoundingClientRect()
+  const bar = document.querySelector('nav[aria-label="Page navigation"]')?.getBoundingClientRect()
+  if (!article || !bar) throw new Error('No page on screen')
+  return { top: article.top, bottom: article.bottom, viewBottom: Math.min(window.innerHeight, bar.top) }
+}
+
+/** Waits for a smooth scroll to come to rest, and answers where the window stopped. */
+async function settledScroll(): Promise<number> {
+  let last = Number.NaN
+  await expect
+    .poll(() => {
+      const now = window.scrollY
+      const still = now === last
+      last = now
+      return still
+    })
+    .toBe(true)
+  return last
+}
+
+/** A chapter of pages several windows tall at either width, as a page of a real book is on a phone. */
+const tallEssays: ChapterBook = {
+  kind: 'chapter',
+  slug: 'essays',
+  chapters: [
+    {
+      id: 'ch_1',
+      slug: 'history',
+      title: 'History',
+      pages: [paragraphs('History page 1', 90), paragraphs('History page 2', 90)],
+    },
+  ],
+}
+
+describe.each(SIZES)('Reader’s screen keys in the pages layout at %s width', (size, { width, height }) => {
+  beforeEach(async () => {
+    await page.viewport(width, height)
+    keepBarsOnScreen()
+    fixPageBar()
+    window.scrollTo({ top: 0 })
+  })
+
+  it('moves down one screen on PageDown, less a tenth kept in view, and leaves the address alone', async () => {
+    const router = await mountReader({ content: tallEssays })
+    await expect.element(words('History page 1, paragraph 1.')).toBeVisible()
+    const screen = pageBand().viewBottom * 0.9
+    await userEvent.keyboard('{PageDown}')
+    expect(await settledScroll()).toBeCloseTo(screen, 0)
+    expect(router.state.location.pathname).toBe('/read/essays/history')
+  })
+
+  it('moves down a whole window, less a tenth, in fullscreen, where the page bar is hidden', async () => {
+    /** The Reader goes fullscreen from this tab's flag, and the app's CSS then hides the menus and the page bar. */
+    sessionStorage.setItem('reader-fullscreen', 'on')
+    const style = document.createElement('style')
+    style.textContent = 'html[data-reader-fullscreen="on"] [data-chrome] { display: none; }'
+    onTestFinished(() => {
+      style.remove()
+      sessionStorage.removeItem('reader-fullscreen')
+    })
+    await mountReader({ content: tallEssays })
+    document.head.append(style)
+    await expect.element(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible()
+    expect(document.querySelector('nav[aria-label="Page navigation"]')?.getBoundingClientRect().height).toBe(0)
+    await userEvent.keyboard('{PageDown}')
+    expect(await settledScroll()).toBeCloseTo(window.innerHeight * 0.9, 0)
+  })
+
+  it('moves down on Space and back up on PageUp and Shift+Space', async () => {
+    const router = await mountReader({ content: tallEssays })
+    await expect.element(words('History page 1, paragraph 1.')).toBeVisible()
+    const screen = pageBand().viewBottom * 0.9
+    await userEvent.keyboard(' ')
+    const down = await settledScroll()
+    expect(down).toBeCloseTo(screen, 0)
+    await userEvent.keyboard(' ')
+    expect(await settledScroll()).toBeGreaterThan(down)
+    await userEvent.keyboard('{Shift>} {/Shift}')
+    expect(await settledScroll()).toBeCloseTo(down, 0)
+    await userEvent.keyboard('{PageUp}')
+    await settledScroll()
+    expect(pageBand().top, 'back up no further than the page’s top').toBeCloseTo(0, 0)
+    expect(router.state.location.pathname).toBe('/read/essays/history')
+  })
+
+  it('reads a page through screen by screen on PageDown, never past its end, then turns to the next page', async () => {
+    const router = await mountReader({ content: tallEssays })
+    await expect.element(words('History page 1, paragraph 1.')).toBeVisible()
+    for (let presses = 0; router.state.location.pathname === '/read/essays/history'; presses++) {
+      expect(presses, 'presses before the page turns').toBeLessThan(10)
+      const { bottom, viewBottom } = pageBand()
+      await userEvent.keyboard('{PageDown}')
+      await settledScroll()
+      if (router.state.location.pathname !== '/read/essays/history') {
+        expect(bottom, 'the page turns once its end is in view').toBeLessThanOrEqual(viewBottom + 8)
+        break
+      }
+      expect(pageBand().bottom, 'a screen never runs past the page’s end').toBeGreaterThanOrEqual(
+        pageBand().viewBottom - 1,
+      )
+    }
+    expect(router.state.location.pathname).toBe('/read/essays/history/2')
+    await expect.element(words('History page 2, paragraph 1.')).toBeVisible()
+  })
+
+  it('goes back to the previous page on PageUp at the top of a page', async () => {
+    const router = await mountReader({ at: '/read/essays/history/2', content: tallEssays })
+    await expect.element(words('History page 2, paragraph 1.')).toBeVisible()
+    await userEvent.keyboard('{PageUp}')
+    await expect.poll(() => router.state.location.pathname).toBe('/read/essays/history')
+    await expect.element(words('History page 1, paragraph 1.')).toBeVisible()
+  })
+
+  it('leaves Space to a focused button, which it presses, and doesn’t scroll the page', async () => {
+    const router = await mountReader({ content: tallEssays })
+    ;(settingsButton(size).element() as HTMLElement).focus()
+    await userEvent.keyboard(' ')
+    await expect.element(settingsDialog).toBeVisible()
+    expect(await settledScroll()).toBe(0)
+    expect(router.state.location.pathname).toBe('/read/essays/history')
+  })
+
+  it('leaves PageDown to the browser in the scroll layout, which scrolls the column without turning', async () => {
+    savePrefs({ layout: 'scroll' })
+    const router = await mountReader({ content: tallEssays })
+    await expect.element(page.getByRole('article', { name: 'Page 1 of 2' })).toBeVisible()
+    await userEvent.keyboard('{PageDown}')
+    expect(await settledScroll()).toBeGreaterThan(0)
+    expect(router.state.location.pathname).toBe('/read/essays/history')
   })
 })
 
