@@ -34,8 +34,11 @@ const graphemesOf = (text: string) => Array.from(graphemes.segment(text), (part)
 const WIDE =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}　-〿！-｠￠-￦\p{Extended_Pictographic}]/u
 
-/** A grapheme's estimated width, in Latin characters. */
-const unitsOf = (grapheme: string) => (WIDE.test(grapheme) ? 2 : 1)
+/** Capitals and digits, drawn wider than the lower-case letters the estimate is made for. */
+const CAPITAL = /[\p{Lu}\p{Nd}]/u
+
+/** A grapheme's estimated width, in lower-case Latin characters. */
+const unitsOf = (grapheme: string) => (WIDE.test(grapheme) ? 2 : CAPITAL.test(grapheme) ? 1.4 : 1)
 
 const widthOf = (text: string) => graphemesOf(text).reduce((sum, grapheme) => sum + unitsOf(grapheme), 0)
 

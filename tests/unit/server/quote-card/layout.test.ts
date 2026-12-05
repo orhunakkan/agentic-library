@@ -127,7 +127,7 @@ describe('oneLine', () => {
   })
 
   it('cuts a word longer than the line by character', () => {
-    expect(oneLine('Supercalifragilisticexpialidocious', 10)).toBe('Supercali…')
+    expect(oneLine('supercalifragilisticexpialidocious', 10)).toBe('supercali…')
   })
 
   it('cuts by character a title whose only space is far back', () => {

@@ -67,11 +67,18 @@ describe('renderQuoteSvg', () => {
     expect(svg.replace(' xmlns="http://www.w3.org/2000/svg"', '')).not.toMatch(/https?:|href=|www\./)
   })
 
-  it('draws the passage inside the card’s margins', () => {
-    const svg = renderQuoteSvg({
-      ...CARD,
-      text: 'Whenever I find myself growing grim about the mouth; whenever it is a damp, drizzly November in my soul; whenever I find myself involuntarily pausing before coffin warehouses, and bringing up the rear of every funeral I meet; and especially whenever my hypos get such an upper hand of me.',
-    })
+  const MOBY =
+    'Whenever I find myself growing grim about the mouth; whenever it is a damp, drizzly November in my soul; whenever I find myself involuntarily pausing before coffin warehouses, and bringing up the rear of every funeral I meet; and especially whenever my hypos get such an upper hand of me.'
+
+  it.each([
+    ['prose', MOBY],
+    [
+      'a short passage in capitals',
+      'CALL ME ISHMAEL. SOME YEARS AGO NEVER MIND HOW LONG PRECISELY HAVING LITTLE MONEY.',
+    ],
+    ['a long passage in capitals', MOBY.toUpperCase().repeat(3).slice(0, 600)],
+  ])('draws %s inside the card’s margins', (_case, text) => {
+    const svg = renderQuoteSvg({ ...CARD, text })
     /** Read once: each read of `pixels` copies the whole image. */
     const { pixels, width, height } = new Resvg(svg, cardOptions(1080, { loadSystemFonts: false })).render()
     const inkIn = (fromX: number, toX: number) => {
