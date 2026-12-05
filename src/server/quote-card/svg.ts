@@ -30,6 +30,11 @@ const AREA = { top: 110, bottom: 1170 }
 const TITLE = { size: 40, gap: 72, units: 38 }
 const AUTHOR = { size: 34, gap: 50, units: 46 }
 
+/** Characters XML 1.0 can't hold, such as control characters and lone surrogates: resvg refuses an SVG with one. */
+const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
+
+const xmlSafe = (value: string) => value.replace(NOT_XML, '')
+
 const text = (y: number, attributes: string, content: string, x = LEFT) =>
   `<text x="${x}" y="${y.toFixed(1)}" font-family="Literata" ${attributes}>${content}</text>`
 
@@ -37,8 +42,11 @@ const text = (y: number, attributes: string, content: string, x = LEFT) =>
  * A highlight as a 1080×1350 quote card: the passage on paper with a bar in the highlight's colour down the left edge,
  * then the book's title and author, and Folio's wordmark. It carries nothing else: no note, page or link.
  */
-export function renderQuoteSvg({ text: passage, title, author, color }: QuoteCard): string {
-  const { lines, fontSize } = layoutQuote(passage)
+export function renderQuoteSvg(card: QuoteCard): string {
+  const title = xmlSafe(card.title)
+  const author = xmlSafe(card.author)
+  const { color } = card
+  const { lines, fontSize } = layoutQuote(xmlSafe(card.text))
   const lineHeight = fontSize * LINE_HEIGHT
   const creditHeight = TITLE.gap + TITLE.size + (author ? AUTHOR.gap : 0)
   const height = lines.length * lineHeight + creditHeight

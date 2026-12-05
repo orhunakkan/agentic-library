@@ -45,6 +45,18 @@ describe('renderQuoteSvg', () => {
     expect(svg).not.toContain('<b>')
   })
 
+  it('leaves out characters XML can’t hold, so the card still draws', () => {
+    const svg = renderQuoteSvg({
+      text: 'A bell\u0007 rang\uFFFF twice\uD800.',
+      title: 'Odd\u0001 title',
+      author: 'Ada',
+      color: 'green',
+    })
+    expect(svg).toContain('>A bell rang twice.<')
+    expect(svg).toContain('>Odd title<')
+    expect(() => new Resvg(svg, cardOptions(270, { loadSystemFonts: false })).render()).not.toThrow()
+  })
+
   it('cuts a long title and author to one line each', () => {
     const svg = renderQuoteSvg({
       ...CARD,
