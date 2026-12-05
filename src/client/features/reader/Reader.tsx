@@ -19,6 +19,7 @@ import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import { type Editing, HighlightsTab } from '~/client/features/highlights/HighlightsTab'
 import { clearPaint, hitTest, paintPages, paintSpeaking, paintWord } from '~/client/features/highlights/paint'
 import { type Selected, SelectionToolbar } from '~/client/features/highlights/SelectionToolbar'
+import { browserShareDeps, shareHighlightImage } from '~/client/features/highlights/share-image'
 import { type HighlightItem, type NewHighlight, useHighlights } from '~/client/features/highlights/use-highlights'
 import { LookupCard } from '~/client/features/lookup/LookupCard'
 import { useLookup } from '~/client/features/lookup/use-lookup'
@@ -893,6 +894,15 @@ export function Reader({
             toast('Couldn’t copy the passage')
           }
         }}
+        onShareImage={
+          offline
+            ? undefined
+            : () => {
+                setPopover(null)
+                if (popoverItem)
+                  void shareHighlightImage({ id: popoverItem.id, title: view.book.title }, browserShareDeps(toast))
+              }
+        }
         onDelete={() => {
           setPopover(null)
           if (popoverItem) void highlights.remove(popoverItem.key)

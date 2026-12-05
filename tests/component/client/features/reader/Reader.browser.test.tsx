@@ -1398,6 +1398,7 @@ describe('Reader offline, with the book’s highlights and bookmarks kept on thi
     await expect.element(popover).toBeVisible()
     await expect.element(page.getByTestId('highlight-popover-ask')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('highlight-popover-explain')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('highlight-popover-share-image')).not.toBeInTheDocument()
     /** Browser tests load no CSS, so the popover sits off-screen: its controls are pressed through the DOM. */
     const press = (locator: ReturnType<typeof page.getByTestId>) => (locator.element() as HTMLElement).click()
     press(popover.getByTitle('Green'))
@@ -1771,6 +1772,42 @@ describe('Reader’s tags from a highlight', () => {
     ;(tags.element() as HTMLElement).click()
     await expect.element(page.getByTestId('tags-input')).toHaveFocus()
     await expect.element(page.getByTestId('tags-input')).toHaveValue('stoicism')
+  })
+
+  it('shares the highlight as an image from its popover, titled for the book', async () => {
+    const original = globalThis.fetch
+    const card = new Response(new Uint8Array([137, 80, 78, 71]), {
+      headers: { 'content-type': 'image/png', 'content-disposition': 'inline; filename="essays-quote.png"' },
+    })
+    const fetched = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) =>
+        String(input).startsWith('/account/highlights/image/') ? Promise.resolve(card) : original(input, init),
+      )
+    const share = vi.fn(async (_data: ShareData) => {})
+    /** Chromium on Linux has no share sheet: the test gives the navigator one, and takes it away after. */
+    Object.defineProperties(navigator, {
+      canShare: { value: () => true, configurable: true },
+      share: { value: share, configurable: true },
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(navigator, 'canShare')
+      Reflect.deleteProperty(navigator, 'share')
+    })
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: longEssays, signedIn: true })
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size).toBe(1))
+    select(passage)
+    await page.getByRole('button', { name: 'Highlight', exact: true }).click()
+    const shareImage = page.getByTestId('highlight-popover-share-image')
+    await expect.element(shareImage).toHaveTextContent('Share as image')
+    ;(shareImage.element() as HTMLElement).click()
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    expect(fetched).toHaveBeenCalledWith(`/account/highlights/image/${HIGHLIGHT_ID}`)
+    const [data] = share.mock.calls[0] ?? []
+    expect(data?.title).toBe('Essays')
+    expect(data?.files?.[0]?.name).toBe('essays-quote.png')
+    await expect.element(page.getByTestId('highlight-popover')).not.toBeInTheDocument()
   })
 })
 

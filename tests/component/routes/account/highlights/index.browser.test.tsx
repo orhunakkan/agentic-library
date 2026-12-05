@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/account/highlights/index'
 import type { HighlightHit, HighlightsPageState } from '~/server/highlights/page'
@@ -358,6 +358,82 @@ describe('filtering one book’s highlights', () => {
   })
 })
 
+/** Gives the browser a share sheet that takes files, as a phone has, for the length of the test. */
+function shareSheet() {
+  const share = vi.fn(async (_data: ShareData) => {})
+  Object.defineProperties(navigator, {
+    canShare: { value: () => true, configurable: true },
+    share: { value: share, configurable: true },
+  })
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, 'canShare')
+    Reflect.deleteProperty(navigator, 'share')
+  })
+  return share
+}
+
+/** Answers the image's address with a PNG, and anything else as offline. */
+function serveCard() {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (!String(input).startsWith('/account/highlights/image/')) throw new TypeError('offline')
+    return new Response(new Uint8Array([137, 80, 78, 71]), {
+      headers: {
+        'content-type': 'image/png',
+        'content-disposition': 'inline; filename="pride-and-prejudice-quote.png"',
+      },
+    })
+  })
+}
+
+const shareLinkOf = (id: string) =>
+  document.querySelector<HTMLAnchorElement>(`[data-testid="my-highlights-share-image"][data-key="${id}"]`)
+
+describe('sharing a highlight as an image from a book’s list', () => {
+  it('offers each highlight’s image as a link that downloads it, so it works without JavaScript', async () => {
+    await open()
+    await expect.poll(() => page.getByTestId('my-highlights-share-image').elements().length).toBe(3)
+    for (const highlight of HIGHLIGHTS) {
+      const link = shareLinkOf(highlight.id)
+      expect(link?.getAttribute('href')).toBe(`/account/highlights/image/${highlight.id}?download=1`)
+      expect(link?.hasAttribute('download')).toBe(true)
+      expect(link?.textContent).toBe('Share as image of this highlight')
+    }
+  })
+
+  it('shares the image with JavaScript instead, titled for the book, and stays on the page', async () => {
+    const router = await open()
+    const fetched = serveCard()
+    const share = shareSheet()
+    const [first] = HIGHLIGHTS
+    await expect.poll(() => shareLinkOf(first?.id ?? '')).not.toBeNull()
+    const before = router.state.location.href
+    shareLinkOf(first?.id ?? '')?.click()
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    expect(fetched).toHaveBeenCalledWith(`/account/highlights/image/${first?.id}`)
+    expect(share.mock.calls[0]?.[0].title).toBe('Pride and Prejudice')
+    expect(router.state.location.href).toBe(before)
+  })
+  it('leaves a click with a modifier key to the browser, which downloads or opens the image itself', async () => {
+    await open()
+    const share = shareSheet()
+    const [first] = HIGHLIGHTS
+    await expect.poll(() => shareLinkOf(first?.id ?? '')).not.toBeNull()
+    let leftToBrowser = false
+    /** Runs after the page's own handler, records whether it left the click alone, then stops the download. */
+    const after = (event: MouseEvent) => {
+      leftToBrowser = !event.defaultPrevented
+      event.preventDefault()
+    }
+    window.addEventListener('click', after)
+    onTestFinished(() => window.removeEventListener('click', after))
+    shareLinkOf(first?.id ?? '')?.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }),
+    )
+    expect(leftToBrowser).toBe(true)
+    expect(share).not.toHaveBeenCalled()
+  })
+})
+
 describe('searching every book from the main page', () => {
   const PRIVATE = {
     slug: privateBookSlug('6f1c0000-0000-4000-8000-0000000000bb'),
@@ -526,5 +602,19 @@ describe('searching every book from the main page', () => {
     await expect.poll(() => router.state.location.search).toEqual({})
     await expect.poll(() => page.getByTestId('my-highlights-book').elements().length).toBe(2)
     await expect.element(search).toHaveValue('')
+  })
+
+  it('offers each match’s image as a link that downloads it, and shares it titled for its own book', async () => {
+    await open('?q=truth')
+    await expect.poll(() => hits.elements().length).toBe(3)
+    for (const hit of HITS) {
+      expect(shareLinkOf(hit.id)?.getAttribute('href')).toBe(`/account/highlights/image/${hit.id}?download=1`)
+      expect(shareLinkOf(hit.id)?.hasAttribute('download')).toBe(true)
+    }
+    serveCard()
+    const share = shareSheet()
+    shareLinkOf(HITS[1]?.id ?? '')?.click()
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    expect(share.mock.calls[0]?.[0].title).toBe('My notes')
   })
 })

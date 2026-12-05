@@ -1,10 +1,12 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
-import { Download, Highlighter, Send } from 'lucide-react'
+import { Download, Highlighter, ImageDown, Send } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { AppLink } from '~/client/components/AppLink'
+import { useToast } from '~/client/components/Toast'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
 import { HighlightFilters } from '~/client/features/highlights/HighlightFilters'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
+import { browserShareDeps, highlightImageHref, shareHighlightImage } from '~/client/features/highlights/share-image'
 import { cn } from '~/client/lib/cn'
 import { getHighlightsPage } from '~/server/account-functions'
 import { handleHighlightsForm } from '~/server/highlights/actions'
@@ -164,12 +166,18 @@ function BookHighlights({
           id={`chapter-${chapter.chapterIndex + 1}`}
           title={`${chapter.chapterIndex + 1}. ${chapter.chapterTitle}`}
         >
-          <HighlightList highlights={chapter.highlights} linked={!book.removed} filter={filter} tagList={tagList} />
+          <HighlightList
+            highlights={chapter.highlights}
+            title={book.title}
+            linked={!book.removed}
+            filter={filter}
+            tagList={tagList}
+          />
         </Section>
       ))}
       {missing.length > 0 && (
         <Section id="missing" title="Passages no longer found">
-          <HighlightList highlights={missing} linked={false} filter={filter} tagList={tagList} />
+          <HighlightList highlights={missing} title={book.title} linked={false} filter={filter} tagList={tagList} />
         </Section>
       )}
       {total > 0 && (
@@ -346,6 +354,9 @@ function SearchResults({ hits, more, filter }: Pick<SearchData, 'hits' | 'more' 
                 )}
                 {hit.book.author && ` · ${hit.book.author}`} · changed <DateTime iso={hit.updatedAt} />
               </p>
+              <div className="mt-2">
+                <ShareImageLink id={hit.id} title={hit.book.title} />
+              </div>
             </div>
           </li>
         ))}
@@ -484,13 +495,42 @@ function TagForm({
   )
 }
 
+/**
+ * "Share as image": a plain link that downloads the highlight's quote card, so it works without JavaScript. With
+ * JavaScript a plain click opens the device's share sheet instead, or downloads the image where files can't be shared.
+ */
+function ShareImageLink({ id, title }: { id: string; title: string }) {
+  const toast = useToast()
+  return (
+    <a
+      href={highlightImageHref(id, { download: true })}
+      download
+      onClick={(event) => {
+        /** A click with a modifier key is the browser's: a download or a new tab, as the reader asked. */
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        void shareHighlightImage({ id, title }, browserShareDeps(toast))
+      }}
+      data-testid="my-highlights-share-image"
+      data-key={id}
+      className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-accent transition hover:bg-accent/10"
+    >
+      <ImageDown className="size-4" aria-hidden />
+      Share as image<span className="sr-only"> of this highlight</span>
+    </a>
+  )
+}
+
 function HighlightList({
   highlights,
+  title,
   linked,
   filter,
   tagList,
 }: {
   highlights: HighlightView[]
+  /** The book's title, which a shared image is titled with. */
+  title: string
   linked: boolean
   filter: HighlightFilter
   /** The id of the datalist of tags in use. */
@@ -525,6 +565,7 @@ function HighlightList({
                   {highlight.place.label}
                 </AppLink>
               )}
+              <ShareImageLink id={highlight.id} title={title} />
               <form method="post" action="/account/highlights">
                 <input type="hidden" name="intent" value="delete" />
                 <input type="hidden" name="id" value={highlight.id} />

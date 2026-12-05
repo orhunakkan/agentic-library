@@ -24,7 +24,13 @@ async function mountPopover(
     item = ITEM,
     drawnNote,
     onTags,
-  }: { item?: HighlightItem; drawnNote?: { exists: boolean; onOpen: () => void }; onTags?: () => void } = {},
+    onShareImage,
+  }: {
+    item?: HighlightItem
+    drawnNote?: { exists: boolean; onOpen: () => void }
+    onTags?: () => void
+    onShareImage?: () => void
+  } = {},
 ) {
   await mountAt(
     '/read/essays/history/2',
@@ -40,6 +46,7 @@ async function mountPopover(
       onMakeCard={onMakeCard}
       explainDisabled={false}
       onCopy={() => {}}
+      onShareImage={onShareImage}
       onDelete={() => {}}
     />,
   )
@@ -118,5 +125,31 @@ describe('HighlightPopover, tags', () => {
     await mountPopover()
     await expect.element(page.getByTestId('highlight-popover-note')).toBeInTheDocument()
     await expect.element(tags).not.toBeInTheDocument()
+  })
+})
+
+describe('HighlightPopover, Share as image', () => {
+  const share = page.getByTestId('highlight-popover-share-image')
+
+  it('offers Share as image after Copy, and hands it to the reader', async () => {
+    const onShareImage = vi.fn()
+    await mountPopover(undefined, { onShareImage })
+    await expect.element(share).toHaveTextContent('Share as image')
+    const copy = page.getByTestId('highlight-popover-copy').element()
+    expect(copy.compareDocumentPosition(share.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    press('highlight-popover-share-image')
+    expect(onShareImage).toHaveBeenCalledOnce()
+  })
+
+  it('hides it while the highlight is still being saved', async () => {
+    await mountPopover(undefined, { item: { ...ITEM, pending: true }, onShareImage: vi.fn() })
+    await expect.element(page.getByTestId('highlight-popover-copy')).toBeInTheDocument()
+    await expect.element(share).not.toBeInTheDocument()
+  })
+
+  it('leaves it out where a card can’t be made, such as offline or for a repository', async () => {
+    await mountPopover()
+    await expect.element(page.getByTestId('highlight-popover-copy')).toBeInTheDocument()
+    await expect.element(share).not.toBeInTheDocument()
   })
 })

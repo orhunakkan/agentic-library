@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
-import { Copy, Layers, Lightbulb, MessagesSquare, NotebookPen, PenLine, Tag, Trash2 } from 'lucide-react'
+import { Copy, ImageDown, Layers, Lightbulb, MessagesSquare, NotebookPen, PenLine, Tag, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { Tone } from '~/shared/content/schema'
@@ -27,6 +27,7 @@ export function HighlightPopover({
   onExplain,
   explainDisabled,
   onCopy,
+  onShareImage,
   onDelete,
   onClosed,
 }: {
@@ -54,6 +55,11 @@ export function HighlightPopover({
   onExplain?: () => void
   explainDisabled: boolean
   onCopy: () => void
+  /**
+   * "Share as image": the passage drawn as a picture by the server. Left out where it can't be: offline, and for a
+   * repository's highlights. Hidden for a highlight still `pending`, which the server doesn't have yet.
+   */
+  onShareImage?: () => void
   onDelete: () => void
   /** Called once it has finished closing, and focus has gone back: what opens next can take the focus. */
   onClosed?: () => void
@@ -176,6 +182,17 @@ export function HighlightPopover({
                     <Copy className="size-4 text-r-muted" aria-hidden />
                     Copy
                   </button>
+                  {onShareImage && !item.pending && (
+                    <button
+                      type="button"
+                      data-testid="highlight-popover-share-image"
+                      onClick={onShareImage}
+                      className={action}
+                    >
+                      <ImageDown className="size-4 text-r-muted" aria-hidden />
+                      Share as image
+                    </button>
+                  )}
                   <button
                     type="button"
                     data-testid="highlight-popover-delete"

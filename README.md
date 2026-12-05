@@ -26,9 +26,11 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   Ask a question out loud while you listen: the reading pauses, and you hear the answer.
 - **Remember.** With an account, highlight a passage in one of four colours, add a note to it and tag it. Highlights
   follow you to every device and gather on one page, where a tag gathers its highlights from every book, and every
-  book’s highlights export as one Markdown file. Bookmark the pages you want to come back to. Flashcards come from Ask,
-  from a highlight or from your own hand, and you can edit them. They come back for review when they’re due: grade each
-  Again, Hard, Good or Easy, and FSRS schedules the next review. Export them for Anki as a text file.
+  book’s highlights export as one Markdown file. Share a highlight as an image of the passage, with its book’s title
+  and author and without your note, to send to a chat or post. Bookmark the pages you want to come back to.
+  Flashcards come from Ask, from a highlight or from your own hand, and you can edit them. They come back for review
+  when they’re due: grade each Again, Hard, Good or Easy, and FSRS schedules the next review. Export them for Anki as a
+  text file.
 - **Notes.** With an account, write or draw by hand on A4 pages with a square grid, with a pen (an Apple Pencil
   first) or a mouse. A note holds up to 50 pages, one under the other: add a page, move one up or down, or delete one.
   A resting palm leaves no mark and a finger scrolls. Pen and highlighter colours, an eraser, undo and redo across
