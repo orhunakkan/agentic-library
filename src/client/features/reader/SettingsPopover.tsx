@@ -303,8 +303,10 @@ function RadioTile({
   return (
     <label
       className={cn(
-        'flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-r-accent',
-        checked ? 'border-r-accent bg-r-accent text-r-paper' : 'border-r-line hover:border-r-accent/50',
+        'flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-r-accent forced-colors:has-[:focus-visible]:outline-2 forced-colors:has-[:focus-visible]:outline-[Highlight]',
+        checked
+          ? 'border-r-accent bg-r-accent text-r-paper forced-colors:bg-[SelectedItem] forced-colors:text-[SelectedItemText] forced-colors:forced-color-adjust-none'
+          : 'border-r-line hover:border-r-accent/50',
       )}
     >
       <input

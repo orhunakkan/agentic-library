@@ -7,22 +7,10 @@ import {
   pageShades,
   resolvePageColor,
 } from '~/shared/notes/palette'
+import { contrast as contrastOf, hexRgb, luminance as luminanceOf } from '../../../support/shared/contrast'
 
-/** The WCAG relative luminance of a `#rrggbb` colour. */
-function luminance(hex: string): number {
-  const channels = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255)
-  const [red, green, blue] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [
-    number,
-    number,
-    number,
-  ]
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-}
-
-function contrast(first: string, second: string): number {
-  const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a) as [number, number]
-  return (lighter + 0.05) / (darker + 0.05)
-}
+const luminance = (hex: string) => luminanceOf(hexRgb(hex))
+const contrast = (first: string, second: string) => contrastOf(hexRgb(first), hexRgb(second))
 
 describe('the notes palette', () => {
   it('gives every pen and highlighter colour a shade for each page colour', () => {

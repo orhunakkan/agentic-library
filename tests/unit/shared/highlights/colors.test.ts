@@ -7,11 +7,10 @@ import {
   isHighlightColor,
   knownColor,
 } from '~/shared/highlights/colors.ts'
+import { contrast, type Rgb } from '../../../support/shared/contrast'
 
 const css = readFileSync('src/client/styles/app.css', 'utf8')
 const THEMES = ['light', 'sepia', 'dark'] as const
-
-type Rgb = [number, number, number]
 
 function themeBlock(theme: string): string {
   const at = css.indexOf(`:root[data-reader-theme="${theme}"] {`)
@@ -38,19 +37,6 @@ function alphaOf(name: string): number {
   const m = new RegExp(`::highlight\\(${name}\\)\\s*\\{[^}]*rgb\\(var\\(--r-speaking\\) / ([\\d.]+)\\)`).exec(css)
   if (!m) throw new Error(`no ::highlight(${name}) rule`)
   return Number(m[1])
-}
-
-function luminance([r, g, b]: Rgb): number {
-  const f = (c: number) => {
-    const v = c / 255
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  }
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
-}
-
-function contrast(a: Rgb, b: Rgb): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
-  return (hi + 0.05) / (lo + 0.05)
 }
 
 const blend = (top: Rgb, bottom: Rgb, a: number): Rgb =>

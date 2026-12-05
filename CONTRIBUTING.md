@@ -129,6 +129,13 @@ checks what a screen reader gets as well. When you find one any other way, by te
 and name explicitly with `toHaveRole` and `toHaveAccessibleName`, or say in a `/** … */` note why it has none, as for
 plain text.
 
+Check a screen with axe in its component test: `await expectNoAxeViolations()` from `tests/support/client/axe.ts` runs
+the WCAG A and AA rules over the page, Base UI's popups included. When you change a screen that has no such check, add
+one. Skip a rule only in that one check, with a reason that names a follow-up issue. A test that doesn't import
+`~/client/styles/app.css` sees the browser's own colours and sizes, so colour contrast says little there and target
+sizes aren't checked; the tests in `tests/component/client/styles/` load it, and `useForcedColors()` from
+`tests/support/client/forced-colors.ts` shows the page as a Windows contrast theme would.
+
 Vitest undoes every `vi.spyOn`, `vi.stubGlobal` and `vi.stubEnv` before each test, so don't clean them up by hand.
 Change an env var with `vi.stubEnv`, never by writing to `process.env`. Make stubs in the test or a `beforeEach`: one
 made in `beforeAll` or at module level is undone before the first test runs.

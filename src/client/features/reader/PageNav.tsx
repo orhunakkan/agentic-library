@@ -41,7 +41,7 @@ export function BottomBar({
         className="absolute inset-x-0 -top-px h-[3px] bg-r-line/60"
       >
         <div
-          className="h-full bg-r-accent transition-[width] duration-500 ease-out"
+          className="h-full bg-r-accent transition-[width] duration-500 ease-out forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none"
           style={{ width: `${ratio * 100}%` }}
         />
       </div>
@@ -68,8 +68,10 @@ export function BottomBar({
                     aria-label={`Page ${i + 1}`}
                     aria-current={dot.current ? 'page' : undefined}
                     className={cn(
-                      'block h-1.5 rounded-full transition-all',
-                      dot.current ? 'w-[18px] bg-r-accent' : 'w-1.5 bg-r-line hover:bg-r-muted',
+                      'block h-1.5 rounded-full transition-all forced-colors:forced-color-adjust-none',
+                      dot.current
+                        ? 'w-[18px] bg-r-accent forced-colors:bg-[Highlight]'
+                        : 'w-1.5 bg-r-line hover:bg-r-muted forced-colors:bg-[CanvasText]',
                     )}
                   />
                 </li>

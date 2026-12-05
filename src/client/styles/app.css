@@ -255,6 +255,54 @@
   background-color: rgb(var(--r-speaking) / 0.3);
 }
 
+/**
+ * Forced colours (Windows' contrast themes) replace every background and box shadow, which Folio uses for state and
+ * focus. These rules put that state back in system colours, so the reader's contrast theme decides how it looks:
+ * - Focus: an outline on whatever is focused from the keyboard, which `outline-none` would otherwise hide, and the rings
+ *   that stand in for the outline are box shadows, which forced colours remove. Being outside Tailwind's layers, the
+ *   rule beats every `outline-none`; `!important` also beats unlayered rules that are more specific, such as the
+ *   footnote buttons' outline, so focus always shows in Highlight.
+ * - Menu items Base UI marks as highlighted, and the open tab, which otherwise only differ by background or border
+ *   colour. Base UI's `Tabs.Tab` renders `role="tab"` and `aria-selected`.
+ * - The current page in a list of links, underlined.
+ * - Saved highlights in Mark, all alike (their colour is named in the popover and the Highlights tab), and the
+ *   read-aloud marks in Highlight, so they stand apart from saved ones.
+ * Components that show state some other way add `forced-colors:` classes of their own.
+ */
+@media (forced-colors: active) {
+  :focus-visible {
+    /* biome-ignore lint/complexity/noImportantStyles: focus must show in forced colours whatever else sets the outline */
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+  [data-highlighted] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  [role="tab"][aria-selected="true"] {
+    border-color: Highlight;
+  }
+  [role="tab"][aria-selected="false"] {
+    border-color: Canvas;
+  }
+  a[aria-current="page"] {
+    text-decoration: underline 2px;
+  }
+  ::highlight(hl-yellow),
+  ::highlight(hl-green),
+  ::highlight(hl-blue),
+  ::highlight(hl-pink) {
+    background-color: Mark;
+    color: MarkText;
+  }
+  ::highlight(ra-sentence),
+  ::highlight(ra-word) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}
+
 :root {
   --reader-font-size: 19px;
   --reader-leading: 1.85;
