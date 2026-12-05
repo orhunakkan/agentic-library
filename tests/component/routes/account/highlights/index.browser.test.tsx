@@ -266,6 +266,23 @@ describe('filtering one book’s highlights', () => {
     expect([...new FormData(main.form).entries()]).toContainEqual(['tag', 'quotes'])
   })
 
+  it('filters by a tag the address bar reads as a value, such as ?tag=true from a plain form', async () => {
+    const tagged = [view('7', 'A true story', 'yellow', null, 1, ['true']), view('8', 'Not this one', 'green', null, 2)]
+    server.getHighlightsPage.mockImplementation(async ({ data }) => ({
+      kind: 'book',
+      book: BOOK,
+      total: tagged.length,
+      highlights: tagged.filter((highlight) => matchesHighlight(parseHighlightFilter(data), highlight)),
+      tags: countTags(tagged),
+      tagsInUse: ['true'],
+    }))
+    const router = await open('?book=pride-and-prejudice&tag=true')
+    expect(router.state.location.search).toMatchObject({ tag: 'true' })
+    await expect.element(tagChip('true')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(count).toHaveTextContent('Showing 1 of 2')
+    expect(server.getHighlightsPage.mock.calls.at(-1)?.[0].data.tag).toBe('true')
+  })
+
   it('shows no tag chips when no highlight has a tag', async () => {
     server.getHighlightsPage.mockResolvedValue({
       kind: 'book',

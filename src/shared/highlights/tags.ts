@@ -16,16 +16,19 @@ export const TAG_ERROR = 'Tags are single words of up to 32 letters, numbers, hy
  */
 const TAG = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*$/u
 
-/** Digits alone, which Obsidian doesn't read as a tag: `#1984` isn't one, `#y1984` is. */
-const DIGITS = /^\p{N}+$/u
+/**
+ * A number: digits alone, which Obsidian doesn't read as a tag (`#1984` isn't one, `#y1984` is), or digits with an
+ * exponent, which the router reads from `?tag=1e5` as the number 100000, so the tag couldn't be filtered by.
+ */
+const NUMBER = /^(?:\p{N}+|[0-9]+e-?[0-9]+)$/u
 
 /**
  * A tag as stored: trimmed, without one leading `#`, in NFC and lower case, so "#Stoicism" and "stoicism" are one tag.
- * Null when what's left isn't one word of 1 to `TAG_MAX` characters, or is digits alone.
+ * Null when what's left isn't one word of 1 to `TAG_MAX` characters, or is a number.
  */
 export function normaliseTag(text: string): string | null {
   const tag = text.trim().replace(/^#/, '').toLowerCase().normalize('NFC')
-  return TAG.test(tag) && !DIGITS.test(tag) && codePointCount(tag) <= TAG_MAX ? tag : null
+  return TAG.test(tag) && !NUMBER.test(tag) && codePointCount(tag) <= TAG_MAX ? tag : null
 }
 
 /**

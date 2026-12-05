@@ -29,8 +29,14 @@ describe('parseHighlightFilter', () => {
     expect(parseHighlightFilter({ tag: ' to-research ' })).toEqual({ tag: 'to-research' })
   })
 
+  it('keeps a tag the router read as a boolean or null, as it reads ?tag=true', () => {
+    expect(parseHighlightFilter({ tag: true })).toEqual({ tag: 'true' })
+    expect(parseHighlightFilter({ tag: false })).toEqual({ tag: 'false' })
+    expect(parseHighlightFilter({ tag: null })).toEqual({ tag: 'null' })
+  })
+
   it('drops a tag that can’t be one', () => {
-    for (const tag of ['two words', 'a'.repeat(33), '', '1984', 1984, ['quotes'], null]) {
+    for (const tag of ['two words', 'a'.repeat(33), '', '1984', 1984, 1e5, ['quotes'], undefined]) {
       expect(parseHighlightFilter({ tag }), JSON.stringify(tag)).toEqual({})
     }
   })

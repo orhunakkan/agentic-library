@@ -28,8 +28,8 @@ function textOf(value: unknown): string | undefined {
 
 /**
  * The filter in a query string, as the router or a form reads it: `q` trimmed and cut to `HIGHLIGHT_QUERY_MAX`, a
- * known `color`, `noted` for `noted=1` or `noted=true`, and a `tag` as `normaliseTag` keeps it. Anything else is
- * dropped.
+ * known `color`, `noted` for `noted=1` or `noted=true`, and a `tag` as `normaliseTag` keeps it, including the tags
+ * `true`, `false` and `null`, which the router reads as those values. Anything else is dropped.
  */
 export function parseHighlightFilter(search: Record<string, unknown>): HighlightFilter {
   const filter: HighlightFilter = {}
@@ -38,7 +38,8 @@ export function parseHighlightFilter(search: Record<string, unknown>): Highlight
   if (isHighlightColor(search.color)) filter.color = search.color
   const noted = textOf(search.noted)
   if (noted === '1' || noted === 'true') filter.noted = true
-  const tag = typeof search.tag === 'string' ? normaliseTag(search.tag) : null
+  const tagText = search.tag === null ? 'null' : textOf(search.tag)
+  const tag = tagText === undefined ? null : normaliseTag(tagText)
   if (tag) filter.tag = tag
   return filter
 }

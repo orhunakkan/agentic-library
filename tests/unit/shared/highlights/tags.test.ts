@@ -44,6 +44,12 @@ describe('normaliseTag', () => {
     expect(normaliseTag('#٣')).toBeNull()
   })
 
+  it('refuses a number written with an exponent, which the address bar would read as a number', () => {
+    for (const text of ['1e5', '2E10', '1e-5']) expect(normaliseTag(text), text).toBeNull()
+    expect(normaliseTag('1e5x')).toBe('1e5x')
+    expect(normaliseTag('e5')).toBe('e5')
+  })
+
   it('refuses spaces, punctuation, a leading hyphen or underscore, and nothing at all', () => {
     for (const text of ['two words', 'what?', 'a/b', 'a.b', '-x', '_x', '', '   ', '#', 'emoji😀']) {
       expect(normaliseTag(text), text).toBeNull()
