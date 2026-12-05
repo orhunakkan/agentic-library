@@ -75,6 +75,19 @@ describe('parseTags', () => {
     expect(parseTags([...ten, 'eleven'])).toBeNull()
   })
 
+  it('stops reading a long list once it has too many tags', () => {
+    const many = Array.from({ length: 10_000 }, (_, i) => `t${i}`)
+    let read = 0
+    const counted = new Proxy(many, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) read += 1
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    expect(parseTags(counted)).toBeNull()
+    expect(read).toBe(MAX_TAGS + 1)
+  })
+
   it('refuses anything but an array of good tags', () => {
     for (const value of [null, undefined, 'stoicism', 3, {}, ['ok', 3], ['ok', 'not ok'], ['a'.repeat(33)]]) {
       expect(parseTags(value), JSON.stringify(value)).toBeNull()

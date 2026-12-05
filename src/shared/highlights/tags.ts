@@ -28,16 +28,21 @@ export function normaliseTag(text: string): string | null {
   return TAG.test(tag) && !DIGITS.test(tag) && codePointCount(tag) <= TAG_MAX ? tag : null
 }
 
-/** A highlight's tags: every entry a tag, duplicates dropped with the first kept, at most `MAX_TAGS`. Null otherwise. */
+/**
+ * A highlight's tags: every entry a tag, duplicates dropped with the first kept, at most `MAX_TAGS`. Null otherwise,
+ * read only as far as the first bad entry or the tag past `MAX_TAGS`.
+ */
 export function parseTags(value: unknown): string[] | null {
   if (!Array.isArray(value)) return null
-  const tags: string[] = []
+  const tags = new Set<string>()
   for (const entry of value) {
     const tag = typeof entry === 'string' ? normaliseTag(entry) : null
     if (tag === null) return null
-    if (!tags.includes(tag)) tags.push(tag)
+    tags.add(tag)
+    /** Stops at once, so a long list sent to it costs no more than eleven tags. */
+    if (tags.size > MAX_TAGS) return null
   }
-  return tags.length <= MAX_TAGS ? tags : null
+  return [...tags]
 }
 
 /** The tags typed in one field, split on whitespace and commas, then as `parseTags`. */
