@@ -18,8 +18,9 @@ import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { type HighlightColor, isHighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
+import { parseTags } from '~/shared/highlights/tags'
 import { isObject } from '~/shared/lib/json-shape'
-import { isBookmarkView, isHighlightView } from './marks-store'
+import { isBookmarkView, isHighlightView, withTags } from './marks-store'
 
 /** Where the queue is kept in `localStorage`. */
 export const PENDING_KEY = 'offline-changes'
@@ -29,7 +30,7 @@ export const MAX_PENDING_CHANGES = 500
 
 export const QUEUE_FULL_TEXT = 'Too many changes are waiting to be saved. Go online to save them.'
 
-export type HighlightChange = { color?: HighlightColor; note?: string | null }
+export type HighlightChange = { color?: HighlightColor; note?: string | null; tags?: string[] }
 
 /**
  * A change made offline, waiting to be sent. `view` is what the reader saw, so the list can show it offline. A
@@ -123,6 +124,8 @@ export interface PendingQueue {
 const isString = (value: unknown): value is string => typeof value === 'string'
 const isNote = (value: unknown): value is string | null => value === null || typeof value === 'string'
 
+const isTagsOrNone = (value: unknown) => value === undefined || parseTags(value) !== null
+
 const isHighlightRequest = (value: unknown): value is NewHighlightRequest =>
   isObject(value) &&
   isString(value.book) &&
@@ -131,12 +134,14 @@ const isHighlightRequest = (value: unknown): value is NewHighlightRequest =>
   Number.isInteger(value.end) &&
   isString(value.text) &&
   isHighlightColor(value.color) &&
-  (value.note === undefined || isNote(value.note))
+  (value.note === undefined || isNote(value.note)) &&
+  isTagsOrNone(value.tags)
 
 const isHighlightChange = (value: unknown): value is HighlightChange =>
   isObject(value) &&
   (value.color === undefined || isHighlightColor(value.color)) &&
-  (value.note === undefined || isNote(value.note))
+  (value.note === undefined || isNote(value.note)) &&
+  isTagsOrNone(value.tags)
 
 function isChange(value: unknown): value is PendingChange {
   if (!isObject(value) || !isString(value.book) || typeof value.at !== 'number') return false
@@ -166,7 +171,10 @@ function parseStored(text: string | null): Stored | null {
     return null
   }
   if (!isObject(value) || value.v !== 1 || !isString(value.account) || !Array.isArray(value.changes)) return null
-  const stored: Stored = { v: 1, account: value.account, changes: value.changes.filter(isChange) }
+  const changes = value.changes
+    .filter(isChange)
+    .map((change) => (change.kind === 'highlight-create' ? { ...change, view: withTags(change.view) } : change))
+  const stored: Stored = { v: 1, account: value.account, changes }
   const { sending } = value
   if (isObject(sending) && isString(sending.kind) && isString(sending.subject) && typeof sending.at === 'number') {
     stored.sending = { kind: sending.kind as ChangeKey['kind'], subject: sending.subject, at: sending.at }
@@ -202,12 +210,16 @@ function fold(
     const created = indexOf((queued) => queued.kind === 'highlight-create' && queued.id === change.id)
     const creating = out[created]
     if (creating?.kind === 'highlight-create') {
-      const { color, note } = merged({ color: creating.request.color, note: creating.request.note }, change.change)
+      const { request, view } = creating
+      const { color, note, tags } = merged(
+        { color: request.color, note: request.note, tags: request.tags },
+        change.change,
+      )
       const updatedAt = new Date(change.at).toISOString()
       out[created] = {
         ...creating,
-        request: { ...creating.request, color: color ?? creating.request.color, note: note ?? null },
-        view: { ...creating.view, color: color ?? creating.view.color, note: note ?? null, updatedAt },
+        request: { ...request, color: color ?? request.color, note: note ?? null, ...(tags ? { tags } : {}) },
+        view: { ...view, color: color ?? view.color, note: note ?? null, tags: tags ?? view.tags, updatedAt },
       }
       return { changes: out, answer: 'ok' }
     }

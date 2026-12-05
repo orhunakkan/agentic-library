@@ -1720,6 +1720,60 @@ describe('Reader’s handwritten notes, signed in', () => {
   })
 })
 
+describe('Reader’s tags from a highlight', () => {
+  const HIGHLIGHT_ID = '7a1c0000-0000-4000-8000-000000000003'
+  /** Paragraph 3 of the first page, after two paragraphs of 28 characters each. */
+  const saved: HighlightView = {
+    id: HIGHLIGHT_ID,
+    color: 'green',
+    note: null,
+    tags: ['stoicism'],
+    text: passage,
+    status: 'ok',
+    place: {
+      chapterIndex: 0,
+      chapterTitle: 'History',
+      chapter: 'history',
+      page: 1,
+      pageHref: '/read/essays/history',
+      href: `/read/essays/history#h-${HIGHLIGHT_ID}`,
+      label: 'Ch. 1 · p. 1',
+      position: 0,
+      start: 56,
+      end: 84,
+    },
+    createdAt: '2026-11-01T10:00:00Z',
+    updatedAt: '2026-11-01T10:00:00Z',
+  }
+
+  beforeEach(() => {
+    CSS.highlights.clear()
+    for (const load of [
+      account.getAudioBookmarks,
+      account.getBookBookmarks,
+      account.getReadingPlace,
+      account.getSpeechVoices,
+      account.getAskSetup,
+    ])
+      load.mockRejectedValue(new Error('Not needed here'))
+    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [saved] })
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+  })
+
+  it('opens the highlight’s tags in the Highlights tab from Edit tags in its popover', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: longEssays, signedIn: true })
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size).toBe(1))
+    select(passage)
+    await page.getByRole('button', { name: 'Highlight', exact: true }).click()
+    const tags = page.getByTestId('highlight-popover-tags')
+    await expect.element(tags).toHaveTextContent('Edit tags')
+    ;(tags.element() as HTMLElement).click()
+    await expect.element(page.getByTestId('tags-input')).toHaveFocus()
+    await expect.element(page.getByTestId('tags-input')).toHaveValue('stoicism')
+  })
+})
+
 describe('Reader’s handwritten notes from a highlight', () => {
   const HIGHLIGHT_ID = '7a1c0000-0000-4000-8000-000000000001'
   const NOTE_ID = '6f1c0000-0000-4000-8000-000000000001'

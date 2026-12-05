@@ -94,6 +94,8 @@ describe('saveMarks and readMarks', () => {
       { v: 1, ...marks(), account: 5, savedAt: 1 },
       { v: 1, ...marks(), savedAt: 'now' },
       { v: 1, ...marks(), highlights: [{ id: 'x' }], savedAt: 1 },
+      { v: 1, ...marks(), highlights: [{ ...highlight, tags: 'stoicism' }], savedAt: 1 },
+      { v: 1, ...marks(), highlights: [{ ...highlight, tags: [5] }], savedAt: 1 },
       { v: 1, ...marks(), bookmarks: 'none', savedAt: 1 },
       { v: 1, ...marks('ada', 'other'), savedAt: 1 },
     ]) {
@@ -102,6 +104,19 @@ describe('saveMarks and readMarks', () => {
     }
     await cache.put(marksUrl('essays'), new Response('not json'))
     expect(await readMarks('essays', env)).toBeNull()
+  })
+
+  it('read a download made before highlights had tags, giving each highlight none', async () => {
+    const { tags: _, ...older } = highlight
+    const cache = await storage.open(MARKS_CACHE)
+    await cache.put(marksUrl('essays'), Response.json({ v: 1, ...marks(), highlights: [older], savedAt: 7 }))
+    expect(await readMarks('essays', env)).toEqual({ v: 1, ...marks(), savedAt: 7 })
+  })
+
+  it('keep a highlight’s tags', async () => {
+    const tagged = { ...marks(), highlights: [{ ...highlight, tags: ['stoicism', 'quotes'] }] }
+    await saveMarks(tagged, env)
+    expect((await readMarks('essays', env))?.highlights[0]?.tags).toEqual(['stoicism', 'quotes'])
   })
 })
 

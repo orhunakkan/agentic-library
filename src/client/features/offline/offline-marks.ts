@@ -37,7 +37,7 @@ export function highlightViewAt(
     id,
     color: request.color,
     note: request.note ?? null,
-    tags: [],
+    tags: request.tags ?? [],
     text: request.text,
     status: 'ok',
     place: {
@@ -102,6 +102,7 @@ export function withPendingHighlights(
         ...highlight,
         color: change.color ?? highlight.color,
         note: change.note === undefined ? highlight.note : change.note,
+        tags: change.tags ?? highlight.tags,
       }
     })
 }
@@ -199,7 +200,8 @@ export function offlineHighlightDeps(
       if (marks.add({ kind: 'highlight-update', id, book, change, at }) === 'full') return refused('failed')
       const color = change.color ?? highlight.color
       const note = change.note === undefined ? highlight.note : change.note
-      return { ok: true, value: { ...highlight, color, note, updatedAt: iso(at) } }
+      const tags = change.tags ?? highlight.tags
+      return { ok: true, value: { ...highlight, color, note, tags, updatedAt: iso(at) } }
     },
     remove: async (id) => {
       if (marks.add({ kind: 'highlight-delete', id, book, at: context.now() }) === 'full') return refused('failed')

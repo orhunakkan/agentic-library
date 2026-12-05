@@ -24,11 +24,11 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   the page, “Read this chapter” in the player opens the one you’re hearing, and the page follows the narrator into the
   next chapter. Folio matches the chapters when you pair them, and you can change any match on the audiobook’s page.
   Ask a question out loud while you listen: the reading pauses, and you hear the answer.
-- **Remember.** With an account, highlight a passage in one of four colours and add a note to it. Highlights follow you
-  to every device and gather on one page, and every book’s highlights export as one Markdown file. Bookmark the pages
-  you want to come back to. Flashcards come from Ask, from a highlight or from your own hand, and you can edit them.
-  They come back for review when they’re due: grade each Again, Hard, Good or Easy, and FSRS schedules the next review.
-  Export them for Anki as a text file.
+- **Remember.** With an account, highlight a passage in one of four colours, add a note to it and tag it. Highlights
+  follow you to every device and gather on one page, where a tag gathers its highlights from every book, and every
+  book’s highlights export as one Markdown file. Bookmark the pages you want to come back to. Flashcards come from Ask,
+  from a highlight or from your own hand, and you can edit them. They come back for review when they’re due: grade each
+  Again, Hard, Good or Easy, and FSRS schedules the next review. Export them for Anki as a text file.
 - **Notes.** With an account, write or draw by hand on A4 pages with a square grid, with a pen (an Apple Pencil
   first) or a mouse. A note holds up to 50 pages, one under the other: add a page, move one up or down, or delete one.
   A resting palm leaves no mark and a finger scrolls. Pen and highlighter colours, an eraser, undo and redo across
@@ -344,7 +344,7 @@ is `400` with `{"error":"invalid"}`. The shapes are in [src/shared/api/v1.ts](sr
 | `GET /api/v1/books` | Your own books, audiobooks and articles, newest first, then the library's books you haven't removed: each with where you are, when you finished it, and how many highlights and cards it has | none |
 | `GET /api/v1/books/<book>` | One book, with its chapters. A book that isn't yours, isn't ready or doesn't exist is `404` | none |
 | `GET /api/v1/progress` | Where you are in each book, newest first, up to 50 | none |
-| `GET /api/v1/highlights` | Your highlights with their notes, oldest change first | `book` (a book slug), `updatedAfter` (an ISO time), `cursor`, `limit` (1 to 200, 100 by default) |
+| `GET /api/v1/highlights` | Your highlights with their notes and tags, oldest change first | `book` (a book slug), `updatedAfter` (an ISO time), `cursor`, `limit` (1 to 200, 100 by default) |
 | `GET /api/v1/cards` | Your flashcards, oldest first | `book`, `due=true` for the cards due now, `cursor`, `limit` (1 to 200, 100 by default) |
 | `GET /api/v1/notes` | Your handwritten notes, newest change first, without their pages | none |
 | `GET /api/v1/notes/<id>` | One note, with its pages of strokes | none |
@@ -413,7 +413,7 @@ doesn't offer yet.
 | `list_books` | Your books, as `GET /api/v1/books` answers them | none |
 | `get_book` | One book with its chapters and your place | `book` |
 | `get_reading_progress` | Where you are in each book | none |
-| `list_highlights` | Your highlights with their notes, oldest change first | `book`, `updatedAfter`, `cursor`, `limit` |
+| `list_highlights` | Your highlights with their notes and tags, oldest change first | `book`, `updatedAfter`, `cursor`, `limit` |
 | `list_cards` | Your flashcards, oldest first | `book`, `due`, `cursor`, `limit` |
 | `list_notes` | Your handwritten notes' titles, dates and links, without the handwriting | none |
 | `search_book` | Up to 40 places in a book that match the words, as the reader's search finds them | `book`, `query` |

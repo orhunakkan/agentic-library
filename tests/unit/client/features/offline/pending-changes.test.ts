@@ -75,8 +75,11 @@ const highlightCreate = (id = ID, at = 1, book = BOOK): Extract<PendingChange, {
   at,
 })
 
-const highlightUpdate = (id: string, change: { color?: 'pink' | 'green'; note?: string | null }, at = 2) =>
-  ({ kind: 'highlight-update', id, book: BOOK, change, at }) as const satisfies PendingChange
+const highlightUpdate = (
+  id: string,
+  change: { color?: 'pink' | 'green'; note?: string | null; tags?: string[] },
+  at = 2,
+) => ({ kind: 'highlight-update', id, book: BOOK, change, at }) as const satisfies PendingChange
 
 const highlightDelete = (id: string, at = 3) => ({ kind: 'highlight-delete', id, book: BOOK, at }) as const
 
@@ -137,6 +140,36 @@ describe('adding a change', () => {
     expect(rest).toEqual([])
     expect(only.request).toMatchObject({ color: 'pink', note: 'Mine.' })
     expect(only.view).toMatchObject({ color: 'pink', note: 'Mine.', updatedAt: new Date(6).toISOString() })
+  })
+
+  it('queues a change of tags', () => {
+    const changes = queue()
+    expect(changes.add('ada', highlightUpdate(ID, { tags: ['stoicism'] }, 2))).toBe('ok')
+    changes.add('ada', highlightUpdate(ID, { color: 'pink' }, 3))
+    expect(stored().changes).toEqual([highlightUpdate(ID, { tags: ['stoicism'], color: 'pink' }, 3)])
+    changes.add('ada', highlightUpdate(ID, { tags: [] }, 4))
+    expect(stored().changes).toEqual([highlightUpdate(ID, { tags: [], color: 'pink' }, 4)])
+  })
+
+  it('folds tags given to a highlight still queued for create into its request and its view', () => {
+    const changes = queue()
+    changes.add('ada', highlightCreate())
+    changes.add('ada', highlightUpdate(ID, { tags: ['stoicism', 'quotes'] }, 5))
+    changes.add('ada', highlightUpdate(ID, { color: 'pink' }, 6))
+    const [only, ...rest] = stored().changes
+    expect(rest).toEqual([])
+    expect(only.request).toEqual({ ...highlightCreate().request, color: 'pink', tags: ['stoicism', 'quotes'] })
+    expect(only.view).toMatchObject({ color: 'pink', tags: ['stoicism', 'quotes'] })
+    changes.add('ada', highlightUpdate(ID, { tags: [] }, 7))
+    expect(stored().changes[0].request.tags).toEqual([])
+    expect(stored().changes[0].view.tags).toEqual([])
+  })
+
+  it('leaves a queued create without tags when none are given', () => {
+    const changes = queue()
+    changes.add('ada', highlightCreate())
+    changes.add('ada', highlightUpdate(ID, { note: 'Mine.' }, 5))
+    expect(stored().changes[0].request).not.toHaveProperty('tags')
   })
 
   it('drops a highlight’s queued create when it is deleted, and sends nothing for it', () => {
@@ -245,6 +278,10 @@ describe('reading the queue back', () => {
           { ...highlightCreate(), request: { ...highlightCreate().request, color: 'purple' } },
           { ...highlightUpdate(ID, { color: 'pink' }), change: { color: 'purple' } },
           { ...highlightUpdate(ID, { note: 'x' }), change: { note: 5 } },
+          { ...highlightUpdate(ID, { tags: [] }), change: { tags: ['two words'] } },
+          { ...highlightUpdate(ID, { tags: [] }), change: { tags: 'stoicism' } },
+          { ...highlightCreate(), request: { ...highlightCreate().request, tags: ['what?'] } },
+          { ...highlightCreate(), view: { ...highlightView(), tags: [5] } },
           { ...bookmarkCreate('key-1'), position: { page: 0 } },
           { ...bookmarkCreate('key-1'), view: { ...bookmarkView('key-1'), place: 'x' } },
           { ...bookmarkDelete('server-1'), page: 5 },
@@ -254,6 +291,15 @@ describe('reading the queue back', () => {
       }),
     )
     expect(queue().count()).toBe(1)
+  })
+
+  it('reads a create queued before highlights had tags as one with none', () => {
+    const { tags: _, ...older } = highlightView()
+    storage.setItem(
+      PENDING_KEY,
+      JSON.stringify({ v: 1, account: 'ada', changes: [{ ...highlightCreate(), view: older }] }),
+    )
+    expect(queue().pendingFor(BOOK, 'ada').highlights.created).toEqual([highlightView()])
   })
 
   it('reads a change marked as on its way by a shape it doesn’t know as not marked', () => {

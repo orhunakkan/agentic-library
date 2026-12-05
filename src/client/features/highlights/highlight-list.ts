@@ -36,7 +36,7 @@ export interface NewHighlight {
 
 export type HighlightLoadAnswer = NamedLoadAnswer<'highlights', HighlightView>
 
-type HighlightChange = { color?: HighlightColor; note?: string | null }
+type HighlightChange = { color?: HighlightColor; note?: string | null; tags?: string[] }
 
 export interface HighlightDeps {
   load: (book: string) => Promise<HighlightLoadAnswer>
@@ -80,7 +80,7 @@ export class HighlightList extends OptimisticCollection<
           }
         },
         refused: (problem) => deps.toast(PROBLEM_TEXT[problem]),
-        settle: (shown, saved) => ({ ...saved, color: shown.color, note: shown.note }),
+        settle: (shown, saved) => ({ ...saved, color: shown.color, note: shown.note, tags: shown.tags }),
       },
       state,
       { color: DEFAULT_COLOR },
@@ -101,6 +101,13 @@ export class HighlightList extends OptimisticCollection<
     const text = note.trim()
     const ok = await this.update(key, { note: text || null })
     if (ok) this.deps.toast('Note saved')
+    return ok
+  }
+
+  /** Shows `tags` at once and sends the whole list, which replaces the highlight's tags. */
+  async saveTags(key: string, tags: string[]): Promise<boolean> {
+    const ok = await this.update(key, { tags })
+    if (ok) this.deps.toast('Tags saved')
     return ok
   }
 }

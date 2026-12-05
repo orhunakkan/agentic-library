@@ -42,6 +42,11 @@ const request = {
 }
 
 describe('highlightViewAt', () => {
+  it('shows the tags a create carries, and none when it carries none', () => {
+    expect(highlightViewAt(pages, { ...request, tags: ['stoicism'] }, ID, AT)).toMatchObject({ tags: ['stoicism'] })
+    expect(highlightViewAt(pages, request, ID, AT)).toMatchObject({ tags: [] })
+  })
+
   it('places a new highlight on the copy’s page, as the server would show it', () => {
     expect(highlightViewAt(pages, request, ID, AT)).toEqual({
       id: ID,
@@ -120,6 +125,24 @@ describe('laying the queue over a snapshot', () => {
       saved('b', { color: 'pink', note: 'Later.' }),
       saved(ID),
     ])
+  })
+
+  it('lays queued tags over a highlight, keeping what wasn’t changed, and clears them with []', () => {
+    const snapshot = [saved('a', { tags: ['old'] }), saved('b', { tags: ['kept'], note: 'Mine.' })]
+    const pending = {
+      created: [],
+      changed: new Map([
+        ['a', { tags: [] }],
+        ['b', { tags: ['stoicism', 'quotes'] }],
+      ]),
+      deleted: new Set<string>(),
+    }
+    expect(withPendingHighlights(snapshot, pending)).toEqual([
+      saved('a', { tags: [] }),
+      saved('b', { tags: ['stoicism', 'quotes'], note: 'Mine.' }),
+    ])
+    const recoloured = { ...pending, changed: new Map([['b', { color: 'pink' as const }]]) }
+    expect(withPendingHighlights(snapshot, recoloured)[1]?.tags).toEqual(['kept'])
   })
 
   it('applies changes and deletes queued after a create to that create too', () => {
@@ -205,6 +228,18 @@ describe('offlineHighlightDeps', () => {
     expect(result).toEqual({ ok: true, value: { ...saved('a'), note: 'Mine.', updatedAt: new Date(AT).toISOString() } })
     expect(queued()).toEqual([{ kind: 'highlight-update', id: 'a', book: BOOK, change: { note: 'Mine.' }, at: AT }])
     expect(await highlights.update('gone', { color: 'pink' })).toEqual({ ok: false, problem: 'not_found' })
+  })
+
+  it('queues new tags and answers the highlight with them, so the list keeps them', async () => {
+    const highlights = deps()
+    const result = await highlights.update('a', { tags: ['stoicism'] })
+    expect(result).toEqual({
+      ok: true,
+      value: { ...saved('a'), tags: ['stoicism'], updatedAt: new Date(AT).toISOString() },
+    })
+    expect(queued()).toEqual([
+      { kind: 'highlight-update', id: 'a', book: BOOK, change: { tags: ['stoicism'] }, at: AT },
+    ])
   })
 
   it('queues a delete', async () => {

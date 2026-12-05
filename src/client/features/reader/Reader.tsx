@@ -841,6 +841,10 @@ export function Reader({
           setPopover(null)
           if (popoverItem) openHighlights({ key: popoverItem.key, focus: true })
         }}
+        onTags={() => {
+          setPopover(null)
+          if (popoverItem) openHighlights({ key: popoverItem.key, focus: true, tags: true })
+        }}
         drawnNote={
           notesEnabled && popoverItem
             ? {

@@ -49,15 +49,16 @@ function highlights(items: HighlightItem[] = []): HighlightsApi {
     create: vi.fn(() => 'new'),
     recolor: vi.fn(),
     saveNote: vi.fn(async () => true),
+    saveTags: vi.fn(async () => true),
     remove: vi.fn(),
     retry: vi.fn(),
   }
 }
 
 /** The tab with its editing state kept as the Reader keeps it. */
-function Tab({ items, savedLater, editing }: { items: HighlightItem[]; savedLater: boolean; editing: Editing | null }) {
+function Tab({ api, savedLater, editing }: { api: HighlightsApi; savedLater: boolean; editing: Editing | null }) {
   const [now, setNow] = useState<Editing | null>(editing)
-  return <HighlightsTab api={highlights(items)} view={VIEW} editing={now} setEditing={setNow} savedLater={savedLater} />
+  return <HighlightsTab api={api} view={VIEW} editing={now} setEditing={setNow} savedLater={savedLater} />
 }
 
 async function mountTab({
@@ -68,8 +69,10 @@ async function mountTab({
   items?: HighlightItem[]
   savedLater?: boolean
   editing?: Editing | null
-} = {}) {
-  await mountAt(VIEW.canonicalPath, <Tab items={items} savedLater={savedLater} editing={editing} />)
+} = {}): Promise<HighlightsApi> {
+  const api = highlights(items)
+  await mountAt(VIEW.canonicalPath, <Tab api={api} savedLater={savedLater} editing={editing} />)
+  return api
 }
 
 /** A highlight on chapter 3, page 4 of the essays, with what the tab shows of it. */
@@ -218,5 +221,84 @@ describe('HighlightsTab, Make card', () => {
     await mountTab({ items: [highlight()], savedLater: true })
     await expect.element(entry.getByRole('button', { name: 'Delete' })).toBeVisible()
     await expect.element(entry.getByRole('button', { name: 'Make card' })).not.toBeInTheDocument()
+  })
+})
+
+describe('HighlightsTab, tags', () => {
+  const entry = page.getByTestId('highlight-item')
+  const input = page.getByTestId('tags-input')
+
+  it('shows a highlight’s tags under it', async () => {
+    await mountTab({ items: [highlight({ note: 'Mine.', tags: ['stoicism', 'to-research'] })] })
+    const tags = entry.getByTestId('highlight-tag')
+    await expect.element(tags.first()).toHaveTextContent('#stoicism')
+    expect(tags.elements().map((tag) => tag.textContent)).toEqual(['#stoicism', '#to-research'])
+    await expect.element(entry.getByRole('list', { name: 'Tags' })).toBeVisible()
+  })
+
+  it('opens the editor from Tags with the tags in one field, offering the book’s tags, and saves them', async () => {
+    const api = await mountTab({
+      items: [highlight({ tags: ['stoicism'] }), highlight({ key: 'h2', id: 'h2', tags: ['quotes', 'stoicism'] })],
+    })
+    await entry.first().getByTestId('highlight-edit-tags').click()
+    await expect.element(input).toHaveFocus()
+    await expect.element(input).toHaveValue('stoicism')
+    await expect.element(input).toHaveAccessibleName('Tags')
+    const field = input.element()
+    if (!(field instanceof HTMLInputElement)) throw new Error('no tags field')
+    expect([...(field.list?.options ?? [])].map((option) => option.value)).toEqual(['stoicism', 'quotes'])
+    await userEvent.clear(input)
+    await userEvent.type(input, '#Later, quotes  stoicism')
+    await page.getByTestId('tags-save').click()
+    expect(api.saveTags).toHaveBeenCalledWith('h1', ['later', 'quotes', 'stoicism'])
+    await expect.element(input).not.toBeInTheDocument()
+  })
+
+  it('saves an empty field as no tags, and saves on Enter', async () => {
+    const api = await mountTab({ items: [highlight({ tags: ['stoicism'] })] })
+    await page.getByTestId('highlight-edit-tags').click()
+    await userEvent.clear(input)
+    await userEvent.keyboard('{Enter}')
+    expect(api.saveTags).toHaveBeenCalledWith('h1', [])
+  })
+
+  it('refuses a bad tag in place, saying why, and sends nothing', async () => {
+    const api = await mountTab({ items: [highlight()] })
+    await page.getByTestId('highlight-edit-tags').click()
+    await userEvent.type(input, 'two words?')
+    await page.getByTestId('tags-save').click()
+    const error = page.getByTestId('tags-error')
+    await expect
+      .element(error)
+      .toHaveTextContent('Tags are single words of up to 32 letters, numbers, hyphens or underscores, ten at most.')
+    await expect.element(input).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(input).toHaveFocus()
+    expect(api.saveTags).not.toHaveBeenCalled()
+    await userEvent.type(input, '{Backspace}')
+    await expect.element(error).not.toBeInTheDocument()
+  })
+
+  it('closes on Cancel or Escape, sending nothing, and goes back to Tags', async () => {
+    const api = await mountTab({ items: [highlight()] })
+    await page.getByTestId('highlight-edit-tags').click()
+    await page.getByTestId('tags-cancel').click()
+    await expect.element(input).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('highlight-edit-tags')).toHaveFocus()
+    await page.getByTestId('highlight-edit-tags').click()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(input).not.toBeInTheDocument()
+    expect(api.saveTags).not.toHaveBeenCalled()
+  })
+
+  it('opens with the editor already open when the popover asked for it', async () => {
+    await mountTab({ items: [highlight()], editing: { key: 'h1', focus: true, tags: true } })
+    await expect.element(input).toHaveFocus()
+    expect(page.getByTestId('note-input').query()).toBeNull()
+  })
+
+  it('isn’t offered on a passage no longer found', async () => {
+    await mountTab({ items: [highlight({ status: 'missing', place: null, tags: ['kept'] })] })
+    await expect.element(page.getByTestId('highlight-tag')).toHaveTextContent('#kept')
+    expect(page.getByTestId('highlight-edit-tags').query()).toBeNull()
   })
 })

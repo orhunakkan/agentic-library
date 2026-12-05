@@ -20,7 +20,11 @@ const ITEM: HighlightItem = {
 
 async function mountPopover(
   onMakeCard?: () => void,
-  { item = ITEM, drawnNote }: { item?: HighlightItem; drawnNote?: { exists: boolean; onOpen: () => void } } = {},
+  {
+    item = ITEM,
+    drawnNote,
+    onTags,
+  }: { item?: HighlightItem; drawnNote?: { exists: boolean; onOpen: () => void }; onTags?: () => void } = {},
 ) {
   await mountAt(
     '/read/essays/history/2',
@@ -32,6 +36,7 @@ async function mountPopover(
       onClose={() => {}}
       onColor={() => {}}
       onNote={() => {}}
+      onTags={onTags}
       onMakeCard={onMakeCard}
       explainDisabled={false}
       onCopy={() => {}}
@@ -90,5 +95,28 @@ describe('HighlightPopover, the drawn note', () => {
     await mountPopover()
     await expect.element(page.getByTestId('highlight-popover-note')).toBeInTheDocument()
     expect(drawn.query()).toBeNull()
+  })
+})
+
+describe('HighlightPopover, tags', () => {
+  const tags = page.getByTestId('highlight-popover-tags')
+
+  it('offers to add tags to a highlight with none, and hands it to the reader', async () => {
+    const onTags = vi.fn()
+    await mountPopover(undefined, { onTags })
+    await expect.element(tags).toHaveTextContent('Add tags')
+    press('highlight-popover-tags')
+    expect(onTags).toHaveBeenCalledOnce()
+  })
+
+  it('offers to edit the tags a highlight has', async () => {
+    await mountPopover(undefined, { item: { ...ITEM, tags: ['stoicism'] }, onTags: () => {} })
+    await expect.element(tags).toHaveTextContent('Edit tags')
+  })
+
+  it('leaves it out where highlights can’t be tagged, as for a repository’s', async () => {
+    await mountPopover()
+    await expect.element(page.getByTestId('highlight-popover-note')).toBeInTheDocument()
+    await expect.element(tags).not.toBeInTheDocument()
   })
 })

@@ -9,16 +9,22 @@ import { positionOf, type ReaderView } from '~/shared/content/reader-view'
 import { cardBackFromHighlight } from '~/shared/flashcards/card-from-highlight'
 import { COLOR_NAMES } from '~/shared/highlights/colors'
 import { groupByChapter, inReadingOrder } from '~/shared/highlights/group'
+import { countTags } from '~/shared/highlights/tags'
 import { SWATCH } from './HighlightPopover'
 import { NoteEditor } from './NoteEditor'
 import { NewReaderCard, saveReaderCard } from './ReaderCard'
+import { TagEditor } from './TagEditor'
 import type { HighlightItem, HighlightsApi } from './use-highlights'
 
-/** The highlight whose editor is open: its note's, or, with `card`, the editor for a card made from it. */
+/**
+ * The highlight whose editor is open: its note's, or, with `card`, the editor for a card made from it, or, with
+ * `tags`, its tags'.
+ */
 export interface Editing {
   key: string
   focus: boolean
   card?: boolean
+  tags?: boolean
 }
 
 export function HighlightsTab({
@@ -56,12 +62,14 @@ export function HighlightsTab({
   const highlights = inReadingOrder(api.items)
   const here = highlights.filter((h) => h.place?.pageHref === view.canonicalPath)
   const { chapters, missing } = groupByChapter(highlights.filter((h) => !here.includes(h)))
+  const tagsUsed = countTags(highlights).map((counted) => counted.tag)
   const renderEntry = (item: HighlightItem) => (
     <Entry
       key={item.key}
       item={item}
       api={api}
       book={view.book.slug}
+      tagsUsed={tagsUsed}
       cards={!savedLater}
       editing={editing?.key === item.key ? editing : null}
       setEditing={setEditing}
@@ -132,6 +140,7 @@ function Entry({
   item,
   api,
   book,
+  tagsUsed,
   cards,
   editing,
   setEditing,
@@ -140,6 +149,8 @@ function Entry({
   item: HighlightItem
   api: HighlightsApi
   book: string
+  /** The tags already used in this book, most used first, to offer while tagging. */
+  tagsUsed: readonly string[]
   /** Whether cards can be made here: not offline, where they couldn't be saved. */
   cards: boolean
   editing: Editing | null
@@ -150,11 +161,15 @@ function Entry({
   const [confirming, setConfirming] = useState(false)
   const [cardSaved, setCardSaved] = useState(false)
   const makingCard = editing?.card === true
-  const editingNote = editing !== null && !makingCard
+  const editingTags = editing?.tags === true
+  const editingNote = editing !== null && !makingCard && !editingTags
   const place = item.status === 'missing' ? null : item.place
   const makeCard = useRef<HTMLButtonElement>(null)
+  const editTags = useRef<HTMLButtonElement>(null)
   /** Set when the card editor closes, so focus goes back to Make card. */
   const refocus = useRef(false)
+  /** Set when the tag editor closes, so focus goes back to Tags. */
+  const refocusTags = useRef(false)
 
   useEffect(() => {
     if (makingCard || !refocus.current) return
@@ -162,8 +177,18 @@ function Entry({
     makeCard.current?.focus()
   }, [makingCard])
 
+  useEffect(() => {
+    if (editingTags || !refocusTags.current) return
+    refocusTags.current = false
+    editTags.current?.focus()
+  }, [editingTags])
+
   const closeCard = () => {
     refocus.current = true
+    setEditing(null)
+  }
+  const closeTags = () => {
+    refocusTags.current = true
     setEditing(null)
   }
   const long = item.text.length > 260 || item.text.split('\n').length > 4
@@ -239,6 +264,35 @@ function Entry({
             </p>
           )
         )}
+        {editingTags ? (
+          <TagEditor
+            initial={item.tags}
+            suggestions={tagsUsed}
+            autoFocus={editing.focus}
+            onSave={async (tags) => {
+              const ok = await api.saveTags(item.key, tags)
+              if (ok) closeTags()
+              return ok
+            }}
+            onCancel={closeTags}
+          />
+        ) : (
+          item.tags.length > 0 &&
+          !makingCard && (
+            <ul aria-label="Tags" className="mt-1.5 flex flex-wrap gap-1">
+              {item.tags.map((tag) => (
+                <li
+                  key={tag}
+                  data-testid="highlight-tag"
+                  data-key={tag}
+                  className="max-w-full rounded-full bg-r-line/60 px-2 py-0.5 text-[12px] text-r-muted [overflow-wrap:anywhere]"
+                >
+                  #{tag}
+                </li>
+              ))}
+            </ul>
+          )
+        )}
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           {item.place && (
             <AppLink
@@ -261,6 +315,18 @@ function Entry({
               className={small}
             >
               {item.note ? 'Edit note' : 'Add note'}
+            </button>
+          )}
+          {item.status !== 'missing' && !editing && (
+            <button
+              ref={editTags}
+              type="button"
+              data-testid="highlight-edit-tags"
+              data-key={item.key}
+              onClick={() => setEditing({ key: item.key, focus: true, tags: true })}
+              className={small}
+            >
+              Tags
             </button>
           )}
           {cards && place && !editing && (

@@ -60,10 +60,11 @@ export function useHighlights(
   const create = useCallback((input: NewHighlight) => list.create(input), [list])
   const recolor = useCallback((key: string, next: HighlightColor) => list.recolor(key, next), [list])
   const saveNote = useCallback((key: string, note: string) => list.saveNote(key, note), [list])
+  const saveTags = useCallback((key: string, tags: string[]) => list.saveTags(key, tags), [list])
   const remove = useCallback((key: string) => list.remove(key), [list])
   const retry = useCallback(() => list.retry(), [list])
 
-  return { state, items, color, create, recolor, saveNote, remove, retry }
+  return { state, items, color, create, recolor, saveNote, saveTags, remove, retry }
 }
 
 export type HighlightsApi = ReturnType<typeof useHighlights>

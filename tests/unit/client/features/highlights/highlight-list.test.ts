@@ -160,6 +160,46 @@ describe('HighlightList, changes', () => {
     expect(deps.update).toHaveBeenLastCalledWith(ID(1), { note: null })
   })
 
+  it('shows new tags at once, sends the whole list, and says so', async () => {
+    const answer = Promise.withResolvers<Awaited<ReturnType<HighlightDeps['update']>>>()
+    const { list, deps, snap, toasts } = setup(
+      { state: 'ready', highlights: [saved(1, 2, { tags: ['old'] })] },
+      { update: vi.fn(() => answer.promise) },
+    )
+    await list.load()
+    const saving = list.saveTags(ID(1), ['stoicism', 'quotes'])
+    expect(snap().items[0]?.tags).toEqual(['stoicism', 'quotes'])
+    await vi.waitFor(() => expect(deps.update).toHaveBeenCalledWith(ID(1), { tags: ['stoicism', 'quotes'] }))
+    answer.resolve({ ok: true, value: saved(1, 2, { tags: ['stoicism', 'quotes'] }) })
+    expect(await saving).toBe(true)
+    expect(toasts).toEqual(['Tags saved'])
+  })
+
+  it('puts the old tags back and says why when the server refuses them', async () => {
+    const refused = vi.fn(async () => ({ ok: false as const, problem: 'failed' as HighlightProblem }))
+    const { list, snap, toasts } = setup(
+      { state: 'ready', highlights: [saved(1, 2, { tags: ['old'] })] },
+      { update: refused },
+    )
+    await list.load()
+    expect(await list.saveTags(ID(1), [])).toBe(false)
+    expect(snap().items[0]?.tags).toEqual(['old'])
+    expect(toasts).toEqual([PROBLEM_TEXT.failed])
+  })
+
+  it('keeps tags given while the create was on its way', async () => {
+    const answer = Promise.withResolvers<Created>()
+    const { list, deps, snap } = setup(undefined, { create: () => answer.promise })
+    await list.load()
+    const key = list.create(passageOn(2))
+    const saving = list.saveTags(key, ['later'])
+    expect(snap().items[0]?.tags).toEqual(['later'])
+    answer.resolve({ ok: true, value: saved(9, 2) })
+    await vi.waitFor(() => expect(deps.update).toHaveBeenCalledWith(ID(9), { tags: ['later'] }))
+    expect(await saving).toBe(true)
+    expect(snap().items).toMatchObject([{ key, id: ID(9), tags: ['later'] }])
+  })
+
   it('deletes at once and says so; puts back one the server couldn’t delete', async () => {
     const refused = vi.fn(async () => ({ ok: false as const, problem: 'failed' as HighlightProblem }))
     const { list, snap, toasts } = setup({ state: 'ready', highlights: [saved(1, 2)] }, { remove: refused })
