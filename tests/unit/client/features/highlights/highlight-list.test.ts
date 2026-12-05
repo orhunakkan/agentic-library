@@ -187,17 +187,23 @@ describe('HighlightList, changes', () => {
     expect(toasts).toEqual([PROBLEM_TEXT.failed])
   })
 
-  it('keeps tags given while the create was on its way', async () => {
+  it('keeps tags given while the create was on its way, before the change is answered', async () => {
     const answer = Promise.withResolvers<Created>()
-    const { list, deps, snap } = setup(undefined, { create: () => answer.promise })
+    const changed = Promise.withResolvers<Awaited<ReturnType<HighlightDeps['update']>>>()
+    const { list, deps, snap } = setup(undefined, {
+      create: () => answer.promise,
+      update: vi.fn(() => changed.promise),
+    })
     await list.load()
     const key = list.create(passageOn(2))
     const saving = list.saveTags(key, ['later'])
     expect(snap().items[0]?.tags).toEqual(['later'])
     answer.resolve({ ok: true, value: saved(9, 2) })
-    await vi.waitFor(() => expect(deps.update).toHaveBeenCalledWith(ID(9), { tags: ['later'] }))
+    await vi.waitFor(() => expect(snap().items).toMatchObject([{ key, id: ID(9), pending: false }]))
+    expect(snap().items[0]?.tags).toEqual(['later'])
+    changed.resolve({ ok: true, value: saved(9, 2, { tags: ['later'] }) })
     expect(await saving).toBe(true)
-    expect(snap().items).toMatchObject([{ key, id: ID(9), tags: ['later'] }])
+    expect(deps.update).toHaveBeenCalledWith(ID(9), { tags: ['later'] })
   })
 
   it('deletes at once and says so; puts back one the server couldn’t delete', async () => {
