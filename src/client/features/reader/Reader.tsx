@@ -61,6 +61,7 @@ import { SettingsPopover } from './SettingsPopover'
 import { AskSheet, FootnoteSheet, NotesSheet, type OpenNote } from './Sheets'
 import type { ColumnPage } from './scroll-column'
 import { useReaderPrefs } from './use-reader-prefs'
+import { useReadingSpeed } from './use-reading-speed'
 
 function useEmbedded(): boolean {
   const [embedded, setEmbedded] = useState(false)
@@ -121,6 +122,8 @@ export function Reader({
     },
   })
   const reduce = useReducedMotion()
+  /** Learns the reader's pace on this device from the pages they turn, not while read aloud or an audiobook plays. */
+  useReadingSpeed(view, usePlayer().playing)
 
   const embedded = useEmbedded()
   /** Highlights and bookmarks offline, from the copy's snapshot, with changes queued to send later. */
