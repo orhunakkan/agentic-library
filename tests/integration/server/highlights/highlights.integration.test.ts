@@ -9,6 +9,11 @@ vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
+/** Watched, so a test can see that an export looks a book's details up only when a citation is asked for. */
+vi.mock('~/server/highlights/sources', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/server/highlights/sources')>()
+  return { exportSources: vi.fn(actual.exportSources) }
+})
 /** Pushing to Readwise is the schedule's own test's; here, only that each write asks for one. */
 vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), catchUpReadwise: vi.fn() }))
 
@@ -22,6 +27,7 @@ import { handleOpen } from '~/server/highlights/open'
 import { highlightsPageState } from '~/server/highlights/page'
 import { bookHighlightsState } from '~/server/highlights/read'
 import { highlightsFor } from '~/server/highlights/resolve'
+import { exportSources } from '~/server/highlights/sources'
 import {
   bookSummaries,
   createHighlight,
@@ -1070,15 +1076,20 @@ describe('the endpoints', () => {
     })
   })
 
-  it('answers today’s Markdown for an unknown cite or format, as for none', async () => {
+  it('answers today’s Markdown for an unknown cite or format, as for none, looking up no book details', async () => {
     const { cookie } = await signedIn()
     await create(cookie, { note: 'A note.' })
+    vi.mocked(exportSources).mockClear()
     const plain = await (await exportAs(cookie, 'pride-and-prejudice')).text()
     const unknown = await exportAs(cookie, 'pride-and-prejudice', '?cite=harvard&format=pdf')
     expect(unknown.headers.get('content-type')).toBe('text/markdown; charset=utf-8')
     expect(await unknown.text()).toBe(plain)
     expect(plain).not.toContain('Cite:')
     expect(await (await exportAll(cookie, '?cite=')).text()).toBe(await (await exportAll(cookie)).text())
+    expect(await (await exportAll(cookie, '?format=csv')).text()).not.toContain('citation')
+    expect(exportSources).not.toHaveBeenCalled()
+    await exportAs(cookie, 'pride-and-prejudice', '?cite=apa')
+    expect(exportSources).toHaveBeenCalledOnce()
   })
 
   it('exports every book in one file, in title order, removed books last, and only the reader’s own', async () => {
