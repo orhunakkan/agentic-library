@@ -134,5 +134,8 @@ describe('the expanded player’s speed menu', () => {
     const audio = page.getByTestId('audio-element').element() as HTMLAudioElement
     expect(audio.playbackRate).toBe(2.5)
     expect(localStorage.getItem('player-speed')).toBe('2.5')
+    await userEvent.click(page.getByRole('button', { name: 'Speed 2.5x' }))
+    await expect.element(menu.getByRole('menuitemradio', { name: '2.5×' })).toHaveAttribute('aria-checked', 'true')
+    await expect.element(menu.getByRole('menuitemradio', { name: '1×' })).toHaveAttribute('aria-checked', 'false')
   })
 })

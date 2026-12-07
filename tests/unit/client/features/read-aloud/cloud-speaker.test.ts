@@ -239,6 +239,12 @@ describe('createCloudSpeaker', () => {
     expect(starts(fast.server.requests)).toEqual([0, 20, 999])
     expect(fast.server.inFlight()).toHaveLength(2)
 
+    const fastest = setup()
+    fastest.speaker.speak('', options({ ref: ref(0), upcoming: ref(20) }, 3), handlers())
+    fastest.server.requests[0]?.answer(fastest.server.ok())
+    await flush()
+    expect(starts(fastest.server.requests)).toEqual([0, 20, 999])
+
     const slower = setup()
     slower.speaker.speak('', options({ ref: ref(0), upcoming: ref(20) }, 1.5), handlers())
     slower.server.requests[0]?.answer(slower.server.ok())
@@ -362,6 +368,18 @@ describe('createCloudSpeaker', () => {
     expect(h.onError).not.toHaveBeenCalled()
     expect(created()).toBe(0)
     expect(revoked).toEqual([])
+  })
+
+  it('fetches only the first of two ahead at 3× while another request takes a slot', async () => {
+    const { server, speaker } = setup()
+    speaker.speak('', options({ ref: ref(0) }), handlers())
+    server.requests[0]?.answer(server.ok())
+    await flush()
+    speaker.speak('', options({ ref: ref(40) }), handlers())
+    speaker.speak('', options({ ref: ref(0), upcoming: ref(20) }, 3), handlers())
+    await flush()
+    expect(starts(server.inFlight())).toEqual([40, 20])
+    expect(server.requests).toHaveLength(3)
   })
 
   it('a prefetch never takes a slot: with two requests in flight it waits', async () => {

@@ -139,6 +139,8 @@ describe('SpeechSheet', () => {
     await expect.element(sheet.getByRole('button', { name: 'Speed 3.0x' })).toBeVisible()
     await vi.waitFor(() => expect(said().at(-1)).toBe('Chapter 1. History.'))
     expect(speech.current?.lastRate()).toBe(3)
+    await sheet.getByRole('button', { name: 'Speed 3.0x' }).click()
+    await expect.element(speedMenu.getByRole('menuitemradio', { name: '3×' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('warns that some device voices stop at 2×, and doesn’t for a Folio voice', async () => {
