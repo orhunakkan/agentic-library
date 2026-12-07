@@ -60,10 +60,28 @@ describe('citation, APA', () => {
     expect(text('apa', { ...PRIDE, author: 'Émile Zola' }, null)).toMatch(/^Zola, É. \(1813\)/)
   })
 
-  it('writes an author with "and", "&", ";" or a comma, or of one word, as written', () => {
-    for (const author of ['Jane Austen and Anne Brontë', 'Austen & Brontë', 'Austen; Brontë', 'Austen, J.', 'Homer']) {
-      expect(text('apa', { ...PRIDE, author }, null)).toBe(`${author} (1813). Pride and Prejudice. T. Egerton.`)
+  it('initials a given name by its first letter, skipping marks and empty hyphen parts', () => {
+    expect(text('apa', { ...PRIDE, author: '\u2018Abd Rahman' }, null)).toMatch(/^Rahman, A\. \(1813\)/)
+    expect(text('apa', { ...PRIDE, author: 'Jean--Paul Sartre' }, null)).toMatch(/^Sartre, J\.-P\. \(1813\)/)
+  })
+
+  it('writes a name with a suffix or a lowercase particle as written', () => {
+    expect(text('apa', { ...PRIDE, author: 'Martin Luther King Jr.' }, null)).toMatch(
+      /^Martin Luther King Jr\. \(1813\)/,
+    )
+    expect(text('apa', { ...PRIDE, author: 'Henry VIII' }, null)).toMatch(/^Henry VIII\. \(1813\)/)
+    expect(text('apa', { ...PRIDE, author: 'Miguel de Cervantes' }, null)).toMatch(/^Miguel de Cervantes\. \(1813\)/)
+    expect(text('mla', { ...PRIDE, author: 'bell hooks' }, null)).toMatch(/^bell hooks\. Pride/)
+    expect(text('apa', { ...PRIDE, author: 'Jinping Xi' }, null)).toMatch(/^Xi, J\. \(1813\)/)
+  })
+
+  it('writes an author with "and", "&", ";" or a comma, or of one word, as written, ending with a full stop', () => {
+    for (const author of ['Jane Austen and Anne Brontë', 'Austen & Brontë', 'Austen; Brontë', 'Homer']) {
+      expect(text('apa', { ...PRIDE, author }, null)).toBe(`${author}. (1813). Pride and Prejudice. T. Egerton.`)
     }
+    expect(text('apa', { ...PRIDE, author: 'Austen, J.' }, null)).toBe(
+      'Austen, J. (1813). Pride and Prejudice. T. Egerton.',
+    )
   })
 
   it('cites an article by its address, with no place', () => {
@@ -125,6 +143,8 @@ describe('citation, MLA', () => {
     expect(text('mla', { ...article, title: 'Why Read?' })).toBe(
       'Lovelace, Ada. "Why Read?" https://example.com/on-reading.',
     )
+    expect(text('mla', { ...article, title: 'Mr.' })).toBe('Lovelace, Ada. "Mr." https://example.com/on-reading.')
+    expect(text('chicago', { ...article, title: 'Mr.' })).toBe('Ada Lovelace, "Mr.," https://example.com/on-reading.')
   })
 })
 

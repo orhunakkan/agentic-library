@@ -41,17 +41,27 @@ function ended(run: Run, mark = '.'): Run {
   return /[.?!]$/.test(run.text) ? run : joined([run, plain(mark)])
 }
 
-/** `title` in quotation marks, `mark` inside them unless the title ends with its own question or exclamation mark. */
+/** `title` in quotation marks, `mark` inside them unless the title already ends with it or with ? or !. */
 function quoted(title: string, mark: string): Run {
-  return joined([plain('"'), /[?!]$/.test(title) ? plain(title) : plain(`${title}${mark}`), plain('"')])
+  const own = /[?!]$/.test(title) || title.endsWith(mark)
+  return joined([plain('"'), plain(own ? title : `${title}${mark}`), plain('"')])
 }
 
-/** The author's given names and surname, or null when the name is better used as written. */
+/** A last word that is a suffix, such as "Jr." or "VIII", not a surname. */
+const SUFFIX = /^(?:Jr|Sr)\.?$|^[IVX]+$/
+
+/**
+ * The author's given names and surname, or null when the name is better used as written: several people, a name
+ * already inverted, one word, a suffix, or a lowercase word such as "de" or "van", whose place in a sorted name
+ * varies by language.
+ */
 function nameParts(author: string): { given: string[]; surname: string } | null {
   if (/[,&;]/.test(author) || /(^|\s)and(\s|$)/i.test(author)) return null
   const words = author.trim().split(/\s+/)
+  if (words.some((word) => /^\p{Ll}/u.test(word))) return null
   const surname = words.pop()
-  return surname && words.length ? { given: words, surname } : null
+  if (!surname || !words.length || SUFFIX.test(surname)) return null
+  return { given: words, surname }
 }
 
 /** A given name as an initial: "Jane" is "J.", "Jean-Paul" is "J.-P.", and "J.R.R." stays as it is. */
@@ -60,8 +70,11 @@ const initial = (name: string) =>
     ? name
     : name
         .split('-')
-        .map((part) => `${Array.from(part)[0] ?? ''}.`)
-        .join('-')
+        .flatMap((part) => {
+          const letter = /\p{L}/u.exec(part)
+          return letter ? [`${letter[0]}.`] : []
+        })
+        .join('-') || name
 
 function invertedName(author: string, initials: boolean): string {
   const parts = nameParts(author)
@@ -83,7 +96,7 @@ function apa(source: CitationSource, location: Location | null): Run {
   const author = source.author.trim()
   const date = plain(`(${source.year ?? 'n.d.'}).`)
   const title = ended(italic(source.title))
-  const head = author ? [plain(invertedName(author, true)), date, title] : [title, date]
+  const head = author ? [ended(plain(invertedName(author, true))), date, title] : [title, date]
   const tail: Run[] = []
   if (source.kind === 'article') {
     if (source.url) tail.push(address(source.url))
