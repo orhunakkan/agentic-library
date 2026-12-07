@@ -73,6 +73,7 @@ export function makeEpub({
   date,
   meta: extraMeta = '',
   assets = [],
+  pageProgression,
 }: {
   title?: string
   author?: string
@@ -89,6 +90,8 @@ export function makeEpub({
   /** More OPF metadata, written as given after the rest, such as a series in either EPUB 3's or Calibre's form. */
   meta?: string
   assets?: { name: string; data: Uint8Array | string }[]
+  /** The spine's page-progression-direction attribute, left off when not given. */
+  pageProgression?: string
 }): Uint8Array {
   const manifest = files.map((f, i) => `<item id="c${i}" href="${f.name}" media-type="application/xhtml+xml"/>`)
   const images: EpubCover[] = []
@@ -124,7 +127,7 @@ export function makeEpub({
     },
     {
       name: 'OEBPS/content.opf',
-      data: `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf"><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator><dc:language>${language}</dc:language>${dc}${meta.join('')}${extraMeta}</metadata><manifest>${manifest.join('')}</manifest><spine>${spine.join('')}</spine></package>`,
+      data: `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf"><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator><dc:language>${language}</dc:language>${dc}${meta.join('')}${extraMeta}</metadata><manifest>${manifest.join('')}</manifest><spine${pageProgression ? ` page-progression-direction="${pageProgression}"` : ''}>${spine.join('')}</spine></package>`,
     },
     ...files.map((f) => ({
       name: `OEBPS/${f.name}`,

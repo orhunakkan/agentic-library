@@ -1,3 +1,4 @@
+import { importDirection } from '../content/direction.ts'
 import { isObject } from '../lib/json-shape.ts'
 import type { BookBlock, DraftBook, DraftChapter, SourceProblem } from './blocks.ts'
 import { chapterWords } from './detect.ts'
@@ -68,7 +69,9 @@ export function finishDraft(book: DraftBook): DraftBook {
   const { title, author, language, details, cover, pictures } = book
   const chapters = splitOversized(book.chapters)
   if (!chapters.length) throw new ImportError('No text was found in this file.')
-  return { title, author, language, details, cover, chapters, pictures }
+  const pageProgression = book.pageProgression ?? null
+  const textDirection = importDirection({ language, chapters, pageProgression })
+  return { title, author, language, details, cover, chapters, pictures, pageProgression, textDirection }
 }
 
 async function readSource(

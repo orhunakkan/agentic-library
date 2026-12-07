@@ -104,6 +104,8 @@ const book = (article: string) => ({
   series: null,
   seriesNumber: null,
   images: { count: 0, bytes: 0 },
+  pageProgression: null,
+  textDirection: null,
   article,
 })
 

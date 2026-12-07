@@ -44,12 +44,26 @@ describe('prepareDraft', () => {
       ok: true,
       picturesLeftOut: 0,
       draft: {
-        book: { title: 'A book', author: 'Ada', language: 'en', ...NO_DETAILS, publisher: 'House' },
+        book: {
+          title: 'A book',
+          author: 'Ada',
+          language: 'en',
+          ...NO_DETAILS,
+          publisher: 'House',
+          pageProgression: null,
+          textDirection: null,
+        },
         chapters: [{ title: 'One', blocks: [para('a')] }],
         pictures: [],
         cover: null,
       },
     })
+  })
+
+  it('carries the page progression and the direction the import found', async () => {
+    const draft = draftOf({ pageProgression: 'rtl', textDirection: 'rtl' })
+    const prepared = await prepareDraft(draft, { imageBytesLeft: 0, drawCover: noCover })
+    expect(prepared.ok && prepared.draft.book).toMatchObject({ pageProgression: 'rtl', textDirection: 'rtl' })
   })
 
   it('names a blank author "Unknown author", as the reader would have had to', async () => {

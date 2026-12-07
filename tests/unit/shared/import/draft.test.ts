@@ -243,6 +243,20 @@ describe('finishDraft', () => {
     expect(() => finishDraft({ ...book, chapters: [] })).toThrow('No text was found in this file.')
   })
 
+  it('keeps the page progression, and sets the direction the text shows when the language disagrees', () => {
+    const hebrew = 'זהו טקסט עברי ארוך מספיק כדי לקרוא את כיוונו מן האותיות בלבד בלי שום תג שפה'
+    const finished = finishDraft({ ...book, chapters: [{ title: 'One', blocks: [para(hebrew)] }] })
+    expect(finished).toMatchObject({ language: 'en', pageProgression: null, textDirection: 'rtl' })
+
+    const tagged = finishDraft({
+      ...book,
+      language: 'he',
+      chapters: [{ title: 'One', blocks: [para(hebrew)] }],
+      pageProgression: 'rtl',
+    })
+    expect(tagged).toMatchObject({ pageProgression: 'rtl', textDirection: null })
+  })
+
   it('is not how a PDF is opened: that is the browser’s pdf-open.ts', async () => {
     await expect(openBook('paper.pdf', new Uint8Array(1))).rejects.toThrow(/does not read PDFs/)
   })

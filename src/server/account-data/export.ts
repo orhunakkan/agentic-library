@@ -1,4 +1,5 @@
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
+import type { TextDirection } from '../../shared/content/direction.ts'
 import { REVIEW_RESULTS } from '../../shared/flashcards/schedule.ts'
 import { resolveAiChoice } from '../../shared/lib/ai-models.ts'
 import { resolveSpeechModel } from '../../shared/lib/speech-models.ts'
@@ -134,6 +135,10 @@ export interface AccountRows {
     publishedYear: number | null
     series: string | null
     seriesNumber: number | null
+    /** The EPUB's page-progression-direction, as found at import; null when it gave none. */
+    pageProgression: TextDirection | null
+    /** The direction the import found or the reader chose; null to follow the language. */
+    textDirection: TextDirection | null
     openLibraryWork: string | null
     cover: { source: string; width: number; height: number } | null
     imageCount: number
@@ -389,6 +394,8 @@ export function toAccountExport(
       publishedYear: privateBook.publishedYear,
       series: privateBook.series,
       seriesNumber: privateBook.seriesNumber,
+      pageProgression: privateBook.pageProgression,
+      textDirection: privateBook.textDirection,
       openLibraryWork: privateBook.openLibraryWork,
       cover: privateBook.cover && {
         source: privateBook.cover.source,

@@ -25,6 +25,17 @@ describe('readEpub', () => {
     expect(book.chapters.map((c) => c.title)).toEqual(['One', 'Two', 'Three'])
   })
 
+  it('reads the spine’s page progression: rtl and ltr, and null for default or none', async () => {
+    const files = [{ name: 'a.xhtml', body: body('One') }]
+    const progression = async (pageProgression?: string) =>
+      (await readEpub(makeEpub({ files, pageProgression }))).pageProgression
+    expect(await progression('rtl')).toBe('rtl')
+    expect(await progression('ltr')).toBe('ltr')
+    expect(await progression('default')).toBeNull()
+    expect(await progression('sideways')).toBeNull()
+    expect(await progression()).toBeNull()
+  })
+
   it('splits at a named heading level and skips chapters by title', async () => {
     const epub = makeEpub({
       files: [{ name: 'all.xhtml', body: `${body('Keep', 5)}${body('Support the Project', 5)}<h3>Sub</h3><p>x</p>` }],

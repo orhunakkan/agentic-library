@@ -94,6 +94,8 @@ export async function prepareDraft(
         language,
         ...details,
         isbn: isBadIsbn(details.isbn) ? null : details.isbn,
+        pageProgression: draft.pageProgression ?? null,
+        textDirection: draft.textDirection ?? null,
       },
       chapters: saveable.chapters,
       pictures: blobs,

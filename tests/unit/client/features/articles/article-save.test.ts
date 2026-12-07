@@ -141,6 +141,15 @@ describe('saveArticle', () => {
     expect((await run(throws)).outcome).toEqual({ ok: false, failure: { problem: 'no_article' } })
   })
 
+  it('starts the article with the direction its draft found, and no page progression', async () => {
+    const draft = draftOf(0)
+    const s = steps({}, { ...draft, book: { ...draft.book, textDirection: 'rtl' } })
+    await run(s)
+    expect(s.startArticle).toHaveBeenCalledWith(
+      expect.objectContaining({ pageProgression: null, textDirection: 'rtl' }),
+    )
+  })
+
   it('stops at a refused start with its failure, before uploading anything', async () => {
     const s = steps({
       startArticle: vi.fn(async () => ({

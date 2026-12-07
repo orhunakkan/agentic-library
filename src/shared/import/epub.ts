@@ -1,4 +1,5 @@
 import { NodeType } from 'node-html-parser'
+import { textDirectionOrNull } from '../content/direction.ts'
 import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
 import { type BookDetails, cleanDescription, yearFrom } from './details.ts'
 import { type ChapterLevel, chaptersOf, languageTag, titleFromFileName } from './detect.ts'
@@ -153,6 +154,7 @@ export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Pro
     cover,
     chapters: options.numberedChapters ? kept.map((c) => ({ ...c, title: numberedTitle(c.title) })) : kept,
     pictures: pool.pictures,
+    pageProgression: textDirectionOrNull(opf.querySelector('spine')?.getAttribute('page-progression-direction')),
     chapterLevel,
   }
 }

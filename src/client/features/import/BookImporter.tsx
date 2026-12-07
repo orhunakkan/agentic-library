@@ -257,8 +257,14 @@ export function BookImporter({
     if (!blobs) return fail(PICTURE_FAILED)
 
     const { title, author, language, details } = draft
+    const direction = { pageProgression: draft.pageProgression ?? null, textDirection: draft.textDirection ?? null }
     const saved = await savePrivateBook(
-      { book: { title, author, language, ...details }, chapters: saveable.chapters, pictures: blobs, cover },
+      {
+        book: { title, author, language, ...details, ...direction },
+        chapters: saveable.chapters,
+        pictures: blobs,
+        cover,
+      },
       BOOK_STEPS,
       (progress) => setStage({ kind: 'saving', draft, fileName, progress, pdf }),
     ).catch(() => null)

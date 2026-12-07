@@ -45,7 +45,14 @@ function stepsOf(
       ok: true,
       picturesLeftOut: 0,
       draft: {
-        book: { title: draft.title, author: draft.author, language: draft.language, ...NO_DETAILS },
+        book: {
+          title: draft.title,
+          author: draft.author,
+          language: draft.language,
+          ...NO_DETAILS,
+          pageProgression: null,
+          textDirection: null,
+        },
         chapters: draft.chapters,
         pictures: [],
       },

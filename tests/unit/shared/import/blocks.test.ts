@@ -118,7 +118,29 @@ describe('checkBookUpload', () => {
       title: 'Trimmed',
       details: NO_DETAILS,
       images: { count: 0, bytes: 0 },
+      pageProgression: null,
+      textDirection: null,
     })
+  })
+
+  it('accepts a page progression and a text direction of ltr, rtl or null', () => {
+    for (const value of ['ltr', 'rtl', null] as const) {
+      const upload = checkBookUpload({ ...book, pageProgression: value, textDirection: value }, 1000)
+      expect(upload).toMatchObject({ pageProgression: value, textDirection: value })
+    }
+  })
+
+  it('refuses any other page progression or text direction', () => {
+    for (const value of ['auto', 'RTL', 'ttb', '', 1, true, {}]) {
+      expect(
+        code(() => checkBookUpload({ ...book, pageProgression: value }, 1000)),
+        String(value),
+      ).toBe('invalid')
+      expect(
+        code(() => checkBookUpload({ ...book, textDirection: value }, 1000)),
+        String(value),
+      ).toBe('invalid')
+    }
   })
 
   it('takes the pictures a book declares, within 500 and 30 MB', () => {

@@ -92,7 +92,15 @@ export async function saveArticle(
   const { title, author, language, details } = book
   const saved = await savePrivateBook<ArticleRefusal>(
     {
-      book: { title, author, language, ...details, isbn: null },
+      book: {
+        title,
+        author,
+        language,
+        ...details,
+        isbn: null,
+        pageProgression: null,
+        textDirection: book.textDirection ?? null,
+      },
       chapters: saveable.chapters,
       pictures,
     },

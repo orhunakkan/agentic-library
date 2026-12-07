@@ -36,6 +36,8 @@ const BOOK = {
   series: 'The Expanse',
   seriesNumber: 1.5,
   images: { count: 3, bytes: 1000 },
+  pageProgression: null,
+  textDirection: null,
 }
 
 describe('startBook', () => {

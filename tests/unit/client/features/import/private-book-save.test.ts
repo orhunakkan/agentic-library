@@ -26,6 +26,8 @@ const draftOf = (more: Partial<PrivateBookDraft> = {}): PrivateBookDraft => ({
     publishedYear: 2026,
     series: 'The Expanse',
     seriesNumber: 2,
+    pageProgression: null,
+    textDirection: null,
   },
   chapters,
   pictures: [blob(3), blob(4)],
@@ -93,6 +95,8 @@ describe('savePrivateBook', () => {
       series: 'The Expanse',
       seriesNumber: 2,
       images: { count: 2, bytes: 7 },
+      pageProgression: null,
+      textDirection: null,
     })
     expect(steps.uploadChapter).toHaveBeenCalledWith('b1', 0, expect.stringContaining('"image":1'))
     expect(steps.uploadChapter).toHaveBeenCalledWith(

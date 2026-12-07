@@ -302,6 +302,8 @@ describe('BookImporter', () => {
         series: null,
         seriesNumber: null,
         images: { count: 0, bytes: 0 },
+        pageProgression: null,
+        textDirection: null,
       })
       expect(bodySentTo(`/account/books/${BOOK_ID}/chapters/0`)).toMatchObject({ title: 'Getting Started' })
     })
@@ -353,6 +355,22 @@ describe('BookImporter', () => {
 
       await vi.waitFor(() => expect(onImported).toHaveBeenCalled())
       expect(bodySentTo('/account/books/new')).toMatchObject({ series: 'Garden Year', seriesNumber: 2 })
+    })
+
+    it('sends a right-to-left direction for a Hebrew Markdown file with no language set', async () => {
+      const onImported = renderImporter()
+      const hebrew = 'זהו טקסט עברי ארוך מספיק כדי לקרוא את כיוונו מן האותיות בלבד בלי שום תג שפה בקובץ'
+      await choose(new File([`# פרק ראשון\n\n${hebrew}\n`], 'hebrew.md', { type: 'text/markdown' }))
+      await page.getByRole('textbox', { name: 'Author' }).fill('Lea Goldberg')
+
+      await saveButton.click()
+
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalled())
+      expect(bodySentTo('/account/books/new')).toMatchObject({
+        language: 'en',
+        pageProgression: null,
+        textDirection: 'rtl',
+      })
     })
 
     it('sends the series and number as the reader writes them, and marks a number that isn’t one', async () => {

@@ -1,3 +1,4 @@
+import { isTextDirection, type TextDirection } from '../content/direction.ts'
 import { codePointCount } from '../lib/code-point-count.ts'
 import { isInt, isObject } from '../lib/json-shape.ts'
 import { isRunLang, type RunLang } from '../run-code/langs.ts'
@@ -105,6 +106,10 @@ export type SourcePicture =
 export interface DraftBook extends BookMetadata {
   chapters: DraftChapter[]
   pictures: SourcePicture[]
+  /** An EPUB spine's page-progression-direction; null for `default` or none. */
+  pageProgression?: TextDirection | null
+  /** The direction the import found, when it isn't the language's (see importDirection); null to follow the language. */
+  textDirection?: TextDirection | null
 }
 
 export const TITLE_MAX = 300
@@ -301,6 +306,14 @@ export function checkChapterUpload(value: unknown): DraftChapter {
 export interface BookUpload extends Omit<BookMetadata, 'cover'> {
   chapterCount: number
   images: { count: number; bytes: number }
+  pageProgression: TextDirection | null
+  textDirection: TextDirection | null
+}
+
+function checkDirection(value: unknown, what: string): TextDirection | null {
+  if (optional(value)) return null
+  if (!isTextDirection(value)) throw invalid(`${what} must be "ltr" or "rtl"`)
+  return value
 }
 
 function checkImages(value: unknown): BookUpload['images'] {
@@ -352,7 +365,17 @@ export function checkBookUpload(value: unknown, maxChapters: number): BookUpload
   const book = shape(
     value,
     ['title', 'author', 'language', 'chapterCount'],
-    ['description', 'isbn', 'publisher', 'publishedYear', 'series', 'seriesNumber', 'images'],
+    [
+      'description',
+      'isbn',
+      'publisher',
+      'publishedYear',
+      'series',
+      'seriesNumber',
+      'images',
+      'pageProgression',
+      'textDirection',
+    ],
   )
   const title = string(book.title, TITLE_MAX, 'title').trim()
   const author = string(book.author, AUTHOR_MAX, 'author').trim()
@@ -364,5 +387,14 @@ export function checkBookUpload(value: unknown, maxChapters: number): BookUpload
   if (typeof count !== 'number' || !Number.isInteger(count) || count < 1)
     throw invalid('chapterCount must be 1 or more')
   if (count > maxChapters) throw new UploadError('too-long', `more than ${maxChapters} chapters`)
-  return { title, author, language, details: checkDetails(book), chapterCount: count, images: checkImages(book.images) }
+  return {
+    title,
+    author,
+    language,
+    details: checkDetails(book),
+    chapterCount: count,
+    images: checkImages(book.images),
+    pageProgression: checkDirection(book.pageProgression, 'pageProgression'),
+    textDirection: checkDirection(book.textDirection, 'textDirection'),
+  }
 }

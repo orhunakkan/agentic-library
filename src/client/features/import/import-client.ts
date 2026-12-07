@@ -1,5 +1,6 @@
 import { uploadCover } from '~/client/features/book-details/details-client'
 import { postBody } from '~/client/lib/post'
+import type { TextDirection } from '~/shared/content/direction'
 import type { PrivateBookSteps } from './private-book-save'
 
 export type ImportProblem =
@@ -80,6 +81,8 @@ export interface BookStart {
   series: string | null
   seriesNumber: number | null
   images: { count: number; bytes: number }
+  pageProgression: TextDirection | null
+  textDirection: TextDirection | null
 }
 
 /** The new book's id and the picture room left, from the answer to `/account/books/new`. */

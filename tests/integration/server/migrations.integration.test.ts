@@ -692,6 +692,22 @@ describe('migrations', () => {
     await expect(sql`update shelves set rules = ${big}::jsonb`).rejects.toThrow(/check/)
   })
 
+  it('give the previous release’s books no page progression or text direction, and allow only ltr and rtl', async () => {
+    await migrateBefore('0055')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('rtl-reader', 'x', 'member') returning id`
+    await sql`
+      insert into user_books (user_id, title, author, language, chapter_count)
+      values (${user?.id ?? ''}, 'كتاب', 'a', 'ar', 1)`
+    await migrate({ url: databaseUrl })
+    expect(await sql`select page_progression, text_direction from user_books`).toEqual([
+      { page_progression: null, text_direction: null },
+    ])
+    await sql`update user_books set page_progression = 'rtl', text_direction = 'ltr'`
+    await expect(sql`update user_books set page_progression = 'ttb'`).rejects.toThrow(/check/)
+    await expect(sql`update user_books set text_direction = 'auto'`).rejects.toThrow(/check/)
+  })
+
   it('roll a failing file back completely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
     try {

@@ -151,6 +151,17 @@ describe('importing', () => {
     expect((await listBooks(db(), user.id))[0]?.details).toMatchObject({ series: 'The Expanse', seriesNumber: 2 })
   })
 
+  it('stores the page progression and text direction a start carries, and nulls when it carries none', async () => {
+    const user = await newUser('reader')
+    const directed = await started(user.id, { ...META, pageProgression: 'rtl', textDirection: 'rtl' })
+    const plain = await started(user.id)
+    const rows = await raw<{ id: string; page_progression: string | null; text_direction: string | null }[]>`
+      select id, page_progression, text_direction from user_books where user_id = ${user.id}`
+    const byId = new Map(rows.map((r) => [r.id, r]))
+    expect(byId.get(directed.id)).toMatchObject({ page_progression: 'rtl', text_direction: 'rtl' })
+    expect(byId.get(plain.id)).toMatchObject({ page_progression: null, text_direction: null })
+  })
+
   it('stores no series for an article, whatever its start carries', async () => {
     const user = await newUser('reader')
     const details = { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 2 }
