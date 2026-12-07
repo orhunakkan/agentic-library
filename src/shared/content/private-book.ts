@@ -217,6 +217,8 @@ export interface PrivateBookPage {
   article?: { url: string; site: string; words: number; savedAt: string; archivedAt: string | null } | null
   /** The reader's audiobook paired with this ebook, to listen to from its page; always null for an article. */
   audiobook: PairedAudiobook | null
+  /** The direction chosen for the book, or null for its language's, as the details form shows it. */
+  textDirection: TextDirection | null
 }
 
 /** One of the reader's own books, named on the page of the book it is paired with. */
@@ -253,6 +255,8 @@ export interface PrivateBookPageInput {
   articleWords?: number | null
   /** When the reader archived the article, or null while it is in their inbox. */
   archivedAt?: Date | null
+  /** The direction the reader chose or the import found; null to follow the language. */
+  textDirection?: TextDirection | null
 }
 
 function detailFacts(details: BookDetails): PrivateBookFact[] {
@@ -269,12 +273,12 @@ function detailFacts(details: BookDetails): PrivateBookFact[] {
 
 const showsMore = (about: readonly string[]) => about.length > 1 || (about[0]?.length ?? 0) > 400
 
-type PageHeader = Omit<PrivateBookPage, 'facts' | 'startHref' | 'toc' | 'audiobook'>
+type PageHeader = Omit<PrivateBookPage, 'facts' | 'startHref' | 'toc' | 'audiobook' | 'textDirection'>
 
 function pageHeader(
   book: Omit<
     PrivateBookPageInput,
-    'readyAt' | 'chapters' | 'imageCount' | 'articleUrl' | 'articleWords' | 'archivedAt'
+    'readyAt' | 'chapters' | 'imageCount' | 'articleUrl' | 'articleWords' | 'archivedAt' | 'textDirection'
   >,
 ): PageHeader {
   const about = book.details.description ? paragraphs(book.details.description) : []
@@ -330,6 +334,7 @@ export function buildPrivateBookPage(
           }
         : null,
     facts,
+    textDirection: book.textDirection ?? null,
     startHref: first ? chapterPageHref(slug, first.slug, 1) : `/read/${slug}`,
     toc: book.chapters.map((c, i) => ({ number: i + 1, title: c.title, href: chapterPageHref(slug, c.slug, 1) })),
   }
@@ -360,7 +365,8 @@ export interface PrivateAudiobookPageInput extends Omit<PrivateBookPageInput, 'c
   chapters: readonly AudiobookChapterInput[]
 }
 
-export interface PrivateAudiobookPage extends Omit<PrivateBookPage, 'startHref' | 'toc' | 'audiobook'> {
+export interface PrivateAudiobookPage
+  extends Omit<PrivateBookPage, 'startHref' | 'toc' | 'audiobook' | 'textDirection'> {
   narrator: string | null
   /** Each file's size and type, and their total: what a download to this device plans by. */
   files: AudiobookFile[]

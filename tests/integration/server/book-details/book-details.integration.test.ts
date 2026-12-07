@@ -401,6 +401,48 @@ describe('the book page’s form', () => {
     expect((await loadBookPage(db(), user.id, bookId))?.details).toMatchObject({ series: null, seriesNumber: null })
   })
 
+  it('saves the language and text direction, audits their names, and clears the direction with auto', async () => {
+    const { user, bookId } = await ready('reader')
+    const cookie = await signIn(user.id)
+    const plain = { ...details, language: 'en', direction: 'auto' }
+    await post(cookie, bookId, plain)
+    const before = (await events('book.details_changed')).length
+
+    const res = await post(cookie, bookId, { ...plain, language: 'fa', direction: 'rtl' })
+    expect(location(res)).toEqual([303, `/account/books/${bookId}?status=saved`])
+    expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({ language: 'fa', textDirection: 'rtl' })
+    expect((await events('book.details_changed')).at(-1)?.detail).toEqual({
+      bookId,
+      fields: ['language', 'textDirection'],
+    })
+
+    await post(cookie, bookId, { ...plain, language: 'fa', direction: 'auto' })
+    expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({ language: 'fa', textDirection: null })
+    expect((await events('book.details_changed')).at(-1)?.detail).toEqual({ bookId, fields: ['textDirection'] })
+    expect(await events('book.details_changed')).toHaveLength(before + 2)
+  })
+
+  it('keeps the language and direction when a form without those fields saves the rest', async () => {
+    const { user, bookId } = await ready('reader')
+    const cookie = await signIn(user.id)
+    await post(cookie, bookId, { ...details, language: 'ar', direction: 'ltr' })
+    await post(cookie, bookId, { ...details, publisher: 'Theirs' })
+    expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
+      language: 'ar',
+      textDirection: 'ltr',
+      details: { publisher: 'Theirs' },
+    })
+  })
+
+  it('changes no other reader’s language or direction', async () => {
+    const { user } = await ready('reader')
+    const other = await ready('other')
+    const cookie = await signIn(user.id)
+    const res = await post(cookie, other.bookId, { ...details, language: 'he', direction: 'rtl' })
+    expect(location(res)).toEqual([303, `/account/books/${other.bookId}?error=missing`])
+    expect(await loadBookPage(db(), other.user.id, other.bookId)).toMatchObject({ language: 'en', textDirection: null })
+  })
+
   it('saves an article’s other details from a form that carries a series, and no series', async () => {
     const user = await newUser('reader')
     const start = await startImport(db(), user.id, META, new Date(), DEFAULT_LIMITS, { url: 'https://a.test/post' })

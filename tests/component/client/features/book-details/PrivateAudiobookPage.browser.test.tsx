@@ -89,6 +89,13 @@ describe('the private audiobook page', () => {
     await expect.element(details.getByRole('textbox', { name: 'Number in series' })).toHaveValue('3')
   })
 
+  it('offers no text direction in its details, as an audiobook has no pages', async () => {
+    await openAudiobook(privateAudiobook())
+    await expect.element(page.getByRole('region', { name: 'Cover and details' })).toBeVisible()
+    expect(page.getByTestId('private-book-details-direction').query()).toBeNull()
+    expect(page.getByTestId('private-book-details-language').query()).toBeNull()
+  })
+
   it('shows the audiobook’s reading status', async () => {
     await openAudiobook()
     await expect.element(main.getByRole('combobox', { name: 'Status' })).toHaveValue('did_not_finish')

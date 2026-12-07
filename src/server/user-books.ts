@@ -471,6 +471,8 @@ export interface BookPageData {
   articleUrl: string | null
   articleWords: number | null
   archivedAt: Date | null
+  /** The direction the reader chose or the import found; null to follow the language. */
+  textDirection: TextDirection | null
 }
 
 export async function loadBookPage(db: Db, userId: number, bookId: string): Promise<BookPageData | null> {
@@ -486,11 +488,12 @@ export async function loadBookPage(db: Db, userId: number, bookId: string): Prom
       article_url: string | null
       article_words: number | null
       archived_at: Date | null
+      text_direction: TextDirection | null
     } & DetailColumns &
       CoverColumns)[]
   >`
     select b.title, b.author, b.language, b.ready_at, b.open_library_work, b.image_count, b.article_url, b.article_words,
-      b.archived_at, b.description, b.isbn, b.publisher, b.published_year, b.series, b.series_number,
+      b.archived_at, b.text_direction, b.description, b.isbn, b.publisher, b.published_year, b.series, b.series_number,
       ${db.unsafe(COVER_COLUMNS)}
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
@@ -513,6 +516,7 @@ export async function loadBookPage(db: Db, userId: number, bookId: string): Prom
     imageCount: book.image_count ?? 0,
     articleUrl: book.article_url,
     articleWords: book.article_url === null ? null : (book.article_words ?? 0),
+    textDirection: book.text_direction,
     archivedAt: book.archived_at,
   }
 }

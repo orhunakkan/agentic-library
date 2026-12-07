@@ -20,6 +20,7 @@ import { LookupPanel } from '~/client/features/book-details/LookupPanel'
 import { appliedText } from '~/client/features/book-details/lookup-problems'
 import { useListen } from '~/client/features/book-details/PrivateAudiobookPage'
 import type { PageNotice } from '~/client/features/book-details/page-notices'
+import { LanguageField } from '~/client/features/import/LanguageField'
 import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearch'
 import { seriesHref } from '~/client/features/library/library-view'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
@@ -34,6 +35,7 @@ import { pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { useMounted } from '~/client/lib/use-mounted'
 import { readTimeText } from '~/shared/articles/read-time'
+import type { TextDirection } from '~/shared/content/direction'
 import { PRIVATE_SHELF_HUE } from '~/shared/content/hues'
 import {
   ARTICLES_HREF,
@@ -49,7 +51,10 @@ import { matchesQuery } from '~/shared/lib/search'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 
-export type DetailsPage = Omit<Page, 'startHref' | 'toc' | 'audiobook'>
+/** A book's or an audiobook's page, as its details form takes it: a direction only for a book with pages. */
+export type DetailsPage = Omit<Page, 'startHref' | 'toc' | 'audiobook' | 'textDirection'> & {
+  textDirection?: TextDirection | null
+}
 
 const languageName = (tag: string) => {
   try {
@@ -386,6 +391,34 @@ function SeriesFields({ details }: { details: DetailsPage['details'] }) {
   )
 }
 
+/** The book's language, which read aloud and Look up use too, and the way its lines run. */
+function ReadingFields({ language, direction }: { language: string; direction: TextDirection | null }) {
+  const [tag, setTag] = useState(language)
+  return (
+    <div className="grid gap-5 sm:grid-cols-2">
+      <LanguageField
+        value={tag}
+        onChange={setTag}
+        note="Read aloud and Look up use this language too."
+        data-testid="private-book-details-language"
+      />
+      <label className="block text-[14px] font-medium text-ink">
+        Text direction
+        <select
+          name="direction"
+          defaultValue={direction ?? 'auto'}
+          className={cn(inputClass, 'h-12')}
+          data-testid="private-book-details-direction"
+        >
+          <option value="auto">Automatic, from the language</option>
+          <option value="ltr">Left to right</option>
+          <option value="rtl">Right to left</option>
+        </select>
+      </label>
+    </div>
+  )
+}
+
 function DetailsForm({ page }: { page: DetailsPage }) {
   const [description, setDescription] = useState(page.details.description ?? '')
   const [isbn, setIsbn] = useState(page.details.isbn ?? '')
@@ -491,6 +524,7 @@ function DetailsForm({ page }: { page: DetailsPage }) {
           />
         </label>
       </div>
+      {page.textDirection !== undefined && <ReadingFields language={page.language} direction={page.textDirection} />}
       {!page.article && <SeriesFields details={page.details} />}
       <div>
         <Button data-testid="private-book-details-save">Save details</Button>

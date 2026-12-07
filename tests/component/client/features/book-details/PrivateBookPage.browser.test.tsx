@@ -402,6 +402,35 @@ describe('the private book page’s details form', () => {
     await expect.element(number).toHaveAttribute('inputmode', 'decimal')
   })
 
+  it('shows the book’s language and its direction, automatic when none is chosen', async () => {
+    await openBook(privateBook({ language: 'ar' }))
+    const language = detailsRegion.getByRole('textbox', { name: /^Language/ })
+    const direction = detailsRegion.getByRole('combobox', { name: 'Text direction' })
+    await expect.element(language).toHaveValue('ar')
+    await expect.element(language).toHaveAccessibleDescription(/Read aloud and Look up use this language too\./)
+    await expect.element(direction).toHaveValue('auto')
+    expect([...direction.element().querySelectorAll('option')].map((o) => [o.value, o.textContent])).toEqual([
+      ['auto', 'Automatic, from the language'],
+      ['ltr', 'Left to right'],
+      ['rtl', 'Right to left'],
+    ])
+  })
+
+  it('shows a chosen direction, and posts the language and direction as the reader leaves them', async () => {
+    await openBook(privateBook({ language: 'en', textDirection: 'rtl' }))
+    const language = detailsRegion.getByRole('textbox', { name: /^Language/ })
+    const direction = detailsRegion.getByRole('combobox', { name: 'Text direction' })
+    await expect.element(direction).toHaveValue('rtl')
+    await userEvent.fill(language, 'he')
+    await userEvent.selectOptions(direction, 'auto')
+    const form = direction.element().closest('form')
+    if (!form) throw new Error('no form')
+    const sent = new FormData(form)
+    expect([sent.get('language'), sent.get('direction')]).toEqual(['he', 'auto'])
+    await expect.element(page.getByTestId('private-book-details-language')).toBeInTheDocument()
+    await expect.element(page.getByTestId('private-book-details-direction')).toBeInTheDocument()
+  })
+
   it('counts the description’s characters as the reader types', async () => {
     await openBook(privateBook({ details: NO_DETAILS }))
     const description = detailsRegion.getByRole('textbox', { name: 'Description' })

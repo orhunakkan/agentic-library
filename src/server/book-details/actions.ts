@@ -149,6 +149,8 @@ export function handleBookForm(request: Request, id: string): Promise<Response> 
       title: input.title,
       author: input.author,
       ...input.details,
+      ...(input.language === undefined ? {} : { language: input.language }),
+      ...(input.textDirection === undefined ? {} : { textDirection: input.textDirection }),
     })
     if (saved === 'missing') return back('error=missing')
     if (saved.changed.length)

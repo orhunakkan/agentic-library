@@ -15,6 +15,7 @@ import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { problem, problemText } from '~/client/features/audiobook-import/audiobook-problems'
 import { CoverChooser, coverSourceText, IMAGE_PROBLEM_TEXT } from '~/client/features/book-details/CoverChooser'
 import { drawCover } from '~/client/features/book-details/cover-image'
+import { LanguageField } from '~/client/features/import/LanguageField'
 import { cn } from '~/client/lib/cn'
 import { privateCover } from '~/shared/content/private-book'
 import type { DraftBook, DraftChapter } from '~/shared/import/blocks'
@@ -798,31 +799,6 @@ function PictureSummary({
         </details>
       )}
     </div>
-  )
-}
-
-/** The language field of the book and audiobook reviews; its pattern is the server's LANGUAGE_TAG. */
-export function LanguageField({
-  value,
-  onChange,
-  'data-testid': testId,
-}: {
-  value: string
-  onChange: (language: string) => void
-  'data-testid': string
-}) {
-  return (
-    <TextField
-      label="Language"
-      name="language"
-      data-testid={testId}
-      hint="A tag such as en or pt-BR"
-      required
-      maxLength={35}
-      pattern="[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,4}"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
   )
 }
 

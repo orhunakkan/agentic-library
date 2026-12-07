@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { createHash } from 'node:crypto'
+import type { TextDirection } from '../../shared/content/direction.ts'
 import type { CoverSource, PrivateCoverMeta } from '../../shared/content/private-book.ts'
 import type { BookDetails } from '../../shared/import/details.ts'
 import type { ImageInfo } from '../../shared/import/image.ts'
@@ -81,9 +82,12 @@ export async function readCover(
   return row ? { mediaType: row.media_type, bytes: new Uint8Array(row.bytes) } : null
 }
 
+/** What the book page's form edits. A language or direction left out stays as it is. */
 export interface EditableDetails extends BookDetails {
   title: string
   author: string
+  language?: string
+  textDirection?: TextDirection | null
 }
 
 const EDITABLE: readonly (keyof EditableDetails)[] = [
@@ -95,6 +99,8 @@ const EDITABLE: readonly (keyof EditableDetails)[] = [
   'publishedYear',
   'series',
   'seriesNumber',
+  'language',
+  'textDirection',
 ]
 
 export function saveDetails(
@@ -114,21 +120,30 @@ export function saveDetails(
         publishedYear: number | null
         series: string | null
         seriesNumber: string | null
+        language: string
+        textDirection: TextDirection | null
         article: boolean
       }[]
     >`
       select title, author, description, isbn, publisher, published_year as "publishedYear", series,
-        series_number as "seriesNumber", article_url is not null as article
+        series_number as "seriesNumber", language, text_direction as "textDirection",
+        article_url is not null as article
       from user_books
       where id = ${bookId} and user_id = ${userId} and status = 'ready'
       for update`
     if (!old) return 'missing' as const
     /** An article has no series, so a crafted form post that sends one saves the rest without it. */
-    const saved = old.article ? { ...details, series: null, seriesNumber: null } : details
+    const saved = {
+      ...details,
+      ...(old.article ? { series: null, seriesNumber: null } : {}),
+      language: details.language ?? old.language,
+      textDirection: details.textDirection === undefined ? old.textDirection : details.textDirection,
+    }
     await tx`
       update user_books set title = ${saved.title}, author = ${saved.author}, description = ${saved.description},
         isbn = ${saved.isbn}, publisher = ${saved.publisher}, published_year = ${saved.publishedYear},
-        series = ${saved.series}, series_number = ${saved.seriesNumber}
+        series = ${saved.series}, series_number = ${saved.seriesNumber}, language = ${saved.language},
+        text_direction = ${saved.textDirection}
       where id = ${bookId}`
     const before = { ...old, seriesNumber: old.seriesNumber === null ? null : Number(old.seriesNumber) }
     return { changed: EDITABLE.filter((key) => before[key] !== saved[key]) }

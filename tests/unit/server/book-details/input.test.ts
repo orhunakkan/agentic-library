@@ -70,6 +70,27 @@ describe('parseDetailsForm', () => {
     expect(parseDetailsForm(form({ ...details, series: ['a', 'b'] }), now)).toEqual({ problem: 'invalid' })
   })
 
+  it('takes a language and a text direction, with auto as null', () => {
+    const parsed = (more: Record<string, string>) => parseDetailsForm(form({ ...details, ...more }), now)
+    expect(parsed({ language: ' fa-IR ', direction: 'rtl' })).toMatchObject({ language: 'fa-IR', textDirection: 'rtl' })
+    expect(parsed({ language: 'he', direction: 'ltr' })).toMatchObject({ language: 'he', textDirection: 'ltr' })
+    expect(parsed({ language: 'ar', direction: 'auto' })).toMatchObject({ language: 'ar', textDirection: null })
+  })
+
+  it('leaves the language and direction out when the form has no such fields, as a page from before them posts', () => {
+    const parsed = parseDetailsForm(form(details), now)
+    expect(parsed).not.toHaveProperty('language')
+    expect(parsed).not.toHaveProperty('textDirection')
+  })
+
+  it('refuses a language that isn’t a BCP 47 tag, and a direction that isn’t auto, ltr or rtl', () => {
+    for (const language of ['', 'english', 'e', 'en_GB', 'en-', `en-${'x'.repeat(40)}`])
+      expect(parseDetailsForm(form({ ...details, language }), now), language).toEqual({ problem: 'invalid' })
+    for (const direction of ['', 'RTL', 'ttb', 'right'])
+      expect(parseDetailsForm(form({ ...details, direction }), now), direction).toEqual({ problem: 'invalid' })
+    expect(parseDetailsForm(form({ ...details, language: ['en', 'ar'] }), now)).toEqual({ problem: 'invalid' })
+  })
+
   it('takes remove-cover on its own', () => {
     expect(parseDetailsForm(form({ intent: 'remove-cover' }), now)).toEqual({ intent: 'remove-cover' })
   })

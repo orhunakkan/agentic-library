@@ -1,4 +1,5 @@
-import { AUTHOR_MAX, cleanText, TITLE_MAX } from '../../shared/import/blocks.ts'
+import { isTextDirection, type TextDirection } from '../../shared/content/direction.ts'
+import { AUTHOR_MAX, cleanText, LANGUAGE_TAG, TITLE_MAX } from '../../shared/import/blocks.ts'
 import { type BookDetails, cleanDescription } from '../../shared/import/details.ts'
 import { normalizeIsbn } from '../../shared/import/isbn.ts'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '../../shared/import/limits.ts'
@@ -6,8 +7,19 @@ import { parseSeriesNumber, SERIES_MAX } from '../../shared/import/series.ts'
 import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 
+/**
+ * The details form's answer. `language` and `textDirection` are left out when the form had no such fields, as a page
+ * opened before they were added posts, and then stay as they are; a direction of null follows the language.
+ */
 export type DetailsForm =
-  | { intent: 'details'; title: string; author: string; details: BookDetails }
+  | {
+      intent: 'details'
+      title: string
+      author: string
+      details: BookDetails
+      language?: string
+      textDirection?: TextDirection | null
+    }
   | { intent: 'remove-cover' }
   | { problem: 'invalid' | 'invalid-isbn' | 'too-long' }
 
@@ -21,7 +33,12 @@ const FORM_FIELDS = new Set([
   'year',
   'series',
   'series_number',
+  'language',
+  'direction',
 ])
+
+/** The longest language tag stored, as checkBookUpload takes it. */
+const LANGUAGE_MAX = 35
 
 const line = (value: string) => cleanText(value).replace(/\s+/g, ' ').trim()
 
@@ -67,11 +84,24 @@ export function parseDetailsForm(form: FormData, now = new Date()): DetailsForm 
   if (numberText && parsedNumber === null) return { problem: 'invalid' }
   /** A number needs a name, so a number left beside an emptied series goes with it. */
   const seriesNumber = series ? parsedNumber : null
+
+  const reading: { language?: string; textDirection?: TextDirection | null } = {}
+  if (form.has('language')) {
+    const language = field('language')?.trim() ?? ''
+    if (language.length > LANGUAGE_MAX || !LANGUAGE_TAG.test(language)) return { problem: 'invalid' }
+    reading.language = language
+  }
+  if (form.has('direction')) {
+    const direction = field('direction')
+    if (direction !== 'auto' && !isTextDirection(direction)) return { problem: 'invalid' }
+    reading.textDirection = direction === 'auto' ? null : direction
+  }
   return {
     intent: 'details',
     title,
     author,
     details: { description, isbn, publisher, publishedYear, series, seriesNumber },
+    ...reading,
   }
 }
 
