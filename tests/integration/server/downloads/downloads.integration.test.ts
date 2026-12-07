@@ -7,7 +7,7 @@ import { catalogueOfflineBook } from '~/server/books/offline'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleOfflineBook } from '~/server/downloads/handler'
-import { catalogueVersion } from '~/server/downloads/version'
+import { catalogueVersion, privateVersion } from '~/server/downloads/version'
 import { loadBook, loadCatalog } from '~/server/repository'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
@@ -18,7 +18,7 @@ import { sniffImage } from '~/shared/import/image'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { type OfflineBook, parseOfflineBook } from '~/shared/offline/book'
 import { pictureUrls } from '~/shared/offline/pictures'
-import { it } from '../../../support/server/db-test'
+import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
 const failing = vi.hoisted(() => ({ owner: false }))
@@ -181,6 +181,28 @@ describe('a private book', () => {
     expect(covered.book?.context.image?.src).toMatch(new RegExp(`^/account/books/${id}/cover\\?v=`))
     expect(covered.book?.bytes).toBeGreaterThan(cover.length)
     expect((await readerPage(owner.user.id, slug, 'morning', undefined)).offlineVersion).toBe(covered.book?.version)
+  })
+
+  it('keeps the version of a book with no direction, and changes it when one is chosen', async () => {
+    const owner = await account('owner')
+    const { id, slug } = await book(owner.user.id)
+    const plain = (await download(slug, owner.cookie)).book
+    if (!plain) throw new Error('no copy')
+    expect(plain.context.meta).not.toHaveProperty('textDirection')
+    const { textDirection: _, ...metaWithoutKey } = plain.context.meta
+    const outline = [
+      { slug: 'morning', title: 'Morning', pageCount: 2 },
+      { slug: 'evening', title: 'Evening', pageCount: 1 },
+    ]
+    expect(plain.version).toBe(privateVersion({ ...plain.context, meta: metaWithoutKey }, outline))
+
+    await raw`update user_books set text_direction = 'rtl' where id = ${id}`
+    const chosen = (await download(slug, owner.cookie)).book
+    expect(chosen?.context.meta.textDirection).toBe('rtl')
+    expect(chosen?.version).not.toBe(plain.version)
+    const page = await readerPage(owner.user.id, slug, 'morning', undefined)
+    expect(page.offlineVersion).toBe(chosen?.version)
+    expect(page.view.book.direction).toBe('rtl')
   })
 })
 

@@ -63,7 +63,7 @@ export function scriptDirection(sample: string): TextDirection | null {
 
 /** A book's direction: the one chosen for it, or its language's. */
 export function bookDirection(language: string, chosen: TextDirection | null | undefined): TextDirection {
-  return chosen ?? languageDirection(language)
+  return isTextDirection(chosen) ? chosen : languageDirection(language)
 }
 
 const SAMPLE_LENGTH = 5_000

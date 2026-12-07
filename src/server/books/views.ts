@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { cataloguePlayerBook } from '~/shared/content/book-page'
+import type { TextDirection } from '~/shared/content/direction'
 import { type PrivateCoverMeta, privatePlayerBook, privateReaderContext } from '~/shared/content/private-book'
 import type { ReaderContext } from '~/shared/content/reader-view'
 import type { BookContent, BookMeta } from '~/shared/content/schema'
@@ -20,6 +21,7 @@ export interface PrivateDetails {
   language: string
   description: string | null
   cover: PrivateCoverMeta | null
+  textDirection: TextDirection | null
 }
 
 /** A private book's reader context: its details, cover and chapter count. */
@@ -32,13 +34,14 @@ export function privateContext(bookId: string, book: PrivateDetails, chapterCoun
     chapterCount,
     description: book.description,
     cover: book.cover,
+    textDirection: book.textDirection,
   })
 }
 
 /** A private book as the read-aloud dock shows it. */
 export function privateSpeechBook(
   bookId: string,
-  book: Omit<PrivateDetails, 'description'>,
+  book: Omit<PrivateDetails, 'description' | 'textDirection'>,
   chapterTitles: string[],
 ): SpeechBook {
   return { ...privatePlayerBook(bookId, book), language: book.language, chapterTitles }

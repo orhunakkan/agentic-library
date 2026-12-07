@@ -153,10 +153,12 @@ const confessions: PagedBook = {
   ],
 }
 
-function viewAt(content: BookContent, href: string): ReaderView | null {
+/** The page at `href`, with the book in `language` when one is given, as an Arabic or Hebrew book would be. */
+function viewAt(content: BookContent, href: string, language?: string): ReaderView | null {
   const params = readerParams(href)
   if (!params) return null
-  return buildReaderView({ meta: metaFor(content.slug), catalog: fixtureCatalog }, content, params.part, params.n)
+  const meta = { ...metaFor(content.slug), ...(language ? { language } : {}) }
+  return buildReaderView({ meta, catalog: fixtureCatalog }, content, params.part, params.n)
 }
 
 /** The reader route in small: the page at the router's address, so turning a page shows the next one. */
@@ -167,6 +169,7 @@ function RoutedReader({
   offlineAccount = null,
   audio = null,
   loadMs = 0,
+  language,
 }: {
   content: BookContent
   offline: boolean
@@ -175,6 +178,7 @@ function RoutedReader({
   audio?: AudiobookPlayer | null
   /** How long a new address takes to show, as the app's route waits for the server's page; none by default. */
   loadMs?: number
+  language?: string
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const [shown, setShown] = useState(pathname)
@@ -183,16 +187,16 @@ function RoutedReader({
     const timer = setTimeout(() => setShown(pathname), loadMs)
     return () => clearTimeout(timer)
   }, [pathname, loadMs])
-  const view = viewAt(content, loadMs ? shown : pathname)
+  const view = viewAt(content, loadMs ? shown : pathname, language)
   if (!view) return <p>No such page</p>
   return <Reader view={view} signedIn={signedIn} offline={offline} offlineAccount={offlineAccount} audio={audio} />
 }
 
 /** Answers the scroll layout's page loads and the text search from `content`, as the server would. */
-function serve(content: BookContent) {
+function serve(content: BookContent, language?: string) {
   searchInBook.mockImplementation(async ({ data }) => searchBook(content, data.q))
   getReaderPage.mockImplementation(async ({ data }) => {
-    const view = viewAt(content, `/read/${data.book}/${data.part}${data.n ? `/${data.n}` : ''}`)
+    const view = viewAt(content, `/read/${data.book}/${data.part}${data.n ? `/${data.n}` : ''}`, language)
     if (!view) throw new Error('Not found')
     return { view, cover: metaFor(content.slug).cover, audio: null, offlineVersion: '' } satisfies ReaderPage
   })
@@ -211,6 +215,7 @@ async function mountReader({
   offlineAccount = null,
   audio = null,
   loadMs = 0,
+  language,
 }: {
   at?: string
   content?: BookContent
@@ -219,8 +224,10 @@ async function mountReader({
   offlineAccount?: string | null
   audio?: AudiobookPlayer | null
   loadMs?: number
+  /** The book's language, for a right-to-left book; the fixture's own when left out. */
+  language?: string
 } = {}) {
-  serve(content)
+  serve(content, language)
   const router = await mountAt(
     at,
     withPlayer(
@@ -231,6 +238,7 @@ async function mountReader({
         offlineAccount={offlineAccount}
         audio={audio}
         loadMs={loadMs}
+        language={language}
       />,
       false,
     ),
@@ -373,6 +381,42 @@ function tap(x: number, y: number): boolean {
   target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touch] }))
   return target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, changedTouches: [touch] }))
 }
+
+describe('Reader of a right-to-left book', () => {
+  it('sets dir="rtl" beside lang="ar" on an Arabic book’s page, in the pages layout', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ language: 'ar' })
+    const article = page.getByTestId('reader-page')
+    await expect.element(article).toHaveAttribute('dir', 'rtl')
+    await expect.element(article).toHaveAttribute('lang', 'ar')
+  })
+
+  it('sets dir="rtl" on an Arabic book’s scroll column', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    savePrefs({ layout: 'scroll' })
+    await mountReader({ language: 'ar' })
+    const column = document.getElementById('reader-content')
+    expect(column?.getAttribute('dir')).toBe('rtl')
+    expect(column?.getAttribute('lang')).toBe('ar')
+  })
+
+  it('lets each chapter title in Contents take its own direction, and keeps the panel left to right', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ language: 'ar' })
+    const links = [...document.querySelectorAll('[data-testid="contents-chapter"]')]
+    expect(links.length).toBe(chapterFixture.chapters.length)
+    for (const link of links) {
+      expect(link.querySelector('[dir="auto"]')?.textContent).toBeTruthy()
+      expect(link.closest('[dir="rtl"]')).toBeNull()
+    }
+  })
+
+  it('sets dir="ltr" on an English book’s page', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader()
+    await expect.element(page.getByTestId('reader-page')).toHaveAttribute('dir', 'ltr')
+  })
+})
 
 describe('Reader’s search in the Contents tab', () => {
   it('searches the book from the drawer at phone width, and a match opens its page and closes the drawer', async () => {

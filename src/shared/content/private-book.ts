@@ -10,6 +10,7 @@ import { seriesNumberText } from '../import/series'
 import { type PlayerBook, type PlayerEpisode, playerEpisodes } from './book-page'
 import { MY_BOOKS_HREF, privateBookHref, privateBookSlug } from './book-slug'
 import { renderCoverSvg } from './cover'
+import type { TextDirection } from './direction'
 import { PRIVATE_SHELF_HUE } from './hues'
 import type { CoverImage, Shelf, ShelfBook } from './library'
 import type { ReaderContext } from './reader-view'
@@ -100,6 +101,7 @@ export interface PrivateBookInfo {
   chapterCount: number
   description?: string | null
   cover?: PrivateCoverMeta | null
+  textDirection?: TextDirection | null
 }
 
 export function privateReaderContext(book: PrivateBookInfo): ReaderContext {
@@ -117,6 +119,8 @@ export function privateReaderContext(book: PrivateBookInfo): ReaderContext {
     cover: privateCover(book.title),
     chapterCount: book.chapterCount,
     source: { name: 'Imported by you', url: href, license: 'Private to your account' },
+    /** Only when chosen, so a book with none keeps the context, and its offline copy the version, it had before. */
+    ...(book.textDirection ? { textDirection: book.textDirection } : {}),
   }
   const image = privateCoverImage(book.id, book.cover ?? null)
   return {

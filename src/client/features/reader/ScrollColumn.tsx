@@ -321,7 +321,13 @@ export function ScrollColumn({
 
   return (
     <div ref={areaRef} className="px-0 pt-0 md:px-6 md:pt-6">
-      <div id="reader-content" tabIndex={-1} lang={view.book.language} className="relative outline-none">
+      <div
+        id="reader-content"
+        tabIndex={-1}
+        lang={view.book.language}
+        dir={view.book.direction}
+        className="relative outline-none"
+      >
         {canLoadPrev && (
           <div className="absolute inset-x-0 top-0.5 z-10 flex justify-center md:top-[26px]">
             <button

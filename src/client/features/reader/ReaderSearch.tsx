@@ -114,7 +114,10 @@ export function ReaderSearch({
                       <span className="block text-[12px] font-medium text-r-accent">
                         {hitPlace(hit.chapterTitle, hit.page, paged)}
                       </span>
-                      <span className="mt-1 block font-serif text-[14px] leading-[1.55] text-r-ink [overflow-wrap:anywhere]">
+                      <span
+                        dir="auto"
+                        className="mt-1 block font-serif text-[14px] leading-[1.55] text-r-ink [overflow-wrap:anywhere]"
+                      >
                         <HitSnippet snippet={hit.snippet} markClassName="rounded-sm bg-r-accent/20 px-0.5 text-r-ink" />
                       </span>
                     </AppLink>

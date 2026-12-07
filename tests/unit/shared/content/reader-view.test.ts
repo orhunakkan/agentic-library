@@ -134,6 +134,24 @@ describe('buildReaderView — the book’s cover', () => {
   })
 })
 
+describe('buildReaderView — the book’s direction', () => {
+  it('follows a catalogue book’s language', () => {
+    expect(buildReaderView(readerContext('essays'), chapterFixture, 'history')?.book.direction).toBe('ltr')
+    const arabic = { ...readerContext('essays'), meta: { ...metaFor('essays'), language: 'ar' } }
+    expect(buildReaderView(arabic, chapterFixture, 'history')?.book.direction).toBe('rtl')
+  })
+
+  it('takes the book’s chosen direction over its language', () => {
+    const chosen = {
+      ...readerContext('essays'),
+      meta: { ...metaFor('essays'), language: 'ar', textDirection: 'ltr' as const },
+    }
+    expect(buildReaderView(chosen, chapterFixture, 'history')?.book.direction).toBe('ltr')
+    const hebrew = { ...readerContext('essays'), meta: { ...metaFor('essays'), textDirection: 'rtl' as const } }
+    expect(buildReaderView(hebrew, chapterFixture, 'history')?.book.direction).toBe('rtl')
+  })
+})
+
 describe('firstReadingHref', () => {
   it('opens paged books at the first chapter’s start page and chapter books at the first chapter', () => {
     expect(firstReadingHref(pagedFixture)).toBe('/read/confessions/7')

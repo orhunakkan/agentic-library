@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { privateBookHref, privateBookSlug } from '../shared/content/book-slug.ts'
+import type { TextDirection } from '../shared/content/direction.ts'
 import { chapterPageHref } from '../shared/content/navigation.ts'
 import type { PrivateCoverMeta } from '../shared/content/private-book.ts'
 import type { ChapterBook } from '../shared/content/schema.ts'
@@ -408,6 +409,7 @@ export interface ReaderBook {
   language: string
   description: string | null
   cover: PrivateCoverMeta | null
+  textDirection: TextDirection | null
   chapters: BookChapterRow[]
   /** The words on each page, per chapter; null for a chapter stored without counts. */
   pageWords: (number[] | null)[]
@@ -422,9 +424,15 @@ export async function loadReaderBook(
   pageIndex: number,
 ): Promise<ReaderBook | null> {
   const [book] = await db<
-    ({ title: string; author: string; language: string; description: string | null } & CoverColumns)[]
+    ({
+      title: string
+      author: string
+      language: string
+      description: string | null
+      text_direction: TextDirection | null
+    } & CoverColumns)[]
   >`
-    select b.title, b.author, b.language, b.description, ${db.unsafe(COVER_COLUMNS)}
+    select b.title, b.author, b.language, b.description, b.text_direction, ${db.unsafe(COVER_COLUMNS)}
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
   if (!book) return null
@@ -442,6 +450,7 @@ export async function loadReaderBook(
     language: book.language,
     description: book.description,
     cover: coverMetaOf(book),
+    textDirection: book.text_direction,
     chapters: rows.map(chapterRowOf),
     pageWords: rows.map((r) => r.page_words),
     html: rows.find((r) => r.slug === chapterSlug)?.html ?? null,
@@ -601,11 +610,12 @@ export async function loadWholeBook(db: Db, userId: number, bookId: string): Pro
       author: string
       language: string
       description: string | null
+      text_direction: TextDirection | null
       image_bytes: number | null
       cover_bytes: number | null
     } & CoverColumns)[]
   >`
-    select b.title, b.author, b.language, b.description, b.image_bytes, octet_length(k.bytes) as cover_bytes,
+    select b.title, b.author, b.language, b.description, b.text_direction, b.image_bytes, octet_length(k.bytes) as cover_bytes,
       ${db.unsafe(COVER_COLUMNS)}
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
@@ -618,6 +628,7 @@ export async function loadWholeBook(db: Db, userId: number, bookId: string): Pro
       language: book.language,
       description: book.description,
       cover: coverMetaOf(book),
+      textDirection: book.text_direction,
       imageBytes: book.image_bytes ?? 0,
       coverBytes: book.cover_bytes ?? 0,
       chapters,
@@ -631,6 +642,7 @@ export interface WholeBook {
   language: string
   description: string | null
   cover: PrivateCoverMeta | null
+  textDirection: TextDirection | null
   imageBytes: number
   coverBytes: number
   chapters: StoredChapter[]

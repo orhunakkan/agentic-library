@@ -94,6 +94,11 @@ describe('bookDirection', () => {
     expect(bookDirection('ar', 'ltr')).toBe('ltr')
   })
 
+  it('follows the language when the choice is neither ltr nor rtl, as an old or altered copy might hold', () => {
+    expect(bookDirection('ar', 'sideways' as never)).toBe('rtl')
+    expect(bookDirection('en', '' as never)).toBe('ltr')
+  })
+
   it('follows the language with no choice', () => {
     expect(bookDirection('ar', null)).toBe('rtl')
     expect(bookDirection('en', undefined)).toBe('ltr')

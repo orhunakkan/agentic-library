@@ -425,13 +425,14 @@
 }
 .prose-reader blockquote {
   margin: 1em 0;
-  padding-left: 1.1em;
-  border-left: 2px solid rgb(var(--r-accent) / 0.35);
+  padding-inline-start: 1.1em;
+  border-inline-start: 2px solid rgb(var(--r-accent) / 0.35);
   color: rgb(var(--r-ink) / 0.92);
 }
 .prose-reader ul,
 .prose-reader ol {
-  margin: 0 0 1em 1.4em;
+  margin: 0 0 1em;
+  margin-inline-start: 1.4em;
   list-style: revert;
 }
 .prose-reader sup,
@@ -439,12 +440,15 @@
   font-size: 0.72em;
   line-height: 0;
 }
+/** Code reads left to right in any book, set apart so a right-to-left paragraph around it doesn't reorder it. */
 .prose-reader code,
 .prose-reader pre {
   font-family: var(--font-mono);
   font-size: 0.84em;
   hyphens: none;
   font-variant-ligatures: none;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 .prose-reader code {
   padding: 0.1em 0.3em;
@@ -463,6 +467,7 @@
   border-radius: 6px;
   background: rgb(var(--r-ink) / 0.035);
 }
+/** Room for the run buttons, which RunButtons.tsx draws at the right in any book, as the code reads left to right. */
 .prose-reader pre[data-lang] {
   padding-right: 4.75rem;
 }
@@ -477,7 +482,7 @@
 .prose-reader td {
   padding: 0.45em 0.6em;
   border-bottom: 1px solid rgb(var(--r-line));
-  text-align: left;
+  text-align: start;
   vertical-align: top;
   overflow-wrap: anywhere;
 }
@@ -640,13 +645,13 @@
 .prose-reader :where(aside.notes) li::before {
   content: attr(data-mark);
   grid-row: 1 / span 20;
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 .prose-reader :where(aside.notes) p {
   grid-column: 2;
   margin: 0 0 0.4em;
-  text-align: left;
+  text-align: start;
 }
 .prose-reader :where(figure) > a {
   display: inline-block;

@@ -1,3 +1,4 @@
+import type { TextDirection } from './direction.ts'
 export type CollectionKind = 'paged' | 'chapter'
 
 export type Tone = 'warm' | 'default'
@@ -34,6 +35,8 @@ export interface BookMeta {
   order: number
   shortDescription: string
   language: string
+  /** The direction a reader chose or an import found; left out to follow the language (see bookDirection). */
+  textDirection?: TextDirection
   tagline?: string
   kind: CollectionKind
   cover: CoverStyle

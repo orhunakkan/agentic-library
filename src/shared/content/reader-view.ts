@@ -1,3 +1,4 @@
+import { bookDirection, type TextDirection } from '~/shared/content/direction'
 import {
   buildNavigation,
   chapterPageHref,
@@ -45,6 +46,8 @@ export interface ReaderView {
     kind: CollectionKind
     tone: Tone
     language: string
+    /** Which way the book's lines run and its pages turn: its chosen direction, or its language's. */
+    direction: TextDirection
     collectionTitle: string
   }
   toc: TocEntry[]
@@ -118,6 +121,7 @@ function bookInfo({ meta, catalog, bookHref: href, coverUrl: cover, image }: Rea
     kind: meta.kind,
     tone: collection?.tone ?? 'default',
     language: meta.language,
+    direction: bookDirection(meta.language, meta.textDirection),
     collectionTitle: collection?.title ?? SITE_NAME,
   }
 }

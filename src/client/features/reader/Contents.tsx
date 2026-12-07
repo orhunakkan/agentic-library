@@ -184,7 +184,7 @@ export function TocPanel({
                         )}
                       >
                         <span className="w-5 shrink-0 text-[12px] leading-[21px] tabular">{pad2(i + 1)}</span>
-                        <span>{chapter.title}</span>
+                        <span dir="auto">{chapter.title}</span>
                       </AppLink>
                       {current && chapter.children.length > 0 && (
                         <ol className="mt-1 mb-2 ml-8 border-l border-r-line">

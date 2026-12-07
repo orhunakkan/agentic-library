@@ -59,6 +59,7 @@ describe('ReaderSearch', () => {
     await expect.element(hits).toHaveAttribute('href', '/read/essays/self-reliance')
     await expect.element(hits.getByText('Self-Reliance · page 1')).toBeVisible()
     await expect.element(hits.getByText('s1', { exact: true })).toHaveProperty('tagName', 'MARK')
+    expect(hits.element().querySelector('[dir="auto"] mark')?.textContent).toBe('s1')
   })
 
   it('says it is searching until the matches come', async () => {

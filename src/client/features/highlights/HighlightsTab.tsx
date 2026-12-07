@@ -204,6 +204,7 @@ function Entry({
       <div className="min-w-0 flex-1">
         <span className="sr-only">{COLOR_NAMES[item.color]} highlight: </span>
         <p
+          dir="auto"
           className={cn(
             'font-serif text-[14px] leading-[1.55] whitespace-pre-line text-r-ink [overflow-wrap:anywhere]',
             !expanded && 'line-clamp-4',

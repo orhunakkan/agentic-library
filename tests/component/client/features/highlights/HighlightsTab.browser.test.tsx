@@ -151,6 +151,13 @@ describe('HighlightsTab, New card', () => {
   })
 })
 
+describe('HighlightsTab, a passage', () => {
+  it('lets the passage take its own direction, so a right-to-left one reads from the right', async () => {
+    await mountTab({ items: [highlight({ text: 'التاريخ ذاكرة الأشياء' })] })
+    await expect.element(page.getByText('التاريخ ذاكرة الأشياء')).toHaveAttribute('dir', 'auto')
+  })
+})
+
 describe('HighlightsTab, Make card', () => {
   const entry = page.getByRole('listitem').filter({ hasText: 'History is the memory' })
 

@@ -68,6 +68,13 @@ describe('reading a private book', () => {
     expect(own.meta.shortDescription).toBe('About it.')
   })
 
+  it('leaves textDirection out of the meta when the book has none, so its context stays as it was', () => {
+    const base = { id: ID, title: 'Notes', author: 'Ada', language: 'ar', chapterCount: 2 }
+    expect(privateReaderContext({ ...base, textDirection: null }).meta).not.toHaveProperty('textDirection')
+    expect(privateReaderContext({ ...base, textDirection: null })).toEqual(privateReaderContext(base))
+    expect(privateReaderContext({ ...base, textDirection: 'ltr' }).meta.textDirection).toBe('ltr')
+  })
+
   it('escapes the title inside the inline cover', () => {
     const svg = decodeURIComponent(privateCoverUrl('A <script> & B', 'Ada').split(',')[1] ?? '')
     expect(svg).toContain('&lt;script&gt; &amp; B')

@@ -61,6 +61,7 @@ export function Page({
           data-key={view.canonicalPath}
           tabIndex={-1}
           lang={view.book.language}
+          dir={view.book.direction}
           custom={turn}
           variants={reduce ? REDUCED_VARIANTS : TURN_VARIANTS}
           initial="enter"
