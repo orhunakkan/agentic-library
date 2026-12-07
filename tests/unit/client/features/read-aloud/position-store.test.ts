@@ -153,6 +153,14 @@ describe('speed', () => {
     expect(readSpeed(storage)).toBe(1.5)
     storage.setItem(SPEED_KEY, '9')
     expect(readSpeed(storage)).toBe(1)
+    storage.setItem(SPEED_KEY, '2.5')
+    expect(readSpeed(storage)).toBe(2.5)
+    storage.setItem(SPEED_KEY, '3')
+    expect(readSpeed(storage)).toBe(3)
+    for (const refused of ['3.5', '0.5', 'fast']) {
+      storage.setItem(SPEED_KEY, refused)
+      expect(readSpeed(storage)).toBe(1)
+    }
     expect(readSpeed(blocked)).toBe(1)
     expect(() => writeSpeed(blocked, 2)).not.toThrow()
   })

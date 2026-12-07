@@ -231,6 +231,21 @@ describe('createCloudSpeaker', () => {
     expect(server.inFlight()).toHaveLength(2)
   })
 
+  it('fetches two utterances ahead at 2× and up, so a fast voice doesn’t wait between sentences', async () => {
+    const fast = setup()
+    fast.speaker.speak('', options({ ref: ref(0), upcoming: ref(20) }, 2), handlers())
+    fast.server.requests[0]?.answer(fast.server.ok())
+    await flush()
+    expect(starts(fast.server.requests)).toEqual([0, 20, 999])
+    expect(fast.server.inFlight()).toHaveLength(2)
+
+    const slower = setup()
+    slower.speaker.speak('', options({ ref: ref(0), upcoming: ref(20) }, 1.5), handlers())
+    slower.server.requests[0]?.answer(slower.server.ok())
+    await flush()
+    expect(starts(slower.server.requests)).toEqual([0, 20])
+  })
+
   it('keeps the last 40 utterances, revoking the URL of the one it drops', async () => {
     const { server, speaker, revoked } = setup()
     for (let i = 0; i <= CACHE_SIZE; i++) {

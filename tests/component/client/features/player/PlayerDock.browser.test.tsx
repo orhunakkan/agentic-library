@@ -114,3 +114,25 @@ describe('the expanded player’s read button', () => {
     await expect.poll(() => router.state.location.pathname).toBe(`/read/${own.book.slug}/departure`)
   })
 })
+
+describe('the expanded player’s speed menu', () => {
+  it('plays the audiobook at the speed chosen, from 0.75× to 3×', async () => {
+    await openSheet(paired())
+    const speed = page.getByRole('button', { name: 'Speed 1.0x' })
+    await userEvent.click(speed)
+    const menu = page.getByRole('menu')
+    await expect
+      .poll(() =>
+        menu
+          .getByRole('menuitemradio')
+          .elements()
+          .map((item) => item.textContent),
+      )
+      .toEqual(['0.75×', '1×', '1.25×', '1.5×', '1.75×', '2×', '2.25×', '2.5×', '2.75×', '3×'])
+    await userEvent.click(menu.getByRole('menuitemradio', { name: '2.5×' }))
+    await expect.element(page.getByRole('button', { name: 'Speed 2.5x' })).toBeVisible()
+    const audio = page.getByTestId('audio-element').element() as HTMLAudioElement
+    expect(audio.playbackRate).toBe(2.5)
+    expect(localStorage.getItem('player-speed')).toBe('2.5')
+  })
+})

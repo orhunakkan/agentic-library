@@ -1,3 +1,4 @@
+import { isSpeed } from '~/client/features/player/speed'
 import { readItem, removeKeys, writeItem } from '~/client/lib/storage-keys'
 import { hasPrivateSlugPrefix } from '~/shared/content/book-slug'
 import { type PagePosition, parsePosition as parsePagePosition } from '~/shared/content/position'
@@ -25,7 +26,6 @@ export const positionKey = (bookSlug: string) => `${PREFIX}${bookSlug}`
 export const SPEED_KEY = 'read-aloud-speed'
 export const VOICE_KEY = 'read-aloud-voice'
 export const FOLIO_OFFER_KEY = 'read-aloud-folio-offer'
-const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2]
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
 
@@ -93,7 +93,7 @@ export function listPositions(storage: Storage | null): PositionStamp[] {
 
 export function readSpeed(storage: Storage | null): number {
   const value = Number(readItem(storage, SPEED_KEY))
-  return SPEEDS.includes(value) ? value : 1
+  return isSpeed(value) ? value : 1
 }
 
 export function writeSpeed(storage: Storage | null, speed: number): void {

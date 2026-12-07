@@ -224,15 +224,6 @@ export function SheetTitle({ onClick, children }: { onClick: () => void; childre
   )
 }
 
-export function SpeedButton({ speed, onClick }: { speed: number; onClick: () => void }) {
-  const text = speed.toFixed(2).replace(/0$/, '')
-  return (
-    <button type="button" onClick={onClick} className={pill} aria-label={`Speed ${text}x`} data-testid="player-speed">
-      Speed {text}x
-    </button>
-  )
-}
-
 export function SheetSettings({
   onGoToPage,
   goToLabel = 'Go to page',

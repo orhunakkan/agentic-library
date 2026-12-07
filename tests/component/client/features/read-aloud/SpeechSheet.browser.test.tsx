@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import {
   deviceVoice,
   readAloudDock as dock,
@@ -30,6 +30,8 @@ beforeEach(() => {
 const said = () => speech.current?.said ?? []
 const previousChapter = sheet.getByRole('button', { name: 'Previous chapter' })
 const nextChapter = sheet.getByRole('button', { name: 'Next chapter' })
+const speedMenu = page.getByRole('menu', { name: 'Speed' })
+const deviceNote = 'Some device voices can’t go faster than 2×.'
 
 describe('SpeechSheet', () => {
   it('shows the chapter being read, the time left in it and where in it the voice is', async () => {
@@ -116,13 +118,49 @@ describe('SpeechSheet', () => {
     await expect.element(dock).not.toBeInTheDocument()
   })
 
-  it('reads faster with the speed button', async () => {
+  it('reads at the speed chosen from the menu, up to 3×', async () => {
     await mountReadAloud()
     await openSheet()
-    const speed = sheet.getByRole('button', { name: /^Speed / })
-    await expect.element(speed).toHaveAccessibleName('Speed 1.0x')
-    await speed.click()
-    await expect.element(speed).toHaveAccessibleName('Speed 1.25x')
+    await vi.waitFor(() => expect(said().at(-1)).toBe('Chapter 1. History.'))
+    await sheet.getByRole('button', { name: 'Speed 1.0x' }).click()
+    await speedMenu.getByRole('menuitemradio', { name: '3×' }).click()
+    await expect.element(sheet.getByRole('button', { name: 'Speed 3.0x' })).toBeVisible()
+    await vi.waitFor(() => expect(speech.current?.lastRate()).toBe(3))
+    await sheet.getByRole('button', { name: 'Next sentence' }).click()
+    await vi.waitFor(() => expect(said().at(-1)).toBe('One mind.'))
+    expect(speech.current?.lastRate()).toBe(3)
+    expect(localStorage.getItem('read-aloud-speed')).toBe('3')
+  })
+
+  it('starts at the speed chosen before the page was loaded again', async () => {
+    localStorage.setItem('read-aloud-speed', '3')
+    await mountReadAloud()
+    await openSheet()
+    await expect.element(sheet.getByRole('button', { name: 'Speed 3.0x' })).toBeVisible()
+    await vi.waitFor(() => expect(said().at(-1)).toBe('Chapter 1. History.'))
+    expect(speech.current?.lastRate()).toBe(3)
+  })
+
+  it('warns that some device voices stop at 2×, and doesn’t for a Folio voice', async () => {
+    /** With a Folio voice on the device, read aloud starts in it. */
+    speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')], folio: true, downloaded: ['en_GB-cori-medium'] })
+    await mountReadAloud()
+    await openSheet()
+    await expect.element(sheet.getByTestId('voice-current')).toHaveTextContent('Cori')
+    await sheet.getByRole('button', { name: /^Speed / }).click()
+    await expect.element(speedMenu.getByRole('menuitemradio', { name: '3×' })).toBeVisible()
+    expect(speedMenu.getByText(deviceNote).query()).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(speedMenu).not.toBeInTheDocument()
+    await sheet.getByRole('button', { name: /^Voice/ }).click()
+    await page
+      .getByRole('menu', { name: 'Voice' })
+      .getByRole('menuitemradio', { name: /^Samantha/ })
+      .click()
+    await expect.element(sheet.getByTestId('voice-current')).toHaveTextContent('Samantha')
+    await sheet.getByRole('button', { name: /^Speed / }).click()
+    await expect.element(speedMenu.getByText(deviceNote)).toBeVisible()
+    await expect.element(speedMenu).toHaveAccessibleDescription(deviceNote)
   })
 
   it('says the next part couldn’t be loaded, and tries again on Retry', async () => {

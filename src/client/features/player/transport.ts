@@ -6,7 +6,8 @@ import { hasPrivateSlugPrefix } from '~/shared/content/book-slug'
 import type { Arbiter } from './arbitration'
 import { elementTime, endsInsideFile, isWindowed, needsSeek, reachedEnd, timeInEpisode } from './episode-window'
 import { finishEpisode, readEpisode, readSpeed, writeEpisode, writeSpeed } from './position-store'
-import { neighbours, nextSpeed } from './queue'
+import { neighbours } from './queue'
+import { isSpeed } from './speed'
 
 export interface MediaLike extends AudioLike {
   currentTime: number
@@ -59,7 +60,8 @@ export interface Transport {
   seekFile: (ms: number) => void
   prev: () => void
   next: () => void
-  cycleSpeed: () => void
+  /** Plays at `speed` and remembers it; a speed the player doesn't offer is ignored. */
+  setSpeed: (speed: number) => void
   fadeOut: () => void
   close: () => void
   loaded: () => boolean
@@ -279,8 +281,8 @@ export function createTransport(deps: TransportDeps): Transport {
     },
     prev: () => step('prev'),
     next: () => step('next'),
-    cycleSpeed: () => {
-      const speed = nextSpeed(transportState.speed)
+    setSpeed: (speed) => {
+      if (!isSpeed(speed)) return
       audio.playbackRate = speed
       writeSpeed(storage, speed)
       set({ speed })

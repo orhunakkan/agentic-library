@@ -76,6 +76,9 @@ export function localVoiceDetail(
   return online ? `Download · ${aboutMegabytes(voice.bytes)}` : 'Connect to the internet to download it.'
 }
 
+/** Under the speeds while a device voice reads: Folio can't tell which voices a system caps, so it says so. */
+export const DEVICE_SPEED_NOTE = 'Some device voices can’t go faster than 2×.'
+
 export const LOCAL_NOTE = 'Plays on this device. The book’s text isn’t sent anywhere.'
 
 export const SLOW_NOTE =

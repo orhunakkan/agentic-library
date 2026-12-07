@@ -75,7 +75,7 @@ const AUDIOBOOK_ACTIONS = [
   'skip',
   'prev',
   'next',
-  'cycleSpeed',
+  'setSpeed',
   'close',
 ] as const satisfies readonly (keyof Transport)[]
 

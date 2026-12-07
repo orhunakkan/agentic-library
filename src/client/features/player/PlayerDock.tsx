@@ -19,11 +19,11 @@ import {
   SheetSettings,
   SheetTitle,
   SleepBadge,
-  SpeedButton,
 } from './PlayerFrames'
 import { usePlayer } from './PlayerProvider'
 import { readHref, readLabel } from './read-link'
 import { SleepMenu } from './SleepMenu'
+import { SpeedMenu } from './SpeedMenu'
 import { label } from './sleep'
 
 export function PlayerDock() {
@@ -183,7 +183,7 @@ function ExpandedPlayer() {
 
       <SheetSettings onGoToPage={goToPage} goToLabel={goToLabel}>
         <ChaptersMenu />
-        <SpeedButton speed={player.speed} onClick={player.cycleSpeed} />
+        <SpeedMenu speed={player.speed} onChange={player.setSpeed} />
         <SleepMenu part="episode" />
         <BookmarkMomentButton variant="sheet" book={book.slug} />
       </SheetSettings>

@@ -11,13 +11,12 @@ import {
   SheetFrame,
   SheetSettings,
   SheetTitle,
-  SpeedButton,
 } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
-import { nextSpeed } from '~/client/features/player/queue'
 import { SleepMenu } from '~/client/features/player/SleepMenu'
+import { SpeedMenu } from '~/client/features/player/SpeedMenu'
 import { FolioOffer } from './FolioOffer'
-import { offersDeviceVoice, problemLink, problemMessage, timeLeft } from './messages'
+import { DEVICE_SPEED_NOTE, offersDeviceVoice, problemLink, problemMessage, timeLeft } from './messages'
 import { isRepoSpeechKey } from './repo-speech'
 import { VoiceMenu } from './VoiceMenu'
 
@@ -143,7 +142,7 @@ export function SpeechSheet() {
       <FolioOffer />
       <SheetSettings onGoToPage={goToPage}>
         <ChaptersMenu />
-        <SpeedButton speed={ra.rate} onClick={() => ra.setRate(nextSpeed(ra.rate))} />
+        <SpeedMenu speed={ra.rate} onChange={ra.setRate} note={ra.engine === 'device' ? DEVICE_SPEED_NOTE : null} />
         <VoiceMenu />
         <SleepMenu part="chapter" />
         {bookmarkable && <BookmarkMomentButton variant="sheet" book={book.slug} />}

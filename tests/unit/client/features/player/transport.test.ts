@@ -442,16 +442,26 @@ describe("an episode's end", () => {
 })
 
 describe('speed', () => {
-  it('cycles and is remembered', () => {
+  it('is set from the menu and remembered', () => {
     const { audio, transport, storage } = setup()
     transport.play(book, files, 'e1')
-    transport.cycleSpeed()
-    expect(audio.playbackRate).toBe(1.25)
-    expect(storage.getItem(SPEED_KEY)).toBe('1.25')
-    const again = setup({ [SPEED_KEY]: '1.25' })
-    expect(again.transport.state().speed).toBe(1.25)
+    transport.setSpeed(2.5)
+    expect(audio.playbackRate).toBe(2.5)
+    expect(transport.state().speed).toBe(2.5)
+    expect(storage.getItem(SPEED_KEY)).toBe('2.5')
+    const again = setup({ [SPEED_KEY]: '2.5' })
+    expect(again.transport.state().speed).toBe(2.5)
     again.transport.play(book, files, 'e1')
-    expect(again.audio.playbackRate).toBe(1.25)
+    expect(again.audio.playbackRate).toBe(2.5)
+  })
+
+  it('ignores a speed the player doesn’t offer', () => {
+    const { audio, transport, storage } = setup()
+    transport.play(book, files, 'e1')
+    transport.setSpeed(5)
+    expect(audio.playbackRate).toBe(1)
+    expect(transport.state().speed).toBe(1)
+    expect(storage.getItem(SPEED_KEY)).toBeNull()
   })
 })
 

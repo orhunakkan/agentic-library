@@ -51,6 +51,8 @@ export interface FakeSpeech {
   said: string[]
   /** The name of the voice the last text was spoken in, or null for the browser's default. */
   lastVoice: () => string | null
+  /** The speed the last text was spoken at. */
+  lastRate: () => number | null
   /** Ends the utterance being spoken, as a speaker does when it has said it. */
   finish: () => void
   /** The Folio voice downloads started, in order. */
@@ -61,6 +63,7 @@ export interface FakeSpeech {
 interface Speaking {
   handlers: SpeakHandlers | null
   voice: string | null
+  rate: number | null
 }
 
 function fakeSpeaker(said: string[], speaking: Speaking): Speaker {
@@ -69,6 +72,7 @@ function fakeSpeaker(said: string[], speaking: Speaking): Speaker {
       said.push(text)
       speaking.handlers = handlers
       speaking.voice = options.voice?.name ?? null
+      speaking.rate = options.rate
     },
     stop: () => {
       speaking.handlers = null
@@ -93,7 +97,7 @@ export function fakeSpeech({
   downloaded?: string[]
 } = {}): FakeSpeech {
   const said: string[] = []
-  const speaking: Speaking = { handlers: null, voice: null }
+  const speaking: Speaking = { handlers: null, voice: null, rate: null }
   const speaker = fakeSpeaker(said, speaking)
   const localSpeaker = fakeSpeaker(said, speaking)
   const { voiceStore, downloads } = fakeVoiceStore(downloaded)
@@ -122,6 +126,7 @@ export function fakeSpeech({
     parts,
     said,
     lastVoice: () => speaking.voice,
+    lastRate: () => speaking.rate,
     finish: () => {
       const handlers = speaking.handlers
       speaking.handlers = null

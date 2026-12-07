@@ -37,6 +37,8 @@ export interface CloudSpeakerDeps {
 export const CACHE_SIZE = 40
 export const MAX_IN_FLIGHT = 2
 export const BUSY_RETRY_MS = 1000
+/** From this speed a sentence goes by too fast for one fetched ahead to be ready in time, so two are fetched. */
+export const FAST_RATE = 2
 
 export const CLOUD_VOICE_PREFIX = 'elevenlabs:'
 
@@ -144,8 +146,8 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
         element.fail(turn, result.ok ? FAILED : problemOf(result.problem, result.retryAt))
         return
       }
-      const upcoming = options.ahead[0]?.ref
-      if (upcoming) entryFor(upcoming, voice, model, false)
+      const upcoming = options.ahead.slice(0, options.rate >= FAST_RATE ? 2 : 1)
+      for (const { ref: next } of upcoming) if (next) entryFor(next, voice, model, false)
       words.list = result.words
       element.play(turn, entry.url)
     })
