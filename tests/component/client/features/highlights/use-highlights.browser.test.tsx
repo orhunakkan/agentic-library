@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { page } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { type HighlightLoadAnswer, PROBLEM_TEXT } from '~/client/features/highlights/highlight-list'
+import { hasList } from '~/client/features/highlights/live-lists'
 import { useHighlights } from '~/client/features/highlights/use-highlights'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
 import { announcePendingSent, PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
@@ -321,5 +322,24 @@ describe('useHighlights after changes made offline are sent', () => {
     announcePendingSent()
     await vi.waitFor(() => expect(server.getBookHighlights).toHaveBeenCalledTimes(2))
     expect(signedOut.current.state).toBe('signed_out')
+  })
+})
+
+describe('useHighlights and the player', () => {
+  it('lends its list to the player while signed in and mounted, and never when embedded or signed out', async () => {
+    const embedded = mountHighlights({ book: 'emma', signedIn: true, embedded: true })
+    mountHighlights({ book: 'persuasion', signedIn: false, embedded: false })
+    expect(hasList('emma')).toBe(false)
+    expect(hasList('persuasion')).toBe(false)
+    embedded.unmount()
+
+    const hook = mountHighlights(signedInTo('emma'))
+    expect(hasList('emma')).toBe(true)
+    hook.rerender({ book: 'emma', signedIn: false, embedded: false })
+    expect(hasList('emma')).toBe(false)
+    hook.rerender(signedInTo('emma'))
+    expect(hasList('emma')).toBe(true)
+    hook.unmount()
+    expect(hasList('emma')).toBe(false)
   })
 })

@@ -1,0 +1,72 @@
+import { Highlighter } from 'lucide-react'
+import { useSyncExternalStore } from 'react'
+import { useToast } from '~/client/components/Toast'
+import { useSignedIn } from '~/client/features/bookmarks/use-audio-bookmarks'
+import {
+  ALREADY_HIGHLIGHTED,
+  hasList,
+  highlightedText,
+  highlightSentence,
+  subscribeLists,
+} from '~/client/features/highlights/live-lists'
+import { useOnline } from '~/client/features/read-aloud/FolioOffer'
+import { isRepoSpeechKey } from '~/client/features/read-aloud/repo-speech'
+import { cn } from '~/client/lib/cn'
+import { sentenceOf } from './now-playing'
+import { dockButton, pill } from './PlayerFrames'
+import { usePlayer } from './player-context'
+
+const LABEL = 'Highlight this sentence'
+
+/** Disabled looks as the player's other disabled buttons do, and stays focusable so its title can say why. */
+const disabledLook = 'aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent'
+
+/**
+ * Keeps the sentence read aloud is speaking, or is paused on, as a highlight of the book or article. Signed in only,
+ * and never for a repository file, whose highlights are kept elsewhere.
+ */
+export function HighlightSentenceButton({ variant }: { variant: 'dock' | 'sheet' }) {
+  const { now } = usePlayer()
+  const signedIn = useSignedIn()
+  const online = useOnline()
+  const toast = useToast()
+  const book = now.source === 'read-aloud' ? now.book.slug : null
+  const listOpen = useSyncExternalStore(
+    subscribeLists,
+    () => book !== null && hasList(book),
+    () => false,
+  )
+  if (!signedIn || book === null || isRepoSpeechKey(book)) return null
+
+  const sentence = sentenceOf(now)
+  const why = !sentence
+    ? 'Nothing to highlight yet'
+    : !online && !listOpen
+      ? 'Open the book in the reader to highlight offline'
+      : null
+  const press = () => {
+    if (!sentence || why) return
+    const outcome = highlightSentence(sentence, toast)
+    toast(outcome === 'duplicate' ? ALREADY_HIGHLIGHTED : highlightedText(sentence.text))
+  }
+  const shared = {
+    type: 'button' as const,
+    onClick: press,
+    'aria-label': LABEL,
+    'aria-disabled': why ? true : undefined,
+    'data-testid': 'player-highlight-sentence',
+  }
+  if (variant === 'dock') {
+    return (
+      <button {...shared} title={why ?? LABEL} className={cn(dockButton, disabledLook)}>
+        <Highlighter className="size-5" aria-hidden />
+      </button>
+    )
+  }
+  return (
+    <button {...shared} title={why ?? undefined} className={cn(pill, disabledLook)}>
+      <Highlighter className="size-4" aria-hidden />
+      Highlight
+    </button>
+  )
+}

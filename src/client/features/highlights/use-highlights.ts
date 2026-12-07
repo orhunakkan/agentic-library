@@ -7,6 +7,7 @@ import { getBookHighlights } from '~/server/account-functions'
 import type { HighlightColor } from '~/shared/highlights/colors'
 import { HighlightList, type NewHighlight } from './highlight-list'
 import * as client from './highlights-client'
+import { registerList } from './live-lists'
 
 export type { HighlightItem, NewHighlight } from './highlight-list'
 
@@ -51,11 +52,14 @@ export function useHighlights(
     const reload = () => void list.load()
     const stopOnReturn = reloadOnReturn(reload)
     const stopOnSent = onPendingSent(reload)
+    /** The player's "Highlight this sentence" adds to this list while it is shown, so the highlight paints at once. */
+    const unregister = registerList(book, list)
     return () => {
       stopOnReturn()
       stopOnSent()
+      unregister()
     }
-  }, [enabled, list])
+  }, [enabled, book, list])
 
   const create = useCallback((input: NewHighlight) => list.create(input), [list])
   const recolor = useCallback((key: string, next: HighlightColor) => list.recolor(key, next), [list])

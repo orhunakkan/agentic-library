@@ -6,7 +6,9 @@ import { RECAP_QUESTION } from '~/client/features/ask/suggestions'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
 import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
 import { BOOKS_CACHE } from '~/client/features/offline/store'
+import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { writeEpisode } from '~/client/features/player/position-store'
+import type * as BrowserReadAloud from '~/client/features/read-aloud/browser-read-aloud'
 import { resetVisits } from '~/client/features/reader/continue-reading'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
@@ -26,6 +28,7 @@ import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
+import { deviceVoice, ESSAYS, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
 import { mountAt } from '../../../../support/client/router'
 
 /**
@@ -54,6 +57,20 @@ const account = vi.hoisted(() => ({
   getSpeechVoices: vi.fn(),
 }))
 vi.mock('~/server/account-functions', () => account)
+/**
+ * Read aloud speaks through the browser's voices, which a test can't hear. A test that reads aloud sets `speech` to
+ * speakers that record what they're asked to say; every other test gets the browser's own.
+ */
+const speech = vi.hoisted(() => ({ current: null as FakeSpeech | null }))
+vi.mock('~/client/features/read-aloud/browser-read-aloud', async (importOriginal) => {
+  const real = await importOriginal<typeof BrowserReadAloud>()
+  return {
+    browserReadAloud: (element: HTMLAudioElement | null) => {
+      const browser = real.browserReadAloud(element)
+      return (...args: Parameters<typeof browser>) => speech.current?.parts ?? browser(...args)
+    },
+  }
+})
 
 const PHONE = { width: 390, height: 844 }
 const DESKTOP = { width: 1280, height: 800 }
@@ -2289,5 +2306,62 @@ describe('Reader’s recap offer, for a signed-in reader back after a week away'
     await expect.element(askPanel).toBeVisible()
     await expect.element(offer).toBeEmptyDOMElement()
     expect(asked()).toEqual([expect.objectContaining({ question: 'Who is the speaker?' })])
+  })
+})
+
+describe('Reader with the book read aloud, signed in', () => {
+  const panel = page.getByRole('complementary', { name: 'Book contents panel' })
+  const dock = page.getByRole('region', { name: 'Read aloud' })
+
+  beforeEach(() => {
+    CSS.highlights.clear()
+    for (const load of [
+      account.getAudioBookmarks,
+      account.getBookBookmarks,
+      account.getReadingPlace,
+      account.getSpeechVoices,
+      account.getAskSetup,
+    ])
+      load.mockRejectedValue(new Error('Not needed here'))
+    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [] })
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })
+    onTestFinished(() => {
+      speech.current = null
+    })
+  })
+
+  it('paints the sentence highlighted from the player on the page at once, and lists it', async () => {
+    const answer = Promise.withResolvers<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(answer.promise)
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    serve(ESSAYS)
+    await mountAt(
+      '/read/essays/history',
+      withPlayer(
+        <>
+          <RoutedReader content={ESSAYS} offline={false} signedIn />
+          <PlayerDock />
+        </>,
+        false,
+      ),
+    )
+    await vi.waitFor(() => expect(account.getBookHighlights).toHaveBeenCalled())
+    await page.getByRole('button', { name: 'Read aloud' }).first().click()
+    await vi.waitFor(() => expect(speech.current?.said).toEqual(['Chapter 1. History.']))
+    speech.current?.finish()
+    await vi.waitFor(() => expect(speech.current?.said.at(-1)).toBe('One mind.'))
+
+    await dock.getByRole('button', { name: 'Highlight this sentence' }).click()
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-yellow')?.size).toBe(1))
+    const [range] = [...(CSS.highlights.get('hl-yellow') ?? [])]
+    expect(range?.toString()).toBe('One mind.')
+    await panel.getByRole('tab', { name: /Highlights/ }).click()
+    await expect.element(panel.getByText('One mind.', { exact: true })).toBeVisible()
+
+    expect(fetchSpy).toHaveBeenCalledOnce()
+    const [path, init] = fetchSpy.mock.calls[0] ?? []
+    expect(path).toBe('/account/highlights/new')
+    expect(JSON.parse(String(init?.body))).toMatchObject({ book: 'essays', start: 0, end: 9, text: 'One mind.' })
   })
 })

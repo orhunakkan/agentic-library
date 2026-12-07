@@ -1,6 +1,7 @@
 import { Link, useRouter, useRouterState } from '@tanstack/react-router'
 import { KeyRound, LocateFixed, RotateCw, Smartphone, StepBack, StepForward, X } from 'lucide-react'
 import { BookmarkMomentButton } from '~/client/features/player/BookmarkMomentButton'
+import { HighlightSentenceButton } from '~/client/features/player/HighlightSentenceButton'
 import { DockFrame, DockSummary, dockButton, PlayButton, SleepBadge } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { label } from '~/client/features/player/sleep'
@@ -81,7 +82,12 @@ export function SpeechDock() {
           <StepForward className="size-5" aria-hidden />
         </button>
       </div>
-      {!isRepoSpeechKey(book.slug) && <BookmarkMomentButton variant="dock" book={book.slug} />}
+      {!isRepoSpeechKey(book.slug) && (
+        <>
+          <BookmarkMomentButton variant="dock" book={book.slug} />
+          <HighlightSentenceButton variant="dock" />
+        </>
+      )}
       {showFollow && (
         <button type="button" onClick={follow} className={wideButton} data-testid="speech-follow">
           <LocateFixed className="size-5 sm:size-4" aria-hidden />

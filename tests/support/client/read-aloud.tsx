@@ -10,7 +10,7 @@ import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import type { ChapterBook } from '~/shared/content/schema'
 import type { KeyVoicesState } from '~/shared/read-aloud/cloud'
 import { type SpeechBook, speechChapter } from '~/shared/read-aloud/speech-text'
-import { mountAt } from './router'
+import { mountAt, type TestRouteContext } from './router'
 import { type FakeDownload, fakeVoiceStore } from './voice-store'
 
 /** A voice the device has, as `speechSynthesis.getVoices()` lists it. */
@@ -163,8 +163,8 @@ function StartReading() {
   )
 }
 
-/** The read-aloud dock, or its sheet when opened, as the app puts them on every page, at `at`. */
-export function mountReadAloud(at = '/library/emerson/essays') {
+/** The read-aloud dock, or its sheet when opened, as the app puts them on every page, at `at`, with `context` as the root's. */
+export function mountReadAloud(at = '/library/emerson/essays', context: TestRouteContext = {}) {
   return mountAt(
     at,
     <ToastProvider>
@@ -173,6 +173,7 @@ export function mountReadAloud(at = '/library/emerson/essays') {
         <PlayerDock />
       </PlayerProvider>
     </ToastProvider>,
+    context,
   )
 }
 

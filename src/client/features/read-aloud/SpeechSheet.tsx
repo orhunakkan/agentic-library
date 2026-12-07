@@ -3,6 +3,7 @@ import { RotateCw, SkipBack, SkipForward, StepBack, StepForward } from 'lucide-r
 import { useState } from 'react'
 import { BookmarkMomentButton } from '~/client/features/player/BookmarkMomentButton'
 import { ChaptersMenu } from '~/client/features/player/ChaptersMenu'
+import { HighlightSentenceButton } from '~/client/features/player/HighlightSentenceButton'
 import { ListeningBookmarks } from '~/client/features/player/ListeningBookmarks'
 import {
   PlayButton,
@@ -146,7 +147,12 @@ export function SpeechSheet() {
         <SpeedMenu speed={ra.rate} onChange={ra.setRate} note={ra.engine === 'device' ? DEVICE_SPEED_NOTE : null} />
         <VoiceMenu />
         <SleepMenu part="chapter" />
-        {bookmarkable && <BookmarkMomentButton variant="sheet" book={book.slug} />}
+        {bookmarkable && (
+          <>
+            <BookmarkMomentButton variant="sheet" book={book.slug} />
+            <HighlightSentenceButton variant="sheet" />
+          </>
+        )}
       </SheetSettings>
       {bookmarkable && <ListeningBookmarks book={book.slug} />}
     </SheetFrame>

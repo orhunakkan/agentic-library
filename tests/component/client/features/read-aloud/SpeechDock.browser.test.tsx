@@ -19,8 +19,10 @@ const speech = vi.hoisted(() => ({ current: null as FakeSpeech | null }))
 vi.mock('~/client/features/read-aloud/browser-read-aloud', () => ({
   browserReadAloud: () => () => speech.current?.parts ?? null,
 }))
-/** The listening bookmarks load from a server function, which imports TanStack Start; signed out, none is called. */
-vi.mock('~/server/account-functions', () => ({ getAudioBookmarks: vi.fn() }))
+/** The listening bookmarks load from a server function, which imports TanStack Start; this book has none. */
+vi.mock('~/server/account-functions', () => ({
+  getAudioBookmarks: vi.fn(async () => ({ state: 'ready', bookmarks: [] })),
+}))
 
 beforeEach(() => {
   localStorage.clear()
@@ -154,5 +156,77 @@ describe('SpeechDock', () => {
         'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
       )
     await expect.element(dock.getByTestId('speech-api-keys')).toHaveAttribute('href', '/account/api-keys#compatible')
+  })
+})
+
+describe('SpeechDock’s Highlight this sentence', () => {
+  const signedIn = { viewer: { username: 'ada' } }
+  const highlightButton = dock.getByRole('button', { name: 'Highlight this sentence' })
+  const toast = page.getByTestId('toast')
+
+  /** The highlight endpoint, answering each new highlight as saved. */
+  function fakeHighlightPosts() {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async (_path, init) => {
+      const body = JSON.parse(String(init?.body)) as { id: string; text: string }
+      return Response.json({ highlight: { id: body.id, text: body.text } })
+    })
+  }
+  const posted = (fetchSpy: ReturnType<typeof fakeHighlightPosts>) =>
+    fetchSpy.mock.calls.map(([path, init]) => ({ path: String(path), body: JSON.parse(String(init?.body)) as unknown }))
+
+  it('keeps the sentence being spoken as a highlight and names it, and a second press says it’s kept', async () => {
+    const fetchSpy = fakeHighlightPosts()
+    await mountDock('/library/emerson/essays', signedIn)
+    await startReading()
+    await pastIntro()
+    await highlightButton.click()
+    await expect.element(toast).toHaveTextContent('Highlighted: “One mind.”')
+    expect(posted(fetchSpy)).toEqual([
+      {
+        path: '/account/highlights/new',
+        body: {
+          id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+          book: 'essays',
+          position: { chapter: 'history', page: 1 },
+          start: 0,
+          end: 9,
+          text: 'One mind.',
+          color: 'yellow',
+        },
+      },
+    ])
+
+    await highlightButton.click()
+    await expect.element(toast).toHaveTextContent('This sentence is already highlighted.')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('is there but does nothing while the chapter’s title is said', async () => {
+    const fetchSpy = fakeHighlightPosts()
+    await mountDock('/library/emerson/essays', signedIn)
+    await startReading()
+    await vi.waitFor(() => expect(said()).toEqual(['Chapter 1. History.']))
+    await expect.element(highlightButton).toHaveAttribute('aria-disabled', 'true')
+    await expect.element(highlightButton).toHaveAttribute('title', 'Nothing to highlight yet')
+    /** Playwright won't press a button marked disabled, so the press is forced, as a reader's tap isn't stopped. */
+    await highlightButton.click({ force: true })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await expect.element(toast).toBeEmptyDOMElement()
+  })
+
+  it('waits for the reader to highlight offline, as only the reader’s list can keep it for later', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    await mountDock('/library/emerson/essays', signedIn)
+    await startReading()
+    await pastIntro()
+    await expect.element(highlightButton).toHaveAttribute('aria-disabled', 'true')
+    await expect.element(highlightButton).toHaveAttribute('title', 'Open the book in the reader to highlight offline')
+  })
+
+  it('isn’t offered signed out', async () => {
+    await mountDock('/library/emerson/essays', { viewer: null })
+    await startReading()
+    await pastIntro()
+    await expect.element(highlightButton).not.toBeInTheDocument()
   })
 })

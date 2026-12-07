@@ -19,8 +19,10 @@ const speech = vi.hoisted(() => ({ current: null as FakeSpeech | null }))
 vi.mock('~/client/features/read-aloud/browser-read-aloud', () => ({
   browserReadAloud: () => () => speech.current?.parts ?? null,
 }))
-/** The listening bookmarks load from a server function, which imports TanStack Start; signed out, none is called. */
-vi.mock('~/server/account-functions', () => ({ getAudioBookmarks: vi.fn() }))
+/** The listening bookmarks load from a server function, which imports TanStack Start; this book has none. */
+vi.mock('~/server/account-functions', () => ({
+  getAudioBookmarks: vi.fn(async () => ({ state: 'ready', bookmarks: [] })),
+}))
 
 beforeEach(() => {
   localStorage.clear()
@@ -181,5 +183,48 @@ describe('SpeechSheet', () => {
     await problem.getByRole('button', { name: 'Retry' }).click()
     await expect.element(sheet.getByRole('button', { name: 'Self-Reliance' })).toBeVisible()
     await expect.element(problem).not.toBeInTheDocument()
+  })
+})
+
+describe('SpeechSheet’s Highlight pill', () => {
+  const signedIn = { viewer: { username: 'ada' } }
+  const highlightPill = sheet.getByRole('button', { name: 'Highlight this sentence' })
+  const toast = page.getByTestId('toast')
+
+  it('keeps the sentence the voice is paused on, and says so; a second press says it’s kept', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_path, init) => {
+      const body = JSON.parse(String(init?.body)) as { id: string; text: string }
+      return Response.json({ highlight: { id: body.id, text: body.text } })
+    })
+    await mountReadAloud('/library/emerson/essays', signedIn)
+    await openSheet()
+    await vi.waitFor(() => expect(said()).toEqual(['Chapter 1. History.']))
+    await expect.element(highlightPill).toHaveAttribute('aria-disabled', 'true')
+    speech.current?.finish()
+    await vi.waitFor(() => expect(said().at(-1)).toBe('One mind.'))
+    await sheet.getByRole('button', { name: 'Pause' }).click()
+    await sheet.getByRole('button', { name: 'Next sentence' }).click()
+    await expect.element(highlightPill).toHaveTextContent('Highlight')
+    await highlightPill.click()
+    await expect.element(toast).toHaveTextContent('Highlighted: “Two minds.”')
+    expect(fetchSpy).toHaveBeenCalledOnce()
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toMatchObject({
+      book: 'essays',
+      start: 10,
+      end: 20,
+      text: 'Two minds.',
+      color: 'yellow',
+    })
+
+    await highlightPill.click()
+    await expect.element(toast).toHaveTextContent('This sentence is already highlighted.')
+    expect(fetchSpy).toHaveBeenCalledOnce()
+  })
+
+  it('isn’t offered signed out', async () => {
+    await mountReadAloud('/library/emerson/essays', { viewer: null })
+    await openSheet()
+    await expect.element(sheet.getByRole('button', { name: 'Bookmark this moment' })).toBeVisible()
+    await expect.element(highlightPill).not.toBeInTheDocument()
   })
 })
