@@ -145,8 +145,10 @@ describe('RecapOffer', () => {
     const onRecap = vi.fn()
     show({ onRecap })
     await expect.element(offer).toHaveTextContent('You last read this a week ago. Want a recap of the story so far?')
-    await expect.element(offer).toHaveAttribute('role', 'status')
-    await expect.element(page.getByText('Uses your Anthropic key, with the pages up to here.')).toBeVisible()
+    /** A screen reader hears whose key it uses and what it sends, not only the question. */
+    const status = page.getByRole('status')
+    await expect.element(status.getByTestId('recap-offer')).toBeVisible()
+    await expect.element(status.getByText('Uses your Anthropic key, with the pages up to here.')).toBeVisible()
     expect(account.getReadingPlace).toHaveBeenCalledWith({ data: { book: 'essays' } })
     await expectNoAxeViolations()
     await recapButton.click()

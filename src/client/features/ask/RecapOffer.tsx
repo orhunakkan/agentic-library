@@ -102,7 +102,10 @@ export function RecapOffer({
     setShown(null)
   }
 
-  /** The status stays on the page when empty, so a screen reader announces the offer when its text arrives. */
+  /**
+   * The status stays on the page when empty, so a screen reader announces the offer when its text arrives, with the
+   * line on whose key it uses and what it sends.
+   */
   return (
     <div className={visible ? 'px-5 pt-4 sm:px-10 md:px-6 md:pt-6 min-[900px]:clear-right' : undefined}>
       <div
@@ -112,8 +115,8 @@ export function RecapOffer({
             : undefined
         }
       >
-        <div className={visible ? 'min-w-[12rem] flex-1 py-1.5' : undefined}>
-          <p role="status" data-testid="recap-offer" className={visible ? 'text-[14.5px] leading-snug' : 'sr-only'}>
+        <div role="status" className={visible ? 'min-w-[12rem] flex-1 py-1.5' : undefined}>
+          <p data-testid="recap-offer" className={visible ? 'text-[14.5px] leading-snug' : 'sr-only'}>
             {visible ? recapOfferText(visible.lastRead, Date.now()) : ''}
           </p>
           {visible && (
