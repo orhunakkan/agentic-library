@@ -170,6 +170,8 @@ describe('sessions', () => {
       at: NOON + 2_200,
       book: null,
       startedAt: NOON,
+      words: 0,
+      wordSeconds: 0,
     })
   })
 
@@ -243,6 +245,57 @@ describe('sessions', () => {
       ['s2', 'listening', 'persuasion'],
       ['s3', 'listening', 'emma'],
       ['s4', 'reading', 'emma'],
+    ])
+  })
+})
+
+describe('words', () => {
+  it('add a page read through to the reading session of its book, sent at once with the session', () => {
+    const t = reading()
+    t.tracker.setBook('emma')
+    t.pass(70_000)
+    t.tracker.addWords('emma', 300, 61.5)
+    t.tracker.addWords('emma', 250, 50.6)
+    expect(t.sent.at(-1)).toMatchObject({ id: 's1', book: 'emma', seconds: 70, words: 550, wordSeconds: 112 })
+    t.pass(5_000)
+    expect(t.sent.at(-1)).toMatchObject({ seconds: 75, words: 550, wordSeconds: 112 })
+  })
+
+  it('ignore a page from another book, while listening, and with no session or account', () => {
+    const t = reading()
+    t.tracker.addWords('emma', 300, 60)
+    t.tracker.setBook('emma')
+    t.pass(10_000)
+    t.tracker.addWords('persuasion', 300, 60)
+    t.tracker.setListening(true, 'emma')
+    t.pass(10_000)
+    t.tracker.addWords('emma', 300, 60)
+    t.tracker.setAccount(null)
+    t.tracker.addWords('emma', 300, 60)
+    expect(t.sessions().map((s) => [s.kind, s.words, s.wordSeconds])).toEqual([
+      ['reading', 0, 0],
+      ['listening', 0, 0],
+    ])
+  })
+
+  it('ignore a page whose book isn’t a book slug, even in a session with no book', () => {
+    const t = reading()
+    t.tracker.setBook('Not a slug!')
+    t.pass(10_000)
+    t.tracker.addWords('Not a slug!', 300, 60)
+    expect(t.sessions().map((s) => [s.book, s.words])).toEqual([[null, 0]])
+  })
+
+  it('start each new session with none, and keep a session’s word seconds within its 4 hours', () => {
+    const t = reading()
+    t.tracker.setBook('emma')
+    t.pass(10_000)
+    for (let i = 0; i < 300; i++) t.tracker.addWords('emma', 1_000, 60)
+    t.tracker.setBook('persuasion')
+    t.pass(10_000)
+    expect(t.sessions().map((s) => [s.book, s.words, s.wordSeconds])).toEqual([
+      ['emma', 300_000, 14_400],
+      ['persuasion', 0, 0],
     ])
   })
 })

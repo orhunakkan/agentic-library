@@ -35,6 +35,8 @@ export const readingTime = {
     listening = playing
     keepTicking()
   },
+  /** A page of `book` read through, for the words per minute of the session it was read in. */
+  addWords: (book: string, words: number, seconds: number) => tracker.addWords(book, words, seconds),
   tick: () => tracker.tick(),
 }
 

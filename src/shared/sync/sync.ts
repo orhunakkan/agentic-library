@@ -53,6 +53,10 @@ export interface TimeWrite {
   book: string | null
   /** When the session started, in epoch ms; null only from a tab still running the release before sessions had one. */
   startedAt: number | null
+  /** The words of the pages read through in the session, as the page speed rule counts them; 0 when listening. */
+  words: number
+  /** The seconds those pages took. */
+  wordSeconds: number
 }
 export interface SyncBatch {
   reading?: ReadingWrite[]

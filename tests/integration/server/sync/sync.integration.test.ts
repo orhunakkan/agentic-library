@@ -639,6 +639,20 @@ describe('time in POST /account/sync', () => {
     ])
   })
 
+  it('stores the words read in a session and keeps the greater count when it comes again', async () => {
+    const { user, cookie } = await signedIn()
+    const words = () =>
+      raw<
+        { words: number; word_seconds: number }[]
+      >`select words, word_seconds from reading_time where user_id = ${user.id}`
+    await sync(cookie, { time: [started({ book: 'pride-and-prejudice', words: 600, wordSeconds: 150 })] })
+    expect(await words()).toEqual([{ words: 600, word_seconds: 150 }])
+    await sync(cookie, { time: [started({ book: 'pride-and-prejudice', words: 300, wordSeconds: 75 })] })
+    expect(await words()).toEqual([{ words: 600, word_seconds: 150 }])
+    await sync(cookie, { time: [started({ book: 'pride-and-prejudice', seconds: 90, words: 900, wordSeconds: 220 })] })
+    expect(await words()).toEqual([{ words: 900, word_seconds: 220 }])
+  })
+
   it('stores the shape a tab on the previous release sends, with no book and no start', async () => {
     const { user, cookie } = await signedIn()
     expect(await answer(await sync(cookie, { time: [session()] }))).toEqual([200, { ok: true, skipped: 0 }])

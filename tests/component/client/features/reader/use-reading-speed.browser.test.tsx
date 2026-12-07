@@ -7,6 +7,9 @@ import type { ChapterBook } from '~/shared/content/schema'
 import { mountHook } from '../../../../support/client/mount'
 import { readerViewAt } from '../../../../support/client/reader-view'
 
+const { addWords } = vi.hoisted(() => ({ addWords: vi.fn() }))
+vi.mock('~/client/features/reading-stats/reading-time', () => ({ readingTime: { addWords } }))
+
 /** A page of 300 words, so a turn a minute is 300 words a minute. */
 const page = `<p>${Array(300).fill('word').join(' ')}</p>`
 
@@ -42,6 +45,7 @@ type Props = { view: ReaderView; playing: boolean }
 const useSpeed = ({ view, playing }: Props) => useReadingSpeed(view, playing)
 
 beforeEach(() => {
+  addWords.mockClear()
   localStorage.removeItem(SPEED_KEY)
   return () => localStorage.removeItem(SPEED_KEY)
 })
@@ -57,6 +61,19 @@ describe('useReadingSpeed', () => {
 
     expect(stored()).toEqual(Array(5).fill({ words: 300, seconds: 60 }))
     await expect.poll(() => hook.current).toBe(300)
+  })
+
+  it('hands each page read through to the account’s reading time, and none that doesn’t count', () => {
+    fakeClock()
+    const hook = mountHook(useSpeed, { view: viewAt(0), playing: false })
+    vi.advanceTimersByTime(60_000)
+    hook.rerender({ view: viewAt(1), playing: false })
+    expect(addWords).toHaveBeenCalledExactlyOnceWith('essays', 300, 60)
+    vi.advanceTimersByTime(1_000)
+    hook.rerender({ view: viewAt(2), playing: false })
+    vi.advanceTimersByTime(60_000)
+    hook.rerender({ view: viewAt(1), playing: false })
+    expect(addWords).toHaveBeenCalledTimes(1)
   })
 
   it('starts from the speed stored on this device', async () => {

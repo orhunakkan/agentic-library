@@ -6,6 +6,8 @@ export const IDLE_MS = 180_000
 export const MAX_READING_STEP_MS = 10_000
 export const MAX_LISTENING_STEP_MS = 300_000
 export const MAX_SESSION_SECONDS = 14_400
+/** The most words of pages read through that one session holds, as reading_time's check allows. */
+export const MAX_SESSION_WORDS = 1_000_000
 export const MAX_SESSIONS_PER_DAY = 200
 /** A pause longer than this, with nothing counted, starts a new session: long enough to make tea mid-chapter. */
 export const SESSION_GAP_MS = 10 * 60_000

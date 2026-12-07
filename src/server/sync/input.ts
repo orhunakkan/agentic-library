@@ -1,5 +1,5 @@
 import { type PagePosition, parsePosition } from '~/shared/content/position'
-import { MAX_SESSION_SECONDS } from '~/shared/reading-stats/contract'
+import { MAX_SESSION_SECONDS, MAX_SESSION_WORDS } from '~/shared/reading-stats/contract'
 import { isDay, isTimeZone } from '~/shared/reading-stats/days'
 import {
   isNewer,
@@ -60,12 +60,19 @@ function settingsItem(value: unknown, now: number): SettingsWrite | null {
 
 const TIME_KEYS = ['id', 'kind', 'day', 'seconds', 'at'] as const
 
+/** An optional count: 0 when the key is absent, null when it is there but not a whole number from 0 to `max`. */
+const optionalCount = (value: Record<string, unknown>, key: string, max: number): number | null => {
+  if (!(key in value)) return 0
+  const count = value[key]
+  return isCount(count, max) ? count : null
+}
+
 /**
- * A session's time. The book and the start are optional, as a tab still running the release before them sends neither;
- * then the session is stored with no book and no start.
+ * A session's time. The book, the start and the words are optional, as a tab still running the release before them
+ * sends none of them; then the session is stored with no book, no start and no words.
  */
 function timeItem(value: unknown, now: number): TimeWrite | null {
-  if (!isObject(value) || !only(value, [...TIME_KEYS, 'book', 'startedAt'])) return null
+  if (!isObject(value) || !only(value, [...TIME_KEYS, 'book', 'startedAt', 'words', 'wordSeconds'])) return null
   if (!TIME_KEYS.every((key) => key in value)) return null
   if (typeof value.id !== 'string' || !UUID.test(value.id)) return null
   if (value.kind !== 'reading' && value.kind !== 'listening') return null
@@ -77,6 +84,9 @@ function timeItem(value: unknown, now: number): TimeWrite | null {
     if (!isCount(value.startedAt) || value.startedAt > value.at) return null
     startedAt = value.startedAt
   }
+  const words = optionalCount(value, 'words', MAX_SESSION_WORDS)
+  const wordSeconds = optionalCount(value, 'wordSeconds', MAX_SESSION_SECONDS)
+  if (words === null || wordSeconds === null) return null
   return {
     id: value.id.toLowerCase(),
     kind: value.kind,
@@ -85,6 +95,8 @@ function timeItem(value: unknown, now: number): TimeWrite | null {
     at: Math.min(value.at, now),
     book,
     startedAt: startedAt === null ? null : Math.min(startedAt, now),
+    words,
+    wordSeconds,
   }
 }
 

@@ -4,6 +4,7 @@ import {
   MAX_LISTENING_STEP_MS,
   MAX_READING_STEP_MS,
   MAX_SESSION_SECONDS,
+  MAX_SESSION_WORDS,
   SESSION_GAP_MS,
 } from '~/shared/reading-stats/contract'
 import { dayIn } from '~/shared/reading-stats/days'
@@ -23,6 +24,8 @@ export interface Tracker {
   /** The book open in the reader, or null. */
   setBook: (slug: string | null) => void
   setListening: (playing: boolean, book: string | null) => void
+  /** A page of `book` read through, with the seconds it took, added to the reading session when it is that book's. */
+  addWords: (book: string, words: number, seconds: number) => void
   activity: () => void
   tick: () => void
 }
@@ -37,6 +40,9 @@ interface Session {
   lastCountedAt: number
   ms: number
   sent: number
+  words: number
+  wordMs: number
+  sentWords: number
 }
 
 /** The server refuses a batch over one bad slug, so anything that isn't a book's slug is sent as no book. */
@@ -75,17 +81,31 @@ export function createTracker(deps: TrackerDeps): Tracker {
       current.ms < MAX_SESSION_MS &&
       startedAt - current.lastCountedAt <= SESSION_GAP_MS
     if (same) return current
-    const started: Session = { id: deps.newId(), kind, day, book, startedAt, lastCountedAt: startedAt, ms: 0, sent: 0 }
+    const started: Session = {
+      id: deps.newId(),
+      kind,
+      day,
+      book,
+      startedAt,
+      lastCountedAt: startedAt,
+      ms: 0,
+      sent: 0,
+      words: 0,
+      wordMs: 0,
+      sentWords: 0,
+    }
     session = started
     return started
   }
 
+  /** Sends the session when its whole seconds or its words grew. */
   const send = (sessionToSend: Session, at: number) => {
     const seconds = Math.floor(sessionToSend.ms / 1000)
-    if (seconds < 1 || seconds <= sessionToSend.sent) return
+    const { id, kind, day, book, startedAt, words, wordMs } = sessionToSend
+    if (seconds < 1 || (seconds <= sessionToSend.sent && words === sessionToSend.sentWords)) return
     sessionToSend.sent = seconds
-    const { id, kind, day, book, startedAt } = sessionToSend
-    deps.add({ id, kind, day, seconds, at, book, startedAt })
+    sessionToSend.sentWords = words
+    deps.add({ id, kind, day, seconds, at, book, startedAt, words, wordSeconds: Math.floor(wordMs / 1000) })
   }
 
   /** Adds the `ms` up to `at`, which may fill one session and start the next. */
@@ -139,6 +159,14 @@ export function createTracker(deps: TrackerDeps): Tracker {
       tick()
       listening = playing
       playingBook = bookOf(book)
+    },
+    addWords: (book, words, seconds) => {
+      const current = session
+      const slug = bookOf(book)
+      if (account === null || slug === null || current?.kind !== 'reading' || current.book !== slug) return
+      current.words = Math.min(current.words + words, MAX_SESSION_WORDS)
+      current.wordMs = Math.min(current.wordMs + seconds * 1000, MAX_SESSION_MS)
+      send(current, deps.now())
     },
     activity: () => {
       tick()

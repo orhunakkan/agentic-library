@@ -112,6 +112,8 @@ describe('parseSyncBatch', () => {
       at: 1000,
       book: 'pride-and-prejudice',
       startedAt: 500,
+      words: 1200,
+      wordSeconds: 300,
     }
 
     it('accepts a batch of time alone, with the zone or without it', () => {
@@ -140,6 +142,13 @@ describe('parseSyncBatch', () => {
         { ...time, startedAt: -1 },
         { ...time, startedAt: 1.5 },
         { ...time, startedAt: null },
+        { ...time, words: -1 },
+        { ...time, words: 1_000_001 },
+        { ...time, words: 1.5 },
+        { ...time, words: null },
+        { ...time, wordSeconds: -1 },
+        { ...time, wordSeconds: 14_401 },
+        { ...time, wordSeconds: '60' },
         { ...time, page: 3 },
         { id: time.id, kind: time.kind, day: time.day, at: time.at },
       ]
@@ -154,9 +163,16 @@ describe('parseSyncBatch', () => {
       expect(parse({ time: [{ ...time, startedAt: 1000 }] })?.time?.[0]?.startedAt).toBe(1000)
     })
 
-    it('still takes the shape a tab on the previous release sends, with no book and no start', () => {
-      const { book: _book, startedAt: _startedAt, ...old } = time
-      expect(parse({ time: [old] })?.time).toEqual([{ ...old, book: null, startedAt: null }])
+    it('still takes the shape a tab on the previous release sends, with no book, no start and no words', () => {
+      const { book: _book, startedAt: _startedAt, words: _words, wordSeconds: _wordSeconds, ...old } = time
+      expect(parse({ time: [old] })?.time).toEqual([{ ...old, book: null, startedAt: null, words: 0, wordSeconds: 0 }])
+    })
+
+    it('takes words and word seconds up to their bounds', () => {
+      const most = { ...time, words: 1_000_000, wordSeconds: 14_400 }
+      expect(parse({ time: [most] })?.time).toEqual([most])
+      const none = { ...time, kind: 'listening', words: 0, wordSeconds: 0 }
+      expect(parse({ time: [none] })?.time).toEqual([none])
     })
 
     it('clamps the start to now, as it does when the session was last counted', () => {

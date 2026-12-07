@@ -71,6 +71,8 @@ const session = (day: string, seconds: number, kind: 'reading' | 'listening' = '
   seconds,
   book: null,
   startedAt: null,
+  words: 0,
+  wordSeconds: 0,
 })
 
 const addRead = (userId: number, slug: string, at: string) =>

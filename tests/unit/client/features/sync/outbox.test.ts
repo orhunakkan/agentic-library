@@ -86,6 +86,8 @@ const time = (id: string, seconds: number, at = seconds): TimeWrite => ({
   at,
   book: null,
   startedAt: 0,
+  words: 0,
+  wordSeconds: 0,
 })
 const settings = (at: number): SettingsWrite => ({
   values: { theme: 'dark', font: 'geist', leading: 'normal', measure: 'wide' },

@@ -14,7 +14,7 @@ const keepZone = (db: Db, userId: number, zone: string) =>
 export async function saveTime(
   pool: Pool,
   userId: number,
-  items: readonly Pick<TimeWrite, 'id' | 'kind' | 'day' | 'seconds' | 'book' | 'startedAt'>[],
+  items: readonly Omit<TimeWrite, 'at'>[],
   zone: string | null,
 ): Promise<number> {
   return pool.begin(async (tx) => {
@@ -27,16 +27,21 @@ export async function saveTime(
         ? tx`case when ${ownedBook(tx, userId, ref)} then ${ref.userBookId}::uuid end`
         : tx`null::uuid`
       const startedAt = item.startedAt === null ? null : new Date(item.startedAt)
-      /** On a resend only the seconds grow: the book and the start stay as first stored. */
+      /** On a resend the seconds and the words only grow: the book and the start stay as first stored. */
       const saved = await tx`
-        insert into reading_time (user_id, id, kind, day, seconds, book_slug, user_book_id, started_at)
+        insert into reading_time (user_id, id, kind, day, seconds, book_slug, user_book_id, started_at, words,
+          word_seconds)
         select ${userId}::bigint, ${item.id}::uuid, ${item.kind}::text, ${item.day}::date, ${item.seconds}::int,
-          ${ref?.slug ?? null}::text, ${userBookId}, ${startedAt}::timestamptz
+          ${ref?.slug ?? null}::text, ${userBookId}, ${startedAt}::timestamptz, ${item.words}::int,
+          ${item.wordSeconds}::int
         where (select count(*) from reading_time where user_id = ${userId} and day = ${item.day}::date)
             < ${MAX_SESSIONS_PER_DAY}
           or exists (select 1 from reading_time where user_id = ${userId} and id = ${item.id}::uuid)
         on conflict (user_id, id) do update
-          set seconds = greatest(reading_time.seconds, excluded.seconds), updated_at = now()
+          set seconds = greatest(reading_time.seconds, excluded.seconds),
+            words = greatest(reading_time.words, excluded.words),
+            word_seconds = greatest(reading_time.word_seconds, excluded.word_seconds),
+            updated_at = now()
           where reading_time.day = excluded.day and reading_time.kind = excluded.kind
         returning 1`
       if (saved.length === 0) skipped++

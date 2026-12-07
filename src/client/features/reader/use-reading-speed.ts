@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
+import { readingTime } from '~/client/features/reading-stats/reading-time'
 import { browserStorage, readItem, writeItem } from '~/client/lib/storage-keys'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { addSample, createPageTimer, nextPageHref, parseSpeed, SPEED_KEY, wordsPerMinute } from './reading-speed'
 
 /**
  * The reader's words per minute, learnt on this device from the pages they turn forward through, signed in or out and
- * in either reading mode. Null until mounted, as the server can't know it. Nothing is learnt while `playing`.
+ * in either reading mode. Null until mounted, as the server can't know it. Nothing is learnt while `playing`. Each page
+ * that counts is also added to the account's reading session, for the speed on the Stats page.
  */
 export function useReadingSpeed(view: ReaderView, playing: boolean): number | null {
   const [speed, setSpeed] = useState<number | null>(null)
@@ -22,6 +24,7 @@ export function useReadingSpeed(view: ReaderView, playing: boolean): number | nu
   useEffect(() => timer.setPaused(playing), [timer, playing])
 
   const { canonicalPath, words, nav } = view
+  const book = view.book.slug
   useEffect(() => {
     const sample = timer.show({ href: canonicalPath, words: words.page, nextHref: nextPageHref(nav.next) })
     if (!sample) return
@@ -31,7 +34,8 @@ export function useReadingSpeed(view: ReaderView, playing: boolean): number | nu
     if (added === samples) return
     writeItem(storage, SPEED_KEY, JSON.stringify(added))
     setSpeed(wordsPerMinute(added))
-  }, [timer, canonicalPath, words.page, nav.next])
+    readingTime.addWords(book, sample.words, sample.seconds)
+  }, [timer, canonicalPath, words.page, nav.next, book])
 
   return speed
 }
