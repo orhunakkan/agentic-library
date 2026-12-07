@@ -1,3 +1,4 @@
+import { clearPrivateRecapDismissals } from '~/client/features/ask/recap-offer'
 import { clearPrivateThreads } from '~/client/features/ask/thread-store'
 import { stopSavingMarks } from '~/client/features/offline/marks-store'
 import { clientSenders, pendingChanges } from '~/client/features/offline/pending-changes'
@@ -30,6 +31,7 @@ const browserPending: PendingForSignOut = {
 export function clearBrowserAccountData(storage: Storage | null): void {
   clearPrivateReading(storage)
   clearPrivateThreads(storage)
+  clearPrivateRecapDismissals(storage)
   clearPrivatePositions(storage)
   forgetPrivateEpisodes(storage)
 }

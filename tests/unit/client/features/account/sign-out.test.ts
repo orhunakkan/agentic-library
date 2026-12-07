@@ -41,6 +41,9 @@ const browser = () =>
     [`listen-pos:${privateBookSlug('6f1c0000-0000-4000-8000-000000000000')}:1`]: '{"v":1,"ms":1000,"at":1}',
     'listen-pos:the-prophet:ep_1': '{"v":1,"ms":1000,"at":1}',
     'reader-prefs': '{"theme":"dark"}',
+    [`recap-dismissed:${PRIVATE_1234}`]: '1',
+    'recap-dismissed:emma': '1',
+    'recap-offers': 'off',
   })
 const keys = (storage: Storage) => [...Array(storage.length)].map((_, i) => storage.key(i)).sort()
 
@@ -67,6 +70,8 @@ describe('beforeSignOut', () => {
       'listen-pos:the-prophet:ep_1',
       'read-aloud-pos:emma',
       'reader-prefs',
+      'recap-dismissed:emma',
+      'recap-offers',
       'recent-reading',
     ])
     expect(JSON.parse(storage.getItem('recent-reading') ?? '[]')).toEqual([entry('emma')])
@@ -203,6 +208,8 @@ describe('clearBrowserAccountData', () => {
       'listen-pos:the-prophet:ep_1',
       'read-aloud-pos:emma',
       'reader-prefs',
+      'recap-dismissed:emma',
+      'recap-offers',
       'recent-reading',
     ])
     clearBrowserAccountData(null)

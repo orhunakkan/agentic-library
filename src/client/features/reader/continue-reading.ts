@@ -56,7 +56,10 @@ export function clearPrivateReading(storage: Storage | null): void {
 }
 
 export interface Visit {
+  /** When this book was last read on this device before this visit, or 0. */
   before: number
+  /** When this visit's first page was read, which the account's place for this visit can't be older than. */
+  openedAt: number
   viewedAt: number
 }
 
@@ -99,7 +102,8 @@ export function rememberReading(
   takeLoaded(storage)
   const visit = visits.get(view.book.slug)
   const before = visit ? visit.before : (loaded?.get(view.book.slug) ?? 0)
-  visits.set(view.book.slug, { before, viewedAt: entry.at })
+  const openedAt = visit ? visit.openedAt : entry.at
+  visits.set(view.book.slug, { before, openedAt, viewedAt: entry.at })
   writeItem(storage, KEY, JSON.stringify(upsertRecent(list, entry, MAX_RECENT)))
   syncOutbox.add({ book: entry.bookSlug, position: entry.position, at: entry.at })
   return entry
