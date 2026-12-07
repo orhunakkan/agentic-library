@@ -11,6 +11,7 @@ import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { Autosave, type SaveResult, type SaveStatus } from './autosave'
 import { ERASER_RADIUS, strokesHitBy } from './canvas/eraser'
 import { DeleteNote } from './DeleteNote'
+import { ExportNote } from './ExportNote'
 import {
   addPage,
   addStrokes,
@@ -465,6 +466,7 @@ export function NoteEditor({
           <p role="status" aria-label="Save status" className="text-[13.5px] text-muted" data-testid="note-save-status">
             {STATUS_TEXT[status]}
           </p>
+          {!panel && <ExportNote pages={history.pages} pageColor={pageColor} name={name} />}
           {noteId !== null && (
             <DeleteNote
               id={noteId}

@@ -2,9 +2,11 @@ import { Activity, useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { type NoteAttachment, NoteEditor } from '~/client/features/notes/NoteEditor'
+import { noteName } from '~/client/features/notes/note-dates'
 import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
 import { inkShade, pageShades } from '~/shared/notes/palette'
+import { catchDownloads } from '../../../../support/client/downloads'
 import { mountAt } from '../../../../support/client/router'
 
 const notePage = page.getByRole('img', { name: 'Page 1 of 1' })
@@ -1160,5 +1162,53 @@ describe('a note attached to a book', () => {
       .toHaveTextContent(
         'The place in the book this note was for can’t be found, so the note wasn’t saved. Start it again from the book.',
       )
+  })
+})
+
+describe('exporting a note', () => {
+  const exportButton = page.getByRole('button', { name: 'Export note' })
+  const exportDialog = page.getByRole('dialog', { name: 'Export note' })
+
+  /** Exports the note's first page as an SVG and hands back the file. */
+  async function exportSvg() {
+    const downloads = catchDownloads()
+    await exportButton.click()
+    await exportDialog.getByRole('radio', { name: /^SVG/ }).click()
+    await exportDialog.getByRole('button', { name: 'Download' }).click()
+    await expect.poll(() => downloads.length).toBe(1)
+    const [file] = downloads
+    return { name: file?.name, svg: await (file?.blob ?? new Blob()).text() }
+  }
+
+  it('offers Export on the note’s own page', async () => {
+    await openEditor(STORED)
+    await expect.element(exportButton).toBeVisible()
+  })
+
+  it('offers no Export in the panel beside the reader', async () => {
+    await mountAt(
+      `/account/notes/${NOTE_ID}`,
+      <NoteEditor note={STORED} layout="panel" pageColor="auto" onCreated={vi.fn()} onReload={vi.fn()} />,
+      { viewer: { username: 'ada' } },
+    )
+    await expect.element(page.getByTestId('note-page').first()).toBeVisible()
+    expect(exportButton.query()).toBeNull()
+  })
+
+  it('exports a stroke drawn a moment ago, before it was saved, and sends nothing for the export', async () => {
+    await openEditor(STORED)
+    drawLine('pen', [0.2, 0.6], [0.4, 0.6])
+    await expect.element(notePage).toHaveAttribute('data-strokes', '3')
+    const { name, svg } = await exportSvg()
+    expect(name).toBe('Ideas - page 1.svg')
+    /** The grid's path and one for each of the three strokes. */
+    expect(svg.match(/<path/g)).toHaveLength(4)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('names the file for the day the note was made when it has no title', async () => {
+    await openEditor({ ...STORED, title: null })
+    const { name } = await exportSvg()
+    expect(name).toBe(`${noteName({ title: null, createdAt: STORED.createdAt })} - page 1.svg`)
   })
 })
