@@ -232,6 +232,11 @@ describe('what the button says', () => {
     expect(highlightedText(`${'😀'.repeat(50)}!`)).toBe(`Highlighted: “${'😀'.repeat(50)}…”`)
   })
 
+  it('never cuts a flag or a joined emoji in two', () => {
+    expect(highlightedText(`${'a'.repeat(49)}🇬🇧 and more`)).toBe(`Highlighted: “${'a'.repeat(49)}🇬🇧…”`)
+    expect(highlightedText(`${'a'.repeat(49)}👩‍👩‍👧 and more`)).toBe(`Highlighted: “${'a'.repeat(49)}👩‍👩‍👧…”`)
+  })
+
   it('says a second press found the sentence already highlighted', () => {
     expect(ALREADY_HIGHLIGHTED).toBe('This sentence is already highlighted.')
   })
