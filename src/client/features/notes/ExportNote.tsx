@@ -6,12 +6,14 @@ import { type ExportFormat, exportFileName } from '~/shared/notes/export'
 import type { NotePage } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import type { PageColor } from '~/shared/notes/palette'
+import { notePdf } from '~/shared/notes/pdf'
 import { pageSvg } from '~/shared/notes/svg'
 import { renderPage } from './canvas/render'
 import type { EditorPage } from './history'
 
 /** The formats the dialog offers, in its order, each with what it holds. */
-const FORMATS: { format: Exclude<ExportFormat, 'pdf'>; name: string; holds: string }[] = [
+const FORMATS: { format: ExportFormat; name: string; holds: string }[] = [
+  { format: 'pdf', name: 'PDF', holds: 'Every page, for printing or sharing' },
   { format: 'png', name: 'PNG', holds: 'One page, as an image' },
   { format: 'svg', name: 'SVG', holds: 'One page, as a vector drawing' },
 ]
@@ -68,7 +70,7 @@ export function ExportNote({
   const titleId = useId()
   const pageId = useId()
   const [open, setOpen] = useState(false)
-  const [format, setFormat] = useState<Exclude<ExportFormat, 'pdf'>>('png')
+  const [format, setFormat] = useState<ExportFormat>('pdf')
   const [pageIndex, setPageIndex] = useState(0)
   const [making, setMaking] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -81,16 +83,26 @@ export function ExportNote({
     setOpen(true)
   }
 
+  /** The file and its name: every page for a PDF, the chosen page for PNG and SVG. */
+  const makeFile = async (): Promise<[Blob, string]> => {
+    const notePages: NotePage[] = pages.map((page) => ({ version: 1, strokes: [...page.strokes] }))
+    if (format === 'pdf') {
+      const pdf = await notePdf(notePages, { pageColor, title: name })
+      return [new Blob([pdf], { type: 'application/pdf' }), exportFileName(name, format)]
+    }
+    const page = notePages[chosen] ?? { version: 1, strokes: [] }
+    const blob =
+      format === 'png'
+        ? await pagePng(page, pageColor)
+        : new Blob([pageSvg(page, { pageColor })], { type: 'image/svg+xml' })
+    return [blob, exportFileName(name, format, chosen + 1)]
+  }
+
   const exportFile = async () => {
-    const page: NotePage = { version: 1, strokes: [...(pages[chosen]?.strokes ?? [])] }
     setMaking(true)
     setFailed(false)
     try {
-      const blob =
-        format === 'png'
-          ? await pagePng(page, pageColor)
-          : new Blob([pageSvg(page, { pageColor })], { type: 'image/svg+xml' })
-      save(blob, exportFileName(name, format, chosen + 1))
+      save(...(await makeFile()))
       setOpen(false)
     } catch {
       setFailed(true)
@@ -135,7 +147,7 @@ export function ExportNote({
             ))}
           </div>
         </fieldset>
-        {pages.length > 1 && (
+        {format !== 'pdf' && pages.length > 1 && (
           <div className="mt-3">
             <label htmlFor={pageId} className="block text-[14px] font-medium text-ink">
               Page

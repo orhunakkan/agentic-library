@@ -7,6 +7,12 @@ import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { catchDownloads, firstBytes } from '../../../../support/client/downloads'
 import { mount } from '../../../../support/client/mount'
 
+/**
+ * How long a file may take to make. A PNG fills and encodes 6.2 million pixels: about 100 ms alone, but well over
+ * `expect.poll`'s default second when the whole component suite shares the machine.
+ */
+const MAKE_FILE_MS = 10_000
+
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
 const pen: Stroke = { tool: 'pen', color: 'ink', width: 'bold', points: [300, 300, 50, 900, 300, 50] }
@@ -48,8 +54,9 @@ describe('ExportNote', () => {
     await expect.element(dialog).not.toBeInTheDocument()
   })
 
-  it('offers each page of a longer note, starting at Page 1', async () => {
+  it('offers each page of a longer note for PNG and SVG, starting at Page 1', async () => {
     await openDialog([[pen], [], [marker]])
+    await format('PNG').click()
     await expect.element(pageSelect).toHaveValue('0')
     expect([...(pageSelect.element() as HTMLSelectElement).options].map((option) => option.text)).toEqual([
       'Page 1',
@@ -63,7 +70,7 @@ describe('ExportNote', () => {
     await format('PNG').click()
     await pageSelect.selectOptions('1')
     await download.click()
-    await expect.poll(() => downloads.length).toBe(1)
+    await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(1)
     const [file] = downloads
     expect(file?.name).toBe('Lecture 4 - page 2.png')
     expect(file?.blob.type).toBe('image/png')
@@ -78,7 +85,7 @@ describe('ExportNote', () => {
     const { downloads } = await openDialog([[pen, marker, pen]])
     await format('SVG').click()
     await download.click()
-    await expect.poll(() => downloads.length).toBe(1)
+    await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(1)
     const [file] = downloads
     expect(file?.name).toBe('Lecture 4 - page 1.svg')
     expect(file?.blob.type).toBe('image/svg+xml')
@@ -88,10 +95,42 @@ describe('ExportNote', () => {
 
   it('starts again at Page 1 each time it opens', async () => {
     await openDialog([[pen], [marker]])
+    await format('SVG').click()
     await pageSelect.selectOptions('1')
     await userEvent.keyboard('{Escape}')
     await expect.element(dialog).not.toBeInTheDocument()
     await exportButton.click()
     await expect.element(pageSelect).toHaveValue('0')
+  })
+
+  it('offers PDF first and chooses it, with what each format holds', async () => {
+    await openDialog([[pen], [marker]])
+    const radios = page.getByTestId('note-export-format')
+    expect(radios.elements().map((radio) => (radio as HTMLInputElement).value)).toEqual(['pdf', 'png', 'svg'])
+    await expect.element(format('PDF')).toBeChecked()
+    await expect.element(format('PDF')).toHaveAccessibleName(/Every page, for printing or sharing/)
+    await expect.element(format('PNG')).toHaveAccessibleName(/One page, as an image/)
+    await expect.element(format('SVG')).toHaveAccessibleName(/One page, as a vector drawing/)
+  })
+
+  it('hides the page select for PDF, which holds every page, and shows it again for PNG', async () => {
+    await openDialog([[pen], [marker]])
+    expect(pageSelect.query()).toBeNull()
+    await format('PNG').click()
+    await expect.element(pageSelect).toBeVisible()
+    await format('PDF').click()
+    await expect.element(pageSelect).not.toBeInTheDocument()
+  })
+
+  it('downloads every page as a PDF named for the note, sending nothing', async () => {
+    const { downloads, fetchSpy } = await openDialog([[pen], [marker], []])
+    await download.click()
+    await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(1)
+    const [file] = downloads
+    expect(file?.name).toBe('Lecture 4.pdf')
+    expect(file?.blob.type).toBe('application/pdf')
+    expect(new TextDecoder().decode(new Uint8Array(await firstBytes(file?.blob ?? new Blob(), 5)))).toBe('%PDF-')
+    expect((await (file?.blob ?? new Blob()).text()).match(/\/Type \/Page\b/g)).toHaveLength(3)
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

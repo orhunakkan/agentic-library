@@ -1,0 +1,147 @@
+import type { NotePage, Stroke } from './format.ts'
+import { inDrawOrder, outlineCurves, strokeOutline } from './outline.ts'
+import { GRID_SPACING, PAGE_HEIGHT, PAGE_WIDTH } from './page.ts'
+import { HIGHLIGHTER_OPACITY, inkShade, type PageColor, pageShades } from './palette.ts'
+
+/** A4 in PDF points (1/72 inch): 210 × 297 mm. */
+const MEDIA_BOX = '0 0 595.276 841.89'
+
+/**
+ * Draws page units (0.1 mm) as they are, with y running down the page as on screen: 0.1 mm is 0.283465 points, and the
+ * page is flipped about its height.
+ */
+const PAGE_UNITS = '0.283465 0 0 -0.283465 0 841.89 cm'
+
+/** The first objects, fixed: then two objects (the page and its drawing) for each note page. */
+const CATALOG = 1
+const PAGES = 2
+const INFO = 3
+const HIGHLIGHTER_STATE = 4
+const PEN_STATE = 5
+const FIRST_PAGE = 6
+
+const encoder = new TextEncoder()
+
+/** A coordinate, to one decimal place: a tenth of a page unit is 0.01 mm. */
+const num = (value: number): string => String(Math.round(value * 10) / 10)
+
+/** A palette shade (`#rrggbb`) as the PDF's red, green and blue, each from 0 to 1. */
+function rgb(hex: string): string {
+  const channel = (start: number) =>
+    String(Math.round((Number.parseInt(hex.slice(start, start + 2), 16) / 255) * 1000) / 1000)
+  return `${channel(1)} ${channel(3)} ${channel(5)}`
+}
+
+/**
+ * A stroke's outline as a filled path. PDF has no quadratic curves, so each one, from `p0` through control `q` to `p`,
+ * becomes the cubic with control points `p0 + 2/3 (q − p0)` and `p + 2/3 (q − p)`, which is the same curve.
+ */
+function strokeOps(stroke: Stroke): string {
+  const { start, curves } = outlineCurves(strokeOutline(stroke))
+  let [x0, y0] = start
+  const ops = [`${num(x0)} ${num(y0)} m`]
+  for (const [qx, qy, x, y] of curves) {
+    const c1x = x0 + (2 / 3) * (qx - x0)
+    const c1y = y0 + (2 / 3) * (qy - y0)
+    const c2x = x + (2 / 3) * (qx - x)
+    const c2y = y + (2 / 3) * (qy - y)
+    ops.push(`${num(c1x)} ${num(c1y)} ${num(c2x)} ${num(c2y)} ${num(x)} ${num(y)} c`)
+    x0 = x
+    y0 = y
+  }
+  ops.push('h f')
+  return ops.join('\n')
+}
+
+/** What one page draws: the paper, the grid, then the highlighter strokes under `/GS0` and the pen under `/GS1`. */
+function pageOps(page: NotePage, pageColor: PageColor): string {
+  const shades = pageShades(pageColor)
+  const ops = [PAGE_UNITS, `${rgb(shades.paper)} rg`, `0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT} re f`]
+  ops.push(`${rgb(shades.grid)} RG`, '1 w')
+  for (let x = GRID_SPACING; x < PAGE_WIDTH; x += GRID_SPACING) ops.push(`${x} 0 m ${x} ${PAGE_HEIGHT} l`)
+  for (let y = GRID_SPACING; y < PAGE_HEIGHT; y += GRID_SPACING) ops.push(`0 ${y} m ${PAGE_WIDTH} ${y} l`)
+  ops.push('S')
+  let tool: Stroke['tool'] | null = null
+  for (const stroke of inDrawOrder(page.strokes)) {
+    if (stroke.tool !== tool) {
+      tool = stroke.tool
+      ops.push(tool === 'highlighter' ? '/GS0 gs' : '/GS1 gs')
+    }
+    ops.push(`${rgb(inkShade(stroke, pageColor))} rg`, strokeOps(stroke))
+  }
+  return ops.join('\n')
+}
+
+/** Compresses a page's drawing with zlib, which PDF reads as `/FlateDecode`. Browsers and Node both have the stream. */
+async function deflate(text: string): Promise<Uint8Array<ArrayBuffer>> {
+  const compressed = new Blob([encoder.encode(text)]).stream().pipeThrough(new CompressionStream('deflate'))
+  return new Uint8Array(await new Response(compressed).arrayBuffer())
+}
+
+/** Text as a PDF string in UTF-16BE with a byte-order mark, written in hex, so any character goes in with no escaping. */
+function textString(value: string): string {
+  let hex = 'FEFF'
+  for (let i = 0; i < value.length; i++) hex += value.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase()
+  return `<${hex}>`
+}
+
+/** A moment as a PDF date, in UTC: `D:YYYYMMDDHHmmSSZ`. */
+const pdfDate = (date: Date): string => `D:${date.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`
+
+/**
+ * Every page of a note as a PDF of vector A4 pages, in order, drawn as the editor draws them: the paper and grid in
+ * the page colour, then the highlighter strokes, translucent, and the pen. It is titled with the note's name. It needs
+ * no PDF library: a note page is filled paths, lines, colours and one opacity.
+ */
+export async function notePdf(
+  pages: readonly NotePage[],
+  { pageColor, title }: { pageColor: PageColor; title: string },
+): Promise<Uint8Array<ArrayBuffer>> {
+  const drawings = await Promise.all(pages.map((page) => deflate(pageOps(page, pageColor))))
+  const pageObject = (index: number) => FIRST_PAGE + index * 2
+  const kids = pages.map((_, index) => `${pageObject(index)} 0 R`).join(' ')
+  const objects: (string | Uint8Array)[][] = [
+    ['<< /Type /Catalog /Pages 2 0 R >>'],
+    [`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`],
+    [`<< /Title ${textString(title)} /Producer (Folio) /CreationDate (${pdfDate(new Date())}) >>`],
+    [`<< /Type /ExtGState /ca ${HIGHLIGHTER_OPACITY[pageColor]} >>`],
+    ['<< /Type /ExtGState /ca 1 >>'],
+  ]
+  for (const [index, drawing] of drawings.entries()) {
+    objects.push([
+      `<< /Type /Page /Parent ${PAGES} 0 R /MediaBox [${MEDIA_BOX}] /Resources << /ExtGState << /GS0 ${HIGHLIGHTER_STATE} 0 R /GS1 ${PEN_STATE} 0 R >> >> /Contents ${pageObject(index) + 1} 0 R >>`,
+    ])
+    objects.push([`<< /Length ${drawing.length} /Filter /FlateDecode >>\nstream\n`, drawing, '\nendstream'])
+  }
+
+  const chunks: Uint8Array[] = []
+  let length = 0
+  const write = (part: string | Uint8Array) => {
+    const bytes = typeof part === 'string' ? encoder.encode(part) : part
+    chunks.push(bytes)
+    length += bytes.length
+  }
+  /** A comment of bytes over 127 after the header, so tools treat the file as binary. */
+  write('%PDF-1.7\n%âãÏÓ\n')
+  const offsets: number[] = []
+  for (const [index, parts] of objects.entries()) {
+    offsets.push(length)
+    write(`${index + 1} 0 obj\n`)
+    for (const part of parts) write(part)
+    write('\nendobj\n')
+  }
+  const table = length
+  const entries = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n\r\n`).join('')
+  write(`xref\n0 ${objects.length + 1}\n0000000000 65535 f\r\n${entries}`)
+  write(
+    `trailer\n<< /Size ${objects.length + 1} /Root ${CATALOG} 0 R /Info ${INFO} 0 R >>\nstartxref\n${table}\n%%EOF\n`,
+  )
+
+  const file = new Uint8Array(length)
+  let at = 0
+  for (const chunk of chunks) {
+    file.set(chunk, at)
+    at += chunk.length
+  }
+  return file
+}

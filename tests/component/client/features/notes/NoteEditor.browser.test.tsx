@@ -1175,7 +1175,8 @@ describe('exporting a note', () => {
     await exportButton.click()
     await exportDialog.getByRole('radio', { name: /^SVG/ }).click()
     await exportDialog.getByRole('button', { name: 'Download' }).click()
-    await expect.poll(() => downloads.length).toBe(1)
+    /** Making the file can take over a second when the whole component suite shares the machine. */
+    await expect.poll(() => downloads.length, { timeout: 10_000 }).toBe(1)
     const [file] = downloads
     return { name: file?.name, svg: await (file?.blob ?? new Blob()).text() }
   }

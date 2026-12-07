@@ -41,7 +41,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   that changed, and the list shows each note's first page and how many pages it has. Start a note from the page you're
   reading, or with Draw a note on a highlight, and it stays attached there: the reader's Notes button lists the notes
   on this page and elsewhere in the book, and on a wide screen opens them in a panel beside the text to draw in as the
-  pages turn. A note's own page links back to its place in the book, which is found again after a re-import.
+  pages turn. A note's own page links back to its place in the book, which is found again after a re-import. Export a
+  note from its own page as a PDF of every page, in A4 and sharp at any size, or one page as a PNG or an SVG, drawn as
+  you see it. The file is made on your device, with changes not saved yet, and nothing is sent to Folio.
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file
   (a Project Gutenberg text keeps its title, author and language, without Gutenberg's header and footer), a saved web
   page, a Word document (.docx) or a FictionBook file (.fb2 or .fb2.zip). Your browser reads the file, so the file
