@@ -40,7 +40,9 @@ const primaryLanguage = (tag: string) => tag.split('-')[0]?.toLowerCase() ?? ''
 /** The direction a BCP 47 tag's script runs in: its script subtag decides when it has one, then its language. */
 export function languageDirection(tag: string): TextDirection {
   const [language = '', ...subtags] = tag.toLowerCase().split('-')
-  const script = subtags.find((s) => /^[a-z]{4}$/.test(s))
+  /** A one-letter singleton starts an extension or private use (en-x-arab), where no script subtag can be. */
+  const singleton = subtags.findIndex((s) => s.length === 1)
+  const script = (singleton === -1 ? subtags : subtags.slice(0, singleton)).find((s) => /^[a-z]{4}$/.test(s))
   if (script) return RTL_SCRIPTS.has(script) ? 'rtl' : 'ltr'
   return RTL_LANGUAGES.has(language) ? 'rtl' : 'ltr'
 }

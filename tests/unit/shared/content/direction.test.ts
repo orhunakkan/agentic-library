@@ -43,6 +43,12 @@ describe('languageDirection', () => {
     expect(languageDirection('he-IL')).toBe('rtl')
   })
 
+  it('reads no script from a private-use or extension subtag', () => {
+    expect(languageDirection('en-x-arab')).toBe('ltr')
+    expect(languageDirection('en-u-nu-arab')).toBe('ltr')
+    expect(languageDirection('ar-x-latn')).toBe('rtl')
+  })
+
   it('lets a script subtag decide, both ways', () => {
     expect(languageDirection('pa-Arab')).toBe('rtl')
     expect(languageDirection('pa-Guru')).toBe('ltr')
