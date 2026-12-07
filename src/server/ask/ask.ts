@@ -294,6 +294,7 @@ export async function prepareAsk(
     scope,
     prompt: prompt && { instruction: prompt.instruction },
     studyFormat: target.provider === 'anthropic' ? ('text' as const) : ('json' as const),
+    tutor: input.tutor,
   }
   const built = buildContext(text, pageIndex, {
     bookTitle: found.title,
@@ -313,6 +314,7 @@ export async function prepareAsk(
       wholeBook: input.wholeBook,
       highlights: highlights.length,
       action,
+      ...(input.tutor ? { tutor: true } : {}),
       ...detail,
     },
   })

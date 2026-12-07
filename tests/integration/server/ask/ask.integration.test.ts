@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
 import { handleAsk } from '~/server/ask/ask'
+import { TUTOR_PART } from '~/server/ask/context'
 import { askSetup } from '~/server/ask/setup'
 import { createPrompt } from '~/server/ask-prompts/store'
 import { refFor } from '~/server/books/ref'
@@ -621,6 +622,51 @@ describe('Ask with a saved prompt', () => {
   })
 })
 
+describe('Ask in tutor mode', () => {
+  it('sends the tutor part in the last message, with the system prompt and the book as a plain question has them', async () => {
+    const { cookie } = await reader()
+    const { sent, fetch } = capturing()
+    const out = await events(await ask('pride-and-prejudice', cookie, body({ tutor: true }), fetch))
+    expect(out.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    await events(await ask('pride-and-prejudice', cookie, body(), fetch))
+    const [tutored, typed] = sent
+    const question = tutored?.messages.at(-1)?.content as string
+    expect(question).toContain(`${TUTOR_PART}\n\nTheir question:\n${QUESTION}`)
+    expect(typed?.messages.at(-1)?.content).not.toContain(TUTOR_PART)
+    expect(tutored?.system).toEqual(typed?.system)
+    expect(tutored?.messages[0]).toEqual(typed?.messages[0])
+  })
+
+  it('audits tutor: true for a tutor question, and leaves it out for a plain one', async () => {
+    const { user, cookie } = await reader()
+    await events(await ask('pride-and-prejudice', cookie, body({ tutor: true })))
+    await events(await ask('pride-and-prejudice', cookie, body()))
+    let audits = await askedEvents(user.id)
+    for (let i = 0; i < 50 && audits.filter((a) => 'servedBy' in a).length < 2; i++) {
+      await new Promise((r) => setTimeout(r, 20))
+      audits = await askedEvents(user.id)
+    }
+    expect(audits[0]).toMatchObject({ tutor: true, action: null, stop: 'end_turn' })
+    expect(audits[1]).not.toHaveProperty('tutor')
+  })
+
+  it('refuses tutor with a button’s action (400 invalid) before calling Anthropic or auditing', async () => {
+    const { user, cookie } = await reader()
+    const { sent, fetch } = capturing()
+    for (const payload of [
+      body({ tutor: true, action: 'summary', question: 'Summarise this chapter so far.' }),
+      body({ tutor: true, action: 'quiz', question: 'Quiz me on this chapter so far.' }),
+      body({ tutor: true, action: 'explain', quote: 'It is a truth universally acknowledged.' }),
+      body({ tutor: false }),
+    ]) {
+      const response = await ask('pride-and-prejudice', cookie, payload, fetch)
+      expect([response.status, await response.json()]).toEqual([400, { error: 'invalid' }])
+    }
+    expect(sent).toHaveLength(0)
+    expect(await raw`select 1 from audit_events where event = 'book.asked' and user_id = ${user.id}`).toHaveLength(0)
+  })
+})
+
 describe('Ask for a quiz or flashcards', () => {
   const QUIZ = { question: 'Quiz me on this chapter so far.', action: 'quiz' }
   const CARDS = { question: 'Make flashcards from this chapter so far.', action: 'flashcards' }
@@ -1014,6 +1060,16 @@ describe('Ask on the reader’s own endpoint', () => {
     const crowded = body({ ...late, history: [{ role: 'assistant', text: 'z '.repeat(7_000) }] })
     const over = await ask('pride-and-prejudice', tiny.cookie, crowded)
     expect([over.status, await over.json()]).toEqual([413, { error: 'too_long' }])
+  })
+
+  it('sends the endpoint the tutor part in the last message, with the system prompt unchanged', async () => {
+    const { cookie } = await endpointReader()
+    await events(await ask('pride-and-prejudice', cookie, body({ tutor: true })))
+    await events(await ask('pride-and-prejudice', cookie, body()))
+    const [tutored, typed] = chatRequests().map((r) => r.messages as { role: string; content: string }[])
+    expect(tutored?.at(-1)?.content).toContain(`${TUTOR_PART}\n\nTheir question:\n${QUESTION}`)
+    expect(typed?.at(-1)?.content).not.toContain(TUTOR_PART)
+    expect(tutored?.[0]).toEqual(typed?.[0])
   })
 
   it('runs Explain, recaps and saved prompts on the endpoint', async () => {

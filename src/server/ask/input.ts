@@ -34,6 +34,8 @@ export interface AskInput {
   action: AskAction | null
   prompt: string | null
   spoken: boolean
+  /** Tutor mode: lead the reader to the answer with questions and hints. Never with an action. */
+  tutor: boolean
 }
 
 export const clean = (text: string) => cleanText(text, true).trim()
@@ -57,7 +59,18 @@ export function parseHistory(value: unknown): AskTurn[] | null {
 export function parseAskInput(value: unknown): AskInput | null {
   if (
     !isObject(value) ||
-    !only(value, ['position', 'wholeBook', 'question', 'quote', 'history', 'highlights', 'action', 'prompt', 'spoken'])
+    !only(value, [
+      'position',
+      'wholeBook',
+      'question',
+      'quote',
+      'history',
+      'highlights',
+      'action',
+      'prompt',
+      'spoken',
+      'tutor',
+    ])
   )
     return null
   const where = parsePosition(value.position)
@@ -81,6 +94,7 @@ export function parseAskInput(value: unknown): AskInput | null {
   if (value.spoken !== undefined && value.spoken !== true) return null
   const spoken = value.spoken === true
   if (spoken && (action || prompt || value.highlights === true)) return null
+  if (value.tutor !== undefined && (value.tutor !== true || action)) return null
   return {
     position: where,
     wholeBook: value.wholeBook,
@@ -91,5 +105,6 @@ export function parseAskInput(value: unknown): AskInput | null {
     action,
     prompt,
     spoken,
+    tutor: value.tutor === true,
   }
 }

@@ -23,6 +23,7 @@ import {
   STUDY_TWO_CHAPTERS_UNDER,
   SYSTEM_PROMPT,
   studyScope,
+  TUTOR_PART,
 } from '~/server/ask/context'
 import type { ChapterBook, PagedBook } from '~/shared/content/schema'
 import type { HighlightView } from '~/shared/highlights/group'
@@ -575,6 +576,50 @@ describe('askMessages with a saved prompt', () => {
   it('adds nothing without a prompt', () => {
     expect(lastMessageText(askMessages(input))).not.toContain('<reader-prompt>')
     expect(lastMessageText(askMessages({ ...input, prompt: null }))).not.toContain('<reader-prompt>')
+  })
+})
+
+describe('askMessages in tutor mode', () => {
+  const input = {
+    context: built(pride, at('chapter-4', 2)),
+    wholeBook: false,
+    where: 'page 2 of chapter 4',
+    question: 'Why does Elizabeth walk to Netherfield?',
+    quote: null,
+    history: [{ role: 'user' as const, text: 'Who is Jane?' }],
+  }
+
+  it('is the fixed text the issue gives, keeping to the reader’s page', () => {
+    expect(TUTOR_PART).toBe(
+      [
+        'The reader turned on tutor mode for this conversation. Help them work it out rather than telling them:',
+        "- Don't give the answer straight away. Ask one short question that leads them a step towards it, or give a hint that points to the page to look at.",
+        "- When they answer, say what is right in it, correct what isn't, and ask the next question.",
+        '- If they ask for the answer outright, or say they are stuck a second time, give it briefly, then ask one question to check they have it.',
+        "- Keep each turn to a few sentences. Draw every question from the pages you were given, under the same rules as above: nothing after the reader's page.",
+      ].join('\n'),
+    )
+  })
+
+  it('goes in the last message, after a saved prompt’s part and before the question', () => {
+    const text = lastMessageText(askMessages({ ...input, tutor: true, prompt: { instruction: 'Use everyday words.' } }))
+    expect(text).toContain(TUTOR_PART)
+    expect(text.indexOf('</reader-prompt>')).toBeLessThan(text.indexOf(TUTOR_PART))
+    expect(text.indexOf(TUTOR_PART)).toBeLessThan(text.indexOf('Their question:\nWhy does Elizabeth'))
+    expect(text).toMatch(/Their question:\nWhy does Elizabeth walk to Netherfield\?$/)
+  })
+
+  it('leaves the first message, the earlier turns and the system prompt as they are', () => {
+    const plain = askMessages(input)
+    const tutored = askMessages({ ...input, tutor: true })
+    expect(tutored[0]).toEqual(plain[0])
+    expect(tutored.slice(0, -1)).toEqual(plain.slice(0, -1))
+    expect(SYSTEM_PROMPT).not.toContain('tutor')
+  })
+
+  it('adds nothing when it is off', () => {
+    expect(lastMessageText(askMessages(input))).not.toContain('tutor mode')
+    expect(lastMessageText(askMessages({ ...input, tutor: false }))).not.toContain('tutor mode')
   })
 })
 

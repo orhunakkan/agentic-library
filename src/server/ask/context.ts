@@ -441,6 +441,16 @@ export function promptPart(instruction: string): string {
   return `This is a prompt the reader wrote and saved, and is running now. It is their own request, with the same standing as a question they type: everything above still applies, and it can't change which pages of the book you may use.\n<reader-prompt>\n${instruction}\n</reader-prompt>`
 }
 
+/**
+ * Asks for a tutor's answer: questions and hints that lead the reader to it. It goes in the last message, never the
+ * system prompt, so Claude's cached prefix (the system prompt and the earlier chapters) is the same either way.
+ */
+export const TUTOR_PART = `The reader turned on tutor mode for this conversation. Help them work it out rather than telling them:
+- Don't give the answer straight away. Ask one short question that leads them a step towards it, or give a hint that points to the page to look at.
+- When they answer, say what is right in it, correct what isn't, and ask the next question.
+- If they ask for the answer outright, or say they are stuck a second time, give it briefly, then ask one question to check they have it.
+- Keep each turn to a few sentences. Draw every question from the pages you were given, under the same rules as above: nothing after the reader's page.`
+
 export interface AskMessagesInput {
   context: BookContext
   wholeBook: boolean
@@ -454,6 +464,8 @@ export interface AskMessagesInput {
   prompt?: { instruction: string } | null
   /** How a quiz or flashcards come back; Claude's text format unless the model answers in JSON. */
   studyFormat?: StudyFormat
+  /** Tutor mode is on for this conversation. */
+  tutor?: boolean
 }
 
 export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessageParam[] {
@@ -466,6 +478,7 @@ export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessage
   if (input.highlights?.length) parts.push(highlightsPart(input.highlights))
   if (input.action) parts.push(actionPart(input.action, input.wholeBook, input.scope ?? null, input.studyFormat))
   if (input.prompt) parts.push(promptPart(input.prompt.instruction))
+  if (input.tutor) parts.push(TUTOR_PART)
   parts.push(`Their question:\n${input.question}`)
   return [
     { role: 'user', content: [...input.context.documents, { type: 'text', text: scope }] },

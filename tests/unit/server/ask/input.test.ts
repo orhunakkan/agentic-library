@@ -20,7 +20,7 @@ const base = {
 }
 
 /** What parseAskInput fills in for the optional fields a body leaves out. */
-const defaults = { highlights: false, action: null, prompt: null, spoken: false }
+const defaults = { highlights: false, action: null, prompt: null, spoken: false, tutor: false }
 
 describe('parseAskInput', () => {
   it('accepts the documented body, with highlights off unless asked for', () => {
@@ -175,5 +175,29 @@ describe('spoken', () => {
     expect(parseAskInput({ ...base, spoken: true, prompt: '0193a6f0-7c2e-7000-8000-000000000001' })).toBeNull()
     expect(parseAskInput({ ...base, spoken: true, highlights: true })).toBeNull()
     expect(parseAskInput({ ...base, spoken: true, highlights: false })?.spoken).toBe(true)
+  })
+})
+
+describe('tutor', () => {
+  const id = '0193a6f0-7c2e-7000-8000-000000000001'
+
+  it('is false when absent, and true alone, with a saved prompt, with the highlights or spoken', () => {
+    expect(parseAskInput(base)?.tutor).toBe(false)
+    expect(parseAskInput({ ...base, tutor: true })).toEqual({ ...base, ...defaults, tutor: true })
+    expect(parseAskInput({ ...base, tutor: true, prompt: id })).toMatchObject({ tutor: true, prompt: id })
+    expect(parseAskInput({ ...base, tutor: true, highlights: true })).toMatchObject({ tutor: true, highlights: true })
+    expect(parseAskInput({ ...base, tutor: true, spoken: true })).toMatchObject({ tutor: true, spoken: true })
+  })
+
+  it('refuses it with any action, since a button asks for its own thing', () => {
+    for (const action of ASK_ACTIONS) {
+      const quote = action === 'explain' || action === 'define' ? 'A passage' : null
+      expect(parseAskInput({ ...base, quote, action }), action).not.toBeNull()
+      expect(parseAskInput({ ...base, quote, action, tutor: true }), action).toBeNull()
+    }
+  })
+
+  it('refuses any value but true', () => {
+    for (const tutor of [false, 'true', 1, null, {}]) expect(parseAskInput({ ...base, tutor })).toBeNull()
   })
 })
