@@ -454,6 +454,25 @@ describe('Reader of a right-to-left book', () => {
     expect(pageLabel.element().closest('[dir]')?.getAttribute('dir')).toBe('ltr')
   })
 
+  it('points the scroll layout’s next-chapter card the way the pages go', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    savePrefs({ layout: 'scroll' })
+    await mountReader({ language: 'ar', at: '/read/essays/history/3' })
+    const card = page.getByTestId('reader-end-link')
+    await expect.element(card).toBeInTheDocument()
+    expect(card.element().querySelector('svg.lucide-chevron-left')).not.toBeNull()
+    expect(card.element().querySelector('svg.lucide-chevron-right')).toBeNull()
+  })
+
+  it('points the next-chapter card right in a left-to-right book', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    savePrefs({ layout: 'scroll' })
+    await mountReader({ at: '/read/essays/history/3' })
+    const card = page.getByTestId('reader-end-link')
+    await expect.element(card).toBeInTheDocument()
+    expect(card.element().querySelector('svg.lucide-chevron-right')).not.toBeNull()
+  })
+
   it('keeps the page links and dots left to right in a left-to-right book', async () => {
     await page.viewport(DESKTOP.width, DESKTOP.height)
     await mountReader()

@@ -1,11 +1,12 @@
 import { useRouter, useRouterState } from '@tanstack/react-router'
-import { ChevronRight, ChevronUp } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { useToast } from '~/client/components/Toast'
 import { cn } from '~/client/lib/cn'
 import { getReaderPage } from '~/server/functions'
+import type { TextDirection } from '~/shared/content/direction'
 import type { NavTarget } from '~/shared/content/navigation'
 import { readerParams } from '~/shared/content/position'
 import type { ReaderView } from '~/shared/content/reader-view'
@@ -400,7 +401,7 @@ export function ScrollColumn({
           </div>
         )}
         {end && (end.kind === 'chapter' || end.kind === 'end') && (
-          <EndCard next={end} book={{ href: view.book.href, title: view.book.title }} />
+          <EndCard next={end} book={{ href: view.book.href, title: view.book.title, direction: view.book.direction }} />
         )}
       </div>
     </div>
@@ -412,9 +413,11 @@ function EndCard({
   book,
 }: {
   next: Extract<NavTarget, { kind: 'chapter' } | { kind: 'end' }>
-  book: { href: string; title: string }
+  book: { href: string; title: string; direction: TextDirection }
 }) {
   const chapter = next.kind === 'chapter' ? next : null
+  /** The card sits in the book's direction, so its chevron is at the end the pages go to, and points there. */
+  const Forward = book.direction === 'rtl' ? ChevronLeft : ChevronRight
   return (
     <AppLink
       href={chapter ? chapter.href : book.href}
@@ -426,7 +429,7 @@ function EndCard({
         <span className="eyebrow block text-r-accent">{chapter ? 'Next chapter' : 'End of book'}</span>
         <span className="mt-1 block text-[17px] font-medium text-balance">{chapter ? chapter.title : book.title}</span>
       </span>
-      <ChevronRight className="size-5 shrink-0 text-r-muted" aria-hidden />
+      <Forward className="size-5 shrink-0 text-r-muted" aria-hidden />
     </AppLink>
   )
 }
