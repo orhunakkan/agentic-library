@@ -20,6 +20,8 @@ export const MAX_BOOK_TIMES_SHOWN = 20
 export const MAX_SESSIONS_SHOWN = 20
 /** The seconds of pages read through a session needs before its words per minute show. */
 export const MIN_SESSION_WORD_SECONDS = 120
+/** The calendar's weeks before this one: with this week's days, the last year. */
+export const CALENDAR_WEEKS = 52
 
 export interface DayStats {
   day: Day
@@ -42,6 +44,14 @@ export interface FinishedBook {
   finishedAt: string
   /** How many times the reader finished the book: more than one after a re-read. */
   reads: number
+}
+
+/** A day of the year calendar: its reading and listening, that day's goal, and whether it was met. */
+export interface CalendarDay {
+  day: Day
+  seconds: number
+  goalMinutes: number
+  met: boolean
 }
 
 /** A book's time this year, reading and listening, with how many sessions and the last day it was read. */
@@ -90,6 +100,8 @@ export type ReadingStatsState =
       years: number[]
       /** This year's goals and how far along each is; null where the reader set none. */
       yearGoal: { year: number; books: YearPace | null; hours: YearPace | null }
+      /** Every day from the Sunday CALENDAR_WEEKS weeks before this week's Sunday up to today. */
+      calendar: CalendarDay[]
       /** This year's books with the most time, the most first. */
       books: BookTime[]
       /** The newest sessions, newest first. */

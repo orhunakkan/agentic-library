@@ -21,6 +21,7 @@ import {
   totalsLine,
 } from './stats-copy'
 import { WeekBars } from './WeekBars'
+import { YearCalendar } from './YearCalendar'
 import { YearGoalForm } from './YearGoalForm'
 
 type Ready = Extract<ReadingStatsState, { state: 'ready' }>
@@ -83,6 +84,9 @@ function ReadyStats({ data }: { data: Ready }) {
         <>
           <Section id="week" title="The last 7 days">
             <WeekBars week={data.week} today={data.today} goalMinutes={data.goalMinutes} />
+          </Section>
+          <Section id="calendar" title="The last year">
+            <YearCalendar calendar={data.calendar} />
           </Section>
           <Section id="totals" title="Totals">
             <dl className="divide-y divide-line">

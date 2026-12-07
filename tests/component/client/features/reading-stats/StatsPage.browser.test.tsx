@@ -6,6 +6,7 @@ vi.mock('~/client/features/reading-stats/reading-time', () => ({ flushReadingTim
 
 import { StatsPage } from '~/client/features/reading-stats/StatsPage'
 import type { ReadingStatsState } from '~/shared/reading-stats/contract'
+import { addDays } from '~/shared/reading-stats/days'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
@@ -29,10 +30,21 @@ const stats = (years: number[]): Ready => ({
   hasAny: false,
   years,
   yearGoal: { year: 2026, books: { done: 7, goal: 24, met: false, ahead: -2 }, hours: null },
+  calendar: [],
   books: [],
   sessions: [],
   unsplitBefore: null,
 })
+
+/** The last year's calendar up to Friday 4 December 2026, with no time but on the days given, against a 20-minute goal. */
+function calendarWith(seconds: Record<string, number>): Ready['calendar'] {
+  const first = '2025-11-30'
+  return Array.from({ length: 52 * 7 + 6 }, (_, i) => {
+    const day = addDays(first, i)
+    const time = seconds[day] ?? 0
+    return { day, seconds: time, goalMinutes: 20, met: time >= 1200 }
+  })
+}
 
 /** A reader with time this year: two books, one of them gone from the library, and two sessions. */
 const withTime = (fields: Partial<Ready> = {}): Ready => ({
@@ -190,6 +202,58 @@ describe('StatsPage', () => {
     await expect.element(listening.getByTestId('stats-session-book')).toHaveTextContent('A book')
     await expect.element(listening.getByTestId('stats-session-kind')).toHaveTextContent('Listening · 1 h 2 min')
     expect(listening.getByTestId('stats-session-speed').elements()).toHaveLength(0)
+    await expectNoAxeViolations()
+  })
+
+  it('shades the last year’s days against each day’s goal after the last 7 days, newest on the right', async () => {
+    const calendar = calendarWith({ '2026-12-01': 300, '2026-12-02': 900, '2026-12-03': 1200, '2026-12-04': 2400 })
+    await mountAt(
+      '/account/stats',
+      <div style={{ width: 320 }}>
+        <StatsPage data={withTime({ calendar })} />
+      </div>,
+    )
+    const section = page.getByRole('region', { name: 'The last year' })
+    await expect.element(section).toBeVisible()
+    const cells = page.getByTestId('stats-calendar-day').elements() as HTMLElement[]
+    expect(cells).toHaveLength(calendar.length)
+    expect(cells.slice(-5).map((cell) => [cell.dataset.key, cell.dataset.level])).toEqual([
+      ['2026-11-30', '0'],
+      ['2026-12-01', '1'],
+      ['2026-12-02', '2'],
+      ['2026-12-03', '3'],
+      ['2026-12-04', '4'],
+    ])
+    const grid = page.getByTestId('stats-calendar-grid').element()
+    expect(grid.getAttribute('aria-hidden')).toBe('true')
+    await expect.poll(() => grid.scrollLeft).toBeGreaterThan(0)
+    expect(grid.scrollLeft + grid.clientWidth).toBeGreaterThanOrEqual(grid.scrollWidth - 1)
+    const headings = page
+      .getByRole('heading', { level: 2 })
+      .elements()
+      .map((heading) => heading.textContent)
+    expect(headings.slice(headings.indexOf('The last 7 days'), headings.indexOf('The last 7 days') + 2)).toEqual([
+      'The last 7 days',
+      'The last year',
+    ])
+  })
+
+  it('tells screen readers each month’s days and time in a table', async () => {
+    const calendar = calendarWith({ '2026-03-02': 3600, '2026-03-03': 1200, '2026-12-04': 600 })
+    await mountAt('/account/stats', <StatsPage data={withTime({ calendar })} />)
+    const table = page.getByRole('table', { name: 'Your reading by month, the last year' })
+    await expect.element(table).toBeInTheDocument()
+    const rows = table.getByTestId('stats-calendar-month').elements()
+    expect(rows).toHaveLength(14)
+    expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toContainEqual([
+      'March 2026',
+      '2 days, 1 h 20 min',
+    ])
+    expect([...(rows[0]?.children ?? [])].map((cell) => cell.textContent)).toEqual(['November 2025', '0 days, 0 min'])
+    expect([...(rows.at(-1)?.children ?? [])].map((cell) => cell.textContent)).toEqual([
+      'December 2026',
+      '1 day, 10 min',
+    ])
     await expectNoAxeViolations()
   })
 

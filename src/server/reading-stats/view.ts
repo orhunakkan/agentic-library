@@ -1,6 +1,8 @@
 import '@tanstack/react-start/server-only'
 import {
   type BookTime,
+  CALENDAR_WEEKS,
+  type CalendarDay,
   type DayStats,
   type FinishedBook,
   MAX_BOOK_TIMES_SHOWN,
@@ -14,7 +16,7 @@ import {
   type TotalStats,
   type YearGoalCounts,
 } from '~/shared/reading-stats/contract'
-import { addDays, type Day, dayIn } from '~/shared/reading-stats/days'
+import { addDays, type Day, dayIn, daysBetween, weekdayOf } from '~/shared/reading-stats/days'
 import { type GoalChange, goalOn } from '~/shared/reading-stats/goals'
 import { streaks } from '~/shared/reading-stats/streak'
 import { paceOf } from '~/shared/reading-stats/year-goal'
@@ -174,6 +176,14 @@ export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, {
       met: dayTotal.reading + dayTotal.listening >= goalMinutes * 60,
     }
   })
+  const calendarFrom = addDays(today, -weekdayOf(today) - CALENDAR_WEEKS * 7)
+  const calendar: CalendarDay[] = Array.from({ length: daysBetween(calendarFrom, today) + 1 }, (_, i) => {
+    const day = addDays(calendarFrom, i)
+    const dayTotal = summary.days.get(day)
+    const seconds = dayTotal ? dayTotal.reading + dayTotal.listening : 0
+    const goalMinutes = goalOn(day, history)
+    return { day, seconds, goalMinutes, met: seconds >= goalMinutes * 60 }
+  })
   const sum = (keep: (day: Day) => boolean): TotalStats => {
     const total = { reading: 0, listening: 0 }
     for (const [day, t] of summary.days) {
@@ -201,6 +211,7 @@ export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, {
     todayMet: summary.todayMet,
     toKeepSeconds: summary.toKeepSeconds,
     week,
+    calendar,
     totals: {
       week: sum((day) => day >= weekStart),
       month: sum((day) => day.slice(0, 7) === today.slice(0, 7)),

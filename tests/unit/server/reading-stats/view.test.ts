@@ -6,6 +6,7 @@ import {
   MAX_FINISHED_SHOWN,
   MAX_SESSIONS_SHOWN,
 } from '~/shared/reading-stats/contract'
+import { addDays, weekdayOf } from '~/shared/reading-stats/days'
 
 const TODAY = '2026-11-21'
 const base = {
@@ -321,5 +322,42 @@ describe('toStatsState’s note on time not split by book', () => {
   it('is today when no session has a start yet, and none when this year’s time all has one', () => {
     expect(stateFor({ unsplitThisYear: true, firstStartedAt: null })).toBe(TODAY)
     expect(stateFor({ unsplitThisYear: false, firstStartedAt: new Date('2026-12-03T10:00:00Z') })).toBeNull()
+  })
+})
+
+describe('toStatsState’s calendar', () => {
+  it('runs from the Sunday 52 weeks before this week’s Sunday up to today, one entry a day', () => {
+    for (const today of ['2026-11-21', '2026-11-22', '2026-11-25']) {
+      const { calendar } = toStatsState({ ...base, today, totals: [], finished: [] })
+      const first = calendar[0]?.day ?? ''
+      expect(weekdayOf(first)).toBe(0)
+      expect(first).toBe(addDays(today, -weekdayOf(today) - 52 * 7))
+      expect(calendar.at(-1)?.day).toBe(today)
+      expect(calendar).toHaveLength(52 * 7 + weekdayOf(today) + 1)
+      expect(calendar.every((entry, i) => i === 0 || entry.day === addDays(calendar[i - 1]?.day ?? '', 1))).toBe(true)
+    }
+  })
+
+  it('gives each day its time, from the same totals as the week, and the goal of that day', () => {
+    const { calendar, week } = toStatsState({
+      ...base,
+      totals: [
+        { day: TODAY, kind: 'reading', seconds: 600 },
+        { day: TODAY, kind: 'listening', seconds: 600 },
+        { day: '2026-03-02', kind: 'reading', seconds: 1200 },
+        { day: '2025-11-01', kind: 'reading', seconds: 1200 },
+      ],
+      history: [
+        { fromDay: '2026-01-01', minutes: 30 },
+        { fromDay: '2026-06-01', minutes: 10 },
+      ],
+      finished: [],
+    })
+    const on = (day: string) => calendar.find((entry) => entry.day === day)
+    expect(on(TODAY)).toEqual({ day: TODAY, seconds: 1200, goalMinutes: 10, met: true })
+    expect(on(TODAY)?.seconds).toBe((week.at(-1)?.readingSeconds ?? 0) + (week.at(-1)?.listeningSeconds ?? 0))
+    expect(on('2026-03-02')).toEqual({ day: '2026-03-02', seconds: 1200, goalMinutes: 30, met: false })
+    expect(on('2025-12-01')).toEqual({ day: '2025-12-01', seconds: 0, goalMinutes: 15, met: false })
+    expect(on('2025-11-01')).toBeUndefined()
   })
 })

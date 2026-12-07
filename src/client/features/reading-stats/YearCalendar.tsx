@@ -1,0 +1,111 @@
+import { useEffect, useRef } from 'react'
+import { cn } from '~/client/lib/cn'
+import type { CalendarDay } from '~/shared/reading-stats/contract'
+import { type CalendarLevel, calendarLevel, calendarWeeks, monthRows } from './calendar'
+
+const CELL_PX = 11
+const GAP_PX = 3
+const LABEL_PX = 14
+
+/** Each level's shade, from the inset colour for no reading to the full accent fill for twice the goal. */
+const LEVEL_CLASSES: Record<CalendarLevel, string> = {
+  0: 'bg-inset',
+  1: 'bg-accent-fill/25',
+  2: 'bg-accent-fill/50',
+  3: 'bg-accent-fill/75',
+  4: 'bg-accent-fill',
+}
+
+const cellClass = (level: CalendarLevel) => cn('rounded-[2px]', LEVEL_CLASSES[level])
+
+/**
+ * The last year as a grid of days, a week a column from Sunday, newest on the right, shaded against each day's goal.
+ * The grid is hidden from screen readers, which get a table of each month's days and time instead. Its box scrolls
+ * sideways where the year doesn't fit, and starts at today. Forced colours keep the shades, as the grid has no text.
+ * The sizes and the scrolling are inline styles, as they hold however the stylesheet loads.
+ */
+export function YearCalendar({ calendar }: { calendar: CalendarDay[] }) {
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = scroller.current
+    if (box) box.scrollLeft = box.scrollWidth
+  }, [])
+  const weeks = calendarWeeks(calendar)
+  return (
+    <div data-testid="stats-calendar">
+      <div
+        ref={scroller}
+        aria-hidden
+        data-testid="stats-calendar-grid"
+        className="pb-2 forced-colors:forced-color-adjust-none"
+        style={{ overflowX: 'auto' }}
+      >
+        <div
+          style={{
+            display: 'grid',
+            gridAutoFlow: 'column',
+            gridTemplateColumns: `repeat(${weeks.length}, ${CELL_PX}px)`,
+            gridTemplateRows: `${LABEL_PX}px repeat(7, ${CELL_PX}px)`,
+            gap: GAP_PX,
+          }}
+        >
+          {weeks.map((week) => (
+            <WeekColumn key={week.days[0]?.day} month={week.month} days={week.days} />
+          ))}
+        </div>
+      </div>
+      <div aria-hidden className="mt-2 flex items-center justify-end gap-1 text-[12px] text-muted">
+        <span className="mr-1">Less</span>
+        {([0, 1, 2, 3, 4] as const).map((level) => (
+          <span
+            key={level}
+            className={cn(cellClass(level), 'forced-colors:forced-color-adjust-none')}
+            style={{ width: CELL_PX, height: CELL_PX }}
+          />
+        ))}
+        <span className="ml-1">More</span>
+      </div>
+      <table className="sr-only">
+        <caption>Your reading by month, the last year</caption>
+        <thead>
+          <tr>
+            <th scope="col">Month</th>
+            <th scope="col">Days read and time</th>
+          </tr>
+        </thead>
+        <tbody>
+          {monthRows(calendar).map((row) => (
+            <tr key={row.month} data-testid="stats-calendar-month">
+              <th scope="row">{row.label}</th>
+              <td>{row.line}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/**
+ * A week's column: the month's initial above it when a month starts there, then a cell a day from Sunday. Only the
+ * last week is short, so no cell of another week moves up into its gap.
+ */
+function WeekColumn({ month, days }: { month: string | null; days: CalendarDay[] }) {
+  return (
+    <>
+      <span className="text-[10px] leading-[14px] text-muted">{month}</span>
+      {days.map((day) => {
+        const level = calendarLevel(day)
+        return (
+          <span
+            key={day.day}
+            data-testid="stats-calendar-day"
+            data-key={day.day}
+            data-level={level}
+            className={cellClass(level)}
+          />
+        )
+      })}
+    </>
+  )
+}
