@@ -81,6 +81,12 @@ describe('swipeDirection', () => {
     expect(swipeDirection(80, 'ltr')).toBe('prev')
   })
 
+  it('reads a missing progression as left to right, as the keys and tap zones do', () => {
+    const missing = undefined as unknown as 'ltr'
+    expect(swipeDirection(-80, missing)).toBe('next')
+    expect(tapZone(0, 400, missing)).toBe('prev')
+  })
+
   it('turns forward on a swipe to the right in a right-to-left book', () => {
     expect(swipeDirection(80, 'rtl')).toBe('next')
     expect(swipeDirection(-80, 'rtl')).toBe('prev')

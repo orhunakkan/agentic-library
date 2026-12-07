@@ -131,7 +131,7 @@ export function BottomBar({
 
 /** The chevron pointing out from the side of the bar a link sits on, which the book's direction decides. */
 function Chevron({ direction, progression }: { direction: Direction; progression: TextDirection }) {
-  const Icon = (direction === 'next') === (progression === 'ltr') ? ChevronRight : ChevronLeft
+  const Icon = (direction === 'next') === (progression !== 'rtl') ? ChevronRight : ChevronLeft
   return <Icon className="size-4 shrink-0" aria-hidden />
 }
 
