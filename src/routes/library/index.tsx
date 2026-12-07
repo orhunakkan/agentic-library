@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
-import { Headphones, ListFilter, Search, X } from 'lucide-react'
+import { Headphones, ListFilter, Plus, Search, X } from 'lucide-react'
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCard } from '~/client/components/BookCard'
@@ -31,6 +31,7 @@ import { readRecent } from '~/client/features/reader/continue-reading'
 import { LibraryStatsCard } from '~/client/features/reading-stats/LibraryStatsCard'
 import { RemovedBooks } from '~/client/features/removed-books/RemovedBooks'
 import { ShelfActions } from '~/client/features/shelves/ShelfActions'
+import { SmartShelfDialog } from '~/client/features/shelves/SmartShelfDialog'
 import type { ShelfItem } from '~/client/features/shelves/shelf-store'
 import { type ShelvesApi, useShelves } from '~/client/features/shelves/use-shelves'
 import { onSynced } from '~/client/features/sync/engine'
@@ -83,6 +84,7 @@ function LibraryPage() {
   const navigate = useNavigate({ from: '/library/' })
   const router = useRouter()
   const [text, setText] = useState(urlQuery ?? '')
+  const [makingSmart, setMakingSmart] = useState(false)
   const deferredQuery = useDeferredValue(text)
   const readerShelves = useShelves({ initial: library.readerShelves })
   const filter = resolveFilter(asked, readerShelves.shelves)
@@ -195,7 +197,22 @@ function LibraryPage() {
         onSort={(next) => setSearch({ sort: next === 'shelf' ? undefined : next })}
         status={signedIn ? (status ?? null) : undefined}
         onStatus={(next) => setSearch({ status: next ?? undefined })}
+        onNewSmart={signedIn ? () => setMakingSmart(true) : undefined}
       />
+      {makingSmart && (
+        <SmartShelfDialog
+          shelves={readerShelves.shelves}
+          initial={status ? { statuses: [status] } : {}}
+          editing={null}
+          onSave={async (name, rules) => {
+            const made = await readerShelves.createSmart(name ?? '', rules)
+            if ('problem' in made) return made.problem
+            setSearch({ filter: shelfFilter(made.id) })
+            return null
+          }}
+          onClose={() => setMakingSmart(false)}
+        />
+      )}
 
       {browsing && (
         <div className="mt-8 flex flex-wrap gap-4 empty:hidden">
@@ -406,6 +423,7 @@ function FilterChips({
   onSort,
   status,
   onStatus,
+  onNewSmart,
 }: {
   chips: FilterChip[]
   shelfChips: FilterChip[]
@@ -417,6 +435,8 @@ function FilterChips({
   /** The status picked, null for any; undefined leaves the menu out, as for a visitor who is signed out. */
   status: LibraryStatusFilter | null | undefined
   onStatus: (status: LibraryStatusFilter | null) => void
+  /** Opens the new smart shelf dialog; undefined leaves the button out, as for a visitor who is signed out. */
+  onNewSmart: (() => void) | undefined
 }) {
   const chip = (filterChip: FilterChip) => {
     const active = filter === filterChip.value
@@ -487,11 +507,22 @@ function FilterChips({
           </label>
         )}
       </div>
-      {shelfChips.length > 0 && (
+      {(shelfChips.length > 0 || onNewSmart) && (
         <>
           <span aria-hidden className="basis-full" />
           <span className="mr-1 text-[14px] text-subtle">Your shelves</span>
           {shelfChips.map(chip)}
+          {onNewSmart && (
+            <button
+              type="button"
+              data-testid="library-new-smart-shelf"
+              onClick={onNewSmart}
+              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-dashed border-line px-4 text-[14px] font-semibold text-subtle transition hover:border-accent-line hover:text-ink"
+            >
+              <Plus className="size-3.5" aria-hidden />
+              New smart shelf
+            </button>
+          )}
         </>
       )}
     </fieldset>

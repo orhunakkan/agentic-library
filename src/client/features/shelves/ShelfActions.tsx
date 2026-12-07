@@ -1,7 +1,8 @@
-import { Pencil, Trash2 } from 'lucide-react'
+import { ListFilter, Pencil, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
 import { cleanShelfName, SHELF_NAME_MAX } from '~/shared/shelves/shelves'
+import { SmartShelfDialog } from './SmartShelfDialog'
 import { findByName, problemText } from './shelf-list'
 import type { ShelfItem } from './shelf-store'
 import type { ShelvesApi } from './use-shelves'
@@ -24,7 +25,7 @@ export function ShelfActions({
 }: {
   shelf: ShelfItem
   titleId: string
-  api: Pick<ShelvesApi, 'shelves' | 'rename' | 'remove'>
+  api: Pick<ShelvesApi, 'shelves' | 'rename' | 'remove' | 'setRules'>
   onDeleted: () => void
   children: (parts: ShelfActionsParts) => ReactNode
 }) {
@@ -34,6 +35,7 @@ export function ShelfActions({
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [editingRules, setEditingRules] = useState(false)
   const renameButton = useRef<HTMLButtonElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -46,6 +48,7 @@ export function ShelfActions({
     setRenameError(null)
     setDeleteError(null)
     setConfirming(false)
+    setEditingRules(false)
   }, [shelf.id])
 
   useEffect(() => {
@@ -172,7 +175,30 @@ export function ShelfActions({
   )
 
   const actions = (
-    <span className="flex items-center gap-1 sm:ml-auto">
+    <span className="flex flex-wrap items-center gap-1 sm:ml-auto">
+      {shelf.rules && (
+        <button
+          type="button"
+          data-testid="smart-shelf-edit"
+          onClick={() => {
+            setDeleteError(null)
+            setEditingRules(true)
+          }}
+          className={textButton}
+        >
+          <ListFilter className="size-3.5" aria-hidden />
+          Edit rules
+        </button>
+      )}
+      {editingRules && shelf.rules && (
+        <SmartShelfDialog
+          shelves={api.shelves}
+          initial={shelf.rules}
+          editing={shelf.name}
+          onSave={(_, rules) => api.setRules(shelf.key, rules)}
+          onClose={() => setEditingRules(false)}
+        />
+      )}
       {!renaming && (
         <button
           ref={renameButton}

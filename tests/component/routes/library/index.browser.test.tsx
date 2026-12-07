@@ -528,6 +528,48 @@ describe('the library page, signed in', () => {
       expect(rulesLine.query()).toBeNull()
     })
 
+    const newSmart = page.getByTestId('library-new-smart-shelf')
+    const smartDialog = page.getByRole('dialog', { name: 'New smart shelf' })
+
+    it('is made from New smart shelf, then shown pressed with the books that meet its rules', async () => {
+      server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
+      server.getReadingStatuses.mockResolvedValue({ walden: 'finished', rumi: 'reading' })
+      const router = await openLibrary(SIGNED_IN)
+      await expect.element(filters.getByText('Your shelves')).toBeVisible()
+      await userEvent.click(newSmart)
+      await expect.element(smartDialog).toBeVisible()
+      await userEvent.fill(page.getByTestId('smart-shelf-name'), 'Done')
+      await userEvent.click(smartDialog.getByRole('checkbox', { name: 'Finished' }))
+      const made = { ...DONE, rules: { statuses: ['finished' as const] } }
+      fetchSpy.mockResolvedValueOnce(
+        new Response(JSON.stringify({ shelf: made }), { status: 201, headers: { 'content-type': 'application/json' } }),
+      )
+      server.getShelves.mockResolvedValue({ state: 'ready', shelves: [made] })
+      await userEvent.click(page.getByTestId('smart-shelf-save'))
+      await expect.element(smartDialog).not.toBeInTheDocument()
+      await expect.element(chip('Done')).toHaveAttribute('aria-pressed', 'true')
+      expect(router.state.location.search).toEqual({ filter: shelfFilter(DONE.id) })
+      await expect.element(count).toHaveTextContent('Showing 1 book')
+      expect(booksOn('Done')).toEqual(['walden'])
+      await expect.element(rulesLine).toHaveTextContent('Finished')
+    })
+
+    it('starts with the status the page is filtered by ticked', async () => {
+      await openLibrary(SIGNED_IN, '?status=finished')
+      await userEvent.click(newSmart)
+      await expect.element(smartDialog.getByRole('checkbox', { name: 'Finished' })).toBeChecked()
+      await expect.element(smartDialog.getByRole('checkbox', { name: 'Reading', exact: true })).not.toBeChecked()
+      await userEvent.click(smartDialog.getByRole('button', { name: 'Cancel' }))
+      await expect.element(newSmart).toHaveFocus()
+    })
+
+    it('isn’t offered to a visitor who is signed out', async () => {
+      await openLibrary()
+      await expect.element(count).toHaveTextContent('Showing 6 books')
+      expect(newSmart.query()).toBeNull()
+      expect(filters.getByText('Your shelves').query()).toBeNull()
+    })
+
     it('reads no ratings for a visitor who is signed out', async () => {
       await openLibrary()
       expect(server.getMyRatings).not.toHaveBeenCalled()

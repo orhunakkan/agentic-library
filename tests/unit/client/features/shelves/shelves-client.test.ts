@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createShelf, deleteShelf, renameShelf, setShelfBook } from '~/client/features/shelves/shelves-client'
+import {
+  createShelf,
+  createSmartShelf,
+  deleteShelf,
+  renameShelf,
+  setShelfBook,
+  setShelfRules,
+} from '~/client/features/shelves/shelves-client'
 import type { ShelfAnswer, ShelfDeletedAnswer, ShelfErrorAnswer, ShelfView } from '~/shared/shelves/contract'
 
 const SHELF = {
@@ -52,6 +59,29 @@ describe('the requests', () => {
     expect(await setShelfBook(SHELF.id, 'pride-and-prejudice', true)).toEqual({ ok: true, value: SHELF })
     answer(200, DELETED)
     expect(await deleteShelf(SHELF.id)).toEqual({ ok: true, value: true })
+  })
+})
+
+describe('the smart shelf requests', () => {
+  const SMART = { ...SHELF, books: [], rules: { statuses: ['finished'] } } satisfies ShelfView
+
+  it('make a shelf from rules, and change its rules, reading the shelf back', async () => {
+    let fetch = answer(201, { shelf: SMART })
+    expect(await createSmartShelf('Done', { statuses: ['finished'] })).toEqual({ ok: true, value: SMART })
+    expect(sent(fetch)).toEqual(['/account/shelves/new', 'POST', { name: 'Done', rules: { statuses: ['finished'] } }])
+    fetch = answer(200, { shelf: { ...SMART, rules: { audio: true } } })
+    expect(await setShelfRules(SHELF.id, { audio: true })).toEqual({
+      ok: true,
+      value: { ...SMART, rules: { audio: true } },
+    })
+    expect(sent(fetch)).toEqual([`/account/shelves/${SHELF.id}`, 'POST', { rules: { audio: true } }])
+  })
+
+  it('say why one was refused', async () => {
+    answer(409, { error: 'duplicate' })
+    expect(await createSmartShelf('Done', { audio: true })).toEqual({ ok: false, problem: 'duplicate' })
+    answer(400, { error: 'invalid' })
+    expect(await setShelfRules(SHELF.id, { audio: true })).toEqual({ ok: false, problem: 'invalid' })
   })
 })
 

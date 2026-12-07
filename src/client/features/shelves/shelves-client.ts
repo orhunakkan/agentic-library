@@ -10,6 +10,7 @@ import {
   shelfBook,
   shelfChange,
 } from '~/shared/shelves/contract'
+import type { SmartRules } from '~/shared/shelves/smart-rules'
 
 export type ShelfProblem =
   | 'signed_out'
@@ -55,6 +56,14 @@ const shelfOf = (answer: ShelfAnswer | ShelfDeletedAnswer): ShelfView | undefine
 
 export function createShelf(name: string, book?: string): Promise<ShelfResult<ShelfView>> {
   return send(SHELF_CREATE, book === undefined ? { name } : { name, book }, shelfOf)
+}
+
+export function createSmartShelf(name: string, rules: SmartRules): Promise<ShelfResult<ShelfView>> {
+  return send(SHELF_CREATE, { name, rules }, shelfOf)
+}
+
+export function setShelfRules(id: string, rules: SmartRules): Promise<ShelfResult<ShelfView>> {
+  return send(shelfChange(id), { rules }, shelfOf)
 }
 
 export function renameShelf(id: string, name: string): Promise<ShelfResult<ShelfView>> {

@@ -21,7 +21,13 @@ const FAVOURITES = {
   books: [],
   rules: null,
 } satisfies ShelfView
-const SHELVES: readonly ShelfView[] = [TO_READ, FAVOURITES]
+const DONE = {
+  id: '6f1c0000-0000-4000-8000-000000000003',
+  name: 'Done',
+  books: [],
+  rules: { statuses: ['finished'] },
+} satisfies ShelfView
+const SHELVES: readonly ShelfView[] = [TO_READ, FAVOURITES, DONE]
 
 const changeUrl = `/account/shelves/${TO_READ.id}`
 
@@ -84,6 +90,43 @@ async function startRename() {
   await renameButton.click()
   await expect.element(nameField).toHaveFocus()
 }
+
+describe('ShelfActions: a smart shelf’s rules', () => {
+  const done = page.getByRole('region', { name: 'Done' })
+  const editRules = done.getByRole('button', { name: 'Edit rules' })
+  const rulesDialog = page.getByRole('dialog', { name: 'Edit rules for “Done”' })
+  const doneUrl = `/account/shelves/${DONE.id}`
+
+  it('offers Edit rules on a smart shelf only', async () => {
+    await mountShelves()
+    await expect.element(editRules).toBeVisible()
+    await expect.element(done.getByRole('button', { name: 'Rename' })).toBeVisible()
+    expect(toRead.getByRole('button', { name: 'Edit rules' }).query()).toBeNull()
+  })
+
+  it('edits the rules in the dialog, filled in, and gives focus back to Edit rules once they are kept', async () => {
+    await mountShelves()
+    await editRules.click()
+    await expect.element(rulesDialog).toBeVisible()
+    await expect.element(rulesDialog.getByRole('checkbox', { name: 'Finished' })).toBeChecked()
+    expect(rulesDialog.getByTestId('smart-shelf-name').query()).toBeNull()
+    await rulesDialog.getByRole('checkbox', { name: 'Reading', exact: true }).click()
+    fetchSpy.mockResolvedValueOnce(answer(200, { shelf: { ...DONE, rules: { statuses: ['reading', 'finished'] } } }))
+    await rulesDialog.getByRole('button', { name: 'Save' }).click()
+    await expect.element(rulesDialog).not.toBeInTheDocument()
+    expect(sent()).toEqual([[doneUrl, { rules: { statuses: ['reading', 'finished'] } }]])
+    await expect.element(editRules).toHaveFocus()
+  })
+
+  it('says in the dialog when the server refuses the rules', async () => {
+    await mountShelves()
+    await editRules.click()
+    await rulesDialog.getByRole('checkbox', { name: 'Has audiobook' }).click()
+    fetchSpy.mockResolvedValueOnce(answer(400, { error: 'invalid' }))
+    await rulesDialog.getByRole('button', { name: 'Save' }).click()
+    await expect.element(rulesDialog.getByRole('alert')).toHaveTextContent('Couldn’t save that. Try again.')
+  })
+})
 
 describe('ShelfActions: renaming', () => {
   it('shows the shelf’s name as its heading, with Rename and Delete', async () => {

@@ -32,6 +32,8 @@ export function useShelves({ initial }: { initial?: readonly ShelfView[] } = {})
     shelves,
     status: statusOf(state),
     create: store.create,
+    createSmart: store.createSmart,
+    setRules: store.setRules,
     toggle: store.toggle,
     rename: store.rename,
     remove: store.removeShelf,

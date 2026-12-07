@@ -14,6 +14,8 @@ function setup(initial?: ShelfView[]) {
     renameShelf: vi.fn<ShelfDeps['renameShelf']>(),
     deleteShelf: vi.fn<ShelfDeps['deleteShelf']>(),
     setShelfBook: vi.fn<ShelfDeps['setShelfBook']>(),
+    createSmartShelf: vi.fn<ShelfDeps['createSmartShelf']>(),
+    setShelfRules: vi.fn<ShelfDeps['setShelfRules']>(),
     changed: vi.fn(),
   }
   const store = new ShelfStore(deps, initial)
@@ -75,6 +77,46 @@ describe('ShelfStore', () => {
     expect(await done).toBeNull()
     expect(shelves()).toEqual([shelf('b', 'Banana', ['book']), shelf('c', 'Cherry')])
     expect(changed).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a new smart shelf at once, with its rules and no books, and answers its id once kept', async () => {
+    const { store, deps, changed, shelves } = setup([shelf('c', 'Cherry')])
+    const answer = Promise.withResolvers<ShelfResult<ShelfView>>()
+    deps.createSmartShelf.mockReturnValue(answer.promise)
+    const done = store.createSmart('Done', { statuses: ['finished'] })
+    expect(deps.createSmartShelf).toHaveBeenCalledWith('Done', { statuses: ['finished'] })
+    expect(deps.createShelf).not.toHaveBeenCalled()
+    expect(shelves()).toEqual([
+      shelf('c', 'Cherry'),
+      { id: 'new-1', name: 'Done', books: [], rules: { statuses: ['finished'] } },
+    ])
+    answer.resolve(ok({ id: 'd', name: 'Done', books: [], rules: { statuses: ['finished'] } }))
+    expect(await done).toEqual({ id: 'd' })
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes a refused smart shelf back out, and says why', async () => {
+    const { store, deps, shelves } = setup([shelf('c', 'Cherry')])
+    deps.createSmartShelf.mockResolvedValue(no('limit_shelves'))
+    expect(await store.createSmart('Done', { audio: true })).toEqual({ problem: 'limit_shelves' })
+    expect(shelves()).toEqual([shelf('c', 'Cherry')])
+  })
+
+  it('changes a smart shelf’s rules at once, and puts the old ones back when refused', async () => {
+    const done: ShelfView = { id: 'd', name: 'Done', books: [], rules: { statuses: ['finished'] } }
+    const { store, deps, changed, shelves } = setup([done])
+    const answer = Promise.withResolvers<ShelfResult<ShelfView>>()
+    deps.setShelfRules.mockReturnValue(answer.promise)
+    const kept = store.setRules('d', { audio: true })
+    expect(shelves()).toEqual([{ ...done, rules: { audio: true } }])
+    await vi.waitFor(() => expect(deps.setShelfRules).toHaveBeenCalledWith('d', { audio: true }))
+    answer.resolve(ok({ ...done, rules: { audio: true } }))
+    expect(await kept).toBeNull()
+    expect(changed).toHaveBeenCalledTimes(1)
+
+    deps.setShelfRules.mockResolvedValue(no('invalid'))
+    expect(await store.setRules('d', { rating: 'unrated' })).toBe('invalid')
+    expect(shelves()).toEqual([{ ...done, rules: { audio: true } }])
   })
 
   it('takes a refused new shelf back out', async () => {
