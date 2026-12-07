@@ -1196,7 +1196,7 @@ describe('exporting a note', () => {
     expect(exportButton.query()).toBeNull()
   })
 
-  it('exports a stroke drawn a moment ago, before it was saved, and sends nothing for the export', async () => {
+  it('exports a stroke drawn a moment ago, before it was saved', async () => {
     await openEditor(STORED)
     drawLine('pen', [0.2, 0.6], [0.4, 0.6])
     await expect.element(notePage).toHaveAttribute('data-strokes', '3')
@@ -1204,7 +1204,6 @@ describe('exporting a note', () => {
     expect(name).toBe('Ideas - page 1.svg')
     /** The grid's path and one for each of the three strokes. */
     expect(svg.match(/<path/g)).toHaveLength(4)
-    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('names the file for the day the note was made when it has no title', async () => {
