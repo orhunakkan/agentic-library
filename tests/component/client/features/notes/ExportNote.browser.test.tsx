@@ -178,4 +178,51 @@ describe('ExportNote', () => {
     expect((await (file?.blob ?? new Blob()).text()).match(/\/Type \/Page\b/g)).toHaveLength(3)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
+
+  it('downloads nothing when the dialog is closed while the file is being made', async () => {
+    const realToBlob = HTMLCanvasElement.prototype.toBlob
+    let finish: (() => Promise<void>) | undefined
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
+      this: HTMLCanvasElement,
+      callback,
+      ...rest
+    ) {
+      finish = () =>
+        new Promise((resolve) => {
+          realToBlob.call(
+            this,
+            (blob) => {
+              callback(blob)
+              resolve()
+            },
+            ...rest,
+          )
+        })
+    })
+    const { downloads } = await openDialog([[pen]])
+    await format('PNG').click()
+    await download.click()
+    await expect.poll(() => finish).toBeDefined()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    await finish?.()
+    /** A task later, after what the PNG's promise runs once it settles. */
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(downloads).toEqual([])
+    await exportButton.click()
+    await expect.element(download).toBeEnabled()
+  })
+
+  it('says so when the file can’t be made, and stays open to try again', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => callback(null))
+    const { downloads } = await openDialog([[pen]])
+    await format('PNG').click()
+    await download.click()
+    await expect
+      .element(page.getByTestId('note-export-error'))
+      .toHaveTextContent('The file couldn’t be made. Try again, or export one page as SVG.')
+    await expect.element(dialog).toBeVisible()
+    await expect.element(download).toBeEnabled()
+    expect(downloads).toEqual([])
+  })
 })

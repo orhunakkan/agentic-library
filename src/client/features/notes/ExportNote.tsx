@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
 import { type ExportFormat, exportFileName } from '~/shared/notes/export'
@@ -77,10 +77,22 @@ export function ExportNote({
   /** A page deleted while the dialog was closed can leave the choice past the end. */
   const chosen = Math.min(pageIndex, pages.length - 1)
 
+  /**
+   * Counts the dialog's closes and downloads, so a file still being made when the reader closes the dialog is
+   * dropped instead of downloading after all.
+   */
+  const attempt = useRef(0)
+
   const show = () => {
     setPageIndex(0)
     setFailed(false)
     setOpen(true)
+  }
+
+  const close = () => {
+    attempt.current += 1
+    setMaking(false)
+    setOpen(false)
   }
 
   /** The file and its name: every page for a PDF, the chosen page for PNG and SVG. */
@@ -99,14 +111,18 @@ export function ExportNote({
   }
 
   const exportFile = async () => {
+    attempt.current += 1
+    const mine = attempt.current
     setMaking(true)
     setFailed(false)
     try {
-      save(...(await makeFile()))
-      setOpen(false)
+      const file = await makeFile()
+      if (attempt.current !== mine) return
+      save(...file)
+      close()
     } catch {
+      if (attempt.current !== mine) return
       setFailed(true)
-    } finally {
       setMaking(false)
     }
   }
@@ -123,7 +139,7 @@ export function ExportNote({
       >
         <Download className="size-[18px]" aria-hidden />
       </button>
-      <Modal open={open} labelledBy={titleId} onClose={() => setOpen(false)}>
+      <Modal open={open} labelledBy={titleId} onClose={close}>
         <DialogTitle id={titleId}>Export note</DialogTitle>
         <fieldset className="mt-4">
           <legend className="text-[14px] font-medium text-ink">Format</legend>
@@ -188,7 +204,7 @@ export function ExportNote({
             <Download className="size-[18px]" aria-hidden />
             Download
           </Button>
-          <Button type="button" variant="secondary" onClick={() => setOpen(false)} data-testid="note-export-cancel">
+          <Button type="button" variant="secondary" onClick={close} data-testid="note-export-cancel">
             Cancel
           </Button>
         </div>
