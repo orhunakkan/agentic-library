@@ -84,7 +84,8 @@ export function SpeechDock() {
       </div>
       {!isRepoSpeechKey(book.slug) && (
         <>
-          <BookmarkMomentButton variant="dock" book={book.slug} />
+          {/** A phone's dock has no room for both: there Bookmark is the sheet's, one tap away. */}
+          <BookmarkMomentButton variant="dock" book={book.slug} className="max-sm:hidden" />
           <HighlightSentenceButton variant="dock" />
         </>
       )}

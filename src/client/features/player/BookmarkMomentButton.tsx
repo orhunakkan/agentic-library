@@ -1,10 +1,20 @@
 import { BookmarkPlus } from 'lucide-react'
 import { useAudioBookmarks, useSignedIn } from '~/client/features/bookmarks/use-audio-bookmarks'
+import { cn } from '~/client/lib/cn'
 import { momentOf } from './now-playing'
 import { dockButton, pill } from './PlayerFrames'
 import { usePlayer } from './PlayerProvider'
 
-export function BookmarkMomentButton({ variant, book }: { variant: 'dock' | 'sheet'; book: string }) {
+/** `className` adds to the button's own classes, as the read-aloud dock hides it at phone widths. */
+export function BookmarkMomentButton({
+  variant,
+  book,
+  className,
+}: {
+  variant: 'dock' | 'sheet'
+  book: string
+  className?: string
+}) {
   const player = usePlayer()
   const signedIn = useSignedIn()
   const bookmarks = useAudioBookmarks(book)
@@ -24,7 +34,7 @@ export function BookmarkMomentButton({ variant, book }: { variant: 'dock' | 'she
         onClick={press}
         aria-label="Bookmark this moment"
         title="Bookmark this moment"
-        className={dockButton}
+        className={cn(dockButton, className)}
         data-testid="player-bookmark-moment"
       >
         <BookmarkPlus className="size-5" aria-hidden />
@@ -36,7 +46,7 @@ export function BookmarkMomentButton({ variant, book }: { variant: 'dock' | 'she
       type="button"
       onClick={press}
       aria-label="Bookmark this moment"
-      className={pill}
+      className={cn(pill, className)}
       data-testid="player-bookmark-moment"
     >
       <BookmarkPlus className="size-4" aria-hidden />

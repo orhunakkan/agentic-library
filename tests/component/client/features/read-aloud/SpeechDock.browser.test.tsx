@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
+import appCss from '~/client/styles/app.css?inline'
 import {
   deviceVoice,
   readAloudDock as dock,
@@ -221,6 +222,29 @@ describe('SpeechDock’s Highlight this sentence', () => {
     await pastIntro()
     await expect.element(highlightButton).toHaveAttribute('aria-disabled', 'true')
     await expect.element(highlightButton).toHaveAttribute('title', 'Open the book in the reader to highlight offline')
+  })
+
+  it('fits a phone’s width beside the other buttons, leaving Bookmark to the sheet there', async () => {
+    /** The other tests run without the app's CSS; this one needs it, for the dock's sizes and breakpoints. */
+    const style = document.createElement('style')
+    style.textContent = appCss
+    document.head.append(style)
+    onTestFinished(() => style.remove())
+    await page.viewport(360, 800)
+    await mountDock('/library/emerson/essays', signedIn)
+    await startReading()
+    await expect.element(highlightButton).toBeVisible()
+    await expect.element(dock.getByTestId('player-bookmark-moment')).not.toBeVisible()
+    const region = dock.element() as HTMLElement
+    expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth)
+    const close = dock.getByRole('button', { name: 'Close player' }).element().getBoundingClientRect()
+    expect(close.right).toBeLessThanOrEqual(360)
+    const summary = dock
+      .getByRole('button', { name: /^Open player: / })
+      .element()
+      .getBoundingClientRect()
+    /** The room the summary had before the dock gained Highlight, with Follow the voice shown: 34 px at 360. */
+    expect(summary.width).toBeGreaterThanOrEqual(34)
   })
 
   it('isn’t offered signed out', async () => {
