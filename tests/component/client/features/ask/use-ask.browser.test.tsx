@@ -230,6 +230,25 @@ describe('useAsk', () => {
     })
   })
 
+  it('sends only the pages up to the reader’s place when asked to, though the whole book is on, and again on retry', async () => {
+    saveThread(localStorage, BOOK, { ...savedThread(), wholeBook: true })
+    fetchSpy.mockResolvedValueOnce(refusal(429, { error: 'limit', retryAt: '2026-11-26T14:00:00.000Z' }))
+    const hook = await mountOn(BOOK)
+
+    await hook.current.ask('Recap the book so far.', null, { action: 'recap', upToPage: true })
+
+    await vi.waitFor(() => expect(hook.current.failure).toMatchObject({ problem: 'limit', upToPage: true }))
+    /** The refused request skips the stub that records calls, so its body is read from the spy. */
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toMatchObject({ wholeBook: false, action: 'recap' })
+    await vi.waitFor(() => expect(hook.current.busy).toBe(false))
+
+    hook.current.retry()
+
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    expect(lastCall().request).toMatchObject({ wholeBook: false, action: 'recap' })
+    expect(hook.current.thread.wholeBook).toBe(true)
+  })
+
   it('says the request failed when the server cannot be reached', async () => {
     fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     const hook = await mountOn(BOOK)

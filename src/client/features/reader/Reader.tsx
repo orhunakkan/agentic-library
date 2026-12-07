@@ -312,10 +312,13 @@ export function Reader({
     void ask.ask(question, quote, { action })
   }
   const explain = (quote: string) => askAction('explain', quote, EXPLAIN_QUESTION)
-  /** The recap offer's Recap: Ask's own recap up to this page. While Ask is still answering, `ask` ignores it. */
+  /**
+   * The recap offer's Recap: Ask's own recap, sent with the pages up to here as the offer says, even when the whole
+   * book is on for this book's Ask. While Ask is still answering, `ask` ignores it.
+   */
   const recap = () => {
     openAsk()
-    void ask.ask(RECAP_QUESTION, null, { action: 'recap' })
+    void ask.ask(RECAP_QUESTION, null, { action: 'recap', upToPage: true })
   }
   const popoverItem = (popover && highlights.items.find((h) => h.key === popover.key)) || null
   const popoverQuote = () =>

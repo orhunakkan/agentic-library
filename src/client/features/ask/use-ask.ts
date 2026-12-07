@@ -32,6 +32,8 @@ export interface AskFailure {
   highlights: boolean
   action: AskAction | null
   prompt: string | null
+  /** Sent with only the pages up to the reader's place, whatever the whole-book switch says, so a retry is too. */
+  upToPage?: true
 }
 
 /** Every error a stream can end with, each a problem the panel words; keyed by code so a new one can't be missed. */
@@ -82,9 +84,17 @@ export function useAsk(bookSlug: string, position: PagePosition) {
     async (
       question: string,
       quote: string | null = null,
-      options: { highlights?: boolean; action?: AskAction | null; prompt?: string | null; spoken?: boolean } = {},
+      options: {
+        highlights?: boolean
+        action?: AskAction | null
+        prompt?: string | null
+        spoken?: boolean
+        /** Sends the book only up to the reader's place even when the thread's whole-book switch is on. */
+        upToPage?: boolean
+      } = {},
     ) => {
       const highlights = options.highlights === true
+      const upToPage = options.upToPage === true
       const action = options.action ?? null
       const prompt = options.prompt ?? null
       const text = question.trim()
@@ -123,14 +133,23 @@ export function useAsk(bookSlug: string, position: PagePosition) {
       }
       const fail = (problem: AskProblem, retryAt?: string) => {
         if (generation.current === mine)
-          setFailure({ problem, question: text, quote, highlights, action, prompt, ...(retryAt ? { retryAt } : {}) })
+          setFailure({
+            problem,
+            question: text,
+            quote,
+            highlights,
+            action,
+            prompt,
+            ...(retryAt ? { retryAt } : {}),
+            ...(upToPage ? { upToPage: true as const } : {}),
+          })
       }
       try {
         const result = await sendQuestion(
           bookSlug,
           {
             position: positionRef.current,
-            wholeBook: threadRef.current.wholeBook,
+            wholeBook: threadRef.current.wholeBook && !upToPage,
             question: text,
             quote,
             history: historyFor(threadRef.current.turns),
@@ -187,6 +206,7 @@ export function useAsk(bookSlug: string, position: PagePosition) {
         highlights: failure.highlights,
         action: failure.action,
         prompt: failure.prompt,
+        upToPage: failure.upToPage,
       })
   }, [ask, failure])
 

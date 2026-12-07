@@ -2261,13 +2261,15 @@ describe('Reader’s recap offer, for a signed-in reader back after a week away'
 
   it.each(SIZES)('opens Ask and asks for the recap once Recap is pressed, on a %s', async (size, viewport) => {
     await page.viewport(viewport.width, viewport.height)
+    /** The offer promises the pages up to here, even to a reader who turned on the whole book for this book's Ask. */
+    localStorage.setItem('ask:essays', JSON.stringify({ v: 1, wholeBook: true, turns: [] }))
     await mountReader({ content: longEssays, at: '/read/essays/self-reliance', signedIn: true })
     await expect.element(offer).toHaveTextContent('You last read this a week ago. Want a recap of the story so far?')
     expect(asked()).toEqual([])
     await recapButton.click()
     await expect.element(size === 'phone' ? askSheet : askPanel).toBeVisible()
     await expect.poll(() => asked().length).toBe(1)
-    expect(asked()[0]).toMatchObject({ question: RECAP_QUESTION, action: 'recap' })
+    expect(asked()[0]).toMatchObject({ question: RECAP_QUESTION, action: 'recap', wholeBook: false })
     await expect.element(offer).toBeEmptyDOMElement()
   })
 
