@@ -183,6 +183,10 @@ describe('notePdf', () => {
     }
   })
 
+  it('refuses a note of no pages, which no PDF reader would open', async () => {
+    await expect(notePdf([], { pageColor: 'light', title: 'None' })).rejects.toThrow(RangeError)
+  })
+
   it('compresses each page’s drawing', async () => {
     const pdf = text(await notePdf([page([pen])], { pageColor: 'light', title: 'Small' }))
     expect(pdf).toContain('/Filter /FlateDecode')

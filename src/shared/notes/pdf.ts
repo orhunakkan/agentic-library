@@ -1,5 +1,5 @@
 import type { NotePage, Stroke } from './format.ts'
-import { inDrawOrder, outlineCurves, strokeOutline } from './outline.ts'
+import { inDrawOrder, outlineCurves, outlineOf } from './outline.ts'
 import { GRID_SPACING, PAGE_HEIGHT, PAGE_WIDTH } from './page.ts'
 import { HIGHLIGHTER_OPACITY, inkShade, type PageColor, pageShades } from './palette.ts'
 
@@ -37,7 +37,11 @@ function rgb(hex: string): string {
  * becomes the cubic with control points `p0 + 2/3 (q − p0)` and `p + 2/3 (q − p)`, which is the same curve.
  */
 function strokeOps(stroke: Stroke): string {
-  const { start, curves } = outlineCurves(strokeOutline(stroke))
+  /**
+   * Worked out afresh rather than from strokeOutline's cache, which keeps an outline as long as its stroke: a PDF of
+   * every page would otherwise hold outlines for pages never shown, over a gigabyte at the limits.
+   */
+  const { start, curves } = outlineCurves(outlineOf(stroke, true))
   let [x0, y0] = start
   const ops = [`${num(x0)} ${num(y0)} m`]
   for (const [qx, qy, x, y] of curves) {
@@ -91,23 +95,30 @@ const pdfDate = (date: Date): string => `D:${date.toISOString().replace(/[-:T]/g
 /**
  * Every page of a note as a PDF of vector A4 pages, in order, drawn as the editor draws them: the paper and grid in
  * the page colour, then the highlighter strokes, translucent, and the pen. It is titled with the note's name. It needs
- * no PDF library: a note page is filled paths, lines, colours and one opacity.
+ * no PDF library: a note page is filled paths, lines, colours and one opacity. A note has at least one page; a PDF of
+ * none wouldn't open, so it is refused.
  */
 export async function notePdf(
   pages: readonly NotePage[],
   { pageColor, title }: { pageColor: PageColor; title: string },
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const drawings = await Promise.all(pages.map((page) => deflate(pageOps(page, pageColor))))
+  if (pages.length === 0) throw new RangeError('A note PDF needs at least one page')
   const pageObject = (index: number) => FIRST_PAGE + index * 2
   const kids = pages.map((_, index) => `${pageObject(index)} 0 R`).join(' ')
+  /** The objects in number order, from 1: their places must match CATALOG, PAGES, INFO and the two states. */
   const objects: (string | Uint8Array)[][] = [
-    ['<< /Type /Catalog /Pages 2 0 R >>'],
+    [`<< /Type /Catalog /Pages ${PAGES} 0 R >>`],
     [`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`],
     [`<< /Title ${textString(title)} /Producer (Folio) /CreationDate (${pdfDate(new Date())}) >>`],
     [`<< /Type /ExtGState /ca ${HIGHLIGHTER_OPACITY[pageColor]} >>`],
     ['<< /Type /ExtGState /ca 1 >>'],
   ]
-  for (const [index, drawing] of drawings.entries()) {
+  /**
+   * One page at a time, so only one page's drawing is held uncompressed: at the limits (50 pages of 200,000 points)
+   * building every page at once held over a gigabyte.
+   */
+  for (const [index, page] of pages.entries()) {
+    const drawing = await deflate(pageOps(page, pageColor))
     objects.push([
       `<< /Type /Page /Parent ${PAGES} 0 R /MediaBox [${MEDIA_BOX}] /Resources << /ExtGState << /GS0 ${HIGHLIGHTER_STATE} 0 R /GS1 ${PEN_STATE} 0 R >> >> /Contents ${pageObject(index) + 1} 0 R >>`,
     ])
