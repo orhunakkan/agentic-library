@@ -1,9 +1,10 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
-import { Download, Highlighter, ImageDown, Send } from 'lucide-react'
+import { Highlighter, ImageDown, Send } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { useToast } from '~/client/components/Toast'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
+import { ExportForm } from '~/client/features/highlights/ExportForm'
 import { HighlightFilters } from '~/client/features/highlights/HighlightFilters'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { browserShareDeps, highlightImageHref, shareHighlightImage } from '~/client/features/highlights/share-image'
@@ -130,18 +131,14 @@ function BookHighlights({
         >
           All books
         </Link>
-        {!book.removed && (
-          <a
-            href={`/account/highlights/export/${book.slug}`}
-            download
-            data-testid="my-highlights-export-book"
-            className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
-          >
-            <Download className="size-4" aria-hidden />
-            Export as Markdown
-          </a>
-        )}
       </div>
+      {!book.removed && (
+        <ExportForm
+          action={`/account/highlights/export/${book.slug}`}
+          label="Export this book’s highlights"
+          data-testid="my-highlights-export-book"
+        />
+      )}
       {notices}
       {total > 0 && <HighlightFilters filter={filter} book={book.slug} tags={tags} />}
       <datalist id={tagList}>
@@ -228,30 +225,24 @@ function MainPage({
       lead="Everything you’ve highlighted, by book. Your highlights and notes are private to your account."
       nav
     >
-      {(hasHighlights || offerReadwise) && (
+      {hasHighlights && (
+        <ExportForm
+          action="/account/highlights/export"
+          label="Export all highlights"
+          data-testid="my-highlights-export-all"
+        />
+      )}
+      {offerReadwise && (
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[14.5px]">
-          {hasHighlights && (
-            <a
-              href="/account/highlights/export"
-              download
-              data-testid="my-highlights-export-all"
-              className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
-            >
-              <Download className="size-4" aria-hidden />
-              Export all as Markdown
-            </a>
-          )}
-          {offerReadwise && (
-            <Link
-              to="/account/api-keys"
-              hash="readwise"
-              data-testid="my-highlights-readwise"
-              className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
-            >
-              <Send className="size-4" aria-hidden />
-              Send your highlights to Readwise
-            </Link>
-          )}
+          <Link
+            to="/account/api-keys"
+            hash="readwise"
+            data-testid="my-highlights-readwise"
+            className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
+          >
+            <Send className="size-4" aria-hidden />
+            Send your highlights to Readwise
+          </Link>
         </div>
       )}
       {notices}

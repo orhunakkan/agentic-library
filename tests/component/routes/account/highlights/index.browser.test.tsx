@@ -343,6 +343,31 @@ describe('filtering one book’s highlights', () => {
       .toHaveTextContent('Tags are single words of up to 32 letters, numbers, hyphens or underscores, ten at most.')
   })
 
+  it('exports the book’s highlights from a GET form with a format and citation', async () => {
+    await open()
+    const form = page.getByRole('form', { name: 'Export this book’s highlights' })
+    await expect.element(form).toHaveAttribute('data-testid', 'my-highlights-export-book')
+    await expect.element(form).toHaveAttribute('method', 'get')
+    await expect.element(form).toHaveAttribute('action', '/account/highlights/export/pride-and-prejudice')
+    await expect.element(form.getByLabelText('Format')).toBeVisible()
+    await expect.element(form.getByLabelText('Citation')).toBeVisible()
+    expect(page.getByRole('link', { name: 'Export as Markdown' }).query()).toBeNull()
+  })
+
+  it('offers no export for a removed book', async () => {
+    server.getHighlightsPage.mockResolvedValue({
+      kind: 'book',
+      book: { ...BOOK, removed: true },
+      total: HIGHLIGHTS.length,
+      highlights: HIGHLIGHTS,
+      tags: [],
+      tagsInUse: [],
+    })
+    await open()
+    await expect.element(items.first()).toBeVisible()
+    expect(page.getByTestId('my-highlights-export-book').query()).toBeNull()
+  })
+
   it('leaves out the filters for a book with no highlights', async () => {
     server.getHighlightsPage.mockResolvedValue({
       kind: 'book',
@@ -526,6 +551,24 @@ describe('searching every book from the main page', () => {
     const form = search.element()
     if (!(form instanceof HTMLInputElement) || !form.form) throw new Error('no search form')
     expect([...new FormData(form.form).keys()]).toEqual(['q'])
+  })
+
+  it('exports every book’s highlights from a GET form with a format and citation', async () => {
+    await open('')
+    const form = page.getByRole('form', { name: 'Export all highlights' })
+    await expect.element(form).toHaveAttribute('data-testid', 'my-highlights-export-all')
+    await expect.element(form).toHaveAttribute('method', 'get')
+    await expect.element(form).toHaveAttribute('action', '/account/highlights/export')
+    await expect.element(form.getByTestId('highlights-export-format')).toHaveAttribute('name', 'format')
+    await expect.element(form.getByTestId('highlights-export-cite')).toHaveAttribute('name', 'cite')
+    expect(page.getByRole('link', { name: 'Export all as Markdown' }).query()).toBeNull()
+  })
+
+  it('offers no export to a reader with no highlights', async () => {
+    server.getHighlightsPage.mockResolvedValue({ kind: 'all', books: [], readwise: true, tags: [] })
+    await open('')
+    await expect.element(page.getByTestId('highlights-title')).toBeVisible()
+    expect(page.getByTestId('my-highlights-export-all').query()).toBeNull()
   })
 
   it('points a reader with no Readwise token to the Readwise section', async () => {

@@ -63,8 +63,8 @@ export function Features() {
         >
           <p>
             With an account, highlight a passage in one of four colours and add a note to it. Your highlights follow you
-            to every device and gather on one page across your books. Bookmark a page to come back to, and export every
-            book’s highlights as one Markdown file.
+            to every device and gather on one page across your books. Bookmark a page to come back to, and export your
+            highlights as Markdown, CSV or JSON, with a citation under each if you want one.
           </p>
           <p>
             Flashcards come back for review when they’re due. Ask makes the cards from the book, so you don’t have to
