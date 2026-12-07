@@ -147,6 +147,18 @@ export async function bookSplit(
   return { unsplitThisYear: row?.unsplit === true, firstStartedAt: row?.first ?? null }
 }
 
+/** The words of the pages read through in reading sessions since `fromDay`, and the seconds they took. */
+export async function speedSince(
+  db: Db,
+  userId: number,
+  fromDay: Day,
+): Promise<{ words: number; wordSeconds: number }> {
+  const [row] = await db<{ words: string | null; word_seconds: string | null }[]>`
+    select sum(words) as words, sum(word_seconds) as word_seconds from reading_time
+    where user_id = ${userId} and kind = 'reading' and day >= ${fromDay}::date`
+  return { words: Number(row?.words ?? 0), wordSeconds: Number(row?.word_seconds ?? 0) }
+}
+
 export async function goalHistory(db: Db, userId: number): Promise<GoalChange[]> {
   const rows = await db<{ from_day: string; minutes: number }[]>`
     select from_day::text as from_day, minutes from reading_goals where user_id = ${userId} order by from_day`

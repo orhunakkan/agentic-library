@@ -67,6 +67,12 @@ export const unsplitLine = (day: Day): string =>
 export const BOOK_TIME_EMPTY = 'No time on a book this year yet.'
 export const SESSIONS_EMPTY = 'Your sessions show here from the next time you read or listen.'
 
+/** The account's reading speed, the last row of Totals. */
+export const speedLine = (speed: { wordsPerMinute: number; days: number } | null): string =>
+  speed
+    ? `About ${plural(speed.wordsPerMinute, 'word', 'words')} a minute, over the last ${speed.days} days`
+    : 'Read a few pages to see your speed.'
+
 export const SESSION_KINDS = { reading: 'Reading', listening: 'Listening' } as const
 
 /** A session's book, or "A book" for one with none: a repository file, or a private book since deleted. */
@@ -160,7 +166,8 @@ export const FINISHED_ERRORS: Record<FinishedProblem, string> = {
 
 export const STATS_EMPTY = 'Your reading time shows here once you read or listen to a book while signed in.'
 export const STATS_UNAVAILABLE = 'Your stats can’t be loaded right now. Try again in a moment.'
-export const STATS_INTRO = 'Time you spend reading and listening while signed in, on every device, by your local day.'
+export const STATS_INTRO =
+  'Time you spend reading and listening while signed in, on every device, by your local day and by book.'
 
 export function cardTodayLine(todaySeconds: number, goalMinutes: number, met: boolean): string {
   const minutes = minutesOf(todaySeconds)

@@ -18,8 +18,10 @@ import {
   goalSavedLine,
   paceLine,
   SESSION_KINDS,
+  STATS_INTRO,
   sessionBookTitle,
   sessionSpeedLine,
+  speedLine,
   streakLine,
   todayLine,
   totalsLine,
@@ -226,5 +228,19 @@ describe('recent sessions', () => {
     expect(sessionBookTitle(null)).toBe('A book')
     expect(sessionSpeedLine(250)).toBe('250 words a minute')
     expect(sessionSpeedLine(1)).toBe('1 word a minute')
+  })
+})
+
+describe('the reading speed', () => {
+  it('reads the account’s words a minute, or asks for a few pages first', () => {
+    expect(speedLine({ wordsPerMinute: 245, days: 90 })).toBe('About 245 words a minute, over the last 90 days')
+    expect(speedLine({ wordsPerMinute: 1000, days: 90 })).toBe('About 1,000 words a minute, over the last 90 days')
+    expect(speedLine(null)).toBe('Read a few pages to see your speed.')
+  })
+
+  it('is named in the page’s introduction, with time by book', () => {
+    expect(STATS_INTRO).toBe(
+      'Time you spend reading and listening while signed in, on every device, by your local day and by book.',
+    )
   })
 })

@@ -327,6 +327,17 @@ describe('statsState', () => {
     expect((await ready(cookie)).unsplitBefore).toBeNull()
   })
 
+  it('gives the reading speed over the last 90 days of reading only, once there are 10 minutes of pages', async () => {
+    const { user, cookie } = await signedIn()
+    const today = dayIn(new Date(), 'UTC')
+    await addSession(user.id, { book_slug: PRIDE, words: 1000, word_seconds: 300 })
+    expect((await ready(cookie)).speed).toBeNull()
+    await addSession(user.id, { book_slug: PRIDE, day: addDays(today, -89), words: 1450, word_seconds: 300 })
+    await addSession(user.id, { book_slug: PRIDE, day: addDays(today, -90), words: 9000, word_seconds: 600 })
+    await addSession(user.id, { kind: 'listening', words: 9000, word_seconds: 600 })
+    expect((await ready(cookie)).speed).toEqual({ wordsPerMinute: 245, days: 90 })
+  })
+
   it('says unavailable when the database fails, logged as reading stats read', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})

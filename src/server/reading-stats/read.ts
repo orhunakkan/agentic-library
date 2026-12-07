@@ -15,6 +15,7 @@ import {
   recentSessions,
   reviewYears,
   type StartedSession,
+  speedSince,
   timeZoneOf,
   yearGoalOf,
 } from './store.ts'
@@ -23,6 +24,7 @@ import {
   booksFrom,
   type ResolvedFinished,
   type SessionRow,
+  speedFrom,
   toStatsState,
   toSummaryState,
 } from './view.ts'
@@ -77,13 +79,14 @@ export const statsState = (request: Request): Promise<ReadingStatsState> =>
       listReads(db, userId),
     ])
     const today = dayIn(new Date(), zone)
-    const [resolved, years, yearGoal, bookTimes, sessions, split] = await Promise.all([
+    const [resolved, years, yearGoal, bookTimes, sessions, split, speed] = await Promise.all([
       resolveFinished(db, userId, finished),
       reviewYears(db, userId, zone, today),
       yearGoalOf(db, userId, Number(today.slice(0, 4))),
       bookTotals(db, userId, booksFrom(today)).then((rows) => labelBookTimes(db, userId, rows)),
       recentSessions(db, userId, MAX_SESSIONS_SHOWN).then((rows) => labelSessions(db, userId, rows)),
       bookSplit(db, userId, booksFrom(today)),
+      speedSince(db, userId, speedFrom(today)),
     ])
     const state = toStatsState({
       today,
@@ -96,6 +99,7 @@ export const statsState = (request: Request): Promise<ReadingStatsState> =>
       bookTimes,
       sessions,
       split,
+      speed,
     })
     return { ...state, years }
   })

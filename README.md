@@ -70,7 +70,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Read GitHub repositories**: browse public repositories as they were at the last refresh, ask about one with
     citations to its files, highlight and note its Markdown files, and hear one read aloud. Folio never changes
     anything on GitHub.
-  - **Reading goals and streaks**: a daily goal, a yearly goal for books and hours, your streak, and the books you finished this year, and a year in review, as a page and an image to share.
+  - **Reading goals and streaks**: a daily goal, a yearly goal for books and hours, your streak, time by book, your
+    sessions, a calendar of the last year and your reading speed, the books you finished this year, and a year in
+    review, as a page and an image to share.
   - **Shelves, ratings and reading status** (to read, reading, finished, did not finish, and re-reads) for your books,
     and smart shelves that fill themselves from rules: status, kind, author, rating and audiobook.
   - **Read and listen offline**: download a book, an audiobook, or a GitHub repository you’ve added, to read or listen

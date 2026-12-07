@@ -15,6 +15,7 @@ import {
   STATS_EMPTY,
   STATS_INTRO,
   STATS_UNAVAILABLE,
+  speedLine,
   streakLine,
   TOTAL_LABELS,
   todayLine,
@@ -109,6 +110,15 @@ function ReadyStats({ data }: { data: Ready }) {
                   </div>
                 )
               })}
+              <div
+                data-testid="stats-speed"
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+              >
+                <dt className="text-[14.5px] text-muted">Reading speed</dt>
+                <dd className="text-right text-[14.5px] text-ink" data-testid="stats-speed-line">
+                  {speedLine(data.speed)}
+                </dd>
+              </div>
             </dl>
           </Section>
           <Section id="book-time" title="Time by book">

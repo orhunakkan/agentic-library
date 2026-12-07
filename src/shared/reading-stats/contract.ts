@@ -22,6 +22,10 @@ export const MAX_SESSIONS_SHOWN = 20
 export const MIN_SESSION_WORD_SECONDS = 120
 /** The calendar's weeks before this one: with this week's days, the last year. */
 export const CALENDAR_WEEKS = 52
+/** The days the account's reading speed covers, today among them. */
+export const SPEED_DAYS = 90
+/** The seconds of pages read through those days need before the speed shows: 10 minutes. */
+export const MIN_SPEED_WORD_SECONDS = 600
 
 export interface DayStats {
   day: Day
@@ -110,6 +114,8 @@ export type ReadingStatsState =
        * From which day time is split by book, while this year holds time from before then; null once it doesn't.
        */
       unsplitBefore: Day | null
+      /** Words a minute over the pages read through in the last SPEED_DAYS, or null until there are enough. */
+      speed: { wordsPerMinute: number; days: typeof SPEED_DAYS } | null
     }
 
 export type ReadingSummaryState =

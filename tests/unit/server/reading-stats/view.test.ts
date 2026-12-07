@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { booksFrom, toStatsState, toSummaryState } from '~/server/reading-stats/view'
+import { booksFrom, speedFrom, toStatsState, toSummaryState } from '~/server/reading-stats/view'
 import {
   MAX_BOOK_TIMES_SHOWN,
   MAX_DAY_SECONDS,
@@ -18,6 +18,7 @@ const base = {
   bookTimes: [],
   sessions: [],
   split: { unsplitThisYear: false, firstStartedAt: null },
+  speed: { words: 0, wordSeconds: 0 },
 }
 
 describe('toStatsState', () => {
@@ -359,5 +360,25 @@ describe('toStatsState’s calendar', () => {
     expect(on('2026-03-02')).toEqual({ day: '2026-03-02', seconds: 1200, goalMinutes: 30, met: false })
     expect(on('2025-12-01')).toEqual({ day: '2025-12-01', seconds: 0, goalMinutes: 15, met: false })
     expect(on('2025-11-01')).toBeUndefined()
+  })
+})
+
+describe('toStatsState’s reading speed', () => {
+  const speedOf = (words: number, wordSeconds: number) =>
+    toStatsState({ ...base, totals: [], finished: [], speed: { words, wordSeconds } }).speed
+
+  it('covers today and the 89 days before', () => {
+    expect(speedFrom(TODAY)).toBe('2026-08-24')
+  })
+
+  it('gives the words a minute, rounded, over the last 90 days once there are 10 minutes of pages read through', () => {
+    expect(speedOf(2450, 600)).toEqual({ wordsPerMinute: 245, days: 90 })
+    expect(speedOf(2453, 600)).toEqual({ wordsPerMinute: 245, days: 90 })
+    expect(speedOf(2455, 600)).toEqual({ wordsPerMinute: 246, days: 90 })
+  })
+
+  it('is none below 10 minutes', () => {
+    expect(speedOf(2445, 599)).toBeNull()
+    expect(speedOf(0, 0)).toBeNull()
   })
 })

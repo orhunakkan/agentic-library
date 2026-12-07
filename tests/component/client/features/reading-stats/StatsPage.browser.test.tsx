@@ -34,6 +34,7 @@ const stats = (years: number[]): Ready => ({
   books: [],
   sessions: [],
   unsplitBefore: null,
+  speed: null,
 })
 
 /** The last year's calendar up to Friday 4 December 2026, with no time but on the days given, against a 20-minute goal. */
@@ -255,6 +256,22 @@ describe('StatsPage', () => {
       '1 day, 10 min',
     ])
     await expectNoAxeViolations()
+  })
+
+  it('ends the totals with the reading speed', async () => {
+    await mountAt('/account/stats', <StatsPage data={withTime({ speed: { wordsPerMinute: 245, days: 90 } })} />)
+    const totals = page.getByRole('region', { name: 'Totals' })
+    await expect.element(totals.getByTestId('stats-speed')).toBeVisible()
+    const rows = totals.getByRole('term').elements()
+    expect(rows.at(-1)?.textContent).toBe('Reading speed')
+    await expect
+      .element(totals.getByTestId('stats-speed-line'))
+      .toHaveTextContent('About 245 words a minute, over the last 90 days')
+  })
+
+  it('asks for a few pages before there is a reading speed', async () => {
+    await mountAt('/account/stats', <StatsPage data={withTime()} />)
+    await expect.element(page.getByTestId('stats-speed-line')).toHaveTextContent('Read a few pages to see your speed.')
   })
 
   it('links to this year only when the reader has no earlier year', async () => {

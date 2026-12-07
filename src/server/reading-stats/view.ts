@@ -10,9 +10,11 @@ import {
   MAX_FINISHED_SHOWN,
   MAX_SESSIONS_SHOWN,
   MIN_SESSION_WORD_SECONDS,
+  MIN_SPEED_WORD_SECONDS,
   type ReadingStatsState,
   type ReadingSummaryState,
   type SessionStats,
+  SPEED_DAYS,
   type TotalStats,
   type YearGoalCounts,
 } from '~/shared/reading-stats/contract'
@@ -113,6 +115,15 @@ export interface BookSplit {
 /** The first day of the year time by book covers: this year's, in the reader's zone. */
 export const booksFrom = (today: Day): Day => `${today.slice(0, 4)}-01-01`
 
+/** The first day the reading speed covers: today and the days before it make SPEED_DAYS. */
+export const speedFrom = (today: Day): Day => addDays(today, 1 - SPEED_DAYS)
+
+/** The words of the pages read through since `speedFrom`, and the seconds they took. */
+export interface SpeedSums {
+  words: number
+  wordSeconds: number
+}
+
 /** The rows the Stats page adds to the summary's: the finished books, every read, this year's goal, and its sessions. */
 interface StatsRows extends Rows {
   finished: readonly ResolvedFinished[]
@@ -122,6 +133,7 @@ interface StatsRows extends Rows {
   bookTimes: readonly BookTimeRow[]
   sessions: readonly SessionRow[]
   split: BookSplit
+  speed: SpeedSums
 }
 
 /** Each book's reading and listening this year together, the most time first, then the latest read. */
@@ -234,6 +246,10 @@ export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, {
     },
     books: bookTimesOf(rows.bookTimes, today),
     sessions: rows.sessions.slice(0, MAX_SESSIONS_SHOWN).map(sessionOf),
+    speed:
+      rows.speed.wordSeconds >= MIN_SPEED_WORD_SECONDS
+        ? { wordsPerMinute: Math.round((rows.speed.words / rows.speed.wordSeconds) * 60), days: SPEED_DAYS }
+        : null,
     unsplitBefore: rows.split.unsplitThisYear
       ? rows.split.firstStartedAt
         ? dayIn(rows.split.firstStartedAt, zone)
