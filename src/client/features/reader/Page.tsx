@@ -155,8 +155,8 @@ const TAP_MS = 500
 
 /**
  * Turns on touch: a quick horizontal swipe turns a whole page, forward when pushed against the way the book's lines
- * run (see swipeDirection), and a tap is handed to `onTap`. Only touch makes a tap,
- * so a mouse click on the page never moves it. When `onTap` acts, the browser is kept from sending a click after it.
+ * run (see swipeDirection), and a tap is handed to `onTap`. Only touch makes a tap, so a mouse click on the page never
+ * moves it. When `onTap` acts, the browser is kept from sending a click after it.
  */
 function useTouchTurns({
   onSwipe,

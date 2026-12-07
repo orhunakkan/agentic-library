@@ -35,9 +35,9 @@ export interface PageStep {
 /**
  * How far a key moves the page, or `null` when the key is left to the browser: the arrows turn a whole page, the one
  * pointing the way the book's pages go turning forward, so ArrowLeft is next in a right-to-left book; and PageDown,
- * PageUp, Space and Shift+Space, which mean forward and back in any book, move a screen in the pages layout. A modifier other than Shift with Space,
- * an open overlay or a focused field keeps every key; Space is left to a focused button or link, and the screen keys
- * to the panels beside the page.
+ * PageUp, Space and Shift+Space, which mean forward and back in any book, move a screen in the pages layout. A
+ * modifier other than Shift with Space, an open overlay or a focused field keeps every key; Space is left to a focused
+ * button or link, and the screen keys to the panels beside the page.
  */
 export function keyStep(
   press: PageKey,

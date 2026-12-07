@@ -53,7 +53,10 @@ const LETTER = /\p{L}/gu
 const MIN_LETTERS = 50
 const MIN_SHARE = 0.6
 
-/** 'rtl' or 'ltr' when at least 50 of the sample's letters are seen and 60% or more are in one direction's scripts; else null. */
+/**
+ * 'rtl' or 'ltr' when at least 50 of the sample's letters are seen and 60% or more are in one direction's scripts;
+ * else null.
+ */
 export function scriptDirection(sample: string): TextDirection | null {
   const letters = sample.match(LETTER) ?? []
   if (letters.length < MIN_LETTERS) return null

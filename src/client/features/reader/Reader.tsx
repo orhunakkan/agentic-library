@@ -455,9 +455,9 @@ export function Reader({
   )
 
   /**
-   * A tap on the page's left or right edge steps back or forward a screen, as PageUp and PageDown do. A tap is left to
-   * the browser while an overlay is open or text is selected, and on a link, a control or a painted highlight, whose
-   * click then does what it always does.
+   * A tap on the page's left or right edge steps back or forward a screen, as PageUp and PageDown do, the other way
+   * round in a right-to-left book (see tapZone). A tap is left to the browser while an overlay is open or text is
+   * selected, and on a link, a control or a painted highlight, whose click then does what it always does.
    */
   const tapPage: OnTap = ({ x, y, target }) => {
     if (Object.values(overlays).some(Boolean) || document.getSelection()?.isCollapsed === false) return false
