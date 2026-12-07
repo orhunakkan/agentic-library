@@ -35,7 +35,8 @@ export function SmartShelfDialog({
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState('')
   const [form, setForm] = useState<SmartForm>(() => formOf(initial))
-  const [problem, setProblem] = useState<{ text: string; signIn: boolean } | null>(null)
+  /** What stopped the save; `aboutName` marks the Name field invalid, described by the message. */
+  const [problem, setProblem] = useState<{ text: string; signIn: boolean; aboutName: boolean } | null>(null)
   const [saving, setSaving] = useState(false)
   const set = (change: Partial<SmartForm>) => setForm((current) => ({ ...current, ...change }))
 
@@ -45,8 +46,8 @@ export function SmartShelfDialog({
     return () => opener?.focus()
   }, [])
 
-  function say(text: string, signIn = false) {
-    setProblem({ text, signIn })
+  function say(text: string, { signIn = false, aboutName = false } = {}) {
+    setProblem({ text, signIn, aboutName })
   }
 
   async function submit(event: FormEvent) {
@@ -54,9 +55,9 @@ export function SmartShelfDialog({
     if (saving) return
     const cleaned = editing === null ? cleanShelfName(name) : null
     if (editing === null) {
-      if (!cleaned) return say('Give the shelf a name.')
+      if (!cleaned) return say('Give the shelf a name.', { aboutName: true })
       const clash = findByName(shelves, cleaned)
-      if (clash) return say(problemText('duplicate', { name: clash.name }))
+      if (clash) return say(problemText('duplicate', { name: clash.name }), { aboutName: true })
     }
     const rules = rulesOf(form)
     if (!rules) return say('Choose at least one rule.')
@@ -65,7 +66,10 @@ export function SmartShelfDialog({
     const refused = await onSave(cleaned, rules)
     setSaving(false)
     if (!refused) return onClose()
-    say(problemText(refused, { name: cleaned ?? editing ?? undefined }), refused === 'signed_out')
+    say(problemText(refused, { name: cleaned ?? editing ?? undefined }), {
+      signIn: refused === 'signed_out',
+      aboutName: refused === 'duplicate' && editing === null,
+    })
   }
 
   return (
@@ -73,6 +77,7 @@ export function SmartShelfDialog({
       ref={dialog}
       data-testid="smart-shelf-dialog"
       aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-about`}
       onCancel={(e) => {
         e.preventDefault()
         /** Closing mid-save would leave the server's answer, kept or refused, with nowhere to show. */
@@ -83,7 +88,9 @@ export function SmartShelfDialog({
       <h2 id={`${id}-title`} className="font-display text-[20px] font-bold">
         {editing === null ? 'New smart shelf' : `Edit rules for “${editing}”`}
       </h2>
-      <p className="mt-1 text-[14px] text-muted">It lists every book that meets all the rules you choose.</p>
+      <p id={`${id}-about`} className="mt-1 text-[14px] text-muted">
+        It lists every book that meets all the rules you choose.
+      </p>
       <form onSubmit={submit} className="mt-4 flex flex-col gap-4" noValidate>
         {editing === null && (
           <div className="flex flex-col gap-1.5">
@@ -97,6 +104,8 @@ export function SmartShelfDialog({
               maxLength={SHELF_NAME_MAX}
               autoComplete="off"
               onChange={(e) => setName(e.target.value)}
+              aria-invalid={problem?.aboutName || undefined}
+              aria-describedby={problem?.aboutName ? `${id}-error` : undefined}
               className={FIELD}
             />
           </div>
@@ -188,7 +197,12 @@ export function SmartShelfDialog({
           Has audiobook
         </label>
         {problem && (
-          <p role="alert" data-testid="smart-shelf-error" className="text-[14px] text-red-700 dark:text-red-300">
+          <p
+            id={`${id}-error`}
+            role="alert"
+            data-testid="smart-shelf-error"
+            className="text-[14px] text-red-700 dark:text-red-300"
+          >
             {problem.text}
             {problem.signIn && <SignInAgain testId="smart-shelf-sign-in" />}
           </p>

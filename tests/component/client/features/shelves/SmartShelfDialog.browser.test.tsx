@@ -59,6 +59,8 @@ describe('SmartShelfDialog', () => {
     const saved = vi.fn<Save>(async () => null)
     await open({ save: saved })
     await expect.element(dialog).toHaveAccessibleName('New smart shelf')
+    await expect.element(dialog).toHaveAccessibleDescription('It lists every book that meets all the rules you choose.')
+    await expect.element(nameField).not.toHaveAttribute('aria-invalid')
     await expect.element(nameField).toHaveFocus()
     expect(
       page
@@ -90,10 +92,13 @@ describe('SmartShelfDialog', () => {
     await userEvent.fill(nameField, 'Anything')
     await userEvent.click(save)
     await expect.element(error).toHaveTextContent('Choose at least one rule.')
+    await expect.element(nameField).not.toHaveAttribute('aria-invalid')
     await userEvent.fill(nameField, '   ')
     await userEvent.click(audio)
     await userEvent.click(save)
     await expect.element(error).toHaveTextContent('Give the shelf a name.')
+    await expect.element(nameField).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(nameField).toHaveAccessibleDescription('Give the shelf a name.')
     expect(saved).not.toHaveBeenCalled()
     await expect.element(dialog).toBeVisible()
   })
