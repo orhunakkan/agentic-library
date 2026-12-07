@@ -229,11 +229,11 @@ function ScopeLine({ view, ask }: { view: ReaderView; ask: AskState }) {
   const tutor = ask.thread.tutor === true
   const scope = whole ? 'Using the whole book (may include spoilers)' : `Using pages up to ${labelOf(view)}`
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-r-line px-5 py-2.5 text-[13px]">
-      <p className="min-w-0 text-r-muted" aria-live="polite" data-testid="ask-scope">
+    <div className="space-y-2 border-b border-r-line px-5 py-2.5 text-[13px]">
+      <p className="text-r-muted" aria-live="polite" data-testid="ask-scope">
         {tutor ? `${scope}. ${TUTOR_NOTE}` : scope}
       </p>
-      <div className="flex shrink-0 items-center gap-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <ScopeSwitch label="Use the whole book" checked={whole} onChange={ask.setWholeBook} testId="ask-whole-book" />
         <ScopeSwitch label="Tutor mode" checked={tutor} onChange={ask.setTutor} testId="ask-tutor" />
       </div>

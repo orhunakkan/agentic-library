@@ -12,6 +12,7 @@ import type { AskSetup } from '~/server/ask/setup'
 import type { AskEvent, QuizQuestion } from '~/shared/ask/events'
 import { buildReaderView, positionOf } from '~/shared/content/reader-view'
 import { aiModelName } from '~/shared/lib/ai-models'
+import '~/client/styles/app.css'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
@@ -59,16 +60,19 @@ function Harness({
   signedIn,
   initialQuote,
   onClose,
+  width,
 }: {
   signedIn: boolean
   initialQuote: string | null
   onClose: () => void
+  /** The panel's width in pixels, as the reader's sidebar sets it; the page's width when left out. */
+  width?: number
 }) {
   const ask = useAsk(VIEW.book.slug, positionOf(VIEW))
   const [quote, setQuote] = useState(initialQuote)
   return (
     <ToastProvider>
-      <aside aria-label="Ask this book">
+      <aside aria-label="Ask this book" style={width ? { width } : undefined}>
         <AskPanel
           view={VIEW}
           signedIn={signedIn}
@@ -109,22 +113,28 @@ async function openPanel({
   signedIn = true,
   quote = null,
   setup,
+  width,
 }: {
   signedIn?: boolean
   quote?: string | null
   setup?: AskSetup
+  width?: number
 } = {}) {
   if (setup) setupMock.getAskSetup.mockResolvedValue(setup)
   const onClose = vi.fn()
-  await mountAt(VIEW.canonicalPath, <Harness signedIn={signedIn} initialQuote={quote} onClose={onClose} />, {
-    viewer: signedIn ? { username: 'reader' } : null,
-  })
+  await mountAt(
+    VIEW.canonicalPath,
+    <Harness signedIn={signedIn} initialQuote={quote} onClose={onClose} width={width} />,
+    {
+      viewer: signedIn ? { username: 'reader' } : null,
+    },
+  )
   await expect.element(panel).toBeVisible()
   return onClose
 }
 
 /** Waits for the setup to arrive, which the model's name under the heading shows. */
-async function openReadyPanel(options: { quote?: string | null; setup?: AskSetup } = {}) {
+async function openReadyPanel(options: { quote?: string | null; setup?: AskSetup; width?: number } = {}) {
   const ready = options.setup ?? CLAUDE
   if (!ready.signedIn) throw new Error('A ready panel needs a signed-in setup')
   const onClose = await openPanel(options)
@@ -468,7 +478,7 @@ describe('AskPanel', () => {
       second.end()
     })
 
-    it('stays on after Clear and when the panel opens again', async () => {
+    it('is saved with the conversation, and stays on after Clear', async () => {
       await openReadyPanel()
       await turn(tutor)
       const stream = streamNextAnswer()
@@ -481,6 +491,23 @@ describe('AskPanel', () => {
       await panel.getByRole('button', { name: 'Clear' }).click()
       await expect.element(tutor).toBeChecked()
       await expect.element(panel.getByRole('button', { name: 'Tutor me on this chapter so far' })).toBeVisible()
+    })
+
+    it('leaves the scope text the panel’s width, with both switches on a row below it, in the desktop sidebar', async () => {
+      await page.viewport(1024, 800)
+      await openReadyPanel({ width: 380 })
+      await turn(tutor)
+      await turn(panel.getByRole('switch', { name: 'Use the whole book' }))
+      await expect.element(tutor).toBeChecked()
+      const text = scope.element().getBoundingClientRect()
+      const panelBox = panel.element().getBoundingClientRect()
+      expect(text.width).toBeGreaterThan(panelBox.width * 0.8)
+      for (const control of [tutor, panel.getByRole('switch', { name: 'Use the whole book' })]) {
+        const box = control.element().getBoundingClientRect()
+        expect(box.width).toBeGreaterThan(0)
+        expect(box.top).toBeGreaterThanOrEqual(text.bottom)
+      }
+      await expect.element(panel.getByText('Tutor mode', { exact: true })).toBeVisible()
     })
 
     it('reads tutor mode from the conversation saved on this device', async () => {
