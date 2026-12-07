@@ -68,7 +68,7 @@ export class ShelfStore extends OptimisticCollection<ShelfView, NewShelf, ShelfP
           return result
         },
         confirmRemoves: true,
-        draft: ({ name, book }, key) => ({ id: key, name, books: [book] }),
+        draft: ({ name, book }, key) => ({ id: key, name, books: [book], rules: null }),
         refused: () => {},
         order: sortShelves,
       },

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { findByName, problemText, shelfButton, sortShelves, withBook } from '~/client/features/shelves/shelf-list'
 import type { ShelfView } from '~/shared/shelves/contract'
 
-const shelf = (id: string, name: string, books: string[] = []): ShelfView => ({ id, name, books })
+const shelf = (id: string, name: string, books: string[] = []): ShelfView => ({ id, name, books, rules: null })
 const names = (shelves: readonly ShelfView[]) => shelves.map((s) => s.name)
 
 describe('the list', () => {

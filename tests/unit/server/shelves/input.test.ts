@@ -6,12 +6,13 @@ const PRIVATE = privateBookSlug('6f1c0000-0000-4000-8000-000000000000')
 
 describe('parseShelfCreate', () => {
   it('takes a name, and a book when there is one, with the name cleaned', () => {
-    expect(parseShelfCreate({ name: '  To   read ' })).toEqual({ name: 'To read', book: null })
+    expect(parseShelfCreate({ name: '  To   read ' })).toEqual({ name: 'To read', book: null, rules: null })
     expect(parseShelfCreate({ name: 'To read', book: 'pride-and-prejudice' })).toEqual({
       name: 'To read',
       book: 'pride-and-prejudice',
+      rules: null,
     })
-    expect(parseShelfCreate({ name: 'Mine', book: PRIVATE })).toEqual({ name: 'Mine', book: PRIVATE })
+    expect(parseShelfCreate({ name: 'Mine', book: PRIVATE })).toEqual({ name: 'Mine', book: PRIVATE, rules: null })
   })
 
   it('refuses unknown fields, a name that isn’t one and a bad slug', () => {
@@ -28,7 +29,11 @@ describe('parseShelfCreate', () => {
   })
 
   it('cleans a name of up to 200 characters before it counts it', () => {
-    expect(parseShelfCreate({ name: `To read${' '.repeat(190)}` })).toEqual({ name: 'To read', book: null })
+    expect(parseShelfCreate({ name: `To read${' '.repeat(190)}` })).toEqual({
+      name: 'To read',
+      book: null,
+      rules: null,
+    })
   })
 })
 

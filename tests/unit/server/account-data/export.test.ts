@@ -253,8 +253,10 @@ const rows = (): AccountRows => ({
       id: 'shelf-1',
       name: 'To read',
       createdAt: at(16),
+      rules: null,
       books: [{ slug: 'pride-and-prejudice', userBookId: null, addedAt: at(17) }],
     },
+    { id: 'shelf-2', name: 'Done', createdAt: at(16), rules: { statuses: ['finished'] }, books: [] },
   ],
   removedBooks: [{ slug: 'pride-and-prejudice', userBookId: null, removedAt: at(22) }],
   ratings: [
@@ -593,7 +595,8 @@ describe('toAccountExport', () => {
       'at',
       'device',
     ])
-    expect(keysOf(out.shelves[0])).toEqual(['name', 'createdAt', 'books'])
+    expect(keysOf(out.shelves[0])).toEqual(['name', 'createdAt', 'rules', 'books'])
+    expect(out.shelves.map((s) => s.rules)).toEqual([null, { statuses: ['finished'] }])
     expect(keysOf(out.shelves[0]?.books[0])).toEqual(['book', 'addedAt'])
     expect(keysOf(out.removedBooks[0])).toEqual(['book', 'removedAt'])
     expect(keysOf(out.ratings[0])).toEqual(['book', 'stars', 'ratedAt'])

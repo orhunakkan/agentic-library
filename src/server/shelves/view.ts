@@ -11,6 +11,7 @@ export function toShelfView(row: ShelfRow, catalogueSlugs: Catalogue): ShelfView
     id: row.id,
     name: row.name,
     books: row.books.filter((b) => b.slug === null || catalogueSlugs.has(b.slug)).map(slugOf),
+    rules: row.rules,
   }
 }
 

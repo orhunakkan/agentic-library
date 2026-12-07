@@ -674,6 +674,24 @@ describe('migrations', () => {
     await expect(sql`update speech_usage set other_characters = -1`).rejects.toThrow(/check/)
   })
 
+  it('give the previous release’s shelves no rules, and keep rules to an object of at most 2,000 bytes', async () => {
+    await migrateBefore('0054')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('shelver', 'x', 'member') returning id`
+    await sql`insert into shelves (user_id, name, name_key) values (${user?.id ?? ''}, 'To read', 'to read')`
+    const kept = () => sql`select id, name, name_key, created_at from shelves`
+    const before = await kept()
+
+    await migrate({ url: databaseUrl })
+    expect(await kept()).toEqual(before)
+    expect(await sql`select rules from shelves`).toEqual([{ rules: null }])
+    await sql`update shelves set rules = '{"statuses": ["finished"]}'::jsonb`
+    await expect(sql`update shelves set rules = '"finished"'::jsonb`).rejects.toThrow(/check/)
+    await expect(sql`update shelves set rules = '[]'::jsonb`).rejects.toThrow(/check/)
+    const big = JSON.stringify({ author: 'x'.repeat(2000) })
+    await expect(sql`update shelves set rules = ${big}::jsonb`).rejects.toThrow(/check/)
+  })
+
   it('roll a failing file back completely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
     try {

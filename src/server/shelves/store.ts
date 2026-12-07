@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER } from '~/shared/shelves/shelves'
+import { parseSmartRules, type SmartRules } from '~/shared/shelves/smart-rules'
 import { isUuid } from '../../shared/uuid.ts'
 import { onBook, onReadableBook, ownsBook } from '../books/book.ts'
 import { type BookRef, bookOf } from '../books/ref.ts'
@@ -9,6 +10,8 @@ export interface ShelfRow {
   id: string
   name: string
   books: BookRef[]
+  /** A smart shelf's rules, `{}` (matching nothing) when the stored ones can no longer be read; null for a manual one. */
+  rules: SmartRules | null
 }
 
 export interface ShelfName {
@@ -19,6 +22,7 @@ export interface ShelfName {
 interface RawShelf {
   id: string
   name: string
+  rules: unknown
 }
 
 interface RawBook {
@@ -39,21 +43,28 @@ function bookRows(db: Db, userId: number, shelfId: string | null) {
     order by sb.added_at desc, sb.book_slug, sb.user_book_id`
 }
 
+const rulesOf = (stored: unknown): SmartRules | null => (stored === null ? null : (parseSmartRules(stored) ?? {}))
+
 function withBooks(shelves: readonly RawShelf[], rows: readonly RawBook[]): ShelfRow[] {
   const books = Map.groupBy(rows, (row) => row.shelf_id)
-  return shelves.map((s) => ({ id: s.id, name: s.name, books: books.get(s.id)?.map(bookOf) ?? [] }))
+  return shelves.map((s) => ({
+    id: s.id,
+    name: s.name,
+    books: books.get(s.id)?.map(bookOf) ?? [],
+    rules: rulesOf(s.rules),
+  }))
 }
 
 export async function listShelves(db: Db, userId: number): Promise<ShelfRow[]> {
   const [shelves, rows] = await Promise.all([
-    db<RawShelf[]>`select id, name from shelves where user_id = ${userId}`,
+    db<RawShelf[]>`select id, name, rules from shelves where user_id = ${userId}`,
     bookRows(db, userId, null),
   ])
   return withBooks(shelves, rows)
 }
 
 async function shelfOf(db: Db, userId: number, id: string): Promise<ShelfRow | null> {
-  const [shelf] = await db<RawShelf[]>`select id, name from shelves where id = ${id} and user_id = ${userId}`
+  const [shelf] = await db<RawShelf[]>`select id, name, rules from shelves where id = ${id} and user_id = ${userId}`
   if (!shelf) return null
   const [row] = withBooks([shelf], await bookRows(db, userId, id))
   return row ?? null
@@ -66,7 +77,14 @@ async function shelfBookCount(db: Db, userId: number): Promise<number> {
 
 export type CreateResult = ShelfRow | 'limit-shelves' | 'duplicate' | 'missing' | 'limit-books'
 
-export function createShelf(pool: Pool, userId: number, name: ShelfName, book: BookRef | null): Promise<CreateResult> {
+/** Makes a manual shelf, with `book` on it when given, or a smart shelf when `rules` are given. */
+export function createShelf(
+  pool: Pool,
+  userId: number,
+  name: ShelfName,
+  book: BookRef | null,
+  rules: SmartRules | null = null,
+): Promise<CreateResult> {
   return pool.begin(async (tx): Promise<CreateResult> => {
     await tx`select id from users where id = ${userId} for update`
     const [count] = await tx<{ n: string }[]>`select count(*) as n from shelves where user_id = ${userId}`
@@ -76,15 +94,16 @@ export function createShelf(pool: Pool, userId: number, name: ShelfName, book: B
       if ((await shelfBookCount(tx, userId)) >= MAX_SHELF_BOOKS_PER_USER) return 'limit-books'
     }
     const [shelf] = await tx<RawShelf[]>`
-      insert into shelves (user_id, name, name_key) values (${userId}, ${name.name}, ${name.key})
+      insert into shelves (user_id, name, name_key, rules)
+      values (${userId}, ${name.name}, ${name.key}, ${rules === null ? null : tx.json(rules)})
       on conflict (user_id, name_key) do nothing
       returning id, name`
     if (!shelf) return 'duplicate'
-    if (!book) return { id: shelf.id, name: shelf.name, books: [] }
+    if (!book) return { id: shelf.id, name: shelf.name, books: [], rules }
     await tx`
       insert into shelf_books (shelf_id, user_id, book_slug, user_book_id)
       values (${shelf.id}, ${userId}, ${book.slug}, ${book.userBookId})`
-    return { id: shelf.id, name: shelf.name, books: [book] }
+    return { id: shelf.id, name: shelf.name, books: [book], rules: null }
   })
 }
 
@@ -108,6 +127,26 @@ export async function renameShelf(
   return (await shelfOf(db, userId, id)) ?? 'missing'
 }
 
+/**
+ * Changes a smart shelf's rules. A shelf's kind is fixed when it is made, so a manual shelf answers `'manual'` and
+ * keeps having none.
+ */
+export async function setShelfRules(
+  db: Db,
+  userId: number,
+  id: string,
+  rules: SmartRules,
+): Promise<ShelfRow | 'missing' | 'manual'> {
+  if (!isUuid(id)) return 'missing'
+  const [changed] = await db<RawShelf[]>`
+    update shelves set rules = ${db.json(rules)}
+    where id = ${id} and user_id = ${userId} and rules is not null
+    returning id, name, rules`
+  if (changed) return { id: changed.id, name: changed.name, books: [], rules: rulesOf(changed.rules) }
+  const [manual] = await db`select 1 from shelves where id = ${id} and user_id = ${userId}`
+  return manual ? 'manual' : 'missing'
+}
+
 export async function deleteShelf(db: Db, userId: number, id: string): Promise<true | 'missing'> {
   if (!isUuid(id)) return 'missing'
   const result = await db`delete from shelves where id = ${id} and user_id = ${userId}`
@@ -120,12 +159,14 @@ export function setShelfBook(
   id: string,
   book: BookRef,
   on: boolean,
-): Promise<ShelfRow | 'missing' | 'limit-books'> {
+): Promise<ShelfRow | 'missing' | 'limit-books' | 'smart'> {
   if (!isUuid(id)) return Promise.resolve('missing')
-  return pool.begin(async (tx): Promise<ShelfRow | 'missing' | 'limit-books'> => {
+  return pool.begin(async (tx): Promise<ShelfRow | 'missing' | 'limit-books' | 'smart'> => {
     await tx`select id from users where id = ${userId} for update`
-    const [shelf] = await tx`select 1 from shelves where id = ${id} and user_id = ${userId}`
+    const [shelf] = await tx<{ smart: boolean }[]>`
+      select rules is not null as smart from shelves where id = ${id} and user_id = ${userId}`
     if (!shelf) return 'missing'
+    if (shelf.smart) return 'smart'
     if (!on) {
       await tx`delete from shelf_books where shelf_id = ${id} and user_id = ${userId} and ${onBook(tx, book)}`
     } else {

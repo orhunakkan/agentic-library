@@ -105,6 +105,7 @@ describe('filterShelves by author', () => {
       id: '6f1c0000-0000-4000-8000-000000000000',
       name: 'To read',
       books: ['walden', privateBookSlug('0b5e0000-0000-4000-8000-000000000005')],
+      rules: null,
     }
     expect(slugs(filterShelves(all, 'expanse', shelfFilter(shelf.id), [shelf]))).toEqual([
       privateBookSlug('0b5e0000-0000-4000-8000-000000000005'),
@@ -126,6 +127,7 @@ describe('filterShelves by author', () => {
       id: '6f1c0000-0000-4000-8000-000000000000',
       name: 'To read',
       books: ['walden', privateBookSlug('0b5e0000-0000-4000-8000-000000000003'), 'essays'],
+      rules: null,
     }
     expect(slugs(filterShelves(all, 'eliot', shelfFilter(shelf.id), [shelf]))).toEqual([
       privateBookSlug('0b5e0000-0000-4000-8000-000000000003'),
@@ -142,8 +144,9 @@ describe('a reader’s shelf', () => {
     id: '6f1c0000-0000-4000-8000-000000000000',
     name: 'To read',
     books: [privateBookSlug(BOOK_ID), 'rumi', 'gone-from-the-catalogue', 'essays'],
+    rules: null,
   }
-  const empty: ShelfView = { id: '6f1c0000-0000-4000-8000-000000000001', name: 'Empty', books: [] }
+  const empty: ShelfView = { id: '6f1c0000-0000-4000-8000-000000000001', name: 'Empty', books: [], rules: null }
   const readerShelves = [toRead, empty]
 
   it('gives one row in the shelf’s order, finding a private book through My shelf and skipping unknown slugs', () => {
@@ -173,7 +176,7 @@ describe('a reader’s shelf', () => {
 })
 
 describe('resolveFilter', () => {
-  const shelf: ShelfView = { id: '6f1c0000-0000-4000-8000-000000000000', name: 'To read', books: [] }
+  const shelf: ShelfView = { id: '6f1c0000-0000-4000-8000-000000000000', name: 'To read', books: [], rules: null }
 
   it('keeps a shelf filter that names one of the reader’s shelves, and reads any other shelf- value as all', () => {
     expect(resolveFilter(shelfFilter(shelf.id), [shelf])).toBe(shelfFilter(shelf.id))

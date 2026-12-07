@@ -215,7 +215,8 @@ export interface AccountRows {
     at: Date
     device: string
   })[]
-  shelves: { id: string; name: string; createdAt: Date; books: (BookKey & { addedAt: Date })[] }[]
+  /** `rules` is a smart shelf's rules as stored, null for a manual shelf. */
+  shelves: { id: string; name: string; createdAt: Date; rules: unknown; books: (BookKey & { addedAt: Date })[] }[]
   removedBooks: (BookKey & { removedAt: Date })[]
   ratings: (BookKey & { stars: number; ratedAt: Date })[]
   askPrompts: {
@@ -496,6 +497,7 @@ export function toAccountExport(
     shelves: rows.shelves.map((s) => ({
       name: s.name,
       createdAt: iso(s.createdAt),
+      rules: s.rules,
       books: s.books.map((b) => ({ book: book(b), addedAt: iso(b.addedAt) })),
     })),
     removedBooks: rows.removedBooks.map((r) => ({ book: book(r), removedAt: iso(r.removedAt) })),

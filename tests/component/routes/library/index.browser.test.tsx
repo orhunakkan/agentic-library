@@ -56,8 +56,13 @@ function libraryOf(catalog: Catalog, removed: string[] = []) {
   return { ...withoutRemoved(buildLibrary(catalog), gone), removed: removedShelfBooks(catalog, gone) }
 }
 
-const TO_READ: ShelfView = { id: '6f1c0000-0000-4000-8000-000000000001', name: 'To read', books: ['walden'] }
-const LATER: ShelfView = { id: '6f1c0000-0000-4000-8000-000000000002', name: 'Later', books: [] }
+const TO_READ: ShelfView = {
+  id: '6f1c0000-0000-4000-8000-000000000001',
+  name: 'To read',
+  books: ['walden'],
+  rules: null,
+}
+const LATER: ShelfView = { id: '6f1c0000-0000-4000-8000-000000000002', name: 'Later', books: [], rules: null }
 
 let fetchSpy: MockInstance<typeof fetch>
 

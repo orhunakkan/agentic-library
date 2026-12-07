@@ -190,7 +190,8 @@ describe('GET /account/export', () => {
       { minute: expect.any(String), characters: 321, otherCharacters: 45, requests: 3 },
     ])
     expect(data.shelves).toEqual([
-      expect.objectContaining({ name: 'ada-mark shelf', books: [expect.anything(), expect.anything()] }),
+      expect.objectContaining({ name: 'ada-mark shelf', books: [expect.anything(), expect.anything()], rules: null }),
+      expect.objectContaining({ name: 'ada-mark smart', books: [], rules: { statuses: ['finished'] } }),
     ])
     expect(data.removedBooks).toEqual([
       { book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' }, removedAt: expect.any(String) },

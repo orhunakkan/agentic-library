@@ -13,11 +13,17 @@ const BOOK = 'moby-dick'
 const BOOK_PAGE = `/library/sea-stories/${BOOK}`
 const CREATE_URL = '/account/shelves/new'
 
-const TO_READ = { id: '6f1c0000-0000-4000-8000-000000000001', name: 'To read', books: [] } satisfies ShelfView
+const TO_READ = {
+  id: '6f1c0000-0000-4000-8000-000000000001',
+  name: 'To read',
+  books: [],
+  rules: null,
+} satisfies ShelfView
 const FAVOURITES = {
   id: '6f1c0000-0000-4000-8000-000000000002',
   name: 'Favourites',
   books: ['emma'],
+  rules: null,
 } satisfies ShelfView
 
 const booksUrl = (shelf: ShelfView) => `/account/shelves/${shelf.id}/books`
@@ -157,7 +163,9 @@ describe('AddToShelf', () => {
     expect(sent()).toEqual([[CREATE_URL, { name: 'Sea stories', book: BOOK }]])
 
     created.resolve(
-      answer(201, { shelf: { id: '6f1c0000-0000-4000-8000-000000000003', name: 'Sea stories', books: [BOOK] } }),
+      answer(201, {
+        shelf: { id: '6f1c0000-0000-4000-8000-000000000003', name: 'Sea stories', books: [BOOK], rules: null },
+      }),
     )
     await expect.element(newBox).toBeEnabled()
     await expect.element(newBox).toBeChecked()

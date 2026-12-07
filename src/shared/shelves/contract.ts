@@ -2,19 +2,21 @@ import { isBookSlug } from '../content/book-slug.ts'
 import { endpoint } from '../lib/endpoint.ts'
 import { isObject, only } from '../lib/json-shape.ts'
 import { cleanShelfName } from './shelves.ts'
+import { parseSmartRules, type SmartRules } from './smart-rules.ts'
 
 export interface ShelfView {
   id: string
   name: string
+  /** The books put on a manual shelf; always empty for a smart one. */
   books: string[]
+  /** A smart shelf's rules, `{}` when the stored rules can no longer be read; null for a manual shelf. */
+  rules: SmartRules | null
 }
 
-export interface ShelfCreateBody {
-  name: string
-  book?: string
-}
+/** A manual shelf, with a book on it when one is named, or a smart shelf with its rules. */
+export type ShelfCreateBody = { name: string; book?: string } | { name: string; rules: SmartRules }
 
-export type ShelfChangeBody = { name: string } | { intent: 'delete' }
+export type ShelfChangeBody = { name: string } | { intent: 'delete' } | { rules: SmartRules }
 
 export interface ShelfBookBody {
   book: string
@@ -47,21 +49,34 @@ function name(value: unknown): string | null {
 export interface ShelfCreateInput {
   name: string
   book: string | null
+  rules: SmartRules | null
 }
 
 export function parseShelfCreate(value: unknown): ShelfCreateInput | null {
-  if (!isObject(value) || !only(value, ['name', 'book'])) return null
+  if (!isObject(value) || !only(value, ['name', 'book', 'rules'])) return null
   const cleaned = name(value.name)
   if (!cleaned) return null
-  if (value.book === undefined) return { name: cleaned, book: null }
-  return isBookSlug(value.book) ? { name: cleaned, book: value.book } : null
+  if (value.rules !== undefined) {
+    if (value.book !== undefined) return null
+    const rules = parseSmartRules(value.rules)
+    return rules ? { name: cleaned, book: null, rules } : null
+  }
+  if (value.book === undefined) return { name: cleaned, book: null, rules: null }
+  return isBookSlug(value.book) ? { name: cleaned, book: value.book, rules: null } : null
 }
 
-export type ShelfChangeInput = { kind: 'rename'; name: string } | { kind: 'delete' }
+export type ShelfChangeInput =
+  | { kind: 'rename'; name: string }
+  | { kind: 'delete' }
+  | { kind: 'rules'; rules: SmartRules }
 
 export function parseShelfChange(value: unknown): ShelfChangeInput | null {
   if (!isObject(value)) return null
   if (only(value, ['intent']) && value.intent === 'delete') return { kind: 'delete' }
+  if ('rules' in value) {
+    const rules = only(value, ['rules']) ? parseSmartRules(value.rules) : null
+    return rules ? { kind: 'rules', rules } : null
+  }
   if (!only(value, ['name'])) return null
   const cleaned = name(value.name)
   return cleaned ? { kind: 'rename', name: cleaned } : null
@@ -79,13 +94,13 @@ export function parseShelfBook(value: unknown): ShelfBookInput | null {
 
 const shelfPath = (id: string) => `/account/shelves/${encodeURIComponent(id)}`
 
-/** Makes a shelf, with a book on it when one is named. */
+/** Makes a shelf, with a book on it when one is named, or a smart shelf with its rules. */
 export const SHELF_CREATE = endpoint<ShelfCreateBody, ShelfAnswer, ShelfErrorAnswer>()({
   path: '/account/shelves/new',
   parse: parseShelfCreate,
 })
 
-/** Renames one shelf, or deletes it. */
+/** Renames one shelf, changes a smart shelf's rules, or deletes it. */
 export const shelfChange = (id: string) =>
   endpoint<ShelfChangeBody, ShelfAnswer | ShelfDeletedAnswer, ShelfErrorAnswer>()({
     path: shelfPath(id),

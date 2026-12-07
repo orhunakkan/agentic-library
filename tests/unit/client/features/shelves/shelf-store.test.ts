@@ -3,7 +3,7 @@ import { type ShelfDeps, ShelfStore, statusOf } from '~/client/features/shelves/
 import type { ShelfProblem, ShelfResult } from '~/client/features/shelves/shelves-client'
 import type { ShelfView, ShelvesState } from '~/shared/shelves/contract'
 
-const shelf = (id: string, name: string, books: string[] = []): ShelfView => ({ id, name, books })
+const shelf = (id: string, name: string, books: string[] = []): ShelfView => ({ id, name, books, rules: null })
 const ok = <T>(value: T): ShelfResult<T> => ({ ok: true, value })
 const no = (problem: ShelfProblem): ShelfResult<never> => ({ ok: false, problem })
 

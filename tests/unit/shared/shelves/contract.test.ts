@@ -12,7 +12,7 @@ describe('the shelves endpoints', () => {
   })
 
   it('parse a body into what the server works with, or refuse it', () => {
-    expect(SHELF_CREATE.parse({ name: '  To   read ' })).toEqual({ name: 'To read', book: null })
+    expect(SHELF_CREATE.parse({ name: '  To   read ' })).toEqual({ name: 'To read', book: null, rules: null })
     expect(SHELF_CREATE.parse({ name: 'To read', colour: 'red' })).toBeNull()
     expect(shelfChange(ID).parse({ intent: 'delete' })).toEqual({ kind: 'delete' })
     expect(shelfChange(ID).parse({ name: 'Later', intent: 'delete' })).toBeNull()
@@ -21,5 +21,32 @@ describe('the shelves endpoints', () => {
       on: false,
     })
     expect(shelfBook(ID).parse({ book: 'pride-and-prejudice', on: 'true' })).toBeNull()
+  })
+
+  it('make a shelf with a name and either a book or rules, never both', () => {
+    expect(SHELF_CREATE.parse({ name: 'Done', rules: { statuses: ['finished'] } })).toEqual({
+      name: 'Done',
+      book: null,
+      rules: { statuses: ['finished'] },
+    })
+    expect(SHELF_CREATE.parse({ name: 'To read', book: 'emma' })).toEqual({
+      name: 'To read',
+      book: 'emma',
+      rules: null,
+    })
+    expect(SHELF_CREATE.parse({ name: 'Both', book: 'emma', rules: { audio: true } })).toBeNull()
+    expect(SHELF_CREATE.parse({ name: 'Bad rules', rules: {} })).toBeNull()
+    expect(SHELF_CREATE.parse({ name: 'Bad rules', rules: { audio: false } })).toBeNull()
+    expect(SHELF_CREATE.parse({ name: '', rules: { audio: true } })).toBeNull()
+  })
+
+  it('change a shelf’s rules alone, as their own kind of change', () => {
+    expect(shelfChange(ID).parse({ rules: { author: ' Austen ' } })).toEqual({
+      kind: 'rules',
+      rules: { author: 'Austen' },
+    })
+    expect(shelfChange(ID).parse({ rules: {} })).toBeNull()
+    expect(shelfChange(ID).parse({ rules: { audio: true }, name: 'X' })).toBeNull()
+    expect(shelfChange(ID).parse({ rules: null })).toBeNull()
   })
 })

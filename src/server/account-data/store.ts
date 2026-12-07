@@ -320,8 +320,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select book_slug, user_book_id, kind, episode, position_ms, chapter, page, at, device from listening_places
       where user_id = ${userId} order by at desc`,
-    db<{ id: string; name: string; created_at: Date }[]>`
-      select id, name, created_at from shelves where user_id = ${userId} order by name_key`,
+    db<{ id: string; name: string; created_at: Date; rules: unknown }[]>`
+      select id, name, created_at, rules from shelves where user_id = ${userId} order by name_key`,
     db<{ shelf_id: string; book_slug: string | null; user_book_id: string | null; added_at: Date }[]>`
       select shelf_id, book_slug, user_book_id, added_at from shelf_books
       where user_id = ${userId} order by added_at desc`,
@@ -603,6 +603,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       id: shelf.id,
       name: shelf.name,
       createdAt: shelf.created_at,
+      rules: shelf.rules,
       books: shelfBooks.filter((b) => b.shelf_id === shelf.id).map((b) => ({ ...bookKey(b), addedAt: b.added_at })),
     })),
     removedBooks: removedBooks.map((r) => ({ slug: r.book_slug, userBookId: null, removedAt: r.removed_at })),

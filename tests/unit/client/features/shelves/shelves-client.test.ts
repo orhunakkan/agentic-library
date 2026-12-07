@@ -6,6 +6,7 @@ const SHELF = {
   id: '6f1c0000-0000-4000-8000-000000000000',
   name: 'To read',
   books: ['pride-and-prejudice'],
+  rules: null,
 } satisfies ShelfView
 const SHELF_ANSWER = { shelf: SHELF } satisfies ShelfAnswer
 const DELETED = { deleted: true } satisfies ShelfDeletedAnswer

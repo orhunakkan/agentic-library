@@ -14,7 +14,15 @@ import { isUuid } from '../../shared/uuid.ts'
 import { type BookRef, refFor } from '../books/ref.ts'
 import { catalogueBooks } from '../repository.ts'
 import { type Answered, signedInEndpoints, signedInRead } from '../signed-in.ts'
-import { createShelf, deleteShelf, listShelves, renameShelf, type ShelfRow, setShelfBook } from './store.ts'
+import {
+  createShelf,
+  deleteShelf,
+  listShelves,
+  renameShelf,
+  type ShelfRow,
+  setShelfBook,
+  setShelfRules,
+} from './store.ts'
 import { type Catalogue, toShelfView, toShelfViews } from './view.ts'
 
 const MAX_BODY_BYTES = 2 * 1024
@@ -47,7 +55,7 @@ export const handleShelfCreate = (request: Request) =>
     const book = input.book === null ? null : bookFor(input.book, slugs)
     if (input.book !== null && !book) return fail(404, 'not_found')
     const name = { name: input.name, key: shelfNameKey(input.name) }
-    const result = await createShelf(db, session.userId, name, book)
+    const result = await createShelf(db, session.userId, name, book, input.rules)
     if (result === 'limit-shelves') return LIMIT_SHELVES()
     if (result === 'limit-books') return LIMIT_BOOKS()
     if (result === 'duplicate') return fail(409, 'duplicate')
@@ -67,9 +75,13 @@ export const handleShelfChange = (request: Request, id: string) =>
           ? { status: 200, answer: { deleted: true } as const }
           : fail(404, 'not_found')
       }
-      const result = await renameShelf(db, userId, id, { name: input.name, key: shelfNameKey(input.name) })
+      const result =
+        input.kind === 'rules'
+          ? await setShelfRules(db, userId, id, input.rules)
+          : await renameShelf(db, userId, id, { name: input.name, key: shelfNameKey(input.name) })
       if (result === 'missing') return fail(404, 'not_found')
       if (result === 'duplicate') return fail(409, 'duplicate')
+      if (result === 'manual') return fail(400, 'invalid')
       return answer(200, result, await catalogueBooks())
     },
   )
@@ -82,6 +94,7 @@ export const handleShelfBook = (request: Request, id: string) =>
     const result = await setShelfBook(db, session.userId, id, book, input.on)
     if (result === 'missing') return fail(404, 'not_found')
     if (result === 'limit-books') return LIMIT_BOOKS()
+    if (result === 'smart') return fail(400, 'invalid')
     return answer(200, result, slugs)
   })
 

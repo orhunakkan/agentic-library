@@ -47,7 +47,7 @@ describe('the shelves client against the shelves endpoints', () => {
     const { state } = await signedIn()
     const made = await createShelf('  To   read ', 'pride-and-prejudice')
     if (!made.ok) throw new Error(made.problem)
-    expect(made.value).toEqual({ id: expect.any(String), name: 'To read', books: ['pride-and-prejudice'] })
+    expect(made.value).toEqual({ id: expect.any(String), name: 'To read', books: ['pride-and-prejudice'], rules: null })
     expect(await state()).toEqual({ state: 'ready', shelves: [made.value] })
 
     const on = await setShelfBook(made.value.id, 'fixture-code-book', true)

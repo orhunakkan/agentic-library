@@ -22,9 +22,9 @@ const sent = () =>
     body: JSON.parse(String(init?.body)) as unknown,
   }))
 
-const favourites: ShelfView = { id: 's1', name: 'Favourites', books: ['moby-dick'] }
-const toRead: ShelfView = { id: 's2', name: 'To read', books: [] }
-const classics: ShelfView = { id: 's3', name: 'Classics', books: ['emma'] }
+const favourites: ShelfView = { id: 's1', name: 'Favourites', books: ['moby-dick'], rules: null }
+const toRead: ShelfView = { id: 's2', name: 'To read', books: [], rules: null }
+const classics: ShelfView = { id: 's3', name: 'Classics', books: ['emma'], rules: null }
 
 const names = (shelves: readonly ShelfView[]) => shelves.map((shelf) => shelf.name)
 

@@ -13,8 +13,14 @@ const TO_READ = {
   id: '6f1c0000-0000-4000-8000-000000000001',
   name: 'To read',
   books: ['moby-dick'],
+  rules: null,
 } satisfies ShelfView
-const FAVOURITES = { id: '6f1c0000-0000-4000-8000-000000000002', name: 'Favourites', books: [] } satisfies ShelfView
+const FAVOURITES = {
+  id: '6f1c0000-0000-4000-8000-000000000002',
+  name: 'Favourites',
+  books: [],
+  rules: null,
+} satisfies ShelfView
 const SHELVES: readonly ShelfView[] = [TO_READ, FAVOURITES]
 
 const changeUrl = `/account/shelves/${TO_READ.id}`

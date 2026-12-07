@@ -112,6 +112,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`
     insert into shelf_books (shelf_id, user_id, book_slug) values (${shelfId}, ${userId}, 'pride-and-prejudice')`
   await raw`insert into shelf_books (shelf_id, user_id, user_book_id) values (${shelfId}, ${userId}, ${bookId})`
+  await raw`
+    insert into shelves (user_id, name, name_key, rules)
+    values (${userId}, ${`${mark} smart`}, ${`${mark} smart`}, ${raw.json({ statuses: ['finished'] })})`
   await raw`insert into removed_books (user_id, book_slug) values (${userId}, 'pride-and-prejudice')`
   await raw`insert into book_ratings (user_id, book_slug, stars) values (${userId}, 'pride-and-prejudice', 4)`
   await raw`insert into book_ratings (user_id, user_book_id, stars) values (${userId}, ${bookId}, 2)`
@@ -181,7 +184,7 @@ export const ROWS_PER_USER = {
   reading_places: 1,
   listening_places: 1,
   reader_settings: 1,
-  shelves: 1,
+  shelves: 2,
   shelf_books: 2,
   removed_books: 1,
   book_ratings: 2,

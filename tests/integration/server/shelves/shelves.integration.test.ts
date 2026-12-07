@@ -11,8 +11,10 @@ vi.mock('~/server/db', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
 
+import type { TokenScope } from '~/server/access-tokens/input.ts'
+import { createAccessToken } from '~/server/access-tokens/store.ts'
 import { type BookRef, refFor, slugOf } from '~/server/books/ref'
-import { hashToken, newSessionToken } from '~/server/security'
+import { hashToken, newAccessToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { handleShelfBook, handleShelfChange, handleShelfCreate, shelvesState } from '~/server/shelves/actions'
 import {
@@ -23,12 +25,14 @@ import {
   type ShelfName,
   type ShelfRow,
   setShelfBook,
+  setShelfRules,
 } from '~/server/shelves/store'
 import { toShelfViews } from '~/server/shelves/view'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { ShelfView } from '~/shared/shelves/contract'
 import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER, shelfNameKey } from '~/shared/shelves/shelves'
+import type { SmartRules } from '~/shared/shelves/smart-rules'
 import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
@@ -111,7 +115,7 @@ describe('the store', () => {
     const alice = await newUser()
     const bob = await newUser()
     const made = await shelf(alice.id, 'To read', PRIDE)
-    expect(made).toEqual({ id: expect.any(String), name: 'To read', books: [PRIDE] })
+    expect(made).toEqual({ id: expect.any(String), name: 'To read', books: [PRIDE], rules: null })
     await shelf(alice.id, 'Empty')
     await shelf(bob.id, 'Bob’s')
     const listed = await listShelves(db(), alice.id)
@@ -142,6 +146,7 @@ describe('the store', () => {
       id: first.id,
       name: 'To Read',
       books: [],
+      rules: null,
     })
   })
 
@@ -168,7 +173,7 @@ describe('the store', () => {
     expect(await deleteShelf(db(), alice.id, 'not-a-uuid')).toBe('missing')
     expect(await setShelfBook(db(), alice.id, 'not-a-uuid', PRIDE, true)).toBe('missing')
     expect(await renameShelf(db(), alice.id, NOWHERE, named('X'))).toBe('missing')
-    expect((await listShelves(db(), alice.id))[0]).toEqual({ id: mine.id, name: 'Mine', books: [PRIDE] })
+    expect((await listShelves(db(), alice.id))[0]).toEqual({ id: mine.id, name: 'Mine', books: [PRIDE], rules: null })
   })
 
   it('refuses another user’s private book, and one still uploading, leaving no shelf behind', async () => {
@@ -199,14 +204,25 @@ describe('the store', () => {
   it('puts a book on once, and taking off one that isn’t there is fine', async () => {
     const user = await newUser()
     const s = await shelf(user.id, 'To read', PRIDE)
-    expect(await setShelfBook(db(), user.id, s.id, PRIDE, true)).toEqual({ id: s.id, name: 'To read', books: [PRIDE] })
+    expect(await setShelfBook(db(), user.id, s.id, PRIDE, true)).toEqual({
+      id: s.id,
+      name: 'To read',
+      books: [PRIDE],
+      rules: null,
+    })
     expect(await raw`select 1 from shelf_books`).toHaveLength(1)
     expect(await setShelfBook(db(), user.id, s.id, CODE_BOOK, false)).toEqual({
       id: s.id,
       name: 'To read',
       books: [PRIDE],
+      rules: null,
     })
-    expect(await setShelfBook(db(), user.id, s.id, PRIDE, false)).toEqual({ id: s.id, name: 'To read', books: [] })
+    expect(await setShelfBook(db(), user.id, s.id, PRIDE, false)).toEqual({
+      id: s.id,
+      name: 'To read',
+      books: [],
+      rules: null,
+    })
     expect(await raw`select 1 from shelves`).toHaveLength(1)
   })
 
@@ -234,6 +250,87 @@ describe('the store', () => {
   })
 })
 
+describe('smart shelves in the store', () => {
+  const FINISHED: SmartRules = { statuses: ['finished'] }
+
+  async function smart(userId: number, name: string, rules: SmartRules = FINISHED): Promise<ShelfRow> {
+    const result = await createShelf(db(), userId, named(name), null, rules)
+    if (typeof result === 'string') throw new Error(result)
+    return result
+  }
+
+  it('makes a shelf with rules and no books, and lists it with its rules beside a manual shelf', async () => {
+    const user = await newUser()
+    const made = await smart(user.id, 'Done')
+    expect(made).toEqual({ id: expect.any(String), name: 'Done', books: [], rules: FINISHED })
+    await shelf(user.id, 'To read', PRIDE)
+    const listed = await listShelves(db(), user.id)
+    expect(listed.find((s) => s.name === 'Done')).toEqual(made)
+    expect(listed.find((s) => s.name === 'To read')).toEqual({
+      id: expect.any(String),
+      name: 'To read',
+      books: [PRIDE],
+      rules: null,
+    })
+  })
+
+  it('changes a smart shelf’s rules, keeps them through a rename, and refuses rules for a manual shelf', async () => {
+    const user = await newUser()
+    const done = await smart(user.id, 'Done')
+    const audio: SmartRules = { audio: true, author: 'Austen' }
+    expect(await setShelfRules(db(), user.id, done.id, audio)).toEqual({ ...done, rules: audio })
+    expect(await renameShelf(db(), user.id, done.id, named('Listened'))).toEqual({
+      ...done,
+      name: 'Listened',
+      rules: audio,
+    })
+    const manual = await shelf(user.id, 'Manual')
+    expect(await setShelfRules(db(), user.id, manual.id, audio)).toBe('manual')
+    expect((await listShelves(db(), user.id)).find((s) => s.id === manual.id)?.rules).toBeNull()
+    expect(await setShelfRules(db(), user.id, NOWHERE, audio)).toBe('missing')
+    expect(await setShelfRules(db(), user.id, 'not-a-uuid', audio)).toBe('missing')
+    const other = await newUser()
+    expect(await setShelfRules(db(), other.id, done.id, FINISHED)).toBe('missing')
+    expect(await deleteShelf(db(), user.id, done.id)).toBe(true)
+  })
+
+  it('refuses a book put on or taken off a smart shelf, storing nothing', async () => {
+    const user = await newUser()
+    const done = await smart(user.id, 'Done')
+    expect(await setShelfBook(db(), user.id, done.id, PRIDE, true)).toBe('smart')
+    expect(await setShelfBook(db(), user.id, done.id, PRIDE, false)).toBe('smart')
+    expect(await raw`select 1 from shelf_books`).toHaveLength(0)
+  })
+
+  it('shares the name check and the 50-shelf limit with manual shelves', async () => {
+    const user = await newUser()
+    await shelf(user.id, 'Done')
+    expect(await createShelf(db(), user.id, named('DONE'), null, FINISHED)).toBe('duplicate')
+    const listened = await smart(user.id, 'Listened')
+    expect(await createShelf(db(), user.id, named('listened'), null)).toBe('duplicate')
+    expect(await renameShelf(db(), user.id, listened.id, named('done'))).toBe('duplicate')
+    await raw`
+      insert into shelves (user_id, name, name_key)
+      select ${user.id}, 'Shelf ' || g, 'shelf ' || g from generate_series(1, ${MAX_SHELVES_PER_USER - 2}) g`
+    expect(await createShelf(db(), user.id, named('One more'), null, FINISHED)).toBe('limit-shelves')
+  })
+
+  it('reads stored rules it can no longer parse as no rules, which match nothing', async () => {
+    const user = await newUser()
+    const done = await smart(user.id, 'Done')
+    await raw`update shelves set rules = '{"progress": 50}'::jsonb where id = ${done.id}`
+    expect((await listShelves(db(), user.id))[0]?.rules).toEqual({})
+  })
+
+  it('holds the column to an object of at most 2,000 bytes', async () => {
+    const user = await newUser()
+    const done = await smart(user.id, 'Done')
+    await expect(raw`update shelves set rules = '[]'::jsonb where id = ${done.id}`).rejects.toThrow(/check/)
+    const big = JSON.stringify({ author: 'x'.repeat(2000) })
+    await expect(raw`update shelves set rules = ${big}::jsonb where id = ${done.id}`).rejects.toThrow(/check/)
+  })
+})
+
 describe('the limits', () => {
   it('allow 50 shelves per user', async () => {
     const user = await newUser()
@@ -253,7 +350,12 @@ describe('the limits', () => {
     expect(await setShelfBook(db(), user.id, s.id, CODE_BOOK, true)).toBe('limit-books')
     expect(await createShelf(db(), user.id, named('With a book'), CODE_BOOK)).toBe('limit-books')
     const empty = await shelf(user.id, 'Empty')
-    expect(await setShelfBook(db(), user.id, s.id, PRIDE, true)).toEqual({ id: s.id, name: 'Last', books: [PRIDE] })
+    expect(await setShelfBook(db(), user.id, s.id, PRIDE, true)).toEqual({
+      id: s.id,
+      name: 'Last',
+      books: [PRIDE],
+      rules: null,
+    })
     await setShelfBook(db(), user.id, s.id, PRIDE, false)
     expect((await setShelfBook(db(), user.id, empty.id, PRIDE, true)) as ShelfRow).toMatchObject({ books: [PRIDE] })
   })
@@ -324,14 +426,14 @@ describe('the endpoints', () => {
     expect(made.status).toBe(201)
     expect(made.headers.get('cache-control')).toBe('private, no-store')
     const created = await shelfOf(made)
-    expect(created).toEqual({ id: expect.any(String), name: 'To read', books: ['pride-and-prejudice'] })
+    expect(created).toEqual({ id: expect.any(String), name: 'To read', books: ['pride-and-prejudice'], rules: null })
     expect(await raw`select name, name_key from shelves`).toEqual([{ name: 'To read', name_key: 'to read' }])
 
     const own = await privateBook(user.id)
     const on = await book(cookie, created.id, { book: slugOf(own), on: true })
     expect([on.status, await shelfOf(on)]).toEqual([
       200,
-      { id: created.id, name: 'To read', books: [slugOf(own), 'pride-and-prejudice'] },
+      { id: created.id, name: 'To read', books: [slugOf(own), 'pride-and-prejudice'], rules: null },
     ])
     const off = await book(cookie, created.id, { book: 'pride-and-prejudice', on: false })
     expect((await shelfOf(off)).books).toEqual([slugOf(own)])
@@ -410,6 +512,73 @@ describe('the endpoints', () => {
     expect([put.status, await put.json()]).toEqual([409, booksRefusal])
   })
 
+  it('makes a smart shelf, changes its rules and renames it, and refuses what a smart shelf can’t do', async () => {
+    const { cookie } = await signedIn()
+    const made = await create(cookie, { name: 'Done', rules: { statuses: ['did_not_finish', 'finished'] } })
+    expect(made.status).toBe(201)
+    const smart = await shelfOf(made)
+    expect(smart).toEqual({
+      id: expect.any(String),
+      name: 'Done',
+      books: [],
+      rules: { statuses: ['finished', 'did_not_finish'] },
+    })
+    const changed = await change(cookie, smart.id, { rules: { audio: true } })
+    expect([changed.status, (await shelfOf(changed)).rules]).toEqual([200, { audio: true }])
+    const renamed = await shelfOf(await change(cookie, smart.id, { name: 'Listened' }))
+    expect(renamed).toEqual({ id: smart.id, name: 'Listened', books: [], rules: { audio: true } })
+
+    const pride = { book: 'pride-and-prejudice', on: true }
+    expect(await answer(await book(cookie, smart.id, pride))).toEqual([400, 'invalid'])
+    const manual = await shelfOf(await create(cookie))
+    expect(await answer(await change(cookie, manual.id, { rules: { audio: true } }))).toEqual([400, 'invalid'])
+    expect(await answer(await change(cookie, NOWHERE, { rules: { audio: true } }))).toEqual([404, 'not_found'])
+    expect(await answer(await change(cookie, smart.id, { rules: {} }))).toEqual([400, 'invalid'])
+    const both = { name: 'Both', book: 'pride-and-prejudice', rules: { audio: true } }
+    expect(await answer(await create(cookie, both))).toEqual([400, 'invalid'])
+    expect(await answer(await create(cookie, { name: 'to read', rules: { audio: true } }))).toEqual([409, 'duplicate'])
+    expect(await answer(await create(cookie, { name: 'Odd', rules: { audio: true, progress: 1 } }))).toEqual([
+      400,
+      'invalid',
+    ])
+  })
+
+  it('lets a write token make and change a smart shelf, and refuses a read token', async () => {
+    const tokenFor = async (scope: TokenScope) => {
+      const user = await newUser()
+      const token = newAccessToken()
+      const row = await createAccessToken(db(), {
+        userId: user.id,
+        tokenHash: hashToken(token),
+        name: 'cli',
+        days: 30,
+        scope,
+        ip: null,
+        userAgent: 'test',
+      })
+      if (row === 'quota') throw new Error('quota')
+      return `Bearer ${token}`
+    }
+    const bearer = (path: string, authorization: string, body: unknown) =>
+      new Request(`${origin}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization },
+        body: JSON.stringify(body),
+      })
+    const writer = await tokenFor('write')
+    const made = await handleShelfCreate(bearer('/account/shelves/new', writer, { name: 'Done', rules: { rating: 4 } }))
+    expect(made.status).toBe(201)
+    const smart = await shelfOf(made)
+    const changed = await handleShelfChange(
+      bearer(`/account/shelves/${smart.id}`, writer, { rules: { rating: 'unrated' } }),
+      smart.id,
+    )
+    expect((await shelfOf(changed)).rules).toEqual({ rating: 'unrated' })
+    const reader = await tokenFor('read')
+    const refused = await handleShelfCreate(bearer('/account/shelves/new', reader, { name: 'X', rules: { rating: 4 } }))
+    expect(refused.status).toBe(403)
+  })
+
   it('answers 500 failed when the database fails after sign-in, and logs it without the body', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -449,8 +618,8 @@ describe('the endpoints', () => {
     expect(await read(alice.cookie)).toEqual({
       state: 'ready',
       shelves: [
-        { id: expect.any(String), name: 'Another', books: [] },
-        { id: made.id, name: 'To read', books: ['pride-and-prejudice'] },
+        { id: expect.any(String), name: 'Another', books: [], rules: null },
+        { id: made.id, name: 'To read', books: ['pride-and-prejudice'], rules: null },
       ],
     })
     expect(await read(bob.cookie)).toEqual({ state: 'ready', shelves: [] })
