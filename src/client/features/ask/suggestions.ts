@@ -9,11 +9,12 @@ export const REMIND = 'Remind me what the book has said about '
 const EXPLAIN_CODE = 'Explain the last code example.'
 export const QUIZ_QUESTION = 'Quiz me on this chapter so far.'
 export const FLASHCARDS_QUESTION = 'Make flashcards from this chapter so far.'
+export const TUTOR_QUESTION = 'Tutor me on this chapter so far. Start with a question for me.'
 
 export type Suggestion =
   | {
       kind: 'ask'
-      id: 'summary' | 'recap' | 'quiz' | 'flashcards' | 'code' | 'highlights'
+      id: 'tutor' | 'summary' | 'recap' | 'quiz' | 'flashcards' | 'code' | 'highlights'
       label: string
       hint?: string
       question: string
@@ -38,10 +39,13 @@ export function suggestions(at: {
   hasCode: boolean
   highlights: number
   wholeBook: boolean
+  /** Tutor mode is on: a plain question that starts the tutoring comes first. */
+  tutor?: boolean
 }): Suggestion[] {
-  const list: Suggestion[] = [
-    summary(at.wholeBook, at.wholeBook ? 'Summarise this chapter' : 'Summarise this chapter so far'),
-  ]
+  const list: Suggestion[] = at.tutor
+    ? [{ kind: 'ask', id: 'tutor', label: 'Tutor me on this chapter so far', question: TUTOR_QUESTION }]
+    : []
+  list.push(summary(at.wholeBook, at.wholeBook ? 'Summarise this chapter' : 'Summarise this chapter so far'))
   if (at.chapterIndex > 0) list.push(recap('Recap the book so far'))
   list.push(quiz('Quiz me on this chapter so far'), flashcards('Make flashcards from this chapter so far'))
   if (at.hasCode) list.push({ kind: 'ask', id: 'code', label: 'Explain the last code example', question: EXPLAIN_CODE })

@@ -138,6 +138,7 @@ export function useAsk(bookSlug: string, position: PagePosition) {
             ...(action ? { action } : {}),
             ...(prompt ? { prompt } : {}),
             ...(options.spoken ? { spoken: true as const } : {}),
+            ...(threadRef.current.tutor && !action ? { tutor: true as const } : {}),
           },
           controller.signal,
         )
@@ -205,11 +206,19 @@ export function useAsk(bookSlug: string, position: PagePosition) {
     generation.current++
     abort.current?.abort()
     clearThread(browserStorage(), bookSlug)
-    setThread((t) => ({ v: 1, wholeBook: t.wholeBook, turns: [] }))
+    setThread((t) => ({ ...t, turns: [] }))
     setFailure(null)
   }, [bookSlug])
 
   const setWholeBook = useCallback((wholeBook: boolean) => store({ ...threadRef.current, wholeBook }), [store])
 
-  return { thread, pending, failure, ask, stop, retry, clear, setWholeBook, pick, busy: pending !== null }
+  const setTutor = useCallback(
+    (on: boolean) => {
+      const { tutor: _, ...rest } = threadRef.current
+      store(on ? { ...rest, tutor: true } : rest)
+    },
+    [store],
+  )
+
+  return { thread, pending, failure, ask, stop, retry, clear, setWholeBook, setTutor, pick, busy: pending !== null }
 }

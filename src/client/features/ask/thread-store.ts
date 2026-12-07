@@ -24,6 +24,8 @@ export interface ThreadTurn {
 export interface Thread {
   v: 1
   wholeBook: boolean
+  /** Tutor mode: questions in this conversation are answered with questions and hints. Absent when off. */
+  tutor?: true
   turns: ThreadTurn[]
 }
 
@@ -132,7 +134,12 @@ export function parseThread(raw: string | null): Thread {
     const value: unknown = raw ? JSON.parse(raw) : null
     if (!isObject(value) || value.v !== 1 || !Array.isArray(value.turns)) return emptyThread()
     const turns = value.turns.map(turn).filter((t) => t !== null)
-    return { v: 1, wholeBook: value.wholeBook === true, turns: turns.slice(-MAX_TURNS) }
+    return {
+      v: 1,
+      wholeBook: value.wholeBook === true,
+      ...(value.tutor === true ? { tutor: true } : {}),
+      turns: turns.slice(-MAX_TURNS),
+    }
   } catch {
     return emptyThread()
   }

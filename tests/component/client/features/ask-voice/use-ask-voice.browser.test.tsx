@@ -70,6 +70,7 @@ function askState(patch: Partial<AskState> = {}): AskState {
     retry: vi.fn(),
     clear: vi.fn(),
     setWholeBook: vi.fn(),
+    setTutor: vi.fn(),
     pick: vi.fn(),
     busy: false,
     ...patch,

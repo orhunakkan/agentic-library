@@ -331,6 +331,57 @@ describe('useAsk', () => {
     expect(loadThread(localStorage, BOOK).wholeBook).toBe(true)
   })
 
+  it('saves the tutor mode choice, and turns it off again', async () => {
+    const hook = await mountOn(BOOK)
+    hook.current.setTutor(true)
+    await vi.waitFor(() => expect(hook.current.thread.tutor).toBe(true))
+    expect(loadThread(localStorage, BOOK).tutor).toBe(true)
+    hook.current.setTutor(false)
+    await vi.waitFor(() => expect(hook.current.thread).not.toHaveProperty('tutor'))
+    expect(loadThread(localStorage, BOOK)).not.toHaveProperty('tutor')
+  })
+
+  it('sends tutor: true with a typed, spoken or saved-prompt question while tutor mode is on, never with an action', async () => {
+    saveThread(localStorage, BOOK, { ...savedThread(), tutor: true })
+    const hook = await mountOn(BOOK)
+    /** Answers the nth question and waits until it is saved, a question and its answer more in the thread. */
+    const answered = async (n: number) => {
+      await vi.waitFor(() => expect(calls).toHaveLength(n))
+      lastCall().send({ type: 'text', text: `Answer ${n}` }, { type: 'done', stop: 'end_turn' })
+      lastCall().end()
+      await vi.waitFor(() => expect(hook.current.thread.turns).toHaveLength(2 + 2 * n))
+      await vi.waitFor(() => expect(hook.current.busy).toBe(false))
+    }
+
+    void hook.current.ask('Why does he go to sea?')
+    await answered(1)
+    expect(lastCall().request).toMatchObject({ question: 'Why does he go to sea?', tutor: true })
+    void hook.current.ask('Why the whale?', null, { spoken: true })
+    await answered(2)
+    expect(lastCall().request).toMatchObject({ spoken: true, tutor: true })
+    void hook.current.ask('Who is who', null, { prompt: '0193a6f0-7c2e-7000-8000-000000000001' })
+    await answered(3)
+    expect(lastCall().request).toMatchObject({ prompt: '0193a6f0-7c2e-7000-8000-000000000001', tutor: true })
+    void hook.current.ask('Summarise this chapter so far.', null, { action: 'summary' })
+    await answered(4)
+    expect(lastCall().request).toMatchObject({ action: 'summary' })
+    expect(lastCall().request).not.toHaveProperty('tutor')
+
+    hook.current.setTutor(false)
+    await vi.waitFor(() => expect(hook.current.thread).not.toHaveProperty('tutor'))
+    void hook.current.ask('And then?')
+    await answered(5)
+    expect(lastCall().request).not.toHaveProperty('tutor')
+  })
+
+  it('clears the thread, keeping tutor mode', async () => {
+    saveThread(localStorage, BOOK, { ...savedThread(), tutor: true })
+    const hook = await mountOn(BOOK)
+    hook.current.clear()
+    await vi.waitFor(() => expect(hook.current.thread.turns).toEqual([]))
+    expect(hook.current.thread).toEqual({ v: 1, wholeBook: false, tutor: true, turns: [] })
+  })
+
   it('aborts the answer when it unmounts, saving what was said as stopped', async () => {
     const hook = await mountOn(BOOK)
     void hook.current.ask('What happens?')

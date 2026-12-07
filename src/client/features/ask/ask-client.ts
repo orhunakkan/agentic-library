@@ -83,6 +83,7 @@ export interface AskRequest {
   action?: AskAction
   prompt?: string
   spoken?: true
+  tutor?: true
 }
 
 export type AskResult =

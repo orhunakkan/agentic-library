@@ -5,8 +5,8 @@ import { ToastProvider } from '~/client/components/Toast'
 import { AskPanel } from '~/client/features/ask/AskPanel'
 import { failureText, PROBLEM_TEXT } from '~/client/features/ask/ask-problems'
 import { PROMPTS_HINT } from '~/client/features/ask/prompts'
-import { REMIND } from '~/client/features/ask/suggestions'
-import { threadKey } from '~/client/features/ask/thread-store'
+import { REMIND, TUTOR_QUESTION } from '~/client/features/ask/suggestions'
+import { loadThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
 import type { AskSetup } from '~/server/ask/setup'
 import type { AskEvent, QuizQuestion } from '~/shared/ask/events'
@@ -412,6 +412,87 @@ describe('AskPanel', () => {
         .element(panel.getByText('Answers link to the pages they use.', { exact: false }))
         .not.toBeInTheDocument()
       await expect.element(questionBox).toHaveAccessibleDescription(/sent to OpenAI with your API key/)
+    })
+  })
+
+  describe('tutor mode', () => {
+    const tutor = panel.getByRole('switch', { name: 'Tutor mode' })
+    const scope = panel.getByTestId('ask-scope')
+    /** Turns a switch with Space, as the whole-book test does: without the app's styles a switch has no width to click. */
+    async function turn(control: typeof tutor) {
+      control.element().focus()
+      await userEvent.keyboard(' ')
+    }
+
+    it('is off at first, beside the whole-book switch', async () => {
+      await openReadyPanel()
+      await expect.element(tutor).not.toBeChecked()
+      await expect.element(scope).toHaveTextContent('Using pages up to Ch. 1 · p. 2')
+      await expect.element(questionBox).toHaveAttribute('placeholder', 'Ask a question about the book')
+      await expect
+        .element(panel.getByRole('button', { name: 'Tutor me on this chapter so far' }))
+        .not.toBeInTheDocument()
+    })
+
+    it('says so in the scope line, asks for an answer in the box, and offers a tutor question first', async () => {
+      await openReadyPanel()
+      await turn(tutor)
+      await expect.element(tutor).toBeChecked()
+      await expect
+        .element(scope)
+        .toHaveTextContent('Using pages up to Ch. 1 · p. 2. Tutor mode: Ask answers with questions.')
+      await expect.element(questionBox).toHaveAttribute('placeholder', 'Ask, or answer the tutor')
+      const suggestions = panel.getByTestId('ask-suggestion')
+      await expect.element(suggestions.first()).toHaveTextContent('Tutor me on this chapter so far')
+      await turn(panel.getByRole('switch', { name: 'Use the whole book' }))
+      await expect
+        .element(scope)
+        .toHaveTextContent('Using the whole book (may include spoilers). Tutor mode: Ask answers with questions.')
+      await expectNoAxeViolations()
+    })
+
+    it('asks the tutor suggestion as a plain question with tutor: true, and a button without it', async () => {
+      await openReadyPanel()
+      await turn(tutor)
+      const first = streamNextAnswer()
+      await panel.getByRole('button', { name: 'Tutor me on this chapter so far' }).click()
+      expect(sentQuestion()).toMatchObject({ question: TUTOR_QUESTION, tutor: true })
+      expect(sentQuestion()).not.toHaveProperty('action')
+      first.send({ type: 'text', text: 'What does the essay say history is for?' }, { type: 'done', stop: 'end_turn' })
+      await expect.element(thread.getByText('What does the essay say history is for?')).toBeVisible()
+
+      const second = streamNextAnswer()
+      await panel.getByRole('button', { name: 'Quiz me' }).click()
+      expect(sentQuestion(1)).toMatchObject({ action: 'quiz' })
+      expect(sentQuestion(1)).not.toHaveProperty('tutor')
+      second.end()
+    })
+
+    it('stays on after Clear and when the panel opens again', async () => {
+      await openReadyPanel()
+      await turn(tutor)
+      const stream = streamNextAnswer()
+      await askByTyping('What is history?')
+      expect(sentQuestion()).toMatchObject({ tutor: true })
+      stream.send({ type: 'text', text: 'What do you think?' }, { type: 'done', stop: 'end_turn' })
+      await expect.element(thread.getByText('What do you think?')).toBeVisible()
+      expect(loadThread(localStorage, VIEW.book.slug).tutor).toBe(true)
+
+      await panel.getByRole('button', { name: 'Clear' }).click()
+      await expect.element(tutor).toBeChecked()
+      await expect.element(panel.getByRole('button', { name: 'Tutor me on this chapter so far' })).toBeVisible()
+    })
+
+    it('reads tutor mode from the conversation saved on this device', async () => {
+      localStorage.setItem(
+        threadKey(VIEW.book.slug),
+        JSON.stringify({ v: 1, wholeBook: false, tutor: true, turns: [] }),
+      )
+      await openReadyPanel()
+      await expect.element(tutor).toBeChecked()
+      await expect
+        .element(scope)
+        .toHaveTextContent('Using pages up to Ch. 1 · p. 2. Tutor mode: Ask answers with questions.')
     })
   })
 

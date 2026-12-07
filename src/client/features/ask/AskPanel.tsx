@@ -222,27 +222,50 @@ function Blocked({ kind, currentHref, provider }: { kind: Blocker; currentHref: 
   )
 }
 
+const TUTOR_NOTE = 'Tutor mode: Ask answers with questions.'
+
 function ScopeLine({ view, ask }: { view: ReaderView; ask: AskState }) {
   const whole = ask.thread.wholeBook
+  const tutor = ask.thread.tutor === true
+  const scope = whole ? 'Using the whole book (may include spoilers)' : `Using pages up to ${labelOf(view)}`
   return (
     <div className="flex items-center justify-between gap-3 border-b border-r-line px-5 py-2.5 text-[13px]">
       <p className="min-w-0 text-r-muted" aria-live="polite" data-testid="ask-scope">
-        {whole ? 'Using the whole book (may include spoilers)' : `Using pages up to ${labelOf(view)}`}
+        {tutor ? `${scope}. ${TUTOR_NOTE}` : scope}
       </p>
-      {/* biome-ignore lint/a11y/noLabelWithoutControl: Switch.Root renders the switch button this label wraps */}
-      <label className="flex shrink-0 cursor-pointer items-center gap-2 text-r-ink">
-        <span className="max-[380px]:sr-only">Use the whole book</span>
-        <Switch.Root
-          checked={whole}
-          onCheckedChange={(checked) => ask.setWholeBook(checked)}
-          aria-label="Use the whole book"
-          data-testid="ask-whole-book"
-          className={switchRoot}
-        >
-          <Switch.Thumb className={switchThumb} />
-        </Switch.Root>
-      </label>
+      <div className="flex shrink-0 items-center gap-4">
+        <ScopeSwitch label="Use the whole book" checked={whole} onChange={ask.setWholeBook} testId="ask-whole-book" />
+        <ScopeSwitch label="Tutor mode" checked={tutor} onChange={ask.setTutor} testId="ask-tutor" />
+      </div>
     </div>
+  )
+}
+
+function ScopeSwitch({
+  label,
+  checked,
+  onChange,
+  testId,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  testId: string
+}) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: Switch.Root renders the switch button this label wraps
+    <label className="flex cursor-pointer items-center gap-2 text-r-ink">
+      <span className="max-[380px]:sr-only">{label}</span>
+      <Switch.Root
+        checked={checked}
+        onCheckedChange={(next) => onChange(next)}
+        aria-label={label}
+        data-testid={testId}
+        className={switchRoot}
+      >
+        <Switch.Thumb className={switchThumb} />
+      </Switch.Root>
+    </label>
   )
 }
 
@@ -450,7 +473,13 @@ function Suggestions({
   const highlights = ask.thread.wholeBook ? highlightPages.length : highlightPages.filter((p) => p <= page).length
   const chip =
     'block w-full rounded-xl border border-r-line px-3.5 py-2.5 text-left text-[14px] transition hover:border-r-accent/60 disabled:opacity-50'
-  const list = suggestions({ chapterIndex: view.chapterIndex, hasCode, highlights, wholeBook: ask.thread.wholeBook })
+  const list = suggestions({
+    chapterIndex: view.chapterIndex,
+    hasCode,
+    highlights,
+    wholeBook: ask.thread.wholeBook,
+    tutor: ask.thread.tutor === true,
+  })
   return (
     <div className="space-y-2">
       <p className="mb-3 text-[13.5px] text-r-muted" data-testid="ask-intro">
@@ -611,7 +640,7 @@ function QuestionBox({
           value={listening ? voice.turn.heard : question}
           readOnly={listening}
           maxLength={QUESTION_MAX}
-          placeholder="Ask a question about the book"
+          placeholder={ask.thread.tutor ? 'Ask, or answer the tutor' : 'Ask a question about the book'}
           aria-describedby={`${id}-note`}
           data-testid="ask-question-input"
           onChange={(e) => setQuestion(e.target.value)}

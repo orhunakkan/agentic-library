@@ -93,6 +93,25 @@ describe('the thread store', () => {
     expect(mixed).toEqual({ v: 1, wholeBook: false, turns: [turn(0), turn(1)] })
   })
 
+  it('saves and loads tutor mode with the thread', () => {
+    const storage = memoryStorage()
+    const thread: Thread = { v: 1, wholeBook: false, tutor: true, turns: [turn(0)] }
+    saveThread(storage, 'b', thread)
+    expect(JSON.parse(storage.getItem(threadKey('b')) ?? '{}')).toMatchObject({ tutor: true })
+    expect(loadThread(storage, 'b')).toEqual(thread)
+  })
+
+  it('reads a thread without tutor mode, or with anything but true, as off', () => {
+    const old = parseThread(JSON.stringify({ v: 1, wholeBook: true, turns: [turn(0)] }))
+    expect(old).toEqual({ v: 1, wholeBook: true, turns: [turn(0)] })
+    expect(old).not.toHaveProperty('tutor')
+    for (const tutor of [false, 'yes', 1, null]) {
+      expect(parseThread(JSON.stringify({ v: 1, wholeBook: false, tutor, turns: [] })), String(tutor)).toEqual(
+        emptyThread(),
+      )
+    }
+  })
+
   it('treats a full or blocked store as no memory, without throwing', () => {
     expect(saveThread(memoryStorage(true), 'b', emptyThread())).toBe(false)
     expect(saveThread(blocked, 'b', emptyThread())).toBe(false)

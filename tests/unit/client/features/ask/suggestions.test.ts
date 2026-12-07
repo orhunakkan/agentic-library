@@ -10,6 +10,7 @@ import {
   type Suggestion,
   suggestions,
   summaryQuestion,
+  TUTOR_QUESTION,
 } from '~/client/features/ask/suggestions'
 
 const at = { chapterIndex: 3, hasCode: true, highlights: 2, wholeBook: false }
@@ -17,6 +18,28 @@ const ids = (list: Suggestion[]) => list.map((s) => s.id)
 const byId = (list: Suggestion[], id: Suggestion['id']) => list.find((s) => s.id === id)
 
 describe('suggestions', () => {
+  it('puts the tutor suggestion first only with tutor mode on, as a plain question with no action', () => {
+    expect(ids(suggestions({ ...at, tutor: true }))).toEqual([
+      'tutor',
+      'summary',
+      'recap',
+      'quiz',
+      'flashcards',
+      'code',
+      'remind',
+      'highlights',
+    ])
+    expect(suggestions({ ...at, tutor: true })[0]).toEqual({
+      kind: 'ask',
+      id: 'tutor',
+      label: 'Tutor me on this chapter so far',
+      question: TUTOR_QUESTION,
+    })
+    expect(TUTOR_QUESTION).toBe('Tutor me on this chapter so far. Start with a question for me.')
+    expect(ids(suggestions(at))).not.toContain('tutor')
+    expect(ids(suggestions({ ...at, tutor: false }))).not.toContain('tutor')
+  })
+
   it('lists summary, recap, quiz, flashcards, code, remind and highlights, in that order', () => {
     expect(ids(suggestions(at))).toEqual(['summary', 'recap', 'quiz', 'flashcards', 'code', 'remind', 'highlights'])
   })
