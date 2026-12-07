@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { DEFAULT_PREFS, FONT_SIZES, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { SettingsPopover } from '~/client/features/reader/SettingsPopover'
@@ -11,11 +11,13 @@ function Harness({
   update,
   showPanel,
   syncs,
+  offersRecap = false,
 }: {
   initial: ReaderPrefs
   update: (patch: Partial<ReaderPrefs>) => void
   showPanel: boolean
   syncs: boolean
+  offersRecap?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [prefs, setPrefs] = useState(initial)
@@ -29,6 +31,7 @@ function Harness({
       }}
       showPanel={showPanel}
       syncs={syncs}
+      offersRecap={offersRecap}
       open={open}
       onOpenChange={setOpen}
       trigger={<button type="button">Settings</button>}
@@ -44,13 +47,23 @@ async function openSettings({
   prefs = {},
   showPanel = true,
   syncs = false,
+  offersRecap = false,
 }: {
   prefs?: Partial<ReaderPrefs>
   showPanel?: boolean
   syncs?: boolean
+  offersRecap?: boolean
 } = {}) {
   const update = vi.fn<(patch: Partial<ReaderPrefs>) => void>()
-  mount(<Harness initial={{ ...DEFAULT_PREFS, ...prefs }} update={update} showPanel={showPanel} syncs={syncs} />)
+  mount(
+    <Harness
+      initial={{ ...DEFAULT_PREFS, ...prefs }}
+      update={update}
+      showPanel={showPanel}
+      syncs={syncs}
+      offersRecap={offersRecap}
+    />,
+  )
   await trigger.click()
   await expect.element(dialog).toBeVisible()
   return update
@@ -201,6 +214,42 @@ describe('SettingsPopover', () => {
   it('leaves out the Contents panel toggle when there is no panel to show', async () => {
     await openSettings({ showPanel: false })
     await expect.element(dialog.getByRole('button', { name: /Contents panel/ })).not.toBeInTheDocument()
+  })
+
+  describe('the recap offer switch', () => {
+    const recapSwitch = dialog.getByRole('switch', { name: 'Offer a recap after a week away' })
+
+    beforeEach(() => localStorage.removeItem('recap-offers'))
+
+    /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
+    const turn = async () => {
+      await recapSwitch.element().focus()
+      await userEvent.keyboard(' ')
+    }
+
+    it('is on by default for a signed-in reader, and turns the offer off and back on', async () => {
+      await openSettings({ offersRecap: true })
+      await expect.element(recapSwitch).toHaveAttribute('data-testid', 'reader-settings-recap')
+      await expect.element(recapSwitch).toBeChecked()
+      await turn()
+      await expect.element(recapSwitch).not.toBeChecked()
+      expect(localStorage.getItem('recap-offers')).toBe('off')
+      await turn()
+      await expect.element(recapSwitch).toBeChecked()
+      expect(localStorage.getItem('recap-offers')).toBe('on')
+      await expectNoAxeViolations()
+    })
+
+    it('opens off when the reader turned the offer off before', async () => {
+      localStorage.setItem('recap-offers', 'off')
+      await openSettings({ offersRecap: true })
+      await expect.element(recapSwitch).not.toBeChecked()
+    })
+
+    it('is left out for a reader who is signed out', async () => {
+      await openSettings({ offersRecap: false })
+      await expect.element(recapSwitch).not.toBeInTheDocument()
+    })
   })
 
   it('says which settings sync only when they sync', async () => {

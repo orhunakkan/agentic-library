@@ -30,6 +30,10 @@ function PrivacyPage() {
           browser and is never sent to Folio.
         </p>
         <p>
+          Whether you turned off the recap offered after a week away, and which offers you dismissed, are kept in this
+          browser too. Nothing goes to the AI provider until you press Recap.
+        </p>
+        <p>
           Every request passes through Cloudflare, which carries the site to Folio’s server. The server’s access log
           records your IP address and the page you asked for, and keeps them for up to 14 days.
         </p>

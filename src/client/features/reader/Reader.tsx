@@ -7,7 +7,8 @@ import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { useToast } from '~/client/components/Toast'
 import { AskPanel } from '~/client/features/ask/AskPanel'
 import { QUOTE_MAX } from '~/client/features/ask/ask-client'
-import { EXPLAIN_QUESTION } from '~/client/features/ask/suggestions'
+import { RecapOffer } from '~/client/features/ask/RecapOffer'
+import { EXPLAIN_QUESTION, RECAP_QUESTION } from '~/client/features/ask/suggestions'
 import { useAsk } from '~/client/features/ask/use-ask'
 import { useAskVoice } from '~/client/features/ask-voice/use-ask-voice'
 import { BookmarkRibbon } from '~/client/features/bookmarks/BookmarkRibbon'
@@ -311,6 +312,11 @@ export function Reader({
     void ask.ask(question, quote, { action })
   }
   const explain = (quote: string) => askAction('explain', quote, EXPLAIN_QUESTION)
+  /** The recap offer's Recap: Ask's own recap up to this page. While Ask is still answering, `ask` ignores it. */
+  const recap = () => {
+    openAsk()
+    void ask.ask(RECAP_QUESTION, null, { action: 'recap' })
+  }
   const popoverItem = (popover && highlights.items.find((h) => h.key === popover.key)) || null
   const popoverQuote = () =>
     popoverItem ? [...popoverItem.text.replace(/\s+/g, ' ')].slice(0, QUOTE_MAX).join('') : null
@@ -572,6 +578,7 @@ export function Reader({
       update={updatePrefs}
       showPanel={where === 'floating'}
       syncs={signedIn && !embedded}
+      offersRecap={signedIn && !embedded}
       open={settingsOpen === where}
       onOpenChange={(open) => setSettingsOpen(open ? where : null)}
       onClosed={settingsClosed}
@@ -724,6 +731,14 @@ export function Reader({
           )}
 
           <ReadElsewhere view={view} signedIn={signedIn} embedded={embedded} />
+          <RecapOffer
+            view={view}
+            signedIn={signedIn}
+            online={online}
+            offline={offline}
+            embedded={embedded}
+            onRecap={recap}
+          />
           <RunCodeContext.Provider value={runCode}>
             {scrollMode ? (
               <ScrollColumn

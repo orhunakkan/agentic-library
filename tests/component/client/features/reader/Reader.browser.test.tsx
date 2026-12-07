@@ -2,10 +2,12 @@ import { useRouterState } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { RECAP_QUESTION } from '~/client/features/ask/suggestions'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
 import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
 import { BOOKS_CACHE } from '~/client/features/offline/store'
 import { writeEpisode } from '~/client/features/player/position-store'
+import { resetVisits } from '~/client/features/reader/continue-reading'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
 import { SPEED_KEY } from '~/client/features/reader/reading-speed'
@@ -2190,5 +2192,100 @@ describe('Reader following the narrator to the next chapter', () => {
     narratorReachesNext()
     await expect.poll(() => played).toEqual(['/audio/1.mp3', '/audio/2.mp3'])
     expect(pathname(router)).toBe('/read/essays/history')
+  })
+})
+
+describe('Reader’s recap offer, for a signed-in reader back after a week away', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const offer = page.getByTestId('recap-offer')
+  const recapButton = page.getByTestId('recap-offer-go')
+
+  /** The Ask requests the reader sent, as the body of each post to the book's Ask endpoint. */
+  let asked: () => { question: string; action?: string }[]
+  /** Settles the first question sent, which otherwise stays unanswered, as an answer still streaming does. */
+  let answerFirst: () => void
+
+  beforeEach(() => {
+    for (const load of [
+      account.getAudioBookmarks,
+      account.getBookBookmarks,
+      account.getBookHighlights,
+      account.getSpeechVoices,
+    ])
+      load.mockRejectedValue(new Error('Not needed here'))
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    account.getReadingPlace.mockResolvedValue({ state: 'ready', place: null })
+    account.getAskSetup.mockResolvedValue({
+      signedIn: true,
+      hasKey: true,
+      keys: { anthropic: true, openai: false, compatible: false },
+      model: 'claude-sonnet-5-5',
+      endpointModel: null,
+      provider: 'anthropic',
+      prompts: [],
+      saveWords: false,
+    })
+    localStorage.setItem(
+      'recent-reading',
+      JSON.stringify([
+        {
+          bookSlug: 'essays',
+          bookTitle: 'Essays',
+          chapterTitle: 'History',
+          href: '/read/essays/history/3',
+          at: Date.now() - 8 * DAY,
+        },
+      ]),
+    )
+    /** The visit and this device's last read are kept per page load, so each test starts a new one. */
+    resetVisits()
+    onTestFinished(() => {
+      localStorage.removeItem('recent-reading')
+      localStorage.removeItem('recap-dismissed:essays')
+      localStorage.removeItem('ask:essays')
+      resetVisits()
+    })
+    const original = globalThis.fetch
+    const unanswered = new Promise<Response>((resolve) => {
+      answerFirst = () => resolve(new Response(JSON.stringify({ error: 'failed' }), { status: 500 }))
+    })
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) => (input === '/read/essays/ask' ? unanswered : original(input, init)))
+    asked = () =>
+      fetchSpy.mock.calls
+        .filter(([input]) => input === '/read/essays/ask')
+        .map(([, init]) => JSON.parse(String(init?.body)))
+    onTestFinished(() => answerFirst())
+  })
+
+  it.each(SIZES)('opens Ask and asks for the recap once Recap is pressed, on a %s', async (size, viewport) => {
+    await page.viewport(viewport.width, viewport.height)
+    await mountReader({ content: longEssays, at: '/read/essays/self-reliance', signedIn: true })
+    await expect.element(offer).toHaveTextContent('You last read this a week ago. Want a recap of the story so far?')
+    expect(asked()).toEqual([])
+    await recapButton.click()
+    await expect.element(size === 'phone' ? askSheet : askPanel).toBeVisible()
+    await expect.poll(() => asked().length).toBe(1)
+    expect(asked()[0]).toMatchObject({ question: RECAP_QUESTION, action: 'recap' })
+    await expect.element(offer).toBeEmptyDOMElement()
+  })
+
+  it('only opens Ask when it is already answering', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: longEssays, at: '/read/essays/self-reliance', signedIn: true })
+    await expect.element(recapButton).toBeVisible()
+    await desktopAskButton.click()
+    await page.getByTestId('ask-question-input').fill('Who is the speaker?')
+    await page.getByTestId('ask-send').click()
+    await expect.poll(() => asked().length).toBe(1)
+    await desktopAskButton.click()
+    await expect.element(desktopAskButton).toHaveAttribute('aria-expanded', 'false')
+
+    await recapButton.click()
+    await vi.waitFor(() => expect(askState()).toBe('open'))
+    await expect.element(askPanel).toBeVisible()
+    await expect.element(offer).toBeEmptyDOMElement()
+    expect(asked()).toEqual([expect.objectContaining({ question: 'Who is the speaker?' })])
   })
 })

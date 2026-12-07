@@ -40,6 +40,7 @@ function Settings() {
       update={(patch) => setPrefs((current) => ({ ...current, ...patch }))}
       showPanel
       syncs={false}
+      offersRecap={false}
       open={open}
       onOpenChange={setOpen}
       trigger={<button type="button">Settings</button>}

@@ -1,7 +1,11 @@
 import { Popover } from '@base-ui/react/popover'
+import { Switch } from '@base-ui/react/switch'
 import { BookOpen, Minus, Plus, ScrollText } from 'lucide-react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { recapOffersOn, setRecapOffers } from '~/client/features/ask/recap-offer'
+import { switchRoot, switchThumb } from '~/client/features/ask-voice/MicButton'
 import { cn } from '~/client/lib/cn'
+import { browserStorage } from '~/client/lib/storage-keys'
 import type { Tone } from '~/shared/content/schema'
 import {
   FONT_FAMILIES,
@@ -22,6 +26,8 @@ interface Props {
   update: (patch: Partial<ReaderPrefs>) => void
   showPanel: boolean
   syncs: boolean
+  /** Shows the switch for the recap offer, which only a signed-in reader gets. */
+  offersRecap: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   onClosed?: () => void
@@ -34,6 +40,7 @@ export function SettingsPopover({
   update,
   showPanel,
   syncs,
+  offersRecap,
   open,
   onOpenChange,
   onClosed,
@@ -189,13 +196,13 @@ export function SettingsPopover({
               value={prefs.progress}
               onChange={(progress) => update({ progress })}
               columns={3}
-              last={!showPanel}
+              last={!showPanel && !offersRecap}
             >
               {(option) => <span className="text-[13px]">{option.label}</span>}
             </RadioGroup>
 
             {showPanel && (
-              <Group label="Panel" last>
+              <Group label="Panel" last={!offersRecap}>
                 {() => (
                   <button
                     type="button"
@@ -218,6 +225,12 @@ export function SettingsPopover({
               </Group>
             )}
 
+            {offersRecap && (
+              <Group label="Ask" last>
+                {() => <RecapSwitch />}
+              </Group>
+            )}
+
             {syncs && (
               <p className="mt-5 border-t border-r-line pt-3 text-[13px] leading-snug text-r-muted">
                 Theme, font, line spacing and page width follow you to your other devices.
@@ -227,6 +240,30 @@ export function SettingsPopover({
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>
+  )
+}
+
+/** The recap offer's on/off switch, kept in this browser like the Ask panel's place. */
+function RecapSwitch() {
+  const [on, setOn] = useState(() => recapOffersOn(browserStorage()))
+  const label = 'Offer a recap after a week away'
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: Switch.Root renders the switch button this label wraps
+    <label className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]">
+      {label}
+      <Switch.Root
+        checked={on}
+        onCheckedChange={(next) => {
+          setOn(next)
+          setRecapOffers(browserStorage(), next)
+        }}
+        aria-label={label}
+        data-testid="reader-settings-recap"
+        className={switchRoot}
+      >
+        <Switch.Thumb className={switchThumb} />
+      </Switch.Root>
+    </label>
   )
 }
 

@@ -1,0 +1,152 @@
+import { X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { visitOf } from '~/client/features/reader/continue-reading'
+import { isEmbedded } from '~/client/lib/embed'
+import { browserStorage } from '~/client/lib/storage-keys'
+import { getAskSetup, getReadingPlace } from '~/server/account-functions'
+import type { ReaderView } from '~/shared/content/reader-view'
+import { type AiProvider, providerName } from '~/shared/lib/ai-models'
+import {
+  dismissedRecap,
+  dismissRecap,
+  lastReadAt,
+  readEnough,
+  recapDue,
+  recapOffersOn,
+  recapOfferText,
+} from './recap-offer'
+
+interface Shown {
+  lastRead: number
+  provider: AiProvider
+  /** The page the offer was made on: it goes once the reader turns the page and reads on. */
+  path: string
+}
+
+/** The account's last place in the book, or null when it has none or can't say. */
+async function accountAt(book: string): Promise<number | null> {
+  try {
+    const answer = await getReadingPlace({ data: { book } })
+    return answer.state === 'ready' ? (answer.place?.at ?? null) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Offers a recap of the book so far to a reader back after a week or more, on the first page of their visit. It asks
+ * the account only when this device's own gap is already long enough, and Ask's setup only when a recap is due, so
+ * most book opens make no request. Nothing goes to the AI until the reader presses Recap.
+ */
+export function RecapOffer({
+  view,
+  signedIn,
+  online,
+  offline,
+  embedded,
+  onRecap,
+}: {
+  view: ReaderView
+  signedIn: boolean
+  /** The browser has a connection, from the reader's `useOnline`. */
+  online: boolean
+  /** The book is an offline copy. */
+  offline: boolean
+  embedded: boolean
+  onRecap: () => void
+}) {
+  const [shown, setShown] = useState<Shown | null>(null)
+  const latest = useRef(view)
+  latest.current = view
+  const book = view.book.slug
+
+  useEffect(() => {
+    if (!signedIn || offline || !online || embedded || isEmbedded()) {
+      setShown(null)
+      return
+    }
+    let live = true
+    const decide = async () => {
+      /** The reader remembers the page in its own effect, which runs after this one, so read the visit a tick later. */
+      await Promise.resolve()
+      const visit = visitOf(book)
+      const opened = latest.current
+      if (!visit || visit.viewedAt !== visit.openedAt) return
+      const storage = browserStorage()
+      if (!recapOffersOn(storage) || !readEnough(opened)) return
+      const now = Date.now()
+      const due = (lastRead: number | null, dismissedFor: number | null) =>
+        recapDue({ lastRead, now, readEnough: true, enabled: true, dismissedFor })
+      /** Another device's newer place can only shorten the gap, so a short gap here needs no request. */
+      if (visit.before > 0 && !due(visit.before, null)) return
+      const account = await accountAt(book)
+      const lastRead = lastReadAt({ localBefore: visit.before, accountAt: account, openedAt: visit.openedAt })
+      if (!live || lastRead === null || !due(lastRead, dismissedRecap(storage, book))) return
+      const setup = await getAskSetup()
+      if (!live || !setup.signedIn || !setup.hasKey) return
+      setShown({ lastRead, provider: setup.provider, path: opened.canonicalPath })
+    }
+    decide().catch(() => {})
+    return () => {
+      live = false
+      setShown(null)
+    }
+  }, [book, signedIn, offline, online, embedded])
+
+  const visible = shown !== null && shown.path === view.canonicalPath ? shown : null
+  const recap = () => {
+    setShown(null)
+    onRecap()
+  }
+  const dismiss = () => {
+    if (visible) dismissRecap(browserStorage(), book, visible.lastRead)
+    setShown(null)
+  }
+
+  /** The status stays on the page when empty, so a screen reader announces the offer when its text arrives. */
+  return (
+    <div className={visible ? 'px-5 pt-4 sm:px-10 md:px-6 md:pt-6 min-[900px]:clear-right' : undefined}>
+      <div
+        className={
+          visible
+            ? 'mx-auto flex max-w-(--reader-measure) flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-r-line bg-r-paper py-2 pr-2 pl-4 font-sans text-r-ink shadow-sm'
+            : undefined
+        }
+      >
+        <div className={visible ? 'min-w-[12rem] flex-1 py-1.5' : undefined}>
+          <p role="status" data-testid="recap-offer" className={visible ? 'text-[14.5px] leading-snug' : 'sr-only'}>
+            {visible ? recapOfferText(visible.lastRead, Date.now()) : ''}
+          </p>
+          {visible && (
+            <p className="mt-0.5 text-[12.5px] leading-snug text-r-muted">
+              {visible.provider === 'compatible'
+                ? 'Uses your endpoint, with the pages up to here.'
+                : `Uses your ${providerName(visible.provider)} key, with the pages up to here.`}
+            </p>
+          )}
+        </div>
+        {visible && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={recap}
+              data-testid="recap-offer-go"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full bg-r-accent px-4 text-[14.5px] font-semibold text-r-paper transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent"
+            >
+              Recap
+            </button>
+            <button
+              type="button"
+              aria-label="Not now"
+              onClick={dismiss}
+              data-testid="recap-offer-dismiss"
+              className="grid size-11 place-items-center rounded-full text-r-muted transition hover:bg-r-line/50 hover:text-r-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent"
+            >
+              <X className="size-[18px]" aria-hidden />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

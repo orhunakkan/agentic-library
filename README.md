@@ -11,7 +11,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
 
 - **Ask the AI.** With an account, ask about what you’re reading and get answers from the book itself, each with a link
   to the page it came from (answers link to pages with a Claude model; quizzes and flashcards do with any). It only sees the pages you’ve read, unless you ask it to
-  use the whole book. Select a passage to have it explained, or ask for a recap of the story so far. Ask out loud and
+  use the whole book. Select a passage to have it explained, or ask for a recap of the story so far; after a week away
+  from a book, Folio offers that recap above the page, and sends nothing until you press Recap. Ask out loud and
   hear the answer spoken, have it quiz you or make flashcards, and save the prompts you use often. Turn on tutor mode
   and Ask tutors you instead, asking questions that lead you to the answer rather than giving it. Build an X-Ray of
   the people, places and terms in the chapters you’ve read, with a note from each chapter and the pages that name them,
