@@ -913,6 +913,22 @@ describe('OpenAI and endpoint voices', () => {
     }
   })
 
+  it('drops a list that arrives after the reader closed read aloud or moved to another book', async () => {
+    let resolve: (s: KeyVoicesState) => void = () => {}
+    const pending = new Promise<KeyVoicesState>((r) => {
+      resolve = r
+    })
+    const answers = [pending, Promise.resolve<KeyVoicesState>({ state: 'ready', openai: null, endpoint: null })]
+    const t = setup({ keys: () => answers.shift() ?? pending })
+    await t.start(page(0, 'history', 2))
+    t.readAloud.close()
+    resolve(KEYS)
+    await flush()
+    expect(t.state().keyVoices).toEqual([])
+    await t.start(page(0, 'history', 2))
+    expect(t.state().keyVoices).toEqual([])
+  })
+
   it('carries the provider of the voice that failed in its problem', async () => {
     const t = setup({ keys: async () => KEYS })
     await t.start(page(0, 'history', 2))
