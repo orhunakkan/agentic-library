@@ -22,7 +22,7 @@ import type { Speaker, SpeakHandlers, SpeakOptions, SpeakProblem } from '~/clien
 import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { ChapterBook } from '~/shared/content/schema'
-import type { SpeechVoicesState } from '~/shared/read-aloud/cloud'
+import type { KeyVoicesState, SpeechVoicesState } from '~/shared/read-aloud/cloud'
 import { ENGINE_BYTES, FOLIO_VOICES } from '~/shared/read-aloud/folio-voices'
 import { type SpeechChapterData, speechChapter } from '~/shared/read-aloud/speech-text'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
@@ -89,6 +89,7 @@ function setup(
     content?: ChapterBook
     onSaved?: ControllerDeps['onSaved']
     cloud?: () => Promise<SpeechVoicesState>
+    keys?: () => Promise<KeyVoicesState>
   } = {},
 ) {
   const said: { text: string; rate: number; voice: string | null; lang: string; engine: 'device' | 'cloud' }[] = []
@@ -111,7 +112,7 @@ function setup(
     prime: () => {},
     close: () => {},
   }
-  const cloudSpeaker = options.cloud && {
+  const cloudSpeaker = (options.cloud || options.keys) && {
     speak: (text: string, opts: SpeakOptions, h: SpeakHandlers) => {
       said.push({ text, rate: opts.rate, voice: opts.voice?.name ?? null, lang: opts.lang, engine: 'cloud' })
       cloudSaid.push({ ref: opts.ref, model: opts.model, ahead: opts.ahead })
@@ -125,6 +126,7 @@ function setup(
     close: () => void closes.count++,
   }
   const cloudLoads: string[] = []
+  const keyLoads: string[] = []
   const content = options.content ?? book
   const fetches: number[] = []
   const fetchChapter =
@@ -154,6 +156,12 @@ function setup(
           return (options.cloud as () => Promise<SpeechVoicesState>)()
         }
       : undefined,
+    loadKeyVoices: options.keys
+      ? (book) => {
+          keyLoads.push(book)
+          return (options.keys as () => Promise<KeyVoicesState>)()
+        }
+      : undefined,
   })
   return {
     readAloud,
@@ -162,6 +170,7 @@ function setup(
     cloudSaid,
     aheads,
     cloudLoads,
+    keyLoads,
     primes,
     closes,
     texts: () => said.map((s) => s.text),
@@ -840,6 +849,93 @@ describe('onSaved', () => {
   })
 })
 
+describe('OpenAI and endpoint voices', () => {
+  const KEYS: KeyVoicesState = {
+    state: 'ready',
+    openai: ['alloy', 'marin'],
+    endpoint: { host: 'kokoro.example', voices: ['af_heart'] },
+  }
+  const ELEVEN: SpeechVoicesState = {
+    state: 'ready',
+    model: 'eleven_v4',
+    voices: [{ id: 'Aria01', name: 'Aria', accent: null, gender: null, languages: ['en'] }],
+  }
+  const MARIN = 'openai:marin'
+
+  it('lists them beside the ElevenLabs voices once loaded, and reads with one once it is picked', async () => {
+    const t = setup({ cloud: async () => ELEVEN, keys: async () => KEYS })
+    expect(t.state().keyVoices).toEqual([])
+    await t.start(page(0, 'history', 2))
+    expect(t.keyLoads).toEqual(['essays'])
+    expect(t.state().keyVoices.map((v) => [v.name, v.voiceURI, v.labels])).toEqual([
+      ['Alloy', 'openai:alloy', 'OpenAI'],
+      ['Marin', MARIN, 'OpenAI'],
+      ['af_heart', 'endpoint:af_heart', 'kokoro.example'],
+    ])
+    expect(t.state()).toMatchObject({ engine: 'device' })
+    t.readAloud.setVoice('endpoint:af_heart')
+    expect(t.state()).toMatchObject({ engine: 'cloud', voice: { voiceURI: 'endpoint:af_heart' } })
+    expect(t.said.at(-1)).toMatchObject({ text: 'Three.', engine: 'cloud', voice: 'af_heart' })
+    expect(JSON.parse(t.storage.getItem(VOICE_KEY) ?? '{}')).toEqual({ en: 'endpoint:af_heart' })
+  })
+
+  it('waits for their list to read with a remembered OpenAI voice', async () => {
+    const storage = memoryStorage()
+    storage.setItem(VOICE_KEY, JSON.stringify({ en: MARIN }))
+    let resolve: (s: KeyVoicesState) => void = () => {}
+    const answer = new Promise<KeyVoicesState>((r) => {
+      resolve = r
+    })
+    const t = setup({ cloud: () => new Promise(() => {}), keys: () => answer, storage })
+    await t.start(page(0, 'history', 2))
+    expect(t.said).toEqual([])
+    resolve(KEYS)
+    await flush()
+    expect(t.said.at(-1)).toMatchObject({ text: 'Three.', engine: 'cloud', voice: 'Marin' })
+    expect(t.state().cloudVoices).toBe('loading')
+  })
+
+  it('reads with the device voice when the remembered OpenAI voice is no longer offered', async () => {
+    const storage = memoryStorage()
+    storage.setItem(VOICE_KEY, JSON.stringify({ en: MARIN }))
+    const t = setup({ keys: async () => ({ state: 'ready', openai: null, endpoint: null }), storage })
+    await t.start(page(0, 'history', 2))
+    expect(t.said.at(-1)).toMatchObject({ text: 'Three.', engine: 'device' })
+  })
+
+  it('leaves the ElevenLabs voices as they are when their own list fails', async () => {
+    for (const keys of [() => Promise.reject(new Error('offline')), async () => ({ state: 'unavailable' }) as const]) {
+      const t = setup({ cloud: async () => ELEVEN, keys })
+      await t.start(page(0, 'history', 2))
+      expect(t.state().keyVoices).toEqual([])
+      const list = t.state().cloudVoices
+      expect(Array.isArray(list) && list.map((v) => v.voiceURI)).toEqual(['elevenlabs:Aria01'])
+    }
+  })
+
+  it('carries the provider of the voice that failed in its problem', async () => {
+    const t = setup({ keys: async () => KEYS })
+    await t.start(page(0, 'history', 2))
+    t.readAloud.setVoice('endpoint:af_heart')
+    await t.fail({ kind: 'cloud', code: 'unreachable', provider: 'compatible' })
+    expect(t.state()).toMatchObject({
+      status: 'paused',
+      problem: { kind: 'cloud', code: 'unreachable', provider: 'compatible' },
+    })
+    t.readAloud.setVoice(MARIN)
+    expect(t.state().problem).toBeNull()
+  })
+
+  it('forgets an OpenAI voice OpenAI no longer has', async () => {
+    const t = setup({ keys: async () => KEYS })
+    await t.start(page(0, 'history', 2))
+    t.readAloud.setVoice(MARIN)
+    expect(JSON.parse(t.storage.getItem(VOICE_KEY) ?? '{}')).toEqual({ en: MARIN })
+    await t.fail({ kind: 'cloud', code: 'voice_gone', provider: 'openai' })
+    expect(JSON.parse(t.storage.getItem(VOICE_KEY) ?? '{}')).toEqual({})
+  })
+})
+
 describe('ElevenLabs voices', () => {
   const VOICES: SpeechVoicesState = {
     state: 'ready',
@@ -972,18 +1068,18 @@ describe('ElevenLabs voices', () => {
       const t = setup({ cloud: ready })
       await t.start(page(0, 'history', 2))
       t.readAloud.setVoice(ARIA)
-      await t.fail({ kind: 'cloud', code })
+      await t.fail({ kind: 'cloud', code, provider: 'elevenlabs' })
       expect(t.state(), code).toMatchObject({
         status: 'paused',
-        problem: { kind: 'cloud', code },
+        problem: { kind: 'cloud', code, provider: 'elevenlabs' },
         book: { slug: 'essays' },
       })
     }
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 2))
     t.readAloud.setVoice(ARIA)
-    await t.fail({ kind: 'cloud', code: 'rate', retryAt: new Date(5000) })
-    expect(t.state().problem).toEqual({ kind: 'cloud', code: 'rate', retryAt: 5000 })
+    await t.fail({ kind: 'cloud', code: 'rate', provider: 'elevenlabs', retryAt: new Date(5000) })
+    expect(t.state().problem).toEqual({ kind: 'cloud', code: 'rate', provider: 'elevenlabs', retryAt: 5000 })
   })
 
   it('counts a failed request as a failed sentence, and closes on a 404', async () => {
@@ -1016,7 +1112,7 @@ describe('ElevenLabs voices', () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 1))
     t.readAloud.setVoice(ARIA)
-    await t.fail({ kind: 'cloud', code: 'no_credits' })
+    await t.fail({ kind: 'cloud', code: 'no_credits', provider: 'elevenlabs' })
     t.readAloud.toggle()
     expect(t.said.at(-1)).toMatchObject({ text: 'Chapter 1. History.' })
   })
@@ -1025,7 +1121,7 @@ describe('ElevenLabs voices', () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 2))
     t.readAloud.setVoice(ARIA)
-    await t.fail({ kind: 'cloud', code: 'no_credits' })
+    await t.fail({ kind: 'cloud', code: 'no_credits', provider: 'elevenlabs' })
     t.readAloud.useDeviceVoice()
     expect(t.said.at(-1)).toMatchObject({ text: 'Three.', engine: 'device', voice: 'Online (Natural)' })
     expect(t.state()).toMatchObject({ engine: 'device', problem: null, status: 'playing' })
@@ -1043,7 +1139,7 @@ describe('ElevenLabs voices', () => {
     const t = setup({ cloud: ready })
     await t.start(page(0, 'history', 2))
     t.readAloud.setVoice(ARIA)
-    await t.fail({ kind: 'cloud', code: 'voice_gone' })
+    await t.fail({ kind: 'cloud', code: 'voice_gone', provider: 'elevenlabs' })
     expect(JSON.parse(t.storage.getItem(VOICE_KEY) ?? '{}')).toEqual({})
     t.readAloud.setVoice('elevenlabs:Ben02')
     expect(t.state().problem).toBeNull()
@@ -1408,5 +1504,12 @@ describe('a repository file', () => {
     expect(t.storage.getItem(positionKey(KEY))).toBeNull()
     expect(t.cloudLoads).toEqual([])
     expect(t.state().cloudVoices).toBe('off')
+  })
+
+  it('asks for no OpenAI or endpoint voices either', async () => {
+    const t = setup({ fetch, keys: async () => ({ state: 'ready', openai: ['marin'], endpoint: null }) })
+    await t.start({ kind: 'page', chapter: 0, position: { chapter: 'file', page: 1 } }, KEY)
+    expect(t.keyLoads).toEqual([])
+    expect(t.state().keyVoices).toEqual([])
   })
 })

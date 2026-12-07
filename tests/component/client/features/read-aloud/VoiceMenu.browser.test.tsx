@@ -135,4 +135,54 @@ describe('VoiceMenu', () => {
     await remove.click()
     await vi.waitFor(() => expect(speech.current?.voiceStore.remove).toHaveBeenCalledOnce())
   })
+
+  it('lists OpenAI’s voices and the endpoint’s in groups of their own, saying where the text goes', async () => {
+    speech.current = fakeSpeech({
+      voices: [SAMANTHA],
+      keys: {
+        state: 'ready',
+        openai: ['alloy', 'marin'],
+        endpoint: { host: 'kokoro.example:8880', voices: ['af_heart'] },
+      },
+    })
+    await mountReadAloud()
+    await openSheet()
+    await openMenu()
+    const openai = menu.getByTestId('voice-group-openai')
+    await expect.element(openai.getByText('OpenAI', { exact: true })).toBeVisible()
+    await expect.element(openai.getByRole('menuitemradio', { name: startsWith('Alloy') })).toBeVisible()
+    await expect.element(openai.getByRole('menuitemradio', { name: startsWith('Marin') })).toBeVisible()
+    await expect.element(openai.getByText('Online: sent to OpenAI on your key, and billed by OpenAI')).toBeVisible()
+    const endpoint = menu.getByTestId('voice-group-endpoint')
+    await expect.element(endpoint.getByText('Your endpoint', { exact: true })).toBeVisible()
+    await expect.element(endpoint.getByText('Online: sent to kokoro.example:8880')).toBeVisible()
+    await expect
+      .element(endpoint.getByRole('menuitemradio', { name: startsWith('af_heart') }))
+      .toHaveAttribute('data-key', 'endpoint:af_heart')
+  })
+
+  it('reads on in an endpoint voice once the reader picks it', async () => {
+    speech.current = fakeSpeech({
+      voices: [SAMANTHA],
+      keys: { state: 'ready', openai: null, endpoint: { host: 'kokoro.example', voices: ['af_heart'] } },
+    })
+    await mountReadAloud()
+    await openSheet()
+    await vi.waitFor(() => expect(speech.current?.lastVoice()).toBe('Samantha'))
+    await openMenu()
+    await option('af_heart').click()
+    await vi.waitFor(() => expect(speech.current?.lastVoice()).toBe('af_heart'))
+    await expect.element(voiceReading).toHaveTextContent('af_heart')
+    expect(JSON.parse(localStorage.getItem('read-aloud-voice') ?? '{}')).toEqual({ en: 'endpoint:af_heart' })
+  })
+
+  it('shows neither group when the reader has no OpenAI key and no speech model', async () => {
+    speech.current = fakeSpeech({ voices: [SAMANTHA], keys: { state: 'ready', openai: null, endpoint: null } })
+    await mountReadAloud()
+    await openSheet()
+    await openMenu()
+    await expect.element(option('Samantha')).toBeVisible()
+    await expect.element(menu.getByTestId('voice-group-openai')).not.toBeInTheDocument()
+    await expect.element(menu.getByTestId('voice-group-endpoint')).not.toBeInTheDocument()
+  })
 })

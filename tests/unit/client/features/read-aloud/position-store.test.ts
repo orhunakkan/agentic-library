@@ -223,6 +223,15 @@ describe('voice choices for catalogue and private books', () => {
     expect(rememberedVoice(storage, 'en', false)).toBe('elevenlabs:Aria01')
   })
 
+  it('never use a shared OpenAI or endpoint voice on a private book either', () => {
+    for (const uri of ['openai:marin', 'endpoint:af_heart']) {
+      const storage = memoryStorage({})
+      rememberVoice(storage, 'en', uri)
+      expect(rememberedVoice(storage, 'en', false), uri).toBe(uri)
+      expect(rememberedVoice(storage, 'en', true), uri).toBeUndefined()
+    }
+  })
+
   it('still read a device voice chosen before they were kept apart, for both kinds', () => {
     const storage = memoryStorage({ [VOICE_KEY]: JSON.stringify({ en: 'Samantha' }) })
     expect(rememberedVoice(storage, 'en', true)).toBe('Samantha')

@@ -4,10 +4,9 @@ import { BookmarkMomentButton } from '~/client/features/player/BookmarkMomentBut
 import { DockFrame, DockSummary, dockButton, PlayButton, SleepBadge } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { label } from '~/client/features/player/sleep'
-import { offersDeviceVoice, problemLink, problemMessage } from './messages'
+import { keysSection, offersDeviceVoice, problemMessage } from './messages'
 import { isRepoSpeechKey } from './repo-speech'
-
-const ENGINE_NAMES = { device: 'Device voice', cloud: 'ElevenLabs', local: 'Folio voice' } as const
+import { engineName } from './voices'
 
 const wideButton =
   'inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-2.5 text-[14px] font-medium text-body transition hover:bg-panel hover:text-ink sm:border sm:border-line sm:px-3.5'
@@ -27,21 +26,22 @@ export function SpeechDock() {
     if (page) void router.navigate({ href: page.href, resetScroll: !column })
   }
   const message = ra.problem ? problemMessage(ra.problem) : null
+  const section = keysSection(ra.problem)
   return (
     <DockFrame label="Read aloud" ratio={ra.fraction}>
       <DockSummary
         onOpen={() => player.setExpanded(true)}
         cover={book}
         title={book.title}
-        subtitle={message ?? [page?.label, ENGINE_NAMES[ra.engine]].filter(Boolean).join(' · ')}
+        subtitle={message ?? [page?.label, engineName(ra.voice)].filter(Boolean).join(' · ')}
       />
       <p role="status" className="sr-only" data-testid="speech-problem">
         {message}
       </p>
-      {problemLink(ra.problem) && (
+      {section && (
         <Link
           to="/account/api-keys"
-          hash="elevenlabs"
+          hash={section}
           className={dockButton}
           aria-label="API keys page"
           data-testid="speech-api-keys"

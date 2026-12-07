@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { rememberVoice, voiceChoiceKey } from '~/client/features/read-aloud/position-store'
 import {
   cloudNote,
+  engineName,
   folioVoiceLike,
   isCloudVoice,
   isLocalVoice,
+  keyVoiceLikes,
   languageName,
   loadVoices,
   onlineNote,
@@ -289,5 +291,69 @@ describe('resolveVoice', () => {
     expect(r.cloudChoice).toBe('elevenlabs:Aria01')
     expect(r.voice?.name).toBe('Cori')
     expect(resolve(storageWith({ en: 'elevenlabs:Aria01' }), { privateBook: true }).cloudChoice).toBeNull()
+  })
+
+  it('reports a remembered OpenAI or endpoint voice as the online choice too, but not a shared one on a private book', () => {
+    for (const uri of ['openai:marin', 'endpoint:af_bella(2)+af_sky(1)']) {
+      const r = resolve(storageWith({ en: uri }))
+      expect([r.cloudChoice, r.voice?.name], uri).toEqual([uri, 'Cori'])
+      expect(resolve(storageWith({ en: uri }), { privateBook: true }).cloudChoice, uri).toBeNull()
+      const own = storageWith({ [voiceChoiceKey('en', true)]: uri })
+      expect(resolve(own, { privateBook: true }).cloudChoice, uri).toBe(uri)
+    }
+  })
+})
+
+describe('OpenAI and endpoint voices', () => {
+  const ready = {
+    state: 'ready',
+    openai: ['alloy', 'marin'],
+    endpoint: { host: 'kokoro.example:8880', voices: ['af_heart', 'af_bella(2)+af_sky(1)'] },
+  } as const
+
+  it('become online menu entries in the book’s language, OpenAI’s first, labelled by who speaks them', () => {
+    expect(
+      keyVoiceLikes(
+        { ...ready, openai: [...ready.openai], endpoint: { ...ready.endpoint, voices: [...ready.endpoint.voices] } },
+        'en-GB',
+      ),
+    ).toEqual([
+      {
+        name: 'Alloy',
+        lang: 'en-GB',
+        voiceURI: 'openai:alloy',
+        localService: false,
+        default: false,
+        engine: 'cloud',
+        labels: 'OpenAI',
+      },
+      expect.objectContaining({ name: 'Marin', voiceURI: 'openai:marin', labels: 'OpenAI' }),
+      expect.objectContaining({ name: 'af_heart', voiceURI: 'endpoint:af_heart', labels: 'kokoro.example:8880' }),
+      expect.objectContaining({
+        name: 'af_bella(2)+af_sky(1)',
+        voiceURI: 'endpoint:af_bella(2)+af_sky(1)',
+        engine: 'cloud',
+        localService: false,
+      }),
+    ])
+  })
+
+  it('are none without a key or speech model, or when the list isn’t ready', () => {
+    expect(keyVoiceLikes({ state: 'ready', openai: null, endpoint: null }, 'en')).toEqual([])
+    expect(keyVoiceLikes({ state: 'ready', openai: ['marin'], endpoint: null }, 'en').map((v) => v.voiceURI)).toEqual([
+      'openai:marin',
+    ])
+    for (const state of ['signed_out', 'not_found', 'unavailable'] as const)
+      expect(keyVoiceLikes({ state }, 'en')).toEqual([])
+  })
+
+  it('name the engine that speaks: the device, Folio, ElevenLabs, OpenAI or the reader’s endpoint', () => {
+    const like = (voiceURI: string, engine: 'device' | 'cloud' | 'local') => ({ voiceURI, engine })
+    expect(engineName(null)).toBe('Device voice')
+    expect(engineName(like('Daniel', 'device'))).toBe('Device voice')
+    expect(engineName(like('folio:en_GB-cori-medium', 'local'))).toBe('Folio voice')
+    expect(engineName(like('elevenlabs:Aria01', 'cloud'))).toBe('ElevenLabs')
+    expect(engineName(like('openai:marin', 'cloud'))).toBe('OpenAI')
+    expect(engineName(like('endpoint:af_heart', 'cloud'))).toBe('Your endpoint')
   })
 })

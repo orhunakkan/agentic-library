@@ -1,5 +1,5 @@
 import { positionKey } from '~/shared/content/position'
-import type { SpeakErrorCode, SpeakRequest, SpeechFormat, SpokenWord } from '~/shared/read-aloud/cloud'
+import type { SpeakErrorCode, SpeakRequest, SpeechFormat, SpeechProvider, SpokenWord } from '~/shared/read-aloud/cloud'
 import {
   type AudioLike,
   browserFrames,
@@ -41,16 +41,32 @@ export const BUSY_RETRY_MS = 1000
 export const FAST_RATE = 2
 
 export const CLOUD_VOICE_PREFIX = 'elevenlabs:'
+export const OPENAI_VOICE_PREFIX = 'openai:'
+export const ENDPOINT_VOICE_PREFIX = 'endpoint:'
+
+const PREFIXES: readonly (readonly [string, SpeechProvider])[] = [
+  [CLOUD_VOICE_PREFIX, 'elevenlabs'],
+  [OPENAI_VOICE_PREFIX, 'openai'],
+  [ENDPOINT_VOICE_PREFIX, 'compatible'],
+]
+
+/** Who speaks an online voice, and its name there, read from its URI's prefix; null for a voice no server speaks. */
+export function providerOf(voiceURI: string): { provider: SpeechProvider; voice: string } | null {
+  for (const [prefix, provider] of PREFIXES)
+    if (voiceURI.startsWith(prefix) && voiceURI.length > prefix.length)
+      return { provider, voice: voiceURI.slice(prefix.length) }
+  return null
+}
 
 const refKey = (ref: SpeakRef) => {
   if ('intro' in ref) return `${ref.book}|${ref.chapter}|intro`
   return `${ref.book}|${ref.chapter}|${positionKey(ref.position)}:${ref.start}-${ref.end}`
 }
 
-const problemOf = (code: SpeakErrorCode, retryAt?: Date): SpeakProblem => {
+const problemOf = (code: SpeakErrorCode, provider: SpeechProvider, retryAt?: Date): SpeakProblem => {
   if (code === 'not_found') return { kind: 'not-found' }
   if (code === 'invalid' || code === 'failed') return FAILED
-  return retryAt ? { kind: 'cloud', code, retryAt } : { kind: 'cloud', code }
+  return retryAt ? { kind: 'cloud', code, provider, retryAt } : { kind: 'cloud', code, provider }
 }
 
 interface Entry {
@@ -84,7 +100,8 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
       }
       entry.controller = null
       if (result.ok) {
-        if (result.format === 'standard') format = 'standard'
+        /** Only ElevenLabs is asked for a rate; OpenAI and endpoints always answer at the standard one. */
+        if (result.format === 'standard' && request.provider === undefined) format = 'standard'
         if (cache.peek(key) === entry) entry.url = urls.create(result.audio)
       } else if (cache.peek(key) === entry) cache.delete(key)
       return result
@@ -93,8 +110,10 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
     return entry
   }
 
-  const entryFor = (ref: SpeakRef, voice: string, model: string, force: boolean): Entry | null => {
-    const key = `${voice}|${model}|${refKey(ref)}`
+  const entryFor = (ref: SpeakRef, voiceURI: string, model: string, force: boolean): Entry | null => {
+    const spoken = providerOf(voiceURI)
+    if (!spoken) return null
+    const key = `${voiceURI}|${model}|${refKey(ref)}`
     const found = cache.get(key)
     if (found) return found
     const busy = inFlight()
@@ -104,17 +123,18 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
       oldest?.controller?.abort()
       if (oldest) cache.deleteValue(oldest)
     }
-    return fetchEntry(key, { ...ref, voice, format })
+    const { provider, voice } = spoken
+    /** ElevenLabs goes without a provider, as the previous release's server takes no other field. */
+    return fetchEntry(key, { ...ref, voice, ...(provider === 'elevenlabs' ? {} : { provider }), format })
   }
 
   const speak = (_text: string, options: SpeakOptions, handlers: SpeakHandlers) => {
     element.stop()
     const { ref } = options
     const model = options.model ?? ''
-    const voice = options.voice?.voiceURI.startsWith(CLOUD_VOICE_PREFIX)
-      ? options.voice.voiceURI.slice(CLOUD_VOICE_PREFIX.length)
-      : null
-    if (!ref || !voice) {
+    const voiceURI = options.voice?.voiceURI ?? ''
+    const provider = providerOf(voiceURI)?.provider
+    if (!ref || !provider) {
       handlers.onError(FAILED)
       return
     }
@@ -139,15 +159,15 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
         if (words.word) deps.onWord(null)
       },
     })
-    const entry = entryFor(ref, voice, model, true) as Entry
+    const entry = entryFor(ref, voiceURI, model, true) as Entry
     void entry.result.then((result) => {
       if (!element.isCurrent(turn)) return
       if (!result.ok || !entry.url) {
-        element.fail(turn, result.ok ? FAILED : problemOf(result.problem, result.retryAt))
+        element.fail(turn, result.ok ? FAILED : problemOf(result.problem, provider, result.retryAt))
         return
       }
       const upcoming = options.ahead.slice(0, options.rate >= FAST_RATE ? 2 : 1)
-      for (const { ref: next } of upcoming) if (next) entryFor(next, voice, model, false)
+      for (const { ref: next } of upcoming) if (next) entryFor(next, voiceURI, model, false)
       words.list = result.words
       element.play(turn, entry.url)
     })

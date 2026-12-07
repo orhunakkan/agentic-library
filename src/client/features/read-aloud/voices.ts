@@ -1,7 +1,13 @@
 import { hourlyCost, resolveSpeechModel } from '~/shared/lib/speech-models'
-import { type CloudVoice, primarySubtag, rankCloudVoices as rankCloud } from '~/shared/read-aloud/cloud'
+import {
+  type CloudVoice,
+  type KeyVoicesState,
+  primarySubtag,
+  rankCloudVoices as rankCloud,
+  type SpeechProvider,
+} from '~/shared/read-aloud/cloud'
 import { type FolioVoice, folioVoicesFor } from '~/shared/read-aloud/folio-voices'
-import { CLOUD_VOICE_PREFIX } from './cloud-speaker'
+import { CLOUD_VOICE_PREFIX, ENDPOINT_VOICE_PREFIX, OPENAI_VOICE_PREFIX, providerOf } from './cloud-speaker'
 import { LOCAL_VOICE_PREFIX } from './local-speaker'
 import { rememberedVoice } from './position-store'
 
@@ -144,7 +150,10 @@ export interface VoiceResolution {
   cloudChoice: string | null
 }
 
-/** Picks the remembered device or Folio voice, else the best ranked one; a remembered cloud voice is reported as `cloudChoice`, for a caller that can wait for the cloud voice list. */
+/**
+ * Picks the remembered device or Folio voice, else the best ranked one. A remembered online voice (ElevenLabs', OpenAI's
+ * or the endpoint's) is reported as `cloudChoice`, for a caller that can wait for its list.
+ */
 export function resolveVoice(input: {
   voices: readonly VoiceLike[]
   downloaded: readonly FolioVoice[]
@@ -157,7 +166,7 @@ export function resolveVoice(input: {
   const device = rankVoices(input.voices, lang, { privateBook, locale })
   const folio = rankLocalVoices(input.downloaded, lang, locale)
   const remembered = rememberedVoice(input.storage, primarySubtag(lang), privateBook)
-  const cloudChoice = remembered?.startsWith(CLOUD_VOICE_PREFIX) ? remembered : null
+  const cloudChoice = remembered && providerOf(remembered) ? remembered : null
   return { voice: pickVoice([...folio, ...device], cloudChoice ? undefined : remembered), device, folio, cloudChoice }
 }
 
@@ -179,4 +188,39 @@ export function rankCloudVoices(voices: readonly CloudVoice[], lang: string): Vo
 
 export function cloudNote(model: string | null): string {
   return `Online: sent to ElevenLabs on your key · ${hourlyCost(resolveSpeechModel(model))} an hour`
+}
+
+/**
+ * The menu entries for the voices the reader's OpenAI key and own endpoint offer: OpenAI's first, then the endpoint's,
+ * each online and labelled by who speaks it.
+ */
+export function keyVoiceLikes(state: KeyVoicesState, lang: string): VoiceLike[] {
+  if (state.state !== 'ready') return []
+  const like = (name: string, voiceURI: string, labels: string): VoiceLike => ({
+    name,
+    lang,
+    voiceURI,
+    localService: false,
+    default: false,
+    engine: 'cloud',
+    labels,
+  })
+  const { openai, endpoint } = state
+  return [
+    ...(openai ?? []).map((id) => like(capitalised(id), `${OPENAI_VOICE_PREFIX}${id}`, 'OpenAI')),
+    ...(endpoint ? endpoint.voices.map((id) => like(id, `${ENDPOINT_VOICE_PREFIX}${id}`, endpoint.host)) : []),
+  ]
+}
+
+const PROVIDER_NAMES: Record<SpeechProvider, string> = {
+  elevenlabs: 'ElevenLabs',
+  openai: 'OpenAI',
+  compatible: 'Your endpoint',
+}
+
+/** What speaks the voice, as the player's subtitle names it. */
+export function engineName(voice: Pick<VoiceLike, 'voiceURI' | 'engine'> | null): string {
+  if (voice?.engine === 'local') return 'Folio voice'
+  const provider = voice?.engine === 'cloud' ? providerOf(voice.voiceURI)?.provider : undefined
+  return provider ? PROVIDER_NAMES[provider] : 'Device voice'
 }

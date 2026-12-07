@@ -16,7 +16,7 @@ import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { SleepMenu } from '~/client/features/player/SleepMenu'
 import { SpeedMenu } from '~/client/features/player/SpeedMenu'
 import { FolioOffer } from './FolioOffer'
-import { DEVICE_SPEED_NOTE, offersDeviceVoice, problemLink, problemMessage, timeLeft } from './messages'
+import { DEVICE_SPEED_NOTE, keysSection, offersDeviceVoice, problemMessage, timeLeft } from './messages'
 import { isRepoSpeechKey } from './repo-speech'
 import { VoiceMenu } from './VoiceMenu'
 
@@ -33,6 +33,7 @@ export function SpeechSheet() {
     if (page) void router.navigate({ href: page.href })
   }
   const message = ra.problem ? problemMessage(ra.problem) : null
+  const section = keysSection(ra.problem)
   /** A repository file read aloud keeps no listening bookmarks: the server has no place for one. */
   const bookmarkable = !isRepoSpeechKey(book.slug)
 
@@ -64,10 +65,10 @@ export function SpeechSheet() {
 
       <div role="status" data-testid="speech-problem" className="min-h-6 pt-3 text-[14px] text-body">
         {message}
-        {problemLink(ra.problem) && (
+        {section && (
           <Link
             to="/account/api-keys"
-            hash="elevenlabs"
+            hash={section}
             className="ml-3 font-semibold text-accent"
             data-testid="speech-api-keys"
           >

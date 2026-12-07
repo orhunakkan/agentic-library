@@ -4,6 +4,7 @@ import { AudioLines, Check, Download, RotateCw, Trash2 } from 'lucide-react'
 import { pill } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { menuItem, menuPopup } from '~/client/features/player/SleepMenu'
+import { ENDPOINT_VOICE_PREFIX, OPENAI_VOICE_PREFIX } from './cloud-speaker'
 import { useOnline } from './FolioOffer'
 import { LOCAL_NOTE, localVoiceDetail, removeLabel, SLOW_NOTE } from './messages'
 import { cloudNote, onlineNote, regionName, type VoiceLike, voiceName } from './voices'
@@ -104,10 +105,42 @@ function FolioGroup({ value, pick }: { value: string | null; pick: (uri: string)
   )
 }
 
+/** OpenAI's voices or the endpoint's, under their own label and a note that says where the text goes. */
+function KeyGroup({
+  label,
+  testId,
+  voices,
+  note: where,
+  value,
+  pick,
+}: {
+  label: string
+  testId: string
+  voices: VoiceLike[]
+  note: string
+  value: string | null
+  pick: (uri: string) => void
+}) {
+  if (voices.length === 0) return null
+  return (
+    <Menu.Group className="mt-1 border-t border-line pt-1" data-testid={testId}>
+      <Menu.GroupLabel className={groupLabel}>{label}</Menu.GroupLabel>
+      <Menu.RadioGroup value={value} onValueChange={pick}>
+        {voices.map((voice) => (
+          <VoiceItem key={voice.voiceURI} voice={voice} details={[]} />
+        ))}
+      </Menu.RadioGroup>
+      <p className={note}>{where}</p>
+    </Menu.Group>
+  )
+}
+
 export function VoiceMenu() {
   const { readAloud } = usePlayer()
   const current = readAloud.voice
   const cloud = readAloud.cloudVoices
+  const openai = readAloud.keyVoices.filter((v) => v.voiceURI.startsWith(OPENAI_VOICE_PREFIX))
+  const endpoint = readAloud.keyVoices.filter((v) => v.voiceURI.startsWith(ENDPOINT_VOICE_PREFIX))
   const value = current?.voiceURI ?? null
   const pick = (uri: string) => readAloud.setVoice(uri)
   return (
@@ -204,6 +237,22 @@ export function VoiceMenu() {
                   ))}
               </Menu.Group>
             )}
+            <KeyGroup
+              label="OpenAI"
+              testId="voice-group-openai"
+              voices={openai}
+              note="Online: sent to OpenAI on your key, and billed by OpenAI"
+              value={value}
+              pick={pick}
+            />
+            <KeyGroup
+              label="Your endpoint"
+              testId="voice-group-endpoint"
+              voices={endpoint}
+              note={`Online: sent to ${endpoint[0]?.labels ?? 'your endpoint'}`}
+              value={value}
+              pick={pick}
+            />
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

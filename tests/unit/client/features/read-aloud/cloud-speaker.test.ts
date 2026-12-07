@@ -4,6 +4,7 @@ import {
   CACHE_SIZE,
   createCloudSpeaker,
   END_SLACK_MS,
+  providerOf,
   START_WATCHDOG_MS,
 } from '~/client/features/read-aloud/cloud-speaker'
 import type { SpeakOptions, SpeakRef } from '~/client/features/read-aloud/speaker'
@@ -63,10 +64,13 @@ const ref = (start: number, page = 1): SpeakRef => ({
   end: start + 10,
 })
 
-const options = (cloud: { ref: SpeakRef; upcoming?: SpeakRef; model?: string }, rate = 1): SpeakOptions => ({
+const options = (
+  cloud: { ref: SpeakRef; upcoming?: SpeakRef; model?: string; voiceURI?: string },
+  rate = 1,
+): SpeakOptions => ({
   lang: 'en',
   rate,
-  voice: { voiceURI: 'elevenlabs:Aria01', name: 'Aria', lang: 'en' } as SpeechSynthesisVoice,
+  voice: { voiceURI: cloud.voiceURI ?? 'elevenlabs:Aria01', name: 'Aria', lang: 'en' } as SpeechSynthesisVoice,
   ref: cloud.ref,
   model: cloud.model ?? 'eleven_v4_turbo',
   ahead: cloud.upcoming
@@ -84,6 +88,22 @@ const flush = () => vi.advanceTimersByTimeAsync(0)
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
+
+describe('providerOf', () => {
+  it('reads the provider and its voice from the prefix', () => {
+    expect(providerOf('elevenlabs:Aria01')).toEqual({ provider: 'elevenlabs', voice: 'Aria01' })
+    expect(providerOf('openai:marin')).toEqual({ provider: 'openai', voice: 'marin' })
+    expect(providerOf('endpoint:af_bella(2)+af_sky(1)')).toEqual({
+      provider: 'compatible',
+      voice: 'af_bella(2)+af_sky(1)',
+    })
+  })
+
+  it('is null for a voice no server speaks, or a prefix with no voice', () => {
+    for (const uri of ['folio:en_GB-alba', 'Google UK English Female', 'openai:', 'compatible:af_heart', ''])
+      expect(providerOf(uri), uri).toBeNull()
+  })
+})
 
 describe('createCloudSpeaker', () => {
   it('fetches the utterance by its ref, plays it at the speed with the pitch kept, and reports start and end', async () => {
@@ -110,7 +130,7 @@ describe('createCloudSpeaker', () => {
     speaker.speak('', options({ ref: ref(0) }), h)
     server.requests[0]?.answer({ ok: false, problem: 'no_credits' })
     await flush()
-    expect(h.onError).toHaveBeenCalledWith({ kind: 'cloud', code: 'no_credits' })
+    expect(h.onError).toHaveBeenCalledWith({ kind: 'cloud', code: 'no_credits', provider: 'elevenlabs' })
     const h2 = handlers()
     speaker.speak('', options({ ref: ref(20) }), h2)
     server.requests[1]?.answer(server.ok())
@@ -140,7 +160,12 @@ describe('createCloudSpeaker', () => {
     speaker.speak('', options({ ref: ref(0) }), h)
     server.requests[0]?.answer({ ok: false, problem: 'rate', retryAt: new Date(5000) })
     await flush()
-    expect(h.onError).toHaveBeenCalledWith({ kind: 'cloud', code: 'rate', retryAt: new Date(5000) })
+    expect(h.onError).toHaveBeenCalledWith({
+      kind: 'cloud',
+      code: 'rate',
+      provider: 'elevenlabs',
+      retryAt: new Date(5000),
+    })
   })
 
   it('says blocked when the browser wants a press first, and media when it can’t play the audio', async () => {
@@ -353,7 +378,7 @@ describe('createCloudSpeaker', () => {
     expect(server.requests).toHaveLength(2)
     server.requests[1]?.answer({ ok: false, problem: 'busy' })
     await flush()
-    expect(h.onError).toHaveBeenCalledWith({ kind: 'cloud', code: 'busy' })
+    expect(h.onError).toHaveBeenCalledWith({ kind: 'cloud', code: 'busy', provider: 'elevenlabs' })
     expect(server.requests).toHaveLength(2)
   })
 
@@ -434,5 +459,58 @@ describe('createCloudSpeaker', () => {
     audio.currentTime = 0.56
     runFrame()
     expect(onWord).toHaveBeenLastCalledWith(null)
+  })
+
+  it('asks OpenAI and the endpoint by provider, leaving it out for ElevenLabs as the previous release did', () => {
+    const { server, speaker } = setup()
+    speaker.speak('', options({ ref: ref(0), voiceURI: 'openai:marin' }), handlers())
+    speaker.speak('', options({ ref: ref(20), voiceURI: 'endpoint:af_heart' }), handlers())
+    speaker.speak('', options({ ref: ref(40) }), handlers())
+    expect(server.requests.map((r) => r.request)).toEqual([
+      { ...ref(0), voice: 'marin', provider: 'openai', format: 'low' },
+      { ...ref(20), voice: 'af_heart', provider: 'compatible', format: 'low' },
+      { ...ref(40), voice: 'Aria01', format: 'low' },
+    ])
+  })
+
+  it('keeps each voice’s recording apart, even when two providers name a voice alike', async () => {
+    const { server, speaker } = setup()
+    speaker.speak('', options({ ref: ref(0), voiceURI: 'openai:alloy' }), handlers())
+    server.requests[0]?.answer(server.ok([], 'standard'))
+    await flush()
+    speaker.speak('', options({ ref: ref(0), voiceURI: 'endpoint:alloy' }), handlers())
+    expect(server.requests).toHaveLength(2)
+    expect(server.requests[1]?.request).toMatchObject({ provider: 'compatible', voice: 'alloy' })
+  })
+
+  it('plays an OpenAI answer with no words, marking none, and fails with OpenAI as its provider', async () => {
+    const { audio, server, speaker, onWord, runFrame } = setup()
+    const h = handlers()
+    speaker.speak('', options({ ref: ref(0), voiceURI: 'openai:marin' }), h)
+    server.requests[0]?.answer(server.ok([], 'standard'))
+    await flush()
+    expect(audio.play).toHaveBeenCalledTimes(1)
+    audio.fire('playing')
+    audio.currentTime = 0.5
+    runFrame()
+    expect(h.onStart).toHaveBeenCalledTimes(1)
+    expect(onWord).not.toHaveBeenCalled()
+    audio.fire('ended')
+    expect(h.onEnd).toHaveBeenCalledTimes(1)
+
+    const failing = handlers()
+    speaker.speak('', options({ ref: ref(20), voiceURI: 'endpoint:af_heart' }), failing)
+    server.requests[1]?.answer({ ok: false, problem: 'unreachable' })
+    await flush()
+    expect(failing.onError).toHaveBeenCalledWith({ kind: 'cloud', code: 'unreachable', provider: 'compatible' })
+  })
+
+  it('learns the standard rate from ElevenLabs only, as the others always answer at it', async () => {
+    const { server, speaker } = setup()
+    speaker.speak('', options({ ref: ref(0), voiceURI: 'openai:marin' }), handlers())
+    server.requests[0]?.answer(server.ok([], 'standard'))
+    await flush()
+    speaker.speak('', options({ ref: ref(20) }), handlers())
+    expect(server.requests[1]?.request.format).toBe('low')
   })
 })

@@ -1,9 +1,12 @@
 import { timeOfDay } from '~/client/lib/format'
+import type { SpeechProvider } from '~/shared/read-aloud/cloud'
 import { aboutMegabytes, megabytes } from '~/shared/read-aloud/folio-voices'
 import type { Problem } from './controller'
 import type { CloudProblemCode, LocalProblemCode } from './speaker'
 
-const CLOUD_TEXT: Record<Exclude<CloudProblemCode, 'rate'>, string> = {
+type CloudText = Record<Exclude<CloudProblemCode, 'rate'>, string>
+
+const ELEVENLABS_TEXT: CloudText = {
   key_rejected: 'ElevenLabs rejected your key. Check it on the API keys page.',
   no_credits: 'Your ElevenLabs account is out of credits.',
   permission: 'Your ElevenLabs key isn’t allowed to make speech. Allow it Text to Speech in ElevenLabs.',
@@ -12,6 +15,43 @@ const CLOUD_TEXT: Record<Exclude<CloudProblemCode, 'rate'>, string> = {
   no_key: 'Your ElevenLabs key was removed. Add it again on the API keys page.',
   signed_out: 'Sign in again to use your ElevenLabs voice.',
   unreachable: 'Folio couldn’t reach the voice’s server. Press play to try again.',
+}
+
+const OPENAI_TEXT: CloudText = {
+  key_rejected: 'OpenAI rejected your key. Check it on the API keys page.',
+  no_credits: 'Your OpenAI account is out of credits.',
+  permission: 'OpenAI rejected your key. Check it on the API keys page.',
+  voice_gone: 'This OpenAI voice is no longer available. Pick another voice.',
+  busy: 'OpenAI is busy. Press play to try again.',
+  no_key: 'Your OpenAI key was removed. Add it again on the API keys page.',
+  signed_out: 'Sign in again to use your OpenAI voice.',
+  unreachable: 'Folio couldn’t reach OpenAI. Press play to try again.',
+}
+
+const ENDPOINT_TEXT: CloudText = {
+  key_rejected: 'Your endpoint rejected its key. Check it on the API keys page.',
+  no_credits: 'Your endpoint’s account is out of credits.',
+  permission: 'Your endpoint rejected its key. Check it on the API keys page.',
+  voice_gone: 'Your endpoint no longer has this voice. Pick another voice.',
+  busy: 'Your endpoint is busy. Press play to try again.',
+  no_key: 'Your endpoint has no speech model now. Add one on the API keys page.',
+  signed_out: 'Sign in again to use your endpoint’s voice.',
+  unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
+}
+
+const CLOUD_TEXT: Record<SpeechProvider, CloudText> = {
+  elevenlabs: ELEVENLABS_TEXT,
+  openai: OPENAI_TEXT,
+  compatible: ENDPOINT_TEXT,
+}
+
+/** The hourly limit counts every online voice; ElevenLabs keeps its own words, from before there were others. */
+function rateText(provider: SpeechProvider, retryAt: number | undefined, timeZone?: string): string {
+  const used =
+    provider === 'elevenlabs'
+      ? 'You’ve used ElevenLabs for a lot of reading this hour.'
+      : 'You’ve read a lot aloud with online voices this hour.'
+  return retryAt === undefined ? `${used} Try again later.` : `${used} Try again at ${timeOfDay(retryAt, timeZone)}.`
 }
 
 const LOCAL_TEXT: Record<LocalProblemCode, string> = {
@@ -36,17 +76,20 @@ export function problemMessage(problem: Problem, timeZone?: string): string {
     case 'local':
       return LOCAL_TEXT[problem.code]
     case 'cloud':
-      if (problem.code !== 'rate') return CLOUD_TEXT[problem.code]
-      return problem.retryAt === undefined
-        ? 'You’ve used ElevenLabs for a lot of reading this hour. Try again later.'
-        : `You’ve used ElevenLabs for a lot of reading this hour. Try again at ${timeOfDay(problem.retryAt, timeZone)}.`
+      if (problem.code !== 'rate') return CLOUD_TEXT[problem.provider][problem.code]
+      return rateText(problem.provider, problem.retryAt, timeZone)
   }
 }
 
-export function problemLink(problem: Problem | null): string | null {
-  return problem?.kind === 'cloud' && (problem.code === 'key_rejected' || problem.code === 'no_key')
-    ? '/account/api-keys#elevenlabs'
-    : null
+/**
+ * The API keys page's section that can fix the problem: the provider's own for a key it rejected or that is gone, and
+ * the endpoint's also when Folio couldn't reach it, since its address is set there.
+ */
+export function keysSection(problem: Problem | null): SpeechProvider | null {
+  if (problem?.kind !== 'cloud') return null
+  const { code, provider } = problem
+  if (code === 'key_rejected' || code === 'no_key') return provider
+  return provider === 'compatible' && code === 'unreachable' ? provider : null
 }
 
 export function offersDeviceVoice(problem: Problem | null): boolean {

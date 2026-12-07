@@ -1,10 +1,16 @@
 import type { Arbiter } from '~/client/features/player/arbitration'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import { type PagePosition, samePosition } from '~/shared/content/position'
-import { primarySubtag, type SpeechVoicesState } from '~/shared/read-aloud/cloud'
+import {
+  type KeyVoicesState,
+  primarySubtag,
+  type SpeechProvider,
+  type SpeechVoicesState,
+} from '~/shared/read-aloud/cloud'
 import type { FolioVoice } from '~/shared/read-aloud/folio-voices'
 import { chapterIntro } from '~/shared/read-aloud/sentences'
 import type { SpeechBook, SpeechChapter, SpeechChapterData } from '~/shared/read-aloud/speech-text'
+import { CLOUD_VOICE_PREFIX } from './cloud-speaker'
 import {
   atFraction,
   atOffset,
@@ -48,6 +54,7 @@ import {
   folioVoiceLike,
   isCloudVoice,
   isLocalVoice,
+  keyVoiceLikes,
   languageName,
   pickVoice,
   rankCloudVoices,
@@ -63,7 +70,7 @@ export type Problem =
   | { kind: 'load-failed' }
   | { kind: 'voice-failed' }
   | { kind: 'end-of-book' }
-  | { kind: 'cloud'; code: CloudProblemCode; retryAt?: number }
+  | { kind: 'cloud'; code: CloudProblemCode; provider: SpeechProvider; retryAt?: number }
   | { kind: 'local'; code: LocalProblemCode }
   | { kind: 'blocked' }
 
@@ -83,6 +90,8 @@ export interface ReadAloudState {
   voices: VoiceLike[]
   cloudVoices: CloudVoices
   cloudModel: string | null
+  /** OpenAI's voices on the reader's key and their endpoint's, empty until they load or when they can't. */
+  keyVoices: VoiceLike[]
   engine: 'device' | 'cloud' | 'local'
   local: LocalState
   problem: Problem | null
@@ -102,6 +111,7 @@ export interface ControllerDeps {
   voiceStore?: VoiceStore
   onNotice?: (notice: DownloadNotice) => void
   loadCloudVoices?: (book: string) => Promise<SpeechVoicesState>
+  loadKeyVoices?: (book: string) => Promise<KeyVoicesState>
   loadVoices: () => Promise<VoiceLike[]>
   fetchChapter: (book: string, chapter: number) => Promise<FetchResult>
   storage: Storage | null
@@ -162,6 +172,7 @@ export const closedState = (rate: number): ReadAloudState => ({
   voices: [],
   cloudVoices: 'off',
   cloudModel: null,
+  keyVoices: [],
   engine: 'device',
   local: NO_LOCAL,
   problem: null,
@@ -189,6 +200,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   const closed = () => closedState(readSpeed(deps.storage))
   let state = closed()
   let cloudList: { book: string; answer: Promise<SpeechVoicesState> } | null = null
+  let keyList: { book: string; answer: Promise<KeyVoicesState> } | null = null
   let session = 0
   let slug: string | null = null
   let chapters = new Map<number, Promise<FetchResult>>()
@@ -357,13 +369,13 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
         if (problem.code === 'local_missing') void refreshLocal(session_)
         return
       case 'cloud': {
-        const { code, retryAt } = problem
+        const { code, provider, retryAt } = problem
         if (code === 'voice_gone' && state.voice) {
           const key = choiceKey()
           if (key) forgetVoice(deps.storage, key, state.voice.voiceURI)
         }
         failures = 0
-        pause({ problem: { kind: 'cloud', code, ...(retryAt ? { retryAt: retryAt.getTime() } : {}) } })
+        pause({ problem: { kind: 'cloud', code, provider, ...(retryAt ? { retryAt: retryAt.getTime() } : {}) } })
         return
       }
       case 'failed':
@@ -506,6 +518,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       s.close()
     }
     cloudList = null
+    keyList = null
     session++
     slug = null
     chapters = new Map()
@@ -544,6 +557,32 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     }
   }
 
+  const keyVoicesFor = (book: string): Promise<KeyVoicesState> => {
+    /** As for ElevenLabs: these voices read the server's copy, which a repository file hasn't. */
+    if (!deps.cloudSpeaker || !deps.loadKeyVoices || isRepoSpeechKey(book))
+      return Promise.resolve({ state: 'signed_out' })
+    if (keyList?.book !== book) {
+      const answer = deps.loadKeyVoices(book).catch((): KeyVoicesState => ({ state: 'unavailable' }))
+      const entry = { book, answer }
+      keyList = entry
+      void answer.then((a) => {
+        if (a.state !== 'ready' && keyList === entry) keyList = null
+      })
+    }
+    return keyList.answer
+  }
+
+  const showKeyVoices = (mine: number, answer: KeyVoicesState, lang: string) => {
+    if (mine === session) state = { ...state, keyVoices: keyVoiceLikes(answer, lang) }
+  }
+
+  const showKeyVoicesLater = (mine: number, answer: Promise<KeyVoicesState>, lang: string) => {
+    void answer.then((a) => {
+      showKeyVoices(mine, a, lang)
+      if (mine === session) emit()
+    })
+  }
+
   /** Shows the cloud voices once the list comes, if the reader is still in the same session. */
   const showCloudVoicesLater = (mine: number, answer: Promise<SpeechVoicesState>, lang: string) => {
     void answer.then((a) => {
@@ -556,7 +595,13 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     deps.arbiter.beforeReadAloud()
     const same =
       slug === book
-        ? { book: state.book, chapter: state.chapter, cloudVoices: state.cloudVoices, cloudModel: state.cloudModel }
+        ? {
+            book: state.book,
+            chapter: state.chapter,
+            cloudVoices: state.cloudVoices,
+            cloudModel: state.cloudModel,
+            keyVoices: state.keyVoices,
+          }
         : {}
     if (slug !== book) chapters = new Map()
     primeBeforeVoice()
@@ -578,6 +623,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     const chapter = at.kind === 'saved' ? (saved?.chapter ?? 0) : at.chapter
     const position = at.kind === 'saved' ? (saved?.position ?? null) : at.position
     const cloud = cloudVoicesFor(book)
+    const keys = keyVoicesFor(book)
     void (async () => {
       const [voices, fetched, downloaded] = await Promise.all([
         deps.loadVoices(),
@@ -605,13 +651,23 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       }
       const { cloudChoice } = resolved
       let voice = resolved.voice
-      if (cloudChoice && deps.cloudSpeaker) {
+      if (cloudChoice && deps.cloudSpeaker && cloudChoice.startsWith(CLOUD_VOICE_PREFIX)) {
         const answer = await cloud
         if (mine !== session) return
         showCloudVoices(mine, answer, language)
+        showKeyVoicesLater(mine, keys, language)
         const list = state.cloudVoices
         voice = (Array.isArray(list) ? list.find((v) => v.voiceURI === cloudChoice) : undefined) ?? voice
-      } else showCloudVoicesLater(mine, cloud, language)
+      } else if (cloudChoice && deps.cloudSpeaker) {
+        const answer = await keys
+        if (mine !== session) return
+        showKeyVoices(mine, answer, language)
+        showCloudVoicesLater(mine, cloud, language)
+        voice = state.keyVoices.find((v) => v.voiceURI === cloudChoice) ?? voice
+      } else {
+        showCloudVoicesLater(mine, cloud, language)
+        showKeyVoicesLater(mine, keys, language)
+      }
       state = {
         ...state,
         voices: resolved.device,
@@ -718,7 +774,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     setVoice: (voiceURI) => {
       const cloud = Array.isArray(state.cloudVoices) ? state.cloudVoices : []
       const local = state.local.voices.filter((v) => v.state === 'ready').map((v) => v.voice)
-      const voice = [...local, ...state.voices, ...cloud].find((v) => v.voiceURI === voiceURI)
+      const voice = [...local, ...state.voices, ...cloud, ...state.keyVoices].find((v) => v.voiceURI === voiceURI)
       const key = choiceKey()
       if (!voice || !key) return
       rememberVoice(deps.storage, key, voiceURI)

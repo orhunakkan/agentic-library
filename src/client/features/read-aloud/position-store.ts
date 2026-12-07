@@ -4,6 +4,7 @@ import { hasPrivateSlugPrefix } from '~/shared/content/book-slug'
 import { type PagePosition, parsePosition as parsePagePosition } from '~/shared/content/position'
 import { isObject } from '~/shared/lib/json-shape'
 import type { ListeningWrite } from '~/shared/sync/sync'
+import { providerOf } from './cloud-speaker'
 import { isRepoSpeechKey } from './repo-speech'
 
 export interface SavedPosition {
@@ -122,7 +123,8 @@ export function rememberedVoice(storage: Storage | null, lang: string, privateBo
   const own = voices[voiceChoiceKey(lang, true)]
   if (own) return own
   const shared = voices[lang]
-  return shared?.startsWith('elevenlabs:') ? undefined : shared
+  /** A private book's text goes to no online voice the reader didn't choose for private books. */
+  return shared && providerOf(shared) ? undefined : shared
 }
 
 export function forgetVoice(storage: Storage | null, key: string, voiceURI: string): void {

@@ -125,4 +125,34 @@ describe('SpeechDock', () => {
     await expect.element(dock).not.toBeInTheDocument()
     expect(said()).toEqual([])
   })
+
+  it('names OpenAI as the voice reading when an OpenAI voice is', async () => {
+    localStorage.setItem('read-aloud-voice', JSON.stringify({ en: 'openai:marin' }))
+    speech.current = fakeSpeech({
+      voices: [deviceVoice('Samantha')],
+      keys: { state: 'ready', openai: ['marin'], endpoint: null },
+    })
+    await mountDock()
+    await startReading()
+    await expect.element(dock.getByTestId('player-dock-subtitle')).toHaveTextContent('Ch. 1 · p. 1 · OpenAI')
+    expect(speech.current?.lastVoice()).toBe('Marin')
+  })
+
+  it('says it couldn’t reach the reader’s endpoint, and links to its section of the API keys page', async () => {
+    localStorage.setItem('read-aloud-voice', JSON.stringify({ en: 'endpoint:af_heart' }))
+    speech.current = fakeSpeech({
+      voices: [deviceVoice('Samantha')],
+      keys: { state: 'ready', openai: null, endpoint: { host: 'kokoro.example', voices: ['af_heart'] } },
+    })
+    await mountDock()
+    await startReading()
+    await expect.element(dock.getByTestId('player-dock-subtitle')).toHaveTextContent('Ch. 1 · p. 1 · Your endpoint')
+    speech.current?.fail({ kind: 'cloud', code: 'unreachable', provider: 'compatible' })
+    await expect
+      .element(dock.getByTestId('speech-problem'))
+      .toHaveTextContent(
+        'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
+      )
+    await expect.element(dock.getByTestId('speech-api-keys')).toHaveAttribute('href', '/account/api-keys#compatible')
+  })
 })

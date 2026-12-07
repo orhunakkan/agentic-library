@@ -5,9 +5,10 @@ import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider, usePlayer } from '~/client/features/player/PlayerProvider'
 import type { ReadAloudParts } from '~/client/features/player/player'
 import type { VoiceStore } from '~/client/features/read-aloud/piper/voice-store'
-import type { Speaker, SpeakHandlers } from '~/client/features/read-aloud/speaker'
+import type { Speaker, SpeakHandlers, SpeakProblem } from '~/client/features/read-aloud/speaker'
 import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import type { ChapterBook } from '~/shared/content/schema'
+import type { KeyVoicesState } from '~/shared/read-aloud/cloud'
 import { type SpeechBook, speechChapter } from '~/shared/read-aloud/speech-text'
 import { mountAt } from './router'
 import { type FakeDownload, fakeVoiceStore } from './voice-store'
@@ -55,6 +56,8 @@ export interface FakeSpeech {
   lastRate: () => number | null
   /** Ends the utterance being spoken, as a speaker does when it has said it. */
   finish: () => void
+  /** Fails the utterance being spoken with `problem`, as a speaker does when its voice can't say it. */
+  fail: (problem: SpeakProblem) => void
   /** The Folio voice downloads started, in order. */
   downloads: FakeDownload[]
   voiceStore: VoiceStore
@@ -83,23 +86,27 @@ function fakeSpeaker(said: string[], speaking: Speaking): Speaker {
 }
 
 /**
- * Speech for read aloud without a real voice: the device's voices are `voices`, the book is `ESSAYS`, and with
- * `folio` the Folio voice can be downloaded, as where Piper runs. Nothing is heard: each speaker only records what
- * it was asked to say, and an utterance ends when the test calls `finish`.
+ * Speech for read aloud without a real voice: the device's voices are `voices`, the book is `ESSAYS`, with `folio` the
+ * Folio voice can be downloaded, as where Piper runs, and with `keys` the reader's OpenAI and endpoint voices are
+ * listed, as when signed in. Nothing is heard: each speaker only records what it was asked to say, and an utterance
+ * ends when the test calls `finish`.
  */
 export function fakeSpeech({
   voices = [],
   folio = false,
   downloaded = [],
+  keys,
 }: {
   voices?: VoiceLike[]
   folio?: boolean
   downloaded?: string[]
+  keys?: KeyVoicesState
 } = {}): FakeSpeech {
   const said: string[] = []
   const speaking: Speaking = { handlers: null, voice: null, rate: null }
   const speaker = fakeSpeaker(said, speaking)
   const localSpeaker = fakeSpeaker(said, speaking)
+  const cloudSpeaker = fakeSpeaker(said, speaking)
   const { voiceStore, downloads } = fakeVoiceStore(downloaded)
   const loadVoices = async () => voices
   const parts: ReadAloudParts = {
@@ -112,6 +119,7 @@ export function fakeSpeech({
       },
       locale: 'en-US',
       ...(folio ? { localSpeaker, voiceStore } : {}),
+      ...(keys ? { cloudSpeaker, loadKeyVoices: async () => keys } : {}),
     },
     aside: {
       speaker,
@@ -131,6 +139,11 @@ export function fakeSpeech({
       const handlers = speaking.handlers
       speaking.handlers = null
       handlers?.onEnd()
+    },
+    fail: (problem) => {
+      const handlers = speaking.handlers
+      speaking.handlers = null
+      handlers?.onError(problem)
     },
     downloads,
     voiceStore,

@@ -95,7 +95,7 @@ describe('createAudioSpeaker', () => {
     element.play(old, 'blob:old')
     expect(a.onError).not.toHaveBeenCalled()
     expect(audio.src).toBe('')
-    const problem = { kind: 'cloud', code: 'rate', retryAt: new Date(1000) } as const
+    const problem = { kind: 'cloud', code: 'rate', provider: 'elevenlabs', retryAt: new Date(1000) } as const
     element.fail(turn, problem)
     expect(b.onError).toHaveBeenCalledWith(problem)
   })

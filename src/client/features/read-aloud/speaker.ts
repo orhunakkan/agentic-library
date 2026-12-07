@@ -1,4 +1,4 @@
-import type { SpeakErrorCode, SpeakIntro, SpeakSpan } from '~/shared/read-aloud/cloud'
+import type { SpeakErrorCode, SpeakIntro, SpeakSpan, SpeechProvider } from '~/shared/read-aloud/cloud'
 import type { VoiceLike } from './voices'
 
 export interface UtteranceLike {
@@ -48,7 +48,7 @@ export type LocalProblemCode = 'local_missing' | 'local_failed'
  * `blocked` is the browser refusing to play until the reader presses, whichever voice was speaking.
  */
 export type SpeakProblem =
-  | { kind: 'cloud'; code: CloudProblemCode; retryAt?: Date }
+  | { kind: 'cloud'; code: CloudProblemCode; provider: SpeechProvider; retryAt?: Date }
   | { kind: 'local'; code: LocalProblemCode }
   | { kind: 'blocked' }
   | { kind: 'not-found' }

@@ -3,7 +3,7 @@ import { isNetworkFailure } from '~/client/features/offline/network'
 import { speechFromCopy } from '~/client/features/offline/offline-reader'
 import type { ReadAloudFactory } from '~/client/features/player/player'
 import { browserStorage } from '~/client/lib/storage-keys'
-import { getSpeechVoices } from '~/server/account-functions'
+import { getKeyVoices, getSpeechVoices } from '~/server/account-functions'
 import { getSpeechChapter } from '~/server/functions'
 import { createCloudSpeaker } from './cloud-speaker'
 import type { FetchResult } from './controller'
@@ -60,6 +60,7 @@ export function browserReadAloud(element: HTMLAudioElement | null): ReadAloudFac
           ? {
               cloudSpeaker,
               loadCloudVoices: (book: string) => loadCloudVoices(book, (b) => getSpeechVoices({ data: { book: b } })),
+              loadKeyVoices: (book: string) => getKeyVoices({ data: { book } }),
             }
           : {}),
       },
