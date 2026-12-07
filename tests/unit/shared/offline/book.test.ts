@@ -91,6 +91,14 @@ describe('parseOfflineBook', () => {
     expect(parseOfflineBook({ ...book, title: 5 })).toBeNull()
     expect(parseOfflineBook({ ...book, slug: privateBookSlug(ID), owner: null })).toBeNull()
   })
+
+  it('refuses a copy whose book has no language as text, which the reader reads its direction from', () => {
+    const book = json(catalogueBook())
+    for (const language of [undefined, null, 5, ['ar']]) {
+      const meta = { ...book.context.meta, language }
+      expect(parseOfflineBook({ ...book, context: { ...book.context, meta } }), String(language)).toBeNull()
+    }
+  })
 })
 
 describe('isOfflineSlug and offlineBookUrl', () => {

@@ -57,6 +57,8 @@ export function parseOfflineBook(value: unknown): OfflineBook | null {
   if (isPrivateBookSlug(slug) ? typeof owner !== 'string' || owner === '' : owner !== null) return null
   if (!isObject(context) || !isObject(context.meta) || context.meta.slug !== slug || !isObject(context.catalog))
     return null
+  /** The reader works out the book's direction from its language, so it must be text. */
+  if (typeof context.meta.language !== 'string') return null
   if (!isObject(content) || content.slug !== slug || !Array.isArray(content.chapters)) return null
   if (content.kind !== 'chapter' && (content.kind !== 'paged' || !Array.isArray(content.pages))) return null
   if (!isObject(cover) || !isObject(speech) || speech.slug !== slug) return null
