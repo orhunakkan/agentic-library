@@ -125,11 +125,21 @@ function chicago(source: CitationSource, location: Location | null): Run {
 
 const STYLES: Record<CitationStyle, (source: CitationSource, location: Location | null) => Run> = { apa, mla, chicago }
 
+/** `text` on one line: each run of spaces, tabs and line breaks, as an EPUB's metadata can hold, made one space. */
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
+
 /** The line for one highlight: `text` for CSV and JSON, `markdown` with the title in italics, escaped. */
 export function citation(
   style: CitationStyle,
   source: CitationSource,
   place: HighlightPlace | null,
 ): { text: string; markdown: string } {
-  return STYLES[style](source, locate(source, place))
+  const tidy: CitationSource = {
+    ...source,
+    title: oneLine(source.title),
+    author: oneLine(source.author),
+    publisher: oneLine(source.publisher ?? '') || null,
+    url: oneLine(source.url ?? '') || null,
+  }
+  return STYLES[style](tidy, locate(tidy, place))
 }

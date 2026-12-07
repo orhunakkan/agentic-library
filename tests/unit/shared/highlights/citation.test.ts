@@ -168,6 +168,21 @@ describe('citation, Chicago', () => {
   })
 })
 
+describe('citation, whitespace', () => {
+  it('is one line, with each run of spaces and line breaks in the book’s details made one space', () => {
+    const source = {
+      ...PRIDE,
+      title: 'Pride and\n  Prejudice',
+      author: ' Jane\tAusten ',
+      publisher: 'T.\r\nEgerton',
+    }
+    expect(text('mla', source)).toBe('Austen, Jane. Pride and Prejudice. T. Egerton, 1813, ch. 3.')
+    expect(citation('chicago', source, CHAPTER_3).markdown).toBe(
+      'Jane Austen, *Pride and Prejudice* (T. Egerton, 1813), chap. 3.',
+    )
+  })
+})
+
 describe('citation, Markdown', () => {
   it('puts a book title in italics and escapes what Markdown would read', () => {
     const source = { ...PRIDE, title: 'Pride *and* Prejudice', author: 'Jane [Austen]', publisher: 'T_Egerton' }
