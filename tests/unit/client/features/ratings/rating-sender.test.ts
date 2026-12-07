@@ -24,6 +24,30 @@ function harness(saved: Stars | null = null) {
 }
 
 describe('createRatingSender', () => {
+  it('says each time a rating is kept, and not when one is refused', async () => {
+    const requests: ((result: RatingResult) => void)[] = []
+    const kept = vi.fn()
+    const sender = createRatingSender({
+      saved: null,
+      send: () => new Promise<RatingResult>((resolve) => requests.push(resolve)),
+      onChange: () => {},
+      onKept: kept,
+    })
+    const settle = () => new Promise((r) => setTimeout(r, 0))
+    sender.choose(3)
+    requests[0]?.({ ok: true, value: 3 })
+    await settle()
+    expect(kept.mock.calls).toEqual([[3]])
+    sender.choose(null)
+    requests[1]?.({ ok: false, problem: 'failed' })
+    await settle()
+    expect(kept).toHaveBeenCalledTimes(1)
+    sender.choose(null)
+    requests[2]?.({ ok: true, value: null })
+    await settle()
+    expect(kept.mock.calls).toEqual([[3], [null]])
+  })
+
   it('shows a choice at once and sends it', async () => {
     const { sender, send, requests, ok } = harness()
     sender.choose(4)

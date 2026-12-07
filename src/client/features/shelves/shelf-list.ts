@@ -17,8 +17,9 @@ export function findByName<S extends ShelfView>(shelves: readonly S[], name: str
 
 export type ShelfButton = { kind: 'none' } | { kind: 'one'; name: string } | { kind: 'many'; count: number }
 
+/** What the book page's shelf button says: the manual shelves the book is on. A smart shelf lists books by its rules. */
 export function shelfButton(shelves: readonly ShelfView[] | null, slug: string): ShelfButton {
-  const on = (shelves ?? []).filter((s) => s.books.includes(slug))
+  const on = (shelves ?? []).filter((s) => s.rules === null && s.books.includes(slug))
   if (on.length === 0) return { kind: 'none' }
   if (on.length === 1) return { kind: 'one', name: (on[0] as ShelfView).name }
   return { kind: 'many', count: on.length }

@@ -14,7 +14,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { type BookRef, refFor, slugOf } from '~/server/books/ref'
 import { handleRating, ratingState } from '~/server/ratings/actions'
-import { clearRating, getRating, setRating } from '~/server/ratings/store'
+import { clearRating, getRating, ratingsByBook, setRating } from '~/server/ratings/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
@@ -189,6 +189,33 @@ describe('the store', () => {
     await expect(raw`insert into book_ratings (user_id, stars) values (${user.id}, 3)`).rejects.toThrow(
       /book_ratings_check/,
     )
+  })
+})
+
+describe('ratingsByBook', () => {
+  it('answers every rating of a book the reader can open, by slug, and none of another reader’s', async () => {
+    const reader = await newUser()
+    const other = await newUser()
+    const kept = await privateBook(reader.id)
+    const deleted = await privateBook(reader.id)
+    const hidden = await privateBook(reader.id)
+    await setRating(db(), reader.id, PROPHET, 4)
+    await setRating(db(), reader.id, refFor('pride-and-prejudice'), 2)
+    await setRating(db(), reader.id, kept, 5)
+    await setRating(db(), reader.id, deleted, 3)
+    await setRating(db(), reader.id, hidden, 1)
+    await setRating(db(), other.id, PROPHET, 1)
+    await setRating(db(), other.id, refFor('fixture-code-book'), 5)
+    expect(await deleteBook(db(), reader.id, deleted.userBookId)).toBe(true)
+    await raw`update user_books set status = 'uploading' where id = ${hidden.userBookId}`
+
+    expect(await ratingsByBook(db(), reader.id)).toEqual({
+      'the-prophet': 4,
+      'pride-and-prejudice': 2,
+      [slugOf(kept)]: 5,
+    })
+    expect(await ratingsByBook(db(), other.id)).toEqual({ 'the-prophet': 1, 'fixture-code-book': 5 })
+    expect(await ratingsByBook(db(), (await newUser()).id)).toEqual({})
   })
 })
 

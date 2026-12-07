@@ -26,6 +26,14 @@ const FAVOURITES = {
   rules: null,
 } satisfies ShelfView
 
+/** A smart shelf, which lists books by its rules: a book can't be put on it by hand. */
+const DONE = {
+  id: '6f1c0000-0000-4000-8000-000000000004',
+  name: 'Done',
+  books: [],
+  rules: { statuses: ['finished'] },
+} satisfies ShelfView
+
 const booksUrl = (shelf: ShelfView) => `/account/shelves/${shelf.id}/books`
 
 /** The shelf endpoints' answers, typed by their contract so a renamed code or field fails the typecheck. */
@@ -95,6 +103,33 @@ describe('AddToShelf', () => {
     await expect.element(toReadBox).not.toBeChecked()
     const library = picker.getByRole('link', { name: 'Library' })
     expect(new URL(library.element().getAttribute('href') ?? '', location.origin).pathname).toBe('/library')
+  })
+
+  it('doesn’t offer a smart shelf', async () => {
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [DONE, TO_READ] })
+    await openPicker()
+    const names = picker
+      .getByRole('checkbox')
+      .elements()
+      .map((box) => box.closest('label')?.textContent)
+    expect(names).toEqual(['To read'])
+  })
+
+  it('asks for a first shelf when the reader has only smart shelves', async () => {
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [DONE] })
+    await openPicker()
+    await expect.element(picker.getByText('You have no shelves yet. Name one below.')).toBeVisible()
+  })
+
+  it('says a smart shelf’s name is taken, and sends nothing', async () => {
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [DONE, TO_READ] })
+    await openPicker()
+    await userEvent.fill(nameField, 'done')
+    await expect.element(addButton).toHaveTextContent('Add')
+    await userEvent.click(addButton)
+    await expect.element(alert).toHaveTextContent('You already have a shelf called “Done”.')
+    await expect.element(nameField).toHaveValue('done')
+    expect(sent()).toEqual([])
   })
 
   it('says it is loading until the shelves come', async () => {

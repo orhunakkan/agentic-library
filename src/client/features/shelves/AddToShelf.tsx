@@ -27,8 +27,12 @@ function ShelfPicker({ slug }: { slug: string }) {
   const nameInput = useRef<HTMLInputElement>(null)
 
   const label = shelfButton(api.shelves, slug)
+  /** A book is put on manual shelves only: a smart shelf lists books by its rules. */
+  const manual = api.shelves.filter((s) => s.rules === null)
   const cleaned = cleanShelfName(name)
+  /** Names are shared by both kinds of shelf, so a smart shelf's name is found too, and is taken. */
   const existing = cleaned ? findByName(api.shelves, cleaned) : undefined
+  const addsTo = existing?.rules === null ? existing : undefined
 
   const close = () => {
     setOpen(false)
@@ -73,8 +77,13 @@ function ShelfPicker({ slug }: { slug: string }) {
     if (!cleaned) return
     setProblem(null)
     setName('')
+    if (addsTo) {
+      if (!addsTo.pending && !addsTo.books.includes(slug)) await toggle(addsTo.key, true)
+      return
+    }
     if (existing) {
-      if (!existing.pending && !existing.books.includes(slug)) await toggle(existing.key, true)
+      setName(cleaned)
+      show('duplicate', { name: existing.name })
       return
     }
     const found = await api.create(cleaned, slug)
@@ -160,14 +169,14 @@ function ShelfPicker({ slug }: { slug: string }) {
               Your shelves couldn’t be loaded.
             </p>
           )}
-          {api.status === 'ready' && api.shelves.length === 0 && (
+          {api.status === 'ready' && manual.length === 0 && (
             <p className="mt-2 text-[14px] text-muted" data-testid="shelf-picker-empty">
               You have no shelves yet. Name one below.
             </p>
           )}
-          {api.shelves.length > 0 && (
+          {manual.length > 0 && (
             <ul className="mt-2 max-h-[min(280px,40vh)] space-y-0.5 overflow-y-auto">
-              {api.shelves.map((shelf) => {
+              {manual.map((shelf) => {
                 const on = shelf.books.includes(slug)
                 return (
                   <li key={shelf.key}>
@@ -228,7 +237,7 @@ function ShelfPicker({ slug }: { slug: string }) {
                 data-testid="shelf-picker-add"
                 className="inline-flex h-11 max-w-[55%] shrink-0 items-center rounded-xl bg-accent-fill px-4 text-[14.5px] font-semibold text-on-accent transition hover:brightness-105 disabled:opacity-50"
               >
-                <span className="truncate">{existing ? `Add to “${existing.name}”` : 'Add'}</span>
+                <span className="truncate">{addsTo ? `Add to “${addsTo.name}”` : 'Add'}</span>
               </button>
             </div>
           </form>

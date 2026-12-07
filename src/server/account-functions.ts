@@ -18,7 +18,7 @@ import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github
 import { parseHighlightFilter } from '~/shared/highlights/filter'
 import { costOf } from '~/shared/lib/speech-models'
 import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
-import type { RatingState } from '~/shared/ratings/ratings'
+import type { RatingState, Stars } from '~/shared/ratings/ratings'
 import type { KeyVoicesState, SpeechVoicesState } from '~/shared/read-aloud/cloud'
 import type { ReadingStatsState, ReadingSummaryState } from '~/shared/reading-stats/contract'
 import { isReviewYear, type YearReviewState } from '~/shared/reading-stats/year-review'
@@ -59,7 +59,7 @@ import { identitiesOf } from './oidc/store.ts'
 import { signInSso, ssoView } from './oidc/view.ts'
 import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
-import { getRating } from './ratings/store.ts'
+import { getRating, ratingsByBook } from './ratings/store.ts'
 import { statsState, summaryState } from './reading-stats/read.ts'
 import { yearReviewState } from './reading-stats/year.ts'
 import { libraryStatuses, statusState } from './reading-status/read.ts'
@@ -311,6 +311,15 @@ export const getShelves = createServerFn({ method: 'GET' }).handler(
 export const getReadingStatuses = createServerFn({ method: 'GET' }).handler(
   (): Promise<Record<string, ReadingStatus>> =>
     signedInRead(getRequest(), 'library statuses', ({ session, db }) => libraryStatuses(db, session.userId), {
+      signedOut: {},
+      unavailable: {},
+    }),
+)
+
+/** Each rated book's stars by slug, for the library's smart shelves: none signed out or when they can't be read. */
+export const getMyRatings = createServerFn({ method: 'GET' }).handler(
+  (): Promise<Record<string, Stars>> =>
+    signedInRead(getRequest(), 'library ratings', ({ session, db }) => ratingsByBook(db, session.userId), {
       signedOut: {},
       unavailable: {},
     }),

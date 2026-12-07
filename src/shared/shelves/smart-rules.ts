@@ -82,7 +82,8 @@ export function parseSmartRules(value: unknown): SmartRules | null {
   return rules
 }
 
-const hasRule = (rules: SmartRules) => KEYS.some((key) => rules[key] !== undefined)
+/** Whether any rule is set: rules that could no longer be read are stored as none. */
+export const hasRule = (rules: SmartRules) => KEYS.some((key) => rules[key] !== undefined)
 
 /** Whether a book meets every one of the rules. No rules at all match nothing. */
 export function matchesRules(book: ShelfBook, rules: SmartRules, marks: BookMarks): boolean {

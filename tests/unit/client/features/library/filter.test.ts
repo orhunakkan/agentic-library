@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { countBooks, filterByStatus, filterShelves, resolveFilter, shelfRowFor } from '~/client/features/library/filter'
+import {
+  countBooks,
+  filterByStatus,
+  filterShelves,
+  libraryMarks,
+  resolveFilter,
+  shelfRowFor,
+  smartShelfRow,
+} from '~/client/features/library/filter'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { buildLibrary } from '~/shared/content/library'
 import { myArticles, myShelf } from '~/shared/content/private-book'
@@ -172,6 +180,82 @@ describe('a reader’s shelf', () => {
   it('has no audio tag when none of its books has audio', () => {
     const row = shelfRowFor({ ...toRead, books: ['rumi'] }, all, '')
     expect(row.hasAudio).toBe(false)
+  })
+})
+
+describe('a smart shelf', () => {
+  const EMMA = privateBookSlug('0b5e0000-0000-4000-8000-000000000001')
+  const ESSAY = privateBookSlug('0b5e0000-0000-4000-8000-000000000004')
+  const mine = myShelf([
+    { id: '0b5e0000-0000-4000-8000-000000000001', title: 'Emma', author: 'Jane Austen', cover: null },
+  ])
+  const articles = myArticles([
+    { id: '0b5e0000-0000-4000-8000-000000000004', title: 'On Austen', author: 'Zoë Brontë', cover: null },
+  ])
+  const all = [mine, articles, ...shelves]
+  const smart = (rules: ShelfView['rules']): ShelfView => ({
+    id: '6f1c0000-0000-4000-8000-000000000009',
+    name: 'Smart',
+    books: [],
+    rules,
+  })
+  const marks = libraryMarks(
+    { [EMMA]: 'finished', walden: 'finished', essays: 'did_not_finish', rumi: 'reading' },
+    { [EMMA]: 5, walden: 3, rumi: 4 },
+    articles,
+  )
+
+  it('lists every book matching the rules once, My books first, then Articles, then the catalogue', () => {
+    const row = smartShelfRow(smart({ statuses: ['finished', 'did_not_finish'] }), all, '', marks)
+    expect(row).toMatchObject({ slug: 'shelf-6f1c0000-0000-4000-8000-000000000009', title: 'Smart', hue: 'violet' })
+    expect(row.books.map((b) => b.slug)).toEqual([EMMA, 'essays', 'walden'])
+    expect(row.hasAudio).toBe(true)
+    const twice = smartShelfRow(smart({ statuses: ['finished'] }), [mine, ...all], '', marks)
+    expect(twice.books.map((b) => b.slug)).toEqual([EMMA, 'walden'])
+  })
+
+  it('matches each rule: no status, kind, author, rating and audiobook', () => {
+    const books = (rules: ShelfView['rules']) => smartShelfRow(smart(rules), all, '', marks).books.map((b) => b.slug)
+    expect(books({ statuses: ['none'] })).toEqual([ESSAY, 'confessions', 'representative-men', 'meditations'])
+    expect(books({ kind: 'article' })).toEqual([ESSAY])
+    expect(books({ kind: 'book', rating: 'unrated' })).toEqual([
+      'confessions',
+      'essays',
+      'representative-men',
+      'meditations',
+    ])
+    expect(books({ author: 'zoe' })).toEqual([ESSAY])
+    expect(books({ rating: 4 })).toEqual([EMMA, 'rumi'])
+    expect(books({ audio: true })).toEqual(['essays', 'walden'])
+  })
+
+  it('narrows the rules’ books by the search, by title, author or series', () => {
+    const rules = { statuses: ['finished' as const, 'did_not_finish' as const] }
+    expect(smartShelfRow(smart(rules), all, 'austen', marks).books.map((b) => b.slug)).toEqual([EMMA])
+    expect(smartShelfRow(smart(rules), all, 'emerson', marks).books.map((b) => b.slug)).toEqual(['essays'])
+  })
+
+  it('lists nothing for rules that can no longer be read', () => {
+    expect(smartShelfRow(smart({}), all, '', marks).books).toEqual([])
+  })
+
+  it('is what filterShelves shows for a pressed smart shelf, and no row once a search leaves it empty', () => {
+    const done = smart({ statuses: ['finished'] })
+    const filter = shelfFilter(done.id)
+    expect(slugs(filterShelves(all, '', filter, [done], marks))).toEqual([EMMA, 'walden'])
+    expect(filterShelves(all, 'rumi', filter, [done], marks)).toEqual([])
+    expect(filterShelves(all, '', filter, [smart({ kind: 'article', author: 'nobody' })], marks)).toMatchObject([
+      { title: 'Smart', books: [] },
+    ])
+  })
+
+  it('reads no marks for a reader with no statuses, ratings or articles', () => {
+    const none = libraryMarks({}, {}, null)
+    expect([none.status('walden'), none.stars('walden'), none.isArticle(ESSAY)]).toEqual([null, null, false])
+    expect(slugs(filterShelves(all, '', shelfFilter(smart({ audio: true }).id), [smart({ audio: true })]))).toEqual([
+      'essays',
+      'walden',
+    ])
   })
 })
 

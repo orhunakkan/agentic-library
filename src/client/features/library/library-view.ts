@@ -50,6 +50,8 @@ export const seriesHref = (name: string): string =>
 export interface FilterChip {
   value: string
   label: string
+  /** A smart shelf's chip, marked with an icon. */
+  smart?: boolean
 }
 
 /** The filter chips above the shelves: All, each collection, the reader's Articles, and audiobooks when any exist. */

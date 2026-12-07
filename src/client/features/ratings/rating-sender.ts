@@ -19,10 +19,13 @@ export function createRatingSender({
   saved: initial,
   send,
   onChange,
+  onKept,
 }: {
   saved: Stars | null
   send: (stars: Stars | null) => Promise<RatingResult>
   onChange: (snapshot: RatingSnapshot) => void
+  /** Called with each rating the server kept, so pages that show ratings can read them again. */
+  onKept?: (stars: Stars | null) => void
 }): RatingSender {
   let saved = initial
   let shown = initial
@@ -48,6 +51,7 @@ export function createRatingSender({
         }
         saved = result.value
         problem = null
+        onKept?.(saved)
         const next = waiting
         waiting = NONE
         if (next !== NONE && next !== saved) start(next)

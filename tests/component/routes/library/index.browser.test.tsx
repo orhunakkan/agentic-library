@@ -7,6 +7,7 @@ import { buildLibrary } from '~/shared/content/library'
 import { myArticles, myShelf } from '~/shared/content/private-book'
 import { removedShelfBooks, withoutRemoved } from '~/shared/content/removed'
 import type { Catalog } from '~/shared/content/schema'
+import type { Stars } from '~/shared/ratings/ratings'
 import type { ReadingSummaryState } from '~/shared/reading-stats/contract'
 import type { ReadingStatus } from '~/shared/reading-status/status'
 import type { ShelfView, ShelvesState } from '~/shared/shelves/contract'
@@ -15,13 +16,14 @@ import { fixtureCatalog } from '../../../fixtures/catalog'
 import { BOOK_ID } from '../../../fixtures/private-books'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
-/** The loader's five server functions, and the reading summary the stats card asks for. */
+/** The loader's six server functions, and the reading summary the stats card asks for. */
 const server = vi.hoisted(() => ({
   getLibrary: vi.fn<() => Promise<unknown>>(),
   getMyShelf: vi.fn<() => Promise<unknown>>(),
   getMyArticles: vi.fn<() => Promise<unknown>>(),
   getShelves: vi.fn<() => Promise<ShelvesState>>(),
   getReadingStatuses: vi.fn<() => Promise<Record<string, ReadingStatus>>>(),
+  getMyRatings: vi.fn<() => Promise<Record<string, Stars>>>(),
   getReadingSummary: vi.fn<() => Promise<ReadingSummaryState>>(),
 }))
 vi.mock('~/server/functions', () => ({ getLibrary: server.getLibrary }))
@@ -30,6 +32,7 @@ vi.mock('~/server/account-functions', () => ({
   getMyArticles: server.getMyArticles,
   getShelves: server.getShelves,
   getReadingStatuses: server.getReadingStatuses,
+  getMyRatings: server.getMyRatings,
   getReadingSummary: server.getReadingSummary,
 }))
 
@@ -73,6 +76,7 @@ beforeEach(() => {
   server.getMyArticles.mockResolvedValue(null)
   server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
   server.getReadingStatuses.mockResolvedValue({})
+  server.getMyRatings.mockResolvedValue({})
   server.getReadingSummary.mockResolvedValue({ state: 'unavailable' })
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 })
@@ -452,6 +456,82 @@ describe('the library page, signed in', () => {
     await expect
       .element(page.getByTestId('shelf-empty'))
       .toHaveTextContent('No books on “Later” yet. Open a book and choose Add to shelf.')
+  })
+
+  describe('a smart shelf', () => {
+    const DONE: ShelfView = {
+      id: '6f1c0000-0000-4000-8000-000000000003',
+      name: 'Done',
+      books: [],
+      rules: { statuses: ['finished', 'did_not_finish'], rating: 3 },
+    }
+    const rulesLine = page.getByTestId('smart-shelf-rules')
+
+    it('is a chip among the reader’s shelves, marked smart, and lists the books that meet its rules', async () => {
+      server.getShelves.mockResolvedValue({ state: 'ready', shelves: [TO_READ, DONE] })
+      server.getReadingStatuses.mockResolvedValue({ walden: 'finished', rumi: 'did_not_finish', essays: 'finished' })
+      server.getMyRatings.mockResolvedValue({ walden: 4, rumi: 3, essays: 2 })
+      await openLibrary(SIGNED_IN)
+      await expect.element(chip('Done')).toHaveAttribute('data-smart', 'true')
+      const smartChips = [...filters.element().querySelectorAll('[data-smart="true"]')]
+      expect(smartChips.map((el) => el.textContent)).toEqual(['Done'])
+      expect(chip('Done').element().querySelector('svg')).not.toBeNull()
+      expect(chip('To read').element().hasAttribute('data-smart')).toBe(false)
+      await userEvent.click(chip('Done'))
+      await expect.element(count).toHaveTextContent('Showing 2 books')
+      expect(booksOn('Done')).toEqual(['rumi', 'walden'])
+      await expect.element(page.getByText('Smart shelf', { exact: true })).toBeVisible()
+      await expect.element(rulesLine).toHaveTextContent('Finished or did not finish · rated 3 stars or more')
+      await expect.element(page.getByRole('button', { name: /Rename/ })).toBeVisible()
+      expect(page.getByTestId('shelf-empty').query()).toBeNull()
+    })
+
+    it('narrows by the search, the Status menu and the Sort menu as any shelf does', async () => {
+      server.getShelves.mockResolvedValue({ state: 'ready', shelves: [DONE] })
+      server.getReadingStatuses.mockResolvedValue({ walden: 'finished', rumi: 'did_not_finish' })
+      server.getMyRatings.mockResolvedValue({ walden: 4, rumi: 3 })
+      await openLibrary(SIGNED_IN, `?filter=${shelfFilter(DONE.id)}&sort=title&status=finished`)
+      await expect.element(count).toHaveTextContent('Showing 1 book')
+      expect(booksOn('Done')).toEqual(['walden'])
+      await userEvent.selectOptions(statusMenu, 'Any status')
+      await expect.element(count).toHaveTextContent('Showing 2 books')
+      expect(booksOn('Done')).toEqual(['rumi', 'walden'])
+      await userEvent.fill(search, 'walden')
+      await expect.element(count).toHaveTextContent('Showing 1 book')
+    })
+
+    it('follows a status or rating changed elsewhere once the page is read again', async () => {
+      server.getShelves.mockResolvedValue({ state: 'ready', shelves: [DONE] })
+      server.getReadingStatuses.mockResolvedValue({ walden: 'finished' })
+      server.getMyRatings.mockResolvedValue({ walden: 4 })
+      const router = await openLibrary(SIGNED_IN, `?filter=${shelfFilter(DONE.id)}`)
+      await expect.element(count).toHaveTextContent('Showing 1 book')
+      server.getReadingStatuses.mockResolvedValue({ walden: 'finished', essays: 'finished' })
+      server.getMyRatings.mockResolvedValue({ walden: 4, essays: 5 })
+      await router.invalidate()
+      await expect.element(count).toHaveTextContent('Showing 2 books')
+    })
+
+    it('says when no book meets its rules yet', async () => {
+      server.getShelves.mockResolvedValue({ state: 'ready', shelves: [DONE] })
+      await openLibrary(SIGNED_IN, `?filter=${shelfFilter(DONE.id)}`)
+      await expect.element(page.getByTestId('smart-shelf-empty')).toHaveTextContent('No books match these rules yet.')
+      expect(page.getByTestId('shelf-empty').query()).toBeNull()
+    })
+
+    it('asks for its rules to be edited when they can no longer be read', async () => {
+      server.getShelves.mockResolvedValue({ state: 'ready', shelves: [{ ...DONE, rules: {} }] })
+      await openLibrary(SIGNED_IN, `?filter=${shelfFilter(DONE.id)}`)
+      await expect
+        .element(page.getByTestId('smart-shelf-empty'))
+        .toHaveTextContent('These rules can’t be read any more. Edit them to use this shelf.')
+      expect(rulesLine.query()).toBeNull()
+    })
+
+    it('reads no ratings for a visitor who is signed out', async () => {
+      await openLibrary()
+      expect(server.getMyRatings).not.toHaveBeenCalled()
+    })
   })
 
   it('shows All for a shelf filter the reader no longer has', async () => {

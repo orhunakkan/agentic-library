@@ -1,3 +1,4 @@
+import { useRouter } from '@tanstack/react-router'
 import { Star } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { SignInAgain } from '~/client/components/SignInAgain'
@@ -21,8 +22,15 @@ export function BookRating({ slug, rating }: { slug: string; rating: RatingState
 function RatingControl({ slug, saved }: { slug: string; saved: Stars | null }) {
   const [snapshot, setSnapshot] = useState<RatingSnapshot>({ shown: saved, saved, problem: null })
   const sender = useRef<RatingSender | null>(null)
+  const router = useRouter()
   if (!sender.current)
-    sender.current = createRatingSender({ saved, send: (s) => setRating(slug, s), onChange: setSnapshot })
+    sender.current = createRatingSender({
+      saved,
+      send: (s) => setRating(slug, s),
+      onChange: setSnapshot,
+      /** The library's smart shelves match on ratings, so its page reads them again on its next visit. */
+      onKept: () => void router.invalidate({ filter: (match) => match.routeId === '/library/' }),
+    })
   const [hovered, setHovered] = useState<Stars | null>(null)
   const firstStar = useRef<HTMLInputElement>(null)
 

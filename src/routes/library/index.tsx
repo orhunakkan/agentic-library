@@ -1,12 +1,18 @@
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
-import { Headphones, Search, X } from 'lucide-react'
+import { Headphones, ListFilter, Search, X } from 'lucide-react'
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCard } from '~/client/components/BookCard'
 import { primaryButton, secondaryButton } from '~/client/features/home/buttons'
 import { ContinueReading } from '~/client/features/library/ContinueReading'
 import { emptyLibrary, libraryHeading, SIGNED_OUT_EMPTY } from '~/client/features/library/empty-state'
-import { countBooks, filterByStatus, filterShelves, resolveFilter } from '~/client/features/library/filter'
+import {
+  countBooks,
+  filterByStatus,
+  filterShelves,
+  libraryMarks,
+  resolveFilter,
+} from '~/client/features/library/filter'
 import {
   ANY_STATUS_LABEL,
   type FilterChip,
@@ -30,26 +36,28 @@ import { type ShelvesApi, useShelves } from '~/client/features/shelves/use-shelv
 import { onSynced } from '~/client/features/sync/engine'
 import { cn } from '~/client/lib/cn'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
-import { getMyArticles, getMyShelf, getReadingStatuses, getShelves } from '~/server/account-functions'
+import { getMyArticles, getMyRatings, getMyShelf, getReadingStatuses, getShelves } from '~/server/account-functions'
 import { getLibrary } from '~/server/functions'
 import type { Shelf } from '~/shared/content/library'
 import { SITE_NAME } from '~/shared/lib/site'
 import type { ReadingStatus } from '~/shared/reading-status/status'
 import type { ShelfView } from '~/shared/shelves/contract'
 import { shelfFilter, shelfIdOf } from '~/shared/shelves/shelves'
+import { describeRules, hasRule, type SmartRules } from '~/shared/shelves/smart-rules'
 
 export const Route = createFileRoute('/library/')({
   validateSearch: librarySearch,
   loader: async ({ context }) => {
-    const [library, myShelf, myArticles, shelves, statuses] = await Promise.all([
+    const [library, myShelf, myArticles, shelves, statuses, ratings] = await Promise.all([
       getLibrary(),
       context.viewer ? getMyShelf() : null,
       context.viewer ? getMyArticles() : null,
       context.viewer ? getShelves() : null,
       context.viewer ? getReadingStatuses() : {},
+      context.viewer ? getMyRatings() : {},
     ])
     const readerShelves: ShelfView[] = shelves?.state === 'ready' ? shelves.shelves : []
-    return { ...library, myShelf, myArticles, readerShelves, statuses }
+    return { ...library, myShelf, myArticles, readerShelves, statuses, ratings }
   },
   staleTime: Number.POSITIVE_INFINITY,
   head: ({ loaderData }) => ({
@@ -99,10 +107,15 @@ function LibraryPage() {
       if (kinds.includes('reading')) read()
     })
   }, [])
+  /** What a smart shelf's rules are matched against: each book's status and stars, and which are articles. */
+  const marks = useMemo(
+    () => libraryMarks(statuses, library.ratings, library.myArticles),
+    [statuses, library.ratings, library.myArticles],
+  )
   const shelves = useMemo(() => {
-    const found = filterShelves(allShelves, deferredQuery, filter, readerShelves.shelves)
+    const found = filterShelves(allShelves, deferredQuery, filter, readerShelves.shelves, marks)
     return sortShelfBooks(status ? filterByStatus(found, status, statuses) : found, sort, recent)
-  }, [allShelves, deferredQuery, filter, readerShelves.shelves, status, statuses, sort, recent])
+  }, [allShelves, deferredQuery, filter, readerShelves.shelves, marks, status, statuses, sort, recent])
   const pressedShelf = readerShelves.shelves.find((s) => s.id === shelfIdOf(filter))
   const shown = countBooks(shelves)
   const covers = useMemo(
@@ -132,7 +145,11 @@ function LibraryPage() {
     myArticles: library.myArticles,
     audiobooks: library.stats.audiobooks,
   })
-  const shelfChips = readerShelves.shelves.map((s) => ({ value: shelfFilter(s.id), label: s.name }))
+  const shelfChips = readerShelves.shelves.map((s) => ({
+    value: shelfFilter(s.id),
+    label: s.name,
+    smart: s.rules !== null,
+  }))
   const stats = libraryStats(library.stats)
 
   return (
@@ -409,6 +426,7 @@ function FilterChips({
         id={filterChip.value === 'all' ? ALL_CHIP_ID : undefined}
         data-testid="library-filter"
         data-key={filterChip.value}
+        data-smart={filterChip.smart || undefined}
         type="button"
         aria-pressed={active}
         onClick={() => onSelect(filterChip.value === 'all' ? undefined : filterChip.value)}
@@ -420,6 +438,7 @@ function FilterChips({
         )}
       >
         {filterChip.value === 'audio' && <Headphones className="size-3.5" aria-hidden />}
+        {filterChip.smart && <ListFilter className="size-3.5" aria-hidden />}
         <span className="truncate">{filterChip.label}</span>
       </button>
     )
@@ -544,20 +563,47 @@ function ReaderShelfRow({
       {({ heading, actions, notice }) => (
         <ShelfRow
           shelf={shelf}
-          collection="Your shelf"
+          collection={readerShelf.rules ? 'Smart shelf' : 'Your shelf'}
           heading={heading}
           actions={actions}
           count={`${shelf.books.length} ${shelf.books.length === 1 ? 'book' : 'books'}`}
         >
           {notice}
-          {readerShelf.books.length === 0 && !searching && (
-            <p className="mt-3 text-[15px] text-muted" data-testid="shelf-empty">
-              No books on “{readerShelf.name}” yet. Open a book and choose Add to shelf.
-            </p>
+          {readerShelf.rules ? (
+            <SmartShelfLines rules={readerShelf.rules} empty={shelf.books.length === 0 && !searching} />
+          ) : (
+            readerShelf.books.length === 0 &&
+            !searching && (
+              <p className="mt-3 text-[15px] text-muted" data-testid="shelf-empty">
+                No books on “{readerShelf.name}” yet. Open a book and choose Add to shelf.
+              </p>
+            )
           )}
         </ShelfRow>
       )}
     </ShelfActions>
+  )
+}
+
+/** Under a smart shelf's name: its rules, and what to do when nothing meets them or they can't be read. */
+function SmartShelfLines({ rules, empty }: { rules: SmartRules; empty: boolean }) {
+  if (!hasRule(rules))
+    return (
+      <p className="mt-3 text-[15px] text-muted" data-testid="smart-shelf-empty">
+        These rules can’t be read any more. Edit them to use this shelf.
+      </p>
+    )
+  return (
+    <>
+      <p className="mt-2 max-w-[72ch] text-[14.5px] leading-relaxed text-muted" data-testid="smart-shelf-rules">
+        {describeRules(rules)}
+      </p>
+      {empty && (
+        <p className="mt-3 text-[15px] text-muted" data-testid="smart-shelf-empty">
+          No books match these rules yet.
+        </p>
+      )}
+    </>
   )
 }
 

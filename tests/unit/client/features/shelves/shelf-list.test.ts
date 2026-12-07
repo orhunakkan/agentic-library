@@ -30,6 +30,12 @@ describe('the list', () => {
 })
 
 describe('shelfButton', () => {
+  it('leaves smart shelves out, as a book is never put on one', () => {
+    const smart: ShelfView = { ...shelf('s', 'Done', ['x']), rules: { audio: true } }
+    expect(shelfButton([smart], 'x')).toEqual({ kind: 'none' })
+    expect(shelfButton([smart, shelf('a', 'To read', ['x'])], 'x')).toEqual({ kind: 'one', name: 'To read' })
+  })
+
   const list = [shelf('a', 'To read', ['x', 'y']), shelf('b', 'Later', ['y']), shelf('c', 'Gifts', ['y'])]
 
   it('says none, the one shelf, or how many', () => {
