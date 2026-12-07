@@ -19,8 +19,10 @@ const NONE_OPEN: ReaderOverlays = {
   runCode: false,
 }
 
-const PAGES = { layout: 'pages' } as const
-const SCROLL = { layout: 'scroll' } as const
+const PAGES = { layout: 'pages', progression: 'ltr' } as const
+const SCROLL = { layout: 'scroll', progression: 'ltr' } as const
+const RTL_PAGES = { layout: 'pages', progression: 'rtl' } as const
+const RTL_SCROLL = { layout: 'scroll', progression: 'rtl' } as const
 
 /** A key target whose `closest` finds an ancestor for each of `inside`, as an element within them would. */
 const targetIn = (...inside: string[]) =>
@@ -47,6 +49,21 @@ describe('keyStep', () => {
   it.each([PAGES, SCROLL])('turns a whole page on ArrowRight and ArrowLeft in the $layout layout', (options) => {
     expect(keyStep(press('ArrowRight'), NONE_OPEN, options)).toEqual(NEXT_PAGE)
     expect(keyStep(press('ArrowLeft'), NONE_OPEN, options)).toEqual(PREV_PAGE)
+  })
+
+  it.each([RTL_PAGES, RTL_SCROLL])(
+    'turns the other way in a right-to-left book: ArrowLeft is next in the $layout layout',
+    (options) => {
+      expect(keyStep(press('ArrowLeft'), NONE_OPEN, options)).toEqual(NEXT_PAGE)
+      expect(keyStep(press('ArrowRight'), NONE_OPEN, options)).toEqual(PREV_PAGE)
+    },
+  )
+
+  it('keeps PageDown and Space forward, and PageUp and Shift+Space back, in a right-to-left book', () => {
+    expect(keyStep(press('PageDown'), NONE_OPEN, RTL_PAGES)).toEqual(NEXT_SCREEN)
+    expect(keyStep(press(' '), NONE_OPEN, RTL_PAGES)).toEqual(NEXT_SCREEN)
+    expect(keyStep(press('PageUp'), NONE_OPEN, RTL_PAGES)).toEqual(PREV_SCREEN)
+    expect(keyStep(press(' ', { shiftKey: true }), NONE_OPEN, RTL_PAGES)).toEqual(PREV_SCREEN)
   })
 
   it('moves forward one screen on PageDown and Space, and back on PageUp and Shift+Space', () => {

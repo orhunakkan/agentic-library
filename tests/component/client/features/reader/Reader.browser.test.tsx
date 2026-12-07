@@ -411,6 +411,56 @@ describe('Reader of a right-to-left book', () => {
     }
   })
 
+  it('turns forward on ArrowLeft and back on ArrowRight', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    const router = await mountReader({ language: 'ar' })
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(words('h2')).toBeVisible()
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(words('h3')).toBeVisible()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(words('h2')).toBeVisible()
+    expect(router.state.location.pathname).toBe('/read/essays/history/2')
+  })
+
+  it('turns to the next page on a swipe to the right, and back on one to the left', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    await mountReader({ language: 'ar' })
+    await expect.element(words('h1')).toBeVisible()
+    swipe(120)
+    await expect.element(words('h2')).toBeVisible()
+    swipe(-120)
+    await expect.element(words('h1')).toBeVisible()
+  })
+
+  /** Browser tests don't load Tailwind, so these check what places the controls, not where they land. */
+  it('puts next on the left and previous on the right, each pointing outward', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ language: 'ar', at: '/read/essays/history/2' })
+    const icon = (testId: string, name: string) =>
+      document.querySelector(`[data-testid="${testId}"] svg.lucide-chevron-${name}`)
+    expect(icon('reader-next-page', 'left')).not.toBeNull()
+    expect(icon('reader-next-arrow', 'left')).not.toBeNull()
+    expect(icon('reader-previous-page', 'right')).not.toBeNull()
+    expect(icon('reader-previous-arrow', 'right')).not.toBeNull()
+  })
+
+  it('lays the page links, the page dots and the progress bar out right to left, and keeps the label left to right', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ language: 'ar' })
+    await expect.element(page.getByTestId('reader-page-row')).toHaveAttribute('dir', 'rtl')
+    await expect.element(page.getByRole('list', { name: 'Pages in this chapter' })).toHaveAttribute('dir', 'rtl')
+    await expect.element(page.getByTestId('reader-progress')).toHaveAttribute('dir', 'rtl')
+    expect(pageLabel.element().closest('[dir]')?.getAttribute('dir')).toBe('ltr')
+  })
+
+  it('keeps the page links and dots left to right in a left-to-right book', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader()
+    await expect.element(page.getByTestId('reader-page-row')).toHaveAttribute('dir', 'ltr')
+    expect(document.querySelector('[data-testid="reader-next-arrow"] svg.lucide-chevron-right')).not.toBeNull()
+  })
+
   it('sets dir="ltr" on an English book’s page', async () => {
     await page.viewport(DESKTOP.width, DESKTOP.height)
     await mountReader()
@@ -850,6 +900,15 @@ describe('Reader’s tap zones at phone width', () => {
     await expect.element(words('History page 2, paragraph 1.')).toBeVisible()
     tap(LEFT_EDGE, MIDDLE)
     await expect.poll(() => router.state.location.pathname).toBe('/read/essays/history')
+  })
+
+  it('turns to the next page on a tap on the left edge at the bottom of a right-to-left page', async () => {
+    const router = await mountReader({ content: tallEssays, language: 'ar' })
+    await expect.element(words('History page 1, paragraph 1.')).toBeVisible()
+    window.scrollBy({ top: pageBand().bottom - pageBand().viewBottom })
+    await settledScroll()
+    tap(LEFT_EDGE, MIDDLE)
+    await expect.poll(() => router.state.location.pathname).toBe('/read/essays/history/2')
   })
 
   it('does nothing on a tap in the middle of the page', async () => {

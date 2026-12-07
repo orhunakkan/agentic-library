@@ -462,7 +462,7 @@ export function Reader({
   const tapPage: OnTap = ({ x, y, target }) => {
     if (Object.values(overlays).some(Boolean) || document.getSelection()?.isCollapsed === false) return false
     if ((target as Element | null)?.closest?.(TAP_KEEPS) || hitTest(ranges.current, x, y)) return false
-    const direction = tapZone(x, window.innerWidth)
+    const direction = tapZone(x, window.innerWidth, view.book.direction)
     if (!direction) return false
     stepScreen(direction)
     return true
@@ -486,7 +486,7 @@ export function Reader({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const step = keyStep(event, overlays, { layout: prefs.layout })
+      const step = keyStep(event, overlays, { layout: prefs.layout, progression: view.book.direction })
       if (!step) return
       event.preventDefault()
       if (step.by === 'page') turnPage(step.direction)
@@ -494,7 +494,7 @@ export function Reader({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [turnPage, stepScreen, overlays, prefs.layout])
+  }, [turnPage, stepScreen, overlays, prefs.layout, view.book.direction])
 
   const [fullscreen, toggleFullscreen] = useFullscreen()
 

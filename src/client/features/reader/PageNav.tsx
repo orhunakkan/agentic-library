@@ -3,6 +3,7 @@ import { useId } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { cn } from '~/client/lib/cn'
 import { useMediaQuery } from '~/client/lib/use-media-query'
+import type { TextDirection } from '~/shared/content/direction'
 import type { NavTarget } from '~/shared/content/navigation'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { type Direction, type Turn, turnFor } from './Page'
@@ -33,6 +34,8 @@ export function BottomBar({
   onProgressMode: (mode: ProgressMode) => void
 }) {
   const { prev, next, progress, dots } = view.nav
+  /** The way the book's pages go: in a right-to-left book next is on the left, page 1's dot on the right. */
+  const progression = view.book.direction
   const ratio = progress.position / progress.total
   const label = progressLabel(view, progressMode, wordsPerMinute)
   /** Tailwind's `sm` width. Measured here rather than in CSS: the book's time only exists after mount anyway. */
@@ -53,6 +56,7 @@ export function BottomBar({
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.position}
+        dir={progression}
         className="absolute inset-x-0 -top-px h-[3px] bg-r-line/60"
       >
         <div
@@ -60,9 +64,15 @@ export function BottomBar({
           style={{ width: `${ratio * 100}%` }}
         />
       </div>
-      <div className="mx-auto flex h-full max-w-[1100px] items-center justify-between gap-2 px-3 md:px-6">
-        <PageLink target={prev} direction="prev" goTo={goTo} />
-        <div className="flex min-w-0 items-center gap-4">
+      {/** Laid out the way the pages go, so a screen reader still meets previous, then next, in any book. */}
+      <div
+        data-testid="reader-page-row"
+        dir={progression}
+        className="mx-auto flex h-full max-w-[1100px] items-center justify-between gap-2 px-3 md:px-6"
+      >
+        <PageLink target={prev} direction="prev" goTo={goTo} progression={progression} />
+        {/** The interface is in English, so its label and Share stay left to right; only the dots follow the pages. */}
+        <div dir="ltr" className="flex min-w-0 items-center gap-4">
           <p aria-live="polite" className="text-[13px] whitespace-nowrap text-r-muted tabular">
             <button
               type="button"
@@ -82,7 +92,7 @@ export function BottomBar({
             Changes what progress shows: the page, the percentage or the time left
           </span>
           {dots.length > 1 && dots.length <= 24 && (
-            <ol className="hidden items-center gap-1.5 sm:flex" aria-label="Pages in this chapter">
+            <ol dir={progression} className="hidden items-center gap-1.5 sm:flex" aria-label="Pages in this chapter">
               {dots.map((dot, i) => (
                 <li key={dot.href}>
                   <AppLink
@@ -113,26 +123,34 @@ export function BottomBar({
             Share
           </button>
         </div>
-        <PageLink target={next} direction="next" goTo={goTo} />
+        <PageLink target={next} direction="next" goTo={goTo} progression={progression} />
       </div>
     </nav>
   )
+}
+
+/** The chevron pointing out from the side of the bar a link sits on, which the book's direction decides. */
+function Chevron({ direction, progression }: { direction: Direction; progression: TextDirection }) {
+  const Icon = (direction === 'next') === (progression === 'ltr') ? ChevronRight : ChevronLeft
+  return <Icon className="size-4 shrink-0" aria-hidden />
 }
 
 function PageLink({
   target,
   direction,
   goTo,
+  progression,
 }: {
   target: NavTarget
   direction: Direction
   goTo: (t: NavTarget, d: Turn) => void
+  progression: TextDirection
 }) {
   const content = (
     <>
-      {direction === 'prev' && <ChevronLeft className="size-4 shrink-0" aria-hidden />}
+      {direction === 'prev' && <Chevron direction={direction} progression={progression} />}
       <span className="sr-only truncate sm:not-sr-only">{navLabel(target, direction)}</span>
-      {direction === 'next' && <ChevronRight className="size-4 shrink-0" aria-hidden />}
+      {direction === 'next' && <Chevron direction={direction} progression={progression} />}
     </>
   )
   const testId = direction === 'prev' ? 'reader-previous-page' : 'reader-next-page'
@@ -170,6 +188,9 @@ export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (di
   const cls =
     'fixed top-1/2 z-30 hidden size-14 -translate-y-1/2 place-items-center rounded-full border border-r-line bg-r-paper/70 text-r-ink shadow-sm backdrop-blur-md transition hover:border-r-accent/50 hover:bg-r-paper disabled:pointer-events-none disabled:opacity-0 min-[1280px]:grid min-[1000px]:rail-hidden:grid min-[1000px]:fullscreen:grid min-[900px]:ask-open:hidden! scroll-mode:hidden!'
   const { prev, next } = view.nav
+  /** The left arrow clears the Contents rail beside the page; in a right-to-left book it is the next one. */
+  const leftSide = 'left-[calc(288px+20px)] rail-hidden:left-5 fullscreen:left-5'
+  const rtl = view.book.direction === 'rtl'
   return (
     <>
       <button
@@ -178,9 +199,9 @@ export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (di
         aria-label={navLabel(prev, 'prev')}
         disabled={prev.kind === 'start'}
         onClick={() => turnPage('prev')}
-        className={cn(cls, 'left-[calc(288px+20px)] rail-hidden:left-5 fullscreen:left-5')}
+        className={cn(cls, rtl ? 'right-5' : leftSide)}
       >
-        <ChevronLeft className="size-6" />
+        {rtl ? <ChevronRight className="size-6" /> : <ChevronLeft className="size-6" />}
       </button>
       <button
         type="button"
@@ -188,9 +209,9 @@ export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (di
         aria-label={navLabel(next, 'next')}
         disabled={next.kind === 'end'}
         onClick={() => turnPage('next')}
-        className={cn(cls, 'right-5')}
+        className={cn(cls, rtl ? leftSide : 'right-5')}
       >
-        <ChevronRight className="size-6" />
+        {rtl ? <ChevronLeft className="size-6" /> : <ChevronRight className="size-6" />}
       </button>
     </>
   )

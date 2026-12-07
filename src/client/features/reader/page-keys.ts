@@ -1,3 +1,4 @@
+import type { TextDirection } from '~/shared/content/direction'
 import type { Direction } from './Page'
 
 /** Where a key press is typing, or belongs to a dialog, rather than to the page. */
@@ -32,23 +33,26 @@ export interface PageStep {
 }
 
 /**
- * How far a key moves the page, or `null` when the key is left to the browser: the arrows turn a whole page, and
- * PageDown, PageUp, Space and Shift+Space move a screen in the pages layout. A modifier other than Shift with Space,
+ * How far a key moves the page, or `null` when the key is left to the browser: the arrows turn a whole page, the one
+ * pointing the way the book's pages go turning forward, so ArrowLeft is next in a right-to-left book; and PageDown,
+ * PageUp, Space and Shift+Space, which mean forward and back in any book, move a screen in the pages layout. A modifier other than Shift with Space,
  * an open overlay or a focused field keeps every key; Space is left to a focused button or link, and the screen keys
  * to the panels beside the page.
  */
 export function keyStep(
   press: PageKey,
   overlays: ReaderOverlays,
-  { layout }: { layout: 'pages' | 'scroll' },
+  { layout, progression }: { layout: 'pages' | 'scroll'; progression: TextDirection },
 ): PageStep | null {
   const space = press.key === ' '
   if (press.altKey || press.ctrlKey || press.metaKey || (press.shiftKey && !space)) return null
   if (Object.values(overlays).some(Boolean)) return null
   const target = press.target as HTMLElement | null
   if (target?.closest(TYPING_OR_DIALOG)) return null
-  if (press.key === 'ArrowRight') return { direction: 'next', by: 'page' }
-  if (press.key === 'ArrowLeft') return { direction: 'prev', by: 'page' }
+  const forward = progression === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
+  const back = progression === 'rtl' ? 'ArrowRight' : 'ArrowLeft'
+  if (press.key === forward) return { direction: 'next', by: 'page' }
+  if (press.key === back) return { direction: 'prev', by: 'page' }
   if (layout === 'scroll' || target?.closest(SIDE_PANEL) || (space && target?.closest(PRESSABLE))) return null
   if (press.key === 'PageDown' || (space && !press.shiftKey)) return { direction: 'next', by: 'screen' }
   if (press.key === 'PageUp' || space) return { direction: 'prev', by: 'screen' }

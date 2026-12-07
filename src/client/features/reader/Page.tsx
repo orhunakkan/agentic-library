@@ -1,8 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useCallback, useRef } from 'react'
 import { RunButtons } from '~/client/features/run-code/RunButtons'
+import type { TextDirection } from '~/shared/content/direction'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { PagedContent } from './PagedContent'
+import { swipeDirection, turnVariants } from './page-turns'
 
 export type Turn = 'forward' | 'back' | 'fade'
 export type Direction = 'prev' | 'next'
@@ -49,7 +51,7 @@ export function Page({
   corner?: React.ReactNode
 }) {
   const reduce = useReducedMotion()
-  const touches = useTouchTurns({ onSwipe, onTap })
+  const touches = useTouchTurns({ onSwipe, onTap, progression: view.book.direction })
 
   return (
     <div ref={areaRef} className="px-0 pt-0 md:px-6 md:pt-6 [perspective:2000px]">
@@ -63,7 +65,7 @@ export function Page({
           lang={view.book.language}
           dir={view.book.direction}
           custom={turn}
-          variants={reduce ? REDUCED_VARIANTS : TURN_VARIANTS}
+          variants={reduce ? REDUCED_VARIANTS : TURN_VARIANTS[view.book.direction]}
           initial="enter"
           animate="center"
           exit="exit"
@@ -138,27 +140,7 @@ export function PageBody({
   )
 }
 
-const TURN_VARIANTS = {
-  enter: (t: Turn) => (t === 'fade' ? { opacity: 0, y: 14 } : { opacity: 0, x: t === 'forward' ? 28 : -28 }),
-  center: {
-    opacity: 1,
-    x: 0,
-    y: 0,
-    rotateY: 0,
-    scale: 1,
-    transition: { duration: 0.34, ease: [0.2, 0.72, 0.28, 1] as const },
-  },
-  exit: (turn: Turn) =>
-    turn === 'fade'
-      ? { opacity: 0, transition: { duration: 0.14 } }
-      : {
-          opacity: 0.22,
-          rotateY: turn === 'forward' ? -6 : 6,
-          x: turn === 'forward' ? -14 : 14,
-          scale: 0.98,
-          transition: { duration: 0.2, ease: 'easeIn' as const },
-        },
-}
+const TURN_VARIANTS = { ltr: turnVariants('ltr'), rtl: turnVariants('rtl') }
 
 const REDUCED_VARIANTS = {
   enter: () => ({ opacity: 0 }),
@@ -172,10 +154,19 @@ const TAP_SLOP = 10
 const TAP_MS = 500
 
 /**
- * Turns on touch: a quick horizontal swipe turns a whole page, and a tap is handed to `onTap`. Only touch makes a tap,
+ * Turns on touch: a quick horizontal swipe turns a whole page, forward when pushed against the way the book's lines
+ * run (see swipeDirection), and a tap is handed to `onTap`. Only touch makes a tap,
  * so a mouse click on the page never moves it. When `onTap` acts, the browser is kept from sending a click after it.
  */
-function useTouchTurns({ onSwipe, onTap }: { onSwipe: (direction: Direction) => void; onTap: OnTap }) {
+function useTouchTurns({
+  onSwipe,
+  onTap,
+  progression,
+}: {
+  onSwipe: (direction: Direction) => void
+  onTap: OnTap
+  progression: TextDirection
+}) {
   const touch = useRef<{ x: number; y: number; at: number } | null>(null)
   return {
     onTouchStart: (e: React.TouchEvent) => {
@@ -195,7 +186,8 @@ function useTouchTurns({ onSwipe, onTap }: { onSwipe: (direction: Direction) => 
         return
       }
       if (window.getSelection()?.toString()) return
-      if (Math.abs(dx) >= 64 && Math.abs(dx) >= 1.5 * Math.abs(dy) && elapsed <= 800) onSwipe(dx < 0 ? 'next' : 'prev')
+      if (Math.abs(dx) >= 64 && Math.abs(dx) >= 1.5 * Math.abs(dy) && elapsed <= 800)
+        onSwipe(swipeDirection(dx, progression))
     },
   }
 }
