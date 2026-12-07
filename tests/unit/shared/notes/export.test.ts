@@ -26,6 +26,15 @@ describe('exportFileName', () => {
     expect(exportFileName('tab\there\u0000end', 'svg')).toBe('tab-here-end.svg')
   })
 
+  it('takes out the controls that reorder text, so a name can’t pass for another extension', () => {
+    expect(exportFileName('photo\u202egnp.exe', 'pdf')).toBe('photognp.exe.pdf')
+    expect(exportFileName('\u2067شکل\u2069 \u200f1', 'png', 2)).toBe('شکل 1 - page 2.png')
+  })
+
+  it('keeps the joiners that build an emoji', () => {
+    expect(exportFileName('Family 👨‍👩‍👧', 'svg')).toBe('Family 👨‍👩‍👧.svg')
+  })
+
   it('collapses runs of spaces and trims the ends', () => {
     expect(exportFileName('  Week   3   notes ', 'pdf')).toBe('Week 3 notes.pdf')
   })
