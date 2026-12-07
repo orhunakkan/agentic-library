@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { RecapOffer } from '~/client/features/ask/RecapOffer'
@@ -107,6 +107,28 @@ function show({
   )
 }
 
+/** The reader paging between `pages` with Next and Back, remembering each page as the reader does. */
+function Pager({ pages, storage }: { pages: ReaderView[]; storage: Storage }) {
+  const [at, setAt] = useState(0)
+  const view = pages[at] ?? SECOND_CHAPTER
+  useEffect(() => {
+    rememberReading(view, storage)
+  }, [view, storage])
+  return (
+    <>
+      <button type="button" onClick={() => setAt((i) => i + 1)}>
+        Next
+      </button>
+      <button type="button" onClick={() => setAt((i) => i - 1)}>
+        Back
+      </button>
+      <RecapOffer view={view} signedIn online offline={false} embedded={false} onRecap={() => {}} />
+    </>
+  )
+}
+
+const LATER_PAGE = readerViewAt(chapterFixture, '/read/essays/history/3')
+
 /** Lets the offer's requests settle, so a test that expects no offer isn't passing before it could show. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
 
@@ -181,9 +203,54 @@ describe('RecapOffer', () => {
     /** A fresh page load in a browser that still has the same last read, as a second tab opened before this one. */
     resetVisits()
     show({ storage: readHereAt(lastRead) })
+    /** The gap is still a week, so the account is asked again, and the dismissal stops it before the Ask setup. */
+    await expect.poll(() => account.getReadingPlace.mock.calls.length).toBe(2)
     await settle()
     await expect.element(offer).toBeEmptyDOMElement()
+    expect(account.getAskSetup).toHaveBeenCalledOnce()
     expect(localStorage.getItem('recap-dismissed:essays')).toBe(String(lastRead))
+  })
+
+  it('goes when the reader turns the page, and doesn’t come back when they turn back', async () => {
+    mount(<Pager pages={[SECOND_CHAPTER, LATER_PAGE]} storage={readOnThisDevice(8)} />)
+    await expect.element(recapButton).toBeVisible()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect.element(offer).toBeEmptyDOMElement()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await settle()
+    await expect.element(offer).toBeEmptyDOMElement()
+  })
+
+  it('makes no offer when the reader has turned the page before the answers come', async () => {
+    let answerSetup: (value: unknown) => void = () => {}
+    account.getAskSetup.mockReturnValue(
+      new Promise((resolve) => {
+        answerSetup = resolve
+      }),
+    )
+    mount(<Pager pages={[SECOND_CHAPTER, LATER_PAGE]} storage={readOnThisDevice(8)} />)
+    await expect.poll(() => account.getAskSetup.mock.calls.length).toBe(1)
+    await page.getByRole('button', { name: 'Next' }).click()
+    answerSetup(setup())
+    await settle()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await settle()
+    await expect.element(offer).toBeEmptyDOMElement()
+  })
+
+  it('offers nothing when the account can’t say where the book was last read', async () => {
+    account.getReadingPlace.mockRejectedValue(new TypeError('Failed to fetch'))
+    show()
+    await expect.poll(() => account.getReadingPlace.mock.calls.length).toBe(1)
+    await settle()
+    await expect.element(offer).toBeEmptyDOMElement()
+    expect(account.getAskSetup).not.toHaveBeenCalled()
+  })
+
+  it('asks nothing when it is taken off the page at once', async () => {
+    show().unmount()
+    await settle()
+    expect(account.getReadingPlace).not.toHaveBeenCalled()
   })
 
   it('offers again after the next break', async () => {
@@ -236,6 +303,7 @@ describe('RecapOffer', () => {
     const off = show()
     await settle()
     await expect.element(offer).toBeEmptyDOMElement()
+    expect(account.getReadingPlace).not.toHaveBeenCalled()
     off.unmount()
 
     localStorage.removeItem('recap-offers')

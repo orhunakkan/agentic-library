@@ -23,16 +23,6 @@ interface Shown {
   path: string
 }
 
-/** The account's last place in the book, or null when it has none or can't say. */
-async function accountAt(book: string): Promise<number | null> {
-  try {
-    const answer = await getReadingPlace({ data: { book } })
-    return answer.state === 'ready' ? (answer.place?.at ?? null) : null
-  } catch {
-    return null
-  }
-}
-
 /**
  * Offers a recap of the book so far to a reader back after a week or more, on the first page of their visit. It asks
  * the account only when this device's own gap is already long enough, and Ask's setup only when a recap is due, so
@@ -69,6 +59,7 @@ export function RecapOffer({
     const decide = async () => {
       /** The reader remembers the page in its own effect, which runs after this one, so read the visit a tick later. */
       await Promise.resolve()
+      if (!live) return
       const visit = visitOf(book)
       const opened = latest.current
       if (!visit || visit.viewedAt !== visit.openedAt) return
@@ -79,11 +70,15 @@ export function RecapOffer({
         recapDue({ lastRead, now, readEnough: true, enabled: true, dismissedFor })
       /** Another device's newer place can only shorten the gap, so a short gap here needs no request. */
       if (visit.before > 0 && !due(visit.before, null)) return
-      const account = await accountAt(book)
-      const lastRead = lastReadAt({ localBefore: visit.before, accountAt: account, openedAt: visit.openedAt })
-      if (!live || lastRead === null || !due(lastRead, dismissedRecap(storage, book))) return
+      const answer = await getReadingPlace({ data: { book } })
+      /** Only the account knows of reads on the reader's other devices, so without its answer there is no offer. */
+      if (!live || answer.state !== 'ready') return
+      const accountAt = answer.place?.at ?? null
+      const lastRead = lastReadAt({ localBefore: visit.before, accountAt, openedAt: visit.openedAt })
+      if (lastRead === null || !due(lastRead, dismissedRecap(storage, book))) return
       const setup = await getAskSetup()
-      if (!live || !setup.signedIn || !setup.hasKey) return
+      /** A reader who has read on while the answers came has passed the first page of the visit. */
+      if (!live || !setup.signedIn || !setup.hasKey || latest.current.canonicalPath !== opened.canonicalPath) return
       setShown({ lastRead, provider: setup.provider, path: opened.canonicalPath })
     }
     decide().catch(() => {})
@@ -92,6 +87,10 @@ export function RecapOffer({
       setShown(null)
     }
   }, [book, signedIn, offline, online, embedded])
+
+  useEffect(() => {
+    setShown((current) => (current && current.path !== view.canonicalPath ? null : current))
+  }, [view.canonicalPath])
 
   const visible = shown !== null && shown.path === view.canonicalPath ? shown : null
   const recap = () => {
