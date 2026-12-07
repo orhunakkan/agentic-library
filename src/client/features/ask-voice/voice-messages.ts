@@ -76,7 +76,7 @@ export const LOCAL_LINE = 'Recognised on this device. Nothing you say leaves it.
 
 export const languageLine = (language: string) => `Speech is recognised in ${language}, the book’s language.`
 
-export const ELEVENLABS_NOTE = 'Answers are read by your device’s voice. ElevenLabs reads only the book.'
+export const ELEVENLABS_NOTE = 'Answers are read by your device’s voice. Your online voice reads only the book.'
 
 export const STATUS = {
   listening: 'Listening…',

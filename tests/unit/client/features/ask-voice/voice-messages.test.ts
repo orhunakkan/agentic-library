@@ -70,7 +70,7 @@ describe('the offer, the consent and the menu', () => {
   it('has the fixed lines', () => {
     expect(READY_TEXT).toBe('Speech recognition is ready.')
     expect(LOCAL_LINE).toBe('Recognised on this device. Nothing you say leaves it.')
-    expect(ELEVENLABS_NOTE).toBe('Answers are read by your device’s voice. ElevenLabs reads only the book.')
+    expect(ELEVENLABS_NOTE).toBe('Answers are read by your device’s voice. Your online voice reads only the book.')
     expect(STATUS).toEqual({
       listening: 'Listening…',
       sending: 'Sending your question…',

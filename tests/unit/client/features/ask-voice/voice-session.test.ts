@@ -341,7 +341,7 @@ describe('hearing the answer', () => {
     expect(u.phase()).toBe('idle')
   })
 
-  it('says once per device that ElevenLabs reads only the book, until the next press', async () => {
+  it('says once per device that the online voice reads only the book, until the next press', async () => {
     const t = setup({ skippedCloud: true })
     t.session.listen(0, 'One.')
     await flush()

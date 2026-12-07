@@ -102,6 +102,16 @@ describe('voiceFor', () => {
     expect(picked.voice?.name).toBe('Device')
   })
 
+  it('passes over a remembered OpenAI or endpoint voice too, and says so', async () => {
+    for (const uri of ['openai:marin', 'endpoint:af_heart']) {
+      const t = setup()
+      rememberVoice(t.storage, voiceChoiceKey('en', false), uri)
+      const picked = await t.aside.voiceFor('en-GB', false)
+      expect(picked.skippedCloud, uri).toBe(true)
+      expect(picked.voice?.voiceURI, uri).not.toBe(uri)
+    }
+  })
+
   it('has no voice when the device can’t say the language, and still lists the browser default case', async () => {
     expect((await setup({ voices: [] }).aside.voiceFor('en-GB', false)).voice).toBeNull()
   })
