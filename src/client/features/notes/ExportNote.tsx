@@ -2,6 +2,7 @@ import { Download } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
+import { downloadFile } from '~/client/features/highlights/share-image'
 import { type ExportFormat, exportFileName } from '~/shared/notes/export'
 import type { NotePage } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
@@ -18,12 +19,6 @@ const FORMATS: { format: ExportFormat; name: string; holds: string }[] = [
   { format: 'svg', name: 'SVG', holds: 'One page, as a vector drawing' },
 ]
 
-/**
- * How long a downloaded file's object URL is kept before it is let go. Some browsers read the file after the click
- * has returned, so it isn't revoked at once; 40 seconds is what FileSaver.js waits.
- */
-const REVOKE_AFTER_MS = 40_000
-
 const SELECT =
   'mt-1.5 h-11 rounded-xl border border-line bg-page px-3 text-[15px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15'
 
@@ -38,16 +33,6 @@ function pagePng(page: NotePage, pageColor: PageColor): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The canvas gave no PNG'))), 'image/png')
   })
-}
-
-/** Hands a file to the browser to save, through a temporary download link. */
-function save(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS)
 }
 
 /**
@@ -74,8 +59,6 @@ export function ExportNote({
   const [pageIndex, setPageIndex] = useState(0)
   const [making, setMaking] = useState(false)
   const [failed, setFailed] = useState(false)
-  /** A page deleted while the dialog was closed can leave the choice past the end. */
-  const chosen = Math.min(pageIndex, pages.length - 1)
 
   /**
    * Counts the dialog's closes and downloads, so a file still being made when the reader closes the dialog is
@@ -95,19 +78,17 @@ export function ExportNote({
     setOpen(false)
   }
 
-  /** The file and its name: every page for a PDF, the chosen page for PNG and SVG. */
-  const makeFile = async (): Promise<[Blob, string]> => {
+  /** The file, named for the note: every page for a PDF, the chosen page for PNG and SVG. */
+  const makeFile = async (): Promise<File> => {
     const notePages: NotePage[] = pages.map((page) => ({ version: 1, strokes: [...page.strokes] }))
     if (format === 'pdf') {
       const pdf = await notePdf(notePages, { pageColor, title: name })
-      return [new Blob([pdf], { type: 'application/pdf' }), exportFileName(name, format)]
+      return new File([pdf], exportFileName(name, format), { type: 'application/pdf' })
     }
-    const page = notePages[chosen] ?? { version: 1, strokes: [] }
-    const blob =
-      format === 'png'
-        ? await pagePng(page, pageColor)
-        : new Blob([pageSvg(page, { pageColor })], { type: 'image/svg+xml' })
-    return [blob, exportFileName(name, format, chosen + 1)]
+    const page = notePages[pageIndex] ?? { version: 1, strokes: [] }
+    const fileName = exportFileName(name, format, pageIndex + 1)
+    if (format === 'svg') return new File([pageSvg(page, { pageColor })], fileName, { type: 'image/svg+xml' })
+    return new File([await pagePng(page, pageColor)], fileName, { type: 'image/png' })
   }
 
   const exportFile = async () => {
@@ -118,7 +99,7 @@ export function ExportNote({
     try {
       const file = await makeFile()
       if (attempt.current !== mine) return
-      save(...file)
+      downloadFile(file)
       close()
     } catch {
       if (attempt.current !== mine) return
@@ -170,7 +151,7 @@ export function ExportNote({
             </label>
             <select
               id={pageId}
-              value={chosen}
+              value={pageIndex}
               onChange={(event) => setPageIndex(Number(event.target.value))}
               className={SELECT}
               data-testid="note-export-page"
