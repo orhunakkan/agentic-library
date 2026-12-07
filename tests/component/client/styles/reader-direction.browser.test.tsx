@@ -29,6 +29,7 @@ function Prose({ dir }: { dir: 'ltr' | 'rtl' }) {
         <p>
           <code>inline</code>
         </p>
+        <p data-formula />
         <aside className="notes">
           <ol>
             <li data-mark="1">
@@ -86,6 +87,16 @@ describe('the reader’s prose in each direction', () => {
     expect(getComputedStyle(part('rtl', 'td')).textAlign).toBe('start')
     expect(getComputedStyle(part('rtl', 'aside.notes p')).textAlign).toBe('start')
     expect(getComputedStyle(part('rtl', 'aside.notes li'), '::before').textAlign).toBe('end')
+  })
+
+  it('keeps a formula left to right in a right-to-left book, so x + 1 isn’t drawn as 1 + x', () => {
+    mount(<Prose dir="rtl" />)
+    /** React's JSX has no MathML elements, so the formula goes in as the import renders it, as markup. */
+    part('rtl', '[data-formula]').innerHTML = '<math><mi>x</mi><mo>+</mo><mn>1</mn></math>'
+    const formula = part('rtl', 'math')
+    expect(getComputedStyle(formula).direction).toBe('ltr')
+    const [x, , one] = [...formula.children].map((child) => child.getBoundingClientRect().left)
+    expect(x).toBeLessThan(one ?? 0)
   })
 
   it('keeps code reading left to right in a right-to-left book, set apart from the text around it', () => {
