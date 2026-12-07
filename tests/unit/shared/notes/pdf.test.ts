@@ -173,6 +173,16 @@ describe('notePdf', () => {
     expect(pdf).toMatch(new RegExp(`trailer\\n<< /Size ${count} /Root 1 0 R /Info \\d+ 0 R >>`))
   })
 
+  it('gives each stream its length in bytes, so the stream ends where its /Length says', async () => {
+    const pdf = text(await notePdf([page([pen]), page([marker]), page([])], { pageColor: 'light', title: 'Lengths' }))
+    const streams = [...pdf.matchAll(/\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/g)]
+    expect(streams).toHaveLength(3)
+    for (const stream of streams) {
+      const end = (stream.index ?? 0) + stream[0].length + Number(stream[1])
+      expect(pdf.slice(end, end + '\nendstream'.length)).toBe('\nendstream')
+    }
+  })
+
   it('compresses each page’s drawing', async () => {
     const pdf = text(await notePdf([page([pen])], { pageColor: 'light', title: 'Small' }))
     expect(pdf).toContain('/Filter /FlateDecode')

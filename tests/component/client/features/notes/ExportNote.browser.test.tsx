@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { ExportNote } from '~/client/features/notes/ExportNote'
 import type { Stroke } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
+import { inkShade, type PageColor, pageShades } from '~/shared/notes/palette'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { catchDownloads, firstBytes } from '../../../../support/client/downloads'
 import { mount } from '../../../../support/client/mount'
@@ -22,13 +23,27 @@ const exportButton = page.getByRole('button', { name: 'Export note' })
 const dialog = page.getByRole('dialog', { name: 'Export note' })
 const pageSelect = page.getByTestId('note-export-page')
 const download = page.getByTestId('note-export-download')
+/** The colour of one pixel of a PNG, as `#rrggbb`. */
+async function pixelOf(png: Blob, x: number, y: number): Promise<string> {
+  const bitmap = await createImageBitmap(png)
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+  const context = canvas.getContext('2d')
+  context?.drawImage(bitmap, 0, 0)
+  const [red = 0, green = 0, blue = 0] = context?.getImageData(x, y, 1, 1).data ?? []
+  return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
+}
+
+/** Text as the PDF's title holds it: UTF-16BE hex after a byte-order mark. */
+const pdfText = (value: string): string =>
+  `<FEFF${[...value].map((_, i) => value.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase()).join('')}>`
+
 const format = (value: string) => page.getByRole('radio', { name: new RegExp(`^${value}`) })
 
 /** Opens the dialog for a note of the given pages, with downloads caught and requests watched. */
-async function openDialog(pages: Stroke[][], name = 'Lecture 4') {
+async function openDialog(pages: Stroke[][], { name = 'Lecture 4', pageColor = 'light' as PageColor } = {}) {
   const downloads = catchDownloads()
   const fetchSpy = vi.spyOn(globalThis, 'fetch')
-  mount(<ExportNote pages={pages.map((strokes) => ({ strokes }))} pageColor="light" name={name} />)
+  mount(<ExportNote pages={pages.map((strokes) => ({ strokes }))} pageColor={pageColor} name={name} />)
   await exportButton.click()
   await expect.element(dialog).toBeVisible()
   return { downloads, fetchSpy }
@@ -65,20 +80,35 @@ describe('ExportNote', () => {
     ])
   })
 
-  it('downloads the page as a PNG of 2,100 by 2,970 pixels, named for the note and the page, sending nothing', async () => {
+  it('downloads the page chosen as a PNG of 2,100 by 2,970 pixels, named for the note and the page, sending nothing', async () => {
     const { downloads, fetchSpy } = await openDialog([[pen], [marker]])
     await format('PNG').click()
     await pageSelect.selectOptions('1')
     await download.click()
     await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(1)
     const [file] = downloads
+    const png = file?.blob ?? new Blob()
     expect(file?.name).toBe('Lecture 4 - page 2.png')
-    expect(file?.blob.type).toBe('image/png')
-    expect(await firstBytes(file?.blob ?? new Blob(), 8)).toEqual(PNG_SIGNATURE)
-    const bitmap = await createImageBitmap(file?.blob ?? new Blob())
+    expect(png.type).toBe('image/png')
+    expect(await firstBytes(png, 8)).toEqual(PNG_SIGNATURE)
+    const bitmap = await createImageBitmap(png)
     expect([bitmap.width, bitmap.height]).toEqual([PAGE_WIDTH, PAGE_HEIGHT])
+    /** Page 2's highlighter is there and page 1's pen isn't, at points clear of the grid lines every 50. */
+    expect(await pixelOf(png, 610, 610)).not.toBe(pageShades('light').paper)
+    expect(await pixelOf(png, 610, 305)).toBe(pageShades('light').paper)
     expect(fetchSpy).not.toHaveBeenCalled()
     await expect.element(dialog).not.toBeInTheDocument()
+  })
+
+  it('draws the PNG on the page colour in use, a pixel per page unit', async () => {
+    const { downloads } = await openDialog([[pen]], { pageColor: 'dark' })
+    await format('PNG').click()
+    await download.click()
+    await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(1)
+    const png = downloads[0]?.blob ?? new Blob()
+    /** On the pen line from (300, 300) to (900, 300), and a spot of paper, each clear of the grid lines every 50. */
+    expect(await pixelOf(png, 610, 305)).toBe(inkShade(pen, 'dark'))
+    expect(await pixelOf(png, 1225, 1225)).toBe(pageShades('dark').paper)
   })
 
   it('downloads the page as an SVG with one path for each stroke and one for the grid', async () => {
@@ -91,6 +121,20 @@ describe('ExportNote', () => {
     expect(file?.blob.type).toBe('image/svg+xml')
     const svg = await (file?.blob ?? new Blob()).text()
     expect(svg.match(/<path/g)).toHaveLength(4)
+  })
+
+  it('draws the SVG of the page chosen on the page colour in use', async () => {
+    const { downloads } = await openDialog([[pen], [marker]], { pageColor: 'dark' })
+    await format('SVG').click()
+    await pageSelect.selectOptions('1')
+    await download.click()
+    await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(1)
+    const svg = await (downloads[0]?.blob ?? new Blob()).text()
+    expect(svg).toContain(`<rect width="${PAGE_WIDTH}" height="${PAGE_HEIGHT}" fill="${pageShades('dark').paper}"/>`)
+    const ink = svg.match(/<path [^>]*>/g)?.filter((path) => !path.includes('fill="none"')) ?? []
+    expect(ink).toHaveLength(1)
+    expect(ink[0]).toContain(`fill="${inkShade(marker, 'dark')}"`)
+    expect(ink[0]).toContain('fill-opacity=')
   })
 
   it('starts again at Page 1 each time it opens', async () => {
@@ -129,6 +173,7 @@ describe('ExportNote', () => {
     const [file] = downloads
     expect(file?.name).toBe('Lecture 4.pdf')
     expect(file?.blob.type).toBe('application/pdf')
+    expect(await (file?.blob ?? new Blob()).text()).toContain(`/Title ${pdfText('Lecture 4')}`)
     expect(new TextDecoder().decode(new Uint8Array(await firstBytes(file?.blob ?? new Blob(), 5)))).toBe('%PDF-')
     expect((await (file?.blob ?? new Blob()).text()).match(/\/Type \/Page\b/g)).toHaveLength(3)
     expect(fetchSpy).not.toHaveBeenCalled()
