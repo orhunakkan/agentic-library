@@ -29,7 +29,7 @@ import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { deviceVoice, ESSAYS, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
-import { mountAt } from '../../../../support/client/router'
+import { mountAt, type TestRouteContext } from '../../../../support/client/router'
 
 /**
  * The Reader's hooks load highlights, bookmarks, voices and the reading place from server functions, which import
@@ -2309,7 +2309,7 @@ describe('Reader’s recap offer, for a signed-in reader back after a week away'
   })
 })
 
-describe('Reader with the book read aloud, signed in', () => {
+describe('Reader with the book read aloud, highlighting from the player', () => {
   const panel = page.getByRole('complementary', { name: 'Book contents panel' })
   const dock = page.getByRole('region', { name: 'Read aloud' })
 
@@ -2331,26 +2331,38 @@ describe('Reader with the book read aloud, signed in', () => {
     })
   })
 
-  it('paints the sentence highlighted from the player on the page at once, and lists it', async () => {
-    const answer = Promise.withResolvers<Response>()
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(answer.promise)
-    await page.viewport(DESKTOP.width, DESKTOP.height)
+  /** The essays open in the reader with the player's dock below, as the app shows them, with `context` as the root's. */
+  async function readAloudInReader(context: TestRouteContext, offlineAccount: string | null = null) {
     serve(ESSAYS)
+    const offline = offlineAccount !== null
     await mountAt(
       '/read/essays/history',
       withPlayer(
         <>
-          <RoutedReader content={ESSAYS} offline={false} signedIn />
+          <RoutedReader content={ESSAYS} offline={offline} signedIn={!offline} offlineAccount={offlineAccount} />
           <PlayerDock />
         </>,
         false,
       ),
+      context,
     )
-    await vi.waitFor(() => expect(account.getBookHighlights).toHaveBeenCalled())
+  }
+
+  /** Starts reading aloud from the reader and lets the voice say the chapter's title, on to its first sentence. */
+  async function reachFirstSentence() {
     await page.getByRole('button', { name: 'Read aloud' }).first().click()
     await vi.waitFor(() => expect(speech.current?.said).toEqual(['Chapter 1. History.']))
     speech.current?.finish()
     await vi.waitFor(() => expect(speech.current?.said.at(-1)).toBe('One mind.'))
+  }
+
+  it('paints the sentence highlighted from the player on the page at once, and lists it', async () => {
+    const answer = Promise.withResolvers<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(answer.promise)
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await readAloudInReader({ viewer: { username: 'ada' } })
+    await vi.waitFor(() => expect(account.getBookHighlights).toHaveBeenCalled())
+    await reachFirstSentence()
 
     await dock.getByRole('button', { name: 'Highlight this sentence' }).click()
     await vi.waitFor(() => expect(CSS.highlights.get('hl-yellow')?.size).toBe(1))
@@ -2363,5 +2375,30 @@ describe('Reader with the book read aloud, signed in', () => {
     const [path, init] = fetchSpy.mock.calls[0] ?? []
     expect(path).toBe('/account/highlights/new')
     expect(JSON.parse(String(init?.body))).toMatchObject({ book: 'essays', start: 0, end: 9, text: 'One mind.' })
+  })
+
+  it('offline, keeps the sentence in the downloaded book’s queue, as the reader keeps a selection', async () => {
+    await (await caches.open(BOOKS_CACHE)).put(
+      offlineBookUrl('essays'),
+      Response.json(catalogueCopy({ content: ESSAYS })),
+    )
+    await saveMarks({ account: 'ada', book: 'essays', highlights: [], bookmarks: [] })
+    onTestFinished(async () => {
+      await caches.delete(BOOKS_CACHE)
+      await caches.delete(MARKS_CACHE)
+      pendingChanges.forget()
+    })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    /** Offline, the root finds no viewer: the account is only the one the download's highlights are kept for. */
+    await readAloudInReader({ viewer: null, offline: true }, 'ada')
+    await reachFirstSentence()
+
+    await dock.getByRole('button', { name: 'Highlight this sentence' }).click()
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-yellow')?.size).toBe(1))
+    const queued = () => JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null')?.changes ?? []
+    await vi.waitFor(() => expect(queued()).toMatchObject([{ kind: 'highlight-create', view: { text: 'One mind.' } }]))
+    expect(fetchSpy).not.toHaveBeenCalledWith('/account/highlights/new', expect.anything())
   })
 })
