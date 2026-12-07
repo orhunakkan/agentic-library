@@ -90,7 +90,8 @@ export function nextAllowedAt(times: readonly Date[], limit: Limit, now: Date): 
   return new Date((inside[inside.length - limit.max] as number) + limit.windowMs)
 }
 
-export const SPEECH_LIMIT: Limit = { max: 150_000, windowMs: 60 * MINUTE, blockMs: 0 }
+/** An hour of read aloud at 3×, the top speed, at about 15 characters a second, with a tenth to spare. */
+export const SPEECH_LIMIT: Limit = { max: 180_000, windowMs: 60 * MINUTE, blockMs: 0 }
 
 export function charactersRetryAt(
   minutes: readonly { minute: Date; characters: number }[],

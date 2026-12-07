@@ -93,24 +93,30 @@ describe('Ask the book: 60 questions an hour', () => {
   })
 })
 
-describe('read aloud with ElevenLabs: 150,000 characters an hour', () => {
+describe('read aloud with ElevenLabs: 180,000 characters an hour', () => {
   const minute = (m: number, characters: number) => ({ minute: at(m), characters })
 
+  it('fits an hour of listening at 3×, the player’s top speed', () => {
+    /** Read aloud reckons a voice at 1× says about 15 characters a second (CHARS_PER_SECOND in cursor.ts). */
+    const hourAtTopSpeed = 3 * 15 * 60 * 60
+    expect(SPEECH_LIMIT.max).toBeGreaterThanOrEqual(hourAtTopSpeed * 1.1)
+  })
+
   it('lets characters through while they fit, counting only the minutes inside the hour', () => {
-    expect(SPEECH_LIMIT).toEqual({ max: 150_000, windowMs: 60 * 60_000, blockMs: 0 })
+    expect(SPEECH_LIMIT).toEqual({ max: 180_000, windowMs: 60 * 60_000, blockMs: 0 })
     expect(charactersRetryAt([], 200, SPEECH_LIMIT, at(0))).toBeNull()
-    expect(charactersRetryAt([minute(0, 149_800)], 200, SPEECH_LIMIT, at(30))).toBeNull()
-    expect(charactersRetryAt([minute(-61, 150_000)], 200, SPEECH_LIMIT, at(0))).toBeNull()
-    expect(charactersRetryAt([minute(-60, 150_000)], 200, SPEECH_LIMIT, at(0))).toEqual(at(1))
+    expect(charactersRetryAt([minute(0, 179_800)], 200, SPEECH_LIMIT, at(30))).toBeNull()
+    expect(charactersRetryAt([minute(-61, 180_000)], 200, SPEECH_LIMIT, at(0))).toBeNull()
+    expect(charactersRetryAt([minute(-60, 180_000)], 200, SPEECH_LIMIT, at(0))).toEqual(at(1))
   })
 
   it('says when enough of the oldest minutes leave the window, in any order', () => {
-    const minutes = [minute(20, 50_000), minute(10, 50_000), minute(30, 50_000)]
+    const minutes = [minute(20, 60_000), minute(10, 60_000), minute(30, 60_000)]
     expect(charactersRetryAt(minutes, 1, SPEECH_LIMIT, at(40))).toEqual(at(71))
-    expect(charactersRetryAt([...minutes, minute(35, 60_000)], 1, SPEECH_LIMIT, at(40))).toEqual(at(81))
+    expect(charactersRetryAt([...minutes, minute(35, 90_000)], 1, SPEECH_LIMIT, at(40))).toEqual(at(81))
   })
 
   it('waits a whole hour for more than the limit in one go', () => {
-    expect(charactersRetryAt([], 150_001, SPEECH_LIMIT, at(0))).toEqual(at(60))
+    expect(charactersRetryAt([], 180_001, SPEECH_LIMIT, at(0))).toEqual(at(60))
   })
 })

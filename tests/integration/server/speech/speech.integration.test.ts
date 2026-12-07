@@ -245,11 +245,11 @@ describe('POST /account/read-aloud/speak', () => {
     expect(calls).toEqual([])
   })
 
-  it('is a 429 with retryAt once the hour’s 150,000 characters are used', async () => {
+  it('is a 429 with retryAt once the hour’s 180,000 characters are used', async () => {
     const { user, cookie } = await reader()
     await raw`
       insert into speech_usage (user_id, minute, characters, requests)
-      values (${user.id}, date_trunc('minute', now()), 150000, 750)`
+      values (${user.id}, date_trunc('minute', now()), 180000, 900)`
     const response = await speak(cookie, spanOf(0))
     expect(response.status).toBe(429)
     const body = await response.json()
