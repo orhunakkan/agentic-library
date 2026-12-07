@@ -1,7 +1,7 @@
 import type { NotePage, Stroke } from '~/shared/notes/format'
+import { inDrawOrder, outlineCurves, outlineOf, strokeOutline } from '~/shared/notes/outline'
 import { GRID_SPACING, PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import { HIGHLIGHTER_OPACITY, inkShade, type PageColor, pageShades } from '~/shared/notes/palette'
-import { outlineOf, strokeOutline } from './outline.ts'
 
 /** The parts of a canvas's 2D context that drawing a page uses. */
 export type PageContext = Pick<
@@ -29,15 +29,10 @@ export interface RenderOptions {
 
 /** Fills an outline polygon, smoothed through the midpoints of its sides. Every stroke has a point, so it has one. */
 function fillOutline(context: PageContext, outline: readonly number[][]): void {
-  const point = (index: number) => outline[index % outline.length] as number[]
-  const first = point(0)
+  const { start, curves } = outlineCurves(outline)
   context.beginPath()
-  context.moveTo(first[0] as number, first[1] as number)
-  for (let i = 0; i < outline.length; i++) {
-    const [x0, y0] = point(i) as [number, number]
-    const [x1, y1] = point(i + 1) as [number, number]
-    context.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2)
-  }
+  context.moveTo(start[0], start[1])
+  for (const [controlX, controlY, x, y] of curves) context.quadraticCurveTo(controlX, controlY, x, y)
   context.closePath()
   context.fill()
 }
@@ -76,6 +71,5 @@ export function renderPage(context: PageContext, page: NotePage, { pageColor, sc
   context.fillStyle = pageShades(pageColor).paper
   context.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT)
   drawGrid(context, pageColor, scale)
-  for (const stroke of page.strokes) if (stroke.tool === 'highlighter') drawStroke(context, stroke, pageColor)
-  for (const stroke of page.strokes) if (stroke.tool === 'pen') drawStroke(context, stroke, pageColor)
+  for (const stroke of inDrawOrder(page.strokes)) drawStroke(context, stroke, pageColor)
 }

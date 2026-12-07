@@ -1,5 +1,5 @@
 import type { Stroke } from '~/shared/notes/format'
-import { strokeRadius } from './outline.ts'
+import { strokeRadius } from '~/shared/notes/outline'
 
 /** How far the eraser reaches around its path, in page units (2 mm). */
 export const ERASER_RADIUS = 20

@@ -1,6 +1,6 @@
 import { getStroke, type StrokeOptions } from 'perfect-freehand'
-import type { Stroke, StrokeWidth } from '~/shared/notes/format'
-import { MAX_PRESSURE } from '~/shared/notes/limits'
+import type { Stroke, StrokeWidth } from './format.ts'
+import { MAX_PRESSURE } from './limits.ts'
 
 /** A pen stroke's diameter in page units (0.1 mm) at middling pressure, by its width. */
 const PEN_SIZES: Record<StrokeWidth, number> = { fine: 8, medium: 14, bold: 24 }
@@ -47,3 +47,32 @@ export function strokeOutline(stroke: Stroke): number[][] {
 /** How far a stroke reaches either side of its points, in page units: half its drawn width at full pressure. */
 export const strokeRadius = (stroke: Stroke): number =>
   (stroke.tool === 'pen' ? PEN_SIZES[stroke.width] : HIGHLIGHTER_SIZE) / 2
+
+/** An outline as smooth curves: where it starts, then each quadratic curve as [control x, control y, end x, end y]. */
+export interface OutlineCurves {
+  start: [number, number]
+  curves: [number, number, number, number][]
+}
+
+/**
+ * An outline polygon smoothed through the midpoints of its sides: from the first corner, one quadratic curve per side,
+ * with the corner as its control point and the middle of the side as its end. The shape is closed after the last.
+ * Every drawing of a stroke (the canvas, SVG and PDF) uses it, so they all draw the same shape.
+ */
+export function outlineCurves(outline: readonly (readonly number[])[]): OutlineCurves {
+  const corner = (index: number) => outline[index % outline.length] as [number, number]
+  const curves: [number, number, number, number][] = []
+  for (let i = 0; i < outline.length; i++) {
+    const [x0, y0] = corner(i)
+    const [x1, y1] = corner(i + 1)
+    curves.push([x0, y0, (x0 + x1) / 2, (y0 + y1) / 2])
+  }
+  const [x, y] = corner(0)
+  return { start: [x, y], curves }
+}
+
+/** The strokes in the order they are drawn: the highlighter strokes, then the pen, so a highlighter sits under the pen. */
+export const inDrawOrder = (strokes: readonly Stroke[]): Stroke[] => [
+  ...strokes.filter((stroke) => stroke.tool === 'highlighter'),
+  ...strokes.filter((stroke) => stroke.tool === 'pen'),
+]
