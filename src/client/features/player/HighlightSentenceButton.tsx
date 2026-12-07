@@ -9,9 +9,9 @@ import {
   highlightSentence,
   subscribeLists,
 } from '~/client/features/highlights/live-lists'
-import { useOnline } from '~/client/features/read-aloud/FolioOffer'
 import { isRepoSpeechKey } from '~/client/features/read-aloud/repo-speech'
 import { cn } from '~/client/lib/cn'
+import { useOnline } from '~/client/lib/use-online'
 import { sentenceOf } from './now-playing'
 import { dockButton, pill } from './PlayerFrames'
 import { usePlayer } from './player-context'
