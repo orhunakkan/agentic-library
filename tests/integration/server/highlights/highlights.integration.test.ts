@@ -447,9 +447,9 @@ describe('the endpoints', () => {
   ]
   const highlightOf = async (response: Response) => ((await response.json()) as { highlight: HighlightView }).highlight
 
-  const exportAs = (cookie: string | null, slug: string) =>
+  const exportAs = (cookie: string | null, slug: string, query = '') =>
     handleExport(
-      new Request(`${origin}/account/highlights/export/${slug}`, { headers: cookie ? { cookie } : {} }),
+      new Request(`${origin}/account/highlights/export/${slug}${query}`, { headers: cookie ? { cookie } : {} }),
       slug,
     )
 
@@ -977,8 +977,43 @@ describe('the endpoints', () => {
     expect((await exportAs(cookie, '..%2Fetc')).status).toBe(404)
   })
 
-  const exportAll = (cookie: string | null) =>
-    handleExportAll(new Request(`${origin}/account/highlights/export`, { headers: cookie ? { cookie } : {} }))
+  const exportAll = (cookie: string | null, query = '') =>
+    handleExportAll(new Request(`${origin}/account/highlights/export${query}`, { headers: cookie ? { cookie } : {} }))
+
+  it('cites a private book with its publisher and year when ?cite= asks, and an article by its address', async () => {
+    const { user, cookie } = await signedIn()
+    const book = await privateBook(user.id)
+    await raw`update user_books set publisher = 'Penguin', published_year = 1999 where id = ${book.userBookId}`
+    await created(user.id, book, { chapter: 'only', page: 1, start: 0, end: 3, exact: 'one' })
+    const slug = slugOf(book)
+
+    const markdown = await (await exportAs(cookie, slug, '?cite=mla')).text()
+    expect(markdown).toContain('\ncite: "mla"\n')
+    expect(markdown).toContain('\n\nCite: Ada. *Notes*. Penguin, 1999, ch. 1.\n')
+
+    const article = await privateBook(user.id)
+    await raw`update user_books set title = 'On Reading', article_url = 'https://example.com/on-reading'
+      where id = ${article.userBookId}`
+    await created(user.id, article, { chapter: 'only', page: 1, start: 0, end: 3, exact: 'one' })
+    await create(cookie)
+    const all = await (await exportAll(cookie, '?cite=chicago')).text()
+    expect(all.match(/^Cite: .*$/gm)).toEqual([
+      'Cite: Ada, *Notes* (Penguin, 1999), chap. 1.',
+      'Cite: Ada, "On Reading," <https://example.com/on-reading>.',
+      'Cite: Jane Austen, *Pride and Prejudice*, chap. 6.',
+    ])
+  })
+
+  it('answers today’s Markdown for an unknown cite or format, as for none', async () => {
+    const { cookie } = await signedIn()
+    await create(cookie, { note: 'A note.' })
+    const plain = await (await exportAs(cookie, 'pride-and-prejudice')).text()
+    const unknown = await exportAs(cookie, 'pride-and-prejudice', '?cite=harvard&format=pdf')
+    expect(unknown.headers.get('content-type')).toBe('text/markdown; charset=utf-8')
+    expect(await unknown.text()).toBe(plain)
+    expect(plain).not.toContain('Cite:')
+    expect(await (await exportAll(cookie, '?cite=')).text()).toBe(await (await exportAll(cookie)).text())
+  })
 
   it('exports every book in one file, in title order, removed books last, and only the reader’s own', async () => {
     const { user, cookie } = await signedIn()

@@ -3,7 +3,6 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import type { HighlightView } from '~/shared/highlights/group.ts'
 import {
   type ExportAllBook,
-  escapeInline,
   exportAllFileName,
   exportFileName,
   frontMatter,
@@ -148,15 +147,6 @@ describe('toMarkdown', () => {
   })
 })
 
-describe('escapeInline', () => {
-  it('puts a backslash before each character Markdown or Obsidian could read, the backslash first', () => {
-    for (const c of '`*_[]<>&#$%=~|^') expect(escapeInline(c)).toBe(`\\${c}`)
-    expect(escapeInline('\\')).toBe('\\\\')
-    expect(escapeInline('\\#')).toBe('\\\\\\#')
-    expect(escapeInline('Plain words, a full stop. (And brackets!)')).toBe('Plain words, a full stop. (And brackets!)')
-  })
-})
-
 describe('frontMatter', () => {
   it('writes strings as JSON, numbers and dates bare, and lists one per line', () => {
     expect(
@@ -235,6 +225,66 @@ describe('toMarkdownAll', () => {
       /\n# Folio highlights\n\n0 books · 0 highlights · 0 notes · exported from Folio on 2026-11-04\n\nNo highlights yet\.\n$/,
     )
     expect(md).toContain('\nbooks: 0\n')
+  })
+})
+
+describe('citations in Markdown', () => {
+  const source = {
+    kind: 'book' as const,
+    title: 'Pride and Prejudice',
+    author: 'Jane Austen',
+    publisher: 'T. Egerton',
+    year: 1813,
+    url: null,
+  }
+
+  it('ends each highlight with a Cite line in the chosen style, and names the style in the properties', () => {
+    const md = toMarkdown(
+      { ...book, source },
+      [highlight('a', 'x', { ...CHAPTER_ONE, chapterIndex: 2 }, 'A note.'), highlight('gone', 'y', null)],
+      { origin, now, cite: 'mla' },
+    )
+    expect(md).toContain('\nnotes: 1\ncite: "mla"\ntags:\n')
+    expect(md).toContain(
+      '> x\n\nA note.\n\n[Ch. 1 · p. 1](https://agenticlibrary.app/read/pride-and-prejudice/chapter-3/2#highlight-a)\n\nCite: Austen, Jane. *Pride and Prejudice*. T. Egerton, 1813, ch. 3.\n',
+    )
+    expect(md).toContain('> y\n\nCite: Austen, Jane. *Pride and Prejudice*. T. Egerton, 1813.\n')
+  })
+
+  it('cites a book with no source by its title and author alone', () => {
+    const md = toMarkdown(book, [highlight('a', 'x', CHAPTER_ONE)], { origin, now, cite: 'apa' })
+    expect(md).toContain('\n\nCite: Austen, J. (n.d.). *Pride and Prejudice*. Chapter 1.\n')
+  })
+
+  it('cites each book of all of them by its own source, and a removed book not at all', () => {
+    const md = toMarkdownAll(
+      [
+        {
+          ...book,
+          source: { ...source, publisher: null },
+          removed: false,
+          highlights: [highlight('a', 'x', CHAPTER_ONE)],
+        },
+        {
+          slug: 'gone-book',
+          title: 'A book no longer in the library',
+          author: '',
+          removed: true,
+          highlights: [highlight('m', 'y', null)],
+        },
+      ],
+      { origin, now, cite: 'chicago' },
+    )
+    expect(md).toContain('\nnotes: 0\ncite: "chicago"\ntags:\n')
+    expect(md).toContain('\n\nCite: Jane Austen, *Pride and Prejudice* (1813), chap. 1.\n')
+    expect(md.match(/^Cite: /gm)).toHaveLength(1)
+  })
+
+  it('writes no Cite line and no cite property when no style is chosen', () => {
+    const md = toMarkdown({ ...book, source }, [highlight('a', 'x', CHAPTER_ONE)], { origin, now, cite: null })
+    expect(md).toBe(toMarkdown(book, [highlight('a', 'x', CHAPTER_ONE)], { origin, now }))
+    expect(md).not.toContain('Cite:')
+    expect(md).not.toContain('cite:')
   })
 })
 

@@ -2,15 +2,15 @@ import { hasPrivateSlugPrefix } from '../content/book-slug.ts'
 import { slugify } from '../import/slug.ts'
 import { compareCodeUnits, naturalOrder } from '../lib/natural-order.ts'
 import { SITE_NAME } from '../lib/site.ts'
+import { type CitationSource, type CitationStyle, citation } from './citation.ts'
+import { escapeInline } from './escape.ts'
 import { groupByChapter, type HighlightView } from './group.ts'
 
 export interface ExportOptions {
   origin: string
   now: Date
-}
-
-export function escapeInline(text: string): string {
-  return text.replace(/[\\`*_[\]<>&#$%=~|^]/g, '\\$&')
+  /** The style of a citation line under each highlight; none when left out. */
+  cite?: CitationStyle | null
 }
 
 function escapeLine(line: string): string {
@@ -49,11 +49,15 @@ export function frontMatter(fields: readonly (readonly [string, PropertyValue])[
 
 const TAGS = [slugify(SITE_NAME), 'highlights']
 
-function highlightBlock(h: HighlightView, origin: string): string {
+/** How a book's highlights are cited: its style and source, or null for no citation line. */
+type Citing = { style: CitationStyle; source: CitationSource } | null
+
+function highlightBlock(h: HighlightView, origin: string, citing: Citing): string {
   const parts = [quote(h.text)]
   if (h.note) parts.push(h.note)
   if (h.tags.length) parts.push(h.tags.map((tag) => `#${tag}`).join(' '))
   if (h.place) parts.push(`[${h.place.label}](${origin}${h.place.href})`)
+  if (citing) parts.push(`Cite: ${citation(citing.style, citing.source, h.place).markdown}`)
   return parts.join('\n\n')
 }
 
@@ -61,7 +65,7 @@ const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-
 
 const notesIn = (highlights: readonly HighlightView[]) => highlights.filter((h) => h.note).length
 
-function bookBody(highlights: readonly HighlightView[], origin: string, level: number): string[] {
+function bookBody(highlights: readonly HighlightView[], origin: string, level: number, citing: Citing): string[] {
   const hashes = '#'.repeat(level)
   const { chapters, missing } = groupByChapter(highlights)
   const sections = [
@@ -79,7 +83,7 @@ function bookBody(highlights: readonly HighlightView[], origin: string, level: n
   for (const section of sections) {
     out.push(section.heading)
     for (const h of section.items) {
-      out.push(highlightBlock(h, origin))
+      out.push(highlightBlock(h, origin, citing))
       if (++written < total) out.push('---')
     }
   }
@@ -93,12 +97,25 @@ export interface ExportBook {
   slug: string
   title: string
   author: string
+  /** What a citation names; without it, the book's title and author alone. */
+  source?: CitationSource
 }
+
+/** What a citation of `book` names. */
+export const sourceOf = (book: ExportBook): CitationSource =>
+  book.source ?? { kind: 'book', title: book.title, author: book.author, publisher: null, year: null, url: null }
+
+/** A removed book has no title left to cite. */
+function citingOf(book: ExportBook & { removed?: boolean }, style: CitationStyle | null | undefined): Citing {
+  return style && !book.removed ? { style, source: sourceOf(book) } : null
+}
+
+const citeProperty = (style: CitationStyle | null | undefined) => (style ? [['cite', style] as const] : [])
 
 export function toMarkdown(
   book: ExportBook,
   highlights: readonly HighlightView[],
-  { origin, now }: ExportOptions,
+  { origin, now, cite }: ExportOptions,
 ): string {
   const properties = frontMatter([
     ['title', book.title],
@@ -107,6 +124,7 @@ export function toMarkdown(
     ['exported', { date: now }],
     ['highlights', highlights.length],
     ['notes', notesIn(highlights)],
+    ...citeProperty(cite),
     ['tags', TAGS],
   ])
   const byline = [
@@ -116,7 +134,7 @@ export function toMarkdown(
   ]
     .filter(Boolean)
     .join(' · ')
-  return `${[properties, `# ${escapeInline(book.title)}`, byline, ...bookBody(highlights, origin, 2)].join('\n\n')}\n`
+  return `${[properties, `# ${escapeInline(book.title)}`, byline, ...bookBody(highlights, origin, 2, citingOf(book, cite))].join('\n\n')}\n`
 }
 
 export interface ExportAllBook extends ExportBook {
@@ -133,7 +151,7 @@ function inTitleOrder(books: readonly ExportAllBook[]): ExportAllBook[] {
   )
 }
 
-export function toMarkdownAll(books: readonly ExportAllBook[], { origin, now }: ExportOptions): string {
+export function toMarkdownAll(books: readonly ExportAllBook[], { origin, now, cite }: ExportOptions): string {
   const ordered = inTitleOrder(books)
   const highlights = ordered.reduce((n, b) => n + b.highlights.length, 0)
   const notes = ordered.reduce((n, b) => n + notesIn(b.highlights), 0)
@@ -146,6 +164,7 @@ export function toMarkdownAll(books: readonly ExportAllBook[], { origin, now }: 
       ['books', ordered.length],
       ['highlights', highlights],
       ['notes', notes],
+      ...citeProperty(cite),
       ['tags', TAGS],
     ]),
     `# ${title}`,
@@ -165,7 +184,11 @@ export function toMarkdownAll(books: readonly ExportAllBook[], { origin, now }: 
     const byline = book.removed
       ? [`\`${book.slug}\``, ...counts]
       : [book.author, ...counts, `[Open in ${SITE_NAME}](${bookSource(origin, book.slug)})`].filter(Boolean)
-    out.push(`## ${escapeInline(book.title)}`, byline.join(' · '), ...bookBody(book.highlights, origin, 3))
+    out.push(
+      `## ${escapeInline(book.title)}`,
+      byline.join(' · '),
+      ...bookBody(book.highlights, origin, 3, citingOf(book, cite)),
+    )
   }
   return `${out.join('\n\n')}\n`
 }
