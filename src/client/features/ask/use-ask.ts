@@ -205,10 +205,15 @@ export function useAsk(bookSlug: string, position: PagePosition) {
   const clear = useCallback(() => {
     generation.current++
     abort.current?.abort()
-    clearThread(browserStorage(), bookSlug)
-    setThread((t) => ({ ...t, turns: [] }))
+    /** The switches outlive Clear, also across a reload; with both off nothing of the conversation is kept. */
+    const cleared: Thread = { ...threadRef.current, turns: [] }
+    if (cleared.wholeBook || cleared.tutor) store(cleared)
+    else {
+      clearThread(browserStorage(), bookSlug)
+      setThread(cleared)
+    }
     setFailure(null)
-  }, [bookSlug])
+  }, [bookSlug, store])
 
   const setWholeBook = useCallback((wholeBook: boolean) => store({ ...threadRef.current, wholeBook }), [store])
 

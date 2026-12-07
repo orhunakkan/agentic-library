@@ -321,6 +321,14 @@ describe('useAsk', () => {
     expect(lastCall().signal.aborted).toBe(true)
     await vi.waitFor(() => expect(hook.current.busy).toBe(false))
     expect(hook.current.thread).toEqual({ v: 1, wholeBook: true, turns: [] })
+    expect(loadThread(localStorage, BOOK)).toEqual({ v: 1, wholeBook: true, turns: [] })
+  })
+
+  it('forgets the conversation on Clear when neither switch is on', async () => {
+    saveThread(localStorage, BOOK, savedThread())
+    const hook = await mountOn(BOOK)
+    hook.current.clear()
+    await vi.waitFor(() => expect(hook.current.thread.turns).toEqual([]))
     expect(localStorage.getItem(threadKey(BOOK))).toBeNull()
   })
 
@@ -374,12 +382,15 @@ describe('useAsk', () => {
     expect(lastCall().request).not.toHaveProperty('tutor')
   })
 
-  it('clears the thread, keeping tutor mode', async () => {
+  it('clears the thread, keeping tutor mode, also after a reload', async () => {
     saveThread(localStorage, BOOK, { ...savedThread(), tutor: true })
     const hook = await mountOn(BOOK)
     hook.current.clear()
     await vi.waitFor(() => expect(hook.current.thread.turns).toEqual([]))
     expect(hook.current.thread).toEqual({ v: 1, wholeBook: false, tutor: true, turns: [] })
+    hook.unmount()
+    const reloaded = await mountOn(BOOK)
+    expect(reloaded.current.thread).toEqual({ v: 1, wholeBook: false, tutor: true, turns: [] })
   })
 
   it('aborts the answer when it unmounts, saving what was said as stopped', async () => {
