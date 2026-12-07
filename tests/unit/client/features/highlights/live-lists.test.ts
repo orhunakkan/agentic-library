@@ -124,6 +124,63 @@ describe('highlightSentence with the reader’s list open', () => {
   })
 })
 
+describe('highlightSentence across the reader and the player', () => {
+  it('is a duplicate on a quick second press while the first is still being saved', async () => {
+    const { list, deps } = await readerList('history')
+    const unregister = registerList('history', list)
+    const post = direct()
+    expect(highlightSentence(sentence('history'), post.toast, post.deps)).toBe('shown')
+    expect(highlightSentence(sentence('history'), post.toast, post.deps)).toBe('duplicate')
+    expect(deps.create).toHaveBeenCalledTimes(1)
+    unregister()
+  })
+
+  it('remembers a sentence kept in the reader once the reader has closed', async () => {
+    const { list } = await readerList('nominalist')
+    const unregister = registerList('nominalist', list)
+    const post = direct()
+    expect(highlightSentence(sentence('nominalist'), post.toast, post.deps)).toBe('shown')
+    unregister()
+    expect(highlightSentence(sentence('nominalist'), post.toast, post.deps)).toBe('duplicate')
+    expect(post.deps.create).not.toHaveBeenCalled()
+  })
+
+  it('remembers a sentence posted without the reader while the reader’s list is still loading', () => {
+    const post = direct()
+    expect(highlightSentence(sentence('experience'), post.toast, post.deps)).toBe('sent')
+    const loading = new HighlightList(
+      'experience',
+      { load: () => new Promise(() => {}), create: vi.fn(), update: vi.fn(), remove: vi.fn(), toast: vi.fn() },
+      'loading',
+    )
+    const unregister = registerList('experience', loading)
+    expect(highlightSentence(sentence('experience'), post.toast, post.deps)).toBe('duplicate')
+    expect(loading.getSnapshot().items).toEqual([])
+    unregister()
+  })
+
+  it('goes by the loaded list over what was pressed before, so a highlight deleted in the reader can be made again', async () => {
+    const post = direct()
+    expect(highlightSentence(sentence('gifts'), post.toast, post.deps)).toBe('sent')
+    const { list, deps } = await readerList('gifts')
+    const unregister = registerList('gifts', list)
+    expect(highlightSentence(sentence('gifts'), post.toast, post.deps)).toBe('shown')
+    expect(deps.create).toHaveBeenCalledOnce()
+    unregister()
+  })
+
+  it('lets a sentence the reader’s list refused be pressed again once the reader has closed', async () => {
+    const { list, deps } = await readerList('manners')
+    vi.mocked(deps.create).mockResolvedValue({ ok: false, problem: 'quota-user' })
+    const unregister = registerList('manners', list)
+    const post = direct()
+    expect(highlightSentence(sentence('manners'), post.toast, post.deps)).toBe('shown')
+    await vi.waitFor(() => expect(list.getSnapshot().items).toEqual([]))
+    unregister()
+    expect(highlightSentence(sentence('manners'), post.toast, post.deps)).toBe('sent')
+  })
+})
+
 describe('highlightSentence without the reader', () => {
   it('posts the sentence in yellow under a new id', () => {
     const post = direct()

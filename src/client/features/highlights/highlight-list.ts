@@ -89,7 +89,12 @@ export class HighlightList extends OptimisticCollection<
 
   /** Shows the new highlight at once, in the current color, and returns the key it is shown by. */
   create(input: NewHighlight): string {
-    return this.add({ ...input, color: this.snapshot.color }).key
+    return this.createSaving(input).key
+  }
+
+  /** As `create`, and also when the server saved it: its id, or null when it was refused. */
+  createSaving(input: NewHighlight): { key: string; saved: Promise<string | null> } {
+    return this.add({ ...input, color: this.snapshot.color })
   }
 
   recolor(key: string, color: HighlightColor): void {

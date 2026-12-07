@@ -30,7 +30,10 @@ const TOAST_CHARACTERS = 50
 
 const lists = new Map<string, HighlightList>()
 const listeners = new Set<() => void>()
-/** The sentences posted without the reader in this session, so a second press doesn't post one again. */
+/**
+ * The sentences kept in this session, through the reader's list or posted on their own, so a second press doesn't
+ * make a second highlight when the reader opens or closes between the two.
+ */
 const sent = new Set<string>()
 
 const changed = () => {
@@ -71,18 +74,21 @@ export function highlightSentence(
   deps: SentenceDeps = browserDeps,
 ): SentenceOutcome {
   const { book, position, start, end, text, place } = sentence
+  const key = `${book}|${JSON.stringify(position)}|${start}-${end}`
   const list = lists.get(book)
   if (list) {
-    const kept = list
-      .getSnapshot()
-      .items.some(
-        (item) => item.place?.pageHref === place.pageHref && item.place.start === start && item.place.end === end,
-      )
-    if (kept) return 'duplicate'
-    list.create(sentence)
+    const { state, items } = list.getSnapshot()
+    const kept = items.some(
+      (item) => item.place?.pageHref === place.pageHref && item.place.start === start && item.place.end === end,
+    )
+    /** A loaded list knows what is kept, a highlight deleted in the reader included; one still loading doesn't. */
+    if (kept || (state !== 'ready' && sent.has(key))) return 'duplicate'
+    sent.add(key)
+    void list.createSaving(sentence).saved.then((id) => {
+      if (id === null) sent.delete(key)
+    })
     return 'shown'
   }
-  const key = `${book}|${JSON.stringify(position)}|${start}-${end}`
   if (sent.has(key)) return 'duplicate'
   sent.add(key)
   void deps.create({ id: deps.newId(), book, position, start, end, text, color: DEFAULT_COLOR }).then((result) => {
