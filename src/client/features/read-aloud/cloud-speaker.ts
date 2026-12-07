@@ -113,7 +113,8 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
   const entryFor = (ref: SpeakRef, voiceURI: string, model: string, force: boolean): Entry | null => {
     const spoken = providerOf(voiceURI)
     if (!spoken) return null
-    const key = `${voiceURI}|${model}|${refKey(ref)}`
+    /** The model is ElevenLabs' own; OpenAI and endpoints aren't asked for it, so their recordings don't depend on it. */
+    const key = `${voiceURI}|${spoken.provider === 'elevenlabs' ? model : ''}|${refKey(ref)}`
     const found = cache.get(key)
     if (found) return found
     const busy = inFlight()

@@ -513,4 +513,18 @@ describe('createCloudSpeaker', () => {
     speaker.speak('', options({ ref: ref(20) }), handlers())
     expect(server.requests[1]?.request.format).toBe('low')
   })
+
+  it('keeps an OpenAI or endpoint recording when the ElevenLabs model changes, as it isn’t theirs', async () => {
+    const { server, speaker } = setup()
+    for (const voiceURI of ['openai:marin', 'endpoint:af_heart']) {
+      speaker.speak('', options({ ref: ref(0), voiceURI, model: '' }), handlers())
+      server.requests.at(-1)?.answer(server.ok([], 'standard'))
+      await flush()
+      speaker.speak('', options({ ref: ref(0), voiceURI, model: 'eleven_v4' }), handlers())
+    }
+    expect(server.requests).toHaveLength(2)
+    speaker.speak('', options({ ref: ref(0), model: 'eleven_v4' }), handlers())
+    speaker.speak('', options({ ref: ref(0), model: 'eleven_v4_turbo' }), handlers())
+    expect(server.requests).toHaveLength(4)
+  })
 })
