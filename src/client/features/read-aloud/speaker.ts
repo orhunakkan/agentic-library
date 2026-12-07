@@ -96,7 +96,12 @@ export function speakersFor({ device, cloud, folio }: VoiceSpeakers): SpeakerCho
   return { all, speakerFor }
 }
 
-export const watchdogMs = (text: string, rate: number) => Math.round((text.length / (8 * rate) + 5) * 1000)
+/**
+ * How long a device voice may take to say `text` before read aloud gives up on it: 8 characters a second at `rate`,
+ * plus 5 seconds. Above 2× it waits as long as at 2×, because some systems' voices go no faster than that, and Folio
+ * can't tell which.
+ */
+export const watchdogMs = (text: string, rate: number) => Math.round((text.length / (8 * Math.min(rate, 2)) + 5) * 1000)
 
 export const browserTimers: Timers = {
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),

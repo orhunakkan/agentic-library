@@ -123,6 +123,13 @@ describe('createSpeaker', () => {
     expect(handlers.onEnd).not.toHaveBeenCalled()
   })
 
+  it('waits above 2× as long as at 2×, since some device voices go no faster', () => {
+    const text = 'x'.repeat(240)
+    expect(watchdogMs(text, 2)).toBe(20_000)
+    expect(watchdogMs(text, 2.5)).toBe(20_000)
+    expect(watchdogMs(text, 3)).toBe(20_000)
+  })
+
   it('clears the watchdog when the utterance ends in time, or is stopped', () => {
     const fake = fakeSynth()
     const speaker = createSpeaker(fake.synth, makeUtterance)
