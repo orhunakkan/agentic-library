@@ -140,6 +140,20 @@ describe('SmartShelfDialog', () => {
     expect(saved).toHaveBeenCalledTimes(1)
   })
 
+  it('can’t be cancelled while the server answers, so a refusal still shows in it', async () => {
+    const answer = Promise.withResolvers<ShelfProblem | null>()
+    await open({ save: vi.fn<Save>(() => answer.promise) })
+    await userEvent.fill(nameField, 'Listened')
+    await userEvent.click(audio)
+    await userEvent.click(save)
+    await expect.element(page.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(dialog).toBeVisible()
+    answer.resolve('limit_shelves')
+    await expect.element(error).toHaveTextContent('You can have up to 50 shelves.')
+    await expect.element(page.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  })
+
   it('edits a shelf’s rules filled in, without the name, which Rename changes', async () => {
     const saved = vi.fn<Save>(async () => null)
     const initial: SmartRules = { statuses: ['reading'], kind: 'book', author: 'Eliot', rating: 'unrated' }

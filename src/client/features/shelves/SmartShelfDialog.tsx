@@ -75,7 +75,8 @@ export function SmartShelfDialog({
       aria-labelledby={`${id}-title`}
       onCancel={(e) => {
         e.preventDefault()
-        onClose()
+        /** Closing mid-save would leave the server's answer, kept or refused, with nowhere to show. */
+        if (!saving) onClose()
       }}
       className="m-auto w-[min(460px,calc(100vw-32px))] rounded-[22px] border border-line bg-surface p-6 text-ink backdrop:bg-black/40"
     >
@@ -196,7 +197,13 @@ export function SmartShelfDialog({
           <Button type="submit" disabled={saving} data-testid="smart-shelf-save">
             {saving ? 'Saving…' : 'Save'}
           </Button>
-          <Button type="button" variant="secondary" onClick={onClose} data-testid="smart-shelf-cancel">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={onClose}
+            data-testid="smart-shelf-cancel"
+          >
             Cancel
           </Button>
         </div>
