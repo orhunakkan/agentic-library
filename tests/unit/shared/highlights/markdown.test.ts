@@ -289,17 +289,21 @@ describe('citations in Markdown', () => {
 })
 
 describe('exportAllFileName', () => {
-  it('is folio-highlights with the UTC date', () => {
-    expect(exportAllFileName(now)).toBe('folio-highlights-2026-11-04.md')
+  it('is folio-highlights with the UTC date and the format’s extension', () => {
+    expect(exportAllFileName(now, 'md')).toBe('folio-highlights-2026-11-04.md')
+    expect(exportAllFileName(now, 'csv')).toBe('folio-highlights-2026-11-04.csv')
+    expect(exportAllFileName(now, 'json')).toBe('folio-highlights-2026-11-04.json')
   })
 })
 
 describe('exportFileName', () => {
   it('uses the slug for a catalogue book and the title for a private one', () => {
-    expect(exportFileName('pride-and-prejudice', 'Pride and Prejudice')).toBe('pride-and-prejudice-highlights.md')
-    expect(exportFileName(privateBookSlug('6f1c0000-0000-4000-8000-000000000000'), 'Field Notes: Spring')).toBe(
-      'field-notes-spring-highlights.md',
+    expect(exportFileName('pride-and-prejudice', 'Pride and Prejudice', 'md')).toBe('pride-and-prejudice-highlights.md')
+    expect(exportFileName(privateBookSlug('6f1c0000-0000-4000-8000-000000000000'), 'Field Notes: Spring', 'csv')).toBe(
+      'field-notes-spring-highlights.csv',
     )
-    expect(exportFileName(privateBookSlug('6f1c0000-0000-4000-8000-000000000000'), '???')).toBe('book-highlights.md')
+    expect(exportFileName(privateBookSlug('6f1c0000-0000-4000-8000-000000000000'), '???', 'json')).toBe(
+      'book-highlights.json',
+    )
   })
 })

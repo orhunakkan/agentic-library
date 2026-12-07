@@ -12,6 +12,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 /** Pushing to Readwise is the schedule's own test's; here, only that each write asks for one. */
 vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), catchUpReadwise: vi.fn() }))
 
+import { highlightsData } from '~/server/api/v1/highlights'
 import { type BookRef, refFor, slugOf } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
@@ -1002,6 +1003,71 @@ describe('the endpoints', () => {
       'Cite: Ada, "On Reading," <https://example.com/on-reading>.',
       'Cite: Jane Austen, *Pride and Prejudice*, chap. 6.',
     ])
+  })
+
+  it('exports one book, or all of them, as CSV with a byte order mark, named for the format', async () => {
+    const { cookie } = await signedIn()
+    await create(cookie, { note: '=SUM(A1)' })
+    const today = new Date().toISOString().slice(0, 10)
+
+    const one = await exportAs(cookie, 'pride-and-prejudice', '?format=csv&cite=mla')
+    expect(one.headers.get('content-type')).toBe('text/csv; charset=utf-8')
+    expect(one.headers.get('content-disposition')).toBe('attachment; filename="pride-and-prejudice-highlights.csv"')
+    expect(one.headers.get('cache-control')).toBe('private, no-store')
+    /** `text()` drops a byte order mark, as UTF-8 decoding does, so the bytes show it. */
+    expect([...new Uint8Array(await one.clone().arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+    const csv = await one.text()
+    const [header, row, end] = csv.split('\r\n')
+    expect(header).toBe(
+      '"book_title","author","chapter","location","text","note","tags","color","created_at","updated_at","url","book","citation"',
+    )
+    expect(row).toMatch(/^"Pride and Prejudice","Jane Austen","Chapter 6","Ch\. 6 · p\. 2",/)
+    expect(row).toContain(`,"'=SUM(A1)",`)
+    expect(row).toMatch(/,"pride-and-prejudice","Austen, Jane\. Pride and Prejudice\. ch\. 6\."$/)
+    expect(end).toBe('')
+
+    const all = await exportAll(cookie, '?format=csv')
+    expect(all.headers.get('content-type')).toBe('text/csv; charset=utf-8')
+    expect(all.headers.get('content-disposition')).toBe(`attachment; filename="folio-highlights-${today}.csv"`)
+    expect((await all.text()).split('\r\n')).toHaveLength(3)
+  })
+
+  it('exports JSON with the same highlight fields as GET /api/v1/highlights, named for the format', async () => {
+    const { user, cookie } = await signedIn()
+    await create(cookie, { note: 'A note.', tags: ['quotes'] })
+    const today = new Date().toISOString().slice(0, 10)
+
+    const one = await exportAs(cookie, 'pride-and-prejudice', '?format=json')
+    expect(one.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    expect(one.headers.get('content-disposition')).toBe('attachment; filename="pride-and-prejudice-highlights.json"')
+    const file: unknown = await one.json()
+    const api = await highlightsData(db(), user.id, { book: null, updatedAfter: null, cursor: null, limit: 100 })
+    const [item] = api.items
+    if (!item) throw new Error('the API answered no highlight')
+    const { book: _book, bookTitle: _bookTitle, ...fields } = item
+    expect(file).toEqual({
+      format: 'folio-highlights',
+      version: 1,
+      exportedAt: expect.stringMatching(new RegExp(`^${today}T`)),
+      citationStyle: null,
+      books: [
+        {
+          book: 'pride-and-prejudice',
+          title: 'Pride and Prejudice',
+          author: 'Jane Austen',
+          removed: false,
+          highlights: [{ ...fields, citation: null }],
+        },
+      ],
+    })
+
+    const all = await exportAll(cookie, '?format=json&cite=apa')
+    expect(all.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    expect(all.headers.get('content-disposition')).toBe(`attachment; filename="folio-highlights-${today}.json"`)
+    expect(await all.json()).toMatchObject({
+      citationStyle: 'apa',
+      books: [{ highlights: [{ citation: 'Austen, J. (n.d.). Pride and Prejudice. Chapter 6.' }] }],
+    })
   })
 
   it('answers today’s Markdown for an unknown cite or format, as for none', async () => {

@@ -50,7 +50,7 @@ export function frontMatter(fields: readonly (readonly [string, PropertyValue])[
 const TAGS = [slugify(SITE_NAME), 'highlights']
 
 /** How a book's highlights are cited: its style and source, or null for no citation line. */
-type Citing = { style: CitationStyle; source: CitationSource } | null
+export type Citing = { style: CitationStyle; source: CitationSource } | null
 
 function highlightBlock(h: HighlightView, origin: string, citing: Citing): string {
   const parts = [quote(h.text)]
@@ -105,8 +105,8 @@ export interface ExportBook {
 export const sourceOf = (book: ExportBook): CitationSource =>
   book.source ?? { kind: 'book', title: book.title, author: book.author, publisher: null, year: null, url: null }
 
-/** A removed book has no title left to cite. */
-function citingOf(book: ExportBook & { removed?: boolean }, style: CitationStyle | null | undefined): Citing {
+/** How `book`'s highlights are cited in `style`; a removed book has no title left to cite. */
+export function citingOf(book: ExportBook & { removed?: boolean }, style: CitationStyle | null | undefined): Citing {
   return style && !book.removed ? { style, source: sourceOf(book) } : null
 }
 
@@ -142,7 +142,8 @@ export interface ExportAllBook extends ExportBook {
   highlights: readonly HighlightView[]
 }
 
-function inTitleOrder(books: readonly ExportAllBook[]): ExportAllBook[] {
+/** Books by title, case, accents and numbers considered, with removed books last. */
+export function inTitleOrder<T extends ExportAllBook>(books: readonly T[]): T[] {
   return [...books].sort(
     (a, b) =>
       Number(a.removed) - Number(b.removed) ||
@@ -193,11 +194,14 @@ export function toMarkdownAll(books: readonly ExportAllBook[], { origin, now, ci
   return `${out.join('\n\n')}\n`
 }
 
-export function exportFileName(slug: string, title: string): string {
+/** The extension of an export file in each format. */
+export type ExportExtension = 'md' | 'csv' | 'json'
+
+export function exportFileName(slug: string, title: string, ext: ExportExtension): string {
   const base = hasPrivateSlugPrefix(slug) ? slugify(title).slice(0, 80).replace(/-$/, '') || 'book' : slug
-  return `${base}-highlights.md`
+  return `${base}-highlights.${ext}`
 }
 
-export function exportAllFileName(now: Date): string {
-  return `${slugify(SITE_NAME)}-highlights-${isoDate(now)}.md`
+export function exportAllFileName(now: Date, ext: ExportExtension): string {
+  return `${slugify(SITE_NAME)}-highlights-${isoDate(now)}.${ext}`
 }

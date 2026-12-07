@@ -1,10 +1,12 @@
 import '@tanstack/react-start/server-only'
 import type { ApiHighlight, ApiPage } from '../../../shared/api/v1.ts'
+import { highlightFields } from '../../../shared/highlights/json.ts'
 import { refFor } from '../../books/ref.ts'
+import { getConfig } from '../../config.ts'
 import type { Db } from '../../db.ts'
 import { highlightsFeed } from '../../highlights/feed.ts'
 import { encodeCursor } from '../cursor.ts'
-import { absolute, apiRead, fail } from './gate.ts'
+import { apiRead, fail } from './gate.ts'
 import { type HighlightsQuery, parseHighlightsQuery } from './query.ts'
 
 /** A page of the reader's highlights, oldest change first, with the cursor for the next. */
@@ -16,20 +18,10 @@ export async function highlightsData(db: Db, userId: number, query: HighlightsQu
     limit: query.limit,
   })
   return {
-    items: feed.items.map(({ book, bookTitle, view }) => ({
-      id: view.id,
-      book,
-      bookTitle,
-      text: view.text,
-      note: view.note,
-      tags: view.tags,
-      color: view.color,
-      chapterTitle: view.place?.chapterTitle ?? null,
-      label: view.place?.label ?? null,
-      url: view.place ? absolute(view.place.href) : null,
-      createdAt: view.createdAt,
-      updatedAt: view.updatedAt,
-    })),
+    items: feed.items.map(({ book, bookTitle, view }) => {
+      const { id, ...fields } = highlightFields(view, getConfig().appOrigin)
+      return { id, book, bookTitle, ...fields }
+    }),
     next: feed.next && encodeCursor(feed.next),
   }
 }

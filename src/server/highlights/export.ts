@@ -1,9 +1,12 @@
 import '@tanstack/react-start/server-only'
-import type { CitationStyle } from '~/shared/highlights/citation'
-import { parseExportQuery } from '~/shared/highlights/export-query'
+import type { CitationSource } from '~/shared/highlights/citation'
+import { toCsv } from '~/shared/highlights/csv'
+import { type ExportFormat, parseExportQuery } from '~/shared/highlights/export-query'
+import { toJson } from '~/shared/highlights/json'
 import {
   type ExportAllBook,
-  type ExportBook,
+  type ExportExtension,
+  type ExportOptions,
   exportAllFileName,
   exportFileName,
   toMarkdown,
@@ -22,19 +25,22 @@ import { bookSummaries } from './store.ts'
 
 const FAILED = 'Something went wrong. Try again in a few minutes.'
 
-const MARKDOWN = 'text/markdown; charset=utf-8'
-
-/** `books` with what a citation names, looked up only when a citation is asked for. */
-async function withSources<T extends ExportBook>(
-  db: Db,
-  userId: number,
-  books: readonly T[],
-  cite: CitationStyle | null,
-): Promise<T[]> {
-  if (!cite) return [...books]
-  const sources = await exportSources(db, userId, books)
-  return books.map((book) => ({ ...book, source: sources.get(book.slug) }))
+const FILES: Record<ExportFormat, { ext: ExportExtension; type: string }> = {
+  markdown: { ext: 'md', type: 'text/markdown; charset=utf-8' },
+  csv: { ext: 'csv', type: 'text/csv; charset=utf-8' },
+  json: { ext: 'json', type: 'application/json; charset=utf-8' },
 }
+
+/** CSV and JSON write one book and every book the same way, as a list. */
+const WRITE_ALL: Record<ExportFormat, (books: readonly ExportAllBook[], options: ExportOptions) => string> = {
+  markdown: toMarkdownAll,
+  csv: toCsv,
+  json: toJson,
+}
+
+/** What a citation names for each of `books`, by slug, looked up only when a citation is asked for. */
+const sourcesFor = (db: Db, userId: number, books: readonly ExportAllBook[], options: ExportOptions) =>
+  options.cite ? exportSources(db, userId, books) : Promise.resolve(new Map<string, CitationSource>())
 
 export async function handleExport(request: Request, slug: string): Promise<Response> {
   if (!isBookSlug(slug)) return noStoreText(404, 'Not found')
@@ -44,16 +50,15 @@ export async function handleExport(request: Request, slug: string): Promise<Resp
     const db = getDb()
     const book = await openTextBook(db, session.userId, slug)
     if (!book) return noStoreText(404, 'Not found')
-    const { cite } = parseExportQuery(new URL(request.url).searchParams)
+    const { format, cite } = parseExportQuery(new URL(request.url).searchParams)
+    const options: ExportOptions = { origin: getConfig().appOrigin, now: new Date(), cite }
     const highlights = await resolvedHighlights(db, session.userId, book)
-    const exported: ExportBook = { slug, title: book.title, author: book.author }
-    if (cite) exported.source = (await exportSources(db, session.userId, [exported])).get(slug)
-    const markdown = toMarkdown(exported, highlights, {
-      origin: getConfig().appOrigin,
-      now: new Date(),
-      cite,
-    })
-    return attachment(markdown, exportFileName(slug, book.title), MARKDOWN)
+    const found: ExportAllBook = { slug, title: book.title, author: book.author, removed: false, highlights }
+    const exported = { ...found, source: (await sourcesFor(db, session.userId, [found], options)).get(slug) }
+    const body =
+      format === 'markdown' ? toMarkdown(exported, highlights, options) : WRITE_ALL[format]([exported], options)
+    const file = FILES[format]
+    return attachment(body, exportFileName(slug, book.title, file.ext), file.type)
   } catch (error) {
     logError('highlights export', error)
     return noStoreText(500, FAILED)
@@ -70,14 +75,15 @@ export async function handleExportAll(request: Request): Promise<Response> {
       const found = await highlightsFor(db, session.userId, slugOf(summary.book))
       if (found) books.push({ ...found.book, highlights: found.highlights })
     }
-    const { cite } = parseExportQuery(new URL(request.url).searchParams)
-    const cited = await withSources(db, session.userId, books, cite)
-    const now = new Date()
-    return attachment(
-      toMarkdownAll(cited, { origin: getConfig().appOrigin, now, cite }),
-      exportAllFileName(now),
-      MARKDOWN,
+    const { format, cite } = parseExportQuery(new URL(request.url).searchParams)
+    const options: ExportOptions = { origin: getConfig().appOrigin, now: new Date(), cite }
+    const file = FILES[format]
+    const sources = await sourcesFor(db, session.userId, books, options)
+    const body = WRITE_ALL[format](
+      books.map((book) => ({ ...book, source: sources.get(book.slug) })),
+      options,
     )
+    return attachment(body, exportAllFileName(options.now, file.ext), file.type)
   } catch (error) {
     logError('highlights export all', error)
     return noStoreText(500, FAILED)
