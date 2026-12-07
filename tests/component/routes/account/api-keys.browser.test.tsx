@@ -23,7 +23,15 @@ interface ApiKeysPage {
     saved: { last4: string; createdAt: string; lastUsedAt: string | null } | null
   }[]
   /** The reader's own endpoint, if saved, with its key's last four characters, or null when it has none. */
-  endpoint: { baseUrl: string; model: string; contextTokens: number; keyLast4: string | null; savedAt: string } | null
+  endpoint: {
+    baseUrl: string
+    model: string
+    contextTokens: number
+    speechModel: string | null
+    speechVoices: string[]
+    keyLast4: string | null
+    savedAt: string
+  } | null
   /** Whether this server lets endpoints be on private addresses. */
   endpointPrivate: boolean
 }
@@ -173,11 +181,22 @@ describe('the API keys page', () => {
   })
 })
 
+describe('the OpenAI section', () => {
+  it('says the key also reads aloud, billed by OpenAI', async () => {
+    await openPage()
+    await expect
+      .element(openai.getByText('Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI.'))
+      .toBeVisible()
+  })
+})
+
 describe('the endpoint section', () => {
   const ENDPOINT = {
     baseUrl: 'http://localhost:11434/v1',
     model: 'llama3.3',
     contextTokens: 64000,
+    speechModel: null as string | null,
+    speechVoices: [] as string[],
     keyLast4: null as string | null,
     savedAt: '2026-03-14T09:30:00Z',
   }
@@ -286,6 +305,60 @@ describe('the endpoint section', () => {
     await expect.element(url).toHaveAttribute('aria-invalid', 'true')
     await expect.element(url).toHaveAccessibleDescription(message)
     await expect.element(endpointSection.getByLabelText('Model name')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('has optional fields for read aloud’s speech model and voices, with Kokoro-FastAPI as the example', async () => {
+    await openPage()
+    const model = endpointSection.getByLabelText('Speech model')
+    await expect.element(model).toHaveAttribute('id', 'compatible-speech-model')
+    await expect.element(model).toHaveAttribute('name', 'speech_model')
+    await expect.element(model).not.toBeRequired()
+    await expect.element(model).toHaveAccessibleDescription('Such as kokoro or tts-1.')
+    const voices = endpointSection.getByLabelText('Voices')
+    await expect.element(voices).toHaveAttribute('id', 'compatible-speech-voices')
+    await expect.element(voices).toHaveAttribute('name', 'speech_voices')
+    await expect.element(voices).not.toBeRequired()
+    await expect
+      .element(voices)
+      .toHaveAccessibleDescription(
+        'Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.',
+      )
+    await expect
+      .element(
+        endpointSection.getByText(
+          'For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is http://localhost:8880/v1 with the model kokoro. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is.',
+        ),
+      )
+      .toBeVisible()
+  })
+
+  it('shows the saved speech model and voices in the form and the summary', async () => {
+    server.getApiKeysPage.mockResolvedValue({
+      ...NO_KEYS,
+      endpoint: { ...ENDPOINT, speechModel: 'kokoro', speechVoices: ['af_heart', 'am_michael'] },
+    })
+    await openPage()
+    await expect.element(endpointSection.getByLabelText('Speech model')).toHaveValue('kokoro')
+    await expect.element(endpointSection.getByLabelText('Voices')).toHaveValue('af_heart, am_michael')
+    await expect
+      .element(endpointSection.getByTestId('saved-endpoint'))
+      .toHaveTextContent(
+        'llama3.3 at http://localhost:11434/v1 · 64,000 tokens · no key · reads aloud with kokoro, 2 voices',
+      )
+  })
+
+  it('marks the voices field when no voice was named or found', async () => {
+    await openPage('?error=endpoint-voices&provider=compatible')
+    await expect
+      .element(endpointSection.getByRole('alert'))
+      .toHaveTextContent('Name at least one voice for read aloud.')
+    await expect.element(endpointSection.getByLabelText('Voices')).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(endpointSection.getByLabelText('Speech model')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('marks the speech model field for one it can’t take', async () => {
+    await openPage('?error=endpoint-speech-model&provider=compatible')
+    await expect.element(endpointSection.getByLabelText('Speech model')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('marks the key field for a key the endpoint refused', async () => {

@@ -122,8 +122,8 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into github_repos (user_id, github_id, owner, name, default_branch, commit_sha)
     values (${userId}, 1001, 'folio-test', 'sample', 'main', repeat('1', 40))`
   await raw`
-    insert into speech_usage (user_id, minute, characters, requests)
-    values (${userId}, date_trunc('minute', now()), 321, 3)`
+    insert into speech_usage (user_id, minute, characters, other_characters, requests)
+    values (${userId}, date_trunc('minute', now()), 321, 45, 3)`
   const [note] = await raw<{ id: string }[]>`
     insert into notes (user_id, title) values (${userId}, ${`${mark} note`}) returning id`
   await raw`
@@ -150,8 +150,8 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`insert into reading_year_goals (user_id, year, books, hours) values (${userId}, 2026, 24, null)`
   await raw`insert into readwise_sync (user_id, sent, last_sent_at) values (${userId}, 7, now())`
   await raw`
-    insert into ai_endpoints (user_id, base_url, model, context_tokens)
-    values (${userId}, 'https://openrouter.ai/api/v1', ${`${username}-model`}, 64000)`
+    insert into ai_endpoints (user_id, base_url, model, context_tokens, speech_model, speech_voices)
+    values (${userId}, 'https://openrouter.ai/api/v1', ${`${username}-model`}, 64000, 'kokoro', ${['af_heart']}::text[])`
   await raw`
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`

@@ -147,6 +147,10 @@ const ENDPOINT_ERROR_TEXT = {
   'endpoint-redirect': 'That address redirects somewhere else. Enter the address it redirects to.',
   'endpoint-model': 'Enter the model’s name as your endpoint lists it, in at most 200 characters.',
   'endpoint-context': 'Enter the context size in tokens, a whole number from 4,000 to 2,000,000.',
+  'endpoint-speech-model':
+    'Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.',
+  'endpoint-voice': 'Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.',
+  'endpoint-voices': 'Name at least one voice for read aloud.',
   unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
 } as const
 export type EndpointError = keyof typeof ENDPOINT_ERROR_TEXT
@@ -159,13 +163,15 @@ export function endpointErrorText(error: ApiKeyError | EndpointError): string {
   return isEndpointError(error) ? ENDPOINT_ERROR_TEXT[error] : apiKeyErrorText(error, 'compatible')
 }
 
-export type EndpointField = 'url' | 'model' | 'key' | 'context'
+export type EndpointField = 'url' | 'model' | 'key' | 'context' | 'speech-model' | 'speech-voices'
 
 /** The endpoint form's field an error is about, which is marked invalid; null for one about none of them. */
 export function endpointErrorField(error: ApiKeyError | EndpointError | undefined): EndpointField | null {
   if (error === undefined) return null
   if (error === 'endpoint-model') return 'model'
   if (error === 'endpoint-context') return 'context'
+  if (error === 'endpoint-speech-model') return 'speech-model'
+  if (error === 'endpoint-voice' || error === 'endpoint-voices') return 'speech-voices'
   if (isEndpointError(error)) return 'url'
   return isKeyError(error) ? 'key' : null
 }

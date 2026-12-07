@@ -50,14 +50,20 @@ export async function getEndpoint(db: Db, userId: number): Promise<AiEndpoint | 
 export async function saveEndpoint(
   db: Db,
   userId: number,
-  endpoint: Pick<AiEndpoint, 'baseUrl' | 'model' | 'contextTokens'>,
+  endpoint: Pick<AiEndpoint, 'baseUrl' | 'model' | 'contextTokens'> &
+    Partial<Pick<AiEndpoint, 'speechModel' | 'speechVoices'>>,
 ): Promise<void> {
+  const speechModel = endpoint.speechModel ?? null
+  const speechVoices = speechModel ? (endpoint.speechVoices ?? []) : []
   await db`
-    insert into ai_endpoints (user_id, base_url, model, context_tokens)
-    values (${userId}, ${endpoint.baseUrl}, ${endpoint.model}, ${endpoint.contextTokens})
+    insert into ai_endpoints (user_id, base_url, model, context_tokens, speech_model, speech_voices)
+    values (
+      ${userId}, ${endpoint.baseUrl}, ${endpoint.model}, ${endpoint.contextTokens}, ${speechModel},
+      ${speechVoices}::text[]
+    )
     on conflict (user_id) do update set
       base_url = excluded.base_url, model = excluded.model, context_tokens = excluded.context_tokens,
-      updated_at = now()`
+      speech_model = excluded.speech_model, speech_voices = excluded.speech_voices, updated_at = now()`
 }
 
 /**

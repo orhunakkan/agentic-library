@@ -4,10 +4,11 @@ import { isAiChoice } from '../shared/lib/ai-models.ts'
 import { isOneOf } from '../shared/lib/json-shape.ts'
 import { DEFAULT_AFTER_SIGN_IN, safeNext } from '../shared/lib/safe-next.ts'
 import { isSpeechModel } from '../shared/lib/speech-models.ts'
+import { ENDPOINT_VOICE } from '../shared/read-aloud/cloud.ts'
 import { isTokenId } from './access-tokens/input.ts'
 import { endedDetail, endUserAccess, revokeAccessToken } from './access-tokens/store.ts'
 import { deleteAccount } from './admin/store.ts'
-import { checkEndpoint, type EndpointCheck } from './ai-endpoint/check.ts'
+import { checkEndpoint, type EndpointCheck, listSpeechVoices, MAX_SPEECH_VOICES } from './ai-endpoint/check.ts'
 import { readerEndpointFetch } from './ai-endpoint/guarded-fetch.ts'
 import {
   DEFAULT_CONTEXT_TOKENS,
@@ -281,6 +282,22 @@ function endpointKey(text: string): string | null {
   return key.length <= 300 && !/\s/.test(key) ? key : null
 }
 
+/**
+ * Read aloud on the endpoint, from its two optional fields: the speech model, and voices separated by commas, trimmed
+ * and once each. Both empty is none. Voices need a model; a model with no voices is filled from the server's list.
+ */
+function endpointSpeech(
+  modelText: string,
+  voicesText: string,
+): { model: string; voices: string[] } | null | 'endpoint-speech-model' | 'endpoint-voice' {
+  const voices = [...new Set(voicesText.split(',').map((v) => v.trim()))].filter(Boolean)
+  if (!modelText.trim()) return voices.length > 0 ? 'endpoint-speech-model' : null
+  const model = endpointModel(modelText)
+  if (!model) return 'endpoint-speech-model'
+  if (voices.length > MAX_SPEECH_VOICES || !voices.every((v) => ENDPOINT_VOICE.test(v))) return 'endpoint-voice'
+  return { model, voices }
+}
+
 function endpointCheckError(check: Exclude<EndpointCheck, { result: 'listed' | 'unlisted' }>): string {
   if (check.result === 'blocked') return `endpoint-${check.reason.replace('_', '-')}`
   return check.result
@@ -306,21 +323,31 @@ async function saveEndpointForm(db: Pool, userId: number, ip: string | null, for
   if (!contextTokens) return 'error=endpoint-context'
   const key = endpointKey(formField(form, 'key'))
   if (key === null) return 'error=shape'
+  const speech = endpointSpeech(formField(form, 'speech_model'), formField(form, 'speech_voices'))
+  if (typeof speech === 'string') return `error=${speech}`
   const host = url.url.host
   const taken = await take(db, userId, 'api-key', { ip, as: 'ai_endpoint.saved', detail: { host } })
   if (!taken.ok) return 'error=limit'
   const baseUrl = endpointBase(url.url)
   const keeps = !key && formField(form, 'remove_key') !== 'on' && (await sameOrigin(db, userId, url.url))
   const sent = key || (keeps ? await withOptionalKey(userId, 'compatible', async (saved) => saved, db) : null)
-  const check = await checkEndpoint(baseUrl, sent, model, readerEndpointFetch())
+  const doFetch = readerEndpointFetch()
+  const check = await checkEndpoint(baseUrl, sent, model, doFetch)
   if (check.result !== 'listed' && check.result !== 'unlisted') {
     const outcome =
       check.result === 'blocked' ? { outcome: 'blocked', reason: check.reason } : { outcome: check.result }
     await taken.settle(outcome, 'ai_endpoint.rejected')
     return `error=${endpointCheckError(check)}`
   }
+  /** No sample of speech is made to check the model: it would spend the reader's credit. */
+  const speechVoices =
+    speech && speech.voices.length === 0 ? await listSpeechVoices(baseUrl, sent, doFetch) : (speech?.voices ?? [])
+  if (!speechVoices) {
+    await taken.settle({ outcome: 'voices' }, 'ai_endpoint.rejected')
+    return 'error=endpoint-voices'
+  }
   await db.begin(async (tx) => {
-    await saveEndpoint(tx, userId, { baseUrl, model, contextTokens })
+    await saveEndpoint(tx, userId, { baseUrl, model, contextTokens, speechModel: speech?.model ?? null, speechVoices })
     if (key) await saveKey(tx, userId, 'compatible', key)
     else if (!keeps) await deleteKey(tx, userId, 'compatible')
   })

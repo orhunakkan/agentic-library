@@ -357,9 +357,13 @@ function ReadwiseSending({ status }: { status: NonNullable<PageData['readwise']>
 const ABOUT: Record<KeyProvider, ReactNode> = {
   anthropic: null,
   openai: (
-    <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
-      An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to pages.
-    </p>
+    <div className="mb-4 space-y-2 text-[14.5px] leading-relaxed text-muted">
+      <p>
+        An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to
+        pages.
+      </p>
+      <p>Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI.</p>
+    </div>
   ),
   elevenlabs: (
     <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
@@ -548,6 +552,10 @@ function SavedEndpoint({ endpoint }: { endpoint: EndpointData }) {
         {endpoint.model} at <span className="font-mono">{endpoint.baseUrl}</span> ·{' '}
         {endpoint.contextTokens.toLocaleString('en-GB')} tokens ·{' '}
         {endpoint.keyLast4 ? <span className="font-mono">key …{endpoint.keyLast4}</span> : 'no key'}
+        {endpoint.speechModel &&
+          ` · reads aloud with ${endpoint.speechModel}, ${endpoint.speechVoices.length} ${
+            endpoint.speechVoices.length === 1 ? 'voice' : 'voices'
+          }`}
       </p>
     </div>
   )
@@ -661,6 +669,35 @@ function EndpointSection({
           step={1}
           defaultValue={endpoint?.contextTokens ?? 32000}
           {...errorFor('context')}
+        />
+        <p className="text-[14.5px] leading-relaxed text-muted">
+          For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is{' '}
+          <code className="font-mono text-[13.5px] text-ink">http://localhost:8880/v1</code> with the model{' '}
+          <code className="font-mono text-[13.5px] text-ink">kokoro</code>. A server that only speaks still needs a
+          model in the first field: use its speech model, and keep your chosen model for Ask as it is.
+        </p>
+        <TextField
+          id="compatible-speech-model"
+          label="Speech model"
+          hint="Such as kokoro or tts-1."
+          name="speech_model"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={200}
+          placeholder="kokoro"
+          defaultValue={endpoint?.speechModel ?? undefined}
+          {...errorFor('speech-model')}
+        />
+        <TextField
+          id="compatible-speech-voices"
+          label="Voices"
+          hint="Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives."
+          name="speech_voices"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="af_heart, am_michael"
+          defaultValue={endpoint?.speechVoices.join(', ')}
+          {...errorFor('speech-voices')}
         />
         <Button data-testid="api-keys-save" data-key="compatible">
           Save

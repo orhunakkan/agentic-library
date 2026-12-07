@@ -176,6 +176,8 @@ export const getApiKeysPage = createServerFn({ method: 'GET' }).handler(async ()
       baseUrl: endpoint.baseUrl,
       model: endpoint.model,
       contextTokens: endpoint.contextTokens,
+      speechModel: endpoint.speechModel,
+      speechVoices: endpoint.speechVoices,
       keyLast4: saved.find((k) => k.provider === 'compatible')?.last4 ?? null,
       savedAt: endpoint.updatedAt.toISOString(),
     },

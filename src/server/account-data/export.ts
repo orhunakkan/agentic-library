@@ -81,7 +81,15 @@ export interface AccountRows {
     lastValidatedAt: Date | null
   }[]
   /** The reader's own endpoint, or null; its key is in apiKeys, under `compatible`, by its last four characters. */
-  aiEndpoint: { baseUrl: string; model: string; contextTokens: number; createdAt: Date; updatedAt: Date } | null
+  aiEndpoint: {
+    baseUrl: string
+    model: string
+    contextTokens: number
+    speechModel: string | null
+    speechVoices: string[]
+    createdAt: Date
+    updatedAt: Date
+  } | null
   passkeys: { name: string; createdAt: Date; lastUsedAt: Date | null; backedUp: boolean; transports: string[] }[]
   identities: { issuer: string; subject: string; email: string | null; createdAt: Date; lastUsedAt: Date | null }[]
   accessTokens: {
@@ -235,7 +243,7 @@ export interface AccountRows {
         })
       | null
   }[]
-  speechUsage: { minute: Date; characters: number; requests: number }[]
+  speechUsage: { minute: Date; characters: number; otherCharacters: number; requests: number }[]
   readingTime: { day: string; readingSeconds: number; listeningSeconds: number }[]
   /** Each time the reader finished a book, so a book read twice is listed twice. */
   finishedBooks: (BookKey & { finishedAt: Date })[]
@@ -320,6 +328,8 @@ export function toAccountExport(
       baseUrl: rows.aiEndpoint.baseUrl,
       model: rows.aiEndpoint.model,
       contextSize: rows.aiEndpoint.contextTokens,
+      speechModel: rows.aiEndpoint.speechModel,
+      speechVoices: rows.aiEndpoint.speechVoices,
       createdAt: iso(rows.aiEndpoint.createdAt),
       updatedAt: iso(rows.aiEndpoint.updatedAt),
     },
@@ -515,6 +525,7 @@ export function toAccountExport(
     speechUsage: rows.speechUsage.map((u) => ({
       minute: iso(u.minute),
       characters: u.characters,
+      otherCharacters: u.otherCharacters,
       requests: u.requests,
     })),
     readingTime: rows.readingTime.map((t) => ({

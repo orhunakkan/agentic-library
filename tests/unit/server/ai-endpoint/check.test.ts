@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkEndpoint } from '~/server/ai-endpoint/check'
+import { checkEndpoint, listSpeechVoices } from '~/server/ai-endpoint/check'
 import { BlockedAddress } from '~/server/ai-endpoint/guarded-fetch'
 
 const BASE = 'https://models.example.com/v1'
@@ -65,5 +65,44 @@ describe('checkEndpoint', () => {
       throw new TypeError('fetch failed')
     })
     expect(await checkEndpoint(BASE, null, 'm', failing.doFetch)).toEqual({ result: 'unreachable' })
+  })
+})
+
+describe('listSpeechVoices', () => {
+  const voices = (body: unknown) => () => Response.json(body)
+
+  it('asks Kokoro-FastAPI’s voice list, with the key when there is one, and keeps its voices', async () => {
+    const { calls, doFetch } = answering(voices({ voices: ['af_heart', 'am_michael'] }))
+    expect(await listSpeechVoices(BASE, 'sk-local', doFetch)).toEqual(['af_heart', 'am_michael'])
+    expect(calls[0]?.url).toBe(`${BASE}/audio/voices`)
+    expect(calls[0]?.headers.get('authorization')).toBe('Bearer sk-local')
+    const keyless = answering(voices({ voices: ['af_heart'] }))
+    await listSpeechVoices(BASE, null, keyless.doFetch)
+    expect(keyless.calls[0]?.headers.has('authorization')).toBe(false)
+  })
+
+  it('keeps the first 50 names a voice may have, once each, and leaves out the rest', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => `v${i}`)
+    const odd = ['bad name', '../x', 7, null, 'x'.repeat(101), 'af_heart', 'af_heart']
+    const { doFetch } = answering(voices({ voices: [...odd, ...many] }))
+    expect(await listSpeechVoices(BASE, null, doFetch)).toEqual(['af_heart', ...many.slice(0, 49)])
+  })
+
+  it('answers null for no list, an empty one, a failure or a refused address', async () => {
+    for (const answer of [
+      voices({ voices: [] }),
+      voices({ voices: 'af_heart' }),
+      voices(['af_heart']),
+      voices({ voices: ['bad name'] }),
+      () => new Response('not json'),
+      () => Response.json({ voices: ['af_heart'] }, { status: 404 }),
+      () => {
+        throw new BlockedAddress('address')
+      },
+      () => {
+        throw new TypeError('fetch failed')
+      },
+    ])
+      expect(await listSpeechVoices(BASE, null, answering(answer).doFetch)).toBeNull()
   })
 })

@@ -82,8 +82,9 @@ function TermsPage() {
 
       <Part id="providers" title="Your own API keys">
         <p>
-          Ask the book, Translate and ElevenLabs voices run on your own API keys, under your own agreements with those
-          providers.
+          Ask the book, Translate and the online voices of ElevenLabs and OpenAI run on your own API keys, under your
+          own agreements with those providers. Anything you send to an endpoint of your own goes under that service’s
+          terms.
         </p>
       </Part>
 

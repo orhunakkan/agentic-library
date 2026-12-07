@@ -52,7 +52,7 @@ export interface SeenRequest {
 /**
  * An OpenAI-compatible server on 127.0.0.1, which a reader's endpoint is called through the guarded fetch, as a real
  * one would be. Its paths choose how it behaves: `/v1` needs no key, `/keyed/v1` needs STUB_ENDPOINT_KEY, `/redirect/v1`
- * answers 302 and `/broken/v1` answers 500.
+ * answers 302, `/broken/v1` answers 500, and `/silent/v1` has no voice list, as a server other than Kokoro-FastAPI.
  */
 export interface CompatibleStub {
   /** The base URL that needs no key, as a reader would save it. */
@@ -60,6 +60,7 @@ export interface CompatibleStub {
   keyed: string
   redirecting: string
   broken: string
+  silent: string
   /** Every request the stub was sent, oldest first. */
   seen: SeenRequest[]
   close: () => Promise<void>
@@ -279,7 +280,9 @@ export async function startCompatibleStub(): Promise<CompatibleStub> {
       res.end()
     } else if (prefix === '/broken') json(res, 500, { error: { message: 'stub is broken' } })
     else if (prefix === '/keyed' && req.headers.authorization !== `Bearer ${STUB_ENDPOINT_KEY}`) refused(res)
-    else if (prefix !== '' && prefix !== '/keyed') json(res, 404, { error: { message: 'not found' } })
+    else if (prefix === '/silent' && rest === '/audio/voices') json(res, 404, { detail: 'Not Found' })
+    else if (prefix !== '' && prefix !== '/keyed' && prefix !== '/silent')
+      json(res, 404, { error: { message: 'not found' } })
     else await handle(req, res, rest, body)
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
@@ -289,6 +292,7 @@ export async function startCompatibleStub(): Promise<CompatibleStub> {
     keyed: `${origin}/keyed/v1`,
     redirecting: `${origin}/redirect/v1`,
     broken: `${origin}/broken/v1`,
+    silent: `${origin}/silent/v1`,
     seen,
     close: () => new Promise<void>((done) => server.close(() => done())),
   }

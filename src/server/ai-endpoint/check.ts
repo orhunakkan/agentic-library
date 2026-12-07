@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { ENDPOINT_VOICE } from '../../shared/read-aloud/cloud.ts'
 import { readCapped } from '../json-body.ts'
 import { BlockedAddress, type BlockedReason } from './guarded-fetch.ts'
 
@@ -55,4 +56,38 @@ export async function checkEndpoint(
     return { result: response.status === 401 || response.status === 403 ? 'rejected' : 'unreachable' }
   }
   return { result: (await listed(response, model)) ? 'listed' : 'unlisted' }
+}
+
+/** The most voices read aloud keeps from an endpoint, as ai_endpoints.speech_voices allows. */
+export const MAX_SPEECH_VOICES = 50
+/** Kokoro-FastAPI lists some sixty voices by name; a longer list isn't read. */
+const MAX_VOICES_BYTES = 256 * 1024
+
+/**
+ * The voices a speech server lists at `GET <base>/audio/voices`, as Kokoro-FastAPI answers it: `{ "voices": [...] }`.
+ * Keeps the first 50 names a voice may have, once each, or answers null when the server lists none it can use.
+ */
+export async function listSpeechVoices(
+  baseUrl: string,
+  key: string | null,
+  doFetch: typeof fetch,
+): Promise<string[] | null> {
+  try {
+    const response = await doFetch(`${baseUrl}/audio/voices`, {
+      headers: { accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    })
+    if (response.status !== 200) {
+      await response.body?.cancel().catch(() => {})
+      return null
+    }
+    const bytes = await readCapped(response, MAX_VOICES_BYTES)
+    const body: unknown = bytes ? JSON.parse(bytes.toString('utf8')) : null
+    const listed = typeof body === 'object' && body !== null && 'voices' in body ? body.voices : null
+    if (!Array.isArray(listed)) return null
+    const voices = new Set(listed.filter((v): v is string => typeof v === 'string' && ENDPOINT_VOICE.test(v)))
+    return voices.size > 0 ? [...voices].slice(0, MAX_SPEECH_VOICES) : null
+  } catch {
+    return null
+  }
 }

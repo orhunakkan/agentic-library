@@ -186,7 +186,9 @@ describe('GET /account/export', () => {
     expect(data.audioBookmarks[0]).toMatchObject({ kind: 'episode', positionMs: 61000 })
     expect(data.readingPlaces[0]).toMatchObject({ page: 3, device: 'Safari on Mac' })
     expect(data.listeningPlaces[0]).toMatchObject({ kind: 'voice', chapter: 'one' })
-    expect(data.speechUsage).toEqual([{ minute: expect.any(String), characters: 321, requests: 3 }])
+    expect(data.speechUsage).toEqual([
+      { minute: expect.any(String), characters: 321, otherCharacters: 45, requests: 3 },
+    ])
     expect(data.shelves).toEqual([
       expect.objectContaining({ name: 'ada-mark shelf', books: [expect.anything(), expect.anything()] }),
     ])
@@ -255,6 +257,8 @@ describe('GET /account/export', () => {
       baseUrl: 'https://openrouter.ai/api/v1',
       model: 'ada-model',
       contextSize: 64000,
+      speechModel: 'kokoro',
+      speechVoices: ['af_heart'],
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     })

@@ -185,6 +185,11 @@ describe('the endpoint section’s messages', () => {
       'endpoint-redirect': 'That address redirects somewhere else. Enter the address it redirects to.',
       'endpoint-model': 'Enter the model’s name as your endpoint lists it, in at most 200 characters.',
       'endpoint-context': 'Enter the context size in tokens, a whole number from 4,000 to 2,000,000.',
+      'endpoint-speech-model':
+        'Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.',
+      'endpoint-voice':
+        'Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.',
+      'endpoint-voices': 'Name at least one voice for read aloud.',
       unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
     })
     expect(endpointErrorText('shape')).toBe('An API key is at most 300 characters, with no spaces.')
@@ -202,6 +207,9 @@ describe('the endpoint section’s messages', () => {
       'endpoint-redirect': 'url',
       'endpoint-model': 'model',
       'endpoint-context': 'context',
+      'endpoint-speech-model': 'speech-model',
+      'endpoint-voice': 'speech-voices',
+      'endpoint-voices': 'speech-voices',
       unreachable: 'url',
     })
     expect(endpointErrorField('shape')).toBe('key')

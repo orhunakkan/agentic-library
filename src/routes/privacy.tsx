@@ -129,8 +129,8 @@ function PrivacyPage() {
             contents or a password. The one exception is a book removed after a legal notice, described below;
           </li>
           <li>
-            if you read aloud with an ElevenLabs voice, how many characters it spoke on your key each minute, with no
-            text, for 31 days, to keep to an hourly limit and show your usage.
+            if you read aloud with an online voice (ElevenLabs, OpenAI or your own endpoint), how many characters it
+            spoke each minute, with no text, for 31 days, to keep to an hourly limit and show your ElevenLabs usage.
           </li>
         </ul>
         <p>
@@ -206,7 +206,10 @@ function PrivacyPage() {
           Read aloud uses your device’s voices, or the Folio voice if you download it, which speaks on your device.
           Online voices, which are labelled, send the text to their maker to be spoken. If you pick an ElevenLabs voice,
           Folio’s server sends ElevenLabs the sentence being read, with the sentences around it, on your own API key,
-          under your own agreement with ElevenLabs. Folio never picks one for you.
+          under your own agreement with ElevenLabs. If you pick an OpenAI voice, the server sends OpenAI the sentence
+          being read, on your own OpenAI key, under your own agreement with OpenAI. If you pick a voice of your own
+          endpoint, the sentence goes to the address you saved, with your key if you saved one. Folio never picks one
+          for you.
         </p>
         <p>
           If you save a Readwise access token, Folio’s server sends your highlights, their notes, and each book’s title

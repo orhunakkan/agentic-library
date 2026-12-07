@@ -36,6 +36,8 @@ const rows = (): AccountRows => ({
     baseUrl: 'https://openrouter.ai/api/v1',
     model: 'meta-llama/llama-4',
     contextTokens: 128000,
+    speechModel: 'kokoro',
+    speechVoices: ['af_heart', 'am_michael'],
     createdAt: at(5),
     updatedAt: at(6),
   },
@@ -291,7 +293,7 @@ const rows = (): AccountRows => ({
     },
     { title: null, pages: [{ version: 1, strokes: [] }], createdAt: at(32), updatedAt: at(33), link: null },
   ],
-  speechUsage: [{ minute: at(21), characters: 1234, requests: 12 }],
+  speechUsage: [{ minute: at(21), characters: 1234, otherCharacters: 56, requests: 12 }],
   readingTime: [
     { day: '2026-11-06', readingSeconds: 1800, listeningSeconds: 600 },
     { day: '2026-11-05', readingSeconds: 60, listeningSeconds: 0 },
@@ -404,7 +406,15 @@ describe('toAccountExport', () => {
     ])
     expect(keysOf(out.sessions[0])).toEqual(['device', 'ip', 'createdAt', 'lastSeenAt', 'expiresAt'])
     expect(keysOf(out.apiKeys[0])).toEqual(['provider', 'last4', 'createdAt', 'lastUsedAt', 'lastValidatedAt'])
-    expect(keysOf(out.aiEndpoint)).toEqual(['baseUrl', 'model', 'contextSize', 'createdAt', 'updatedAt'])
+    expect(keysOf(out.aiEndpoint)).toEqual([
+      'baseUrl',
+      'model',
+      'contextSize',
+      'speechModel',
+      'speechVoices',
+      'createdAt',
+      'updatedAt',
+    ])
     expect(keysOf(out.passkeys[0])).toEqual(['name', 'createdAt', 'lastUsedAt', 'backedUp', 'transports'])
     expect(out.passkeys[0]).toEqual({
       name: 'Chrome on macOS',
@@ -624,7 +634,7 @@ describe('toAccountExport', () => {
         link: null,
       },
     ])
-    expect(keysOf(out.speechUsage[0])).toEqual(['minute', 'characters', 'requests'])
+    expect(keysOf(out.speechUsage[0])).toEqual(['minute', 'characters', 'otherCharacters', 'requests'])
     expect(out.readingTime).toEqual([
       { day: '2026-11-06', readingSeconds: 1800, listeningSeconds: 600 },
       { day: '2026-11-05', readingSeconds: 60, listeningSeconds: 0 },
@@ -737,7 +747,9 @@ describe('toAccountExport', () => {
       toAccountExport({ ...rows(), account: { ...rows().account, notesPageColor: null } }, options).account
         .notesPageColor,
     ).toBe('auto')
-    expect(out.speechUsage).toEqual([{ minute: '2026-11-06T12:21:00.000Z', characters: 1234, requests: 12 }])
+    expect(out.speechUsage).toEqual([
+      { minute: '2026-11-06T12:21:00.000Z', characters: 1234, otherCharacters: 56, requests: 12 },
+    ])
     expect(out.sessions[0]?.device).toBe('Safari on iPhone')
     expect(out.apiKeys[0]).toMatchObject({ lastUsedAt: null, lastValidatedAt: '2026-11-06T12:06:00.000Z' })
   })
@@ -747,6 +759,8 @@ describe('toAccountExport', () => {
       baseUrl: 'https://openrouter.ai/api/v1',
       model: 'meta-llama/llama-4',
       contextSize: 128000,
+      speechModel: 'kokoro',
+      speechVoices: ['af_heart', 'am_michael'],
       createdAt: at(5).toISOString(),
       updatedAt: at(6).toISOString(),
     })

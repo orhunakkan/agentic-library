@@ -55,7 +55,8 @@ const post = (cookie: string, body: Record<string, string>) =>
     }),
   )
 
-const saveForm = (cookie: string, fields: Partial<Record<'base_url' | 'model' | 'key' | 'context', string>> = {}) =>
+type FormFields = 'base_url' | 'model' | 'key' | 'context' | 'speech_model' | 'speech_voices'
+const saveForm = (cookie: string, fields: Partial<Record<FormFields, string>> = {}) =>
   post(cookie, {
     intent: 'save',
     provider: 'compatible',
@@ -237,6 +238,73 @@ describe('saving an endpoint', () => {
     await spend(db(), user.id, 'api-key', API_KEY_LIMIT.max)
     expect((await saveForm(cookie)).headers.get('location')).toBe(back('error=limit'))
     expect(stub.seen).toEqual([])
+  })
+})
+
+describe('saving an endpoint for read aloud', () => {
+  const speech = (userId: number) =>
+    getEndpoint(db(), userId).then((e) => e && { speechModel: e.speechModel, speechVoices: e.speechVoices })
+
+  it('saves its speech model and voices, trimmed and once each, without asking it to speak', async () => {
+    const { user, cookie } = await signedIn()
+    const saved = await saveForm(cookie, {
+      speech_model: ' kokoro ',
+      speech_voices: ' af_heart , af_bella(2)+af_sky(1),, af_heart ',
+    })
+    expect(saved.headers.get('location')).toBe(back('status=endpoint-saved'))
+    expect(await speech(user.id)).toEqual({
+      speechModel: 'kokoro',
+      speechVoices: ['af_heart', 'af_bella(2)+af_sky(1)'],
+    })
+    expect(stub.seen.map((r) => r.path)).toEqual(['/v1/models'])
+  })
+
+  it('fills the voices from a Kokoro-FastAPI server’s list when the field is empty, with the key', async () => {
+    const { user, cookie } = await signedIn()
+    const saved = await saveForm(cookie, { base_url: stub.keyed, key: STUB_ENDPOINT_KEY, speech_model: 'kokoro' })
+    expect(saved.headers.get('location')).toBe(back('status=endpoint-saved'))
+    expect(await speech(user.id)).toEqual({ speechModel: 'kokoro', speechVoices: ['af_heart', 'am_michael'] })
+    expect(stub.seen.map((r) => [r.method, r.path, r.authorization])).toEqual([
+      ['GET', '/keyed/v1/models', `Bearer ${STUB_ENDPOINT_KEY}`],
+      ['GET', '/keyed/v1/audio/voices', `Bearer ${STUB_ENDPOINT_KEY}`],
+    ])
+  })
+
+  it('refuses a speech model with no voices when the server lists none, saving nothing', async () => {
+    const { user, cookie } = await signedIn()
+    const refused = await saveForm(cookie, { base_url: stub.silent, speech_model: 'tts-1' })
+    expect(refused.headers.get('location')).toBe(back('error=endpoint-voices'))
+    expect(await getEndpoint(db(), user.id)).toBeNull()
+    expect(await endpointEvents(user.id)).toEqual([
+      { event: 'ai_endpoint.rejected', detail: { host: new URL(stub.silent).host, outcome: 'voices' } },
+    ])
+  })
+
+  it('refuses a voice name, a speech model or voices it can’t take before calling anything', async () => {
+    const { cookie } = await signedIn()
+    const fifty = Array.from({ length: 51 }, (_, i) => `v${i}`).join(',')
+    const cases: [Partial<Record<FormFields, string>>, string][] = [
+      [{ speech_model: 'kokoro', speech_voices: 'af heart' }, 'endpoint-voice'],
+      [{ speech_model: 'kokoro', speech_voices: 'af_heart, ../voices' }, 'endpoint-voice'],
+      [{ speech_model: 'kokoro', speech_voices: 'x'.repeat(101) }, 'endpoint-voice'],
+      [{ speech_model: 'kokoro', speech_voices: fifty }, 'endpoint-voice'],
+      [{ speech_model: 'k'.repeat(201) }, 'endpoint-speech-model'],
+      [{ speech_model: 'bad\u0007model' }, 'endpoint-speech-model'],
+      [{ speech_voices: 'af_heart' }, 'endpoint-speech-model'],
+    ]
+    for (const [fields, error] of cases)
+      expect((await saveForm(cookie, fields)).headers.get('location'), JSON.stringify(fields)).toBe(
+        back(`error=${error}`),
+      )
+    expect(stub.seen).toEqual([])
+  })
+
+  it('drops the speech settings when saved again without them', async () => {
+    const { user, cookie } = await signedIn()
+    await saveForm(cookie, { speech_model: 'kokoro', speech_voices: 'af_heart' })
+    expect(await speech(user.id)).toEqual({ speechModel: 'kokoro', speechVoices: ['af_heart'] })
+    await saveForm(cookie)
+    expect(await speech(user.id)).toEqual({ speechModel: null, speechVoices: [] })
   })
 })
 

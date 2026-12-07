@@ -354,8 +354,9 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         ) end as link
       from notes n left join note_links l on l.note_id = n.id
       where n.user_id = ${userId} order by n.created_at, n.id`,
-    db<{ minute: Date; characters: number; requests: number }[]>`
-      select minute, characters, requests from speech_usage where user_id = ${userId} order by minute`,
+    db<{ minute: Date; characters: number; otherCharacters: number; requests: number }[]>`
+      select minute, characters, other_characters as "otherCharacters", requests
+      from speech_usage where user_id = ${userId} order by minute`,
     db<{ day: string; reading: string; listening: string }[]>`
       select day::text as day,
         coalesce(sum(seconds) filter (where kind = 'reading'), 0) as reading,

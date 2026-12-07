@@ -21,7 +21,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   languages that runs in your browser, sounds the same on every device and, once downloaded, works offline. English,
   German, Dutch and Brazilian Portuguese have a second Folio voice to choose from. Each sentence is marked as it’s
   spoken, the page turns by itself, and the reading carries on while you browse the library.
-  With an account and your own ElevenLabs key, ElevenLabs voices can read too. With an account, import an M4B or MP3
+  With an account, ElevenLabs voices can read too on your own ElevenLabs key, OpenAI’s voices on your OpenAI key, and
+  a speech server you run, such as Kokoro-FastAPI, through your own endpoint. OpenAI’s and your endpoint’s voices
+  mark the sentence being read but not each word. With an account, import an M4B or MP3
   audiobook and play it in the same player, with chapters, a sleep timer and listening bookmarks. Pair the audiobook
   with your own ebook of the same book, and the two switch at each chapter: Listen in the reader plays the chapter on
   the page, “Read this chapter” in the player opens the one you’re hearing, and the page follows the narrator into the
@@ -87,7 +89,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
 - **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, translating a word or a
   passage, and explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
   OpenRouter, or a model they run with Ollama, LM Studio or vLLM (asking about a repository needs a Claude or GPT
-  model). ElevenLabs voices run on their own ElevenLabs key.
+  model). ElevenLabs voices run on their own ElevenLabs key, OpenAI’s voices on their OpenAI key, and their endpoint
+  can read aloud too when they give it a speech model, such as Kokoro-FastAPI’s `kokoro`.
   Readers save these in the app. Asking out loud uses the browser’s own speech recognition and voices. Words and
   passages can also be translated on the device, without a key, in browsers that offer it (Chrome on desktop): the
   browser downloads a translation model once, and the text isn’t sent anywhere. Folio has no AI key of its own, and
