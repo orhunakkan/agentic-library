@@ -1,6 +1,7 @@
 import { ListFilter, Pencil, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
+import { isSmartShelf } from '~/shared/shelves/contract'
 import { cleanShelfName, SHELF_NAME_MAX } from '~/shared/shelves/shelves'
 import { SmartShelfDialog } from './SmartShelfDialog'
 import { findByName, problemText } from './shelf-list'
@@ -176,7 +177,7 @@ export function ShelfActions({
 
   const actions = (
     <span className="flex flex-wrap items-center gap-1 sm:ml-auto">
-      {shelf.rules && (
+      {isSmartShelf(shelf) && (
         <button
           type="button"
           data-testid="smart-shelf-edit"
@@ -190,7 +191,7 @@ export function ShelfActions({
           Edit rules
         </button>
       )}
-      {editingRules && shelf.rules && (
+      {editingRules && isSmartShelf(shelf) && (
         <SmartShelfDialog
           shelves={api.shelves}
           initial={shelf.rules}

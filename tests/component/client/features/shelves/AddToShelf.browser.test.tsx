@@ -115,6 +115,13 @@ describe('AddToShelf', () => {
     expect(names).toEqual(['To read'])
   })
 
+  it('offers a shelf from a server too old to send rules, as the manual shelf it is', async () => {
+    const older = JSON.parse('{"id":"6f1c0000-0000-4000-8000-000000000005","name":"Older","books":[]}') as ShelfView
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [older] })
+    await openPicker()
+    await expect.element(picker.getByRole('checkbox', { name: 'Older' })).toBeVisible()
+  })
+
   it('asks for a first shelf when the reader has only smart shelves', async () => {
     server.getShelves.mockResolvedValue({ state: 'ready', shelves: [DONE] })
     await openPicker()

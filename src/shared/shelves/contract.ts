@@ -13,6 +13,13 @@ export interface ShelfView {
   rules: SmartRules | null
 }
 
+/**
+ * Whether a shelf is smart. `!= null`, not `!== null`: a server from before smart shelves sends no `rules` at all,
+ * and its shelves are all manual.
+ */
+export const isSmartShelf = <S extends Pick<ShelfView, 'rules'>>(shelf: S): shelf is S & { rules: SmartRules } =>
+  shelf.rules != null
+
 /** A manual shelf, with a book on it when one is named, or a smart shelf with its rules. */
 export type ShelfCreateBody = { name: string; book?: string } | { name: string; rules: SmartRules }
 

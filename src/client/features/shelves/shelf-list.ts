@@ -1,4 +1,4 @@
-import type { ShelfView } from '~/shared/shelves/contract'
+import { isSmartShelf, type ShelfView } from '~/shared/shelves/contract'
 import { byShelfName, MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER, shelfNameKey } from '~/shared/shelves/shelves'
 import type { ShelfProblem } from './shelves-client'
 
@@ -19,7 +19,7 @@ export type ShelfButton = { kind: 'none' } | { kind: 'one'; name: string } | { k
 
 /** What the book page's shelf button says: the manual shelves the book is on. A smart shelf lists books by its rules. */
 export function shelfButton(shelves: readonly ShelfView[] | null, slug: string): ShelfButton {
-  const on = (shelves ?? []).filter((s) => s.rules === null && s.books.includes(slug))
+  const on = (shelves ?? []).filter((s) => !isSmartShelf(s) && s.books.includes(slug))
   if (on.length === 0) return { kind: 'none' }
   if (on.length === 1) return { kind: 'one', name: (on[0] as ShelfView).name }
   return { kind: 'many', count: on.length }

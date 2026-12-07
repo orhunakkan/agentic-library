@@ -4,7 +4,7 @@ import type { Shelf, ShelfBook } from '~/shared/content/library'
 import { matchesQuery } from '~/shared/lib/search'
 import type { Stars } from '~/shared/ratings/ratings'
 import type { ReadingStatus } from '~/shared/reading-status/status'
-import type { ShelfView } from '~/shared/shelves/contract'
+import { isSmartShelf, type ShelfView } from '~/shared/shelves/contract'
 import { shelfFilter, shelfIdOf } from '~/shared/shelves/shelves'
 import { type BookMarks, matchesRules } from '~/shared/shelves/smart-rules'
 
@@ -90,7 +90,9 @@ export function filterShelves(
   const id = shelfIdOf(filter)
   const reader = id === null ? undefined : readerShelves.find((s) => s.id === id)
   if (reader) {
-    const row = reader.rules ? smartShelfRow(reader, shelves, query, marks) : shelfRowFor(reader, shelves, query)
+    const row = isSmartShelf(reader)
+      ? smartShelfRow(reader, shelves, query, marks)
+      : shelfRowFor(reader, shelves, query)
     return row.books.length > 0 || query.trim() === '' ? [row] : []
   }
   return shelves.flatMap((shelf) => {

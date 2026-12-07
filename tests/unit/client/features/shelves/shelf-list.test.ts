@@ -34,6 +34,8 @@ describe('shelfButton', () => {
     const smart: ShelfView = { ...shelf('s', 'Done', ['x']), rules: { audio: true } }
     expect(shelfButton([smart], 'x')).toEqual({ kind: 'none' })
     expect(shelfButton([smart, shelf('a', 'To read', ['x'])], 'x')).toEqual({ kind: 'one', name: 'To read' })
+    const older = JSON.parse('{"id":"o","name":"Older","books":["x"]}') as ShelfView
+    expect(shelfButton([older], 'x')).toEqual({ kind: 'one', name: 'Older' })
   })
 
   const list = [shelf('a', 'To read', ['x', 'y']), shelf('b', 'Later', ['y']), shelf('c', 'Gifts', ['y'])]

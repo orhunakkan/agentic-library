@@ -42,7 +42,7 @@ import { getLibrary } from '~/server/functions'
 import type { Shelf } from '~/shared/content/library'
 import { SITE_NAME } from '~/shared/lib/site'
 import type { ReadingStatus } from '~/shared/reading-status/status'
-import type { ShelfView } from '~/shared/shelves/contract'
+import { isSmartShelf, type ShelfView } from '~/shared/shelves/contract'
 import { shelfFilter, shelfIdOf } from '~/shared/shelves/shelves'
 import { describeRules, hasRule, type SmartRules } from '~/shared/shelves/smart-rules'
 
@@ -150,7 +150,7 @@ function LibraryPage() {
   const shelfChips = readerShelves.shelves.map((s) => ({
     value: shelfFilter(s.id),
     label: s.name,
-    smart: s.rules !== null,
+    smart: isSmartShelf(s),
   }))
   const stats = libraryStats(library.stats)
 
@@ -594,13 +594,13 @@ function ReaderShelfRow({
       {({ heading, actions, notice }) => (
         <ShelfRow
           shelf={shelf}
-          collection={readerShelf.rules ? 'Smart shelf' : 'Your shelf'}
+          collection={isSmartShelf(readerShelf) ? 'Smart shelf' : 'Your shelf'}
           heading={heading}
           actions={actions}
           count={`${shelf.books.length} ${shelf.books.length === 1 ? 'book' : 'books'}`}
         >
           {notice}
-          {readerShelf.rules ? (
+          {isSmartShelf(readerShelf) ? (
             <SmartShelfLines rules={readerShelf.rules} empty={shelf.books.length === 0 && !searching} />
           ) : (
             readerShelf.books.length === 0 &&

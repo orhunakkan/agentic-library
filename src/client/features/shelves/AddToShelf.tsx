@@ -2,6 +2,7 @@ import { Link, useRouteContext } from '@tanstack/react-router'
 import { Check, LibraryBig, ListPlus, X } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { SignInAgain } from '~/client/components/SignInAgain'
+import { isSmartShelf } from '~/shared/shelves/contract'
 import { cleanShelfName, SHELF_NAME_MAX } from '~/shared/shelves/shelves'
 import { findByName, problemText, shelfButton } from './shelf-list'
 import type { ShelfProblem } from './shelves-client'
@@ -28,11 +29,11 @@ function ShelfPicker({ slug }: { slug: string }) {
 
   const label = shelfButton(api.shelves, slug)
   /** A book is put on manual shelves only: a smart shelf lists books by its rules. */
-  const manual = api.shelves.filter((s) => s.rules === null)
+  const manual = api.shelves.filter((s) => !isSmartShelf(s))
   const cleaned = cleanShelfName(name)
   /** Names are shared by both kinds of shelf, so a smart shelf's name is found too, and is taken. */
   const existing = cleaned ? findByName(api.shelves, cleaned) : undefined
-  const addsTo = existing?.rules === null ? existing : undefined
+  const addsTo = existing && !isSmartShelf(existing) ? existing : undefined
 
   const close = () => {
     setOpen(false)

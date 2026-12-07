@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHELF_CREATE, shelfBook, shelfChange } from '~/shared/shelves/contract'
+import { isSmartShelf, SHELF_CREATE, type ShelfView, shelfBook, shelfChange } from '~/shared/shelves/contract'
 
 const ID = '6f1c0000-0000-4000-8000-000000000000'
 
@@ -48,5 +48,15 @@ describe('the shelves endpoints', () => {
     expect(shelfChange(ID).parse({ rules: {} })).toBeNull()
     expect(shelfChange(ID).parse({ rules: { audio: true }, name: 'X' })).toBeNull()
     expect(shelfChange(ID).parse({ rules: null })).toBeNull()
+  })
+})
+
+describe('isSmartShelf', () => {
+  it('is a shelf with rules, readable or not, and not one without, even from a server too old to send them', () => {
+    expect(isSmartShelf({ rules: { audio: true } })).toBe(true)
+    expect(isSmartShelf({ rules: {} })).toBe(true)
+    expect(isSmartShelf({ rules: null })).toBe(false)
+    const older = JSON.parse('{"id":"x","name":"To read","books":[]}') as ShelfView
+    expect(isSmartShelf(older)).toBe(false)
   })
 })
