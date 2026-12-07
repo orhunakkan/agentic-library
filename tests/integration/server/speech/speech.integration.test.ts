@@ -557,8 +557,11 @@ describe('read aloud on OpenAI and the reader’s own endpoint', () => {
     for (const [key, voice, status, error] of cases) {
       const { user, cookie } = await reader({ key: null })
       await saveKey(db(), user.id, 'openai', key)
+      resetOpenAiSpeech()
       const response = await speak(cookie, openAi(0, { voice }))
       expect([response.status, await response.json()], `${key} ${voice}`).toEqual([status, { error }])
+      /** Asked once: the SDK's own retries would outlast the player's 30-second start watchdog. */
+      expect(stubOpenAiSpeech(), `${key} ${voice}`).toHaveLength(1)
     }
     const logged = errors.mock.calls.join('\n')
     expect(logged).toContain('OpenAI answered 429 (no_credits)')

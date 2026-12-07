@@ -10,8 +10,12 @@ export interface SpeechWith {
   text: string
 }
 
-/** A 400 that names the voice or the model: Kokoro-FastAPI says "Voice 'x' not found", OpenAI sets `param`. */
-const NAMES_VOICE = /\b(voice|model)\b/i
+/**
+ * A 400 that says the voice or the model is missing: Kokoro-FastAPI says "Voice 'x' not found", OpenAI sets `param`.
+ * The word alone isn't enough, as a server's message may echo the sentence, and a gone voice is forgotten.
+ */
+const NAMES_VOICE =
+  /\b(voice|model)\b[^.]{0,60}?\b(not found|does not exist|doesn['’]t exist|not available|not supported)\b|\b(unknown|invalid|unsupported) (voice|model)\b/i
 
 /**
  * A failure of OpenAI's speech, or an endpoint's, as read aloud reports it. It reads the status and the error's code
@@ -40,7 +44,8 @@ export async function synthesizeWith(client: OpenAI, job: SpeechWith, signal: Ab
   try {
     const response = await client.audio.speech.create(
       { model: job.model, voice: job.voice, input: job.text, response_format: 'mp3' },
-      { signal },
+      /** Once: the SDK's retries would outlast the player's 30-second start watchdog, and read aloud retries busy itself. */
+      { signal, maxRetries: 0 },
     )
     const audio = Buffer.from(await response.arrayBuffer())
     if (audio.length === 0) return { ok: false, status: response.status, code: 'failed' }

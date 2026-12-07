@@ -30,6 +30,13 @@ describe('speechErrorCode', () => {
     expect(speechErrorCode(apiError(400, { message: "Voice 'af_nobody' not found" }))).toBe('voice_gone')
     expect(speechErrorCode(apiError(400, { message: 'The model `tts-9` does not exist' }))).toBe('voice_gone')
     expect(speechErrorCode(apiError(400, { message: 'Input is empty' }))).toBe('failed')
+    expect(speechErrorCode(apiError(400, { message: 'Unknown voice: af_nobody' }))).toBe('voice_gone')
+    expect(speechErrorCode(apiError(400, { message: 'Invalid model kokoro-9' }))).toBe('voice_gone')
+  })
+
+  it('doesn’t take a 400 that only echoes text with “voice” or “model” in it as a voice that’s gone', () => {
+    const echo = 'Input too long: "Her voice was a model of calm, and she spoke on."'
+    expect(speechErrorCode(apiError(400, { message: echo }))).toBe('failed')
   })
 
   it('reads a refused address or a connection that failed as unreachable', () => {
