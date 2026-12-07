@@ -246,6 +246,87 @@ describe('statsState', () => {
     expect(stats.finishedThisYear).toBeGreaterThanOrEqual(1)
   })
 
+  /** A session row as the sync stores it, on today unless a day is given. */
+  const addSession = (userId: number, fields: Record<string, unknown>) =>
+    raw`insert into reading_time ${raw({
+      user_id: userId,
+      id: crypto.randomUUID(),
+      kind: 'reading',
+      day: dayIn(new Date(), 'UTC'),
+      seconds: 600,
+      ...fields,
+    })}`
+
+  it('adds up this year’s time by book, reading and listening, and none of another reader’s', async () => {
+    const { user, cookie } = await signedIn()
+    const other = await signedIn()
+    const id = await privateBook(user.id, 'My notes')
+    const today = dayIn(new Date(), 'UTC')
+    const lastYear = `${Number(today.slice(0, 4)) - 1}-06-01`
+    const started = new Date()
+    await addSession(user.id, { book_slug: PRIDE, seconds: 600, started_at: started })
+    await addSession(user.id, { book_slug: PRIDE, seconds: 300, kind: 'listening', started_at: started })
+    await addSession(user.id, { user_book_id: id, seconds: 1200, started_at: started })
+    await addSession(user.id, { book_slug: PRIDE, seconds: 9000, day: lastYear, started_at: new Date(lastYear) })
+    await addSession(other.user.id, { book_slug: PRIDE, seconds: 5000, started_at: started })
+    const stats = await ready(cookie)
+    expect(stats.books).toEqual([
+      {
+        book: privateBookSlug(id),
+        title: 'My notes',
+        href: `/account/books/${id}`,
+        readingSeconds: 1200,
+        listeningSeconds: 0,
+        sessions: 1,
+        lastDay: today,
+      },
+      {
+        book: PRIDE,
+        title: 'Pride and Prejudice',
+        href: expect.stringMatching(new RegExp(`^/library/[^/]+/${PRIDE}$`)),
+        readingSeconds: 600,
+        listeningSeconds: 300,
+        sessions: 2,
+        lastDay: today,
+      },
+    ])
+    expect(stats.unsplitBefore).toBeNull()
+  })
+
+  it('labels a catalogue book that left the library as the labels do, and lists the newest sessions', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await privateBook(user.id, 'My notes')
+    const now = Date.now()
+    const [first, second, third] = [90, 30, 10].map((minutesAgo) => new Date(now - minutesAgo * 60_000))
+    await addSession(user.id, { book_slug: 'a-book-no-longer-here', started_at: first })
+    await addSession(user.id, { user_book_id: id, started_at: second, words: 2500, word_seconds: 600 })
+    await addSession(user.id, { kind: 'listening', started_at: third })
+    await addSession(user.id, { book_slug: PRIDE })
+    const stats = await ready(cookie)
+    expect(stats.books.map((b) => [b.book, b.title, b.href])).toEqual([
+      ['a-book-no-longer-here', 'A book no longer in the library', null],
+      [privateBookSlug(id), 'My notes', `/account/books/${id}`],
+      [PRIDE, 'Pride and Prejudice', expect.any(String)],
+    ])
+    expect(stats.sessions.map((s) => [s.book, s.title, s.href, s.kind, s.startedAt, s.wordsPerMinute])).toEqual([
+      [null, null, null, 'listening', third?.toISOString(), null],
+      [privateBookSlug(id), 'My notes', `/account/books/${id}`, 'reading', second?.toISOString(), 250],
+      ['a-book-no-longer-here', 'A book no longer in the library', null, 'reading', first?.toISOString(), null],
+    ])
+  })
+
+  it('says from when time is split by book while this year holds time from before, in the reader’s zone', async () => {
+    const { user, cookie } = await signedIn()
+    await raw`update users set time_zone = 'Europe/Istanbul' where id = ${user.id}`
+    const today = dayIn(new Date(), 'Europe/Istanbul')
+    await addSession(user.id, { day: today })
+    expect((await ready(cookie)).unsplitBefore).toBe(today)
+    await addSession(user.id, { day: today, book_slug: PRIDE, started_at: '2026-12-03T22:30:00Z' })
+    expect((await ready(cookie)).unsplitBefore).toBe('2026-12-04')
+    await raw`delete from reading_time where user_id = ${user.id} and started_at is null`
+    expect((await ready(cookie)).unsplitBefore).toBeNull()
+  })
+
   it('says unavailable when the database fails, logged as reading stats read', async () => {
     const { cookie } = await signedIn()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})

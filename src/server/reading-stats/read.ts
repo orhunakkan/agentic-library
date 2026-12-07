@@ -1,12 +1,31 @@
 import '@tanstack/react-start/server-only'
-import type { ReadingStatsState, ReadingSummaryState } from '~/shared/reading-stats/contract'
+import { MAX_SESSIONS_SHOWN, type ReadingStatsState, type ReadingSummaryState } from '~/shared/reading-stats/contract'
 import { dayIn, dayStartIn, isTimeZone } from '~/shared/reading-stats/days'
-import { labelRows } from '../books/book.ts'
+import { labelRows, labelsFor } from '../books/book.ts'
+import { slugOf } from '../books/ref.ts'
 import type { Db } from '../db.ts'
 import { countReads, type FinishedRow, listFinished, listReads } from '../reading-status/store.ts'
 import { signedInRead } from '../signed-in.ts'
-import { dayTotals, goalHistory, reviewYears, timeZoneOf, yearGoalOf } from './store.ts'
-import { type ResolvedFinished, toStatsState, toSummaryState } from './view.ts'
+import {
+  type BookTotal,
+  bookSplit,
+  bookTotals,
+  dayTotals,
+  goalHistory,
+  recentSessions,
+  reviewYears,
+  type StartedSession,
+  timeZoneOf,
+  yearGoalOf,
+} from './store.ts'
+import {
+  type BookTimeRow,
+  booksFrom,
+  type ResolvedFinished,
+  type SessionRow,
+  toStatsState,
+  toSummaryState,
+} from './view.ts'
 
 /** The reader's time zone, or UTC when none is known. */
 export async function zoneOf(db: Db, userId: number): Promise<string> {
@@ -21,6 +40,33 @@ async function resolveFinished(db: Db, userId: number, rows: readonly FinishedRo
   )
 }
 
+async function labelBookTimes(db: Db, userId: number, rows: readonly BookTotal[]): Promise<BookTimeRow[]> {
+  const labelled = await labelRows(db, userId, rows, (r) => r.ref)
+  return labelled.map(({ row, slug: book, label }) => ({
+    book,
+    title: label.title,
+    href: label.href,
+    kind: row.kind,
+    seconds: row.seconds,
+    sessions: row.sessions,
+    lastDay: row.lastDay,
+  }))
+}
+
+/** Each session with its book's label; a session with no book, or a private book not ready, has no title or link. */
+async function labelSessions(db: Db, userId: number, rows: readonly StartedSession[]): Promise<SessionRow[]> {
+  const labels = await labelsFor(
+    db,
+    userId,
+    rows.flatMap((r) => (r.ref ? [r.ref] : [])),
+  )
+  return rows.map(({ ref, ...session }) => {
+    const book = ref && slugOf(ref)
+    const label = book ? labels.get(book) : undefined
+    return { ...session, book, title: label?.title ?? null, href: label?.href ?? null }
+  })
+}
+
 export const statsState = (request: Request): Promise<ReadingStatsState> =>
   signedInRead(request, 'reading stats read', async ({ session: { userId }, db }) => {
     const [totals, history, zone, finished, reads] = await Promise.all([
@@ -31,10 +77,13 @@ export const statsState = (request: Request): Promise<ReadingStatsState> =>
       listReads(db, userId),
     ])
     const today = dayIn(new Date(), zone)
-    const [resolved, years, yearGoal] = await Promise.all([
+    const [resolved, years, yearGoal, bookTimes, sessions, split] = await Promise.all([
       resolveFinished(db, userId, finished),
       reviewYears(db, userId, zone, today),
       yearGoalOf(db, userId, Number(today.slice(0, 4))),
+      bookTotals(db, userId, booksFrom(today)).then((rows) => labelBookTimes(db, userId, rows)),
+      recentSessions(db, userId, MAX_SESSIONS_SHOWN).then((rows) => labelSessions(db, userId, rows)),
+      bookSplit(db, userId, booksFrom(today)),
     ])
     const state = toStatsState({
       today,
@@ -44,6 +93,9 @@ export const statsState = (request: Request): Promise<ReadingStatsState> =>
       finished: resolved,
       reads: reads.map((read) => read.finishedAt),
       yearGoal,
+      bookTimes,
+      sessions,
+      split,
     })
     return { ...state, years }
   })

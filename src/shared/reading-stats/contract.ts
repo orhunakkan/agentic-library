@@ -14,6 +14,12 @@ export const SESSION_GAP_MS = 10 * 60_000
 export const DAY_WINDOW = { before: 7, after: 1 } as const
 export const MAX_DAY_SECONDS = 86_400
 export const MAX_FINISHED_SHOWN = 100
+/** The books with the most time this year that the Stats page lists. */
+export const MAX_BOOK_TIMES_SHOWN = 20
+/** The newest sessions the Stats page lists. */
+export const MAX_SESSIONS_SHOWN = 20
+/** The seconds of pages read through a session needs before its words per minute show. */
+export const MIN_SESSION_WORD_SECONDS = 120
 
 export interface DayStats {
   day: Day
@@ -38,6 +44,31 @@ export interface FinishedBook {
   reads: number
 }
 
+/** A book's time this year, reading and listening, with how many sessions and the last day it was read. */
+export interface BookTime {
+  book: string
+  title: string
+  /** Null for a book no longer in the library. */
+  href: string | null
+  readingSeconds: number
+  listeningSeconds: number
+  sessions: number
+  lastDay: Day
+}
+
+/** A stretch of reading or listening. */
+export interface SessionStats {
+  /** Null for a session with no book: a repository file read aloud, or a private book since deleted. */
+  book: string | null
+  title: string | null
+  href: string | null
+  kind: 'reading' | 'listening'
+  startedAt: string
+  seconds: number
+  /** The session's speed over the pages read through in it, once they took MIN_SESSION_WORD_SECONDS; else null. */
+  wordsPerMinute: number | null
+}
+
 export type ReadingStatsState =
   | { state: 'signed_out' }
   | { state: 'unavailable' }
@@ -59,6 +90,14 @@ export type ReadingStatsState =
       years: number[]
       /** This year's goals and how far along each is; null where the reader set none. */
       yearGoal: { year: number; books: YearPace | null; hours: YearPace | null }
+      /** This year's books with the most time, the most first. */
+      books: BookTime[]
+      /** The newest sessions, newest first. */
+      sessions: SessionStats[]
+      /**
+       * From which day time is split by book, while this year holds time from before then; null once it doesn't.
+       */
+      unsplitBefore: Day | null
     }
 
 export type ReadingSummaryState =

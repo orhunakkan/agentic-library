@@ -4,9 +4,11 @@ import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Notice, Section } from '~/client/features/account/ui'
 import type { ReadingStatsState } from '~/shared/reading-stats/contract'
 import { yearReviewHref } from '~/shared/reading-stats/year-copy'
+import { BookTimeList } from './BookTimeList'
 import { FinishedList } from './FinishedList'
 import { GoalForm } from './GoalForm'
 import { flushReadingTime } from './reading-time'
+import { SessionList } from './SessionList'
 import {
   bestLine,
   formatDuration,
@@ -104,6 +106,12 @@ function ReadyStats({ data }: { data: Ready }) {
                 )
               })}
             </dl>
+          </Section>
+          <Section id="book-time" title="Time by book">
+            <BookTimeList books={data.books} unsplitBefore={data.unsplitBefore} />
+          </Section>
+          <Section id="sessions" title="Recent sessions">
+            <SessionList sessions={data.sessions} />
           </Section>
         </>
       ) : (

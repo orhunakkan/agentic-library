@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   bestLine,
+  bookTimeLine,
   cardStreakLine,
   cardTodayLine,
   cardYearLine,
@@ -16,10 +17,14 @@ import {
   goalChoiceLabel,
   goalSavedLine,
   paceLine,
+  SESSION_KINDS,
+  sessionBookTitle,
+  sessionSpeedLine,
   streakLine,
   todayLine,
   totalsLine,
   unfinishedLine,
+  unsplitLine,
   YEAR_GOAL_ERRORS,
   yearGoalLine,
   yearGoalSavedLine,
@@ -199,5 +204,27 @@ describe('the errors', () => {
       invalid: 'Couldn’t change that. Try again.',
       failed: 'Couldn’t change that. Try again.',
     })
+  })
+})
+
+describe('time by book', () => {
+  it('counts the sessions and names the last day read', () => {
+    expect(bookTimeLine(4, '2026-12-02')).toBe('4 sessions · last read 2 December')
+    expect(bookTimeLine(1, '2026-01-31')).toBe('1 session · last read 31 January')
+    expect(bookTimeLine(1200, '2026-05-09')).toBe('1,200 sessions · last read 9 May')
+  })
+
+  it('says from which day time is split by book', () => {
+    expect(unsplitLine('2026-12-04')).toBe('Time from before 4 December 2026 isn’t split by book.')
+  })
+})
+
+describe('recent sessions', () => {
+  it('name the kind, the book or “A book”, and the speed', () => {
+    expect(SESSION_KINDS).toEqual({ reading: 'Reading', listening: 'Listening' })
+    expect(sessionBookTitle('Emma')).toBe('Emma')
+    expect(sessionBookTitle(null)).toBe('A book')
+    expect(sessionSpeedLine(250)).toBe('250 words a minute')
+    expect(sessionSpeedLine(1)).toBe('1 word a minute')
   })
 })

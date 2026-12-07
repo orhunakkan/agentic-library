@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { toStatsState, toSummaryState } from '~/server/reading-stats/view'
-import { MAX_DAY_SECONDS, MAX_FINISHED_SHOWN } from '~/shared/reading-stats/contract'
+import { booksFrom, toStatsState, toSummaryState } from '~/server/reading-stats/view'
+import {
+  MAX_BOOK_TIMES_SHOWN,
+  MAX_DAY_SECONDS,
+  MAX_FINISHED_SHOWN,
+  MAX_SESSIONS_SHOWN,
+} from '~/shared/reading-stats/contract'
 
 const TODAY = '2026-11-21'
-const base = { today: TODAY, zone: 'UTC', history: [], reads: [], yearGoal: null }
+const base = {
+  today: TODAY,
+  zone: 'UTC',
+  history: [],
+  reads: [],
+  yearGoal: null,
+  bookTimes: [],
+  sessions: [],
+  split: { unsplitThisYear: false, firstStartedAt: null },
+}
 
 describe('toStatsState', () => {
   it('reads a day as at most 24 hours, reading first, and leaves out days after today', () => {
@@ -148,5 +162,164 @@ describe('toSummaryState', () => {
     expect(
       toSummaryState({ ...base, totals: [], readsThisYear: 7, yearGoal: { books: null, hours: 200 } }).yearBooks,
     ).toBeNull()
+  })
+})
+
+describe('toStatsState’s time by book', () => {
+  const row = (book: string, kind: 'reading' | 'listening', seconds: number, sessions: number, lastDay: string) => ({
+    book,
+    title: book.toUpperCase(),
+    href: `/library/s/${book}`,
+    kind,
+    seconds,
+    sessions,
+    lastDay,
+  })
+
+  it('puts each book’s reading and listening together, the most time first, and the latest read first on a tie', () => {
+    const stats = toStatsState({
+      ...base,
+      totals: [],
+      finished: [],
+      bookTimes: [
+        row('emma', 'reading', 600, 2, '2026-11-02'),
+        row('persuasion', 'reading', 1200, 1, '2026-10-01'),
+        row('emma', 'listening', 900, 3, '2026-11-20'),
+        row('sanditon', 'listening', 1200, 1, '2026-11-01'),
+      ],
+    })
+    expect(stats.books).toEqual([
+      {
+        book: 'emma',
+        title: 'EMMA',
+        href: '/library/s/emma',
+        readingSeconds: 600,
+        listeningSeconds: 900,
+        sessions: 5,
+        lastDay: '2026-11-20',
+      },
+      {
+        book: 'sanditon',
+        title: 'SANDITON',
+        href: '/library/s/sanditon',
+        readingSeconds: 0,
+        listeningSeconds: 1200,
+        sessions: 1,
+        lastDay: '2026-11-01',
+      },
+      {
+        book: 'persuasion',
+        title: 'PERSUASION',
+        href: '/library/s/persuasion',
+        readingSeconds: 1200,
+        listeningSeconds: 0,
+        sessions: 1,
+        lastDay: '2026-10-01',
+      },
+    ])
+  })
+
+  it('orders books with the same time and last day by title', () => {
+    const stats = toStatsState({
+      ...base,
+      totals: [],
+      finished: [],
+      bookTimes: [row('persuasion', 'reading', 600, 1, '2026-11-02'), row('emma', 'reading', 600, 1, '2026-11-02')],
+    })
+    expect(stats.books.map((b) => b.book)).toEqual(['emma', 'persuasion'])
+  })
+
+  it('covers this year only, from 1 January of today’s year in the reader’s zone', () => {
+    expect(booksFrom(TODAY)).toBe('2026-01-01')
+    expect(booksFrom('2027-01-01')).toBe('2027-01-01')
+    const stats = toStatsState({
+      ...base,
+      totals: [],
+      finished: [],
+      bookTimes: [row('emma', 'reading', 600, 1, '2026-01-01'), row('persuasion', 'reading', 900, 1, '2025-12-31')],
+    })
+    expect(stats.books.map((b) => b.book)).toEqual(['emma'])
+  })
+
+  it('lists the 20 books with the most time', () => {
+    const bookTimes = Array.from({ length: MAX_BOOK_TIMES_SHOWN + 3 }, (_, i) =>
+      row(`book-${i}`, 'reading', 60 * (i + 1), 1, '2026-11-01'),
+    )
+    const stats = toStatsState({ ...base, totals: [], finished: [], bookTimes })
+    expect(stats.books).toHaveLength(MAX_BOOK_TIMES_SHOWN)
+    expect(stats.books[0]?.book).toBe(`book-${MAX_BOOK_TIMES_SHOWN + 2}`)
+    expect(stats.books.at(-1)?.book).toBe('book-3')
+  })
+})
+
+describe('toStatsState’s recent sessions', () => {
+  const session = (words: number, wordSeconds: number, minute = 0) => ({
+    book: 'emma',
+    title: 'Emma',
+    href: '/library/s/emma',
+    kind: 'reading' as const,
+    startedAt: new Date(Date.UTC(2026, 10, 21, 9, 59 - minute)),
+    seconds: 1800,
+    words,
+    wordSeconds,
+  })
+
+  it('gives a session’s words a minute from 120 seconds of pages read through, rounded, and none below', () => {
+    const stats = toStatsState({
+      ...base,
+      totals: [],
+      finished: [],
+      sessions: [
+        session(500, 120),
+        session(1001, 241, 1),
+        session(1000, 119, 2),
+        { ...session(0, 0, 3), book: null, title: null, href: null, kind: 'listening' as const },
+      ],
+    })
+    expect(stats.sessions).toEqual([
+      {
+        book: 'emma',
+        title: 'Emma',
+        href: '/library/s/emma',
+        kind: 'reading',
+        startedAt: '2026-11-21T09:59:00.000Z',
+        seconds: 1800,
+        wordsPerMinute: 250,
+      },
+      expect.objectContaining({ startedAt: '2026-11-21T09:58:00.000Z', wordsPerMinute: 249 }),
+      expect.objectContaining({ wordsPerMinute: null }),
+      {
+        book: null,
+        title: null,
+        href: null,
+        kind: 'listening',
+        startedAt: '2026-11-21T09:56:00.000Z',
+        seconds: 1800,
+        wordsPerMinute: null,
+      },
+    ])
+  })
+
+  it('keeps the newest 20', () => {
+    const sessions = Array.from({ length: MAX_SESSIONS_SHOWN + 2 }, (_, i) => session(0, 0, i))
+    const stats = toStatsState({ ...base, totals: [], finished: [], sessions })
+    expect(stats.sessions).toHaveLength(MAX_SESSIONS_SHOWN)
+    expect(stats.sessions[0]?.startedAt).toBe('2026-11-21T09:59:00.000Z')
+  })
+})
+
+describe('toStatsState’s note on time not split by book', () => {
+  const stateFor = (split: { unsplitThisYear: boolean; firstStartedAt: Date | null }, zone = 'UTC') =>
+    toStatsState({ ...base, zone, totals: [], finished: [], split }).unsplitBefore
+
+  it('is the day the first session with a start began, in the reader’s zone, while this year has time with none', () => {
+    const first = new Date('2026-12-03T23:30:00Z')
+    expect(stateFor({ unsplitThisYear: true, firstStartedAt: first })).toBe('2026-12-03')
+    expect(stateFor({ unsplitThisYear: true, firstStartedAt: first }, 'Europe/Istanbul')).toBe('2026-12-04')
+  })
+
+  it('is today when no session has a start yet, and none when this year’s time all has one', () => {
+    expect(stateFor({ unsplitThisYear: true, firstStartedAt: null })).toBe(TODAY)
+    expect(stateFor({ unsplitThisYear: false, firstStartedAt: new Date('2026-12-03T10:00:00Z') })).toBeNull()
   })
 })

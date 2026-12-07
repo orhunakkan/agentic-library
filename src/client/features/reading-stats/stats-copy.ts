@@ -53,6 +53,28 @@ export function dayName(day: Day, seconds: number, met: boolean): string {
   return `${date}: ${plural(minutesOf(seconds), 'minute', 'minutes')}, ${met ? 'goal met' : 'goal not met'}`
 }
 
+/** "2 December": a day of the year, without the year. */
+const dayOfMonth = (day: Day) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`
+
+/** "4 sessions · last read 2 December": a book's sessions this year and the last day it was read. */
+export const bookTimeLine = (sessions: number, lastDay: Day): string =>
+  `${plural(sessions, 'session', 'sessions')} · last read ${dayOfMonth(lastDay)}`
+
+/** Under time by book, while this year holds time from before sessions named their book. */
+export const unsplitLine = (day: Day): string =>
+  `Time from before ${dayOfMonth(day)} ${Number(day.slice(0, 4))} isn’t split by book.`
+
+export const BOOK_TIME_EMPTY = 'No time on a book this year yet.'
+export const SESSIONS_EMPTY = 'Your sessions show here from the next time you read or listen.'
+
+export const SESSION_KINDS = { reading: 'Reading', listening: 'Listening' } as const
+
+/** A session's book, or "A book" for one with none: a repository file, or a private book since deleted. */
+export const sessionBookTitle = (title: string | null): string => title ?? 'A book'
+
+export const sessionSpeedLine = (wordsPerMinute: number): string =>
+  `${plural(wordsPerMinute, 'word', 'words')} a minute`
+
 export const TOTAL_LABELS = { week: 'Last 7 days', month: 'This month', year: 'This year', all: 'All time' } as const
 
 export function totalsLine(total: { reading: number; listening: number }): string {

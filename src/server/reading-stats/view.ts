@@ -1,11 +1,16 @@
 import '@tanstack/react-start/server-only'
 import {
+  type BookTime,
   type DayStats,
   type FinishedBook,
+  MAX_BOOK_TIMES_SHOWN,
   MAX_DAY_SECONDS,
   MAX_FINISHED_SHOWN,
+  MAX_SESSIONS_SHOWN,
+  MIN_SESSION_WORD_SECONDS,
   type ReadingStatsState,
   type ReadingSummaryState,
+  type SessionStats,
   type TotalStats,
   type YearGoalCounts,
 } from '~/shared/reading-stats/contract'
@@ -74,13 +79,85 @@ export function toSummaryState(rows: SummaryRows): Extract<ReadingSummaryState, 
 
 const HOUR_SECONDS = 3_600
 
-/** The rows the Stats page adds to the summary's: the finished books, every read, and this year's goal. */
+/** One kind of time on one book this year, labelled, as `bookTotals` adds it up. */
+export interface BookTimeRow {
+  book: string
+  title: string
+  href: string | null
+  kind: 'reading' | 'listening'
+  seconds: number
+  sessions: number
+  lastDay: Day
+}
+
+/** A session with a start, labelled, as `recentSessions` gives it. */
+export interface SessionRow {
+  book: string | null
+  title: string | null
+  href: string | null
+  kind: 'reading' | 'listening'
+  startedAt: Date
+  seconds: number
+  words: number
+  wordSeconds: number
+}
+
+/** Whether this year has time from before sessions named a book, and when the first session with a start began. */
+export interface BookSplit {
+  unsplitThisYear: boolean
+  firstStartedAt: Date | null
+}
+
+/** The first day of the year time by book covers: this year's, in the reader's zone. */
+export const booksFrom = (today: Day): Day => `${today.slice(0, 4)}-01-01`
+
+/** The rows the Stats page adds to the summary's: the finished books, every read, this year's goal, and its sessions. */
 interface StatsRows extends Rows {
   finished: readonly ResolvedFinished[]
   /** When each read finished, re-reads included, as `listReads` gives them. */
   reads: readonly Date[]
   yearGoal: YearGoalCounts | null
+  bookTimes: readonly BookTimeRow[]
+  sessions: readonly SessionRow[]
+  split: BookSplit
 }
+
+/** Each book's reading and listening this year together, the most time first, then the latest read. */
+function bookTimesOf(rows: readonly BookTimeRow[], today: Day): BookTime[] {
+  const from = booksFrom(today)
+  const books = new Map<string, BookTime>()
+  for (const row of rows) {
+    if (row.lastDay < from) continue
+    const book = books.get(row.book) ?? {
+      book: row.book,
+      title: row.title,
+      href: row.href,
+      readingSeconds: 0,
+      listeningSeconds: 0,
+      sessions: 0,
+      lastDay: row.lastDay,
+    }
+    if (row.kind === 'reading') book.readingSeconds += row.seconds
+    else book.listeningSeconds += row.seconds
+    book.sessions += row.sessions
+    if (row.lastDay > book.lastDay) book.lastDay = row.lastDay
+    books.set(row.book, book)
+  }
+  const total = (book: BookTime) => book.readingSeconds + book.listeningSeconds
+  return [...books.values()]
+    .sort((a, b) => total(b) - total(a) || b.lastDay.localeCompare(a.lastDay) || a.title.localeCompare(b.title))
+    .slice(0, MAX_BOOK_TIMES_SHOWN)
+}
+
+const sessionOf = (row: SessionRow): SessionStats => ({
+  book: row.book,
+  title: row.title,
+  href: row.href,
+  kind: row.kind,
+  startedAt: row.startedAt.toISOString(),
+  seconds: row.seconds,
+  wordsPerMinute: row.wordSeconds >= MIN_SESSION_WORD_SECONDS ? Math.round((row.words / row.wordSeconds) * 60) : null,
+})
 
 export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, { state: 'ready' }>, 'years'> {
   const { today, zone, history } = rows
@@ -144,5 +221,12 @@ export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, {
       books: goal?.books ? paceOf(readsThisYear, goal.books, today) : null,
       hours: goal?.hours ? paceOf(hoursThisYear, goal.hours, today) : null,
     },
+    books: bookTimesOf(rows.bookTimes, today),
+    sessions: rows.sessions.slice(0, MAX_SESSIONS_SHOWN).map(sessionOf),
+    unsplitBefore: rows.split.unsplitThisYear
+      ? rows.split.firstStartedAt
+        ? dayIn(rows.split.firstStartedAt, zone)
+        : today
+      : null,
   }
 }

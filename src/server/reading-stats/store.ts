@@ -63,6 +63,90 @@ export async function dayTotals(db: Db, userId: number): Promise<DayTotal[]> {
   return rows.map((r) => ({ day: r.day, kind: r.kind, seconds: Number(r.seconds) }))
 }
 
+/** One kind of time on one book since `fromDay`: how long, in how many sessions, and the last day. */
+export interface BookTotal {
+  ref: BookRef
+  kind: 'reading' | 'listening'
+  seconds: number
+  sessions: number
+  lastDay: Day
+}
+
+export async function bookTotals(db: Db, userId: number, fromDay: Day): Promise<BookTotal[]> {
+  const rows = await db<
+    {
+      book_slug: string | null
+      user_book_id: string | null
+      kind: BookTotal['kind']
+      seconds: string
+      sessions: string
+      last_day: string
+    }[]
+  >`
+    select book_slug, user_book_id, kind, sum(seconds) as seconds, count(*) as sessions, max(day)::text as last_day
+    from reading_time
+    where user_id = ${userId} and day >= ${fromDay}::date and (book_slug is not null or user_book_id is not null)
+    group by book_slug, user_book_id, kind`
+  return rows.map((r) => ({
+    ref: bookOf(r),
+    kind: r.kind,
+    seconds: Number(r.seconds),
+    sessions: Number(r.sessions),
+    lastDay: r.last_day,
+  }))
+}
+
+/** A session with a start; its book is null when it had none, or its private book was deleted. */
+export interface StartedSession {
+  ref: BookRef | null
+  kind: 'reading' | 'listening'
+  startedAt: Date
+  seconds: number
+  words: number
+  wordSeconds: number
+}
+
+/** The newest `limit` sessions with a start, newest first. */
+export async function recentSessions(db: Db, userId: number, limit: number): Promise<StartedSession[]> {
+  const rows = await db<
+    {
+      book_slug: string | null
+      user_book_id: string | null
+      kind: StartedSession['kind']
+      started_at: Date
+      seconds: number
+      words: number
+      word_seconds: number
+    }[]
+  >`
+    select book_slug, user_book_id, kind, started_at, seconds, words, word_seconds from reading_time
+    where user_id = ${userId} and started_at is not null
+    order by started_at desc, id limit ${limit}`
+  return rows.map((r) => ({
+    ref: r.book_slug === null && r.user_book_id === null ? null : bookOf(r),
+    kind: r.kind,
+    startedAt: r.started_at,
+    seconds: r.seconds,
+    words: r.words,
+    wordSeconds: r.word_seconds,
+  }))
+}
+
+/**
+ * Whether time since `fromDay` holds sessions from before they had a start, which are never split by book, and when
+ * the reader's first session with a start began.
+ */
+export async function bookSplit(
+  db: Db,
+  userId: number,
+  fromDay: Day,
+): Promise<{ unsplitThisYear: boolean; firstStartedAt: Date | null }> {
+  const [row] = await db<{ unsplit: boolean | null; first: Date | null }[]>`
+    select bool_or(started_at is null and day >= ${fromDay}::date) as unsplit, min(started_at) as first
+    from reading_time where user_id = ${userId}`
+  return { unsplitThisYear: row?.unsplit === true, firstStartedAt: row?.first ?? null }
+}
+
 export async function goalHistory(db: Db, userId: number): Promise<GoalChange[]> {
   const rows = await db<{ from_day: string; minutes: number }[]>`
     select from_day::text as from_day, minutes from reading_goals where user_id = ${userId} order by from_day`
