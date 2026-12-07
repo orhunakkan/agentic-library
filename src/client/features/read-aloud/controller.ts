@@ -82,7 +82,11 @@ export interface ReadAloudState {
   book: SpeechBook | null
   chapter: Pick<SpeechChapter, 'index' | 'slug' | 'title' | 'number' | 'chapterCount'> | null
   page: { index: number; href: string; label: string; position: PagePosition } | null
-  utterance: { start: number; end: number } | null
+  /**
+   * The sentence being spoken, or the one paused on: its span in the page's text and the page's own words for it,
+   * which can differ from what the voice says for code, formulas and note markers.
+   */
+  utterance: { start: number; end: number; text: string } | null
   status: Status
   following: boolean
   rate: number
@@ -225,7 +229,10 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       state = {
         ...state,
         page: page ? { index: cursor.pageIndex, href: page.href, label: page.label, position: page.position } : null,
-        utterance: utterance ? { start: utterance.start, end: utterance.end } : null,
+        utterance:
+          utterance && page
+            ? { start: utterance.start, end: utterance.end, text: page.text.slice(utterance.start, utterance.end) }
+            : null,
         fraction: fraction(current.plan, cursor),
         minutesLeft: minutesLeft(current.plan, cursor, state.rate),
       }

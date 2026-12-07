@@ -1,9 +1,13 @@
 import type { NewAudioBookmark } from '~/client/features/bookmarks/audio-bookmark-list'
+import type { NewHighlight } from '~/client/features/highlights/highlight-list'
 import type { ReadAloudState, StartAt } from '~/client/features/read-aloud/controller'
+import { isRepoSpeechKey } from '~/client/features/read-aloud/repo-speech'
 import { formatClock, formatDuration } from '~/client/lib/format'
 import type { AudioBookmarkView } from '~/shared/bookmarks/audio'
 import type { PlayerBook, PlayerEpisode } from '~/shared/content/book-page'
 import { fromStored, toStored } from '~/shared/content/position'
+import { MAX_PASSAGE } from '~/shared/highlights/limits'
+import { codePointCount } from '~/shared/lib/code-point-count'
 import type { SpeechBook } from '~/shared/read-aloud/speech-text'
 import type { TransportState } from './transport'
 
@@ -73,6 +77,36 @@ export function momentOf(now: NowPlaying): NewAudioBookmark | null {
     }
   }
   return null
+}
+
+/**
+ * The sentence read aloud is speaking, or is paused on, as a highlight of its book: none during a chapter's spoken
+ * title, in a repository file, or while an audiobook plays. `position` is only the list's draft until the server
+ * answers with the saved highlight.
+ */
+export function sentenceOf(now: NowPlaying): (NewHighlight & { book: string }) | null {
+  if (now.source !== 'read-aloud') return null
+  const { book, chapter, page, utterance } = now
+  if (!chapter || !page || !utterance || isRepoSpeechKey(book.slug)) return null
+  const { start, end, text } = utterance
+  if (!text.trim() || codePointCount(text) > MAX_PASSAGE) return null
+  return {
+    book: book.slug,
+    position: page.position,
+    start,
+    end,
+    text,
+    place: {
+      chapterIndex: chapter.index,
+      chapterTitle: chapter.title,
+      ...toStored(page.position),
+      pageHref: page.href,
+      label: page.label,
+      position: page.index,
+      start,
+      end,
+    },
+  }
 }
 
 export function partsOf(now: NowPlaying): { items: { value: string; label: string }[]; current: string | null } {

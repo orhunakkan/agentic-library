@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { bookmarkKind, bookmarkPlay, momentOf, nowPlaying, partsOf } from '~/client/features/player/now-playing'
+import {
+  bookmarkKind,
+  bookmarkPlay,
+  momentOf,
+  nowPlaying,
+  partsOf,
+  sentenceOf,
+} from '~/client/features/player/now-playing'
 import type { TransportState } from '~/client/features/player/transport'
 import type { ReadAloudState } from '~/client/features/read-aloud/controller'
+import { repoSpeechKey } from '~/client/features/read-aloud/repo-speech'
 import type { PlayerBook, PlayerEpisode } from '~/shared/content/book-page'
+import { MAX_PASSAGE } from '~/shared/highlights/limits'
 import type { SpeechBook } from '~/shared/read-aloud/speech-text'
 
 const book: PlayerBook = {
@@ -62,7 +71,7 @@ const voice = {
   book: speechBook,
   chapter: { index: 1, slug: 'self', title: 'Self', number: 2, chapterCount: 2 },
   page,
-  utterance: { start: 140, end: 200 },
+  utterance: { start: 140, end: 154, text: 'Trust thyself.' },
   status: 'playing',
   engine: 'local',
 } as ReadAloudState
@@ -128,6 +137,51 @@ describe('momentOf', () => {
   it('is nothing before read aloud is at a page, or with nothing playing', () => {
     expect(momentOf(nowPlaying(idleAudio, { ...voice, page: null } as ReadAloudState))).toBeNull()
     expect(momentOf({ source: null })).toBeNull()
+  })
+})
+
+describe('sentenceOf', () => {
+  it("is read aloud's sentence as a highlight on its page", () => {
+    expect(sentenceOf(nowPlaying(idleAudio, voice))).toEqual({
+      book: 'emerson',
+      position: { chapter: 'self', page: 2 },
+      start: 140,
+      end: 154,
+      text: 'Trust thyself.',
+      place: {
+        chapterIndex: 1,
+        chapterTitle: 'Self',
+        chapter: 'self',
+        page: 2,
+        pageHref: '/read/emerson/self/2',
+        label: 'Ch. 2 · p. 2',
+        position: 1,
+        start: 140,
+        end: 154,
+      },
+    })
+  })
+
+  it("is nothing while the chapter's title is said, or before read aloud is at a page", () => {
+    expect(sentenceOf(nowPlaying(idleAudio, { ...voice, utterance: null } as ReadAloudState))).toBeNull()
+    expect(sentenceOf(nowPlaying(idleAudio, { ...voice, page: null } as ReadAloudState))).toBeNull()
+    expect(sentenceOf(nowPlaying(idleAudio, { ...voice, chapter: null } as ReadAloudState))).toBeNull()
+  })
+
+  it('is nothing for a repository file, an audiobook, or with nothing playing', () => {
+    const repo = { ...voice, book: { ...speechBook, slug: repoSpeechKey('r1', 'README.md') } } as ReadAloudState
+    expect(sentenceOf(nowPlaying(idleAudio, repo))).toBeNull()
+    expect(sentenceOf(nowPlaying(audio, idleVoice))).toBeNull()
+    expect(sentenceOf({ source: null })).toBeNull()
+  })
+
+  it('is nothing for a sentence of only spaces, or one longer than a highlight may be', () => {
+    const blank = { ...voice, utterance: { start: 140, end: 143, text: ' \n ' } } as ReadAloudState
+    expect(sentenceOf(nowPlaying(idleAudio, blank))).toBeNull()
+    const long = { ...voice, utterance: { start: 0, end: MAX_PASSAGE + 1, text: 'é'.repeat(MAX_PASSAGE + 1) } }
+    expect(sentenceOf(nowPlaying(idleAudio, long as ReadAloudState))).toBeNull()
+    const longest = { ...voice, utterance: { start: 0, end: MAX_PASSAGE, text: '😀'.repeat(MAX_PASSAGE) } }
+    expect(sentenceOf(nowPlaying(idleAudio, longest as ReadAloudState))?.text).toHaveLength(2 * MAX_PASSAGE)
   })
 })
 

@@ -270,7 +270,7 @@ describe('starting', () => {
     expect(t.state().page).toMatchObject({ index: 0, href: '/read/essays/history', label: 'Ch. 1 · p. 1' })
     await t.end()
     expect(t.texts().at(-1)).toBe('One.')
-    expect(t.state().utterance).toEqual({ start: 0, end: 4 })
+    expect(t.state().utterance).toEqual({ start: 0, end: 4, text: 'One.' })
     expect(t.state().book?.title).toBe('Essays')
     expect(t.state().chapter).toMatchObject({ index: 0, title: 'History', chapterCount: 2 })
   })
@@ -403,7 +403,29 @@ describe('reading on', () => {
     await t.end()
     await t.end()
     expect(t.texts().at(-1)).toBe('Code example.')
-    expect(t.state().utterance).toEqual({ start: 5, end: 14 })
+    expect(t.state().utterance).toEqual({ start: 5, end: 14, text: 'let x = 1' })
+  })
+
+  it("gives the sentence's own words on the page, a note's marker kept, while the voice passes over it", async () => {
+    const noted: ChapterBook = {
+      ...book,
+      chapters: [
+        {
+          id: 'c1',
+          slug: 'history',
+          title: 'History',
+          pages: [
+            '<p>One mind<sup class="note-ref"><button type="button" data-note="1">7</button></sup> for all.</p>' +
+              '<aside class="notes" role="doc-endnotes"><ol><li data-note-body="1"><p>Said.</p></li></ol></aside>',
+          ],
+        },
+      ],
+    }
+    const t = setup({ content: noted })
+    await t.start(page(0, 'history', 1))
+    await t.end()
+    expect(t.texts().at(-1)).toBe('One mind for all.')
+    expect(t.state().utterance).toEqual({ start: 0, end: 18, text: 'One mind7 for all.' })
   })
 
   it("stops at the end of the book and marks it finished, so the next start is the book's beginning", async () => {
@@ -603,7 +625,7 @@ describe('controls', () => {
     t.readAloud.toggle()
     t.readAloud.nextSentence()
     expect(t.texts().at(-1)).toBe('One.')
-    expect(t.state().utterance).toEqual({ start: 5, end: 9 })
+    expect(t.state().utterance).toEqual({ start: 5, end: 9, text: 'Two.' })
   })
 
   it("goes on to the next chapter from a chapter's last sentence", async () => {
