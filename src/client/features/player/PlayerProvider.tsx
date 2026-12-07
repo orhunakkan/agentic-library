@@ -65,9 +65,10 @@ export function PlayerProvider({ children, signedIn = false }: { children: React
 
   const { now, readAloud: reading, playing } = state
 
+  const playingBook = now.source ? now.book.slug : null
   useEffect(() => {
-    readingTime.setListening(playing)
-  }, [playing])
+    readingTime.setListening(playing, playingBook)
+  }, [playing, playingBook])
 
   useEffect(() => {
     if (!reading.book && reading.problem) toast(problemMessage(reading.problem))

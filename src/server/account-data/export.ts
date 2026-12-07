@@ -251,6 +251,16 @@ export interface AccountRows {
   }[]
   speechUsage: { minute: Date; characters: number; otherCharacters: number; requests: number }[]
   readingTime: { day: string; readingSeconds: number; listeningSeconds: number }[]
+  /** Each stretch of reading or listening, newest first; one from before sessions named a book has no book and no start. */
+  readingSessions: (BookKey & {
+    id: string
+    kind: string
+    day: string
+    seconds: number
+    startedAt: Date | null
+    words: number
+    wordSeconds: number
+  })[]
   /** Each time the reader finished a book, so a book read twice is listed twice. */
   finishedBooks: (BookKey & { finishedAt: Date })[]
   readingStatus: (BookKey & {
@@ -541,6 +551,16 @@ export function toAccountExport(
       day: t.day,
       readingSeconds: t.readingSeconds,
       listeningSeconds: t.listeningSeconds,
+    })),
+    readingSessions: rows.readingSessions.map((session) => ({
+      id: session.id,
+      kind: session.kind,
+      day: session.day,
+      seconds: session.seconds,
+      book: session.userBookId !== null ? privateBookSlug(session.userBookId) : session.slug,
+      startedAt: isoOrNull(session.startedAt),
+      words: session.words,
+      wordSeconds: session.wordSeconds,
     })),
     finishedBooks: rows.finishedBooks.map((f) => ({ book: book(f), finishedAt: iso(f.finishedAt) })),
     readingStatus: rows.readingStatus.map((r) => ({

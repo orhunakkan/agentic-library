@@ -4,7 +4,8 @@ import type { Day } from '~/shared/reading-stats/days'
 import type { GoalChange } from '~/shared/reading-stats/goals'
 import { isReviewYear } from '~/shared/reading-stats/year-review'
 import type { TimeWrite } from '~/shared/sync/sync'
-import { type BookRef, bookOf } from '../books/ref.ts'
+import { ownedBook } from '../books/book.ts'
+import { type BookRef, bookOf, refFor } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
 
 const keepZone = (db: Db, userId: number, zone: string) =>
@@ -13,16 +14,24 @@ const keepZone = (db: Db, userId: number, zone: string) =>
 export async function saveTime(
   pool: Pool,
   userId: number,
-  items: readonly Pick<TimeWrite, 'id' | 'kind' | 'day' | 'seconds'>[],
+  items: readonly Pick<TimeWrite, 'id' | 'kind' | 'day' | 'seconds' | 'book' | 'startedAt'>[],
   zone: string | null,
 ): Promise<number> {
   return pool.begin(async (tx) => {
     if (zone !== null) await keepZone(tx, userId, zone)
     let skipped = 0
     for (const item of items) {
+      const ref = item.book === null ? null : refFor(item.book)
+      /** A private book is stored only when it is the reader's own; any other is stored as no book. */
+      const userBookId = ref?.userBookId
+        ? tx`case when ${ownedBook(tx, userId, ref)} then ${ref.userBookId}::uuid end`
+        : tx`null::uuid`
+      const startedAt = item.startedAt === null ? null : new Date(item.startedAt)
+      /** On a resend only the seconds grow: the book and the start stay as first stored. */
       const saved = await tx`
-        insert into reading_time (user_id, id, kind, day, seconds)
-        select ${userId}::bigint, ${item.id}::uuid, ${item.kind}::text, ${item.day}::date, ${item.seconds}::int
+        insert into reading_time (user_id, id, kind, day, seconds, book_slug, user_book_id, started_at)
+        select ${userId}::bigint, ${item.id}::uuid, ${item.kind}::text, ${item.day}::date, ${item.seconds}::int,
+          ${ref?.slug ?? null}::text, ${userBookId}, ${startedAt}::timestamptz
         where (select count(*) from reading_time where user_id = ${userId} and day = ${item.day}::date)
             < ${MAX_SESSIONS_PER_DAY}
           or exists (select 1 from reading_time where user_id = ${userId} and id = ${item.id}::uuid)

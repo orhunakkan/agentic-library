@@ -94,6 +94,8 @@ const session = (day: string, seconds: number, kind: 'reading' | 'listening' = '
   kind,
   day,
   seconds,
+  book: null,
+  startedAt: null,
 })
 const addTime = (userId: number, items: ReturnType<typeof session>[], zone: string | null = null) =>
   saveTime(db(), userId, items, zone)

@@ -69,6 +69,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     notes,
     speechUsage,
     readingTime,
+    readingSessions,
     finishedBooks,
     readingStatus,
     readingGoals,
@@ -365,6 +366,22 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         coalesce(sum(seconds) filter (where kind = 'reading'), 0) as reading,
         coalesce(sum(seconds) filter (where kind = 'listening'), 0) as listening
       from reading_time where user_id = ${userId} group by day order by day desc`,
+    db<
+      {
+        id: string
+        kind: string
+        day: string
+        seconds: number
+        book_slug: string | null
+        user_book_id: string | null
+        started_at: Date | null
+        words: number
+        word_seconds: number
+      }[]
+    >`
+      select id, kind, day::text as day, seconds, book_slug, user_book_id, started_at, words, word_seconds
+      from reading_time where user_id = ${userId}
+      order by day desc, started_at desc nulls last, updated_at desc, id`,
     db<{ book_slug: string | null; user_book_id: string | null; finished_at: Date }[]>`
       select book_slug, user_book_id, finished_at from book_reads
       where user_id = ${userId} order by finished_at desc, id`,
@@ -640,6 +657,16 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       day: r.day,
       readingSeconds: Number(r.reading),
       listeningSeconds: Number(r.listening),
+    })),
+    readingSessions: readingSessions.map((r) => ({
+      ...bookKey(r),
+      id: r.id,
+      kind: r.kind,
+      day: r.day,
+      seconds: r.seconds,
+      startedAt: r.started_at,
+      words: r.words,
+      wordSeconds: r.word_seconds,
     })),
     finishedBooks: finishedBooks.map((f) => ({ ...bookKey(f), finishedAt: f.finished_at })),
     readingStatus: readingStatus.map((r) => ({

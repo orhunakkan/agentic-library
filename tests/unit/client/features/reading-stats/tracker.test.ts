@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTracker, newSessionId } from '~/client/features/reading-stats/tracker'
+import { privateBookSlug } from '~/shared/content/book-slug'
 import type { TimeWrite } from '~/shared/sync/sync'
 
 const NOON = Date.parse('2026-11-21T12:00:00Z')
@@ -84,7 +85,7 @@ describe('listening', () => {
     const t = setup()
     t.tracker.setAccount('ada')
     t.tracker.setVisible(false)
-    t.tracker.setListening(true)
+    t.tracker.setListening(true, null)
     t.pass(3 * 60_000, 60_000)
     expect(t.total('listening')).toBe(180)
     t.jump(20 * 60_000)
@@ -94,11 +95,11 @@ describe('listening', () => {
 
   it('counts once, as listening, while a reader page is read along with the voice', () => {
     const t = reading()
-    t.tracker.setListening(true)
+    t.tracker.setListening(true, null)
     t.pass(60_000)
     expect(t.total('listening')).toBe(60)
     expect(t.total('reading')).toBe(0)
-    t.tracker.setListening(false)
+    t.tracker.setListening(false, null)
     t.tracker.activity()
     t.pass(10_000)
     expect(t.total('reading')).toBe(10)
@@ -109,7 +110,7 @@ describe('sessions', () => {
   it('roll on a change of kind', () => {
     const t = reading()
     t.pass(20_000)
-    t.tracker.setListening(true)
+    t.tracker.setListening(true, null)
     t.pass(20_000)
     expect(t.sessions().map((s) => [s.id, s.kind, s.seconds])).toEqual([
       ['s1', 'reading', 20],
@@ -129,14 +130,14 @@ describe('sessions', () => {
   it('roll at 14,400 seconds', () => {
     const t = setup()
     t.tracker.setAccount('ada')
-    t.tracker.setListening(true)
+    t.tracker.setListening(true, null)
     t.pass(4 * 3_600_000 + 60_000, 60_000)
     expect(t.sessions().map((s) => s.seconds)).toEqual([14_400, 60])
   })
 
   it('roll on a change of account, and count nothing while off', () => {
     const t = setup()
-    t.tracker.setListening(true)
+    t.tracker.setListening(true, null)
     t.pass(60_000)
     expect(t.sent).toEqual([])
     t.tracker.setAccount('ada')
@@ -154,14 +155,95 @@ describe('sessions', () => {
   it('send whole seconds, only as they grow, with when they were counted', () => {
     const t = setup()
     t.tracker.setAccount('ada')
-    t.tracker.setListening(true)
+    t.tracker.setListening(true, null)
     t.pass(400, 400)
     expect(t.sent).toEqual([])
     t.pass(1_000, 400)
     t.pass(1_000, 400)
     const seconds = t.sent.map((s) => s.seconds)
     expect(seconds).toEqual([1, 2])
-    expect(t.sent.at(-1)).toEqual({ id: 's1', kind: 'listening', day: '2026-11-21', seconds: 2, at: NOON + 2_200 })
+    expect(t.sent.at(-1)).toEqual({
+      id: 's1',
+      kind: 'listening',
+      day: '2026-11-21',
+      seconds: 2,
+      at: NOON + 2_200,
+      book: null,
+      startedAt: NOON,
+    })
+  })
+
+  it('roll on a change of book, and name the book and when they started', () => {
+    const t = reading()
+    t.tracker.setBook('pride-and-prejudice')
+    t.pass(20_000)
+    const ownBook = privateBookSlug('3f1c2a9e-8d4b-4c2a-9e1f-0a7b6c5d4e3f')
+    t.tracker.setBook(ownBook)
+    t.pass(10_000)
+    expect(t.sessions().map((s) => [s.id, s.book, s.startedAt, s.seconds])).toEqual([
+      ['s1', 'pride-and-prejudice', NOON, 20],
+      ['s2', ownBook, NOON + 20_000, 10],
+    ])
+  })
+
+  it('keep the session when the same book is set again, as on a page turn', () => {
+    const t = reading()
+    t.tracker.setBook('emma')
+    t.pass(10_000)
+    t.tracker.setBook('emma')
+    t.pass(10_000)
+    expect(t.sessions().map((s) => [s.id, s.book, s.seconds])).toEqual([['s1', 'emma', 20]])
+  })
+
+  it('name no book for a value that isn’t a book slug', () => {
+    const t = reading()
+    t.tracker.setBook('Not a slug!')
+    t.pass(10_000)
+    t.tracker.setListening(true, 'repo:abc:README.md')
+    t.pass(10_000)
+    expect(t.sessions().map((s) => [s.kind, s.book])).toEqual([
+      ['reading', null],
+      ['listening', null],
+    ])
+  })
+
+  it('roll after a pause of more than 10 minutes, but not after 9 or exactly 10', () => {
+    const t = reading()
+    t.tracker.setBook('emma')
+    t.pass(60_000)
+    const pauseThenRead = (ms: number) => {
+      t.tracker.setVisible(false)
+      t.jump(ms)
+      t.tracker.setVisible(true)
+      t.tracker.activity()
+      t.pass(10_000)
+    }
+    pauseThenRead(9 * 60_000)
+    pauseThenRead(10 * 60_000)
+    pauseThenRead(10 * 60_000 + 1_000)
+    expect(t.sessions().map((s) => [s.id, s.seconds, s.startedAt])).toEqual([
+      ['s1', 80, NOON],
+      ['s2', 10, NOON + 80_000 + 29 * 60_000 + 1_000],
+    ])
+  })
+
+  it('carry the book that is playing while listening, and the reader’s book again after', () => {
+    const t = reading()
+    t.tracker.setBook('emma')
+    t.pass(10_000)
+    t.tracker.setListening(true, 'persuasion')
+    t.pass(10_000)
+    t.tracker.setListening(true, 'emma')
+    t.pass(10_000)
+    t.tracker.setListening(false, null)
+    t.tracker.activity()
+    t.pass(10_000)
+    expect(t.sessions().map((s) => [s.id, s.kind, s.book])).toEqual([
+      ['s1', 'reading', 'emma'],
+      ['s2', 'listening', 'persuasion'],
+      ['s3', 'listening', 'emma'],
+      ['s4', 'reading', 'emma'],
+    ])
   })
 })
 

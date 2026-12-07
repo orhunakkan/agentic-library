@@ -708,6 +708,34 @@ describe('migrations', () => {
     await expect(sql`update user_books set text_direction = 'auto'`).rejects.toThrow(/check/)
   })
 
+  it('keep the previous release’s reading time, with no book, no start and no words, and one book at most', async () => {
+    await migrateBefore('0056')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('timer', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    await sql`
+      insert into reading_time (user_id, id, kind, day, seconds)
+      values (${userId}, gen_random_uuid(), 'reading', '2026-12-01', 600),
+        (${userId}, gen_random_uuid(), 'listening', '2026-12-01', 1200)`
+    const kept = () => sql`select id, kind, day, seconds, updated_at from reading_time order by kind`
+    const before = await kept()
+
+    await migrate({ url: databaseUrl })
+    expect(await kept()).toEqual(before)
+    expect(await sql`select book_slug, user_book_id, started_at, words, word_seconds from reading_time`).toEqual([
+      { book_slug: null, user_book_id: null, started_at: null, words: 0, word_seconds: 0 },
+      { book_slug: null, user_book_id: null, started_at: null, words: 0, word_seconds: 0 },
+    ])
+    const [book] = await sql<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count)
+      values (${userId}, 'Notes', 'a', 'en', 1) returning id`
+    await expect(
+      sql`update reading_time set book_slug = 'emma', user_book_id = ${book?.id ?? ''} where kind = 'reading'`,
+    ).rejects.toThrow(/reading_time_one_book/)
+    await expect(sql`update reading_time set words = -1`).rejects.toThrow(/check/)
+    await expect(sql`update reading_time set word_seconds = 14401`).rejects.toThrow(/check/)
+  })
+
   it('roll a failing file back completely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
     try {

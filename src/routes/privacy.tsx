@@ -103,12 +103,13 @@ function PrivacyPage() {
         </p>
         <p>
           While you’re signed in, Folio counts the time you spend reading and listening for your reading stats: how many
-          seconds in each stretch of reading or listening, and on which day, never which book or page. It also keeps the
-          books you finished and when, each book’s reading status (to read, reading, finished or did not finish), the
-          page you stopped at when you didn’t finish one, and each time you finished a book again, your daily and yearly
-          goals, and your device’s time zone, to know which day is today for you. They’re in your data’s download,
-          they’re deleted with your account, and nobody else sees them. Your year in review is worked out from these
-          when you open it. Its image is made when you ask for it, and Folio doesn’t keep it or share it.
+          seconds in each stretch of reading or listening, on which day, which book it was and when it started, and how
+          many words you read through in it, never which page. It also keeps the books you finished and when, each
+          book’s reading status (to read, reading, finished or did not finish), the page you stopped at when you didn’t
+          finish one, and each time you finished a book again, your daily and yearly goals, and your device’s time zone,
+          to know which day is today for you. They’re in your data’s download, they’re deleted with your account, and
+          nobody else sees them. Your year in review is worked out from these when you open it. Its image is made when
+          you ask for it, and Folio doesn’t keep it or share it.
         </p>
         <p>To keep accounts safe, Folio keeps:</p>
         <ul className="list-disc space-y-2 pl-6">

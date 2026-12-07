@@ -49,6 +49,10 @@ export interface TimeWrite {
   day: string
   seconds: number
   at: number
+  /** The book read or listened to, or null when there was none, such as a repository file read aloud. */
+  book: string | null
+  /** When the session started, in epoch ms; null only from a tab still running the release before sessions had one. */
+  startedAt: number | null
 }
 export interface SyncBatch {
   reading?: ReadingWrite[]

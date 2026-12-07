@@ -110,6 +110,8 @@ describe('parseSyncBatch', () => {
       day: '2026-11-21',
       seconds: 90,
       at: 1000,
+      book: 'pride-and-prejudice',
+      startedAt: 500,
     }
 
     it('accepts a batch of time alone, with the zone or without it', () => {
@@ -131,11 +133,35 @@ describe('parseSyncBatch', () => {
         { ...time, seconds: 14_401 },
         { ...time, seconds: 1.5 },
         { ...time, at: -1 },
-        { ...time, book: 'pride-and-prejudice' },
+        { ...time, book: 'Pride and Prejudice' },
+        { ...time, book: 'u-not-a-uuid' },
+        { ...time, book: 7 },
+        { ...time, startedAt: 1001 },
+        { ...time, startedAt: -1 },
+        { ...time, startedAt: 1.5 },
+        { ...time, startedAt: null },
+        { ...time, page: 3 },
         { id: time.id, kind: time.kind, day: time.day, at: time.at },
       ]
       for (const item of refused) expect(parse({ time: [item] })).toBeNull()
       expect(parse({ time: Array.from({ length: 21 }, () => time) })).toBeNull()
+    })
+
+    it('takes the book and the start, with no book for a session that had none', () => {
+      const privateBook = privateBookSlug('3f1c2a9e-8d4b-4c2a-9e1f-0a7b6c5d4e3f')
+      expect(parse({ time: [{ ...time, book: privateBook }] })?.time).toEqual([{ ...time, book: privateBook }])
+      expect(parse({ time: [{ ...time, book: null }] })?.time).toEqual([{ ...time, book: null }])
+      expect(parse({ time: [{ ...time, startedAt: 1000 }] })?.time?.[0]?.startedAt).toBe(1000)
+    })
+
+    it('still takes the shape a tab on the previous release sends, with no book and no start', () => {
+      const { book: _book, startedAt: _startedAt, ...old } = time
+      expect(parse({ time: [old] })?.time).toEqual([{ ...old, book: null, startedAt: null }])
+    })
+
+    it('clamps the start to now, as it does when the session was last counted', () => {
+      const ahead = { ...time, startedAt: NOW + 5_000, at: NOW + 10_000 }
+      expect(parse({ time: [ahead] })?.time?.[0]).toMatchObject({ startedAt: NOW, at: NOW })
     })
 
     it('refuses a zone without time, and a zone Intl doesn’t know', () => {

@@ -7,6 +7,8 @@ export const MAX_READING_STEP_MS = 10_000
 export const MAX_LISTENING_STEP_MS = 300_000
 export const MAX_SESSION_SECONDS = 14_400
 export const MAX_SESSIONS_PER_DAY = 200
+/** A pause longer than this, with nothing counted, starts a new session: long enough to make tea mid-chapter. */
+export const SESSION_GAP_MS = 10 * 60_000
 export const DAY_WINDOW = { before: 7, after: 1 } as const
 export const MAX_DAY_SECONDS = 86_400
 export const MAX_FINISHED_SHOWN = 100

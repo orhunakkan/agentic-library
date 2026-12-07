@@ -58,17 +58,33 @@ function settingsItem(value: unknown, now: number): SettingsWrite | null {
   return values && { values, at: Math.min(value.at, now) }
 }
 
+const TIME_KEYS = ['id', 'kind', 'day', 'seconds', 'at'] as const
+
+/**
+ * A session's time. The book and the start are optional, as a tab still running the release before them sends neither;
+ * then the session is stored with no book and no start.
+ */
 function timeItem(value: unknown, now: number): TimeWrite | null {
-  if (!isObject(value) || !exactly(value, ['id', 'kind', 'day', 'seconds', 'at'])) return null
+  if (!isObject(value) || !only(value, [...TIME_KEYS, 'book', 'startedAt'])) return null
+  if (!TIME_KEYS.every((key) => key in value)) return null
   if (typeof value.id !== 'string' || !UUID.test(value.id)) return null
   if (value.kind !== 'reading' && value.kind !== 'listening') return null
   if (!isDay(value.day) || !isInt(value.seconds, 1, MAX_SESSION_SECONDS) || !isCount(value.at)) return null
+  const book = value.book ?? null
+  if (book !== null && !isBookSlug(book)) return null
+  let startedAt: number | null = null
+  if ('startedAt' in value) {
+    if (!isCount(value.startedAt) || value.startedAt > value.at) return null
+    startedAt = value.startedAt
+  }
   return {
     id: value.id.toLowerCase(),
     kind: value.kind,
     day: value.day,
     seconds: value.seconds,
     at: Math.min(value.at, now),
+    book,
+    startedAt: startedAt === null ? null : Math.min(startedAt, now),
   }
 }
 

@@ -142,8 +142,8 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
       ${`${mark} highlight`}, 'pre', 'suf')`
   await raw`update users set time_zone = 'Europe/Istanbul', notes_page_color = 'dark' where id = ${userId}`
   await raw`
-    insert into reading_time (user_id, id, kind, day, seconds)
-    values (${userId}, gen_random_uuid(), 'reading', '2026-11-20', 1234)`
+    insert into reading_time (user_id, id, kind, day, seconds, user_book_id, started_at, words, word_seconds)
+    values (${userId}, gen_random_uuid(), 'reading', '2026-11-20', 1234, ${bookId}, '2026-11-20T08:00:00Z', 2000, 480)`
   await raw`insert into finished_books (user_id, user_book_id) values (${userId}, ${bookId})`
   await raw`insert into book_reads (user_id, user_book_id, finished_at) values (${userId}, ${bookId}, '2026-11-25T09:00:00Z')`
   await raw`

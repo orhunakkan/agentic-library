@@ -586,6 +586,65 @@ describe('time in POST /account/sync', () => {
     expect(await zone()).toBe('Asia/Kolkata')
   })
 
+  const books = (userId: number) =>
+    raw<{ book_slug: string | null; user_book_id: string | null; started_at: Date | null; seconds: number }[]>`
+      select book_slug, user_book_id, started_at, seconds from reading_time where user_id = ${userId} order by id`
+  const STARTED = Date.parse('2026-12-07T09:30:00Z')
+  /** A session from this release: it names its book and when it started, a minute before it was last counted. */
+  const started = (fields: Record<string, unknown>) => session({ startedAt: STARTED, at: STARTED + 60_000, ...fields })
+
+  it('stores a catalogue book’s slug, the reader’s own book’s id, and when each session started', async () => {
+    const { user, cookie } = await signedIn()
+    const own = await privateBook(user.id)
+    const other = '1f9b8c7e-1d2a-4b3c-8d4e-5f6a7b8c9d0e'
+    const time = [started({ book: 'pride-and-prejudice' }), started({ id: other, book: slugOf(own) })]
+    expect(await answer(await sync(cookie, { time }))).toEqual([200, { ok: true, skipped: 0 }])
+    expect(await books(user.id)).toEqual([
+      { book_slug: 'pride-and-prejudice', user_book_id: null, started_at: new Date(STARTED), seconds: 60 },
+      { book_slug: null, user_book_id: own.userBookId, started_at: new Date(STARTED), seconds: 60 },
+    ])
+  })
+
+  it('stores no book for someone else’s private book or one that doesn’t exist, and keeps the time', async () => {
+    const ada = await signedIn()
+    const bob = await signedIn()
+    const adasBook = await privateBook(ada.user.id)
+    const time = [
+      started({ book: slugOf(adasBook) }),
+      started({ id: '1f9b8c7e-1d2a-4b3c-8d4e-5f6a7b8c9d0e', book: privateBookSlug(crypto.randomUUID()) }),
+    ]
+    expect(await answer(await sync(bob.cookie, { time }))).toEqual([200, { ok: true, skipped: 0 }])
+    expect((await books(bob.user.id)).map((r) => [r.book_slug, r.user_book_id, r.seconds])).toEqual([
+      [null, null, 60],
+      [null, null, 60],
+    ])
+  })
+
+  it('keeps a session’s time when its private book is deleted, with no book', async () => {
+    const { user, cookie } = await signedIn()
+    const own = await privateBook(user.id)
+    await sync(cookie, { time: [started({ book: slugOf(own), seconds: 600 })] })
+    expect(await deleteBook(db(), user.id, own.userBookId)).toBe(true)
+    expect(await books(user.id)).toEqual([
+      { book_slug: null, user_book_id: null, started_at: new Date(STARTED), seconds: 600 },
+    ])
+  })
+
+  it('keeps the book and the start first stored when a session comes again', async () => {
+    const { user, cookie } = await signedIn()
+    await sync(cookie, { time: [started({ book: 'pride-and-prejudice' })] })
+    await sync(cookie, { time: [started({ book: 'the-prophet', startedAt: STARTED + 5_000, seconds: 90 })] })
+    expect(await books(user.id)).toEqual([
+      { book_slug: 'pride-and-prejudice', user_book_id: null, started_at: new Date(STARTED), seconds: 90 },
+    ])
+  })
+
+  it('stores the shape a tab on the previous release sends, with no book and no start', async () => {
+    const { user, cookie } = await signedIn()
+    expect(await answer(await sync(cookie, { time: [session()] }))).toEqual([200, { ok: true, skipped: 0 }])
+    expect(await books(user.id)).toEqual([{ book_slug: null, user_book_id: null, started_at: null, seconds: 60 }])
+  })
+
   it('saves places and time sent together', async () => {
     const { user, cookie } = await signedIn()
     const reading = [{ book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 }, at: 1000 }]

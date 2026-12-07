@@ -235,6 +235,18 @@ describe('GET /account/export', () => {
       },
     ])
     expect(data.readingTime).toEqual([{ day: '2026-11-20', readingSeconds: 1234, listeningSeconds: 0 }])
+    expect(data.readingSessions).toEqual([
+      {
+        id: expect.any(String),
+        kind: 'reading',
+        day: '2026-11-20',
+        seconds: 1234,
+        book: privateBookSlug(ada.bookId),
+        startedAt: '2026-11-20T08:00:00.000Z',
+        words: 2000,
+        wordSeconds: 480,
+      },
+    ])
     expect(data.finishedBooks).toEqual([
       { book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' }, finishedAt: '2026-11-25T09:00:00.000Z' },
     ])
@@ -271,7 +283,8 @@ describe('GET /account/export', () => {
     expect(data.account.timeZone).toBe('Europe/Istanbul')
     expect(data.account.saveWords).toBe(true)
     const [sessionId] = await raw<{ id: string }[]>`select id from reading_time where user_id = ${ada.userId}`
-    expect(text).not.toContain(sessionId?.id ?? 'missing')
+    expect(data.readingSessions.map((session: { id: string }) => session.id)).toEqual([sessionId?.id])
+    expect(text.split(sessionId?.id ?? 'missing')).toHaveLength(2)
     expect(data.activity.map((e: { event: string }) => e.event)).toEqual([
       'account.exported',
       'logout',

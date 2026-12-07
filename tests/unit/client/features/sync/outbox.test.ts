@@ -84,6 +84,8 @@ const time = (id: string, seconds: number, at = seconds): TimeWrite => ({
   day: '2026-11-21',
   seconds,
   at,
+  book: null,
+  startedAt: 0,
 })
 const settings = (at: number): SettingsWrite => ({
   values: { theme: 'dark', font: 'geist', leading: 'normal', measure: 'wide' },

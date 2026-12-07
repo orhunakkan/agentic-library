@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { shellFor } from '~/client/components/nav-state'
 import { deviceZone, syncOutbox } from '~/client/features/sync/outbox'
 import { isEmbedded } from '~/client/lib/embed'
+import { readerParams } from '~/shared/content/position'
 import { TICK_MS } from '~/shared/reading-stats/contract'
 import { createTracker, newSessionId } from './tracker'
 
@@ -28,8 +29,9 @@ function keepTicking() {
 }
 
 export const readingTime = {
-  setListening: (playing: boolean) => {
-    tracker.setListening(playing)
+  /** Whether something is playing, and the slug of the book it is from, if any. */
+  setListening: (playing: boolean, book: string | null) => {
+    tracker.setListening(playing, book)
     listening = playing
     keepTicking()
   },
@@ -59,6 +61,7 @@ export function useReadingTime(username: string | null): void {
   useEffect(() => {
     reading = shellFor(pathname) === 'reader'
     tracker.setReading(reading)
+    tracker.setBook(readerParams(pathname)?.book ?? null)
     tracker.activity()
     keepTicking()
   }, [pathname])
