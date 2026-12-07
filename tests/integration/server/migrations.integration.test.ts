@@ -649,6 +649,31 @@ describe('migrations', () => {
     await expect(sql`update highlights set tags = null`).rejects.toThrow(/null/)
   })
 
+  it('give the previous release’s endpoints no speech settings and its usage no other characters', async () => {
+    await migrateBefore('0053')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('listener', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    await sql`insert into ai_endpoints (user_id, base_url, model) values (${userId}, 'https://openrouter.ai/api/v1', 'm')`
+    await sql`insert into speech_usage (user_id, minute, characters, requests) values (${userId}, now(), 120, 3)`
+    const endpoints = () => sql`select base_url, model, context_tokens, created_at, updated_at from ai_endpoints`
+    const usage = () => sql`select minute, characters, requests from speech_usage`
+    const before = [await endpoints(), await usage()]
+
+    await migrate({ url: databaseUrl })
+    expect([await endpoints(), await usage()]).toEqual(before)
+    expect(await sql`select speech_model, speech_voices from ai_endpoints`).toEqual([
+      { speech_model: null, speech_voices: [] },
+    ])
+    expect(await sql`select other_characters from speech_usage`).toEqual([{ other_characters: 0 }])
+    const fifty = Array.from({ length: 50 }, (_, i) => `v${i}`)
+    await sql`update ai_endpoints set speech_model = 'kokoro', speech_voices = ${fifty}::text[]`
+    await expect(sql`update ai_endpoints set speech_voices = ${[...fifty, 'v50']}::text[]`).rejects.toThrow(/check/)
+    await expect(sql`update ai_endpoints set speech_model = ''`).rejects.toThrow(/check/)
+    await expect(sql`update ai_endpoints set speech_voices = null`).rejects.toThrow(/null/)
+    await expect(sql`update speech_usage set other_characters = -1`).rejects.toThrow(/check/)
+  })
+
   it('roll a failing file back completely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
     try {

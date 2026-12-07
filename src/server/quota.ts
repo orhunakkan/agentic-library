@@ -18,7 +18,7 @@ import {
   WORD_LOOKUP_LIMIT,
   XRAY_LIMIT,
 } from './rate-limit.ts'
-import { recordUsage, usageSince } from './speech/store.ts'
+import { type CountedAs, recordUsage, usageSince } from './speech/store.ts'
 
 interface EventQuota {
   limit: Limit
@@ -103,30 +103,31 @@ function locked<T>(pool: Pool, userId: number, spend: (tx: Db) => Promise<T>): P
  * Takes a unit of `kind` for the user before it is spent: with the user row locked, it checks the
  * limit and writes the reservation in one transaction, so parallel requests can't all pass the check.
  * A reservation counts whatever the outcome; the caller settles it with the outcome afterwards.
- * Speech takes `amount` read-aloud characters into its usage table, and has nothing to settle.
+ * Speech takes `amount` read-aloud characters into its usage table, and has nothing to settle. Every online voice
+ * counts toward the one limit; `counts` says whether they were ElevenLabs', which its cost line reads, or another's.
  */
 export function take(
   pool: Pool,
   userId: number,
   kind: 'speech',
-  options: { amount: number; now?: Date },
+  options: { amount: number; now?: Date; counts?: CountedAs },
 ): Promise<{ ok: true } | Refused>
 export function take(pool: Pool, userId: number, kind: EventTakeKind, options?: TakeOptions): Promise<Taken>
 export function take(
   pool: Pool,
   userId: number,
   kind: EventTakeKind | 'speech',
-  options: TakeOptions & { amount?: number } = {},
+  options: TakeOptions & { amount?: number; counts?: CountedAs } = {},
 ): Promise<Taken | { ok: true } | Refused> {
   const now = options.now ?? new Date()
   if (kind === 'speech') {
     /** The speech overload makes amount required. */
-    const { amount } = options as { amount: number }
+    const { amount, counts = 'elevenlabs' } = options as { amount: number; counts?: CountedAs }
     return locked(pool, userId, async (tx): Promise<{ ok: true } | Refused> => {
       const minutes = await usageSince(tx, userId, new Date(now.getTime() - SPEECH_LIMIT.windowMs))
       const retryAt = charactersRetryAt(minutes, amount, SPEECH_LIMIT, now)
       if (retryAt) return { ok: false, retryAt }
-      await recordUsage(tx, userId, amount, now)
+      await recordUsage(tx, userId, amount, now, counts)
       return { ok: true }
     })
   }

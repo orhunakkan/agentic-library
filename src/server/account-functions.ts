@@ -19,7 +19,7 @@ import { parseHighlightFilter } from '~/shared/highlights/filter'
 import { costOf } from '~/shared/lib/speech-models'
 import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
 import type { RatingState } from '~/shared/ratings/ratings'
-import type { SpeechVoicesState } from '~/shared/read-aloud/cloud'
+import type { KeyVoicesState, SpeechVoicesState } from '~/shared/read-aloud/cloud'
 import type { ReadingStatsState, ReadingSummaryState } from '~/shared/reading-stats/contract'
 import { isReviewYear, type YearReviewState } from '~/shared/reading-stats/year-review'
 import type { BookStatusState, ReadingStatus } from '~/shared/reading-status/status'
@@ -70,7 +70,7 @@ import { isReauthenticated, listSessions } from './sessions.ts'
 import { shelvesState } from './shelves/actions.ts'
 import { signedInRead } from './signed-in.ts'
 import { type SignupPage, signupPage } from './signup/actions.ts'
-import { speechVoicesState } from './speech/actions.ts'
+import { keyVoicesState, speechVoicesState } from './speech/actions.ts'
 import { usageLast30Days } from './speech/store.ts'
 import { type ReadingPlaceState, readingPlaceState, syncState } from './sync/read.ts'
 import { countedBooks, listArticles, listBooks, listSearchEntries } from './user-books.ts'
@@ -342,6 +342,10 @@ export const getAudioBookmarks = createServerFn({ method: 'GET' })
 export const getSpeechVoices = createServerFn({ method: 'GET' })
   .validator(bookInput)
   .handler(({ data }): Promise<SpeechVoicesState> => speechVoicesState(getRequest(), data.book))
+
+export const getKeyVoices = createServerFn({ method: 'GET' })
+  .validator(bookInput)
+  .handler(({ data }): Promise<KeyVoicesState> => keyVoicesState(getRequest(), data.book))
 
 export const getSyncState = createServerFn({ method: 'GET' }).handler((): Promise<SyncState> => syncState(getRequest()))
 

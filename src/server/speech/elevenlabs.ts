@@ -15,7 +15,8 @@ export const PREVIOUS_TEXT_MAX = 300
 export const NEXT_TEXT_MAX = 300
 
 const CHECK_TIMEOUT_MS = 10_000
-const SPEECH_TIMEOUT_MS = 20_000
+/** How long ElevenLabs or OpenAI may take over one sentence. */
+export const SPEECH_TIMEOUT_MS = 20_000
 const VOICES_PAGE = 100
 const MAX_ANSWER_BYTES = 8 * 1024 * 1024
 

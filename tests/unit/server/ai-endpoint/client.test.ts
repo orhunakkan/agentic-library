@@ -51,6 +51,11 @@ describe('compatibleClient', () => {
     expect(client.timeout).toBe(COMPATIBLE_TIMEOUT_MS)
     expect(COMPATIBLE_TIMEOUT_MS).toBe(10 * 60_000)
   })
+
+  it('takes a shorter timeout when the caller gives one, as speech does', () => {
+    const client = compatibleClient({ endpoint: { baseUrl: BASE }, apiKey: null, fetch, timeoutMs: 25_000 })
+    expect(client.timeout).toBe(25_000)
+  })
 })
 
 describe('compatibleErrorCode', () => {

@@ -82,6 +82,8 @@ describe('saving an endpoint', () => {
       baseUrl: stub.base,
       model: 'stub-llama',
       contextTokens: 32000,
+      speechModel: null,
+      speechVoices: [],
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date),
     })

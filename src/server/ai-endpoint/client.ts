@@ -15,6 +15,8 @@ export interface CompatibleClientOptions {
   apiKey: string | null
   /** The guarded fetch, so every call is checked as the endpoint was when it was saved. */
   fetch: typeof fetch
+  /** How long a call may take, COMPATIBLE_TIMEOUT_MS unless the caller needs an answer sooner. */
+  timeoutMs?: number
 }
 
 function withoutAuthorization(doFetch: typeof fetch): typeof fetch {
@@ -29,14 +31,19 @@ function withoutAuthorization(doFetch: typeof fetch): typeof fetch {
  * A client for a reader's OpenAI-compatible endpoint, at the base URL they saved. Like openAiClient it reads nothing
  * from the environment and never logs, and it doesn't retry: a reader's own server answers once.
  */
-export function compatibleClient({ endpoint, apiKey, fetch: doFetch }: CompatibleClientOptions): OpenAI {
+export function compatibleClient({
+  endpoint,
+  apiKey,
+  fetch: doFetch,
+  timeoutMs = COMPATIBLE_TIMEOUT_MS,
+}: CompatibleClientOptions): OpenAI {
   return new OpenAI({
     apiKey: apiKey ?? NO_KEY,
     baseURL: endpoint.baseUrl,
     organization: null,
     project: null,
     webhookSecret: null,
-    timeout: COMPATIBLE_TIMEOUT_MS,
+    timeout: timeoutMs,
     maxRetries: 0,
     logLevel: 'off',
     fetch: apiKey ? doFetch : withoutAuthorization(doFetch),

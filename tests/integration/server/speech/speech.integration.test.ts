@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
@@ -10,19 +10,21 @@ vi.mock('~/server/repository', async (importOriginal) => {
 
 import { saveKey } from '~/server/api-keys'
 import { openBook } from '~/server/books/book'
-import { getConfig } from '~/server/config'
+import { type Config, getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { loadBook } from '~/server/repository'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
-import { handleSpeak, speechVoicesState } from '~/server/speech/actions'
+import { handleSpeak, keyVoicesState, speechVoicesState } from '~/server/speech/actions'
 import { charactersSince, KEEP_DAYS, recordUsage, usageLast30Days, usageSince } from '~/server/speech/store'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { setSpeechModel } from '~/server/users'
 import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { OPENAI_SPEECH_MODEL, OPENAI_VOICES } from '~/shared/read-aloud/openai-voices'
 import { chapterIntro, utterances } from '~/shared/read-aloud/sentences'
 import type { SpeechChapter } from '~/shared/read-aloud/speech-text'
+import { type CompatibleStub, STUB_ENDPOINT_KEY, startCompatibleStub } from '../../../stubs/compatible-stub'
 import {
   elevenLabsKey,
   elevenLabsStub,
@@ -30,6 +32,14 @@ import {
   STUB_ELEVENLABS_KEYS,
   stubSpeechRequests,
 } from '../../../stubs/elevenlabs-stub'
+import {
+  openAiKey,
+  openAiStub,
+  resetOpenAiSpeech,
+  STUB_OPENAI_KEYS,
+  STUB_SPEECH_MP3,
+  stubOpenAiSpeech,
+} from '../../../stubs/openai-stub'
 
 const db = () => getDb()
 
@@ -38,6 +48,7 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   resetElevenLabsStub()
+  resetOpenAiSpeech()
 })
 
 const origin = getConfig().appOrigin
@@ -49,6 +60,7 @@ const calls: string[] = []
 const stubFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input)
   calls.push(url)
+  if (url.startsWith(getConfig().openAiApiBase)) return openAiStub(new Request(url, init))
   return elevenLabsStub(new Request(url.replace('https://api.elevenlabs.io', 'http://stub/test-elevenlabs'), init))
 }) as typeof fetch
 beforeEach(() => {
@@ -131,6 +143,10 @@ function post(cookie: string | null, payload: unknown, headers: Record<string, s
 
 const speak = (cookie: string | null, payload: unknown, headers: Record<string, string> = {}) =>
   handleSpeak(post(cookie, payload, headers), { fetch: stubFetch })
+
+const allUsage = (userId: number) =>
+  raw<{ characters: number; other_characters: number; requests: number }[]>`
+    select characters, other_characters, requests from speech_usage where user_id = ${userId}`
 
 const usageRows = (userId: number) =>
   raw<{ characters: number; requests: number }[]>`
@@ -464,5 +480,207 @@ describe('speechVoicesState', () => {
     } finally {
       await raw`alter table api_keys_gone rename to api_keys`
     }
+  })
+})
+
+const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+
+describe('read aloud on OpenAI and the reader’s own endpoint', () => {
+  let endpoint: CompatibleStub
+  beforeAll(async () => {
+    endpoint = await startCompatibleStub()
+  })
+  afterAll(async () => {
+    await endpoint.close()
+  })
+  beforeEach(() => {
+    config.aiEndpointPrivate = true
+    endpoint.seen.length = 0
+  })
+  afterEach(() => {
+    config.aiEndpointPrivate = false
+  })
+
+  async function withEndpoint(
+    userId: number,
+    speech: { model: string | null; voices: string[] },
+    base = endpoint.base,
+  ) {
+    await raw`
+      insert into ai_endpoints (user_id, base_url, model, speech_model, speech_voices)
+      values (${userId}, ${base}, 'stub-llama', ${speech.model}, ${speech.voices}::text[])`
+  }
+
+  const openAi = (n: number, extra: Record<string, unknown> = {}) =>
+    spanOf(n, 0, { provider: 'openai', voice: 'marin', ...extra })
+  const own = (n: number, extra: Record<string, unknown> = {}) =>
+    spanOf(n, 0, { provider: 'compatible', voice: 'af_heart', ...extra })
+
+  it('speaks the server’s own sentence in an OpenAI voice, with no neighbours and no words, and counts it apart', async () => {
+    const { user, cookie } = await reader({ key: null })
+    await saveKey(db(), user.id, 'openai', openAiKey())
+    const u = said(chapter1, 0)[1]
+    const response = await speak(cookie, openAi(1))
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(await response.json()).toEqual({
+      audio: STUB_SPEECH_MP3.toString('base64'),
+      words: [],
+      format: 'standard',
+    })
+    expect(stubOpenAiSpeech()).toEqual([
+      { model: OPENAI_SPEECH_MODEL, voice: 'marin', input: u?.say, response_format: 'mp3' },
+    ])
+    expect(calls).toEqual([`${getConfig().openAiApiBase}/v1/audio/speech`])
+    expect(await allUsage(user.id)).toEqual([{ characters: 0, other_characters: u?.say.length, requests: 1 }])
+  })
+
+  it('refuses a voice OpenAI hasn’t with a 400, and an OpenAI voice without an OpenAI key with a 409', async () => {
+    const { user, cookie } = await reader()
+    const unknown = await speak(cookie, openAi(0, { voice: VOICE }))
+    expect([unknown.status, await unknown.json()]).toEqual([400, { error: 'invalid' }])
+    const noKey = await speak(cookie, openAi(0))
+    expect([noKey.status, await noKey.json()]).toEqual([409, { error: 'no_key' }])
+    expect(calls).toEqual([])
+    expect(await allUsage(user.id)).toEqual([])
+  })
+
+  it('answers each OpenAI failure with its code and logs only the status', async () => {
+    const errors = quiet()
+    const cases = [
+      [openAiKey(STUB_OPENAI_KEYS.rejected), 'marin', 502, 'key_rejected'],
+      [openAiKey(STUB_OPENAI_KEYS.billing), 'marin', 502, 'no_credits'],
+      [openAiKey(STUB_OPENAI_KEYS.rateLimited), 'marin', 503, 'busy'],
+      [openAiKey(STUB_OPENAI_KEYS.down), 'marin', 503, 'busy'],
+      [openAiKey(), 'shimmer', 404, 'voice_gone'],
+    ] as const
+    for (const [key, voice, status, error] of cases) {
+      const { user, cookie } = await reader({ key: null })
+      await saveKey(db(), user.id, 'openai', key)
+      const response = await speak(cookie, openAi(0, { voice }))
+      expect([response.status, await response.json()], `${key} ${voice}`).toEqual([status, { error }])
+    }
+    const logged = errors.mock.calls.join('\n')
+    expect(logged).toContain('OpenAI answered 429 (no_credits)')
+    expect(logged).not.toContain(said(chapter1, 0)[0]?.say ?? 'none')
+    expect(logged).not.toContain('Invalid value for voice')
+    expect(logged).not.toContain('sk-test-openai')
+  })
+
+  it('is a 409 without an endpoint, or with one that has no speech model', async () => {
+    const { user, cookie } = await reader()
+    const none = await speak(cookie, own(0))
+    expect([none.status, await none.json()]).toEqual([409, { error: 'no_key' }])
+    await withEndpoint(user.id, { model: null, voices: [] })
+    const noModel = await speak(cookie, own(0))
+    expect([noModel.status, await noModel.json()]).toEqual([409, { error: 'no_key' }])
+    expect(endpoint.seen).toEqual([])
+  })
+
+  it('refuses a voice the endpoint wasn’t saved with', async () => {
+    const { user, cookie } = await reader()
+    await withEndpoint(user.id, { model: 'kokoro', voices: ['af_heart'] })
+    const response = await speak(cookie, own(0, { voice: 'am_michael' }))
+    expect([response.status, await response.json()]).toEqual([400, { error: 'invalid' }])
+    expect(endpoint.seen).toEqual([])
+  })
+
+  it('speaks the server’s own sentence in the endpoint’s voice, with its key when it has one', async () => {
+    const { user, cookie } = await reader({ key: null })
+    await withEndpoint(user.id, { model: 'kokoro', voices: ['af_heart', 'af_heart(2)+am_michael(1)'] })
+    const u = said(chapter1, 0)[2]
+    const response = await speak(cookie, own(2, { voice: 'af_heart(2)+am_michael(1)' }))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ audio: STUB_SPEECH_MP3.toString('base64'), words: [], format: 'standard' })
+    expect(endpoint.seen).toEqual([
+      {
+        method: 'POST',
+        path: '/v1/audio/speech',
+        authorization: null,
+        body: { model: 'kokoro', voice: 'af_heart(2)+am_michael(1)', input: u?.say, response_format: 'mp3' },
+      },
+    ])
+    expect(await allUsage(user.id)).toEqual([{ characters: 0, other_characters: u?.say.length, requests: 1 }])
+
+    const keyed = await reader({ key: null })
+    await withEndpoint(keyed.user.id, { model: 'kokoro', voices: ['af_heart'] }, endpoint.keyed)
+    await saveKey(db(), keyed.user.id, 'compatible', STUB_ENDPOINT_KEY)
+    endpoint.seen.length = 0
+    expect((await speak(keyed.cookie, own(0))).status).toBe(200)
+    expect(endpoint.seen[0]?.authorization).toBe(`Bearer ${STUB_ENDPOINT_KEY}`)
+  })
+
+  it('is a 404 when the endpoint has lost the voice, and a 503 while its model loads', async () => {
+    quiet()
+    const { user, cookie } = await reader()
+    await withEndpoint(user.id, { model: 'kokoro', voices: ['af_heart', 'af_nobody'] })
+    const gone = await speak(cookie, own(0, { voice: 'af_nobody' }))
+    expect([gone.status, await gone.json()]).toEqual([404, { error: 'voice_gone' }])
+    await raw`update ai_endpoints set speech_model = 'stub-down' where user_id = ${user.id}`
+    const loading = await speak(cookie, own(0))
+    expect([loading.status, await loading.json()]).toEqual([503, { error: 'busy' }])
+  })
+
+  it('refuses an endpoint on a private address as unreachable when the server doesn’t allow them', async () => {
+    const errors = quiet()
+    const { user, cookie } = await reader()
+    await withEndpoint(user.id, { model: 'kokoro', voices: ['af_heart'] })
+    config.aiEndpointPrivate = false
+    const response = await speak(cookie, own(0))
+    expect([response.status, await response.json()]).toEqual([502, { error: 'unreachable' }])
+    expect(endpoint.seen).toEqual([])
+    expect(errors.mock.calls.join('\n')).toContain('Your endpoint answered 0 (unreachable)')
+  })
+
+  it('counts every online voice toward the hour’s limit, and only ElevenLabs toward its cost', async () => {
+    const { user, cookie } = await reader()
+    await saveKey(db(), user.id, 'openai', openAiKey())
+    await raw`
+      insert into speech_usage (user_id, minute, characters, other_characters, requests)
+      values (${user.id}, date_trunc('minute', now()), 100000, 80000, 900)`
+    for (const body of [spanOf(0), openAi(0)]) {
+      const response = await speak(cookie, body)
+      expect([response.status, (await response.json()).error], JSON.stringify(body)).toEqual([429, 'rate'])
+    }
+    expect(calls).toEqual([])
+    expect(await usageLast30Days(db(), user.id)).toBe(100000)
+    const hourAgo = new Date(Date.now() - 60 * 60_000)
+    expect((await usageSince(db(), user.id, hourAgo)).map((m) => m.characters)).toEqual([180000])
+  })
+})
+
+describe('keyVoicesState', () => {
+  const request = (cookie: string | null) =>
+    new Request(`${origin}/_serverFn/getKeyVoices`, { headers: cookie ? { cookie } : {} })
+
+  it('lists OpenAI’s voices for a reader with an OpenAI key, and the endpoint’s when it has a speech model', async () => {
+    const { user, cookie } = await reader({ key: null })
+    expect(await keyVoicesState(request(cookie), BOOK)).toEqual({ state: 'ready', openai: null, endpoint: null })
+    await saveKey(db(), user.id, 'openai', openAiKey())
+    await raw`
+      insert into ai_endpoints (user_id, base_url, model) values (${user.id}, 'https://kokoro.example:8880/v1', 'm')`
+    expect(await keyVoicesState(request(cookie), BOOK)).toEqual({
+      state: 'ready',
+      openai: [...OPENAI_VOICES],
+      endpoint: null,
+    })
+    await raw`
+      update ai_endpoints set speech_model = 'kokoro', speech_voices = ${['af_heart', 'am_michael']}::text[]
+      where user_id = ${user.id}`
+    expect(await keyVoicesState(request(cookie), BOOK)).toEqual({
+      state: 'ready',
+      openai: [...OPENAI_VOICES],
+      endpoint: { host: 'kokoro.example:8880', voices: ['af_heart', 'am_michael'] },
+    })
+    expect(calls).toEqual([])
+  })
+
+  it('is signed out without a session, and not found for a book the reader can’t open', async () => {
+    const { cookie } = await reader()
+    const other = await reader()
+    expect(await keyVoicesState(request(null), BOOK)).toEqual({ state: 'signed_out' })
+    expect(await keyVoicesState(request(cookie), 'no-such-book')).toEqual({ state: 'not_found' })
+    expect(await keyVoicesState(request(cookie), 'Not A Slug')).toEqual({ state: 'not_found' })
+    expect(await keyVoicesState(request(cookie), await privateBook(other.user.id))).toEqual({ state: 'not_found' })
   })
 })

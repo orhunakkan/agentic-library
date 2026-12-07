@@ -1,6 +1,15 @@
 import type { PagePosition } from '../content/position.ts'
 
+/** An ElevenLabs voice id. */
 export const VOICE_ID = /^[A-Za-z0-9]{1,64}$/
+
+/** A voice on the reader's own endpoint, wide enough for Kokoro's mixes such as `af_bella(2)+af_sky(1)`. */
+export const ENDPOINT_VOICE = /^[A-Za-z0-9_.+()-]{1,100}$/
+
+/** Who makes the speech: ElevenLabs, OpenAI on the reader's key, or the reader's own OpenAI-compatible endpoint. */
+export type SpeechProvider = 'elevenlabs' | 'openai' | 'compatible'
+
+export const SPEECH_PROVIDERS: readonly SpeechProvider[] = ['elevenlabs', 'openai', 'compatible']
 
 export type SpeechFormat = 'low' | 'standard'
 
@@ -8,6 +17,8 @@ interface SpeakCommon {
   book: string
   chapter: number
   voice: string
+  /** Absent means ElevenLabs, as a tab still open on an earlier release asks. */
+  provider?: SpeechProvider
   format?: SpeechFormat
 }
 
@@ -41,6 +52,7 @@ export const SPEAK_ERROR_CODES = [
   'voice_gone',
   'busy',
   'rate',
+  'unreachable',
   'failed',
 ] as const
 
@@ -57,6 +69,17 @@ export interface CloudVoice {
 export type SpeechVoicesState =
   | { state: 'signed_out' | 'no_key' | 'not_found' | 'permission' | 'key_rejected' | 'unavailable' }
   | { state: 'ready'; voices: CloudVoice[]; model: string }
+
+/** The voices the reader's OpenAI key and own endpoint offer. Folio knows both lists without calling out. */
+export type KeyVoicesState =
+  | { state: 'signed_out' | 'not_found' | 'unavailable' }
+  | {
+      state: 'ready'
+      /** OPENAI_VOICES when the reader has an OpenAI key, else null. */
+      openai: string[] | null
+      /** The endpoint's voices when it has a speech model, else null. */
+      endpoint: { host: string; voices: string[] } | null
+    }
 
 export const primarySubtag = (tag: string) => tag.replace(/_/g, '-').split('-')[0]?.toLowerCase() ?? ''
 

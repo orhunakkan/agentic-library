@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import {
@@ -35,6 +36,11 @@ export const STUB_ENDPOINT_BEHAVIOURS = {
   /** Answers 422 with the messages it was sent in its body, as FastAPI servers do. */
   echo: 'stub-echo',
 } as const
+
+/** The voices the stub lists at /audio/voices and speaks in, as Kokoro-FastAPI names them. */
+export const STUB_ENDPOINT_VOICES = ['af_heart', 'am_michael'] as const
+
+const MP3 = readFileSync(new URL('../fixtures/audio/chapter-1.mp3', import.meta.url))
 
 export interface SeenRequest {
   method: string
@@ -220,8 +226,32 @@ function xray(res: ServerResponse, chat: Body): void {
   })
 }
 
+/**
+ * Speaks as Kokoro-FastAPI does: MP3 in one of its voices, or a mix of them such as `af_heart(2)+am_michael(1)`, and a
+ * 400 naming a voice it doesn't have.
+ */
+function speech(res: ServerResponse, body: unknown): void {
+  const asked = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
+  const voices = String(asked.voice)
+    .split('+')
+    .map((v) => v.replace(/\(\d+\)$/, ''))
+  const unknown = voices.find((v) => !(STUB_ENDPOINT_VOICES as readonly string[]).includes(v))
+  if (asked.model === STUB_ENDPOINT_BEHAVIOURS.down)
+    json(res, 503, { error: { message: 'The model is loading', type: 'server_error', code: null } })
+  else if (unknown !== undefined)
+    json(res, 400, { detail: { error: 'validation_error', message: `Voice '${unknown}' not found` } })
+  else if (asked.response_format !== 'mp3' || typeof asked.input !== 'string')
+    json(res, 400, { error: { message: 'stub: unexpected speech request' } })
+  else {
+    res.writeHead(200, { 'content-type': 'audio/mpeg' })
+    res.end(MP3)
+  }
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse, rest: string, body: unknown): Promise<void> {
-  if (rest === '/models' && req.method === 'GET')
+  if (rest === '/audio/speech' && req.method === 'POST') speech(res, body)
+  else if (rest === '/audio/voices' && req.method === 'GET') json(res, 200, { voices: STUB_ENDPOINT_VOICES })
+  else if (rest === '/models' && req.method === 'GET')
     json(res, 200, { object: 'list', data: STUB_ENDPOINT_MODELS.map((id) => ({ id, object: 'model' })) })
   else if (rest === '/chat/completions' && req.method === 'POST') {
     const chat = (typeof body === 'object' && body !== null ? body : {}) as Body

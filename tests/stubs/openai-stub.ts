@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import {
   isXrayPrompt,
   requestKind,
@@ -31,6 +32,20 @@ export const openAiKey = (ending = '') => `${OPENAI_VALID_PREFIX}-xxxxxxxxxxxxxx
 const GPT_MODELS = ['gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna']
 
 const stats = { aborted: 0, asked: 0 }
+
+/** A short MP3, which the stub answers for every sentence it is asked to speak. */
+export const STUB_SPEECH_MP3 = readFileSync(new URL('../fixtures/audio/chapter-1.mp3', import.meta.url))
+
+const SPEECH_MODELS = ['gpt-4o-mini-tts']
+const SPEECH_VOICES = ['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'fable', 'marin', 'nova', 'onyx', 'sage']
+const speechBodies: Record<string, unknown>[] = []
+
+/** The bodies of the speech requests the stub was sent, oldest first. */
+export const stubOpenAiSpeech = () => [...speechBodies]
+
+export function resetOpenAiSpeech(): void {
+  speechBodies.length = 0
+}
 
 const keyOf = (request: Request) => /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? ''
 
@@ -376,6 +391,40 @@ async function responses(request: Request): Promise<Response> {
   )
 }
 
+/**
+ * Speaks as /v1/audio/speech does: the stub's MP3, or the failure the key's ending names. It leaves out two of OpenAI's
+ * voices, `shimmer` and `verse`, so a test can see a voice OpenAI doesn't have answered as gone.
+ */
+async function speech(request: Request): Promise<Response> {
+  const key = keyOf(request)
+  if (!key.startsWith(OPENAI_VALID_PREFIX))
+    return apiError(401, 'invalid_request_error', 'invalid_api_key', 'Incorrect API key provided.')
+  const body = (await request.json().catch(() => null)) as Body | null
+  if (!body) return apiError(400, 'invalid_request_error', null, 'body is not JSON')
+  speechBodies.push(body)
+  const ending = Object.values(STUB_OPENAI_KEYS).find((e) => key.endsWith(e)) ?? ''
+  switch (ending) {
+    case STUB_OPENAI_KEYS.rejected:
+      return apiError(401, 'invalid_request_error', 'invalid_api_key', 'Incorrect API key provided.')
+    case STUB_OPENAI_KEYS.billing:
+      return apiError(429, 'insufficient_quota', 'insufficient_quota', 'You exceeded your current quota.')
+    case STUB_OPENAI_KEYS.rateLimited:
+      return apiError(429, 'requests', 'rate_limit_exceeded', 'Rate limit reached.')
+    case STUB_OPENAI_KEYS.down:
+      return apiError(503, 'server_error', null, 'The server is overloaded.')
+  }
+  if (!SPEECH_MODELS.includes(String(body.model)))
+    return apiError(404, 'invalid_request_error', 'model_not_found', `The model ${String(body.model)} does not exist`)
+  if (!SPEECH_VOICES.includes(String(body.voice)))
+    return Response.json(
+      { error: { type: 'invalid_request_error', code: null, param: 'voice', message: 'Invalid value for voice' } },
+      { status: 400, headers: RETRY_NOW },
+    )
+  if (body.response_format !== 'mp3' || typeof body.input !== 'string')
+    return apiError(400, 'invalid_request_error', null, 'stub: unexpected speech request')
+  return new Response(new Uint8Array(STUB_SPEECH_MP3), { headers: { 'content-type': 'audio/mpeg' } })
+}
+
 export async function openAiStub(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname
   if (path.endsWith('/v1/models') && request.method === 'GET') {
@@ -386,6 +435,7 @@ export async function openAiStub(request: Request): Promise<Response> {
       : apiError(401, 'invalid_request_error', 'invalid_api_key', 'Incorrect API key provided.')
   }
   if (path.endsWith('/v1/responses') && request.method === 'POST') return responses(request)
+  if (path.endsWith('/v1/audio/speech') && request.method === 'POST') return speech(request)
   if (path.endsWith('/stats')) return Response.json(stats)
   return new Response('not found', { status: 404 })
 }

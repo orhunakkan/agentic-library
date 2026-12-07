@@ -8,6 +8,10 @@ export interface AiEndpoint {
   model: string
   /** The model's context size, which the book is fitted to. */
   contextTokens: number
+  /** The model read aloud asks for at /audio/speech, or null when the endpoint isn't used for speech. */
+  speechModel: string | null
+  /** The voices read aloud offers from it, at most 50. */
+  speechVoices: string[]
   createdAt: Date
   updatedAt: Date
 }
@@ -20,18 +24,23 @@ interface EndpointRow {
   base_url: string
   model: string
   context_tokens: number
+  speech_model: string | null
+  speech_voices: string[]
   created_at: Date
   updated_at: Date
 }
 
 export async function getEndpoint(db: Db, userId: number): Promise<AiEndpoint | null> {
   const [row] = await db<EndpointRow[]>`
-    select base_url, model, context_tokens, created_at, updated_at from ai_endpoints where user_id = ${userId}`
+    select base_url, model, context_tokens, speech_model, speech_voices, created_at, updated_at
+    from ai_endpoints where user_id = ${userId}`
   return row
     ? {
         baseUrl: row.base_url,
         model: row.model,
         contextTokens: row.context_tokens,
+        speechModel: row.speech_model,
+        speechVoices: row.speech_voices,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }

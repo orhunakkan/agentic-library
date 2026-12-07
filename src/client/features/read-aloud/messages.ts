@@ -11,6 +11,7 @@ const CLOUD_TEXT: Record<Exclude<CloudProblemCode, 'rate'>, string> = {
   busy: 'ElevenLabs is busy. Press play to try again.',
   no_key: 'Your ElevenLabs key was removed. Add it again on the API keys page.',
   signed_out: 'Sign in again to use your ElevenLabs voice.',
+  unreachable: 'Folio couldn’t reach the voice’s server. Press play to try again.',
 }
 
 const LOCAL_TEXT: Record<LocalProblemCode, string> = {
