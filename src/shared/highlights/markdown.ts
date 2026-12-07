@@ -102,7 +102,7 @@ export interface ExportBook {
 }
 
 /** What a citation of `book` names. */
-export const sourceOf = (book: ExportBook): CitationSource =>
+const sourceOf = (book: ExportBook): CitationSource =>
   book.source ?? { kind: 'book', title: book.title, author: book.author, publisher: null, year: null, url: null }
 
 /** How `book`'s highlights are cited in `style`; a removed book has no title left to cite. */

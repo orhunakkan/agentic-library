@@ -54,7 +54,8 @@ export async function handleExport(request: Request, slug: string): Promise<Resp
     const options: ExportOptions = { origin: getConfig().appOrigin, now: new Date(), cite }
     const highlights = await resolvedHighlights(db, session.userId, book)
     const found: ExportAllBook = { slug, title: book.title, author: book.author, removed: false, highlights }
-    const exported = { ...found, source: (await sourcesFor(db, session.userId, [found], options)).get(slug) }
+    const sources = await sourcesFor(db, session.userId, [found], options)
+    const exported = { ...found, source: sources.get(slug) }
     const body =
       format === 'markdown' ? toMarkdown(exported, highlights, options) : WRITE_ALL[format]([exported], options)
     const file = FILES[format]

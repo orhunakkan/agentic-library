@@ -37,24 +37,24 @@ export function toCsv(books: readonly ExportAllBook[], { origin, cite = null }: 
   const lines = [row(header)]
   for (const book of inTitleOrder(books)) {
     const citing = citingOf(book, cite)
-    for (const h of inReadingOrder(book.highlights)) {
+    for (const highlight of inReadingOrder(book.highlights)) {
       const values = [
         book.title,
         book.author,
-        h.place?.chapterTitle ?? '',
-        h.place?.label ?? '',
-        h.text,
-        h.note ?? '',
-        h.tags.join(' '),
-        h.color,
-        h.createdAt,
-        h.updatedAt,
-        h.place ? `${origin}${h.place.href}` : '',
+        highlight.place?.chapterTitle ?? '',
+        highlight.place?.label ?? '',
+        highlight.text,
+        highlight.note ?? '',
+        highlight.tags.join(' '),
+        highlight.color,
+        highlight.createdAt,
+        highlight.updatedAt,
+        highlight.place ? `${origin}${highlight.place.href}` : '',
         book.slug,
       ]
-      if (cite) values.push(citing ? citation(citing.style, citing.source, h.place).text : '')
+      if (cite) values.push(citing ? citation(citing.style, citing.source, highlight.place).text : '')
       lines.push(row(values))
     }
   }
-  return `﻿${lines.join('')}`
+  return `\uFEFF${lines.join('')}`
 }

@@ -17,9 +17,10 @@ export async function highlightsData(db: Db, userId: number, query: HighlightsQu
     cursor: query.cursor,
     limit: query.limit,
   })
+  const origin = getConfig().appOrigin
   return {
     items: feed.items.map(({ book, bookTitle, view }) => {
-      const { id, ...fields } = highlightFields(view, getConfig().appOrigin)
+      const { id, ...fields } = highlightFields(view, origin)
       return { id, book, bookTitle, ...fields }
     }),
     next: feed.next && encodeCursor(feed.next),

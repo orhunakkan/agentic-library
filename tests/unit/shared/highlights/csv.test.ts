@@ -46,7 +46,7 @@ const rows = (csv: string) => csv.slice(1).split('\r\n').slice(0, -1)
 describe('toCsv', () => {
   it('starts with a byte order mark and a header row, and ends every row with CRLF', () => {
     const csv = toCsv([pride([highlight()])], { origin, now })
-    expect(csv.startsWith('﻿"book_title","author","chapter","location","text","note","tags","color",')).toBe(true)
+    expect(csv.startsWith('\uFEFF"book_title","author","chapter","location","text","note","tags","color",')).toBe(true)
     expect(csv.endsWith('\r\n')).toBe(true)
     expect(rows(csv)).toEqual([
       '"book_title","author","chapter","location","text","note","tags","color","created_at","updated_at","url","book"',
