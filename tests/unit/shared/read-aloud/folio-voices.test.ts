@@ -82,16 +82,55 @@ describe('the engine’s software', () => {
 
 describe('folioVoicesFor', () => {
   it('puts the book’s region first, else the reader’s, else catalogue order', () => {
-    expect(ids('en-GB', 'en-US')).toEqual(['en_GB-cori-medium', 'en_US-ljspeech-medium'])
-    expect(ids('en-US', 'en-GB')).toEqual(['en_US-ljspeech-medium', 'en_GB-cori-medium'])
-    expect(ids('en', 'en-GB')).toEqual(['en_GB-cori-medium', 'en_US-ljspeech-medium'])
-    expect(ids('en', 'en-US')).toEqual(['en_US-ljspeech-medium', 'en_GB-cori-medium'])
-    expect(ids('en', 'de-AT')).toEqual(['en_GB-cori-medium', 'en_US-ljspeech-medium'])
-    expect(ids('en_US')).toEqual(['en_US-ljspeech-medium', 'en_GB-cori-medium'])
+    const british = ['en_GB-cori-medium', 'en_GB-alba-medium']
+    const american = ['en_US-ljspeech-medium', 'en_US-mike-medium']
+    expect(ids('en-GB', 'en-US')).toEqual([...british, ...american])
+    expect(ids('en-US', 'en-GB')).toEqual([...american, ...british])
+    expect(ids('en', 'en-GB')).toEqual([...british, ...american])
+    expect(ids('en', 'en-US')).toEqual([...american, ...british])
+    expect(ids('en', 'de-AT')).toEqual([...british, ...american])
+    expect(ids('en_US')).toEqual([...american, ...british])
+  })
+
+  it('lists a language’s second voice after its first', () => {
+    expect(ids('de')).toEqual(['de_DE-thorsten-medium', 'de_DE-kerstin-medium'])
+    expect(ids('nl-NL')).toEqual(['nl_NL-pim-medium', 'nl_NL-ronnie-medium'])
+    expect(ids('pt-BR')).toEqual(['pt_BR-cadu-medium', 'pt_BR-jeff-medium'])
+  })
+
+  it('keeps each language’s first voice, so no reader’s default moves', () => {
+    const firstBefore = [
+      'en_GB-cori-medium',
+      'en_US-ljspeech-medium',
+      'de_DE-thorsten-medium',
+      'fr_FR-siwis-medium',
+      'es_ES-davefx-medium',
+      'it_IT-serena-medium',
+      'pt_BR-cadu-medium',
+      'nl_NL-pim-medium',
+      'pl_PL-darkman-medium',
+      'ru_RU-denis-medium',
+      'uk_UA-ukrainian_tts-medium',
+      'sv_SE-nst-medium',
+      'no_NO-nvcc-medium',
+      'fi_FI-harri-medium',
+      'hu_HU-imre-medium',
+      'ro_RO-mihai-medium',
+      'bg_BG-dimitar-medium',
+      'el_GR-rapunzelina-medium',
+      'ne_NP-chitwan-medium',
+      'kk_KZ-issai-high',
+    ]
+    for (const id of firstBefore) {
+      const lang = folioVoice(id)?.lang ?? ''
+      expect(ids(lang)[0], lang).toBe(id)
+      expect(ids(lang.split('-')[0] ?? '', lang)[0], `${lang} by the reader’s locale`).toBe(id)
+    }
+    expect(ids('en')[0]).toBe('en_GB-cori-medium')
   })
 
   it('serves a whole language from another region', () => {
-    expect(ids('pt-PT')).toEqual(['pt_BR-cadu-medium'])
+    expect(ids('pt-PT')).toEqual(['pt_BR-cadu-medium', 'pt_BR-jeff-medium'])
     expect(ids('es-MX')).toEqual(['es_ES-davefx-medium'])
   })
 

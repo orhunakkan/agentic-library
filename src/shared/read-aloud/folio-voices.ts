@@ -69,6 +69,37 @@ export const FOLIO_VOICES: readonly FolioVoice[] = [
     },
   },
   {
+    id: 'en_GB-alba-medium',
+    bytes: 63227956,
+    name: 'Alba',
+    lang: 'en-GB',
+    gender: 'female',
+    licence: 'CC-BY-4.0',
+    base: 'hifi',
+    dataset: {
+      name: 'Alba speech corpus',
+      url: 'https://datashare.ed.ac.uk/handle/10283/3270',
+      by: 'Cassia Valentini-Botinhao and Junichi Yamagishi, University of Edinburgh',
+    },
+    files: {
+      onnx: {
+        path: 'en/en_GB/alba/medium/en_GB-alba-medium.onnx',
+        bytes: 63221984,
+        sha256: '1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7',
+      },
+      config: {
+        path: 'en/en_GB/alba/medium/en_GB-alba-medium.onnx.json',
+        bytes: 5471,
+        sha256: '6214603a0dd60e9dcd05502e23ef07fbe3d9af36d3189c8cc3eb129e1a099d6f',
+      },
+      card: {
+        path: 'en/en_GB/alba/medium/MODEL_CARD',
+        bytes: 501,
+        sha256: '0190e1016a03c46c23f8e920f395a83fc82705ed1b49ba1ded185d7d8357dd6a',
+      },
+    },
+  },
+  {
     id: 'en_US-ljspeech-medium',
     bytes: 63536868,
     name: 'LJSpeech',
@@ -100,6 +131,33 @@ export const FOLIO_VOICES: readonly FolioVoice[] = [
     },
   },
   {
+    id: 'en_US-mike-medium',
+    bytes: 63227874,
+    name: 'Mike',
+    lang: 'en-US',
+    gender: null,
+    licence: 'CC0-1.0',
+    base: 'rdh',
+    dataset: { name: 'OHF-Voice voice datasets', url: 'https://github.com/OHF-Voice/voice-datasets', by: null },
+    files: {
+      onnx: {
+        path: 'en/en_US/mike/medium/en_US-mike-medium.onnx',
+        bytes: 63221984,
+        sha256: '6876866e3dfadc7f044bc5e4fbac16c47b5a1e79eaec04e3bb0c2c6e9da8a857',
+      },
+      config: {
+        path: 'en/en_US/mike/medium/en_US-mike-medium.onnx.json',
+        bytes: 5466,
+        sha256: '57893c9e492cc6650e2a91e26ec7aa3bf23c267c080649f7cfb6aa1843fcd6ed',
+      },
+      card: {
+        path: 'en/en_US/mike/medium/MODEL_CARD',
+        bytes: 424,
+        sha256: 'ea592884aef014bdb262cd40f8dc1bbdfa34872de4c444b3c3a56c4cdaa8dcb2',
+      },
+    },
+  },
+  {
     id: 'de_DE-thorsten-medium',
     bytes: 63227871,
     name: 'Thorsten',
@@ -127,6 +185,33 @@ export const FOLIO_VOICES: readonly FolioVoice[] = [
         path: 'de/de_DE/thorsten/medium/MODEL_CARD',
         bytes: 427,
         sha256: 'c638118fb06eb07d59e60270097c250cf2de81a037320a8a6306fec652ad13b0',
+      },
+    },
+  },
+  {
+    id: 'de_DE-kerstin-medium',
+    bytes: 63227831,
+    name: 'Kerstin',
+    lang: 'de-DE',
+    gender: null,
+    licence: 'CC0-1.0',
+    base: 'hifi',
+    dataset: { name: 'OHF-Voice voice datasets', url: 'https://github.com/OHF-Voice/voice-datasets', by: null },
+    files: {
+      onnx: {
+        path: 'de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx',
+        bytes: 63221984,
+        sha256: 'c56d70475fb99248a20e60dafbcd107475e60d7e01deec18ba65201d288d015d',
+      },
+      config: {
+        path: 'de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx.json',
+        bytes: 5459,
+        sha256: '8e86846ab0c5c5403c25125e3a505841eec4a52eed7d2babf904990883f7e83d',
+      },
+      card: {
+        path: 'de/de_DE/kerstin/medium/MODEL_CARD',
+        bytes: 388,
+        sha256: '839e83403012b52b1507510f28da2e782654b25d618aa99cabae5ae1a5e1a3b3',
       },
     },
   },
@@ -247,6 +332,33 @@ export const FOLIO_VOICES: readonly FolioVoice[] = [
     },
   },
   {
+    id: 'pt_BR-jeff-medium',
+    bytes: 63227869,
+    name: 'Jeff',
+    lang: 'pt-BR',
+    gender: null,
+    licence: 'CC0-1.0',
+    base: 'rdh',
+    dataset: { name: 'OHF-Voice voice datasets', url: 'https://github.com/OHF-Voice/voice-datasets', by: null },
+    files: {
+      onnx: {
+        path: 'pt/pt_BR/jeff/medium/pt_BR-jeff-medium.onnx',
+        bytes: 63221984,
+        sha256: '82ddcdb01a0342f078bd89ce2815eda27185818d15e15f06fb9a72ac3bce94e1',
+      },
+      config: {
+        path: 'pt/pt_BR/jeff/medium/pt_BR-jeff-medium.onnx.json',
+        bytes: 5465,
+        sha256: '078ea4e42a680ca3cb662a8929237c32e2c0d581f5363f2f55f09bc266497bf6',
+      },
+      card: {
+        path: 'pt/pt_BR/jeff/medium/MODEL_CARD',
+        bytes: 420,
+        sha256: 'a81ea309434fe2fa23ed89c8ae270bc8aa40908b14e182fae54c021cc368f7a8',
+      },
+    },
+  },
+  {
     id: 'nl_NL-pim-medium',
     bytes: 63227865,
     name: 'Pim',
@@ -270,6 +382,33 @@ export const FOLIO_VOICES: readonly FolioVoice[] = [
         path: 'nl/nl_NL/pim/medium/MODEL_CARD',
         bytes: 420,
         sha256: '3f7439321a995ecd70fdf480d4702147abb06fc9deca6d195fe5b339fb2b6d15',
+      },
+    },
+  },
+  {
+    id: 'nl_NL-ronnie-medium',
+    bytes: 63227871,
+    name: 'Ronnie',
+    lang: 'nl-NL',
+    gender: null,
+    licence: 'CC0-1.0',
+    base: 'rdh',
+    dataset: { name: 'OHF-Voice voice datasets', url: 'https://github.com/OHF-Voice/voice-datasets', by: null },
+    files: {
+      onnx: {
+        path: 'nl/nl_NL/ronnie/medium/nl_NL-ronnie-medium.onnx',
+        bytes: 63221984,
+        sha256: 'c6b69203247c9ff9aaadf59ec51147fffb16bb2c2892eb92d5b75d2f9d096622',
+      },
+      config: {
+        path: 'nl/nl_NL/ronnie/medium/nl_NL-ronnie-medium.onnx.json',
+        bytes: 5464,
+        sha256: '65561cb497fde442608abad1f4eb6d7193e53edbc9ad374a5ae9ee4914fe2586',
+      },
+      card: {
+        path: 'nl/nl_NL/ronnie/medium/MODEL_CARD',
+        bytes: 423,
+        sha256: '2077f51d464729bea701f602b84dbf364f9ca0b27041b434edd44fddc4e4798e',
       },
     },
   },

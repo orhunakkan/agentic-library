@@ -18,8 +18,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   the people, places and terms in the chapters you’ve read, with a note from each chapter and the pages that name them,
   never past your page.
 - **Listen.** Any book can be read aloud by your device’s own voices, or by the Folio voice: a natural voice in many
-  languages that runs in your browser, sounds the same on every device and, once downloaded, works offline. Each
-  sentence is marked as it’s spoken, the page turns by itself, and the reading carries on while you browse the library.
+  languages that runs in your browser, sounds the same on every device and, once downloaded, works offline. English,
+  German, Dutch and Brazilian Portuguese have a second Folio voice to choose from. Each sentence is marked as it’s
+  spoken, the page turns by itself, and the reading carries on while you browse the library.
   With an account and your own ElevenLabs key, ElevenLabs voices can read too. With an account, import an M4B or MP3
   audiobook and play it in the same player, with chapters, a sleep timer and listening bookmarks. Pair the audiobook
   with your own ebook of the same book, and the two switch at each chapter: Listen in the reader plays the chapter on
@@ -202,7 +203,7 @@ Folio answers at http://localhost:3000, on this machine only.
 - **Plain HTTP.** The sign-in cookie needs HTTPS. Browsers count `http://localhost` as secure, so signing in works
   there. From another machine over plain `http://`, signing in needs `COOKIE_SECURE=false` in `.env`. Use that only to
   try Folio out.
-- **Voices.** On the first start, Folio downloads its voices in the background, about 1.3 GB, once, into the `voices`
+- **Voices.** On the first start, Folio downloads its voices in the background, about 1.6 GB, once, into the `voices`
   volume. The site works meanwhile, and read aloud uses the device’s voices until they arrive. A failed download is
   tried again at the next start. `FETCH_VOICES=false` turns the download off.
 - **Audiobooks.** Uploads are on, and the audio is kept in the `audiobooks` volume.

@@ -5,8 +5,12 @@ import { memoryStorage } from '../../../../../fixtures/cache-storage'
 import { fakeVoiceStore } from '../../../../../support/client/voice-store'
 
 const LJ = folioVoice('en_US-ljspeech-medium')
+const MIKE = folioVoice('en_US-mike-medium')
 const CORI = folioVoice('en_GB-cori-medium')
-if (!LJ || !CORI) throw new Error('both English voices are in the catalogue')
+const ALBA = folioVoice('en_GB-alba-medium')
+if (!LJ || !MIKE || !CORI || !ALBA) throw new Error('the four English voices are in the catalogue')
+/** English's Folio voices for a reader in the US: theirs first, then the British ones. */
+const ENGLISH = [LJ, MIKE, CORI, ALBA]
 
 function setup(options: { downloaded?: string[]; storage?: Storage } = {}) {
   const { voiceStore: store, downloads } = fakeVoiceStore(options.downloaded)
@@ -26,10 +30,9 @@ describe('Folio downloads', () => {
     const t = setup()
     expect(await t.folio.refresh()).toEqual([])
     const local = t.folio.local('en')
-    expect(local.voices.map((v) => [v.id, v.state, v.bytes])).toEqual([
-      [LJ.id, 'absent', LJ.bytes + ENGINE_BYTES],
-      [CORI.id, 'absent', CORI.bytes + ENGINE_BYTES],
-    ])
+    expect(local.voices.map((v) => [v.id, v.state, v.bytes])).toEqual(
+      ENGLISH.map((v) => [v.id, 'absent', v.bytes + ENGINE_BYTES]),
+    )
     expect(local).toMatchObject({ offer: true, slow: false, removable: 0 })
     expect(t.folio.local('xx').voices).toEqual([])
     expect(t.folio.local('xx').offer).toBe(false)
@@ -74,7 +77,7 @@ describe('Folio downloads', () => {
     t.folio.cancel()
     expect(t.downloads[0]?.signal?.aborted).toBe(true)
     expect(await finished).toMatchObject({ outcome: 'cancelled' })
-    expect(t.folio.local('en').voices[1]).toMatchObject({ state: 'absent', percent: 0 })
+    expect(t.folio.local('en').voices.find((v) => v.id === CORI.id)).toMatchObject({ state: 'absent', percent: 0 })
     expect(t.folio.local('en').offer).toBe(true)
   })
 
@@ -93,8 +96,8 @@ describe('Folio downloads', () => {
   it('removes the language’s voices through the store and offers them again', async () => {
     const t = setup({ downloaded: [LJ.id] })
     await t.folio.refresh()
-    expect(await t.folio.remove('en')).toEqual([LJ, CORI])
-    expect(t.store.remove).toHaveBeenCalledWith([LJ, CORI])
+    expect(await t.folio.remove('en')).toEqual(ENGLISH)
+    expect(t.store.remove).toHaveBeenCalledWith(ENGLISH)
     expect(t.folio.local('en')).toMatchObject({ offer: true, removable: 0 })
   })
 
@@ -102,7 +105,7 @@ describe('Folio downloads', () => {
     const t = setup({ downloaded: [LJ.id] })
     await t.folio.refresh()
     vi.mocked(t.store.remove).mockRejectedValueOnce(new Error('gone wrong'))
-    expect(await t.folio.remove('en')).toEqual([LJ, CORI])
+    expect(await t.folio.remove('en')).toEqual(ENGLISH)
     expect(t.folio.local('en').removable).toBe(LJ.bytes)
   })
 

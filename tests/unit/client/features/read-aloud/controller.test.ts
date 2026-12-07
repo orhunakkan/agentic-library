@@ -1088,6 +1088,7 @@ describe('ElevenLabs voices', () => {
 
 describe('the Folio voice', () => {
   const LJ = 'folio:en_US-ljspeech-medium'
+  const ljBytes = FOLIO_VOICES.find((v) => v.id === 'en_US-ljspeech-medium')?.bytes ?? 0
 
   function localSetup(options: { downloaded?: string[]; storage?: Storage; slug?: string; voices?: VoiceLike[] } = {}) {
     const said: { text: string; engine: 'device' | 'local'; voice: string | null; upcoming?: string[] }[] = []
@@ -1167,7 +1168,7 @@ describe('the Folio voice', () => {
     await t.start()
     expect(t.said[0]).toEqual({ text: 'Three.', engine: 'local', voice: LJ, upcoming: [] })
     expect(t.readAloud.state().engine).toBe('local')
-    expect(t.readAloud.state().local).toMatchObject({ offer: false, removable: FOLIO_VOICES[1]?.bytes })
+    expect(t.readAloud.state().local).toMatchObject({ offer: false, removable: ljBytes })
     expect(t.voiceStore.ensureEngine).toHaveBeenCalled()
     expect(t.primes.count).toBeGreaterThan(0)
     const first = localSetup({ downloaded: ['en_US-ljspeech-medium'] })
@@ -1197,9 +1198,11 @@ describe('the Folio voice', () => {
     expect(state.offer).toBe(true)
     expect(state.voices.map((v) => [v.id, v.state])).toEqual([
       ['en_US-ljspeech-medium', 'absent'],
+      ['en_US-mike-medium', 'absent'],
       ['en_GB-cori-medium', 'absent'],
+      ['en_GB-alba-medium', 'absent'],
     ])
-    expect(state.voices[0]?.bytes).toBe((FOLIO_VOICES[1]?.bytes ?? 0) + ENGINE_BYTES)
+    expect(state.voices[0]?.bytes).toBe(ljBytes + ENGINE_BYTES)
     t.readAloud.dismissOffer()
     expect(t.readAloud.state().local.offer).toBe(false)
     const again = localSetup({ storage: t.storage })
@@ -1249,7 +1252,10 @@ describe('the Folio voice', () => {
     t.readAloud.downloadLocal('en_GB-cori-medium')
     t.downloads[1]?.finish('no_room')
     await flush()
-    expect(t.notices.at(-1)).toEqual({ kind: 'no_room', bytes: (FOLIO_VOICES[0]?.bytes ?? 0) + ENGINE_BYTES })
+    expect(t.notices.at(-1)).toEqual({
+      kind: 'no_room',
+      bytes: (FOLIO_VOICES.find((v) => v.id === 'en_GB-cori-medium')?.bytes ?? 0) + ENGINE_BYTES,
+    })
     t.readAloud.downloadLocal('en_GB-cori-medium')
     t.readAloud.cancelDownload()
     await flush()
