@@ -44,6 +44,8 @@ describe('addJournalEntry', () => {
       [400, { error: 'invalid' }, 'invalid'],
       [500, { error: 'failed' }, 'failed'],
       [201, { nothing: true }, 'failed'],
+      [201, { entry: {} }, 'failed'],
+      [201, { entry: { ...ENTRY, day: 20261207 } }, 'failed'],
     ]
     for (const [status, body, problem] of cases) {
       answer(status, body)

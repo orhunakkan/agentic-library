@@ -43,6 +43,19 @@ export type JournalEntryAnswer = { entry: JournalEntryView }
 
 export type JournalChangeAnswer = JournalEntryAnswer | { deleted: true }
 
+const VIEW_STRINGS = ['id', 'book', 'day', 'text', 'createdAt', 'updatedAt'] as const
+
+/** Whether a parsed answer is an entry as the server sends it. */
+export function isEntryView(value: unknown): value is JournalEntryView {
+  if (!isObject(value)) return false
+  const { source, question } = value
+  return (
+    VIEW_STRINGS.every((key) => typeof value[key] === 'string') &&
+    (source === 'mine' || source === 'ask') &&
+    (question === null || typeof question === 'string')
+  )
+}
+
 /**
  * The latest day an entry can be about: tomorrow in UTC. A reader's today is never later than that in any time zone,
  * so the day they mean is always taken, while a date typed years ahead is not.

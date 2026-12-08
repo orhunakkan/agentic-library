@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { latestEntryDay, parseEntryChange, parseEntryCreate } from '~/shared/book-journal/contract'
+import { isEntryView, latestEntryDay, parseEntryChange, parseEntryCreate } from '~/shared/book-journal/contract'
 import { ENTRY_MAX, QUESTION_MAX } from '~/shared/book-journal/limits'
 import { privateBookSlug } from '~/shared/content/book-slug'
 
@@ -104,5 +104,31 @@ describe('latestEntryDay', () => {
   it('is tomorrow in UTC, the furthest ahead any reader’s today can be', () => {
     expect(latestEntryDay(new Date('2026-12-31T23:59:00Z'))).toBe('2027-01-01')
     expect(latestEntryDay(new Date('2026-12-07T00:00:00Z'))).toBe('2026-12-08')
+  })
+})
+
+describe('isEntryView', () => {
+  const ENTRY = {
+    id: 'e1',
+    book: 'the-prophet',
+    day: '2026-12-07',
+    text: 'Hi',
+    source: 'mine',
+    question: null,
+    createdAt: '2026-12-07T12:00:00.000Z',
+    updatedAt: '2026-12-07T12:00:00.000Z',
+  }
+
+  it('takes an entry as the server sends it, with or without a question', () => {
+    expect(isEntryView(ENTRY)).toBe(true)
+    expect(isEntryView({ ...ENTRY, source: 'ask', question: 'Why?' })).toBe(true)
+  })
+
+  it('refuses a missing or mistyped field, an unknown source and a question that isn’t text', () => {
+    expect(isEntryView({ ...ENTRY, id: undefined })).toBe(false)
+    expect(isEntryView({ ...ENTRY, updatedAt: 0 })).toBe(false)
+    expect(isEntryView({ ...ENTRY, source: 'someone' })).toBe(false)
+    expect(isEntryView({ ...ENTRY, question: 7 })).toBe(false)
+    expect(isEntryView([ENTRY])).toBe(false)
   })
 })
