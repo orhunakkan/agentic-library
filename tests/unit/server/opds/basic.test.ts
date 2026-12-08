@@ -10,6 +10,11 @@ describe('parseBasic', () => {
     expect(parseBasic(basic(`  Ada.Lovelace :${KEY}`))).toEqual({ username: 'ada.lovelace', key: KEY })
   })
 
+  it('trims spaces and line breaks pasted around the key', () => {
+    expect(parseBasic(basic(`ada: ${KEY}\n`))).toEqual({ username: 'ada', key: KEY })
+    expect(parseBasic(basic(`ada:${KEY} `))).toEqual({ username: 'ada', key: KEY })
+  })
+
   it('takes the scheme in any case, and decodes the pair as UTF-8', () => {
     expect(parseBasic(basic(`ada:${KEY}`).replace('Basic', 'basic'))).toEqual({ username: 'ada', key: KEY })
     expect(parseBasic(basic(`ünïcode:${KEY}`))).toEqual({ username: 'ünïcode', key: KEY })

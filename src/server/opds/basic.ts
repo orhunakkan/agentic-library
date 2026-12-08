@@ -10,8 +10,9 @@ const utf8 = new TextDecoder('utf-8', { fatal: true })
 
 /**
  * Reads an `Authorization: Basic` header as an e-reader sends it: the username and an e-reader key, decoded as UTF-8
- * and split at the first colon. The username is trimmed and lowercased, as sign-in does. Null for any other scheme,
- * bad base64 or UTF-8, an empty username, or a key that isn't well formed.
+ * and split at the first colon. The username is trimmed and lowercased, as sign-in does, and the key is trimmed of
+ * whitespace pasted around it. Null for any other scheme, bad base64 or UTF-8, an empty username, or a key that isn't
+ * well formed.
  */
 export function parseBasic(header: string | null): { username: string; key: string } | null {
   if (header === null || header.length > MAX_HEADER) return null
@@ -27,6 +28,6 @@ export function parseBasic(header: string | null): { username: string; key: stri
   const colon = pair.indexOf(':')
   if (colon < 0) return null
   const username = pair.slice(0, colon).trim().toLowerCase()
-  const key = pair.slice(colon + 1)
+  const key = pair.slice(colon + 1).trim()
   return username && isWellFormedOpdsKey(key) ? { username, key } : null
 }
