@@ -1,5 +1,5 @@
 import { postBody } from '~/client/lib/post'
-import { fileSource, type KoreaderLinkBody, type KoreaderSource, linkBody } from '~/shared/koreader/source'
+import { fileSource, type KoreaderLinkBody, linkBody } from '~/shared/koreader/source'
 
 /** Why a file wasn't linked: not an EPUB or a PDF, one that couldn't be read, or the server didn't take it. */
 export type LinkProblem = 'format' | 'unreadable' | 'failed'
@@ -23,20 +23,24 @@ export async function sendLink(bookId: string, body: KoreaderLinkBody): Promise<
  * the map only if they match the book's), or a PDF's page count. The file is read in the browser and never sent.
  */
 export async function linkFile(bookId: string, file: File): Promise<LinkAnswer> {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const source = fileSource(file.name, bytes)
-  if (!source) return { ok: false, problem: 'format' }
-  let body: KoreaderLinkBody
+  let body: KoreaderLinkBody | null
   try {
-    body = await readLink(file.name, bytes, source)
+    body = await readLink(file)
   } catch {
     return { ok: false, problem: 'unreadable' }
   }
-  return sendLink(bookId, body)
+  return body ? sendLink(bookId, body) : { ok: false, problem: 'format' }
 }
 
-/** The link for a file: the import pipeline and pdf.js are loaded only when a file is chosen. */
-async function readLink(fileName: string, bytes: Uint8Array, source: KoreaderSource): Promise<KoreaderLinkBody> {
+/**
+ * The link for a file, or null when it isn't an EPUB or a PDF. The import pipeline and pdf.js are loaded only when a
+ * file is chosen.
+ */
+async function readLink(file: File): Promise<KoreaderLinkBody | null> {
+  const fileName = file.name
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const source = fileSource(fileName, bytes)
+  if (!source) return null
   if (source.format === 'pdf') {
     const { pdfPageCount } = await import('~/client/features/import/pdf-open')
     return linkBody({ ...source, pdfPages: await pdfPageCount(bytes) }, [])

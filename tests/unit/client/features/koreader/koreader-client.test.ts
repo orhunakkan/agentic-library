@@ -83,6 +83,14 @@ describe('linkFile', () => {
     expect(await linkFile(BOOK, new File(['%PDF'], 'locked.pdf'))).toEqual({ ok: false, problem: 'unreadable' })
     expect(fetch).not.toHaveBeenCalled()
   })
+
+  it('says a file the browser can no longer read can’t be read, rather than failing', async () => {
+    const fetch = answer(200, { linked: true, at: '2026-12-08T10:00:00.000Z' })
+    const gone = new File(['x'], 'moved.epub')
+    gone.arrayBuffer = () => Promise.reject(new DOMException('The file was moved', 'NotReadableError'))
+    expect(await linkFile(BOOK, gone)).toEqual({ ok: false, problem: 'unreadable' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
 })
 
 describe('unlinkFile', () => {
