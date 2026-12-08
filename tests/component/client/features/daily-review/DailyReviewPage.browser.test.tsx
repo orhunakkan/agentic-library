@@ -88,6 +88,16 @@ describe('DailyReviewPage', () => {
     ])
   })
 
+  it('tells a screen reader where it is after each save, and gives focus to the end of the day', async () => {
+    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1'), item('h2')])} />, { viewer: VIEWER })
+    await expect.element(progress).toHaveAttribute('role', 'status')
+    await page.getByTestId('daily-review-keep').click()
+    await expect.element(progress).toHaveTextContent('2 of 2')
+    await expect.element(page.getByTestId('daily-review-keep')).toHaveFocus()
+    await page.getByTestId('daily-review-keep').click()
+    await expect.element(page.getByTestId('daily-review-done')).toHaveFocus()
+  })
+
   it('stays on the highlight and says so when a save fails', async () => {
     vi.mocked(reviewHighlight).mockResolvedValueOnce({ ok: false, problem: 'failed' })
     await mountAt('/account/review', <DailyReviewPage state={ready([item('h1'), item('h2')])} />, {

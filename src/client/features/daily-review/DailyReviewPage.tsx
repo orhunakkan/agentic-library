@@ -53,6 +53,9 @@ function ReadyReview({ state }: { state: Ready }) {
   const [done, setDone] = useState(() => new Set(state.items.filter((i) => i.done).map((i) => i.id)))
   const [failed, setFailed] = useState(false)
   const saving = useRef(false)
+  /** Set by a save, so the end of the day takes focus from the button that went with the last highlight. */
+  const saved = useRef(false)
+  const doneLine = useRef<HTMLParagraphElement>(null)
   /** A new state from the server, after a reload or a plain form, starts from what it says is done. */
   useEffect(() => {
     setDone(new Set(state.items.filter((i) => i.done).map((i) => i.id)))
@@ -63,6 +66,10 @@ function ReadyReview({ state }: { state: Ready }) {
   const followed = listening?.reading && !done.has(listening.reading) ? listening.reading : null
   const current = state.items.find((i) => i.id === followed) ?? state.items.find((i) => !done.has(i.id))
 
+  useEffect(() => {
+    if (!current && saved.current) doneLine.current?.focus()
+  }, [current])
+
   async function act(event: MouseEvent<HTMLButtonElement>, id: string, action: ReviewAction) {
     event.preventDefault()
     if (saving.current) return
@@ -71,6 +78,7 @@ function ReadyReview({ state }: { state: Ready }) {
     saving.current = false
     setFailed(!result.ok)
     if (!result.ok) return
+    saved.current = true
     setDone((before) => new Set(before).add(id))
     listening?.moveOn(id)
   }
@@ -91,7 +99,7 @@ function ReadyReview({ state }: { state: Ready }) {
       ) : (
         <>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[14px] font-medium text-muted" data-testid="daily-review-progress">
+            <p role="status" className="text-[14px] font-medium text-muted" data-testid="daily-review-progress">
               {Math.min(done.size + 1, total)} of {total}
             </p>
             {listening && current && <ListenButton playing={listening.playing} onListen={listening.listen} />}
@@ -105,7 +113,9 @@ function ReadyReview({ state }: { state: Ready }) {
             <ReviewCard item={current} onAct={act} />
           ) : (
             <p
-              className="mt-4 font-display text-[22px] font-bold tracking-[-0.02em] text-ink"
+              ref={doneLine}
+              tabIndex={-1}
+              className="mt-4 font-display text-[22px] font-bold tracking-[-0.02em] text-ink outline-none"
               data-testid="daily-review-done"
             >
               That’s today’s review. More tomorrow.
