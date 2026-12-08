@@ -282,13 +282,30 @@ describe('the KOReader sync server', () => {
     expect((await auth(bea.headers)).status).toBe(200)
   })
 
-  it('answers 429 after 30 failed sign-ins from one address in 10 minutes, even with the right key', async () => {
+  it('answers 429 to the wrong key after 30 failed sign-ins for one username from one address in 10 minutes', async () => {
     const ada = await reader('ada')
+    const bea = await reader('bea')
     const wrong = { ...ada.headers, 'x-auth-key': md5('guess') }
     for (let i = 0; i < KOSYNC_SIGN_IN_LIMIT.max; i++) expect((await auth(wrong, '198.51.100.9')).status).toBe(401)
-    const blocked = await auth(ada.headers, '198.51.100.9')
+    const blocked = await auth(wrong, '198.51.100.9')
     expect(blocked.status).toBe(429)
     expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0)
-    expect((await auth(ada.headers, '198.51.100.10')).status).toBe(200)
+    expect((await auth(wrong, '198.51.100.10')).status).toBe(401)
+    /** The right key still signs in, and another reader at the same address isn't held back. */
+    expect((await auth(ada.headers, '198.51.100.9')).status).toBe(200)
+    expect((await auth({ ...bea.headers, 'x-auth-key': md5('guess') }, '198.51.100.9')).status).toBe(401)
+    expect((await auth(bea.headers, '198.51.100.9')).status).toBe(200)
+  })
+
+  it('doesn’t let one reader’s failures hold back another when the address isn’t known', async () => {
+    const ada = await reader('ada')
+    const bea = await reader('bea')
+    const noAddress = (headers: Record<string, string>) =>
+      handleKoreaderAuth(new Request(`${origin}/koreader/users/auth`, { headers: { ...KOREADER_HEADERS, ...headers } }))
+    for (let i = 0; i < KOSYNC_SIGN_IN_LIMIT.max; i++)
+      expect((await noAddress({ ...ada.headers, 'x-auth-key': md5('guess') })).status).toBe(401)
+    expect((await noAddress({ ...ada.headers, 'x-auth-key': md5('guess') })).status).toBe(429)
+    expect((await noAddress({ ...bea.headers, 'x-auth-key': md5('guess') })).status).toBe(401)
+    expect((await noAddress(bea.headers)).status).toBe(200)
   })
 })

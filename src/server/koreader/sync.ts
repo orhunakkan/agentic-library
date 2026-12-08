@@ -55,17 +55,20 @@ interface SyncContext {
 }
 
 /**
- * Serves one signed-in KOSync request. An address with 30 failed sign-ins in 10 minutes is refused before its
- * credentials are checked, so they can't be guessed forever; a key past its hourly requests is refused too.
+ * Serves one signed-in KOSync request. Failed sign-ins are counted by address and username together, so one reader's
+ * wrong or revoked key holds back no one else behind the same address (or every reader, when the address isn't known).
+ * Past 30 in 10 minutes, a wrong key gets 429 instead of 401; the right key still signs in. A key is 256 random bits,
+ * so the limit isn't what keeps it from being guessed: it stops an e-reader retrying a dead key from being answered
+ * 401 forever. A key past its hourly requests is refused too.
  */
 async function signedIn(request: Request, log: string, work: (ctx: SyncContext) => Promise<Response>) {
-  const address = requestIp(request) ?? 'unknown'
-  const blockedUntil = failedSignIns.blocked(address)
-  if (blockedUntil) return limited(blockedUntil)
   const username = request.headers.get('x-auth-user') ?? ''
   const keyMd5 = request.headers.get('x-auth-key') ?? ''
+  const failures = `${requestIp(request) ?? ''} ${username.trim().toLowerCase().slice(0, USERNAME_HEADER_MAX)}`
   const failed = () => {
-    failedSignIns.take(address)
+    const blockedUntil = failedSignIns.blocked(failures)
+    if (blockedUntil) return limited(blockedUntil)
+    failedSignIns.take(failures)
     return unauthorized()
   }
   if (!username || username.length > USERNAME_HEADER_MAX || !keyMd5 || keyMd5.length > KEY_HEADER_MAX) return failed()

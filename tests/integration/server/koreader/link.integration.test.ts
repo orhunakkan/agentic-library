@@ -85,6 +85,8 @@ describe('POST /account/books/<id>/koreader', () => {
     const id = await readyEbook(raw, ada.userId, { chapters: TITLES })
     await link(id, epub({ chapters: ['One', 'Three', 'Two'] }), ada.cookie)
     expect((await fileFor(getDb(), ada.userId, id))?.fragments).toBeNull()
+    await link(id, epub({ chapters: ['One', 'Two'] }), ada.cookie)
+    expect((await fileFor(getDb(), ada.userId, id))?.fragments).toBeNull()
     await link(id, epub({ chapters: undefined }), ada.cookie)
     expect((await fileFor(getDb(), ada.userId, id))?.fragments).toBeNull()
     await link(id, epub({ fragments: [0, 3] }), ada.cookie)
