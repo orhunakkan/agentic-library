@@ -48,3 +48,12 @@ export async function runReads(loop: ReadLoop): Promise<NoteAiFailure | null> {
   }
   return null
 }
+
+/** Waits for `promise`, or answers `'stopped'` as soon as `signal` aborts, as Stop must not wait on a save. */
+export function untilStopped<T>(promise: Promise<T>, signal: AbortSignal): Promise<{ value: T } | 'stopped'> {
+  if (signal.aborted) return Promise.resolve('stopped')
+  return new Promise((resolve) => {
+    signal.addEventListener('abort', () => resolve('stopped'), { once: true })
+    void promise.then((value) => resolve({ value }))
+  })
+}

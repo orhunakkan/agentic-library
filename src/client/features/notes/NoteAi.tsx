@@ -12,7 +12,7 @@ import type { PageText } from '~/shared/notes/ai-contract'
 import type { NoteLinkView } from '~/shared/notes/contract'
 import type { Stroke } from '~/shared/notes/format'
 import type { EditorPage } from './history'
-import { type KnownText, pagesToRead, runReads } from './note-ai-loop'
+import { type KnownText, pagesToRead, runReads, untilStopped } from './note-ai-loop'
 import { type NoteAiFailure, type NoteCardsValue, noteCards, readPageText, summariseNote } from './notes-ai-client'
 
 /** Why the dialog stopped: a refusal, or a note whose changes couldn't be saved before its pages were read. */
@@ -196,7 +196,9 @@ export function NoteAi({
   const canMakeCards = link?.place != null
 
   const readPages = async (signal: AbortSignal): Promise<NoteAiStop | null> => {
-    if (!(await whenSaved())) return { ok: false, problem: 'unsaved' }
+    const saved = await untilStopped(whenSaved(), signal)
+    if (saved === 'stopped') return null
+    if (!saved.value) return { ok: false, problem: 'unsaved' }
     const sentWith = new Map<string, readonly Stroke[]>()
     return runReads({
       pageIds: pagesToRead(pagesRef.current, textsRef.current),

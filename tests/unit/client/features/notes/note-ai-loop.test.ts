@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { isCurrentText, type KnownText, pagesToRead, runReads } from '~/client/features/notes/note-ai-loop'
+import {
+  isCurrentText,
+  type KnownText,
+  pagesToRead,
+  runReads,
+  untilStopped,
+} from '~/client/features/notes/note-ai-loop'
 import type { NoteAiResult } from '~/client/features/notes/notes-ai-client'
 import type { PageText } from '~/shared/notes/ai-contract'
 import type { Stroke } from '~/shared/notes/format'
@@ -126,5 +132,24 @@ describe('runReads', () => {
     ).toBeNull()
     expect(after).toHaveBeenCalledTimes(1)
     expect(texts).toHaveLength(1)
+  })
+})
+
+describe('untilStopped', () => {
+  it('answers what the promise answers', async () => {
+    expect(await untilStopped(Promise.resolve(true), new AbortController().signal)).toEqual({ value: true })
+  })
+
+  it('answers stopped as soon as the signal aborts, without waiting for the promise', async () => {
+    const controller = new AbortController()
+    const waiting = untilStopped(new Promise<boolean>(() => {}), controller.signal)
+    controller.abort()
+    expect(await waiting).toBe('stopped')
+  })
+
+  it('answers stopped at once for a signal already aborted', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    expect(await untilStopped(Promise.resolve(true), controller.signal)).toBe('stopped')
   })
 })

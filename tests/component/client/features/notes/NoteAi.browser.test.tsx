@@ -156,6 +156,21 @@ describe('Read with AI', () => {
     await expect.element(page.getByTestId('note-ai-read')).toBeEnabled()
   })
 
+  it('stops while the note is still saving, before any page is sent', async () => {
+    /** The page list's save never arrives, so it is retried and the note stays unsaved. */
+    const server = serve(() => json(200, { action: 'read', text: textOf(pageId(1)) }))
+    await openEditor(noteOf([INKED]))
+    await page.getByTestId('note-add-page').click()
+    await openDialog()
+    await page.getByTestId('note-ai-read').click()
+    await expect.element(page.getByTestId('note-ai-progress')).toHaveTextContent('Saving the note…')
+    await page.getByTestId('note-ai-stop').click()
+    await expect.element(page.getByTestId('note-ai-progress')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('note-ai-read')).toBeEnabled()
+    await expect.element(page.getByTestId('note-ai-problem')).not.toBeInTheDocument()
+    expect(server.reads()).toEqual([])
+  })
+
   it('sends a reader with no key to API keys', async () => {
     serve(() => json(409, { error: 'no_key' }))
     await openEditor(noteOf([INKED]))
