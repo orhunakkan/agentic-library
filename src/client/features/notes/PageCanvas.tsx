@@ -24,7 +24,7 @@ import {
   wheelCamera,
 } from './canvas/gestures'
 import { addPoint, isDrawingPointer, isStylusTouch, type PageBox, toPagePoint } from './canvas/input'
-import { strokesInLasso } from './canvas/lasso'
+import { addLassoPoint, strokesInLasso } from './canvas/lasso'
 import { drawStroke, renderPage, setView } from './canvas/render'
 import { clampMove, clampScale, scaleStrokes, selectionBox } from './canvas/transform'
 import { FULL_ROOM, isFull, type PageRoom } from './room'
@@ -546,8 +546,7 @@ export function PageCanvas({
           live.at = [pagePoint[0], pagePoint[1]]
         }
       } else if (live.kind === 'lasso') {
-        if (pagePoint[0] !== live.path.at(-2) || pagePoint[1] !== live.path.at(-1))
-          live.path.push(pagePoint[0], pagePoint[1])
+        addLassoPoint(live.path, pagePoint[0], pagePoint[1])
       } else if (live.kind === 'move') {
         live.by = clampMove(live.around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
         if (!moving && (live.by[0] !== 0 || live.by[1] !== 0)) setMoving(true)

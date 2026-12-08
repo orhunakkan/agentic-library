@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { strokesInLasso } from '~/client/features/notes/canvas/lasso'
+import { addLassoPoint, LASSO_STEP, strokesInLasso } from '~/client/features/notes/canvas/lasso'
 import type { Stroke } from '~/shared/notes/format'
 
 /** A pen stroke through the points [x, y, x, y, …], each at middling pressure. */
@@ -54,5 +54,24 @@ describe('strokesInLasso', () => {
 
   it('selects nothing on an empty page', () => {
     expect(strokesInLasso([], SQUARE)).toEqual(new Set())
+  })
+})
+
+describe('addLassoPoint', () => {
+  it(`keeps a point only once the pen is ${LASSO_STEP} units or more from the last one kept`, () => {
+    const path = [100, 100]
+    addLassoPoint(path, 101, 102)
+    addLassoPoint(path, 102, 103)
+    expect(path).toEqual([100, 100])
+    addLassoPoint(path, 103, 103)
+    expect(path).toEqual([100, 100, 103, 103])
+    addLassoPoint(path, 103, 103)
+    expect(path).toEqual([100, 100, 103, 103])
+  })
+
+  it('keeps a loop drawn with many close points to a few', () => {
+    const path = [0, 0]
+    for (let i = 1; i <= 1000; i++) addLassoPoint(path, i * 0.5, 0)
+    expect(path.length / 2).toBeLessThanOrEqual(1 + 500 / LASSO_STEP + 1)
   })
 })

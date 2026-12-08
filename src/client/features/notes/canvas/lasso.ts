@@ -2,6 +2,20 @@ import { pointCount, type Stroke } from '~/shared/notes/format'
 import { boxAround, boxOf, overlaps } from './bounds'
 
 /**
+ * How far the pen must go from the last point a lasso kept, in page units (0.4 mm), before it keeps another. A pen
+ * reports up to 240 points a second, and each point a lasso keeps is tested against every point on the page.
+ */
+export const LASSO_STEP = 4
+
+/** Adds (x, y) to a lasso's path [x, y, …], in place, unless it is within `LASSO_STEP` of the last point kept. */
+export function addLassoPoint(path: number[], x: number, y: number): void {
+  const lastX = path.at(-2)
+  const lastY = path.at(-1)
+  if (lastX !== undefined && lastY !== undefined && Math.hypot(x - lastX, y - lastY) < LASSO_STEP) return
+  path.push(x, y)
+}
+
+/**
  * Whether the point (x, y) is inside the loop `lasso` ([x, y, x, y, …], closed from its last point to its first), by the
  * even-odd rule: a ray from the point to the right crosses the loop's edges an odd number of times.
  */
