@@ -98,13 +98,17 @@ export function createTracker(deps: TrackerDeps): Tracker {
     return started
   }
 
-  /** Sends the session when its whole seconds or its words grew. */
+  /**
+   * Sends the session when its whole seconds or its words grew. A clock set back after the session started could make
+   * its start later than `at`, which the server refuses along with the whole batch, so the start is held to `at`.
+   */
   const send = (sessionToSend: Session, at: number) => {
     const seconds = Math.floor(sessionToSend.ms / 1000)
-    const { id, kind, day, book, startedAt, words, wordMs } = sessionToSend
+    const { id, kind, day, book, words, wordMs } = sessionToSend
     if (seconds < 1 || (seconds <= sessionToSend.sent && words === sessionToSend.sentWords)) return
     sessionToSend.sent = seconds
     sessionToSend.sentWords = words
+    const startedAt = Math.min(sessionToSend.startedAt, at)
     deps.add({ id, kind, day, seconds, at, book, startedAt, words, wordSeconds: Math.floor(wordMs / 1000) })
   }
 

@@ -249,6 +249,20 @@ describe('sessions', () => {
   })
 })
 
+describe('a clock that steps back', () => {
+  it('never sends a start after the time last counted, which the server would refuse with the whole batch', () => {
+    const t = reading()
+    t.tracker.setBook('emma')
+    t.pass(60_000)
+    t.jump(-30 * 60_000)
+    t.tracker.activity()
+    t.pass(10_000)
+    t.tracker.addWords('emma', 300, 60)
+    expect(t.sent.length).toBeGreaterThan(12)
+    expect(t.sent.filter((item) => item.startedAt !== null && item.startedAt > item.at)).toEqual([])
+  })
+})
+
 describe('words', () => {
   it('add a page read through to the reading session of its book, sent at once with the session', () => {
     const t = reading()
