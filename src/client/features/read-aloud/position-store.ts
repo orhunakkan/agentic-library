@@ -5,7 +5,7 @@ import { type PagePosition, parsePosition as parsePagePosition } from '~/shared/
 import { isObject } from '~/shared/lib/json-shape'
 import type { ListeningWrite } from '~/shared/sync/sync'
 import { providerOf } from './cloud-speaker'
-import { isRepoSpeechKey } from './repo-speech'
+import { isMemorySpeechKey } from './memory-speech'
 
 export interface SavedPosition {
   v: 1
@@ -82,7 +82,7 @@ export function listPositions(storage: Storage | null): PositionStamp[] {
     const found: PositionStamp[] = []
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
-      if (!key?.startsWith(PREFIX) || isRepoSpeechKey(key.slice(PREFIX.length))) continue
+      if (!key?.startsWith(PREFIX) || isMemorySpeechKey(key.slice(PREFIX.length))) continue
       const entry = parseEntry(storage.getItem(key))
       if (entry) found.push({ book: key.slice(PREFIX.length), saved: 'v' in entry ? entry : null, at: entry.at })
     }

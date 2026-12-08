@@ -17,8 +17,8 @@ import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { SleepMenu } from '~/client/features/player/SleepMenu'
 import { SpeedMenu } from '~/client/features/player/SpeedMenu'
 import { FolioOffer } from './FolioOffer'
+import { isMemorySpeechKey } from './memory-speech'
 import { DEVICE_SPEED_NOTE, keysSection, offersDeviceVoice, problemMessage, timeLeft } from './messages'
-import { isRepoSpeechKey } from './repo-speech'
 import { VoiceMenu } from './VoiceMenu'
 
 export function SpeechSheet() {
@@ -35,8 +35,8 @@ export function SpeechSheet() {
   }
   const message = ra.problem ? problemMessage(ra.problem) : null
   const section = keysSection(ra.problem)
-  /** A repository file read aloud keeps no listening bookmarks: the server has no place for one. */
-  const bookmarkable = !isRepoSpeechKey(book.slug)
+  /** A repository file or a daily review read aloud keeps no listening bookmarks: the server has no place for one. */
+  const bookmarkable = !isMemorySpeechKey(book.slug)
 
   return (
     <SheetFrame cover={book} onClose={ra.close} onToggle={ra.toggle}>

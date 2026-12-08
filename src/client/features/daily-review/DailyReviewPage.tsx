@@ -1,8 +1,12 @@
 import { Link } from '@tanstack/react-router'
+import { AudioLines, Pause } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, mutedText, Notice, Section } from '~/client/features/account/ui'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
+import { usePlayerIfAny } from '~/client/features/player/player-context'
+import type { Status } from '~/client/features/read-aloud/controller'
+import { registerReviewSpeech, reviewSpeechData, reviewSpeechKey } from '~/client/features/read-aloud/review-speech'
 import { cn } from '~/client/lib/cn'
 import {
   DAILY_REVIEW_PATH,
@@ -55,7 +59,9 @@ function ReadyReview({ state }: { state: Ready }) {
   }, [state])
 
   const total = state.items.length
-  const current = state.items.find((i) => !done.has(i.id))
+  const listening = useReviewListen(state.day, state.items, done)
+  const followed = listening?.reading && !done.has(listening.reading) ? listening.reading : null
+  const current = state.items.find((i) => i.id === followed) ?? state.items.find((i) => !done.has(i.id))
 
   async function act(event: MouseEvent<HTMLButtonElement>, id: string, action: ReviewAction) {
     event.preventDefault()
@@ -64,7 +70,9 @@ function ReadyReview({ state }: { state: Ready }) {
     const result = await reviewHighlight(id, action)
     saving.current = false
     setFailed(!result.ok)
-    if (result.ok) setDone((before) => new Set(before).add(id))
+    if (!result.ok) return
+    setDone((before) => new Set(before).add(id))
+    listening?.moveOn(id)
   }
 
   return (
@@ -82,9 +90,12 @@ function ReadyReview({ state }: { state: Ready }) {
         </p>
       ) : (
         <>
-          <p className="mt-6 text-[14px] font-medium text-muted" data-testid="daily-review-progress">
-            {Math.min(done.size + 1, total)} of {total}
-          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[14px] font-medium text-muted" data-testid="daily-review-progress">
+              {Math.min(done.size + 1, total)} of {total}
+            </p>
+            {listening && current && <ListenButton playing={listening.playing} onListen={listening.listen} />}
+          </div>
           {failed && (
             <Notice kind="error" data-testid="daily-review-failed">
               Couldn’t save that. Try again.
@@ -104,6 +115,64 @@ function ReadyReview({ state }: { state: Ready }) {
       )}
       <SizeForm size={state.size} />
     </>
+  )
+}
+
+/** Where read aloud is in the review: the highlights it reads, and while it is on one of them, which. */
+const FOLLOWED: readonly Status[] = ['loading', 'playing', 'paused']
+
+const reviewPage = (index: number) => ({ chapter: 'review', page: index + 1 })
+
+/**
+ * Listen for the day's highlights not yet done, with the device's or Folio's voices: read aloud reads them from memory
+ * under the day's key, a page each, and the page shows the one being read. Null where the page has no player that
+ * can read aloud.
+ */
+function useReviewListen(day: string, items: readonly DailyReviewItem[], done: ReadonlySet<string>) {
+  const readAloud = usePlayerIfAny()?.readAloud ?? null
+  const [queue, setQueue] = useState<string[] | null>(null)
+  if (!readAloud?.supported) return null
+  const key = reviewSpeechKey(day)
+  const here = queue !== null && readAloud.book?.slug === key
+  const index = here && readAloud.page && FOLLOWED.includes(readAloud.status) ? readAloud.page.index : null
+  const reading = queue && index !== null ? (queue[index] ?? null) : null
+
+  const listen = () => {
+    if (here && FOLLOWED.includes(readAloud.status)) {
+      readAloud.setFollowing(true)
+      readAloud.toggle()
+      return
+    }
+    const left = items.filter((i) => !done.has(i.id))
+    registerReviewSpeech(key, reviewSpeechData(day, left, navigator.language))
+    setQueue(left.map((i) => i.id))
+    readAloud.start(key, { kind: 'page', chapter: 0, position: reviewPage(0) })
+  }
+
+  /** After the highlight being read is done, the voice goes on to the next one not done, or stops at the end. */
+  const moveOn = (id: string) => {
+    if (!queue || index === null || id !== reading || readAloud.status === 'paused') return
+    const next = queue.findIndex((q, i) => i > index && q !== id && !done.has(q))
+    if (next === -1) readAloud.pause()
+    else readAloud.start(key, { kind: 'page', chapter: 0, position: reviewPage(next) })
+  }
+
+  const playing = here && (readAloud.status === 'playing' || readAloud.status === 'loading')
+  return { playing, reading, listen, moveOn }
+}
+
+function ListenButton({ playing, onListen }: { playing: boolean; onListen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onListen}
+      aria-pressed={playing}
+      data-testid="daily-review-listen"
+      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
+    >
+      {playing ? <Pause className="size-4" aria-hidden /> : <AudioLines className="size-4" aria-hidden />}
+      {playing ? 'Pause' : 'Listen'}
+    </button>
   )
 }
 

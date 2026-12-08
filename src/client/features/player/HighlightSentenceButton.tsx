@@ -9,7 +9,7 @@ import {
   highlightSentence,
   subscribeLists,
 } from '~/client/features/highlights/live-lists'
-import { isRepoSpeechKey } from '~/client/features/read-aloud/repo-speech'
+import { isMemorySpeechKey } from '~/client/features/read-aloud/memory-speech'
 import { cn } from '~/client/lib/cn'
 import { useOnline } from '~/client/lib/use-online'
 import { sentenceOf } from './now-playing'
@@ -24,7 +24,7 @@ const disabledLook = 'aria-disabled:cursor-default aria-disabled:opacity-30 aria
 /**
  * Keeps the sentence read aloud is speaking, or is paused on, as a highlight of the book or article. Signed in, or
  * offline with the reader's list of the account's highlights open; never for a repository file, whose highlights are
- * kept elsewhere.
+ * kept elsewhere, or for the daily review, whose passages are highlights already.
  */
 export function HighlightSentenceButton({ variant }: { variant: 'dock' | 'sheet' }) {
   const { now } = usePlayer()
@@ -38,7 +38,7 @@ export function HighlightSentenceButton({ variant }: { variant: 'dock' | 'sheet'
     () => false,
   )
   /** Offline the root knows no viewer; a registered list means the reader holds this account's highlights. */
-  if (!(signedIn || listOpen) || book === null || isRepoSpeechKey(book)) return null
+  if (!(signedIn || listOpen) || book === null || isMemorySpeechKey(book)) return null
 
   const sentence = sentenceOf(now)
   const why = !sentence

@@ -18,6 +18,7 @@ import {
   writePosition,
 } from '~/client/features/read-aloud/position-store'
 import { repoSpeechData, repoSpeechKey } from '~/client/features/read-aloud/repo-speech'
+import { reviewSpeechData } from '~/client/features/read-aloud/review-speech'
 import type { Speaker, SpeakHandlers, SpeakOptions, SpeakProblem } from '~/client/features/read-aloud/speaker'
 import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -1549,5 +1550,48 @@ describe('a repository file', () => {
     await t.start({ kind: 'page', chapter: 0, position: { chapter: 'file', page: 1 } }, KEY)
     expect(t.keyLoads).toEqual([])
     expect(t.state().keyVoices).toEqual([])
+  })
+})
+
+describe('a daily review', () => {
+  const data = reviewSpeechData(
+    '2026-12-08',
+    [
+      {
+        id: 'h1',
+        text: 'One.',
+        note: null,
+        color: 'yellow',
+        book: { slug: 'emma', title: 'Emma', author: 'Jane Austen' },
+        href: null,
+        label: null,
+        done: false,
+      },
+    ],
+    'en-US',
+  )
+  const KEY = data.book.slug
+  const fetch = async (slug: string): Promise<FetchResult> =>
+    slug === KEY ? { ok: true, data } : { ok: false, reason: 'not-found' }
+
+  it('is read as a repository file is: no place kept, no chapter intro, and no cloud or key voices', async () => {
+    const onSaved = vi.fn()
+    const t = setup({
+      fetch,
+      onSaved,
+      cloud: async () => ({ state: 'signed_out' }),
+      keys: async () => ({ state: 'ready', openai: ['marin'], endpoint: null }),
+    })
+    await t.start({ kind: 'page', chapter: 0, position: { chapter: 'review', page: 1 } }, KEY)
+    expect(t.texts()).toEqual(['Emma, by Jane Austen.'])
+    await t.end()
+    expect(t.texts().at(-1)).toBe('One.')
+    await t.end()
+    expect(t.state().status).toBe('ended')
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(t.storage.getItem(positionKey(KEY))).toBeNull()
+    expect(t.cloudLoads).toEqual([])
+    expect(t.keyLoads).toEqual([])
+    expect(t.state().cloudVoices).toBe('off')
   })
 })

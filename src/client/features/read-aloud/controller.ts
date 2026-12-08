@@ -25,6 +25,7 @@ import {
   prev,
   utteranceAt,
 } from './cursor'
+import { isMemorySpeechKey } from './memory-speech'
 import type { DownloadNotice } from './messages'
 import { createFolioDownloads, type LocalState, NO_LOCAL } from './piper/folio-downloads'
 import type { VoiceStore } from './piper/voice-store'
@@ -39,7 +40,6 @@ import {
   writePosition,
   writeSpeed,
 } from './position-store'
-import { isRepoSpeechKey } from './repo-speech'
 import {
   type CloudProblemCode,
   type LocalProblemCode,
@@ -241,7 +241,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   }
 
   const save = () => {
-    if (!slug || !current || !cursor || isRepoSpeechKey(slug)) return
+    if (!slug || !current || !cursor || isMemorySpeechKey(slug)) return
     const utterance = utteranceAt(current.plan, cursor)
     const page = current.data.chapter.pages[cursor.pageIndex]
     if (!utterance || !page) return
@@ -460,7 +460,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     const chapter = current.data.chapter
     if (!hasNextChapter(chapter)) {
       stopSpeaking()
-      if (slug && !isRepoSpeechKey(slug)) {
+      if (slug && !isMemorySpeechKey(slug)) {
         finishPosition(deps.storage, slug, now())
         deps.onSaved?.(slug, null)
       }
@@ -498,8 +498,8 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       emit({ status: 'ended', problem: { kind: 'end-of-book' } })
       return
     }
-    /** A repository file is one page with no chapter to announce: it starts at its first sentence. */
-    intro = !to.noIntro && !isRepoSpeechKey(slug ?? '') && sameCursor(cursor, start)
+    /** A repository file or a daily review has no chapter to announce: it starts at its first sentence. */
+    intro = !to.noIntro && !isMemorySpeechKey(slug ?? '') && sameCursor(cursor, start)
     emit({
       book,
       chapter: {
@@ -541,8 +541,8 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   }
 
   const cloudVoicesFor = (book: string): Promise<SpeechVoicesState> => {
-    /** A repository file has no cloud voices: cloud speech reads its text from the server, which has none for it. */
-    if (!deps.cloudSpeaker || !deps.loadCloudVoices || isRepoSpeechKey(book))
+    /** A repository file or a daily review has no cloud voices: cloud speech reads its text from the server, which has none for it. */
+    if (!deps.cloudSpeaker || !deps.loadCloudVoices || isMemorySpeechKey(book))
       return Promise.resolve({ state: 'signed_out' })
     if (cloudList?.book !== book) {
       const answer = deps.loadCloudVoices(book).catch((): SpeechVoicesState => ({ state: 'unavailable' }))
@@ -565,8 +565,8 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   }
 
   const keyVoicesFor = (book: string): Promise<KeyVoicesState> => {
-    /** As for ElevenLabs: these voices read the server's copy, which a repository file hasn't. */
-    if (!deps.cloudSpeaker || !deps.loadKeyVoices || isRepoSpeechKey(book))
+    /** As for ElevenLabs: these voices read the server's copy, which a repository file or a daily review hasn't. */
+    if (!deps.cloudSpeaker || !deps.loadKeyVoices || isMemorySpeechKey(book))
       return Promise.resolve({ state: 'signed_out' })
     if (keyList?.book !== book) {
       const answer = deps.loadKeyVoices(book).catch((): KeyVoicesState => ({ state: 'unavailable' }))
@@ -623,7 +623,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     retryAction = null
     lastSave = Number.NEGATIVE_INFINITY
     const loading =
-      deps.cloudSpeaker && deps.loadCloudVoices && !isRepoSpeechKey(book) ? ({ cloudVoices: 'loading' } as const) : {}
+      deps.cloudSpeaker && deps.loadCloudVoices && !isMemorySpeechKey(book) ? ({ cloudVoices: 'loading' } as const) : {}
     state = { ...closed(), ...loading, ...same, rate: state.rate, following: true, status: 'loading' }
     publish()
     const saved = readPosition(deps.storage, book)

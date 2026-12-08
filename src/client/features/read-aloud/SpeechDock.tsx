@@ -5,8 +5,8 @@ import { HighlightSentenceButton } from '~/client/features/player/HighlightSente
 import { DockFrame, DockSummary, dockButton, PlayButton, SleepBadge } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { label } from '~/client/features/player/sleep'
+import { isMemorySpeechKey } from './memory-speech'
 import { keysSection, offersDeviceVoice, problemMessage } from './messages'
-import { isRepoSpeechKey } from './repo-speech'
 import { engineName } from './voices'
 
 const wideButton =
@@ -82,7 +82,7 @@ export function SpeechDock() {
           <StepForward className="size-5" aria-hidden />
         </button>
       </div>
-      {!isRepoSpeechKey(book.slug) && (
+      {!isMemorySpeechKey(book.slug) && (
         <>
           {/** A phone's dock has no room for both: there Bookmark is the sheet's, one tap away. */}
           <BookmarkMomentButton variant="dock" book={book.slug} className="max-sm:hidden" />

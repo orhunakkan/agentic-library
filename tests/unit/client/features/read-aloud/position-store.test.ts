@@ -112,13 +112,15 @@ describe('positions', () => {
     expect(readStamp(storage, 'other')).toBeNull()
   })
 
-  it('lists every book’s position or finish for the sync layer, leaving out anything malformed and any repository file', () => {
+  it('lists every book’s position or finish for the sync layer, leaving out anything malformed, any repository file and any daily review', () => {
     const storage = memoryStorage({
       [positionKey('emma')]: '{"v":1,"chapter":0,"position":{"printedPage":1},"offset":4,"at":3}',
       [positionKey(privateBookSlug('11111111-1111-4111-8111-111111111111'))]: '{"v":1,"done":true,"at":9}',
       [positionKey('broken')]: '{',
       [positionKey('repo:7d4c1e2a-3b5f-4a6d-8e9f-0a1b2c3d4e5f:README.md')]:
         '{"v":1,"chapter":0,"position":{"chapter":"file","page":1},"offset":4,"at":3}',
+      [positionKey('review:2026-12-08')]:
+        '{"v":1,"chapter":0,"position":{"chapter":"review","page":2},"offset":0,"at":3}',
       'read-aloud-speed': '1.5',
     })
     expect(listPositions(storage).sort((a, b) => a.book.localeCompare(b.book))).toEqual([

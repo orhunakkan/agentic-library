@@ -1,7 +1,7 @@
 import type { NewAudioBookmark } from '~/client/features/bookmarks/audio-bookmark-list'
 import type { NewHighlight } from '~/client/features/highlights/highlight-list'
 import type { ReadAloudState, StartAt } from '~/client/features/read-aloud/controller'
-import { isRepoSpeechKey } from '~/client/features/read-aloud/repo-speech'
+import { isMemorySpeechKey } from '~/client/features/read-aloud/memory-speech'
 import { formatClock, formatDuration } from '~/client/lib/format'
 import type { AudioBookmarkView } from '~/shared/bookmarks/audio'
 import type { PlayerBook, PlayerEpisode } from '~/shared/content/book-page'
@@ -81,13 +81,13 @@ export function momentOf(now: NowPlaying): NewAudioBookmark | null {
 
 /**
  * The sentence read aloud is speaking, or is paused on, as a highlight of its book: none during a chapter's spoken
- * title, in a repository file, or while an audiobook plays. `position` is only the list's draft until the server
+ * title, in a repository file or the daily review, or while an audiobook plays. `position` is only the list's draft until the server
  * answers with the saved highlight.
  */
 export function sentenceOf(now: NowPlaying): (NewHighlight & { book: string }) | null {
   if (now.source !== 'read-aloud') return null
   const { book, chapter, page, utterance } = now
-  if (!chapter || !page || !utterance || isRepoSpeechKey(book.slug)) return null
+  if (!chapter || !page || !utterance || isMemorySpeechKey(book.slug)) return null
   const { start, end, text } = utterance
   if (!text.trim() || codePointCount(text) > MAX_PASSAGE) return null
   return {
