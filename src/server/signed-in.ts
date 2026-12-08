@@ -181,6 +181,8 @@ export const MAX_FORM_BYTES = 64 * 1024
 export interface FormSpec {
   log: string
   next: string
+  /** The largest body taken, URL-encoded; `MAX_FORM_BYTES` when not given. */
+  maxBytes?: number
   before?: (gate: Gate) => Response | undefined
   failed?: (form: FormData) => Response
 }
@@ -197,7 +199,7 @@ export async function signedInForm(
     const gate = gateFor(who.session, 'cookie', null, null)
     const refused = spec.before?.(gate)
     if (refused) return refused
-    form = await readForm(request, MAX_FORM_BYTES)
+    form = await readForm(request, spec.maxBytes ?? MAX_FORM_BYTES)
     if (!form) return seeOther(`${spec.next}?error=invalid`)
     return await work(Object.assign(gate, { form }))
   } catch (error) {

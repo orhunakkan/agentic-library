@@ -18,7 +18,7 @@ import { addEntry, saveBookNote } from '~/server/book-journal/store'
 import { refFor } from '~/server/books/ref'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
-import { BOOK_NOTE_MAX, MAX_ENTRIES_PER_BOOK } from '~/shared/book-journal/limits'
+import { BOOK_NOTE_MAX, ENTRY_MAX, MAX_ENTRIES_PER_BOOK } from '~/shared/book-journal/limits'
 import { dayIn } from '~/shared/reading-stats/days'
 import { brokenPool } from '../../../support/server/broken-db'
 
@@ -162,6 +162,18 @@ describe('the Journal page’s forms', () => {
       back('status=note-saved'),
     )
     expect(await page(cookie, 'the-prophet')).toMatchObject({ note: null })
+  })
+
+  it('takes a note and an entry at their longest in a script that URL-encodes to 9 bytes a character', async () => {
+    const { cookie } = await signedIn()
+    const note = '日'.repeat(BOOK_NOTE_MAX)
+    const text = '日'.repeat(ENTRY_MAX)
+    expect(await sentTo(form(cookie, { intent: 'save-note', book: 'the-prophet', text: note }))).toEqual(
+      back('status=note-saved'),
+    )
+    expect(await sentTo(form(cookie, { intent: 'add-entry', book: 'the-prophet', text }))).toEqual(back('status=added'))
+    expect(await raw`select char_length(body) as n from book_notes`).toEqual([{ n: BOOK_NOTE_MAX }])
+    expect(await raw`select char_length(body) as n from journal_entries`).toEqual([{ n: ENTRY_MAX }])
   })
 
   it('refuses a note that is too long, or on a book the reader can’t open', async () => {

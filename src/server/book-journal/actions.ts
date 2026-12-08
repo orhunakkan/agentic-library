@@ -71,6 +71,12 @@ export const handleEntryChange = (request: Request, id: string, now = new Date()
 
 const PAGE = '/account/journal'
 
+/**
+ * A book note at its longest, URL-encoded as a plain form posts it: up to 12 bytes a character (an emoji), so a full
+ * note in any script fits, with room for the other fields.
+ */
+const MAX_FORM_BYTES = 256 * 1024
+
 type FormStatus = 'note-saved' | 'added' | 'saved' | 'deleted'
 const FORM_ERRORS = ['invalid', 'quota', 'missing', 'unavailable'] as const
 type FormError = (typeof FORM_ERRORS)[number]
@@ -126,6 +132,7 @@ export const handleJournalForm = (request: Request, now = new Date()) =>
     {
       log: 'journal form',
       next: PAGE,
+      maxBytes: MAX_FORM_BYTES,
       failed: (form) => {
         const book = field(form, 'book')
         return backTo(isBookSlug(book) ? book : null, { error: 'unavailable' })
