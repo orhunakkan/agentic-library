@@ -82,6 +82,14 @@ export async function readCover(
   return row ? { mediaType: row.media_type, bytes: new Uint8Array(row.bytes) } : null
 }
 
+/** The type of each of the reader's stored covers, by book id; a book with none isn't in it. */
+export async function coverTypes(db: Db, userId: number): Promise<Map<string, 'image/jpeg' | 'image/png'>> {
+  const rows = await db<{ book_id: string; media_type: 'image/jpeg' | 'image/png' }[]>`
+    select k.book_id, k.media_type from user_book_covers k join user_books b on b.id = k.book_id
+    where b.user_id = ${userId}`
+  return new Map(rows.map((row) => [row.book_id, row.media_type]))
+}
+
 /** What the book page's form edits. A language or direction left out stays as it is. */
 export interface EditableDetails extends BookDetails {
   title: string

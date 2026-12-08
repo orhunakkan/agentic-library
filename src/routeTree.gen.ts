@@ -40,6 +40,8 @@ import { Route as OfflineFileRouteImport } from './routes/offline/$file'
 import { Route as OgSplatRouteImport } from './routes/og/$'
 import { Route as OidcCallbackRouteImport } from './routes/oidc/callback'
 import { Route as OidcStartRouteImport } from './routes/oidc/start'
+import { Route as OpdsIndexRouteImport } from './routes/opds/index'
+import { Route as OpdsArticlesRouteImport } from './routes/opds/articles'
 import { Route as PasskeysChallengeRouteImport } from './routes/passkeys/challenge'
 import { Route as PasskeysSignInRouteImport } from './routes/passkeys/sign-in'
 import { Route as WorksSplatRouteImport } from './routes/works/$'
@@ -97,6 +99,9 @@ import { Route as ApiV1ProgressRouteImport } from './routes/api/v1/progress'
 import { Route as ImagesSlugFileRouteImport } from './routes/images/$slug/$file'
 import { Route as LibrarySeriesIndexRouteImport } from './routes/library/$series/index'
 import { Route as LibrarySeriesBookRouteImport } from './routes/library/$series/$book'
+import { Route as OpdsBooksIndexRouteImport } from './routes/opds/books/index'
+import { Route as OpdsShelvesIndexRouteImport } from './routes/opds/shelves/index'
+import { Route as OpdsShelvesIdRouteImport } from './routes/opds/shelves/$id'
 import { Route as ReadBookAskRouteImport } from './routes/read/$book/ask'
 import { Route as AccountBookmarksAudioIdRouteImport } from './routes/account/bookmarks/audio/$id'
 import { Route as AccountBookmarksAudioNewRouteImport } from './routes/account/bookmarks/audio/new'
@@ -290,6 +295,16 @@ const OidcCallbackRoute = OidcCallbackRouteImport.update({
 const OidcStartRoute = OidcStartRouteImport.update({
   id: '/oidc/start',
   path: '/oidc/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpdsIndexRoute = OpdsIndexRouteImport.update({
+  id: '/opds/',
+  path: '/opds/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpdsArticlesRoute = OpdsArticlesRouteImport.update({
+  id: '/opds/articles',
+  path: '/opds/articles',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PasskeysChallengeRoute = PasskeysChallengeRouteImport.update({
@@ -578,6 +593,21 @@ const LibrarySeriesBookRoute = LibrarySeriesBookRouteImport.update({
   path: '/library/$series/$book',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OpdsBooksIndexRoute = OpdsBooksIndexRouteImport.update({
+  id: '/opds/books/',
+  path: '/opds/books/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpdsShelvesIndexRoute = OpdsShelvesIndexRouteImport.update({
+  id: '/opds/shelves/',
+  path: '/opds/shelves/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpdsShelvesIdRoute = OpdsShelvesIdRouteImport.update({
+  id: '/opds/shelves/$id',
+  path: '/opds/shelves/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReadBookAskRoute = ReadBookAskRouteImport.update({
   id: '/read/$book/ask',
   path: '/read/$book/ask',
@@ -819,11 +849,13 @@ export interface FileRoutesByFullPath {
   '/og/$': typeof OgSplatRoute
   '/oidc/callback': typeof OidcCallbackRoute
   '/oidc/start': typeof OidcStartRoute
+  '/opds/articles': typeof OpdsArticlesRoute
   '/passkeys/challenge': typeof PasskeysChallengeRoute
   '/passkeys/sign-in': typeof PasskeysSignInRoute
   '/works/$': typeof WorksSplatRoute
   '/account/': typeof AccountIndexRoute
   '/library/': typeof LibraryIndexRoute
+  '/opds/': typeof OpdsIndexRoute
   '/account/articles/fetch': typeof AccountArticlesFetchRoute
   '/account/articles/picture': typeof AccountArticlesPictureRoute
   '/account/ask-threads/$book': typeof AccountAskThreadsBookRoute
@@ -864,6 +896,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
+  '/opds/shelves/$id': typeof OpdsShelvesIdRoute
   '/read/$book/ask': typeof ReadBookAskRoute
   '/account/articles/': typeof AccountArticlesIndexRoute
   '/account/books/': typeof AccountBooksIndexRoute
@@ -879,6 +912,8 @@ export interface FileRoutesByFullPath {
   '/account/vocabulary/': typeof AccountVocabularyIndexRoute
   '/api/tokens/': typeof ApiTokensIndexRoute
   '/library/$series/': typeof LibrarySeriesIndexRoute
+  '/opds/books/': typeof OpdsBooksIndexRoute
+  '/opds/shelves/': typeof OpdsShelvesIndexRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
@@ -948,11 +983,13 @@ export interface FileRoutesByTo {
   '/og/$': typeof OgSplatRoute
   '/oidc/callback': typeof OidcCallbackRoute
   '/oidc/start': typeof OidcStartRoute
+  '/opds/articles': typeof OpdsArticlesRoute
   '/passkeys/challenge': typeof PasskeysChallengeRoute
   '/passkeys/sign-in': typeof PasskeysSignInRoute
   '/works/$': typeof WorksSplatRoute
   '/account': typeof AccountIndexRoute
   '/library': typeof LibraryIndexRoute
+  '/opds': typeof OpdsIndexRoute
   '/account/articles/fetch': typeof AccountArticlesFetchRoute
   '/account/articles/picture': typeof AccountArticlesPictureRoute
   '/account/ask-threads/$book': typeof AccountAskThreadsBookRoute
@@ -993,6 +1030,7 @@ export interface FileRoutesByTo {
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
+  '/opds/shelves/$id': typeof OpdsShelvesIdRoute
   '/read/$book/ask': typeof ReadBookAskRoute
   '/account/articles': typeof AccountArticlesIndexRoute
   '/account/books': typeof AccountBooksIndexRoute
@@ -1008,6 +1046,8 @@ export interface FileRoutesByTo {
   '/account/vocabulary': typeof AccountVocabularyIndexRoute
   '/api/tokens': typeof ApiTokensIndexRoute
   '/library/$series': typeof LibrarySeriesIndexRoute
+  '/opds/books': typeof OpdsBooksIndexRoute
+  '/opds/shelves': typeof OpdsShelvesIndexRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
@@ -1078,11 +1118,13 @@ export interface FileRoutesById {
   '/og/$': typeof OgSplatRoute
   '/oidc/callback': typeof OidcCallbackRoute
   '/oidc/start': typeof OidcStartRoute
+  '/opds/articles': typeof OpdsArticlesRoute
   '/passkeys/challenge': typeof PasskeysChallengeRoute
   '/passkeys/sign-in': typeof PasskeysSignInRoute
   '/works/$': typeof WorksSplatRoute
   '/account/': typeof AccountIndexRoute
   '/library/': typeof LibraryIndexRoute
+  '/opds/': typeof OpdsIndexRoute
   '/account/articles/fetch': typeof AccountArticlesFetchRoute
   '/account/articles/picture': typeof AccountArticlesPictureRoute
   '/account/ask-threads/$book': typeof AccountAskThreadsBookRoute
@@ -1123,6 +1165,7 @@ export interface FileRoutesById {
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
+  '/opds/shelves/$id': typeof OpdsShelvesIdRoute
   '/read/$book/ask': typeof ReadBookAskRoute
   '/account/articles/': typeof AccountArticlesIndexRoute
   '/account/books/': typeof AccountBooksIndexRoute
@@ -1138,6 +1181,8 @@ export interface FileRoutesById {
   '/account/vocabulary/': typeof AccountVocabularyIndexRoute
   '/api/tokens/': typeof ApiTokensIndexRoute
   '/library/$series/': typeof LibrarySeriesIndexRoute
+  '/opds/books/': typeof OpdsBooksIndexRoute
+  '/opds/shelves/': typeof OpdsShelvesIndexRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
@@ -1209,11 +1254,13 @@ export interface FileRouteTypes {
     | '/og/$'
     | '/oidc/callback'
     | '/oidc/start'
+    | '/opds/articles'
     | '/passkeys/challenge'
     | '/passkeys/sign-in'
     | '/works/$'
     | '/account/'
     | '/library/'
+    | '/opds/'
     | '/account/articles/fetch'
     | '/account/articles/picture'
     | '/account/ask-threads/$book'
@@ -1254,6 +1301,7 @@ export interface FileRouteTypes {
     | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/library/$series/$book'
+    | '/opds/shelves/$id'
     | '/read/$book/ask'
     | '/account/articles/'
     | '/account/books/'
@@ -1269,6 +1317,8 @@ export interface FileRouteTypes {
     | '/account/vocabulary/'
     | '/api/tokens/'
     | '/library/$series/'
+    | '/opds/books/'
+    | '/opds/shelves/'
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
     | '/account/books/$id/cover'
@@ -1338,11 +1388,13 @@ export interface FileRouteTypes {
     | '/og/$'
     | '/oidc/callback'
     | '/oidc/start'
+    | '/opds/articles'
     | '/passkeys/challenge'
     | '/passkeys/sign-in'
     | '/works/$'
     | '/account'
     | '/library'
+    | '/opds'
     | '/account/articles/fetch'
     | '/account/articles/picture'
     | '/account/ask-threads/$book'
@@ -1383,6 +1435,7 @@ export interface FileRouteTypes {
     | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/library/$series/$book'
+    | '/opds/shelves/$id'
     | '/read/$book/ask'
     | '/account/articles'
     | '/account/books'
@@ -1398,6 +1451,8 @@ export interface FileRouteTypes {
     | '/account/vocabulary'
     | '/api/tokens'
     | '/library/$series'
+    | '/opds/books'
+    | '/opds/shelves'
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
     | '/account/books/$id/cover'
@@ -1467,11 +1522,13 @@ export interface FileRouteTypes {
     | '/og/$'
     | '/oidc/callback'
     | '/oidc/start'
+    | '/opds/articles'
     | '/passkeys/challenge'
     | '/passkeys/sign-in'
     | '/works/$'
     | '/account/'
     | '/library/'
+    | '/opds/'
     | '/account/articles/fetch'
     | '/account/articles/picture'
     | '/account/ask-threads/$book'
@@ -1512,6 +1569,7 @@ export interface FileRouteTypes {
     | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/library/$series/$book'
+    | '/opds/shelves/$id'
     | '/read/$book/ask'
     | '/account/articles/'
     | '/account/books/'
@@ -1527,6 +1585,8 @@ export interface FileRouteTypes {
     | '/account/vocabulary/'
     | '/api/tokens/'
     | '/library/$series/'
+    | '/opds/books/'
+    | '/opds/shelves/'
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
     | '/account/books/$id/cover'
@@ -1597,11 +1657,13 @@ export interface RootRouteChildren {
   OgSplatRoute: typeof OgSplatRoute
   OidcCallbackRoute: typeof OidcCallbackRoute
   OidcStartRoute: typeof OidcStartRoute
+  OpdsArticlesRoute: typeof OpdsArticlesRoute
   PasskeysChallengeRoute: typeof PasskeysChallengeRoute
   PasskeysSignInRoute: typeof PasskeysSignInRoute
   WorksSplatRoute: typeof WorksSplatRoute
   AccountIndexRoute: typeof AccountIndexRoute
   LibraryIndexRoute: typeof LibraryIndexRoute
+  OpdsIndexRoute: typeof OpdsIndexRoute
   AccountArticlesFetchRoute: typeof AccountArticlesFetchRoute
   AccountArticlesPictureRoute: typeof AccountArticlesPictureRoute
   AccountAskThreadsBookRoute: typeof AccountAskThreadsBookRoute
@@ -1642,6 +1704,7 @@ export interface RootRouteChildren {
   ApiV1ProgressRoute: typeof ApiV1ProgressRoute
   ImagesSlugFileRoute: typeof ImagesSlugFileRoute
   LibrarySeriesBookRoute: typeof LibrarySeriesBookRoute
+  OpdsShelvesIdRoute: typeof OpdsShelvesIdRoute
   ReadBookAskRoute: typeof ReadBookAskRoute
   AccountArticlesIndexRoute: typeof AccountArticlesIndexRoute
   AccountBooksIndexRoute: typeof AccountBooksIndexRoute
@@ -1657,6 +1720,8 @@ export interface RootRouteChildren {
   AccountVocabularyIndexRoute: typeof AccountVocabularyIndexRoute
   ApiTokensIndexRoute: typeof ApiTokensIndexRoute
   LibrarySeriesIndexRoute: typeof LibrarySeriesIndexRoute
+  OpdsBooksIndexRoute: typeof OpdsBooksIndexRoute
+  OpdsShelvesIndexRoute: typeof OpdsShelvesIndexRoute
   AccountBookmarksAudioIdRoute: typeof AccountBookmarksAudioIdRoute
   AccountBookmarksAudioNewRoute: typeof AccountBookmarksAudioNewRoute
   AccountBooksIdCoverRoute: typeof AccountBooksIdCoverRoute
@@ -1914,6 +1979,20 @@ declare module '@tanstack/react-router' {
       path: '/oidc/start'
       fullPath: '/oidc/start'
       preLoaderRoute: typeof OidcStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/opds/': {
+      id: '/opds/'
+      path: '/opds'
+      fullPath: '/opds/'
+      preLoaderRoute: typeof OpdsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/opds/articles': {
+      id: '/opds/articles'
+      path: '/opds/articles'
+      fullPath: '/opds/articles'
+      preLoaderRoute: typeof OpdsArticlesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/passkeys/challenge': {
@@ -2315,6 +2394,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LibrarySeriesBookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/opds/books/': {
+      id: '/opds/books/'
+      path: '/opds/books'
+      fullPath: '/opds/books/'
+      preLoaderRoute: typeof OpdsBooksIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/opds/shelves/': {
+      id: '/opds/shelves/'
+      path: '/opds/shelves'
+      fullPath: '/opds/shelves/'
+      preLoaderRoute: typeof OpdsShelvesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/opds/shelves/$id': {
+      id: '/opds/shelves/$id'
+      path: '/opds/shelves/$id'
+      fullPath: '/opds/shelves/$id'
+      preLoaderRoute: typeof OpdsShelvesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/read/$book/ask': {
       id: '/read/$book/ask'
       path: '/read/$book/ask'
@@ -2621,11 +2721,13 @@ const rootRouteChildren: RootRouteChildren = {
   OgSplatRoute: OgSplatRoute,
   OidcCallbackRoute: OidcCallbackRoute,
   OidcStartRoute: OidcStartRoute,
+  OpdsArticlesRoute: OpdsArticlesRoute,
   PasskeysChallengeRoute: PasskeysChallengeRoute,
   PasskeysSignInRoute: PasskeysSignInRoute,
   WorksSplatRoute: WorksSplatRoute,
   AccountIndexRoute: AccountIndexRoute,
   LibraryIndexRoute: LibraryIndexRoute,
+  OpdsIndexRoute: OpdsIndexRoute,
   AccountArticlesFetchRoute: AccountArticlesFetchRoute,
   AccountArticlesPictureRoute: AccountArticlesPictureRoute,
   AccountAskThreadsBookRoute: AccountAskThreadsBookRoute,
@@ -2666,6 +2768,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1ProgressRoute: ApiV1ProgressRoute,
   ImagesSlugFileRoute: ImagesSlugFileRoute,
   LibrarySeriesBookRoute: LibrarySeriesBookRoute,
+  OpdsShelvesIdRoute: OpdsShelvesIdRoute,
   ReadBookAskRoute: ReadBookAskRoute,
   AccountArticlesIndexRoute: AccountArticlesIndexRoute,
   AccountBooksIndexRoute: AccountBooksIndexRoute,
@@ -2681,6 +2784,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccountVocabularyIndexRoute: AccountVocabularyIndexRoute,
   ApiTokensIndexRoute: ApiTokensIndexRoute,
   LibrarySeriesIndexRoute: LibrarySeriesIndexRoute,
+  OpdsBooksIndexRoute: OpdsBooksIndexRoute,
+  OpdsShelvesIndexRoute: OpdsShelvesIndexRoute,
   AccountBookmarksAudioIdRoute: AccountBookmarksAudioIdRoute,
   AccountBookmarksAudioNewRoute: AccountBookmarksAudioNewRoute,
   AccountBooksIdCoverRoute: AccountBooksIdCoverRoute,
