@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { EditorPage } from '~/client/features/notes/history'
+import { type EditorPage, replaceStrokes, startHistory } from '~/client/features/notes/history'
 import { afterStep, planSave, type SavedNote, storedMatches } from '~/client/features/notes/save-plan'
 import type { Stroke } from '~/shared/notes/format'
 
@@ -36,6 +36,13 @@ describe('planSave', () => {
   it('compares stroke lists by identity, as the history makes a new one on every change', () => {
     const same = { id: P1, strokes: [...first.strokes] }
     expect(planSave(savedAs([first]), [same])).toEqual([pageStep(same)])
+  })
+
+  it('sends one page step for a replace, as it makes a new stroke list for its page', () => {
+    const pages = [first, second]
+    const moved = { ...stroke(2), points: [50, 60, 50] }
+    const replaced = replaceStrokes(startHistory(pages), P2, [0], [moved]).pages
+    expect(planSave(savedAs(pages), replaced)).toEqual([pageStep({ id: P2, strokes: [moved] })])
   })
 
   it('sends each page that changed, in page order', () => {

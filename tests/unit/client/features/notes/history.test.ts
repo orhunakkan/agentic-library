@@ -11,6 +11,7 @@ import {
   redo,
   redoPageId,
   removePage,
+  replaceStrokes,
   startHistory,
   undo,
   undoPageId,
@@ -227,5 +228,61 @@ describe('the editing history', () => {
     while (canRedo(history)) history = redo(history)
     expect(order(history)).toEqual([P2, P3])
     expect(strokesOf(history, P2)).toEqual([b, e])
+  })
+})
+
+describe('replacing strokes', () => {
+  const moved = (s: Stroke): Stroke => ({ ...s, points: [s.points[0] as number, 99, 50] })
+
+  it('puts each new stroke in the place of the one it replaces, keeping the order of the page', () => {
+    const history = replaceStrokes(onePage([a, b, c, d]), P1, [3, 1], [moved(d), moved(b)])
+    expect(strokesOf(history)).toEqual([a, moved(b), c, moved(d)])
+    expect(canUndo(history)).toBe(true)
+  })
+
+  it('undoes a replace by putting the strokes back, and redoes it', () => {
+    const before = onePage([a, b, c])
+    const replaced = replaceStrokes(before, P1, [0, 2], [moved(a), moved(c)])
+    const undone = undo(replaced)
+    expect(strokesOf(undone)).toEqual([a, b, c])
+    expect(strokesOf(undone)?.[0]).toBe(a)
+    expect(strokesOf(redo(undone))).toEqual([moved(a), b, moved(c)])
+  })
+
+  it('walks back through a replace mixed with strokes drawn and erased on the same page', () => {
+    const [ma, mc] = [moved(a), moved(c)]
+    let history = onePage([a, b])
+    history = addStrokes(history, P1, [c])
+    history = replaceStrokes(history, P1, [0, 2], [ma, mc])
+    history = eraseStrokes(history, P1, new Set([1]))
+    history = addStrokes(history, P1, [d])
+    expect(strokesOf(history)).toEqual([ma, mc, d])
+    history = undo(undo(history))
+    expect(strokesOf(history)).toEqual([ma, b, mc])
+    history = undo(history)
+    expect(strokesOf(history)).toEqual([a, b, c])
+    history = undo(history)
+    expect(strokesOf(history)).toEqual([a, b])
+    while (canRedo(history)) history = redo(history)
+    expect(strokesOf(history)).toEqual([ma, mc, d])
+  })
+
+  it('shows the page a replace was made on for undo and redo', () => {
+    const history = replaceStrokes(threePages(), P2, [0], [moved(b)])
+    expect(undoPageId(history)).toBe(P2)
+    expect(redoPageId(undo(history))).toBe(P2)
+  })
+
+  it('records nothing when no stroke changes, or the page is not there', () => {
+    const history = onePage([a, b])
+    expect(replaceStrokes(history, P1, [0, 1], [a, b])).toBe(history)
+    expect(replaceStrokes(history, P1, [], [])).toBe(history)
+    expect(replaceStrokes(history, 'gone', [0], [moved(a)])).toBe(history)
+  })
+
+  it('makes a new stroke list for the page, so a save sees it changed', () => {
+    const history = onePage([a])
+    const replaced = replaceStrokes(history, P1, [0], [moved(a)])
+    expect(strokesOf(replaced)).not.toBe(strokesOf(history))
   })
 })

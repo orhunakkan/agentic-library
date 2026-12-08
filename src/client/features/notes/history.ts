@@ -7,13 +7,15 @@ export interface EditorPage {
 }
 
 /**
- * One change to the note: strokes drawn on a page (more than one when a long stroke was split), strokes the eraser took
- * off a page, a page added or removed at `index` (a removed page is kept whole, so undo puts it back), or a page moved
- * from one place to another.
+ * One change to the note: strokes drawn on a page (more than one when a long stroke was split, or copies pasted),
+ * strokes the eraser took off a page, strokes replaced in place (moved, resized or recoloured: `after[i]` takes the
+ * place of `before[i]`, so the order that decides what is drawn on top stays), a page added or removed at `index` (a
+ * removed page is kept whole, so undo puts it back), or a page moved from one place to another.
  */
 type Change =
   | { kind: 'add'; pageId: string; strokes: Stroke[] }
   | { kind: 'erase'; pageId: string; removed: { index: number; stroke: Stroke }[] }
+  | { kind: 'replace'; pageId: string; before: { index: number; stroke: Stroke }[]; after: Stroke[] }
   | { kind: 'addPage'; page: EditorPage; index: number }
   | { kind: 'removePage'; page: EditorPage; index: number }
   | { kind: 'movePage'; pageId: string; from: number; to: number }
@@ -39,6 +41,13 @@ function onPage(
   return pages.map((page) => (page.id === pageId ? { id: page.id, strokes: change(page.strokes) } : page))
 }
 
+/** The strokes with each of `places` put at its index. */
+function placed(strokes: readonly Stroke[], places: readonly { index: number; stroke: Stroke }[]): Stroke[] {
+  const next = [...strokes]
+  for (const { index, stroke } of places) next[index] = stroke
+  return next
+}
+
 /** Moves the page at `from` to `to`. */
 const moved = (pages: readonly EditorPage[], from: number, to: number) =>
   pages.toSpliced(from, 1).toSpliced(to, 0, pages[from] as EditorPage)
@@ -48,6 +57,10 @@ function apply(pages: readonly EditorPage[], change: Change): EditorPage[] {
   if (change.kind === 'removePage') return pages.toSpliced(change.index, 1)
   if (change.kind === 'movePage') return moved(pages, change.from, change.to)
   if (change.kind === 'add') return onPage(pages, change.pageId, (strokes) => [...strokes, ...change.strokes])
+  if (change.kind === 'replace') {
+    const after = change.before.map(({ index }, i) => ({ index, stroke: change.after[i] as Stroke }))
+    return onPage(pages, change.pageId, (strokes) => placed(strokes, after))
+  }
   const gone = new Set(change.removed.map((removed) => removed.index))
   return onPage(pages, change.pageId, (strokes) => strokes.filter((_, index) => !gone.has(index)))
 }
@@ -59,6 +72,7 @@ function revert(pages: readonly EditorPage[], change: Change): EditorPage[] {
   if (change.kind === 'add') {
     return onPage(pages, change.pageId, (strokes) => strokes.slice(0, strokes.length - change.strokes.length))
   }
+  if (change.kind === 'replace') return onPage(pages, change.pageId, (strokes) => placed(strokes, change.before))
   return onPage(pages, change.pageId, (strokes) => {
     const restored = [...strokes]
     for (const { index, stroke } of change.removed) restored.splice(index, 0, stroke)
@@ -80,6 +94,22 @@ export function eraseStrokes(history: History, pageId: string, indices: Readonly
   if (!page || indices.size === 0) return history
   const removed = [...indices].sort((a, b) => a - b).map((index) => ({ index, stroke: page.strokes[index] as Stroke }))
   return record(history, { kind: 'erase', pageId, removed })
+}
+
+/**
+ * Puts `next[i]` in the place of the stroke at `indices[i]` on a page, as one change: a move, resize or recolour of
+ * selected strokes. It records nothing when every stroke would stay the same object, or the page isn't there.
+ */
+export function replaceStrokes(
+  history: History,
+  pageId: string,
+  indices: readonly number[],
+  next: readonly Stroke[],
+): History {
+  const page = history.pages.find((candidate) => candidate.id === pageId)
+  if (!page || indices.every((index, i) => page.strokes[index] === next[i])) return history
+  const before = indices.map((index) => ({ index, stroke: page.strokes[index] as Stroke }))
+  return record(history, { kind: 'replace', pageId, before, after: [...next] })
 }
 
 /** Adds an empty page with id `id` after the last one. */
