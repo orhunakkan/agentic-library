@@ -19,12 +19,12 @@ const NOT_XML = /[\ufffe\uffff]/g
 /**
  * A named entity as XML reads it: one of XML's own five as it is, any other as the numbers of its characters, and
  * one HTML doesn't know as text. HTML decodes some names without their semicolon, as `&not` in `&notit;`, so a
- * decoding that leaves the semicolon is no entity.
+ * decoding that leaves the rest of the name and the semicolon is no entity; `&semi;` alone decodes to just ";".
  */
 function xmlEntity(name: string): string {
   if (XML_ENTITIES.has(name)) return `&${name};`
   const decoded = parse(`&${name};`).text
-  if (!decoded || decoded.endsWith(';')) return `&amp;${name};`
+  if (!decoded || (decoded.length > 1 && decoded.endsWith(';'))) return `&amp;${name};`
   return [...decoded].map((char) => `&#${char.codePointAt(0)};`).join('')
 }
 

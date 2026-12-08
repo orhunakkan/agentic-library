@@ -100,9 +100,10 @@ describe('pageToXhtml', () => {
   })
 
   it('writes any named entity an older page holds as a number, leaving XML’s own five', () => {
-    const page = '<p>a&nbsp;b&mdash;c &amp; &lt;d&gt; &quot;e&quot; &apos;f&apos; &#8217; &#x2019; &notanentity;</p>'
+    const page =
+      '<p>a&nbsp;b&mdash;c &amp; &lt;d&gt; &quot;e&quot; &apos;f&apos; &#8217; &#x2019; &notanentity; &semi; &not;</p>'
     expect(pageToXhtml(page, context()).body).toBe(
-      '<p>a&#160;b&#8212;c &amp; &lt;d&gt; &quot;e&quot; &apos;f&apos; &#8217; &#x2019; &amp;notanentity;</p>',
+      '<p>a&#160;b&#8212;c &amp; &lt;d&gt; &quot;e&quot; &apos;f&apos; &#8217; &#x2019; &amp;notanentity; &#59; &#172;</p>',
     )
   })
 })
