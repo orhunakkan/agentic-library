@@ -110,11 +110,16 @@ export async function findByDigest(db: Db, userId: number, digest: string): Prom
 
 /**
  * Keeps the place KOReader sent for one of the reader's books, as it sent it, with the time Folio stored its own place
- * from it, so KOReader gets it back unchanged while Folio's place hasn't moved since.
+ * from it, so KOReader gets it back unchanged while Folio's place hasn't moved since. Only when Folio's place is the
+ * one stored at that time: when a newer place kept it, or a later push overtook this one, KOReader's place isn't kept.
  */
 export async function saveKoPlace(db: Db, userId: number, bookId: string, place: KoreaderPlace): Promise<void> {
   await db`
     update koreader_files set ko_progress = ${place.progress}, ko_percentage = ${place.percentage},
       ko_device_id = ${place.deviceId}, ko_at = ${place.at}
-    where user_book_id = ${bookId} and user_id = ${userId}`
+    where user_book_id = ${bookId} and user_id = ${userId}
+      and exists (
+        select 1 from reading_places r
+        where r.user_id = ${userId} and r.user_book_id = ${bookId} and r.at = ${place.at}
+      )`
 }

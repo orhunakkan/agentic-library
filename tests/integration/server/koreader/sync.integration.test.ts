@@ -207,6 +207,41 @@ describe('the KOReader sync server', () => {
     })
   })
 
+  it('keeps KOReader’s place only when it moved Folio’s, so a newer Folio place isn’t passed off as KOReader’s', async () => {
+    const ada = await reader('ada')
+    const id = await linkedEpub(ada.userId)
+    await push(ada.headers, place('/body/DocFragment[4].0', 0.5))
+    await raw`update reading_places set at = now() + interval '1 hour' where user_id = ${ada.userId}`
+    expect((await push(ada.headers, place('/body/DocFragment[5].0', 0.9))).status).toBe(200)
+    expect((await raw`select ko_progress, ko_percentage from koreader_files where user_book_id = ${id}`)[0]).toEqual({
+      ko_progress: '/body/DocFragment[4].0',
+      ko_percentage: 0.5,
+    })
+    expect(await readingPlace(ada.userId)).toMatchObject({ chapter: 'two', page: 11 })
+  })
+
+  it('has no place to give when Folio’s place names a chapter the book no longer has', async () => {
+    const ada = await reader('ada')
+    await linkedEpub(ada.userId)
+    await push(ada.headers, place('/body/DocFragment[4].0', 0.5))
+    await raw`update reading_places set chapter = 'gone', at = at + interval '1 second' where user_id = ${ada.userId}`
+    expect(await (await pull(ada.headers, PARTIAL)).json()).toEqual({})
+  })
+
+  it('takes a PDF page sent as a number, and gives it back as text', async () => {
+    const ada = await reader('ada')
+    const id = await book(ada.userId)
+    await linkFile(getDb(), ada.userId, id, {
+      partialMd5: PARTIAL,
+      nameMd5: NAME,
+      format: 'pdf',
+      fragments: null,
+      pdfPages: 200,
+    })
+    expect((await push(ada.headers, { ...place('', 0.5), progress: 101 })).status).toBe(200)
+    expect(await (await pull(ada.headers, PARTIAL)).json()).toMatchObject({ progress: '101' })
+  })
+
   it('finds the book by the file name’s digest too, and keeps a PDF’s page within the book', async () => {
     const ada = await reader('ada')
     const id = await book(ada.userId)
@@ -254,7 +289,7 @@ describe('the KOReader sync server', () => {
     const bad: unknown[] = [
       { ...good, document: 'not hex' },
       { ...good, progress: 'x'.repeat(2001) },
-      { ...good, progress: 7 },
+      { ...good, progress: ['/body/DocFragment[4].0'] },
       { ...good, percentage: 1.5 },
       { ...good, percentage: '0.5' },
       { ...good, device: 'd'.repeat(101) },

@@ -100,13 +100,16 @@ interface Push {
 const shortString = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max
 
 /**
- * A place as KOReader pushes it: `document` (32 hex characters), `progress` (at most 2,000 characters), `percentage`
+ * A place as KOReader pushes it: `document` (32 hex characters), `progress` (at most 2,000 characters, or a page
+ * number sent as a number, taken as its text), `percentage`
  * (a number from 0 to 1), `device` and `device_id` (at most 100 characters each). Other fields, such as `metadata`,
  * are ignored. Null for anything else.
  */
 export function parsePush(value: unknown): Push | null {
   if (!isObject(value)) return null
-  const { document, progress, percentage, device, device_id: deviceId } = value
+  const { document, percentage, device, device_id: deviceId } = value
+  const progress =
+    typeof value.progress === 'number' && Number.isFinite(value.progress) ? String(value.progress) : value.progress
   if (typeof document !== 'string' || !DIGEST.test(document) || !shortString(progress, PROGRESS_MAX)) return null
   if (typeof percentage !== 'number' || !(percentage >= 0 && percentage <= 1)) return null
   if (!shortString(device, DEVICE_MAX) || !shortString(deviceId, DEVICE_MAX)) return null
@@ -197,8 +200,8 @@ export const handleKoreaderPull = (request: Request, document: string) =>
         timestamp,
       })
     }
-    const index = outline.chapters.findIndex((chapter) => chapter.slug === reading.chapter)
-    const place = index >= 0 ? { chapterIndex: index, page: reading.page } : { chapterIndex: 0, page: 1 }
-    const { progress, percentage } = toKoreader(koBook(file, outline), place)
+    const chapterIndex = outline.chapters.findIndex((chapter) => chapter.slug === reading.chapter)
+    if (chapterIndex < 0) return json(200, {})
+    const { progress, percentage } = toKoreader(koBook(file, outline), { chapterIndex, page: reading.page })
     return json(200, { document, progress, percentage, device: reading.device, device_id: FOLIO_DEVICE_ID, timestamp })
   })
