@@ -196,6 +196,21 @@ describe('GET /account/export', () => {
     expect(data.audioBookmarks[0]).toMatchObject({ kind: 'episode', positionMs: 61000 })
     expect(data.readingPlaces[0]).toMatchObject({ page: 3, device: 'Safari on Mac' })
     expect(data.listeningPlaces[0]).toMatchObject({ kind: 'voice', chapter: 'one' })
+    expect(data.koreaderFiles).toEqual([
+      {
+        book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' },
+        partialMd5: 'a'.repeat(32),
+        nameMd5: 'b'.repeat(32),
+        format: 'epub',
+        linkedAt: expect.any(String),
+        koreaderPlace: {
+          progress: '/body/DocFragment[1].0',
+          percentage: 0.5,
+          deviceId: 'ada-mark-kobo',
+          at: '2026-12-02T09:00:00.000Z',
+        },
+      },
+    ])
     expect(data.speechUsage).toEqual([
       { minute: expect.any(String), characters: 321, otherCharacters: 45, requests: 3 },
     ])

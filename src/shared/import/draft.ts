@@ -71,7 +71,8 @@ export function finishDraft(book: DraftBook): DraftBook {
   if (!chapters.length) throw new ImportError('No text was found in this file.')
   const pageProgression = book.pageProgression ?? null
   const textDirection = importDirection({ language, chapters, pageProgression })
-  return { title, author, language, details, cover, chapters, pictures, pageProgression, textDirection }
+  const finished = { title, author, language, details, cover, chapters, pictures, pageProgression, textDirection }
+  return book.spine ? { ...finished, spine: book.spine } : finished
 }
 
 async function readSource(

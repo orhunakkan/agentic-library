@@ -15,6 +15,7 @@ import {
 import type { CoverRefusal } from '~/client/features/import/private-book-save'
 import { MAX_SOURCE_BYTES } from '~/shared/import/limits'
 import { PDF_SCANNED } from '~/shared/import/pdf/extract'
+import { nameMd5, partialMd5 } from '~/shared/koreader/digest'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
 import notAnImageUrl from '../../../../fixtures/images/not-an-image.jpg?url'
@@ -48,6 +49,7 @@ const acceptEverything: Answer = (path) => {
   if (path.startsWith(`/account/books/${BOOK_ID}/cover`)) return json(200, { cover: { width: 600, height: 900 } })
   if (/\/images\/\d+$/.test(path)) return json(200, { width: 800, height: 600 })
   if (/\/chapters\/\d+$/.test(path) || path.endsWith('/finish')) return json(200, { ok: true })
+  if (path.endsWith('/koreader')) return json(200, { linked: true, at: '2026-12-08T10:00:00.000Z' })
   return new Response(null, { status: 303 })
 }
 
@@ -289,6 +291,7 @@ describe('BookImporter', () => {
         `/account/books/${BOOK_ID}/chapters/2`,
         `/account/books/${BOOK_ID}/chapters/3`,
         `/account/books/${BOOK_ID}/finish`,
+        `/account/books/${BOOK_ID}/koreader`,
       ])
       expect(bodySentTo('/account/books/new')).toEqual({
         title: 'Field Notes',
@@ -306,6 +309,47 @@ describe('BookImporter', () => {
         textDirection: null,
       })
       expect(bodySentTo(`/account/books/${BOOK_ID}/chapters/0`)).toMatchObject({ title: 'Getting Started' })
+    })
+
+    it('links an imported EPUB to its file for KOReader, with both fingerprints and its spine map', async () => {
+      const file = await fieldNotes()
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const onImported = renderImporter()
+      await choose(file)
+      await chapterTitle(3).fill('An Interlude')
+
+      await saveButton.click()
+
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+      expect(bodySentTo(`/account/books/${BOOK_ID}/koreader`)).toEqual({
+        partialMd5: partialMd5(bytes),
+        nameMd5: nameMd5('field-notes.epub'),
+        format: 'epub',
+        fragments: [0, 0, 1, 2, 3],
+        chapters: ['Getting Started', 'Second Thoughts', 'An Interlude', 'Final Words'],
+      })
+    })
+
+    it('links no Markdown book, which KOReader doesn’t open', async () => {
+      const onImported = renderImporter()
+      await choose(await gardenDiary())
+
+      await saveButton.click()
+
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalled())
+      expect(sentPaths().filter((path) => path.endsWith('/koreader'))).toEqual([])
+    })
+
+    it('opens the book when its link fails', async () => {
+      answer = (path, init) =>
+        path.endsWith('/koreader') ? json(500, { error: 'failed' }) : acceptEverything(path, init)
+      const onImported = renderImporter()
+      await choose(await fieldNotes())
+
+      await saveButton.click()
+
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+      expect(sentPaths().at(-1)).toBe(`/account/books/${BOOK_ID}/koreader`)
     })
 
     it('saves the details and chapters as the reader edited them', async () => {
@@ -511,6 +555,26 @@ describe('BookImporter', () => {
       await expect.element(howRead).not.toHaveAttribute('aria-busy')
       await expect.element(howRead.getByRole('combobox', { name: 'Read Geist-Bold, 18pt as' })).toHaveValue('drop')
       expect(chapterCount()).toBeGreaterThan(0)
+    }, 30_000)
+
+    it('links an imported PDF to its file for KOReader, with its page count', async () => {
+      const file = await pdfPaper()
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const onImported = renderImporter()
+      await choose(file)
+      await expect.element(review).toBeVisible()
+
+      await page.getByRole('textbox', { name: 'Author' }).fill('Ada Tester')
+
+      await saveButton.click()
+
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalled(), { timeout: 10_000 })
+      expect(bodySentTo(`/account/books/${BOOK_ID}/koreader`)).toEqual({
+        partialMd5: partialMd5(bytes),
+        nameMd5: nameMd5('pdf-paper.pdf'),
+        format: 'pdf',
+        pdfPages: 4,
+      })
     }, 30_000)
   })
 
@@ -831,6 +895,12 @@ describe('BookImporter', () => {
         '/account/books/new',
         '/account/books/book-3/finish',
       ])
+      expect(sentPaths().filter((path) => path.endsWith('/koreader'))).toEqual([
+        '/account/books/book-1/koreader',
+        '/account/books/book-2/koreader',
+        '/account/books/book-3/koreader',
+      ])
+      expect(bodySentTo('/account/books/book-1/koreader')).toMatchObject({ nameMd5: nameMd5('one.epub') })
       await expect.element(review).not.toBeInTheDocument()
       await expect.element(stop).not.toBeInTheDocument()
       expect(onImported).not.toHaveBeenCalled()

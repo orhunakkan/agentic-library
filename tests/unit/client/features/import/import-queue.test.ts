@@ -125,6 +125,24 @@ describe('queueFiles', () => {
 })
 
 describe('runQueue', () => {
+  it('links each saved book to the file it was read from, for KOReader', async () => {
+    const { steps } = stepsOf({
+      read: async (picked) => ({
+        draft: draftOf(picked.name),
+        koreader: { partialMd5: 'a'.repeat(32), nameMd5: 'b'.repeat(32), format: 'pdf', pdfPages: 4 },
+      }),
+    })
+    const linked: [string, unknown][] = []
+    steps.book.linkFile = async (id, body) => {
+      linked.push([id, body])
+      return true
+    }
+    await runQueue(queueFiles([file('a.pdf')], ROOM), steps, () => {}, new AbortController().signal)
+    expect(linked).toEqual([
+      ['book-1', { partialMd5: 'a'.repeat(32), nameMd5: 'b'.repeat(32), format: 'pdf', pdfPages: 4 }],
+    ])
+  })
+
   it('imports the waiting files one after another, in order, reporting each change', async () => {
     const { steps, log } = stepsOf()
     const changes: QueueItem[][] = []

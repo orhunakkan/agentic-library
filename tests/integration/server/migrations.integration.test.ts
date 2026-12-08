@@ -57,6 +57,7 @@ describe('migrations', () => {
       'highlight_reviews',
       'highlights',
       'journal_entries',
+      'koreader_files',
       'listening_places',
       'login_attempts',
       'note_links',
@@ -845,6 +846,38 @@ describe('migrations', () => {
     await expect(insert(Buffer.alloc(32, 3), '')).rejects.toThrow(/check/)
     await expect(insert(Buffer.alloc(32, 4), 'x'.repeat(61))).rejects.toThrow(/check/)
     expect(await sql`select name, last_used_at from opds_keys`).toEqual([{ name: 'Kobo', last_used_at: null }])
+  })
+
+  it('add KOReader files: one per book, digests of 32 hex characters, gone with the book', async () => {
+    await migrate({ url: databaseUrl })
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    const [book] = await sql<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count)
+      values (${userId}, 'A book', 'a', 'en', 3) returning id`
+    const bookId = book?.id ?? ''
+    const digest = 'a'.repeat(32)
+    const link = (fields: { partial?: string; format?: string; fragments?: (number | null)[]; pages?: number }) => sql`
+      insert into koreader_files (user_book_id, user_id, partial_md5, name_md5, format, fragments, pdf_pages)
+      values (${bookId}, ${userId}, ${fields.partial ?? digest}, ${digest}, ${fields.format ?? 'epub'},
+        ${fields.fragments ?? null}::integer[], ${fields.pages ?? null})`
+    await expect(link({ partial: 'A'.repeat(32) })).rejects.toThrow(/check/)
+    await expect(link({ format: 'mobi' })).rejects.toThrow(/check/)
+    await expect(link({ fragments: Array.from({ length: 5001 }, () => 0) })).rejects.toThrow(/check/)
+    await expect(link({ format: 'pdf', pages: 2001 })).rejects.toThrow(/check/)
+    const [other] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('other', 'x', 'member') returning id`
+    await expect(sql`
+      insert into koreader_files (user_book_id, user_id, partial_md5, name_md5, format)
+      values (${bookId}, ${other?.id ?? ''}, ${digest}, ${digest}, 'pdf')`).rejects.toThrow(/foreign key/)
+    await link({ fragments: [0, null, 1] })
+    await expect(link({})).rejects.toThrow(/duplicate/)
+    expect(await sql`select fragments, ko_progress from koreader_files`).toEqual([
+      { fragments: [0, null, 1], ko_progress: null },
+    ])
+    await sql`delete from user_books where id = ${bookId}`
+    expect(await sql`select 1 from koreader_files`).toHaveLength(0)
   })
 
   it('roll a failing file back completely', async () => {

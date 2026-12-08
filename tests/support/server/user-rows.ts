@@ -187,6 +187,11 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into opds_keys (user_id, key_hash, name, last_used_at)
     values (${userId}, ${Buffer.alloc(32, userId % 256)}, ${`${mark} e-reader`}, '2026-12-01T09:00:00Z')`
   await raw`
+    insert into koreader_files (user_book_id, user_id, partial_md5, name_md5, format, fragments, ko_progress,
+      ko_percentage, ko_device_id, ko_at)
+    values (${bookId}, ${userId}, ${'a'.repeat(32)}, ${'b'.repeat(32)}, 'epub', ${[0]}::integer[],
+      '/body/DocFragment[1].0', 0.5, ${`${mark}-kobo`}, '2026-12-02T09:00:00Z')`
+  await raw`
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
 
@@ -241,4 +246,5 @@ export const ROWS_PER_USER = {
   ai_endpoints: 1,
   user_identities: 1,
   opds_keys: 1,
+  koreader_files: 1,
 } as const

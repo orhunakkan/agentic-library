@@ -2,7 +2,7 @@ import { NodeType } from 'node-html-parser'
 import { textDirectionOrNull } from '../content/direction.ts'
 import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
 import { type BookDetails, cleanDescription, yearFrom } from './details.ts'
-import { type ChapterLevel, chaptersOf, languageTag, titleFromFileName } from './detect.ts'
+import { type ChapterLevel, chaptersOf, type FileStart, languageTag, titleFromFileName } from './detect.ts'
 import {
   epubTypes,
   type HtmlItem,
@@ -116,9 +116,11 @@ export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Pro
   const notes = collectNotes(files)
 
   const items: HtmlItem[] = []
+  const starts: FileStart[] = []
   const pool = new PicturePool()
   const readEntry: ReadEntry = async (path) => find(path) ?? null
   for (const { path, body } of files) {
+    starts.push({ at: items.length, key: path })
     await pool.load(pictureSources(body), dirname(path), readEntry)
     walkHtml(body, items, { pictures: pool.lookup(dirname(path)), notes: (href) => notes(targetOf(href, path)) })
   }
@@ -143,7 +145,7 @@ export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Pro
   const cover = await epubCover(href ? find(joinPath(dirname(opfPath), href)) : undefined)
 
   const level = options.chapterHeading ? (Number(options.chapterHeading.slice(1)) as ChapterLevel) : undefined
-  const { chapters, level: chapterLevel } = chaptersOf(items, title, level)
+  const { chapters, level: chapterLevel } = chaptersOf(items, title, level, starts)
   const skip = new Set(options.skipChapters ?? [])
   const kept = chapters.filter((c) => !skip.has(c.title))
   return {
@@ -155,6 +157,7 @@ export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Pro
     chapters: options.numberedChapters ? kept.map((c) => ({ ...c, title: numberedTitle(c.title) })) : kept,
     pictures: pool.pictures,
     pageProgression: textDirectionOrNull(opf.querySelector('spine')?.getAttribute('page-progression-direction')),
+    spine: files.map((f) => f.path),
     chapterLevel,
   }
 }

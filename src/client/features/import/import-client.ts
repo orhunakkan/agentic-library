@@ -1,4 +1,5 @@
 import { uploadCover } from '~/client/features/book-details/details-client'
+import { sendLink } from '~/client/features/koreader/koreader-client'
 import { postBody } from '~/client/lib/post'
 import type { TextDirection } from '~/shared/content/direction'
 import type { PrivateBookSteps } from './private-book-save'
@@ -141,4 +142,5 @@ export const BOOK_STEPS: PrivateBookSteps<Refusal<ImportProblem>> = {
   uploadChapter,
   finish: finishBook,
   discard: discardUpload,
+  linkFile: async (id, body) => (await sendLink(id, body)).ok,
 }

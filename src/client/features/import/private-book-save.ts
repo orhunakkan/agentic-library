@@ -3,6 +3,7 @@ import type { CoverSource } from '~/shared/content/private-book'
 import type { DraftChapter } from '~/shared/import/blocks'
 import { chapterRequest, chapterTargets } from '~/shared/import/draft'
 import { seriesForUpload } from '~/shared/import/series'
+import { type KoreaderLinkBody, type KoreaderSource, linkBody } from '~/shared/koreader/source'
 import type { BookStart, ImportProblem, PictureProblem, Refusal } from './import-client'
 
 export type CoverFrom = Exclude<CoverSource, 'open-library'>
@@ -19,6 +20,8 @@ export interface PrivateBookDraft {
   chapters: readonly DraftChapter[]
   pictures: readonly Blob[]
   cover?: { blob: Blob; from: CoverFrom } | null
+  /** The EPUB or PDF the book was read from, so KOReader can find it once it is saved. */
+  koreader?: KoreaderSource | null
 }
 
 type Step<P extends string> = Promise<{ ok: true } | Refusal<P>>
@@ -30,6 +33,8 @@ export interface PrivateBookSteps<R extends { ok: false }> {
   uploadChapter(id: string, position: number, body: string): Step<ImportProblem>
   finish(id: string): Step<ImportProblem>
   discard(id: string): void
+  /** Links the saved book to its file for KOReader; answers whether it was linked. */
+  linkFile?(id: string, body: KoreaderLinkBody): Promise<boolean>
 }
 
 export interface SaveProgress {
@@ -145,5 +150,6 @@ export async function savePrivateBook<R extends { ok: false }>(
     steps.discard(id)
     return error instanceof Stop ? error.failure : { ok: false, at, problem: 'failed' }
   }
+  if (draft.koreader && steps.linkFile) await steps.linkFile(id, linkBody(draft.koreader, chapters)).catch(() => false)
   return coverRefusal ? { ok: true, id, coverRefusal } : { ok: true, id }
 }

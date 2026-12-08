@@ -65,6 +65,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     audioBookmarks,
     readingPlaces,
     listeningPlaces,
+    koreaderFiles,
     shelves,
     shelfBooks,
     removedBooks,
@@ -338,6 +339,21 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select book_slug, user_book_id, kind, episode, position_ms, chapter, page, at, device from listening_places
       where user_id = ${userId} order by at desc`,
+    db<
+      {
+        user_book_id: string
+        partial_md5: string
+        name_md5: string
+        format: string
+        linked_at: Date
+        ko_progress: string | null
+        ko_percentage: number | null
+        ko_device_id: string | null
+        ko_at: Date | null
+      }[]
+    >`
+      select user_book_id, partial_md5, name_md5, format, linked_at, ko_progress, ko_percentage, ko_device_id, ko_at
+      from koreader_files where user_id = ${userId} order by linked_at, user_book_id`,
     db<{ id: string; name: string; created_at: Date; rules: unknown }[]>`
       select id, name, created_at, rules from shelves where user_id = ${userId} order by name_key`,
     db<{ shelf_id: string; book_slug: string | null; user_book_id: string | null; added_at: Date }[]>`
@@ -689,6 +705,23 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       page: listeningPlace.page,
       at: listeningPlace.at,
       device: listeningPlace.device,
+    })),
+    koreaderFiles: koreaderFiles.map((file) => ({
+      slug: null,
+      userBookId: file.user_book_id,
+      partialMd5: file.partial_md5,
+      nameMd5: file.name_md5,
+      format: file.format,
+      linkedAt: file.linked_at,
+      koreaderPlace:
+        file.ko_at && file.ko_progress !== null && file.ko_percentage !== null
+          ? {
+              progress: file.ko_progress,
+              percentage: file.ko_percentage,
+              deviceId: file.ko_device_id ?? '',
+              at: file.ko_at,
+            }
+          : null,
     })),
     shelves: shelves.map((shelf) => ({
       id: shelf.id,

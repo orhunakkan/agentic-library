@@ -110,6 +110,11 @@ export interface DraftBook extends BookMetadata {
   pageProgression?: TextDirection | null
   /** The direction the import found, when it isn't the language's (see importDirection); null to follow the language. */
   textDirection?: TextDirection | null
+  /**
+   * An EPUB's spine files, by path, in reading order; each chapter's `anchors` name those that start in it. KOReader
+   * names a place by spine item, so this maps its places to chapters.
+   */
+  spine?: string[]
 }
 
 export const TITLE_MAX = 300

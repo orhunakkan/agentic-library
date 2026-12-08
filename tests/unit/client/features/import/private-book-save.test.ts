@@ -120,6 +120,49 @@ describe('savePrivateBook', () => {
     )
   })
 
+  it('links the finished book to the file it came from, with the spine map of the chapters as saved', async () => {
+    const linkFile = vi.fn(async () => true)
+    const { steps, calls } = stepsOf({ linkFile })
+    const spined: DraftChapter[] = [
+      { title: 'One', blocks: [para('a')], anchors: ['a.xhtml'] },
+      { title: 'Two', blocks: [para('b')], anchors: ['b.xhtml'] },
+    ]
+    const koreader = { partialMd5: 'a'.repeat(32), nameMd5: 'b'.repeat(32), format: 'epub' as const }
+    const draft = draftOf({
+      chapters: spined,
+      pictures: [],
+      cover: null,
+      koreader: { ...koreader, spine: ['a.xhtml', 'b.xhtml'] },
+    })
+    expect((await run(draft, steps)).result).toEqual({ ok: true, id: 'b1' })
+    expect(calls.at(-1)).toBe('finish')
+    expect(linkFile).toHaveBeenCalledWith('b1', {
+      ...koreader,
+      fragments: [0, 1],
+      chapters: ['One', 'Two'],
+    })
+  })
+
+  it('saves the book when its link fails or is refused, and links nothing it wasn’t given', async () => {
+    const koreader = { partialMd5: 'a'.repeat(32), nameMd5: 'b'.repeat(32), format: 'pdf' as const, pdfPages: 3 }
+    const throwing = stepsOf({ linkFile: vi.fn(async () => Promise.reject(new Error('offline'))) })
+    expect((await run(draftOf({ koreader }), throwing.steps)).result).toEqual({ ok: true, id: 'b1' })
+    expect(throwing.steps.discard).not.toHaveBeenCalled()
+    const refused = stepsOf({ linkFile: vi.fn(async () => false) })
+    expect((await run(draftOf({ koreader }), refused.steps)).result).toEqual({ ok: true, id: 'b1' })
+
+    const bare = vi.fn(async () => true)
+    await run(draftOf(), stepsOf({ linkFile: bare }).steps)
+    expect(bare).not.toHaveBeenCalled()
+    const unfinished = vi.fn(async () => true)
+    const failing = stepsOf({
+      linkFile: unfinished,
+      finish: vi.fn(async () => ({ ok: false as const, problem: 'failed' as const })),
+    })
+    expect((await run(draftOf({ koreader }), failing.steps)).result).toMatchObject({ ok: false, at: 'finish' })
+    expect(unfinished).not.toHaveBeenCalled()
+  })
+
   it('passes a refused start back untouched, and asks nothing more', async () => {
     const refused: Refused = { ok: false, problem: 'quota', note: 'kept' }
     const { steps, calls } = stepsOf({ start: vi.fn(async () => refused) })

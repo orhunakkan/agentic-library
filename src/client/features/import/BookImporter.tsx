@@ -40,6 +40,7 @@ import { DESCRIPTION_MAX, MAX_BOOK_IMAGES, MAX_SOURCE_BYTES, MB, PUBLISHER_MAX }
 import type { PdfOverrides } from '~/shared/import/pdf/types'
 import type { RenderContext } from '~/shared/import/render'
 import { parseSeriesNumber, SERIES_MAX, SERIES_NUMBER_PATTERN, seriesNumberText } from '~/shared/import/series'
+import { fileSource, type KoreaderSource } from '~/shared/koreader/source'
 import { formatBytes } from '~/shared/lib/format-bytes'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { ImportQueue, savingText } from './ImportQueue'
@@ -92,8 +93,22 @@ type Stage =
   | { kind: 'pick'; error?: string }
   | { kind: 'audio'; files: File[] }
   | { kind: 'reading'; fileName: string; progress?: PdfProgress; cancel?: () => void }
-  | { kind: 'review'; draft: DraftBook; fileName: string; error?: string; pdf?: PdfReview }
-  | { kind: 'saving'; draft: DraftBook; fileName: string; progress: SaveProgress; pdf?: PdfReview }
+  | {
+      kind: 'review'
+      draft: DraftBook
+      fileName: string
+      error?: string
+      pdf?: PdfReview
+      koreader?: KoreaderSource | null
+    }
+  | {
+      kind: 'saving'
+      draft: DraftBook
+      fileName: string
+      progress: SaveProgress
+      pdf?: PdfReview
+      koreader?: KoreaderSource | null
+    }
   | { kind: 'queue'; items: QueueItem[]; running: boolean }
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
@@ -143,8 +158,10 @@ export function BookImporter({
         return
       }
       setStage({ kind: 'reading', fileName: file.name })
-      const draft = await openBook(file.name, new Uint8Array(await file.arrayBuffer()))
-      if (picks.isCurrent(pick)) setStage({ kind: 'review', draft, fileName: file.name })
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const draft = await openBook(file.name, bytes)
+      const koreader = epubSource(file.name, bytes, draft)
+      if (picks.isCurrent(pick)) setStage({ kind: 'review', draft, fileName: file.name, koreader })
     } catch (error) {
       if (!picks.isCurrent(pick)) return
       if (isAbort(error)) return backToPicker()
@@ -161,7 +178,10 @@ export function BookImporter({
     }
     setStage({ kind: 'reading', fileName: file.name, cancel })
     const { openPdf } = await import('./pdf-open')
-    const book = await openPdf(file.name, new Uint8Array(await file.arrayBuffer()), {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    /** Fingerprinted before pdf.js is given the bytes, as its worker may take them. */
+    const source = fileSource(file.name, bytes)
+    const book = await openPdf(file.name, bytes, {
       signal: controller.signal,
       onProgress: (progress) => {
         if (picks.isCurrent(pick)) setStage({ kind: 'reading', fileName: file.name, progress, cancel })
@@ -177,6 +197,7 @@ export function BookImporter({
       draft,
       fileName: file.name,
       pdf: { book, read: { styles, report, overrides }, edited: false, rereading: false, run: 0 },
+      koreader: source && { ...source, pdfPages: report.pages },
     })
   }
 
@@ -250,7 +271,8 @@ export function BookImporter({
     pictures: ReadonlyMap<number, ReviewPicture>,
   ) {
     const pdf = stage.kind === 'review' ? stage.pdf : undefined
-    const fail = (error: string) => setStage({ kind: 'review', draft, fileName, error, pdf })
+    const koreader = stage.kind === 'review' ? stage.koreader : undefined
+    const fail = (error: string) => setStage({ kind: 'review', draft, fileName, error, pdf, koreader })
     const saveable = saveableChapters(plan.chapters)
     if (!saveable.ok) return fail(importSaveText(saveable))
     if (isBadIsbn(draft.details.isbn)) return fail(BAD_ISBN)
@@ -265,9 +287,10 @@ export function BookImporter({
         chapters: saveable.chapters,
         pictures: blobs,
         cover,
+        koreader,
       },
       BOOK_STEPS,
-      (progress) => setStage({ kind: 'saving', draft, fileName, progress, pdf }),
+      (progress) => setStage({ kind: 'saving', draft, fileName, progress, pdf, koreader }),
     ).catch(() => null)
     if (!saved) return fail(SAVE_FAILED)
     if (!saved.ok) return fail(importSaveText(saved))
@@ -365,6 +388,7 @@ export function BookImporter({
           draft,
           fileName: stage.fileName,
           pdf: pdf && { ...pdf, edited: pdf.edited || draft.chapters !== stage.draft.chapters },
+          koreader: stage.koreader,
         })
       }
       onSave={(draft, cover, plan, pictures) => save(draft, stage.fileName, cover, plan, pictures)}
@@ -379,10 +403,21 @@ export function BookImporter({
 /** Reads a file for the queue as the review would first read it, keeping a PDF open until its book is saved. */
 async function readForQueue(file: File): Promise<QueueRead> {
   const bytes = new Uint8Array(await file.arrayBuffer())
-  if (sourceKind(file.name) !== 'pdf') return { draft: await openBook(file.name, bytes) }
+  if (sourceKind(file.name) !== 'pdf') {
+    const draft = await openBook(file.name, bytes)
+    return { draft, koreader: epubSource(file.name, bytes, draft) }
+  }
+  const source = fileSource(file.name, bytes)
   const { openPdf } = await import('./pdf-open')
   const book = await openPdf(file.name, bytes)
-  return { draft: book.draft, close: () => book.close() }
+  const koreader = source && { ...source, pdfPages: book.report.pages }
+  return { draft: book.draft, close: () => book.close(), koreader }
+}
+
+/** An EPUB's fingerprints and spine, so KOReader can find its book; null for a file KOReader can't sync. */
+function epubSource(fileName: string, bytes: Uint8Array, draft: DraftBook): KoreaderSource | null {
+  const source = fileSource(fileName, bytes)
+  return source && (draft.spine ? { ...source, spine: draft.spine } : source)
 }
 
 interface Reading {

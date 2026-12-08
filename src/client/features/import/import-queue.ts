@@ -1,6 +1,7 @@
 import type { DraftBook } from '~/shared/import/blocks'
 import { type ChapterProblem, ImportError, sourceKind, UNKNOWN_FILE_TEXT } from '~/shared/import/draft'
 import { IMPORTS_PER_HOUR, MAX_SOURCE_BYTES } from '~/shared/import/limits'
+import type { KoreaderSource } from '~/shared/koreader/source'
 import type { ImportProblem, Refusal } from './import-client'
 import { bookQuotaText, importSaveText, READ_FAILED, SAVE_FAILED, SOURCE_TOO_LARGE } from './import-problems'
 import type { PreparedDraft } from './prepare-draft'
@@ -25,6 +26,8 @@ export interface QueueItem {
 export interface QueueRead {
   draft: DraftBook
   close?: () => void
+  /** For an EPUB or a PDF, its fingerprints, so KOReader can find the book once it is saved. */
+  koreader?: KoreaderSource | null
 }
 
 export interface QueueSteps {
@@ -102,7 +105,7 @@ export async function runQueue(
         set(key, refused(importSaveText(prepared)))
         return false
       }
-      const { draft } = prepared
+      const draft = { ...prepared.draft, koreader: read.koreader ?? null }
       const saved = await savePrivateBook(draft, steps.book, (progress) =>
         set(key, { kind: 'saving', progress }),
       ).catch(() => null)

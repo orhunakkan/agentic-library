@@ -244,6 +244,17 @@ const rows = (): AccountRows => ({
       device: 'Safari on Mac',
     },
   ],
+  koreaderFiles: [
+    {
+      slug: null,
+      userBookId: BOOK_ID,
+      partialMd5: '0123456789abcdef0123456789abcdef',
+      nameMd5: 'fedcba9876543210fedcba9876543210',
+      format: 'epub',
+      linkedAt: at(14),
+      koreaderPlace: { progress: '/body/DocFragment[3].0', percentage: 0.25, deviceId: 'kobo-1', at: at(15) },
+    },
+  ],
   listeningPlaces: [
     {
       slug: null,
@@ -470,6 +481,7 @@ describe('toAccountExport', () => {
       'audioBookmarks',
       'readingPlaces',
       'listeningPlaces',
+      'koreaderFiles',
       'shelves',
       'removedBooks',
       'ratings',
@@ -694,6 +706,21 @@ describe('toAccountExport', () => {
       'createdAt',
     ])
     expect(keysOf(out.readingPlaces[0])).toEqual(['book', 'chapter', 'page', 'at', 'device'])
+    expect(out.koreaderFiles).toEqual([
+      {
+        book: { slug: privateBookSlug(BOOK_ID), title: 'My notes' },
+        partialMd5: '0123456789abcdef0123456789abcdef',
+        nameMd5: 'fedcba9876543210fedcba9876543210',
+        format: 'epub',
+        linkedAt: at(14).toISOString(),
+        koreaderPlace: {
+          progress: '/body/DocFragment[3].0',
+          percentage: 0.25,
+          deviceId: 'kobo-1',
+          at: at(15).toISOString(),
+        },
+      },
+    ])
     expect(keysOf(out.listeningPlaces[0])).toEqual([
       'book',
       'kind',

@@ -34,6 +34,7 @@ export const USER_TABLES: Record<string, string | null> = {
   xray_chapters: 'xray',
   audio_bookmarks: 'audioBookmarks',
   reading_places: 'readingPlaces',
+  koreader_files: 'koreaderFiles',
   listening_places: 'listeningPlaces',
   reader_settings: 'readerSettings',
   shelves: 'shelves',
@@ -236,6 +237,14 @@ export interface AccountRows {
     page: number | null
     at: Date
     device: string
+  })[]
+  /** The file each imported book came from, as KOReader finds it, and the last place KOReader sent for it. */
+  koreaderFiles: (BookKey & {
+    partialMd5: string
+    nameMd5: string
+    format: string
+    linkedAt: Date
+    koreaderPlace: { progress: string; percentage: number; deviceId: string; at: Date } | null
   })[]
   /** `rules` is a smart shelf's rules as stored, null for a manual shelf. */
   shelves: { id: string; name: string; createdAt: Date; rules: unknown; books: (BookKey & { addedAt: Date })[] }[]
@@ -570,6 +579,14 @@ export function toAccountExport(
       page: listeningPlace.page,
       at: iso(listeningPlace.at),
       device: listeningPlace.device,
+    })),
+    koreaderFiles: rows.koreaderFiles.map((file) => ({
+      book: book(file),
+      partialMd5: file.partialMd5,
+      nameMd5: file.nameMd5,
+      format: file.format,
+      linkedAt: iso(file.linkedAt),
+      koreaderPlace: file.koreaderPlace && { ...file.koreaderPlace, at: iso(file.koreaderPlace.at) },
     })),
     shelves: rows.shelves.map((s) => ({
       name: s.name,

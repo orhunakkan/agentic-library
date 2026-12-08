@@ -25,6 +25,34 @@ describe('readEpub', () => {
     expect(book.chapters.map((c) => c.title)).toEqual(['One', 'Two', 'Three'])
   })
 
+  it('lists the spine’s files in order, and in each chapter the spine files that start in it', async () => {
+    const epub = makeEpub({
+      files: [
+        { name: 'front.xhtml', body: '<h1>Spined</h1><p>Front matter, dropped.</p>' },
+        { name: 'one.xhtml', body: body('One') + body('Two') },
+        { name: 'two.xhtml', body: body('Three') },
+      ],
+    })
+    const book = await readEpub(epub)
+    expect(book.spine).toEqual(['OEBPS/front.xhtml', 'OEBPS/one.xhtml', 'OEBPS/two.xhtml'])
+    expect(book.chapters.map((c) => [c.title, c.anchors])).toEqual([
+      ['One', ['OEBPS/front.xhtml', 'OEBPS/one.xhtml']],
+      ['Two', undefined],
+      ['Three', ['OEBPS/two.xhtml']],
+    ])
+  })
+
+  it('gives every spine file to the one chapter of a book with no chapter headings', async () => {
+    const epub = makeEpub({
+      files: [
+        { name: 'a.xhtml', body: `<p>${words(40)}</p>` },
+        { name: 'b.xhtml', body: `<p>${words(40)}</p>` },
+      ],
+    })
+    const book = await readEpub(epub)
+    expect(book.chapters.map((c) => c.anchors)).toEqual([['OEBPS/a.xhtml', 'OEBPS/b.xhtml']])
+  })
+
   it('reads the spine’s page progression: rtl and ltr, and null for default or none', async () => {
     const files = [{ name: 'a.xhtml', body: body('One') }]
     const progression = async (pageProgression?: string) =>

@@ -257,6 +257,13 @@ describe('finishDraft', () => {
     expect(tagged).toMatchObject({ pageProgression: 'rtl', textDirection: null })
   })
 
+  it('keeps an EPUB’s spine, and leaves it out for a book that has none', () => {
+    const chapters = [{ title: 'One', blocks: [para('text')] }]
+    const spine = ['OEBPS/a.xhtml', 'OEBPS/b.xhtml']
+    expect(finishDraft({ ...book, chapters, spine }).spine).toEqual(spine)
+    expect(finishDraft({ ...book, chapters })).not.toHaveProperty('spine')
+  })
+
   it('is not how a PDF is opened: that is the browser’s pdf-open.ts', async () => {
     await expect(openBook('paper.pdf', new Uint8Array(1))).rejects.toThrow(/does not read PDFs/)
   })

@@ -666,6 +666,20 @@ export async function isReadyTextBook(db: Db, userId: number, bookId: string): P
   return Boolean(book)
 }
 
+/**
+ * The chapter titles, in order, of the reader's own ready text book imported from a file (not an article), or null
+ * when it isn't one.
+ */
+export async function importedBookChapters(db: Db, userId: number, bookId: string): Promise<string[] | null> {
+  const rows = await db<{ title: string | null }[]>`
+    select c.title from user_books b left join user_book_chapters c on c.book_id = b.id
+    where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null
+      and b.article_url is null
+    order by c.position`
+  if (!rows.length) return null
+  return rows.flatMap((row) => (row.title === null ? [] : [row.title]))
+}
+
 /** The title and author of the reader's own ready text book or article, or null when it isn't one. */
 export async function readyTextBookName(
   db: Db,
