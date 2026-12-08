@@ -694,6 +694,10 @@ describe('the free books search', () => {
     expect(parseConfig({ FREE_BOOKS: ' ' }, noFiles).gutenbergBase).toBe('https://www.gutenberg.org')
   })
 
+  it('ignores the base when the search is off, so a bad one doesn’t stop the server', () => {
+    expect(parseConfig({ FREE_BOOKS: 'off', GUTENBERG_BASE: 'ftp://example.com' }, noFiles).gutenbergBase).toBeNull()
+  })
+
   it('stops the server on any other FREE_BOOKS value, naming the setting', () => {
     for (const value of ['on', 'false', 'no', '0'])
       expect(() => parseConfig({ FREE_BOOKS: value }, noFiles), value).toThrow(/FREE_BOOKS/)

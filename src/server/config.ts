@@ -221,10 +221,9 @@ function parseAiEndpointPrivate(value: string | undefined): boolean {
 
 function parseGutenbergBase(env: Env): string | null {
   const freeBooks = env.FREE_BOOKS?.trim().toLowerCase()
-  const base = parseBase(env.GUTENBERG_BASE, 'https://www.gutenberg.org', 'GUTENBERG_BASE')
-  if (!freeBooks) return base
-  if (freeBooks !== 'off') throw new ConfigError(`FREE_BOOKS must be off or unset, got "${env.FREE_BOOKS}"`)
-  return null
+  if (freeBooks === 'off') return null
+  if (freeBooks) throw new ConfigError(`FREE_BOOKS must be off or unset, got "${env.FREE_BOOKS}"`)
+  return parseBase(env.GUTENBERG_BASE, 'https://www.gutenberg.org', 'GUTENBERG_BASE')
 }
 
 function parseSignup(value: string | undefined, mail: MailConfig | null): SignupMode {
