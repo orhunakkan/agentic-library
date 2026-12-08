@@ -98,6 +98,7 @@ export async function bookTotals(db: Db, userId: number, fromDay: Day): Promise<
 
 /** A session with a start; its book is null when it had none, or its private book was deleted. */
 export interface StartedSession {
+  id: string
   ref: BookRef | null
   kind: 'reading' | 'listening'
   startedAt: Date
@@ -110,6 +111,7 @@ export interface StartedSession {
 export async function recentSessions(db: Db, userId: number, limit: number): Promise<StartedSession[]> {
   const rows = await db<
     {
+      id: string
       book_slug: string | null
       user_book_id: string | null
       kind: StartedSession['kind']
@@ -119,10 +121,11 @@ export async function recentSessions(db: Db, userId: number, limit: number): Pro
       word_seconds: number
     }[]
   >`
-    select book_slug, user_book_id, kind, started_at, seconds, words, word_seconds from reading_time
+    select id, book_slug, user_book_id, kind, started_at, seconds, words, word_seconds from reading_time
     where user_id = ${userId} and started_at is not null
     order by started_at desc, id limit ${limit}`
   return rows.map((r) => ({
+    id: r.id,
     ref: r.book_slug === null && r.user_book_id === null ? null : bookOf(r),
     kind: r.kind,
     startedAt: r.started_at,

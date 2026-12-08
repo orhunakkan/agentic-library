@@ -74,6 +74,7 @@ const withTime = (fields: Partial<Ready> = {}): Ready => ({
   ],
   sessions: [
     {
+      id: '00000000-0000-4000-8000-000000000001',
       book: 'emma',
       title: 'Emma',
       href: '/library/s/emma',
@@ -83,6 +84,7 @@ const withTime = (fields: Partial<Ready> = {}): Ready => ({
       wordsPerMinute: 250,
     },
     {
+      id: '00000000-0000-4000-8000-000000000002',
       book: null,
       title: null,
       href: null,

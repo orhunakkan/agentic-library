@@ -96,6 +96,7 @@ export interface BookTimeRow {
 
 /** A session with a start, labelled, as `recentSessions` gives it. */
 export interface SessionRow {
+  id: string
   book: string | null
   title: string | null
   href: string | null
@@ -164,6 +165,7 @@ function bookTimesOf(rows: readonly BookTimeRow[], today: Day): BookTime[] {
 }
 
 const sessionOf = (row: SessionRow): SessionStats => ({
+  id: row.id,
   book: row.book,
   title: row.title,
   href: row.href,

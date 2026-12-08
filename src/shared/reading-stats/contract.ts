@@ -77,6 +77,8 @@ export interface BookTime {
 
 /** A stretch of reading or listening. */
 export interface SessionStats {
+  /** The session's id, as the browser chose it: two sessions can share a start once the server clamps it. */
+  id: string
   /** Null for a session with no book: a repository file read aloud, or a private book since deleted. */
   book: string | null
   title: string | null

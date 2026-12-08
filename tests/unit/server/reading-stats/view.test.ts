@@ -256,6 +256,7 @@ describe('toStatsState’s time by book', () => {
 
 describe('toStatsState’s recent sessions', () => {
   const session = (words: number, wordSeconds: number, minute = 0) => ({
+    id: `00000000-0000-4000-8000-${String(minute).padStart(12, '0')}`,
     book: 'emma',
     title: 'Emma',
     href: '/library/s/emma',
@@ -280,6 +281,7 @@ describe('toStatsState’s recent sessions', () => {
     })
     expect(stats.sessions).toEqual([
       {
+        id: '00000000-0000-4000-8000-000000000000',
         book: 'emma',
         title: 'Emma',
         href: '/library/s/emma',
@@ -291,6 +293,7 @@ describe('toStatsState’s recent sessions', () => {
       expect.objectContaining({ startedAt: '2026-11-21T09:58:00.000Z', wordsPerMinute: 249 }),
       expect.objectContaining({ wordsPerMinute: null }),
       {
+        id: '00000000-0000-4000-8000-000000000003',
         book: null,
         title: null,
         href: null,
