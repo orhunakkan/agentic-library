@@ -10,6 +10,7 @@ import { catalogWithoutRemoved, removedShelfBooks, withoutRemoved } from '~/shar
 import type { SearchEntry } from '~/shared/content/search-index'
 import type { SpeechChapterData } from '~/shared/read-aloud/speech-text'
 import { readerOf } from './auth'
+import { journalSummaryState } from './book-journal/page.ts'
 import { openTextBook, type ReaderPage, type TextBook } from './books/book'
 import { getConfig, type SiteContact } from './config'
 import { ratingState } from './ratings/actions'
@@ -98,17 +99,18 @@ export const getBookPage = createServerFn({ method: 'GET' })
   }))
   .handler(async ({ data }) => {
     if (isPrivateBookSlug(data.book)) throw notFound()
-    const [catalog, content, audio, removed, rating, status] = await Promise.all([
+    const [catalog, content, audio, removed, rating, status, journal] = await Promise.all([
       loadCatalog(),
       loadBook(data.book),
       loadAudio(data.book),
       libraryExclusionsFor(getRequest()),
       ratingState(getRequest(), data.book),
       statusState(getRequest(), data.book),
+      journalSummaryState(getRequest(), data.book),
     ])
     const page = content ? buildBookPage(catalog, content, audio, data.series, data.book) : null
     if (!page) throw notFound()
-    return { ...page, removed: removed.has(data.book), rating, status }
+    return { ...page, removed: removed.has(data.book), rating, status, journal }
   })
 
 export const getReaderPage = createServerFn({ method: 'GET' })

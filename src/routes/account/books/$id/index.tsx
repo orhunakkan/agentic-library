@@ -50,12 +50,19 @@ function BookScreen() {
         notices={noticesFor(search, true)}
         rating={data.rating}
         status={data.status}
+        journal={data.journal}
         offline={data.offline}
         editChapters={search.edit === 'chapters'}
       />
     )
   return (
-    <PrivateBookPage page={data.page} notices={noticesFor(search, false)} rating={data.rating} status={data.status} />
+    <PrivateBookPage
+      page={data.page}
+      notices={noticesFor(search, false)}
+      rating={data.rating}
+      status={data.status}
+      journal={data.journal}
+    />
   )
 }
 

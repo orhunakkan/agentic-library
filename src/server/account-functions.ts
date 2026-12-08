@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import type { ArticlesState } from '~/shared/articles/contract'
 import type { AskPromptsState } from '~/shared/ask-prompts/prompts'
+import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import { isBookSlug, privateBookSlug, refFor } from '~/shared/content/book-slug'
 import { chapterPageHref } from '~/shared/content/navigation'
 import {
@@ -41,7 +42,7 @@ import { audioBytesUsed } from './audiobooks/store.ts'
 import { loginHref, readSessionToken, sessionForRequest, viewerForRequest } from './auth.ts'
 import { loadPrivateBookPage } from './book-details/page.ts'
 import { imageBytesUsed } from './book-images/store.ts'
-import { journalPageState } from './book-journal/page.ts'
+import { journalPageState, journalSummaryState } from './book-journal/page.ts'
 import { type AudioBookmarksState, audioBookmarksState } from './bookmarks/audio-actions.ts'
 import { bookBookmarksState } from './bookmarks/read.ts'
 import { getConfig } from './config.ts'
@@ -239,19 +240,32 @@ export const getPrivateBookPage = createServerFn({ method: 'GET' })
     async ({
       data,
     }): Promise<
-      | { format: 'text'; page: PrivateBookPage; rating: RatingState; status: BookStatusState }
-      | { format: 'audio'; page: PrivateAudiobookPage; rating: RatingState; status: BookStatusState }
+      | {
+          format: 'text'
+          page: PrivateBookPage
+          rating: RatingState
+          status: BookStatusState
+          journal: JournalSummaryState
+        }
+      | {
+          format: 'audio'
+          page: PrivateAudiobookPage
+          rating: RatingState
+          status: BookStatusState
+          journal: JournalSummaryState
+        }
     > => {
       const { session } = await requireSession(privateBookHref(data.id))
       if (!isUuid(data.id)) throw notFound()
       const slug = privateBookSlug(data.id)
-      const [book, stars, status] = await Promise.all([
+      const [book, stars, status, journal] = await Promise.all([
         loadPrivateBookPage(getDb(), session.userId, data.id),
         getRating(getDb(), session.userId, refFor(slug)),
         statusState(getRequest(), slug),
+        journalSummaryState(getRequest(), slug),
       ])
       if (!book) throw notFound()
-      return { ...book, rating: { state: 'ready', stars }, status }
+      return { ...book, rating: { state: 'ready', stars }, status, journal }
     },
   )
 

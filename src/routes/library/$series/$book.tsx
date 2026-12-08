@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
+import { BookJournal } from '~/client/features/book-journal/BookJournal'
 import { bookTab } from '~/client/features/library/book-page-text'
 import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearch'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
@@ -68,6 +69,7 @@ function BookPage() {
   return (
     <main id="main" className="page-wrap pt-7" style={{ paddingBottom: 'var(--player-h)' }}>
       <BookHero onListen={listen} />
+      <BookJournal slug={meta.slug} journal={page.journal} className="mt-12" />
 
       <div className="grid gap-12 py-12 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div id="contents" className="min-w-0 scroll-mt-[calc(var(--site-nav-h)+24px)]">

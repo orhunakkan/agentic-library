@@ -9,7 +9,7 @@ function questions(sourceUrl: string | null): { question: string; answer: ReactN
     {
       question: 'Do I need an account to read?',
       answer:
-        'Yes. Folio doesn’t come with books: you bring your own, and they’re kept in your account. An account is free, and it also gives you Ask the AI and X-Ray, audiobooks and articles, highlights, notes and flashcards, word lookup and a vocabulary list, running code, GitHub repositories, reading goals, shelves, offline reading and listening, sync across devices and passkeys. The Sign in page says how to get one.',
+        'Yes. Folio doesn’t come with books: you bring your own, and they’re kept in your account. An account is free, and it also gives you Ask the AI and X-Ray, audiobooks and articles, highlights, notes and flashcards, a reading journal, word lookup and a vocabulary list, running code, GitHub repositories, reading goals, shelves, offline reading and listening, sync across devices and passkeys. The Sign in page says how to get one.',
     },
     {
       question: 'What do the AI features cost?',

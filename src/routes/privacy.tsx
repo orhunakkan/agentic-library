@@ -78,8 +78,10 @@ function PrivacyPage() {
           chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a
           bookmark keeps, or the highlight it was drawn from), shelves (and the rules of a smart shelf), the stars you
           gave books (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the
-          books you removed from your library, reading and listening places, reader settings and the AI and voice models
-          you chose. An API key you save is kept encrypted, and is never shown or sent back to your browser.
+          book notes and journal entries you write (with the book and the day each is about, and for an answer you saved
+          from Ask the book, its question; deleting a book you imported deletes its notes and entries), the books you
+          removed from your library, reading and listening places, reader settings and the AI and voice models you
+          chose. An API key you save is kept encrypted, and is never shown or sent back to your browser.
         </p>
         <p>
           If you add a passkey, Folio keeps its public key, its credential id, a name for it, when you added it and last

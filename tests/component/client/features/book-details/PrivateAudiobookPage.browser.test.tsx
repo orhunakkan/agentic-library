@@ -39,7 +39,13 @@ beforeEach(async () => {
 })
 
 async function openAudiobook(book: PrivateAudiobookPage = privateAudiobook(), query = '') {
-  server.getPrivateBookPage.mockResolvedValue({ format: 'audio', page: book, rating: READY, status: STATUS })
+  server.getPrivateBookPage.mockResolvedValue({
+    format: 'audio',
+    page: book,
+    rating: READY,
+    status: STATUS,
+    journal: { state: 'ready', note: null, entries: [], total: 0 },
+  })
   await mountRoute(
     Route,
     '/account/books/$id/',
@@ -94,6 +100,14 @@ describe('the private audiobook page', () => {
     await expect.element(page.getByRole('region', { name: 'Cover and details' })).toBeVisible()
     expect(page.getByTestId('private-book-details-direction').query()).toBeNull()
     expect(page.getByTestId('private-book-details-language').query()).toBeNull()
+  })
+
+  it('shows the reader’s journal of the audiobook', async () => {
+    await openAudiobook(privateAudiobook())
+    const journal = page.getByTestId('book-journal')
+    await expect
+      .element(journal.getByRole('link', { name: 'Open journal (0 entries)' }))
+      .toHaveAttribute('href', `/account/journal?book=${SLUG}`)
   })
 
   it('shows the audiobook’s reading status', async () => {

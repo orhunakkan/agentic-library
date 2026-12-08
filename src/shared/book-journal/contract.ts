@@ -154,3 +154,23 @@ export type JournalPageState =
       /** Today in the reader's time zone, the new entry's day unless they choose another. */
       today: string
     }
+
+/** The most of a book note its page shows, in characters; the rest is on the Journal page. */
+export const SUMMARY_NOTE_MAX = 600
+
+/** The entries a book's page shows, newest first. */
+export const SUMMARY_ENTRIES = 3
+
+/** "Your journal" on a book's page: hidden signed out. */
+export type JournalSummaryState =
+  | { state: 'hidden' }
+  | { state: 'unavailable' }
+  | {
+      state: 'ready'
+      /** The book note's first `SUMMARY_NOTE_MAX` characters, with an ellipsis when there is more; null for none. */
+      note: string | null
+      /** The newest `SUMMARY_ENTRIES` entries. */
+      entries: JournalEntryView[]
+      /** Every entry in the book. */
+      total: number
+    }

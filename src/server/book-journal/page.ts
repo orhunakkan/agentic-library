@@ -1,11 +1,17 @@
 import '@tanstack/react-start/server-only'
-import type { JournalBookSummary, JournalPageState } from '~/shared/book-journal/contract'
+import {
+  type JournalBookSummary,
+  type JournalPageState,
+  type JournalSummaryState,
+  SUMMARY_ENTRIES,
+  SUMMARY_NOTE_MAX,
+} from '~/shared/book-journal/contract'
 import { dayIn } from '~/shared/reading-stats/days'
 import { labelRows, labelsFor, openBook } from '../books/book.ts'
 import { refFor } from '../books/ref.ts'
 import { zoneOf } from '../reading-stats/read.ts'
 import { signedInRead } from '../signed-in.ts'
-import { getBookNote, journalBooks, listEntries } from './store.ts'
+import { countEntries, getBookNote, journalBooks, listEntries } from './store.ts'
 import { toEntryView } from './view.ts'
 
 /**
@@ -59,5 +65,29 @@ export function journalPageState(request: Request, slug?: string, now = new Date
       }
     },
     { signedOut: { kind: 'signed_out' }, unavailable: { kind: 'unavailable' } },
+  )
+}
+
+/** The start of a note, at most `SUMMARY_NOTE_MAX` characters, never splitting one. */
+function noteStart(body: string): string {
+  const characters = [...body]
+  return characters.length > SUMMARY_NOTE_MAX ? `${characters.slice(0, SUMMARY_NOTE_MAX).join('')}…` : body
+}
+
+/** "Your journal" on a book's page: the start of the reader's note and their newest entries; hidden signed out. */
+export function journalSummaryState(request: Request, slug: string): Promise<JournalSummaryState> {
+  return signedInRead(
+    request,
+    'journal summary',
+    async ({ session, db }): Promise<JournalSummaryState> => {
+      const ref = refFor(slug)
+      const [note, entries, total] = await Promise.all([
+        getBookNote(db, session.userId, ref),
+        listEntries(db, session.userId, ref, SUMMARY_ENTRIES),
+        countEntries(db, session.userId, ref),
+      ])
+      return { state: 'ready', note: note && noteStart(note.body), entries: entries.map(toEntryView), total }
+    },
+    { signedOut: { state: 'hidden' } },
   )
 }

@@ -18,6 +18,8 @@ export interface OfflineAudiobookPage {
   page: PrivateAudiobookPage
   rating: { state: 'hidden' }
   status: { state: 'hidden' }
+  /** The journal needs the server, so a downloaded audiobook's page leaves it out. */
+  journal: { state: 'hidden' }
   offline: true
 }
 
@@ -32,5 +34,12 @@ export async function audiobookPageFromCopy(id: string, env: OfflineEnv = offlin
     await removeAudioCopy(id, env)
     throw new AudioOfflineMissing(id)
   }
-  return { format: 'audio', page: copy.page, rating: { state: 'hidden' }, status: { state: 'hidden' }, offline: true }
+  return {
+    format: 'audio',
+    page: copy.page,
+    rating: { state: 'hidden' },
+    status: { state: 'hidden' },
+    journal: { state: 'hidden' },
+    offline: true,
+  }
 }

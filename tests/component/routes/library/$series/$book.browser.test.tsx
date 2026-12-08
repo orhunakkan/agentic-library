@@ -59,7 +59,7 @@ const ESSAYS_AUDIO: AudioBook = {
 function bookPage(content: BookContent, where: { series: string; book: string }, audio: AudioBook | null) {
   const built = buildBookPage(fixtureCatalog, content, audio, where.series, where.book)
   if (!built) throw new Error(`No fixture book ${where.book}`)
-  return { ...built, removed: false, rating: RATING, status: HIDDEN }
+  return { ...built, removed: false, rating: RATING, status: HIDDEN, journal: HIDDEN }
 }
 
 const ESSAYS = { series: 'emerson', book: 'essays' }
@@ -169,6 +169,47 @@ describe('a catalogue book’s page', () => {
     await openBook(ESSAYS, { context: SIGNED_IN })
     await expect.element(main.getByRole('combobox', { name: 'Status' })).toHaveValue('finished')
     await expect.element(main.getByTestId('book-status-line')).toHaveTextContent('Finished 3 Dec 2026 · read 2 times')
+  })
+
+  it('shows a signed-in reader their journal of the book after the header', async () => {
+    server.getBookPage.mockResolvedValue({
+      ...bookPage(chapterFixture, ESSAYS, ESSAYS_AUDIO),
+      journal: {
+        state: 'ready',
+        note: 'Read slowly.',
+        entries: [
+          {
+            id: 'e1',
+            book: 'essays',
+            day: '2026-12-01',
+            text: 'Self-reliance first.',
+            source: 'mine',
+            question: null,
+            createdAt: '2026-12-01T10:00:00.000Z',
+            updatedAt: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        total: 4,
+      },
+    })
+    await openBook(ESSAYS, { context: SIGNED_IN })
+    const journal = main.getByTestId('book-journal')
+    await expect.element(journal.getByRole('heading', { name: 'Your journal' })).toBeVisible()
+    await expect.element(journal.getByTestId('book-journal-note')).toHaveTextContent('Read slowly.')
+    await expect
+      .element(journal.getByTestId('book-journal-entry'))
+      .toHaveTextContent('Tuesday, 1 December 2026Self-reliance first.')
+    await expect
+      .element(journal.getByRole('link', { name: 'Open journal (4 entries)' }))
+      .toHaveAttribute('href', '/account/journal?book=essays')
+    const hero = page.getByRole('region', { name: 'Essays' }).element()
+    expect(hero.compareDocumentPosition(journal.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('leaves the journal out for a visitor who is signed out', async () => {
+    await openBook()
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Essays')
+    expect(main.getByTestId('book-journal').query()).toBeNull()
   })
 
   it('offers a reader who is signed in to remove it from their library', async () => {

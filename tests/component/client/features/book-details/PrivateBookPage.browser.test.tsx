@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import type { Applied, LookupMatch, UploadedCover } from '~/client/features/book-details/details-client'
 import { writeEpisode } from '~/client/features/player/position-store'
 import { Route } from '~/routes/account/books/$id/index'
+import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import type { BookSearchHit } from '~/shared/content/book-search'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateBookPage } from '~/shared/content/private-book'
@@ -66,8 +67,13 @@ beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 })
 
-async function openBook(book: PrivateBookPage = privateBook(), query = '', rating: RatingState = READY) {
-  server.getPrivateBookPage.mockResolvedValue({ format: 'text', page: book, rating, status: STATUS })
+async function openBook(
+  book: PrivateBookPage = privateBook(),
+  query = '',
+  rating: RatingState = READY,
+  journal: JournalSummaryState = NO_JOURNAL,
+) {
+  server.getPrivateBookPage.mockResolvedValue({ format: 'text', page: book, rating, status: STATUS, journal })
   return mountRoute(
     Route,
     '/account/books/$id/',
@@ -83,7 +89,37 @@ const detailsRegion = page.getByRole('region', { name: 'Cover and details' })
 const findButton = detailsRegion.getByRole('button', { name: 'Find cover and details' })
 const lookupPanel = page.getByRole('region', { name: 'Find cover and details' })
 
+const NO_JOURNAL: JournalSummaryState = { state: 'ready', note: null, entries: [], total: 0 }
+
 describe('the private book page', () => {
+  it('shows the reader’s journal of the book with its note and entries', async () => {
+    await openBook(privateBook(), '', READY, {
+      state: 'ready',
+      note: 'A first novel.',
+      entries: [
+        {
+          id: 'e1',
+          book: privateBookSlug(BOOK_ID),
+          day: '2026-12-02',
+          text: 'Rachel sets sail.',
+          source: 'mine',
+          question: null,
+          createdAt: '2026-12-02T10:00:00.000Z',
+          updatedAt: '2026-12-02T10:00:00.000Z',
+        },
+      ],
+      total: 1,
+    })
+    const journal = main.getByTestId('book-journal')
+    await expect.element(journal.getByTestId('book-journal-note')).toHaveTextContent('A first novel.')
+    await expect
+      .element(journal.getByTestId('book-journal-entry'))
+      .toHaveTextContent('Wednesday, 2 December 2026Rachel sets sail.')
+    await expect
+      .element(journal.getByRole('link', { name: 'Open journal (1 entry)' }))
+      .toHaveAttribute('href', `/account/journal?book=${privateBookSlug(BOOK_ID)}`)
+  })
+
   it('shows the book: its title, author, description, facts, contents and a way to start reading', async () => {
     await openBook()
     await expect.element(title).toHaveTextContent('The Voyage Out')

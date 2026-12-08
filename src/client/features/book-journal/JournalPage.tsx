@@ -6,6 +6,7 @@ import { AccountPage, Button, DateTime, Section } from '~/client/features/accoun
 import type { JournalEntryView, JournalPageState } from '~/shared/book-journal/contract'
 import { BOOK_NOTE_MAX, ENTRY_MAX } from '~/shared/book-journal/limits'
 import { codePointCount } from '~/shared/lib/code-point-count'
+import { dayAfter, dayLabel } from './day-label'
 
 type AllData = Extract<JournalPageState, { kind: 'all' }>
 type BookData = Extract<JournalPageState, { kind: 'book' }>
@@ -17,19 +18,6 @@ const fieldClass =
 const labelClass = 'block text-[14px] font-medium text-ink'
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
-
-/** A day as a heading reads it, such as "Thursday 3 December 2026": a calendar date, so the same in every zone. */
-const dayLabel = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
-
-/** The day after `day`, the latest an entry can be about. */
-const dayAfter = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
 
 export function JournalPage({ state, notices }: { state: AllData | BookData; notices: ReactNode }) {
   return state.kind === 'book' ? (

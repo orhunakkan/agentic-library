@@ -20,6 +20,7 @@ import { LookupPanel } from '~/client/features/book-details/LookupPanel'
 import { appliedText } from '~/client/features/book-details/lookup-problems'
 import { useListen } from '~/client/features/book-details/PrivateAudiobookPage'
 import type { PageNotice } from '~/client/features/book-details/page-notices'
+import { BookJournal } from '~/client/features/book-journal/BookJournal'
 import { LanguageField } from '~/client/features/import/LanguageField'
 import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearch'
 import { seriesHref } from '~/client/features/library/library-view'
@@ -35,6 +36,7 @@ import { pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { useMounted } from '~/client/lib/use-mounted'
 import { readTimeText } from '~/shared/articles/read-time'
+import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import type { TextDirection } from '~/shared/content/direction'
 import { PRIVATE_SHELF_HUE } from '~/shared/content/hues'
 import {
@@ -738,11 +740,13 @@ export function PrivateBookPage({
   notices,
   rating,
   status,
+  journal,
 }: {
   page: Page
   notices: PageNotice[]
   rating: RatingState
   status: BookStatusState
+  journal: JournalSummaryState
 }) {
   const hydrated = useMounted()
   const actions = useCoverActions(page)
@@ -762,6 +766,7 @@ export function PrivateBookPage({
       {hydrated && !page.image && !page.article && <CoverPrompt actions={actions} />}
       <div className="grid gap-12 py-12">
         <About page={page} />
+        <BookJournal slug={page.slug} journal={journal} />
         <Contents page={page} />
         <CoverAndDetails page={page} actions={hydrated ? actions : null} />
       </div>

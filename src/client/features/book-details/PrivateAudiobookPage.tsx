@@ -2,6 +2,7 @@ import { CloudOff, Pause, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BackLink } from '~/client/components/BackLink'
 import { Notice } from '~/client/features/account/ui'
+import { BookJournal } from '~/client/features/book-journal/BookJournal'
 import { AudioDownloadButton } from '~/client/features/offline/AudioDownloadButton'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { continueEpisode } from '~/client/features/player/position-store'
@@ -13,6 +14,7 @@ import { cn } from '~/client/lib/cn'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { useMounted } from '~/client/lib/use-mounted'
 import { formatLength } from '~/shared/audiobooks/chapters'
+import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import { type AudiobookPlayer, MY_BOOKS_HREF, type PrivateAudiobookPage as Page } from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
@@ -186,6 +188,7 @@ export function PrivateAudiobookPage({
   notices,
   rating,
   status,
+  journal,
   offline = false,
   editChapters = false,
 }: {
@@ -193,6 +196,8 @@ export function PrivateAudiobookPage({
   notices: PageNotice[]
   rating: RatingState
   status: BookStatusState
+  /** Hidden offline, as the downloaded copy's page leaves it out. */
+  journal: JournalSummaryState
   offline?: boolean
   /** Open the chapter match editor, which the page renders only when asked: it lists every ebook chapter per chapter. */
   editChapters?: boolean
@@ -211,6 +216,7 @@ export function PrivateAudiobookPage({
       {hydrated && !offline && !page.image && <CoverPrompt actions={actions} />}
       <div className="grid gap-12 py-12">
         <About page={page} />
+        <BookJournal slug={page.slug} journal={journal} />
         {!offline && <PairedEbook page={page} />}
         <Chapters page={page} offline={offline} editing={editChapters} />
         {!offline && <CoverAndDetails page={page} actions={hydrated ? actions : null} />}

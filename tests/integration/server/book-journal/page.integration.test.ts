@@ -13,7 +13,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { handleJournalForm } from '~/server/book-journal/actions'
-import { journalPageState } from '~/server/book-journal/page'
+import { journalPageState, journalSummaryState } from '~/server/book-journal/page'
 import { addEntry, saveBookNote } from '~/server/book-journal/store'
 import { refFor } from '~/server/books/ref'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -281,5 +281,47 @@ describe('the Journal page’s forms', () => {
     } finally {
       errors.mockRestore()
     }
+  })
+})
+
+describe('the journal summary on a book’s page', () => {
+  const summary = (cookie: string | null, slug: string) =>
+    journalSummaryState(new Request(`${origin}/library/x/${slug}`, { headers: cookie ? { cookie } : {} }), slug)
+
+  it('is hidden signed out', async () => {
+    expect(await summary(null, 'the-prophet')).toEqual({ state: 'hidden' })
+  })
+
+  it('has nothing yet for a book with no journal', async () => {
+    const { cookie } = await signedIn()
+    expect(await summary(cookie, 'the-prophet')).toEqual({ state: 'ready', note: null, entries: [], total: 0 })
+  })
+
+  it('gives the note’s first 600 characters and the three newest of all the entries', async () => {
+    const { user, cookie } = await signedIn()
+    await saveBookNote(db(), user.id, PROPHET, `${'😀'.repeat(600)}and more`)
+    for (const day of ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04']) await entry(user.id, PROPHET, day, day)
+    const state = await summary(cookie, 'the-prophet')
+    expect(state).toEqual({
+      state: 'ready',
+      note: `${'😀'.repeat(600)}…`,
+      entries: [
+        expect.objectContaining({ day: '2026-11-04' }),
+        expect.objectContaining({ day: '2026-11-03' }),
+        expect.objectContaining({ day: '2026-11-02' }),
+      ],
+      total: 4,
+    })
+  })
+
+  it('gives a private book’s journal only to its reader', async () => {
+    const { user, cookie } = await signedIn()
+    const other = await signedIn()
+    const mine = privateRef(await readyEbook(raw, user.id))
+    await saveBookNote(db(), user.id, mine, 'Mine')
+    await entry(user.id, mine)
+    const slug = privateBookSlug(mine.userBookId)
+    expect(await summary(cookie, slug)).toMatchObject({ note: 'Mine', total: 1 })
+    expect(await summary(other.cookie, slug)).toEqual({ state: 'ready', note: null, entries: [], total: 0 })
   })
 })

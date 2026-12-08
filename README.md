@@ -33,7 +33,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   follow you to every device and gather on one page, where a tag gathers its highlights from every book. One book’s
   highlights, or every book’s, export as Markdown, CSV for a spreadsheet or JSON, with an optional APA, MLA or Chicago
   citation under each. Share a highlight as an image of the passage, with its book’s title and author and without
-  your note, to send to a chat or post. Bookmark the pages you want to come back to.
+  your note, to send to a chat or post. Bookmark the pages you want to come back to. Keep a note on a whole book, and a
+  dated journal as you read it, on the book’s page and the Journal page.
   Flashcards come from Ask, from a highlight or from your own hand, and you can edit them. They come back for review
   when they’re due: grade each Again, Hard, Good or Easy, and FSRS schedules the next review. Export them for Anki as a
   text file.

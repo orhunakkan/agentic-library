@@ -140,6 +140,13 @@ export async function listEntries(db: Db, userId: number, book: BookRef, limit?:
   return rows.map(toEntry)
 }
 
+/** How many entries the reader has in a book. */
+export async function countEntries(db: Db, userId: number, book: BookRef): Promise<number> {
+  const [row] = await db<{ n: string }[]>`
+    select count(*) as n from journal_entries where user_id = ${userId} and ${onBook(db, book)}`
+  return Number(row?.n ?? 0)
+}
+
 /** Each book the reader has a note or entries on, the most recently changed first. */
 export async function journalBooks(db: Db, userId: number): Promise<JournalBook[]> {
   const rows = await db<
