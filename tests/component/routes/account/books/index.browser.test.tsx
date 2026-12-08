@@ -5,6 +5,7 @@ import { Route } from '~/routes/account/books/index'
 import { privateCover } from '~/shared/content/private-book'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { SHARE_CACHE, SHARE_NAME_HEADER, SHARE_SAVED_HEADER, sharedFileUrl } from '~/shared/share/stash'
+import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
@@ -26,6 +27,7 @@ beforeEach(async () => {
     audioBytesUsed: 0,
     bookCount: 0,
     limits: DEFAULT_LIMITS,
+    freeBooks: true,
   })
 })
 
@@ -128,5 +130,48 @@ describe('My books after importing several files', () => {
     await expect.element(page.getByTestId('import-queue-summary')).toHaveTextContent('1 of 2 imported')
     await expect.element(page.getByTestId('my-books-open')).toHaveTextContent('Garden Diary')
     expect(router.state.location.pathname).toBe('/account/books')
+  })
+})
+
+describe('My books’ free public-domain books', () => {
+  const section = page.getByRole('region', { name: 'Free public-domain books' })
+
+  it('shows the search after the importer, and links to it from an empty list', async () => {
+    await open('')
+    await expect.element(section).toBeVisible()
+    const order = [...document.querySelectorAll('section')].map((s) => s.id)
+    expect(order.indexOf('free-books')).toBe(order.indexOf('import') + 1)
+    const link = page.getByTestId('my-books-free-books')
+    await expect.element(link).toHaveTextContent('find a free public-domain book')
+    await expect.element(link).toHaveAttribute('href', '#free-books')
+  })
+
+  it('hides the search and the link when the feature is off', async () => {
+    server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), freeBooks: false })
+    await open('')
+    await expect.element(page.getByTestId('my-books-empty')).toBeVisible()
+    await expect.element(section).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('my-books-free-books')).not.toBeInTheDocument()
+  })
+
+  it('hands the book chosen to the importer, which opens its review', async () => {
+    const epub = await (await fetch(fieldNotesUrl)).arrayBuffer()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (path === '/account/books/gutenberg/search')
+        return Response.json({
+          books: [{ id: 1342, title: 'Pride and Prejudice', author: 'Jane Austen' }],
+          next: false,
+        })
+      if (path === '/account/books/gutenberg/file')
+        return new Response(epub, { headers: { 'content-type': 'application/epub+zip' } })
+      return Response.json({}, { status: 404 })
+    })
+    await open('')
+    await userEvent.fill(page.getByRole('searchbox', { name: 'Title or author' }), 'austen')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await page.getByRole('button', { name: 'Import Pride and Prejudice' }).click()
+    await expect.element(review).toBeVisible()
+    await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Field Notes')
   })
 })

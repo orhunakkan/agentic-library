@@ -1,4 +1,4 @@
-import { type ComponentProps, StrictMode } from 'react'
+import { type ComponentProps, StrictMode, useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { problem, problemText } from '~/client/features/audiobook-import/audiobook-problems'
@@ -103,6 +103,22 @@ const gardenSeries = async () => {
 }
 const figures = () => fixture(figuresUrl, 'figures.epub', 'application/epub+zip')
 const pdfPaper = () => fixture(pdfPaperUrl, 'pdf-paper.pdf', 'application/pdf')
+
+/** An importer offered a file, with buttons to offer the next under a new key, or another under the same key. */
+function Offering({ first, second }: { first: File; second: File }) {
+  const [offered, setOffered] = useState({ file: first, key: 'gutenberg-1' })
+  return (
+    <StrictMode>
+      <button type="button" onClick={() => setOffered({ file: second, key: 'gutenberg-2' })}>
+        Offer the next
+      </button>
+      <button type="button" onClick={() => setOffered({ file: first, key: 'gutenberg-2' })}>
+        Offer the same key
+      </button>
+      <BookImporter imageBytesUsed={0} limits={DEFAULT_LIMITS} onImported={async () => {}} offered={offered} />
+    </StrictMode>
+  )
+}
 
 function renderImporter(props: Partial<ComponentProps<typeof BookImporter>> = {}) {
   const onImported = vi.fn<(id: string, coverRefusal?: CoverRefusal) => Promise<void>>(async () => {})
@@ -690,7 +706,7 @@ describe('BookImporter', () => {
     it('goes straight to the review of a shared EPUB, reading it once', async () => {
       const file = await fieldNotes()
       const arrayBuffer = vi.spyOn(file, 'arrayBuffer')
-      renderShared({ initialFile: file })
+      renderShared({ offered: { file, key: 'share' } })
       await expect.element(review).toBeVisible()
       await expect.element(chapterTitle(1)).toBeVisible()
       expect(arrayBuffer).toHaveBeenCalledTimes(1)
@@ -700,7 +716,7 @@ describe('BookImporter', () => {
     it('refuses a shared file over 100 MB with the usual message', async () => {
       const huge = new File(['x'], 'huge.epub', { type: 'application/epub+zip' })
       Object.defineProperty(huge, 'size', { value: MAX_SOURCE_BYTES + 1 })
-      renderShared({ initialFile: huge })
+      renderShared({ offered: { file: huge, key: 'share' } })
       await expect.element(alert).toHaveTextContent('The file is larger than 100 MB.')
       await expect.element(picker).toBeVisible()
     })
@@ -708,9 +724,23 @@ describe('BookImporter', () => {
     it('says the library is full when a file is shared at the book limit', async () => {
       const file = await fieldNotes()
       const arrayBuffer = vi.spyOn(file, 'arrayBuffer')
-      renderShared({ initialFile: file, bookCount: DEFAULT_LIMITS.books })
+      renderShared({ offered: { file, key: 'share' }, bookCount: DEFAULT_LIMITS.books })
       await expect.element(alert).toHaveTextContent(bookQuotaText(DEFAULT_LIMITS.books))
       expect(arrayBuffer).not.toHaveBeenCalled()
+    })
+
+    it('reads a second file offered under a new key, and not one offered again under the same key', async () => {
+      const first = await fieldNotes()
+      const second = await gardenDiary()
+      const firstRead = vi.spyOn(first, 'arrayBuffer')
+      mount(<Offering first={first} second={second} />)
+      const title = page.getByRole('textbox', { name: 'Title' })
+      await expect.element(title).toHaveValue('Field Notes')
+      await page.getByRole('button', { name: 'Offer the next' }).click()
+      await expect.element(title).toHaveValue('Garden Diary')
+      await page.getByRole('button', { name: 'Offer the same key' }).click()
+      await expect.element(title).toHaveValue('Garden Diary')
+      expect(firstRead).toHaveBeenCalledTimes(1)
     })
 
     it('says a shared file that is no longer kept is gone, over the picker', async () => {

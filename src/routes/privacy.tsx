@@ -221,6 +221,12 @@ function PrivacyPage() {
           pictures from other sites you choose to show in a file, which your browser loads from those sites.
         </p>
         <p>
+          When you search for a free public-domain book on My books, Folio’s server sends your search words to Project
+          Gutenberg and fetches the book you choose, so Project Gutenberg sees Folio’s server, not you. Folio keeps
+          neither the words nor the file. Your browser reads the file as it reads one you choose, and the book is kept
+          only if you save it, as one of your private books.
+        </p>
+        <p>
           When you save an article, Folio’s server fetches the page and its pictures from the site, so the site sees
           Folio, not you. Folio keeps the article’s text, its pictures and its address as one of your private books,
           until you delete it.

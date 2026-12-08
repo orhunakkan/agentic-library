@@ -55,11 +55,13 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file
   (a Project Gutenberg text keeps its title, author and language, without Gutenberg's header and footer), a saved web
   page, a Word document (.docx) or a FictionBook file (.fb2 or .fb2.zip). Your browser reads the file, so the file
-  itself is never uploaded, and the book is yours alone: no one else can open it. An EPUB or FictionBook file keeps
-  its footnotes, which open from their markers, an EPUB its equations, and Markdown's `$…$` and `$$…$$` maths shows as
-  equations too. Add an
-  audiobook as one M4B file or the MP3 files of one book (its audio is uploaded to your account), and save web
-  articles to read later, in an inbox you archive them from. Download each book or article as an EPUB that Folio
+  itself is never uploaded, and the book is yours alone: no one else can open it. With no files to hand, search
+  Project Gutenberg's free public-domain books on the books page and import one: Folio's server fetches the file, keeps
+  no copy, and your browser imports it like any other, into your own library (`FREE_BOOKS=off` turns the search off).
+  An EPUB or FictionBook file keeps its footnotes, which open from their markers, an EPUB its equations, and
+  Markdown's `$…$` and `$$…$$` maths shows as equations too. Add an audiobook as one M4B file or the MP3 files of one
+  book (its audio is uploaded to your account), and save web articles to read later, in an inbox you archive them
+  from. Download each book or article as an EPUB that Folio
   builds from what it keeps (its text, cover, pictures, footnotes and maths, not your original file), and each
   audiobook's files as you uploaded them. On Android, share a link or a book file to the installed
   app to save or import it; iPhones and iPads don’t offer this to web apps.

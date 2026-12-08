@@ -223,6 +223,19 @@ describe('Privacy', () => {
       .toMatchTextContent('the last place KOReader sent for the book, with its device id')
   })
 
+  it('says a free book search sends the words to Project Gutenberg from Folio’s server, and keeps neither them nor the file', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const search = main.getByText(/When you search for a free public-domain book/)
+    await expect
+      .element(search)
+      .toMatchTextContent(
+        'Folio’s server sends your search words to Project Gutenberg and fetches the book you choose, so Project Gutenberg sees Folio’s server, not you',
+      )
+    await expect.element(search).toMatchTextContent('Folio keeps neither the words nor the file')
+    await expect.element(search).toMatchTextContent('Your browser reads the file as it reads one you choose')
+  })
+
   it('says an AI agent with a token sees what the API shows and can ask on the reader’s key, until it is revoked', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */
@@ -273,5 +286,14 @@ describe('Credits', () => {
     await expect.element(licences).toHaveAttribute('href', '/third-party-licenses.txt')
     /** Plain text in a part, with no role or name of its own to check. */
     await expect.element(main.getByText(/Folio’s own code is open source under the MIT licence/)).toBeVisible()
+  })
+
+  it('names Project Gutenberg as the source of the free public-domain books', async () => {
+    await mountRoute(CreditsRoute, '/credits', { sourceUrl: null })
+    const gutenberg = page.getByTestId('credits-gutenberg')
+    await expect.element(gutenberg).toHaveRole('link')
+    await expect.element(gutenberg).toHaveAccessibleName('Project Gutenberg')
+    await expect.element(gutenberg).toHaveAttribute('href', 'https://www.gutenberg.org')
+    await expect.element(main.getByText(/The free public-domain books you can search for/)).toBeVisible()
   })
 })

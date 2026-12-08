@@ -258,6 +258,16 @@ describe('the library page', () => {
     await openLibrary(SIGNED_IN)
     await expect.element(page.getByText('Your library is empty.')).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Import a book' })).toHaveAttribute('href', '/account/books')
+    expect(page.getByTestId('library-free-books').query()).toBeNull()
+  })
+
+  it('also points a reader with no books to the free public-domain books, when the search is on', async () => {
+    server.getLibrary.mockResolvedValue({ ...libraryOf(EMPTY_CATALOG), freeBooks: true })
+    await openLibrary(SIGNED_IN)
+    await expect
+      .element(page.getByText('Import a book, or find a free public-domain book, to start reading.'))
+      .toBeVisible()
+    await expect.element(page.getByTestId('library-free-books')).toHaveAttribute('href', '/account/books#free-books')
   })
 })
 

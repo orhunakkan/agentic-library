@@ -69,7 +69,12 @@ export const getNavData = createServerFn({ method: 'GET' }).handler(async () => 
 
 export const getLibrary = createServerFn({ method: 'GET' }).handler(async () => {
   const [catalog, removed] = await Promise.all([loadCatalog(), libraryExclusionsFor(getRequest())])
-  return { ...withoutRemoved(buildLibrary(catalog), removed), removed: removedShelfBooks(catalog, removed) }
+  return {
+    ...withoutRemoved(buildLibrary(catalog), removed),
+    removed: removedShelfBooks(catalog, removed),
+    /** Whether the books page searches Project Gutenberg's free books, which an empty library points to. */
+    freeBooks: getConfig().gutenbergBase !== null,
+  }
 })
 
 export const getSeriesPage = createServerFn({ method: 'GET' })

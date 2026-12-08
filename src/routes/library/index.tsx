@@ -229,6 +229,7 @@ function LibraryPage() {
           browsing={browsing}
           removedAny={library.removed.length > 0}
           signedIn={signedIn}
+          freeBooks={library.freeBooks}
           query={deferredQuery}
           onClear={() => {
             setText('')
@@ -273,12 +274,15 @@ function NoRows({
   browsing,
   removedAny,
   signedIn,
+  freeBooks,
   query,
   onClear,
 }: {
   browsing: boolean
   removedAny: boolean
   signedIn: boolean
+  /** Whether the books page searches Project Gutenberg's free books, which an empty library points to. */
+  freeBooks: boolean
   query: string
   onClear: () => void
 }) {
@@ -288,7 +292,7 @@ function NoRows({
     case 'removed':
       return <EverythingRemoved />
     case 'empty':
-      return <EmptyLibrary />
+      return <EmptyLibrary freeBooks={freeBooks} />
     case 'signed-out':
       return <SignedOutEmpty />
   }
@@ -335,17 +339,25 @@ function EverythingRemoved() {
   )
 }
 
-function EmptyLibrary() {
+const EMPTY_LINK =
+  'font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent'
+
+function EmptyLibrary({ freeBooks }: { freeBooks: boolean }) {
   return (
     <EmptyCard testId="library-empty" title="Your library is empty.">
       <p className="mt-2 text-[15px] text-muted">
-        <AppLink
-          href="/account/books"
-          data-testid="library-import-book"
-          className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
-        >
+        <AppLink href="/account/books" data-testid="library-import-book" className={EMPTY_LINK}>
           Import a book
-        </AppLink>{' '}
+        </AppLink>
+        {freeBooks && (
+          <>
+            , or{' '}
+            <AppLink href="/account/books#free-books" data-testid="library-free-books" className={EMPTY_LINK}>
+              find a free public-domain book
+            </AppLink>
+            ,
+          </>
+        )}{' '}
         to start reading.
       </p>
     </EmptyCard>

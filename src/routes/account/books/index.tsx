@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
+import { FreeBooks } from '~/client/features/gutenberg/FreeBooks'
 import type { CoverRefusal } from '~/client/features/import/private-book-save'
 import { takeSharedFile } from '~/client/features/import/shared-files'
 import { forgetUnlistedCopies } from '~/client/features/offline/reconcile'
@@ -59,12 +60,14 @@ export const Route = createFileRoute('/account/books/')({
 })
 
 function BooksScreen() {
-  const { books, articleIds, imageBytesUsed, audiobooks, audioBytesUsed, bookCount, limits } = Route.useLoaderData()
+  const { books, articleIds, imageBytesUsed, audiobooks, audioBytesUsed, bookCount, limits, freeBooks } =
+    Route.useLoaderData()
   const { status, error, shared } = Route.useSearch()
   const navigate = useNavigate({ from: '/account/books/' })
   const router = useRouter()
   const hydrated = useMounted()
   const [sharedPick, setSharedPick] = useState<SharedPick | null>(null)
+  const [freeBook, setFreeBook] = useState<{ file: File; key: string } | null>(null)
   const shareTaken = useRef(false)
   useEffect(() => {
     if (!hydrated || !shared || shareTaken.current) return
@@ -80,6 +83,13 @@ function BooksScreen() {
   useEffect(() => {
     void forgetUnlistedCopies(listed ? listed.split(' ') : [])
   }, [listed])
+
+  /** A free book fetched from Project Gutenberg goes to the importer, which the reader is taken to. */
+  function offerFreeBook(file: File, key: string) {
+    setFreeBook({ file, key })
+    document.getElementById('import')?.scrollIntoView({ block: 'start' })
+  }
+  const sharedFile = sharedPick && 'file' in sharedPick ? { file: sharedPick.file, key: 'shared' } : undefined
 
   const imported = (id: string, cover?: CoverRefusal) =>
     navigate({
@@ -131,7 +141,7 @@ function BooksScreen() {
                 audioBytesUsed={audioBytesUsed}
                 bookCount={bookCount}
                 limits={limits}
-                initialFile={sharedPick && 'file' in sharedPick ? sharedPick.file : undefined}
+                offered={freeBook ?? sharedFile}
                 initialProblem={sharedPick && 'problem' in sharedPick ? sharedPick.problem : undefined}
                 onImported={imported}
                 onQueueDone={() => void router.invalidate()}
@@ -145,10 +155,35 @@ function BooksScreen() {
         )}
       </Section>
 
+      {freeBooks &&
+        (hydrated ? (
+          <FreeBooks onFile={offerFreeBook} />
+        ) : (
+          <Section id="free-books" title="Free public-domain books">
+            <p className="text-[14.5px] font-medium text-ink" data-testid="free-books-needs-javascript">
+              Searching needs JavaScript.
+            </p>
+          </Section>
+        ))}
+
       <Section id="books" title="Your books">
         {books.length === 0 ? (
           <p className="text-[14.5px] text-muted" data-testid="my-books-empty">
             No books yet. Imported books appear here and on your shelf in the Library.
+            {freeBooks && (
+              <>
+                {' '}
+                Or{' '}
+                <a
+                  href="#free-books"
+                  data-testid="my-books-free-books"
+                  className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
+                >
+                  find a free public-domain book
+                </a>
+                .
+              </>
+            )}
           </p>
         ) : (
           <ul className="divide-y divide-line">

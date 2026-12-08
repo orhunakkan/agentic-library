@@ -232,6 +232,7 @@ export const getMyBooksPage = createServerFn({ method: 'GET' }).handler(async ()
     audioBytesUsed: await audioBytesUsed(getDb(), session.userId),
     bookCount: await countedBooks(getDb(), session.userId),
     limits: getConfig().limits,
+    freeBooks: getConfig().gutenbergBase !== null,
     articleIds: (await listArticles(getDb(), session.userId)).map((a) => a.id),
     books: books.map((book) => ({
       id: book.id,

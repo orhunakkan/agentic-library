@@ -119,15 +119,18 @@ export function BookImporter({
   audioBytesUsed = 0,
   bookCount = 0,
   limits,
-  initialFile,
+  offered,
   initialProblem,
   onImported,
   onQueueDone,
 }: {
   imageBytesUsed: number
   bookCount?: number
-  /** A book file shared to Folio, which is picked once, as if it had been chosen. */
-  initialFile?: File
+  /**
+   * A book file handed over by the page, such as one shared to Folio or a free book fetched from Project Gutenberg. It
+   * is picked once per key, as if it had been chosen; a new key picks the file it comes with.
+   */
+  offered?: { file: File; key: string }
   /** Why a file shared to Folio couldn't be given: swept or already taken, or too large to keep. */
   initialProblem?: 'gone' | 'too-large'
   limits: InstanceLimits
@@ -313,14 +316,21 @@ export function BookImporter({
     setStage({ kind: 'audio', files: route.files })
   }
 
-  const sharedTaken = useRef(false)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a shared file is picked once, when it arrives; a later pick is the reader's own.
+  const offeredKey = useRef<string | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an offered file is picked once per key, when it arrives; a later pick is the reader's own.
   useEffect(() => {
-    if (sharedTaken.current || (!initialFile && !initialProblem)) return
-    sharedTaken.current = true
-    if (initialFile) pick([initialFile])
-    else backToPicker(initialProblem === 'gone' ? SHARED_FILE_GONE : SOURCE_TOO_LARGE)
-  }, [initialFile, initialProblem])
+    if (!offered || offeredKey.current === offered.key) return
+    offeredKey.current = offered.key
+    pick([offered.file])
+  }, [offered?.key])
+
+  const problemShown = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: why a shared file couldn't be given is said once, when the page learns it.
+  useEffect(() => {
+    if (!initialProblem || problemShown.current) return
+    problemShown.current = true
+    backToPicker(initialProblem === 'gone' ? SHARED_FILE_GONE : SOURCE_TOO_LARGE)
+  }, [initialProblem])
 
   if (stage.kind === 'pick') return <Picker error={stage.error} reading={null} audiobooks={audiobooks} onFiles={pick} />
   if (stage.kind === 'reading')

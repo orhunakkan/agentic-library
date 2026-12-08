@@ -108,6 +108,17 @@ function CreditsPage() {
         </ul>
       </Part>
 
+      <Part id="free-books" title="Free books">
+        <p>
+          The free public-domain books you can search for on My books come from{' '}
+          <a href="https://www.gutenberg.org" className={legalLink} rel="noreferrer" data-testid="credits-gutenberg">
+            Project Gutenberg
+          </a>
+          , which has offered free ebooks since 1971. Folio fetches the book you choose from it, and you import it into
+          your own library.
+        </p>
+      </Part>
+
       <Part id="software" title="Software Folio is built on">
         <p>
           Folio’s own code is open source under the MIT licence. The open source packages in the code your browser
