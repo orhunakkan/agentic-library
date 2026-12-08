@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import {
   isXrayPrompt,
+  type NoteKind,
+  noteAnswer,
+  noteKind,
   requestKind,
   sentBesidesTheBook,
   studyJson,
@@ -211,6 +214,37 @@ function xray(body: Body, ending: string): Response {
   )
 }
 
+/** Why a note request isn't one the stub takes: not streamed or stored, one input, the strict schema but for a summary. */
+function noteProblem(request: Request, body: Body, kind: NoteKind): string | null {
+  const shared = headersOrModelProblem(request, body)
+  if (shared) return shared
+  if (body.stream === true || typeof body.max_output_tokens !== 'number') return 'stream or max_output_tokens'
+  if (body.store !== false) return 'store'
+  const format = (body.text as { format?: { type?: string; strict?: boolean; schema?: unknown } } | undefined)?.format
+  const schema = format?.type === 'json_schema' && format.strict === true && typeof format.schema === 'object'
+  if (schema !== (kind !== 'summary')) return 'format'
+  if (inputOf(body).length !== 1) return 'input'
+  return null
+}
+
+/** The stub's answer to a note request: its text, or a refusal. */
+function note(body: Body, kind: NoteKind, ending: string): Response {
+  const sent = inputOf(body)[0]?.content
+  const parts = (Array.isArray(sent) ? sent : []) as { type?: string; text?: string; image_url?: string }[]
+  const image = parts.some((part) => part.type === 'input_image' && part.image_url?.startsWith('data:image/png'))
+  const text = typeof sent === 'string' ? sent : parts.map((part) => part.text ?? '').join('')
+  const content =
+    ending === STUB_OPENAI_KEYS.refusal
+      ? [{ type: 'refusal', refusal: 'I can’t help with that.' }]
+      : [{ type: 'output_text', text: noteAnswer(kind, { image, text }), annotations: [] }]
+  return Response.json(
+    responseBody(String(body.model), 'completed', {
+      output: [{ type: 'message', id: 'msg_stub', role: 'assistant', status: 'completed', content }],
+      usage: usage(20),
+    }),
+  )
+}
+
 function seenLine(body: Body): string {
   const input = inputOf(body)
   const first = String(input[0]?.content ?? '')
@@ -354,11 +388,14 @@ async function responses(request: Request): Promise<Response> {
   if (!body) return apiError(400, 'invalid_request_error', null, 'body is not JSON')
   const translating = String(body.instructions).startsWith('You translate text from a book')
   const indexing = isXrayPrompt(body.instructions)
+  const noting = noteKind(body.instructions)
   const problem = translating
     ? translateProblem(request, body)
     : indexing
       ? xrayProblem(request, body)
-      : askProblem(request, body)
+      : noting
+        ? noteProblem(request, body, noting)
+        : askProblem(request, body)
   if (problem) return apiError(400, 'invalid_request_error', null, `stub: unexpected request shape (${problem})`)
   stats.asked++
   switch (ending) {
@@ -380,6 +417,7 @@ async function responses(request: Request): Promise<Response> {
   }
   if (translating) return translation(body, ending)
   if (indexing) return xray(body, ending)
+  if (noting) return note(body, noting, ending)
   if (failsAfterReading(body)) return apiError(429, 'requests', 'rate_limit_exceeded', 'Rate limit reached.')
   const reads = nextReads(body)
   if (reads) return sseResponse(readEvents(body, reads), 0, request.signal, () => stats.aborted++)

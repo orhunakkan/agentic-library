@@ -3,6 +3,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net'
 import {
   isXrayPrompt,
+  type NoteKind,
+  noteAnswer,
+  noteKind,
   requestKind,
   sentBesidesTheBook,
   studyJson,
@@ -35,6 +38,10 @@ export const STUB_ENDPOINT_BEHAVIOURS = {
   padded: 'stub-padded',
   /** Answers 422 with the messages it was sent in its body, as FastAPI servers do. */
   echo: 'stub-echo',
+  /** Answers 400 to a message with an image, as a model that can't read images does. */
+  noImages: 'stub-no-images',
+  /** Drops any image it is sent and answers as if none came, as some servers do for a text-only model. */
+  blind: 'stub-blind',
 } as const
 
 /** The voices the stub lists at /audio/voices and speaks in, as Kokoro-FastAPI names them. */
@@ -227,6 +234,63 @@ function xray(res: ServerResponse, chat: Body): void {
   })
 }
 
+/** What a note request's user message holds: its text, and whether an image came with it. */
+function noteSent(chat: Body): { image: boolean; text: string } {
+  const content = chat.messages?.at(-1)?.content
+  if (!Array.isArray(content)) return { image: false, text: textOf(content) }
+  const parts = content as { type?: string; text?: string; image_url?: { url?: string } }[]
+  return {
+    image: parts.some((part) => part.type === 'image_url' && part.image_url?.url?.startsWith('data:image/png')),
+    text: parts.map((part) => part.text ?? '').join(''),
+  }
+}
+
+/** Why a note request isn't one the stub takes: not streamed, and the strict schema, or the schema in the message. */
+function noteProblem(chat: Body, kind: NoteKind, text: string): string | null {
+  const format = chat.response_format
+  if (chat.stream === true) return 'stub: notes are not streamed'
+  if (kind === 'summary') return format ? 'stub: a summary has no schema' : null
+  if (format?.type === 'json_object')
+    return text.includes('follows this JSON schema') ? null : 'stub: no schema in prompt'
+  if (chat.model === STUB_ENDPOINT_BEHAVIOURS.objectOnly)
+    return 'response_format json_schema is not supported by this model'
+  const named = format?.json_schema?.name === (kind === 'read' ? 'page_text' : 'note_cards')
+  return format?.type === 'json_schema' && format.json_schema?.strict === true && named ? null : 'stub: no JSON schema'
+}
+
+/**
+ * Answers a note request, not streamed: a 400 to an image from `noImages`, a read that saw nothing from `blind`, and
+ * from `objectOnly` a 400 to the schema and the answer fenced to a JSON object request.
+ */
+function note(res: ServerResponse, chat: Body, kind: NoteKind): void {
+  const sent = noteSent(chat)
+  if (sent.image && chat.model === STUB_ENDPOINT_BEHAVIOURS.noImages) {
+    json(res, 400, { error: { message: 'model does not support image input', type: 'invalid_request_error' } })
+    return
+  }
+  const problem = noteProblem(chat, kind, sent.text)
+  if (problem) {
+    json(res, 400, { error: { message: problem, type: 'invalid_request_error' } })
+    return
+  }
+  const answer = noteAnswer(kind, { ...sent, image: sent.image && chat.model !== STUB_ENDPOINT_BEHAVIOURS.blind })
+  const fenced = chat.response_format?.type === 'json_object'
+  json(res, 200, {
+    id: 'chatcmpl-stub',
+    object: 'chat.completion',
+    created: 1_790_000_000,
+    model: String(chat.model),
+    choices: [
+      {
+        index: 0,
+        message: { role: 'assistant', content: fenced ? `\`\`\`json\n${answer}\n\`\`\`` : answer },
+        finish_reason: 'stop',
+      },
+    ],
+    usage: USAGE,
+  })
+}
+
 /**
  * Speaks as Kokoro-FastAPI does: MP3 in one of its voices, or a mix of them such as `af_heart(2)+am_michael(1)`, and a
  * 400 naming a voice it doesn't have.
@@ -260,6 +324,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, rest: string, b
       json(res, 503, { error: { message: 'The model is loading', type: 'server_error', code: null } })
     else if (chat.model === STUB_ENDPOINT_BEHAVIOURS.echo)
       json(res, 422, { detail: [{ type: 'value_error', msg: 'unprocessable', input: chat.messages }] })
+    else if (noteKind(chat.messages?.[0]?.content)) note(res, chat, noteKind(chat.messages?.[0]?.content) as NoteKind)
     else if (isXrayPrompt(chat.messages?.[0]?.content)) xray(res, chat)
     else if (studyProblem(chat))
       json(res, 400, { error: { message: studyProblem(chat), type: 'invalid_request_error' } })

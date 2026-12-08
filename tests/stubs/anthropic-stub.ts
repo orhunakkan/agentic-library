@@ -1,5 +1,9 @@
 import {
   isXrayPrompt,
+  NOTE_LONG_TEXT,
+  type NoteKind,
+  noteAnswer,
+  noteKind,
   requestKind,
   sentBesidesTheBook,
   translated,
@@ -19,6 +23,8 @@ export const STUB_KEYS = {
   midStreamError: 'break',
   slow: 'slow',
   badFormat: 'badfmt',
+  /** Makes a note's page read as NOTE_LONG_TEXT, longer than a page's text may be. */
+  longPage: 'longpg',
 } as const
 
 export const STUB_RIGHT_ANSWER = 'The stub’s right answer'
@@ -340,6 +346,61 @@ function xrayEvents(model: string, ending: string, message: unknown): StubEvent[
   ]
 }
 
+/**
+ * Why a note request isn't one the stub takes: a listed model, not streamed, no fallbacks or sampling, one user
+ * message, and a schema for a read and cards but not a summary.
+ */
+function noteProblem(request: Request, body: Record<string, unknown>, kind: NoteKind): string | null {
+  if (request.headers.get('anthropic-version') !== '2026-10-21') return 'anthropic-version'
+  if (!['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'].includes(String(body.model))) return 'model'
+  if (body.stream === true || typeof body.max_tokens !== 'number') return 'stream or max_tokens'
+  if ('fallbacks' in body || 'temperature' in body || 'top_p' in body || 'top_k' in body) return 'fallbacks or sampling'
+  const format = (body.output_config as { format?: { type?: unknown; schema?: unknown } } | undefined)?.format
+  const schema = format?.type === 'json_schema' && typeof format.schema === 'object'
+  if (schema !== (kind !== 'summary')) return 'output_config'
+  const messages = messagesOf(body)
+  if (messages.length !== 1 || messages[0]?.role !== 'user') return 'messages'
+  return null
+}
+
+/** What a note request's one message holds: its text, and whether an image came with it. */
+function noteSent(body: Record<string, unknown>): { image: boolean; text: string } {
+  const content = messagesOf(body)[0]?.content
+  if (typeof content === 'string') return { image: false, text: content }
+  const blocks = blocksOf(messagesOf(body)[0]) as (StubBlock & { text?: string; source?: { type?: string } })[]
+  return {
+    image: blocks.some((block) => block.type === 'image' && block.source?.type === 'base64'),
+    text: blocks.map((block) => block.text ?? '').join(''),
+  }
+}
+
+/** The stub's answer to a note request, not streamed: 1,600 tokens in and 20 out, or a refusal. */
+function noteMessage(body: Record<string, unknown>, kind: NoteKind, ending: string): Response {
+  const refused = ending === STUB_KEYS.refusal
+  const answer =
+    ending === STUB_KEYS.badFormat
+      ? 'The page says: Stub handwriting'
+      : ending === STUB_KEYS.longPage
+        ? JSON.stringify({ seen: true, text: NOTE_LONG_TEXT })
+        : noteAnswer(kind, noteSent(body))
+  return Response.json({
+    id: 'msg_stub',
+    type: 'message',
+    role: 'assistant',
+    model: String(body.model),
+    content: refused ? [] : [{ type: 'text', text: answer, citations: null }],
+    stop_reason: refused ? 'refusal' : 'end_turn',
+    stop_sequence: null,
+    stop_details: null,
+    usage: {
+      input_tokens: 1_600,
+      output_tokens: refused ? 0 : 20,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+    },
+  })
+}
+
 async function translation(request: Request, body: Record<string, unknown>, ending: string): Promise<Response> {
   if (ending === STUB_KEYS.slow) {
     await new Promise((resolve, reject) => {
@@ -379,11 +440,14 @@ async function messages(request: Request): Promise<Response> {
   if (!body) return apiError(400, 'invalid_request_error', 'body is not JSON')
   const translating = String(body.system).startsWith('You translate text from a book')
   const xray = isXrayPrompt(body.system)
+  const note = noteKind(body.system)
   const problem = translating
     ? translationProblem(request, body)
     : xray
       ? xrayProblem(request, body)
-      : shapeProblem(request, body)
+      : note
+        ? noteProblem(request, body, note)
+        : shapeProblem(request, body)
   if (problem) return apiError(400, 'invalid_request_error', `stub: unexpected request shape (${problem})`)
   switch (ending) {
     case STUB_KEYS.rejected:
@@ -398,6 +462,7 @@ async function messages(request: Request): Promise<Response> {
       return apiError(400, 'invalid_request_error', 'prompt is too long: 1200000 tokens > 1000000 maximum')
   }
   if (translating) return translation(request, body, ending)
+  if (note) return noteMessage(body, note, ending)
   if (xray)
     return sseResponse(
       xrayEvents(String(body.model), ending, lastContent(body)),

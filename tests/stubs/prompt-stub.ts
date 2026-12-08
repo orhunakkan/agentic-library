@@ -131,3 +131,41 @@ export function wantedReads(question: unknown): string[][] {
     .map((group) => group.trim().split(/\s+/).filter(Boolean))
     .filter((group) => group.length)
 }
+
+/** The kinds of note request, told apart by the system prompt each sends. */
+export type NoteKind = 'read' | 'summary' | 'cards'
+
+/** Which note request a system prompt or instructions belong to, or null when they aren't a note's. */
+export function noteKind(system: unknown): NoteKind | null {
+  const text = asText(system)
+  if (text.startsWith('You read handwritten notes')) return 'read'
+  if (text.startsWith('You summarise a reader’s handwritten note')) return 'summary'
+  if (text.startsWith('You make flashcards from a reader’s handwritten note')) return 'cards'
+  return null
+}
+
+/** A marker that makes the stubs answer a note's flashcards with text that isn't JSON when a page holds it. */
+export const NOTE_JUNK = '[note:junk]'
+
+/** A page of handwriting longer than a page's text may be: 200 lines of 36 characters and a line break. */
+export const NOTE_LONG_TEXT = Array.from(
+  { length: 200 },
+  (_, i) => `Line ${String(i + 1).padStart(4, '0')} of a long handwritten page`,
+).join('\n')
+
+/**
+ * The stubs' answer to a note request. A read sees "Stub handwriting" when an image came with it and nothing when none
+ * did; a summary counts the pages sent; cards are three within the limits and one whose front is too long, or text that
+ * isn't JSON when a page holds NOTE_JUNK.
+ */
+export function noteAnswer(kind: NoteKind, { image, text }: { image: boolean; text: string }): string {
+  if (kind === 'read') return JSON.stringify({ seen: image, text: image ? 'Stub handwriting' : '' })
+  if (kind === 'summary') return `Stub summary of ${text.match(/<page n="/g)?.length ?? 0} pages.\n\n- Stub point`
+  if (text.includes(NOTE_JUNK)) return 'Here are some cards: what is supply? what is demand?'
+  return JSON.stringify({
+    cards: [
+      ...Array.from({ length: 3 }, (_, i) => ({ front: `Stub note card ${i + 1}?`, back: `Stub answer ${i + 1}.` })),
+      { front: `${'Too long '.repeat(30)}?`, back: 'Dropped.' },
+    ],
+  })
+}
