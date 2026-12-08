@@ -321,6 +321,13 @@ describe('pinching a page with two fingers', () => {
     expect(transforms()).toEqual(['', ''])
     pinchOpen()
     expect(transforms()).toEqual(['translate(-350px, -495px) scale(2)', 'translate(-350px, -495px) scale(2)'])
+    /** Scaled from the top left, the page's middle half fills the frame: the canvas is twice the frame, moved up and left. */
+    const frame = notePage.element().getBoundingClientRect()
+    const [base, overlay] = Array.from(notePage.element().querySelectorAll('canvas'))
+    const rect = base?.getBoundingClientRect()
+    expect([(rect?.left ?? 0) - frame.left, (rect?.top ?? 0) - frame.top, rect?.width]).toEqual([-350, -495, 1400])
+    /** Without the app's CSS the overlay sits in the flow under the page, so only its origin is checked. */
+    expect(overlay && getComputedStyle(overlay).transformOrigin).toBe('0px 0px')
     sendTouches('touchend', [], { changed: [touchAt(1, 250, 495), touchAt(2, 450, 495)] })
     await expect.poll(transforms).toEqual(['', ''])
   })

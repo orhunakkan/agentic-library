@@ -41,6 +41,9 @@ const NO_SELECTION: CSSProperties = {
   touchAction: 'pan-x pan-y',
 }
 
+/** A pinch is shown by transforming the canvases from their top left, which `previewTransform` counts from. */
+const FROM_TOP_LEFT: CSSProperties = { transformOrigin: '0 0' }
+
 /** The page is never drawn wider than this on screen, in CSS pixels. */
 export const MAX_PAGE_WIDTH = 900
 
@@ -382,8 +385,13 @@ export function PageCanvas({
         onPointerCancel={endPointer}
         onContextMenu={(event) => event.preventDefault()}
       >
-        <canvas ref={baseRef} className="absolute inset-0 size-full" aria-hidden />
-        <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
+        <canvas ref={baseRef} className="absolute inset-0 size-full" style={FROM_TOP_LEFT} aria-hidden />
+        <canvas
+          ref={overlayRef}
+          className="pointer-events-none absolute inset-0 size-full"
+          style={FROM_TOP_LEFT}
+          aria-hidden
+        />
       </div>
     </div>
   )
