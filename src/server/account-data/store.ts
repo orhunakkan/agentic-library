@@ -65,6 +65,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     shelfBooks,
     removedBooks,
     ratings,
+    bookNotes,
+    journal,
     askPrompts,
     notes,
     speechUsage,
@@ -334,6 +336,23 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     db<{ book_slug: string | null; user_book_id: string | null; stars: number; rated_at: Date }[]>`
       select book_slug, user_book_id, stars, rated_at from book_ratings
       where user_id = ${userId} order by rated_at desc, book_slug, user_book_id`,
+    db<{ book_slug: string | null; user_book_id: string | null; body: string; created_at: Date; updated_at: Date }[]>`
+      select book_slug, user_book_id, body, created_at, updated_at from book_notes
+      where user_id = ${userId} order by updated_at desc, id`,
+    db<
+      {
+        book_slug: string | null
+        user_book_id: string | null
+        day: string
+        body: string
+        source: string
+        question: string | null
+        created_at: Date
+        updated_at: Date
+      }[]
+    >`
+      select book_slug, user_book_id, day::text as day, body, source, question, created_at, updated_at
+      from journal_entries where user_id = ${userId} order by day desc, created_at desc, id`,
     db<
       {
         name: string
@@ -630,6 +649,21 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     })),
     removedBooks: removedBooks.map((r) => ({ slug: r.book_slug, userBookId: null, removedAt: r.removed_at })),
     ratings: ratings.map((r) => ({ ...bookKey(r), stars: r.stars, ratedAt: r.rated_at })),
+    bookNotes: bookNotes.map((note) => ({
+      ...bookKey(note),
+      body: note.body,
+      createdAt: note.created_at,
+      updatedAt: note.updated_at,
+    })),
+    journal: journal.map((entry) => ({
+      ...bookKey(entry),
+      day: entry.day,
+      body: entry.body,
+      source: entry.source,
+      question: entry.question,
+      createdAt: entry.created_at,
+      updatedAt: entry.updated_at,
+    })),
     askPrompts: askPrompts.map((askPrompt) => ({
       name: askPrompt.name,
       appliesTo: askPrompt.applies_to,

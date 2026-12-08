@@ -267,6 +267,27 @@ const rows = (): AccountRows => ({
     { slug: null, userBookId: BOOK_ID, stars: 2, ratedAt: at(26) },
     { slug: 'gone-from-the-library', userBookId: null, stars: 5, ratedAt: at(27) },
   ],
+  bookNotes: [
+    {
+      slug: 'gone-from-the-library',
+      userBookId: null,
+      body: 'A whole-book note',
+      createdAt: at(26),
+      updatedAt: at(27),
+    },
+  ],
+  journal: [
+    {
+      slug: null,
+      userBookId: BOOK_ID,
+      day: '2026-11-21',
+      body: 'An answer\nkept',
+      source: 'ask',
+      question: 'Who tells it?',
+      createdAt: at(28),
+      updatedAt: at(29),
+    },
+  ],
   askPrompts: [
     {
       name: 'Who is who',
@@ -420,6 +441,8 @@ describe('toAccountExport', () => {
       'shelves',
       'removedBooks',
       'ratings',
+      'bookNotes',
+      'journal',
       'askPrompts',
       'notes',
       'speechUsage',
@@ -642,6 +665,25 @@ describe('toAccountExport', () => {
     expect(keysOf(out.shelves[0]?.books[0])).toEqual(['book', 'addedAt'])
     expect(keysOf(out.removedBooks[0])).toEqual(['book', 'removedAt'])
     expect(keysOf(out.ratings[0])).toEqual(['book', 'stars', 'ratedAt'])
+    expect(out.bookNotes).toEqual([
+      {
+        book: { slug: 'gone-from-the-library', title: null },
+        text: 'A whole-book note',
+        createdAt: at(26).toISOString(),
+        updatedAt: at(27).toISOString(),
+      },
+    ])
+    expect(out.journal).toEqual([
+      {
+        book: { slug: privateBookSlug(BOOK_ID), title: 'My notes' },
+        day: '2026-11-21',
+        text: 'An answer\nkept',
+        source: 'ask',
+        question: 'Who tells it?',
+        createdAt: at(28).toISOString(),
+        updatedAt: at(29).toISOString(),
+      },
+    ])
     expect(out.askPrompts).toEqual([
       {
         name: 'Who is who',
@@ -789,6 +831,8 @@ describe('toAccountExport', () => {
       ...out.shelves.flatMap((s) => s.books),
       ...out.removedBooks,
       ...out.ratings,
+      ...out.bookNotes,
+      ...out.journal,
       ...out.finishedBooks,
       ...out.readingStatus,
     ].map((row) => keysOf(row.book))
@@ -894,6 +938,8 @@ describe('toAccountExport', () => {
         shelves: [],
         removedBooks: [],
         ratings: [],
+        bookNotes: [],
+        journal: [],
         askPrompts: [],
         notes: [],
         speechUsage: [],

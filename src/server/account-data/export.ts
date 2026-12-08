@@ -35,6 +35,8 @@ export const USER_TABLES: Record<string, string | null> = {
   shelf_books: 'shelves',
   removed_books: 'removedBooks',
   book_ratings: 'ratings',
+  book_notes: 'bookNotes',
+  journal_entries: 'journal',
   ask_prompts: 'askPrompts',
   notes: 'notes',
   note_links: 'notes',
@@ -224,6 +226,17 @@ export interface AccountRows {
   shelves: { id: string; name: string; createdAt: Date; rules: unknown; books: (BookKey & { addedAt: Date })[] }[]
   removedBooks: (BookKey & { removedAt: Date })[]
   ratings: (BookKey & { stars: number; ratedAt: Date })[]
+  /** The reader's note on each book as a whole. */
+  bookNotes: (BookKey & { body: string; createdAt: Date; updatedAt: Date })[]
+  /** The reader's dated journal entries, newest day first; `question` is kept with an answer saved from Ask. */
+  journal: (BookKey & {
+    day: string
+    body: string
+    source: string
+    question: string | null
+    createdAt: Date
+    updatedAt: Date
+  })[]
   askPrompts: {
     name: string
     appliesTo: string
@@ -519,6 +532,21 @@ export function toAccountExport(
     })),
     removedBooks: rows.removedBooks.map((r) => ({ book: book(r), removedAt: iso(r.removedAt) })),
     ratings: rows.ratings.map((r) => ({ book: book(r), stars: r.stars, ratedAt: iso(r.ratedAt) })),
+    bookNotes: rows.bookNotes.map((note) => ({
+      book: book(note),
+      text: note.body,
+      createdAt: iso(note.createdAt),
+      updatedAt: iso(note.updatedAt),
+    })),
+    journal: rows.journal.map((entry) => ({
+      book: book(entry),
+      day: entry.day,
+      text: entry.body,
+      source: entry.source,
+      question: entry.question,
+      createdAt: iso(entry.createdAt),
+      updatedAt: iso(entry.updatedAt),
+    })),
     askPrompts: rows.askPrompts.map((askPrompt) => ({
       name: askPrompt.name,
       appliesTo: askPrompt.appliesTo,

@@ -208,6 +208,25 @@ describe('GET /account/export', () => {
         { book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' }, stars: 2, ratedAt: expect.any(String) },
       ]),
     )
+    expect(data.bookNotes).toEqual([
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        text: 'ada-mark book note',
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      },
+    ])
+    expect(data.journal).toEqual([
+      {
+        book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' },
+        day: '2026-11-21',
+        text: 'ada-mark entry',
+        source: 'ask',
+        question: 'Who tells it?',
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      },
+    ])
     expect(data.askPrompts).toEqual([
       {
         name: 'ada-mark prompt',

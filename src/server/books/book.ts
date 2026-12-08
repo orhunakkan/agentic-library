@@ -260,6 +260,15 @@ export interface CappedColumns {
     created_at: Date
     last_looked_up_at: Date
   }
+  /** `day` is a `date`: read it back as `day::text`, so it stays `YYYY-MM-DD` and never becomes midnight UTC. */
+  journal_entries: KeyColumns & {
+    day: string
+    body: string
+    source: 'mine' | 'ask'
+    question: string | null
+    created_at: Date
+    updated_at: Date
+  }
 }
 
 /** The tables of things a reader keeps many of in a book, each capped per book and per reader by fixed caps. */
