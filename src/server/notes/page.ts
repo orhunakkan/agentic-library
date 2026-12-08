@@ -3,6 +3,7 @@ import { notFound, redirect } from '@tanstack/react-router'
 import { isBookSlug } from '~/shared/content/book-slug'
 import { providerOf } from '~/shared/lib/ai-models'
 import { isObject } from '~/shared/lib/json-shape'
+import { matchesQuery } from '~/shared/lib/search'
 import type { NewNoteState, NoteEditorState, NoteLinkView, NotesListState } from '~/shared/notes/contract'
 import { loginHref, sessionForRequest } from '../auth.ts'
 import { labelsFor, openTextBook } from '../books/book.ts'
@@ -10,7 +11,7 @@ import { slugOf } from '../books/ref.ts'
 import { type Db, getDb } from '../db.ts'
 import { getAiModel } from '../users.ts'
 import { getLink, linkedBooks } from './links.ts'
-import { pageTexts, pageTextView } from './page-texts.ts'
+import { noteTexts, pageTexts, pageTextView } from './page-texts.ts'
 import { toNoteLinkView } from './read-links.ts'
 import { getNote, getNotesPageColor, listNotes, type NoteSummary } from './store.ts'
 
@@ -109,16 +110,25 @@ export const newNoteInput = (data: unknown): { book: string | null } => ({
   book: isObject(data) && isBookSlug(data.book) ? data.book : null,
 })
 
-/** The list's loader: the reader's notes, newest-updated first, and their page colour, or a redirect to sign in. */
-export async function loadNotesList(request: Request): Promise<NotesListState> {
+/**
+ * The list's loader: the reader's notes, newest-updated first, and their page colour, or a redirect to sign in. With
+ * `q`, only the notes whose title or text read from their handwriting holds every word, folded as the library search
+ * folds them; the texts are read only then. `total` counts every note either way.
+ */
+export async function loadNotesList(request: Request, q: string | null = null): Promise<NotesListState> {
   const session = await sessionForRequest(request)
   if (!session) throw redirect({ href: loginHref('/account/notes') })
   const db = getDb()
-  const [notes, pageColor, books] = await Promise.all([
+  const [all, pageColor, books, texts] = await Promise.all([
     listNotes(db, session.userId),
     getNotesPageColor(db, session.userId),
     linkedBooks(db, session.userId),
+    q === null ? null : noteTexts(db, session.userId),
   ])
+  const notes =
+    q === null || texts === null
+      ? all
+      : all.filter((note) => matchesQuery(q, [note.title ?? '', ...(texts.get(note.id) ?? [])]))
   const labels = await labelsFor(db, session.userId, [...books.values()])
   const bookOf = (noteId: string) => {
     const ref = books.get(noteId)
@@ -129,6 +139,8 @@ export async function loadNotesList(request: Request): Promise<NotesListState> {
   return {
     kind: 'list',
     pageColor,
+    q,
+    total: all.length,
     notes: notes.map((note) => ({
       id: note.id,
       title: note.title,

@@ -282,6 +282,8 @@ describe('the note editor pages', () => {
     expect(await loadNotesList(request)).toEqual({
       kind: 'list',
       pageColor: 'dark',
+      q: null,
+      total: 2,
       notes: [
         {
           id: newer.id,
@@ -306,5 +308,38 @@ describe('the note editor pages', () => {
     await expect(loadNotesList(signedOut())).rejects.toMatchObject({
       options: { href: `/login?next=${encodeURIComponent('/account/notes')}` },
     })
+  })
+
+  it('list only the notes whose title or read handwriting has every word, folding case and accents', async () => {
+    const { user, request } = await signedIn()
+    const made = async (title: string | null, texts: (string | null)[]) => {
+      const pages = texts.map(() => ({ id: crypto.randomUUID(), page: PAGE }))
+      const created = await createNote(db(), user.id, { id: null, title, pages })
+      if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+      for (const [i, text] of texts.entries())
+        if (text !== null)
+          await raw`
+            insert into note_page_texts (page_id, text, page_md5, model)
+            values (${pages[i]?.id ?? ''}, ${text}, ${'0'.repeat(32)}, 'claude-haiku-5-5')`
+      return created.id
+    }
+    const titled = await made('Café economics', [null])
+    const written = await made(null, ['Intro', 'The SUPPLY curve\n- shifts right'])
+    await made('Shopping', ['eggs, milk'])
+    const other = await signedIn()
+    await createNote(db(), other.user.id, {
+      id: null,
+      title: 'Supply',
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    })
+
+    const ids = async (q: string | null) => {
+      const list = await loadNotesList(request, q)
+      return { ids: list.notes.map((note) => note.id), total: list.total, q: list.q }
+    }
+    expect(await ids('cafe')).toEqual({ ids: [titled], total: 3, q: 'cafe' })
+    expect(await ids('supply shifts')).toEqual({ ids: [written], total: 3, q: 'supply shifts' })
+    expect(await ids('supply eggs')).toEqual({ ids: [], total: 3, q: 'supply eggs' })
+    expect((await ids(null)).ids).toHaveLength(3)
   })
 })

@@ -133,7 +133,14 @@ export interface NoteListRow {
   book: { slug: string; title: string } | null
 }
 
-export type NotesListState = { kind: 'list'; notes: NoteListRow[]; pageColor: PageColorChoice }
+/** `q` is the search the list is narrowed by, or null; `total` counts every note of the account either way. */
+export type NotesListState = {
+  kind: 'list'
+  notes: NoteListRow[]
+  pageColor: PageColorChoice
+  q: string | null
+  total: number
+}
 
 export type NewNoteState =
   | { kind: 'signed_out' }

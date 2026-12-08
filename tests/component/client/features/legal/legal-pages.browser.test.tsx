@@ -177,6 +177,26 @@ describe('Privacy', () => {
       )
   })
 
+  it('says what reading a note’s handwriting with AI sends and keeps, and that no image is stored', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    await expect
+      .element(main.getByText(/It also holds what you add: your own books/))
+      .toMatchTextContent(
+        'the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed)',
+      )
+    const reading = main.getByText(/When you read a note’s handwriting with AI/)
+    await expect
+      .element(reading)
+      .toMatchTextContent(
+        'Folio’s server draws each page as an image and sends it to that provider in the same way, on your own key, as Ask sends passages',
+      )
+    await expect
+      .element(reading)
+      .toMatchTextContent('Nothing is sent until you press Read the handwriting, Summarise or Make flashcards')
+    await expect.element(reading).toMatchTextContent('What Folio stores of a note is still never an image')
+  })
+
   it('says how long downloaded audiobooks stay in the browser', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

@@ -3,12 +3,19 @@ import { NotesPage } from '~/client/features/notes/NotesPage'
 import { getNotesList } from '~/server/account-functions'
 import { handleNoteCreate } from '~/server/notes/actions'
 import { SITE_NAME } from '~/shared/lib/site'
+import { parseNotesSearch } from '~/shared/notes/search'
 
 export const Route = createFileRoute('/account/notes/')({
   beforeLoad: ({ context }) => {
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account/notes' } })
   },
-  loader: () => getNotesList(),
+  validateSearch: parseNotesSearch,
+  /**
+   * The root takes every param as it comes and passes it down beside the ones validated here, so the words are read
+   * through the parser again before they reach the loader.
+   */
+  loaderDeps: ({ search }) => ({ q: parseNotesSearch(search).q ?? null }),
+  loader: ({ deps }) => getNotesList({ data: { q: deps.q } }),
   head: () => ({ meta: [{ title: `Notes | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleNoteCreate(request) } },
@@ -16,6 +23,6 @@ export const Route = createFileRoute('/account/notes/')({
 })
 
 function NotesScreen() {
-  const { notes, pageColor } = Route.useLoaderData()
-  return <NotesPage notes={notes} pageColor={pageColor} />
+  const { notes, pageColor, q, total } = Route.useLoaderData()
+  return <NotesPage notes={notes} pageColor={pageColor} q={q} total={total} />
 }

@@ -20,6 +20,7 @@ import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github
 import { parseHighlightFilter } from '~/shared/highlights/filter'
 import type { KoreaderState } from '~/shared/koreader/source'
 import { costOf } from '~/shared/lib/speech-models'
+import { notesListInput } from '~/shared/notes/search'
 import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
 import type { RatingState, Stars } from '~/shared/ratings/ratings'
 import type { KeyVoicesState, SpeechVoicesState } from '~/shared/read-aloud/cloud'
@@ -505,4 +506,6 @@ export const getNoteEditor = createServerFn({ method: 'GET' })
   .validator((data: { id: string }) => noteIdInput(data))
   .handler(({ data }) => loadNoteEditor(getRequest(), data.id))
 
-export const getNotesList = createServerFn({ method: 'GET' }).handler(() => loadNotesList(getRequest()))
+export const getNotesList = createServerFn({ method: 'GET' })
+  .validator((data: { q: string | null }) => notesListInput(data))
+  .handler(({ data }) => loadNotesList(getRequest(), data.q))
