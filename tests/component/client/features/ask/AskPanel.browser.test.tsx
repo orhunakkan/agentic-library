@@ -874,6 +874,7 @@ describe('AskPanel conversations kept in the account', () => {
       fetchSpy.mockImplementation(account)
       await offer.getByRole('button', { name: 'Not now' }).click()
       await expect.element(offer).not.toBeInTheDocument()
+      await expect.element(questionBox).toHaveFocus()
       expect(localStorage.getItem(HISTORY_OFFER_KEY)).toBe('dismissed')
       expect(requests).toEqual([])
     })
@@ -893,7 +894,11 @@ describe('AskPanel conversations kept in the account', () => {
       await answerOnce()
       fetchSpy.mockImplementation(account)
       await offer.getByRole('switch', { name: 'Keep conversations in your account' }).click()
-      await expect.element(panel.getByText('Your conversations are now kept in your account.')).toBeVisible()
+      const done = panel.getByText('Your conversations are now kept in your account.')
+      await expect.element(done).toBeVisible()
+      /** Said by a live region that was already on the page, so screen readers announce it. */
+      expect(done.element().closest('[aria-live="polite"]')).not.toBeNull()
+      await expect.element(questionBox).toHaveFocus()
       expect(settingBodies()).toEqual([{ keep: true }])
       await vi.waitFor(() => expect(kept.size).toBe(1))
       expect([...kept.values()][0]?.thread.turns[1]?.text).toBe('Emerson did.')
@@ -912,6 +917,20 @@ describe('AskPanel conversations kept in the account', () => {
       await expect.element(list).not.toBeInTheDocument()
       await expectNoAxeViolations()
       expect(requests).toEqual([])
+    })
+
+    it('says it is loading until the setup says whether keeping is on', async () => {
+      let answer: (setup: AskSetup) => void = () => {}
+      setupMock.getAskSetup.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+      fetchSpy.mockImplementation(account)
+      await openPanel()
+      await historyButton.click()
+      await expect.element(panel.getByText('Loading your conversations…')).toBeVisible()
+      await expect.element(keepSwitch).toBeDisabled()
+      await expect.element(panel.getByText('Your conversations are kept in this browser only.')).not.toBeInTheDocument()
+      answer(KEEPING)
+      await expect.element(panel.getByText('Your conversations about this book will appear here.')).toBeVisible()
+      await expect.element(keepSwitch).toBeChecked()
     })
 
     it('isn’t offered signed out', async () => {
@@ -1000,7 +1019,8 @@ describe('AskPanel conversations kept in the account', () => {
       await historyButton.click()
       const row = list.getByRole('listitem').nth(1)
       await row.getByRole('button', { name: 'Delete “Gone?”' }).click()
-      await expect.element(row.getByText('Delete this conversation? This can’t be undone.')).toBeVisible()
+      const confirm = row.getByRole('group', { name: 'Delete this conversation? This can’t be undone.' })
+      await expect.element(confirm.getByRole('button', { name: 'Cancel' })).toHaveFocus()
       await row.getByRole('button', { name: 'Cancel' }).click()
       expect(kept.has(idOf(1))).toBe(true)
       await row.getByRole('button', { name: 'Delete “Gone?”' }).click()
@@ -1014,11 +1034,10 @@ describe('AskPanel conversations kept in the account', () => {
       await openReadyPanel({ setup: KEEPING })
       await historyButton.click()
       await keepSwitch.click()
-      await expect
-        .element(
-          panel.getByText('Stop keeping conversations in your account? You can also delete the ones already kept.'),
-        )
-        .toBeVisible()
+      const turnOff = panel.getByRole('group', {
+        name: 'Stop keeping conversations in your account? You can also delete the ones already kept.',
+      })
+      await expect.element(turnOff.getByRole('button', { name: 'Cancel' })).toHaveFocus()
       await panel.getByRole('button', { name: 'Cancel' }).click()
       await expect.element(keepSwitch).toBeChecked()
       expect(settingBodies()).toEqual([])

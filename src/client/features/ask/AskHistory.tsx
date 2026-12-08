@@ -52,6 +52,8 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const keeping = ask.keptIn === 'account'
+  /** Until the setup says, it isn't known whether keeping is on, so neither state is shown. */
+  const known = ask.setup !== null
   const [threads, setThreads] = useState<AskThreadSummary[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [version, setVersion] = useState(0)
@@ -143,13 +145,14 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
       {keeping && <p className="text-[12.5px] text-r-muted">Folio keeps your latest 50 conversations for each book.</p>}
 
       <div className="space-y-2 border-t border-r-line pt-4">
+        {!known && <p className="animate-pulse text-[13.5px] text-r-muted">Loading your conversations…</p>}
         <KeepSwitch
           checked={keeping && !turningOff}
-          disabled={busy}
+          disabled={busy || !known}
           onChange={(on) => (on ? void setKeep(true) : setTurningOff(true))}
           testId="ask-history-keep"
         />
-        {!keeping && (
+        {known && !keeping && (
           <p className="text-[12.5px] text-r-muted" data-testid="ask-history-browser-only">
             Your conversations are kept in this browser only.
           </p>
@@ -242,9 +245,9 @@ function ThreadRow({
   return (
     <li data-testid="ask-history-thread" data-key={summary.id} className="rounded-xl border border-r-line">
       {confirming ? (
-        <div className="space-y-2 px-3.5 py-2.5 text-[13.5px]">
-          <p>Delete this conversation? This can’t be undone.</p>
-          <div className="flex gap-2">
+        <fieldset className="space-y-2 px-3.5 py-2.5 text-[13.5px]">
+          <legend className="float-left mb-2 w-full">Delete this conversation? This can’t be undone.</legend>
+          <div className="clear-both flex gap-2">
             <button
               type="button"
               onClick={() => void confirm()}
@@ -264,7 +267,7 @@ function ThreadRow({
               Cancel
             </button>
           </div>
-        </div>
+        </fieldset>
       ) : (
         <div className="flex items-start gap-1">
           <button
@@ -312,9 +315,14 @@ function TurnOff({
   const cancel = useRef<HTMLButtonElement>(null)
   useEffect(() => cancel.current?.focus(), [])
   return (
-    <div className="space-y-2 rounded-xl border border-r-line px-3.5 py-3 text-[13.5px]" data-testid="ask-history-off">
-      <p>Stop keeping conversations in your account? You can also delete the ones already kept.</p>
-      <div className="flex flex-wrap gap-2">
+    <fieldset
+      className="space-y-2 rounded-xl border border-r-line px-3.5 py-3 text-[13.5px]"
+      data-testid="ask-history-off"
+    >
+      <legend className="float-left mb-2 w-full">
+        Stop keeping conversations in your account? You can also delete the ones already kept.
+      </legend>
+      <div className="clear-both flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => onChoose(true)}
@@ -343,6 +351,6 @@ function TurnOff({
           Cancel
         </button>
       </div>
-    </div>
+    </fieldset>
   )
 }

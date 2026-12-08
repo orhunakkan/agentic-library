@@ -220,7 +220,7 @@ export function AskPanel({
             provider={provider}
             citesPages={citesPages}
             signedIn={signedIn}
-            top={<HistoryOffer ask={ask} signedIn={signedIn} />}
+            top={<HistoryOffer ask={ask} signedIn={signedIn} onSettled={() => box.current?.focus()} />}
           />
           <QuestionBox
             view={view}
