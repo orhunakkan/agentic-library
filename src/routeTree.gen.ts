@@ -70,6 +70,7 @@ import { Route as AccountPasskeysOptionsRouteImport } from './routes/account/pas
 import { Route as AccountPromptsIndexRouteImport } from './routes/account/prompts/index'
 import { Route as AccountPromptsIdRouteImport } from './routes/account/prompts/$id'
 import { Route as AccountPromptsNewRouteImport } from './routes/account/prompts/new'
+import { Route as AccountQuizzesBookRouteImport } from './routes/account/quizzes/$book'
 import { Route as AccountReadAloudSpeakRouteImport } from './routes/account/read-aloud/speak'
 import { Route as AccountReposIndexRouteImport } from './routes/account/repos/index'
 import { Route as AccountReposNewRouteImport } from './routes/account/repos/new'
@@ -437,6 +438,11 @@ const AccountPromptsIdRoute = AccountPromptsIdRouteImport.update({
 const AccountPromptsNewRoute = AccountPromptsNewRouteImport.update({
   id: '/account/prompts/new',
   path: '/account/prompts/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountQuizzesBookRoute = AccountQuizzesBookRouteImport.update({
+  id: '/account/quizzes/$book',
+  path: '/account/quizzes/$book',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountReadAloudSpeakRoute = AccountReadAloudSpeakRouteImport.update({
@@ -820,6 +826,7 @@ export interface FileRoutesByFullPath {
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
   '/account/prompts/new': typeof AccountPromptsNewRoute
+  '/account/quizzes/$book': typeof AccountQuizzesBookRoute
   '/account/read-aloud/speak': typeof AccountReadAloudSpeakRoute
   '/account/repos/new': typeof AccountReposNewRoute
   '/account/shelves/new': typeof AccountShelvesNewRoute
@@ -945,6 +952,7 @@ export interface FileRoutesByTo {
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
   '/account/prompts/new': typeof AccountPromptsNewRoute
+  '/account/quizzes/$book': typeof AccountQuizzesBookRoute
   '/account/read-aloud/speak': typeof AccountReadAloudSpeakRoute
   '/account/repos/new': typeof AccountReposNewRoute
   '/account/shelves/new': typeof AccountShelvesNewRoute
@@ -1071,6 +1079,7 @@ export interface FileRoutesById {
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
   '/account/prompts/new': typeof AccountPromptsNewRoute
+  '/account/quizzes/$book': typeof AccountQuizzesBookRoute
   '/account/read-aloud/speak': typeof AccountReadAloudSpeakRoute
   '/account/repos/new': typeof AccountReposNewRoute
   '/account/shelves/new': typeof AccountShelvesNewRoute
@@ -1198,6 +1207,7 @@ export interface FileRouteTypes {
     | '/account/passkeys/options'
     | '/account/prompts/$id'
     | '/account/prompts/new'
+    | '/account/quizzes/$book'
     | '/account/read-aloud/speak'
     | '/account/repos/new'
     | '/account/shelves/new'
@@ -1323,6 +1333,7 @@ export interface FileRouteTypes {
     | '/account/passkeys/options'
     | '/account/prompts/$id'
     | '/account/prompts/new'
+    | '/account/quizzes/$book'
     | '/account/read-aloud/speak'
     | '/account/repos/new'
     | '/account/shelves/new'
@@ -1448,6 +1459,7 @@ export interface FileRouteTypes {
     | '/account/passkeys/options'
     | '/account/prompts/$id'
     | '/account/prompts/new'
+    | '/account/quizzes/$book'
     | '/account/read-aloud/speak'
     | '/account/repos/new'
     | '/account/shelves/new'
@@ -1574,6 +1586,7 @@ export interface RootRouteChildren {
   AccountPasskeysOptionsRoute: typeof AccountPasskeysOptionsRoute
   AccountPromptsIdRoute: typeof AccountPromptsIdRoute
   AccountPromptsNewRoute: typeof AccountPromptsNewRoute
+  AccountQuizzesBookRoute: typeof AccountQuizzesBookRoute
   AccountReadAloudSpeakRoute: typeof AccountReadAloudSpeakRoute
   AccountReposNewRoute: typeof AccountReposNewRoute
   AccountShelvesNewRoute: typeof AccountShelvesNewRoute
@@ -2074,6 +2087,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountPromptsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/quizzes/$book': {
+      id: '/account/quizzes/$book'
+      path: '/account/quizzes/$book'
+      fullPath: '/account/quizzes/$book'
+      preLoaderRoute: typeof AccountQuizzesBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/read-aloud/speak': {
       id: '/account/read-aloud/speak'
       path: '/account/read-aloud/speak'
@@ -2566,6 +2586,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountPasskeysOptionsRoute: AccountPasskeysOptionsRoute,
   AccountPromptsIdRoute: AccountPromptsIdRoute,
   AccountPromptsNewRoute: AccountPromptsNewRoute,
+  AccountQuizzesBookRoute: AccountQuizzesBookRoute,
   AccountReadAloudSpeakRoute: AccountReadAloudSpeakRoute,
   AccountReposNewRoute: AccountReposNewRoute,
   AccountShelvesNewRoute: AccountShelvesNewRoute,

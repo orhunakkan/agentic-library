@@ -1,6 +1,9 @@
-import { withoutMarkers } from '../ask/events.ts'
+import { type StudySpan, withoutMarkers } from '../ask/events.ts'
+import { type PagePosition, parsePosition } from '../content/position.ts'
 import { codePointCount } from '../lib/code-point-count.ts'
+import { endpoint } from '../lib/endpoint.ts'
 import { exactly, isObject } from '../lib/json-shape.ts'
+import { isUuid } from '../uuid.ts'
 
 /** One question of a finished quiz as the account keeps it: as asked, with the reader's choice. */
 export interface QuizResultQuestion {
@@ -54,3 +57,86 @@ export function parseResultQuestions(value: unknown): QuizResultQuestion[] | nul
   const questions = value.map(resultQuestion)
   return questions.every((q) => q !== null) ? questions : null
 }
+
+/**
+ * What the Ask panel asks of a book's quiz results. `list` takes the reader's page, as a follow-up can't reach past
+ * it; `save` takes the page the quiz was asked from and an id the browser chose, so a save tried again keeps one.
+ */
+export type QuizResultsBody =
+  | { action: 'list'; position: PagePosition }
+  | {
+      action: 'save'
+      id: string
+      upTo: PagePosition
+      span: StudySpan
+      questions: QuizResultQuestion[]
+      followUpOf: string | null
+    }
+  | { action: 'delete' }
+
+/** One chapter's quizzes, as "Your quizzes in this book" lists them. */
+export interface QuizChapterView {
+  /** From 0. */
+  chapterIndex: number
+  chapterTitle: string
+  attempts: number
+  /** The newest result on this chapter; `label` is its page's label. */
+  latest: { id: string; correct: number; total: number; missed: number; createdAt: string; label: string }
+  /** Whether "Quiz me on what I missed" can run: something was missed, at or before the reader's page. */
+  canFollowUp: boolean
+}
+
+export interface QuizResultsReady {
+  state: 'ready'
+  /** In reading order. */
+  chapters: QuizChapterView[]
+}
+
+/** The list as the panel reads it: the server's answer, or why there is none. */
+export type QuizResultsState = QuizResultsReady | { state: 'signed_out' } | { state: 'not_found' }
+
+export interface QuizResultSaved {
+  id: string
+}
+
+export interface QuizResultsDeleted {
+  deleted: number
+}
+
+export type QuizResultsAnswer = QuizResultsReady | QuizResultSaved | QuizResultsDeleted
+
+export type QuizResultsErrorCode = 'signed_out' | 'not_found' | 'invalid' | 'failed'
+
+/** An id as the server keeps it: a UUID, lower-cased. */
+function idOf(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const id = value.toLowerCase()
+  return isUuid(id) ? id : null
+}
+
+const isSpan = (value: unknown): value is StudySpan => value === 'chapter' || value === 'two'
+
+/** The body checked: a known action with exactly the fields it takes. */
+export function parseQuizResultsBody(value: unknown): QuizResultsBody | null {
+  if (!isObject(value)) return null
+  const { action } = value
+  if (action === 'delete') return exactly(value, ['action']) ? { action } : null
+  if (action === 'list') {
+    const position = exactly(value, ['action', 'position']) ? parsePosition(value.position) : null
+    return position && { action, position }
+  }
+  if (action !== 'save' || !exactly(value, ['action', 'id', 'upTo', 'span', 'questions', 'followUpOf'])) return null
+  const id = idOf(value.id)
+  const upTo = parsePosition(value.upTo)
+  const questions = parseResultQuestions(value.questions)
+  const followUpOf = value.followUpOf === null ? null : idOf(value.followUpOf)
+  if (!id || !upTo || !isSpan(value.span) || !questions || (value.followUpOf !== null && !followUpOf)) return null
+  return { action, id, upTo, span: value.span, questions, followUpOf }
+}
+
+/** A book's quiz results, under the reader's account. */
+export const quizResultsEndpoint = (book: string) =>
+  endpoint<QuizResultsBody, QuizResultsAnswer, { error: QuizResultsErrorCode }>()({
+    path: `/account/quizzes/${encodeURIComponent(book)}`,
+    parse: parseQuizResultsBody,
+  })

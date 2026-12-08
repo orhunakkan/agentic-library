@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { citationMarker } from '~/shared/ask/events'
 import {
+  parseQuizResultsBody,
   parseResultQuestions,
+  quizResultsEndpoint,
   RESULT_CHOICE_MAX,
   RESULT_QUESTION_MAX,
   RESULT_QUESTIONS_MAX,
@@ -71,5 +73,56 @@ describe('parseResultQuestions', () => {
 
   it('refuses a field it doesn’t know, such as citations', () => {
     expect(parseResultQuestions([question({ citations: [] })])).toBeNull()
+  })
+})
+
+describe('parseQuizResultsBody', () => {
+  const ID = '00000000-0000-4000-8000-00000000000a'
+  const save = (extra: Record<string, unknown> = {}) => ({
+    action: 'save',
+    id: ID,
+    upTo: { chapter: 'one', page: 2 },
+    span: 'chapter',
+    questions: [question()],
+    followUpOf: null,
+    ...extra,
+  })
+
+  it('reads a list at the reader’s page, and a delete', () => {
+    expect(parseQuizResultsBody({ action: 'list', position: { printedPage: 12 } })).toEqual({
+      action: 'list',
+      position: { printedPage: 12 },
+    })
+    expect(parseQuizResultsBody({ action: 'delete' })).toEqual({ action: 'delete' })
+  })
+
+  it('reads a save, with the id lower-cased and a follow-up’s first quiz', () => {
+    expect(parseQuizResultsBody(save())).toEqual(save())
+    expect(parseQuizResultsBody(save({ id: ID.toUpperCase(), span: 'two', followUpOf: ID.toUpperCase() }))).toEqual(
+      save({ span: 'two', followUpOf: ID }),
+    )
+  })
+
+  it('refuses a save with a bad id, place, span, questions or follow-up', () => {
+    expect(parseQuizResultsBody(save({ id: 'quiz-1' }))).toBeNull()
+    expect(parseQuizResultsBody(save({ upTo: { chapter: 'one' } }))).toBeNull()
+    expect(parseQuizResultsBody(save({ span: 'book' }))).toBeNull()
+    expect(parseQuizResultsBody(save({ questions: [] }))).toBeNull()
+    expect(parseQuizResultsBody(save({ questions: [question({ picked: null })] }))).toBeNull()
+    expect(parseQuizResultsBody(save({ followUpOf: 'earlier' }))).toBeNull()
+    const { followUpOf: _, ...withoutFollowUp } = save()
+    expect(parseQuizResultsBody(withoutFollowUp)).toBeNull()
+  })
+
+  it('refuses an unknown action, a missing position and any extra field', () => {
+    expect(parseQuizResultsBody({ action: 'view' })).toBeNull()
+    expect(parseQuizResultsBody({ action: 'list' })).toBeNull()
+    expect(parseQuizResultsBody({ action: 'delete', position: { printedPage: 1 } })).toBeNull()
+    expect(parseQuizResultsBody(save({ correct: 5 }))).toBeNull()
+    expect(parseQuizResultsBody(null)).toBeNull()
+  })
+
+  it('posts to the book’s quiz results', () => {
+    expect(quizResultsEndpoint('the-prophet').path).toBe('/account/quizzes/the-prophet')
   })
 })
