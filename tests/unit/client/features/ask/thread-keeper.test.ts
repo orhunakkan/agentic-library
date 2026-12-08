@@ -310,10 +310,13 @@ describe('saving to the account', () => {
     expect(kept.size).toBe(0)
   })
 
-  it('lists the book’s conversations', async () => {
+  it('lists the book’s conversations after saving what is unsaved, so the open one is listed as it is', async () => {
     const { api, keeper } = await inAccount()
     expect(await keeper.list()).toEqual({ ok: true, value: { keep: true, threads: [] } })
     expect(api.list).toHaveBeenCalledWith(BOOK)
+    keeper.store(threadOf('One?'))
+    const listed = await keeper.list()
+    expect(listed.ok && listed.value.threads.map((t) => t.id)).toEqual(['id-1'])
   })
 
   it('stops telling the hook of changes once closed, but still sends what is unsaved', async () => {

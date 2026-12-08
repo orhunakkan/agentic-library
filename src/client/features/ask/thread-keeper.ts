@@ -192,7 +192,9 @@ export class ThreadKeeper {
     return removed.ok
   }
 
-  list() {
+  /** The book's kept conversations, after saving the open one so it is listed as it is now. */
+  async list() {
+    await this.flush()
     return this.#api.list(this.#book)
   }
 

@@ -4,12 +4,14 @@ import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { AskPanel } from '~/client/features/ask/AskPanel'
 import { failureText, PROBLEM_TEXT } from '~/client/features/ask/ask-problems'
+import { HISTORY_OFFER_KEY } from '~/client/features/ask/history'
 import { PROMPTS_HINT } from '~/client/features/ask/prompts'
 import { REMIND, TUTOR_QUESTION } from '~/client/features/ask/suggestions'
 import { loadThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
 import type { AskSetup } from '~/server/ask/setup'
 import type { AskEvent, QuizQuestion } from '~/shared/ask/events'
+import type { Thread } from '~/shared/ask/thread'
 import { buildReaderView, positionOf } from '~/shared/content/reader-view'
 import { aiModelName } from '~/shared/lib/ai-models'
 import '~/client/styles/app.css'
@@ -102,7 +104,10 @@ const status = panel.getByRole('status')
 let fetchSpy: MockInstance<typeof fetch>
 
 beforeEach(() => {
-  const forget = () => localStorage.removeItem(threadKey(VIEW.book.slug))
+  const forget = () => {
+    localStorage.removeItem(threadKey(VIEW.book.slug))
+    localStorage.removeItem(HISTORY_OFFER_KEY)
+  }
   forget()
   setupMock.getAskSetup.mockResolvedValue(CLAUDE)
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was set up for this request'))
@@ -781,6 +786,272 @@ describe('AskPanel', () => {
       expect(sentQuestion()).toMatchObject({ question: 'Find the argument', prompt: 'argument' })
       stream.send({ type: 'text', text: 'The argument is…' }, { type: 'done', stop: 'end_turn' })
       await expect.element(thread.getByText('The argument is…')).toBeVisible()
+    })
+  })
+})
+
+describe('AskPanel conversations kept in the account', () => {
+  const KEEPING: AskSetup = { ...CLAUDE, keepAskHistory: true }
+  const idOf = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+  const conversation = (question: string, answer: string): Thread => ({
+    v: 1,
+    wholeBook: false,
+    turns: [
+      { role: 'user', text: question, citations: [], at: 1 },
+      { role: 'assistant', text: answer, citations: [], at: 2 },
+    ],
+  })
+
+  /** The fake account: kept conversations by id, newest last, and every request to its two endpoints. */
+  let kept: Map<string, { thread: Thread; title: string; updatedAt: string }>
+  let requests: { url: string; body: Record<string, unknown> }[]
+
+  function account(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+    const url = String(input)
+    const body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+    requests.push({ url, body })
+    if (url === '/account/ask-history') {
+      const deleted = body.deleteKept ? kept.size : 0
+      if (body.deleteKept) kept.clear()
+      return Promise.resolve(json(200, { keep: body.keep, deleted }))
+    }
+    const id = String(body.id)
+    if (body.action === 'list') {
+      const threads = [...kept]
+        .reverse()
+        .map(([key, k]) => ({ id: key, title: k.title, turns: k.thread.turns.length, updatedAt: k.updatedAt }))
+      return Promise.resolve(json(200, { keep: true, threads }))
+    }
+    if (body.action === 'open') {
+      const found = kept.get(id)
+      return Promise.resolve(
+        found ? json(200, { id, thread: found.thread, updatedAt: found.updatedAt }) : json(404, { error: 'not_found' }),
+      )
+    }
+    if (body.action === 'save') {
+      const thread = body.thread as Thread
+      kept.delete(id)
+      kept.set(id, { thread, title: thread.turns[0]?.text ?? 'Conversation', updatedAt: '2026-12-08T12:00:00.000Z' })
+      return Promise.resolve(json(200, { updatedAt: '2026-12-08T12:00:00.000Z' }))
+    }
+    return Promise.resolve(json(200, { deleted: kept.delete(id) ? 1 : 0 }))
+  }
+
+  const historyButton = panel.getByRole('button', { name: 'History' })
+  const list = panel.getByRole('list', { name: 'Conversations about this book' })
+  const keepSwitch = panel.getByRole('switch', { name: 'Keep conversations in your account' })
+  const offer = panel.getByRole('region', { name: 'Keep your conversations in your account?' })
+  const settingBodies = () => requests.filter((r) => r.url === '/account/ask-history').map((r) => r.body)
+
+  beforeEach(() => {
+    kept = new Map()
+    requests = []
+  })
+
+  async function answerOnce() {
+    const stream = streamNextAnswer()
+    await askByTyping('Who wrote this?')
+    stream.send({ type: 'text', text: 'Emerson did.' }, { type: 'done', stop: 'end_turn' })
+    await expect.element(thread.getByText('Emerson did.')).toBeVisible()
+  }
+
+  describe('the offer', () => {
+    it('shows after a first answer with keeping off, not before, and not again after Not now', async () => {
+      await openReadyPanel()
+      await expect.element(offer).not.toBeInTheDocument()
+      await answerOnce()
+      await expect.element(offer).toBeVisible()
+      await expect
+        .poll(() => offer.query()?.textContent)
+        .toMatch(/questions and the answers, in your account.*Until then, they stay in this browser\./)
+      await expectNoAxeViolations()
+      fetchSpy.mockImplementation(account)
+      await offer.getByRole('button', { name: 'Not now' }).click()
+      await expect.element(offer).not.toBeInTheDocument()
+      expect(localStorage.getItem(HISTORY_OFFER_KEY)).toBe('dismissed')
+      expect(requests).toEqual([])
+    })
+
+    it('stays away once dismissed in this browser, and the switch is still in History', async () => {
+      localStorage.setItem(HISTORY_OFFER_KEY, 'dismissed')
+      await openReadyPanel()
+      await answerOnce()
+      await expect.element(thread.getByText('Emerson did.')).toBeVisible()
+      await expect.element(offer).not.toBeInTheDocument()
+      await historyButton.click()
+      await expect.element(keepSwitch).not.toBeChecked()
+    })
+
+    it('turns keeping on from its switch, brings the conversation in and says so', async () => {
+      await openReadyPanel()
+      await answerOnce()
+      fetchSpy.mockImplementation(account)
+      await offer.getByRole('switch', { name: 'Keep conversations in your account' }).click()
+      await expect.element(panel.getByText('Your conversations are now kept in your account.')).toBeVisible()
+      expect(settingBodies()).toEqual([{ keep: true }])
+      await vi.waitFor(() => expect(kept.size).toBe(1))
+      expect([...kept.values()][0]?.thread.turns[1]?.text).toBe('Emerson did.')
+      expect(localStorage.getItem(HISTORY_OFFER_KEY)).toBe('dismissed')
+      await expect.element(panel.getByRole('button', { name: 'New' })).toBeVisible()
+    })
+  })
+
+  describe('History', () => {
+    it('with keeping off shows only the switch, saying conversations stay in this browser', async () => {
+      fetchSpy.mockImplementation(account)
+      await openReadyPanel()
+      await historyButton.click()
+      await expect.element(panel.getByText('Your conversations are kept in this browser only.')).toBeVisible()
+      await expect.element(keepSwitch).not.toBeChecked()
+      await expect.element(list).not.toBeInTheDocument()
+      await expectNoAxeViolations()
+      expect(requests).toEqual([])
+    })
+
+    it('isn’t offered signed out', async () => {
+      await openPanel({ signedIn: false })
+      await expect.element(panel.getByTestId('ask-blocked')).toBeVisible()
+      await expect.element(historyButton).not.toBeInTheDocument()
+    })
+
+    it('lists this book’s conversations newest first, marks the open one, and opens another', async () => {
+      kept.set(idOf(1), {
+        thread: conversation('Older?', 'Old answer.'),
+        title: 'Older?',
+        updatedAt: '2026-11-12T12:00:00.000Z',
+      })
+      kept.set(idOf(2), {
+        thread: conversation('Newer?', 'New answer.'),
+        title: 'Newer?',
+        updatedAt: '2026-12-01T12:00:00.000Z',
+      })
+      fetchSpy.mockImplementation(account)
+      await openReadyPanel({ setup: KEEPING })
+      await expect.element(thread.getByText('New answer.')).toBeVisible()
+      await expect.element(panel.getByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
+
+      await historyButton.click()
+      await expect.element(list).toBeVisible()
+      const rows = list.getByRole('listitem')
+      await expect.poll(() => rows.nth(0).query()?.textContent).toMatch(/Newer\?.*1 Dec · 2 messages.*Open now/)
+      await expect.poll(() => rows.nth(1).query()?.textContent).toMatch(/Older\?.*12 Nov · 2 messages/)
+      await expect.poll(() => rows.nth(1).query()?.textContent).not.toMatch(/Open now/)
+      await expect.element(panel.getByText('Folio keeps your latest 50 conversations for each book.')).toBeVisible()
+      await expect.element(keepSwitch).toBeChecked()
+      await expectNoAxeViolations()
+
+      await rows
+        .nth(1)
+        .getByRole('button', { name: /^Older\?/ })
+        .click()
+      await expect.element(list).not.toBeInTheDocument()
+      await expect.element(thread.getByText('Old answer.')).toBeVisible()
+    })
+
+    it('starts a new conversation with New, keeping the last one in the list', async () => {
+      kept.set(idOf(1), {
+        thread: conversation('First?', 'One.'),
+        title: 'First?',
+        updatedAt: '2026-12-01T12:00:00.000Z',
+      })
+      fetchSpy.mockImplementation(account)
+      await openReadyPanel({ setup: KEEPING })
+      await expect.element(thread.getByText('One.')).toBeVisible()
+      await panel.getByRole('button', { name: 'New' }).click()
+      await expect.element(thread).not.toBeInTheDocument()
+      await expect.element(panel.getByRole('button', { name: 'Summarise this chapter so far' })).toBeVisible()
+      await historyButton.click()
+      await expect.poll(() => list.getByRole('listitem').query()?.textContent).toMatch(/First\?/)
+      await expect.poll(() => list.getByRole('listitem').query()?.textContent).not.toMatch(/Open now/)
+    })
+
+    it('says so when there are no conversations yet, and closes with Escape', async () => {
+      fetchSpy.mockImplementation(account)
+      await openReadyPanel({ setup: KEEPING })
+      await historyButton.click()
+      await expect.element(panel.getByText('Your conversations about this book will appear here.')).toBeVisible()
+      await userEvent.keyboard('{Escape}')
+      await expect
+        .element(panel.getByText('Your conversations about this book will appear here.'))
+        .not.toBeInTheDocument()
+      await expect.element(questionBox).toBeVisible()
+      await expect.element(historyButton).toHaveFocus()
+    })
+
+    it('deletes a conversation only after the reader confirms', async () => {
+      kept.set(idOf(1), {
+        thread: conversation('Gone?', 'Soon.'),
+        title: 'Gone?',
+        updatedAt: '2026-11-12T12:00:00.000Z',
+      })
+      kept.set(idOf(2), {
+        thread: conversation('Open?', 'Here.'),
+        title: 'Open?',
+        updatedAt: '2026-12-01T12:00:00.000Z',
+      })
+      fetchSpy.mockImplementation(account)
+      await openReadyPanel({ setup: KEEPING })
+      await historyButton.click()
+      const row = list.getByRole('listitem').nth(1)
+      await row.getByRole('button', { name: 'Delete “Gone?”' }).click()
+      await expect.element(row.getByText('Delete this conversation? This can’t be undone.')).toBeVisible()
+      await row.getByRole('button', { name: 'Cancel' }).click()
+      expect(kept.has(idOf(1))).toBe(true)
+      await row.getByRole('button', { name: 'Delete “Gone?”' }).click()
+      await row.getByRole('button', { name: 'Delete', exact: true }).click()
+      await expect.poll(() => list.getByRole('listitem').query()?.textContent).toMatch(/Open\?/)
+      expect(kept.has(idOf(1))).toBe(false)
+    })
+
+    it('asks before turning keeping off, and Cancel keeps it on', async () => {
+      fetchSpy.mockImplementation(account)
+      await openReadyPanel({ setup: KEEPING })
+      await historyButton.click()
+      await keepSwitch.click()
+      await expect
+        .element(
+          panel.getByText('Stop keeping conversations in your account? You can also delete the ones already kept.'),
+        )
+        .toBeVisible()
+      await panel.getByRole('button', { name: 'Cancel' }).click()
+      await expect.element(keepSwitch).toBeChecked()
+      expect(settingBodies()).toEqual([])
+    })
+
+    it('turns keeping off and keeps what was kept, going back to this browser with the open conversation', async () => {
+      kept.set(idOf(1), {
+        thread: conversation('Kept?', 'Yes.'),
+        title: 'Kept?',
+        updatedAt: '2026-12-01T12:00:00.000Z',
+      })
+      fetchSpy.mockImplementation(account)
+      await openReadyPanel({ setup: KEEPING })
+      await expect.element(thread.getByText('Yes.')).toBeVisible()
+      await historyButton.click()
+      await keepSwitch.click()
+      await panel.getByRole('button', { name: 'Turn off and keep them' }).click()
+      await expect.element(panel.getByText('Your conversations are kept in this browser only.')).toBeVisible()
+      expect(settingBodies()).toEqual([{ keep: false }])
+      expect(kept.size).toBe(1)
+      expect(loadThread(localStorage, VIEW.book.slug).turns[1]?.text).toBe('Yes.')
+      await userEvent.keyboard('{Escape}')
+      await expect.element(panel.getByRole('button', { name: 'Clear' })).toBeVisible()
+    })
+
+    it('turns keeping off and deletes what was kept', async () => {
+      kept.set(idOf(1), {
+        thread: conversation('Kept?', 'Yes.'),
+        title: 'Kept?',
+        updatedAt: '2026-12-01T12:00:00.000Z',
+      })
+      fetchSpy.mockImplementation(account)
+      await openReadyPanel({ setup: KEEPING })
+      await historyButton.click()
+      await keepSwitch.click()
+      await panel.getByRole('button', { name: 'Turn off and delete them' }).click()
+      await expect.element(panel.getByText('Your conversations are kept in this browser only.')).toBeVisible()
+      expect(settingBodies()).toEqual([{ keep: false, deleteKept: true }])
+      expect(kept.size).toBe(0)
     })
   })
 })

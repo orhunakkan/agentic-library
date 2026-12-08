@@ -1,6 +1,6 @@
 import { Switch } from '@base-ui/react/switch'
 import { Link } from '@tanstack/react-router'
-import { ArrowUp, Copy, Layers, ListChecks, Square, Trash2, Volume2, X } from 'lucide-react'
+import { ArrowUp, Copy, History, Layers, ListChecks, Square, SquarePen, Trash2, Volume2, X } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { cn } from '~/client/lib/cn'
@@ -15,10 +15,12 @@ import type { AskVoice } from '../ask-voice/use-ask-voice'
 import { VoiceNotices } from '../ask-voice/VoiceNotices'
 import { AnswerText } from './AnswerText'
 import { AskFailureNotice } from './AskFailureNotice'
+import { AskHistory } from './AskHistory'
 import { plainAnswer } from './answer-format'
 import { type AskAction, QUESTION_MAX } from './ask-client'
 import { failureText, problemText } from './ask-problems'
 import { CardsTurn } from './CardsTurn'
+import { HistoryOffer } from './HistoryOffer'
 import { PromptsMenu } from './PromptsMenu'
 import { PROMPTS_HINT, promptsFor } from './prompts'
 import { QuizTurn } from './QuizTurn'
@@ -70,6 +72,7 @@ export interface AskPanelProps {
 
 export function AskPanel({
   view,
+  signedIn,
   ask,
   voice,
   heading,
@@ -95,6 +98,17 @@ export function AskPanel({
   const [question, setQuestion] = useState('')
   const ownBox = useRef<HTMLTextAreaElement>(null)
   const box = textareaRef ?? ownBox
+  const [showHistory, setShowHistory] = useState(false)
+  const historyButton = useRef<HTMLButtonElement>(null)
+  const book = view.book.slug
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another book goes back to its conversation
+  useEffect(() => setShowHistory(false), [book])
+  const closeHistory = () => {
+    setShowHistory(false)
+    requestAnimationFrame(() => historyButton.current?.focus())
+  }
+  const headerButton =
+    'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink'
   const startQuestion = (text: string) => {
     setQuestion(text)
     requestAnimationFrame(() => {
@@ -121,7 +135,34 @@ export function AskPanel({
             </Link>
           )}
         </div>
-        {!blocked && ask.thread.turns.length > 0 && (
+        {signedIn && (
+          <button
+            type="button"
+            ref={historyButton}
+            onClick={() => (showHistory ? closeHistory() : setShowHistory(true))}
+            aria-pressed={showHistory}
+            data-testid="ask-history"
+            className={headerButton}
+          >
+            <History className="size-4" aria-hidden />
+            History
+          </button>
+        )}
+        {!blocked && !showHistory && ask.thread.turns.length > 0 && ask.keptIn === 'account' && (
+          <button
+            type="button"
+            onClick={() => {
+              voice?.reset()
+              void ask.startNew()
+            }}
+            data-testid="ask-new"
+            className={headerButton}
+          >
+            <SquarePen className="size-4" aria-hidden />
+            New
+          </button>
+        )}
+        {!blocked && !showHistory && ask.thread.turns.length > 0 && ask.keptIn === 'browser' && (
           <button
             type="button"
             onClick={() => {
@@ -129,7 +170,7 @@ export function AskPanel({
               ask.clear()
             }}
             data-testid="ask-clear"
-            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
+            className={headerButton}
           >
             <Trash2 className="size-4" aria-hidden />
             Clear
@@ -146,7 +187,9 @@ export function AskPanel({
         </button>
       </div>
 
-      {blocked ? (
+      {showHistory ? (
+        <AskHistory ask={ask} onClose={closeHistory} />
+      ) : blocked ? (
         <Blocked kind={blocked} currentHref={currentHref} provider={provider} />
       ) : (
         <>
@@ -161,6 +204,7 @@ export function AskPanel({
             noPrompts={prompts?.length === 0}
             provider={provider}
             citesPages={citesPages}
+            top={<HistoryOffer ask={ask} signedIn={signedIn} />}
           />
           <QuestionBox
             view={view}
@@ -257,6 +301,7 @@ function Thread({
   noPrompts,
   provider,
   citesPages,
+  top,
 }: {
   view: ReaderView
   ask: AskState
@@ -266,6 +311,8 @@ function Thread({
   highlightPages: readonly number[]
   noPrompts: boolean
   provider: AiProvider
+  /** Shown above the conversation: the offer to keep it in the account. */
+  top?: ReactNode
   /** Whether the chosen model's answers link to the pages they use: Claude's do. */
   citesPages: boolean
 }) {
@@ -280,6 +327,7 @@ function Thread({
   const empty = thread.turns.length === 0 && !pending && !failure
   return (
     <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+      {top}
       {empty ? (
         <Suggestions
           view={view}
