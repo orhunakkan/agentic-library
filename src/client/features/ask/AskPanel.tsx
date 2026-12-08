@@ -1,10 +1,9 @@
 import { Switch } from '@base-ui/react/switch'
 import { Link } from '@tanstack/react-router'
 import { ArrowUp, Copy, Layers, ListChecks, Square, Trash2, Volume2, X } from 'lucide-react'
-import { type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { cn } from '~/client/lib/cn'
-import { getAskSetup } from '~/server/account-functions'
 import { questionWithQuote, type ThreadTurn } from '~/shared/ask/thread'
 import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
 import { pageOf } from '~/shared/content/position'
@@ -24,31 +23,13 @@ import { PromptsMenu } from './PromptsMenu'
 import { PROMPTS_HINT, promptsFor } from './prompts'
 import { QuizTurn } from './QuizTurn'
 import { QUIZ_QUESTION, quickQuestions, type Suggestion, suggestions } from './suggestions'
-import type { AskFailure, useAsk } from './use-ask'
+import type { AskFailure, AskSetup, useAsk } from './use-ask'
 
 export type AskState = ReturnType<typeof useAsk>
 
-type Setup = Awaited<ReturnType<typeof getAskSetup>>
+type Setup = AskSetup
 
 const COUNT_FROM = 1_800
-
-function useSetup(active: boolean, signedIn: boolean) {
-  const [setup, setSetup] = useState<Setup | null>(null)
-  const [version, setVersion] = useState(0)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is how refresh() asks again
-  useEffect(() => {
-    if (!active || !signedIn) return
-    let live = true
-    getAskSetup()
-      .then((s) => live && setSetup(s))
-      .catch(() => live && setSetup({ signedIn: false }))
-    return () => {
-      live = false
-    }
-  }, [active, signedIn, version])
-  const refresh = useCallback(() => setVersion((v) => v + 1), [])
-  return [signedIn ? setup : ({ signedIn: false } as const), refresh] as const
-}
 
 type Blocker = 'signed_out' | 'no_key'
 
@@ -77,7 +58,6 @@ export interface AskPanelProps {
   signedIn: boolean
   ask: AskState
   voice?: AskVoice
-  active: boolean
   heading: ReactNode
   onClose: () => void
   onNavigate?: () => void
@@ -90,10 +70,8 @@ export interface AskPanelProps {
 
 export function AskPanel({
   view,
-  signedIn,
   ask,
   voice,
-  active,
   heading,
   onClose,
   onNavigate,
@@ -103,7 +81,7 @@ export function AskPanel({
   onClearQuote,
   highlightPages = [],
 }: AskPanelProps) {
-  const [setup, refreshSetup] = useSetup(active, signedIn)
+  const { setup, refreshSetup } = ask
   const problem = ask.failure?.problem
   useEffect(() => {
     if (problem === 'signed_out' || problem === 'no_key' || problem === 'no_prompt') refreshSetup()

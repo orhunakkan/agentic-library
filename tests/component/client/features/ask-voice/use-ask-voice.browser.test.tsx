@@ -73,6 +73,15 @@ function askState(patch: Partial<AskState> = {}): AskState {
     setTutor: vi.fn(),
     pick: vi.fn(),
     busy: false,
+    setup: null,
+    refreshSetup: vi.fn(),
+    keptIn: 'browser',
+    threadId: null,
+    startNew: vi.fn(),
+    openThread: vi.fn(),
+    removeThread: vi.fn(),
+    listThreads: vi.fn(),
+    setKeep: vi.fn(),
     ...patch,
   }
 }

@@ -69,7 +69,7 @@ function Harness({
   /** The panel's width in pixels, as the reader's sidebar sets it; the page's width when left out. */
   width?: number
 }) {
-  const ask = useAsk(VIEW.book.slug, positionOf(VIEW))
+  const ask = useAsk(VIEW.book.slug, positionOf(VIEW), { signedIn, active: true })
   const [quote, setQuote] = useState(initialQuote)
   return (
     <ToastProvider>
@@ -78,7 +78,6 @@ function Harness({
           view={VIEW}
           signedIn={signedIn}
           ask={ask}
-          active
           heading={<h2>Ask this book</h2>}
           onClose={onClose}
           currentHref={VIEW.canonicalPath}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { browserStorage } from '~/client/lib/storage-keys'
+import { getAskSetup } from '~/server/account-functions'
 import type { AskErrorCode } from '~/shared/ask/events'
 import {
   questionWithQuote,
@@ -12,7 +13,9 @@ import type { PagePosition } from '~/shared/content/position'
 import { citationMarker, cleanModelText } from './answer-format'
 import { type AskAction, type AskProblem, historyFor, isStudyAction, sendQuestion } from './ask-client'
 import { newQuiz, pick as pickIn, studyText } from './study'
-import { clearThread, emptyThread, loadThread, saveThread } from './thread-store'
+import { type KeeperView, ThreadKeeper } from './thread-keeper'
+import { emptyThread } from './thread-store'
+import { threadsApi } from './threads-client'
 
 export interface PendingAnswer {
   question: string
@@ -45,34 +48,87 @@ export const STREAM_ERRORS: Record<AskErrorCode, AskProblem> = {
   failed: 'failed',
 }
 
-export function useAsk(bookSlug: string, position: PagePosition) {
-  const [thread, setThread] = useState<Thread>(emptyThread)
+export type AskSetup = Awaited<ReturnType<typeof getAskSetup>>
+
+const SIGNED_OUT: AskSetup = { signedIn: false }
+
+/**
+ * The reader's Ask setup, asked for each time the panel opens while signed in; `refresh` asks again. One request serves
+ * the panel and where the conversation is kept.
+ */
+function useAskSetup(active: boolean, signedIn: boolean) {
+  const [setup, setSetup] = useState<AskSetup | null>(null)
+  const [version, setVersion] = useState(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is how refresh() asks again
+  useEffect(() => {
+    if (!active || !signedIn) return
+    let live = true
+    getAskSetup()
+      .then((s) => live && setSetup(s))
+      .catch(() => live && setSetup(SIGNED_OUT))
+    return () => {
+      live = false
+    }
+  }, [active, signedIn, version])
+  const refresh = useCallback(() => setVersion((v) => v + 1), [])
+  return { setup: signedIn ? setup : SIGNED_OUT, setSetup, refresh }
+}
+
+const BROWSER_VIEW: KeeperView = { thread: emptyThread(), id: null, keptIn: 'browser', unsaved: false }
+
+export interface AskOptions {
+  signedIn?: boolean
+  /** Whether the Ask panel is open: the setup is asked for then, and an unsaved conversation sent again. */
+  active?: boolean
+}
+
+export function useAsk(
+  bookSlug: string,
+  position: PagePosition,
+  { signedIn = false, active = false }: AskOptions = {},
+) {
+  const { setup, setSetup, refresh: refreshSetup } = useAskSetup(active, signedIn)
+  const [keeper, setKeeper] = useState<ThreadKeeper | null>(null)
+  const [view, setView] = useState<KeeperView>(BROWSER_VIEW)
+  const thread = view.thread
   const [pending, setPending] = useState<PendingAnswer | null>(null)
   const [failure, setFailure] = useState<AskFailure | null>(null)
   const abort = useRef<AbortController | null>(null)
   const generation = useRef(0)
-  const threadRef = useRef(thread)
-  threadRef.current = thread
+  const keeperRef = useRef(keeper)
+  keeperRef.current = keeper
+  /** The open conversation as the keeper has it now, which a render may not show yet. */
+  const current = useCallback(() => keeperRef.current?.view.thread ?? emptyThread(), [])
   const positionRef = useRef(position)
   positionRef.current = position
 
   useEffect(() => {
     generation.current++
     abort.current?.abort()
-    setThread(loadThread(browserStorage(), bookSlug))
+    const opened = new ThreadKeeper(bookSlug, { storage: browserStorage(), api: threadsApi }, setView)
+    keeperRef.current = opened
+    setKeeper(opened)
+    setView(opened.view)
     setPending(null)
     setFailure(null)
+    return () => opened.close()
   }, [bookSlug])
+
+  /** Keeps the conversation where the reader's setting says, once the setup has said. */
+  const keeping = setup?.signedIn ? setup.keepAskHistory : null
+  useEffect(() => {
+    if (!keeper || keeping === null) return
+    if (keeping && keeper.view.keptIn === 'browser') void keeper.keepInAccount()
+    else if (!keeping && keeper.view.keptIn === 'account') keeper.keepInBrowser()
+  }, [keeper, keeping])
+
+  useEffect(() => {
+    if (active) void keeper?.flush()
+  }, [active, keeper])
 
   useEffect(() => () => abort.current?.abort(), [])
 
-  const store = useCallback(
-    (next: Thread) => {
-      setThread(next)
-      saveThread(browserStorage(), bookSlug, next)
-    },
-    [bookSlug],
-  )
+  const store = useCallback((next: Thread) => keeperRef.current?.store(next), [])
 
   const ask = useCallback(
     async (
@@ -109,7 +165,7 @@ export function useAsk(bookSlug: string, position: PagePosition) {
       }
       const keep = (stopped: boolean) => {
         if (generation.current !== mine) return
-        const turns = [...threadRef.current.turns, asked]
+        const turns = [...current().turns, asked]
         if (study) {
           turns.push({ role: 'assistant', text: studyText(study), citations: [], at: Date.now(), study })
         } else if (studying && stopped) {
@@ -123,7 +179,7 @@ export function useAsk(bookSlug: string, position: PagePosition) {
             ...(stopped ? { stopped: true as const } : {}),
           })
         }
-        store({ ...threadRef.current, turns })
+        store({ ...current(), turns })
       }
       const fail = (problem: AskProblem, retryAt?: string) => {
         if (generation.current === mine)
@@ -143,15 +199,15 @@ export function useAsk(bookSlug: string, position: PagePosition) {
           bookSlug,
           {
             position: positionRef.current,
-            wholeBook: threadRef.current.wholeBook && !upToPage,
+            wholeBook: current().wholeBook && !upToPage,
             question: text,
             quote,
-            history: historyFor(threadRef.current.turns),
+            history: historyFor(current().turns),
             ...(highlights ? { highlights: true as const } : {}),
             ...(action ? { action } : {}),
             ...(prompt ? { prompt } : {}),
             ...(options.spoken ? { spoken: true as const } : {}),
-            ...(threadRef.current.tutor && !action ? { tutor: true as const } : {}),
+            ...(current().tutor && !action ? { tutor: true as const } : {}),
           },
           controller.signal,
         )
@@ -189,7 +245,7 @@ export function useAsk(bookSlug: string, position: PagePosition) {
         setPending(null)
       }
     },
-    [bookSlug, store],
+    [bookSlug, store, current],
   )
 
   const stop = useCallback(() => abort.current?.abort(), [])
@@ -206,38 +262,88 @@ export function useAsk(bookSlug: string, position: PagePosition) {
 
   const pick = useCallback(
     (turnIndex: number, question: number, choice: number) => {
-      const current = threadRef.current
-      const turn = current.turns[turnIndex]
+      const open = current()
+      const turn = open.turns[turnIndex]
       if (!turn?.study) return
       const study = pickIn(turn.study, question, choice)
       if (study === turn.study) return
-      store({ ...current, turns: current.turns.map((t, i) => (i === turnIndex ? { ...t, study } : t)) })
+      store({ ...open, turns: open.turns.map((t, i) => (i === turnIndex ? { ...t, study } : t)) })
     },
-    [store],
+    [store, current],
   )
 
-  const clear = useCallback(() => {
+  /** Stops any answer on its way, so it isn't added to the conversation that takes its place. */
+  const leave = useCallback(() => {
     generation.current++
     abort.current?.abort()
-    /** The switches outlive Clear, also across a reload; with both off nothing of the conversation is kept. */
-    const cleared: Thread = { ...threadRef.current, turns: [] }
-    if (cleared.wholeBook || cleared.tutor) store(cleared)
-    else {
-      clearThread(browserStorage(), bookSlug)
-      setThread(cleared)
-    }
     setFailure(null)
-  }, [bookSlug, store])
+  }, [])
 
-  const setWholeBook = useCallback((wholeBook: boolean) => store({ ...threadRef.current, wholeBook }), [store])
+  /** Kept in this browser: empties the conversation. The switches outlive it, also across a reload. */
+  const clear = useCallback(() => {
+    leave()
+    keeperRef.current?.clear()
+  }, [leave])
+
+  /** Kept in the account: keeps the open conversation and starts an empty one. */
+  const startNew = useCallback(async () => {
+    leave()
+    await keeperRef.current?.startNew()
+  }, [leave])
+
+  const openThread = useCallback(
+    async (id: string) => {
+      leave()
+      return (await keeperRef.current?.open(id)) ?? false
+    },
+    [leave],
+  )
+
+  const removeThread = useCallback(async (id: string) => (await keeperRef.current?.remove(id)) ?? false, [])
+
+  const listThreads = useCallback(() => keeperRef.current?.list() ?? Promise.resolve(null), [])
+
+  /** Turns keeping conversations in the account on or off; answers whether it changed. */
+  const setKeep = useCallback(
+    async (keep: boolean, deleteKept = false) => {
+      const changed = (await keeperRef.current?.setKeep(keep, deleteKept)) ?? false
+      if (changed) setSetup((s) => (s?.signedIn ? { ...s, keepAskHistory: keep } : s))
+      return changed
+    },
+    [setSetup],
+  )
+
+  const setWholeBook = useCallback((wholeBook: boolean) => store({ ...current(), wholeBook }), [store, current])
 
   const setTutor = useCallback(
     (on: boolean) => {
-      const { tutor: _, ...rest } = threadRef.current
+      const { tutor: _, ...rest } = current()
       store(on ? { ...rest, tutor: true } : rest)
     },
-    [store],
+    [store, current],
   )
 
-  return { thread, pending, failure, ask, stop, retry, clear, setWholeBook, setTutor, pick, busy: pending !== null }
+  return {
+    thread,
+    pending,
+    failure,
+    ask,
+    stop,
+    retry,
+    clear,
+    setWholeBook,
+    setTutor,
+    pick,
+    busy: pending !== null,
+    setup,
+    refreshSetup,
+    /** Where the open conversation is kept, and its id in the account. */
+    keptIn: view.keptIn,
+    threadId: view.id,
+    startNew,
+    openThread,
+    removeThread,
+    listThreads,
+    setKeep,
+  }
 }

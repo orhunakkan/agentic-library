@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { loadThread, saveThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
+import type { AskSetup } from '~/server/ask/setup'
 import { citationMarker, type QuizQuestion } from '~/shared/ask/events'
 import type { Thread } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
 import { mountHook } from '../../../../support/client/mount'
+
+/** Whether the reader keeps conversations in their account, as the server function reports it. */
+const setupMock = vi.hoisted(() => ({ getAskSetup: vi.fn<() => Promise<AskSetup>>() }))
+
+vi.mock('~/server/account-functions', () => ({ getAskSetup: setupMock.getAskSetup }))
 
 const BOOK = 'use-ask-book'
 const OTHER_BOOK = 'use-ask-other-book'
@@ -427,6 +433,192 @@ describe('useAsk', () => {
     expect(loadThread(localStorage, BOOK).turns).toMatchObject([
       { role: 'user', text: 'What happens?' },
       { role: 'assistant', text: 'He goes', stopped: true },
+    ])
+  })
+})
+
+interface KeptProps {
+  book: string
+  signedIn: boolean
+  active: boolean
+}
+
+const useKept = ({ book, signedIn, active }: KeptProps) => useAsk(book, PAGE_ONE, { signedIn, active })
+
+describe('useAsk with conversations kept in the account', () => {
+  const SETUP: AskSetup = {
+    signedIn: true,
+    hasKey: true,
+    keys: { anthropic: true, openai: false, compatible: false },
+    model: 'claude-opus-5-5',
+    endpointModel: null,
+    provider: 'anthropic',
+    prompts: [],
+    saveWords: true,
+    keepAskHistory: true,
+  }
+  const AT = '2026-12-08T10:00:00.000Z'
+
+  /** The fake account: kept conversations by id, newest last, and every request to the two endpoints. */
+  let kept: Map<string, Thread>
+  let accountCalls: { url: string; body: Record<string, unknown> }[]
+  let failSaves: number
+
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+  function account(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+    const url = String(input)
+    if (!url.startsWith('/account/')) return streamedAnswer(input, init)
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>
+    accountCalls.push({ url, body })
+    if (url === '/account/ask-history') return Promise.resolve(json({ keep: body.keep, deleted: 0 }))
+    const id = String(body.id)
+    switch (body.action) {
+      case 'list':
+        return Promise.resolve(
+          json({
+            keep: true,
+            threads: [...kept]
+              .reverse()
+              .map(([key, t]) => ({ id: key, title: 't', turns: t.turns.length, updatedAt: AT })),
+          }),
+        )
+      case 'open': {
+        const thread = kept.get(id)
+        return Promise.resolve(thread ? json({ id, thread, updatedAt: AT }) : json({ error: 'not_found' }, 404))
+      }
+      case 'save':
+        if (failSaves > 0) {
+          failSaves--
+          return Promise.resolve(json({ error: 'failed' }, 500))
+        }
+        kept.delete(id)
+        kept.set(id, body.thread as Thread)
+        return Promise.resolve(json({ updatedAt: AT }))
+      default:
+        return Promise.resolve(json({ deleted: kept.delete(id) ? 1 : 0 }))
+    }
+  }
+
+  const saves = () => accountCalls.filter((c) => c.body.action === 'save')
+  const threadCalls = () => accountCalls.filter((c) => c.url.startsWith('/account/ask-threads/'))
+
+  async function answerWith(hook: { current: ReturnType<typeof useAsk> }, question: string, text: string) {
+    const before = calls.length
+    const turns = hook.current.thread.turns.length
+    void hook.current.ask(question)
+    await vi.waitFor(() => expect(calls).toHaveLength(before + 1))
+    lastCall().send({ type: 'text', text }, { type: 'done', stop: 'end_turn' })
+    await vi.waitFor(() => expect(hook.current.thread.turns).toHaveLength(turns + 2))
+  }
+
+  beforeEach(() => {
+    kept = new Map()
+    accountCalls = []
+    failSaves = 0
+    fetchSpy.mockImplementation(account)
+    setupMock.getAskSetup.mockResolvedValue(SETUP)
+  })
+
+  it('sends nothing to the account with keeping off, the default, and keeps the conversation here as before', async () => {
+    setupMock.getAskSetup.mockResolvedValue({ ...SETUP, keepAskHistory: false })
+    saveThread(localStorage, BOOK, savedThread())
+    const hook = mountHook(useKept, { book: BOOK, signedIn: true, active: true })
+    await vi.waitFor(() => expect(hook.current.setup).toMatchObject({ keepAskHistory: false }))
+    expect(hook.current).toMatchObject({ keptIn: 'browser', threadId: null, thread: savedThread() })
+    await answerWith(hook, 'And then?', 'He sails.')
+    expect(loadThread(localStorage, BOOK).turns).toHaveLength(4)
+    hook.current.clear()
+    await vi.waitFor(() => expect(hook.current.thread.turns).toEqual([]))
+    expect(localStorage.getItem(threadKey(BOOK))).toBeNull()
+    expect(threadCalls()).toEqual([])
+  })
+
+  it('asks for the setup once the panel opens, and never while signed out', async () => {
+    const hook = mountHook(useKept, { book: BOOK, signedIn: true, active: false })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(setupMock.getAskSetup).not.toHaveBeenCalled()
+    hook.rerender({ book: BOOK, signedIn: true, active: true })
+    await vi.waitFor(() => expect(setupMock.getAskSetup).toHaveBeenCalledTimes(1))
+    const signedOut = mountHook(useKept, { book: OTHER_BOOK, signedIn: false, active: true })
+    await vi.waitFor(() => expect(signedOut.current.setup).toEqual({ signedIn: false }))
+    expect(setupMock.getAskSetup).toHaveBeenCalledTimes(1)
+  })
+
+  it('brings this browser’s conversation into the account once, and removes the local copy', async () => {
+    saveThread(localStorage, BOOK, savedThread())
+    const hook = mountHook(useKept, { book: BOOK, signedIn: true, active: true })
+    await vi.waitFor(() => expect(hook.current.keptIn).toBe('account'))
+    await vi.waitFor(() => expect(kept.size).toBe(1))
+    const [id, thread] = [...kept][0] ?? []
+    expect(thread).toEqual(savedThread())
+    expect(hook.current).toMatchObject({ threadId: id, thread: savedThread() })
+    expect(localStorage.getItem(threadKey(BOOK))).toBeNull()
+    hook.unmount()
+    const again = mountHook(useKept, { book: BOOK, signedIn: true, active: true })
+    await vi.waitFor(() => expect(again.current.threadId).toBe(id))
+    expect(saves()).toHaveLength(1)
+  })
+
+  it('opens the newest conversation kept for the book', async () => {
+    kept.set('00000000-0000-4000-8000-000000000001', { ...savedThread(), turns: savedThread().turns.slice(0, 1) })
+    kept.set('00000000-0000-4000-8000-000000000002', savedThread())
+    const hook = mountHook(useKept, { book: BOOK, signedIn: true, active: true })
+    await vi.waitFor(() => expect(hook.current.threadId).toBe('00000000-0000-4000-8000-000000000002'))
+    expect(hook.current.thread).toEqual(savedThread())
+    expect(saves()).toEqual([])
+  })
+
+  it('saves the whole conversation after a finished answer, and tries a failed save again', async () => {
+    const hook = mountHook(useKept, { book: BOOK, signedIn: true, active: true })
+    await vi.waitFor(() => expect(hook.current.keptIn).toBe('account'))
+    failSaves = 1
+    await answerWith(hook, 'Who is Ishmael?', 'The narrator.')
+    await vi.waitFor(() => expect(saves()).toHaveLength(1))
+    expect(kept.size).toBe(0)
+    hook.rerender({ book: BOOK, signedIn: true, active: false })
+    hook.rerender({ book: BOOK, signedIn: true, active: true })
+    await vi.waitFor(() => expect(kept.size).toBe(1))
+    expect(kept.get(hook.current.threadId ?? '')?.turns).toMatchObject([
+      { role: 'user', text: 'Who is Ishmael?' },
+      { role: 'assistant', text: 'The narrator.' },
+    ])
+    expect(localStorage.getItem(threadKey(BOOK))).toBeNull()
+  })
+
+  it('starts a new conversation under a new id with New, keeping the last one', async () => {
+    const hook = mountHook(useKept, { book: BOOK, signedIn: true, active: true })
+    await vi.waitFor(() => expect(hook.current.keptIn).toBe('account'))
+    await answerWith(hook, 'First?', 'One.')
+    const first = hook.current.threadId
+    await hook.current.startNew()
+    await vi.waitFor(() => expect(hook.current.threadId).not.toBe(first))
+    expect(hook.current.thread.turns).toEqual([])
+    await answerWith(hook, 'Second?', 'Two.')
+    await vi.waitFor(() => expect(kept.size).toBe(2))
+    expect(kept.get(first ?? '')?.turns[0]?.text).toBe('First?')
+    expect(kept.get(hook.current.threadId ?? '')?.turns[0]?.text).toBe('Second?')
+  })
+
+  it('turns keeping on and brings the conversation in, then off, keeping the open one in this browser', async () => {
+    setupMock.getAskSetup.mockResolvedValue({ ...SETUP, keepAskHistory: false })
+    saveThread(localStorage, BOOK, savedThread())
+    const hook = mountHook(useKept, { book: BOOK, signedIn: true, active: true })
+    await vi.waitFor(() => expect(hook.current.setup).toMatchObject({ keepAskHistory: false }))
+    expect(await hook.current.setKeep(true)).toBe(true)
+    await vi.waitFor(() => expect(kept.size).toBe(1))
+    await vi.waitFor(() => expect(hook.current).toMatchObject({ keptIn: 'account', setup: { keepAskHistory: true } }))
+    expect(localStorage.getItem(threadKey(BOOK))).toBeNull()
+
+    await answerWith(hook, 'And then?', 'He sails.')
+    expect(await hook.current.setKeep(false)).toBe(true)
+    await vi.waitFor(() => expect(hook.current.keptIn).toBe('browser'))
+    expect(loadThread(localStorage, BOOK).turns).toHaveLength(4)
+    expect(hook.current.thread.turns).toHaveLength(4)
+    expect(accountCalls.filter((c) => c.url === '/account/ask-history').map((c) => c.body)).toEqual([
+      { keep: true },
+      { keep: false },
     ])
   })
 })

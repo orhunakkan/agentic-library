@@ -1,0 +1,375 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { type KeeperView, SAVE_DELAY_MS, ThreadKeeper } from '~/client/features/ask/thread-keeper'
+import { loadThread, saveThread, threadKey } from '~/client/features/ask/thread-store'
+import type { ThreadsApi } from '~/client/features/ask/threads-client'
+import type { Thread } from '~/shared/ask/thread'
+
+const BOOK = 'the-prophet'
+const AT = '2026-12-08T10:00:00.000Z'
+
+function memoryStorage(): Storage {
+  const data = new Map<string, string>()
+  return {
+    get length() {
+      return data.size
+    },
+    key: (i) => [...data.keys()][i] ?? null,
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => {
+      data.set(k, v)
+    },
+    removeItem: (k) => {
+      data.delete(k)
+    },
+    clear: () => data.clear(),
+  }
+}
+
+const threadOf = (...questions: string[]): Thread => ({
+  v: 1,
+  wholeBook: false,
+  turns: questions.flatMap((question, i) => [
+    { role: 'user' as const, text: question, citations: [], at: 10 + i * 2 },
+    { role: 'assistant' as const, text: `About ${question}`, citations: [], at: 11 + i * 2 },
+  ]),
+})
+
+const ok = <T>(value: T) => Promise.resolve({ ok: true as const, value })
+const failed = () => Promise.resolve({ ok: false as const, problem: 'failed' as const })
+
+/** A fake account: the conversations it holds per id, and every call made to it. */
+function fakeApi() {
+  const kept = new Map<string, Thread>()
+  const api = {
+    list: vi.fn<ThreadsApi['list']>((_book: string) =>
+      ok({
+        keep: true,
+        threads: [...kept]
+          .reverse()
+          .map(([id, thread]) => ({ id, title: 't', turns: thread.turns.length, updatedAt: AT })),
+      }),
+    ),
+    open: vi.fn<ThreadsApi['open']>((_book: string, id: string) => {
+      const thread = kept.get(id)
+      return thread
+        ? ok({ id, thread, updatedAt: AT })
+        : Promise.resolve({ ok: false as const, problem: 'not_found' as const })
+    }),
+    save: vi.fn<ThreadsApi['save']>((_book: string, id: string, thread: Thread) => {
+      kept.set(id, thread)
+      return ok({ updatedAt: AT })
+    }),
+    remove: vi.fn<ThreadsApi['remove']>((_book: string, id: string) => ok({ deleted: kept.delete(id) ? 1 : 0 })),
+    removeBook: vi.fn<ThreadsApi['removeBook']>((_book: string) => ok({ deleted: 0 })),
+    setKeep: vi.fn<ThreadsApi['setKeep']>((keep: boolean, _deleteKept?: boolean) => ok({ keep, deleted: 0 })),
+  }
+  return { api, kept }
+}
+
+let storage: Storage
+let ids: number
+const newId = () => `id-${++ids}`
+
+function keeperWith(api: ThreadsApi) {
+  const views: KeeperView[] = []
+  const keeper = new ThreadKeeper(BOOK, { storage, api, newId }, (view) => views.push(view))
+  return { keeper, views }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  storage = memoryStorage()
+  ids = 0
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('kept in this browser', () => {
+  it('starts with this browser’s thread and saves each change to it, sending nothing', async () => {
+    saveThread(storage, BOOK, threadOf('One?'))
+    const { api } = fakeApi()
+    const { keeper } = keeperWith(api)
+    expect(keeper.view).toEqual({ thread: threadOf('One?'), id: null, keptIn: 'browser', unsaved: false })
+    keeper.store(threadOf('One?', 'Two?'))
+    expect(loadThread(storage, BOOK)).toEqual(threadOf('One?', 'Two?'))
+    await vi.runAllTimersAsync()
+    expect(await keeper.flush()).toBe(true)
+    expect(api.save).not.toHaveBeenCalled()
+    expect(api.list).not.toHaveBeenCalled()
+  })
+
+  it('clears the thread, keeping the switches, as before', () => {
+    const { keeper } = keeperWith(fakeApi().api)
+    keeper.store({ ...threadOf('One?'), wholeBook: true })
+    keeper.clear()
+    expect(keeper.view.thread).toEqual({ v: 1, wholeBook: true, turns: [] })
+    expect(loadThread(storage, BOOK)).toEqual({ v: 1, wholeBook: true, turns: [] })
+    keeper.store({ v: 1, wholeBook: false, turns: [] })
+    keeper.store(threadOf('One?'))
+    keeper.clear()
+    expect(storage.getItem(threadKey(BOOK))).toBeNull()
+  })
+})
+
+describe('moving into the account', () => {
+  it('brings this browser’s thread over under a new id, then removes the local copy', async () => {
+    saveThread(storage, BOOK, threadOf('Mine?'))
+    const { api, kept } = fakeApi()
+    const { keeper } = keeperWith(api)
+    await keeper.keepInAccount()
+    expect(api.save).toHaveBeenCalledWith(BOOK, 'id-1', threadOf('Mine?'))
+    expect(kept.get('id-1')).toEqual(threadOf('Mine?'))
+    expect(keeper.view).toEqual({ thread: threadOf('Mine?'), id: 'id-1', keptIn: 'account', unsaved: false })
+    expect(storage.getItem(threadKey(BOOK))).toBeNull()
+    expect(api.list).not.toHaveBeenCalled()
+  })
+
+  it('keeps the local copy when bringing it over fails, and tries again on the next flush', async () => {
+    saveThread(storage, BOOK, threadOf('Mine?'))
+    const { api, kept } = fakeApi()
+    api.save.mockImplementationOnce(failed)
+    const { keeper } = keeperWith(api)
+    await keeper.keepInAccount()
+    expect(keeper.view).toMatchObject({ id: 'id-1', keptIn: 'account', unsaved: true })
+    expect(loadThread(storage, BOOK)).toEqual(threadOf('Mine?'))
+    expect(await keeper.flush()).toBe(true)
+    expect(kept.get('id-1')).toEqual(threadOf('Mine?'))
+    expect(storage.getItem(threadKey(BOOK))).toBeNull()
+    expect(keeper.view.unsaved).toBe(false)
+  })
+
+  it('opens the newest kept conversation when this browser has none, keeping the switches', async () => {
+    saveThread(storage, BOOK, { v: 1, wholeBook: true, turns: [] })
+    const { api, kept } = fakeApi()
+    kept.set('older', threadOf('Older?'))
+    kept.set('newest', threadOf('Newest?'))
+    const { keeper, views } = keeperWith(api)
+    await keeper.keepInAccount()
+    expect(api.open).toHaveBeenCalledWith(BOOK, 'newest')
+    expect(keeper.view).toEqual({ thread: threadOf('Newest?'), id: 'newest', keptIn: 'account', unsaved: false })
+    expect(views[0]).toEqual({
+      thread: { v: 1, wholeBook: true, turns: [] },
+      id: 'id-1',
+      keptIn: 'account',
+      unsaved: false,
+    })
+    expect(api.save).not.toHaveBeenCalled()
+  })
+
+  it('starts an empty conversation under a new id when the account has none, saving nothing yet', async () => {
+    const { api } = fakeApi()
+    const { keeper } = keeperWith(api)
+    await keeper.keepInAccount()
+    expect(keeper.view).toEqual({
+      thread: { v: 1, wholeBook: false, turns: [] },
+      id: 'id-1',
+      keptIn: 'account',
+      unsaved: false,
+    })
+    keeper.store({ v: 1, wholeBook: true, turns: [] })
+    await vi.runAllTimersAsync()
+    expect(api.save).not.toHaveBeenCalled()
+  })
+
+  it('leaves a conversation the reader started while the list was loading alone', async () => {
+    const { api, kept } = fakeApi()
+    kept.set('older', threadOf('Older?'))
+    let listed: () => void = () => {}
+    api.list.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          listed = () =>
+            resolve({
+              ok: true,
+              value: { keep: true, threads: [{ id: 'older', title: 't', turns: 2, updatedAt: AT }] },
+            })
+        }),
+    )
+    const { keeper } = keeperWith(api)
+    const moving = keeper.keepInAccount()
+    keeper.store(threadOf('Asked meanwhile?'))
+    listed()
+    await moving
+    expect(api.open).not.toHaveBeenCalled()
+    expect(keeper.view).toMatchObject({ thread: threadOf('Asked meanwhile?'), id: 'id-1' })
+  })
+})
+
+describe('saving to the account', () => {
+  async function inAccount() {
+    const { api, kept } = fakeApi()
+    const { keeper } = keeperWith(api)
+    await keeper.keepInAccount()
+    return { api, kept, keeper }
+  }
+
+  it('saves the whole thread SAVE_DELAY_MS after the last change, once', async () => {
+    const { api, kept, keeper } = await inAccount()
+    expect(SAVE_DELAY_MS).toBe(500)
+    keeper.store(threadOf('One?'))
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS - 100)
+    keeper.store(threadOf('One?', 'Two?'))
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS - 100)
+    expect(api.save).not.toHaveBeenCalled()
+    expect(keeper.view.unsaved).toBe(true)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(api.save).toHaveBeenCalledTimes(1)
+    expect(kept.get('id-1')).toEqual(threadOf('One?', 'Two?'))
+    expect(keeper.view.unsaved).toBe(false)
+    expect(storage.getItem(threadKey(BOOK))).toBeNull()
+  })
+
+  it('keeps a failed save unsaved, and tries again on the next change', async () => {
+    const { api, kept, keeper } = await inAccount()
+    api.save.mockImplementationOnce(failed)
+    keeper.store(threadOf('One?'))
+    await vi.runAllTimersAsync()
+    expect(keeper.view.unsaved).toBe(true)
+    expect(kept.size).toBe(0)
+    keeper.store(threadOf('One?', 'Two?'))
+    await vi.runAllTimersAsync()
+    expect(kept.get('id-1')).toEqual(threadOf('One?', 'Two?'))
+    expect(keeper.view.unsaved).toBe(false)
+  })
+
+  it('keeps a change made while a save is on its way unsaved, and saves it after', async () => {
+    const { api, kept, keeper } = await inAccount()
+    let release: () => void = () => {}
+    api.save.mockImplementationOnce(
+      (_book, id, thread) =>
+        new Promise((resolve) => {
+          release = () => {
+            kept.set(id, thread)
+            resolve({ ok: true, value: { updatedAt: AT } })
+          }
+        }),
+    )
+    keeper.store(threadOf('One?'))
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+    keeper.store(threadOf('One?', 'Two?'))
+    release()
+    await vi.runAllTimersAsync()
+    expect(kept.get('id-1')).toEqual(threadOf('One?', 'Two?'))
+    expect(keeper.view.unsaved).toBe(false)
+  })
+
+  it('starts a new conversation under a new id, saving the last one first and keeping the switches', async () => {
+    const { api, kept, keeper } = await inAccount()
+    keeper.store({ ...threadOf('One?'), wholeBook: true, tutor: true })
+    await keeper.startNew()
+    expect(kept.get('id-1')).toEqual({ ...threadOf('One?'), wholeBook: true, tutor: true })
+    expect(keeper.view).toEqual({
+      thread: { v: 1, wholeBook: true, tutor: true, turns: [] },
+      id: 'id-2',
+      keptIn: 'account',
+      unsaved: false,
+    })
+    keeper.store({ ...threadOf('Two?'), wholeBook: true, tutor: true })
+    await vi.runAllTimersAsync()
+    expect(api.save).toHaveBeenLastCalledWith(BOOK, 'id-2', { ...threadOf('Two?'), wholeBook: true, tutor: true })
+    expect(kept.size).toBe(2)
+  })
+
+  it('starts a new conversation on Clear, so the kept one is never overwritten', async () => {
+    const { kept, keeper } = await inAccount()
+    keeper.store(threadOf('One?'))
+    keeper.clear()
+    await vi.runAllTimersAsync()
+    expect(keeper.view).toMatchObject({ id: 'id-2', thread: { turns: [] } })
+    keeper.store(threadOf('Two?'))
+    await vi.runAllTimersAsync()
+    expect(kept.get('id-1')).toEqual(threadOf('One?'))
+    expect(kept.get('id-2')).toEqual(threadOf('Two?'))
+  })
+
+  it('opens a past conversation, and answers false for one that is gone', async () => {
+    const { kept, keeper } = await inAccount()
+    kept.set('past', threadOf('Past?'))
+    expect(await keeper.open('past')).toBe(true)
+    expect(keeper.view).toEqual({ thread: threadOf('Past?'), id: 'past', keptIn: 'account', unsaved: false })
+    expect(await keeper.open('gone')).toBe(false)
+    expect(keeper.view.id).toBe('past')
+  })
+
+  it('deletes a conversation, starting a new one when it was the open one', async () => {
+    const { kept, keeper } = await inAccount()
+    kept.set('past', threadOf('Past?'))
+    keeper.store(threadOf('Open?'))
+    await vi.runAllTimersAsync()
+    expect(await keeper.remove('past')).toBe(true)
+    expect(keeper.view.id).toBe('id-1')
+    expect(await keeper.remove('id-1')).toBe(true)
+    expect(keeper.view).toEqual({
+      thread: { v: 1, wholeBook: false, turns: [] },
+      id: 'id-2',
+      keptIn: 'account',
+      unsaved: false,
+    })
+    expect(kept.size).toBe(0)
+  })
+
+  it('lists the book’s conversations', async () => {
+    const { api, keeper } = await inAccount()
+    expect(await keeper.list()).toEqual({ ok: true, value: { keep: true, threads: [] } })
+    expect(api.list).toHaveBeenCalledWith(BOOK)
+  })
+
+  it('stops telling the hook of changes once closed, but still sends what is unsaved', async () => {
+    const { kept, keeper } = await inAccount()
+    const views: KeeperView[] = []
+    const watched = new ThreadKeeper(BOOK, { storage, api: fakeApi().api, newId }, (view) => views.push(view))
+    watched.close()
+    watched.store(threadOf('Late?'))
+    expect(views).toEqual([])
+    keeper.store(threadOf('Last?'))
+    keeper.close()
+    await vi.runAllTimersAsync()
+    expect(kept.get('id-1')).toEqual(threadOf('Last?'))
+  })
+})
+
+describe('turning keeping on and off', () => {
+  it('turns it on, then brings this browser’s thread in', async () => {
+    saveThread(storage, BOOK, threadOf('Mine?'))
+    const { api, kept } = fakeApi()
+    const { keeper } = keeperWith(api)
+    expect(await keeper.setKeep(true)).toBe(true)
+    expect(api.setKeep).toHaveBeenCalledWith(true, false)
+    await vi.runAllTimersAsync()
+    expect(kept.get('id-1')).toEqual(threadOf('Mine?'))
+    expect(keeper.view).toMatchObject({ keptIn: 'account', id: 'id-1' })
+  })
+
+  it('turns it off after saving what is unsaved, and goes back to this browser from the open conversation', async () => {
+    const { api, kept } = fakeApi()
+    const { keeper } = keeperWith(api)
+    await keeper.keepInAccount()
+    keeper.store(threadOf('Open?'))
+    expect(await keeper.setKeep(false)).toBe(true)
+    expect(kept.get('id-1')).toEqual(threadOf('Open?'))
+    expect(api.save.mock.invocationCallOrder[0]).toBeLessThan(api.setKeep.mock.invocationCallOrder[0] as number)
+    expect(keeper.view).toEqual({ thread: threadOf('Open?'), id: null, keptIn: 'browser', unsaved: false })
+    expect(loadThread(storage, BOOK)).toEqual(threadOf('Open?'))
+  })
+
+  it('turns it off and deletes what was kept without saving first, keeping the open conversation here', async () => {
+    const { api } = fakeApi()
+    const { keeper } = keeperWith(api)
+    await keeper.keepInAccount()
+    keeper.store(threadOf('Open?'))
+    expect(await keeper.setKeep(false, true)).toBe(true)
+    expect(api.setKeep).toHaveBeenCalledWith(false, true)
+    expect(api.save).not.toHaveBeenCalled()
+    expect(loadThread(storage, BOOK)).toEqual(threadOf('Open?'))
+  })
+
+  it('changes nothing when the setting can’t be saved', async () => {
+    const { api } = fakeApi()
+    api.setKeep.mockImplementationOnce(failed)
+    const { keeper } = keeperWith(api)
+    expect(await keeper.setKeep(true)).toBe(false)
+    expect(keeper.view.keptIn).toBe('browser')
+  })
+})

@@ -104,7 +104,6 @@ export function Reader({
   >(null)
   const [turn, setTurn] = useState<Turn>('fade')
   const intent = useNavigationIntent()
-  const ask = useAsk(view.book.slug, positionOf(view))
   const [askSheetOpen, setAskSheetOpen] = useState(false)
   const askButton = useRef<HTMLButtonElement>(null)
   const askBox = useRef<HTMLTextAreaElement>(null)
@@ -113,6 +112,7 @@ export function Reader({
   const readingArea = useRef<HTMLDivElement>(null)
   const panelOpen = desktop && prefs.askOpen
   const sheetOpen = askSheetOpen && !desktop
+  const ask = useAsk(view.book.slug, positionOf(view), { signedIn, active: panelOpen || sheetOpen })
   const askVoice = useAskVoice({
     ask,
     lang: view.book.language,
@@ -807,7 +807,6 @@ export function Reader({
           >
             <AskPanel
               {...askPanelProps}
-              active={panelOpen}
               heading={<h2 className="font-display text-[16px] font-semibold">Ask this book</h2>}
               onClose={toggleAsk}
               textareaRef={askBox}
@@ -943,7 +942,6 @@ export function Reader({
       <AskSheet open={sheetOpen && !offline} onOpenChange={setAskSheetOpen} tone={view.book.tone}>
         <AskPanel
           {...askPanelProps}
-          active={sheetOpen}
           heading={<Drawer.Title className="font-display text-[16px] font-semibold">Ask this book</Drawer.Title>}
           onClose={() => setAskSheetOpen(false)}
           onNavigate={() => setAskSheetOpen(false)}
