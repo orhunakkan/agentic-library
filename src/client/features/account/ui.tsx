@@ -176,18 +176,23 @@ export function Button({
   )
 }
 
-export function DateTime({ iso, timeOnly = false }: { iso: string; timeOnly?: boolean }) {
+/**
+ * A time in en-GB. Without `timeZone` it is the zone of whoever renders it, so a page the server renders shows the
+ * server's until something renders it again; with one, the server and the browser render the same text.
+ */
+export function DateTime({ iso, timeOnly = false, timeZone }: { iso: string; timeOnly?: boolean; timeZone?: string }) {
   const date = new Date(iso)
   return (
     <time dateTime={iso} suppressHydrationWarning>
       {timeOnly
-        ? date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+        ? date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone })
         : date.toLocaleString('en-GB', {
             day: 'numeric',
             month: 'short',
             year: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
+            timeZone,
           })}
     </time>
   )

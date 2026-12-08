@@ -17,6 +17,7 @@ const none = { reading: 0, listening: 0 }
 const stats = (years: number[]): Ready => ({
   state: 'ready',
   today: '2026-12-04',
+  zone: 'UTC',
   goalMinutes: 15,
   todaySeconds: 0,
   current: 0,
@@ -272,6 +273,12 @@ describe('StatsPage', () => {
   it('asks for a few pages before there is a reading speed', async () => {
     await mountAt('/account/stats', <StatsPage data={withTime()} />)
     await expect.element(page.getByTestId('stats-speed-line')).toHaveTextContent('Read a few pages to see your speed.')
+  })
+
+  it('gives a session’s start in the reader’s zone, as the server renders it, whatever the browser’s zone', async () => {
+    await mountAt('/account/stats', <StatsPage data={withTime({ zone: 'Pacific/Kiritimati' })} />)
+    const started = page.getByTestId('stats-session').nth(0).element().querySelector('time')
+    expect(started?.textContent).toBe('3 Dec 2026, 08:30')
   })
 
   it('links to this year only when the reader has no earlier year', async () => {

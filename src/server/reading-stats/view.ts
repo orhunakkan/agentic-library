@@ -216,6 +216,7 @@ export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, {
   return {
     state: 'ready',
     today,
+    zone,
     goalMinutes: summary.goalMinutes,
     todaySeconds: summary.todaySeconds,
     current: summary.current,

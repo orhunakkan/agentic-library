@@ -3,8 +3,8 @@ import { DateTime } from '~/client/features/account/ui'
 import type { SessionStats } from '~/shared/reading-stats/contract'
 import { formatDuration, SESSION_KINDS, SESSIONS_EMPTY, sessionBookTitle, sessionSpeedLine } from './stats-copy'
 
-/** The newest sessions: when each started, on this device's clock, its book, its kind and time, and its speed. */
-export function SessionList({ sessions }: { sessions: SessionStats[] }) {
+/** The newest sessions: when each started, in the reader's zone, its book, its kind and time, and its speed. */
+export function SessionList({ sessions, zone }: { sessions: SessionStats[]; zone: string }) {
   if (sessions.length === 0) {
     return (
       <p className="text-[15px] text-muted" data-testid="stats-sessions-empty">
@@ -37,7 +37,7 @@ export function SessionList({ sessions }: { sessions: SessionStats[] }) {
                 )}
               </p>
               <p className="text-[13px] text-muted">
-                <DateTime iso={session.startedAt} />
+                <DateTime iso={session.startedAt} timeZone={zone} />
               </p>
             </div>
             <div className="text-right text-[13.5px]">

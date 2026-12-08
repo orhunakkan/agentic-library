@@ -89,6 +89,8 @@ export type ReadingStatsState =
   | {
       state: 'ready'
       today: Day
+      /** The reader's time zone, which the page shows times in, so the server and the browser render them alike. */
+      zone: string
       goalMinutes: number
       todaySeconds: number
       current: number

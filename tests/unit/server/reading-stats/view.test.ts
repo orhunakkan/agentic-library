@@ -310,6 +310,12 @@ describe('toStatsState’s recent sessions', () => {
   })
 })
 
+describe('toStatsState’s zone', () => {
+  it('is the reader’s, so the page shows times as the server rendered them', () => {
+    expect(toStatsState({ ...base, zone: 'Europe/Istanbul', totals: [], finished: [] }).zone).toBe('Europe/Istanbul')
+  })
+})
+
 describe('toStatsState’s note on time not split by book', () => {
   const stateFor = (split: { unsplitThisYear: boolean; firstStartedAt: Date | null }, zone = 'UTC') =>
     toStatsState({ ...base, zone, totals: [], finished: [], split }).unsplitBefore

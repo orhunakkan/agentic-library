@@ -125,7 +125,7 @@ function ReadyStats({ data }: { data: Ready }) {
             <BookTimeList books={data.books} unsplitBefore={data.unsplitBefore} />
           </Section>
           <Section id="sessions" title="Recent sessions">
-            <SessionList sessions={data.sessions} />
+            <SessionList sessions={data.sessions} zone={data.zone} />
           </Section>
         </>
       ) : (
