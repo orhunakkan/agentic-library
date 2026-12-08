@@ -213,6 +213,16 @@ describe('POST /account/quizzes/<book>', () => {
     expect(await raw`select id from quiz_results order by id`).toHaveLength(2)
   })
 
+  it('saves a quiz whose text held a NUL character, without it', async () => {
+    const { user, cookie } = await signedIn()
+    const book = await importBook(user.id)
+    const body = save(1, at(1), 2)
+    body.questions[0] = { ...asked(1), question: 'Who\u0000?' }
+    await saved(cookie, book, body)
+    const [row] = await raw<{ questions: { question: string }[] }[]>`select questions from quiz_results`
+    expect(row?.questions[0]?.question).toBe('Who?')
+  })
+
   it('refuses a save at a page the book doesn’t have', async () => {
     const { user, cookie } = await signedIn()
     const book = await importBook(user.id)

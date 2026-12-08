@@ -26,21 +26,28 @@ const QUESTION_KEYS = ['question', 'choices', 'answer', 'picked', 'why'] as cons
 
 const isIndex = (value: unknown): value is 0 | 1 | 2 | 3 => value === 0 || value === 1 || value === 2 || value === 3
 
-const isText = (value: unknown, max: number): value is string =>
-  typeof value === 'string' && value.trim() !== '' && codePointCount(value) <= max
+/** A text without NUL characters, which the account's jsonb can't store; a model's JSON answer can hold one. */
+const withoutNul = (text: string) => text.replaceAll('\u0000', '')
+
+/** A non-empty text within `max` characters, without NUL characters; null when it isn't one. */
+function textOf(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null
+  const text = withoutNul(value)
+  return text.trim() !== '' && codePointCount(text) <= max ? text : null
+}
 
 function resultQuestion(value: unknown): QuizResultQuestion | null {
   if (!isObject(value) || !exactly(value, QUESTION_KEYS)) return null
-  const { choices } = value
-  if (!isText(value.question, RESULT_QUESTION_MAX) || !isIndex(value.answer) || !isIndex(value.picked)) return null
-  if (!Array.isArray(choices) || choices.length !== 4 || !choices.every((c) => isText(c, RESULT_CHOICE_MAX)))
-    return null
-  if (new Set(choices).size !== 4) return null
+  const question = textOf(value.question, RESULT_QUESTION_MAX)
+  if (!question || !isIndex(value.answer) || !isIndex(value.picked)) return null
+  if (!Array.isArray(value.choices) || value.choices.length !== 4) return null
+  const choices = value.choices.map((c) => textOf(c, RESULT_CHOICE_MAX))
+  if (!choices.every((c) => c !== null) || new Set(choices).size !== 4) return null
   if (typeof value.why !== 'string') return null
-  const why = withoutMarkers(value.why)
+  const why = withoutNul(withoutMarkers(value.why))
   if (codePointCount(why) > RESULT_WHY_MAX) return null
   return {
-    question: value.question,
+    question,
     choices: choices as QuizResultQuestion['choices'],
     answer: value.answer,
     picked: value.picked,

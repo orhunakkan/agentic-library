@@ -236,8 +236,9 @@ function parseQuestion(value: unknown, book: AskBook) {
 }
 
 /**
- * What a follow-up quiz tests again: the questions the reader missed in one of their results in this book, read from
- * the account, never the browser, and the page that quiz was asked on. Null when the result isn't theirs in this book,
+ * What a follow-up quiz tests again: the questions the reader missed in one of their results in this book, and the page
+ * that quiz was asked on. They are read from the account, not taken from the follow-up's request, but the browser saved
+ * them, so they are no more trusted than a typed question: followUpPart escapes them. Null when the result isn't theirs in this book,
  * nothing was missed, or its page is gone or past the reader's.
  */
 async function missedIn(

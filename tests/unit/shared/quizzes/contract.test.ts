@@ -29,6 +29,16 @@ describe('parseResultQuestions', () => {
     expect(read?.why).toBe('She sees a project in her.')
   })
 
+  it('takes NUL characters out, as the account can’t store them', () => {
+    const [read] =
+      parseResultQuestions([
+        question({ question: 'Why\u0000?', choices: ['A\u0000', 'B', 'C', 'D'], why: 'Be\u0000cause.' }),
+      ]) ?? []
+    expect(read).toMatchObject({ question: 'Why?', choices: ['A', 'B', 'C', 'D'], why: 'Because.' })
+    expect(parseResultQuestions([question({ choices: ['A', 'A\u0000', 'C', 'D'] })])).toBeNull()
+    expect(parseResultQuestions([question({ question: '\u0000' })])).toBeNull()
+  })
+
   it('takes 1 to RESULT_QUESTIONS_MAX questions', () => {
     expect(RESULT_QUESTIONS_MAX).toBe(10)
     expect(parseResultQuestions([])).toBeNull()
