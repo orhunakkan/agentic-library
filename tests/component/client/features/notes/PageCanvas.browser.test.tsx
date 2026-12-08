@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
+import { type Camera, FIT } from '~/client/features/notes/canvas/camera'
 import { PageCanvas } from '~/client/features/notes/PageCanvas'
 import type { Stroke } from '~/shared/notes/format'
 import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
@@ -215,5 +217,168 @@ describe('PageCanvas', () => {
     pointer('pointerdown', 10, 10)
     pointer('pointerup', 10, 10)
     expect(onErase).toHaveBeenCalledTimes(2)
+  })
+})
+
+/** A page 700 pixels wide and 990 tall, whose camera follows what it asks for, as the editor's does. */
+function Zoomable({
+  onCamera,
+  onStrokes,
+}: {
+  onCamera: (camera: Camera) => void
+  onStrokes: (ended: Stroke[]) => void
+}) {
+  const [camera, setCamera] = useState(FIT)
+  return (
+    <div style={{ width: 700 }}>
+      <PageCanvas
+        strokes={[]}
+        pageColor="light"
+        ink={{ tool: 'pen', color: 'ink', width: 'fine' }}
+        camera={camera}
+        onCamera={(next) => {
+          setCamera(next)
+          onCamera(next)
+        }}
+        onStrokes={onStrokes}
+        onErase={vi.fn()}
+      />
+    </div>
+  )
+}
+
+describe('pinching a page with two fingers', () => {
+  async function mountZoomable() {
+    const onCamera = vi.fn<(camera: Camera) => void>()
+    const onStrokes = vi.fn<(ended: Stroke[]) => void>()
+    mount(<Zoomable onCamera={onCamera} onStrokes={onStrokes} />)
+    await expect.element(notePage).toBeVisible()
+    await expect.poll(() => notePage.element().getBoundingClientRect().width).toBe(700)
+    return { onCamera, onStrokes }
+  }
+
+  /** A finger, or the Pencil, on the page at (x, y) pixels from its top left. */
+  function touchAt(identifier: number, x: number, y: number, touchType: 'direct' | 'stylus' = 'direct') {
+    const target = notePage.element()
+    const rect = target.getBoundingClientRect()
+    const touch = new Touch({ identifier, target, clientX: rect.left + x, clientY: rect.top + y })
+    /** Chromium keeps no `touchType`, which iPadOS Safari gives every touch. */
+    Object.defineProperty(touch, 'touchType', { value: touchType })
+    return touch
+  }
+
+  /** Sends a touch event with `touches` on the page, and returns it. */
+  function sendTouches(type: string, touches: Touch[], { cancelable = true, changed = touches } = {}) {
+    const event = new TouchEvent(type, {
+      bubbles: true,
+      cancelable,
+      touches,
+      targetTouches: touches,
+      changedTouches: changed,
+    })
+    notePage.element().dispatchEvent(event)
+    return event
+  }
+
+  /** Two fingers 100 pixels apart about the page's middle, moved 200 apart: 200% around the middle. */
+  function pinchOpen() {
+    const first = touchAt(1, 300, 495)
+    sendTouches('touchstart', [first])
+    sendTouches('touchstart', [first, touchAt(2, 400, 495)], { changed: [touchAt(2, 400, 495)] })
+    return sendTouches('touchmove', [touchAt(1, 250, 495), touchAt(2, 450, 495)])
+  }
+
+  const transforms = () =>
+    Array.from(notePage.element().querySelectorAll('canvas')).map((canvas) => canvas.style.transform)
+
+  it('zooms as two fingers move apart, around their midpoint, and pans as they move together', async () => {
+    const { onCamera } = await mountZoomable()
+    pinchOpen()
+    expect(onCamera).not.toHaveBeenCalled()
+    sendTouches('touchend', [], { changed: [touchAt(1, 250, 495), touchAt(2, 450, 495)] })
+    expect(onCamera.mock.calls).toEqual([[{ zoom: 2, x: 525, y: 742.5 }]])
+
+    /** At 200% on a 700-pixel page, a pixel is 1.5 page units: 70 pixels left moves the view 105 units right. */
+    sendTouches('touchstart', [touchAt(3, 300, 400), touchAt(4, 400, 400)])
+    sendTouches('touchmove', [touchAt(3, 230, 400), touchAt(4, 330, 400)])
+    sendTouches('touchend', [touchAt(4, 330, 400)], { changed: [touchAt(3, 230, 400)] })
+    const panned = onCamera.mock.calls[1]?.[0]
+    expect(panned?.zoom).toBe(2)
+    expect(panned?.x).toBeCloseTo(630, 6)
+    expect(panned?.y).toBeCloseTo(742.5, 6)
+  })
+
+  it("cancels two fingers' touchmove, and leaves one finger's to the browser so it scrolls", async () => {
+    await mountZoomable()
+    const one = touchAt(1, 300, 495)
+    expect(sendTouches('touchstart', [one]).defaultPrevented).toBe(false)
+    expect(sendTouches('touchmove', [touchAt(1, 300, 400)]).defaultPrevented).toBe(false)
+    expect(pinchOpen().defaultPrevented).toBe(true)
+  })
+
+  it('shows the pinch with a transform on both canvases while it moves, and none once the page is drawn again', async () => {
+    await mountZoomable()
+    expect(transforms()).toEqual(['', ''])
+    pinchOpen()
+    expect(transforms()).toEqual(['translate(-350px, -495px) scale(2)', 'translate(-350px, -495px) scale(2)'])
+    sendTouches('touchend', [], { changed: [touchAt(1, 250, 495), touchAt(2, 450, 495)] })
+    await expect.poll(transforms).toEqual(['', ''])
+  })
+
+  it('does nothing with two fingers while the pen draws, as a resting palm is a touch', async () => {
+    const { onCamera, onStrokes } = await mountZoomable()
+    pointer('pointerdown', 100, 100)
+    expect(pinchOpen().defaultPrevented).toBe(false)
+    expect(transforms()).toEqual(['', ''])
+    pointer('pointermove', 150, 100)
+    pointer('pointerup', 150, 100)
+    sendTouches('touchend', [], { changed: [touchAt(1, 250, 495), touchAt(2, 450, 495)] })
+    expect(onCamera).not.toHaveBeenCalled()
+    expect(onStrokes).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends a pinch where it is when the pen goes down, and draws through the new camera', async () => {
+    const { onCamera, onStrokes } = await mountZoomable()
+    pinchOpen()
+    pointer('pointerdown', 0, 0)
+    expect(onCamera.mock.calls).toEqual([[{ zoom: 2, x: 525, y: 742.5 }]])
+    expect(sendTouches('touchmove', [touchAt(1, 100, 495), touchAt(2, 600, 495)]).defaultPrevented).toBe(false)
+    pointer('pointermove', 70, 0)
+    pointer('pointerup', 70, 0)
+    expect(onCamera).toHaveBeenCalledTimes(1)
+    expect(onStrokes.mock.calls[0]?.[0]?.[0]?.points).toEqual([525, 743, 50, 630, 743, 50])
+  })
+
+  it("doesn't count the Pencil's touches as fingers", async () => {
+    const { onCamera } = await mountZoomable()
+    const finger = touchAt(1, 300, 495)
+    sendTouches('touchstart', [finger, touchAt(2, 400, 495, 'stylus')])
+    sendTouches('touchmove', [touchAt(1, 250, 495), touchAt(2, 450, 495, 'stylus')])
+    sendTouches('touchend', [], { changed: [touchAt(1, 250, 495), touchAt(2, 450, 495, 'stylus')] })
+    expect(onCamera).not.toHaveBeenCalled()
+  })
+
+  it('leaves a second finger to the browser once it has started scrolling', async () => {
+    const { onCamera } = await mountZoomable()
+    sendTouches('touchstart', [touchAt(1, 300, 495)])
+    sendTouches('touchmove', [touchAt(1, 300, 450)], { cancelable: false })
+    sendTouches('touchstart', [touchAt(1, 300, 450), touchAt(2, 400, 450)], { changed: [touchAt(2, 400, 450)] })
+    const moved = sendTouches('touchmove', [touchAt(1, 250, 450), touchAt(2, 450, 450)], { cancelable: false })
+    expect(moved.defaultPrevented).toBe(false)
+    expect(transforms()).toEqual(['', ''])
+    sendTouches('touchend', [], { changed: [touchAt(1, 250, 450), touchAt(2, 450, 450)] })
+    expect(onCamera).not.toHaveBeenCalled()
+  })
+
+  it('ignores a third finger, and ends the pinch only when one of its two fingers lifts', async () => {
+    const { onCamera } = await mountZoomable()
+    pinchOpen()
+    const third = touchAt(5, 600, 900)
+    sendTouches('touchstart', [touchAt(1, 250, 495), touchAt(2, 450, 495), third], { changed: [third] })
+    sendTouches('touchmove', [touchAt(1, 250, 495), touchAt(2, 450, 495), touchAt(5, 10, 10)])
+    sendTouches('touchend', [touchAt(1, 250, 495), touchAt(2, 450, 495)], { changed: [touchAt(5, 10, 10)] })
+    expect(onCamera).not.toHaveBeenCalled()
+    sendTouches('touchend', [touchAt(1, 250, 495)], { changed: [touchAt(2, 450, 495)] })
+    expect(onCamera.mock.calls).toEqual([[{ zoom: 2, x: 525, y: 742.5 }]])
   })
 })

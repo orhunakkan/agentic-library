@@ -148,9 +148,11 @@ function showPage({ pageId, always, focus }: Shown): void {
 }
 
 /**
- * The note editor: up to 50 A4 pages with a square grid, one under the other, drawn on with a pen or a mouse. Each
- * change saves itself a second later, sending only the pages that changed. A new note (`note` null) is stored with its
- * first change, a stroke or an added page, and `onCreated` gets its id for the address.
+ * The note editor: up to 50 A4 pages with a square grid, one under the other, drawn on with a pen or a mouse. Each page
+ * zooms from 100% to 400% inside its own frame, with two fingers, the wheel or its zoom buttons, while the toolbar and
+ * the column stay put; zoom is a view, never saved. Each change saves itself a second later, sending only the pages
+ * that changed. A new note (`note` null) is stored with its first change, a stroke or an added page, and `onCreated`
+ * gets its id for the address.
  */
 export function NoteEditor({
   note,

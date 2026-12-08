@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { FIT, MAX_ZOOM } from '~/client/features/notes/canvas/camera'
-import { frameAnchor, gestureOf, wheelCamera } from '~/client/features/notes/canvas/gestures'
+import {
+  fingersOf,
+  frameAnchor,
+  gestureOf,
+  pinchCamera,
+  previewTransform,
+  wheelCamera,
+} from '~/client/features/notes/canvas/gestures'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 
 /** A frame 700 pixels wide, so at 100% three page units are one pixel. */
@@ -75,5 +82,59 @@ describe('gestureOf', () => {
     expect(gestureOf({ scale: 2, clientX: 10 })).toBeNull()
     expect(gestureOf({ scale: Number.NaN, clientX: 10, clientY: 20 })).toBeNull()
     expect(gestureOf({ scale: 0, clientX: 10, clientY: 20 })).toBeNull()
+  })
+})
+
+describe('fingersOf', () => {
+  it("counts every touch but a stylus's as a finger, including one with no touchType, as Chrome on Android sends", () => {
+    const finger = { identifier: 1, clientX: 0, clientY: 0, touchType: 'direct' }
+    const bare = { identifier: 2, clientX: 0, clientY: 0 }
+    const pencil = { identifier: 3, clientX: 0, clientY: 0, touchType: 'stylus' }
+    expect(fingersOf([finger, pencil, bare])).toEqual([finger, bare])
+    expect(fingersOf([pencil])).toEqual([])
+  })
+})
+
+describe('pinchCamera', () => {
+  const frame = { left: 0, top: 0, width: 700, height: 990 }
+  const at = (clientX: number, clientY: number) => ({ clientX, clientY })
+
+  it('zooms by how far the fingers moved apart, around their midpoint', () => {
+    const zoomed = pinchCamera(FIT, [at(300, 495), at(400, 495)], [at(250, 495), at(450, 495)], frame)
+    expect(zoomed).toEqual({ zoom: 2, x: PAGE_WIDTH / 4, y: PAGE_HEIGHT / 4 })
+  })
+
+  it('pans as the midpoint moves, keeping the page point under the fingers under them', () => {
+    const start = { zoom: 2, x: 525, y: 742.5 }
+    /** Both fingers move 70 pixels left and 30 up: at 200% on a 700-pixel frame, a pixel is 1.5 page units. */
+    const moved = pinchCamera(start, [at(300, 400), at(400, 400)], [at(230, 370), at(330, 370)], frame)
+    expect(moved.zoom).toBe(2)
+    expect(moved.x).toBeCloseTo(525 + 105, 9)
+    expect(moved.y).toBeCloseTo(742.5 + 45, 9)
+  })
+
+  it('keeps the zoom within 100% and 400% and the view on the page', () => {
+    expect(pinchCamera(FIT, [at(300, 495), at(400, 495)], [at(340, 495), at(360, 495)], frame)).toEqual(FIT)
+    const most = pinchCamera(FIT, [at(340, 495), at(360, 495)], [at(0, 495), at(700, 495)], frame)
+    expect(most.zoom).toBe(MAX_ZOOM)
+    expect(pinchCamera(FIT, [at(300, 495), at(400, 495)], [at(600, 900), at(700, 900)], frame)).toEqual(FIT)
+  })
+
+  it("doesn't zoom when the fingers started at one spot", () => {
+    const start = { zoom: 2, x: 100, y: 100 }
+    expect(pinchCamera(start, [at(300, 400), at(300, 400)], [at(250, 400), at(350, 400)], frame)).toEqual(start)
+  })
+})
+
+describe('previewTransform', () => {
+  it('shows a canvas drawn at one camera as it would be at another, without drawing it again', () => {
+    expect(previewTransform(FIT, { zoom: 2, x: 525, y: 742.5 }, 700)).toBe('translate(-350px, -495px) scale(2)')
+    expect(previewTransform({ zoom: 2, x: 525, y: 742.5 }, { zoom: 2, x: 630, y: 742.5 }, 700)).toBe(
+      'translate(-70px, 0px) scale(1)',
+    )
+  })
+
+  it('is no transform at all when the cameras are the same', () => {
+    expect(previewTransform({ zoom: 3, x: 10, y: 20 }, { zoom: 3, x: 10, y: 20 }, 700)).toBe('')
   })
 })

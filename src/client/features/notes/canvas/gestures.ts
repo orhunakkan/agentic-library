@@ -73,3 +73,47 @@ export function gestureOf(event: unknown): Gesture | null {
   if (!Number.isFinite(scale) || scale <= 0) return null
   return { scale, clientX, clientY }
 }
+
+/** A touch as the pinch reads it. Safari adds `touchType`, `'stylus'` for an Apple Pencil, which the DOM's types leave out. */
+export interface TouchPoint {
+  identifier: number
+  clientX: number
+  clientY: number
+}
+
+/** The fingers among `touches`: every touch but a stylus. Chrome on Android sends no `touchType`, so those count. */
+export const fingersOf = <T extends TouchPoint>(touches: ArrayLike<T>): T[] =>
+  Array.from(touches).filter((touch) => !('touchType' in touch && touch.touchType === 'stylus'))
+
+type ScreenPair = readonly [Pick<TouchPoint, 'clientX' | 'clientY'>, Pick<TouchPoint, 'clientX' | 'clientY'>]
+
+const midpoint = ([a, b]: ScreenPair) => [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2] as const
+const spread = ([a, b]: ScreenPair) => Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY)
+
+/**
+ * The camera two fingers move a page to: from `start`, where they were `from`, to where they are now, `to`. The zoom
+ * follows the distance between them, and the page point under their midpoint at the start stays under their midpoint.
+ */
+export function pinchCamera(start: Camera, from: ScreenPair, to: ScreenPair, frame: FrameRect): Camera {
+  const before = spread(from)
+  const zoom = clampCamera({ ...start, zoom: before === 0 ? start.zoom : (start.zoom * spread(to)) / before }).zoom
+  const [fromX, fromY] = midpoint(from)
+  const [toX, toY] = midpoint(to)
+  const startUnits = PAGE_WIDTH / (frame.width * start.zoom)
+  const units = PAGE_WIDTH / (frame.width * zoom)
+  const pageX = start.x + (fromX - frame.left) * startUnits
+  const pageY = start.y + (fromY - frame.top) * startUnits
+  return clampCamera({ zoom, x: pageX - (toX - frame.left) * units, y: pageY - (toY - frame.top) * units })
+}
+
+/**
+ * The CSS transform, from the top left, that shows a canvas drawn at camera `shown` as it would be drawn at `next`, on
+ * a frame `frameWidth` CSS pixels wide: how a pinch is shown while it moves, without drawing the page again.
+ */
+export function previewTransform(shown: Camera, next: Camera, frameWidth: number): string {
+  if (shown.zoom === next.zoom && shown.x === next.x && shown.y === next.y) return ''
+  const pixelsPerUnit = (frameWidth * next.zoom) / PAGE_WIDTH
+  const moveX = (shown.x - next.x) * pixelsPerUnit
+  const moveY = (shown.y - next.y) * pixelsPerUnit
+  return `translate(${moveX}px, ${moveY}px) scale(${next.zoom / shown.zoom})`
+}
