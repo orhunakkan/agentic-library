@@ -666,6 +666,18 @@ export async function isReadyTextBook(db: Db, userId: number, bookId: string): P
   return Boolean(book)
 }
 
+/** The title and author of the reader's own ready text book or article, or null when it isn't one. */
+export async function readyTextBookName(
+  db: Db,
+  userId: number,
+  bookId: string,
+): Promise<{ title: string; author: string } | null> {
+  const [book] = await db<{ title: string; author: string }[]>`
+    select title, author from user_books
+    where id = ${bookId} and user_id = ${userId} and status = 'ready' and format is null`
+  return book ?? null
+}
+
 export async function loadBookText(db: Db, userId: number, bookId: string): Promise<StoredChapter[] | null> {
   if (!(await isReadyTextBook(db, userId, bookId))) return null
   return db<StoredChapter[]>`

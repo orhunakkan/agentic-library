@@ -9,12 +9,17 @@ import {
   handleOpdsShelf,
   handleOpdsShelves,
 } from '~/server/opds/feeds'
+import { handleOpdsCover, handleOpdsDownload } from '~/server/opds/files'
 import { createOpdsKey, revokeOpdsKey } from '~/server/opds/keys'
+import { BOOK_DOWNLOAD_LIMIT } from '~/server/rate-limit'
 import { hashToken, newOpdsKey, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
+import { readEpub } from '~/shared/import/epub'
+import { sniffImage } from '~/shared/import/image'
 import { OPDS_ACQUISITION, OPDS_NAVIGATION } from '~/shared/opds/atom'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
+import { spend } from '../../../support/server/quota'
 import { testUser } from '../../../support/server/users'
 
 afterAll(async () => {
@@ -262,5 +267,100 @@ describe('the feeds', () => {
       expect(response.status, id).toBe(404)
       expect(response.headers.get('cache-control')).toBe('private, no-store')
     }
+  })
+})
+
+describe('downloads and covers', () => {
+  const download = (who: Reader, file: string) => handleOpdsDownload(get(`/opds/books/${file}`, who), file)
+  const cover = (who: Reader, file: string) => handleOpdsCover(get(`/opds/covers/${file}`, who), file)
+
+  it('/opds/books/<id>.epub answers the book as an EPUB that opens and matches it', async () => {
+    const ada = await reader()
+    const id = await readyEbook(raw, ada.id, { title: 'Field Notes', chapters: ['Morning', 'Noon'] })
+    const response = await download(ada, `${id}.epub`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('application/epub+zip')
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="field-notes.epub"')
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const book = await readEpub(new Uint8Array(await response.arrayBuffer()))
+    expect(book).toMatchObject({ title: 'Field Notes', author: 'Ada', language: 'en' })
+    const [event] = await raw<{ detail: object }[]>`select detail from audit_events where event = 'book.downloaded'`
+    expect(event?.detail).toMatchObject({ book: id, via: 'opds' })
+  })
+
+  it('takes one book-download each, sharing the 30 an hour with the account page', async () => {
+    const ada = await reader()
+    const id = await readyEbook(raw, ada.id)
+    await spend(getDb(), ada.id, 'book-download', BOOK_DOWNLOAD_LIMIT.max - 1)
+    expect((await download(ada, `${id}.epub`)).status).toBe(200)
+    const limited = await download(ada, `${id}.epub`)
+    expect(limited.status).toBe(429)
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(limited.headers.get('cache-control')).toBe('private, no-store')
+    expect(await limited.text()).toBe('You’ve downloaded 30 books in the last hour. Try again later.')
+  })
+
+  it('is a 404 for someone else’s book, an audiobook, an unknown id and a bad name, spending nothing', async () => {
+    const ada = await reader()
+    const bob = await reader('bob')
+    const bobs = await readyEbook(raw, bob.id)
+    const heard = await readyAudiobook(raw, ada.id)
+    const mine = await readyEbook(raw, ada.id)
+    for (const file of [
+      `${bobs}.epub`,
+      `${heard}.epub`,
+      '0b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f.epub',
+      `${mine}.pdf`,
+      `${mine}`,
+      'nope.epub',
+    ]) {
+      const response = await download(ada, file)
+      expect(response.status, file).toBe(404)
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+    }
+    expect(await raw`select 1 from audit_events where event = 'book.downloaded'`).toHaveLength(0)
+  })
+
+  it('a download needs the e-reader key', async () => {
+    const ada = await reader()
+    const id = await readyEbook(raw, ada.id)
+    const response = await handleOpdsDownload(get(`/opds/books/${id}.epub`), `${id}.epub`)
+    expect(response.status).toBe(401)
+  })
+
+  it('/opds/covers/<id>.jpg answers a stored cover with its own type', async () => {
+    const ada = await reader()
+    const id = await readyEbook(raw, ada.id)
+    await raw`
+      insert into user_book_covers (book_id, media_type, bytes, width, height, source, sha256)
+      values (${id}, 'image/jpeg', ${Buffer.from('jpeg-bytes')}, 600, 900, 'upload', ${'c'.repeat(64)})`
+    const response = await cover(ada, `${id}.jpg`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/jpeg')
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('jpeg-bytes')
+  })
+
+  it('/opds/covers/<id>.png draws Folio’s cover for a book with none, as a PNG', async () => {
+    const ada = await reader()
+    const id = await readyEbook(raw, ada.id, { title: 'Untitled Notes' })
+    const response = await cover(ada, `${id}.png`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(sniffImage(new Uint8Array(await response.arrayBuffer()))).toEqual({
+      type: 'image/png',
+      width: 600,
+      height: 900,
+    })
+  })
+
+  it('a cover is a 404 for someone else’s book, an audiobook and a bad name', async () => {
+    const ada = await reader()
+    const bob = await reader('bob')
+    const bobs = await readyEbook(raw, bob.id)
+    const heard = await readyAudiobook(raw, ada.id)
+    const mine = await readyEbook(raw, ada.id)
+    for (const file of [`${bobs}.png`, `${heard}.png`, `${mine}.gif`, `${mine}`, 'nope.png'])
+      expect((await cover(ada, file)).status, file).toBe(404)
   })
 })

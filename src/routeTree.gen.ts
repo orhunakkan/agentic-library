@@ -100,6 +100,8 @@ import { Route as ImagesSlugFileRouteImport } from './routes/images/$slug/$file'
 import { Route as LibrarySeriesIndexRouteImport } from './routes/library/$series/index'
 import { Route as LibrarySeriesBookRouteImport } from './routes/library/$series/$book'
 import { Route as OpdsBooksIndexRouteImport } from './routes/opds/books/index'
+import { Route as OpdsBooksFileRouteImport } from './routes/opds/books/$file'
+import { Route as OpdsCoversFileRouteImport } from './routes/opds/covers/$file'
 import { Route as OpdsShelvesIndexRouteImport } from './routes/opds/shelves/index'
 import { Route as OpdsShelvesIdRouteImport } from './routes/opds/shelves/$id'
 import { Route as ReadBookAskRouteImport } from './routes/read/$book/ask'
@@ -598,6 +600,16 @@ const OpdsBooksIndexRoute = OpdsBooksIndexRouteImport.update({
   path: '/opds/books/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OpdsBooksFileRoute = OpdsBooksFileRouteImport.update({
+  id: '/opds/books/$file',
+  path: '/opds/books/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpdsCoversFileRoute = OpdsCoversFileRouteImport.update({
+  id: '/opds/covers/$file',
+  path: '/opds/covers/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OpdsShelvesIndexRoute = OpdsShelvesIndexRouteImport.update({
   id: '/opds/shelves/',
   path: '/opds/shelves/',
@@ -896,6 +908,8 @@ export interface FileRoutesByFullPath {
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
+  '/opds/books/$file': typeof OpdsBooksFileRoute
+  '/opds/covers/$file': typeof OpdsCoversFileRoute
   '/opds/shelves/$id': typeof OpdsShelvesIdRoute
   '/read/$book/ask': typeof ReadBookAskRoute
   '/account/articles/': typeof AccountArticlesIndexRoute
@@ -1030,6 +1044,8 @@ export interface FileRoutesByTo {
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
+  '/opds/books/$file': typeof OpdsBooksFileRoute
+  '/opds/covers/$file': typeof OpdsCoversFileRoute
   '/opds/shelves/$id': typeof OpdsShelvesIdRoute
   '/read/$book/ask': typeof ReadBookAskRoute
   '/account/articles': typeof AccountArticlesIndexRoute
@@ -1165,6 +1181,8 @@ export interface FileRoutesById {
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
+  '/opds/books/$file': typeof OpdsBooksFileRoute
+  '/opds/covers/$file': typeof OpdsCoversFileRoute
   '/opds/shelves/$id': typeof OpdsShelvesIdRoute
   '/read/$book/ask': typeof ReadBookAskRoute
   '/account/articles/': typeof AccountArticlesIndexRoute
@@ -1301,6 +1319,8 @@ export interface FileRouteTypes {
     | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/library/$series/$book'
+    | '/opds/books/$file'
+    | '/opds/covers/$file'
     | '/opds/shelves/$id'
     | '/read/$book/ask'
     | '/account/articles/'
@@ -1435,6 +1455,8 @@ export interface FileRouteTypes {
     | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/library/$series/$book'
+    | '/opds/books/$file'
+    | '/opds/covers/$file'
     | '/opds/shelves/$id'
     | '/read/$book/ask'
     | '/account/articles'
@@ -1569,6 +1591,8 @@ export interface FileRouteTypes {
     | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/library/$series/$book'
+    | '/opds/books/$file'
+    | '/opds/covers/$file'
     | '/opds/shelves/$id'
     | '/read/$book/ask'
     | '/account/articles/'
@@ -1704,6 +1728,8 @@ export interface RootRouteChildren {
   ApiV1ProgressRoute: typeof ApiV1ProgressRoute
   ImagesSlugFileRoute: typeof ImagesSlugFileRoute
   LibrarySeriesBookRoute: typeof LibrarySeriesBookRoute
+  OpdsBooksFileRoute: typeof OpdsBooksFileRoute
+  OpdsCoversFileRoute: typeof OpdsCoversFileRoute
   OpdsShelvesIdRoute: typeof OpdsShelvesIdRoute
   ReadBookAskRoute: typeof ReadBookAskRoute
   AccountArticlesIndexRoute: typeof AccountArticlesIndexRoute
@@ -2401,6 +2427,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OpdsBooksIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/opds/books/$file': {
+      id: '/opds/books/$file'
+      path: '/opds/books/$file'
+      fullPath: '/opds/books/$file'
+      preLoaderRoute: typeof OpdsBooksFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/opds/covers/$file': {
+      id: '/opds/covers/$file'
+      path: '/opds/covers/$file'
+      fullPath: '/opds/covers/$file'
+      preLoaderRoute: typeof OpdsCoversFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/opds/shelves/': {
       id: '/opds/shelves/'
       path: '/opds/shelves'
@@ -2768,6 +2808,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1ProgressRoute: ApiV1ProgressRoute,
   ImagesSlugFileRoute: ImagesSlugFileRoute,
   LibrarySeriesBookRoute: LibrarySeriesBookRoute,
+  OpdsBooksFileRoute: OpdsBooksFileRoute,
+  OpdsCoversFileRoute: OpdsCoversFileRoute,
   OpdsShelvesIdRoute: OpdsShelvesIdRoute,
   ReadBookAskRoute: ReadBookAskRoute,
   AccountArticlesIndexRoute: AccountArticlesIndexRoute,

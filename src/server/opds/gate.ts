@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { takeApiRead } from '../api/pacing.ts'
 import { NO_STORE, noStoreText } from '../auth.ts'
-import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
+import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { logError } from '../redact.ts'
 import { hashToken } from '../security.ts'
 import { parseBasic } from './basic.ts'
@@ -9,7 +9,7 @@ import { findOpdsKey, type OpdsKeyOwner } from './keys.ts'
 
 /** What a catalogue request's work gets: the database, the key's owner and the request's URL. */
 export interface OpdsContext {
-  db: Db
+  db: Pool
   owner: OpdsKeyOwner
   url: URL
 }
