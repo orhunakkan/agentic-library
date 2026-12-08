@@ -1,22 +1,22 @@
-import { Trash2 } from 'lucide-react'
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { Copy, CopyPlus, Trash2 } from 'lucide-react'
+import { type CSSProperties, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Stroke } from '~/shared/notes/format'
 import { PAGE_WIDTH } from '~/shared/notes/page'
+import { HIGHLIGHTER_COLORS, type Ink, inkShade, type PageColor, PEN_COLORS } from '~/shared/notes/palette'
 import { selectionBox } from './canvas/transform'
 import type { FrameView } from './PageCanvas'
-import { ToolButton } from './Toolbar'
+import { COLOR_NAMES, Divider, ToolButton } from './Toolbar'
 
 /** How far an arrow key moves the selection, in page units: 1 mm, or 1 cm with Shift. */
 export const NUDGE = 10
 export const SHIFT_NUDGE = 100
+
+/** How much `+` grows the selection about its centre; `-` shrinks it by the same, so one undoes the other. */
+export const KEY_SCALE = 1.1
+
+/** The resize handle is drawn this many CSS pixels square, inside a target this large. */
+const HANDLE = 12
+const HANDLE_TARGET = 44
 
 /** The gap between the box and its bar, and between the bar and the frame's edge, in CSS pixels. */
 const GAP = 6
@@ -49,32 +49,53 @@ function moveFocusInBar(event: KeyboardEvent<HTMLDivElement>) {
   buttons[(index + buttons.length) % buttons.length]?.focus()
 }
 
+/** The swatches the bar offers: the pen's colours when a pen stroke is selected, the highlighter's when one of its is. */
+function swatchesFor(strokes: readonly Stroke[]): Ink[] {
+  const pen = strokes.some((stroke) => stroke.tool === 'pen')
+  const highlighter = strokes.some((stroke) => stroke.tool === 'highlighter')
+  return [
+    ...(pen ? PEN_COLORS.map((color): Ink => ({ tool: 'pen', color })) : []),
+    ...(highlighter ? HIGHLIGHTER_COLORS.map((color): Ink => ({ tool: 'highlighter', color })) : []),
+  ]
+}
+
+/** What can be done with the selection, as the editor does it. */
+export interface SelectionActions {
+  onDelete: () => void
+  onClear: () => void
+  onMove: (dx: number, dy: number) => void
+  /** Scales the selection about its centre. */
+  onScale: (factor: number) => void
+  onRecolour: (ink: Ink) => void
+  onCopy: () => void
+  onDuplicate: () => void
+}
+
 /**
- * The selected strokes of a page, shown over its frame through its camera: a dashed box round their ink, and above it
- * (below it near the top of the frame, and always inside the frame) a bar of what can be done with them. The box is a
+ * The selected strokes of a page, shown over its frame through its camera: a dashed box round their ink with a resize
+ * handle at its bottom right, and above it (below it near the top of the frame, and always inside the frame) a bar to
+ * recolour, copy, duplicate or delete them. The bar shows the pen's colours when a pen stroke is selected and the
+ * highlighter's when a highlighter stroke is, and each colour recolours only the strokes of its tool. The box is a
  * group that takes focus whenever a selection is made, so the keyboard works on it at once: Delete or Backspace
- * deletes, Escape clears, and the arrow keys move the strokes by 1 mm, or 1 cm with Shift. While the strokes are being
- * moved on the page, the box and bar step aside.
+ * deletes, Escape clears, the arrow keys move the strokes by 1 mm, or 1 cm with Shift, and `+` and `-` resize them by
+ * 10% about the box's centre. The handle is the pointer's alone, as `+` and `-` do its work. While the strokes are
+ * being moved or resized on the page, the box and bar step aside.
  */
 export function SelectionBox({
   strokes,
   view,
+  pageColor,
   focusKey,
-  onDelete,
-  onClear,
-  onMove,
-  children,
+  actions,
 }: {
   strokes: readonly Stroke[]
   view: FrameView
+  pageColor: PageColor
   /** Changes each time a selection is made, to move focus to the box. */
   focusKey: number
-  onDelete: () => void
-  onClear: () => void
-  onMove: (dx: number, dy: number) => void
-  /** More of the bar's buttons, before Delete. */
-  children?: ReactNode
+  actions: SelectionActions
 }) {
+  const { onDelete, onClear, onMove, onScale, onRecolour, onCopy, onDuplicate } = actions
   const groupRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const [barSize, setBarSize] = useState({ width: 0, height: 0 })
@@ -113,7 +134,9 @@ export function SelectionBox({
     if (arrow) {
       const step = event.shiftKey ? SHIFT_NUDGE : NUDGE
       onMove(arrow[0] * step, arrow[1] * step)
-    } else if (event.key === 'Delete' || event.key === 'Backspace') onDelete()
+    } else if (event.key === '+' || event.key === '=') onScale(KEY_SCALE)
+    else if (event.key === '-') onScale(1 / KEY_SCALE)
+    else if (event.key === 'Delete' || event.key === 'Backspace') onDelete()
     else if (event.key === 'Escape') onClear()
     else return
     event.preventDefault()
@@ -121,6 +144,9 @@ export function SelectionBox({
   }
 
   const count = strokes.length
+  const swatches = swatchesFor(strokes)
+  /** A colour is pressed when every selected stroke of its tool is in it. */
+  const inColour = (ink: Ink) => strokes.every((stroke) => stroke.tool !== ink.tool || stroke.color === ink.color)
   return (
     <div style={LAYER} data-selection-layer>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset can't be a focusable box over the canvas */}
@@ -136,6 +162,27 @@ export function SelectionBox({
         onKeyDown={onKeyDown}
       />
       <div
+        data-selection-resize
+        data-testid="note-selection-resize"
+        aria-hidden
+        className="flex cursor-nwse-resize items-center justify-center"
+        style={{
+          position: 'absolute',
+          left: right - HANDLE_TARGET / 2,
+          top: bottom - HANDLE_TARGET / 2,
+          width: HANDLE_TARGET,
+          height: HANDLE_TARGET,
+          pointerEvents: 'auto',
+          touchAction: 'none',
+          ...hidden,
+        }}
+      >
+        <span
+          className="rounded-[2px] border-[1.5px] border-accent bg-surface"
+          style={{ width: HANDLE, height: HANDLE }}
+        />
+      </div>
+      <div
         ref={barRef}
         role="toolbar"
         aria-label="Selection"
@@ -145,11 +192,62 @@ export function SelectionBox({
         style={{ position: 'absolute', left: barLeft, top: barTop, pointerEvents: 'auto', ...hidden }}
         onKeyDown={moveFocusInBar}
       >
-        {children}
+        {swatches.map((ink) => (
+          <SwatchButton
+            key={`${ink.tool}-${ink.color}`}
+            ink={ink}
+            pageColor={pageColor}
+            pressed={inColour(ink)}
+            onClick={() => onRecolour(ink)}
+          />
+        ))}
+        {swatches.length > 0 && <Divider />}
+        <ToolButton label="Copy selection" onClick={onCopy} testId="note-selection-copy">
+          <Copy className="size-[18px]" aria-hidden />
+        </ToolButton>
+        <ToolButton label="Duplicate selection" onClick={onDuplicate} testId="note-selection-duplicate">
+          <CopyPlus className="size-[18px]" aria-hidden />
+        </ToolButton>
         <ToolButton label="Delete selection" onClick={onDelete} testId="note-selection-delete">
           <Trash2 className="size-[18px]" aria-hidden />
         </ToolButton>
       </div>
     </div>
+  )
+}
+
+/** A colour in the selection's bar, named with its tool ("Green pen"), as green is in both palettes. */
+function SwatchButton({
+  ink,
+  pageColor,
+  pressed,
+  onClick,
+}: {
+  ink: Ink
+  pageColor: PageColor
+  pressed: boolean
+  onClick: () => void
+}) {
+  const label = `${COLOR_NAMES[ink.color]} ${ink.tool}`
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      onClick={onClick}
+      data-testid="note-selection-color"
+      data-key={ink.color}
+      data-tool={ink.tool}
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full transition hover:bg-panel aria-pressed:bg-panel aria-pressed:ring-2 aria-pressed:ring-accent/60"
+    >
+      <span
+        className={
+          ink.tool === 'pen' ? 'size-6 rounded-full border border-line' : 'h-4 w-7 rounded-[3px] border border-line'
+        }
+        style={{ background: inkShade(ink, pageColor) }}
+        aria-hidden
+      />
+    </button>
   )
 }

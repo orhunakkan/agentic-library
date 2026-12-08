@@ -88,10 +88,10 @@ function ZoomGroup({
 }
 
 /**
- * One page of a note in the editor's column: its caption with its zoom, a notice once it is full, and its canvas. The
- * canvas is mounted only while the page is within one screen of the viewport, and an empty box of the same size stands
- * in for it otherwise: each page is two canvases up to 900 CSS pixels wide, so fifty mounted at once would take
- * gigabytes of canvas memory on a high-density screen. The slot itself stays mounted, so the page keeps its zoom while
+ * One page of a note in the editor's column: its caption with its zoom, a notice once it is full or for `notice`, and
+ * its canvas. The canvas is mounted only while the page is within one screen of the viewport, and an empty box of the
+ * same size stands in for it otherwise: each page is two canvases up to 900 CSS pixels wide, so fifty mounted at once
+ * would take gigabytes of canvas memory on a high-density screen. The slot itself stays mounted, so the page keeps its zoom while
  * the note is open. Zoom is a view of the note, never saved.
  */
 export function PageSlot({
@@ -101,6 +101,7 @@ export function PageSlot({
   nearAtFirst,
   actions,
   layout = 'page',
+  notice,
   canvas,
 }: {
   id: string
@@ -113,6 +114,8 @@ export function PageSlot({
   actions?: ReactNode
   /** `panel` beside the reader, where the zoom takes a line of its own. */
   layout?: 'page' | 'panel'
+  /** A notice of the editor's own about this page, such as a paste refused for want of room. */
+  notice?: ReactNode
   canvas: Omit<ComponentProps<typeof PageCanvas>, 'label' | 'camera' | 'onCamera'>
 }) {
   const slotRef = useRef<HTMLElement>(null)
@@ -145,6 +148,7 @@ export function PageSlot({
           {count(MAX_POINTS_PER_PAGE)} points. Erase something, or add a page to keep writing.
         </Notice>
       )}
+      {notice}
       {near ? (
         <PageCanvas label={label} {...canvas} camera={camera} onCamera={setCamera} />
       ) : (

@@ -462,10 +462,10 @@ describe('selecting with the Select tool', () => {
   /** Page units as pixels across the frame, from its top left at 100%. */
   const pixels = (units: number) => (units * notePage.element().getBoundingClientRect().width) / 2100
 
-  /** Sends one pointer event at page units (x, y) at 100%. */
-  function at(type: string, x: number, y: number, pointerType = 'pen') {
+  /** Sends one pointer event at page units (x, y) at 100%, to the page or to `target` over it. */
+  function at(type: string, x: number, y: number, pointerType = 'pen', target: Element = notePage.element()) {
     const rect = notePage.element().getBoundingClientRect()
-    notePage.element().dispatchEvent(
+    target.dispatchEvent(
       new PointerEvent(type, {
         bubbles: true,
         cancelable: true,
@@ -492,6 +492,7 @@ describe('selecting with the Select tool', () => {
   async function mountSelecting(selected: Stroke[] = []) {
     const onSelect = vi.fn<(indices: Set<number>) => void>()
     const onMove = vi.fn<(dx: number, dy: number) => void>()
+    const onResize = vi.fn<(factor: number) => void>()
     mount(
       <div style={{ width: 700 }}>
         <PageCanvas
@@ -501,13 +502,15 @@ describe('selecting with the Select tool', () => {
           selected={selected}
           onSelect={onSelect}
           onMove={onMove}
+          onResize={onResize}
           onStrokes={vi.fn()}
           onErase={vi.fn()}
+          overlay={() => <div data-selection-resize data-testid="handle" />}
         />
       </div>,
     )
     await expect.element(notePage).toBeVisible()
-    return { onSelect, onMove }
+    return { onSelect, onMove, onResize }
   }
 
   /** The alpha of a canvas's pixel at page units (x, y) at 100%. */
@@ -602,5 +605,29 @@ describe('selecting with the Select tool', () => {
     await expect.poll(() => colourAt(base, 400, 300)).not.toEqual(red)
     expect(colourAt(base, 1600, 2500)).toEqual(hex(inkShade(far, 'light')))
     at('pointerup', 400, 900)
+  })
+
+  it("resizes the selection with a drag from its handle, about the box's top left, keeping its shape", async () => {
+    const { onSelect, onMove, onResize } = await mountSelecting([near])
+    const handle = page.getByTestId('handle').element()
+    /** The box runs from (288, 288) to (512, 312): its corner moved by half its size scales it by 1.5. */
+    at('pointerdown', 512, 312, 'pen', handle)
+    at('pointermove', 568, 318, 'pen', handle)
+    at('pointermove', 624, 324, 'pen', handle)
+    at('pointerup', 624, 324, 'pen', handle)
+    expect(onResize).toHaveBeenCalledTimes(1)
+    expect(onResize.mock.calls[0]?.[0]).toBeCloseTo(1.5, 1)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('makes a resize from the handle no larger than 5 times', async () => {
+    const { onResize } = await mountSelecting([near])
+    const handle = page.getByTestId('handle').element()
+    at('pointerdown', 512, 312, 'pen', handle)
+    at('pointermove', 2100, 2970, 'pen', handle)
+    at('pointerup', 2100, 2970, 'pen', handle)
+    /** The page would let the box grow about 8 times before its right edge reached 2,100. */
+    expect(onResize).toHaveBeenCalledWith(5)
   })
 })

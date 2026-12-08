@@ -5,6 +5,7 @@ import { type NoteAttachment, NoteEditor } from '~/client/features/notes/NoteEdi
 import { noteName } from '~/client/features/notes/note-dates'
 import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
+import { MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
 import { inkShade, pageShades } from '~/shared/notes/palette'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { catchDownloads } from '../../../../support/client/downloads'
@@ -1634,5 +1635,204 @@ describe('selecting ink', () => {
     await userEvent.keyboard('{ArrowDown}')
     await expect.element(page.getByTestId('note-conflict'), { timeout: 3000 }).toBeVisible()
     await expect.element(selection).not.toBeInTheDocument()
+  })
+
+  /** Sends a pen's pointer event to `element`, at its middle moved by `dx` and `dy` page units at 100%. */
+  function penOn(element: Element, type: string, dx = 0, dy = 0) {
+    const rect = element.getBoundingClientRect()
+    const unit = notePage.element().getBoundingClientRect().width / 2100
+    element.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 7,
+        pointerType: 'pen',
+        isPrimary: true,
+        button: type === 'pointermove' ? -1 : 0,
+        pressure: 0.5,
+        clientX: rect.left + rect.width / 2 + dx * unit,
+        clientY: rect.top + rect.height / 2 + dy * unit,
+      }),
+    )
+  }
+
+  /** Whether each number is within `by` of the one expected. */
+  const near = (actual: number[] | undefined, expected: number[], by: number) =>
+    actual?.length === expected.length && actual.every((value, i) => Math.abs(value - (expected[i] as number)) <= by)
+
+  it("resizes the selection with its handle about the box's top left, keeping its shape and widths", async () => {
+    await openSelecting()
+    lassoRound(200, 1400, 1000, 1600)
+    const handle = page.getByTestId('note-selection-resize')
+    await expect.element(handle).toBeInTheDocument()
+    /** The red stroke's box runs from (288, 1488) to (912, 1512); moving its corner by half its size scales it 1.5×. */
+    penOn(handle.element(), 'pointerdown')
+    penOn(handle.element(), 'pointermove', 156, 6)
+    penOn(handle.element(), 'pointermove', 312, 12)
+    penOn(handle.element(), 'pointerup', 312, 12)
+    const saved = await savedStrokes(1)
+    expect(near(saved[2]?.points, [306, 1506, 50, 1206, 1506, 50], 3)).toBe(true)
+    expect(saved[2]).toMatchObject({ tool: 'pen', color: 'red', width: 'bold' })
+    expect(saved.slice(0, 2)).toEqual([black, blue])
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    expect((await savedStrokes(2))[2]).toEqual(red)
+  })
+
+  it("resizes by 10% about the box's centre with + and -", async () => {
+    await openSelecting()
+    lassoRound(200, 1400, 1000, 1600)
+    await expect.element(selection).toHaveFocus()
+    await userEvent.keyboard('+')
+    expect((await savedStrokes(1))[2]?.points).toEqual([270, 1500, 50, 930, 1500, 50])
+    await userEvent.keyboard('-')
+    expect((await savedStrokes(2))[2]?.points).toEqual(red.points)
+  })
+
+  it('recolours a mixed selection, each colour only the strokes of its own tool', async () => {
+    const yellow: Stroke = { tool: 'highlighter', color: 'yellow', width: 'bold', points: [300, 600, 50, 900, 600, 50] }
+    await openSelecting({ ...STORED, pages: [{ id: PAGE_ID, page: { version: 1, strokes: [black, yellow] } }] })
+    await page.getByTestId('note-select-all').click()
+    const colours = page.getByTestId('note-selection-color')
+    await expect
+      .poll(() => colours.elements().map((swatch) => swatch.getAttribute('aria-label')))
+      .toEqual([
+        'Ink pen',
+        'Red pen',
+        'Blue pen',
+        'Green pen',
+        'Yellow highlighter',
+        'Green highlighter',
+        'Pink highlighter',
+      ])
+    await selectionBar.getByRole('button', { name: 'Red pen' }).click()
+    const redPen = await savedStrokes(1)
+    expect(redPen).toEqual([{ ...black, color: 'red' }, yellow])
+    await selectionBar.getByRole('button', { name: 'Green highlighter' }).click()
+    expect(await savedStrokes(2)).toEqual([
+      { ...black, color: 'red' },
+      { ...yellow, color: 'green' },
+    ])
+    await expect.element(selection).toHaveAttribute('aria-label', '2 strokes selected')
+  })
+
+  it('offers only the colours of the tools selected', async () => {
+    await openSelecting()
+    lassoRound(200, 1400, 1000, 1600)
+    await expect.element(selectionBar).toBeVisible()
+    const tools = page
+      .getByTestId('note-selection-color')
+      .elements()
+      .map((swatch) => swatch.dataset.tool)
+    expect(tools).toEqual(['pen', 'pen', 'pen', 'pen'])
+  })
+
+  it('duplicates the selection 5 mm right and down, as one step, and selects the copies', async () => {
+    await openSelecting()
+    lassoRound(200, 1400, 1000, 1600)
+    await selectionBar.getByTestId('note-selection-duplicate').click()
+    await expect.element(notePage).toHaveAttribute('data-strokes', '4')
+    await expect.element(selection).toHaveAttribute('aria-label', '1 stroke selected')
+    await expect.element(selection).toHaveFocus()
+    expect((await savedStrokes(1)).map((stroke) => stroke.points)).toEqual([
+      black.points,
+      blue.points,
+      red.points,
+      shifted(red, 50, 50),
+    ])
+    await userEvent.keyboard('{ArrowRight}')
+    const moved = await savedStrokes(2)
+    expect(moved[2]).toEqual(red)
+    expect(moved[3]?.points).toEqual(shifted(red, 60, 50))
+  })
+
+  it("refuses a paste the page hasn't room for, saying so on that page", async () => {
+    const tiny = (i: number): Stroke => ({ tool: 'pen', color: 'ink', width: 'fine', points: [i % 2000, 2900, 50] })
+    const crowded = Array.from({ length: MAX_STROKES_PER_PAGE - 1 }, (_, i) => tiny(i))
+    const note: EditorNote = {
+      ...STORED,
+      pages: [
+        { id: PAGE_ID, page: { version: 1, strokes: [black, blue, red] } },
+        { id: noteOfPages(1).pages[0]?.id ?? '', page: { version: 1, strokes: crowded } },
+      ],
+    }
+    await openSelecting(note)
+    lassoRound(200, 200, 1000, 1000, 1, pageOf(1, 2))
+    await selectionBar.getByTestId('note-selection-copy').click()
+    await page.getByRole('button', { name: 'Paste on page 2', exact: true }).click()
+    const refused = page.getByTestId('note-paste-full')
+    await expect
+      .element(refused)
+      .toHaveTextContent('Page 2 hasn’t room for these strokes. Erase something, or paste onto another page.')
+    expect(refused.elements()).toHaveLength(1)
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await page.getByRole('button', { name: 'Paste on page 1', exact: true }).click()
+    await expect.element(refused).not.toBeInTheDocument()
+    await expect.element(pageOf(1, 2)).toHaveAttribute('data-strokes', '5')
+  })
+
+  it('copies with Ctrl+C and pastes with Ctrl+V where the ink was, selecting the copies', async () => {
+    await openSelecting()
+    lassoRound(200, 1400, 1000, 1600)
+    await expect.element(selection).toHaveFocus()
+    await userEvent.keyboard('{Control>}c{/Control}')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(selection).not.toBeInTheDocument()
+    await userEvent.keyboard('{Control>}v{/Control}')
+    await expect.element(notePage).toHaveAttribute('data-strokes', '4')
+    await expect.element(selection).toHaveAttribute('aria-label', '1 stroke selected')
+    await expect.element(selection).toHaveFocus()
+    const saved = await savedStrokes(1)
+    expect(saved).toEqual([black, blue, red, red])
+  })
+})
+
+describe('copying ink between notes', () => {
+  const OTHER_ID = '6f1c0000-0000-4000-8000-0000000000cc'
+
+  it('pastes ink copied in one note onto page 2 of another open in the same tab, where it was copied from', async () => {
+    const copiedFrom: EditorNote = {
+      ...STORED,
+      pages: [
+        {
+          id: PAGE_ID,
+          page: {
+            version: 1,
+            strokes: [{ tool: 'pen', color: 'green', width: 'fine', points: [400, 400, 50, 600, 450, 50] }],
+          },
+        },
+      ],
+    }
+    const pastedInto: EditorNote = { ...noteOfPages(2), id: OTHER_ID }
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    await mountAt(
+      `/account/notes/${NOTE_ID}`,
+      <>
+        <NoteEditor note={copiedFrom} pageColor="auto" onCreated={vi.fn()} onReload={vi.fn()} />
+        <NoteEditor note={pastedInto} pageColor="auto" onCreated={vi.fn()} onReload={vi.fn()} />
+      </>,
+      { viewer: { username: 'ada' } },
+    )
+    const selectTools = page.getByRole('button', { name: 'Select', exact: true })
+    await selectTools.first().click()
+    const source = page.getByRole('img', { name: 'Page 1 of 1', exact: true })
+    await expect.element(source).toBeVisible()
+    pointerAt('pointerdown', 'pen', 300 / 2100, 300 / 2970, {}, source)
+    for (const [x, y] of [
+      [800, 300],
+      [800, 600],
+      [300, 600],
+    ])
+      pointerAt('pointermove', 'pen', (x as number) / 2100, (y as number) / 2970, {}, source)
+    pointerAt('pointerup', 'pen', 300 / 2100, 600 / 2970, {}, source)
+    await page.getByTestId('note-selection-copy').click()
+    expect(page.getByRole('button', { name: 'Paste on page 2', exact: true }).query()).toBeNull()
+    await selectTools.nth(1).click()
+    await page.getByRole('button', { name: 'Paste on page 2', exact: true }).click()
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+    expect(sent()[0]).toMatchObject({
+      path: `/account/notes/${OTHER_ID}`,
+      body: { pageId: pastedInto.pages[1]?.id, page: { strokes: copiedFrom.pages[0]?.page.strokes } },
+    })
   })
 })

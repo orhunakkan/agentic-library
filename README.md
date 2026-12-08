@@ -47,7 +47,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   resting palm leaves no mark and a finger scrolls. Pinch a page with two fingers, or use its zoom buttons (Ctrl or ⌘
   with the wheel, or a trackpad pinch, on a computer), to zoom up to 400% for fine writing: a finger still scrolls and
   the pen still draws. Pen and highlighter colours, an eraser, undo and redo across every page, and light or dark pages
-  that follow you to every device. Each note saves itself, sending only the page that changed, and the list shows each
+  that follow you to every device. Lasso ink with the Select tool to move, resize, recolour, duplicate or delete it, or
+  copy it and paste it onto another page or another note, at the same place; the keyboard can select all of a page and
+  move, resize or delete it too. Each note saves itself, sending only the page that changed, and the list shows each
   note's first page and how many pages it has. Start a note from the page you're reading, or with Draw a note on a
   highlight, and it stays attached there: the reader's Notes button lists the notes on this page and elsewhere in the
   book, and on a wide screen opens them in a panel beside the text to draw in as the pages turn. A note's own page links

@@ -13,7 +13,8 @@ import {
 } from '~/shared/notes/palette'
 import { chooseColor, chooseTool, chooseWidth, type ToolName, type ToolState } from './tools'
 
-const COLOR_NAMES: Record<Ink['color'], string> = {
+/** Each palette id's name, as a swatch is called. */
+export const COLOR_NAMES: Record<Ink['color'], string> = {
   ink: 'Ink',
   red: 'Red',
   blue: 'Blue',

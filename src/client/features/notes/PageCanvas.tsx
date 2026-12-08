@@ -26,7 +26,7 @@ import {
 import { addPoint, isDrawingPointer, isStylusTouch, type PageBox, toPagePoint } from './canvas/input'
 import { strokesInLasso } from './canvas/lasso'
 import { drawStroke, renderPage, setView } from './canvas/render'
-import { clampMove, selectionBox } from './canvas/transform'
+import { clampMove, clampScale, scaleStrokes, selectionBox } from './canvas/transform'
 import { FULL_ROOM, isFull, type PageRoom } from './room'
 import type { PointerMode } from './tools'
 
@@ -70,7 +70,7 @@ export interface FrameView {
   width: number
   height: number
   camera: Camera
-  /** Whether the selection is being moved, so its box and bar step aside while the overlay shows it. */
+  /** Whether the selection is being moved or resized, so its box and bar step aside while the overlay shows it. */
   busy: boolean
 }
 
@@ -78,8 +78,9 @@ const NO_STROKES: readonly Stroke[] = []
 
 /**
  * What the pointer that is down is doing: drawing a stroke (with the parts of it already ended at their point limit),
- * erasing, from the last place it was, drawing a lasso through page points [x, y, …], or moving the selected strokes
- * from where it went down, by a move already kept on the page.
+ * erasing, from the last place it was, drawing a lasso through page points [x, y, …], moving the selected strokes
+ * from where it went down, by a move already kept on the page, or resizing them about the top left of their box `around`
+ * by a factor already kept from 0.2 to 5 and on the page.
  */
 type Live =
   | { kind: 'draw'; pointerId: number; box: PageBox; camera: Camera; ended: Stroke[]; stroke: Stroke; points: number }
@@ -95,6 +96,27 @@ type Live =
       from: [number, number]
       by: [number, number]
     }
+  | {
+      kind: 'resize'
+      pointerId: number
+      box: PageBox
+      camera: Camera
+      strokes: readonly Stroke[]
+      around: Box
+      from: [number, number]
+      factor: number
+    }
+
+/**
+ * The factor a drag of the box's bottom right corner by (dx, dy) scales it by, keeping its shape: how far the moved
+ * corner lies along the box's diagonal from its top left. A box of no size stays as it is.
+ */
+function cornerFactor(around: Box, dx: number, dy: number): number {
+  const width = around.maxX - around.minX
+  const height = around.maxY - around.minY
+  const length = width * width + height * height
+  return length === 0 ? 1 : ((width + dx) * width + (height + dy) * height) / length
+}
 
 const inside = (box: Box, x: number, y: number) => x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY
 
@@ -160,7 +182,9 @@ function pointsOf(event: PointerEvent): PointerEvent[] {
  * With the Select tool, a pen or a mouse going down outside the selection's box draws a lasso, dashed on the overlay,
  * and lifting selects what it went round; a tap that doesn't move clears the selection. Going down inside the box moves
  * the selected strokes: they leave the page's canvas and are drawn moved on the overlay until the pointer lifts, which
- * makes one move. What `overlay` draws, such as the selection's box and bar, sits over the frame, outside its image.
+ * makes one move. Going down on what `overlay` marks `data-selection-resize`, the box's handle, resizes them the same
+ * way, about the box's top left. What `overlay` draws, such as the selection's box and bar, sits over the frame,
+ * outside its image.
  */
 export function PageCanvas({
   label = 'Note page',
@@ -175,6 +199,7 @@ export function PageCanvas({
   onErase,
   onSelect,
   onMove,
+  onResize,
   overlay,
 }: {
   /** The page's accessible name, such as "Page 2 of 5". */
@@ -199,6 +224,8 @@ export function PageCanvas({
   onSelect?: (indices: Set<number>) => void
   /** Called with a move of the selection in whole page units, kept on the page, once the pointer lifts. */
   onMove?: (dx: number, dy: number) => void
+  /** Called with a resize of the selection about its box's top left, kept from 0.2 to 5 and on the page. */
+  onResize?: (factor: number) => void
   /** What to draw over the frame, given its size and camera. */
   overlay?: (view: FrameView) => ReactNode
 }) {
@@ -278,6 +305,15 @@ export function PageCanvas({
       for (const stroke of live.strokes) drawStroke(context, stroke, pageColor)
       const { minX, minY, maxX, maxY } = live.around
       drawDashed(context, [minX, minY, maxX, minY, maxX, maxY, minX, maxY], pixelsPerUnit, pageColor, true)
+      return
+    }
+    if (live.kind === 'resize') {
+      const { minX, minY, maxX, maxY } = live.around
+      /** Scaled as they will be stored, not stretched by the view, as widths stay as they are. */
+      for (const stroke of scaleStrokes(live.strokes, [minX, minY], live.factor)) drawStroke(context, stroke, pageColor)
+      const right = minX + (maxX - minX) * live.factor
+      const bottom = minY + (maxY - minY) * live.factor
+      drawDashed(context, [minX, minY, right, minY, right, bottom, minX, bottom], pixelsPerUnit, pageColor, true)
       return
     }
     for (const part of live.ended) drawStroke(context, part, pageColor)
@@ -470,10 +506,15 @@ export function PageCanvas({
       onErase([x, y])
     } else {
       const around = selected.length > 0 ? selectionBox(selected) : null
-      liveRef.current =
-        around && inside(around, x, y)
-          ? { kind: 'move', pointerId, box, camera, strokes: selected, around, from: [x, y], by: [0, 0] }
-          : { kind: 'lasso', pointerId, box, camera, path: [x, y] }
+      const onHandle = event.target instanceof Element && event.target.closest('[data-selection-resize]')
+      if (around && onHandle) {
+        liveRef.current = { kind: 'resize', pointerId, box, camera, strokes: selected, around, from: [x, y], factor: 1 }
+      } else {
+        liveRef.current =
+          around && inside(around, x, y)
+            ? { kind: 'move', pointerId, box, camera, strokes: selected, around, from: [x, y], by: [0, 0] }
+            : { kind: 'lasso', pointerId, box, camera, path: [x, y] }
+      }
     }
   }
 
@@ -498,9 +539,14 @@ export function PageCanvas({
       } else if (live.kind === 'lasso') {
         if (pagePoint[0] !== live.path.at(-2) || pagePoint[1] !== live.path.at(-1))
           live.path.push(pagePoint[0], pagePoint[1])
-      } else {
+      } else if (live.kind === 'move') {
         live.by = clampMove(live.around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
         if (!moving && (live.by[0] !== 0 || live.by[1] !== 0)) setMoving(true)
+      } else {
+        const { around } = live
+        const factor = cornerFactor(around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
+        live.factor = clampScale(around, [around.minX, around.minY], factor)
+        if (!moving && live.factor !== 1) setMoving(true)
       }
     }
     if (live.kind !== 'erase') scheduleDraw()
@@ -517,10 +563,13 @@ export function PageCanvas({
     scheduleDraw()
     if (live.kind === 'draw') onStrokes([...live.ended, live.stroke])
     else if (live.kind === 'lasso') onSelect?.(strokesInLasso(strokes, live.path))
-    else {
+    else if (live.kind === 'move') {
       setMoving(false)
       const [dx, dy] = live.by
       if (dx !== 0 || dy !== 0) onMove?.(dx, dy)
+    } else {
+      setMoving(false)
+      if (live.factor !== 1) onResize?.(live.factor)
     }
   }
 

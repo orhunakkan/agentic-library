@@ -1,16 +1,16 @@
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { ArrowLeft, ClipboardPaste, Plus, Trash2 } from 'lucide-react'
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
 import { cn } from '~/client/lib/cn'
 import type { EditorNote, NoteLinkRequest } from '~/shared/notes/contract'
-import type { Stroke } from '~/shared/notes/format'
+import { pointCount, type Stroke } from '~/shared/notes/format'
 import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { Autosave, type SaveResult, type SaveStatus } from './autosave'
 import { ERASER_RADIUS, strokesHitBy } from './canvas/eraser'
-import { clampMove, moveStrokes, selectionBox } from './canvas/transform'
+import { clampMove, clampScale, moveStrokes, recolourStrokes, scaleStrokes, selectionBox } from './canvas/transform'
 import { DeleteNote } from './DeleteNote'
 import { ExportNote } from './ExportNote'
 import {
@@ -30,6 +30,7 @@ import {
   undo,
   undoPageId,
 } from './history'
+import { copiedInk, copyInk, pastedInk, subscribeToInk } from './ink-clipboard'
 import { NewNoteLinkLine, NoteLinkLine } from './NoteLinkLine'
 import { NoteTitle } from './NoteTitle'
 import { noteName } from './note-dates'
@@ -38,13 +39,21 @@ import { createNote, readNote, renameNote, saveNotePage, setNotePages, setNotesP
 import { PageMenu } from './PageMenu'
 import { PageSlot } from './PageSlot'
 import { pageRoom } from './room'
-import { SelectionBox } from './SelectionBox'
+import { type SelectionActions, SelectionBox } from './SelectionBox'
 import { afterStep, planSave, type SavedNote, type SaveStep, storedMatches } from './save-plan'
 import { Divider, PageColorPicker, Toolbar } from './Toolbar'
 import { INITIAL_TOOLS, modeOf, type ToolState } from './tools'
 import { useSiteDark } from './use-site-dark'
 
 const NOTHING_ERASED: ReadonlySet<Stroke> = new Set()
+
+/** The clipboard as the server renders the page: nothing is copied there. */
+const NO_INK: readonly Stroke[] = []
+
+/** How far Duplicate puts the copies right and down from the strokes, in page units (5 mm). */
+const DUPLICATE_OFFSET = 50
+
+const strokeCount = (n: number) => `${n} ${n === 1 ? 'stroke' : 'strokes'}`
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
   idle: '',
@@ -163,8 +172,10 @@ function showPage({ pageId, always, focus }: Shown): void {
 /**
  * The note editor: up to 50 A4 pages with a square grid, one under the other, drawn on with a pen or a mouse. Each page
  * zooms from 100% to 400% inside its own frame, with two fingers, the wheel or its zoom buttons, while the toolbar and
- * the column stay put; zoom is a view, never saved. Each change saves itself a second later, sending only the pages
- * that changed. A new note (`note` null) is stored with its first change, a stroke or an added page, and `onCreated`
+ * the column stay put; zoom is a view, never saved. With the Select tool, a lasso selects strokes on one page, which
+ * can then be moved, resized, recoloured, duplicated, copied or deleted, each as one change Undo takes back; copied
+ * ink pastes onto any page of any note open in the tab, at the place it came from, unless the page hasn't room for it.
+ * Each change saves itself a second later, sending only the pages that changed. A new note (`note` null) is stored with its first change, a stroke or an added page, and `onCreated`
  * gets its id for the address.
  */
 export function NoteEditor({
@@ -206,6 +217,13 @@ export function NoteEditor({
   const [hidden, setHidden] = useState<ReadonlySet<Stroke>>(NOTHING_ERASED)
   const [selection, setSelection] = useState<Selection | null>(null)
   const selectionsMade = useRef(0)
+  /** The page a duplicate or paste was refused on for want of room, which says so until the next change. */
+  const [noRoom, setNoRoom] = useState<string | null>(null)
+  /** Said to a screen reader after a copy, as nothing else on the page shows it. */
+  const [copied, setCopied] = useState('')
+  /** The page last drawn on, erased or selected on: where Ctrl or ⌘ + V pastes when nothing is selected. */
+  const lastPage = useRef<string | null>(null)
+  const clipboard = useSyncExternalStore(subscribeToInk, copiedInk, () => NO_INK)
   const [colorChoice, setColorChoice] = useState(pageColorChoice)
   const pageColor = resolvePageColor(colorChoice, useSiteDark())
   const [noteId, setNoteId] = useState(note?.id ?? null)
@@ -371,15 +389,20 @@ export function NoteEditor({
   })
 
   const change = (next: (current: History) => History) => {
+    setNoRoom(null)
     historyRef.current = next(historyRef.current)
     setHistory(historyRef.current)
     autosaveRef.current?.changed()
   }
 
-  const onStrokes = (pageId: string, ended: Stroke[]) => change((current) => addStrokes(current, pageId, ended))
+  const onStrokes = (pageId: string, ended: Stroke[]) => {
+    lastPage.current = pageId
+    change((current) => addStrokes(current, pageId, ended))
+  }
 
   /** Selects `strokes` on a page, or clears the selection when there are none, and moves focus to the box. */
   const select = (pageId: string, strokes: readonly Stroke[]) => {
+    lastPage.current = pageId
     selectionsMade.current++
     setSelection(strokes.length > 0 ? { pageId, strokes: new Set(strokes), made: selectionsMade.current } : null)
   }
@@ -408,11 +431,90 @@ export function NoteEditor({
       return x === 0 && y === 0 ? strokes : moveStrokes(strokes, x, y)
     })
 
+  /**
+   * Scales the selection by `factor` about a point of its box, `origin` choosing which, kept from 0.2 to 5 and on the
+   * page: its top left for the handle, which the pointer drags from there, or its centre for `+` and `-`.
+   */
+  const scaleSelection = (factor: number, origin: 'topLeft' | 'centre') =>
+    reshape((strokes) => {
+      const box = selectionBox(strokes)
+      const about: [number, number] =
+        origin === 'topLeft' ? [box.minX, box.minY] : [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]
+      const kept = clampScale(box, about, factor)
+      return kept === 1 ? strokes : scaleStrokes(strokes, about, kept)
+    })
+
+  /**
+   * Clears the selection. When focus was on its box or bar, which go with it, focus moves to its page, so a keyboard
+   * isn't dropped to the top of the document.
+   */
+  const dropSelection = () => {
+    if (!selection) return
+    const hadFocus = document.activeElement?.closest('[data-selection-layer]')
+    setSelection(null)
+    if (!hadFocus) return
+    document
+      .querySelector<HTMLElement>(`[data-page-id="${CSS.escape(selection.pageId)}"]`)
+      ?.focus({ preventScroll: true })
+  }
+
   const deleteSelection = () => {
     if (!selection) return
     const { places } = selected(selection)
     change((current) => eraseStrokes(current, selection.pageId, new Set(places)))
-    setSelection(null)
+    dropSelection()
+  }
+
+  /**
+   * Adds copies to the end of a page as one change and selects them, or, when the page hasn't room for them, adds
+   * nothing and says so on that page.
+   */
+  const addCopies = (pageId: string, copies: Stroke[]) => {
+    if (copies.length === 0) return
+    const room = pageRoom(strokesOn(historyRef.current.pages, pageId))
+    const points = copies.reduce((sum, stroke) => sum + pointCount(stroke), 0)
+    if (copies.length > room.strokes || points > room.points) {
+      setNoRoom(pageId)
+      return
+    }
+    change((current) => addStrokes(current, pageId, copies))
+    select(pageId, copies)
+  }
+
+  const duplicateSelection = () => {
+    if (!selection) return
+    const { strokes } = selected(selection)
+    addCopies(
+      selection.pageId,
+      moveStrokes(strokes, ...clampMove(selectionBox(strokes), DUPLICATE_OFFSET, DUPLICATE_OFFSET)),
+    )
+  }
+
+  const copySelection = () => {
+    if (!selection) return
+    const { strokes } = selected(selection)
+    copyInk(strokes)
+    setCopied(`${strokeCount(strokes.length)} copied`)
+  }
+
+  /** Pastes the copied ink onto a page, where it was copied from. */
+  const paste = (pageId: string) => addCopies(pageId, pastedInk())
+
+  /** The page Ctrl or ⌘ + V pastes onto: the selection's, else the one last drawn on, else the first. */
+  const pastePage = (): string | undefined => {
+    const { pages } = historyRef.current
+    const last = pages.find((candidate) => candidate.id === lastPage.current)
+    return selection?.pageId ?? last?.id ?? pages[0]?.id
+  }
+
+  const selectionActions: SelectionActions = {
+    onDelete: deleteSelection,
+    onClear: dropSelection,
+    onMove: (dx, dy) => moveSelection(dx, dy),
+    onScale: (factor) => scaleSelection(factor, 'centre'),
+    onRecolour: (ink) => reshape((strokes) => recolourStrokes(strokes, ink)),
+    onCopy: copySelection,
+    onDuplicate: duplicateSelection,
   }
 
   /** The selection goes when saving stops: the note can't change until it is reloaded. */
@@ -426,14 +528,25 @@ export function NoteEditor({
     setTools(next)
   }
 
-  /** Escape clears the selection from anywhere in the editor but a text field. */
-  const onEditorKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || !selection || event.key !== 'Escape') return
+  /**
+   * Keys that work from anywhere in the editor but a text field: Escape clears the selection, Ctrl or ⌘ + C copies it,
+   * and, with the Select tool in hand, Ctrl or ⌘ + V pastes the copied ink.
+   */
+  const onEditorKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.defaultPrevented || event.altKey) return
     if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable="true"]')) return
-    setSelection(null)
+    const command = (event.ctrlKey || event.metaKey) && !event.shiftKey ? event.key.toLowerCase() : null
+    if (command === 'c' && selection) copySelection()
+    else if (command === 'v' && tools.tool === 'select' && clipboard.length > 0) {
+      const pageId = pastePage()
+      if (pageId) paste(pageId)
+    } else if (event.key === 'Escape' && selection) dropSelection()
+    else return
+    event.preventDefault()
   }
 
   const onErase = (pageId: string, path: number[] | null) => {
+    lastPage.current = pageId
     if (path === null) {
       const touched = erasing.current
       erasing.current = NOTHING_ERASED
@@ -541,6 +654,9 @@ export function NoteEditor({
           <p role="status" aria-label="Save status" className="text-[13.5px] text-muted" data-testid="note-save-status">
             {STATUS_TEXT[status]}
           </p>
+          <p role="status" className="sr-only" data-testid="note-copied">
+            {copied}
+          </p>
           {!panel && <ExportNote pages={history.pages} pageColor={pageColor} name={name} />}
           {noteId !== null && (
             <DeleteNote
@@ -622,8 +738,28 @@ export function NoteEditor({
               total={total}
               nearAtFirst={index === 0}
               layout={layout}
+              notice={
+                noRoom === page.id && (
+                  <Notice kind="warning" data-testid="note-paste-full">
+                    Page {number} hasn’t room for these strokes. Erase something, or paste onto another page.
+                  </Notice>
+                )
+              }
               actions={
                 <>
+                  {selecting && clipboard.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="h-9 px-3 text-[13.5px]"
+                      aria-label={`Paste on page ${number}`}
+                      onClick={() => paste(page.id)}
+                      data-testid="note-page-paste"
+                    >
+                      <ClipboardPaste className="size-4" aria-hidden />
+                      Paste
+                    </Button>
+                  )}
                   {selecting && (
                     <Button
                       type="button"
@@ -660,6 +796,7 @@ export function NoteEditor({
                     [...indices].map((i) => shown[i] as Stroke),
                   ),
                 onMove: moveSelection,
+                onResize: (factor) => scaleSelection(factor, 'topLeft'),
                 overlay:
                   chosen.length > 0 && selection
                     ? (view) => (
@@ -667,10 +804,9 @@ export function NoteEditor({
                           key={page.id}
                           strokes={chosen}
                           view={view}
+                          pageColor={pageColor}
                           focusKey={selection.made}
-                          onDelete={deleteSelection}
-                          onClear={() => setSelection(null)}
-                          onMove={moveSelection}
+                          actions={selectionActions}
                         />
                       )
                     : undefined,
