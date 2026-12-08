@@ -86,6 +86,7 @@ export function SelectionBox({
   view,
   pageColor,
   focusKey,
+  focused,
   actions,
 }: {
   strokes: readonly Stroke[]
@@ -93,6 +94,11 @@ export function SelectionBox({
   pageColor: PageColor
   /** Changes each time a selection is made, to move focus to the box. */
   focusKey: number
+  /**
+   * The `focusKey` the box last took focus for, kept by the editor: the box is put away with its page's canvas far from
+   * view, and coming back mustn't take focus from wherever the reader has gone since.
+   */
+  focused: { current: number }
   actions: SelectionActions
 }) {
   const { onDelete, onClear, onMove, onScale, onRecolour, onCopy, onDuplicate } = actions
@@ -100,11 +106,12 @@ export function SelectionBox({
   const barRef = useRef<HTMLDivElement>(null)
   const [barSize, setBarSize] = useState({ width: 0, height: 0 })
 
-  /** The group takes focus each time a selection is made, not after each change to it, which keeps it anyway. */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focusKey is the signal to focus again
+  /** The group takes focus once for each selection made, not after each change to it, which keeps it anyway. */
   useEffect(() => {
+    if (focused.current === focusKey) return
+    focused.current = focusKey
     groupRef.current?.focus({ preventScroll: true })
-  }, [focusKey])
+  }, [focusKey, focused])
 
   useLayoutEffect(() => {
     const bar = barRef.current

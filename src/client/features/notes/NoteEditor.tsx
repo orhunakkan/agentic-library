@@ -229,6 +229,8 @@ export function NoteEditor({
   const [hidden, setHidden] = useState<ReadonlySet<Stroke>>(NOTHING_ERASED)
   const [selection, setSelection] = useState<Selection | null>(null)
   const selectionsMade = useRef(0)
+  /** The selection whose box last took focus, by its `made`. */
+  const focusedSelection = useRef(0)
   /** The page a duplicate or paste was refused on for want of room, which says so until the next change. */
   const [noRoom, setNoRoom] = useState<string | null>(null)
   /** Said to a screen reader after a copy, as nothing else on the page shows it. */
@@ -824,6 +826,7 @@ export function NoteEditor({
                           view={view}
                           pageColor={pageColor}
                           focusKey={selection.made}
+                          focused={focusedSelection}
                           actions={selectionActions}
                         />
                       )

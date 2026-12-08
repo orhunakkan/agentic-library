@@ -1586,6 +1586,20 @@ describe('selecting ink', () => {
     await expect.element(page.getByRole('region', { name: 'Page 1', exact: true })).toHaveFocus()
   })
 
+  it("leaves focus where it is when the selection's page is put away far from view and comes back", async () => {
+    await openSelecting(noteOfPages(4, [black, blue]))
+    await page.getByTestId('note-select-all').first().click()
+    await expect.element(selection).toHaveFocus()
+    addPageButton.element().focus()
+    const slots = document.querySelectorAll('[data-page-id]')
+    slots[3]?.scrollIntoView()
+    await expect.element(selection).not.toBeInTheDocument()
+    slots[0]?.scrollIntoView()
+    await expect.element(selection).toBeInTheDocument()
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    await expect.element(addPageButton).toHaveFocus()
+  })
+
   it('clears the selection with Escape, keeping the ink', async () => {
     await openSelecting()
     lassoRound(200, 200, 1000, 1000)
