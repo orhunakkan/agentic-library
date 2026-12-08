@@ -103,7 +103,12 @@ export async function loadBookImages(
     from user_book_images i join user_books b on b.id = i.book_id
     where i.book_id = ${bookId} and b.user_id = ${userId} and b.status = 'ready'
     order by i.n`
-  return rows.map((row) => ({ n: row.n, mediaType: row.media_type, bytes: new Uint8Array(row.bytes) }))
+  /** Views of the driver's buffers, not copies: copying would double a picture-heavy book's memory. */
+  return rows.map(({ n, media_type, bytes }) => ({
+    n,
+    mediaType: media_type,
+    bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+  }))
 }
 
 export async function imageBytesUsed(db: Db, userId: number): Promise<number> {

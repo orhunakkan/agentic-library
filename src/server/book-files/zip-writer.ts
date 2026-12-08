@@ -38,7 +38,11 @@ export function writeZip(entries: readonly ZipWriteEntry[], modified: Date): Uin
   const central: Buffer[] = []
   let offset = 0
   for (const entry of entries) {
-    const data = typeof entry.data === 'string' ? Buffer.from(entry.data, 'utf8') : Buffer.from(entry.data)
+    /** A view of the caller's bytes, not a copy: a book's pictures can come to 30 MB. */
+    const data =
+      typeof entry.data === 'string'
+        ? Buffer.from(entry.data, 'utf8')
+        : Buffer.from(entry.data.buffer, entry.data.byteOffset, entry.data.byteLength)
     const body = entry.store ? data : deflateRawSync(data)
     const name = Buffer.from(entry.name, 'utf8')
     const method = entry.store ? 0 : 8
@@ -84,5 +88,7 @@ export function writeZip(entries: readonly ZipWriteEntry[], modified: Date): Uin
   end.writeUInt16LE(entries.length, 10)
   end.writeUInt32LE(directory.length, 12)
   end.writeUInt32LE(offset, 16)
-  return new Uint8Array(Buffer.concat([...local, directory, end]))
+  const archive = Buffer.concat([...local, directory, end])
+  /** A plain view of the archive, not a second copy of it. */
+  return new Uint8Array(archive.buffer, archive.byteOffset, archive.byteLength)
 }
