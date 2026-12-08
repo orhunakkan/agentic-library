@@ -223,6 +223,20 @@ describe('POST /account/ask-history', () => {
     ])
   })
 
+  it('turns keeping off and deletes in one step, so a save can’t land between them', async () => {
+    const { user, cookie } = await signedIn()
+    await threads(cookie, 'the-prophet', { action: 'save', id: idOf(1), thread: threadOf() })
+    const [turnedOff, saved] = await Promise.all([
+      setting(cookie, { keep: false, deleteKept: true }),
+      threads(cookie, 'the-prophet', { action: 'save', id: idOf(2), thread: threadOf() }),
+    ])
+    expect(turnedOff.status).toBe(200)
+    const kept = await raw`select id from ask_threads where user_id = ${user.id}`
+    /** Either the save went first and was deleted, or it came after and was refused: nothing is left. */
+    expect(kept).toEqual([])
+    expect([200, 409]).toContain(saved.status)
+  })
+
   it('refuses deleting with keeping on, a bad body, and signed out', async () => {
     const { cookie } = await signedIn()
     for (const body of [{ keep: true, deleteKept: true }, { keep: 'no' }, {}]) {

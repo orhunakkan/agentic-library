@@ -27,7 +27,12 @@ afterAll(async () => {
 })
 
 let users = 0
-const newUser = () => testUser(db(), `threads-${++users}`, null)
+/** A reader who turned keeping on, as saving needs. */
+async function newUser() {
+  const user = await testUser(db(), `threads-${++users}`, null)
+  await setKeepAskHistory(db(), user.id, true)
+  return user
+}
 
 const PROPHET: BookRef = refFor('the-prophet')
 const EMMA: BookRef = refFor('emma')
@@ -115,6 +120,28 @@ describe('saving a conversation', () => {
   })
 })
 
+describe('saving with keeping off', () => {
+  it('answers off, checked under the reader’s lock, and stores nothing', async () => {
+    const user = await newUser()
+    await setKeepAskHistory(db(), user.id, false)
+    expect(await saveThread(db(), user.id, PROPHET, idOf(1), threadOf('Mine?'))).toBe('off')
+    expect(await raw`select 1 from ask_threads`).toHaveLength(0)
+  })
+})
+
+describe('a NUL character', () => {
+  it('is dropped, as jsonb can’t hold one, so the conversation still saves', async () => {
+    const user = await newUser()
+    const thread = threadOf('Who\u0000 is it?')
+    const turn = thread.turns[1]
+    if (turn) turn.citations = [{ pageHref: '/read/x/1', label: 'p.\u00001', citedText: 'a\u0000b' }]
+    await saved(user.id, PROPHET, idOf(1), thread)
+    const read = await getThread(db(), user.id, PROPHET, idOf(1))
+    expect(read?.thread.turns[0]?.text).toBe('Who is it?')
+    expect(read?.thread.turns[1]?.citations).toEqual([{ pageHref: '/read/x/1', label: 'p.1', citedText: 'ab' }])
+  })
+})
+
 describe('the caps', () => {
   it('drop the least recently updated conversation past THREADS_PER_BOOK in the book', async () => {
     const user = await newUser()
@@ -187,7 +214,7 @@ describe('deleting', () => {
 
 describe('keeping conversations', () => {
   it('is off until the reader turns it on, and setting it answers what it was', async () => {
-    const user = await newUser()
+    const user = await testUser(db(), `threads-${++users}`, null)
     expect(await getKeepAskHistory(db(), user.id)).toBe(false)
     expect(await setKeepAskHistory(db(), user.id, true)).toBe(false)
     expect(await getKeepAskHistory(db(), user.id)).toBe(true)

@@ -33,6 +33,15 @@ export async function listThreads(db: Db, userId: number, book: BookRef): Promis
   return rows.map((row) => ({ id: row.id, title: row.title, turnCount: row.turn_count, updatedAt: row.updated_at }))
 }
 
+/** A value with every NUL character taken out of its strings: jsonb can't hold one. */
+function withoutNul(value: unknown): unknown {
+  if (typeof value === 'string') return value.replaceAll('\u0000', '')
+  if (Array.isArray(value)) return value.map(withoutNul)
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, withoutNul(inner)]))
+  return value
+}
+
 /** One of the reader's conversations about a book, read back through the thread parser; null when there is none. */
 export async function getThread(db: Db, userId: number, book: BookRef, id: string): Promise<ThreadRow | null> {
   if (!isUuid(id)) return null
@@ -44,7 +53,7 @@ export async function getThread(db: Db, userId: number, book: BookRef, id: strin
 
 /**
  * Saves a conversation under the id the browser chose, replacing what that id held, under the reader's row lock. It
- * answers `'missing'` when the book isn't the reader's, and `'taken'` when the id is another reader's or another
+ * answers `'off'` while the reader has keeping off, `'missing'` when the book isn't the reader's, and `'taken'` when the id is another reader's or another
  * book's. After a new conversation, the least recently updated past THREADS_PER_BOOK in the book, then past
  * THREADS_PER_USER in all, are deleted. The thread is saved as given: the caller checks it has turns, at most 100.
  */
@@ -54,12 +63,16 @@ export function saveThread(
   book: BookRef,
   id: string,
   thread: Thread,
-): Promise<{ updatedAt: Date } | 'missing' | 'taken'> {
+): Promise<{ updatedAt: Date } | 'off' | 'missing' | 'taken'> {
   return pool.begin(async (tx) => {
-    await tx`select id from users where id = ${userId} for update`
+    const [reader] = await tx<{ keep_ask_history: boolean }[]>`
+      select keep_ask_history from users where id = ${userId} for update`
+    /** Checked under the lock that turning keeping off takes too, so no save can land after it. */
+    if (!reader?.keep_ask_history) return 'off' as const
     if (!(await ownsBook(tx, userId, book))) return 'missing' as const
-    const title = threadTitle(thread)
-    const json = tx.json(thread as never)
+    const clean = withoutNul(thread) as Thread
+    const title = threadTitle(clean)
+    const json = tx.json(clean as never)
     const [held] = await tx<{ user_id: string; book_slug: string | null; user_book_id: string | null }[]>`
       select user_id, book_slug, user_book_id from ask_threads where id = ${id}`
     if (held) {
@@ -116,7 +129,10 @@ export async function getKeepAskHistory(db: Db, userId: number): Promise<boolean
   return row?.keep_ask_history ?? false
 }
 
-/** Turns keeping conversations on or off, and answers what it was before. */
+/**
+ * Turns keeping conversations on or off, and answers what it was before. It takes the reader's row lock, as a save
+ * does, so a save waits for it and then sees the new setting.
+ */
 export async function setKeepAskHistory(db: Db, userId: number, on: boolean): Promise<boolean> {
   const [row] = await db<{ previous: boolean }[]>`
     update users u set keep_ask_history = ${on}

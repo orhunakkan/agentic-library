@@ -69,8 +69,8 @@ export const handleAskThreads = (request: Request, slug: string) =>
           return { status: 200, answer: { id: row.id, thread: row.thread, updatedAt: row.updatedAt.toISOString() } }
         }
         case 'save': {
-          if (!(await getKeepAskHistory(db, userId))) return fail(409, 'off')
           const saved = await saveThread(db, userId, book, input.id, input.thread)
+          if (saved === 'off') return fail(409, 'off')
           if (saved === 'missing') return fail(404, 'not_found')
           if (saved === 'taken') return fail(409, 'taken')
           return { status: 200, answer: { updatedAt: saved.updatedAt.toISOString() } }
@@ -90,8 +90,11 @@ export const handleAskThreads = (request: Request, slug: string) =>
 export const handleAskHistorySetting = (request: Request) =>
   history.serve(askHistoryEndpoint, request, { log: 'ask history setting' }, async ({ session, db, input }) => {
     const { userId } = session
-    const previous = await setKeepAskHistory(db, userId, input.keep)
-    const deleted = !input.keep && input.deleteKept ? await deleteAllThreads(db, userId) : 0
+    /** One transaction, under the reader's lock, so no save lands between turning keeping off and the delete. */
+    const { previous, deleted } = await db.begin(async (tx) => ({
+      previous: await setKeepAskHistory(tx, userId, input.keep),
+      deleted: !input.keep && input.deleteKept ? await deleteAllThreads(tx, userId) : 0,
+    }))
     if (previous !== input.keep || deleted > 0)
       await recordEvent(db, 'ask.history_changed', {
         userId,
