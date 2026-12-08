@@ -205,8 +205,22 @@ describe('Privacy', () => {
     await expect
       .element(keys)
       .toMatchTextContent(
-        'A key can list your own books and articles and download them as EPUB files, until you revoke it, it goes 180 days unused, or you change your password or sign out everywhere',
+        'A key can list your own books and articles and download them as EPUB files, and sync your reading place with KOReader, until you revoke it, it goes 180 days unused, or you change your password or sign out everywhere',
       )
+  })
+
+  it('says each EPUB or PDF imported leaves a fingerprint of its file, never the file, and KOReader’s last place', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const fingerprint = main.getByText(/For each EPUB or PDF you import/)
+    await expect
+      .element(fingerprint)
+      .toMatchTextContent(
+        'Folio keeps a fingerprint of the file (an MD5 of small samples of it and of its name, as KOReader computes them), never the file',
+      )
+    await expect
+      .element(fingerprint)
+      .toMatchTextContent('the last place KOReader sent for the book, with its device id')
   })
 
   it('says an AI agent with a token sees what the API shows and can ask on the reader’s key, until it is revoked', async () => {

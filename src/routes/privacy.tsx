@@ -89,6 +89,13 @@ function PrivacyPage() {
           your browser.
         </p>
         <p>
+          For each EPUB or PDF you import, Folio keeps a fingerprint of the file (an MD5 of small samples of it and of
+          its name, as KOReader computes them), never the file, so KOReader’s progress sync can find the book. It says
+          nothing about the book’s text. If you use KOReader’s progress sync, Folio also keeps the last place KOReader
+          sent for the book, with its device id. Both go with the book, they’re in your data’s download, and you can
+          unlink a book on its page.
+        </p>
+        <p>
           If you add a passkey, Folio keeps its public key, its credential id, a name for it, when you added it and last
           used it, and whether it’s synced between your devices. Never your fingerprint, face or PIN: those stay on your
           device, which only tells Folio it checked them. Resetting your password removes every passkey.
@@ -132,8 +139,9 @@ function PrivacyPage() {
           </li>
           <li>
             the e-reader keys you make, with the name you gave each, when it was made and last used, never the key
-            itself. A key can list your own books and articles and download them as EPUB files, until you revoke it, it
-            goes 180 days unused, or you change your password or sign out everywhere;
+            itself. A key can list your own books and articles and download them as EPUB files, and sync your reading
+            place with KOReader, until you revoke it, it goes 180 days unused, or you change your password or sign out
+            everywhere;
           </li>
           <li>sign-in attempts, with the IP address, for 30 days;</li>
           <li>

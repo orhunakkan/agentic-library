@@ -91,8 +91,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Use the API**: a script, an app or an AI agent can read your books, progress, highlights, notes and flashcards
     with a token you make on the account page. A read-only token can't change anything. See [API](#api).
   - **Read on an e-reader**: an e-reader app such as KOReader, Thorium, Readest or Foliate browses your own books
-    and articles over OPDS and downloads them as EPUB files, with a key you make on the account page. See
-    [E-readers (OPDS)](#e-readers-opds).
+    and articles over OPDS and downloads them as EPUB files, with a key you make on the account page. KOReader can
+    also keep its place in a book in step with Folio's. See [E-readers (OPDS)](#e-readers-opds).
   - **Connect an AI agent**: an agent such as Claude Code connects to Folio's MCP server with the same token, to
     read your library, search your books and ask about them on your own AI key, only up to your place. See
     [Use Folio from an AI agent](#use-folio-from-an-ai-agent).
@@ -421,6 +421,19 @@ EPUB, which counts toward the 30 book downloads an hour, as it does on a book's 
 same 600 an hour as the [API](#api).
 
 If you run Folio yourself, serve it over HTTPS: Basic sign-in sends the key with every request.
+
+**KOReader progress sync.** Folio also runs a KOReader sync server at `/koreader`, so KOReader's place in a book
+stays in step with Folio's. In KOReader, open a book, then choose Progress sync, then Custom sync server, and give it
+the address with `/koreader`, such as `https://agenticlibrary.app/koreader`. Sign in with your username and an
+e-reader key as the password. Keys made before progress sync came in are marked "OPDS only" on the account page; make
+a new one. Choose Binary as the document matching method; Filename works too.
+
+KOReader finds a book by a fingerprint of its file, so it syncs EPUB and PDF books you imported from the same file it
+opens. Folio takes the fingerprint when you import the file and never keeps the file itself. To link a book imported
+before this, choose its file again under KOReader on the book's page. A place from KOReader moves Folio to the same
+chapter, at the same share of the way through it; a place read in Folio goes back to KOReader as the start of that
+chapter's file in an EPUB, or the page in a PDF. It keeps your place, not highlights or notes. Requests count toward
+600 an hour per key.
 
 ## Use Folio from an AI agent
 

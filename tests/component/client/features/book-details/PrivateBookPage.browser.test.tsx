@@ -8,10 +8,13 @@ import type { BookSearchHit } from '~/shared/content/book-search'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateBookPage } from '~/shared/content/private-book'
 import { NO_DETAILS } from '~/shared/import/details'
+import { nameMd5, partialMd5 } from '~/shared/koreader/digest'
+import type { KoreaderState } from '~/shared/koreader/source'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
+import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import { AUDIOBOOK_ID, BOOK_ID, PAIRED_AUDIOBOOK, privateBook } from '../../../../fixtures/private-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
@@ -72,8 +75,9 @@ async function openBook(
   query = '',
   rating: RatingState = READY,
   journal: JournalSummaryState = NO_JOURNAL,
+  koreader: KoreaderState = NO_KOREADER,
 ) {
-  server.getPrivateBookPage.mockResolvedValue({ format: 'text', page: book, rating, status: STATUS, journal })
+  server.getPrivateBookPage.mockResolvedValue({ format: 'text', page: book, rating, status: STATUS, journal, koreader })
   return mountRoute(
     Route,
     '/account/books/$id/',
@@ -90,6 +94,7 @@ const findButton = detailsRegion.getByRole('button', { name: 'Find cover and det
 const lookupPanel = page.getByRole('region', { name: 'Find cover and details' })
 
 const NO_JOURNAL: JournalSummaryState = { state: 'ready', note: null, entries: [], total: 0 }
+const NO_KOREADER: KoreaderState = { enabled: false, linked: false, at: null }
 
 describe('the private book page', () => {
   it('shows the reader’s journal of the book with its note and entries', async () => {
@@ -267,6 +272,91 @@ describe('the private book page’s copy to download', () => {
     const remove = page.getByRole('region', { name: 'Delete this book' }).element()
     expect(details.compareDocumentPosition(yours) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(yours.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('the private book page’s KOReader link', () => {
+  const block = page.getByTestId('private-book-koreader')
+  const chooseFile = page.getByTestId('private-book-koreader-file')
+  const unlink = page.getByTestId('private-book-koreader-unlink')
+  const UNLINKED: KoreaderState = { enabled: true, linked: false, at: null }
+  const fieldNotes = async () =>
+    new File([await (await realFetch(fieldNotesUrl)).arrayBuffer()], 'field-notes.epub', {
+      type: 'application/epub+zip',
+    })
+
+  it('is hidden without an e-reader key that can sync', async () => {
+    await openBook()
+    await expect.element(page.getByRole('region', { name: 'Your copy' })).toBeVisible()
+    await expect.element(block).not.toBeInTheDocument()
+  })
+
+  it('is hidden on an article, which KOReader can’t sync', async () => {
+    await openBook(
+      privateBook({ title: 'On Reading', author: 'Ada', articleUrl: 'https://example.com/a', articleWords: 900 }),
+      '',
+      READY,
+      NO_JOURNAL,
+      UNLINKED,
+    )
+    await expect.element(page.getByRole('region', { name: 'Your copy' })).toBeVisible()
+    await expect.element(block).not.toBeInTheDocument()
+  })
+
+  it('links the book to a file the reader chooses, read in the browser, and says when', async () => {
+    answerWith({
+      [`/account/books/${BOOK_ID}/koreader`]: () => answer(200, { linked: true, at: '2026-12-08T10:00:00.000Z' }),
+    })
+    await openBook(privateBook(), '', READY, NO_JOURNAL, UNLINKED)
+    await expect.element(block.getByRole('heading', { name: 'KOReader' })).toBeVisible()
+    await expect
+      .element(block)
+      .toMatchTextContent(/Not linked yet: choose the EPUB or PDF you imported, so KOReader can find this book\./)
+    await expect.element(unlink).not.toBeInTheDocument()
+    const file = await fieldNotes()
+    const bytes = new Uint8Array(await file.arrayBuffer())
+
+    await userEvent.upload(chooseFile, file)
+
+    await expect.element(block).toMatchTextContent(/Linked to a file on 8 Dec 2026/)
+    await expect.element(page.getByRole('status').filter({ hasText: 'Linked.' })).toBeVisible()
+    const [[, init]] = posted('/koreader') as [[string, RequestInit]]
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      partialMd5: partialMd5(bytes),
+      nameMd5: nameMd5('field-notes.epub'),
+      format: 'epub',
+    })
+    await expect.element(unlink).toBeVisible()
+  })
+
+  it('says why a file wasn’t linked', async () => {
+    answerWith({ [`/account/books/${BOOK_ID}/koreader`]: () => answer(500, { error: 'failed' }) })
+    await openBook(privateBook(), '', READY, NO_JOURNAL, UNLINKED)
+    await userEvent.upload(chooseFile, new File(['# Notes'], 'notes.md', { type: 'text/markdown' }))
+    await expect.element(block.getByRole('alert')).toHaveTextContent('Choose the EPUB or PDF file you imported.')
+    expect(posted('/koreader')).toEqual([])
+    await userEvent.upload(chooseFile, await fieldNotes())
+    await expect.element(block.getByRole('alert')).toHaveTextContent('Couldn’t link the file. Try again.')
+    await expect.element(block).toMatchTextContent(/Not linked yet/)
+  })
+
+  it('has no accessibility problems, linked or not', async () => {
+    await openBook(privateBook(), '', READY, NO_JOURNAL, { enabled: true, linked: true, at: '2026-11-02T09:00:00Z' })
+    await expect.element(unlink).toBeVisible()
+    await expectNoAxeViolations(block.element())
+  })
+
+  it('unlinks a linked book', async () => {
+    answerWith({ [`/account/books/${BOOK_ID}/koreader`]: () => answer(200, { linked: false }) })
+    await openBook(privateBook(), '', READY, NO_JOURNAL, { enabled: true, linked: true, at: '2026-11-02T09:00:00Z' })
+    await expect.element(block).toMatchTextContent(/Linked to a file on 2 Nov 2026/)
+
+    await unlink.click()
+
+    await expect.element(block).toMatchTextContent(/Not linked yet/)
+    const [[, init]] = posted('/koreader') as [[string, RequestInit]]
+    expect(JSON.parse(String(init.body))).toEqual({ unlink: true })
+    await expect.element(unlink).not.toBeInTheDocument()
   })
 })
 

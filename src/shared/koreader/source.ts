@@ -22,6 +22,13 @@ export interface KoreaderSource {
   pdfPages?: number
 }
 
+/** What a book's page shows of KOReader: whether the reader can sync at all, and when the book was linked to a file. */
+export interface KoreaderState {
+  enabled: boolean
+  linked: boolean
+  at: string | null
+}
+
 /** The body of a link, as the server reads it. */
 export interface KoreaderLinkBody {
   partialMd5: string

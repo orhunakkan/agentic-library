@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CROP_PADDING, cropScale, openPdf, paddedBox } from '~/client/features/import/pdf-open'
+import { CROP_PADDING, cropScale, openPdf, paddedBox, pdfPageCount } from '~/client/features/import/pdf-open'
 import { NO_DETAILS } from '~/shared/import/details'
 import { ImportError } from '~/shared/import/draft'
 import { OP, PDF_PASSWORD } from '~/shared/import/pdf/extract'
@@ -232,5 +232,26 @@ describe('crop boxes', () => {
     expect(cropScale({ x: 0, y: 0, width: 300, height: 200 })).toBe(2)
     expect(cropScale({ x: 0, y: 0, width: 1000, height: 200 })).toBe(1.6)
     expect(cropScale({ x: 0, y: 0, width: 100, height: 3200 })).toBe(1.5)
+  })
+})
+
+describe('pdfPageCount', () => {
+  beforeEach(() => {
+    getDocument.mockReset()
+  })
+
+  it('counts the file’s pages without reading them, and frees the document', async () => {
+    const destroy = vi.fn(async () => {})
+    getDocument.mockReturnValue({ promise: Promise.resolve({ numPages: 312 }), destroy })
+    expect(await pdfPageCount(new Uint8Array([37, 80, 68, 70]))).toBe(312)
+    expect(destroy).toHaveBeenCalled()
+  })
+
+  it('says a PDF it can’t open can’t be read, freeing the task', async () => {
+    const destroy = vi.fn(async () => {})
+    const refused = Object.assign(new Error('No password given'), { name: 'PasswordException' })
+    getDocument.mockReturnValue({ promise: Promise.reject(refused), destroy })
+    await expect(pdfPageCount(new Uint8Array([37, 80, 68, 70]))).rejects.toThrow(new ImportError(PDF_PASSWORD))
+    expect(destroy).toHaveBeenCalled()
   })
 })

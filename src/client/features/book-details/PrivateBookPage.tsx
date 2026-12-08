@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, Download, Headphones, Search, X } from 'lucide-react'
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { Archive, ArchiveRestore, Download, FileUp, Headphones, LoaderCircle, Search, Unlink, X } from 'lucide-react'
+import { type ReactNode, useId, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
@@ -22,6 +22,7 @@ import { useListen } from '~/client/features/book-details/PrivateAudiobookPage'
 import type { PageNotice } from '~/client/features/book-details/page-notices'
 import { BookJournal } from '~/client/features/book-journal/BookJournal'
 import { LanguageField } from '~/client/features/import/LanguageField'
+import { type LinkProblem, linkFile, unlinkFile } from '~/client/features/koreader/koreader-client'
 import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearch'
 import { seriesHref } from '~/client/features/library/library-view'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
@@ -50,6 +51,7 @@ import {
 import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
 import { SERIES_MAX, SERIES_NUMBER_PATTERN, seriesLine, seriesNumberText } from '~/shared/import/series'
+import type { KoreaderState } from '~/shared/koreader/source'
 import { matchesQuery } from '~/shared/lib/search'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
@@ -680,6 +682,122 @@ export function CoverAndDetails({ page, actions }: { page: DetailsPage; actions:
   )
 }
 
+const LINK_PROBLEM_TEXT: Record<LinkProblem, string> = {
+  format: 'Choose the EPUB or PDF file you imported.',
+  unreadable: 'That file couldn’t be read. Choose the EPUB or PDF you imported.',
+  failed: 'Couldn’t link the file. Try again.',
+}
+
+/**
+ * Links the book to the EPUB or PDF it was imported from, so KOReader's progress sync finds it: the reader chooses the
+ * file again, and the browser reads it and sends only its fingerprints. Shown only to a reader with an e-reader key
+ * that can sync.
+ */
+function KoreaderLink({ bookId, state }: { bookId: string; state: KoreaderState }) {
+  const hydrated = useMounted()
+  const inputId = useId()
+  const [at, setAt] = useState(state.linked ? state.at : null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [done, setDone] = useState('')
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true)
+    setProblem(null)
+    setDone('')
+    try {
+      await work()
+    } finally {
+      setBusy(false)
+    }
+  }
+  const choose = (file: File) =>
+    run(async () => {
+      const linked = await linkFile(bookId, file)
+      if (!linked.ok) return setProblem(LINK_PROBLEM_TEXT[linked.problem])
+      setAt(linked.at)
+      setDone('Linked. KOReader can find this book now.')
+    })
+  const remove = () =>
+    run(async () => {
+      if (!(await unlinkFile(bookId))) return setProblem(LINK_PROBLEM_TEXT.failed)
+      setAt(null)
+      setDone('Unlinked.')
+    })
+  return (
+    <section aria-labelledby="koreader-title" data-testid="private-book-koreader">
+      <SectionTitle id="koreader-title">KOReader</SectionTitle>
+      <p className="mt-4 max-w-[68ch] text-[15px] text-ink">
+        {at ? (
+          <>
+            Linked to a file on <LocalDate iso={at} />.
+          </>
+        ) : (
+          'Not linked yet: choose the EPUB or PDF you imported, so KOReader can find this book.'
+        )}
+      </p>
+      <p className="mt-2 max-w-[68ch] text-[14.5px] text-muted">
+        KOReader’s progress sync finds a book by its file. The file is read in your browser and isn’t uploaded.
+      </p>
+      {hydrated ? (
+        <div className="mt-4 flex flex-wrap gap-3">
+          <span>
+            <input
+              id={inputId}
+              type="file"
+              accept=".epub,.pdf,application/epub+zip,application/pdf"
+              className="peer sr-only"
+              disabled={busy}
+              data-testid="private-book-koreader-file"
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0]
+                e.currentTarget.value = ''
+                if (file) void choose(file)
+              }}
+            />
+            <label
+              htmlFor={inputId}
+              className={cn(
+                chooserButton,
+                'cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface',
+                busy && 'pointer-events-none opacity-60',
+              )}
+            >
+              {busy ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <FileUp className="size-4" aria-hidden />
+              )}
+              Choose the file
+            </label>
+          </span>
+          {at && (
+            <button
+              type="button"
+              className={chooserButton}
+              disabled={busy}
+              onClick={() => void remove()}
+              data-testid="private-book-koreader-unlink"
+            >
+              <Unlink className="size-4" aria-hidden />
+              Unlink
+            </button>
+          )}
+        </div>
+      ) : (
+        <p className="mt-4 text-[14.5px] font-medium text-ink">Choosing the file needs JavaScript.</p>
+      )}
+      <p role="status" className="mt-3 text-[14.5px] text-ink empty:hidden">
+        {done}
+      </p>
+      {problem && (
+        <Notice kind="error" data-testid="private-book-koreader-error">
+          {problem}
+        </Notice>
+      )}
+    </section>
+  )
+}
+
 const DELETE_TEXT = 'Deleted books are removed at once. Nightly backups keep a copy for up to 14 days.'
 
 const COPY_TEXT = {
@@ -776,12 +894,15 @@ export function PrivateBookPage({
   rating,
   status,
   journal,
+  koreader,
 }: {
   page: Page
   notices: PageNotice[]
   rating: RatingState
   status: BookStatusState
   journal: JournalSummaryState
+  /** Whether the reader can sync with KOReader, and when this book was linked to its file. */
+  koreader: KoreaderState
 }) {
   const hydrated = useMounted()
   const actions = useCoverActions(page)
@@ -805,6 +926,7 @@ export function PrivateBookPage({
         <Contents page={page} />
         <CoverAndDetails page={page} actions={hydrated ? actions : null} />
         <YourCopy page={page} />
+        {koreader.enabled && !page.article && <KoreaderLink bookId={page.id} state={koreader} />}
       </div>
       <DeleteBook page={page} />
     </main>

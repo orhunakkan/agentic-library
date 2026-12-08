@@ -42,6 +42,11 @@ function questions(sourceUrl: string | null): { question: string; answer: ReactN
         'Yes, through Readwise. Save your Readwise access token under API keys on your account page, and Folio sends your highlights and their notes to your Readwise account, then each new or edited one shortly after. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it.',
     },
     {
+      question: 'Can KOReader keep my place in step with Folio?',
+      answer:
+        'Yes, with KOReader’s Progress sync. Make an e-reader key on your account page, then in KOReader choose Progress sync, then Custom sync server, with Folio’s address followed by /koreader, your username, and the key as the password. It syncs EPUB or PDF books you imported from the same file KOReader opens. It keeps your place, not highlights.',
+    },
+    {
       question: 'Is Folio open source?',
       answer: sourceUrl ? (
         <>

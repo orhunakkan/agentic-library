@@ -148,6 +148,16 @@ describe.each([
     await expect.element(answer).toMatchTextContent('Obsidian, Notion and others')
   })
 
+  it('answers whether KOReader can keep its place in step with Folio', async () => {
+    await mountHome(viewer)
+    await openQuestion('Can KOReader keep my place in step with Folio?')
+    const answer = faq.getByText(/^Yes, with KOReader’s Progress sync\./)
+    await expect.element(answer).toMatchTextContent('/koreader')
+    await expect.element(answer).toMatchTextContent('e-reader key')
+    await expect.element(answer).toMatchTextContent('EPUB or PDF')
+    await expect.element(answer).toMatchTextContent('your place, not highlights')
+  })
+
   it('links the source code from the open-source question', async () => {
     await mountHome(viewer, SOURCE)
     await openQuestion('Is Folio open source?')

@@ -129,6 +129,13 @@ export async function findSyncKey(db: Db, username: string, keyMd5: string): Pro
   return { userId: Number(row.user_id), username: row.username, keyId: row.id }
 }
 
+/** Whether the reader has a live key KOReader's progress sync can sign in with. */
+export async function hasSyncKey(db: Db, userId: number): Promise<boolean> {
+  const [row] = await db`
+    select 1 from opds_keys k where k.user_id = ${userId} and k.sync_hash is not null and not ${idle(db)} limit 1`
+  return Boolean(row)
+}
+
 /** The reader's live keys, newest first. */
 export async function listOpdsKeys(db: Db, userId: number): Promise<OpdsKeyRow[]> {
   const rows = await db<Raw[]>`

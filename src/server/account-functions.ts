@@ -18,6 +18,7 @@ import type { SearchEntry } from '~/shared/content/search-index'
 import type { DailyReviewState, DailyReviewSummary } from '~/shared/daily-review/contract'
 import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github-repos/contract'
 import { parseHighlightFilter } from '~/shared/highlights/filter'
+import type { KoreaderState } from '~/shared/koreader/source'
 import { costOf } from '~/shared/lib/speech-models'
 import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
 import type { RatingState, Stars } from '~/shared/ratings/ratings'
@@ -56,6 +57,7 @@ import { repoFolderState, reposState, repoViewState } from './github-repos/actio
 import { parseView } from './github-repos/input.ts'
 import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
+import { koreaderState } from './koreader/link.ts'
 import { mailAvailable } from './mail/mail.ts'
 import { loadNewNote, loadNoteEditor, loadNotesList, newNoteInput, noteIdInput } from './notes/page.ts'
 import { bookNoteLinksState } from './notes/read-links.ts'
@@ -265,6 +267,8 @@ export const getPrivateBookPage = createServerFn({ method: 'GET' })
           rating: RatingState
           status: BookStatusState
           journal: JournalSummaryState
+          /** Whether the reader can sync with KOReader, and when this book was linked to its file. */
+          koreader: KoreaderState
         }
       | {
           format: 'audio'
@@ -284,7 +288,9 @@ export const getPrivateBookPage = createServerFn({ method: 'GET' })
         journalSummaryState(getRequest(), slug),
       ])
       if (!book) throw notFound()
-      return { ...book, rating: { state: 'ready', stars }, status, journal }
+      const common = { rating: { state: 'ready', stars } as const, status, journal }
+      if (book.format === 'audio') return { ...book, ...common }
+      return { ...book, ...common, koreader: await koreaderState(getDb(), session.userId, data.id) }
     },
   )
 

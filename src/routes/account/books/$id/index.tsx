@@ -62,6 +62,7 @@ function BookScreen() {
       rating={data.rating}
       status={data.status}
       journal={data.journal}
+      koreader={data.koreader}
     />
   )
 }

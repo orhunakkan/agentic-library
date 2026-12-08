@@ -1,11 +1,13 @@
 import '@tanstack/react-start/server-only'
-import { KOREADER_LINK_MAX_BYTES, KOREADER_MAX_FRAGMENTS } from '../../shared/koreader/source.ts'
+import { KOREADER_LINK_MAX_BYTES, KOREADER_MAX_FRAGMENTS, type KoreaderState } from '../../shared/koreader/source.ts'
 import { isInt, isObject, isOneOf, only } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { noStoreJson } from '../auth.ts'
+import type { Db } from '../db.ts'
+import { hasSyncKey } from '../opds/keys.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { importedBookChapters } from '../user-books.ts'
-import { type LinkInput, linkFile, unlinkFile } from './files.ts'
+import { fileFor, type LinkInput, linkFile, unlinkFile } from './files.ts'
 
 const MAX_TITLES = 1000
 const TITLE_MAX = 300
@@ -93,3 +95,9 @@ export const handleKoreaderLink = (request: Request, id: string) =>
       return noStoreJson(200, { linked: true, at: at.toISOString() })
     },
   )
+
+/** The KOReader state of one of the reader's books, for its page. */
+export async function koreaderState(db: Db, userId: number, bookId: string): Promise<KoreaderState> {
+  const [enabled, file] = await Promise.all([hasSyncKey(db, userId), fileFor(db, userId, bookId)])
+  return { enabled, linked: file !== null, at: file?.linkedAt.toISOString() ?? null }
+}

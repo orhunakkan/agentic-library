@@ -134,6 +134,19 @@ async function loadPdfjs() {
   return pdfjs
 }
 
+/** A PDF's page count, read without laying out its pages, as KOReader numbers a place in it by page. */
+export async function pdfPageCount(bytes: Uint8Array): Promise<number> {
+  const pdfjs = await loadPdfjs()
+  const task: PDFDocumentLoadingTask = pdfjs.getDocument({ data: bytes, verbosity: 0 })
+  try {
+    return (await task.promise).numPages
+  } catch (error) {
+    throw pdfOpenError(error)
+  } finally {
+    void task.destroy()
+  }
+}
+
 export async function openPdf(fileName: string, bytes: Uint8Array, options: OpenOptions = {}): Promise<PdfBook> {
   const { signal, onProgress } = options
   signal?.throwIfAborted()

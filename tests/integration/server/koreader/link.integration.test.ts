@@ -2,8 +2,9 @@ import { afterAll, describe, expect } from 'vitest'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { fileFor, findByDigest } from '~/server/koreader/files'
-import { handleKoreaderLink } from '~/server/koreader/link'
-import { hashToken, newSessionToken } from '~/server/security'
+import { handleKoreaderLink, koreaderState } from '~/server/koreader/link'
+import { createOpdsKey } from '~/server/opds/keys'
+import { hashToken, newOpdsKey, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
@@ -174,5 +175,34 @@ describe('POST /account/books/<id>/koreader', () => {
     expect((await raw`select user_book_id from koreader_files`).map((r) => r.user_book_id)).toEqual([kept])
     await raw`delete from users where id = ${ada.userId}`
     expect(await raw`select 1 from koreader_files`).toHaveLength(0)
+  })
+})
+
+describe('koreaderState', () => {
+  it('shows the KOReader block only to a reader with a key that can sync, saying whether the book is linked', async () => {
+    const ada = await signedIn()
+    const id = await readyEbook(raw, ada.userId, { chapters: TITLES })
+    expect(await koreaderState(getDb(), ada.userId, id)).toEqual({ enabled: false, linked: false, at: null })
+
+    await createOpdsKey(getDb(), { userId: ada.userId, keyHash: hashToken(newOpdsKey()), name: 'OPDS only' })
+    expect(await koreaderState(getDb(), ada.userId, id)).toEqual({ enabled: false, linked: false, at: null })
+
+    await createOpdsKey(getDb(), {
+      userId: ada.userId,
+      keyHash: hashToken(newOpdsKey()),
+      syncHash: hashToken(newOpdsKey()),
+      name: 'Kobo',
+    })
+    expect(await koreaderState(getDb(), ada.userId, id)).toEqual({ enabled: true, linked: false, at: null })
+
+    await link(id, epub(), ada.cookie)
+    expect(await koreaderState(getDb(), ada.userId, id)).toEqual({
+      enabled: true,
+      linked: true,
+      at: expect.any(String),
+    })
+
+    await raw`update opds_keys set last_used_at = now() - interval '200 days'`
+    expect(await koreaderState(getDb(), ada.userId, id)).toMatchObject({ enabled: false, linked: true })
   })
 })
