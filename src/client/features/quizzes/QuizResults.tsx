@@ -70,6 +70,7 @@ export function QuizResults({
   reloadKey,
   busy = false,
   onFollowUp,
+  onDeleted,
 }: {
   book: string
   position: PagePosition
@@ -81,6 +82,8 @@ export function QuizResults({
   busy?: boolean
   /** Asks a new quiz on what the reader missed in a result. */
   onFollowUp?: (resultId: string) => void
+  /** Called once the results are deleted and the list is gone, to move focus somewhere useful. */
+  onDeleted?: () => void
 }) {
   const { state, remove } = useQuizResults(book, position, { enabled, reloadKey })
   const [confirming, setConfirming] = useState(false)
@@ -101,8 +104,10 @@ export function QuizResults({
     setDeleting(true)
     const deleted = await remove()
     setDeleting(false)
-    asked.current = false
+    /** Kept, focus goes back to Delete; gone, the list goes with it, so focus moves on to the question box. */
+    asked.current = !deleted
     setConfirming(false)
+    if (deleted) onDeleted?.()
     setSaid(deleted ? 'Quiz results deleted.' : 'Couldn’t delete your quiz results. Try again.')
   }
 

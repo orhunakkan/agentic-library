@@ -1293,6 +1293,7 @@ describe('Your quizzes in this book', () => {
     await remove.click()
     await results.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect.element(results).not.toBeInTheDocument()
+    await expect.element(questionBox).toHaveFocus()
     expect(quizMock.deleteQuizResults).toHaveBeenCalledWith(VIEW.book.slug)
     await expect.element(panel.getByTestId('ask-quiz-results-status')).toHaveTextContent('Quiz results deleted.')
   })
@@ -1327,6 +1328,7 @@ describe('Your quizzes in this book', () => {
       .element(panel.getByTestId('ask-quiz-results-status'))
       .toHaveTextContent('Couldn’t delete your quiz results. Try again.')
     await expect.element(results.getByTestId('ask-quiz-result')).toBeVisible()
+    await expect.element(results.getByRole('button', { name: 'Delete quiz results' })).toHaveFocus()
   })
 })
 

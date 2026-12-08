@@ -216,6 +216,7 @@ export function AskPanel({
             voice={voice}
             onNavigate={onNavigate}
             onStart={startQuestion}
+            onFocusQuestion={() => box.current?.focus()}
             highlightPages={highlightPages}
             noPrompts={prompts?.length === 0}
             provider={provider}
@@ -314,6 +315,7 @@ function Thread({
   voice,
   onNavigate,
   onStart,
+  onFocusQuestion,
   highlightPages,
   noPrompts,
   provider,
@@ -326,6 +328,8 @@ function Thread({
   voice?: AskVoice
   onNavigate?: () => void
   onStart: (text: string) => void
+  /** Moves focus to the question box. */
+  onFocusQuestion: () => void
   highlightPages: readonly number[]
   noPrompts: boolean
   provider: AiProvider
@@ -353,6 +357,7 @@ function Thread({
           view={view}
           ask={ask}
           onStart={onStart}
+          onFocusQuestion={onFocusQuestion}
           highlightPages={highlightPages}
           noPrompts={noPrompts}
           citesPages={citesPages}
@@ -541,6 +546,7 @@ function Suggestions({
   view,
   ask,
   onStart,
+  onFocusQuestion,
   highlightPages,
   noPrompts,
   citesPages,
@@ -549,6 +555,7 @@ function Suggestions({
   view: ReaderView
   ask: AskState
   onStart: (text: string) => void
+  onFocusQuestion: () => void
   highlightPages: readonly number[]
   noPrompts: boolean
   citesPages: boolean
@@ -611,6 +618,7 @@ function Suggestions({
         enabled={signedIn && ask.active}
         reloadKey={ask.savedResults}
         busy={ask.busy}
+        onDeleted={onFocusQuestion}
         onFollowUp={(followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp })}
       />
     </div>
