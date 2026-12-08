@@ -189,6 +189,19 @@ describe('POST /account/quizzes/<book>', () => {
     ])
   })
 
+  it('files a follow-up under the quiz it followed, wherever the reader asked it from', async () => {
+    const { user, cookie } = await signedIn()
+    const book = await importBook(user.id)
+    await saved(cookie, book, save(1, at(1, 2), 2))
+    await saved(cookie, book, save(2, at(3, 1), 4, { followUpOf: idOf(1) }))
+    const [, listed] = await answer(await post(cookie, book, { action: 'list', position: at(3, 2) }))
+    expect(listed.chapters).toEqual([
+      expect.objectContaining({ chapterIndex: 0, attempts: 2, latest: expect.objectContaining({ id: idOf(2) }) }),
+    ])
+    const [row] = await raw`select chapter, page, chapter_index from quiz_results where id = ${idOf(2)}`
+    expect(row).toEqual({ chapter: 'one', page: 2, chapter_index: 0 })
+  })
+
   it('leaves out a result whose page is gone after a re-import, and keeps it in the account', async () => {
     const { user, cookie } = await signedIn()
     const book = await importBook(user.id)

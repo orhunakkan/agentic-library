@@ -9,7 +9,15 @@ import { type AskBook, openAskBook } from '../ask/ask.ts'
 import { pageIndexAt } from '../ask/context.ts'
 import type { Db } from '../db.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
-import { deleteBookResults, listResults, type QuizResultRow, resultPageIndex, saveResult } from './store.ts'
+import {
+  deleteBookResults,
+  findResult,
+  listResults,
+  positionOf,
+  type QuizResultRow,
+  resultPageIndex,
+  saveResult,
+} from './store.ts'
 
 /** A result at its longest: 10 questions of 500, 4 × 300 and 1,000 characters, at up to 4 bytes each, and more. */
 const MAX_BODY_BYTES = 128 * 1024
@@ -76,13 +84,19 @@ export const handleQuizResults = (request: Request, slug: string) =>
           return { status: 200, answer: await chaptersOf(db, userId, pre, readerPage) }
         }
         case 'save': {
-          const pageIndex = pageIndexAt(pre.text, input.upTo)
+          /**
+           * A follow-up tests the pages of the quiz it follows, wherever the reader asked it from, so it is filed at
+           * that quiz's place and counts as another try on its chapter.
+           */
+          const followed = input.followUpOf ? await findResult(db, userId, pre.found.ref, input.followUpOf) : null
+          const upTo = followed && resultPageIndex(pre.text, followed) !== null ? positionOf(followed) : input.upTo
+          const pageIndex = pageIndexAt(pre.text, upTo)
           const page = pageIndex === null ? undefined : pre.text.pages[pageIndex]
           if (!page) return fail(400, 'invalid')
           const place =
-            'printedPage' in input.upTo
-              ? { chapter: null, page: input.upTo.printedPage }
-              : { chapter: input.upTo.chapter, page: input.upTo.page }
+            'printedPage' in upTo
+              ? { chapter: null, page: upTo.printedPage }
+              : { chapter: upTo.chapter, page: upTo.page }
           const saved = await saveResult(db, userId, pre.found.ref, {
             id: input.id,
             ...place,
