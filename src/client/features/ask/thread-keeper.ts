@@ -1,5 +1,14 @@
-import type { Thread } from '~/shared/ask/thread'
-import { clearThread, loadThread, saveThread } from './thread-store'
+import { fitThread, type Thread } from '~/shared/ask/thread'
+import type { AskThreadsErrorCode } from '~/shared/ask/thread-contract'
+import {
+  clearThread,
+  clearUnsaved,
+  clearUnsavedThreads,
+  loadThread,
+  saveThread,
+  saveUnsaved,
+  unsavedThreads,
+} from './thread-store'
 import type { ThreadsApi } from './threads-client'
 
 /** Where a book's open conversation is kept: in this browser (the default), or in the reader's account. */
@@ -22,6 +31,9 @@ export interface KeeperDeps {
 
 /** How long after the last change a conversation kept in the account is saved. */
 export const SAVE_DELAY_MS = 500
+
+/** Refusals a copy left unsaved will always get, so it is dropped rather than sent again. */
+const NEVER_TAKEN: readonly AskThreadsErrorCode[] = ['taken', 'invalid', 'not_found']
 
 /** The conversation's switches with no turns: what Clear and New keep. */
 const switchesOf = (thread: Thread): Thread => ({ ...thread, turns: [] })
@@ -70,8 +82,15 @@ export class ThreadKeeper {
       this.#set({ thread: next })
       return
     }
-    this.#set({ thread: next, unsaved: this.#view.unsaved || next.turns.length > 0 })
+    const unsaved = this.#view.unsaved || next.turns.length > 0
+    this.#set({ thread: next, unsaved })
+    if (unsaved && this.#view.id) saveUnsaved(this.#storage, this.#book, this.#view.id, next)
     this.#schedule()
+  }
+
+  #cancelTimer(): void {
+    if (this.#timer) clearTimeout(this.#timer)
+    this.#timer = null
   }
 
   #schedule(): void {
@@ -81,18 +100,20 @@ export class ThreadKeeper {
 
   /** Sends the open conversation now if the account hasn't got it; answers whether nothing is left unsaved. */
   async flush(): Promise<boolean> {
-    if (this.#timer) clearTimeout(this.#timer)
-    this.#timer = null
+    this.#cancelTimer()
+    /** Inline, with no await while nothing is on its way, so two flushes at once can't both get past it. */
     while (this.#saving) await this.#saving
     const { keptIn, id, thread, unsaved } = this.#view
     if (keptIn !== 'account' || id === null || !unsaved) return true
-    this.#saving = this.#api.save(this.#book, id, thread).then((result) => result.ok)
+    this.#saving = this.#api.save(this.#book, id, fitThread(thread)).then((result) => result.ok)
     const saved = await this.#saving
     this.#saving = null
     if (saved && this.#fromBrowser) {
       clearThread(this.#storage, this.#book)
       this.#fromBrowser = false
     }
+    /** The copy goes once the account has the conversation as it is now; a later change keeps it. */
+    if (saved && (this.#view.id !== id || this.#view.thread === thread)) clearUnsaved(this.#storage, this.#book, id)
     if (this.#view.id !== id) return saved
     if (saved && this.#view.thread === thread) this.#set({ unsaved: false })
     else if (saved) this.#schedule()
@@ -114,12 +135,25 @@ export class ThreadKeeper {
       return
     }
     this.#set({ keptIn: 'account', id, thread: switchesOf(current), unsaved: false })
+    await this.#sendLeftovers()
     const listed = await this.#api.list(this.#book)
     const newest = listed.ok ? listed.value.threads[0] : undefined
     if (!newest || !this.#untouched(id)) return
     const opened = await this.#api.open(this.#book, newest.id)
     if (opened.ok && this.#untouched(id))
       this.#set({ id: opened.value.id, thread: opened.value.thread, unsaved: false })
+  }
+
+  /**
+   * Sends the book's copies left unsaved, by a failed save or a closed tab, each under its own id, so they are the
+   * newest when the list is read. A copy the account will never take is dropped; any other failure keeps it.
+   */
+  async #sendLeftovers(): Promise<void> {
+    for (const { id, thread } of unsavedThreads(this.#storage, this.#book)) {
+      if (id === this.#view.id) continue
+      const result = await this.#api.save(this.#book, id, fitThread(thread))
+      if (result.ok || NEVER_TAKEN.includes(result.problem)) clearUnsaved(this.#storage, this.#book, id)
+    }
   }
 
   /** Whether the open conversation is still the empty one `id`: nothing asked, nothing else opened. */
@@ -129,8 +163,7 @@ export class ThreadKeeper {
 
   /** Back to this browser, starting from the open conversation so what is on screen isn't lost. */
   keepInBrowser(): void {
-    if (this.#timer) clearTimeout(this.#timer)
-    this.#timer = null
+    this.#cancelTimer()
     this.#fromBrowser = false
     saveThread(this.#storage, this.#book, this.#view.thread)
     this.#set({ keptIn: 'browser', id: null, unsaved: false })
@@ -142,8 +175,14 @@ export class ThreadKeeper {
    */
   async setKeep(keep: boolean, deleteKept = false): Promise<boolean> {
     if (!keep && !deleteKept) await this.flush()
+    if (deleteKept) {
+      /** Nothing more is sent: what is on its way lands first, and then the delete takes it. */
+      this.#cancelTimer()
+      while (this.#saving) await this.#saving
+    }
     const result = await this.#api.setKeep(keep, deleteKept)
     if (!result.ok) return false
+    if (deleteKept) clearUnsavedThreads(this.#storage)
     if (keep) void this.keepInAccount()
     else this.keepInBrowser()
     return true
@@ -183,13 +222,18 @@ export class ThreadKeeper {
 
   /** Deletes a kept conversation; deleting the open one starts a new one. */
   async remove(id: string): Promise<boolean> {
+    /** A save of this conversation still on its way would bring it back after the delete, so it lands first. */
+    if (id === this.#view.id) this.#cancelTimer()
+    while (this.#saving) await this.#saving
+    if (id === this.#view.id) this.#cancelTimer()
     const removed = await this.#api.remove(this.#book, id)
-    if (removed.ok && id === this.#view.id) {
-      if (this.#timer) clearTimeout(this.#timer)
-      this.#timer = null
+    if (!removed.ok) return false
+    clearUnsaved(this.#storage, this.#book, id)
+    if (id === this.#view.id) {
+      this.#cancelTimer()
       this.#set({ id: this.#newId(), thread: switchesOf(this.#view.thread), unsaved: false })
     }
-    return removed.ok
+    return true
   }
 
   /** The book's kept conversations, after saving the open one so it is listed as it is now. */

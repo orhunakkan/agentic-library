@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import { loadThread, saveThread, threadKey } from '~/client/features/ask/thread-store'
+import { clearUnsavedThreads, loadThread, saveThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
 import type { AskSetup } from '~/server/ask/setup'
 import { citationMarker, type QuizQuestion } from '~/shared/ask/events'
@@ -107,6 +107,7 @@ async function mountOn(book: string, position: PagePosition = PAGE_ONE) {
 beforeEach(() => {
   localStorage.removeItem(threadKey(BOOK))
   localStorage.removeItem(threadKey(OTHER_BOOK))
+  clearUnsavedThreads(localStorage)
   calls = []
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(streamedAnswer)
 })

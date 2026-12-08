@@ -7,7 +7,7 @@ import { failureText, PROBLEM_TEXT } from '~/client/features/ask/ask-problems'
 import { HISTORY_OFFER_KEY } from '~/client/features/ask/history'
 import { PROMPTS_HINT } from '~/client/features/ask/prompts'
 import { REMIND, TUTOR_QUESTION } from '~/client/features/ask/suggestions'
-import { loadThread, threadKey } from '~/client/features/ask/thread-store'
+import { clearUnsavedThreads, loadThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
 import type { AskSetup } from '~/server/ask/setup'
 import type { AskEvent, QuizQuestion } from '~/shared/ask/events'
@@ -112,6 +112,7 @@ beforeEach(() => {
   const forget = () => {
     localStorage.removeItem(threadKey(VIEW.book.slug))
     localStorage.removeItem(HISTORY_OFFER_KEY)
+    clearUnsavedThreads(localStorage)
   }
   forget()
   setupMock.getAskSetup.mockResolvedValue(CLAUDE)

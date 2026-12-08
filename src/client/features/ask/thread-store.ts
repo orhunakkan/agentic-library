@@ -34,3 +34,44 @@ export function clearThread(storage: Storage | null, bookSlug: string): void {
 export function clearPrivateThreads(storage: Storage | null): void {
   removeKeys(storage, (key) => key.startsWith(threadKey('')) && hasPrivateSlugPrefix(key.slice(threadKey('').length)))
 }
+
+/**
+ * A conversation kept in the account that hasn't reached it yet: a copy in this browser under its book and id, written
+ * with each change and removed once a save succeeds, so a failed save, a closed tab or another conversation opened
+ * meanwhile loses nothing. The keeper sends what is left the next time the book's conversation moves into the account.
+ */
+const UNSAVED_PREFIX = 'ask-unsaved:'
+const unsavedPrefix = (bookSlug: string) => `${UNSAVED_PREFIX}${bookSlug}:`
+
+export function saveUnsaved(storage: Storage | null, bookSlug: string, id: string, thread: Thread): void {
+  writeItem(storage, `${unsavedPrefix(bookSlug)}${id}`, JSON.stringify(thread))
+}
+
+export function clearUnsaved(storage: Storage | null, bookSlug: string, id: string): void {
+  removeKeys(storage, (key) => key === `${unsavedPrefix(bookSlug)}${id}`)
+}
+
+/** The book's unsaved copies, in the order storage lists them; one that doesn't read as a thread is left out. */
+export function unsavedThreads(storage: Storage | null, bookSlug: string): { id: string; thread: Thread }[] {
+  const prefix = unsavedPrefix(bookSlug)
+  const found: { id: string; thread: Thread }[] = []
+  try {
+    for (let i = 0; i < (storage?.length ?? 0); i++) {
+      const key = storage?.key(i)
+      if (!key?.startsWith(prefix)) continue
+      const raw = readItem(storage, key)
+      let value: unknown = null
+      try {
+        value = raw ? JSON.parse(raw) : null
+      } catch {}
+      const thread = parseThreadValue(value)
+      if (thread) found.push({ id: key.slice(prefix.length), thread })
+    }
+  } catch {}
+  return found
+}
+
+/** Forgets every unsaved copy, of every book: on sign-out, and when the reader deletes what was kept. */
+export function clearUnsavedThreads(storage: Storage | null): void {
+  removeKeys(storage, (key) => key.startsWith(UNSAVED_PREFIX))
+}

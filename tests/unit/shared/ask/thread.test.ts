@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  fitThread,
   parseThreadValue,
   questionOf,
   questionWithQuote,
+  THREAD_BYTES_MAX,
   THREAD_TURNS_MAX,
   type Thread,
   threadTitle,
@@ -184,5 +186,34 @@ describe('threadTitle', () => {
   it('skips answers to find the first question, and falls back when there is none', () => {
     expect(threadTitle({ v: 1, wholeBook: false, turns: [turn(1), turn(2)] })).toBe('turn 2')
     expect(threadTitle({ v: 1, wholeBook: false, turns: [turn(1)] })).toBe('Conversation')
+  })
+})
+
+describe('fitThread', () => {
+  const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
+
+  it('leaves a thread that fits as it is', () => {
+    const thread: Thread = { v: 1, wholeBook: true, turns: [turn(0), turn(1)] as Thread['turns'] }
+    expect(fitThread(thread)).toBe(thread)
+  })
+
+  it('keeps the last THREAD_TURNS_MAX turns', () => {
+    const turns = Array.from({ length: THREAD_TURNS_MAX + 2 }, (_, i) => turn(i)) as Thread['turns']
+    const fitted = fitThread({ v: 1, wholeBook: false, turns })
+    expect(fitted.turns).toHaveLength(THREAD_TURNS_MAX)
+    expect(fitted.turns[0]?.text).toBe('turn 2')
+  })
+
+  it('drops the oldest turns until the thread fits in THREAD_BYTES_MAX, counting UTF-8 bytes', () => {
+    expect(THREAD_BYTES_MAX).toBeLessThan(512 * 1024)
+    const long = (i: number) => ({ ...turn(i), text: `${i} ${'é'.repeat(40_000)}` })
+    const turns = Array.from({ length: 10 }, (_, i) => long(i)) as Thread['turns']
+    const fitted = fitThread({ v: 1, wholeBook: false, turns })
+    expect(bytes(fitted)).toBeLessThanOrEqual(THREAD_BYTES_MAX)
+    expect(fitted.turns.length).toBeLessThan(10)
+    expect(fitted.turns.at(-1)?.text.startsWith('9 ')).toBe(true)
+    expect(bytes({ ...fitted, turns: [turns[9 - fitted.turns.length], ...fitted.turns] })).toBeGreaterThan(
+      THREAD_BYTES_MAX,
+    )
   })
 })

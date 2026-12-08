@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   clearPrivateThreads,
   clearThread,
+  clearUnsaved,
+  clearUnsavedThreads,
   emptyThread,
   loadThread,
   MAX_TURNS,
   parseThread,
   saveThread,
+  saveUnsaved,
   threadKey,
+  unsavedThreads,
 } from '~/client/features/ask/thread-store'
 import type { Thread } from '~/shared/ask/thread'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -111,5 +115,36 @@ describe('the thread store', () => {
     expect(storage.getItem(threadKey(secondPrivate))).toBeNull()
     expect(storage.getItem(threadKey('pride-and-prejudice'))).not.toBeNull()
     expect(storage.getItem('recent-reading')).toBe('[]')
+  })
+})
+
+describe('unsaved copies of conversations kept in the account', () => {
+  const thread: Thread = { v: 1, wholeBook: false, turns: [turn(0), turn(1)] }
+
+  it('keeps one per book and id until it is cleared, reading back only valid threads', () => {
+    const storage = memoryStorage()
+    saveUnsaved(storage, 'b', 'id-1', thread)
+    saveUnsaved(storage, 'b', 'id-2', { ...thread, wholeBook: true })
+    saveUnsaved(storage, 'other', 'id-3', thread)
+    storage.setItem('ask-unsaved:b:broken', '{oops')
+    expect(unsavedThreads(storage, 'b')).toEqual([
+      { id: 'id-1', thread },
+      { id: 'id-2', thread: { ...thread, wholeBook: true } },
+    ])
+    clearUnsaved(storage, 'b', 'id-1')
+    expect(unsavedThreads(storage, 'b').map((u) => u.id)).toEqual(['id-2'])
+  })
+
+  it('clears every copy, as signing out and deleting what was kept do', () => {
+    const storage = memoryStorage()
+    saveUnsaved(storage, 'b', 'id-1', thread)
+    saveUnsaved(storage, 'other', 'id-2', thread)
+    saveThread(storage, 'b', thread)
+    clearUnsavedThreads(storage)
+    expect(unsavedThreads(storage, 'b')).toEqual([])
+    expect(unsavedThreads(storage, 'other')).toEqual([])
+    expect(loadThread(storage, 'b')).toEqual(thread)
+    expect(() => clearUnsavedThreads(blocked)).not.toThrow()
+    expect(unsavedThreads(blocked, 'b')).toEqual([])
   })
 })

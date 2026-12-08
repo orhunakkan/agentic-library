@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type KeeperView, SAVE_DELAY_MS, ThreadKeeper } from '~/client/features/ask/thread-keeper'
-import { loadThread, saveThread, threadKey } from '~/client/features/ask/thread-store'
+import { loadThread, saveThread, saveUnsaved, threadKey, unsavedThreads } from '~/client/features/ask/thread-store'
 import type { ThreadsApi } from '~/client/features/ask/threads-client'
-import type { Thread } from '~/shared/ask/thread'
+import { THREAD_BYTES_MAX, type Thread } from '~/shared/ask/thread'
 
 const BOOK = 'the-prophet'
 const AT = '2026-12-08T10:00:00.000Z'
@@ -189,6 +189,8 @@ describe('moving into the account', () => {
     )
     const { keeper } = keeperWith(api)
     const moving = keeper.keepInAccount()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(api.list).toHaveBeenCalled()
     keeper.store(threadOf('Asked meanwhile?'))
     listed()
     await moving
@@ -219,6 +221,13 @@ describe('saving to the account', () => {
     expect(kept.get('id-1')).toEqual(threadOf('One?', 'Two?'))
     expect(keeper.view.unsaved).toBe(false)
     expect(storage.getItem(threadKey(BOOK))).toBeNull()
+  })
+
+  it('sends once when two flushes are asked for at the same moment', async () => {
+    const { api, keeper } = await inAccount()
+    keeper.store(threadOf('One?'))
+    await Promise.all([keeper.flush(), keeper.flush()])
+    expect(api.save).toHaveBeenCalledTimes(1)
   })
 
   it('keeps a failed save unsaved, and tries again on the next change', async () => {
@@ -374,5 +383,127 @@ describe('turning keeping on and off', () => {
     const { keeper } = keeperWith(api)
     expect(await keeper.setKeep(true)).toBe(false)
     expect(keeper.view.keptIn).toBe('browser')
+  })
+})
+
+describe('nothing a reader asked is lost when a save doesn’t reach the account', () => {
+  async function inAccount() {
+    const { api, kept } = fakeApi()
+    const { keeper } = keeperWith(api)
+    await keeper.keepInAccount()
+    return { api, kept, keeper }
+  }
+
+  it('keeps an unsaved conversation in this browser until the account has it', async () => {
+    const { api, keeper } = await inAccount()
+    api.save.mockImplementationOnce(failed)
+    keeper.store(threadOf('One?'))
+    expect(unsavedThreads(storage, BOOK)).toEqual([{ id: 'id-1', thread: threadOf('One?') }])
+    await vi.runAllTimersAsync()
+    expect(unsavedThreads(storage, BOOK)).toHaveLength(1)
+    await keeper.flush()
+    expect(unsavedThreads(storage, BOOK)).toEqual([])
+  })
+
+  it('keeps the copy when New follows a failed save, and sends it the next time the book opens', async () => {
+    const { api, kept, keeper } = await inAccount()
+    api.save.mockImplementation(failed)
+    keeper.store(threadOf('Lost?'))
+    await keeper.startNew()
+    expect(keeper.view.id).toBe('id-2')
+    keeper.close()
+    await vi.runAllTimersAsync()
+    expect(kept.size).toBe(0)
+
+    api.save.mockImplementation((_book, id, thread) => {
+      kept.set(id, thread)
+      return ok({ updatedAt: AT })
+    })
+    const { keeper: reopened } = keeperWith(api)
+    await reopened.keepInAccount()
+    expect(kept.get('id-1')).toEqual(threadOf('Lost?'))
+    expect(unsavedThreads(storage, BOOK)).toEqual([])
+    expect(reopened.view).toMatchObject({ id: 'id-1', thread: threadOf('Lost?') })
+  })
+
+  it('sends a copy left by a closed tab before its save, and drops one the account will never take', async () => {
+    const { api, kept } = fakeApi()
+    saveUnsaved(storage, BOOK, 'left', threadOf('Left?'))
+    saveUnsaved(storage, BOOK, 'theirs', threadOf('Theirs?'))
+    api.save.mockImplementation((_book, id, thread) => {
+      if (id === 'theirs') return Promise.resolve({ ok: false as const, problem: 'taken' as const })
+      kept.set(id, thread)
+      return ok({ updatedAt: AT })
+    })
+    const { keeper } = keeperWith(api)
+    await keeper.keepInAccount()
+    expect(kept.get('left')).toEqual(threadOf('Left?'))
+    expect(unsavedThreads(storage, BOOK)).toEqual([])
+  })
+
+  it('sends the thread fitted to what the account takes', async () => {
+    const { api, keeper } = await inAccount()
+    const long = (i: number) => ({ role: 'assistant' as const, text: 'x'.repeat(60_000), citations: [], at: i })
+    keeper.store({ v: 1, wholeBook: false, turns: Array.from({ length: 12 }, (_, i) => long(i)) })
+    await vi.runAllTimersAsync()
+    const sent = api.save.mock.calls.at(-1)?.[2]
+    expect(new TextEncoder().encode(JSON.stringify(sent)).length).toBeLessThanOrEqual(THREAD_BYTES_MAX)
+    expect(sent?.turns.length).toBeLessThan(12)
+  })
+
+  it('waits for a save on its way before turning off and deleting, and forgets every unsaved copy', async () => {
+    const { api, kept, keeper } = await inAccount()
+    saveUnsaved(storage, 'another-book', 'other', threadOf('Elsewhere?'))
+    let release: () => void = () => {}
+    api.save.mockImplementationOnce(
+      (_book, id, thread) =>
+        new Promise((resolve) => {
+          release = () => {
+            kept.set(id, thread)
+            resolve({ ok: true, value: { updatedAt: AT } })
+          }
+        }),
+    )
+    keeper.store(threadOf('One?'))
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+    keeper.store(threadOf('One?', 'Two?'))
+    const turningOff = keeper.setKeep(false, true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(api.setKeep).not.toHaveBeenCalled()
+    release()
+    expect(await turningOff).toBe(true)
+    expect(api.save).toHaveBeenCalledTimes(1)
+    expect(api.save.mock.invocationCallOrder[0]).toBeLessThan(api.setKeep.mock.invocationCallOrder[0] as number)
+    await vi.runAllTimersAsync()
+    expect(api.save).toHaveBeenCalledTimes(1)
+    expect(unsavedThreads(storage, BOOK)).toEqual([])
+    expect(unsavedThreads(storage, 'another-book')).toEqual([])
+    expect(loadThread(storage, BOOK)).toEqual(threadOf('One?', 'Two?'))
+  })
+
+  it('waits for the open conversation’s save before deleting it, so the delete comes last', async () => {
+    const { api, kept, keeper } = await inAccount()
+    let release: () => void = () => {}
+    api.save.mockImplementationOnce(
+      (_book, id, thread) =>
+        new Promise((resolve) => {
+          release = () => {
+            kept.set(id, thread)
+            resolve({ ok: true, value: { updatedAt: AT } })
+          }
+        }),
+    )
+    keeper.store(threadOf('One?'))
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+    keeper.store(threadOf('One?', 'Two?'))
+    const removing = keeper.remove('id-1')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(api.remove).not.toHaveBeenCalled()
+    release()
+    expect(await removing).toBe(true)
+    await vi.runAllTimersAsync()
+    expect(kept.has('id-1')).toBe(false)
+    expect(unsavedThreads(storage, BOOK)).toEqual([])
+    expect(keeper.view.id).toBe('id-2')
   })
 })

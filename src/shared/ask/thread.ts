@@ -36,6 +36,12 @@ export interface Thread {
 /** The most turns a conversation kept in the account holds; the oldest go first. */
 export const THREAD_TURNS_MAX = 100
 
+/**
+ * The most a conversation saved to the account may take as JSON, in UTF-8 bytes: under the endpoint's 512 KB body
+ * limit, with room for the rest of the body. A long answer can take tens of kilobytes, so 100 turns may not fit.
+ */
+export const THREAD_BYTES_MAX = 480 * 1024
+
 /** The longest title of a conversation, in characters. */
 export const THREAD_TITLE_MAX = 120
 
@@ -172,4 +178,19 @@ export function threadTitle(thread: Thread): string {
   const first = thread.turns.find((t) => t.role === 'user')
   const text = first ? questionOf(first.text).replace(/\s+/gu, ' ').trim() : ''
   return text ? cutAtWord(text, THREAD_TITLE_MAX) : 'Conversation'
+}
+
+const encoder = new TextEncoder()
+const sizeOf = (thread: Thread) => encoder.encode(JSON.stringify(thread)).length
+
+/**
+ * The thread as the account can take it: its last THREAD_TURNS_MAX turns, then without its oldest turns until it fits
+ * in THREAD_BYTES_MAX. The thread itself when it already fits.
+ */
+export function fitThread(thread: Thread): Thread {
+  let fitted =
+    thread.turns.length > THREAD_TURNS_MAX ? { ...thread, turns: thread.turns.slice(-THREAD_TURNS_MAX) } : thread
+  while (fitted.turns.length > 1 && sizeOf(fitted) > THREAD_BYTES_MAX)
+    fitted = { ...fitted, turns: fitted.turns.slice(1) }
+  return fitted
 }

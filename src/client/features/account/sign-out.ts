@@ -1,5 +1,5 @@
 import { clearPrivateRecapDismissals } from '~/client/features/ask/recap-offer'
-import { clearPrivateThreads } from '~/client/features/ask/thread-store'
+import { clearPrivateThreads, clearUnsavedThreads } from '~/client/features/ask/thread-store'
 import { stopSavingMarks } from '~/client/features/offline/marks-store'
 import { clientSenders, pendingChanges } from '~/client/features/offline/pending-changes'
 import { forgetAccountFiles } from '~/client/features/offline/store'
@@ -31,6 +31,8 @@ const browserPending: PendingForSignOut = {
 export function clearBrowserAccountData(storage: Storage | null): void {
   clearPrivateReading(storage)
   clearPrivateThreads(storage)
+  /** Copies waiting for this account's save, which must never reach another account signed in here. */
+  clearUnsavedThreads(storage)
   clearPrivateRecapDismissals(storage)
   clearPrivatePositions(storage)
   forgetPrivateEpisodes(storage)
