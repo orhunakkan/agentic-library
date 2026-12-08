@@ -56,7 +56,7 @@ export function DailyReviewPage({
 }
 
 function ReadyReview({ state }: { state: Ready }) {
-  const [done, setDone] = useState(() => new Set(state.items.filter((i) => i.done).map((i) => i.id)))
+  const [done, setDone] = useState(() => new Set(state.items.filter((item) => item.done).map((item) => item.id)))
   const router = useRouter()
   /** Why the last save didn't happen: it failed, or the highlight isn't in today's review (deleted, or a new day). */
   const [problem, setProblem] = useState<'failed' | 'missing' | null>(null)
@@ -66,13 +66,13 @@ function ReadyReview({ state }: { state: Ready }) {
   const doneLine = useRef<HTMLParagraphElement>(null)
   /** A new state from the server, after a reload or a plain form, starts from what it says is done. */
   useEffect(() => {
-    setDone(new Set(state.items.filter((i) => i.done).map((i) => i.id)))
+    setDone(new Set(state.items.filter((item) => item.done).map((item) => item.id)))
   }, [state])
 
   const total = state.items.length
   const listening = useReviewListen(state.day, state.items, done)
   const followed = listening?.reading && !done.has(listening.reading) ? listening.reading : null
-  const current = state.items.find((i) => i.id === followed) ?? state.items.find((i) => !done.has(i.id))
+  const current = state.items.find((item) => item.id === followed) ?? state.items.find((item) => !done.has(item.id))
 
   useEffect(() => {
     if (!current && saved.current) doneLine.current?.focus()
@@ -176,9 +176,9 @@ function useReviewListen(day: string, items: readonly DailyReviewItem[], done: R
         return
       }
     }
-    const left = items.filter((i) => !done.has(i.id))
+    const left = items.filter((item) => !done.has(item.id))
     registerReviewSpeech(key, reviewSpeechData(day, left, navigator.language))
-    setQueue(left.map((i) => i.id))
+    setQueue(left.map((item) => item.id))
     readAloud.start(key, { kind: 'page', chapter: 0, position: reviewPage(0) })
   }
 
