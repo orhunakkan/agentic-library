@@ -293,6 +293,15 @@ describe('the text read from a page', () => {
   })
 })
 
+describe('the text a model answers for a page', () => {
+  it('keeps line breaks and tabs, and drops other control characters, which the database can’t all store', async () => {
+    const { fetch } = capturing()
+    expect(await readPage(claude, PNG, claudeKey(STUB_KEYS.controlPage), { fetch })).toMatchObject({
+      text: 'Line one\n\tTwo\nThree',
+    })
+  })
+})
+
 describe('parseNoteCards', () => {
   const card = (i: number) => ({ front: `Q${i}`, back: `A${i}` })
 

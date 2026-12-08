@@ -236,9 +236,14 @@ async function ask(
 
 const NONE_SPENT: Spent = { inputTokens: 0, outputTokens: 0 }
 
-/** A page's text cut to PAGE_TEXT_MAX characters, at the last line break before the limit when there is one. */
+/**
+ * A page's text as it is kept: line endings as \n, control characters other than line breaks and tabs dropped (the
+ * database can't store a NUL), and cut to PAGE_TEXT_MAX characters, at the last line break before the limit when
+ * there is one.
+ */
 function cutText(text: string): string {
-  const chars = [...text.trim()]
+  const clean = text.replace(/\r\n?/g, '\n').replace(/\p{Cc}/gu, (char) => (char === '\n' || char === '\t' ? char : ''))
+  const chars = [...clean.trim()]
   if (chars.length <= PAGE_TEXT_MAX) return chars.join('')
   const head = chars.slice(0, PAGE_TEXT_MAX).join('')
   const lineEnd = head.lastIndexOf('\n')

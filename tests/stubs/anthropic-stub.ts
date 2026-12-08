@@ -25,6 +25,8 @@ export const STUB_KEYS = {
   badFormat: 'badfmt',
   /** Makes a note's page read as NOTE_LONG_TEXT, longer than a page's text may be. */
   longPage: 'longpg',
+  /** Makes a note's page read with control characters in its text, a NUL among them. */
+  controlPage: 'ctrlpg',
 } as const
 
 export const STUB_RIGHT_ANSWER = 'The stub’s right answer'
@@ -382,7 +384,9 @@ function noteMessage(body: Record<string, unknown>, kind: NoteKind, ending: stri
       ? 'The page says: Stub handwriting'
       : ending === STUB_KEYS.longPage
         ? JSON.stringify({ seen: true, text: NOTE_LONG_TEXT })
-        : noteAnswer(kind, noteSent(body))
+        : ending === STUB_KEYS.controlPage
+          ? JSON.stringify({ seen: true, text: 'Line\u0000 one\u0007\n\tTwo\r\nThree' })
+          : noteAnswer(kind, noteSent(body))
   return Response.json({
     id: 'msg_stub',
     type: 'message',
