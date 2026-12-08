@@ -11,6 +11,7 @@ import {
   IMPORT_LIMIT,
   type Limit,
   LOOKUP_LIMIT,
+  NOTE_AI_LIMIT,
   nextAllowedAt,
   REPO_ADD_LIMIT,
   REPO_REFRESH_LIMIT,
@@ -31,6 +32,7 @@ interface EventQuota {
 const EVENT_QUOTAS = {
   ask: { limit: ASK_LIMIT, events: ['book.asked'] },
   xray: { limit: XRAY_LIMIT, events: ['book.xray_built'] },
+  'note-ai': { limit: NOTE_AI_LIMIT, events: ['note.ai_used'] },
   'word-lookup': { limit: WORD_LOOKUP_LIMIT, events: ['word.looked_up'] },
   translate: { limit: TRANSLATE_LIMIT, events: ['word.translated'] },
   'book-lookup': { limit: LOOKUP_LIMIT, events: ['book.looked_up'] },

@@ -4,6 +4,7 @@ import { type PagePosition, parsePosition } from '../content/position.ts'
 import { endpoint } from '../lib/endpoint.ts'
 import { exactly, isObject, isOneOf, only } from '../lib/json-shape.ts'
 import { isUuid } from '../uuid.ts'
+import type { PageText } from './ai-contract.ts'
 import { type NotePage, parseNotePage, parseNoteTitle } from './format.ts'
 import { MAX_PAGES_PER_NOTE } from './limits.ts'
 import { PAGE_COLOR_CHOICES, type PageColorChoice } from './palette.ts'
@@ -109,6 +110,8 @@ export interface EditorNote {
   updatedAt: string
   /** Where the note is attached in a book, or null. */
   link: NoteLinkView | null
+  /** The text a model read from each page that has some, in page order. */
+  texts: PageText[]
 }
 
 export type NoteEditorState =

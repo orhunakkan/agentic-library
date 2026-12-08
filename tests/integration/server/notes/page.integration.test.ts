@@ -74,6 +74,39 @@ describe('the note editor pages', () => {
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
         link: null,
+        texts: [],
+      },
+    })
+  })
+
+  it('open a note with the text read from its pages, in page order, each saying whether it is current', async () => {
+    const { user, request } = await signedIn()
+    const pages = [
+      { id: crypto.randomUUID(), page: PAGE },
+      { id: crypto.randomUUID(), page: { version: 1 as const, strokes: [] } },
+      { id: crypto.randomUUID(), page: PAGE },
+    ]
+    const created = await createNote(db(), user.id, { id: null, title: null, pages })
+    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    const [first, , third] = pages
+    await raw`
+      insert into note_page_texts (page_id, text, page_md5, model, read_at)
+      select id, 'Third', md5(page::text), 'gpt-6-luna', '2026-12-08T10:00:00Z' from note_pages where id = ${third?.id ?? ''}`
+    await raw`
+      insert into note_page_texts (page_id, text, page_md5, model, read_at)
+      values (${first?.id ?? ''}, 'First', ${'0'.repeat(32)}, 'claude-haiku-5-5', '2026-12-08T09:00:00Z')`
+    expect(await noteEditorState(request, created.id)).toMatchObject({
+      note: {
+        texts: [
+          {
+            pageId: first?.id,
+            text: 'First',
+            model: 'claude-haiku-5-5',
+            readAt: '2026-12-08T09:00:00.000Z',
+            current: false,
+          },
+          { pageId: third?.id, text: 'Third', model: 'gpt-6-luna', readAt: '2026-12-08T10:00:00.000Z', current: true },
+        ],
       },
     })
   })

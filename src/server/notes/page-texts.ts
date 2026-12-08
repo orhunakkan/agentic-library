@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import type { PageText } from '~/shared/notes/ai-contract'
 import type { NotePage } from '~/shared/notes/format'
 import { isUuid } from '../../shared/uuid.ts'
 import type { Db } from '../db.ts'
@@ -17,6 +18,9 @@ export interface StoredPageText {
   readAt: Date
   current: boolean
 }
+
+/** A page's stored text as the browser is sent it. */
+export const pageTextView = (stored: StoredPageText): PageText => ({ ...stored, readAt: stored.readAt.toISOString() })
 
 /** A page of the reader's note with the md5 its text is compared by, or null when it isn't theirs. */
 export async function storedPage(db: Db, userId: number, noteId: string, pageId: string): Promise<StoredPage | null> {

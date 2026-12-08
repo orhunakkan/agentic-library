@@ -127,6 +127,7 @@ import { Route as AccountHighlightsImageIdRouteImport } from './routes/account/h
 import { Route as AccountJournalEntriesIndexRouteImport } from './routes/account/journal/entries/index'
 import { Route as AccountJournalEntriesIdRouteImport } from './routes/account/journal/entries/$id'
 import { Route as AccountNotesIdIndexRouteImport } from './routes/account/notes/$id/index'
+import { Route as AccountNotesIdAiRouteImport } from './routes/account/notes/$id/ai'
 import { Route as AccountNotesIdDeleteRouteImport } from './routes/account/notes/$id/delete'
 import { Route as AccountNotesIdPageRouteImport } from './routes/account/notes/$id/page'
 import { Route as AccountReposIdIndexRouteImport } from './routes/account/repos/$id/index'
@@ -754,6 +755,11 @@ const AccountNotesIdIndexRoute = AccountNotesIdIndexRouteImport.update({
   path: '/account/notes/$id/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountNotesIdAiRoute = AccountNotesIdAiRouteImport.update({
+  id: '/account/notes/$id/ai',
+  path: '/account/notes/$id/ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountNotesIdDeleteRoute = AccountNotesIdDeleteRouteImport.update({
   id: '/account/notes/$id/delete',
   path: '/account/notes/$id/delete',
@@ -1003,6 +1009,7 @@ export interface FileRoutesByFullPath {
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/highlights/image/$id': typeof AccountHighlightsImageIdRoute
   '/account/journal/entries/$id': typeof AccountJournalEntriesIdRoute
+  '/account/notes/$id/ai': typeof AccountNotesIdAiRoute
   '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
   '/account/notes/$id/page': typeof AccountNotesIdPageRoute
   '/account/repos/$id/ask': typeof AccountReposIdAskRoute
@@ -1148,6 +1155,7 @@ export interface FileRoutesByTo {
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/highlights/image/$id': typeof AccountHighlightsImageIdRoute
   '/account/journal/entries/$id': typeof AccountJournalEntriesIdRoute
+  '/account/notes/$id/ai': typeof AccountNotesIdAiRoute
   '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
   '/account/notes/$id/page': typeof AccountNotesIdPageRoute
   '/account/repos/$id/ask': typeof AccountReposIdAskRoute
@@ -1294,6 +1302,7 @@ export interface FileRoutesById {
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/highlights/image/$id': typeof AccountHighlightsImageIdRoute
   '/account/journal/entries/$id': typeof AccountJournalEntriesIdRoute
+  '/account/notes/$id/ai': typeof AccountNotesIdAiRoute
   '/account/notes/$id/delete': typeof AccountNotesIdDeleteRoute
   '/account/notes/$id/page': typeof AccountNotesIdPageRoute
   '/account/repos/$id/ask': typeof AccountReposIdAskRoute
@@ -1441,6 +1450,7 @@ export interface FileRouteTypes {
     | '/account/highlights/export/$book'
     | '/account/highlights/image/$id'
     | '/account/journal/entries/$id'
+    | '/account/notes/$id/ai'
     | '/account/notes/$id/delete'
     | '/account/notes/$id/page'
     | '/account/repos/$id/ask'
@@ -1586,6 +1596,7 @@ export interface FileRouteTypes {
     | '/account/highlights/export/$book'
     | '/account/highlights/image/$id'
     | '/account/journal/entries/$id'
+    | '/account/notes/$id/ai'
     | '/account/notes/$id/delete'
     | '/account/notes/$id/page'
     | '/account/repos/$id/ask'
@@ -1731,6 +1742,7 @@ export interface FileRouteTypes {
     | '/account/highlights/export/$book'
     | '/account/highlights/image/$id'
     | '/account/journal/entries/$id'
+    | '/account/notes/$id/ai'
     | '/account/notes/$id/delete'
     | '/account/notes/$id/page'
     | '/account/repos/$id/ask'
@@ -1877,6 +1889,7 @@ export interface RootRouteChildren {
   AccountHighlightsExportBookRoute: typeof AccountHighlightsExportBookRoute
   AccountHighlightsImageIdRoute: typeof AccountHighlightsImageIdRoute
   AccountJournalEntriesIdRoute: typeof AccountJournalEntriesIdRoute
+  AccountNotesIdAiRoute: typeof AccountNotesIdAiRoute
   AccountNotesIdDeleteRoute: typeof AccountNotesIdDeleteRoute
   AccountNotesIdPageRoute: typeof AccountNotesIdPageRoute
   AccountReposIdAskRoute: typeof AccountReposIdAskRoute
@@ -2737,6 +2750,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountNotesIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/notes/$id/ai': {
+      id: '/account/notes/$id/ai'
+      path: '/account/notes/$id/ai'
+      fullPath: '/account/notes/$id/ai'
+      preLoaderRoute: typeof AccountNotesIdAiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/notes/$id/delete': {
       id: '/account/notes/$id/delete'
       path: '/account/notes/$id/delete'
@@ -3029,6 +3049,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountHighlightsExportBookRoute: AccountHighlightsExportBookRoute,
   AccountHighlightsImageIdRoute: AccountHighlightsImageIdRoute,
   AccountJournalEntriesIdRoute: AccountJournalEntriesIdRoute,
+  AccountNotesIdAiRoute: AccountNotesIdAiRoute,
   AccountNotesIdDeleteRoute: AccountNotesIdDeleteRoute,
   AccountNotesIdPageRoute: AccountNotesIdPageRoute,
   AccountReposIdAskRoute: AccountReposIdAskRoute,

@@ -8,6 +8,7 @@ import { labelsFor, openTextBook } from '../books/book.ts'
 import { slugOf } from '../books/ref.ts'
 import { type Db, getDb } from '../db.ts'
 import { getLink, linkedBooks } from './links.ts'
+import { pageTexts, pageTextView } from './page-texts.ts'
 import { toNoteLinkView } from './read-links.ts'
 import { getNote, getNotesPageColor, listNotes, type NoteSummary } from './store.ts'
 
@@ -15,7 +16,7 @@ import { getNote, getNotesPageColor, listNotes, type NoteSummary } from './store
  * Where the reader's note is attached, found in its book's pages as they are now, or null when it isn't attached. A
  * book that can't be opened any more leaves the place missing, under the title the library lists it by.
  */
-async function linkOf(db: Db, userId: number, note: NoteSummary): Promise<NoteLinkView | null> {
+export async function linkOf(db: Db, userId: number, note: NoteSummary): Promise<NoteLinkView | null> {
   const link = await getLink(db, userId, note.id)
   if (!link) return null
   const slug = slugOf(link.book)
@@ -32,7 +33,7 @@ export async function noteEditorState(request: Request, id: string): Promise<Not
   const db = getDb()
   const [note, pageColor] = await Promise.all([getNote(db, session.userId, id), getNotesPageColor(db, session.userId)])
   if (!note) return { kind: 'not_found' }
-  const link = await linkOf(db, session.userId, note)
+  const [link, texts] = await Promise.all([linkOf(db, session.userId, note), pageTexts(db, session.userId, id)])
   return {
     kind: 'note',
     pageColor,
@@ -44,6 +45,7 @@ export async function noteEditorState(request: Request, id: string): Promise<Not
       createdAt: note.createdAt.toISOString(),
       updatedAt: note.updatedAt.toISOString(),
       link,
+      texts: texts.map(pageTextView),
     },
   }
 }

@@ -258,6 +258,7 @@ describe('NotesPanel beside the reader', () => {
         createdAt: '2026-11-20T10:00:00.000Z',
         updatedAt: '2026-12-01T10:00:00.000Z',
         link: null,
+        texts: [],
       },
     })
     server.getNewNote.mockResolvedValue({
