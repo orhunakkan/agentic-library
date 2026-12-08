@@ -112,9 +112,9 @@ export const handleNoteAi = (request: Request, id: string, options: NoteAiHandle
           return { status: 200, answer: { action: 'read', text: pageTextView(known) } satisfies NoteAiAnswer }
         const target = await whoAnswers(db, userId)
         if (!target) return fail(409, 'no_key')
-        const png = pageImage(page.page)
+        /** The page is drawn only once the quota is taken, so the limit bounds the server's own work too. */
         const result = await use({ db, userId, noteId: id, action: 'read', target, request }, (apiKey) =>
-          readPage(target, png, apiKey, callOptions),
+          readPage(target, pageImage(page.page), apiKey, callOptions),
         )
         if (result instanceof Response) return result
         if ('error' in result) return failed(result.error)

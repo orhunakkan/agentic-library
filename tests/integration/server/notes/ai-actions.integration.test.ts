@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
 import { getConfig } from '~/server/config'
@@ -6,6 +6,7 @@ import { closeDb, getDb } from '~/server/db'
 import { handleNoteCreate } from '~/server/notes/actions'
 import { handleNoteAi } from '~/server/notes/ai-actions'
 import { resetPacing } from '~/server/notes/pacing'
+import { pageImage } from '~/server/notes/page-image'
 import { saveNotePage } from '~/server/notes/store'
 import { NOTE_AI_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -19,13 +20,22 @@ import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
 import { testUser } from '../../../support/server/users'
 
+/** The page renderer, spied on so a test can see a page isn't drawn for a request the quota refuses. */
+vi.mock('~/server/notes/page-image', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/server/notes/page-image')>()
+  return { ...actual, pageImage: vi.fn(actual.pageImage) }
+})
+
 const db = () => getDb()
 
 afterAll(async () => {
   await closeDb()
 })
 
-beforeEach(resetPacing)
+beforeEach(() => {
+  resetPacing()
+  vi.mocked(pageImage).mockClear()
+})
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -263,6 +273,8 @@ describe('POST /account/notes/<id>/ai', () => {
     const [status, answer] = await json(await ask(made.id, cookie, { action: 'read', pageId: made.pageIds[0] }, fetch))
     expect([status, answer.error, typeof answer.retryAt]).toEqual([429, 'rate', 'string'])
     expect(sent).toHaveLength(0)
+    /** Drawing a page is the server's own work, so a refused request doesn't do it. */
+    expect(pageImage).not.toHaveBeenCalled()
   })
 
   describe('on the reader’s own endpoint', () => {
