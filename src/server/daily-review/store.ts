@@ -54,26 +54,42 @@ async function storedPicks(db: Db, userId: number, day: string): Promise<PicksRo
   return row && row.day === day && row.highlight_ids.length ? row : null
 }
 
+/** Whether any of the reader's highlights could come back at `now`, without reading them. */
+async function anyCandidate(db: Db, userId: number, now: Date): Promise<boolean> {
+  const [row] = await db<{ found: boolean }[]>`
+    select exists (
+      select 1 from highlights h left join highlight_reviews r on r.highlight_id = h.id
+      where h.user_id = ${userId}
+        and (r.highlight_id is null or (r.retired_at is null and r.due_at <= ${now}))
+    ) as found`
+  return row?.found === true
+}
+
 /**
  * The reader's picks for their day at `now`. Picked once a day and stored, so reloads and other devices see the same
- * set and a highlight made later that day doesn't push one out. A day picked while the review was off, or with no
- * highlights, is picked again on the next ask. Picking happens with the reader's row locked, so two tabs on a new day
- * make one set.
+ * set and a highlight made later that day doesn't push one out. Nothing is stored while the review is off or there is
+ * nothing to pick, so such a day is read again on the next ask, at the cost of one `exists`, and picked once there is
+ * something. Picking happens with the reader's row locked, so two tabs on a new day make one set.
  */
 export async function todaysPicks(pool: Pool, userId: number, now: Date): Promise<TodaysPicks> {
   const day = dayIn(now, await zoneOf(pool, userId))
   const [user] = await pool<{ daily_review_size: number | null }[]>`
     select daily_review_size from users where id = ${userId}`
   const size = sizeOf(user?.daily_review_size ?? null)
+  const none = (picked: DailySize): TodaysPicks => ({ day, size: picked, ids: [], done: [] })
+  if (!size) return none(size)
   const stored = await storedPicks(pool, userId, day)
   if (stored) return { day, size, ids: stored.highlight_ids, done: stored.done_ids }
+  if (!(await anyCandidate(pool, userId, now))) return none(size)
   return pool.begin(async (tx) => {
     const [locked] = await tx<{ daily_review_size: number | null }[]>`
       select daily_review_size from users where id = ${userId} for no key update`
     const lockedSize = sizeOf(locked?.daily_review_size ?? null)
+    if (!lockedSize) return none(lockedSize)
     const again = await storedPicks(tx, userId, day)
     if (again) return { day, size: lockedSize, ids: again.highlight_ids, done: again.done_ids }
-    const ids = lockedSize ? await pickFor(tx, userId, now, { size: lockedSize, seed: `${userId}:${day}` }) : []
+    const ids = await pickFor(tx, userId, now, { size: lockedSize, seed: `${userId}:${day}` })
+    if (!ids.length) return none(lockedSize)
     await tx`
       insert into daily_review_picks (user_id, day, highlight_ids, done_ids)
       values (${userId}, ${day}, ${ids}::uuid[], '{}')

@@ -113,6 +113,28 @@ describe('todaysPicks', () => {
   })
 })
 
+describe('a day with nothing to pick', () => {
+  it('stores no picks while the review is off or there is nothing to pick, so each ask stays a read', async () => {
+    const user = await newUser()
+    expect(await todaysPicks(db(), user.id, EVENING)).toEqual({ day: '2026-12-09', size: 5, ids: [], done: [] })
+    const off = await newUser()
+    await highlights(off.id, 'pride-and-prejudice', 2)
+    await setDailySize(db(), off.id, 0)
+    expect(await todaysPicks(db(), off.id, EVENING)).toEqual({ day: '2026-12-09', size: 0, ids: [], done: [] })
+    const shown = await newUser()
+    const [only] = await highlights(shown.id, 'pride-and-prejudice', 1)
+    await todaysPicks(db(), shown.id, EVENING)
+    await markReviewed(db(), shown.id, only ?? '', 'keep', EVENING)
+    expect(await todaysPicks(db(), shown.id, daysFrom(EVENING, 1))).toMatchObject({ day: '2026-12-10', ids: [] })
+    const removed = await newUser()
+    await highlight(removed.id, { slug: 'a-book-no-longer-here' })
+    expect(await todaysPicks(db(), removed.id, EVENING)).toMatchObject({ ids: [] })
+    expect(await raw`select user_id, day::text from daily_review_picks order by user_id`).toEqual([
+      { user_id: String(shown.id), day: '2026-12-09' },
+    ])
+  })
+})
+
 describe('setDailySize', () => {
   it('takes a size from the list only, and a new size counts from tomorrow once today is picked', async () => {
     const user = await newUser()
