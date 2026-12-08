@@ -97,6 +97,12 @@ describe('the account page', () => {
     await expect
       .element(section('Your data').getByRole('link', { name: 'Highlights' }))
       .toHaveAttribute('href', '/account/highlights')
+    await expect
+      .element(section('Your data'))
+      .toMatchTextContent(
+        'Your books’ text, pictures and audio aren’t in this file: download each book as an EPUB, and each audiobook’s files, from its page.',
+      )
+    await expect.element(section('Your data')).not.toMatchTextContent('you have the files you imported')
     await expect.element(section('Storage')).toBeVisible()
     await expect.element(section('Passkeys')).toBeVisible()
     await expect.element(section('Access tokens')).toBeVisible()

@@ -59,7 +59,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   its footnotes, which open from their markers, an EPUB its equations, and Markdown's `$…$` and `$$…$$` maths shows as
   equations too. Add an
   audiobook as one M4B file or the MP3 files of one book (its audio is uploaded to your account), and save web
-  articles to read later, in an inbox you archive them from. On Android, share a link or a book file to the installed
+  articles to read later, in an inbox you archive them from. Download each book or article as an EPUB that Folio
+  builds from what it keeps (its text, cover, pictures, footnotes and maths, not your original file), and each
+  audiobook's files as you uploaded them. On Android, share a link or a book file to the installed
   app to save or import it; iPhones and iPads don’t offer this to web apps.
 - **Read your way.** Light, sepia or dark pages, five reading fonts, your own type size, line spacing, column width,
   turning or scrolling pages, and a progress line that shows the page, the percentage, or the time left in the chapter

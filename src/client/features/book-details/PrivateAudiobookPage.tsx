@@ -1,4 +1,4 @@
-import { CloudOff, Pause, Play } from 'lucide-react'
+import { CloudOff, Download, Pause, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BackLink } from '~/client/components/BackLink'
 import { Notice } from '~/client/features/account/ui'
@@ -15,10 +15,17 @@ import { browserStorage } from '~/client/lib/storage-keys'
 import { useMounted } from '~/client/lib/use-mounted'
 import { formatLength } from '~/shared/audiobooks/chapters'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
-import { type AudiobookPlayer, MY_BOOKS_HREF, type PrivateAudiobookPage as Page } from '~/shared/content/private-book'
+import {
+  type AudiobookPlayer,
+  fileSize,
+  MY_BOOKS_HREF,
+  type PrivateAudiobookPage as Page,
+  privateBookHref,
+} from '~/shared/content/private-book'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 import { ChapterMatch, ChapterMatchEditLink, ChapterMatchEditor } from './ChapterMatches'
+import { chooserButton } from './CoverChooser'
 import { PairedEbook } from './PairedEbook'
 import {
   About,
@@ -178,6 +185,30 @@ function Chapters({ page, offline, editing }: { page: Page; offline: boolean; ed
   )
 }
 
+/** Each of the audiobook's files as it was uploaded, for the listener to keep: plain links, with byte ranges. */
+function YourFiles({ page }: { page: Page }) {
+  return (
+    <section aria-labelledby="files-title" data-testid="private-audiobook-files">
+      <SectionTitle id="files-title">Your files</SectionTitle>
+      <ul className="mt-4 flex flex-wrap gap-3">
+        {page.files.map((file) => (
+          <li key={file.n}>
+            <a
+              href={`${privateBookHref(page.id)}/audio/${file.n}?download=1`}
+              download
+              data-testid="private-audiobook-file"
+              className={chooserButton}
+            >
+              <Download className="size-4" aria-hidden />
+              File {file.n} · {file.mediaType === 'audio/mp4' ? 'M4B' : 'MP3'} · {fileSize(file.bytes)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /**
  * A private audiobook's page. Offline, opened from this device's copy, it keeps what plays from the device, Listen and
  * the chapters, and leaves out what needs the server: rating, reading status, shelves, pairing, the cover and details,
@@ -220,11 +251,12 @@ export function PrivateAudiobookPage({
         {!offline && <PairedEbook page={page} />}
         <Chapters page={page} offline={offline} editing={editChapters} />
         {!offline && <CoverAndDetails page={page} actions={hydrated ? actions : null} />}
+        {!offline && <YourFiles page={page} />}
       </div>
       {!offline && (
         <DeleteBook
           page={page}
-          text="Deleted audiobooks are removed at once, file and all. Audiobook files aren’t in Folio’s backups, so keep your own copy."
+          text="Deleted audiobooks are removed at once, file and all. Audiobook files aren’t in Folio’s backups, so download them first if you have no copy."
         />
       )}
     </main>

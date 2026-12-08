@@ -65,6 +65,7 @@ describe('a downloaded audiobook’s page offline', () => {
     expect(main.getByTestId('cover-prompt').query()).toBeNull()
     expect(main.getByTestId('private-book-delete').query()).toBeNull()
     expect(main.getByTestId('audiobook-pair').query()).toBeNull()
+    expect(main.getByTestId('private-audiobook-files').query()).toBeNull()
   })
 
   it('offers no way to add a description, which needs the server', async () => {

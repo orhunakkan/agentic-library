@@ -80,7 +80,7 @@ describe('the private audiobook page', () => {
     await expect
       .element(
         main.getByText(
-          'Deleted audiobooks are removed at once, file and all. Audiobook files aren’t in Folio’s backups, so keep your own copy.',
+          'Deleted audiobooks are removed at once, file and all. Audiobook files aren’t in Folio’s backups, so download them first if you have no copy.',
         ),
       )
       .toBeVisible()
@@ -131,6 +131,33 @@ describe('the private audiobook page', () => {
     await expect.poll(() => (audio.element() as HTMLAudioElement).getAttribute('src')).toMatch(/^blob:/)
     await userEvent.click(main.getByRole('button', { name: 'Remove download' }))
     await expect.poll(() => (audio.element() as HTMLAudioElement).getAttribute('src')).toBeNull()
+  })
+
+  it('offers each of its files to download as it was uploaded, with its number, format and size', async () => {
+    await openAudiobook(
+      privateAudiobook({
+        type: 'mp3',
+        fileCount: 2,
+        files: [
+          { n: 1, bytes: 512 * 1024 * 1024, mediaType: 'audio/mpeg' },
+          { n: 2, bytes: 300 * 1024, mediaType: 'audio/mpeg' },
+        ],
+      }),
+    )
+    const files = page.getByTestId('private-audiobook-files')
+    await expect.element(files.getByRole('heading', { name: 'Your files' })).toBeVisible()
+    const links = files.getByTestId('private-audiobook-file')
+    expect(links.all()).toHaveLength(2)
+    await expect.element(links.nth(0)).toHaveTextContent('File 1 · MP3 · 512 MB')
+    await expect.element(links.nth(0)).toHaveAttribute('href', `/account/books/${BOOK_ID}/audio/1?download=1`)
+    await expect.element(links.nth(0)).toHaveAttribute('download', '')
+    await expect.element(links.nth(1)).toHaveTextContent('File 2 · MP3 · 300 KB')
+    await expect.element(links.nth(1)).toHaveAttribute('href', `/account/books/${BOOK_ID}/audio/2?download=1`)
+  })
+
+  it('names an M4B file as M4B', async () => {
+    await openAudiobook()
+    await expect.element(page.getByTestId('private-audiobook-file')).toHaveTextContent('File 1 · M4B · 30 MB')
   })
 
   it('leaves out the narrator line when the file names none', async () => {

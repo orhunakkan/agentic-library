@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, Headphones, Search, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Download, Headphones, Search, X } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
@@ -45,6 +45,7 @@ import {
   MY_BOOKS_HREF,
   type PrivateBookPage as Page,
   type PrivateBookFact,
+  privateBookHref,
 } from '~/shared/content/private-book'
 import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
@@ -681,6 +682,37 @@ export function CoverAndDetails({ page, actions }: { page: DetailsPage; actions:
 
 const DELETE_TEXT = 'Deleted books are removed at once. Nightly backups keep a copy for up to 14 days.'
 
+const COPY_TEXT = {
+  book: 'An EPUB built from the pages Folio keeps, with the cover, pictures, footnotes and maths. It isn’t your original file, which Folio never had.',
+  article:
+    'An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it was saved from.',
+}
+
+/** The book as a file to keep: a plain link the server answers with an EPUB, so it works without JavaScript. */
+function YourCopy({ page }: { page: DetailsPage }) {
+  return (
+    <section aria-labelledby="copy-title">
+      <SectionTitle id="copy-title">Your copy</SectionTitle>
+      <a
+        href={`${privateBookHref(page.id)}/epub`}
+        download
+        data-testid="private-book-epub"
+        className={cn(chooserButton, 'mt-4')}
+      >
+        <Download className="size-4" aria-hidden />
+        Download as EPUB
+      </a>
+      <p className="mt-3 max-w-[68ch] text-[14.5px] text-muted">
+        {page.article ? COPY_TEXT.article : COPY_TEXT.book} Highlights and notes aren’t in it: export them from{' '}
+        <a href="/account/highlights" className={link}>
+          Highlights
+        </a>
+        .
+      </p>
+    </section>
+  )
+}
+
 export function DeleteBook({ page, text }: { page: DetailsPage; text?: string }) {
   const article = Boolean(page.article)
   return (
@@ -769,6 +801,7 @@ export function PrivateBookPage({
         <BookJournal slug={page.slug} journal={journal} />
         <Contents page={page} />
         <CoverAndDetails page={page} actions={hydrated ? actions : null} />
+        <YourCopy page={page} />
       </div>
       <DeleteBook page={page} />
     </main>

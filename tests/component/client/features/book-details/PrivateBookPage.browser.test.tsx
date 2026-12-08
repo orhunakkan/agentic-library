@@ -242,6 +242,33 @@ describe('the private book page', () => {
   })
 })
 
+describe('the private book page’s copy to download', () => {
+  const copy = page.getByRole('region', { name: 'Your copy' })
+
+  it('offers the book as an EPUB, as a plain link to save, saying what is and isn’t in it', async () => {
+    await openBook()
+    const link = copy.getByRole('link', { name: 'Download as EPUB' })
+    await expect.element(link).toHaveAttribute('href', `/account/books/${BOOK_ID}/epub`)
+    await expect.element(link).toHaveAttribute('download', '')
+    await expect.element(link).toHaveAttribute('data-testid', 'private-book-epub')
+    await expect
+      .element(copy)
+      .toMatchTextContent(
+        'An EPUB built from the pages Folio keeps, with the cover, pictures, footnotes and maths. It isn’t your original file, which Folio never had. Highlights and notes aren’t in it: export them from Highlights.',
+      )
+    await expect.element(copy.getByRole('link', { name: 'Highlights' })).toHaveAttribute('href', '/account/highlights')
+  })
+
+  it('sits after the cover and details, and before deleting the book', async () => {
+    await openBook()
+    const details = page.getByRole('region', { name: 'Cover and details' }).element()
+    const yours = copy.element()
+    const remove = page.getByRole('region', { name: 'Delete this book' }).element()
+    expect(details.compareDocumentPosition(yours) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(yours.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
 describe('the private book page’s accessibility', () => {
   it('has no accessibility problems on the page, with its details form', async () => {
     await openBook()
@@ -555,6 +582,19 @@ describe('a saved article’s page', () => {
     expect(main.getByTestId('private-book-details-series').query()).toBeNull()
     expect(main.getByTestId('private-book-details-series-number').query()).toBeNull()
     expect(main.getByTestId('private-book-series').query()).toBeNull()
+  })
+
+  it('offers the article as an EPUB, naming it an article', async () => {
+    await openBook(article())
+    const copy = page.getByRole('region', { name: 'Your copy' })
+    await expect
+      .element(copy.getByRole('link', { name: 'Download as EPUB' }))
+      .toHaveAttribute('href', `/account/books/${BOOK_ID}/epub`)
+    await expect
+      .element(copy)
+      .toMatchTextContent(
+        'An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it was saved from. Highlights and notes aren’t in it: export them from Highlights.',
+      )
   })
 
   it('asks for no cover and offers no Open Library search, and deletes as an article', async () => {
