@@ -8,7 +8,7 @@ import { findUserById } from './users.ts'
 
 const MAX_FIELD = 1024
 
-export type RecheckVia = 'change password' | 'delete account' | 'email' | 'passkey' | 'sso link' | 'token'
+export type RecheckVia = 'change password' | 'delete account' | 'email' | 'passkey' | 'sso link' | 'token' | 'opds key'
 
 /**
  * Checks a signed-in reader's password again before a change that needs it, counting towards the username's lock as

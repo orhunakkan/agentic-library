@@ -130,6 +130,11 @@ function PrivacyPage() {
             to your place in it. Each question counts toward your hourly limit and is logged as one you asked, with the
             token that asked it. Revoking the token ends it;
           </li>
+          <li>
+            the e-reader keys you make, with the name you gave each, when it was made and last used, never the key
+            itself. A key can list your own books and articles and download them as EPUB files, until you revoke it, it
+            goes 180 days unused, or you change your password or sign out everywhere;
+          </li>
           <li>sign-in attempts, with the IP address, for 30 days;</li>
           <li>
             an activity log of events such as signing in, changing your password or address, importing a book or asking

@@ -1,0 +1,145 @@
+import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { page } from 'vitest/browser'
+import { type OpdsKeyItem, OpdsSection } from '~/client/features/account/OpdsSection'
+import { mountAt } from '../../../../support/client/router'
+
+const KEY = `folio_ek_${'b'.repeat(43)}`
+const URL = 'https://folio.example/opds'
+
+const answer = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+const KOBO: OpdsKeyItem = {
+  id: '0b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+  name: 'Kobo Libra',
+  createdAt: '2026-11-01T09:00:00Z',
+  lastUsedAt: '2026-12-01T09:00:00Z',
+}
+const BOOX: OpdsKeyItem = { ...KOBO, id: '1b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f', name: 'Boox', lastUsedAt: null }
+
+let fetchSpy: MockInstance<typeof fetch>
+
+beforeEach(() => {
+  fetchSpy = vi.spyOn(globalThis, 'fetch')
+})
+
+function open(props: Partial<Parameters<typeof OpdsSection>[0]> = {}) {
+  return mountAt(
+    '/account',
+    <OpdsSection username="ada" url={URL} keys={[KOBO, BOOX]} revoked={false} confirmation={null} {...props} />,
+  )
+}
+
+const section = page.getByRole('region', { name: 'E-readers (OPDS)' })
+
+async function makeKey(password = 'a long enough passphrase') {
+  await page.getByRole('button', { name: 'Make a key' }).click()
+  if (password) await page.getByLabelText('Current password').fill(password)
+  await page.getByRole('button', { name: 'Make key' }).click()
+}
+
+describe('OpdsSection', () => {
+  it('says what it’s for, and gives the catalogue’s address and the username', async () => {
+    await open()
+    await expect
+      .element(section)
+      .toMatchTextContent(
+        'Browse and download your books from an e-reader app such as KOReader, Thorium, Readest or Foliate. Add an OPDS catalogue with this address, your username, and a key you make here as the password. It lists only your own books and articles.',
+      )
+    await expect.element(page.getByTestId('opds-url')).toHaveTextContent(URL)
+    await expect.element(page.getByTestId('opds-username')).toHaveTextContent('ada')
+    await expect
+      .element(section)
+      .toMatchTextContent(
+        'A key ends when you revoke it, after 180 days unused, or when you change your password or sign out everywhere.',
+      )
+  })
+
+  it('lists the keys, each with when it was made and last used, and a Revoke form', async () => {
+    await open()
+    const keys = page.getByTestId('opds-key')
+    await expect.element(keys.nth(0)).toMatchTextContent(/Kobo Libra/)
+    await expect.element(keys.nth(0)).toMatchTextContent(/Made 1 Nov 2026 · Last used 1 Dec 2026/)
+    await expect.element(keys.nth(1)).toMatchTextContent(/Boox.*Never used/)
+    const revoke = page.getByTestId('opds-key-revoke').nth(0)
+    await expect.element(revoke).toHaveAccessibleName('Revoke Kobo Libra, made 1 Nov 2026')
+    const form = revoke.element().closest('form')
+    expect(form?.getAttribute('action')).toBe('/account')
+    expect(form?.getAttribute('method')).toBe('post')
+    expect(new FormData(form as HTMLFormElement).get('intent')).toBe('opds-key-revoke')
+    expect(new FormData(form as HTMLFormElement).get('key')).toBe(KOBO.id)
+  })
+
+  it('says when there are no keys, and when one was revoked', async () => {
+    await open({ keys: [], revoked: true })
+    await expect.element(section.getByText('You have no e-reader keys.')).toBeVisible()
+    await expect.element(section.getByRole('status')).toHaveTextContent('E-reader key revoked.')
+  })
+
+  it('makes a key named E-reader by default, then shows it once with a copy button', async () => {
+    fetchSpy.mockResolvedValue(answer(201, { key: KEY, id: KOBO.id, name: 'E-reader' }))
+    await open()
+    await page.getByRole('button', { name: 'Make a key' }).click()
+    await expect.element(page.getByLabelText('Name')).toHaveValue('E-reader')
+    await page.getByLabelText('Current password').fill('a long enough passphrase')
+    await page.getByRole('button', { name: 'Make key' }).click()
+    const shown = page.getByTestId('opds-key-made')
+    await expect.element(shown).toHaveValue(KEY)
+    await expect.element(shown).toHaveAttribute('readonly')
+    await expect.element(page.getByText('Copy it now. Folio won’t show it again.')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Copy' })).toBeVisible()
+    const [url, init] = fetchSpy.mock.calls[0] ?? []
+    expect(url).toBe('/account/opds-keys/new')
+    expect(JSON.parse(String(init?.body))).toEqual({ name: 'E-reader', password: 'a long enough passphrase' })
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect.element(page.getByTestId('opds-key-new')).toBeVisible()
+  })
+
+  it('says a wrong password beside the field, and the other refusals under the form', async () => {
+    fetchSpy.mockResolvedValueOnce(answer(401, { error: 'invalid_credentials' }))
+    await open()
+    await makeKey()
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Your password is incorrect.')
+    await expect.element(page.getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'true')
+
+    for (const [status, error, text] of [
+      [429, 'limited', 'Too many wrong passwords. Try again in 15 minutes.'],
+      [409, 'quota', 'You have 5 keys. Revoke one to make another.'],
+      [400, 'invalid', 'Give the key a name of up to 60 characters.'],
+    ] as const) {
+      fetchSpy.mockResolvedValueOnce(answer(status, { error }))
+      await page.getByRole('button', { name: 'Make key' }).click()
+      await expect.element(page.getByRole('alert')).toHaveTextContent(text)
+    }
+    fetchSpy.mockRejectedValueOnce(new TypeError('offline'))
+    await page.getByRole('button', { name: 'Make key' }).click()
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Couldn’t reach Folio. Check your connection and try again.')
+  })
+
+  it('offers no new key at five, saying why', async () => {
+    const five = Array.from({ length: 5 }, (_, i) => ({ ...KOBO, id: `${i}b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f` }))
+    await open({ keys: five })
+    await expect
+      .element(page.getByTestId('opds-key-quota'))
+      .toHaveTextContent('You have 5 keys. Revoke one to make another.')
+    expect(page.getByTestId('opds-key-new').query()).toBeNull()
+  })
+
+  it('asks an account with no password to confirm at single sign-on first', async () => {
+    await open({ confirmation: { name: 'Keycloak', confirmed: false } })
+    await expect.element(section.getByRole('button', { name: 'Confirm with Keycloak' })).toBeVisible()
+    expect(page.getByTestId('opds-key-new').query()).toBeNull()
+  })
+
+  it('makes a key without a password once an account with none has confirmed', async () => {
+    fetchSpy.mockResolvedValue(answer(201, { key: KEY, id: KOBO.id, name: 'E-reader' }))
+    await open({ confirmation: { name: 'Keycloak', confirmed: true } })
+    await page.getByRole('button', { name: 'Make a key' }).click()
+    expect(page.getByLabelText('Current password').query()).toBeNull()
+    await page.getByRole('button', { name: 'Make key' }).click()
+    await expect.element(page.getByTestId('opds-key-made')).toHaveValue(KEY)
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toEqual({ name: 'E-reader', password: '' })
+  })
+})

@@ -195,6 +195,20 @@ describe('Privacy', () => {
       )
   })
 
+  it('says what an e-reader key keeps, what it reaches, and until when', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const keys = main.getByText(/the e-reader keys you make/)
+    await expect
+      .element(keys)
+      .toMatchTextContent('with the name you gave each, when it was made and last used, never the key itself')
+    await expect
+      .element(keys)
+      .toMatchTextContent(
+        'A key can list your own books and articles and download them as EPUB files, until you revoke it, it goes 180 days unused, or you change your password or sign out everywhere',
+      )
+  })
+
   it('says an AI agent with a token sees what the API shows and can ask on the reader’s key, until it is revoked', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

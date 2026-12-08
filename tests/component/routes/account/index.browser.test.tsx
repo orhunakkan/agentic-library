@@ -42,6 +42,7 @@ const ACCOUNT: AccountAnswer = {
   sso: null,
   sessions: [THIS_DEVICE],
   accessTokens: [],
+  opds: { url: 'https://folio.example/opds', keys: [] },
   storage: {
     bookCount: 2,
     articleCount: 0,
@@ -218,6 +219,36 @@ describe('the account page’s notices', () => {
   it('offers to make a token in the Access tokens section', async () => {
     await openAccount()
     await expect.element(section('Access tokens').getByRole('button', { name: 'Make a token' })).toBeVisible()
+  })
+
+  it('has the E-readers (OPDS) section after Access tokens, with the address and the reader’s keys', async () => {
+    await openAccount('', {
+      opds: {
+        url: 'https://folio.example/opds',
+        keys: [
+          {
+            id: '0b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+            name: 'Kobo',
+            createdAt: '2026-11-01T09:00:00Z',
+            lastUsedAt: null,
+          },
+        ],
+      },
+    })
+    const readers = section('E-readers (OPDS)')
+    await expect.element(readers).toBeVisible()
+    expect(readers.element().id).toBe('e-readers')
+    const ids = [...document.querySelectorAll('section[id]')].map((element) => element.id)
+    expect(ids.indexOf('e-readers')).toBe(ids.indexOf('access-tokens') + 1)
+    await expect.element(readers.getByTestId('opds-url')).toHaveTextContent('https://folio.example/opds')
+    await expect.element(readers.getByTestId('opds-username')).toHaveTextContent('ada')
+    await expect.element(readers.getByTestId('opds-key')).toMatchTextContent(/Kobo/)
+  })
+
+  it('says an e-reader key was revoked in its section, not at the top', async () => {
+    await openAccount('?status=opds-key-revoked')
+    await expect.element(section('E-readers (OPDS)').getByRole('status')).toHaveTextContent('E-reader key revoked.')
+    expect(page.getByTestId('account-saved').query()).toBeNull()
   })
 
   it('shows an error no section owns at the top of the page', async () => {

@@ -61,6 +61,7 @@ import { loadNewNote, loadNoteEditor, loadNotesList, newNoteInput, noteIdInput }
 import { bookNoteLinksState } from './notes/read-links.ts'
 import { identitiesOf } from './oidc/store.ts'
 import { signInSso, ssoView } from './oidc/view.ts'
+import { listOpdsKeys } from './opds/keys.ts'
 import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating, ratingsByBook } from './ratings/store.ts'
@@ -100,7 +101,7 @@ async function requireSession(next: string) {
 
 export const getAccountPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session, tokenHash } = await requireSession('/account')
-  const [user, confirmed, sessions, email, passkeys, accessTokens, identities] = await Promise.all([
+  const [user, confirmed, sessions, email, passkeys, accessTokens, identities, opdsKeys] = await Promise.all([
     findUserById(getDb(), session.userId),
     isReauthenticated(getDb(), tokenHash),
     listSessions(getDb(), session.userId, tokenHash),
@@ -108,6 +109,7 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
     listPasskeys(getDb(), session.userId),
     listAccessTokens(getDb(), session.userId),
     identitiesOf(getDb(), session.userId),
+    listOpdsKeys(getDb(), session.userId),
   ])
   return {
     username: session.username,
@@ -134,6 +136,16 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
       lastSeenAt: sessionInfo.lastSeenAt.toISOString(),
     })),
     accessTokens: accessTokens.map((t) => toAccessTokenView(t)),
+    /** The OPDS catalogue's address, and the reader's e-reader keys by name and dates. */
+    opds: {
+      url: `${getConfig().appOrigin}/opds`,
+      keys: opdsKeys.map((key) => ({
+        id: key.id,
+        name: key.name,
+        createdAt: key.createdAt.toISOString(),
+        lastUsedAt: key.lastUsedAt?.toISOString() ?? null,
+      })),
+    },
     storage: await accountStorage(getDb(), session.userId),
   }
 })

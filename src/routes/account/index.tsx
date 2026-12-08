@@ -16,6 +16,7 @@ import {
   savedNoticeFor,
 } from '~/client/features/account/account-messages'
 import { type Confirmation, ConfirmFirst } from '~/client/features/account/ConfirmFirst'
+import { OpdsSection } from '~/client/features/account/OpdsSection'
 import { SsoSection } from '~/client/features/account/SsoSection'
 import { StorageSection } from '~/client/features/account/StorageSection'
 import { signOutSubmit } from '~/client/features/account/sign-out'
@@ -115,6 +116,14 @@ function AccountScreen() {
         username={account.username}
         tokens={account.accessTokens}
         revoked={status === 'token-revoked'}
+      />
+
+      <OpdsSection
+        username={account.username}
+        url={account.opds.url}
+        keys={account.opds.keys}
+        revoked={status === 'opds-key-revoked'}
+        confirmation={confirmation}
       />
 
       <form method="post" action="/logout" className="mt-10" onSubmit={signOutSubmit}>

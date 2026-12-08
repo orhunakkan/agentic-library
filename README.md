@@ -90,6 +90,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Sign in with a passkey.**
   - **Use the API**: a script, an app or an AI agent can read your books, progress, highlights, notes and flashcards
     with a token you make on the account page. A read-only token can't change anything. See [API](#api).
+  - **Read on an e-reader**: an e-reader app such as KOReader, Thorium, Readest or Foliate browses your own books
+    and articles over OPDS and downloads them as EPUB files, with a key you make on the account page. See
+    [E-readers (OPDS)](#e-readers-opds).
   - **Connect an AI agent**: an agent such as Claude Code connects to Folio's MCP server with the same token, to
     read your library, search your books and ask about them on your own AI key, only up to your place. See
     [Use Folio from an AI agent](#use-folio-from-an-ai-agent).
@@ -393,6 +396,31 @@ list now and then to notice deletions.
 
 The shapes under `/api/v1/` won't change in a way that breaks a client: fields may be added, but none is renamed,
 removed or given a new meaning. A breaking change gets `/api/v2/`.
+
+## E-readers (OPDS)
+
+Folio serves an OPDS 1.2 catalogue at `/opds`, such as `https://agenticlibrary.app/opds`, so an e-reader app can
+browse your books and download them. It lists one reader's own books and articles, never anyone else's and never the
+library's own books, so it needs an account and a key like any other way in. Audiobooks aren't in it.
+
+**Make a key.** On the account page, under E-readers (OPDS), choose **Make a key**: give it a name, such as the
+device it's for, and confirm with your password (or, for an account with no password, at your single sign-on
+provider). The key (`folio_ek_…`) is shown once, so copy it then. An account has at most 5. A key ends when you
+revoke it, after 180 days without use, or when you change your password or sign out everywhere.
+
+**Add the catalogue.** The app signs in with HTTP Basic: your username, and the key as the password.
+
+- **KOReader**: in the file browser's search menu, choose OPDS catalog, then add a catalog with the address, your
+  username, and the key as the password.
+- **Thorium**: under Catalogs, add an OPDS feed with the address. Thorium asks for the username and password when
+  it first opens it.
+- **Readest**: add an OPDS catalog from the library with the address, your username, and the key as the password.
+
+The catalogue has Books (newest first), Articles and Shelves, 50 to a page, with covers. Choosing a book downloads its
+EPUB, which counts toward the 30 book downloads an hour, as it does on a book's page. Each request counts toward the
+same 600 an hour as the [API](#api).
+
+If you run Folio yourself, serve it over HTTPS: Basic sign-in sends the key with every request.
 
 ## Use Folio from an AI agent
 

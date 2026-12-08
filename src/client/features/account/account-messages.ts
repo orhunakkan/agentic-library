@@ -11,6 +11,7 @@ export const ACCOUNT_STATUSES = [
   'email-removed',
   'passkey-removed',
   'token-revoked',
+  'opds-key-revoked',
   'welcome',
   'sso-linked',
   'sso-unlinked',
@@ -44,7 +45,10 @@ export const ACCOUNT_ERRORS = [
 ] as const
 export type AccountError = (typeof ACCOUNT_ERRORS)[number]
 
-export const ACCOUNT_STATUS_TEXT: Record<Exclude<AccountStatus, 'welcome' | 'token-revoked'>, string> = {
+export const ACCOUNT_STATUS_TEXT: Record<
+  Exclude<AccountStatus, 'welcome' | 'token-revoked' | 'opds-key-revoked'>,
+  string
+> = {
   'password-changed': 'Password changed. Every other session has been signed out.',
   'signed-out-others': 'Every other session has been signed out.',
   'email-sent': 'Check your inbox: the confirmation link works for 24 hours.',
@@ -344,7 +348,13 @@ const SAID_IN_SECTION: readonly AccountStatus[] = ['passkey-removed', 'sso-linke
 
 /** The statuses the page's green notice says; the others are said where they happened, or not at all. */
 export const savedNoticeFor = (status: AccountStatus | undefined): keyof typeof ACCOUNT_STATUS_TEXT | null =>
-  status && status !== 'welcome' && status !== 'token-revoked' && !SAID_IN_SECTION.includes(status) ? status : null
+  status &&
+  status !== 'welcome' &&
+  status !== 'token-revoked' &&
+  status !== 'opds-key-revoked' &&
+  !SAID_IN_SECTION.includes(status)
+    ? status
+    : null
 
 /** The account's email addresses, as the Email section reads them. */
 export interface EmailAddresses {

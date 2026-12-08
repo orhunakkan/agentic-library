@@ -5,6 +5,7 @@ import { isOneOf } from '../shared/lib/json-shape.ts'
 import { DEFAULT_AFTER_SIGN_IN, safeNext } from '../shared/lib/safe-next.ts'
 import { isSpeechModel } from '../shared/lib/speech-models.ts'
 import { ENDPOINT_VOICE } from '../shared/read-aloud/cloud.ts'
+import { isUuid } from '../shared/uuid.ts'
 import { isTokenId } from './access-tokens/input.ts'
 import { endedDetail, endUserAccess, revokeAccessToken } from './access-tokens/store.ts'
 import { deleteAccount } from './admin/store.ts'
@@ -37,6 +38,7 @@ import { handleEmailForm } from './email/actions.ts'
 import { formField, readForm } from './json-body.ts'
 import { identitiesOf, unlinkIdentity } from './oidc/store.ts'
 import { providerIdentity } from './oidc/view.ts'
+import { revokeOpdsKey } from './opds/keys.ts'
 import { checkOpenAiKey, isOpenAiKeyShape } from './openai.ts'
 import { parsePasskeyId } from './passkeys/input.ts'
 import { removePasskey } from './passkeys/store.ts'
@@ -143,6 +145,17 @@ export const handleAccount = (request: Request) =>
         if (isTokenId(id) && (await revokeAccessToken(db, session.userId, id)))
           await recordEvent(db, 'token.revoked', { userId: session.userId, ip, detail: { id, via: 'account page' } })
         return seeOther('/account?status=token-revoked#access-tokens')
+      }
+      case 'opds-key-revoke': {
+        const id = formField(form, 'key')
+        const name = isUuid(id) ? await revokeOpdsKey(db, session.userId, id) : null
+        if (name !== null)
+          await recordEvent(db, 'opds_key.revoked', {
+            userId: session.userId,
+            ip,
+            detail: { id, name, via: 'account page' },
+          })
+        return seeOther('/account?status=opds-key-revoked#e-readers')
       }
       case 'delete-account': {
         if (!(await checkCurrentPassword(db, session, formField(form, 'current'), ip, 'delete account')))

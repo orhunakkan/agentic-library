@@ -67,6 +67,7 @@ import { Route as AccountLookupWordRouteImport } from './routes/account/lookup/w
 import { Route as AccountNotesIndexRouteImport } from './routes/account/notes/index'
 import { Route as AccountNotesNewRouteImport } from './routes/account/notes/new'
 import { Route as AccountNotesPageColorRouteImport } from './routes/account/notes/page-color'
+import { Route as AccountOpdsKeysNewRouteImport } from './routes/account/opds-keys/new'
 import { Route as AccountPasskeysNewRouteImport } from './routes/account/passkeys/new'
 import { Route as AccountPasskeysOptionsRouteImport } from './routes/account/passkeys/options'
 import { Route as AccountPromptsIndexRouteImport } from './routes/account/prompts/index'
@@ -433,6 +434,11 @@ const AccountNotesNewRoute = AccountNotesNewRouteImport.update({
 const AccountNotesPageColorRoute = AccountNotesPageColorRouteImport.update({
   id: '/account/notes/page-color',
   path: '/account/notes/page-color',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountOpdsKeysNewRoute = AccountOpdsKeysNewRouteImport.update({
+  id: '/account/opds-keys/new',
+  path: '/account/opds-keys/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountPasskeysNewRoute = AccountPasskeysNewRouteImport.update({
@@ -884,6 +890,7 @@ export interface FileRoutesByFullPath {
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/notes/new': typeof AccountNotesNewRoute
   '/account/notes/page-color': typeof AccountNotesPageColorRoute
+  '/account/opds-keys/new': typeof AccountOpdsKeysNewRoute
   '/account/passkeys/new': typeof AccountPasskeysNewRoute
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
@@ -1020,6 +1027,7 @@ export interface FileRoutesByTo {
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/notes/new': typeof AccountNotesNewRoute
   '/account/notes/page-color': typeof AccountNotesPageColorRoute
+  '/account/opds-keys/new': typeof AccountOpdsKeysNewRoute
   '/account/passkeys/new': typeof AccountPasskeysNewRoute
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
@@ -1157,6 +1165,7 @@ export interface FileRoutesById {
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/notes/new': typeof AccountNotesNewRoute
   '/account/notes/page-color': typeof AccountNotesPageColorRoute
+  '/account/opds-keys/new': typeof AccountOpdsKeysNewRoute
   '/account/passkeys/new': typeof AccountPasskeysNewRoute
   '/account/passkeys/options': typeof AccountPasskeysOptionsRoute
   '/account/prompts/$id': typeof AccountPromptsIdRoute
@@ -1295,6 +1304,7 @@ export interface FileRouteTypes {
     | '/account/lookup/word'
     | '/account/notes/new'
     | '/account/notes/page-color'
+    | '/account/opds-keys/new'
     | '/account/passkeys/new'
     | '/account/passkeys/options'
     | '/account/prompts/$id'
@@ -1431,6 +1441,7 @@ export interface FileRouteTypes {
     | '/account/lookup/word'
     | '/account/notes/new'
     | '/account/notes/page-color'
+    | '/account/opds-keys/new'
     | '/account/passkeys/new'
     | '/account/passkeys/options'
     | '/account/prompts/$id'
@@ -1567,6 +1578,7 @@ export interface FileRouteTypes {
     | '/account/lookup/word'
     | '/account/notes/new'
     | '/account/notes/page-color'
+    | '/account/opds-keys/new'
     | '/account/passkeys/new'
     | '/account/passkeys/options'
     | '/account/prompts/$id'
@@ -1704,6 +1716,7 @@ export interface RootRouteChildren {
   AccountLookupWordRoute: typeof AccountLookupWordRoute
   AccountNotesNewRoute: typeof AccountNotesNewRoute
   AccountNotesPageColorRoute: typeof AccountNotesPageColorRoute
+  AccountOpdsKeysNewRoute: typeof AccountOpdsKeysNewRoute
   AccountPasskeysNewRoute: typeof AccountPasskeysNewRoute
   AccountPasskeysOptionsRoute: typeof AccountPasskeysOptionsRoute
   AccountPromptsIdRoute: typeof AccountPromptsIdRoute
@@ -2194,6 +2207,13 @@ declare module '@tanstack/react-router' {
       path: '/account/notes/page-color'
       fullPath: '/account/notes/page-color'
       preLoaderRoute: typeof AccountNotesPageColorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/opds-keys/new': {
+      id: '/account/opds-keys/new'
+      path: '/account/opds-keys/new'
+      fullPath: '/account/opds-keys/new'
+      preLoaderRoute: typeof AccountOpdsKeysNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/passkeys/new': {
@@ -2784,6 +2804,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountLookupWordRoute: AccountLookupWordRoute,
   AccountNotesNewRoute: AccountNotesNewRoute,
   AccountNotesPageColorRoute: AccountNotesPageColorRoute,
+  AccountOpdsKeysNewRoute: AccountOpdsKeysNewRoute,
   AccountPasskeysNewRoute: AccountPasskeysNewRoute,
   AccountPasskeysOptionsRoute: AccountPasskeysOptionsRoute,
   AccountPromptsIdRoute: AccountPromptsIdRoute,
