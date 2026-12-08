@@ -880,6 +880,21 @@ describe('migrations', () => {
     expect(await sql`select 1 from koreader_files`).toHaveLength(0)
   })
 
+  it('add a KOReader hash to e-reader keys, leaving keys made before without one', async () => {
+    await migrateBefore('0063')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    await sql`insert into opds_keys (user_id, key_hash, name) values (${userId}, ${Buffer.alloc(32, 1)}, 'Old')`
+    await migrate({ url: databaseUrl })
+    expect(await sql`select name, sync_hash from opds_keys`).toEqual([{ name: 'Old', sync_hash: null }])
+    const insert = (hash: Buffer, sync: Buffer) => sql`
+      insert into opds_keys (user_id, key_hash, sync_hash, name) values (${userId}, ${hash}, ${sync}, 'New')`
+    await insert(Buffer.alloc(32, 2), Buffer.alloc(32, 9))
+    await expect(insert(Buffer.alloc(32, 3), Buffer.alloc(32, 9))).rejects.toThrow(/opds_keys_sync_hash_key/)
+    await expect(insert(Buffer.alloc(32, 4), Buffer.alloc(31, 8))).rejects.toThrow(/check/)
+  })
+
   it('roll a failing file back completely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
     try {

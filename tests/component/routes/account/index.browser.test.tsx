@@ -42,7 +42,7 @@ const ACCOUNT: AccountAnswer = {
   sso: null,
   sessions: [THIS_DEVICE],
   accessTokens: [],
-  opds: { url: 'https://folio.example/opds', keys: [] },
+  opds: { url: 'https://folio.example/opds', syncUrl: 'https://folio.example/koreader', keys: [] },
   storage: {
     bookCount: 2,
     articleCount: 0,
@@ -225,12 +225,14 @@ describe('the account page’s notices', () => {
     await openAccount('', {
       opds: {
         url: 'https://folio.example/opds',
+        syncUrl: 'https://folio.example/koreader',
         keys: [
           {
             id: '0b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
             name: 'Kobo',
             createdAt: '2026-11-01T09:00:00Z',
             lastUsedAt: null,
+            sync: true,
           },
         ],
       },

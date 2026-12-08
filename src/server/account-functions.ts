@@ -136,14 +136,19 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
       lastSeenAt: sessionInfo.lastSeenAt.toISOString(),
     })),
     accessTokens: accessTokens.map((t) => toAccessTokenView(t)),
-    /** The OPDS catalogue's address, and the reader's e-reader keys by name and dates. */
+    /**
+     * The OPDS catalogue's address, KOReader's progress sync server, and the reader's e-reader keys by name and dates,
+     * each saying whether progress sync takes it.
+     */
     opds: {
       url: `${getConfig().appOrigin}/opds`,
+      syncUrl: `${getConfig().appOrigin}/koreader`,
       keys: opdsKeys.map((key) => ({
         id: key.id,
         name: key.name,
         createdAt: key.createdAt.toISOString(),
         lastUsedAt: key.lastUsedAt?.toISOString() ?? null,
+        sync: key.sync,
       })),
     },
     storage: await accountStorage(getDb(), session.userId),

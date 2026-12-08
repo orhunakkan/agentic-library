@@ -121,6 +121,7 @@ function AccountScreen() {
       <OpdsSection
         username={account.username}
         url={account.opds.url}
+        syncUrl={account.opds.syncUrl}
         keys={account.opds.keys}
         revoked={status === 'opds-key-revoked'}
         confirmation={confirmation}

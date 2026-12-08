@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { afterAll, describe, expect } from 'vitest'
 import { endedDetail, endUserAccess } from '~/server/access-tokens/store'
 import { deleteAccount } from '~/server/admin/store'
@@ -5,12 +6,13 @@ import { closeDb, getDb } from '~/server/db'
 import {
   createOpdsKey,
   findOpdsKey,
+  findSyncKey,
   listOpdsKeys,
   MAX_OPDS_KEYS,
   revokeOpdsKey,
   sweepOpdsKeys,
 } from '~/server/opds/keys'
-import { hashToken, isWellFormedOpdsKey, newOpdsKey } from '~/server/security'
+import { hashToken, isWellFormedOpdsKey, newOpdsKey, syncKeyHash } from '~/server/security'
 import { OPDS_KEY_IDLE_DAYS } from '~/shared/opds/limits'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
@@ -21,9 +23,11 @@ afterAll(async () => {
 
 const db = () => getDb()
 
+const md5 = (text: string) => createHash('md5').update(text).digest('hex')
+
 async function made(userId: number, name = 'Kobo') {
   const key = newOpdsKey()
-  const row = await createOpdsKey(db(), { userId, keyHash: hashToken(key), name })
+  const row = await createOpdsKey(db(), { userId, keyHash: hashToken(key), syncHash: syncKeyHash(md5(key)), name })
   if (row === 'quota') throw new Error('quota')
   return { key, row }
 }
@@ -47,9 +51,16 @@ describe('e-reader keys', () => {
   it('keep only the SHA-256 of the key, with its name and dates', async () => {
     const ada = await testUser(db(), 'ada', null)
     const { key, row } = await made(ada.id, 'Kobo Libra')
-    expect(row).toEqual({ id: expect.any(String), name: 'Kobo Libra', createdAt: expect.any(Date), lastUsedAt: null })
-    const [stored] = await raw<{ key_hash: Buffer }[]>`select key_hash from opds_keys`
+    expect(row).toEqual({
+      id: expect.any(String),
+      name: 'Kobo Libra',
+      createdAt: expect.any(Date),
+      lastUsedAt: null,
+      sync: true,
+    })
+    const [stored] = await raw<{ key_hash: Buffer; sync_hash: Buffer }[]>`select key_hash, sync_hash from opds_keys`
     expect(stored?.key_hash).toEqual(hashToken(key))
+    expect(stored?.sync_hash).toEqual(hashToken(md5(key)))
     expect(JSON.stringify(await raw`select * from opds_keys`)).not.toContain(key)
   })
 
@@ -99,6 +110,48 @@ describe('e-reader keys', () => {
     const live = await made(ada.id, 'Live')
     await raw`update users set disabled_at = now() where id = ${ada.id}`
     expect(await findOpdsKey(db(), hashToken(live.key))).toBeNull()
+  })
+
+  it('sign KOReader in by the username and the MD5 of the key, as its sync plugin sends them', async () => {
+    const ada = await testUser(db(), 'ada', null)
+    const bob = await testUser(db(), 'bob', null)
+    const { key, row } = await made(ada.id)
+    expect(await findSyncKey(db(), 'ada', md5(key))).toEqual({ userId: ada.id, username: 'ada', keyId: row.id })
+    expect(await findSyncKey(db(), 'Ada', md5(key).toUpperCase())).toEqual({
+      userId: ada.id,
+      username: 'ada',
+      keyId: row.id,
+    })
+    expect(await findSyncKey(db(), 'bob', md5(key))).toBeNull()
+    expect(await findSyncKey(db(), 'ada', md5(newOpdsKey()))).toBeNull()
+    expect(await findSyncKey(db(), 'ada', key)).toBeNull()
+    expect(await findSyncKey(db(), 'ada', 'not hex at all, but 32 chars ok')).toBeNull()
+    expect(bob.id).not.toBe(ada.id)
+  })
+
+  it('refuse KOReader a key made before sync, which stays good for OPDS and is listed as such', async () => {
+    const ada = await testUser(db(), 'ada', null)
+    const key = newOpdsKey()
+    await raw`insert into opds_keys (user_id, key_hash, name) values (${ada.id}, ${hashToken(key)}, 'Old')`
+    expect(await findSyncKey(db(), 'ada', md5(key))).toBeNull()
+    expect(await findOpdsKey(db(), hashToken(key))).toMatchObject({ userId: ada.id })
+    expect((await listOpdsKeys(db(), ada.id)).map((k) => [k.name, k.sync])).toEqual([['Old', false]])
+  })
+
+  it('touch a key KOReader uses, so it isn’t swept, and refuse an idle key or a disabled reader’s', async () => {
+    const ada = await testUser(db(), 'ada', null)
+    const { key } = await made(ada.id)
+    await raw`update opds_keys set last_used_at = now() - interval '11 minutes'`
+    await findSyncKey(db(), 'ada', md5(key))
+    const [touched] = await raw<{ fresh: boolean }[]>`
+      select last_used_at > now() - interval '1 minute' as fresh from opds_keys`
+    expect(touched?.fresh).toBe(true)
+    await raw`update opds_keys set last_used_at = now() - make_interval(days => ${OPDS_KEY_IDLE_DAYS})`
+    expect(await findSyncKey(db(), 'ada', md5(key))).toBeNull()
+    expect((await raw`select 1 from opds_keys`).count).toBe(0)
+    const live = await made(ada.id)
+    await raw`update users set disabled_at = now() where id = ${ada.id}`
+    expect(await findSyncKey(db(), 'ada', md5(live.key))).toBeNull()
   })
 
   it('list the reader’s live keys, newest first, and revoke only their own', async () => {

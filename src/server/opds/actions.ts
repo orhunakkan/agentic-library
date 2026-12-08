@@ -3,7 +3,7 @@ import { isObject, only } from '../../shared/lib/json-shape.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp } from '../auth.ts'
 import { recheckPassword } from '../current-password.ts'
-import { hashToken, newOpdsKey } from '../security.ts'
+import { hashToken, keyMd5, newOpdsKey, syncKeyHash } from '../security.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { createOpdsKey, MAX_OPDS_KEYS } from './keys.ts'
 
@@ -48,7 +48,12 @@ export const handleOpdsKeyCreate = (request: Request) =>
     if (check === 'locked') return keys.fail(429, 'limited')
     if (check === 'wrong') return keys.fail(401, 'invalid_credentials')
     const key = newOpdsKey()
-    const made = await createOpdsKey(db, { userId: session.userId, keyHash: hashToken(key), name: input.name })
+    const made = await createOpdsKey(db, {
+      userId: session.userId,
+      keyHash: hashToken(key),
+      syncHash: syncKeyHash(keyMd5(key)),
+      name: input.name,
+    })
     if (made === 'quota') return keys.fail(409, 'quota', { max: MAX_OPDS_KEYS })
     await recordEvent(db, 'opds_key.created', { userId: session.userId, ip, detail: { id: made.id, name: made.name } })
     return noStoreJson(201, { key, id: made.id, name: made.name })

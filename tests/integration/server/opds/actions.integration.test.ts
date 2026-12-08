@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { afterAll, describe, expect } from 'vitest'
 import { handleAccount } from '~/server/account-actions'
 import { getConfig } from '~/server/config'
@@ -54,8 +55,13 @@ describe('making an e-reader key on the account page', () => {
     expect(Object.keys(body)).toEqual(['key', 'id', 'name'])
     expect(body.key).toMatch(/^folio_ek_[A-Za-z0-9_-]{43}$/)
     expect(body.name).toBe('Kobo Libra')
-    const [row] = await raw<{ key_hash: Buffer; user_id: string }[]>`select key_hash, user_id from opds_keys`
+    const [row] = await raw<{ key_hash: Buffer; sync_hash: Buffer; user_id: string }[]>`
+      select key_hash, sync_hash, user_id from opds_keys`
     expect(row?.key_hash.equals(hashToken(body.key ?? ''))).toBe(true)
+    const keyMd5 = createHash('md5')
+      .update(body.key ?? '')
+      .digest('hex')
+    expect(row?.sync_hash.equals(hashToken(keyMd5))).toBe(true)
     expect(Number(row?.user_id)).toBe(user.id)
     const catalogue = await handleOpdsRoot(
       new Request(`${origin}/opds`, {

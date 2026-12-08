@@ -30,6 +30,19 @@ export function isWellFormedOpdsKey(value: string | undefined | null): value is 
   return typeof value === 'string' && /^folio_ek_[A-Za-z0-9_-]{43}$/.test(value)
 }
 
+/**
+ * What a key's KOReader sync hash is: SHA-256 of the MD5 hex of the whole key, which is what KOReader's sync plugin
+ * sends as `x-auth-key`. Takes that MD5 hex, in either case.
+ */
+export function syncKeyHash(keyMd5: string): Buffer {
+  return hashToken(keyMd5.toLowerCase())
+}
+
+/** The MD5 hex of a new key, as KOReader will send it. */
+export function keyMd5(key: string): string {
+  return createHash('md5').update(key).digest('hex')
+}
+
 export function isSameOrigin(headers: Headers, appOrigin: string): boolean {
   const origin = headers.get('origin')
   if (origin !== null) return origin === appOrigin

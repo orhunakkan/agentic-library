@@ -13,6 +13,8 @@ export interface OpdsKeyItem {
   name: string
   createdAt: string
   lastUsedAt: string | null
+  /** Whether KOReader's progress sync takes it: false for a key made before sync. */
+  sync: boolean
 }
 
 /** The server's refusals of a new key that the form tells apart; any other is `failed`. */
@@ -37,17 +39,21 @@ const keyDates = (key: OpdsKeyItem) =>
 
 /**
  * The account page's e-reader keys: the OPDS catalogue's address and the username to give an e-reader app, the
- * reader's keys with a Revoke form each, and a form to make one, which shows the new key once.
+ * reader's keys with a Revoke form each, a form to make one, which shows the new key once, and how to set up
+ * KOReader's progress sync with the same username and a key.
  */
 export function OpdsSection({
   username,
   url,
+  syncUrl,
   keys,
   revoked,
   confirmation,
 }: {
   username: string
   url: string
+  /** The address KOReader's progress sync takes as its custom sync server. */
+  syncUrl: string
   keys: OpdsKeyItem[]
   revoked: boolean
   /** For an account with no password: how it confirms instead. */
@@ -92,6 +98,11 @@ export function OpdsSection({
                 <div className="min-w-0">
                   <p className="font-medium break-words text-ink">{key.name}</p>
                   <p className="text-muted">{keyDates(key)}</p>
+                  {!key.sync && (
+                    <p className="text-muted" data-testid="opds-key-opds-only" data-key={key.id}>
+                      OPDS only: make a new key for progress sync
+                    </p>
+                  )}
                 </div>
               </div>
               <form method="post" action="/account" className="shrink-0">
@@ -122,7 +133,31 @@ export function OpdsSection({
           <NewOpdsKey username={username} confirmation={confirmation} onMade={() => void router.invalidate()} />
         )}
       </div>
+      <KoreaderSync url={syncUrl} />
     </Section>
+  )
+}
+
+/** How to set KOReader's progress sync up with Folio as its server, the username and an e-reader key. */
+function KoreaderSync({ url }: { url: string }) {
+  return (
+    <div className="mt-6 border-t border-line pt-6" data-testid="koreader-sync">
+      <h3 className="text-[15px] font-semibold text-ink">KOReader progress sync</h3>
+      <p className={`${mutedText} mt-2`}>
+        KOReader can keep your place in a book in step with Folio. In KOReader, open Progress sync, then Custom sync
+        server, and give it this server address. Sign in with your username, and an e-reader key as the password.
+        Document matching method: Binary is the one to choose; Filename works too.
+      </p>
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-3 text-[15px]">
+        <dt className="text-muted">Server</dt>
+        <dd className="font-mono text-[14px] break-all text-ink" data-testid="koreader-server">
+          {url}
+        </dd>
+      </dl>
+      <p className={`${mutedText} mt-4`}>
+        KOReader finds a book by its file, so it syncs books you imported from the same EPUB or PDF file it opens.
+      </p>
+    </div>
   )
 }
 

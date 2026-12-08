@@ -14,8 +14,16 @@ const KOBO: OpdsKeyItem = {
   name: 'Kobo Libra',
   createdAt: '2026-11-01T09:00:00Z',
   lastUsedAt: '2026-12-01T09:00:00Z',
+  sync: true,
 }
-const BOOX: OpdsKeyItem = { ...KOBO, id: '1b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f', name: 'Boox', lastUsedAt: null }
+const BOOX: OpdsKeyItem = {
+  ...KOBO,
+  id: '1b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+  name: 'Boox',
+  lastUsedAt: null,
+  sync: false,
+}
+const SYNC_URL = 'https://folio.example/koreader'
 
 let fetchSpy: MockInstance<typeof fetch>
 
@@ -26,7 +34,15 @@ beforeEach(() => {
 function open(props: Partial<Parameters<typeof OpdsSection>[0]> = {}) {
   return mountAt(
     '/account',
-    <OpdsSection username="ada" url={URL} keys={[KOBO, BOOX]} revoked={false} confirmation={null} {...props} />,
+    <OpdsSection
+      username="ada"
+      url={URL}
+      syncUrl={SYNC_URL}
+      keys={[KOBO, BOOX]}
+      revoked={false}
+      confirmation={null}
+      {...props}
+    />,
   )
 }
 
@@ -68,6 +84,33 @@ describe('OpdsSection', () => {
     expect(form?.getAttribute('method')).toBe('post')
     expect(new FormData(form as HTMLFormElement).get('intent')).toBe('opds-key-revoke')
     expect(new FormData(form as HTMLFormElement).get('key')).toBe(KOBO.id)
+  })
+
+  it('says how to set up KOReader’s progress sync with the same username and a key', async () => {
+    await open()
+    const sync = page.getByTestId('koreader-sync')
+    await expect.element(sync.getByRole('heading', { name: 'KOReader progress sync' })).toBeVisible()
+    await expect.element(page.getByTestId('koreader-server')).toHaveTextContent(SYNC_URL)
+    await expect
+      .element(sync)
+      .toMatchTextContent(
+        /Progress sync, then Custom sync server.*this server address.*your username.*e-reader key as the password/,
+      )
+    await expect
+      .element(sync)
+      .toMatchTextContent(/Document matching method: Binary is the one to choose; Filename works too\./)
+    await expect
+      .element(sync)
+      .toMatchTextContent(
+        'KOReader finds a book by its file, so it syncs books you imported from the same EPUB or PDF file it opens.',
+      )
+  })
+
+  it('marks a key made before progress sync as OPDS only', async () => {
+    await open()
+    const marks = page.getByTestId('opds-key-opds-only')
+    expect(marks.elements().map((mark) => mark.dataset.key)).toEqual([BOOX.id])
+    await expect.element(marks).toHaveTextContent('OPDS only: make a new key for progress sync')
   })
 
   it('says when there are no keys, and when one was revoked', async () => {
