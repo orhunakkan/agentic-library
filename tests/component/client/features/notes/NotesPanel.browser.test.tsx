@@ -250,6 +250,7 @@ describe('NotesPanel beside the reader', () => {
     server.getNoteEditor.mockResolvedValue({
       kind: 'note',
       pageColor: 'light',
+      aiProvider: 'anthropic',
       note: {
         id: NOTE_ID,
         title: 'Darcy',
@@ -265,6 +266,7 @@ describe('NotesPanel beside the reader', () => {
       kind: 'new',
       pageColor: 'dark',
       book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+      aiProvider: 'anthropic',
     })
   })
 

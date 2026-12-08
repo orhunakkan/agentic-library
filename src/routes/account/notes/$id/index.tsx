@@ -26,12 +26,13 @@ export const Route = createFileRoute('/account/notes/$id/')({
 })
 
 function NoteScreen() {
-  const { note, pageColor } = Route.useLoaderData()
+  const { note, pageColor, aiProvider } = Route.useLoaderData()
   return (
     <NoteEditor
       key={`${note.id}:${note.revision}`}
       note={note}
       pageColor={pageColor}
+      aiProvider={aiProvider}
       onCreated={showNoteAddress}
       onReload={openNoteAfresh}
     />

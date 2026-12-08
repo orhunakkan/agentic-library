@@ -15,6 +15,7 @@ import {
 import { createNote, setNotesPageColor } from '~/server/notes/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
+import { setAiModel } from '~/server/users'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { NotePage } from '~/shared/notes/format'
 import { it, raw } from '../../../support/server/db-test'
@@ -66,6 +67,7 @@ describe('the note editor pages', () => {
     expect(await noteEditorState(request, created.id)).toEqual({
       kind: 'note',
       pageColor: 'dark',
+      aiProvider: 'anthropic',
       note: {
         id: created.id,
         title: 'Ideas',
@@ -157,6 +159,20 @@ describe('the note editor pages', () => {
     })
   })
 
+  it('say whose model the reader’s Ask choice is, which reads the note’s handwriting', async () => {
+    const { user, request } = await signedIn()
+    const created = await createNote(db(), user.id, {
+      id: null,
+      title: null,
+      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    })
+    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    await setAiModel(db(), user.id, 'gpt-6-luna')
+    expect(await noteEditorState(request, created.id)).toMatchObject({ aiProvider: 'openai' })
+    await setAiModel(db(), user.id, 'compatible')
+    expect(await newNoteState(request)).toMatchObject({ aiProvider: 'compatible' })
+  })
+
   it('open a note with no page yet, made by the release before pages, with no pages', async () => {
     const { user, request } = await signedIn()
     const [made] = await raw<{ id: string }[]>`insert into notes (user_id) values (${user.id}) returning id`
@@ -180,9 +196,14 @@ describe('the note editor pages', () => {
 
   it('open a new note in the account’s page colour, Auto until one is chosen', async () => {
     const { user, request } = await signedIn()
-    expect(await newNoteState(request)).toEqual({ kind: 'new', pageColor: 'auto', book: null })
+    expect(await newNoteState(request)).toEqual({ kind: 'new', pageColor: 'auto', book: null, aiProvider: 'anthropic' })
     await setNotesPageColor(db(), user.id, 'light')
-    expect(await newNoteState(request)).toEqual({ kind: 'new', pageColor: 'light', book: null })
+    expect(await newNoteState(request)).toEqual({
+      kind: 'new',
+      pageColor: 'light',
+      book: null,
+      aiProvider: 'anthropic',
+    })
   })
 
   it('open a new note on a book with the book’s title, and on a book the reader can’t open with none', async () => {
@@ -191,6 +212,7 @@ describe('the note editor pages', () => {
       kind: 'new',
       pageColor: 'auto',
       book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+      aiProvider: 'anthropic',
     })
     expect(await newNoteState(request, 'no-such-book')).toMatchObject({ book: null })
     expect(await newNoteState(request, privateBookSlug(NOWHERE))).toMatchObject({ book: null })
@@ -214,7 +236,7 @@ describe('the note editor pages', () => {
     })
     if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
     expect(await loadNoteEditor(request, created.id)).toMatchObject({ kind: 'note', note: { id: created.id } })
-    expect(await loadNewNote(request)).toEqual({ kind: 'new', pageColor: 'auto', book: null })
+    expect(await loadNewNote(request)).toEqual({ kind: 'new', pageColor: 'auto', book: null, aiProvider: 'anthropic' })
     await expect(loadNoteEditor(request, NOWHERE)).rejects.toMatchObject({ isNotFound: true })
     await expect(loadNoteEditor(signedOut(), created.id)).rejects.toMatchObject({
       options: { href: `/login?next=${encodeURIComponent(`/account/notes/${created.id}`)}` },

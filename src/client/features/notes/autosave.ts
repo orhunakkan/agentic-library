@@ -33,6 +33,8 @@ export class Autosave {
   /** Closed: no more changes are taken, and what is left unsaved is sent once, without retries. */
   private closing = false
   problem: NoteProblem | null = null
+  /** Callers of whenSaved, told once nothing is unsaved or saving has ended. */
+  private waiters: ((saved: boolean) => void)[] = []
 
   constructor(private readonly options: { save: () => Promise<SaveResult>; onStatus: (status: SaveStatus) => void }) {}
 
@@ -71,6 +73,29 @@ export class Autosave {
   dispose(): void {
     this.ended = true
     clearTimeout(this.timer)
+    this.tellWaiters()
+  }
+
+  /**
+   * Saves a waiting change now and answers true once nothing is unsaved, or false when saving stops, meets a conflict
+   * or ends with a change unsaved. A failed save that is retried is waited through.
+   */
+  whenSaved(): Promise<boolean> {
+    if (this.ended) return Promise.resolve(!this.unsaved && this.problem === null)
+    if (!this.unsaved) return Promise.resolve(true)
+    const saved = new Promise<boolean>((resolve) => this.waiters.push(resolve))
+    this.flush()
+    return saved
+  }
+
+  /** Answers the waiting callers once saving has settled one way or the other. */
+  private tellWaiters(): void {
+    if (this.waiters.length === 0) return
+    const saved = !this.unsaved && this.problem === null
+    if (!this.ended && !saved) return
+    const waiters = this.waiters
+    this.waiters = []
+    for (const resolve of waiters) resolve(saved)
   }
 
   private wait(ms: number): void {
@@ -83,6 +108,7 @@ export class Autosave {
     this.problem = problem
     clearTimeout(this.timer)
     this.options.onStatus(status)
+    this.tellWaiters()
   }
 
   private async run(): Promise<void> {
@@ -101,12 +127,14 @@ export class Autosave {
     if (this.closing) {
       if (result.ok && this.dirty) void this.run()
       else this.ended = true
+      this.tellWaiters()
       return
     }
     if (result.ok) {
       this.failures = 0
-      if (this.dirty) this.wait(SAVE_DELAY_MS)
+      if (this.dirty) this.wait(this.waiters.length ? 0 : SAVE_DELAY_MS)
       else this.options.onStatus('saved')
+      this.tellWaiters()
       return
     }
     if (result.problem === 'conflict') return this.stop('conflict', 'conflict')

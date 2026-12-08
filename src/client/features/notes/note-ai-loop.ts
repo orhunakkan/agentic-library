@@ -1,0 +1,50 @@
+import type { PageText } from '~/shared/notes/ai-contract'
+import type { Stroke } from '~/shared/notes/format'
+import type { NoteAiFailure, NoteAiResult } from './notes-ai-client'
+
+/** A page's text as the editor knows it: the server's answer, and the page's strokes when it was loaded or read. */
+export interface KnownText {
+  text: PageText
+  strokes: readonly Stroke[]
+}
+
+/**
+ * Whether a page's text is still its text: the server said it was current, and the page holds the very stroke list it
+ * had when the text was loaded or read. Stroke lists are compared by identity, as a save plan compares them, so any
+ * change since, even one undone to equal strokes, counts until the page is read again.
+ */
+export const isCurrentText = (known: KnownText | undefined, strokes: readonly Stroke[]): boolean =>
+  known !== undefined && known.text.current && known.strokes === strokes
+
+/** The pages to read, in order: those with ink and no current text. */
+export const pagesToRead = (
+  pages: readonly { id: string; strokes: readonly Stroke[] }[],
+  texts: ReadonlyMap<string, KnownText>,
+): string[] =>
+  pages.filter((page) => page.strokes.length > 0 && !isCurrentText(texts.get(page.id), page.strokes)).map((p) => p.id)
+
+export interface ReadLoop {
+  pageIds: readonly string[]
+  /** One page's read. */
+  read: (pageId: string, signal: AbortSignal) => Promise<NoteAiResult<PageText>>
+  /** Aborted when the reader presses Stop. */
+  signal: AbortSignal
+  /** Before each read: how many pages are read, and how many there are. */
+  onProgress: (done: number, total: number) => void
+  onText: (text: PageText) => void
+}
+
+/**
+ * Reads the pages one request after another, keeping each text as it comes, until all are read, the reader stops it,
+ * or one is refused. Answers the refusal, or null when it finished or was stopped.
+ */
+export async function runReads(loop: ReadLoop): Promise<NoteAiFailure | null> {
+  for (const [done, pageId] of loop.pageIds.entries()) {
+    if (loop.signal.aborted) return null
+    loop.onProgress(done, loop.pageIds.length)
+    const result = await loop.read(pageId, loop.signal)
+    if (!result.ok) return result.problem === 'stopped' || loop.signal.aborted ? null : result
+    loop.onText(result.value)
+  }
+  return null
+}

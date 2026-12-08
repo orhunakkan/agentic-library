@@ -23,7 +23,7 @@ export const Route = createFileRoute('/account/notes/new')({
 
 /** A new note, attached to the page or highlight its address names when the reader can open that book. */
 function NewNoteScreen() {
-  const { pageColor, book } = Route.useLoaderData()
+  const { pageColor, book, aiProvider } = Route.useLoaderData()
   const link = linkOfSearch(parseNewNoteSearch(Route.useSearch()))
   const attach = book && link ? { link, bookTitle: book.title } : null
   return (
@@ -31,6 +31,7 @@ function NewNoteScreen() {
       note={null}
       attach={attach}
       pageColor={pageColor}
+      aiProvider={aiProvider}
       onCreated={showNoteAddress}
       onReload={openNoteAfresh}
     />

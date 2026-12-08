@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { type NoteAttachment, NoteEditor } from '~/client/features/notes/NoteEditor'
 import { noteName } from '~/client/features/notes/note-dates'
+import type { PageText } from '~/shared/notes/ai-contract'
 import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
 import { MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
@@ -1914,5 +1915,105 @@ describe('copying ink between notes', () => {
       path: `/account/notes/${OTHER_ID}`,
       body: { pageId: pastedInto.pages[1]?.id, page: { strokes: copiedFrom.pages[0]?.page.strokes } },
     })
+  })
+})
+
+describe('the text read from a page', () => {
+  const READ: EditorNote = {
+    ...STORED,
+    texts: [
+      {
+        pageId: PAGE_ID,
+        text: 'Supply and demand\n- price rises',
+        model: 'claude-haiku-5-5',
+        readAt: '2026-12-08T10:00:00.000Z',
+        current: true,
+      },
+    ],
+  }
+  const panel = page.getByTestId('note-page-text')
+  const toggle = page.getByTestId('note-page-text-toggle')
+
+  it('shows under its page with its line breaks, the model and the day, and can be hidden', async () => {
+    await openEditor(READ)
+    await expect.element(panel).toBeVisible()
+    expect(panel.element().querySelector('[data-testid="note-page-text-body"]')?.textContent).toBe(
+      'Supply and demand\n- price rises',
+    )
+    const day = new Date('2026-12-08T10:00:00.000Z').toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+    await expect.element(page.getByTestId('note-page-text-by')).toHaveTextContent(`Read by Claude Haiku 5.5 on ${day}`)
+    await expect.element(page.getByTestId('note-page-text-stale')).not.toBeInTheDocument()
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expectNoAxeViolations(panel.element())
+    await toggle.click()
+    await expect.element(panel).not.toBeInTheDocument()
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('offers no Text on a page that has none', async () => {
+    await openEditor(STORED)
+    expect(toggle.query()).toBeNull()
+  })
+
+  it('says the page changed after it was read once ink is drawn on it, and reads it again', async () => {
+    await openEditor(READ)
+    const reads: unknown[] = []
+    fetchSpy.mockImplementation(async (input, init) => {
+      const body = JSON.parse(String(init?.body))
+      if (String(input).endsWith('/ai')) {
+        reads.push(body)
+        return json(200, {
+          action: 'read',
+          text: { ...READ.texts[0], text: 'Read again', readAt: '2026-12-08T11:00:00.000Z' },
+        })
+      }
+      return json(200, { revision: 4 })
+    })
+    drawLine('pen', [0.2, 0.6], [0.4, 0.6])
+    await expect
+      .element(page.getByTestId('note-page-text-stale'))
+      .toHaveTextContent('This page changed after it was read.Read again')
+    await page.getByTestId('note-page-text-read-again').click()
+    await expect.element(page.getByTestId('note-page-text-body')).toHaveTextContent('Read again')
+    await expect.element(page.getByTestId('note-page-text-stale')).not.toBeInTheDocument()
+    expect(reads).toEqual([{ action: 'read', pageId: PAGE_ID }])
+    /** The stroke was saved before the page was read, so the server read what the page shows. */
+    expect(sent()[0]).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { pageId: PAGE_ID } })
+  })
+
+  it('is out of date when the server says the page changed since', async () => {
+    await openEditor({ ...READ, texts: [{ ...(READ.texts[0] as PageText), current: false }] })
+    await expect.element(page.getByTestId('note-page-text-stale')).toBeVisible()
+  })
+
+  it('offers AI on the note’s own page', async () => {
+    await mountAt(
+      `/account/notes/${NOTE_ID}`,
+      <NoteEditor note={STORED} aiProvider="openai" pageColor="auto" onCreated={vi.fn()} onReload={vi.fn()} />,
+      { viewer: { username: 'ada' } },
+    )
+    await expect.element(page.getByTestId('note-ai')).toHaveAccessibleName('Read with AI')
+  })
+
+  it('offers no AI, and no page texts, in the panel beside the reader', async () => {
+    await mountAt(
+      `/account/notes/${NOTE_ID}`,
+      <NoteEditor
+        note={READ}
+        aiProvider="openai"
+        layout="panel"
+        pageColor="auto"
+        onCreated={vi.fn()}
+        onReload={vi.fn()}
+      />,
+      { viewer: { username: 'ada' } },
+    )
+    await expect.element(page.getByTestId('note-page').first()).toBeVisible()
+    expect(page.getByTestId('note-ai').query()).toBeNull()
+    expect(panel.query()).toBeNull()
   })
 })

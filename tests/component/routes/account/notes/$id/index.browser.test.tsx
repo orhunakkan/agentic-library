@@ -23,6 +23,7 @@ beforeEach(() => {
   server.getNoteEditor.mockResolvedValue({
     kind: 'note',
     pageColor: 'light',
+    aiProvider: 'anthropic',
     note: {
       id: ID,
       title: 'Ideas',
@@ -74,6 +75,7 @@ describe('the note page', () => {
       return {
         kind: 'note',
         pageColor: 'light',
+        aiProvider: 'anthropic',
         note: {
           id: ID,
           title: 'Ideas',

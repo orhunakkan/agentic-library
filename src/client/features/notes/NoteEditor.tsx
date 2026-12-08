@@ -13,6 +13,7 @@ import {
 import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
 import { cn } from '~/client/lib/cn'
+import type { AiProvider } from '~/shared/lib/ai-models'
 import type { EditorNote, NoteLinkRequest } from '~/shared/notes/contract'
 import { pointCount, type Stroke } from '~/shared/notes/format'
 import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
@@ -40,13 +41,16 @@ import {
   undoPageId,
 } from './history'
 import { copiedInk, copyInk, pastedInk, subscribeToInk } from './ink-clipboard'
+import { NoteAi } from './NoteAi'
 import { NewNoteLinkLine, NoteLinkLine } from './NoteLinkLine'
 import { NoteTitle } from './NoteTitle'
+import { isCurrentText } from './note-ai-loop'
 import { noteName } from './note-dates'
 import type { NoteProblem } from './notes-client'
 import { createNote, readNote, renameNote, saveNotePage, setNotePages, setNotesPageColor } from './notes-client'
 import { PageMenu } from './PageMenu'
 import { PageSlot } from './PageSlot'
+import { PageTextPanel, usePageTexts } from './PageTextPanel'
 import { pageRoom } from './room'
 import { type SelectionActions, SelectionBox } from './SelectionBox'
 import { afterStep, planSave, type SavedNote, type SaveStep, storedMatches } from './save-plan'
@@ -195,6 +199,7 @@ export function NoteEditor({
   attach = null,
   layout = 'page',
   pageColor: pageColorChoice,
+  aiProvider,
   onCreated,
   onReload,
   onDeleted,
@@ -209,6 +214,8 @@ export function NoteEditor({
    */
   layout?: 'page' | 'panel'
   pageColor: PageColorChoice
+  /** Whose model reads the note's handwriting, when the note's own page offers it; the panel never does. */
+  aiProvider?: AiProvider
   onCreated: (id: string) => void
   /** Opens the note afresh, after a save found it changed elsewhere. */
   onReload: (id: string) => void
@@ -401,6 +408,9 @@ export function NoteEditor({
     shouldBlockFn: () => !panel && unsaved() && !window.confirm(LEAVE_QUESTION),
     enableBeforeUnload: unsaved,
   })
+
+  const whenSaved = () => autosaveRef.current?.whenSaved() ?? Promise.resolve(false)
+  const pageTexts = usePageTexts({ note, noteId, latestPages: () => historyRef.current.pages, whenSaved })
 
   const change = (next: (current: History) => History) => {
     setNoRoom(null)
@@ -676,6 +686,17 @@ export function NoteEditor({
           <p role="status" className="sr-only" data-testid="note-copied">
             {copied}
           </p>
+          {!panel && noteId !== null && aiProvider && (
+            <NoteAi
+              noteId={noteId}
+              provider={aiProvider}
+              pages={history.pages}
+              texts={pageTexts.texts}
+              link={link}
+              whenSaved={whenSaved}
+              onText={pageTexts.keep}
+            />
+          )}
           {!panel && <ExportNote pages={history.pages} pageColor={pageColor} name={name} />}
           {noteId !== null && (
             <DeleteNote
@@ -750,6 +771,8 @@ export function NoteEditor({
           const chosen =
             selection?.pageId === page.id ? shown.filter((stroke) => selection.strokes.has(stroke)) : NO_INK
           const number = index + 1
+          /** The text read from the page shows on the note's own page, where AI is offered, not beside the reader. */
+          const known = panel ? undefined : pageTexts.texts.get(page.id)
           return (
             <PageSlot
               key={page.id}
@@ -758,6 +781,19 @@ export function NoteEditor({
               total={total}
               nearAtFirst={index === 0}
               layout={layout}
+              text={
+                known && (
+                  <PageTextPanel
+                    number={number}
+                    text={known.text}
+                    stale={!isCurrentText(known, page.strokes)}
+                    reading={pageTexts.rereading === page.id}
+                    stop={pageTexts.stops.get(page.id) ?? null}
+                    provider={aiProvider ?? 'anthropic'}
+                    onReadAgain={() => void pageTexts.readAgain(page.id)}
+                  />
+                )
+              }
               notice={
                 noRoom === page.id && (
                   <Notice kind="warning" data-testid="note-paste-full">

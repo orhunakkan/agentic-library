@@ -1,12 +1,14 @@
 import '@tanstack/react-start/server-only'
 import { notFound, redirect } from '@tanstack/react-router'
 import { isBookSlug } from '~/shared/content/book-slug'
+import { providerOf } from '~/shared/lib/ai-models'
 import { isObject } from '~/shared/lib/json-shape'
 import type { NewNoteState, NoteEditorState, NoteLinkView, NotesListState } from '~/shared/notes/contract'
 import { loginHref, sessionForRequest } from '../auth.ts'
 import { labelsFor, openTextBook } from '../books/book.ts'
 import { slugOf } from '../books/ref.ts'
 import { type Db, getDb } from '../db.ts'
+import { getAiModel } from '../users.ts'
 import { getLink, linkedBooks } from './links.ts'
 import { pageTexts, pageTextView } from './page-texts.ts'
 import { toNoteLinkView } from './read-links.ts'
@@ -31,12 +33,17 @@ export async function noteEditorState(request: Request, id: string): Promise<Not
   const session = await sessionForRequest(request)
   if (!session) return { kind: 'signed_out' }
   const db = getDb()
-  const [note, pageColor] = await Promise.all([getNote(db, session.userId, id), getNotesPageColor(db, session.userId)])
+  const [note, pageColor, aiModel] = await Promise.all([
+    getNote(db, session.userId, id),
+    getNotesPageColor(db, session.userId),
+    getAiModel(db, session.userId),
+  ])
   if (!note) return { kind: 'not_found' }
   const [link, texts] = await Promise.all([linkOf(db, session.userId, note), pageTexts(db, session.userId, id)])
   return {
     kind: 'note',
     pageColor,
+    aiProvider: providerOf(aiModel),
     note: {
       id: note.id,
       title: note.title,
@@ -58,11 +65,17 @@ export async function newNoteState(request: Request, slug: string | null = null)
   const session = await sessionForRequest(request)
   if (!session) return { kind: 'signed_out' }
   const db = getDb()
-  const [pageColor, book] = await Promise.all([
+  const [pageColor, book, aiModel] = await Promise.all([
     getNotesPageColor(db, session.userId),
     slug === null ? null : openTextBook(db, session.userId, slug),
+    getAiModel(db, session.userId),
   ])
-  return { kind: 'new', pageColor, book: book && { slug: book.slug, title: book.title } }
+  return {
+    kind: 'new',
+    pageColor,
+    book: book && { slug: book.slug, title: book.title },
+    aiProvider: providerOf(aiModel),
+  }
 }
 
 /** The editor's loader: a stored note, or a redirect to sign in, or not found for one that isn't the reader's. */

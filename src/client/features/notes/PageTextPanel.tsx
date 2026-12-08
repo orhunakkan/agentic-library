@@ -1,0 +1,143 @@
+import { RefreshCw } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Button, Notice } from '~/client/features/account/ui'
+import { type AiProvider, aiModelName, isAiModel } from '~/shared/lib/ai-models'
+import type { PageText } from '~/shared/notes/ai-contract'
+import type { EditorNote } from '~/shared/notes/contract'
+import type { Stroke } from '~/shared/notes/format'
+import type { EditorPage } from './history'
+import { CopyButton, NoteAiProblemText, type NoteAiStop } from './NoteAi'
+import type { KnownText } from './note-ai-loop'
+import { readPageText } from './notes-ai-client'
+
+/** The text the editor knows for each page: what the note opened with, then each page read since. */
+export function usePageTexts({
+  note,
+  noteId,
+  latestPages,
+  whenSaved,
+}: {
+  note: EditorNote | null
+  noteId: string | null
+  /** The editor's latest pages, read when a page is sent. */
+  latestPages: () => readonly EditorPage[]
+  whenSaved: () => Promise<boolean>
+}) {
+  const [texts, setTexts] = useState<ReadonlyMap<string, KnownText>>(
+    () =>
+      new Map(
+        (note?.texts ?? []).map((text) => [
+          text.pageId,
+          /** The opening pages share the note's stroke lists, so this is the very list the page opens with. */
+          { text, strokes: note?.pages.find((entry) => entry.id === text.pageId)?.page.strokes ?? [] },
+        ]),
+      ),
+  )
+  const [rereading, setRereading] = useState<string | null>(null)
+  const [stops, setStops] = useState<ReadonlyMap<string, NoteAiStop>>(new Map())
+  const running = useRef(false)
+
+  const keep = (text: PageText, strokes: readonly Stroke[]) =>
+    setTexts((known) => new Map(known).set(text.pageId, { text, strokes }))
+
+  const setStop = (pageId: string, stop: NoteAiStop | null) =>
+    setStops((known) => {
+      const next = new Map(known)
+      if (stop) next.set(pageId, stop)
+      else next.delete(pageId)
+      return next
+    })
+
+  /** Reads one page again, once the note is saved, so the server reads what the page shows. */
+  const readAgain = async (pageId: string) => {
+    if (noteId === null || running.current) return
+    running.current = true
+    setRereading(pageId)
+    setStop(pageId, null)
+    try {
+      if (!(await whenSaved())) {
+        setStop(pageId, { ok: false, problem: 'unsaved' })
+        return
+      }
+      const strokes = latestPages().find((page) => page.id === pageId)?.strokes ?? []
+      const result = await readPageText(noteId, pageId, new AbortController().signal)
+      if (result.ok) keep(result.value, strokes)
+      else setStop(pageId, result)
+    } finally {
+      running.current = false
+      setRereading(null)
+    }
+  }
+
+  return { texts, keep, readAgain, rereading, stops }
+}
+
+const modelName = (model: string) => (isAiModel(model) ? aiModelName(model) : model)
+
+const readDay = (readAt: string) =>
+  new Date(readAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+
+/**
+ * The text a model read from a page, under the page: as written, with its line breaks, then who read it and when, and
+ * Copy. Once the page has changed since, it says so and offers to read it again.
+ */
+export function PageTextPanel({
+  number,
+  text,
+  stale,
+  reading,
+  stop,
+  provider,
+  onReadAgain,
+}: {
+  number: number
+  text: PageText
+  stale: boolean
+  reading: boolean
+  stop: NoteAiStop | null
+  provider: AiProvider
+  onReadAgain: () => void
+}) {
+  return (
+    <section
+      aria-label={`Text of page ${number}`}
+      className="mx-auto mt-3 max-w-[900px] rounded-xl border border-line bg-surface px-4 py-3"
+      data-testid="note-page-text"
+    >
+      {stale && (
+        <div className="mb-2 flex flex-wrap items-center gap-2" data-testid="note-page-text-stale">
+          <p className="text-[13.5px] font-medium">This page changed after it was read.</p>
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-9 px-3 text-[13.5px]"
+            onClick={onReadAgain}
+            disabled={reading}
+            aria-busy={reading || undefined}
+            data-testid="note-page-text-read-again"
+          >
+            <RefreshCw className="size-4" aria-hidden />
+            {reading ? 'Reading…' : 'Read again'}
+          </Button>
+        </div>
+      )}
+      {stop && (
+        <Notice kind="error" data-testid="note-page-text-problem">
+          <NoteAiProblemText stop={stop} provider={provider} />
+        </Notice>
+      )}
+      <p
+        className={`text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] ${stale ? 'text-muted' : ''}`}
+        data-testid="note-page-text-body"
+      >
+        {text.text}
+      </p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13px] text-muted" data-testid="note-page-text-by">
+          Read by {modelName(text.model)} on {readDay(text.readAt)}
+        </p>
+        <CopyButton text={text.text} testId="note-page-text-copy" statusTestId="note-page-text-copied" />
+      </div>
+    </section>
+  )
+}

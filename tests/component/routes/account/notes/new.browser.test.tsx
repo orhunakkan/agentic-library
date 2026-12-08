@@ -10,7 +10,7 @@ const server = vi.hoisted(() => ({
 vi.mock('~/server/account-functions', () => server)
 
 beforeEach(() => {
-  server.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book: null })
+  server.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book: null, aiProvider: 'anthropic' })
 })
 
 describe('the new note page', () => {
@@ -67,7 +67,7 @@ describe('the new note page', () => {
   const createBody = (spy: MockInstance<typeof fetch>) => JSON.parse(String(spy.mock.calls[0]?.[1]?.body))
 
   it('attaches the note to the page in its address, naming the book until it is made', async () => {
-    server.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book: PRIDE })
+    server.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book: PRIDE, aiProvider: 'anthropic' })
     const url = '/account/notes/new?book=pride-and-prejudice&chapter=chapter-6&page=2'
     await mountRoute(Route, '/account/notes/new', { sourceUrl: null }, { url, context: signedIn })
     expect(server.getNewNote).toHaveBeenCalledWith({ data: { book: 'pride-and-prejudice' } })
@@ -79,7 +79,7 @@ describe('the new note page', () => {
   })
 
   it('attaches the note to the highlight in its address', async () => {
-    server.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book: PRIDE })
+    server.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book: PRIDE, aiProvider: 'anthropic' })
     const highlight = '6f1c0000-0000-4000-8000-000000000001'
     const url = `/account/notes/new?book=pride-and-prejudice&highlight=${highlight}`
     await mountRoute(Route, '/account/notes/new', { sourceUrl: null }, { url, context: signedIn })

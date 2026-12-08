@@ -206,4 +206,87 @@ describe('Autosave', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(save).toHaveBeenCalledTimes(1)
   })
+
+  describe('whenSaved', () => {
+    it('is true at once when nothing is unsaved', async () => {
+      const { save } = controlledSave()
+      const { autosave } = scheduler(save)
+      expect(await autosave.whenSaved()).toBe(true)
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('saves a waiting change at once, and is true once it is saved', async () => {
+      const { save, settle } = controlledSave()
+      const { autosave } = scheduler(save)
+      autosave.changed()
+      let saved: boolean | undefined
+      void autosave.whenSaved().then((value) => {
+        saved = value
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(saved).toBeUndefined()
+      await settle()
+      expect(saved).toBe(true)
+    })
+
+    it('waits for a save in flight and the change made during it', async () => {
+      const { save, settle } = controlledSave()
+      const { autosave } = scheduler(save)
+      autosave.changed()
+      await vi.advanceTimersByTimeAsync(1000)
+      autosave.changed()
+      let saved: boolean | undefined
+      void autosave.whenSaved().then((value) => {
+        saved = value
+      })
+      await settle()
+      expect(saved).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(save).toHaveBeenCalledTimes(2)
+      await settle()
+      expect(saved).toBe(true)
+    })
+
+    it('keeps waiting through a failed save that is retried', async () => {
+      const { save, settle } = controlledSave()
+      const { autosave } = scheduler(save)
+      autosave.changed()
+      let saved: boolean | undefined
+      void autosave.whenSaved().then((value) => {
+        saved = value
+      })
+      await settle({ ok: false, problem: 'offline' })
+      expect(saved).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(2000)
+      await settle()
+      expect(saved).toBe(true)
+    })
+
+    it('is false when saving meets a conflict or stops, and at once after', async () => {
+      const conflicted = controlledSave()
+      const first = scheduler(conflicted.save)
+      first.autosave.changed()
+      const waiting = first.autosave.whenSaved()
+      await conflicted.settle({ ok: false, problem: 'conflict' })
+      expect(await waiting).toBe(false)
+      expect(await first.autosave.whenSaved()).toBe(false)
+
+      const refused = controlledSave()
+      const second = scheduler(refused.save)
+      second.autosave.changed()
+      const stopping = second.autosave.whenSaved()
+      await refused.settle({ ok: false, problem: 'too_large' })
+      expect(await stopping).toBe(false)
+    })
+
+    it('is false when the scheduler is disposed with a change unsaved', async () => {
+      const { save } = controlledSave()
+      const { autosave } = scheduler(save)
+      autosave.changed()
+      const waiting = autosave.whenSaved()
+      autosave.dispose()
+      expect(await waiting).toBe(false)
+    })
+  })
 })

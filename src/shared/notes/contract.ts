@@ -1,6 +1,7 @@
 import type { BookmarkPlace } from '../bookmarks/bookmarks.ts'
 import { isBookSlug } from '../content/book-slug.ts'
 import { type PagePosition, parsePosition } from '../content/position.ts'
+import type { AiProvider } from '../lib/ai-models.ts'
 import { endpoint } from '../lib/endpoint.ts'
 import { exactly, isObject, isOneOf, only } from '../lib/json-shape.ts'
 import { isUuid } from '../uuid.ts'
@@ -117,7 +118,8 @@ export interface EditorNote {
 export type NoteEditorState =
   | { kind: 'signed_out' }
   | { kind: 'not_found' }
-  | { kind: 'note'; note: EditorNote; pageColor: PageColorChoice }
+  /** `aiProvider` is whose model the reader's Ask choice is, which reads a note's handwriting. */
+  | { kind: 'note'; note: EditorNote; pageColor: PageColorChoice; aiProvider: AiProvider }
 
 /** A note as the list shows it: everything but its pages. Its thumbnail fetches the first when it scrolls into view. */
 export interface NoteListRow {
@@ -136,7 +138,7 @@ export type NotesListState = { kind: 'list'; notes: NoteListRow[]; pageColor: Pa
 export type NewNoteState =
   | { kind: 'signed_out' }
   /** `book` is the book the new note is to be attached to, or null when none was asked for or it can't be opened. */
-  | { kind: 'new'; pageColor: PageColorChoice; book: { slug: string; title: string } | null }
+  | { kind: 'new'; pageColor: PageColorChoice; book: { slug: string; title: string } | null; aiProvider: AiProvider }
 
 export interface NoteCreateInput {
   id: string | null

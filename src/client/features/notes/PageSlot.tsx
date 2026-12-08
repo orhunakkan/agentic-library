@@ -1,5 +1,5 @@
 import { ZoomIn, ZoomOut } from 'lucide-react'
-import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Notice } from '~/client/features/account/ui'
 import { cn } from '~/client/lib/cn'
 import { MAX_POINTS_PER_PAGE, MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
@@ -92,7 +92,8 @@ function ZoomGroup({
  * its canvas. The canvas is mounted only while the page is within one screen of the viewport, and an empty box of the
  * same size stands in for it otherwise: each page is two canvases up to 900 CSS pixels wide, so fifty mounted at once
  * would take gigabytes of canvas memory on a high-density screen. The slot itself stays mounted, so the page keeps its
- * zoom while the note is open. Zoom is a view of the note, never saved.
+ * zoom while the note is open. Zoom is a view of the note, never saved. A page whose handwriting was read shows its text
+ * under it, with a Text toggle in the caption that hides and shows it.
  */
 export function PageSlot({
   id,
@@ -102,6 +103,7 @@ export function PageSlot({
   actions,
   layout = 'page',
   notice,
+  text,
   canvas,
 }: {
   id: string
@@ -116,11 +118,15 @@ export function PageSlot({
   layout?: 'page' | 'panel'
   /** A notice of the editor's own about this page, such as a paste refused for want of room. */
   notice?: ReactNode
+  /** The text read from the page, shown under it; none when it hasn't been read. */
+  text?: ReactNode
   canvas: Omit<ComponentProps<typeof PageCanvas>, 'label' | 'camera' | 'onCamera'>
 }) {
   const slotRef = useRef<HTMLElement>(null)
   const [near, setNear] = useState(nearAtFirst)
   const [camera, setCamera] = useState(FIT)
+  const [textShown, setTextShown] = useState(true)
+  const textId = useId()
   useEffect(() => {
     const slot = slotRef.current
     if (!slot) return
@@ -139,6 +145,19 @@ export function PageSlot({
         <p className="mr-auto text-[13.5px] font-medium text-muted" data-testid="note-page-caption">
           Page {number}
         </p>
+        {text && (
+          <button
+            type="button"
+            aria-expanded={textShown}
+            aria-controls={textId}
+            aria-label={`Text of page ${number}`}
+            onClick={() => setTextShown((shown) => !shown)}
+            className="h-9 rounded-full px-3 text-[13.5px] font-medium text-muted transition hover:bg-panel hover:text-ink aria-expanded:text-ink"
+            data-testid="note-page-text-toggle"
+          >
+            Text
+          </button>
+        )}
         <ZoomGroup number={number} camera={camera} onCamera={setCamera} ownLine={layout === 'panel'} />
         {actions}
       </div>
@@ -159,6 +178,7 @@ export function PageSlot({
           style={PLACEHOLDER_SIZE}
         />
       )}
+      {text && <div id={textId}>{textShown && text}</div>}
     </section>
   )
 }
