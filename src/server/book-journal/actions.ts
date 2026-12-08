@@ -1,5 +1,7 @@
 import '@tanstack/react-start/server-only'
 import {
+  bookNoteText,
+  entryText,
   type JournalErrorAnswer,
   type JournalErrorCode,
   parseEntryChange,
@@ -7,12 +9,15 @@ import {
 } from '~/shared/book-journal/contract'
 import { MAX_ENTRIES_PER_BOOK, MAX_ENTRIES_PER_USER } from '~/shared/book-journal/limits'
 import { dayIn } from '~/shared/reading-stats/days'
+import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { isUuid } from '../../shared/uuid.ts'
-import { noStoreJson } from '../auth.ts'
+import { noStoreJson, seeOther } from '../auth.ts'
 import { openBook } from '../books/book.ts'
+import { type BookRef, refFor } from '../books/ref.ts'
+import type { Db } from '../db.ts'
 import { zoneOf } from '../reading-stats/read.ts'
-import { signedInEndpoints } from '../signed-in.ts'
-import { addEntry, deleteEntry, updateEntry } from './store.ts'
+import { signedInEndpoints, signedInForm } from '../signed-in.ts'
+import { addEntry, deleteBookNote, deleteEntry, getBookNote, saveBookNote, updateEntry } from './store.ts'
 import { toEntryView } from './view.ts'
 
 /** An entry and its question at their longest, four bytes a character, with room for the JSON around them. */
@@ -61,5 +66,105 @@ export const handleEntryChange = (request: Request, id: string, now = new Date()
       }
       const row = await updateEntry(db, session.userId, id, { day: input.day, body: input.text })
       return row ? noStoreJson(200, { entry: toEntryView(row) }) : fail(404, 'not_found')
+    },
+  )
+
+const PAGE = '/account/journal'
+
+type FormStatus = 'note-saved' | 'added' | 'saved' | 'deleted'
+const FORM_ERRORS = ['invalid', 'quota', 'missing', 'unavailable'] as const
+type FormError = (typeof FORM_ERRORS)[number]
+
+const isFormError = (outcome: FormStatus | FormError): outcome is FormError =>
+  (FORM_ERRORS as readonly string[]).includes(outcome)
+
+/** Back to one book's journal with what came of the form; with no book, to the main page. */
+function backTo(book: string | null, answer: { status: FormStatus } | { error: FormError }): Response {
+  const query = new URLSearchParams({ ...(book ? { book } : {}), ...answer })
+  return seeOther(`${PAGE}?${query}`)
+}
+
+const field = (form: FormData, name: string) => {
+  const value = form.get(name)
+  return typeof value === 'string' ? value : null
+}
+
+/** A day from a form's date field: undefined when it was left empty, null when it isn't a day an entry can be about. */
+function formDay(form: FormData, now: Date): string | undefined | null {
+  const day = field(form, 'day')
+  if (!day) return undefined
+  const parsed = parseEntryChange({ day }, now)
+  return parsed && 'day' in parsed && parsed.day !== undefined ? parsed.day : null
+}
+
+/**
+ * Saves the reader's note on a book; empty text deletes it. A new note needs a book the reader can open, but a note
+ * already on a book removed from the library can still be changed.
+ */
+async function saveNote(
+  db: Db,
+  userId: number,
+  slug: string,
+  ref: BookRef,
+  text: string,
+): Promise<FormStatus | FormError> {
+  const body = bookNoteText(text)
+  if (body === null) return 'invalid'
+  if (!body) {
+    await deleteBookNote(db, userId, ref)
+    return 'note-saved'
+  }
+  const kept = (await openBook(db, userId, slug)) !== null || (await getBookNote(db, userId, ref)) !== null
+  if (!kept) return 'missing'
+  return (await saveBookNote(db, userId, ref, body)) === 'missing' ? 'missing' : 'note-saved'
+}
+
+/** The Journal page's plain POST forms, so the whole page works without JavaScript. */
+export const handleJournalForm = (request: Request, now = new Date()) =>
+  signedInForm(
+    request,
+    {
+      log: 'journal form',
+      next: PAGE,
+      failed: (form) => {
+        const book = field(form, 'book')
+        return backTo(isBookSlug(book) ? book : null, { error: 'unavailable' })
+      },
+    },
+    async ({ session, db, form }) => {
+      const { userId } = session
+      const book = field(form, 'book')
+      if (!isBookSlug(book)) return backTo(null, { error: 'invalid' })
+      const ref = refFor(book)
+      const answer = (outcome: FormStatus | FormError) =>
+        backTo(book, isFormError(outcome) ? { error: outcome } : { status: outcome })
+      const intent = field(form, 'intent')
+      const text = field(form, 'text')
+      if (intent === 'save-note' && text !== null) return answer(await saveNote(db, userId, book, ref, text))
+      if (intent === 'add-entry') {
+        const body = entryText(text)
+        const day = formDay(form, now)
+        if (body === null || day === null) return answer('invalid')
+        const opened = await openBook(db, userId, book)
+        if (!opened) return answer('missing')
+        const result = await addEntry(db, userId, opened.ref, {
+          day: day ?? dayIn(now, await zoneOf(db, userId)),
+          body,
+          source: 'mine',
+          question: null,
+        })
+        if (result === 'missing') return answer('missing')
+        return answer(typeof result === 'string' ? 'quota' : 'added')
+      }
+      const id = field(form, 'id')
+      if ((intent === 'edit-entry' || intent === 'delete-entry') && !(id && isUuid(id))) return answer('missing')
+      if (intent === 'edit-entry' && id) {
+        const body = entryText(text)
+        const day = formDay(form, now)
+        if (body === null || day === null) return answer('invalid')
+        return answer((await updateEntry(db, userId, id, { day, body })) ? 'saved' : 'missing')
+      }
+      if (intent === 'delete-entry' && id) return answer((await deleteEntry(db, userId, id)) ? 'deleted' : 'missing')
+      return answer('invalid')
     },
   )

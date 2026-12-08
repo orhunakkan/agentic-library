@@ -26,10 +26,23 @@ describe('SidebarContent', () => {
     await expect.element(notes).toHaveAttribute('aria-current', 'page')
   })
 
+  it('shows Journal after Notes to a signed-in reader, and marks it on the Journal page', async () => {
+    await mountAt('/account/journal', <SidebarContent nav={NAV} viewer={VIEWER} />, { viewer: VIEWER })
+    const names = main
+      .getByRole('link')
+      .elements()
+      .map((link) => link.textContent)
+    expect(names.indexOf('Journal')).toBe(names.indexOf('Notes') + 1)
+    const journal = main.getByRole('link', { name: 'Journal' })
+    await expect.element(journal).toHaveAttribute('href', '/account/journal')
+    await expect.element(journal).toHaveAttribute('aria-current', 'page')
+  })
+
   it('leaves Notes out for a visitor who is signed out', async () => {
     await mountAt('/library', <SidebarContent nav={NAV} viewer={null} />, { viewer: null })
     await expect.element(main.getByRole('link', { name: 'Library' })).toBeVisible()
     expect(main.getByRole('link', { name: 'Notes' }).query()).toBeNull()
+    expect(main.getByRole('link', { name: 'Journal' }).query()).toBeNull()
   })
 
   it('has no accessibility problems for a signed-in reader', async () => {

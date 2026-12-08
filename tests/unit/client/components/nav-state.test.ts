@@ -66,6 +66,13 @@ describe('activeMainItem', () => {
     expect(activeMainItem('/account/notesbook', undefined)).toBeNull()
   })
 
+  it('marks Journal on the Journal page, with or without a book, and nowhere else', () => {
+    expect(activeMainItem('/account/journal', undefined)).toBe('journal')
+    expect(activeMainItem('/account/journal/', undefined)).toBe('journal')
+    expect(activeMainItem('/account/journal/entries', undefined)).toBe('journal')
+    expect(activeMainItem('/account/journals', undefined)).toBeNull()
+  })
+
   it('marks Highlights on /account/highlights, with or without a book', () => {
     expect(activeMainItem('/account/highlights', undefined)).toBe('highlights')
     expect(activeMainItem('/account/highlights/', undefined)).toBe('highlights')

@@ -41,6 +41,7 @@ import { audioBytesUsed } from './audiobooks/store.ts'
 import { loginHref, readSessionToken, sessionForRequest, viewerForRequest } from './auth.ts'
 import { loadPrivateBookPage } from './book-details/page.ts'
 import { imageBytesUsed } from './book-images/store.ts'
+import { journalPageState } from './book-journal/page.ts'
 import { type AudioBookmarksState, audioBookmarksState } from './bookmarks/audio-actions.ts'
 import { bookBookmarksState } from './bookmarks/read.ts'
 import { getConfig } from './config.ts'
@@ -378,6 +379,22 @@ export const getReadingSummary = createServerFn({ method: 'GET' }).handler(
 export const getReadingPlace = createServerFn({ method: 'GET' })
   .validator(bookInput)
   .handler(({ data }): Promise<ReadingPlaceState> => readingPlaceState(getRequest(), data.book))
+
+/** The Journal page: every book with a journal, or one book's note and entries. */
+export const getJournalPage = createServerFn({ method: 'GET' })
+  .validator((data: { book?: string }) => {
+    if (data?.book !== undefined && !isBookSlug(data.book)) throw notFound()
+    return { book: data?.book }
+  })
+  .handler(async ({ data }) => {
+    const state = await journalPageState(getRequest(), data.book)
+    if (state.kind === 'signed_out') {
+      throw redirect({ href: loginHref(data.book ? `/account/journal?book=${data.book}` : '/account/journal') })
+    }
+    if (state.kind === 'not_found') throw notFound()
+    if (state.kind === 'unavailable') throw new Error('The journal couldn’t be read. Try again in a few minutes.')
+    return state
+  })
 
 export const getHighlightsPage = createServerFn({ method: 'GET' })
   .validator((data: { book?: string; q?: string; color?: string; noted?: true; tag?: string }) => {

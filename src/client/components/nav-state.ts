@@ -8,7 +8,16 @@ export function shellFor(pathname: string): Shell {
   return pathname === '/' || pathname === '' ? 'home' : 'app'
 }
 
-export type MainItem = 'library' | 'listen' | 'my-books' | 'articles' | 'highlights' | 'notes' | 'stats' | 'repos'
+export type MainItem =
+  | 'library'
+  | 'listen'
+  | 'my-books'
+  | 'articles'
+  | 'highlights'
+  | 'notes'
+  | 'journal'
+  | 'stats'
+  | 'repos'
 
 /** Whether `pathname` is the page at `path`, with or without a trailing slash. */
 const isPage = (pathname: string, path: string) => pathname === path || pathname === `${path}/`
@@ -23,6 +32,7 @@ export function activeMainItem(pathname: string, filter: string | undefined): Ma
   if (isPage(pathname, '/account/articles')) return 'articles'
   if (isPage(pathname, '/account/highlights')) return 'highlights'
   if (isWithin(pathname, '/account/notes')) return 'notes'
+  if (isWithin(pathname, '/account/journal')) return 'journal'
   if (isPage(pathname, '/account/stats')) return 'stats'
   if (isWithin(pathname, '/account/repos')) return 'repos'
   if (isLibraryIndex(pathname)) {

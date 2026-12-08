@@ -3,7 +3,7 @@ import { cleanText } from '../import/blocks.ts'
 import { codePointCount } from '../lib/code-point-count.ts'
 import { isObject, only } from '../lib/json-shape.ts'
 import { type Day, dayIn, isDay } from '../reading-stats/days.ts'
-import { ENTRY_MAX, QUESTION_MAX } from './limits.ts'
+import { BOOK_NOTE_MAX, ENTRY_MAX, QUESTION_MAX } from './limits.ts'
 
 export type EntrySource = 'mine' | 'ask'
 
@@ -56,6 +56,12 @@ export function entryText(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const text = cleanText(value, true).trim()
   return text && codePointCount(text) <= ENTRY_MAX ? text : null
+}
+
+/** A book note's text, cleaned with its line breaks kept: empty when it was blank, null when it is too long. */
+export function bookNoteText(value: string): string | null {
+  const text = cleanText(value, true).trim()
+  return codePointCount(text) <= BOOK_NOTE_MAX ? text : null
 }
 
 /** A question asked of Ask, on one line; null when it is empty or too long. */
@@ -111,3 +117,40 @@ export const JOURNAL_ENTRIES_PATH = '/account/journal/entries'
 
 /** Where a change to one entry is posted. */
 export const journalEntryPath = (id: string) => `${JOURNAL_ENTRIES_PATH}/${encodeURIComponent(id)}`
+
+/** A book with a journal, as the Journal page lists it. */
+export interface JournalBookSummary {
+  slug: string
+  title: string
+  author: string
+  /** A catalogue book no longer in the library: its journal is kept, but it can't be opened. */
+  removed: boolean
+  entries: number
+  hasNote: boolean
+  updatedAt: string
+}
+
+export interface JournalBook {
+  slug: string
+  title: string
+  author: string
+  removed: boolean
+  /** The book's own page; null for a book removed from the library. */
+  href: string | null
+}
+
+export type JournalPageState =
+  | { kind: 'signed_out' }
+  | { kind: 'not_found' }
+  | { kind: 'unavailable' }
+  /** `zone` is the reader's time zone, so a time renders the same on the server and in the browser. */
+  | { kind: 'all'; books: JournalBookSummary[]; zone: string }
+  | {
+      kind: 'book'
+      book: JournalBook
+      note: { text: string; updatedAt: string } | null
+      /** Newest day first, then newest made first. */
+      entries: JournalEntryView[]
+      /** Today in the reader's time zone, the new entry's day unless they choose another. */
+      today: string
+    }

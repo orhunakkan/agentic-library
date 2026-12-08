@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   Newspaper,
   NotebookPen,
+  NotebookText,
   Search,
 } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
@@ -68,6 +69,7 @@ const VIEWER_ITEMS = [
   { href: '/account/articles', key: 'articles', label: 'Articles', icon: Newspaper },
   { href: '/account/highlights', key: 'highlights', label: 'Highlights', icon: Highlighter },
   { href: '/account/notes', key: 'notes', label: 'Notes', icon: NotebookPen },
+  { href: '/account/journal', key: 'journal', label: 'Journal', icon: NotebookText },
   { href: '/account/stats', key: 'stats', label: 'Stats', icon: ChartNoAxesColumn },
   { href: '/account/repos', key: 'repos', label: 'Repositories', icon: FolderGit2 },
 ] as const satisfies readonly { href: string; key: MainItem; label: string; icon: LucideIcon }[]

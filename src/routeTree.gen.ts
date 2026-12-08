@@ -57,6 +57,7 @@ import { Route as AccountFlashcardsNewRouteImport } from './routes/account/flash
 import { Route as AccountHighlightsIndexRouteImport } from './routes/account/highlights/index'
 import { Route as AccountHighlightsIdRouteImport } from './routes/account/highlights/$id'
 import { Route as AccountHighlightsNewRouteImport } from './routes/account/highlights/new'
+import { Route as AccountJournalIndexRouteImport } from './routes/account/journal/index'
 import { Route as AccountLookupTranslateRouteImport } from './routes/account/lookup/translate'
 import { Route as AccountLookupWordRouteImport } from './routes/account/lookup/word'
 import { Route as AccountNotesIndexRouteImport } from './routes/account/notes/index'
@@ -369,6 +370,11 @@ const AccountHighlightsIdRoute = AccountHighlightsIdRouteImport.update({
 const AccountHighlightsNewRoute = AccountHighlightsNewRouteImport.update({
   id: '/account/highlights/new',
   path: '/account/highlights/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountJournalIndexRoute = AccountJournalIndexRouteImport.update({
+  id: '/account/journal/',
+  path: '/account/journal/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountLookupTranslateRoute = AccountLookupTranslateRouteImport.update({
@@ -823,6 +829,7 @@ export interface FileRoutesByFullPath {
   '/account/books/': typeof AccountBooksIndexRoute
   '/account/flashcards/': typeof AccountFlashcardsIndexRoute
   '/account/highlights/': typeof AccountHighlightsIndexRoute
+  '/account/journal/': typeof AccountJournalIndexRoute
   '/account/notes/': typeof AccountNotesIndexRoute
   '/account/prompts/': typeof AccountPromptsIndexRoute
   '/account/repos/': typeof AccountReposIndexRoute
@@ -945,6 +952,7 @@ export interface FileRoutesByTo {
   '/account/books': typeof AccountBooksIndexRoute
   '/account/flashcards': typeof AccountFlashcardsIndexRoute
   '/account/highlights': typeof AccountHighlightsIndexRoute
+  '/account/journal': typeof AccountJournalIndexRoute
   '/account/notes': typeof AccountNotesIndexRoute
   '/account/prompts': typeof AccountPromptsIndexRoute
   '/account/repos': typeof AccountReposIndexRoute
@@ -1068,6 +1076,7 @@ export interface FileRoutesById {
   '/account/books/': typeof AccountBooksIndexRoute
   '/account/flashcards/': typeof AccountFlashcardsIndexRoute
   '/account/highlights/': typeof AccountHighlightsIndexRoute
+  '/account/journal/': typeof AccountJournalIndexRoute
   '/account/notes/': typeof AccountNotesIndexRoute
   '/account/prompts/': typeof AccountPromptsIndexRoute
   '/account/repos/': typeof AccountReposIndexRoute
@@ -1192,6 +1201,7 @@ export interface FileRouteTypes {
     | '/account/books/'
     | '/account/flashcards/'
     | '/account/highlights/'
+    | '/account/journal/'
     | '/account/notes/'
     | '/account/prompts/'
     | '/account/repos/'
@@ -1314,6 +1324,7 @@ export interface FileRouteTypes {
     | '/account/books'
     | '/account/flashcards'
     | '/account/highlights'
+    | '/account/journal'
     | '/account/notes'
     | '/account/prompts'
     | '/account/repos'
@@ -1436,6 +1447,7 @@ export interface FileRouteTypes {
     | '/account/books/'
     | '/account/flashcards/'
     | '/account/highlights/'
+    | '/account/journal/'
     | '/account/notes/'
     | '/account/prompts/'
     | '/account/repos/'
@@ -1559,6 +1571,7 @@ export interface RootRouteChildren {
   AccountBooksIndexRoute: typeof AccountBooksIndexRoute
   AccountFlashcardsIndexRoute: typeof AccountFlashcardsIndexRoute
   AccountHighlightsIndexRoute: typeof AccountHighlightsIndexRoute
+  AccountJournalIndexRoute: typeof AccountJournalIndexRoute
   AccountNotesIndexRoute: typeof AccountNotesIndexRoute
   AccountPromptsIndexRoute: typeof AccountPromptsIndexRoute
   AccountReposIndexRoute: typeof AccountReposIndexRoute
@@ -1942,6 +1955,13 @@ declare module '@tanstack/react-router' {
       path: '/account/highlights/new'
       fullPath: '/account/highlights/new'
       preLoaderRoute: typeof AccountHighlightsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/journal/': {
+      id: '/account/journal/'
+      path: '/account/journal'
+      fullPath: '/account/journal/'
+      preLoaderRoute: typeof AccountJournalIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/lookup/translate': {
@@ -2527,6 +2547,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountBooksIndexRoute: AccountBooksIndexRoute,
   AccountFlashcardsIndexRoute: AccountFlashcardsIndexRoute,
   AccountHighlightsIndexRoute: AccountHighlightsIndexRoute,
+  AccountJournalIndexRoute: AccountJournalIndexRoute,
   AccountNotesIndexRoute: AccountNotesIndexRoute,
   AccountPromptsIndexRoute: AccountPromptsIndexRoute,
   AccountReposIndexRoute: AccountReposIndexRoute,
