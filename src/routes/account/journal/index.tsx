@@ -3,7 +3,7 @@ import { Notice } from '~/client/features/account/ui'
 import { JournalPage } from '~/client/features/book-journal/JournalPage'
 import { getJournalPage } from '~/server/account-functions'
 import { handleJournalForm } from '~/server/book-journal/actions'
-import { ENTRY_MAX, MAX_ENTRIES_PER_BOOK, MAX_ENTRIES_PER_USER } from '~/shared/book-journal/limits'
+import { BOOK_NOTE_MAX, ENTRY_MAX, MAX_ENTRIES_PER_BOOK, MAX_ENTRIES_PER_USER } from '~/shared/book-journal/limits'
 import { SITE_NAME } from '~/shared/lib/site'
 
 const STATUSES = ['note-saved', 'added', 'saved', 'deleted'] as const
@@ -25,7 +25,7 @@ const STATUS_TEXT: Record<NonNullable<JournalSearch['status']>, string> = {
 const n = (value: number) => value.toLocaleString('en-US')
 
 const ERROR_TEXT: Record<NonNullable<JournalSearch['error']>, string> = {
-  invalid: `That wasn’t saved. An entry needs some text, up to ${n(ENTRY_MAX)} characters, and a day no later than tomorrow.`,
+  invalid: `That wasn’t saved. A book note can be up to ${n(BOOK_NOTE_MAX)} characters, and an entry needs some text, up to ${n(ENTRY_MAX)}, and a day no later than tomorrow.`,
   quota: `Your journal can’t hold more entries: a book takes ${n(MAX_ENTRIES_PER_BOOK)} and your journal ${n(MAX_ENTRIES_PER_USER)}. Delete some to add more.`,
   missing: 'That book or entry wasn’t found. It may have been deleted already.',
   unavailable: 'Something went wrong. Try again in a few minutes.',

@@ -153,9 +153,16 @@ describe('the Journal page', () => {
     const first = page.getByTestId('journal-entry').nth(0)
     const remove = first.getByTestId('journal-entry-delete')
     await expect.element(remove).not.toBeVisible()
+    await expect
+      .element(first.getByTestId('journal-entry-edit'))
+      .toHaveTextContent('Edit the entry of Thursday, 3 December 2026')
     await userEvent.click(first.getByTestId('journal-entry-edit'))
     await expect.element(remove).toBeVisible()
-    const editForm = first.getByRole('button', { name: 'Save' }).element().closest('form') as HTMLFormElement
+    await expect.element(remove).toHaveAccessibleName('Delete the entry of Thursday, 3 December 2026')
+    await expect
+      .element(first.getByRole('button', { name: 'Save the entry of Thursday, 3 December 2026' }))
+      .toBeVisible()
+    const editForm = first.getByTestId('journal-entry-save').element().closest('form') as HTMLFormElement
     expect(Object.fromEntries(new FormData(editForm))).toEqual({
       intent: 'edit-entry',
       book: 'the-prophet',

@@ -238,8 +238,10 @@ function Entries({ slug, entries, latest }: { slug: string; entries: JournalEntr
       ) : (
         <div className="grid gap-8">
           {days.map(({ day, entries: onDay }) => (
-            <section key={day} aria-label={dayLabel(day)}>
-              <h3 className="text-[14px] font-semibold text-muted">{dayLabel(day)}</h3>
+            <section key={day} aria-labelledby={`day-${day}`}>
+              <h3 id={`day-${day}`} className="text-[14px] font-semibold text-muted">
+                {dayLabel(day)}
+              </h3>
               <ul className="mt-2 divide-y divide-line">
                 {onDay.map((entry) => (
                   <Entry key={entry.id} slug={slug} entry={entry} latest={latest} />
@@ -254,6 +256,8 @@ function Entries({ slug, entries, latest }: { slug: string; entries: JournalEntr
 }
 
 function Entry({ slug, entry, latest }: { slug: string; entry: JournalEntryView; latest: string }) {
+  /** Each entry's controls name its day, so a screen reader's list of buttons tells them apart. */
+  const day = dayLabel(entry.day)
   return (
     <li className="py-4 first:pt-2 last:pb-0" data-testid="journal-entry" data-key={entry.id}>
       {entry.source === 'ask' && (
@@ -278,7 +282,7 @@ function Entry({ slug, entry, latest }: { slug: string; entry: JournalEntryView;
           data-key={entry.id}
           className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full px-3 text-[13px] font-medium text-accent transition hover:bg-accent/10 [&::-webkit-details-marker]:hidden"
         >
-          Edit<span className="sr-only"> this entry</span>
+          Edit<span className="sr-only"> the entry of {day}</span>
         </summary>
         <form method="post" action={PAGE} className="mt-3 grid gap-4">
           <input type="hidden" name="intent" value="edit-entry" />
@@ -288,7 +292,7 @@ function Entry({ slug, entry, latest }: { slug: string; entry: JournalEntryView;
           <EntryText defaultValue={entry.text} testId="journal-entry-edit-input" entryId={entry.id} />
           <div>
             <Button variant="secondary" data-testid="journal-entry-save">
-              Save
+              Save<span className="sr-only"> the entry of {day}</span>
             </Button>
           </div>
         </form>
@@ -297,7 +301,7 @@ function Entry({ slug, entry, latest }: { slug: string; entry: JournalEntryView;
           <input type="hidden" name="book" value={slug} />
           <input type="hidden" name="id" value={entry.id} />
           <Button variant="danger" data-testid="journal-entry-delete">
-            Delete entry
+            Delete<span className="sr-only"> the</span> entry<span className="sr-only"> of {day}</span>
           </Button>
         </form>
       </details>
