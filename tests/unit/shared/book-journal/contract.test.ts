@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { isEntryView, latestEntryDay, parseEntryChange, parseEntryCreate } from '~/shared/book-journal/contract'
-import { ENTRY_MAX, QUESTION_MAX } from '~/shared/book-journal/limits'
+import {
+  bookNoteText,
+  isEntryView,
+  latestEntryDay,
+  parseEntryChange,
+  parseEntryCreate,
+} from '~/shared/book-journal/contract'
+import { BOOK_NOTE_MAX, ENTRY_MAX, QUESTION_MAX } from '~/shared/book-journal/limits'
 import { privateBookSlug } from '~/shared/content/book-slug'
 
 const NOW = new Date('2026-12-07T12:00:00Z')
@@ -130,5 +136,17 @@ describe('isEntryView', () => {
     expect(isEntryView({ ...ENTRY, source: 'someone' })).toBe(false)
     expect(isEntryView({ ...ENTRY, question: 7 })).toBe(false)
     expect(isEntryView([ENTRY])).toBe(false)
+  })
+})
+
+describe('bookNoteText', () => {
+  it('cleans a note and keeps its line breaks', () => {
+    expect(bookNoteText('  First line\r\nsecond\u0000 line  ')).toBe('First line\nsecond line')
+  })
+
+  it('is empty for a blank note, which deletes it, and null past the limit counted in characters', () => {
+    expect(bookNoteText(' \n ')).toBe('')
+    expect(bookNoteText('😀'.repeat(BOOK_NOTE_MAX))).toBe('😀'.repeat(BOOK_NOTE_MAX))
+    expect(bookNoteText('a'.repeat(BOOK_NOTE_MAX + 1))).toBeNull()
   })
 })

@@ -137,10 +137,21 @@ describe('POST /account/journal/entries', () => {
     ])
   })
 
-  it('answers failed when the database fails', async () => {
+  it('answers failed when the database fails, logged', async () => {
     const { cookie } = await signedIn()
-    vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
-    expect(await answer(await create(cookie, { book: 'the-prophet', text: 'Hi' }))).toEqual([500, { error: 'failed' }])
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
+      expect(await answer(await create(cookie, { book: 'the-prophet', text: 'Hi' }))).toEqual([
+        500,
+        { error: 'failed' },
+      ])
+      expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([
+        expect.stringMatching(/^\[journal entry create\] /),
+      ])
+    } finally {
+      errors.mockRestore()
+    }
   })
 })
 
