@@ -147,11 +147,11 @@ export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayB
         page: p + 1,
         chapterFile: (place) =>
           Number.isInteger(place) && place >= 1 && place <= source.chapters.length ? chapterName(place) : null,
-        imageFile: (n) => {
-          const image = source.images.get(n)
+        imageFile: (pictureNumber) => {
+          const image = source.images.get(pictureNumber)
           if (!image) return null
-          used.set(n, image)
-          return `../images/${n}.${extension(image.mediaType)}`
+          used.set(pictureNumber, image)
+          return `../images/${pictureNumber}.${extension(image.mediaType)}`
         },
       }
       const page = pageToXhtml(html, context)
