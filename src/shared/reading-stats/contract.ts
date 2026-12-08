@@ -11,6 +11,11 @@ export const MAX_SESSION_WORDS = 1_000_000
 export const MAX_SESSIONS_PER_DAY = 200
 /** A pause longer than this, with nothing counted, starts a new session: long enough to make tea mid-chapter. */
 export const SESSION_GAP_MS = 10 * 60_000
+/**
+ * The longest a session can span from its start to the time it was last counted: its local day, and the first
+ * counting step, which may begin before that day's midnight.
+ */
+export const MAX_SESSION_SPAN_MS = 86_400_000 + MAX_LISTENING_STEP_MS
 export const DAY_WINDOW = { before: 7, after: 1 } as const
 export const MAX_DAY_SECONDS = 86_400
 export const MAX_FINISHED_SHOWN = 100

@@ -175,6 +175,14 @@ describe('parseSyncBatch', () => {
       expect(parse({ time: [none] })?.time).toEqual([none])
     })
 
+    it('holds the start to a day and a listening step before the time last counted, as a session spans no more', () => {
+      const at = 200_000_000
+      const span = 86_400_000 + 300_000
+      expect(parse({ time: [{ ...time, at, startedAt: 0 }] })?.time?.[0]?.startedAt).toBe(at - span)
+      expect(parse({ time: [{ ...time, at, startedAt: at - span }] })?.time?.[0]?.startedAt).toBe(at - span)
+      expect(parse({ time: [{ ...time, at, startedAt: at - 60_000 }] })?.time?.[0]?.startedAt).toBe(at - 60_000)
+    })
+
     it('clamps the start to now, as it does when the session was last counted', () => {
       const ahead = { ...time, startedAt: NOW + 5_000, at: NOW + 10_000 }
       expect(parse({ time: [ahead] })?.time?.[0]).toMatchObject({ startedAt: NOW, at: NOW })

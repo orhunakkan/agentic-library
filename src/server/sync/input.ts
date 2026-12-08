@@ -1,5 +1,5 @@
 import { type PagePosition, parsePosition } from '~/shared/content/position'
-import { MAX_SESSION_SECONDS, MAX_SESSION_WORDS } from '~/shared/reading-stats/contract'
+import { MAX_SESSION_SECONDS, MAX_SESSION_SPAN_MS, MAX_SESSION_WORDS } from '~/shared/reading-stats/contract'
 import { isDay, isTimeZone } from '~/shared/reading-stats/days'
 import {
   isNewer,
@@ -82,7 +82,8 @@ function timeItem(value: unknown, now: number): TimeWrite | null {
   let startedAt: number | null = null
   if ('startedAt' in value) {
     if (!isCount(value.startedAt) || value.startedAt > value.at) return null
-    startedAt = value.startedAt
+    /** A start further back is a clock that was wrong when the session began: it is held, not refused with the batch. */
+    startedAt = Math.max(value.startedAt, value.at - MAX_SESSION_SPAN_MS)
   }
   const words = optionalCount(value, 'words', MAX_SESSION_WORDS)
   const wordSeconds = optionalCount(value, 'wordSeconds', MAX_SESSION_SECONDS)
