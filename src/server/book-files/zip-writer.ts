@@ -14,8 +14,9 @@ const END_OF_DIRECTORY = 0x06054b50
 /** Version 2.0, the least that reads deflate. */
 const VERSION = 20
 const UTF8_NAMES = 0x0800
-const MAX_ENTRIES = 0xffff
-const MAX_OFFSET = 0xffffffff
+/** ZIP64's markers: a count or an offset this large tells a reader to look for ZIP64 records, which this doesn't write. */
+const ZIP64_COUNT = 0xffff
+const ZIP64_OFFSET = 0xffffffff
 
 /** A local time as MS-DOS writes it: the date and the time to two seconds, each in 16 bits. */
 function dosDateTime(when: Date): { date: number; time: number } {
@@ -28,10 +29,10 @@ function dosDateTime(when: Date): { date: number; time: number } {
 
 /**
  * A ZIP archive of `entries`, in the order given: UTF-8 names, no extra fields, every entry dated `modified`, and no
- * ZIP64, so it throws past 65,535 entries or 4 GB. Entries are deflated unless marked `store`.
+ * ZIP64, so it throws at 65,535 entries or 4 GB. Entries are deflated unless marked `store`.
  */
 export function writeZip(entries: readonly ZipWriteEntry[], modified: Date): Uint8Array<ArrayBuffer> {
-  if (entries.length > MAX_ENTRIES) throw new RangeError('A ZIP without ZIP64 holds at most 65,535 entries')
+  if (entries.length >= ZIP64_COUNT) throw new RangeError('A ZIP without ZIP64 holds fewer than 65,535 entries')
   const { date, time } = dosDateTime(modified)
   const local: Buffer[] = []
   const central: Buffer[] = []
@@ -72,10 +73,11 @@ export function writeZip(entries: readonly ZipWriteEntry[], modified: Date): Uin
     local.push(header, name, body)
     central.push(record, name)
     offset += header.length + name.length + body.length
-    if (offset > MAX_OFFSET || data.length > MAX_OFFSET) throw new RangeError('A ZIP without ZIP64 holds at most 4 GB')
+    if (offset >= ZIP64_OFFSET || data.length >= ZIP64_OFFSET)
+      throw new RangeError('A ZIP without ZIP64 holds under 4 GB')
   }
   const directory = Buffer.concat(central)
-  if (offset + directory.length > MAX_OFFSET) throw new RangeError('A ZIP without ZIP64 holds at most 4 GB')
+  if (offset + directory.length >= ZIP64_OFFSET) throw new RangeError('A ZIP without ZIP64 holds under 4 GB')
   const end = Buffer.alloc(22)
   end.writeUInt32LE(END_OF_DIRECTORY, 0)
   end.writeUInt16LE(entries.length, 8)

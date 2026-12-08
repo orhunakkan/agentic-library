@@ -78,8 +78,9 @@ describe('writeZip', () => {
     expect(openZip(writeZip([], MODIFIED)).size).toBe(0)
   })
 
-  it('refuses more entries than a ZIP without ZIP64 can count', () => {
-    const entries = Array.from({ length: 65_536 }, (_, i) => ({ name: `${i}`, data: '', store: true }))
-    expect(() => writeZip(entries, MODIFIED)).toThrow(/65,535 entries/)
+  it('refuses as many entries as ZIP64’s marker, 65,535, which readers take for a ZIP64 archive', () => {
+    const entries = Array.from({ length: 65_535 }, (_, i) => ({ name: `${i}`, data: '', store: true }))
+    expect(() => writeZip(entries, MODIFIED)).toThrow(/fewer than 65,535 entries/)
+    expect(openZip(writeZip(entries.slice(1), MODIFIED)).size).toBe(65_534)
   })
 })
