@@ -117,6 +117,8 @@ import { Route as AccountBooksIdEpubRouteImport } from './routes/account/books/$
 import { Route as AccountBooksIdFinishRouteImport } from './routes/account/books/$id/finish'
 import { Route as AccountBooksIdKoreaderRouteImport } from './routes/account/books/$id/koreader'
 import { Route as AccountBooksIdOpenLibraryRouteImport } from './routes/account/books/$id/open-library'
+import { Route as AccountBooksGutenbergFileRouteImport } from './routes/account/books/gutenberg/file'
+import { Route as AccountBooksGutenbergSearchRouteImport } from './routes/account/books/gutenberg/search'
 import { Route as AccountFlashcardsExportIndexRouteImport } from './routes/account/flashcards/export/index'
 import { Route as AccountFlashcardsExportBookRouteImport } from './routes/account/flashcards/export/$book'
 import { Route as AccountHighlightsExportIndexRouteImport } from './routes/account/highlights/export/index'
@@ -694,6 +696,18 @@ const AccountBooksIdOpenLibraryRoute =
     path: '/account/books/$id/open-library',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AccountBooksGutenbergFileRoute =
+  AccountBooksGutenbergFileRouteImport.update({
+    id: '/account/books/gutenberg/file',
+    path: '/account/books/gutenberg/file',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountBooksGutenbergSearchRoute =
+  AccountBooksGutenbergSearchRouteImport.update({
+    id: '/account/books/gutenberg/search',
+    path: '/account/books/gutenberg/search',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AccountFlashcardsExportIndexRoute =
   AccountFlashcardsExportIndexRouteImport.update({
     id: '/account/flashcards/export/',
@@ -983,6 +997,8 @@ export interface FileRoutesByFullPath {
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/koreader': typeof AccountBooksIdKoreaderRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
+  '/account/books/gutenberg/file': typeof AccountBooksGutenbergFileRoute
+  '/account/books/gutenberg/search': typeof AccountBooksGutenbergSearchRoute
   '/account/flashcards/export/$book': typeof AccountFlashcardsExportBookRoute
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/highlights/image/$id': typeof AccountHighlightsImageIdRoute
@@ -1126,6 +1142,8 @@ export interface FileRoutesByTo {
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/koreader': typeof AccountBooksIdKoreaderRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
+  '/account/books/gutenberg/file': typeof AccountBooksGutenbergFileRoute
+  '/account/books/gutenberg/search': typeof AccountBooksGutenbergSearchRoute
   '/account/flashcards/export/$book': typeof AccountFlashcardsExportBookRoute
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/highlights/image/$id': typeof AccountHighlightsImageIdRoute
@@ -1270,6 +1288,8 @@ export interface FileRoutesById {
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/koreader': typeof AccountBooksIdKoreaderRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
+  '/account/books/gutenberg/file': typeof AccountBooksGutenbergFileRoute
+  '/account/books/gutenberg/search': typeof AccountBooksGutenbergSearchRoute
   '/account/flashcards/export/$book': typeof AccountFlashcardsExportBookRoute
   '/account/highlights/export/$book': typeof AccountHighlightsExportBookRoute
   '/account/highlights/image/$id': typeof AccountHighlightsImageIdRoute
@@ -1415,6 +1435,8 @@ export interface FileRouteTypes {
     | '/account/books/$id/finish'
     | '/account/books/$id/koreader'
     | '/account/books/$id/open-library'
+    | '/account/books/gutenberg/file'
+    | '/account/books/gutenberg/search'
     | '/account/flashcards/export/$book'
     | '/account/highlights/export/$book'
     | '/account/highlights/image/$id'
@@ -1558,6 +1580,8 @@ export interface FileRouteTypes {
     | '/account/books/$id/finish'
     | '/account/books/$id/koreader'
     | '/account/books/$id/open-library'
+    | '/account/books/gutenberg/file'
+    | '/account/books/gutenberg/search'
     | '/account/flashcards/export/$book'
     | '/account/highlights/export/$book'
     | '/account/highlights/image/$id'
@@ -1701,6 +1725,8 @@ export interface FileRouteTypes {
     | '/account/books/$id/finish'
     | '/account/books/$id/koreader'
     | '/account/books/$id/open-library'
+    | '/account/books/gutenberg/file'
+    | '/account/books/gutenberg/search'
     | '/account/flashcards/export/$book'
     | '/account/highlights/export/$book'
     | '/account/highlights/image/$id'
@@ -1845,6 +1871,8 @@ export interface RootRouteChildren {
   AccountBooksIdFinishRoute: typeof AccountBooksIdFinishRoute
   AccountBooksIdKoreaderRoute: typeof AccountBooksIdKoreaderRoute
   AccountBooksIdOpenLibraryRoute: typeof AccountBooksIdOpenLibraryRoute
+  AccountBooksGutenbergFileRoute: typeof AccountBooksGutenbergFileRoute
+  AccountBooksGutenbergSearchRoute: typeof AccountBooksGutenbergSearchRoute
   AccountFlashcardsExportBookRoute: typeof AccountFlashcardsExportBookRoute
   AccountHighlightsExportBookRoute: typeof AccountHighlightsExportBookRoute
   AccountHighlightsImageIdRoute: typeof AccountHighlightsImageIdRoute
@@ -2639,6 +2667,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountBooksIdOpenLibraryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/books/gutenberg/file': {
+      id: '/account/books/gutenberg/file'
+      path: '/account/books/gutenberg/file'
+      fullPath: '/account/books/gutenberg/file'
+      preLoaderRoute: typeof AccountBooksGutenbergFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/books/gutenberg/search': {
+      id: '/account/books/gutenberg/search'
+      path: '/account/books/gutenberg/search'
+      fullPath: '/account/books/gutenberg/search'
+      preLoaderRoute: typeof AccountBooksGutenbergSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/flashcards/export/': {
       id: '/account/flashcards/export/'
       path: '/account/flashcards/export'
@@ -2981,6 +3023,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccountBooksIdFinishRoute: AccountBooksIdFinishRoute,
   AccountBooksIdKoreaderRoute: AccountBooksIdKoreaderRoute,
   AccountBooksIdOpenLibraryRoute: AccountBooksIdOpenLibraryRoute,
+  AccountBooksGutenbergFileRoute: AccountBooksGutenbergFileRoute,
+  AccountBooksGutenbergSearchRoute: AccountBooksGutenbergSearchRoute,
   AccountFlashcardsExportBookRoute: AccountFlashcardsExportBookRoute,
   AccountHighlightsExportBookRoute: AccountHighlightsExportBookRoute,
   AccountHighlightsImageIdRoute: AccountHighlightsImageIdRoute,

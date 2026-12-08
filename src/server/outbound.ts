@@ -5,7 +5,7 @@ import { logError } from './redact.ts'
 
 export type OutboundProblem = 'busy' | 'unavailable' | 'not-found' | 'too-large'
 export type OutboundResult =
-  | { ok: true; status: number; body: Uint8Array; headers: Headers }
+  | { ok: true; status: number; body: Uint8Array<ArrayBuffer>; headers: Headers }
   | { ok: false; problem: OutboundProblem }
 
 export interface OutboundOptions {

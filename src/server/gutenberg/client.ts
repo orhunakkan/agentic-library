@@ -1,8 +1,9 @@
 import '@tanstack/react-start/server-only'
+import type { GutenbergSearchAnswer } from '../../shared/gutenberg/contract.ts'
 import { MB } from '../../shared/import/limits.ts'
 import { getConfig } from '../config.ts'
 import { answerCache, fetchCapped, folioUserAgent, type OutboundProblem } from '../outbound.ts'
-import { type GutenbergBook, parseSearch } from './opds.ts'
+import { parseSearch } from './opds.ts'
 
 /**
  * Project Gutenberg, searched and downloaded from on a reader's click. Gutenberg's site is for people and blocks
@@ -11,11 +12,6 @@ import { type GutenbergBook, parseSearch } from './opds.ts'
  */
 
 export type GutenbergResult<T> = { ok: true; value: T } | { ok: false; problem: OutboundProblem }
-
-export interface GutenbergSearch {
-  books: GutenbergBook[]
-  next: boolean
-}
 
 export interface GutenbergOptions {
   fetch?: typeof fetch
@@ -66,7 +62,7 @@ async function request(
   path: string,
   how: { accept: string; maxBytes: number; timeoutMs: number; redirects: number },
   options: GutenbergOptions,
-): Promise<GutenbergResult<Uint8Array>> {
+): Promise<GutenbergResult<Uint8Array<ArrayBuffer>>> {
   if (!(await takeTurn())) return { ok: false, problem: 'busy' }
   const answer = await fetchCapped(`${base}${path}`, {
     ...how,
@@ -83,7 +79,7 @@ export async function searchBooks(
   query: string,
   page: number,
   options: GutenbergOptions = {},
-): Promise<GutenbergResult<GutenbergSearch>> {
+): Promise<GutenbergResult<GutenbergSearchAnswer>> {
   const base = gutenbergBase()
   if (!base) return { ok: false, problem: 'not-found' }
   const params = new URLSearchParams({ query, start_index: String(1 + (page - 1) * PAGE_SIZE) })
@@ -101,7 +97,10 @@ export async function searchBooks(
 }
 
 /** Book `id` as Gutenberg's EPUB 3 with pictures; any answer that isn't a ZIP file is `unavailable`. */
-export async function fetchEpub(id: number, options: GutenbergOptions = {}): Promise<GutenbergResult<Uint8Array>> {
+export async function fetchEpub(
+  id: number,
+  options: GutenbergOptions = {},
+): Promise<GutenbergResult<Uint8Array<ArrayBuffer>>> {
   const base = gutenbergBase()
   if (!base) return { ok: false, problem: 'not-found' }
   const how = {

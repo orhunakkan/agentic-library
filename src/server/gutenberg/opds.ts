@@ -1,4 +1,5 @@
 import { type HTMLElement, NodeType } from 'node-html-parser'
+import { GUTENBERG_ID_MAX, type GutenbergBook } from '../../shared/gutenberg/contract.ts'
 import { cleanText } from '../../shared/import/blocks.ts'
 import { parseHtml } from '../../shared/import/html.ts'
 
@@ -7,16 +8,8 @@ import { parseHtml } from '../../shared/import/html.ts'
  * the move to its OPDS 2 (JSON) feed changes only this file.
  */
 
-export interface GutenbergBook {
-  id: number
-  title: string
-  author: string | null
-}
-
 export const TITLE_MAX = 300
 export const AUTHOR_MAX = 200
-/** The largest book number Folio asks Gutenberg for; its catalogue is near 80,000. */
-export const GUTENBERG_ID_MAX = 999_999
 
 const URN = /^urn:gutenberg:(\d+)(?::|$)/
 const BOOK_HREF = /\/ebooks\/(\d+)(?:[./?#]|$)/

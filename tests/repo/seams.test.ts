@@ -188,6 +188,8 @@ const SEAMS: Seam[] = [
       'src/server/quote-card/pacing.ts': 'in-memory pacing of quote card images, as the public API reads are paced',
       'src/server/koreader/pacing.ts':
         'in-memory pacing of KOReader sync requests and failed sign-ins, as the public API reads are paced',
+      'src/server/gutenberg/pacing.ts':
+        'in-memory pacing of Project Gutenberg searches and downloads: outbound fetches that store nothing (#98)',
     },
   },
   {
