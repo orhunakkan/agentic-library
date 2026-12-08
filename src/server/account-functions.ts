@@ -15,6 +15,7 @@ import {
   privateCoverImage,
 } from '~/shared/content/private-book'
 import type { SearchEntry } from '~/shared/content/search-index'
+import type { DailyReviewState } from '~/shared/daily-review/contract'
 import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github-repos/contract'
 import { parseHighlightFilter } from '~/shared/highlights/filter'
 import { costOf } from '~/shared/lib/speech-models'
@@ -46,6 +47,7 @@ import { journalPageState, journalSummaryState } from './book-journal/page.ts'
 import { type AudioBookmarksState, audioBookmarksState } from './bookmarks/audio-actions.ts'
 import { bookBookmarksState } from './bookmarks/read.ts'
 import { getConfig } from './config.ts'
+import { dailyReviewState } from './daily-review/page.ts'
 import { getDb, isDatabaseConfigured } from './db.ts'
 import { describeDevice } from './device.ts'
 import { type ConfirmPage, confirmPage, emailSection, type ResetPage, resetPage } from './email/actions.ts'
@@ -388,6 +390,11 @@ export const getYearReview = createServerFn({ method: 'GET' })
 
 export const getReadingSummary = createServerFn({ method: 'GET' }).handler(
   (): Promise<ReadingSummaryState> => summaryState(getRequest()),
+)
+
+/** The Daily review page: today's highlights for the signed-in reader. */
+export const getDailyReview = createServerFn({ method: 'GET' }).handler(
+  (): Promise<DailyReviewState> => dailyReviewState(getRequest()),
 )
 
 export const getReadingPlace = createServerFn({ method: 'GET' })

@@ -1,0 +1,166 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
+
+vi.mock('~/client/features/daily-review/review-client', () => ({ reviewHighlight: vi.fn() }))
+
+import { DailyReviewPage } from '~/client/features/daily-review/DailyReviewPage'
+import { reviewHighlight } from '~/client/features/daily-review/review-client'
+import type { DailyReviewItem } from '~/shared/daily-review/contract'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { mountAt } from '../../../../support/client/router'
+
+const VIEWER = { username: 'ada' }
+
+function item(id: string, over: Partial<DailyReviewItem> = {}): DailyReviewItem {
+  return {
+    id,
+    text: `Passage ${id}`,
+    note: null,
+    color: 'yellow',
+    book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice', author: 'Jane Austen' },
+    href: `/read/pride-and-prejudice/chapter-1/1#highlight-${id}`,
+    label: 'Ch. 1 · p. 1',
+    done: false,
+    ...over,
+  }
+}
+
+const ready = (items: DailyReviewItem[], size = 5) => ({ state: 'ready' as const, day: '2026-12-08', size, items })
+
+const shown = page.getByTestId('daily-review-item')
+const progress = page.getByTestId('daily-review-progress')
+
+beforeEach(() => {
+  vi.mocked(reviewHighlight).mockResolvedValue({ ok: true, value: true })
+})
+
+describe('DailyReviewPage', () => {
+  it('shows the first highlight not done, with its note, book and place, and how far through the day it is', async () => {
+    const items = [
+      item('h1', { done: true }),
+      item('h2', {
+        note: 'Sharp.',
+        color: 'green',
+        book: { slug: 'the-prophet', title: 'The Prophet', author: 'Kahlil Gibran' },
+        href: '/read/the-prophet/love/2#highlight-h2',
+        label: 'Love · p. 2',
+      }),
+      item('h3'),
+    ]
+    await mountAt('/account/review', <DailyReviewPage state={ready(items)} />, { viewer: VIEWER })
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Daily review' })).toBeVisible()
+    await expect.element(page.getByText('A few of your highlights each day, from across your books.')).toBeVisible()
+    await expect.element(progress).toHaveTextContent('2 of 3')
+    await expect.element(shown).toHaveAttribute('data-key', 'h2')
+    await expect.element(shown.getByText('Passage h2')).toBeVisible()
+    await expect.element(shown.getByTestId('daily-review-note')).toHaveTextContent('Note: Sharp.')
+    await expect.element(shown.getByText('The Prophet')).toBeVisible()
+    await expect.element(shown.getByText('Kahlil Gibran')).toBeVisible()
+    await expect
+      .element(page.getByTestId('daily-review-open'))
+      .toHaveAttribute('href', '/read/the-prophet/love/2#highlight-h2')
+    await expect.element(page.getByTestId('daily-review-open')).toHaveTextContent('Love · p. 2')
+    await expectNoAxeViolations()
+  })
+
+  it('moves to the next highlight on Keep, Less often and Don’t show again, then says the day is done', async () => {
+    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1'), item('h2'), item('h3')])} />, {
+      viewer: VIEWER,
+    })
+    await page.getByTestId('daily-review-keep').click()
+    await expect.element(shown).toHaveAttribute('data-key', 'h2')
+    await expect.element(progress).toHaveTextContent('2 of 3')
+    await page.getByTestId('daily-review-less').click()
+    await expect.element(shown).toHaveAttribute('data-key', 'h3')
+    await page.getByRole('button', { name: 'Don’t show again' }).click()
+    await expect
+      .element(page.getByTestId('daily-review-done'))
+      .toHaveTextContent('That’s today’s review. More tomorrow.')
+    await expect.element(shown).not.toBeInTheDocument()
+    await expect.element(progress).toHaveTextContent('3 of 3')
+    expect(vi.mocked(reviewHighlight).mock.calls).toEqual([
+      ['h1', 'keep'],
+      ['h2', 'less'],
+      ['h3', 'retire'],
+    ])
+  })
+
+  it('stays on the highlight and says so when a save fails', async () => {
+    vi.mocked(reviewHighlight).mockResolvedValueOnce({ ok: false, problem: 'failed' })
+    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1'), item('h2')])} />, {
+      viewer: VIEWER,
+    })
+    await page.getByTestId('daily-review-keep').click()
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Couldn’t save that. Try again.')
+    await expect.element(shown).toHaveAttribute('data-key', 'h1')
+    await page.getByTestId('daily-review-keep').click()
+    await expect.element(shown).toHaveAttribute('data-key', 'h2')
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('posts each button as a plain form, so it works without JavaScript', async () => {
+    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1')])} />, { viewer: VIEWER })
+    const form = page.getByTestId('daily-review-actions').element() as HTMLFormElement
+    /** A button named action shadows the form's action property, so read the attribute. */
+    expect([form.getAttribute('method'), form.getAttribute('action')]).toEqual(['post', '/account/review'])
+    expect(Object.fromEntries(new FormData(form))).toEqual({ intent: 'review', id: 'h1' })
+    const buttons = [...form.querySelectorAll('button')].map((b) => [b.type, b.name, b.value, b.textContent])
+    expect(buttons).toEqual([
+      ['submit', 'action', 'keep', 'Keep'],
+      ['submit', 'action', 'less', 'Less often'],
+      ['submit', 'action', 'retire', 'Don’t show again'],
+    ])
+  })
+
+  it('shows a highlight whose passage moved without a link to the reader', async () => {
+    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1', { href: null, label: null })])} />, {
+      viewer: VIEWER,
+    })
+    await expect.element(shown).toBeVisible()
+    await expect.element(page.getByTestId('daily-review-open')).not.toBeInTheDocument()
+  })
+
+  it('says how to start when there are no highlights, and links to the library', async () => {
+    await mountAt('/account/review', <DailyReviewPage state={ready([])} />, { viewer: VIEWER })
+    await expect
+      .element(page.getByTestId('daily-review-empty'))
+      .toHaveTextContent(
+        'Highlight passages while you read, and a few will come back here each day. Go to your library',
+      )
+    await expect.element(page.getByTestId('daily-review-empty').getByRole('link')).toHaveAttribute('href', '/library')
+    await expect.element(progress).not.toBeInTheDocument()
+    await expectNoAxeViolations()
+  })
+
+  it('says the review is off at size 0, and offers the setting', async () => {
+    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1')], 0)} />, { viewer: VIEWER })
+    await expect.element(page.getByTestId('daily-review-off')).toHaveTextContent('Daily review is off.')
+    await expect.element(shown).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('daily-review-size')).toHaveValue('0')
+  })
+
+  it('sets the number a day with a plain form from Off, 3, 5, 10 and 15', async () => {
+    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1')], 10)} />, { viewer: VIEWER })
+    const select = page.getByRole('combobox', { name: 'Highlights a day' })
+    await expect.element(select).toHaveValue('10')
+    const options = [...(select.element() as HTMLSelectElement).options].map((o) => [o.value, o.textContent])
+    expect(options).toEqual([
+      ['0', 'Off'],
+      ['3', '3'],
+      ['5', '5'],
+      ['10', '10'],
+      ['15', '15'],
+    ])
+    const form = page.getByTestId('daily-review-size-form').element() as HTMLFormElement
+    expect([form.method, new URL(form.action).pathname]).toEqual(['post', '/account/review'])
+    expect(Object.fromEntries(new FormData(form))).toEqual({ intent: 'size', size: '10' })
+    await expectNoAxeViolations()
+  })
+
+  it('says the review couldn’t be read', async () => {
+    await mountAt('/account/review', <DailyReviewPage state={{ state: 'unavailable' }} />, { viewer: VIEWER })
+    await expect
+      .element(page.getByTestId('daily-review-unavailable'))
+      .toHaveTextContent('Your daily review couldn’t be read. Try again in a few minutes.')
+  })
+})

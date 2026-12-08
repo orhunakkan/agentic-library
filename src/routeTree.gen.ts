@@ -74,6 +74,8 @@ import { Route as AccountQuizzesBookRouteImport } from './routes/account/quizzes
 import { Route as AccountReadAloudSpeakRouteImport } from './routes/account/read-aloud/speak'
 import { Route as AccountReposIndexRouteImport } from './routes/account/repos/index'
 import { Route as AccountReposNewRouteImport } from './routes/account/repos/new'
+import { Route as AccountReviewIndexRouteImport } from './routes/account/review/index'
+import { Route as AccountReviewIdRouteImport } from './routes/account/review/$id'
 import { Route as AccountShelvesNewRouteImport } from './routes/account/shelves/new'
 import { Route as AccountStatsIndexRouteImport } from './routes/account/stats/index'
 import { Route as AccountStatsFinishedRouteImport } from './routes/account/stats/finished'
@@ -460,6 +462,16 @@ const AccountReposNewRoute = AccountReposNewRouteImport.update({
   path: '/account/repos/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountReviewIndexRoute = AccountReviewIndexRouteImport.update({
+  id: '/account/review/',
+  path: '/account/review/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountReviewIdRoute = AccountReviewIdRouteImport.update({
+  id: '/account/review/$id',
+  path: '/account/review/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountShelvesNewRoute = AccountShelvesNewRouteImport.update({
   id: '/account/shelves/new',
   path: '/account/shelves/new',
@@ -829,6 +841,7 @@ export interface FileRoutesByFullPath {
   '/account/quizzes/$book': typeof AccountQuizzesBookRoute
   '/account/read-aloud/speak': typeof AccountReadAloudSpeakRoute
   '/account/repos/new': typeof AccountReposNewRoute
+  '/account/review/$id': typeof AccountReviewIdRoute
   '/account/shelves/new': typeof AccountShelvesNewRoute
   '/account/stats/finished': typeof AccountStatsFinishedRoute
   '/account/stats/goal': typeof AccountStatsGoalRoute
@@ -854,6 +867,7 @@ export interface FileRoutesByFullPath {
   '/account/notes/': typeof AccountNotesIndexRoute
   '/account/prompts/': typeof AccountPromptsIndexRoute
   '/account/repos/': typeof AccountReposIndexRoute
+  '/account/review/': typeof AccountReviewIndexRoute
   '/account/stats/': typeof AccountStatsIndexRoute
   '/account/users/': typeof AccountUsersIndexRoute
   '/account/vocabulary/': typeof AccountVocabularyIndexRoute
@@ -955,6 +969,7 @@ export interface FileRoutesByTo {
   '/account/quizzes/$book': typeof AccountQuizzesBookRoute
   '/account/read-aloud/speak': typeof AccountReadAloudSpeakRoute
   '/account/repos/new': typeof AccountReposNewRoute
+  '/account/review/$id': typeof AccountReviewIdRoute
   '/account/shelves/new': typeof AccountShelvesNewRoute
   '/account/stats/finished': typeof AccountStatsFinishedRoute
   '/account/stats/goal': typeof AccountStatsGoalRoute
@@ -980,6 +995,7 @@ export interface FileRoutesByTo {
   '/account/notes': typeof AccountNotesIndexRoute
   '/account/prompts': typeof AccountPromptsIndexRoute
   '/account/repos': typeof AccountReposIndexRoute
+  '/account/review': typeof AccountReviewIndexRoute
   '/account/stats': typeof AccountStatsIndexRoute
   '/account/users': typeof AccountUsersIndexRoute
   '/account/vocabulary': typeof AccountVocabularyIndexRoute
@@ -1082,6 +1098,7 @@ export interface FileRoutesById {
   '/account/quizzes/$book': typeof AccountQuizzesBookRoute
   '/account/read-aloud/speak': typeof AccountReadAloudSpeakRoute
   '/account/repos/new': typeof AccountReposNewRoute
+  '/account/review/$id': typeof AccountReviewIdRoute
   '/account/shelves/new': typeof AccountShelvesNewRoute
   '/account/stats/finished': typeof AccountStatsFinishedRoute
   '/account/stats/goal': typeof AccountStatsGoalRoute
@@ -1107,6 +1124,7 @@ export interface FileRoutesById {
   '/account/notes/': typeof AccountNotesIndexRoute
   '/account/prompts/': typeof AccountPromptsIndexRoute
   '/account/repos/': typeof AccountReposIndexRoute
+  '/account/review/': typeof AccountReviewIndexRoute
   '/account/stats/': typeof AccountStatsIndexRoute
   '/account/users/': typeof AccountUsersIndexRoute
   '/account/vocabulary/': typeof AccountVocabularyIndexRoute
@@ -1210,6 +1228,7 @@ export interface FileRouteTypes {
     | '/account/quizzes/$book'
     | '/account/read-aloud/speak'
     | '/account/repos/new'
+    | '/account/review/$id'
     | '/account/shelves/new'
     | '/account/stats/finished'
     | '/account/stats/goal'
@@ -1235,6 +1254,7 @@ export interface FileRouteTypes {
     | '/account/notes/'
     | '/account/prompts/'
     | '/account/repos/'
+    | '/account/review/'
     | '/account/stats/'
     | '/account/users/'
     | '/account/vocabulary/'
@@ -1336,6 +1356,7 @@ export interface FileRouteTypes {
     | '/account/quizzes/$book'
     | '/account/read-aloud/speak'
     | '/account/repos/new'
+    | '/account/review/$id'
     | '/account/shelves/new'
     | '/account/stats/finished'
     | '/account/stats/goal'
@@ -1361,6 +1382,7 @@ export interface FileRouteTypes {
     | '/account/notes'
     | '/account/prompts'
     | '/account/repos'
+    | '/account/review'
     | '/account/stats'
     | '/account/users'
     | '/account/vocabulary'
@@ -1462,6 +1484,7 @@ export interface FileRouteTypes {
     | '/account/quizzes/$book'
     | '/account/read-aloud/speak'
     | '/account/repos/new'
+    | '/account/review/$id'
     | '/account/shelves/new'
     | '/account/stats/finished'
     | '/account/stats/goal'
@@ -1487,6 +1510,7 @@ export interface FileRouteTypes {
     | '/account/notes/'
     | '/account/prompts/'
     | '/account/repos/'
+    | '/account/review/'
     | '/account/stats/'
     | '/account/users/'
     | '/account/vocabulary/'
@@ -1589,6 +1613,7 @@ export interface RootRouteChildren {
   AccountQuizzesBookRoute: typeof AccountQuizzesBookRoute
   AccountReadAloudSpeakRoute: typeof AccountReadAloudSpeakRoute
   AccountReposNewRoute: typeof AccountReposNewRoute
+  AccountReviewIdRoute: typeof AccountReviewIdRoute
   AccountShelvesNewRoute: typeof AccountShelvesNewRoute
   AccountStatsFinishedRoute: typeof AccountStatsFinishedRoute
   AccountStatsGoalRoute: typeof AccountStatsGoalRoute
@@ -1614,6 +1639,7 @@ export interface RootRouteChildren {
   AccountNotesIndexRoute: typeof AccountNotesIndexRoute
   AccountPromptsIndexRoute: typeof AccountPromptsIndexRoute
   AccountReposIndexRoute: typeof AccountReposIndexRoute
+  AccountReviewIndexRoute: typeof AccountReviewIndexRoute
   AccountStatsIndexRoute: typeof AccountStatsIndexRoute
   AccountUsersIndexRoute: typeof AccountUsersIndexRoute
   AccountVocabularyIndexRoute: typeof AccountVocabularyIndexRoute
@@ -2115,6 +2141,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountReposNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/review/': {
+      id: '/account/review/'
+      path: '/account/review'
+      fullPath: '/account/review/'
+      preLoaderRoute: typeof AccountReviewIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/review/$id': {
+      id: '/account/review/$id'
+      path: '/account/review/$id'
+      fullPath: '/account/review/$id'
+      preLoaderRoute: typeof AccountReviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/shelves/new': {
       id: '/account/shelves/new'
       path: '/account/shelves/new'
@@ -2589,6 +2629,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountQuizzesBookRoute: AccountQuizzesBookRoute,
   AccountReadAloudSpeakRoute: AccountReadAloudSpeakRoute,
   AccountReposNewRoute: AccountReposNewRoute,
+  AccountReviewIdRoute: AccountReviewIdRoute,
   AccountShelvesNewRoute: AccountShelvesNewRoute,
   AccountStatsFinishedRoute: AccountStatsFinishedRoute,
   AccountStatsGoalRoute: AccountStatsGoalRoute,
@@ -2614,6 +2655,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountNotesIndexRoute: AccountNotesIndexRoute,
   AccountPromptsIndexRoute: AccountPromptsIndexRoute,
   AccountReposIndexRoute: AccountReposIndexRoute,
+  AccountReviewIndexRoute: AccountReviewIndexRoute,
   AccountStatsIndexRoute: AccountStatsIndexRoute,
   AccountUsersIndexRoute: AccountUsersIndexRoute,
   AccountVocabularyIndexRoute: AccountVocabularyIndexRoute,

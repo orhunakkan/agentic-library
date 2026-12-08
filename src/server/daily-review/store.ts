@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import type { ReviewAction } from '~/shared/daily-review/contract'
 import {
   type DailySize,
   DEFAULT_DAILY_SIZE,
@@ -13,9 +14,6 @@ import { type BookRef, bookOf, slugOf } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
 import { newState, parseState, review } from '../flashcards/fsrs.ts'
 import { zoneOf } from '../reading-stats/read.ts'
-
-/** What the reader does with a highlight in the daily review: Keep, Less often, or Don't show again. */
-export type ReviewAction = 'keep' | 'less' | 'retire'
 
 /** A highlight that could come back today, with its book. */
 export type StoredCandidate = ReviewCandidate & { ref: BookRef }

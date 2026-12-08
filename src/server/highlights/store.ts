@@ -121,6 +121,19 @@ export async function getHighlight(
   return row ? { ...toRow(row), book: bookOf(row) } : null
 }
 
+/** The reader's highlights among `ids`, each with its book, in no set order; ids that aren't theirs are left out. */
+export async function highlightsById(
+  db: Db,
+  userId: number,
+  ids: readonly string[],
+): Promise<(HighlightRow & { book: BookRef })[]> {
+  const wanted = ids.filter(isHighlightId)
+  if (!wanted.length) return []
+  const rows = await db<RawWithBook[]>`
+    select ${db(WITH_BOOK)} from highlights where id = any(${wanted}::uuid[]) and user_id = ${userId}`
+  return rows.map((row) => ({ ...toRow(row), book: bookOf(row) }))
+}
+
 export async function updateHighlight(
   db: Db,
   userId: number,
