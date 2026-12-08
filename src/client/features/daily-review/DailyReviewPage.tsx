@@ -158,11 +158,23 @@ function useReviewListen(day: string, items: readonly DailyReviewItem[], done: R
   const index = here && readAloud.page && FOLLOWED.includes(readAloud.status) ? readAloud.page.index : null
   const reading = queue && index !== null ? (queue[index] ?? null) : null
 
+  /** The next highlight in the queue after the one being read that isn't done, leaving out `also`; -1 for none. */
+  const nextAfter = (from: number, also: string | null = null) =>
+    queue ? queue.findIndex((id, i) => i > from && id !== also && !done.has(id)) : -1
+
   const listen = () => {
-    if (here && FOLLOWED.includes(readAloud.status)) {
+    if (here && index !== null) {
       readAloud.setFollowing(true)
-      readAloud.toggle()
-      return
+      if (!reading || !done.has(reading)) {
+        readAloud.toggle()
+        return
+      }
+      /** Paused on a highlight done since: go on from the next one not done, as the page shows it. */
+      const next = nextAfter(index)
+      if (next !== -1) {
+        readAloud.start(key, { kind: 'page', chapter: 0, position: reviewPage(next) })
+        return
+      }
     }
     const left = items.filter((i) => !done.has(i.id))
     registerReviewSpeech(key, reviewSpeechData(day, left, navigator.language))
@@ -172,8 +184,8 @@ function useReviewListen(day: string, items: readonly DailyReviewItem[], done: R
 
   /** After the highlight being read is done, the voice goes on to the next one not done, or stops at the end. */
   const moveOn = (id: string) => {
-    if (!queue || index === null || id !== reading || readAloud.status === 'paused') return
-    const next = queue.findIndex((q, i) => i > index && q !== id && !done.has(q))
+    if (index === null || id !== reading || readAloud.status === 'paused') return
+    const next = nextAfter(index, id)
     if (next === -1) readAloud.pause()
     else readAloud.start(key, { kind: 'page', chapter: 0, position: reviewPage(next) })
   }

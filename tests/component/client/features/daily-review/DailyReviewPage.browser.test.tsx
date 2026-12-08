@@ -307,4 +307,19 @@ describe('listening to the day’s highlights', () => {
     await expect.element(shown).toHaveAttribute('data-key', 'h3')
     expect(fake.start).toHaveBeenCalledTimes(1)
   })
+
+  it('goes on from the highlight shown, not the one paused on, when Listen is pressed after it was done', async () => {
+    await mount()
+    await listen.click()
+    setFake(playing(0, 'paused'))
+    await page.getByTestId('daily-review-keep').click()
+    await expect.element(shown).toHaveAttribute('data-key', 'h3')
+    await listen.click()
+    expect(fake.toggle).not.toHaveBeenCalled()
+    expect(fake.start).toHaveBeenLastCalledWith(KEY, {
+      kind: 'page',
+      chapter: 0,
+      position: { chapter: 'review', page: 2 },
+    })
+  })
 })
