@@ -40,3 +40,6 @@ create table journal_entries (
 );
 create index journal_entries_user_slug_idx on journal_entries (user_id, book_slug, day desc) where book_slug is not null;
 create index journal_entries_user_book_idx on journal_entries (user_book_id, day desc) where user_book_id is not null;
+-- For the reader's own count under insertCapped's lock, the Journal page's list of books, the export and the cascade
+-- when the user is deleted, which filter on user_id across both kinds of book.
+create index journal_entries_user_idx on journal_entries (user_id, updated_at desc);
