@@ -86,6 +86,7 @@ const SEAMS: Seam[] = [
       'src/server/json-body.ts': 'defines them',
       'src/server/signed-in.ts': 'the gate',
       'src/server/passkeys/sign-in.ts': 'signed out, so outside the gate',
+      'src/server/koreader/sync.ts': 'KOReader signs in by its own headers, not the session, so outside the gate',
     },
   },
   {
@@ -185,6 +186,8 @@ const SEAMS: Seam[] = [
       'src/server/notes/pacing.ts': 'in-memory pacing of note saves: an audit row per auto-save would be too heavy',
       'src/server/api/pacing.ts': 'in-memory pacing of public API reads, as the repository views are paced',
       'src/server/quote-card/pacing.ts': 'in-memory pacing of quote card images, as the public API reads are paced',
+      'src/server/koreader/pacing.ts':
+        'in-memory pacing of KOReader sync requests and failed sign-ins, as the public API reads are paced',
     },
   },
   {

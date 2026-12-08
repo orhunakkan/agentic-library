@@ -24,6 +24,10 @@ export const WORD_LOOKUP_LIMIT: Limit = { max: 300, windowMs: 60 * MINUTE, block
 
 /** Reads of the public API (/api/v1/), by token or cookie, per reader. */
 export const API_READ_LIMIT: Limit = { max: 600, windowMs: 60 * MINUTE, blockMs: 0 }
+/** KOReader's progress sync: requests an hour for one e-reader key, about one every 6 seconds. */
+export const KOSYNC_LIMIT: Limit = { max: 600, windowMs: 60 * MINUTE, blockMs: 0 }
+/** KOReader's progress sync: failed sign-ins from one address in 10 minutes before every request from it is refused. */
+export const KOSYNC_SIGN_IN_LIMIT: Limit = { max: 30, windowMs: 10 * MINUTE, blockMs: 0 }
 
 /** Quote card images (/account/highlights/image/), per reader: each takes a few tens of milliseconds of CPU. */
 export const QUOTE_CARD_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }

@@ -34,6 +34,7 @@ import { Route as AccountSyncRouteImport } from './routes/account/sync'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as CoversFileRouteImport } from './routes/covers/$file'
+import { Route as KoreaderHealthcheckRouteImport } from './routes/koreader/healthcheck'
 import { Route as LibraryIndexRouteImport } from './routes/library/index'
 import { Route as MailEventsRouteImport } from './routes/mail/events'
 import { Route as OfflineFileRouteImport } from './routes/offline/$file'
@@ -98,6 +99,8 @@ import { Route as ApiV1CardsRouteImport } from './routes/api/v1/cards'
 import { Route as ApiV1HighlightsRouteImport } from './routes/api/v1/highlights'
 import { Route as ApiV1ProgressRouteImport } from './routes/api/v1/progress'
 import { Route as ImagesSlugFileRouteImport } from './routes/images/$slug/$file'
+import { Route as KoreaderUsersAuthRouteImport } from './routes/koreader/users/auth'
+import { Route as KoreaderUsersCreateRouteImport } from './routes/koreader/users/create'
 import { Route as LibrarySeriesIndexRouteImport } from './routes/library/$series/index'
 import { Route as LibrarySeriesBookRouteImport } from './routes/library/$series/$book'
 import { Route as OpdsBooksIndexRouteImport } from './routes/opds/books/index'
@@ -136,6 +139,8 @@ import { Route as ApiV1BooksIndexRouteImport } from './routes/api/v1/books/index
 import { Route as ApiV1BooksBookRouteImport } from './routes/api/v1/books/$book'
 import { Route as ApiV1NotesIndexRouteImport } from './routes/api/v1/notes/index'
 import { Route as ApiV1NotesIdRouteImport } from './routes/api/v1/notes/$id'
+import { Route as KoreaderSyncsProgressIndexRouteImport } from './routes/koreader/syncs/progress/index'
+import { Route as KoreaderSyncsProgressDocumentRouteImport } from './routes/koreader/syncs/progress/$document'
 import { Route as ReadBookPartChar123NChar125RouteImport } from './routes/read/$book/$part/{-$n}'
 import { Route as AccountBooksIdAudioNRouteImport } from './routes/account/books/$id/audio/$n'
 import { Route as AccountBooksIdAudioFinishRouteImport } from './routes/account/books/$id/audio/finish'
@@ -269,6 +274,11 @@ const ApiMeRoute = ApiMeRouteImport.update({
 const CoversFileRoute = CoversFileRouteImport.update({
   id: '/covers/$file',
   path: '/covers/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KoreaderHealthcheckRoute = KoreaderHealthcheckRouteImport.update({
+  id: '/koreader/healthcheck',
+  path: '/koreader/healthcheck',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibraryIndexRoute = LibraryIndexRouteImport.update({
@@ -592,6 +602,16 @@ const ImagesSlugFileRoute = ImagesSlugFileRouteImport.update({
   path: '/images/$slug/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KoreaderUsersAuthRoute = KoreaderUsersAuthRouteImport.update({
+  id: '/koreader/users/auth',
+  path: '/koreader/users/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KoreaderUsersCreateRoute = KoreaderUsersCreateRouteImport.update({
+  id: '/koreader/users/create',
+  path: '/koreader/users/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LibrarySeriesIndexRoute = LibrarySeriesIndexRouteImport.update({
   id: '/library/$series/',
   path: '/library/$series/',
@@ -790,6 +810,18 @@ const ApiV1NotesIdRoute = ApiV1NotesIdRouteImport.update({
   path: '/api/v1/notes/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KoreaderSyncsProgressIndexRoute =
+  KoreaderSyncsProgressIndexRouteImport.update({
+    id: '/koreader/syncs/progress/',
+    path: '/koreader/syncs/progress/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const KoreaderSyncsProgressDocumentRoute =
+  KoreaderSyncsProgressDocumentRouteImport.update({
+    id: '/koreader/syncs/progress/$document',
+    path: '/koreader/syncs/progress/$document',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ReadBookPartChar123NChar125Route =
   ReadBookPartChar123NChar125RouteImport.update({
     id: '/read/$book/$part/{-$n}',
@@ -868,6 +900,7 @@ export interface FileRoutesByFullPath {
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
+  '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
@@ -920,6 +953,8 @@ export interface FileRoutesByFullPath {
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
+  '/koreader/users/auth': typeof KoreaderUsersAuthRoute
+  '/koreader/users/create': typeof KoreaderUsersCreateRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
   '/opds/books/$file': typeof OpdsBooksFileRoute
   '/opds/covers/$file': typeof OpdsCoversFileRoute
@@ -962,6 +997,7 @@ export interface FileRoutesByFullPath {
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
+  '/koreader/syncs/progress/$document': typeof KoreaderSyncsProgressDocumentRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id/': typeof AccountBooksIdIndexRoute
   '/account/flashcards/export/': typeof AccountFlashcardsExportIndexRoute
@@ -972,6 +1008,7 @@ export interface FileRoutesByFullPath {
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
   '/api/v1/notes/': typeof ApiV1NotesIndexRoute
+  '/koreader/syncs/progress/': typeof KoreaderSyncsProgressIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
@@ -1006,6 +1043,7 @@ export interface FileRoutesByTo {
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
+  '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
@@ -1058,6 +1096,8 @@ export interface FileRoutesByTo {
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
+  '/koreader/users/auth': typeof KoreaderUsersAuthRoute
+  '/koreader/users/create': typeof KoreaderUsersCreateRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
   '/opds/books/$file': typeof OpdsBooksFileRoute
   '/opds/covers/$file': typeof OpdsCoversFileRoute
@@ -1100,6 +1140,7 @@ export interface FileRoutesByTo {
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
+  '/koreader/syncs/progress/$document': typeof KoreaderSyncsProgressDocumentRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id': typeof AccountBooksIdIndexRoute
   '/account/flashcards/export': typeof AccountFlashcardsExportIndexRoute
@@ -1110,6 +1151,7 @@ export interface FileRoutesByTo {
   '/account/shelves/$id': typeof AccountShelvesIdIndexRoute
   '/api/v1/books': typeof ApiV1BooksIndexRoute
   '/api/v1/notes': typeof ApiV1NotesIndexRoute
+  '/koreader/syncs/progress': typeof KoreaderSyncsProgressIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
@@ -1145,6 +1187,7 @@ export interface FileRoutesById {
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
+  '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
@@ -1197,6 +1240,8 @@ export interface FileRoutesById {
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
+  '/koreader/users/auth': typeof KoreaderUsersAuthRoute
+  '/koreader/users/create': typeof KoreaderUsersCreateRoute
   '/library/$series/$book': typeof LibrarySeriesBookRoute
   '/opds/books/$file': typeof OpdsBooksFileRoute
   '/opds/covers/$file': typeof OpdsCoversFileRoute
@@ -1239,6 +1284,7 @@ export interface FileRoutesById {
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
+  '/koreader/syncs/progress/$document': typeof KoreaderSyncsProgressDocumentRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
   '/account/books/$id/': typeof AccountBooksIdIndexRoute
   '/account/flashcards/export/': typeof AccountFlashcardsExportIndexRoute
@@ -1249,6 +1295,7 @@ export interface FileRoutesById {
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
   '/api/v1/notes/': typeof ApiV1NotesIndexRoute
+  '/koreader/syncs/progress/': typeof KoreaderSyncsProgressIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
   '/account/books/$id/chapters/$position': typeof AccountBooksIdChaptersPositionRoute
@@ -1285,6 +1332,7 @@ export interface FileRouteTypes {
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
+    | '/koreader/healthcheck'
     | '/mail/events'
     | '/offline/$file'
     | '/og/$'
@@ -1337,6 +1385,8 @@ export interface FileRouteTypes {
     | '/api/v1/highlights'
     | '/api/v1/progress'
     | '/images/$slug/$file'
+    | '/koreader/users/auth'
+    | '/koreader/users/create'
     | '/library/$series/$book'
     | '/opds/books/$file'
     | '/opds/covers/$file'
@@ -1379,6 +1429,7 @@ export interface FileRouteTypes {
     | '/account/users/invites/new'
     | '/api/v1/books/$book'
     | '/api/v1/notes/$id'
+    | '/koreader/syncs/progress/$document'
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id/'
     | '/account/flashcards/export/'
@@ -1389,6 +1440,7 @@ export interface FileRouteTypes {
     | '/account/shelves/$id/'
     | '/api/v1/books/'
     | '/api/v1/notes/'
+    | '/koreader/syncs/progress/'
     | '/account/books/$id/audio/$n'
     | '/account/books/$id/audio/finish'
     | '/account/books/$id/chapters/$position'
@@ -1423,6 +1475,7 @@ export interface FileRouteTypes {
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
+    | '/koreader/healthcheck'
     | '/mail/events'
     | '/offline/$file'
     | '/og/$'
@@ -1475,6 +1528,8 @@ export interface FileRouteTypes {
     | '/api/v1/highlights'
     | '/api/v1/progress'
     | '/images/$slug/$file'
+    | '/koreader/users/auth'
+    | '/koreader/users/create'
     | '/library/$series/$book'
     | '/opds/books/$file'
     | '/opds/covers/$file'
@@ -1517,6 +1572,7 @@ export interface FileRouteTypes {
     | '/account/users/invites/new'
     | '/api/v1/books/$book'
     | '/api/v1/notes/$id'
+    | '/koreader/syncs/progress/$document'
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id'
     | '/account/flashcards/export'
@@ -1527,6 +1583,7 @@ export interface FileRouteTypes {
     | '/account/shelves/$id'
     | '/api/v1/books'
     | '/api/v1/notes'
+    | '/koreader/syncs/progress'
     | '/account/books/$id/audio/$n'
     | '/account/books/$id/audio/finish'
     | '/account/books/$id/chapters/$position'
@@ -1561,6 +1618,7 @@ export interface FileRouteTypes {
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
+    | '/koreader/healthcheck'
     | '/mail/events'
     | '/offline/$file'
     | '/og/$'
@@ -1613,6 +1671,8 @@ export interface FileRouteTypes {
     | '/api/v1/highlights'
     | '/api/v1/progress'
     | '/images/$slug/$file'
+    | '/koreader/users/auth'
+    | '/koreader/users/create'
     | '/library/$series/$book'
     | '/opds/books/$file'
     | '/opds/covers/$file'
@@ -1655,6 +1715,7 @@ export interface FileRouteTypes {
     | '/account/users/invites/new'
     | '/api/v1/books/$book'
     | '/api/v1/notes/$id'
+    | '/koreader/syncs/progress/$document'
     | '/read/$book/$part/{-$n}'
     | '/account/books/$id/'
     | '/account/flashcards/export/'
@@ -1665,6 +1726,7 @@ export interface FileRouteTypes {
     | '/account/shelves/$id/'
     | '/api/v1/books/'
     | '/api/v1/notes/'
+    | '/koreader/syncs/progress/'
     | '/account/books/$id/audio/$n'
     | '/account/books/$id/audio/finish'
     | '/account/books/$id/chapters/$position'
@@ -1700,6 +1762,7 @@ export interface RootRouteChildren {
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMeRoute: typeof ApiMeRoute
   CoversFileRoute: typeof CoversFileRoute
+  KoreaderHealthcheckRoute: typeof KoreaderHealthcheckRoute
   MailEventsRoute: typeof MailEventsRoute
   OfflineFileRoute: typeof OfflineFileRoute
   OgSplatRoute: typeof OgSplatRoute
@@ -1752,6 +1815,8 @@ export interface RootRouteChildren {
   ApiV1HighlightsRoute: typeof ApiV1HighlightsRoute
   ApiV1ProgressRoute: typeof ApiV1ProgressRoute
   ImagesSlugFileRoute: typeof ImagesSlugFileRoute
+  KoreaderUsersAuthRoute: typeof KoreaderUsersAuthRoute
+  KoreaderUsersCreateRoute: typeof KoreaderUsersCreateRoute
   LibrarySeriesBookRoute: typeof LibrarySeriesBookRoute
   OpdsBooksFileRoute: typeof OpdsBooksFileRoute
   OpdsCoversFileRoute: typeof OpdsCoversFileRoute
@@ -1794,6 +1859,7 @@ export interface RootRouteChildren {
   AccountUsersInvitesNewRoute: typeof AccountUsersInvitesNewRoute
   ApiV1BooksBookRoute: typeof ApiV1BooksBookRoute
   ApiV1NotesIdRoute: typeof ApiV1NotesIdRoute
+  KoreaderSyncsProgressDocumentRoute: typeof KoreaderSyncsProgressDocumentRoute
   ReadBookPartChar123NChar125Route: typeof ReadBookPartChar123NChar125Route
   AccountBooksIdIndexRoute: typeof AccountBooksIdIndexRoute
   AccountFlashcardsExportIndexRoute: typeof AccountFlashcardsExportIndexRoute
@@ -1804,6 +1870,7 @@ export interface RootRouteChildren {
   AccountShelvesIdIndexRoute: typeof AccountShelvesIdIndexRoute
   ApiV1BooksIndexRoute: typeof ApiV1BooksIndexRoute
   ApiV1NotesIndexRoute: typeof ApiV1NotesIndexRoute
+  KoreaderSyncsProgressIndexRoute: typeof KoreaderSyncsProgressIndexRoute
   AccountBooksIdAudioNRoute: typeof AccountBooksIdAudioNRoute
   AccountBooksIdAudioFinishRoute: typeof AccountBooksIdAudioFinishRoute
   AccountBooksIdChaptersPositionRoute: typeof AccountBooksIdChaptersPositionRoute
@@ -1989,6 +2056,13 @@ declare module '@tanstack/react-router' {
       path: '/covers/$file'
       fullPath: '/covers/$file'
       preLoaderRoute: typeof CoversFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/koreader/healthcheck': {
+      id: '/koreader/healthcheck'
+      path: '/koreader/healthcheck'
+      fullPath: '/koreader/healthcheck'
+      preLoaderRoute: typeof KoreaderHealthcheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library/': {
@@ -2439,6 +2513,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImagesSlugFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/koreader/users/auth': {
+      id: '/koreader/users/auth'
+      path: '/koreader/users/auth'
+      fullPath: '/koreader/users/auth'
+      preLoaderRoute: typeof KoreaderUsersAuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/koreader/users/create': {
+      id: '/koreader/users/create'
+      path: '/koreader/users/create'
+      fullPath: '/koreader/users/create'
+      preLoaderRoute: typeof KoreaderUsersCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/library/$series/': {
       id: '/library/$series/'
       path: '/library/$series'
@@ -2705,6 +2793,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1NotesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/koreader/syncs/progress/': {
+      id: '/koreader/syncs/progress/'
+      path: '/koreader/syncs/progress'
+      fullPath: '/koreader/syncs/progress/'
+      preLoaderRoute: typeof KoreaderSyncsProgressIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/koreader/syncs/progress/$document': {
+      id: '/koreader/syncs/progress/$document'
+      path: '/koreader/syncs/progress/$document'
+      fullPath: '/koreader/syncs/progress/$document'
+      preLoaderRoute: typeof KoreaderSyncsProgressDocumentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/read/$book/$part/{-$n}': {
       id: '/read/$book/$part/{-$n}'
       path: '/read/$book/$part/{-$n}'
@@ -2796,6 +2898,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMcpRoute: ApiMcpRoute,
   ApiMeRoute: ApiMeRoute,
   CoversFileRoute: CoversFileRoute,
+  KoreaderHealthcheckRoute: KoreaderHealthcheckRoute,
   MailEventsRoute: MailEventsRoute,
   OfflineFileRoute: OfflineFileRoute,
   OgSplatRoute: OgSplatRoute,
@@ -2848,6 +2951,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1HighlightsRoute: ApiV1HighlightsRoute,
   ApiV1ProgressRoute: ApiV1ProgressRoute,
   ImagesSlugFileRoute: ImagesSlugFileRoute,
+  KoreaderUsersAuthRoute: KoreaderUsersAuthRoute,
+  KoreaderUsersCreateRoute: KoreaderUsersCreateRoute,
   LibrarySeriesBookRoute: LibrarySeriesBookRoute,
   OpdsBooksFileRoute: OpdsBooksFileRoute,
   OpdsCoversFileRoute: OpdsCoversFileRoute,
@@ -2890,6 +2995,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountUsersInvitesNewRoute: AccountUsersInvitesNewRoute,
   ApiV1BooksBookRoute: ApiV1BooksBookRoute,
   ApiV1NotesIdRoute: ApiV1NotesIdRoute,
+  KoreaderSyncsProgressDocumentRoute: KoreaderSyncsProgressDocumentRoute,
   ReadBookPartChar123NChar125Route: ReadBookPartChar123NChar125Route,
   AccountBooksIdIndexRoute: AccountBooksIdIndexRoute,
   AccountFlashcardsExportIndexRoute: AccountFlashcardsExportIndexRoute,
@@ -2900,6 +3006,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountShelvesIdIndexRoute: AccountShelvesIdIndexRoute,
   ApiV1BooksIndexRoute: ApiV1BooksIndexRoute,
   ApiV1NotesIndexRoute: ApiV1NotesIndexRoute,
+  KoreaderSyncsProgressIndexRoute: KoreaderSyncsProgressIndexRoute,
   AccountBooksIdAudioNRoute: AccountBooksIdAudioNRoute,
   AccountBooksIdAudioFinishRoute: AccountBooksIdAudioFinishRoute,
   AccountBooksIdChaptersPositionRoute: AccountBooksIdChaptersPositionRoute,

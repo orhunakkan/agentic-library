@@ -99,10 +99,22 @@ export async function fileFor(db: Db, userId: number, bookId: string): Promise<K
  * the one linked last.
  */
 export async function findByDigest(db: Db, userId: number, digest: string): Promise<KoreaderFile | null> {
+  const lower = digest.toLowerCase()
   const [row] = await db<Raw[]>`
     select ${COLUMNS(db)} from koreader_files
-    where user_id = ${userId} and (partial_md5 = ${digest} or name_md5 = ${digest})
+    where user_id = ${userId} and (partial_md5 = ${lower} or name_md5 = ${lower})
     order by linked_at desc, user_book_id
     limit 1`
   return row ? toFile(row) : null
+}
+
+/**
+ * Keeps the place KOReader sent for one of the reader's books, as it sent it, with the time Folio stored its own place
+ * from it, so KOReader gets it back unchanged while Folio's place hasn't moved since.
+ */
+export async function saveKoPlace(db: Db, userId: number, bookId: string, place: KoreaderPlace): Promise<void> {
+  await db`
+    update koreader_files set ko_progress = ${place.progress}, ko_percentage = ${place.percentage},
+      ko_device_id = ${place.deviceId}, ko_at = ${place.at}
+    where user_book_id = ${bookId} and user_id = ${userId}`
 }
