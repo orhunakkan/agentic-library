@@ -83,6 +83,19 @@ describe('note page texts', () => {
     expect((await pageTexts(db(), owner, note.id))[0]?.current).toBe(false)
   })
 
+  it('keeps a current text when a read of an older page finishes after it', async () => {
+    const owner = await newUser()
+    const note = await noteWithPages(owner, 1)
+    const [first = ''] = note.pageIds
+    const before = await storedPage(db(), owner, note.id, first)
+    await saveNotePage(db(), owner, note.id, first, pageWith(7), note.revision)
+    expect(await read(owner, note.id, first, 'Newer')).toBe('saved')
+    expect(
+      await savePageText(db(), owner, note.id, first, { text: 'Older', model: 'm', pageMd5: before?.md5 ?? '' }),
+    ).toBe('kept')
+    expect((await pageTexts(db(), owner, note.id))[0]).toMatchObject({ text: 'Newer', current: true })
+  })
+
   it('refuses to save text for someone else’s page', async () => {
     const owner = await newUser()
     const other = await newUser()

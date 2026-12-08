@@ -34,8 +34,9 @@ export async function storedPage(db: Db, userId: number, noteId: string, pageId:
 
 /**
  * Keeps the text a model read from a page of the reader's note, replacing any text read before. `pageMd5` is the md5
- * of the page as it was read, so text read from a page saved since is stored as out of date. `'missing'` when the
- * page isn't the reader's.
+ * of the page as it was read, so text read from a page saved since is stored as out of date. A current text is never
+ * replaced by one read from an older page, as when two reads of the page overlap: that answers `'kept'`. `'missing'`
+ * when the page isn't the reader's.
  */
 export async function savePageText(
   db: Db,
@@ -43,7 +44,7 @@ export async function savePageText(
   noteId: string,
   pageId: string,
   read: { text: string; model: string; pageMd5: string },
-): Promise<'saved' | 'missing'> {
+): Promise<'saved' | 'kept' | 'missing'> {
   if (!isUuid(noteId) || !isUuid(pageId)) return 'missing'
   const saved = await db`
     insert into note_page_texts (page_id, text, page_md5, model)
@@ -51,8 +52,11 @@ export async function savePageText(
     from note_pages p join notes n on n.id = p.note_id
     where p.id = ${pageId} and p.note_id = ${noteId} and n.user_id = ${userId}
     on conflict (page_id) do update
-      set text = excluded.text, page_md5 = excluded.page_md5, model = excluded.model, read_at = now()`
-  return saved.count === 0 ? 'missing' : 'saved'
+      set text = excluded.text, page_md5 = excluded.page_md5, model = excluded.model, read_at = now()
+      where excluded.page_md5 = (select md5(page::text) from note_pages where id = excluded.page_id)
+        or note_page_texts.page_md5 <> (select md5(page::text) from note_pages where id = excluded.page_id)`
+  if (saved.count > 0) return 'saved'
+  return (await storedPage(db, userId, noteId, pageId)) ? 'kept' : 'missing'
 }
 
 /** The text read from each page of the reader's note that has some, in page order. */
