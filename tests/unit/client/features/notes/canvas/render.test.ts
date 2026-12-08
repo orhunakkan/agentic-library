@@ -105,6 +105,58 @@ describe('renderPage', () => {
     ])
   })
 
+  it('moves and scales the page to the part the camera shows', () => {
+    const { context, calls } = recordingContext()
+    renderPage(
+      context,
+      { version: 1, strokes: [] },
+      { pageColor: 'light', scale: 0.5, camera: { zoom: 3, x: 100, y: 200 } },
+    )
+    expect(calls[0]).toEqual({ name: 'setTransform', args: [1.5, 0, 0, 1.5, -150, -300] })
+  })
+
+  it('draws only the grid lines in view, across the view, one device pixel wide at the zoom', () => {
+    const { context, calls } = recordingContext()
+    const camera = { zoom: 4, x: 1000, y: 2000 }
+    renderPage(context, { version: 1, strokes: [] }, { pageColor: 'light', scale: 0.25, camera })
+    /** At 400% of a quarter scale, a canvas pixel is a page unit, so each line sits half a unit past its mark. */
+    const starts = gridStarts(calls)
+    const columns = starts.filter(([, y]) => y === 2000).map(([x]) => x)
+    const rows = starts.filter(([x]) => x === 1000).map(([, y]) => y)
+    expect(columns).toEqual(Array.from({ length: 11 }, (_, i) => 1000 + i * GRID_SPACING + 0.5))
+    expect(rows).toEqual(Array.from({ length: 15 }, (_, i) => 2000 + i * GRID_SPACING + 0.5))
+    expect(starts).toHaveLength(26)
+    expect(context.lineWidth).toBe(1)
+  })
+
+  it('skips the strokes out of view, but draws one whose ink reaches into it', () => {
+    const { context, calls } = recordingContext()
+    const camera = { zoom: 4, x: 1000, y: 2000 }
+    const strokes: Stroke[] = [
+      line('pen', 300),
+      { tool: 'pen', color: 'blue', width: 'medium', points: [1200, 2100, 50, 1300, 2100, 50] },
+      { tool: 'highlighter', color: 'yellow', width: 'bold', points: [100, 1990, 50, 990, 1990, 50] },
+      { tool: 'pen', color: 'green', width: 'fine', points: [1600, 2100, 50, 1700, 2100, 50] },
+    ]
+    renderPage(context, { version: 1, strokes }, { pageColor: 'light', scale: 0.25, camera })
+    const fills = calls.filter((call) => call.name === 'fill').map((call) => call.args[0])
+    expect(fills).toEqual([
+      inkShade({ tool: 'highlighter', color: 'yellow' }, 'light'),
+      inkShade({ tool: 'pen', color: 'blue' }, 'light'),
+    ])
+  })
+
+  it('draws the whole page as before at the camera that fits it', () => {
+    const page: NotePage = { version: 1, strokes: [line('pen', 300), line('highlighter', 2900)] }
+    const before = recordingContext()
+    renderPage(before.context, page, { pageColor: 'light', scale: 0.4 })
+    const fit = recordingContext()
+    renderPage(fit.context, page, { pageColor: 'light', scale: 0.4, camera: { zoom: 1, x: 0, y: 0 } })
+    expect(fit.calls).toEqual(before.calls)
+    expect(before.calls[0]).toEqual({ name: 'setTransform', args: [0.4, 0, 0, 0.4, 0, 0] })
+    expect(before.calls.filter((call) => call.name === 'fill')).toHaveLength(2)
+  })
+
   it('draws a stroke still being drawn on its own, without keeping its outline, and puts the opacity back', () => {
     const { context, calls } = recordingContext()
     const live: Stroke = { tool: 'highlighter', color: 'pink', width: 'bold', points: [100, 100, 50] }

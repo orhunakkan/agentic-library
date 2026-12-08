@@ -1,6 +1,7 @@
 import type { Stroke } from '~/shared/notes/format'
 import { MAX_POINTS_PER_STROKE, MAX_PRESSURE } from '~/shared/notes/limits'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
+import { type Camera, FIT } from './camera'
 
 /** A mouse has no real pressure, so every one of its points is drawn at middling pressure. */
 export const MOUSE_PRESSURE = 50
@@ -44,11 +45,14 @@ export interface ScreenPoint {
 
 const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value))
 
-/** A screen point as a stroke stores it: whole page units on the page, and a pressure from 0 to 100. */
-export function toPagePoint(point: ScreenPoint, box: PageBox): [number, number, number] {
-  const unitsPerPixel = PAGE_WIDTH / box.width
-  const x = clamp(Math.round((point.clientX - box.left) * unitsPerPixel), PAGE_WIDTH)
-  const y = clamp(Math.round((point.clientY - box.top) * unitsPerPixel), PAGE_HEIGHT)
+/**
+ * A screen point as a stroke stores it: whole page units on the page, and a pressure from 0 to 100. `box` is the frame
+ * on the screen, and `camera` the part of the page it shows.
+ */
+export function toPagePoint(point: ScreenPoint, box: PageBox, camera: Camera = FIT): [number, number, number] {
+  const unitsPerPixel = PAGE_WIDTH / (box.width * camera.zoom)
+  const x = clamp(Math.round(camera.x + (point.clientX - box.left) * unitsPerPixel), PAGE_WIDTH)
+  const y = clamp(Math.round(camera.y + (point.clientY - box.top) * unitsPerPixel), PAGE_HEIGHT)
   const pressure =
     point.pointerType === 'mouse' ? MOUSE_PRESSURE : clamp(Math.round(point.pressure * MAX_PRESSURE), MAX_PRESSURE)
   return [x, y, pressure]

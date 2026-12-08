@@ -10,8 +10,9 @@ import { pointCount, type Stroke } from '~/shared/notes/format'
 import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import type { Ink, PageColor } from '~/shared/notes/palette'
+import { type Camera, FIT } from './canvas/camera'
 import { addPoint, isDrawingPointer, isStylusTouch, type PageBox, toPagePoint } from './canvas/input'
-import { drawStroke, renderPage } from './canvas/render'
+import { drawStroke, renderPage, setView } from './canvas/render'
 import { FULL_ROOM, isFull, type PageRoom } from './room'
 
 /** The ink the next stroke is drawn in. */
@@ -36,8 +37,8 @@ export const MAX_PAGE_WIDTH = 900
  * or erasing, from the last place it was.
  */
 type Live =
-  | { kind: 'draw'; pointerId: number; box: PageBox; ended: Stroke[]; stroke: Stroke; points: number }
-  | { kind: 'erase'; pointerId: number; box: PageBox; at: [number, number] }
+  | { kind: 'draw'; pointerId: number; box: PageBox; camera: Camera; ended: Stroke[]; stroke: Stroke; points: number }
+  | { kind: 'erase'; pointerId: number; box: PageBox; camera: Camera; at: [number, number] }
 
 /** The canvas's size in its own pixels for a page `width` CSS pixels wide, sharp on a high-density screen. */
 function sizeCanvas(canvas: HTMLCanvasElement, width: number): number {
@@ -66,6 +67,7 @@ export function PageCanvas({
   pageColor,
   ink,
   room = FULL_ROOM,
+  camera = FIT,
   onStrokes,
   onErase,
 }: {
@@ -77,6 +79,8 @@ export function PageCanvas({
   ink: StrokeInk | null
   /** How much more ink the page can take: a stroke ends where it runs out, and none starts on a full page. */
   room?: PageRoom
+  /** The part of the page the frame shows: the whole page by default. */
+  camera?: Camera
   /** Called with a stroke once it ends: in more than one part when it was split at its point limit. */
   onStrokes: (ended: Stroke[]) => void
   /** Called with each stretch of an eraser drag, as [x, y, …] in page units, and with null when the drag ends. */
@@ -105,8 +109,9 @@ export function PageCanvas({
     const canvas = baseRef.current
     const context = canvas?.getContext('2d')
     if (!canvas || !context || width === 0) return
-    renderPage(context, { version: 1, strokes: [...strokes] }, { pageColor, scale: sizeCanvas(canvas, width) })
-  }, [strokes, pageColor, width])
+    const scale = sizeCanvas(canvas, width)
+    renderPage(context, { version: 1, strokes: [...strokes] }, { pageColor, scale, camera })
+  }, [strokes, pageColor, width, camera])
 
   const drawLive = () => {
     frameRequest.current = 0
@@ -118,7 +123,7 @@ export function PageCanvas({
     context.clearRect(0, 0, canvas.width, canvas.height)
     const live = liveRef.current
     if (live?.kind !== 'draw') return
-    context.setTransform(scale, 0, 0, scale, 0, 0)
+    setView(context, scale, live.camera)
     for (const part of live.ended) drawStroke(context, part, pageColor)
     drawStroke(context, live.stroke, pageColor, false)
   }
@@ -155,14 +160,14 @@ export function PageCanvas({
     }
     const rect = target.getBoundingClientRect()
     const box = { left: rect.left, top: rect.top, width: rect.width }
-    const [x, y, pressure] = toPagePoint(event, box)
+    const [x, y, pressure] = toPagePoint(event, box, camera)
     const { pointerId } = event
     if (ink) {
       const stroke = { ...ink, points: [x, y, pressure] }
-      liveRef.current = { kind: 'draw', pointerId, box, ended: [], stroke, points: 1 }
+      liveRef.current = { kind: 'draw', pointerId, box, camera, ended: [], stroke, points: 1 }
       scheduleDraw()
     } else {
-      liveRef.current = { kind: 'erase', pointerId, box, at: [x, y] }
+      liveRef.current = { kind: 'erase', pointerId, box, camera, at: [x, y] }
       onErase([x, y])
     }
   }
@@ -171,7 +176,7 @@ export function PageCanvas({
     const live = liveRef.current
     if (!live || live.pointerId !== event.pointerId) return
     for (const point of pointsOf(event.nativeEvent)) {
-      const pagePoint = toPagePoint(point, live.box)
+      const pagePoint = toPagePoint(point, live.box, live.camera)
       if (live.kind === 'draw') {
         const pointsBefore = pointCount(live.stroke)
         const startsAnother = pointsBefore >= MAX_POINTS_PER_STROKE

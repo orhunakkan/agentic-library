@@ -68,6 +68,25 @@ describe('toPagePoint', () => {
     ])
   })
 
+  it('turns a screen point into the page units the camera shows there', () => {
+    const box = { left: 30, top: 200, width: 1050 }
+    const pen = (clientX: number, clientY: number) => ({ clientX, clientY, pressure: 0.5, pointerType: 'pen' })
+    const camera = { zoom: 2, x: 1050, y: 0 }
+    /** At 200% on a page 1,050 pixels wide, a pixel is one page unit. */
+    expect(toPagePoint(pen(30, 200), box, camera)).toEqual([1050, 0, 50])
+    expect(toPagePoint(pen(30 + 525, 200 + 700), box, camera)).toEqual([1575, 700, 50])
+    expect(toPagePoint(pen(30 + 100.4, 200 + 10.6), box, { zoom: 4, x: 300, y: 2000 })).toEqual([350, 2005, 50])
+  })
+
+  it('keeps a point the camera puts off the page on its edge', () => {
+    const box = { left: 0, top: 0, width: 1050 }
+    const pen = (clientX: number, clientY: number) => ({ clientX, clientY, pressure: 0.5, pointerType: 'pen' })
+    expect(toPagePoint(pen(1100, 1500), box, { zoom: 2, x: 1050, y: 1485 })).toEqual([PAGE_WIDTH, PAGE_HEIGHT, 50])
+    expect(toPagePoint(pen(-50, -50), box, { zoom: 2, x: 0, y: 0 })).toEqual([0, 0, 50])
+    /** Off the frame but still on the page, a point keeps its place: a stroke may run out of the view. */
+    expect(toPagePoint(pen(-50, 0), box, { zoom: 2, x: 1050, y: 0 })).toEqual([1000, 0, 50])
+  })
+
   it("keeps a pen's pressure from 0 to 100, and gives a mouse a constant one", () => {
     const box = { left: 0, top: 0, width: PAGE_WIDTH }
     const at = (pressure: number, pointerType: string) =>

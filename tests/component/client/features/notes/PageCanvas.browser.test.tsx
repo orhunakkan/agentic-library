@@ -3,9 +3,13 @@ import { page } from 'vitest/browser'
 import { PageCanvas } from '~/client/features/notes/PageCanvas'
 import type { Stroke } from '~/shared/notes/format'
 import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
+import { inkShade, pageShades } from '~/shared/notes/palette'
 import { mount } from '../../../../support/client/mount'
 
 const notePage = page.getByRole('img', { name: 'Note page' })
+
+/** A `#rrggbb` colour as the opaque pixel a canvas reads back. */
+const hex = (colour: string) => [1, 3, 5].map((i) => Number.parseInt(colour.slice(i, i + 2), 16)).concat(255)
 
 function pointer(type: string, x: number, y: number) {
   const rect = notePage.element().getBoundingClientRect()
@@ -61,6 +65,63 @@ describe('PageCanvas', () => {
     const at = (pixels: number) => Math.round(pixels * unitsPerPixel)
     expect(onErase.mock.calls).toEqual([[[at(10), at(10)]], [[at(10), at(10), at(20), at(10)]], [null]])
     expect(onStrokes).not.toHaveBeenCalled()
+  })
+
+  it('stores a stroke drawn through a camera at the page units the camera shows', async () => {
+    const onStrokes = vi.fn<(ended: Stroke[]) => void>()
+    mount(
+      <div style={{ width: 600 }}>
+        <PageCanvas
+          strokes={[]}
+          pageColor="light"
+          ink={{ tool: 'pen', color: 'red', width: 'bold' }}
+          camera={{ zoom: 2, x: 1050, y: 0 }}
+          onStrokes={onStrokes}
+          onErase={vi.fn()}
+        />
+      </div>,
+    )
+    await expect.element(notePage).toBeVisible()
+    const unitsPerPixel = 2100 / (notePage.element().getBoundingClientRect().width * 2)
+    pointer('pointerdown', 0, 0)
+    pointer('pointermove', 100, 50)
+    pointer('pointerup', 100, 50)
+    const points = onStrokes.mock.calls[0]?.[0]?.[0]?.points
+    expect(points?.slice(0, 2)).toEqual([1050, 0])
+    expect(points?.slice(3, 5)).toEqual([1050 + Math.round(100 * unitsPerPixel), Math.round(50 * unitsPerPixel)])
+  })
+
+  it('draws the part of the page the camera shows, and the stroke under way through it', async () => {
+    const red: Stroke = { tool: 'pen', color: 'red', width: 'bold', points: [1100, 100, 80, 1500, 100, 80] }
+    mount(
+      <div style={{ width: 600 }}>
+        <PageCanvas
+          strokes={[red]}
+          pageColor="light"
+          ink={{ tool: 'pen', color: 'ink', width: 'bold' }}
+          camera={{ zoom: 2, x: 1050, y: 0 }}
+          onStrokes={vi.fn()}
+          onErase={vi.fn()}
+        />
+      </div>,
+    )
+    await expect.element(notePage).toBeVisible()
+    const [base, overlay] = Array.from(notePage.element().querySelectorAll('canvas'))
+    /** At 200% from x = 1050 the frame shows 1,050 units across: page point (1325, 100) is 275/1050 of the way across. */
+    const colourAt = (canvas: HTMLCanvasElement | undefined, across: number, down: number) => {
+      const context = canvas?.getContext('2d')
+      if (!canvas || !context) throw new Error('No canvas')
+      const x = Math.round(canvas.width * across)
+      const y = Math.round(canvas.height * down)
+      return Array.from(context.getImageData(x, y, 1, 1).data)
+    }
+    await expect.poll(() => colourAt(base, 275 / 1050, 100 / 1485)).toEqual(hex(inkShade(red, 'light')))
+    expect(colourAt(base, 275 / 1050, 425 / 1485)).toEqual(hex(pageShades('light').paper))
+    pointer('pointerdown', 10, 300)
+    pointer('pointermove', 200, 300)
+    const rect = notePage.element().getBoundingClientRect()
+    await expect.poll(() => colourAt(overlay, 100 / rect.width, 300 / rect.height)[3]).toBe(255)
+    pointer('pointerup', 200, 300)
   })
 
   it("doesn't start a stroke when the page has no room", async () => {
