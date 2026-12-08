@@ -61,6 +61,7 @@ describe('migrations', () => {
       'listening_places',
       'login_attempts',
       'note_links',
+      'note_page_texts',
       'note_pages',
       'notes',
       'oidc_states',
@@ -893,6 +894,33 @@ describe('migrations', () => {
     await insert(Buffer.alloc(32, 2), Buffer.alloc(32, 9))
     await expect(insert(Buffer.alloc(32, 3), Buffer.alloc(32, 9))).rejects.toThrow(/opds_keys_sync_hash_key/)
     await expect(insert(Buffer.alloc(32, 4), Buffer.alloc(31, 8))).rejects.toThrow(/check/)
+  })
+
+  it('add page texts beside the previous release’s note pages, keeping the pages as they were', async () => {
+    await migrateBefore('0064')
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    const [note] = await sql<{ id: string }[]>`insert into notes (user_id) values (${user?.id ?? ''}) returning id`
+    const page = { version: 1, strokes: [] }
+    const [stored] = await sql<{ id: string }[]>`
+      insert into note_pages (note_id, position, page) values (${note?.id ?? ''}, 0, ${sql.json(page)}) returning id`
+    const pageId = stored?.id ?? ''
+    await migrate({ url: databaseUrl })
+    expect(await sql`select id, position, page from note_pages`).toEqual([{ id: pageId, position: 0, page }])
+    const [{ md5 = '' } = {}] = await sql<{ md5: string }[]>`select md5(page::text) as md5 from note_pages`
+    const insert = (text: string, pageMd5 = md5, model = 'claude-haiku-5-5') => sql`
+      insert into note_page_texts (page_id, text, page_md5, model) values (${pageId}, ${text}, ${pageMd5}, ${model})`
+    await expect(insert('x'.repeat(5001))).rejects.toThrow(/check/)
+    await expect(insert('x', 'short')).rejects.toThrow(/check/)
+    await expect(insert('x', md5, '')).rejects.toThrow(/check/)
+    await expect(insert('x', md5, 'm'.repeat(201))).rejects.toThrow(/check/)
+    await insert('x'.repeat(5000))
+    await expect(insert('again')).rejects.toThrow(/duplicate/)
+    expect(await sql`select page_id, model, read_at is not null as read from note_page_texts`).toEqual([
+      { page_id: pageId, model: 'claude-haiku-5-5', read: true },
+    ])
+    await sql`delete from note_pages where id = ${pageId}`
+    expect(await sql`select 1 from note_page_texts`).toHaveLength(0)
   })
 
   it('roll a failing file back completely', async () => {

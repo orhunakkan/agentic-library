@@ -1,0 +1,76 @@
+import '@tanstack/react-start/server-only'
+import type { NotePage } from '~/shared/notes/format'
+import { isUuid } from '../../shared/uuid.ts'
+import type { Db } from '../db.ts'
+
+/** A page of the reader's note as stored, with the md5 of its JSON read in the same query. */
+export interface StoredPage {
+  page: NotePage
+  md5: string
+}
+
+/** The text a model read from a page, and whether the page is still as it was when it was read. */
+export interface StoredPageText {
+  pageId: string
+  text: string
+  model: string
+  readAt: Date
+  current: boolean
+}
+
+/** A page of the reader's note with the md5 its text is compared by, or null when it isn't theirs. */
+export async function storedPage(db: Db, userId: number, noteId: string, pageId: string): Promise<StoredPage | null> {
+  if (!isUuid(noteId) || !isUuid(pageId)) return null
+  const [row] = await db<StoredPage[]>`
+    select p.page, md5(p.page::text) as md5
+    from note_pages p join notes n on n.id = p.note_id
+    where p.id = ${pageId} and p.note_id = ${noteId} and n.user_id = ${userId}`
+  return row ?? null
+}
+
+/**
+ * Keeps the text a model read from a page of the reader's note, replacing any text read before. `pageMd5` is the md5
+ * of the page as it was read, so text read from a page saved since is stored as out of date. `'missing'` when the
+ * page isn't the reader's.
+ */
+export async function savePageText(
+  db: Db,
+  userId: number,
+  noteId: string,
+  pageId: string,
+  read: { text: string; model: string; pageMd5: string },
+): Promise<'saved' | 'missing'> {
+  if (!isUuid(noteId) || !isUuid(pageId)) return 'missing'
+  const saved = await db`
+    insert into note_page_texts (page_id, text, page_md5, model)
+    select p.id, ${read.text}, ${read.pageMd5}, ${read.model}
+    from note_pages p join notes n on n.id = p.note_id
+    where p.id = ${pageId} and p.note_id = ${noteId} and n.user_id = ${userId}
+    on conflict (page_id) do update
+      set text = excluded.text, page_md5 = excluded.page_md5, model = excluded.model, read_at = now()`
+  return saved.count === 0 ? 'missing' : 'saved'
+}
+
+/** The text read from each page of the reader's note that has some, in page order. */
+export async function pageTexts(db: Db, userId: number, noteId: string): Promise<StoredPageText[]> {
+  if (!isUuid(noteId)) return []
+  return db<StoredPageText[]>`
+    select t.page_id as "pageId", t.text, t.model, t.read_at as "readAt", t.page_md5 = md5(p.page::text) as current
+    from note_page_texts t
+      join note_pages p on p.id = t.page_id
+      join notes n on n.id = p.note_id
+    where p.note_id = ${noteId} and n.user_id = ${userId}
+    order by p.position`
+}
+
+/** The text read from the pages of each of the reader's notes, in page order, by note id, for search. */
+export async function noteTexts(db: Db, userId: number): Promise<Map<string, string[]>> {
+  const rows = await db<{ note_id: string; texts: string[] }[]>`
+    select p.note_id, array_agg(t.text order by p.position) as texts
+    from note_page_texts t
+      join note_pages p on p.id = t.page_id
+      join notes n on n.id = p.note_id
+    where n.user_id = ${userId}
+    group by p.note_id`
+  return new Map(rows.map((row) => [row.note_id, row.texts]))
+}

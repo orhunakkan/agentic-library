@@ -149,12 +149,16 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     values (${userId}, date_trunc('minute', now()), 321, 45, 3)`
   const [note] = await raw<{ id: string }[]>`
     insert into notes (user_id, title) values (${userId}, ${`${mark} note`}) returning id`
-  await raw`
+  const [notePage] = await raw<{ id: string }[]>`
     insert into note_pages (note_id, position, page)
     values (${note?.id ?? ''}, 0, ${raw.json({
       version: 1,
       strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }],
-    })})`
+    })})
+    returning id`
+  await raw`
+    insert into note_page_texts (page_id, text, page_md5, model)
+    select id, ${`${mark} handwriting`}, md5(page::text), 'claude-haiku-5-5' from note_pages where id = ${notePage?.id ?? ''}`
   await raw`
     insert into note_links (note_id, user_id, book_slug, kind, highlight_id, chapter, page, start_offset, end_offset,
       exact, prefix, suffix)
@@ -233,6 +237,7 @@ export const ROWS_PER_USER = {
   ask_prompts: 1,
   notes: 1,
   note_pages: 1,
+  note_page_texts: 1,
   note_links: 1,
   github_repos: 1,
   speech_usage: 1,

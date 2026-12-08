@@ -348,6 +348,11 @@ const rows = (): AccountRows => ({
         { version: 1, strokes: [] },
         { version: 1, strokes: [{ tool: 'highlighter', color: 'yellow', width: 'bold', points: [5, 6, 0] }] },
       ],
+      pageTexts: [
+        { text: 'Supply and demand\n- price', model: 'claude-haiku-5-5', readAt: at(34), current: true },
+        null,
+        { text: '[drawing: a curve]', model: 'gpt-5.4-mini', readAt: at(35), current: false },
+      ],
       createdAt: at(30),
       updatedAt: at(31),
       link: {
@@ -360,7 +365,14 @@ const rows = (): AccountRows => ({
         highlightId: NOTE_HIGHLIGHT_ID,
       },
     },
-    { title: null, pages: [{ version: 1, strokes: [] }], createdAt: at(32), updatedAt: at(33), link: null },
+    {
+      title: null,
+      pages: [{ version: 1, strokes: [] }],
+      pageTexts: [null],
+      createdAt: at(32),
+      updatedAt: at(33),
+      link: null,
+    },
   ],
   speechUsage: [{ minute: at(21), characters: 1234, otherCharacters: 56, requests: 12 }],
   readingTime: [
@@ -799,6 +811,16 @@ describe('toAccountExport', () => {
           { version: 1, strokes: [] },
           { version: 1, strokes: [{ tool: 'highlighter', color: 'yellow', width: 'bold', points: [5, 6, 0] }] },
         ],
+        pageTexts: [
+          {
+            text: 'Supply and demand\n- price',
+            model: 'claude-haiku-5-5',
+            readAt: at(34).toISOString(),
+            current: true,
+          },
+          null,
+          { text: '[drawing: a curve]', model: 'gpt-5.4-mini', readAt: at(35).toISOString(), current: false },
+        ],
         link: {
           book: { slug: privateBookSlug(BOOK_ID), title: 'My notes' },
           kind: 'passage',
@@ -813,6 +835,7 @@ describe('toAccountExport', () => {
         createdAt: at(32).toISOString(),
         updatedAt: at(33).toISOString(),
         pages: [{ version: 1, strokes: [] }],
+        pageTexts: [null],
         link: null,
       },
     ])

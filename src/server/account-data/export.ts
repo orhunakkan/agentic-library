@@ -291,6 +291,8 @@ export interface AccountRows {
   notes: {
     title: string | null
     pages: unknown[]
+    /** One entry a page, in page order: the text a model read from it, or null when none was read. */
+    pageTexts: ({ text: string; model: string; readAt: Date; current: boolean } | null)[]
     createdAt: Date
     updatedAt: Date
     /** Where the note is attached in a book, or null when it isn't. */
@@ -644,6 +646,7 @@ export function toAccountExport(
       createdAt: iso(note.createdAt),
       updatedAt: iso(note.updatedAt),
       pages: note.pages,
+      pageTexts: note.pageTexts.map((read) => read && { ...read, readAt: iso(read.readAt) }),
       link: note.link && {
         book: book(note.link),
         kind: note.link.kind,

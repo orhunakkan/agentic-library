@@ -8,6 +8,15 @@ import { listOpdsKeys } from '../opds/keys.ts'
 import { SESSION_IDLE } from '../sessions.ts'
 import type { AccountRows } from './export.ts'
 
+/** The text read from a note page as the export query builds it, a row of `note_page_texts` as JSON. */
+interface PageTextJson {
+  text: string
+  model: string
+  /** JSON carries the time as text. */
+  read_at: string
+  current: boolean
+}
+
 /** A note's link as the export query builds it, a row of `note_links` as JSON. */
 interface NoteLinkJson {
   book_slug: string | null
@@ -424,12 +433,30 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select name, applies_to, instruction, position, created_at, updated_at from ask_prompts
       where user_id = ${userId} order by position, created_at, id`,
-    db<{ title: string | null; pages: unknown[]; created_at: Date; updated_at: Date; link: NoteLinkJson | null }[]>`
+    db<
+      {
+        title: string | null
+        pages: unknown[]
+        page_texts: (PageTextJson | null)[]
+        created_at: Date
+        updated_at: Date
+        link: NoteLinkJson | null
+      }[]
+    >`
       select n.title, n.created_at, n.updated_at,
         coalesce(
           (select json_agg(p.page order by p.position) from note_pages p where p.note_id = n.id),
           '[]'
         ) as pages,
+        coalesce(
+          (select json_agg(
+              case when t.page_id is null then null else json_build_object(
+                'text', t.text, 'model', t.model, 'read_at', t.read_at, 'current', t.page_md5 = md5(p.page::text)
+              ) end
+              order by p.position)
+           from note_pages p left join note_page_texts t on t.page_id = p.id where p.note_id = n.id),
+          '[]'
+        ) as page_texts,
         case when l.note_id is null then null else json_build_object(
           'book_slug', l.book_slug, 'user_book_id', l.user_book_id, 'kind', l.kind, 'chapter', l.chapter,
           'page', l.page, 'exact', l.exact, 'highlight_id', l.highlight_id
@@ -778,6 +805,9 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     notes: notes.map((note) => ({
       title: note.title,
       pages: note.pages,
+      pageTexts: note.page_texts.map(
+        (read) => read && { text: read.text, model: read.model, readAt: new Date(read.read_at), current: read.current },
+      ),
       createdAt: note.created_at,
       updatedAt: note.updated_at,
       link: note.link && {

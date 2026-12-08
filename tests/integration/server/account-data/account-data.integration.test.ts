@@ -299,6 +299,9 @@ describe('GET /account/export', () => {
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
         pages: [{ version: 1, strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }] }],
+        pageTexts: [
+          { text: 'ada-mark handwriting', model: 'claude-haiku-5-5', readAt: expect.any(String), current: true },
+        ],
         link: {
           book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
           kind: 'passage',
