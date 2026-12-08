@@ -14,11 +14,13 @@ const count = (n: number) => n.toLocaleString('en-GB')
 const PLACEHOLDER_SIZE = { aspectRatio: `${PAGE_WIDTH} / ${PAGE_HEIGHT}`, maxWidth: MAX_PAGE_WIDTH }
 
 const ZOOM_BUTTON =
-  'inline-flex size-9 items-center justify-center rounded-full text-muted transition hover:bg-panel hover:text-ink disabled:pointer-events-none disabled:opacity-40'
+  'inline-flex size-9 items-center justify-center rounded-full text-muted transition hover:bg-panel hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent'
 
 /**
  * A page's zoom: Zoom out, the level as a button that fits the page again, and Zoom in, each step around the middle of
- * the frame. The level's name starts with the level it shows, so a voice command can say it.
+ * the frame. The level's name starts with the level it shows, so a voice command can say it. At a limit, Zoom in or
+ * Zoom out is marked disabled but stays focusable, so a keyboard pressing it isn't dropped to the top of the page, and
+ * the new level is said politely after each change.
  */
 function ZoomGroup({
   number,
@@ -34,6 +36,8 @@ function ZoomGroup({
 }) {
   const level = `${Math.round(camera.zoom * 100)}%`
   const zoom = (factor: number) => onCamera(zoomAround(camera, factor, [0.5, 0.5]))
+  const atLeast = camera.zoom <= MIN_ZOOM
+  const atMost = camera.zoom >= MAX_ZOOM
   return (
     <fieldset
       aria-label={`Zoom page ${number}`}
@@ -45,8 +49,10 @@ function ZoomGroup({
         aria-label={`Zoom out of page ${number}`}
         title="Zoom out"
         className={ZOOM_BUTTON}
-        disabled={camera.zoom <= MIN_ZOOM}
-        onClick={() => zoom(1 / ZOOM_STEP)}
+        aria-disabled={atLeast}
+        onClick={() => {
+          if (!atLeast) zoom(1 / ZOOM_STEP)
+        }}
         data-testid="note-zoom-out"
       >
         <ZoomOut className="size-[18px]" aria-hidden />
@@ -66,12 +72,17 @@ function ZoomGroup({
         aria-label={`Zoom in on page ${number}`}
         title="Zoom in"
         className={ZOOM_BUTTON}
-        disabled={camera.zoom >= MAX_ZOOM}
-        onClick={() => zoom(ZOOM_STEP)}
+        aria-disabled={atMost}
+        onClick={() => {
+          if (!atMost) zoom(ZOOM_STEP)
+        }}
         data-testid="note-zoom-in"
       >
         <ZoomIn className="size-[18px]" aria-hidden />
       </button>
+      <span role="status" className="sr-only" data-testid="note-zoom-status">
+        Page {number} at {level}
+      </span>
     </fieldset>
   )
 }
