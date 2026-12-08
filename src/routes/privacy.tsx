@@ -79,9 +79,10 @@ function PrivacyPage() {
           bookmark keeps, or the highlight it was drawn from), shelves (and the rules of a smart shelf), the stars you
           gave books (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the
           book notes and journal entries you write (with the book and the day each is about, and for an answer you saved
-          from Ask the book, its question; deleting a book you imported deletes its notes and entries), the books you
-          removed from your library, reading and listening places, reader settings and the AI and voice models you
-          chose. An API key you save is kept encrypted, and is never shown or sent back to your browser.
+          from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask
+          conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask, the
+          books you removed from your library, reading and listening places, reader settings and the AI and voice models
+          you chose. An API key you save is kept encrypted, and is never shown or sent back to your browser.
         </p>
         <p>
           If you add a passkey, Folio keeps its public key, its credential id, a name for it, when you added it and last
@@ -171,7 +172,9 @@ function PrivacyPage() {
           When you use Ask the book, Explain, summaries, recaps, quizzes, flashcards, one of your saved prompts or
           Translate, the passages, your question, the prompt’s text and any highlights sent with it go to Anthropic or
           OpenAI, whichever your chosen model is from, on your own API key and under your own agreement with that
-          provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts.
+          provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts. If you turn on
+          keeping your conversations in Ask, Folio keeps them in your account, as said above, until you delete them or
+          turn it off. Otherwise they stay in this browser.
         </p>
         <p>
           If you translate on this device, the text stays on your device. Your browser downloads its translation model

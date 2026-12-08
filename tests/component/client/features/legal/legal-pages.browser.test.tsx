@@ -141,6 +141,22 @@ describe('Privacy', () => {
       .toMatchTextContent('your own books (and whether you archived each saved article, and when), highlights')
   })
 
+  it('says Ask conversations are kept only if the reader chooses, and still that questions aren’t logged', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    await expect
+      .element(main.getByText(/It also holds what you add: your own books/))
+      .toMatchTextContent(
+        'your Ask conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask',
+      )
+    const asking = main.getByText(/Folio doesn’t log your questions or prompts\./)
+    await expect
+      .element(asking)
+      .toMatchTextContent(
+        'If you turn on keeping your conversations in Ask, Folio keeps them in your account, as said above, until you delete them or turn it off. Otherwise they stay in this browser.',
+      )
+  })
+
   it('says how long downloaded audiobooks stay in the browser', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */
