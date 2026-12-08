@@ -24,6 +24,11 @@ import { mountAt } from '../../../../support/client/router'
 const setupMock = vi.hoisted(() => ({ getAskSetup: vi.fn<() => Promise<AskSetup>>() }))
 
 vi.mock('~/server/account-functions', () => ({ getAskSetup: setupMock.getAskSetup, getSpeechVoices: vi.fn() }))
+/** Saving an answer to the book's journal, #91's one call, answered as each test sets it. */
+const journalMock = vi.hoisted(() => ({
+  addJournalEntry: vi.fn<typeof import('~/client/features/book-journal/journal-client')['addJournalEntry']>(),
+}))
+vi.mock('~/client/features/book-journal/journal-client', () => ({ addJournalEntry: journalMock.addJournalEntry }))
 /** The prompts menu reaches the player through its menu styles, and the player loads read-aloud's server functions. */
 vi.mock('~/server/functions', () => ({ getSpeechChapter: vi.fn() }))
 
@@ -1053,5 +1058,118 @@ describe('AskPanel conversations kept in the account', () => {
       expect(settingBodies()).toEqual([{ keep: false, deleteKept: true }])
       expect(kept.size).toBe(0)
     })
+  })
+})
+
+describe('AskPanel saving an answer to the journal', () => {
+  const saveButton = thread.getByRole('button', { name: 'Save to journal' })
+  const toast = page.getByTestId('toast')
+  const ENTRY = {
+    id: 'e1',
+    book: VIEW.book.slug,
+    day: '2026-12-08',
+    text: 'Emerson did.',
+    source: 'ask' as const,
+    question: 'Who wrote this?',
+    createdAt: '2026-12-08T12:00:00.000Z',
+    updatedAt: '2026-12-08T12:00:00.000Z',
+  }
+
+  async function answered() {
+    await openReadyPanel({ quote: 'Every mind is one mind.' })
+    const stream = streamNextAnswer()
+    await askByTyping('Who wrote this?')
+    stream.send({ type: 'text', text: 'Emerson did.' }, { type: 'done', stop: 'end_turn' })
+    await expect.element(thread.getByText('Emerson did.')).toBeVisible()
+  }
+
+  it('saves the answer as plain text with its question, then says so', async () => {
+    let finish: (value: { ok: true; value: typeof ENTRY }) => void = () => {}
+    journalMock.addJournalEntry.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    await answered()
+    await saveButton.click()
+    await expect.element(thread.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    expect(journalMock.addJournalEntry).toHaveBeenCalledWith({
+      book: VIEW.book.slug,
+      text: 'Emerson did.',
+      source: 'ask',
+      question: 'Who wrote this?',
+    })
+    finish({ ok: true, value: ENTRY })
+    await expect.element(thread.getByRole('button', { name: 'Saved to journal' })).toBeDisabled()
+    await expect.element(toast).toHaveTextContent('Saved to journal')
+  })
+
+  it('says when the book’s journal or the whole journal is full', async () => {
+    journalMock.addJournalEntry.mockResolvedValueOnce({ ok: false, problem: 'quota-book' })
+    await answered()
+    await saveButton.click()
+    await expect.element(toast).toHaveTextContent('This book’s journal is full.')
+    journalMock.addJournalEntry.mockResolvedValueOnce({ ok: false, problem: 'quota-user' })
+    await saveButton.click()
+    await expect.element(toast).toHaveTextContent('Your journal is full.')
+  })
+
+  it('says a save failed and leaves the button to try again', async () => {
+    journalMock.addJournalEntry.mockResolvedValueOnce({ ok: false, problem: 'failed' })
+    await answered()
+    await saveButton.click()
+    await expect.element(toast).toHaveTextContent('Couldn’t save to your journal.')
+    await expect.element(saveButton).toBeEnabled()
+    journalMock.addJournalEntry.mockResolvedValueOnce({ ok: true, value: ENTRY })
+    await saveButton.click()
+    await expect.element(thread.getByRole('button', { name: 'Saved to journal' })).toBeVisible()
+  })
+
+  it('isn’t offered on a quiz or flashcards turn, nor signed out', async () => {
+    const source = { position: positionOf(VIEW), label: 'Ch. 2 · p. 2' }
+    localStorage.setItem(
+      threadKey(VIEW.book.slug),
+      JSON.stringify({
+        v: 1,
+        wholeBook: false,
+        turns: [
+          { role: 'user', text: 'Quiz me', citations: [], at: 1 },
+          {
+            role: 'assistant',
+            text: 'Quiz',
+            citations: [],
+            at: 2,
+            study: {
+              kind: 'quiz',
+              span: 'chapter',
+              questions: [
+                {
+                  question: 'Q?',
+                  choices: ['a', 'b', 'c', 'd'],
+                  answer: 0,
+                  why: 'w',
+                  citations: [],
+                  source,
+                  picked: null,
+                },
+              ],
+            },
+          },
+          { role: 'user', text: 'Cards', citations: [], at: 3 },
+          {
+            role: 'assistant',
+            text: 'Cards',
+            citations: [],
+            at: 4,
+            study: { kind: 'cards', span: 'chapter', cards: [{ front: 'f', back: 'b', citations: [], source }] },
+          },
+        ],
+      }),
+    )
+    await openReadyPanel()
+    await expect.element(thread.getByRole('group', { name: '1. Q?' })).toBeVisible()
+    await expect.element(saveButton).not.toBeInTheDocument()
+  })
+
+  it('isn’t offered signed out', async () => {
+    await openPanel({ signedIn: false })
+    await expect.element(panel.getByTestId('ask-blocked')).toBeVisible()
+    await expect.element(panel.getByRole('button', { name: 'Save to journal' })).not.toBeInTheDocument()
   })
 })

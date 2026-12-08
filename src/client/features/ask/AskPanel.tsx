@@ -1,6 +1,19 @@
 import { Switch } from '@base-ui/react/switch'
 import { Link } from '@tanstack/react-router'
-import { ArrowUp, Copy, History, Layers, ListChecks, Square, SquarePen, Trash2, Volume2, X } from 'lucide-react'
+import {
+  ArrowUp,
+  Check,
+  Copy,
+  History,
+  Layers,
+  ListChecks,
+  NotebookPen,
+  Square,
+  SquarePen,
+  Trash2,
+  Volume2,
+  X,
+} from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { cn } from '~/client/lib/cn'
@@ -13,6 +26,7 @@ import { codePointCount } from '~/shared/lib/code-point-count'
 import { MicButton, switchRoot, switchThumb } from '../ask-voice/MicButton'
 import type { AskVoice } from '../ask-voice/use-ask-voice'
 import { VoiceNotices } from '../ask-voice/VoiceNotices'
+import { addJournalEntry } from '../book-journal/journal-client'
 import { AnswerText } from './AnswerText'
 import { AskFailureNotice } from './AskFailureNotice'
 import { AskHistory } from './AskHistory'
@@ -24,6 +38,7 @@ import { HistoryOffer } from './HistoryOffer'
 import { PromptsMenu } from './PromptsMenu'
 import { PROMPTS_HINT, promptsFor } from './prompts'
 import { QuizTurn } from './QuizTurn'
+import { journalEntryFor, savedProblemText } from './save-answer'
 import { QUIZ_QUESTION, quickQuestions, type Suggestion, suggestions } from './suggestions'
 import type { AskFailure, AskSetup, useAsk } from './use-ask'
 
@@ -204,6 +219,7 @@ export function AskPanel({
             noPrompts={prompts?.length === 0}
             provider={provider}
             citesPages={citesPages}
+            signedIn={signedIn}
             top={<HistoryOffer ask={ask} signedIn={signedIn} />}
           />
           <QuestionBox
@@ -301,6 +317,7 @@ function Thread({
   noPrompts,
   provider,
   citesPages,
+  signedIn,
   top,
 }: {
   view: ReaderView
@@ -311,6 +328,8 @@ function Thread({
   highlightPages: readonly number[]
   noPrompts: boolean
   provider: AiProvider
+  /** Whether answers can be saved to the book's journal, which needs an account. */
+  signedIn: boolean
   /** Shown above the conversation: the offer to keep it in the account. */
   top?: ReactNode
   /** Whether the chosen model's answers link to the pages they use: Claude's do. */
@@ -348,6 +367,7 @@ function Thread({
               voice={voice}
               bookSlug={view.book.slug}
               onNavigate={onNavigate}
+              canSave={signedIn}
             />
           ))}
           {pending && (
@@ -398,6 +418,7 @@ function Turn({
   voice,
   bookSlug,
   onNavigate,
+  canSave,
 }: {
   turn: ThreadTurn
   index: number
@@ -405,6 +426,8 @@ function Turn({
   voice?: AskVoice
   bookSlug: string
   onNavigate?: () => void
+  /** Whether "Save to journal" is offered: signed in, under an answer that finished. */
+  canSave: boolean
 }) {
   const toast = useToast()
   if (turn.role === 'user') return <Question text={turn.text} />
@@ -452,8 +475,40 @@ function Turn({
           Copy
         </button>
         {voice?.canListen && <ListenButton voice={voice} index={index} text={turn.text} />}
+        {canSave && !turn.stopped && <SaveToJournal ask={ask} index={index} bookSlug={bookSlug} at={turn.at} />}
       </div>
     </li>
+  )
+}
+
+/** Saves an answer, with its question, to the book's journal: "Saving…", then "Saved to journal", or why not. */
+function SaveToJournal({ ask, index, bookSlug, at }: { ask: AskState; index: number; bookSlug: string; at: number }) {
+  const toast = useToast()
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const save = async () => {
+    const entry = journalEntryFor(bookSlug, ask.thread.turns, index)
+    if (!entry) return
+    setState('saving')
+    const result = await addJournalEntry(entry)
+    setState(result.ok ? 'saved' : 'idle')
+    toast(result.ok ? 'Saved to journal' : savedProblemText(result.problem))
+  }
+  return (
+    <button
+      type="button"
+      onClick={save}
+      disabled={state !== 'idle'}
+      data-testid="ask-save-journal"
+      data-key={at}
+      className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 transition hover:bg-r-line/60 hover:text-r-ink disabled:hover:bg-transparent"
+    >
+      {state === 'saved' ? (
+        <Check className="size-3.5" aria-hidden />
+      ) : (
+        <NotebookPen className="size-3.5" aria-hidden />
+      )}
+      {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved to journal' : 'Save to journal'}
+    </button>
   )
 }
 
