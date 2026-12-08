@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by hand in the shape of Project Gutenberg's OPDS 1.1 search feed, not saved from it: the build had no
+     browser, and Gutenberg blocks scripts. Replace it with a real answer saved by hand from https://www.gutenberg.org/ebooks/search.opds/?query=austen&amp;start_index=26 -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:relevance="http://a9.com/-/opensearch/extensions/relevance/1.0/" xml:base="https://www.gutenberg.org">
+<id>https://www.gutenberg.org/ebooks/search.opds/?query=austen&amp;start_index=26</id>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Books: austen (sorted by popularity)</title>
+<subtitle>Free ebooks since 1971.</subtitle>
+<author>
+<name>Project Gutenberg</name>
+<uri>https://www.gutenberg.org</uri>
+</author>
+<icon>https://www.gutenberg.org/gutenberg/favicon.png</icon>
+<link rel="search" type="application/opensearchdescription+xml" title="Project Gutenberg Catalog Search" href="https://www.gutenberg.org/catalog/osd-books.xml"/>
+<link rel="self" title="This Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks/search.opds/?query=austen&amp;start_index=26"/>
+<link rel="start" title="Start Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks.opds/"/>
+<opensearch:itemsPerPage>25</opensearch:itemsPerPage>
+<opensearch:startIndex>26</opensearch:startIndex>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Sort Alphabetically by Title</title>
+<content type="text"></content>
+<id>https://www.gutenberg.org/ebooks/search.opds/?sort_order=title&amp;query=austen</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/search.opds/?sort_order=title&amp;query=austen"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/gutenberg/alpha-sort.png"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Sort by Release Date</title>
+<content type="text"></content>
+<id>https://www.gutenberg.org/ebooks/search.opds/?sort_order=release_date&amp;query=austen</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/search.opds/?sort_order=release_date&amp;query=austen"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/gutenberg/date-sort.png"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Love and Freindship [sic]</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/1212.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1212.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/1212/pg1212.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Sense and Sensibility</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/21839.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/21839.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/21839/pg21839.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Memoir of Jane Austen</title>
+<content type="text">James Edward Austen-Leigh</content>
+<id>https://www.gutenberg.org/ebooks/17797.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/17797.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/17797/pg17797.cover.small.jpg"/>
+</entry>
+</feed>

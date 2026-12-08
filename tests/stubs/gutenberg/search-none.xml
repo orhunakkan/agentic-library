@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by hand in the shape of Project Gutenberg's OPDS 1.1 search feed, not saved from it: the build had no
+     browser, and Gutenberg blocks scripts. Replace it with a real answer saved by hand from https://www.gutenberg.org/ebooks/search.opds/?query=xqzzyv -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:relevance="http://a9.com/-/opensearch/extensions/relevance/1.0/" xml:base="https://www.gutenberg.org">
+<id>https://www.gutenberg.org/ebooks/search.opds/?query=xqzzyv</id>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Books: xqzzyv (sorted by popularity)</title>
+<subtitle>Free ebooks since 1971.</subtitle>
+<author>
+<name>Project Gutenberg</name>
+<uri>https://www.gutenberg.org</uri>
+</author>
+<icon>https://www.gutenberg.org/gutenberg/favicon.png</icon>
+<link rel="search" type="application/opensearchdescription+xml" title="Project Gutenberg Catalog Search" href="https://www.gutenberg.org/catalog/osd-books.xml"/>
+<link rel="self" title="This Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks/search.opds/?query=xqzzyv"/>
+<link rel="start" title="Start Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks.opds/"/>
+<opensearch:itemsPerPage>25</opensearch:itemsPerPage>
+<opensearch:startIndex>1</opensearch:startIndex>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Sort Alphabetically by Title</title>
+<content type="text"></content>
+<id>https://www.gutenberg.org/ebooks/search.opds/?sort_order=title&amp;query=xqzzyv</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/search.opds/?sort_order=title&amp;query=xqzzyv"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/gutenberg/alpha-sort.png"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Sort by Release Date</title>
+<content type="text"></content>
+<id>https://www.gutenberg.org/ebooks/search.opds/?sort_order=release_date&amp;query=xqzzyv</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/search.opds/?sort_order=release_date&amp;query=xqzzyv"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/gutenberg/date-sort.png"/>
+</entry>
+</feed>

@@ -26,6 +26,8 @@ export interface Config {
   openLibraryBase: string
   openLibraryCoversBase: string
   openLibraryContact: string | null
+  /** Project Gutenberg, searched for free public-domain books on /account/books; null when FREE_BOOKS=off. */
+  gutenbergBase: string | null
   wiktionaryBase: string
   wikipediaBase: string
   wikimediaContact: string | null
@@ -217,6 +219,14 @@ function parseAiEndpointPrivate(value: string | undefined): boolean {
   return true
 }
 
+function parseGutenbergBase(env: Env): string | null {
+  const freeBooks = env.FREE_BOOKS?.trim().toLowerCase()
+  const base = parseBase(env.GUTENBERG_BASE, 'https://www.gutenberg.org', 'GUTENBERG_BASE')
+  if (!freeBooks) return base
+  if (freeBooks !== 'off') throw new ConfigError(`FREE_BOOKS must be off or unset, got "${env.FREE_BOOKS}"`)
+  return null
+}
+
 function parseSignup(value: string | undefined, mail: MailConfig | null): SignupMode {
   const text = value?.trim().toLowerCase()
   if (!text) return 'invite'
@@ -334,6 +344,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
       'OPEN_LIBRARY_COVERS_BASE',
     ),
     openLibraryContact: parseContact(env.OPEN_LIBRARY_CONTACT, 'OPEN_LIBRARY_CONTACT'),
+    gutenbergBase: parseGutenbergBase(env),
     wiktionaryBase: parseBase(env.WIKTIONARY_BASE, 'https://en.wiktionary.org', 'WIKTIONARY_BASE'),
     wikipediaBase: parseWikipediaBase(env.WIKIPEDIA_BASE),
     wikimediaContact: parseContact(env.WIKIMEDIA_CONTACT, 'WIKIMEDIA_CONTACT'),

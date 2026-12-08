@@ -672,3 +672,31 @@ describe('AI_ENDPOINT_PRIVATE_ADDRESSES', () => {
     expect(() => parseConfig({ AI_ENDPOINT_PRIVATE_ADDRESSES: 'deny' }, noFiles)).toThrow(ConfigError)
   })
 })
+
+describe('the free books search', () => {
+  it('searches Project Gutenberg by default', () => {
+    expect(parseConfig({}, noFiles).gutenbergBase).toBe('https://www.gutenberg.org')
+    expect(parseConfig({ ...PROD }, noFiles).gutenbergBase).toBe('https://www.gutenberg.org')
+  })
+
+  it('takes another base, trailing slashes trimmed', () => {
+    expect(parseConfig({ GUTENBERG_BASE: 'http://127.0.0.1:3100/test-gutenberg//' }, noFiles).gutenbergBase).toBe(
+      'http://127.0.0.1:3100/test-gutenberg',
+    )
+    expect(() => parseConfig({ GUTENBERG_BASE: 'ftp://example.com' }, noFiles)).toThrow(/GUTENBERG_BASE/)
+  })
+
+  it('is off with FREE_BOOKS=off, whatever the base', () => {
+    expect(parseConfig({ FREE_BOOKS: 'off' }, noFiles).gutenbergBase).toBeNull()
+    expect(parseConfig({ FREE_BOOKS: ' OFF ', GUTENBERG_BASE: 'http://127.0.0.1:3100' }, noFiles).gutenbergBase).toBe(
+      null,
+    )
+    expect(parseConfig({ FREE_BOOKS: ' ' }, noFiles).gutenbergBase).toBe('https://www.gutenberg.org')
+  })
+
+  it('stops the server on any other FREE_BOOKS value, naming the setting', () => {
+    for (const value of ['on', 'false', 'no', '0'])
+      expect(() => parseConfig({ FREE_BOOKS: value }, noFiles), value).toThrow(/FREE_BOOKS/)
+    expect(() => parseConfig({ FREE_BOOKS: 'no' }, noFiles)).toThrow(ConfigError)
+  })
+})

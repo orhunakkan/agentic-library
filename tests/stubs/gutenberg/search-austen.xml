@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by hand in the shape of Project Gutenberg's OPDS 1.1 search feed, not saved from it: the build had no
+     browser, and Gutenberg blocks scripts. Replace it with a real answer saved by hand from https://www.gutenberg.org/ebooks/search.opds/?query=austen -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:relevance="http://a9.com/-/opensearch/extensions/relevance/1.0/" xml:base="https://www.gutenberg.org">
+<id>https://www.gutenberg.org/ebooks/search.opds/?query=austen</id>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Books: austen (sorted by popularity)</title>
+<subtitle>Free ebooks since 1971.</subtitle>
+<author>
+<name>Project Gutenberg</name>
+<uri>https://www.gutenberg.org</uri>
+</author>
+<icon>https://www.gutenberg.org/gutenberg/favicon.png</icon>
+<link rel="search" type="application/opensearchdescription+xml" title="Project Gutenberg Catalog Search" href="https://www.gutenberg.org/catalog/osd-books.xml"/>
+<link rel="self" title="This Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks/search.opds/?query=austen"/>
+<link rel="start" title="Start Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks.opds/"/>
+<link rel="next" title="Next Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks/search.opds/?query=austen&amp;start_index=26"/>
+<opensearch:itemsPerPage>25</opensearch:itemsPerPage>
+<opensearch:startIndex>1</opensearch:startIndex>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Sort Alphabetically by Title</title>
+<content type="text"></content>
+<id>https://www.gutenberg.org/ebooks/search.opds/?sort_order=title&amp;query=austen</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/search.opds/?sort_order=title&amp;query=austen"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/gutenberg/alpha-sort.png"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Sort by Release Date</title>
+<content type="text"></content>
+<id>https://www.gutenberg.org/ebooks/search.opds/?sort_order=release_date&amp;query=austen</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/search.opds/?sort_order=release_date&amp;query=austen"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/gutenberg/date-sort.png"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Pride and Prejudice</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/1342.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1342.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/1342/pg1342.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Emma</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/158.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/158.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/158/pg158.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Sense and Sensibility</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/161.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/161.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/161/pg161.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Persuasion</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/105.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/105.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/105/pg105.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Northanger Abbey</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/121.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/121.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/121/pg121.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Mansfield Park</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/141.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/141.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/141/pg141.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Lady Susan</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/946.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/946.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/946/pg946.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>The Complete Project Gutenberg Works of Jane Austen</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/31100.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/31100.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/31100/pg31100.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Pride and Prejudice: A Play Founded on Jane Austen&#8217;s Novel</title>
+<content type="text">Mary Keith Medbery Mackaye</content>
+<id>https://www.gutenberg.org/ebooks/42078.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/42078.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/42078/pg42078.cover.small.jpg"/>
+</entry>
+<entry>
+<updated>2026-12-08T09:00:00Z</updated>
+<title>Pride and Prejudice</title>
+<content type="text">Jane Austen</content>
+<id>https://www.gutenberg.org/ebooks/37431.opds</id>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/37431.opds"/>
+<link type="image/jpeg" rel="http://opds-spec.org/image/thumbnail" href="https://www.gutenberg.org/cache/epub/37431/pg37431.cover.small.jpg"/>
+</entry>
+</feed>
