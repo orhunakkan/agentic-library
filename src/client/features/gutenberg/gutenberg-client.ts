@@ -5,6 +5,7 @@ import {
   GUTENBERG_QUERY_MAX,
   GUTENBERG_QUERY_MIN,
   GUTENBERG_SEARCH,
+  type GutenbergBook,
   type GutenbergRefusal,
   type GutenbergSearchAnswer,
   gutenbergFileName,
@@ -30,8 +31,15 @@ function problemOf(refusal: GutenbergRefusal | CallFailure | Record<string, unkn
   return { code: KNOWN.find((code) => code === refusal.error) ?? 'failed' }
 }
 
-const isSearchAnswer = (answer: GutenbergSearchAnswer) =>
-  Array.isArray(answer.books) && typeof answer.next === 'boolean'
+const isBook = (book: unknown): book is GutenbergBook =>
+  isObject(book) &&
+  typeof book.id === 'number' &&
+  typeof book.title === 'string' &&
+  (book.author === null || typeof book.author === 'string')
+
+/** The answer comes from Folio's own server, but a proxy or a newer server could change it: check it before use. */
+const isSearchAnswer = (answer: unknown): answer is GutenbergSearchAnswer =>
+  isObject(answer) && Array.isArray(answer.books) && answer.books.every(isBook) && typeof answer.next === 'boolean'
 
 export async function searchGutenberg(
   query: string,

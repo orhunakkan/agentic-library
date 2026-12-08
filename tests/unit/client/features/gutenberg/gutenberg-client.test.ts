@@ -51,6 +51,25 @@ describe('searchGutenberg', () => {
     expect(await searchGutenberg('austen', 1)).toEqual({ ok: false, problem: { code: 'failed' } })
     answer(200, { books: 'none' })
     expect(await searchGutenberg('austen', 1)).toEqual({ ok: false, problem: { code: 'failed' } })
+    for (const book of [
+      { id: '1342', title: 'A', author: null },
+      { id: 1, title: 2, author: null },
+      { id: 1, title: 'A' },
+    ]) {
+      answer(200, { books: [book], next: false })
+      expect(await searchGutenberg('austen', 1), JSON.stringify(book)).toEqual({
+        ok: false,
+        problem: { code: 'failed' },
+      })
+    }
+    answer(200, {
+      books: [
+        { id: 1, title: 'A', author: 'B' },
+        { id: 2, title: 'C', author: 7 },
+      ],
+      next: false,
+    })
+    expect(await searchGutenberg('austen', 1)).toEqual({ ok: false, problem: { code: 'failed' } })
   })
 })
 
