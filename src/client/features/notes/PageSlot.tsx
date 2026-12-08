@@ -1,7 +1,10 @@
+import { ZoomIn, ZoomOut } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Notice } from '~/client/features/account/ui'
+import { cn } from '~/client/lib/cn'
 import { MAX_POINTS_PER_PAGE, MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
+import { type Camera, FIT, MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, zoomAround } from './canvas/camera'
 import { MAX_PAGE_WIDTH, PageCanvas } from './PageCanvas'
 import { isFull } from './room'
 
@@ -10,11 +13,75 @@ const count = (n: number) => n.toLocaleString('en-GB')
 /** The stand-in's size is the page's: inline, as the canvas's own size is, since the scroll position depends on it. */
 const PLACEHOLDER_SIZE = { aspectRatio: `${PAGE_WIDTH} / ${PAGE_HEIGHT}`, maxWidth: MAX_PAGE_WIDTH }
 
+const ZOOM_BUTTON =
+  'inline-flex size-9 items-center justify-center rounded-full text-muted transition hover:bg-panel hover:text-ink disabled:pointer-events-none disabled:opacity-40'
+
 /**
- * One page of a note in the editor's column: its caption, a notice once it is full, and its canvas. The canvas is
- * mounted only while the page is within one screen of the viewport, and an empty box of the same size stands in for it
- * otherwise: each page is two canvases up to 900 CSS pixels wide, so fifty mounted at once would take gigabytes of
- * canvas memory on a high-density screen.
+ * A page's zoom: Zoom out, the level as a button that fits the page again, and Zoom in, each step around the middle of
+ * the frame. The level's name starts with the level it shows, so a voice command can say it.
+ */
+function ZoomGroup({
+  number,
+  camera,
+  onCamera,
+  ownLine,
+}: {
+  number: number
+  camera: Camera
+  onCamera: (camera: Camera) => void
+  /** Whether the group takes a line of its own under the caption, as in the narrow panel beside the reader. */
+  ownLine: boolean
+}) {
+  const level = `${Math.round(camera.zoom * 100)}%`
+  const zoom = (factor: number) => onCamera(zoomAround(camera, factor, [0.5, 0.5]))
+  return (
+    <fieldset
+      aria-label={`Zoom page ${number}`}
+      className={cn('m-0 flex min-w-0 items-center gap-1 border-0 p-0', ownLine && 'order-last w-full justify-end')}
+      data-testid="note-zoom"
+    >
+      <button
+        type="button"
+        aria-label={`Zoom out of page ${number}`}
+        title="Zoom out"
+        className={ZOOM_BUTTON}
+        disabled={camera.zoom <= MIN_ZOOM}
+        onClick={() => zoom(1 / ZOOM_STEP)}
+        data-testid="note-zoom-out"
+      >
+        <ZoomOut className="size-[18px]" aria-hidden />
+      </button>
+      <button
+        type="button"
+        aria-label={`${level}, fit page ${number}`}
+        title="Fit the page"
+        className="h-9 min-w-14 rounded-full px-2 text-[13.5px] font-medium tabular-nums text-muted transition hover:bg-panel hover:text-ink"
+        onClick={() => onCamera(FIT)}
+        data-testid="note-zoom-level"
+      >
+        {level}
+      </button>
+      <button
+        type="button"
+        aria-label={`Zoom in on page ${number}`}
+        title="Zoom in"
+        className={ZOOM_BUTTON}
+        disabled={camera.zoom >= MAX_ZOOM}
+        onClick={() => zoom(ZOOM_STEP)}
+        data-testid="note-zoom-in"
+      >
+        <ZoomIn className="size-[18px]" aria-hidden />
+      </button>
+    </fieldset>
+  )
+}
+
+/**
+ * One page of a note in the editor's column: its caption with its zoom, a notice once it is full, and its canvas. The
+ * canvas is mounted only while the page is within one screen of the viewport, and an empty box of the same size stands
+ * in for it otherwise: each page is two canvases up to 900 CSS pixels wide, so fifty mounted at once would take
+ * gigabytes of canvas memory on a high-density screen. The slot itself stays mounted, so the page keeps its zoom while
+ * the note is open. Zoom is a view of the note, never saved.
  */
 export function PageSlot({
   id,
@@ -22,6 +89,7 @@ export function PageSlot({
   total,
   nearAtFirst,
   actions,
+  layout = 'page',
   canvas,
 }: {
   id: string
@@ -32,10 +100,13 @@ export function PageSlot({
   nearAtFirst: boolean
   /** What sits beside the caption, such as the page's menu. */
   actions?: ReactNode
-  canvas: Omit<ComponentProps<typeof PageCanvas>, 'label'>
+  /** `panel` beside the reader, where the zoom takes a line of its own. */
+  layout?: 'page' | 'panel'
+  canvas: Omit<ComponentProps<typeof PageCanvas>, 'label' | 'camera' | 'onCamera'>
 }) {
   const slotRef = useRef<HTMLElement>(null)
   const [near, setNear] = useState(nearAtFirst)
+  const [camera, setCamera] = useState(FIT)
   useEffect(() => {
     const slot = slotRef.current
     if (!slot) return
@@ -50,10 +121,11 @@ export function PageSlot({
   const full = canvas.room !== undefined && isFull(canvas.room)
   return (
     <section ref={slotRef} aria-label={`Page ${number}`} data-page-id={id} tabIndex={-1} className="outline-none">
-      <div className="mx-auto mb-2 flex max-w-[900px] items-center justify-between gap-3">
-        <p className="text-[13.5px] font-medium text-muted" data-testid="note-page-caption">
+      <div className="mx-auto mb-2 flex max-w-[900px] flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="mr-auto text-[13.5px] font-medium text-muted" data-testid="note-page-caption">
           Page {number}
         </p>
+        <ZoomGroup number={number} camera={camera} onCamera={setCamera} ownLine={layout === 'panel'} />
         {actions}
       </div>
       {full && (
@@ -63,7 +135,7 @@ export function PageSlot({
         </Notice>
       )}
       {near ? (
-        <PageCanvas label={label} {...canvas} />
+        <PageCanvas label={label} {...canvas} camera={camera} onCamera={setCamera} />
       ) : (
         <div
           aria-hidden

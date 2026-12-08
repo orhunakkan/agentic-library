@@ -6,6 +6,7 @@ import { noteName } from '~/client/features/notes/note-dates'
 import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
 import { inkShade, pageShades } from '~/shared/notes/palette'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { catchDownloads } from '../../../../support/client/downloads'
 import { mountAt } from '../../../../support/client/router'
 
@@ -1210,5 +1211,210 @@ describe('exporting a note', () => {
     await openEditor({ ...STORED, title: null })
     const { name } = await exportSvg()
     expect(name).toBe(`${noteName({ title: null, createdAt: STORED.createdAt })} - page 1.svg`)
+  })
+})
+
+describe('zooming a page', () => {
+  const zoomIn = page.getByTestId('note-zoom-in')
+  const zoomOut = page.getByTestId('note-zoom-out')
+  const zoomLevel = page.getByTestId('note-zoom-level')
+
+  /** Sends a wheel event to the page at a point given as a fraction of its width and height, and returns it. */
+  function wheelAt(across: number, down: number, init: WheelEventInit) {
+    const target = notePage.element()
+    const rect = target.getBoundingClientRect()
+    const event = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      clientX: rect.left + rect.width * across,
+      clientY: rect.top + rect.height * down,
+      ...init,
+    })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  /** Where an event was on the page, as fractions: Chromium rounds a wheel's point down to whole pixels. */
+  function fractionsOf(event: MouseEvent): [number, number] {
+    const rect = notePage.element().getBoundingClientRect()
+    return [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height]
+  }
+
+  /** The wheel's deltaY that zooms by `factor` with Ctrl held. */
+  const zoomBy = (factor: number) => -300 * Math.log(factor)
+
+  /** Sends one of Safari's gesture events to the page, around a point given as a fraction of it, and returns it. */
+  function gestureAt(type: string, scale: number, across = 0.5, down = 0.5) {
+    const target = notePage.element()
+    const rect = target.getBoundingClientRect()
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.assign(event, { scale, clientX: rect.left + rect.width * across, clientY: rect.top + rect.height * down })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  /** The points of the stroke the first save added to the stored note's two. */
+  async function savedStrokePoints() {
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+    return sent()[0]?.body.page.strokes[2].points as number[]
+  }
+
+  it('zooms with the buttons, shows the level, fits the page again, and stops at 100% and 400%', async () => {
+    await openEditor()
+    await expect.element(page.getByRole('group', { name: 'Zoom page 1' })).toBeVisible()
+    await expect.element(zoomLevel).toHaveTextContent('100%')
+    await expect.element(zoomLevel).toHaveAccessibleName('100%, fit page 1')
+    await expect.element(zoomOut).toBeDisabled()
+    await expectNoAxeViolations(page.getByRole('group', { name: 'Zoom page 1' }).element())
+    await zoomIn.click()
+    await expect.element(zoomLevel).toHaveTextContent('125%')
+    await zoomIn.click()
+    await expect.element(zoomLevel).toHaveTextContent('156%')
+    await zoomOut.click()
+    await expect.element(zoomLevel).toHaveTextContent('125%')
+    for (let i = 0; i < 6; i++) await zoomIn.click()
+    await expect.element(zoomLevel).toHaveTextContent('400%')
+    await expect.element(zoomIn).toBeDisabled()
+    await zoomLevel.click()
+    await expect.element(zoomLevel).toHaveTextContent('100%')
+    await expect.element(zoomOut).toBeDisabled()
+    await expect.element(zoomIn).toBeEnabled()
+  })
+
+  it('zooms around the middle of the page with the buttons', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    await zoomIn.click()
+    await expect.element(zoomLevel).toHaveTextContent('125%')
+    drawLine('mouse', [0.5, 0.5], [0.6, 0.5])
+    const points = await savedStrokePoints()
+    expect(Math.abs((points[0] as number) - 1050)).toBeLessThanOrEqual(1)
+    expect(Math.abs((points[1] as number) - 1485)).toBeLessThanOrEqual(1)
+    expect(Math.abs((points.at(-3) as number) - (1050 + 210 / 1.25))).toBeLessThanOrEqual(1)
+  })
+
+  it('zooms with Ctrl and the wheel around the pointer, and cancels the wheel so the document stays put', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    const wheel = wheelAt(0.25, 0.25, { deltaY: zoomBy(2), ctrlKey: true })
+    expect(wheel.defaultPrevented).toBe(true)
+    await expect.element(zoomLevel).toHaveTextContent('200%')
+    expect(wheelAt(0.25, 0.25, { deltaY: zoomBy(1.5), metaKey: true }).defaultPrevented).toBe(true)
+    await expect.element(zoomLevel).toHaveTextContent('300%')
+    /** The page point under the pointer stays under it, about a quarter of the page across and down. */
+    const [across, down] = fractionsOf(wheel)
+    drawLine('mouse', [across, down], [across + 0.05, down])
+    const points = await savedStrokePoints()
+    expect(Math.abs((points[0] as number) - across * 2100)).toBeLessThanOrEqual(1)
+    expect(Math.abs((points[1] as number) - down * 2970)).toBeLessThanOrEqual(1)
+    expect(Math.abs((points.at(-3) as number) - (across * 2100 + 105 / 3))).toBeLessThanOrEqual(1)
+  })
+
+  it('leaves a plain wheel to the browser on a page at 100%', async () => {
+    await openEditor()
+    expect(wheelAt(0.5, 0.5, { deltaY: 120 }).defaultPrevented).toBe(false)
+    await expect.element(zoomLevel).toHaveTextContent('100%')
+  })
+
+  it('pans a zoomed page with a plain wheel, and leaves the wheel to the browser at its edge', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    wheelAt(0, 0, { deltaY: zoomBy(2), ctrlKey: true })
+    await expect.element(zoomLevel).toHaveTextContent('200%')
+    expect(wheelAt(0.5, 0.5, { deltaY: -100 }).defaultPrevented).toBe(false)
+    expect(wheelAt(0.5, 0.5, { deltaX: -100 }).defaultPrevented).toBe(false)
+    expect(wheelAt(0.5, 0.5, { deltaY: 100, deltaX: 60 }).defaultPrevented).toBe(true)
+    const unitsPerPixel = 2100 / (notePage.element().getBoundingClientRect().width * 2)
+    drawLine('mouse', [0, 0], [0.1, 0])
+    const points = await savedStrokePoints()
+    expect(points.slice(0, 2)).toEqual([Math.round(60 * unitsPerPixel), Math.round(100 * unitsPerPixel)])
+  })
+
+  it('saves a stroke drawn at 200% at its place on the page', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    gestureAt('gesturestart', 1)
+    gestureAt('gesturechange', 2)
+    gestureAt('gestureend', 2)
+    await expect.element(zoomLevel).toHaveTextContent('200%')
+    /** The middle half of the page is in view, from (525, 742.5) to (1575, 2227.5). */
+    drawLine('pen', [0, 0], [0.5, 0.5])
+    await expect.element(notePage).toHaveAttribute('data-strokes', '3')
+    const points = await savedStrokePoints()
+    expect(points.slice(0, 2)).toEqual([525, 743])
+    expect(points.slice(-3, -1)).toEqual([1050, 1485])
+  })
+
+  it('erases the stroke under the eraser at 200%, and not one that is there at 100%', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    await page.getByRole('button', { name: 'Eraser', exact: true }).click()
+    wheelAt(0, 0, { deltaY: zoomBy(2), ctrlKey: true })
+    await expect.element(zoomLevel).toHaveTextContent('200%')
+    /** The black stroke runs along y = 300 from x = 300 to 900: at 200% from the top left, 300 / 1485 down. */
+    drawLine('mouse', [600 / 1050, 250 / 1485], [600 / 1050, 350 / 1485])
+    await expect.element(notePage).toHaveAttribute('data-strokes', '1')
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+    expect(sent()[0]?.body.page.strokes).toEqual([STORED.pages[0]?.page.strokes[1]])
+  })
+
+  it("zooms with Safari's gesture events from where the gesture began, and cancels them", async () => {
+    await openEditor()
+    expect(gestureAt('gesturestart', 1).defaultPrevented).toBe(true)
+    expect(gestureAt('gesturechange', 2).defaultPrevented).toBe(true)
+    await expect.element(zoomLevel).toHaveTextContent('200%')
+    gestureAt('gesturechange', 3)
+    await expect.element(zoomLevel).toHaveTextContent('300%')
+    expect(gestureAt('gestureend', 3).defaultPrevented).toBe(true)
+    gestureAt('gesturestart', 1)
+    gestureAt('gesturechange', 0.5)
+    await expect.element(zoomLevel).toHaveTextContent('150%')
+    gestureAt('gestureend', 0.5)
+    /** A change whose start was missed zooms from where the page is. */
+    gestureAt('gesturechange', 2)
+    await expect.element(zoomLevel).toHaveTextContent('300%')
+  })
+
+  it('holds the zoom still while a stroke is drawn, still keeping the browser from zooming the document', async () => {
+    await openEditor()
+    pointerAt('pointerdown', 'mouse', 0.2, 0.2)
+    pointerAt('pointermove', 'mouse', 0.3, 0.2)
+    expect(wheelAt(0.5, 0.5, { deltaY: zoomBy(2), ctrlKey: true }).defaultPrevented).toBe(true)
+    gestureAt('gesturestart', 1)
+    expect(gestureAt('gesturechange', 2).defaultPrevented).toBe(true)
+    gestureAt('gestureend', 2)
+    pointerAt('pointerup', 'mouse', 0.3, 0.2)
+    await expect.element(notePage).toHaveAttribute('data-strokes', '1')
+    await expect.element(zoomLevel).toHaveTextContent('100%')
+    expect(wheelAt(0.5, 0.5, { deltaY: zoomBy(2), ctrlKey: true }).defaultPrevented).toBe(true)
+    await expect.element(zoomLevel).toHaveTextContent('200%')
+  })
+
+  it("keeps each page's zoom while the note is open, even when its canvas was put away far from view", async () => {
+    await openEditor(noteOfPages(4))
+    await page.getByRole('group', { name: 'Zoom page 1' }).getByTestId('note-zoom-in').click()
+    await expect
+      .element(page.getByRole('group', { name: 'Zoom page 1' }).getByTestId('note-zoom-level'))
+      .toHaveTextContent('125%')
+    await expect
+      .element(page.getByRole('group', { name: 'Zoom page 2' }).getByTestId('note-zoom-level'))
+      .toHaveTextContent('100%')
+    page.getByRole('region', { name: 'Page 4' }).element().scrollIntoView()
+    await expect.poll(() => pageOf(1, 4).query()).toBeNull()
+    page.getByRole('region', { name: 'Page 1' }).element().scrollIntoView()
+    await expect.element(pageOf(1, 4)).toBeVisible()
+    await expect
+      .element(page.getByRole('group', { name: 'Zoom page 1' }).getByTestId('note-zoom-level'))
+      .toHaveTextContent('125%')
+  })
+
+  it('offers the zoom beside the reader too', async () => {
+    await mountAt(
+      `/account/notes/${NOTE_ID}`,
+      <NoteEditor note={STORED} layout="panel" pageColor="auto" onCreated={vi.fn()} onReload={vi.fn()} />,
+      { viewer: { username: 'ada' } },
+    )
+    await zoomIn.click()
+    await expect.element(zoomLevel).toHaveTextContent('125%')
   })
 })

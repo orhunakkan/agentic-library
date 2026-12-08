@@ -542,6 +542,7 @@ export function NoteEditor({
             number={index + 1}
             total={total}
             nearAtFirst={index === 0}
+            layout={layout}
             actions={
               <PageMenu
                 number={index + 1}

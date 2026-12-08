@@ -10,7 +10,8 @@ import { pointCount, type Stroke } from '~/shared/notes/format'
 import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import type { Ink, PageColor } from '~/shared/notes/palette'
-import { type Camera, FIT } from './canvas/camera'
+import { type Camera, FIT, zoomAround } from './canvas/camera'
+import { frameAnchor, gestureOf, wheelCamera } from './canvas/gestures'
 import { addPoint, isDrawingPointer, isStylusTouch, type PageBox, toPagePoint } from './canvas/input'
 import { drawStroke, renderPage, setView } from './canvas/render'
 import { FULL_ROOM, isFull, type PageRoom } from './room'
@@ -68,6 +69,7 @@ export function PageCanvas({
   ink,
   room = FULL_ROOM,
   camera = FIT,
+  onCamera,
   onStrokes,
   onErase,
 }: {
@@ -81,6 +83,8 @@ export function PageCanvas({
   room?: PageRoom
   /** The part of the page the frame shows: the whole page by default. */
   camera?: Camera
+  /** Called with the camera a wheel or a pinch moved to. Without it, the page doesn't zoom. */
+  onCamera?: (camera: Camera) => void
   /** Called with a stroke once it ends: in more than one part when it was split at its point limit. */
   onStrokes: (ended: Stroke[]) => void
   /** Called with each stretch of an eraser drag, as [x, y, …] in page units, and with null when the drag ends. */
@@ -93,6 +97,14 @@ export function PageCanvas({
   const liveRef = useRef<Live | null>(null)
   const frameRequest = useRef(0)
   const [width, setWidth] = useState(0)
+  /**
+   * The camera as the frame's listeners last moved it, ahead of the next render, so wheel events that come quicker than
+   * renders add up.
+   */
+  const cameraRef = useRef(camera)
+  cameraRef.current = camera
+  const onCameraRef = useRef(onCamera)
+  onCameraRef.current = onCamera
 
   /** The page takes the width of the box around it, which has no padding, so its content width is all of it. */
   useLayoutEffect(() => {
@@ -149,6 +161,60 @@ export function PageCanvas({
     }
   }, [])
 
+  /**
+   * Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms the page, and a plain wheel pans it while zoomed in. Safari
+   * sends a pinch as gesture events, which are always cancelled so Safari never zooms the document here. While a stroke
+   * is drawn the camera holds still, as the stroke is drawn through the camera it began with.
+   */
+  useEffect(() => {
+    const frame = frameRef.current
+    if (!frame) return
+    const moveCamera = (next: Camera) => {
+      const move = onCameraRef.current
+      if (!move) return
+      cameraRef.current = next
+      move(next)
+    }
+    const onWheel = (event: WheelEvent) => {
+      if (liveRef.current) {
+        if (event.ctrlKey || event.metaKey) event.preventDefault()
+        return
+      }
+      const next = wheelCamera(cameraRef.current, event, frame.getBoundingClientRect())
+      if (!next) return
+      event.preventDefault()
+      moveCamera(next)
+    }
+    /** The camera when the gesture began: Safari's scale is the pinch's since then. */
+    let gestureStart: Camera | null = null
+    const onGestureStart = (event: Event) => {
+      event.preventDefault()
+      gestureStart = cameraRef.current
+    }
+    const onGestureChange = (event: Event) => {
+      event.preventDefault()
+      const gesture = gestureOf(event)
+      if (!gesture || liveRef.current) return
+      gestureStart ??= cameraRef.current
+      const anchor = frameAnchor(frame.getBoundingClientRect(), gesture.clientX, gesture.clientY)
+      moveCamera(zoomAround(gestureStart, gesture.scale, anchor))
+    }
+    const onGestureEnd = (event: Event) => {
+      event.preventDefault()
+      gestureStart = null
+    }
+    frame.addEventListener('wheel', onWheel, { passive: false })
+    frame.addEventListener('gesturestart', onGestureStart)
+    frame.addEventListener('gesturechange', onGestureChange)
+    frame.addEventListener('gestureend', onGestureEnd)
+    return () => {
+      frame.removeEventListener('wheel', onWheel)
+      frame.removeEventListener('gesturestart', onGestureStart)
+      frame.removeEventListener('gesturechange', onGestureChange)
+      frame.removeEventListener('gestureend', onGestureEnd)
+    }
+  }, [])
+
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (liveRef.current || !isDrawingPointer(event) || (ink && isFull(room))) return
     if (event.pointerType === 'pen') event.preventDefault()
@@ -160,6 +226,8 @@ export function PageCanvas({
     }
     const rect = target.getBoundingClientRect()
     const box = { left: rect.left, top: rect.top, width: rect.width }
+    /** The camera a wheel moved to may not be rendered yet, and the pen draws where the page now is. */
+    const camera = cameraRef.current
     const [x, y, pressure] = toPagePoint(event, box, camera)
     const { pointerId } = event
     if (ink) {
