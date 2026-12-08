@@ -13,6 +13,13 @@ describe('redact', () => {
     expect(redact("headers: { 'X-Api-Key': 'zzz-secret' }")).not.toContain('zzz-secret')
   })
 
+  it('masks an e-reader key, and a Basic authorization header that carries one', () => {
+    const key = `folio_ek_${'k'.repeat(43)}`
+    expect(redact(`unknown key ${key} for ada`)).toBe('unknown key folio_ek_[redacted] for ada')
+    expect(redact('authorization: Basic YWRhOmZvbGlvX2VrX2s=')).toBe('authorization: Basic [redacted]')
+    expect(redact('{"Authorization":"Basic YWRhOmZvbGlvX2VrX2s="}')).toBe('{"Authorization":"Basic [redacted]"}')
+  })
+
   it('masks xi-api-key values, how ElevenLabs is sent a key', () => {
     const key = 'sk_0123456789abcdef0123456789abcdef0123456789abcdef'
     expect(redact(`xi-api-key: ${key}`)).toBe('xi-api-key: [redacted]')

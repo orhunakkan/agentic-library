@@ -2,8 +2,10 @@ const KEY = /sk-ant-[A-Za-z0-9_-]+/g
 const OPENAI_KEY = /\bsk-(?!ant-)[A-Za-z0-9_-]{16,}/g
 const HEADER = /(xi?-api-key["']?\s*[:=]\s*["']?)[^\s"',}]+/gi
 const BEARER = /(authorization["']?\s*[:=]\s*["']?bearer\s+)[^\s"',}]+/gi
+const BASIC = /(authorization["']?\s*[:=]\s*["']?basic\s+)[^\s"',}]+/gi
 const TOKEN = /(\btoken=)[^&\s"'#]+/gi
 const ACCESS_TOKEN = /folio_at_[A-Za-z0-9_-]+/g
+const OPDS_KEY = /folio_ek_[A-Za-z0-9_-]+/g
 const GITHUB_TOKEN = /\b(github_pat|ghp)_[A-Za-z0-9_]+/g
 
 export function redact(text: string): string {
@@ -12,8 +14,10 @@ export function redact(text: string): string {
     .replace(OPENAI_KEY, 'sk-[redacted]')
     .replace(HEADER, '$1[redacted]')
     .replace(BEARER, '$1[redacted]')
+    .replace(BASIC, '$1[redacted]')
     .replace(TOKEN, '$1[redacted]')
     .replace(ACCESS_TOKEN, 'folio_at_[redacted]')
+    .replace(OPDS_KEY, 'folio_ek_[redacted]')
     .replace(GITHUB_TOKEN, '$1_[redacted]')
 }
 
