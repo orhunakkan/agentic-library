@@ -53,7 +53,9 @@ function moveFocusInBar(event: KeyboardEvent<HTMLDivElement>) {
   buttons[(index + buttons.length) % buttons.length]?.focus()
 }
 
-/** The swatches the bar offers: the pen's colours when a pen stroke is selected, the highlighter's when one of its is. */
+/**
+ * The swatches the bar offers: the pen's colours when a pen stroke is selected, the highlighter's when one of its is.
+ */
 function swatchesFor(strokes: readonly Stroke[]): Ink[] {
   const pen = strokes.some((stroke) => stroke.tool === 'pen')
   const highlighter = strokes.some((stroke) => stroke.tool === 'highlighter')

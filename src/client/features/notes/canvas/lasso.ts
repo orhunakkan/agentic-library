@@ -16,8 +16,8 @@ export function addLassoPoint(path: number[], x: number, y: number): void {
 }
 
 /**
- * Whether the point (x, y) is inside the loop `lasso` ([x, y, x, y, …], closed from its last point to its first), by the
- * even-odd rule: a ray from the point to the right crosses the loop's edges an odd number of times.
+ * Whether the point (x, y) is inside the loop `lasso` ([x, y, x, y, …], closed from its last point to its first), by
+ * the even-odd rule: a ray from the point to the right crosses the loop's edges an odd number of times.
  */
 function insideLoop(x: number, y: number, lasso: readonly number[]): boolean {
   let inside = false

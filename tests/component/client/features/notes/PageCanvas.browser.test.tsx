@@ -630,4 +630,48 @@ describe('selecting with the Select tool', () => {
     /** The page would let the box grow about 8 times before its right edge reached 2,100. */
     expect(onResize).toHaveBeenCalledWith(5)
   })
+
+  /** The colour of a canvas's pixel at page units (x, y) at 100%. */
+  function colourAt(canvas: HTMLCanvasElement | undefined, x: number, y: number) {
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) throw new Error('No canvas')
+    const across = Math.round((x * canvas.width) / 2100)
+    const down = Math.round((y * canvas.height) / 2970)
+    return Array.from(context.getImageData(across, down, 1, 1).data)
+  }
+
+  it('draws moving ink with the highlighter under the pen, as the page does', async () => {
+    const yellow: Stroke = { tool: 'highlighter', color: 'yellow', width: 'bold', points: [300, 300, 50, 500, 300, 50] }
+    mount(
+      <div style={{ width: 700 }}>
+        <PageCanvas
+          strokes={[near, yellow]}
+          pageColor="light"
+          mode={SELECT}
+          selected={[near, yellow]}
+          onStrokes={vi.fn()}
+          onErase={vi.fn()}
+        />
+      </div>,
+    )
+    await expect.element(notePage).toBeVisible()
+    const overlay = notePage.element().querySelectorAll('canvas')[1]
+    at('pointerdown', 400, 300)
+    at('pointermove', 400, 900)
+    await expect.poll(() => colourAt(overlay, 400, 900)).toEqual(hex(inkShade(near, 'light')))
+    at('pointerup', 400, 900)
+  })
+
+  it('shows the selection resized on the overlay while the handle moves', async () => {
+    await mountSelecting([near])
+    const overlay = notePage.element().querySelectorAll('canvas')[1]
+    const handle = page.getByTestId('handle').element()
+    /** At 1.5× about (288, 288), the stroke's right end goes from 500 to 606, and its line from y 300 to 306. */
+    expect(colourAt(overlay, 580, 306)[3]).toBe(0)
+    at('pointerdown', 512, 312, 'pen', handle)
+    at('pointermove', 624, 324, 'pen', handle)
+    await expect.poll(() => colourAt(overlay, 580, 306)).toEqual(hex(inkShade(near, 'light')))
+    at('pointerup', 624, 324, 'pen', handle)
+    await expect.poll(() => colourAt(overlay, 580, 306)[3]).toBe(0)
+  })
 })

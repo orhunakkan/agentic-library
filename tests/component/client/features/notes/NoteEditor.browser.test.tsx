@@ -1606,6 +1606,25 @@ describe('selecting ink', () => {
     await expect.element(addPageButton).toHaveFocus()
   })
 
+  it("moves focus along the selection's bar with the arrow keys, Home and End", async () => {
+    await openSelecting()
+    lassoRound(200, 1400, 1000, 1600)
+    const remove = selectionBar.getByTestId('note-selection-delete')
+    await expect.element(remove).toBeVisible()
+    remove.element().focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(selectionBar.getByTestId('note-selection-duplicate')).toHaveFocus()
+    await userEvent.keyboard('{Home}')
+    await expect.element(selectionBar.getByRole('button', { name: 'Ink pen' })).toHaveFocus()
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(remove).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(selectionBar.getByRole('button', { name: 'Ink pen' })).toHaveFocus()
+    await userEvent.keyboard('{End}')
+    await expect.element(remove).toHaveFocus()
+    await expect.element(notePage).toHaveAttribute('data-strokes', '3')
+  })
+
   it('clears the selection with Escape, keeping the ink', async () => {
     await openSelecting()
     lassoRound(200, 200, 1000, 1000)

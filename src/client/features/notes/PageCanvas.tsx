@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { pointCount, type Stroke } from '~/shared/notes/format'
 import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
+import { inDrawOrder } from '~/shared/notes/outline'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import { type Ink, inkShade, type PageColor } from '~/shared/notes/palette'
 import type { Box } from './canvas/bounds'
@@ -78,9 +79,9 @@ const NO_STROKES: readonly Stroke[] = []
 
 /**
  * What the pointer that is down is doing: drawing a stroke (with the parts of it already ended at their point limit),
- * erasing, from the last place it was, drawing a lasso through page points [x, y, …], moving the selected strokes
- * from where it went down, by a move already kept on the page, or resizing them about the top left of their box `around`
- * by a factor already kept from 0.2 to 5 and on the page.
+ * erasing, from the last place it was, drawing a lasso through page points [x, y, …], moving the selected strokes from
+ * where it went down, by a move already kept on the page, or resizing them about the top left of their box `around` by
+ * a factor already kept from 0.2 to 5 and on the page.
  */
 type Live =
   | { kind: 'draw'; pointerId: number; box: PageBox; camera: Camera; ended: Stroke[]; stroke: Stroke; points: number }
@@ -307,7 +308,7 @@ export function PageCanvas({
     if (live.kind === 'move') {
       const [dx, dy] = live.by
       context.translate(dx, dy)
-      for (const stroke of live.strokes) drawStroke(context, stroke, pageColor)
+      for (const stroke of inDrawOrder(live.strokes)) drawStroke(context, stroke, pageColor)
       const { minX, minY, maxX, maxY } = live.around
       drawDashed(context, [minX, minY, maxX, minY, maxX, maxY, minX, maxY], pixelsPerUnit, pageColor, true)
       return
@@ -315,7 +316,8 @@ export function PageCanvas({
     if (live.kind === 'resize') {
       const { minX, minY, maxX, maxY } = live.around
       /** Scaled as they will be stored, not stretched by the view, as widths stay as they are. */
-      for (const stroke of scaleStrokes(live.strokes, [minX, minY], live.factor)) drawStroke(context, stroke, pageColor)
+      for (const stroke of inDrawOrder(scaleStrokes(live.strokes, [minX, minY], live.factor)))
+        drawStroke(context, stroke, pageColor)
       const right = minX + (maxX - minX) * live.factor
       const bottom = minY + (maxY - minY) * live.factor
       drawDashed(context, [minX, minY, right, minY, right, bottom, minX, bottom], pixelsPerUnit, pageColor, true)
@@ -487,8 +489,8 @@ export function PageCanvas({
     /** The selection's bar has buttons of its own. */
     if (event.target instanceof Element && event.target.closest('[data-selection-bar]')) return
     /**
-     * A pen's default is cancelled so it never scrolls or selects. With the Select tool a mouse's is too, so pressing on
-     * the page leaves focus on the selection's box, where the keyboard works on it.
+     * A pen's default is cancelled so it never scrolls or selects. With the Select tool a mouse's is too, so pressing
+     * on the page leaves focus on the selection's box, where the keyboard works on it.
      */
     if (event.pointerType === 'pen' || mode.kind === 'select') event.preventDefault()
     /** The pen wins: a pinch under way ends where it is, and the pen draws through the camera it reached. */
@@ -590,7 +592,7 @@ export function PageCanvas({
   return (
     <div ref={boxRef} className="w-full">
       <div
-        className="relative mx-auto"
+        className="mx-auto"
         style={{ position: 'relative', width, height }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
