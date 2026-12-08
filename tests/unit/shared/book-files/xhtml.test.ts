@@ -95,6 +95,10 @@ describe('pageToXhtml', () => {
     expect(body).not.toMatch(/<h4/)
   })
 
+  it('drops U+FFFE and U+FFFF, which XML can’t hold, from a page stored before they were stripped', () => {
+    expect(pageToXhtml('<p>a\ufffeb\uffffc</p>', context()).body).toBe('<p>abc</p>')
+  })
+
   it('writes any named entity an older page holds as a number, leaving XML’s own five', () => {
     const page = '<p>a&nbsp;b&mdash;c &amp; &lt;d&gt; &quot;e&quot; &apos;f&apos; &#8217; &#x2019; &notanentity;</p>'
     expect(pageToXhtml(page, context()).body).toBe(

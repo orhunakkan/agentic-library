@@ -22,9 +22,12 @@ export const NO_DETAILS: BookDetails = {
 }
 
 const range = (from: number, to: number) => `${String.fromCharCode(from)}-${String.fromCharCode(to)}`
-/** Control characters and bidi embeddings, overrides and isolates, but not tab or newline: callers handle those. */
+/**
+ * Control characters, bidi embeddings, overrides and isolates, and the noncharacters U+FFFE and U+FFFF, which XML
+ * can't hold, but not tab or newline: callers handle those.
+ */
 export const CONTROL = new RegExp(
-  `[${range(0, 0x08)}${range(0x0b, 0x1f)}${range(0x7f, 0x9f)}${range(0x202a, 0x202e)}${range(0x2066, 0x2069)}]`,
+  `[${range(0, 0x08)}${range(0x0b, 0x1f)}${range(0x7f, 0x9f)}${range(0x202a, 0x202e)}${range(0x2066, 0x2069)}${range(0xfffe, 0xffff)}]`,
   'g',
 )
 const TAG = /<\/?[a-z][a-z0-9]*(?:\s[^>]*)?\/?>/gi

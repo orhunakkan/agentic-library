@@ -260,6 +260,11 @@ describe('cleanText', () => {
     expect(cleanText('keep\nlines', true)).toBe('keep\nlines')
     expect(cleanText('keep\nlines')).toBe('keep lines')
   })
+
+  it('strips U+FFFE and U+FFFF, which XML can’t hold, so a downloaded EPUB stays well-formed', () => {
+    expect(cleanText('a\ufffeb\uffffc')).toBe('abc')
+    expect(cleanText('a\ufffeb', true)).toBe('ab')
+  })
 })
 
 describe('image blocks', () => {

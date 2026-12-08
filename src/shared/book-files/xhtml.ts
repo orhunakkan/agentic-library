@@ -13,6 +13,8 @@ export interface PageContext {
 const MATHML_NS = 'http://www.w3.org/1998/Math/MathML'
 const XML_ENTITIES = new Set(['amp', 'lt', 'gt', 'quot', 'apos'])
 const STORED_IMAGE = /^\/account\/books\/[^/"]+\/images\/(\d+)$/
+/** Characters XML can't hold that a page stored before `cleanText` stripped them may have. */
+const NOT_XML = /[\ufffe\uffff]/g
 
 /**
  * A named entity as XML reads it: one of XML's own five as it is, any other as the numbers of its characters, and
@@ -52,6 +54,7 @@ export function pageToXhtml(html: string, context: PageContext): { body: string;
   const { page } = context
   let math = false
   const body = html
+    .replace(NOT_XML, '')
     .replace(/&([A-Za-z][A-Za-z0-9]*);/g, (_, name: string) => xmlEntity(name))
     .replace(/<a href="[^"]*"(?: aria-label="[^"]*")?>(<img\b[^>]*>)<\/a>/g, '$1')
     .replace(/<img\b([^>]*?)\/?>/g, (_, attributes: string) => picture(attributes, context))
