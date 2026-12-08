@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Resvg } from '@resvg/resvg-js'
-import { appIconSvg } from '../../src/shared/pwa/app-icon.ts'
+import { appIconSvg, faviconSvg } from '../../src/shared/pwa/app-icon.ts'
 import { APP_ICONS, APPLE_TOUCH_ICON } from '../../src/shared/pwa/manifest.ts'
 
 const PUBLIC = fileURLToPath(new URL('../../public/', import.meta.url))
@@ -17,3 +17,6 @@ for (const [src, size] of targets) {
   writeFileSync(file, png)
   console.log(`${src} (${size}×${size}, ${png.length} bytes)`)
 }
+
+writeFileSync(join(PUBLIC, 'favicon.svg'), `${faviconSvg()}\n`)
+console.log('/favicon.svg')
