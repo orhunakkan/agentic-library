@@ -716,6 +716,7 @@ describe('every place that ends sessions ends tokens', () => {
     expect(await endUserAccess(getDb(), ann.id, { keep: keep.hash, via: 'sign out everywhere' })).toEqual({
       sessionsEnded: 1,
       tokensEnded: 0,
+      opdsKeysEnded: 0,
     })
     expect(await sessionForRequest(req('/account', { cookie: keep.cookie }))).not.toBeNull()
   })

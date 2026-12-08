@@ -21,6 +21,15 @@ export function isWellFormedAccessToken(value: string | undefined | null): value
   return typeof value === 'string' && /^folio_at_[A-Za-z0-9_-]{43}$/.test(value)
 }
 
+/** A key for an e-reader app to sign in to the OPDS catalogue with, as the password of HTTP Basic. */
+export function newOpdsKey(): string {
+  return `folio_ek_${randomBytes(32).toString('base64url')}`
+}
+
+export function isWellFormedOpdsKey(value: string | undefined | null): value is string {
+  return typeof value === 'string' && /^folio_ek_[A-Za-z0-9_-]{43}$/.test(value)
+}
+
 export function isSameOrigin(headers: Headers, appOrigin: string): boolean {
   const origin = headers.get('origin')
   if (origin !== null) return origin === appOrigin

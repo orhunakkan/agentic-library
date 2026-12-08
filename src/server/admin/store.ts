@@ -65,7 +65,7 @@ export function setRole(pool: Pool, userId: number, role: Role): Promise<RoleRes
   })
 }
 
-export type DisableResult = { sessionsEnded: number; tokensEnded?: number } | 'last_admin' | 'missing'
+export type DisableResult = ReturnType<typeof endedDetail> | 'last_admin' | 'missing'
 
 export function setDisabledGuarded(
   pool: Pool,

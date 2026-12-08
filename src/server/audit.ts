@@ -54,6 +54,8 @@ export type AuditEvent =
   | 'identity.unlinked'
   | 'token.created'
   | 'token.revoked'
+  | 'opds_key.created'
+  | 'opds_key.revoked'
   | 'repo.added'
   | 'repo.refreshed'
   | 'repo.removed'

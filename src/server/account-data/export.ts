@@ -15,6 +15,7 @@ export const USER_TABLES: Record<string, string | null> = {
   ai_endpoints: 'aiEndpoint',
   passkeys: 'passkeys',
   access_tokens: 'accessTokens',
+  opds_keys: 'opdsKeys',
   github_repos: 'githubRepos',
   repo_highlights: 'repoHighlights',
   passkey_challenges: null,
@@ -114,6 +115,8 @@ export interface AccountRows {
     ip: string | null
     userAgent: string | null
   }[]
+  /** The reader's e-reader keys by name and dates, never the key or its hash. */
+  opdsKeys: { name: string; createdAt: Date; lastUsedAt: Date | null }[]
   githubRepos: {
     owner: string
     name: string
@@ -416,6 +419,11 @@ export function toAccountExport(
       createdAt: iso(accessToken.createdAt),
       lastUsedAt: isoOrNull(accessToken.lastUsedAt),
       expiresAt: iso(accessToken.expiresAt),
+    })),
+    opdsKeys: rows.opdsKeys.map((key) => ({
+      name: key.name,
+      createdAt: iso(key.createdAt),
+      lastUsedAt: isoOrNull(key.lastUsedAt),
     })),
     githubRepos: rows.githubRepos.map((repo) => ({
       owner: repo.owner,

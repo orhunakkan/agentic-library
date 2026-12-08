@@ -34,8 +34,10 @@ class UsageError extends Error {}
 
 const detail = { via: 'users script', osUser: process.env.USER ?? process.env.USERNAME ?? null }
 
-const endedText = ({ sessionsEnded, tokensEnded }: AccessEnded) =>
-  `${sessionsEnded} session(s)${tokensEnded > 0 ? ` and ${tokensEnded} access token(s)` : ''} ended`
+const endedText = ({ sessionsEnded, tokensEnded, opdsKeysEnded }: AccessEnded) =>
+  `${sessionsEnded} session(s)${tokensEnded > 0 ? `, ${tokensEnded} access token(s)` : ''}${
+    opdsKeysEnded > 0 ? `, ${opdsKeysEnded} e-reader key(s)` : ''
+  } ended`
 
 async function existing(username: string | undefined) {
   if (!username) throw new UsageError('missing <username>')
@@ -89,7 +91,7 @@ async function run(argv: string[]): Promise<void> {
       await setDisabled(db, user.id, disabled)
       const ended = disabled
         ? await endUserAccess(db, user.id, { via: 'script' })
-        : { sessionsEnded: 0, tokensEnded: 0 }
+        : { sessionsEnded: 0, tokensEnded: 0, opdsKeysEnded: 0 }
       await recordEvent(db, disabled ? 'user.disabled' : 'user.enabled', {
         userId: user.id,
         detail: { ...detail, ...endedDetail(ended) },

@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import { MAX_ACCESS_TOKENS } from '../../shared/access-tokens/limits.ts'
 import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
+import { endOpdsKeys } from '../opds/keys.ts'
 import { deleteUserSessions, SESSION_IDLE, type SessionUser } from '../sessions.ts'
 import type { Role } from '../users.ts'
 import type { TokenScope } from './input.ts'
@@ -141,6 +142,7 @@ export async function revokeAccessToken(db: Db, userId: number, id: string): Pro
 export interface AccessEnded {
   sessionsEnded: number
   tokensEnded: number
+  opdsKeysEnded: number
 }
 
 export async function endUserAccess(
@@ -151,14 +153,21 @@ export async function endUserAccess(
   const sessionsEnded = await deleteUserSessions(db, userId, keep)
   const tokens = await db<{ id: string }[]>`delete from access_tokens where user_id = ${userId} returning id`
   for (const { id } of tokens) await recordEvent(db, 'token.revoked', { userId, ip, detail: { id, via } })
-  return { sessionsEnded, tokensEnded: tokens.length }
+  const opdsKeysEnded = await endOpdsKeys(db, userId, { via, ip })
+  return { sessionsEnded, tokensEnded: tokens.length, opdsKeysEnded }
 }
 
-export function endedDetail({ sessionsEnded, tokensEnded }: AccessEnded): {
+/** What ended, for an audit event's detail: the sessions always, the tokens and e-reader keys when any did. */
+export function endedDetail({ sessionsEnded, tokensEnded, opdsKeysEnded }: AccessEnded): {
   sessionsEnded: number
   tokensEnded?: number
+  opdsKeysEnded?: number
 } {
-  return tokensEnded > 0 ? { sessionsEnded, tokensEnded } : { sessionsEnded }
+  return {
+    sessionsEnded,
+    ...(tokensEnded > 0 ? { tokensEnded } : {}),
+    ...(opdsKeysEnded > 0 ? { opdsKeysEnded } : {}),
+  }
 }
 
 export async function sweepAccessTokens(db: Db): Promise<void> {

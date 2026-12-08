@@ -64,6 +64,7 @@ const rows = (): AccountRows => ({
       userAgent: 'Mozilla/5.0 (iPhone) Safari/605.1',
     },
   ],
+  opdsKeys: [{ name: 'Kobo Libra', createdAt: at(7), lastUsedAt: at(8) }],
   githubRepos: [
     { owner: 'addyosmani', name: 'agent-skills', ref: null, addedAt: at(7), openedAt: at(8), goneAt: null },
   ],
@@ -455,6 +456,7 @@ describe('toAccountExport', () => {
       'passkeys',
       'identities',
       'accessTokens',
+      'opdsKeys',
       'githubRepos',
       'repoHighlights',
       'readerSettings',
@@ -549,6 +551,9 @@ describe('toAccountExport', () => {
       lastUsedAt: null,
       expiresAt: at(8).toISOString(),
     })
+    expect(out.opdsKeys).toEqual([
+      { name: 'Kobo Libra', createdAt: at(7).toISOString(), lastUsedAt: at(8).toISOString() },
+    ])
     expect(out.githubRepos).toEqual([
       {
         owner: 'addyosmani',
@@ -996,6 +1001,7 @@ describe('toAccountExport', () => {
         passkeys: [],
         identities: [],
         accessTokens: [],
+        opdsKeys: [],
         githubRepos: [],
         repoHighlights: [],
         readerSettings: null,

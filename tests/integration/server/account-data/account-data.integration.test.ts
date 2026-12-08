@@ -90,6 +90,10 @@ describe('GET /account/export', () => {
     expect(JSON.stringify(data)).not.toContain('ada-pending@example.com')
     expect(data.sessions.map((s: { device: string }) => s.device)).toEqual(['Safari on macOS', 'Unknown device'])
     expect(data.apiKeys).toEqual([expect.objectContaining({ provider: 'anthropic', last4: 'ab12' })])
+    expect(data.opdsKeys).toEqual([
+      { name: 'ada-mark e-reader', createdAt: expect.any(String), lastUsedAt: '2026-12-01T09:00:00.000Z' },
+    ])
+    expect(text).not.toContain(Buffer.alloc(32, ada.userId % 256).toString('hex'))
     expect(data.identities).toEqual([
       {
         issuer: 'https://id.example.org',

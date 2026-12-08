@@ -12,6 +12,7 @@ import {
   usernameLockedUntil,
 } from './login-attempts.ts'
 import { sweepStates } from './oidc/store.ts'
+import { sweepOpdsKeys } from './opds/keys.ts'
 import { dummyHash, hashPassword, needsRehash, verifyPassword } from './passwords.ts'
 import { logError } from './redact.ts'
 import { sweepSessions } from './sessions.ts'
@@ -89,6 +90,7 @@ function sweepAfterSignIn(db: Db): void {
     sweepAttempts(db),
     sweepSessions(db),
     sweepAccessTokens(db),
+    sweepOpdsKeys(db),
     sweepAuditEvents(db),
     sweepSignupTokens(db),
     sweepStates(db),

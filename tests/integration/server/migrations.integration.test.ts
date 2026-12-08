@@ -63,6 +63,7 @@ describe('migrations', () => {
       'note_pages',
       'notes',
       'oidc_states',
+      'opds_keys',
       'passkey_challenges',
       'passkeys',
       'quiz_results',
@@ -829,6 +830,21 @@ describe('migrations', () => {
       insert into daily_review_picks (user_id, day, highlight_ids)
       values (${userId}, '2026-12-08', ${ids.slice(0, 15)}::uuid[])`
     expect(await sql`select done_ids from daily_review_picks`).toEqual([{ done_ids: [] }])
+  })
+
+  it('add e-reader keys: a hash of 32 bytes, each once, and a name of 1 to 60 characters', async () => {
+    await migrate({ url: databaseUrl })
+    const [user] = await sql<{ id: string }[]>`
+      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    const userId = user?.id ?? ''
+    const insert = (hash: Buffer, name: string) =>
+      sql`insert into opds_keys (user_id, key_hash, name) values (${userId}, ${hash}, ${name})`
+    await insert(Buffer.alloc(32, 1), 'Kobo')
+    await expect(insert(Buffer.alloc(32, 1), 'Again')).rejects.toThrow(/opds_keys_key_hash_key/)
+    await expect(insert(Buffer.alloc(31, 2), 'Short')).rejects.toThrow(/check/)
+    await expect(insert(Buffer.alloc(32, 3), '')).rejects.toThrow(/check/)
+    await expect(insert(Buffer.alloc(32, 4), 'x'.repeat(61))).rejects.toThrow(/check/)
+    expect(await sql`select name, last_used_at from opds_keys`).toEqual([{ name: 'Kobo', last_used_at: null }])
   })
 
   it('roll a failing file back completely', async () => {

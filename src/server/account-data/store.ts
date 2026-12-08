@@ -4,6 +4,7 @@ import type { TokenScope } from '../access-tokens/input.ts'
 import { getEndpoint } from '../ai-endpoint/store.ts'
 import type { Db } from '../db.ts'
 import { identitiesOf } from '../oidc/store.ts'
+import { listOpdsKeys } from '../opds/keys.ts'
 import { SESSION_IDLE } from '../sessions.ts'
 import type { AccountRows } from './export.ts'
 
@@ -48,6 +49,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     passkeys,
     identities,
     accessTokens,
+    opdsKeys,
     githubRepos,
     repoHighlights,
     settings,
@@ -118,6 +120,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       where user_id = ${userId} and expires_at > now()
         and coalesce(last_used_at, created_at) > now() - ${SESSION_IDLE}::interval
       order by created_at, id`,
+    listOpdsKeys(db, userId),
     db<
       {
         owner: string
@@ -540,6 +543,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       ip: accessToken.ip,
       userAgent: accessToken.user_agent,
     })),
+    opdsKeys: opdsKeys.map(({ name, createdAt, lastUsedAt }) => ({ name, createdAt, lastUsedAt })),
     githubRepos: githubRepos.map((repo) => ({
       owner: repo.owner,
       name: repo.name,

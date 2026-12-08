@@ -184,6 +184,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into ai_endpoints (user_id, base_url, model, context_tokens, speech_model, speech_voices)
     values (${userId}, 'https://openrouter.ai/api/v1', ${`${username}-model`}, 64000, 'kokoro', ${['af_heart']}::text[])`
   await raw`
+    insert into opds_keys (user_id, key_hash, name, last_used_at)
+    values (${userId}, ${Buffer.alloc(32, userId % 256)}, ${`${mark} e-reader`}, '2026-12-01T09:00:00Z')`
+  await raw`
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
 
@@ -237,4 +240,5 @@ export const ROWS_PER_USER = {
   readwise_sync: 1,
   ai_endpoints: 1,
   user_identities: 1,
+  opds_keys: 1,
 } as const
