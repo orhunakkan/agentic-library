@@ -344,6 +344,38 @@ describe('pinching a page with two fingers', () => {
     expect(onStrokes).toHaveBeenCalledTimes(1)
   })
 
+  it('never pinches with touches that came down while the pen drew, even after it lifts between letters', async () => {
+    const { onCamera } = await mountZoomable()
+    pointer('pointerdown', 100, 100)
+    const palm = [touchAt(1, 300, 700), touchAt(2, 400, 700)]
+    expect(sendTouches('touchstart', palm).defaultPrevented).toBe(false)
+    pointer('pointerup', 120, 100)
+    const drifted = sendTouches('touchmove', [touchAt(1, 250, 700), touchAt(2, 450, 700)])
+    expect(drifted.defaultPrevented).toBe(false)
+    expect(transforms()).toEqual(['', ''])
+    pointer('pointerdown', 200, 100)
+    pointer('pointerup', 220, 100)
+    sendTouches('touchend', [], { changed: [touchAt(1, 250, 700), touchAt(2, 450, 700)] })
+    expect(onCamera).not.toHaveBeenCalled()
+  })
+
+  it("doesn't pinch with a palm that was resting when the pen went down, and a new finger beside it", async () => {
+    const { onCamera } = await mountZoomable()
+    const palm = touchAt(1, 300, 700)
+    sendTouches('touchstart', [palm])
+    pointer('pointerdown', 100, 100)
+    pointer('pointerup', 120, 100)
+    const second = touchAt(2, 400, 700)
+    expect(sendTouches('touchstart', [palm, second], { changed: [second] }).defaultPrevented).toBe(false)
+    sendTouches('touchmove', [touchAt(1, 250, 700), touchAt(2, 450, 700)])
+    sendTouches('touchend', [], { changed: [touchAt(1, 250, 700), touchAt(2, 450, 700)] })
+    expect(onCamera).not.toHaveBeenCalled()
+    /** Once every touch has lifted, two fingers pinch again. */
+    pinchOpen()
+    sendTouches('touchend', [], { changed: [touchAt(1, 250, 495), touchAt(2, 450, 495)] })
+    expect(onCamera.mock.calls).toEqual([[{ zoom: 2, x: 525, y: 742.5 }]])
+  })
+
   it('ends a pinch where it is when the pen goes down, and draws through the new camera', async () => {
     const { onCamera, onStrokes } = await mountZoomable()
     pinchOpen()

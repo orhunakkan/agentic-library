@@ -136,6 +136,13 @@ export function PageCanvas({
   const onCameraRef = useRef(onCamera)
   onCameraRef.current = onCamera
   const pinchRef = useRef<Pinch | null>(null)
+  /** The fingers on the frame now, by `identifier`, as the last touch event listed them. */
+  const fingersRef = useRef<readonly number[]>([])
+  /**
+   * The touches that were on the frame while a stroke was drawn. They never pinch, even after the pen lifts between
+   * letters: a palm or the side of the hand is a touch.
+   */
+  const heldRef = useRef(new Set<number>())
   /** Ends a pinch under way where it is: set by the frame's listeners, for a pen that goes down mid-pinch. */
   const endPinchRef = useRef<() => void>(() => {})
 
@@ -219,9 +226,18 @@ export function PageCanvas({
     }
     endPinchRef.current = () => endPinch(true)
 
+    /** Notes which fingers are on the frame, and holds back any that came down while a stroke is drawn. */
+    const noteFingers = (fingers: readonly TouchPoint[]) => {
+      fingersRef.current = fingers.map((finger) => finger.identifier)
+      const held = heldRef.current
+      for (const id of held) if (!fingersRef.current.includes(id)) held.delete(id)
+      if (liveRef.current) for (const id of fingersRef.current) held.add(id)
+    }
+
     const onTouch = (event: TouchEvent) => {
       if (isStylusTouch(event)) event.preventDefault()
       const fingers = fingersOf(event.targetTouches)
+      noteFingers(fingers)
       const pinch = pinchRef.current
       if (pinch) {
         if (!event.cancelable) {
@@ -238,8 +254,10 @@ export function PageCanvas({
         for (const canvas of canvases()) if (canvas) canvas.style.transform = transform
         return
       }
-      const [first, second] = fingers
-      if (!first || !second || liveRef.current || !onCameraRef.current || !event.cancelable) return
+      /** A pinch starts as its second finger lands, never later, so a hand drifting on the page can't start one. */
+      const [first, second] = fingers.filter((finger) => !heldRef.current.has(finger.identifier))
+      if (event.type !== 'touchstart' || !first || !second) return
+      if (liveRef.current || !onCameraRef.current || !event.cancelable) return
       event.preventDefault()
       const start = cameraRef.current
       pinchRef.current = {
@@ -251,9 +269,10 @@ export function PageCanvas({
     }
     /** A pinch ends when one of its two fingers lifts; a third finger coming and going changes nothing. */
     const onTouchEnd = (event: TouchEvent) => {
+      const left = fingersOf(event.targetTouches)
+      noteFingers(left)
       const pinch = pinchRef.current
       if (!pinch) return
-      const left = fingersOf(event.targetTouches)
       if (pinch.ids.every((id) => left.some((finger) => finger.identifier === id))) return
       endPinch(true)
     }
@@ -313,6 +332,7 @@ export function PageCanvas({
     if (event.pointerType === 'pen') event.preventDefault()
     /** The pen wins: a pinch under way ends where it is, and the pen draws through the camera it reached. */
     endPinchRef.current()
+    for (const id of fingersRef.current) heldRef.current.add(id)
     const target = event.currentTarget
     try {
       target.setPointerCapture(event.pointerId)
