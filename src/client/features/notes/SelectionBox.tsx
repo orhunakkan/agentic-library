@@ -1,5 +1,5 @@
 import { Copy, CopyPlus, Trash2 } from 'lucide-react'
-import { type CSSProperties, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { Stroke } from '~/shared/notes/format'
 import { PAGE_WIDTH } from '~/shared/notes/page'
 import { HIGHLIGHTER_COLORS, type Ink, inkShade, type PageColor, PEN_COLORS } from '~/shared/notes/palette'
@@ -13,6 +13,10 @@ export const SHIFT_NUDGE = 100
 
 /** How much `+` grows the selection about its centre; `-` shrinks it by the same, so one undoes the other. */
 export const KEY_SCALE = 1.1
+
+/** What the keyboard does to the selection, given as the box's description, as nothing on screen says it. */
+const KEYS_HINT =
+  'Arrow keys move the strokes, Shift with an arrow key moves them further, plus and minus resize them, Delete deletes them, and Escape clears the selection.'
 
 /** The resize handle is drawn this many CSS pixels square, inside a target this large. */
 const HANDLE = 12
@@ -103,6 +107,7 @@ export function SelectionBox({
 }) {
   const { onDelete, onClear, onMove, onScale, onRecolour, onCopy, onDuplicate } = actions
   const groupRef = useRef<HTMLDivElement>(null)
+  const hintId = useId()
   const barRef = useRef<HTMLDivElement>(null)
   const [barSize, setBarSize] = useState({ width: 0, height: 0 })
 
@@ -156,6 +161,9 @@ export function SelectionBox({
   const inColour = (ink: Ink) => strokes.every((stroke) => stroke.tool !== ink.tool || stroke.color === ink.color)
   return (
     <div style={LAYER} data-selection-layer>
+      <span id={hintId} hidden>
+        {KEYS_HINT}
+      </span>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset can't be a focusable box over the canvas */}
       <div
         ref={groupRef}
@@ -163,6 +171,7 @@ export function SelectionBox({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard moves and deletes the selection from its box
         tabIndex={0}
         aria-label={`${count} ${count === 1 ? 'stroke' : 'strokes'} selected`}
+        aria-describedby={hintId}
         data-testid="note-selection"
         className="rounded-[3px] border-[1.5px] border-dashed border-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         style={{ position: 'absolute', left, top, width: right - left, height: bottom - top, ...hidden }}

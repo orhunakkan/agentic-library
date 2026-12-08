@@ -1513,8 +1513,14 @@ describe('selecting ink', () => {
     await expect.element(selection).toHaveAttribute('aria-label', '2 strokes selected')
     await expect.element(selection).toHaveAttribute('role', 'group')
     await expect.element(selection).toHaveFocus()
+    await expect
+      .element(selection)
+      .toHaveAccessibleDescription(
+        'Arrow keys move the strokes, Shift with an arrow key moves them further, plus and minus resize them, Delete deletes them, and Escape clears the selection.',
+      )
     await expect.element(selectionBar).toBeVisible()
     await expect.element(selectionBar.getByTestId('note-selection-delete')).toBeVisible()
+    await expectNoAxeViolations(page.getByRole('region', { name: 'Page 1', exact: true }).element())
   })
 
   it('moves the selection with a drag inside its box, saves the page with the moved points, and Undo puts them back', async () => {
