@@ -195,13 +195,13 @@ export function NoteAi({
   textsRef.current = texts
   const canMakeCards = link?.place != null
 
-  const readPages = async (signal: AbortSignal): Promise<NoteAiStop | null> => {
+  const readPages = async (signal: AbortSignal, unread?: ReadonlySet<string>): Promise<NoteAiStop | null> => {
     const saved = await untilStopped(whenSaved(), signal)
     if (saved === 'stopped') return null
     if (!saved.value) return { ok: false, problem: 'unsaved' }
     const sentWith = new Map<string, readonly Stroke[]>()
     return runReads({
-      pageIds: pagesToRead(pagesRef.current, textsRef.current),
+      pageIds: pagesToRead(pagesRef.current, textsRef.current, unread),
       signal,
       read: (pageId, aborts) => {
         sentWith.set(pageId, pagesRef.current.find((page) => page.id === pageId)?.strokes ?? [])
@@ -237,6 +237,11 @@ export function NoteAi({
     if (!stopped && !aborts.signal.aborted) {
       if (chosen === 'read') setDone(true)
       else stopped = await finish(chosen, aborts.signal)
+    }
+    /** Pages the server has no current text for, though the editor thought so: read them, then try once more. */
+    if (stopped?.problem === 'unread' && !aborts.signal.aborted && chosen !== 'read') {
+      stopped = await readPages(aborts.signal, new Set(stopped.pageIds))
+      if (!stopped && !aborts.signal.aborted) stopped = await finish(chosen, aborts.signal)
     }
     if (controller.current !== aborts) return
     controller.current = null

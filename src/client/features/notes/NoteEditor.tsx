@@ -410,7 +410,13 @@ export function NoteEditor({
   })
 
   const whenSaved = () => autosaveRef.current?.whenSaved() ?? Promise.resolve(false)
-  const pageTexts = usePageTexts({ note, noteId, latestPages: () => historyRef.current.pages, whenSaved })
+  const pageTexts = usePageTexts({
+    note,
+    noteId,
+    pages: history.pages,
+    latestPages: () => historyRef.current.pages,
+    whenSaved,
+  })
 
   const change = (next: (current: History) => History) => {
     setNoRoom(null)

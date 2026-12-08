@@ -16,12 +16,20 @@ export interface KnownText {
 export const isCurrentText = (known: KnownText | undefined, strokes: readonly Stroke[]): boolean =>
   known !== undefined && known.text.current && known.strokes === strokes
 
-/** The pages to read, in order: those with ink and no current text. */
+/**
+ * The pages to read, in order: those with ink and no current text, and those the server said are unread whatever the
+ * editor knows, as when Undo brought back a deleted page whose text was deleted with it.
+ */
 export const pagesToRead = (
   pages: readonly { id: string; strokes: readonly Stroke[] }[],
   texts: ReadonlyMap<string, KnownText>,
+  unread: ReadonlySet<string> = new Set(),
 ): string[] =>
-  pages.filter((page) => page.strokes.length > 0 && !isCurrentText(texts.get(page.id), page.strokes)).map((p) => p.id)
+  pages
+    .filter(
+      (page) => page.strokes.length > 0 && (unread.has(page.id) || !isCurrentText(texts.get(page.id), page.strokes)),
+    )
+    .map((page) => page.id)
 
 export interface ReadLoop {
   pageIds: readonly string[]

@@ -1985,6 +1985,23 @@ describe('the text read from a page', () => {
     expect(sent()[0]).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { pageId: PAGE_ID } })
   })
 
+  it('drops a page’s text when the page is deleted, so Undo brings the page back without it', async () => {
+    const second = { id: '6f1c0000-0000-4000-8000-0000000000cc', page: STORED.pages[0]?.page as NotePage }
+    await openEditor({
+      ...READ,
+      pages: [...STORED.pages, second],
+      texts: [{ ...(READ.texts[0] as PageText), pageId: second.id }],
+    })
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    await expect.element(panel).toBeVisible()
+    await page.getByRole('button', { name: 'Delete page 2', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete page' }).click()
+    await expect.element(panel).not.toBeInTheDocument()
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect.element(pageOf(2, 2)).toBeInTheDocument()
+    expect(panel.query()).toBeNull()
+  })
+
   it('is out of date when the server says the page changed since', async () => {
     await openEditor({ ...READ, texts: [{ ...(READ.texts[0] as PageText), current: false }] })
     await expect.element(page.getByTestId('note-page-text-stale')).toBeVisible()

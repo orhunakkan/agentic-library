@@ -50,6 +50,17 @@ describe('pagesToRead', () => {
     ])
     expect(pagesToRead(pages, texts)).toEqual(['c', 'd'])
   })
+
+  it('also lists the pages the server says are unread, whatever the editor knows, in page order', () => {
+    const one = [stroke(1)]
+    const pages = [
+      { id: 'a', strokes: one },
+      { id: 'b', strokes: [] },
+      { id: 'c', strokes: [stroke(3)] },
+    ]
+    const texts = new Map<string, KnownText>([['a', { text: textOf('a'), strokes: one }]])
+    expect(pagesToRead(pages, texts, new Set(['c', 'a', 'b']))).toEqual(['a', 'c'])
+  })
 })
 
 /** A read that answers each page's text, or the failure given for it. */

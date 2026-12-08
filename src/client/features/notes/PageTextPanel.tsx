@@ -1,5 +1,5 @@
 import { RefreshCw } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { type AiProvider, aiModelName, isAiModel } from '~/shared/lib/ai-models'
 import type { PageText } from '~/shared/notes/ai-contract'
@@ -14,11 +14,14 @@ import { readPageText } from './notes-ai-client'
 export function usePageTexts({
   note,
   noteId,
+  pages,
   latestPages,
   whenSaved,
 }: {
   note: EditorNote | null
   noteId: string | null
+  /** The pages the editor shows: a page's text goes when its page leaves the note, as the server deletes it. */
+  pages: readonly EditorPage[]
   /** The editor's latest pages, read when a page is sent. */
   latestPages: () => readonly EditorPage[]
   whenSaved: () => Promise<boolean>
@@ -36,6 +39,17 @@ export function usePageTexts({
   const [rereading, setRereading] = useState<string | null>(null)
   const [stops, setStops] = useState<ReadonlyMap<string, NoteAiStop>>(new Map())
   const running = useRef(false)
+
+  /**
+   * Deleting a page deletes its text on the server, so the editor forgets it too. Undo brings the page back without
+   * it, and the next read asks the server again, which answers any text it still has without a call.
+   */
+  useEffect(() => {
+    setTexts((known) => {
+      const kept = [...known].filter(([pageId]) => pages.some((page) => page.id === pageId))
+      return kept.length === known.size ? known : new Map(kept)
+    })
+  }, [pages])
 
   const keep = (text: PageText, strokes: readonly Stroke[]) =>
     setTexts((known) => new Map(known).set(text.pageId, { text, strokes }))

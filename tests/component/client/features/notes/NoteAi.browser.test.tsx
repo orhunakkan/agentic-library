@@ -231,6 +231,22 @@ describe('Read with AI', () => {
     await expect.poll(() => page.getByTestId('note-ai-copied').query()?.textContent).toMatch(/^(Copied|Couldn’t copy)/)
   })
 
+  it('reads again the pages the server says are unread, then summarises', async () => {
+    let summaries = 0
+    const server = serve((body) => {
+      if (body.action === 'read') return json(200, { action: 'read', text: textOf(body.pageId ?? '') })
+      summaries++
+      return summaries === 1
+        ? json(409, { error: 'unread', pageIds: [pageId(1)] })
+        : json(200, { action: 'summary', summary: 'Read again, then summarised.', model: 'm' })
+    })
+    await openEditor(noteOf([INKED], [textOf(pageId(1))]))
+    await openDialog()
+    await page.getByTestId('note-ai-summary').click()
+    await expect.element(page.getByTestId('note-ai-summary-text')).toHaveTextContent('Read again, then summarised.')
+    expect(server.sent.map((s) => s.body.action)).toEqual(['summary', 'read', 'summary'])
+  })
+
   it('offers flashcards only for a note attached to a book, saying why', async () => {
     serve(() => json(500, { error: 'failed' }))
     await openEditor(noteOf([INKED]))
