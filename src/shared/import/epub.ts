@@ -145,7 +145,7 @@ export async function readEpub(file: Uint8Array, options: EpubOptions = {}): Pro
   const cover = await epubCover(href ? find(joinPath(dirname(opfPath), href)) : undefined)
 
   const level = options.chapterHeading ? (Number(options.chapterHeading.slice(1)) as ChapterLevel) : undefined
-  const { chapters, level: chapterLevel } = chaptersOf(items, title, level, starts)
+  const { chapters, level: chapterLevel } = chaptersOf(items, title, level, starts, 'text')
   const skip = new Set(options.skipChapters ?? [])
   const kept = chapters.filter((c) => !skip.has(c.title))
   return {

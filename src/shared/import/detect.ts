@@ -14,13 +14,22 @@ export interface FileStart {
 }
 
 /**
- * A file belongs to the first chapter that starts after it begins. A file that starts no chapter before the next
- * file begins belongs to the chapter its text joined.
+ * Which chapter a source file belongs to. `chapter`: the first chapter that starts after it begins, so a link to the
+ * file leads to its heading (Markdown). `text`: the chapter its first text is in, so a file that begins mid-chapter
+ * belongs to that chapter (an EPUB's spine, as KOReader names a place by spine file).
+ */
+export type FileAnchor = 'chapter' | 'text'
+
+/**
+ * A file belongs to the first chapter that starts after it begins, or with `text`, to the chapter already open when its
+ * first text continues it. A file that starts no chapter before the next file begins belongs to the chapter its text
+ * joined.
  */
 function splitChapters(
   items: readonly HtmlItem[],
   level: ChapterLevel,
   starts: readonly FileStart[] = [],
+  anchor: FileAnchor = 'chapter',
 ): DraftChapter[] {
   const chapters: DraftChapter[] = []
   let waiting: string[] = []
@@ -31,10 +40,24 @@ function splitChapters(
     chapter.anchors = [...(chapter.anchors ?? []), ...waiting]
     waiting = []
   }
+  /** Whether the file at `starts[n]` begins with text that continues the chapter before it, not a chapter heading. */
+  const continues = (n: number) => {
+    const end = starts[n + 1]?.at ?? items.length
+    for (let i = starts[n]?.at ?? end; i < end; i++) {
+      const item = items[i]
+      if (item?.kind === 'block' || (item?.kind === 'heading' && item.level > level)) return true
+      if (item?.kind === 'heading' && item.level === level) return false
+    }
+    return false
+  }
   const arrive = (upTo: number) => {
     if ((starts[next]?.at ?? Infinity) > upTo) return
     settle()
-    for (let start = starts[next]; start && start.at <= upTo; start = starts[++next]) waiting.push(start.key)
+    for (let start = starts[next]; start && start.at <= upTo; start = starts[++next]) {
+      const open = chapters.at(-1)
+      if (anchor === 'text' && open && continues(next)) open.anchors = [...(open.anchors ?? []), start.key]
+      else waiting.push(start.key)
+    }
   }
   for (const [i, item] of items.entries()) {
     arrive(i)
@@ -108,10 +131,11 @@ export function chaptersOf(
   title: string,
   level?: ChapterLevel,
   starts: readonly FileStart[] = [],
+  anchor: FileAnchor = 'chapter',
 ): { chapters: DraftChapter[]; level: ChapterLevel | null } {
   const chosen = level ?? detectChapterLevel(items)
   return chosen
-    ? { chapters: splitChapters(items, chosen, starts), level: chosen }
+    ? { chapters: splitChapters(items, chosen, starts, anchor), level: chosen }
     : { chapters: singleChapter(items, title, starts), level: null }
 }
 

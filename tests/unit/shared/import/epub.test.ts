@@ -42,6 +42,24 @@ describe('readEpub', () => {
     ])
   })
 
+  it('gives a spine file that starts mid-chapter to the chapter its first text is in, as split EPUBs do', async () => {
+    const epub = makeEpub({
+      files: [
+        { name: 'one.xhtml', body: body('One') },
+        { name: 'one_split.xhtml', body: `<p>${words(200)}</p><h3>Aside</h3><p>${words(50)}</p>${body('Two')}` },
+        { name: 'part.xhtml', body: `<h1>Part Two</h1>${body('Three')}` },
+        { name: 'four.xhtml', body: `<h3>Opening</h3><p>${words(50)}</p>${body('Four')}` },
+      ],
+    })
+    const book = await readEpub(epub)
+    expect(book.chapters.map((c) => [c.title, c.anchors])).toEqual([
+      ['One', ['OEBPS/one.xhtml', 'OEBPS/one_split.xhtml']],
+      ['Two', undefined],
+      ['Three', ['OEBPS/part.xhtml', 'OEBPS/four.xhtml']],
+      ['Four', undefined],
+    ])
+  })
+
   it('gives every spine file to the one chapter of a book with no chapter headings', async () => {
     const epub = makeEpub({
       files: [
