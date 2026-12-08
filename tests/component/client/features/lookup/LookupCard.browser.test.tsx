@@ -49,6 +49,7 @@ const CLAUDE: Setup = {
   provider: 'anthropic',
   prompts: [],
   saveWords: true,
+  keepAskHistory: false,
 }
 
 const CONTEXT = 'It was pure serendipity that we met.'

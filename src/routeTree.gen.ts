@@ -25,6 +25,7 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountIndexRouteImport } from './routes/account/index'
 import { Route as AccountApiKeysRouteImport } from './routes/account/api-keys'
+import { Route as AccountAskHistoryRouteImport } from './routes/account/ask-history'
 import { Route as AccountExportRouteImport } from './routes/account/export'
 import { Route as AccountRatingsRouteImport } from './routes/account/ratings'
 import { Route as AccountReadingStatusRouteImport } from './routes/account/reading-status'
@@ -45,6 +46,7 @@ import { Route as WorksSplatRouteImport } from './routes/works/$'
 import { Route as AccountArticlesIndexRouteImport } from './routes/account/articles/index'
 import { Route as AccountArticlesFetchRouteImport } from './routes/account/articles/fetch'
 import { Route as AccountArticlesPictureRouteImport } from './routes/account/articles/picture'
+import { Route as AccountAskThreadsBookRouteImport } from './routes/account/ask-threads/$book'
 import { Route as AccountBookmarksIdRouteImport } from './routes/account/bookmarks/$id'
 import { Route as AccountBookmarksNewRouteImport } from './routes/account/bookmarks/new'
 import { Route as AccountBooksIndexRouteImport } from './routes/account/books/index'
@@ -211,6 +213,11 @@ const AccountApiKeysRoute = AccountApiKeysRouteImport.update({
   path: '/account/api-keys',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountAskHistoryRoute = AccountAskHistoryRouteImport.update({
+  id: '/account/ask-history',
+  path: '/account/ask-history',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountExportRoute = AccountExportRouteImport.update({
   id: '/account/export',
   path: '/account/export',
@@ -309,6 +316,11 @@ const AccountArticlesFetchRoute = AccountArticlesFetchRouteImport.update({
 const AccountArticlesPictureRoute = AccountArticlesPictureRouteImport.update({
   id: '/account/articles/picture',
   path: '/account/articles/picture',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountAskThreadsBookRoute = AccountAskThreadsBookRouteImport.update({
+  id: '/account/ask-threads/$book',
+  path: '/account/ask-threads/$book',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountBookmarksIdRoute = AccountBookmarksIdRouteImport.update({
@@ -769,6 +781,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/account/api-keys': typeof AccountApiKeysRoute
+  '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
   '/account/ratings': typeof AccountRatingsRoute
   '/account/reading-status': typeof AccountReadingStatusRoute
@@ -789,6 +802,7 @@ export interface FileRoutesByFullPath {
   '/library/': typeof LibraryIndexRoute
   '/account/articles/fetch': typeof AccountArticlesFetchRoute
   '/account/articles/picture': typeof AccountArticlesPictureRoute
+  '/account/ask-threads/$book': typeof AccountAskThreadsBookRoute
   '/account/bookmarks/$id': typeof AccountBookmarksIdRoute
   '/account/bookmarks/new': typeof AccountBookmarksNewRoute
   '/account/books/lookup': typeof AccountBooksLookupRoute
@@ -892,6 +906,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/account/api-keys': typeof AccountApiKeysRoute
+  '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
   '/account/ratings': typeof AccountRatingsRoute
   '/account/reading-status': typeof AccountReadingStatusRoute
@@ -912,6 +927,7 @@ export interface FileRoutesByTo {
   '/library': typeof LibraryIndexRoute
   '/account/articles/fetch': typeof AccountArticlesFetchRoute
   '/account/articles/picture': typeof AccountArticlesPictureRoute
+  '/account/ask-threads/$book': typeof AccountAskThreadsBookRoute
   '/account/bookmarks/$id': typeof AccountBookmarksIdRoute
   '/account/bookmarks/new': typeof AccountBookmarksNewRoute
   '/account/books/lookup': typeof AccountBooksLookupRoute
@@ -1016,6 +1032,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/account/api-keys': typeof AccountApiKeysRoute
+  '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
   '/account/ratings': typeof AccountRatingsRoute
   '/account/reading-status': typeof AccountReadingStatusRoute
@@ -1036,6 +1053,7 @@ export interface FileRoutesById {
   '/library/': typeof LibraryIndexRoute
   '/account/articles/fetch': typeof AccountArticlesFetchRoute
   '/account/articles/picture': typeof AccountArticlesPictureRoute
+  '/account/ask-threads/$book': typeof AccountAskThreadsBookRoute
   '/account/bookmarks/$id': typeof AccountBookmarksIdRoute
   '/account/bookmarks/new': typeof AccountBookmarksNewRoute
   '/account/books/lookup': typeof AccountBooksLookupRoute
@@ -1141,6 +1159,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/account/api-keys'
+    | '/account/ask-history'
     | '/account/export'
     | '/account/ratings'
     | '/account/reading-status'
@@ -1161,6 +1180,7 @@ export interface FileRouteTypes {
     | '/library/'
     | '/account/articles/fetch'
     | '/account/articles/picture'
+    | '/account/ask-threads/$book'
     | '/account/bookmarks/$id'
     | '/account/bookmarks/new'
     | '/account/books/lookup'
@@ -1264,6 +1284,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/account/api-keys'
+    | '/account/ask-history'
     | '/account/export'
     | '/account/ratings'
     | '/account/reading-status'
@@ -1284,6 +1305,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/account/articles/fetch'
     | '/account/articles/picture'
+    | '/account/ask-threads/$book'
     | '/account/bookmarks/$id'
     | '/account/bookmarks/new'
     | '/account/books/lookup'
@@ -1387,6 +1409,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/account/api-keys'
+    | '/account/ask-history'
     | '/account/export'
     | '/account/ratings'
     | '/account/reading-status'
@@ -1407,6 +1430,7 @@ export interface FileRouteTypes {
     | '/library/'
     | '/account/articles/fetch'
     | '/account/articles/picture'
+    | '/account/ask-threads/$book'
     | '/account/bookmarks/$id'
     | '/account/bookmarks/new'
     | '/account/books/lookup'
@@ -1511,6 +1535,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
   AccountApiKeysRoute: typeof AccountApiKeysRoute
+  AccountAskHistoryRoute: typeof AccountAskHistoryRoute
   AccountExportRoute: typeof AccountExportRoute
   AccountRatingsRoute: typeof AccountRatingsRoute
   AccountReadingStatusRoute: typeof AccountReadingStatusRoute
@@ -1531,6 +1556,7 @@ export interface RootRouteChildren {
   LibraryIndexRoute: typeof LibraryIndexRoute
   AccountArticlesFetchRoute: typeof AccountArticlesFetchRoute
   AccountArticlesPictureRoute: typeof AccountArticlesPictureRoute
+  AccountAskThreadsBookRoute: typeof AccountAskThreadsBookRoute
   AccountBookmarksIdRoute: typeof AccountBookmarksIdRoute
   AccountBookmarksNewRoute: typeof AccountBookmarksNewRoute
   AccountBooksLookupRoute: typeof AccountBooksLookupRoute
@@ -1733,6 +1759,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountApiKeysRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/ask-history': {
+      id: '/account/ask-history'
+      path: '/account/ask-history'
+      fullPath: '/account/ask-history'
+      preLoaderRoute: typeof AccountAskHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/export': {
       id: '/account/export'
       path: '/account/export'
@@ -1871,6 +1904,13 @@ declare module '@tanstack/react-router' {
       path: '/account/articles/picture'
       fullPath: '/account/articles/picture'
       preLoaderRoute: typeof AccountArticlesPictureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/ask-threads/$book': {
+      id: '/account/ask-threads/$book'
+      path: '/account/ask-threads/$book'
+      fullPath: '/account/ask-threads/$book'
+      preLoaderRoute: typeof AccountAskThreadsBookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/bookmarks/$id': {
@@ -2487,6 +2527,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
   AccountApiKeysRoute: AccountApiKeysRoute,
+  AccountAskHistoryRoute: AccountAskHistoryRoute,
   AccountExportRoute: AccountExportRoute,
   AccountRatingsRoute: AccountRatingsRoute,
   AccountReadingStatusRoute: AccountReadingStatusRoute,
@@ -2507,6 +2548,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryIndexRoute: LibraryIndexRoute,
   AccountArticlesFetchRoute: AccountArticlesFetchRoute,
   AccountArticlesPictureRoute: AccountArticlesPictureRoute,
+  AccountAskThreadsBookRoute: AccountAskThreadsBookRoute,
   AccountBookmarksIdRoute: AccountBookmarksIdRoute,
   AccountBookmarksNewRoute: AccountBookmarksNewRoute,
   AccountBooksLookupRoute: AccountBooksLookupRoute,

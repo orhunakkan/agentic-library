@@ -64,6 +64,7 @@ const setup = (overrides: Record<string, unknown> = {}) => ({
   provider: 'anthropic',
   prompts: [],
   saveWords: false,
+  keepAskHistory: false,
   ...overrides,
 })
 

@@ -41,6 +41,7 @@ const withKey: Setup = {
   provider: 'anthropic',
   prompts: [],
   saveWords: true,
+  keepAskHistory: false,
 }
 
 /** The dictionary's answer for a word it has no entry for, and what the hook shows for it. */

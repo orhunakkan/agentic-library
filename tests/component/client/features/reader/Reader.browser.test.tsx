@@ -2112,6 +2112,7 @@ describe('Reader’s Look up, signed in', () => {
       provider: 'anthropic',
       prompts: [],
       saveWords: true,
+      keepAskHistory: false,
     })
   })
 
@@ -2363,6 +2364,7 @@ describe('Reader’s recap offer, for a signed-in reader back after a week away'
       provider: 'anthropic',
       prompts: [],
       saveWords: false,
+      keepAskHistory: false,
     })
     localStorage.setItem(
       'recent-reading',

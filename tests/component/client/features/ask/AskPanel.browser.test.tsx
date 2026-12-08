@@ -39,6 +39,7 @@ const CLAUDE: AskSetup = {
   provider: 'anthropic',
   prompts: [],
   saveWords: true,
+  keepAskHistory: false,
 }
 const GPT: AskSetup = {
   ...CLAUDE,

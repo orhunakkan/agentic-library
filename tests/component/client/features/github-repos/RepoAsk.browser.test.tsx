@@ -22,6 +22,7 @@ const CLAUDE: AskSetup = {
   provider: 'anthropic',
   prompts: [],
   saveWords: false,
+  keepAskHistory: false,
 }
 
 type Ready = Extract<RepoViewState, { state: 'ready' }>
