@@ -38,6 +38,7 @@ export const USER_TABLES: Record<string, string | null> = {
   book_notes: 'bookNotes',
   journal_entries: 'journal',
   ask_threads: 'askThreads',
+  quiz_results: 'quizResults',
   ask_prompts: 'askPrompts',
   notes: 'notes',
   note_links: 'notes',
@@ -242,6 +243,22 @@ export interface AccountRows {
   })[]
   /** The Ask conversations the reader chose to keep, each as the panel shows it; newest first. */
   askThreads: (BookKey & { title: string; thread: unknown; createdAt: Date; updatedAt: Date })[]
+  /**
+   * Each quiz the reader finished in Ask: where they asked for it (`chapter` and `page` as a reading place holds them,
+   * and `chapterIndex` from 0), the score, every question with their pick, and the id of the quiz it followed up.
+   */
+  quizResults: (BookKey & {
+    id: string
+    chapter: string | null
+    page: number
+    chapterIndex: number
+    span: string
+    correct: number
+    total: number
+    questions: unknown
+    followUpOf: string | null
+    createdAt: Date
+  })[]
   askPrompts: {
     name: string
     appliesTo: string
@@ -559,6 +576,19 @@ export function toAccountExport(
       thread: kept.thread,
       createdAt: iso(kept.createdAt),
       updatedAt: iso(kept.updatedAt),
+    })),
+    quizResults: rows.quizResults.map((quiz) => ({
+      id: quiz.id,
+      book: book(quiz),
+      chapter: quiz.chapter,
+      page: quiz.page,
+      chapterIndex: quiz.chapterIndex,
+      span: quiz.span,
+      correct: quiz.correct,
+      total: quiz.total,
+      questions: quiz.questions,
+      followUpOf: quiz.followUpOf,
+      createdAt: iso(quiz.createdAt),
     })),
     askPrompts: rows.askPrompts.map((askPrompt) => ({
       name: askPrompt.name,

@@ -69,6 +69,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     bookNotes,
     journal,
     askThreads,
+    quizResults,
     askPrompts,
     notes,
     speechUsage,
@@ -367,6 +368,25 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select book_slug, user_book_id, title, thread, created_at, updated_at
       from ask_threads where user_id = ${userId} order by updated_at desc, id`,
+    db<
+      {
+        id: string
+        book_slug: string | null
+        user_book_id: string | null
+        chapter: string | null
+        page: number
+        chapter_index: number
+        span: string
+        correct: number
+        total: number
+        questions: unknown
+        follow_up_of: string | null
+        created_at: Date
+      }[]
+    >`
+      select id, book_slug, user_book_id, chapter, page, chapter_index, span, correct, total, questions, follow_up_of,
+        created_at
+      from quiz_results where user_id = ${userId} order by created_at desc, id`,
     db<
       {
         name: string
@@ -685,6 +705,19 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       thread: kept.thread,
       createdAt: kept.created_at,
       updatedAt: kept.updated_at,
+    })),
+    quizResults: quizResults.map((quiz) => ({
+      ...bookKey(quiz),
+      id: quiz.id,
+      chapter: quiz.chapter,
+      page: quiz.page,
+      chapterIndex: quiz.chapter_index,
+      span: quiz.span,
+      correct: quiz.correct,
+      total: quiz.total,
+      questions: quiz.questions,
+      followUpOf: quiz.follow_up_of,
+      createdAt: quiz.created_at,
     })),
     askPrompts: askPrompts.map((askPrompt) => ({
       name: askPrompt.name,

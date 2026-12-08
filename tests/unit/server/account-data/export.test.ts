@@ -299,6 +299,22 @@ const rows = (): AccountRows => ({
       updatedAt: at(31),
     },
   ],
+  quizResults: [
+    {
+      id: '00000000-0000-4000-8000-000000000002',
+      slug: 'pride-and-prejudice',
+      userBookId: null,
+      chapter: 'chapter-3',
+      page: 2,
+      chapterIndex: 2,
+      span: 'two',
+      correct: 1,
+      total: 1,
+      questions: [{ question: 'Who?', choices: ['A', 'B', 'C', 'D'], answer: 0, picked: 0, why: 'Because.' }],
+      followUpOf: '00000000-0000-4000-8000-000000000001',
+      createdAt: at(32),
+    },
+  ],
   askPrompts: [
     {
       name: 'Who is who',
@@ -455,6 +471,7 @@ describe('toAccountExport', () => {
       'bookNotes',
       'journal',
       'askThreads',
+      'quizResults',
       'askPrompts',
       'notes',
       'speechUsage',
@@ -706,6 +723,21 @@ describe('toAccountExport', () => {
         updatedAt: at(31).toISOString(),
       },
     ])
+    expect(out.quizResults).toEqual([
+      {
+        id: '00000000-0000-4000-8000-000000000002',
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        chapter: 'chapter-3',
+        page: 2,
+        chapterIndex: 2,
+        span: 'two',
+        correct: 1,
+        total: 1,
+        questions: [{ question: 'Who?', choices: ['A', 'B', 'C', 'D'], answer: 0, picked: 0, why: 'Because.' }],
+        followUpOf: '00000000-0000-4000-8000-000000000001',
+        createdAt: at(32).toISOString(),
+      },
+    ])
     expect(out.askPrompts).toEqual([
       {
         name: 'Who is who',
@@ -857,6 +889,7 @@ describe('toAccountExport', () => {
       ...out.bookNotes,
       ...out.journal,
       ...out.askThreads,
+      ...out.quizResults,
       ...out.finishedBooks,
       ...out.readingStatus,
     ].map((row) => keysOf(row.book))

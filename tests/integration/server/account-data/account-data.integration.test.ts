@@ -240,6 +240,29 @@ describe('GET /account/export', () => {
         updatedAt: expect.any(String),
       },
     ])
+    expect(data.quizResults).toEqual([
+      {
+        id: expect.any(String),
+        book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' },
+        chapter: 'one',
+        page: 2,
+        chapterIndex: 0,
+        span: 'chapter',
+        correct: 0,
+        total: 1,
+        questions: [
+          {
+            question: 'ada-mark quiz question',
+            choices: ['Right', 'Wrong one', 'Wrong two', 'Wrong three'],
+            answer: 0,
+            picked: 1,
+            why: 'The page says so.',
+          },
+        ],
+        followUpOf: null,
+        createdAt: expect.any(String),
+      },
+    ])
     expect(data.askPrompts).toEqual([
       {
         name: 'ada-mark prompt',

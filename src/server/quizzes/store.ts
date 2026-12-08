@@ -1,0 +1,157 @@
+import '@tanstack/react-start/server-only'
+import type { StudySpan } from '~/shared/ask/events'
+import { parseResultQuestions, type QuizResultQuestion } from '~/shared/quizzes/contract'
+import { isUuid } from '../../shared/uuid.ts'
+import { onBook, ownsBook } from '../books/book.ts'
+import type { BookRef } from '../books/ref.ts'
+import type { Db, Pool } from '../db.ts'
+
+/** The most results a reader keeps in one book; past it the oldest goes. */
+export const RESULTS_PER_BOOK = 200
+
+/** The most results a reader keeps in all; past it the oldest goes. */
+export const RESULTS_PER_USER = 5_000
+
+/** A finished quiz to keep. `chapter` and `page` are where the reader asked for it, as `PagePosition` holds them. */
+export interface NewQuizResult {
+  /** Chosen by the browser, a UUID. */
+  id: string
+  /** The chapter's slug, or null in a paged book. */
+  chapter: string | null
+  /** The screen page in the chapter (1-based), or the printed page in a paged book. */
+  page: number
+  chapterIndex: number
+  span: StudySpan
+  questions: QuizResultQuestion[]
+  /** The quiz this one followed up; kept only when it is one of the reader's results in this book. */
+  followUpOf: string | null
+}
+
+export interface QuizResultRow extends NewQuizResult {
+  total: number
+  correct: number
+  createdAt: Date
+}
+
+interface RawRow {
+  id: string
+  chapter: string | null
+  page: number
+  chapter_index: number
+  span: StudySpan
+  total: number
+  correct: number
+  questions: unknown
+  follow_up_of: string | null
+  created_at: Date
+}
+
+const COLUMNS = [
+  'id',
+  'chapter',
+  'page',
+  'chapter_index',
+  'span',
+  'total',
+  'correct',
+  'questions',
+  'follow_up_of',
+  'created_at',
+]
+
+/** A stored row as the stores answer it; null when its questions no longer read. */
+function toRow(row: RawRow): QuizResultRow | null {
+  const questions = parseResultQuestions(row.questions)
+  return (
+    questions && {
+      id: row.id,
+      chapter: row.chapter,
+      page: row.page,
+      chapterIndex: row.chapter_index,
+      span: row.span,
+      questions,
+      followUpOf: row.follow_up_of,
+      total: row.total,
+      correct: row.correct,
+      createdAt: row.created_at,
+    }
+  )
+}
+
+/** The reader's results in a book, newest first; one whose questions no longer read is left out. */
+export async function listResults(db: Db, userId: number, book: BookRef): Promise<QuizResultRow[]> {
+  const rows = await db<RawRow[]>`
+    select ${db(COLUMNS)} from quiz_results
+    where user_id = ${userId} and ${onBook(db, book)}
+    order by created_at desc, id`
+  return rows.map(toRow).filter((row) => row !== null)
+}
+
+/** One of the reader's results in a book; null when there is none, or it no longer reads. */
+export async function findResult(db: Db, userId: number, book: BookRef, id: string): Promise<QuizResultRow | null> {
+  if (!isUuid(id)) return null
+  const [row] = await db<RawRow[]>`
+    select ${db(COLUMNS)} from quiz_results where id = ${id} and user_id = ${userId} and ${onBook(db, book)}`
+  return row ? toRow(row) : null
+}
+
+/**
+ * Keeps a finished quiz, under the reader's row lock, and counts its score. It answers the row, `'missing'` for a book
+ * the reader doesn't have, or `'taken'` for an id that is another reader's or another book's. The same id saved again
+ * in the same book answers the row it holds, so a save tried again keeps one. A `followUpOf` that isn't one of the
+ * reader's results in this book is stored as null. After a new row, the reader's oldest past RESULTS_PER_BOOK in the
+ * book, then past RESULTS_PER_USER in all, are deleted.
+ */
+export function saveResult(
+  pool: Pool,
+  userId: number,
+  book: BookRef,
+  result: NewQuizResult,
+): Promise<QuizResultRow | 'missing' | 'taken'> {
+  return pool.begin(async (tx) => {
+    await tx`select 1 from users where id = ${userId} for update`
+    if (!(await ownsBook(tx, userId, book))) return 'missing' as const
+    const [held] = await tx<(RawRow & { user_id: string; book_slug: string | null; user_book_id: string | null })[]>`
+      select ${tx(COLUMNS)}, user_id, book_slug, user_book_id from quiz_results where id = ${result.id}`
+    if (held) {
+      const same =
+        Number(held.user_id) === userId && held.book_slug === book.slug && held.user_book_id === book.userBookId
+      return (same && toRow(held)) || ('taken' as const)
+    }
+    const followed =
+      result.followUpOf && isUuid(result.followUpOf)
+        ? ((
+            await tx<{ id: string }[]>`
+              select id from quiz_results
+              where id = ${result.followUpOf} and user_id = ${userId} and ${onBook(tx, book)}`
+          )[0]?.id ?? null)
+        : null
+    const correct = result.questions.filter((q) => q.picked === q.answer).length
+    const [created] = await tx<{ created_at: Date }[]>`
+      insert into quiz_results (id, user_id, book_slug, user_book_id, chapter, page, chapter_index, span, total, correct,
+        questions, follow_up_of)
+      values (${result.id}, ${userId}, ${book.slug}, ${book.userBookId}, ${result.chapter}, ${result.page},
+        ${result.chapterIndex}, ${result.span}, ${result.questions.length}, ${correct},
+        ${tx.json(result.questions as never)}, ${followed})
+      on conflict (id) do nothing
+      returning created_at`
+    /** Only another reader can have raced this one to the id: this reader's saves wait on the lock. */
+    if (!created) return 'taken' as const
+    await tx`
+      delete from quiz_results where id in (
+        select id from quiz_results where user_id = ${userId} and ${onBook(tx, book)}
+        order by created_at desc, id offset ${RESULTS_PER_BOOK})`
+    await tx`
+      delete from quiz_results where id in (
+        select id from quiz_results where user_id = ${userId}
+        order by created_at desc, id offset ${RESULTS_PER_USER})`
+    const { questions } = result
+    return { ...result, followUpOf: followed, total: questions.length, correct, createdAt: created.created_at }
+  })
+}
+
+/** Deletes the reader's results in a book, and answers how many. */
+export async function deleteBookResults(db: Db, userId: number, book: BookRef): Promise<number> {
+  const result = await db`delete from quiz_results where user_id = ${userId} and ${onBook(db, book)}`
+  return result.count
+}

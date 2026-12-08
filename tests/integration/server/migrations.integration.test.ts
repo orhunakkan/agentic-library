@@ -63,6 +63,7 @@ describe('migrations', () => {
       'oidc_states',
       'passkey_challenges',
       'passkeys',
+      'quiz_results',
       'reader_settings',
       'reading_goals',
       'reading_places',
@@ -759,6 +760,40 @@ describe('migrations', () => {
     await expect(thread('00000000-0000-4000-8000-000000000003', { turns: 101 })).rejects.toThrow(/check/)
     await expect(thread('00000000-0000-4000-8000-000000000004', { turns: 0 })).rejects.toThrow(/check/)
     await expect(thread('00000000-0000-4000-8000-000000000005', { json: [1] })).rejects.toThrow(/check/)
+  })
+
+  it('add quiz results, each for one book, with a score that fits its questions', async () => {
+    await migrateBefore('0059')
+    await sql`insert into users (username, password_hash, role) values ('quizzer', 'x', 'member')`
+    await migrate({ url: databaseUrl })
+    const [user] = await sql<{ id: string }[]>`select id from users where username = 'quizzer'`
+    const quiz = (values: {
+      slug?: string | null
+      total?: number
+      correct?: number
+      span?: string
+      json?: unknown
+    }) => sql`
+      insert into quiz_results (user_id, book_slug, chapter, page, chapter_index, span, total, correct, questions)
+      values (${user?.id ?? ''}, ${values.slug === undefined ? 'emma' : values.slug}, 'one', 1, 0,
+        ${values.span ?? 'chapter'}, ${values.total ?? 5}, ${values.correct ?? 3}, ${sql.json((values.json ?? []) as never)})
+      returning id`
+    const [first] = await quiz({})
+    await expect(quiz({ slug: null })).rejects.toThrow(/check/)
+    await expect(quiz({ total: 11 })).rejects.toThrow(/check/)
+    await expect(quiz({ total: 0, correct: 0 })).rejects.toThrow(/check/)
+    await expect(quiz({ total: 3, correct: 4 })).rejects.toThrow(/check/)
+    await expect(quiz({ span: 'book' })).rejects.toThrow(/check/)
+    await expect(quiz({ json: { questions: [] } })).rejects.toThrow(/check/)
+    const [follow] = await sql<{ id: string }[]>`
+      insert into quiz_results (user_id, book_slug, chapter, page, chapter_index, span, total, correct, questions,
+        follow_up_of)
+      values (${user?.id ?? ''}, 'emma', 'one', 1, 0, 'chapter', 5, 5, '[]'::jsonb, ${first?.id ?? ''})
+      returning id`
+    await sql`delete from quiz_results where id = ${first?.id ?? ''}`
+    expect(await sql`select follow_up_of from quiz_results where id = ${follow?.id ?? ''}`).toEqual([
+      { follow_up_of: null },
+    ])
   })
 
   it('roll a failing file back completely', async () => {
