@@ -226,10 +226,12 @@ describe('StatsPage', () => {
       ['2026-12-03', '3'],
       ['2026-12-04', '4'],
     ])
-    const grid = page.getByTestId('stats-calendar-grid').element()
-    expect(grid.getAttribute('aria-hidden')).toBe('true')
-    await expect.poll(() => grid.scrollLeft).toBeGreaterThan(0)
-    expect(grid.scrollLeft + grid.clientWidth).toBeGreaterThanOrEqual(grid.scrollWidth - 1)
+    expect(page.getByTestId('stats-calendar-grid').element().getAttribute('aria-hidden')).toBe('true')
+    const box = page.getByRole('region', { name: 'The last year, day by day' }).element() as HTMLElement
+    await expect.poll(() => box.scrollLeft).toBeGreaterThan(0)
+    expect(box.scrollLeft + box.clientWidth).toBeGreaterThanOrEqual(box.scrollWidth - 1)
+    expect(box.tabIndex).toBe(0)
+    expect(box.querySelector('[aria-hidden="true"]')).toBe(page.getByTestId('stats-calendar-grid').element())
     const headings = page
       .getByRole('heading', { level: 2 })
       .elements()

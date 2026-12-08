@@ -21,11 +21,11 @@ const cellClass = (level: CalendarLevel) => cn('rounded-[2px]', LEVEL_CLASSES[le
 /**
  * The last year as a grid of days, a week a column from Sunday, newest on the right, shaded against each day's goal.
  * The grid is hidden from screen readers, which get a table of each month's days and time instead. Its box scrolls
- * sideways where the year doesn't fit, and starts at today. Forced colours keep the shades, as the grid has no text.
+ * sideways where the year doesn't fit, by keyboard too, and starts at today. Forced colours keep the shades, as the grid has no text.
  * The sizes and the scrolling are inline styles, as they hold however the stylesheet loads.
  */
 export function YearCalendar({ calendar }: { calendar: CalendarDay[] }) {
-  const scroller = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLElement>(null)
   useEffect(() => {
     const box = scroller.current
     if (box) box.scrollLeft = box.scrollWidth
@@ -33,14 +33,18 @@ export function YearCalendar({ calendar }: { calendar: CalendarDay[] }) {
   const weeks = calendarWeeks(calendar)
   return (
     <div data-testid="stats-calendar">
-      <div
+      {/** A box that scrolls is in the tab order, so it is a named region a keyboard can scroll, around the hidden grid. */}
+      <section
         ref={scroller}
-        aria-hidden
-        data-testid="stats-calendar-grid"
-        className="pb-2 forced-colors:forced-color-adjust-none"
+        aria-label="The last year, day by day"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling box needs focus for a keyboard to scroll it.
+        tabIndex={0}
+        className="rounded-md pb-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent forced-colors:forced-color-adjust-none"
         style={{ overflowX: 'auto' }}
       >
         <div
+          aria-hidden
+          data-testid="stats-calendar-grid"
           style={{
             display: 'grid',
             gridAutoFlow: 'column',
@@ -53,7 +57,7 @@ export function YearCalendar({ calendar }: { calendar: CalendarDay[] }) {
             <WeekColumn key={week.days[0]?.day} month={week.month} days={week.days} />
           ))}
         </div>
-      </div>
+      </section>
       <div aria-hidden className="mt-2 flex items-center justify-end gap-1 text-[12px] text-muted">
         <span className="mr-1">Less</span>
         {([0, 1, 2, 3, 4] as const).map((level) => (
