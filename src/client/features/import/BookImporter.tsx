@@ -123,6 +123,7 @@ export function BookImporter({
   initialProblem,
   onImported,
   onQueueDone,
+  onBusy,
 }: {
   imageBytesUsed: number
   bookCount?: number
@@ -139,6 +140,8 @@ export function BookImporter({
   onImported: (id: string, coverRefusal?: CoverRefusal) => Promise<void>
   /** Called each time a queue of several files stops, so the page can list the books it imported. */
   onQueueDone?: () => void
+  /** Told whether the importer is saving, uploading or running a queue, when an offered file has to wait. */
+  onBusy?: (busy: boolean) => void
 }) {
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const backToPicker = (error?: string) => setStage({ kind: 'pick', error })
@@ -316,13 +319,19 @@ export function BookImporter({
     setStage({ kind: 'audio', files: route.files })
   }
 
-  const offeredKey = useRef<string | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: an offered file is picked once per key, when it arrives; a later pick is the reader's own.
+  /** Saving, an audiobook's form or upload, or a queue running: a new file would cut it off, so an offered one waits. */
+  const busy = stage.kind === 'saving' || stage.kind === 'audio' || (stage.kind === 'queue' && stage.running)
   useEffect(() => {
-    if (!offered || offeredKey.current === offered.key) return
+    onBusy?.(busy)
+  }, [busy, onBusy])
+
+  const offeredKey = useRef<string | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an offered file is picked once per key, when it arrives or the importer is free again; a later pick is the reader's own.
+  useEffect(() => {
+    if (!offered || busy || offeredKey.current === offered.key) return
     offeredKey.current = offered.key
     pick([offered.file])
-  }, [offered?.key])
+  }, [offered?.key, busy])
 
   const problemShown = useRef(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: why a shared file couldn't be given is said once, when the page learns it.

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { SHARED_FILE_GONE } from '~/client/features/import/import-problems'
+import { bookQuotaText, SHARED_FILE_GONE } from '~/client/features/import/import-problems'
 import { Route } from '~/routes/account/books/index'
 import { privateCover } from '~/shared/content/private-book'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
@@ -173,5 +173,17 @@ describe('My books’ free public-domain books', () => {
     await page.getByRole('button', { name: 'Import Pride and Prejudice' }).click()
     await expect.element(review).toBeVisible()
     await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Field Notes')
+  })
+
+  it('says the library is full instead of offering to import a free book', async () => {
+    server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), bookCount: DEFAULT_LIMITS.books })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      Response.json({ books: [{ id: 1342, title: 'Pride and Prejudice', author: 'Jane Austen' }], next: false }),
+    )
+    await open('')
+    await userEvent.fill(page.getByRole('searchbox', { name: 'Title or author' }), 'austen')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect.element(page.getByRole('button', { name: 'Import Pride and Prejudice' })).toBeDisabled()
+    await expect.element(page.getByTestId('free-books-blocked')).toHaveTextContent(bookQuotaText(DEFAULT_LIMITS.books))
   })
 })

@@ -105,7 +105,7 @@ const figures = () => fixture(figuresUrl, 'figures.epub', 'application/epub+zip'
 const pdfPaper = () => fixture(pdfPaperUrl, 'pdf-paper.pdf', 'application/pdf')
 
 /** An importer offered a file, with buttons to offer the next under a new key, or another under the same key. */
-function Offering({ first, second }: { first: File; second: File }) {
+function Offering({ first, second, onBusy }: { first: File; second: File; onBusy?: (busy: boolean) => void }) {
   const [offered, setOffered] = useState({ file: first, key: 'gutenberg-1' })
   return (
     <StrictMode>
@@ -115,7 +115,13 @@ function Offering({ first, second }: { first: File; second: File }) {
       <button type="button" onClick={() => setOffered({ file: first, key: 'gutenberg-2' })}>
         Offer the same key
       </button>
-      <BookImporter imageBytesUsed={0} limits={DEFAULT_LIMITS} onImported={async () => {}} offered={offered} />
+      <BookImporter
+        imageBytesUsed={0}
+        limits={DEFAULT_LIMITS}
+        onImported={async () => {}}
+        offered={offered}
+        onBusy={onBusy}
+      />
     </StrictMode>
   )
 }
@@ -741,6 +747,25 @@ describe('BookImporter', () => {
       await page.getByRole('button', { name: 'Offer the same key' }).click()
       await expect.element(title).toHaveValue('Garden Diary')
       expect(firstRead).toHaveBeenCalledTimes(1)
+    })
+
+    it('holds a file offered while a book saves, says it is busy, and takes the file when the save ends', async () => {
+      const finishing = deferred<Response>()
+      answer = (path, init) => (path.endsWith('/finish') ? finishing.promise : acceptEverything(path, init))
+      const onBusy = vi.fn<(busy: boolean) => void>()
+      mount(<Offering first={await fieldNotes()} second={await gardenDiary()} onBusy={onBusy} />)
+      const title = page.getByRole('textbox', { name: 'Title' })
+      await expect.element(title).toHaveValue('Field Notes')
+      expect(onBusy).toHaveBeenLastCalledWith(false)
+      await saveButton.click()
+      await expect.element(page.getByRole('status')).toHaveTextContent('Saving chapter 4 of 4…')
+      expect(onBusy).toHaveBeenLastCalledWith(true)
+      await page.getByRole('button', { name: 'Offer the next' }).click()
+      await expect.element(page.getByRole('status')).toHaveTextContent('Saving chapter 4 of 4…')
+      await expect.element(title).toHaveValue('Field Notes')
+      finishing.resolve(json(500, { error: 'failed' }))
+      await expect.element(title).toHaveValue('Garden Diary')
+      expect(onBusy).toHaveBeenLastCalledWith(false)
     })
 
     it('says a shared file that is no longer kept is gone, over the picker', async () => {

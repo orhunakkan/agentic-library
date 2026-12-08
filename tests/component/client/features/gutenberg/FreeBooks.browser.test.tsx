@@ -37,9 +37,9 @@ beforeEach(() => {
   client.fetchGutenbergFile.mockReset()
 })
 
-function render() {
+function render(importBlocked?: string) {
   const onFile = vi.fn<(file: File, key: string) => void>()
-  mount(<FreeBooks onFile={onFile} />)
+  mount(<FreeBooks onFile={onFile} importBlocked={importBlocked} />)
   return onFile
 }
 
@@ -150,6 +150,7 @@ describe('FreeBooks', () => {
     download.settle(file)
     await vi.waitFor(() => expect(onFile).toHaveBeenCalledTimes(1))
     expect(onFile.mock.calls[0]?.[0]).toBe(file)
+    await expect.element(page.getByRole('status')).toHaveTextContent('Emma is open for review under Import a book.')
     await expect.element(importEmma).toHaveAccessibleName('Import Emma')
     client.fetchGutenbergFile.mockResolvedValue(file)
     await importEmma.click()
@@ -166,6 +167,22 @@ describe('FreeBooks', () => {
     await expect
       .element(page.getByTestId('free-books-error'))
       .toHaveTextContent('That book’s file is larger than 50 MB.')
+    expect(onFile).not.toHaveBeenCalled()
+  })
+
+  it('says why a book can’t be imported yet, and fetches nothing while it can’t', async () => {
+    client.searchGutenberg.mockResolvedValue({ ok: true, value: { books: AUSTEN, next: false } })
+    const onFile = render('Finish the import above first, then choose another book.')
+    await search('austen')
+    await expect
+      .element(page.getByTestId('free-books-blocked'))
+      .toHaveTextContent('Finish the import above first, then choose another book.')
+    const importEmma = page.getByRole('button', { name: 'Import Emma' })
+    await expect.element(importEmma).toBeDisabled()
+    await expect
+      .element(importEmma)
+      .toHaveAccessibleDescription('Finish the import above first, then choose another book.')
+    expect(client.fetchGutenbergFile).not.toHaveBeenCalled()
     expect(onFile).not.toHaveBeenCalled()
   })
 })

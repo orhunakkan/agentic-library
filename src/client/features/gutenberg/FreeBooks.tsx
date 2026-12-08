@@ -22,8 +22,17 @@ interface Found {
  * server and hands the file to the importer, which reviews and saves it like any file the reader picks. No covers are
  * shown: Gutenberg's cover images would send the reader's browser to gutenberg.org.
  */
-export function FreeBooks({ onFile }: { onFile: (file: File, key: string) => void }) {
+export function FreeBooks({
+  onFile,
+  importBlocked,
+}: {
+  onFile: (file: File, key: string) => void
+  /** Why no book can be imported just now, such as a save under way or a full library; Import is off while set. */
+  importBlocked?: string
+}) {
   const fieldId = useId()
+  const blockedId = useId()
+  const [handed, setHanded] = useState<string | null>(null)
   const [found, setFound] = useState<Found | null>(null)
   const [searching, setSearching] = useState(false)
   const [fetching, setFetching] = useState<number | null>(null)
@@ -33,6 +42,7 @@ export function FreeBooks({ onFile }: { onFile: (file: File, key: string) => voi
   async function load(query: string, page: number, before: Found | null) {
     setSearching(true)
     setProblem(null)
+    setHanded(null)
     const result = await searchGutenberg(query, page)
     setSearching(false)
     if (!result.ok) return setProblem(result.problem)
@@ -49,11 +59,13 @@ export function FreeBooks({ onFile }: { onFile: (file: File, key: string) => voi
   async function take(book: GutenbergBook) {
     setFetching(book.id)
     setProblem(null)
+    setHanded(null)
     const file = await fetchGutenbergFile(book.id)
     setFetching(null)
     if (!(file instanceof File)) return setProblem(file)
     handedOver.current += 1
     onFile(file, `gutenberg-${book.id}-${handedOver.current}`)
+    setHanded(book.title)
   }
 
   return (
@@ -86,13 +98,19 @@ export function FreeBooks({ onFile }: { onFile: (file: File, key: string) => voi
       </search>
 
       <p role="status" className="mt-3 min-h-5 text-[14px] text-muted" data-testid="free-books-status">
-        {searching ? 'Searching…' : ''}
+        {searching ? 'Searching…' : handed ? `${handed} is open for review under Import a book.` : ''}
       </p>
 
       {problem && (
         <Notice kind="error" data-testid="free-books-error">
           {gutenbergProblemText(problem)}
         </Notice>
+      )}
+
+      {importBlocked && found && found.books.length > 0 && (
+        <p id={blockedId} className="mt-4 text-[14.5px] font-medium text-ink" data-testid="free-books-blocked">
+          {importBlocked}
+        </p>
       )}
 
       {found && found.books.length === 0 && (
@@ -117,7 +135,8 @@ export function FreeBooks({ onFile }: { onFile: (file: File, key: string) => voi
               <Button
                 type="button"
                 variant="secondary"
-                disabled={fetching !== null}
+                disabled={fetching !== null || importBlocked !== undefined}
+                aria-describedby={importBlocked ? blockedId : undefined}
                 onClick={() => void take(book)}
                 data-testid="free-books-import"
                 data-key={book.id}

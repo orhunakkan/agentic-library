@@ -5,6 +5,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
 import { FreeBooks } from '~/client/features/gutenberg/FreeBooks'
+import { bookQuotaText } from '~/client/features/import/import-problems'
 import type { CoverRefusal } from '~/client/features/import/private-book-save'
 import { takeSharedFile } from '~/client/features/import/shared-files'
 import { forgetUnlistedCopies } from '~/client/features/offline/reconcile'
@@ -39,6 +40,12 @@ const ERROR_TEXT: Record<NonNullable<BooksSearch['error']>, string> = {
   unavailable: 'Something went wrong. Try again in a few minutes.',
 }
 
+/** Why a free book can't be imported just now: the library is full, or the importer is busy with another book. */
+function freeBookBlocked(importing: boolean, bookCount: number, maxBooks: number): string | undefined {
+  if (bookCount >= maxBooks) return bookQuotaText(maxBooks)
+  return importing ? 'Finish the import above first, then choose another book.' : undefined
+}
+
 export const Route = createFileRoute('/account/books/')({
   validateSearch: (search: Record<string, unknown>): BooksSearch => ({
     status: STATUSES.find((s) => s === search.status),
@@ -68,6 +75,7 @@ function BooksScreen() {
   const hydrated = useMounted()
   const [sharedPick, setSharedPick] = useState<SharedPick | null>(null)
   const [freeBook, setFreeBook] = useState<{ file: File; key: string } | null>(null)
+  const [importing, setImporting] = useState(false)
   const shareTaken = useRef(false)
   useEffect(() => {
     if (!hydrated || !shared || shareTaken.current) return
@@ -145,6 +153,7 @@ function BooksScreen() {
                 initialProblem={sharedPick && 'problem' in sharedPick ? sharedPick.problem : undefined}
                 onImported={imported}
                 onQueueDone={() => void router.invalidate()}
+                onBusy={setImporting}
               />
             </div>
           </Suspense>
@@ -157,7 +166,7 @@ function BooksScreen() {
 
       {freeBooks &&
         (hydrated ? (
-          <FreeBooks onFile={offerFreeBook} />
+          <FreeBooks onFile={offerFreeBook} importBlocked={freeBookBlocked(importing, bookCount, limits.books)} />
         ) : (
           <Section id="free-books" title="Free public-domain books">
             <p className="text-[14.5px] font-medium text-ink" data-testid="free-books-needs-javascript">
