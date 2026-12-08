@@ -15,6 +15,8 @@ export type GutenbergResult<T> = { ok: true; value: T } | { ok: false; problem: 
 
 export interface GutenbergOptions {
   fetch?: typeof fetch
+  /** The reader's request, so a reader who leaves stops the request to Gutenberg. */
+  signal?: AbortSignal
 }
 
 /** Results on one page of Gutenberg's search feed. */
@@ -70,6 +72,7 @@ async function request(
     userAgent: folioUserAgent(),
     log: { label: 'project gutenberg', path: (at) => at.pathname },
     fetch: options.fetch,
+    signal: options.signal,
   })
   return answer.ok ? { ok: true, value: answer.body } : answer
 }

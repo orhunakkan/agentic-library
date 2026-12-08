@@ -45,6 +45,7 @@ export function enterDownload(): (() => void) | null {
   return () => {
     if (released) return
     released = true
-    downloading--
+    /** Never below 0, should a place be freed after resetGutenbergPacing. */
+    downloading = Math.max(0, downloading - 1)
   }
 }

@@ -10,7 +10,7 @@ import { type Config, getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleGutenbergFile, handleGutenbergSearch } from '~/server/gutenberg/actions'
 import { resetGutenberg } from '~/server/gutenberg/client'
-import { DOWNLOADS_IN_FLIGHT, resetGutenbergPacing, takeGutenberg } from '~/server/gutenberg/pacing'
+import { DOWNLOADS_IN_FLIGHT, enterDownload, resetGutenbergPacing, takeGutenberg } from '~/server/gutenberg/pacing'
 import { GUTENBERG_FILE_LIMIT, GUTENBERG_SEARCH_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
@@ -182,9 +182,79 @@ describe('POST /account/books/gutenberg/file', () => {
       expect(await answer(await file(third.cookie, { id: 161 }))).toEqual([503, { error: 'busy' }]),
     )
     open()
-    expect((await Promise.all(downloads)).map((r) => r.status)).toEqual([200, 200])
+    const sent = await Promise.all(downloads)
+    expect(sent.map((r) => r.status)).toEqual([200, 200])
+    await Promise.all(sent.map((r) => r.arrayBuffer()))
     resetGutenberg()
     expect((await file(third.cookie, { id: 161 })).status).toBe(200)
+  })
+
+  it('holds a download’s place until its file has been sent, or the reader stops taking it', async () => {
+    const readers = [await signedIn(), await signedIn(), await signedIn()]
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const take = async (cookie: string, id: number) => {
+      vi.setSystemTime(Date.now() + 1000)
+      return file(cookie, { id }, options)
+    }
+    const [first, second] = [await take(readers[0]?.cookie ?? '', 1342), await take(readers[1]?.cookie ?? '', 158)]
+    expect([first.status, second.status]).toEqual([200, 200])
+    expect(await answer(await take(readers[2]?.cookie ?? '', 161))).toEqual([503, { error: 'busy' }])
+    expect(new Uint8Array(await first.arrayBuffer())).toEqual(new Uint8Array(STUB_EPUB))
+    const third = await take(readers[2]?.cookie ?? '', 161)
+    expect(third.status).toBe(200)
+    expect(await answer(await take(readers[0]?.cookie ?? '', 105))).toEqual([503, { error: 'busy' }])
+    await second.body?.cancel()
+    const fourth = await take(readers[0]?.cookie ?? '', 105)
+    expect(fourth.status).toBe(200)
+    await Promise.all([third.arrayBuffer(), fourth.arrayBuffer()])
+  })
+
+  it('frees a place after 10 minutes even if the reader never takes the file', async () => {
+    const { cookie } = await signedIn()
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const held = [await file(cookie, { id: 1342 })]
+    vi.setSystemTime(Date.now() + 1000)
+    held.push(await file(cookie, { id: 158 }))
+    vi.setSystemTime(Date.now() + 1000)
+    expect((await file(cookie, { id: 161 })).status).toBe(503)
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect((await file(cookie, { id: 161 })).status).toBe(200)
+  })
+
+  it('stops asking Gutenberg when the reader’s request is cancelled', async () => {
+    const { cookie } = await signedIn()
+    const signals: AbortSignal[] = []
+    const watching = {
+      fetch: ((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.signal) signals.push(init.signal)
+        return stubFetch(input, init)
+      }) as typeof fetch,
+    }
+    const leaving = new AbortController()
+    const request = new Request(`${origin}/account/books/gutenberg/file`, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ id: 1342 }),
+      signal: leaving.signal,
+    })
+    const response = await handleGutenbergFile(request, watching)
+    await response.arrayBuffer()
+    expect(signals[0]?.aborted).toBe(false)
+    leaving.abort()
+    expect(signals.every((signal) => signal.aborted)).toBe(true)
+  })
+
+  it('counts a download against the hour only when a place was free, so busy answers cost nothing', async () => {
+    const { user, cookie } = await signedIn()
+    const places = [enterDownload(), enterDownload()]
+    for (let i = 0; i < GUTENBERG_FILE_LIMIT.max + 5; i++)
+      expect((await file(cookie, { id: 1342 })).status, String(i)).toBe(503)
+    for (const release of places) release?.()
+    const sent = await file(cookie, { id: 1342 })
+    expect(sent.status).toBe(200)
+    await sent.arrayBuffer()
+    for (let i = 1; i < GUTENBERG_FILE_LIMIT.max; i++) expect(takeGutenberg('file', user.id)).toBeNull()
+    expect(takeGutenberg('file', user.id)).not.toBeNull()
   })
 })
 

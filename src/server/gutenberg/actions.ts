@@ -49,7 +49,7 @@ export async function handleGutenbergSearch(request: Request, options: Gutenberg
   return gutenberg.serve(GUTENBERG_SEARCH, request, { log: 'gutenberg search' }, async ({ session, input }) => {
     const refused = limited('search', session.userId)
     if (refused) return refused
-    const found = await searchBooks(input.query, input.page, options)
+    const found = await searchBooks(input.query, input.page, { signal: request.signal, ...options })
     return found.ok ? { status: 200, answer: found.value } : failure(found.problem)
   })
 }
@@ -60,22 +60,68 @@ const FILE_HEADERS = {
   'x-content-type-options': 'nosniff',
 } as const
 
+/** The longest a download keeps its place while the reader's browser takes the file: 50 MB at under 1 Mbit/s. */
+export const SEND_MAX_MS = 10 * 60_000
+const CHUNK_BYTES = 64 * 1024
+
+/**
+ * The file as a stream that keeps the download's place until the last byte is sent, the reader stops taking it, or
+ * `SEND_MAX_MS` passes, so two downloads in flight hold at most two files' bytes.
+ */
+function sentThenFreed(bytes: Uint8Array<ArrayBuffer>, release: () => void): ReadableStream<Uint8Array> {
+  const timer = setTimeout(release, SEND_MAX_MS)
+  const free = () => {
+    clearTimeout(timer)
+    release()
+  }
+  let at = 0
+  /** A high-water mark of 0 pulls only when the reader's side reads, so the place is freed once it has the last byte. */
+  return new ReadableStream(
+    {
+      pull(controller) {
+        if (at >= bytes.length) {
+          controller.close()
+          free()
+          return
+        }
+        const end = Math.min(at + CHUNK_BYTES, bytes.length)
+        controller.enqueue(bytes.subarray(at, end))
+        at = end
+      },
+      cancel: free,
+    },
+    { highWaterMark: 0 },
+  )
+}
+
 /** `POST /account/books/gutenberg/file`: the EPUB of the book `{ id }`, for the reader's browser to import. */
 export async function handleGutenbergFile(request: Request, options: GutenbergOptions = {}): Promise<Response> {
   if (isOff()) return notThere()
   return gutenberg.post(request, { log: 'gutenberg file', parse: GUTENBERG_FILE.parse }, async ({ session, input }) => {
-    const refused = limited('file', session.userId)
-    if (refused) return refused
+    /** A place first, so a busy answer doesn't count against the reader's hour. */
     const release = enterDownload()
     if (!release) return fail(503, 'busy')
-    const epub = await fetchEpub(input.id, options).finally(release)
-    if (!epub.ok) return failure(epub.problem)
-    return new Response(epub.value, {
-      headers: {
-        ...FILE_HEADERS,
-        'content-length': String(epub.value.length),
-        'content-disposition': `attachment; filename="${gutenbergFileName(input.id)}"`,
-      },
-    })
+    try {
+      const refused = limited('file', session.userId)
+      if (refused) {
+        release()
+        return refused
+      }
+      const epub = await fetchEpub(input.id, { signal: request.signal, ...options })
+      if (!epub.ok) {
+        release()
+        return failure(epub.problem)
+      }
+      return new Response(sentThenFreed(epub.value, release), {
+        headers: {
+          ...FILE_HEADERS,
+          'content-length': String(epub.value.length),
+          'content-disposition': `attachment; filename="${gutenbergFileName(input.id)}"`,
+        },
+      })
+    } catch (error) {
+      release()
+      throw error
+    }
   })
 }
