@@ -22,6 +22,7 @@ const rows = (): AccountRows => ({
     timeZone: 'Europe/Istanbul',
     saveWords: false,
     keepAskHistory: true,
+    dailyReviewSize: 10,
   },
   sessions: [
     {
@@ -151,6 +152,7 @@ const rows = (): AccountRows => ({
       tags: ['stoicism', 'quotes'],
       createdAt: at(9),
       updatedAt: at(10),
+      review: { dueAt: at(30), reviewedAt: at(29), retiredAt: at(29) },
     },
     {
       slug: 'gone-from-the-library',
@@ -163,6 +165,7 @@ const rows = (): AccountRows => ({
       tags: [],
       createdAt: at(11),
       updatedAt: at(11),
+      review: null,
     },
   ],
   bookmarks: [{ slug: null, userBookId: BOOK_ID, chapter: 'one', page: 2, text: 'Opening words', createdAt: at(12) }],
@@ -498,6 +501,7 @@ describe('toAccountExport', () => {
       'timeZone',
       'saveWords',
       'keepAskHistory',
+      'dailyReviewSize',
     ])
     expect(keysOf(out.sessions[0])).toEqual(['device', 'ip', 'createdAt', 'lastSeenAt', 'expiresAt'])
     expect(keysOf(out.apiKeys[0])).toEqual(['provider', 'last4', 'createdAt', 'lastUsedAt', 'lastValidatedAt'])
@@ -621,8 +625,13 @@ describe('toAccountExport', () => {
       'tags',
       'createdAt',
       'updatedAt',
+      'review',
     ])
     expect(out.highlights.map((h) => h.tags)).toEqual([['stoicism', 'quotes'], []])
+    expect(out.highlights.map((h) => h.review)).toEqual([
+      { dueAt: at(30).toISOString(), reviewedAt: at(29).toISOString(), retired: true },
+      null,
+    ])
     expect(keysOf(out.bookmarks[0])).toEqual(['book', 'chapter', 'page', 'text', 'createdAt'])
     expect(out.flashcards[0]).toEqual({
       book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
@@ -949,6 +958,14 @@ describe('toAccountExport', () => {
     expect(USER_TABLES.book_reads).toBe('finishedBooks')
     expect(USER_TABLES.book_status).toBe('readingStatus')
     expect(USER_TABLES).toHaveProperty('finished_books', null)
+  })
+
+  it('puts each highlight’s daily review with the highlight, the daily size in the account, and leaves out the day’s picks', () => {
+    expect(USER_TABLES.highlight_reviews).toBe('highlights')
+    expect(USER_TABLES).toHaveProperty('daily_review_picks', null)
+    expect(out.account.dailyReviewSize).toBe(10)
+    const unset = toAccountExport({ ...rows(), account: { ...rows().account, dailyReviewSize: null } }, options)
+    expect(unset.account.dailyReviewSize).toBe(5)
   })
 
   it('lists each yearly goal from reading_year_goals', () => {

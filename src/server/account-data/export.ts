@@ -1,5 +1,6 @@
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import type { TextDirection } from '../../shared/content/direction.ts'
+import { DEFAULT_DAILY_SIZE } from '../../shared/daily-review/pick.ts'
 import { REVIEW_RESULTS } from '../../shared/flashcards/schedule.ts'
 import { resolveAiChoice } from '../../shared/lib/ai-models.ts'
 import { resolveSpeechModel } from '../../shared/lib/speech-models.ts'
@@ -22,6 +23,9 @@ export const USER_TABLES: Record<string, string | null> = {
   audit_events: 'activity',
   user_books: 'privateBooks',
   highlights: 'highlights',
+  highlight_reviews: 'highlights',
+  /** Today's picks for the daily review, replaced each day: short-lived, so not exported. */
+  daily_review_picks: null,
   bookmarks: 'bookmarks',
   flashcards: 'flashcards',
   flashcard_reviews: 'flashcardReviews',
@@ -78,6 +82,8 @@ export interface AccountRows {
     saveWords: boolean
     /** Whether Ask conversations are kept in the account. */
     keepAskHistory: boolean
+    /** How many highlights a day the daily review shows; null for the default. */
+    dailyReviewSize: number | null
   }
   sessions: { userAgent: string | null; ip: string | null; createdAt: Date; lastSeenAt: Date; expiresAt: Date }[]
   apiKeys: {
@@ -173,6 +179,8 @@ export interface AccountRows {
     tags: string[]
     createdAt: Date
     updatedAt: Date
+    /** Its place in the daily review, or null when it was never shown there. */
+    review: { dueAt: Date; reviewedAt: Date; retiredAt: Date | null } | null
   })[]
   bookmarks: (BookKey & { chapter: string | null; page: number; text: string; createdAt: Date })[]
   flashcards: (BookKey & {
@@ -361,6 +369,7 @@ export function toAccountExport(
       timeZone: rows.account.timeZone,
       saveWords: rows.account.saveWords,
       keepAskHistory: rows.account.keepAskHistory,
+      dailyReviewSize: rows.account.dailyReviewSize ?? DEFAULT_DAILY_SIZE,
     },
     sessions: rows.sessions.map((session) => ({
       device: describeDevice(session.userAgent),
@@ -473,6 +482,13 @@ export function toAccountExport(
       tags: highlight.tags,
       createdAt: iso(highlight.createdAt),
       updatedAt: iso(highlight.updatedAt),
+      review: highlight.review
+        ? {
+            dueAt: iso(highlight.review.dueAt),
+            reviewedAt: iso(highlight.review.reviewedAt),
+            retired: highlight.review.retiredAt !== null,
+          }
+        : null,
     })),
     bookmarks: rows.bookmarks.map((bookmark) => ({
       book: book(bookmark),

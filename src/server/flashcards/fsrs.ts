@@ -48,6 +48,11 @@ export async function review(
   return { state: result.card, dueAt: result.card.dueAt, revlog: result.revlog }
 }
 
+/** A new card's starting state at `now`, the scheduler's own new card: for a highlight's first daily review (#94). */
+export async function newState(now: Date, id: string): Promise<FsrsState> {
+  return (await theScheduler()).newCard({ now, cardId: id })
+}
+
 /** A copy of the Leitner schedule's intervals, in days, for box 1 to 5: read only to seed a card's first FSRS state. */
 export const SEED_INTERVAL_DAYS = [1, 3, 7, 16, 35] as const
 

@@ -48,11 +48,13 @@ describe('migrations', () => {
       'book_reads',
       'book_status',
       'bookmarks',
+      'daily_review_picks',
       'email_tokens',
       'finished_books',
       'flashcard_reviews',
       'flashcards',
       'github_repos',
+      'highlight_reviews',
       'highlights',
       'journal_entries',
       'listening_places',
@@ -794,6 +796,39 @@ describe('migrations', () => {
     expect(await sql`select follow_up_of from quiz_results where id = ${follow?.id ?? ''}`).toEqual([
       { follow_up_of: null },
     ])
+  })
+
+  it('add the daily review: a size per reader, a review per highlight that goes with it, and a day of picks', async () => {
+    await migrateBefore('0060')
+    await sql`insert into users (username, password_hash, role) values ('reviewer', 'x', 'member')`
+    await migrate({ url: databaseUrl })
+    const [user] = await sql<{ id: string }[]>`select id from users where username = 'reviewer'`
+    const userId = user?.id ?? ''
+    expect(await sql`select daily_review_size from users`).toEqual([{ daily_review_size: null }])
+    await sql`update users set daily_review_size = 0`
+    await sql`update users set daily_review_size = 15`
+    await expect(sql`update users set daily_review_size = 16`).rejects.toThrow(/check/)
+    await expect(sql`update users set daily_review_size = -1`).rejects.toThrow(/check/)
+    const [highlight] = await sql<{ id: string }[]>`
+      insert into highlights (user_id, book_slug, chapter, page, start_offset, end_offset, exact, color)
+      values (${userId}, 'emma', 'one', 1, 0, 4, 'Emma', 'yellow') returning id`
+    const highlightId = highlight?.id ?? ''
+    await sql`
+      insert into highlight_reviews (highlight_id, user_id, fsrs, due_at, reviewed_at)
+      values (${highlightId}, ${userId}, '{}'::jsonb, now(), now())`
+    await expect(sql`
+      insert into highlight_reviews (highlight_id, user_id, fsrs, due_at, reviewed_at)
+      values (${highlightId}, ${userId}, '{}'::jsonb, now(), now())`).rejects.toThrow(/duplicate/)
+    await sql`delete from highlights where id = ${highlightId}`
+    expect(await sql`select 1 from highlight_reviews`).toHaveLength(0)
+    const ids = Array.from({ length: 16 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)
+    await expect(sql`
+      insert into daily_review_picks (user_id, day, highlight_ids)
+      values (${userId}, '2026-12-08', ${ids}::uuid[])`).rejects.toThrow(/check/)
+    await sql`
+      insert into daily_review_picks (user_id, day, highlight_ids)
+      values (${userId}, '2026-12-08', ${ids.slice(0, 15)}::uuid[])`
+    expect(await sql`select done_ids from daily_review_picks`).toEqual([{ done_ids: [] }])
   })
 
   it('roll a failing file back completely', async () => {

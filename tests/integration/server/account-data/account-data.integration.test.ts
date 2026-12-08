@@ -138,6 +138,7 @@ describe('GET /account/export', () => {
         text: 'ada-mark highlight',
         note: 'ada-mark note',
         tags: ['quotes'],
+        review: { dueAt: '2026-12-11T09:00:00.000Z', reviewedAt: '2026-12-08T09:00:00.000Z', retired: false },
       }),
     ])
     expect(data.bookmarks[0]).toMatchObject({ book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' } })
@@ -338,6 +339,8 @@ describe('GET /account/export', () => {
     expect(data.account.timeZone).toBe('Europe/Istanbul')
     expect(data.account.saveWords).toBe(true)
     expect(data.account.keepAskHistory).toBe(false)
+    expect(data.account.dailyReviewSize).toBe(10)
+    expect(data).not.toHaveProperty('dailyReviewPicks')
     const [sessionId] = await raw<{ id: string }[]>`select id from reading_time where user_id = ${ada.userId}`
     expect(data.readingSessions.map((session: { id: string }) => session.id)).toEqual([sessionId?.id])
     expect(text.split(sessionId?.id ?? 'missing')).toHaveLength(2)

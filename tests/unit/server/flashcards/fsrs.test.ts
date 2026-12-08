@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseState, review, SEED_INTERVAL_DAYS, seedFromBox } from '~/server/flashcards/fsrs'
+import { newState, parseState, review, SEED_INTERVAL_DAYS, seedFromBox } from '~/server/flashcards/fsrs'
 import type { ReviewResult } from '~/shared/flashcards/schedule'
 
 const DAY = 86_400_000
@@ -138,5 +138,15 @@ describe('parseState', () => {
     ]) {
       expect(await parseState(junk), JSON.stringify(junk)).toBeNull()
     }
+  })
+})
+
+describe('newState', () => {
+  it("is the scheduler's new card, due now, that a first Good review schedules", async () => {
+    const state = await newState(NOW, ID)
+    expect(state).toMatchObject({ reps: 0, lapses: 0, lastReviewAt: null, cardId: ID, scheduleStatus: 'new' })
+    expect(state.dueAt).toEqual(NOW)
+    expect(parseState(JSON.parse(JSON.stringify(state)))).toEqual(state)
+    expect(daysAfter((await review(state, 'good', NOW)).dueAt)).toBe(3)
   })
 })

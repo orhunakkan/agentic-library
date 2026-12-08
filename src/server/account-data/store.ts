@@ -34,10 +34,11 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       time_zone: string | null
       save_words: boolean
       keep_ask_history: boolean
+      daily_review_size: number | null
     }[]
   >`
     select username, role, created_at, password_changed_at, ai_model, speech_model, notes_page_color, email, email_verified_at,
-      email_bounced_at, time_zone, save_words, keep_ask_history
+      email_bounced_at, time_zone, save_words, keep_ask_history, daily_review_size
     from users where id = ${userId}`
   if (!account) return null
 
@@ -210,10 +211,15 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         tags: string[]
         created_at: Date
         updated_at: Date
+        due_at: Date | null
+        reviewed_at: Date | null
+        retired_at: Date | null
       }[]
     >`
-      select book_slug, user_book_id, chapter, page, exact, color, note, tags, created_at, updated_at from highlights
-      where user_id = ${userId} order by created_at`,
+      select h.book_slug, h.user_book_id, h.chapter, h.page, h.exact, h.color, h.note, h.tags, h.created_at,
+        h.updated_at, r.due_at, r.reviewed_at, r.retired_at
+      from highlights h left join highlight_reviews r on r.highlight_id = h.id
+      where h.user_id = ${userId} order by h.created_at`,
     db<
       {
         book_slug: string | null
@@ -495,6 +501,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       timeZone: account.time_zone,
       saveWords: account.save_words,
       keepAskHistory: account.keep_ask_history,
+      dailyReviewSize: account.daily_review_size,
     },
     sessions: sessions.map((session) => ({
       userAgent: session.user_agent,
@@ -601,6 +608,10 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       tags: highlight.tags,
       createdAt: highlight.created_at,
       updatedAt: highlight.updated_at,
+      review:
+        highlight.due_at && highlight.reviewed_at
+          ? { dueAt: highlight.due_at, reviewedAt: highlight.reviewed_at, retiredAt: highlight.retired_at }
+          : null,
     })),
     bookmarks: bookmarks.map((bookmark) => ({
       ...bookKey(bookmark),

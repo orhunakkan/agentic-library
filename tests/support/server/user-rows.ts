@@ -160,7 +160,15 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
       exact, prefix, suffix)
     values (${note?.id ?? ''}, ${userId}, 'pride-and-prejudice', 'passage', ${highlight?.id ?? ''}, 'chapter-1', 1, 0, 9,
       ${`${mark} highlight`}, 'pre', 'suf')`
-  await raw`update users set time_zone = 'Europe/Istanbul', notes_page_color = 'dark' where id = ${userId}`
+  await raw`
+    insert into highlight_reviews (highlight_id, user_id, fsrs, due_at, reviewed_at)
+    values (${highlight?.id ?? ''}, ${userId}, '{}'::jsonb, '2026-12-11T09:00:00Z', '2026-12-08T09:00:00Z')`
+  await raw`
+    insert into daily_review_picks (user_id, day, highlight_ids, done_ids)
+    values (${userId}, '2026-12-08', ${[highlight?.id ?? '']}::uuid[], ${[highlight?.id ?? '']}::uuid[])`
+  await raw`
+    update users set time_zone = 'Europe/Istanbul', notes_page_color = 'dark', daily_review_size = 10
+    where id = ${userId}`
   await raw`
     insert into reading_time (user_id, id, kind, day, seconds, user_book_id, started_at, words, word_seconds)
     values (${userId}, gen_random_uuid(), 'reading', '2026-11-20', 1234, ${bookId}, '2026-11-20T08:00:00Z', 2000, 480)`
@@ -195,6 +203,8 @@ export const ROWS_PER_USER = {
   user_book_covers: 1,
   user_book_images: 1,
   highlights: 1,
+  highlight_reviews: 1,
+  daily_review_picks: 1,
   bookmarks: 1,
   flashcards: 1,
   flashcard_reviews: 1,
