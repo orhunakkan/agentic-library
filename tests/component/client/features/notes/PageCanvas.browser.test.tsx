@@ -37,7 +37,7 @@ describe('PageCanvas', () => {
       <PageCanvas
         strokes={[]}
         pageColor="light"
-        ink={{ tool: 'pen', color: 'red', width: 'bold' }}
+        mode={{ kind: 'ink', ink: { tool: 'pen', color: 'red', width: 'bold' } }}
         onStrokes={onStrokes}
         onErase={vi.fn()}
       />,
@@ -58,7 +58,9 @@ describe('PageCanvas', () => {
   it('hands each stretch of an eraser drag over in page units, and says when it ends, drawing nothing', async () => {
     const onStrokes = vi.fn<(ended: Stroke[]) => void>()
     const onErase = vi.fn<(path: number[] | null) => void>()
-    mount(<PageCanvas strokes={[]} pageColor="light" ink={null} onStrokes={onStrokes} onErase={onErase} />)
+    mount(
+      <PageCanvas strokes={[]} pageColor="light" mode={{ kind: 'erase' }} onStrokes={onStrokes} onErase={onErase} />,
+    )
     await expect.element(notePage).toBeVisible()
     const unitsPerPixel = 2100 / notePage.element().getBoundingClientRect().width
     pointer('pointerdown', 10, 10)
@@ -76,7 +78,7 @@ describe('PageCanvas', () => {
         <PageCanvas
           strokes={[]}
           pageColor="light"
-          ink={{ tool: 'pen', color: 'red', width: 'bold' }}
+          mode={{ kind: 'ink', ink: { tool: 'pen', color: 'red', width: 'bold' } }}
           camera={{ zoom: 2, x: 1050, y: 0 }}
           onStrokes={onStrokes}
           onErase={vi.fn()}
@@ -100,7 +102,7 @@ describe('PageCanvas', () => {
         <PageCanvas
           strokes={[red]}
           pageColor="light"
-          ink={{ tool: 'pen', color: 'ink', width: 'bold' }}
+          mode={{ kind: 'ink', ink: { tool: 'pen', color: 'ink', width: 'bold' } }}
           camera={{ zoom: 2, x: 1050, y: 0 }}
           onStrokes={vi.fn()}
           onErase={vi.fn()}
@@ -132,7 +134,7 @@ describe('PageCanvas', () => {
       <PageCanvas
         strokes={[]}
         pageColor="dark"
-        ink={{ tool: 'pen', color: 'ink', width: 'fine' }}
+        mode={{ kind: 'ink', ink: { tool: 'pen', color: 'ink', width: 'fine' } }}
         room={{ strokes: 0, points: 0 }}
         onStrokes={onStrokes}
         onErase={vi.fn()}
@@ -146,7 +148,9 @@ describe('PageCanvas', () => {
   })
 
   it('fits the width it is given, inside any padding, and no wider than 900 pixels', async () => {
-    const canvas = <PageCanvas strokes={[]} pageColor="light" ink={null} onStrokes={vi.fn()} onErase={vi.fn()} />
+    const canvas = (
+      <PageCanvas strokes={[]} pageColor="light" mode={{ kind: 'erase' }} onStrokes={vi.fn()} onErase={vi.fn()} />
+    )
     mount(<div style={{ width: 500, padding: '0 40px', boxSizing: 'border-box' }}>{canvas}</div>)
     await expect.poll(() => notePage.element().getBoundingClientRect().width).toBe(420)
   })
@@ -154,7 +158,7 @@ describe('PageCanvas', () => {
   it('stops at 900 pixels wide on a wide screen', async () => {
     mount(
       <div style={{ width: 1400 }}>
-        <PageCanvas strokes={[]} pageColor="light" ink={null} onStrokes={vi.fn()} onErase={vi.fn()} />
+        <PageCanvas strokes={[]} pageColor="light" mode={{ kind: 'erase' }} onStrokes={vi.fn()} onErase={vi.fn()} />
       </div>,
     )
     await expect.poll(() => notePage.element().getBoundingClientRect().width).toBe(900)
@@ -166,7 +170,7 @@ describe('PageCanvas', () => {
       <PageCanvas
         strokes={[]}
         pageColor="light"
-        ink={{ tool: 'pen', color: 'ink', width: 'fine' }}
+        mode={{ kind: 'ink', ink: { tool: 'pen', color: 'ink', width: 'fine' } }}
         room={{ strokes: 5, points: 10 }}
         onStrokes={onStrokes}
         onErase={vi.fn()}
@@ -185,7 +189,7 @@ describe('PageCanvas', () => {
       <PageCanvas
         strokes={[]}
         pageColor="light"
-        ink={{ tool: 'pen', color: 'ink', width: 'fine' }}
+        mode={{ kind: 'ink', ink: { tool: 'pen', color: 'ink', width: 'fine' } }}
         room={{ strokes: 1, points: 100_000 }}
         onStrokes={onStrokes}
         onErase={vi.fn()}
@@ -207,7 +211,7 @@ describe('PageCanvas', () => {
       <PageCanvas
         strokes={[]}
         pageColor="light"
-        ink={null}
+        mode={{ kind: 'erase' }}
         room={{ strokes: 0, points: 0 }}
         onStrokes={onStrokes}
         onErase={onErase}
@@ -234,7 +238,7 @@ function Zoomable({
       <PageCanvas
         strokes={[]}
         pageColor="light"
-        ink={{ tool: 'pen', color: 'ink', width: 'fine' }}
+        mode={{ kind: 'ink', ink: { tool: 'pen', color: 'ink', width: 'fine' } }}
         camera={camera}
         onCamera={(next) => {
           setCamera(next)
@@ -447,5 +451,156 @@ describe('pinching a page with two fingers', () => {
     expect(onCamera).not.toHaveBeenCalled()
     sendTouches('touchend', [touchAt(1, 250, 495)], { changed: [touchAt(2, 450, 495)] })
     expect(onCamera.mock.calls).toEqual([[{ zoom: 2, x: 525, y: 742.5 }]])
+  })
+})
+
+describe('selecting with the Select tool', () => {
+  const SELECT = { kind: 'select' } as const
+  const near: Stroke = { tool: 'pen', color: 'red', width: 'bold', points: [300, 300, 50, 500, 300, 50] }
+  const far: Stroke = { tool: 'pen', color: 'blue', width: 'bold', points: [1500, 2500, 50, 1700, 2500, 50] }
+
+  /** Page units as pixels across the frame, from its top left at 100%. */
+  const pixels = (units: number) => (units * notePage.element().getBoundingClientRect().width) / 2100
+
+  /** Sends one pointer event at page units (x, y) at 100%. */
+  function at(type: string, x: number, y: number, pointerType = 'pen') {
+    const rect = notePage.element().getBoundingClientRect()
+    notePage.element().dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: pointerType === 'touch' ? 9 : 3,
+        pointerType,
+        isPrimary: true,
+        button: type === 'pointermove' ? -1 : 0,
+        pressure: 0.5,
+        clientX: rect.left + pixels(x),
+        clientY: rect.top + pixels(y),
+      }),
+    )
+  }
+
+  /** Draws a loop through the page points [x, y, …] and lifts at its last. */
+  function loop(path: number[], pointerType = 'pen') {
+    at('pointerdown', path[0] as number, path[1] as number, pointerType)
+    for (let i = 2; i < path.length; i += 2) at('pointermove', path[i] as number, path[i + 1] as number, pointerType)
+    at('pointerup', path.at(-2) as number, path.at(-1) as number, pointerType)
+  }
+
+  const AROUND_NEAR = [200, 200, 600, 200, 600, 400, 200, 400, 210, 210]
+
+  async function mountSelecting(selected: Stroke[] = []) {
+    const onSelect = vi.fn<(indices: Set<number>) => void>()
+    const onMove = vi.fn<(dx: number, dy: number) => void>()
+    mount(
+      <div style={{ width: 700 }}>
+        <PageCanvas
+          strokes={[far, near]}
+          pageColor="light"
+          mode={SELECT}
+          selected={selected}
+          onSelect={onSelect}
+          onMove={onMove}
+          onStrokes={vi.fn()}
+          onErase={vi.fn()}
+        />
+      </div>,
+    )
+    await expect.element(notePage).toBeVisible()
+    return { onSelect, onMove }
+  }
+
+  /** The alpha of a canvas's pixel at page units (x, y) at 100%. */
+  function alphaAt(canvas: HTMLCanvasElement | undefined, x: number, y: number) {
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) throw new Error('No canvas')
+    return context.getImageData(Math.round((x * canvas.width) / 2100), Math.round((y * canvas.height) / 2970), 1, 1)
+      .data[3]
+  }
+
+  it('selects the strokes a pen draws a loop round, by their place on the page', async () => {
+    const { onSelect, onMove } = await mountSelecting()
+    loop(AROUND_NEAR)
+    expect(onSelect).toHaveBeenCalledWith(new Set([1]))
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('selects with a mouse as well', async () => {
+    const { onSelect } = await mountSelecting()
+    loop(AROUND_NEAR, 'mouse')
+    expect(onSelect).toHaveBeenCalledWith(new Set([1]))
+  })
+
+  it('draws the lasso on the overlay while it goes on, and clears it after', async () => {
+    await mountSelecting()
+    const overlay = notePage.element().querySelectorAll('canvas')[1]
+    at('pointerdown', 200, 200)
+    at('pointermove', 1000, 200)
+    await expect.poll(() => alphaAt(overlay, 600, 200)).toBeGreaterThan(0)
+    at('pointerup', 1000, 200)
+    await expect.poll(() => alphaAt(overlay, 600, 200)).toBe(0)
+  })
+
+  it('makes no lasso with a touch, which is left to scroll', async () => {
+    const { onSelect } = await mountSelecting()
+    loop(AROUND_NEAR, 'touch')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('clears the selection with a tap that does not move', async () => {
+    const { onSelect } = await mountSelecting([near])
+    at('pointerdown', 1000, 1000)
+    at('pointerup', 1000, 1000)
+    expect(onSelect).toHaveBeenCalledWith(new Set())
+  })
+
+  it('moves the selection with a drag inside its box, in page units, and selects nothing new', async () => {
+    const { onSelect, onMove } = await mountSelecting([near])
+    at('pointerdown', 400, 300)
+    at('pointermove', 450, 350)
+    at('pointermove', 500, 420)
+    at('pointerup', 500, 420)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(onMove).toHaveBeenCalledTimes(1)
+    const [dx, dy] = onMove.mock.calls[0] ?? []
+    expect(dx).toBeCloseTo(100, -1)
+    expect(dy).toBeCloseTo(120, -1)
+  })
+
+  it('keeps a move inside the page', async () => {
+    const { onMove } = await mountSelecting([near])
+    at('pointerdown', 400, 300)
+    at('pointermove', 0, 0)
+    at('pointerup', 0, 0)
+    /** The bold stroke's ink reaches 12 units round its points, from (288, 288). */
+    expect(onMove).toHaveBeenCalledWith(-288, -288)
+  })
+
+  it('does nothing with a tap inside the box', async () => {
+    const { onSelect, onMove } = await mountSelecting([near])
+    at('pointerdown', 400, 300)
+    at('pointerup', 400, 300)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('hides the selected strokes on the page while they move, and draws them moved on the overlay', async () => {
+    await mountSelecting([near])
+    const [base, overlay] = Array.from(notePage.element().querySelectorAll('canvas'))
+    await expect.poll(() => alphaAt(base, 400, 300)).toBe(255)
+    at('pointerdown', 400, 300)
+    at('pointermove', 400, 900)
+    await expect.poll(() => alphaAt(overlay, 400, 900)).toBe(255)
+    const red = hex(inkShade(near, 'light'))
+    const colourAt = (canvas: HTMLCanvasElement | undefined, x: number, y: number) =>
+      Array.from(
+        canvas
+          ?.getContext('2d')
+          ?.getImageData(Math.round((x * canvas.width) / 2100), Math.round((y * canvas.height) / 2970), 1, 1).data ??
+          [],
+      )
+    await expect.poll(() => colourAt(base, 400, 300)).not.toEqual(red)
+    expect(colourAt(base, 1600, 2500)).toEqual(hex(inkShade(far, 'light')))
+    at('pointerup', 400, 900)
   })
 })

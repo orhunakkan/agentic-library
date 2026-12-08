@@ -1,6 +1,6 @@
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
 import { cn } from '~/client/lib/cn'
@@ -10,6 +10,7 @@ import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from 
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { Autosave, type SaveResult, type SaveStatus } from './autosave'
 import { ERASER_RADIUS, strokesHitBy } from './canvas/eraser'
+import { clampMove, moveStrokes, selectionBox } from './canvas/transform'
 import { DeleteNote } from './DeleteNote'
 import { ExportNote } from './ExportNote'
 import {
@@ -24,6 +25,7 @@ import {
   redo,
   redoPageId,
   removePage,
+  replaceStrokes,
   startHistory,
   undo,
   undoPageId,
@@ -36,9 +38,10 @@ import { createNote, readNote, renameNote, saveNotePage, setNotePages, setNotesP
 import { PageMenu } from './PageMenu'
 import { PageSlot } from './PageSlot'
 import { pageRoom } from './room'
+import { SelectionBox } from './SelectionBox'
 import { afterStep, planSave, type SavedNote, type SaveStep, storedMatches } from './save-plan'
 import { Divider, PageColorPicker, Toolbar } from './Toolbar'
-import { INITIAL_TOOLS, inkOf, type ToolState } from './tools'
+import { INITIAL_TOOLS, modeOf, type ToolState } from './tools'
 import { useSiteDark } from './use-site-dark'
 
 const NOTHING_ERASED: ReadonlySet<Stroke> = new Set()
@@ -79,6 +82,16 @@ export interface NoteAttachment {
 }
 
 const LEAVE_QUESTION = 'This note has changes that aren’t saved yet. Leave anyway?'
+
+/**
+ * The strokes selected on one page, by stroke object as `hidden` keeps the erased ones, and a count of selections made,
+ * which moves focus to the selection's box each time one is made.
+ */
+interface Selection {
+  pageId: string
+  strokes: ReadonlySet<Stroke>
+  made: number
+}
 
 /** Where in `strokes` each of `touched` still is; one an undo or redo took away meanwhile has no place. */
 function placesOf(strokes: readonly Stroke[], touched: ReadonlySet<Stroke>): Set<number> {
@@ -191,6 +204,8 @@ export function NoteEditor({
    */
   const erasing = useRef<ReadonlySet<Stroke>>(NOTHING_ERASED)
   const [hidden, setHidden] = useState<ReadonlySet<Stroke>>(NOTHING_ERASED)
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const selectionsMade = useRef(0)
   const [colorChoice, setColorChoice] = useState(pageColorChoice)
   const pageColor = resolvePageColor(colorChoice, useSiteDark())
   const [noteId, setNoteId] = useState(note?.id ?? null)
@@ -363,6 +378,61 @@ export function NoteEditor({
 
   const onStrokes = (pageId: string, ended: Stroke[]) => change((current) => addStrokes(current, pageId, ended))
 
+  /** Selects `strokes` on a page, or clears the selection when there are none, and moves focus to the box. */
+  const select = (pageId: string, strokes: readonly Stroke[]) => {
+    selectionsMade.current++
+    setSelection(strokes.length > 0 ? { pageId, strokes: new Set(strokes), made: selectionsMade.current } : null)
+  }
+
+  /** The selected strokes and their places on their page, in page order: the ones still there. */
+  const selected = (current: Selection) => {
+    const strokes = strokesOn(historyRef.current.pages, current.pageId)
+    const places = [...placesOf(strokes, current.strokes)].sort((a, b) => a - b)
+    return { places, strokes: places.map((index) => strokes[index] as Stroke) }
+  }
+
+  /** Changes the selected strokes in place, as one change, and keeps the new strokes selected. */
+  const reshape = (transform: (strokes: Stroke[]) => Stroke[]) => {
+    if (!selection) return
+    const { places, strokes } = selected(selection)
+    if (places.length === 0) return
+    const next = transform(strokes)
+    change((current) => replaceStrokes(current, selection.pageId, places, next))
+    setSelection({ ...selection, strokes: new Set(next) })
+  }
+
+  /** Moves the selection by `dx` and `dy` page units, as far as the page's edges. */
+  const moveSelection = (dx: number, dy: number) =>
+    reshape((strokes) => {
+      const [x, y] = clampMove(selectionBox(strokes), dx, dy)
+      return x === 0 && y === 0 ? strokes : moveStrokes(strokes, x, y)
+    })
+
+  const deleteSelection = () => {
+    if (!selection) return
+    const { places } = selected(selection)
+    change((current) => eraseStrokes(current, selection.pageId, new Set(places)))
+    setSelection(null)
+  }
+
+  /** The selection goes when saving stops: the note can't change until it is reloaded. */
+  useEffect(() => {
+    if (status === 'conflict' || status === 'stopped') setSelection(null)
+  }, [status])
+
+  /** Choosing another tool clears the selection. */
+  const chooseTools = (next: ToolState) => {
+    if (next.tool !== tools.tool) setSelection(null)
+    setTools(next)
+  }
+
+  /** Escape clears the selection from anywhere in the editor but a text field. */
+  const onEditorKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || !selection || event.key !== 'Escape') return
+    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable="true"]')) return
+    setSelection(null)
+  }
+
   const onErase = (pageId: string, path: number[] | null) => {
     if (path === null) {
       const touched = erasing.current
@@ -400,12 +470,14 @@ export function NoteEditor({
     const { pages } = historyRef.current
     const index = pages.findIndex((page) => page.id === pageId)
     const next = pages[index + 1] ?? pages[index - 1]
+    if (selection?.pageId === pageId) setSelection(null)
     change((current) => removePage(current, pageId))
     if (next) setShown({ pageId: next.id, always: false, focus: 'page' })
   }
 
   /** Undoes or redoes, and scrolls the page it changed into view when it is off screen. */
   const step = (move: (current: History) => History, pageId: string | null) => {
+    setSelection(null)
     change(move)
     if (pageId !== null) setShown({ pageId, always: false })
   }
@@ -448,8 +520,9 @@ export function NoteEditor({
 
   const total = history.pages.length
   const Frame = panel ? PanelFrame : PageFrame
+  const selecting = tools.tool === 'select'
   return (
-    <Frame>
+    <Frame onKeyDown={onEditorKey}>
       {!panel && (
         <Link
           to="/account/notes"
@@ -520,7 +593,7 @@ export function NoteEditor({
         <Toolbar
           tools={tools}
           pageColor={pageColor}
-          onTools={setTools}
+          onTools={chooseTools}
           history={{
             canUndo: canUndo(history),
             canRedo: canRedo(history),
@@ -537,33 +610,74 @@ export function NoteEditor({
         </Toolbar>
       </div>
       <div className="flex flex-col gap-8">
-        {history.pages.map((page, index) => (
-          <PageSlot
-            key={page.id}
-            id={page.id}
-            number={index + 1}
-            total={total}
-            nearAtFirst={index === 0}
-            layout={layout}
-            actions={
-              <PageMenu
-                number={index + 1}
-                total={total}
-                inked={page.strokes.length > 0}
-                onMove={(by) => onMovePage(page.id, by)}
-                onDelete={() => onDeletePage(page.id)}
-              />
-            }
-            canvas={{
-              strokes: hidden.size === 0 ? page.strokes : page.strokes.filter((stroke) => !hidden.has(stroke)),
-              pageColor,
-              ink: inkOf(tools),
-              room: pageRoom(page.strokes),
-              onStrokes: (ended) => onStrokes(page.id, ended),
-              onErase: (path) => onErase(page.id, path),
-            }}
-          />
-        ))}
+        {history.pages.map((page, index) => {
+          const shown = hidden.size === 0 ? page.strokes : page.strokes.filter((stroke) => !hidden.has(stroke))
+          const chosen = selection?.pageId === page.id ? shown.filter((stroke) => selection.strokes.has(stroke)) : []
+          const number = index + 1
+          return (
+            <PageSlot
+              key={page.id}
+              id={page.id}
+              number={number}
+              total={total}
+              nearAtFirst={index === 0}
+              layout={layout}
+              actions={
+                <>
+                  {selecting && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="h-9 px-3 text-[13.5px]"
+                      aria-label={`Select all on page ${number}`}
+                      disabled={page.strokes.length === 0}
+                      onClick={() => select(page.id, page.strokes)}
+                      data-testid="note-select-all"
+                    >
+                      Select all
+                    </Button>
+                  )}
+                  <PageMenu
+                    number={number}
+                    total={total}
+                    inked={page.strokes.length > 0}
+                    onMove={(by) => onMovePage(page.id, by)}
+                    onDelete={() => onDeletePage(page.id)}
+                  />
+                </>
+              }
+              canvas={{
+                strokes: shown,
+                pageColor,
+                mode: modeOf(tools),
+                room: pageRoom(page.strokes),
+                selected: chosen,
+                onStrokes: (ended) => onStrokes(page.id, ended),
+                onErase: (path) => onErase(page.id, path),
+                onSelect: (indices) =>
+                  select(
+                    page.id,
+                    [...indices].map((i) => shown[i] as Stroke),
+                  ),
+                onMove: moveSelection,
+                overlay:
+                  chosen.length > 0 && selection
+                    ? (view) => (
+                        <SelectionBox
+                          key={page.id}
+                          strokes={chosen}
+                          view={view}
+                          focusKey={selection.made}
+                          onDelete={deleteSelection}
+                          onClear={() => setSelection(null)}
+                          onMove={moveSelection}
+                        />
+                      )
+                    : undefined,
+              }}
+            />
+          )
+        })}
       </div>
       <div className="mt-8 flex flex-col items-center gap-2">
         <Button
@@ -587,13 +701,19 @@ export function NoteEditor({
   )
 }
 
+interface FrameProps {
+  children: ReactNode
+  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void
+}
+
 /** The note's own page: the main content, centred, clear of the player at the bottom. */
-function PageFrame({ children }: { children: ReactNode }) {
+function PageFrame({ children, onKeyDown }: FrameProps) {
   return (
     <main
       id="main"
       className="mx-auto w-full max-w-[960px] px-3 pt-6 md:px-6 md:pt-10"
       style={{ paddingBottom: 'calc(96px + var(--player-h))' }}
+      onKeyDown={onKeyDown}
     >
       {children}
     </main>
@@ -601,9 +721,10 @@ function PageFrame({ children }: { children: ReactNode }) {
 }
 
 /** The note beside the reader: it fills the panel and scrolls in it, under the panel's own header. */
-function PanelFrame({ children }: { children: ReactNode }) {
+function PanelFrame({ children, onKeyDown }: FrameProps) {
   return (
-    <div className="h-full overflow-y-auto px-3 pt-3 pb-8" data-note-scroller>
+    // biome-ignore lint/a11y/noStaticElementInteractions: keys from the controls inside bubble here; the panel takes none of its own
+    <div className="h-full overflow-y-auto px-3 pt-3 pb-8" data-note-scroller onKeyDown={onKeyDown}>
       {children}
     </div>
   )

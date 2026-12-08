@@ -1,15 +1,18 @@
 import {
   type CSSProperties,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
 import { pointCount, type Stroke } from '~/shared/notes/format'
 import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
-import type { Ink, PageColor } from '~/shared/notes/palette'
+import { type Ink, inkShade, type PageColor } from '~/shared/notes/palette'
+import type { Box } from './canvas/bounds'
 import { type Camera, FIT, zoomAround } from './canvas/camera'
 import {
   fingersOf,
@@ -21,8 +24,11 @@ import {
   wheelCamera,
 } from './canvas/gestures'
 import { addPoint, isDrawingPointer, isStylusTouch, type PageBox, toPagePoint } from './canvas/input'
+import { strokesInLasso } from './canvas/lasso'
 import { drawStroke, renderPage, setView } from './canvas/render'
+import { clampMove, selectionBox } from './canvas/transform'
 import { FULL_ROOM, isFull, type PageRoom } from './room'
+import type { PointerMode } from './tools'
 
 /** The ink the next stroke is drawn in. */
 export type StrokeInk = Ink & { width: Stroke['width'] }
@@ -44,16 +50,75 @@ const NO_SELECTION: CSSProperties = {
 /** A pinch is shown by transforming the canvases from their top left, which `previewTransform` counts from. */
 const FROM_TOP_LEFT: CSSProperties = { transformOrigin: '0 0' }
 
+/**
+ * The frame clips the canvases to the page and places them, and what is drawn over it, from its top left. Inline, as
+ * the zoom and the selection's box rely on it: a canvas that spilled out of the frame would cover what comes after.
+ */
+const CLIPPED: CSSProperties = { position: 'relative', overflow: 'hidden' }
+
 /** The page is never drawn wider than this on screen, in CSS pixels. */
 export const MAX_PAGE_WIDTH = 900
 
+/** The lasso and the box round a selection being moved are drawn this many CSS pixels wide, at any zoom. */
+const SELECTION_LINE = 1.5
+
+/** Their dashes and gaps, in CSS pixels. */
+const SELECTION_DASH = [6, 4]
+
+/** What the frame shows, for what is drawn over it: its size in CSS pixels, its camera, and whether ink is moving. */
+export interface FrameView {
+  width: number
+  height: number
+  camera: Camera
+  /** Whether the selection is being moved, so its box and bar step aside while the overlay shows it. */
+  busy: boolean
+}
+
+const NO_STROKES: readonly Stroke[] = []
+
 /**
  * What the pointer that is down is doing: drawing a stroke (with the parts of it already ended at their point limit),
- * or erasing, from the last place it was.
+ * erasing, from the last place it was, drawing a lasso through page points [x, y, …], or moving the selected strokes
+ * from where it went down, by a move already kept on the page.
  */
 type Live =
   | { kind: 'draw'; pointerId: number; box: PageBox; camera: Camera; ended: Stroke[]; stroke: Stroke; points: number }
   | { kind: 'erase'; pointerId: number; box: PageBox; camera: Camera; at: [number, number] }
+  | { kind: 'lasso'; pointerId: number; box: PageBox; camera: Camera; path: number[] }
+  | {
+      kind: 'move'
+      pointerId: number
+      box: PageBox
+      camera: Camera
+      strokes: readonly Stroke[]
+      around: Box
+      from: [number, number]
+      by: [number, number]
+    }
+
+const inside = (box: Box, x: number, y: number) => x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY
+
+/** Draws a dashed line through page points [x, y, …], `SELECTION_LINE` CSS pixels wide whatever the zoom. */
+function drawDashed(
+  context: CanvasRenderingContext2D,
+  path: readonly number[],
+  pixelsPerUnit: number,
+  pageColor: PageColor,
+  closed: boolean,
+) {
+  const ratio = window.devicePixelRatio || 1
+  context.strokeStyle = inkShade({ tool: 'pen', color: 'blue' }, pageColor)
+  context.lineWidth = (SELECTION_LINE * ratio) / pixelsPerUnit
+  context.setLineDash(SELECTION_DASH.map((length) => (length * ratio) / pixelsPerUnit))
+  context.beginPath()
+  for (let i = 0; i < path.length; i += 2) {
+    if (i === 0) context.moveTo(path[0] as number, path[1] as number)
+    else context.lineTo(path[i] as number, path[i + 1] as number)
+  }
+  if (closed) context.closePath()
+  context.stroke()
+  context.setLineDash([])
+}
 
 /**
  * Two fingers moving the page: which two, where they went down, the camera then, and the camera they have moved it to,
@@ -89,36 +154,53 @@ function pointsOf(event: PointerEvent): PointerEvent[] {
  * The page a note is drawn on: the committed strokes on one canvas, redrawn only when they change or the camera moves,
  * and the stroke being drawn on an overlay above it, redrawn once a frame. Both canvases stay the frame's size and show
  * the part of the page `camera` shows, drawn sharply at its zoom, so zooming in takes no more canvas memory. A pen or a
- * mouse draws, or erases while `ink` is null, through the camera; one finger scrolls and never draws; two fingers pinch
- * and pan, unless the pen is drawing.
+ * mouse draws, erases or selects, as `mode` says, through the camera; one finger scrolls and never draws; two fingers
+ * pinch and pan, unless the pen is drawing.
+ *
+ * With the Select tool, a pen or a mouse going down outside the selection's box draws a lasso, dashed on the overlay,
+ * and lifting selects what it went round; a tap that doesn't move clears the selection. Going down inside the box moves
+ * the selected strokes: they leave the page's canvas and are drawn moved on the overlay until the pointer lifts, which
+ * makes one move. What `overlay` draws, such as the selection's box and bar, sits over the frame, outside its image.
  */
 export function PageCanvas({
   label = 'Note page',
   strokes,
   pageColor,
-  ink,
+  mode,
   room = FULL_ROOM,
   camera = FIT,
+  selected = NO_STROKES,
   onCamera,
   onStrokes,
   onErase,
+  onSelect,
+  onMove,
+  overlay,
 }: {
   /** The page's accessible name, such as "Page 2 of 5". */
   label?: string
   strokes: readonly Stroke[]
   pageColor: PageColor
-  /** The ink of the next stroke, or null while the eraser is in hand. */
-  ink: StrokeInk | null
+  /** What the pen or the mouse does: draw in an ink, erase, or select. */
+  mode: PointerMode
   /** How much more ink the page can take: a stroke ends where it runs out, and none starts on a full page. */
   room?: PageRoom
   /** The part of the page the frame shows: the whole page by default. */
   camera?: Camera
+  /** The strokes of this page that are selected, which a drag inside their box moves. */
+  selected?: readonly Stroke[]
   /** Called with the camera a wheel or a pinch moved to. Without it, the page doesn't zoom. */
   onCamera?: (camera: Camera) => void
   /** Called with a stroke once it ends: in more than one part when it was split at its point limit. */
   onStrokes: (ended: Stroke[]) => void
   /** Called with each stretch of an eraser drag, as [x, y, …] in page units, and with null when the drag ends. */
   onErase: (path: number[] | null) => void
+  /** Called with the places of the strokes a lasso went round once it lifts: none for a tap, to clear the selection. */
+  onSelect?: (indices: Set<number>) => void
+  /** Called with a move of the selection in whole page units, kept on the page, once the pointer lifts. */
+  onMove?: (dx: number, dy: number) => void
+  /** What to draw over the frame, given its size and camera. */
+  overlay?: (view: FrameView) => ReactNode
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
@@ -127,6 +209,8 @@ export function PageCanvas({
   const liveRef = useRef<Live | null>(null)
   const frameRequest = useRef(0)
   const [width, setWidth] = useState(0)
+  /** Whether the selected strokes are being moved, so the page's canvas leaves them out. */
+  const [moving, setMoving] = useState(false)
   /**
    * The camera as the frame's listeners last moved it, ahead of the next render, so wheel events that come quicker than
    * renders add up.
@@ -157,15 +241,21 @@ export function PageCanvas({
     return () => observer.disconnect()
   }, [])
 
+  const shown = useMemo(() => {
+    if (!moving || selected.length === 0) return [...strokes]
+    const lifted = new Set(selected)
+    return strokes.filter((stroke) => !lifted.has(stroke))
+  }, [strokes, selected, moving])
+
   useEffect(() => {
     const canvas = baseRef.current
     const context = canvas?.getContext('2d')
     if (!canvas || !context || width === 0) return
     const scale = sizeCanvas(canvas, width)
-    renderPage(context, { version: 1, strokes: [...strokes] }, { pageColor, scale, camera })
+    renderPage(context, { version: 1, strokes: shown }, { pageColor, scale, camera })
     /** A pinch that ended is shown with a transform until the page is drawn at its camera, which is now. */
     if (!pinchRef.current) canvas.style.transform = ''
-  }, [strokes, pageColor, width, camera])
+  }, [shown, pageColor, width, camera])
 
   const drawLive = () => {
     frameRequest.current = 0
@@ -176,8 +266,20 @@ export function PageCanvas({
     context.setTransform(1, 0, 0, 1, 0, 0)
     context.clearRect(0, 0, canvas.width, canvas.height)
     const live = liveRef.current
-    if (live?.kind !== 'draw') return
-    setView(context, scale, live.camera)
+    if (!live || live.kind === 'erase') return
+    const pixelsPerUnit = setView(context, scale, live.camera)
+    if (live.kind === 'lasso') {
+      drawDashed(context, live.path, pixelsPerUnit, pageColor, false)
+      return
+    }
+    if (live.kind === 'move') {
+      const [dx, dy] = live.by
+      context.translate(dx, dy)
+      for (const stroke of live.strokes) drawStroke(context, stroke, pageColor)
+      const { minX, minY, maxX, maxY } = live.around
+      drawDashed(context, [minX, minY, maxX, minY, maxX, maxY, minX, maxY], pixelsPerUnit, pageColor, true)
+      return
+    }
     for (const part of live.ended) drawStroke(context, part, pageColor)
     drawStroke(context, live.stroke, pageColor, false)
   }
@@ -340,7 +442,9 @@ export function PageCanvas({
   }, [])
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (liveRef.current || !isDrawingPointer(event) || (ink && isFull(room))) return
+    if (liveRef.current || !isDrawingPointer(event) || (mode.kind === 'ink' && isFull(room))) return
+    /** The selection's bar has buttons of its own. */
+    if (event.target instanceof Element && event.target.closest('[data-selection-bar]')) return
     if (event.pointerType === 'pen') event.preventDefault()
     /** The pen wins: a pinch under way ends where it is, and the pen draws through the camera it reached. */
     endPinchRef.current()
@@ -351,19 +455,25 @@ export function PageCanvas({
     } catch {
       /** The pointer is already gone (lifted before this ran); its events end the stroke as they would anyway. */
     }
-    const rect = target.getBoundingClientRect()
+    const rect = (frameRef.current ?? target).getBoundingClientRect()
     const box = { left: rect.left, top: rect.top, width: rect.width }
     /** The camera a wheel moved to may not be rendered yet, and the pen draws where the page now is. */
     const camera = cameraRef.current
     const [x, y, pressure] = toPagePoint(event, box, camera)
     const { pointerId } = event
-    if (ink) {
-      const stroke = { ...ink, points: [x, y, pressure] }
+    if (mode.kind === 'ink') {
+      const stroke = { ...mode.ink, points: [x, y, pressure] }
       liveRef.current = { kind: 'draw', pointerId, box, camera, ended: [], stroke, points: 1 }
       scheduleDraw()
-    } else {
+    } else if (mode.kind === 'erase') {
       liveRef.current = { kind: 'erase', pointerId, box, camera, at: [x, y] }
       onErase([x, y])
+    } else {
+      const around = selected.length > 0 ? selectionBox(selected) : null
+      liveRef.current =
+        around && inside(around, x, y)
+          ? { kind: 'move', pointerId, box, camera, strokes: selected, around, from: [x, y], by: [0, 0] }
+          : { kind: 'lasso', pointerId, box, camera, path: [x, y] }
     }
   }
 
@@ -380,12 +490,20 @@ export function PageCanvas({
         if (next.ended) live.ended.push(next.ended)
         if (next.ended || pointCount(next.live) > pointsBefore) live.points++
         live.stroke = next.live
-      } else if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
-        onErase([...live.at, pagePoint[0], pagePoint[1]])
-        live.at = [pagePoint[0], pagePoint[1]]
+      } else if (live.kind === 'erase') {
+        if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
+          onErase([...live.at, pagePoint[0], pagePoint[1]])
+          live.at = [pagePoint[0], pagePoint[1]]
+        }
+      } else if (live.kind === 'lasso') {
+        if (pagePoint[0] !== live.path.at(-2) || pagePoint[1] !== live.path.at(-1))
+          live.path.push(pagePoint[0], pagePoint[1])
+      } else {
+        live.by = clampMove(live.around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
+        if (!moving && (live.by[0] !== 0 || live.by[1] !== 0)) setMoving(true)
       }
     }
-    if (live.kind === 'draw') scheduleDraw()
+    if (live.kind !== 'erase') scheduleDraw()
   }
 
   const endPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -396,34 +514,51 @@ export function PageCanvas({
       onErase(null)
       return
     }
-    onStrokes([...live.ended, live.stroke])
     scheduleDraw()
+    if (live.kind === 'draw') onStrokes([...live.ended, live.stroke])
+    else if (live.kind === 'lasso') onSelect?.(strokesInLasso(strokes, live.path))
+    else {
+      setMoving(false)
+      const [dx, dy] = live.by
+      if (dx !== 0 || dy !== 0) onMove?.(dx, dy)
+    }
   }
 
   const height = (width * PAGE_HEIGHT) / PAGE_WIDTH
+  const cursor = mode.kind === 'ink' ? 'crosshair' : mode.kind === 'erase' ? 'cell' : 'default'
+  /**
+   * The pointer's handlers are on a box round the frame and what is drawn over it, so a drag that starts on the
+   * selection's handle reaches them too. The frame keeps its own touch and wheel listeners.
+   */
   return (
     <div ref={boxRef} className="w-full">
       <div
-        ref={frameRef}
-        role="img"
-        aria-label={label}
-        data-testid="note-page"
-        data-strokes={strokes.length}
-        className="relative mx-auto overflow-hidden rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
-        style={{ width, height, cursor: ink ? 'crosshair' : 'cell', ...NO_SELECTION }}
+        className="relative mx-auto"
+        style={{ position: 'relative', width, height }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endPointer}
         onPointerCancel={endPointer}
-        onContextMenu={(event) => event.preventDefault()}
       >
-        <canvas ref={baseRef} className="absolute inset-0 size-full" style={FROM_TOP_LEFT} aria-hidden />
-        <canvas
-          ref={overlayRef}
-          className="pointer-events-none absolute inset-0 size-full"
-          style={FROM_TOP_LEFT}
-          aria-hidden
-        />
+        <div
+          ref={frameRef}
+          role="img"
+          aria-label={label}
+          data-testid="note-page"
+          data-strokes={strokes.length}
+          className="relative overflow-hidden rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
+          style={{ width, height, cursor, ...CLIPPED, ...NO_SELECTION }}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <canvas ref={baseRef} className="absolute inset-0 size-full" style={FROM_TOP_LEFT} aria-hidden />
+          <canvas
+            ref={overlayRef}
+            className="pointer-events-none absolute inset-0 size-full"
+            style={FROM_TOP_LEFT}
+            aria-hidden
+          />
+        </div>
+        {width > 0 && overlay?.({ width, height, camera, busy: moving })}
       </div>
     </div>
   )

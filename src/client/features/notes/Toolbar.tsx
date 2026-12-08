@@ -1,4 +1,4 @@
-import { Eraser, Highlighter, PenLine, Redo2, Undo2 } from 'lucide-react'
+import { Eraser, Highlighter, Lasso, PenLine, Redo2, Undo2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '~/client/lib/cn'
 import { STROKE_WIDTHS, type StrokeWidth } from '~/shared/notes/format'
@@ -31,6 +31,7 @@ const TOOL_BUTTONS: { tool: ToolName; label: string; icon: ReactNode }[] = [
   { tool: 'pen', label: 'Pen', icon: <PenLine className="size-[18px]" aria-hidden /> },
   { tool: 'highlighter', label: 'Highlighter', icon: <Highlighter className="size-[18px]" aria-hidden /> },
   { tool: 'eraser', label: 'Eraser', icon: <Eraser className="size-[18px]" aria-hidden /> },
+  { tool: 'select', label: 'Select', icon: <Lasso className="size-[18px]" aria-hidden /> },
 ]
 
 /** One toolbar button: a 44 px target, marked pressed while its choice is the one in use. */
@@ -78,14 +79,14 @@ export interface HistoryControls {
   onRedo: () => void
 }
 
-/** The swatches of the tool in hand: none for the eraser. */
+/** The swatches of the tool in hand: none for the eraser or the Select tool. */
 function swatchesOf(tools: ToolState): Ink[] {
   if (tools.tool === 'pen') return PEN_COLORS.map((color) => ({ tool: 'pen', color }))
   if (tools.tool === 'highlighter') return HIGHLIGHTER_COLORS.map((color) => ({ tool: 'highlighter', color }))
   return []
 }
 
-/** The drawing tools: pen, highlighter or eraser, the tool's colours, the pen's widths, and undo and redo. */
+/** The drawing tools: pen, highlighter, eraser or Select, the tool's colours, the pen's widths, and undo and redo. */
 export function Toolbar({
   tools,
   pageColor,

@@ -1434,3 +1434,205 @@ describe('zooming a page', () => {
     await expect.element(zoomLevel).toHaveTextContent('125%')
   })
 })
+
+describe('selecting ink', () => {
+  const black: Stroke = { tool: 'pen', color: 'ink', width: 'bold', points: [300, 300, 50, 900, 300, 50] }
+  const blue: Stroke = { tool: 'pen', color: 'blue', width: 'bold', points: [300, 900, 50, 900, 900, 50] }
+  const red: Stroke = { tool: 'pen', color: 'red', width: 'bold', points: [300, 1500, 50, 900, 1500, 50] }
+  const THREE: EditorNote = { ...STORED, pages: [{ id: PAGE_ID, page: { version: 1, strokes: [black, blue, red] } }] }
+
+  const selection = page.getByTestId('note-selection')
+  const selectionBar = page.getByRole('toolbar', { name: 'Selection' })
+  const selectTool = page.getByRole('button', { name: 'Select', exact: true })
+
+  /** Sends a pen's pointer event at page units (x, y), through a camera at `zoom` from its top left. */
+  function penAt(type: string, x: number, y: number, zoom = 1, on = notePage) {
+    pointerAt(type, 'pen', (x * zoom) / 2100, (y * zoom) / 2970, {}, on)
+  }
+
+  /** Draws a lasso round the page-unit box from (minX, minY) to (maxX, maxY) with the pen. */
+  function lassoRound(minX: number, minY: number, maxX: number, maxY: number, zoom = 1, on = notePage) {
+    penAt('pointerdown', minX, minY, zoom, on)
+    for (const [x, y] of [
+      [maxX, minY],
+      [maxX, maxY],
+      [minX, maxY],
+      [minX, minY + 10],
+    ] as const)
+      penAt('pointermove', x, y, zoom, on)
+    penAt('pointerup', minX, minY + 10, zoom, on)
+  }
+
+  /** Drags the pen from page units `from` to `to`. */
+  function dragPen(from: [number, number], to: [number, number], zoom = 1) {
+    penAt('pointerdown', ...from, zoom)
+    penAt('pointermove', (from[0] + to[0]) / 2, (from[1] + to[1]) / 2, zoom)
+    penAt('pointermove', ...to, zoom)
+    penAt('pointerup', ...to, zoom)
+  }
+
+  /** The strokes of the first page in the latest save, once `count` saves have gone. */
+  async function savedStrokes(count: number): Promise<Stroke[]> {
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(count)
+    return sent()[count - 1]?.body.page.strokes
+  }
+
+  /** Each point's x and y moved by dx and dy, pressures kept. */
+  const shifted = (stroke: Stroke, dx: number, dy: number) =>
+    stroke.points.map((value, i) => (i % 3 === 0 ? value + dx : i % 3 === 1 ? value + dy : value))
+
+  async function openSelecting(note: EditorNote = THREE) {
+    await openEditor(note)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    await selectTool.click()
+    await expect.element(selectTool).toHaveAttribute('aria-pressed', 'true')
+  }
+
+  it('selects two of three strokes with a lasso, shows them in a box with its bar, and gives the box focus', async () => {
+    await openSelecting()
+    lassoRound(200, 200, 1000, 1000)
+    await expect.element(selection).toHaveAttribute('aria-label', '2 strokes selected')
+    await expect.element(selection).toHaveAttribute('role', 'group')
+    await expect.element(selection).toHaveFocus()
+    await expect.element(selectionBar).toBeVisible()
+    await expect.element(selectionBar.getByTestId('note-selection-delete')).toBeVisible()
+  })
+
+  it('moves the selection with a drag inside its box, saves the page with the moved points, and Undo puts them back', async () => {
+    await openSelecting()
+    lassoRound(200, 200, 1000, 1000)
+    await expect.element(selection).toBeVisible()
+    dragPen([600, 300], [900, 900])
+    const moved = await savedStrokes(1)
+    const dx = (moved[0]?.points[0] as number) - 300
+    const dy = (moved[0]?.points[1] as number) - 300
+    expect(dx).toBeCloseTo(300, -1)
+    expect(dy).toBeCloseTo(600, -1)
+    expect(moved.map((stroke) => stroke.points)).toEqual([shifted(black, dx, dy), shifted(blue, dx, dy), red.points])
+    expect(moved.map((stroke) => stroke.color)).toEqual(['ink', 'blue', 'red'])
+    await expect.element(selection).toBeVisible()
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect.element(selection).not.toBeInTheDocument()
+    const back = await savedStrokes(2)
+    expect(back).toEqual([black, blue, red])
+    /** Redo brings the moved strokes back, but not the selection: Undo cleared it. */
+    await page.getByRole('button', { name: 'Redo', exact: true }).click()
+    await expect.element(notePage).toHaveAttribute('data-strokes', '3')
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    expect(selection.query()).toBeNull()
+  })
+
+  it('deletes the selection with its Delete button, as one step Undo takes back', async () => {
+    await openSelecting()
+    lassoRound(200, 200, 1000, 1000)
+    await selectionBar.getByTestId('note-selection-delete').click()
+    await expect.element(notePage).toHaveAttribute('data-strokes', '1')
+    await expect.element(selection).not.toBeInTheDocument()
+    expect(await savedStrokes(1)).toEqual([red])
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect.element(notePage).toHaveAttribute('data-strokes', '3')
+  })
+
+  it('deletes with the Delete key and with Backspace', async () => {
+    await openSelecting()
+    lassoRound(200, 200, 1000, 600)
+    await expect.element(selection).toHaveFocus()
+    await userEvent.keyboard('{Delete}')
+    await expect.element(notePage).toHaveAttribute('data-strokes', '2')
+    lassoRound(200, 700, 1000, 1000)
+    await expect.element(selection).toHaveFocus()
+    await userEvent.keyboard('{Backspace}')
+    await expect.element(notePage).toHaveAttribute('data-strokes', '1')
+  })
+
+  it('clears the selection with Escape, keeping the ink', async () => {
+    await openSelecting()
+    lassoRound(200, 200, 1000, 1000)
+    await expect.element(selection).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(selection).not.toBeInTheDocument()
+    await expect.element(notePage).toHaveAttribute('data-strokes', '3')
+  })
+
+  it('moves the selection 1 mm with an arrow key, and 1 cm with Shift', async () => {
+    await openSelecting()
+    lassoRound(200, 1400, 1000, 1600)
+    await expect.element(selection).toHaveAttribute('aria-label', '1 stroke selected')
+    await expect.element(selection).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowUp}{Shift>}{ArrowDown}{ArrowLeft}{/Shift}')
+    const saved = await savedStrokes(1)
+    expect(saved[2]?.points).toEqual(shifted(red, 20 - 100, -10 + 100))
+    await expect.element(selection).toHaveFocus()
+  })
+
+  it('selects every stroke on a page with Select all, there only while the Select tool is in hand', async () => {
+    await openEditor(THREE)
+    const selectAll = page.getByTestId('note-select-all')
+    expect(selectAll.query()).toBeNull()
+    await selectTool.click()
+    await expect.element(selectAll).toHaveAccessibleName('Select all on page 1')
+    await selectAll.click()
+    await expect.element(selection).toHaveAttribute('aria-label', '3 strokes selected')
+    await expect.element(selection).toHaveFocus()
+  })
+
+  it('lassoes and moves when zoomed in by where the ink is on the page', async () => {
+    await openSelecting()
+    const zoom = page.getByTestId('note-zoom-in')
+    await zoom.click()
+    await zoom.click()
+    await zoom.click()
+    await expect.element(page.getByTestId('note-zoom-level')).toHaveTextContent('195%')
+    /** Zoom in steps round the middle: at 1.953125× the frame shows from (1050, 1485) less half its view. */
+    const scale = 1.953125
+    const left = 1050 - 1050 / scale
+    const top = 1485 - 1485 / scale
+    const onScreen = (x: number, y: number): [number, number] => [x - left, y - top]
+    lassoRound(...onScreen(250, 850), ...onScreen(1000, 1000), scale)
+    await expect.element(selection).toHaveAttribute('aria-label', '1 stroke selected')
+    dragPen(onScreen(600, 900), onScreen(700, 950), scale)
+    const saved = await savedStrokes(1)
+    const dx = (saved[1]?.points[0] as number) - 300
+    const dy = (saved[1]?.points[1] as number) - 900
+    expect(dx).toBeCloseTo(100, -1)
+    expect(dy).toBeCloseTo(50, -1)
+    expect(saved[0]).toEqual(black)
+    expect(saved[2]).toEqual(red)
+  })
+
+  it('clears the selection when another tool is chosen', async () => {
+    await openSelecting()
+    lassoRound(200, 200, 1000, 1000)
+    await expect.element(selection).toBeVisible()
+    await page.getByRole('button', { name: 'Pen', exact: true }).click()
+    await expect.element(selection).not.toBeInTheDocument()
+  })
+
+  it('moves the selection to another page with a lasso there, and clears it when its page is deleted', async () => {
+    const two = noteOfPages(2, [black, blue])
+    await openSelecting(two)
+    lassoRound(200, 200, 1000, 1000, 1, pageOf(1, 2))
+    await expect.element(selection).toHaveAttribute('aria-label', '2 strokes selected')
+    document.querySelectorAll('[data-page-id]')[1]?.scrollIntoView()
+    const second = pageOf(2, 2)
+    await expect.element(second).toBeVisible()
+    lassoRound(200, 200, 1000, 600, 1, second)
+    await expect.element(selection).toHaveAttribute('aria-label', '1 stroke selected')
+    expect(page.getByTestId('note-selection').elements()).toHaveLength(1)
+    await page.getByRole('button', { name: 'Delete page 2', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete page' }).click()
+    await expect.element(selection).not.toBeInTheDocument()
+  })
+
+  it('clears the selection when saving stops on a conflict', async () => {
+    await openEditor(THREE)
+    fetchSpy.mockResolvedValue(json(409, { error: 'conflict' }))
+    await selectTool.click()
+    lassoRound(200, 200, 1000, 600)
+    await expect.element(selection).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(page.getByTestId('note-conflict'), { timeout: 3000 }).toBeVisible()
+    await expect.element(selection).not.toBeInTheDocument()
+  })
+})

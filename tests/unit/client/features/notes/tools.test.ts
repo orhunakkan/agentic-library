@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { chooseColor, chooseTool, chooseWidth, INITIAL_TOOLS, inkOf } from '~/client/features/notes/tools'
+import {
+  chooseColor,
+  chooseTool,
+  chooseWidth,
+  INITIAL_TOOLS,
+  modeOf,
+  type ToolState,
+} from '~/client/features/notes/tools'
+
+/** The ink the next stroke is drawn in, or null when the tool in hand doesn't draw. */
+const inkOf = (tools: ToolState) => {
+  const mode = modeOf(tools)
+  return mode.kind === 'ink' ? mode.ink : null
+}
 
 describe('the editor tools', () => {
   it('start on the medium ink pen', () => {
@@ -45,5 +58,23 @@ describe('the editor tools', () => {
     expect(chooseColor(eraser, 'blue')).toEqual(eraser)
     expect(chooseWidth(eraser, 'bold')).toEqual(eraser)
     expect(inkOf(chooseTool(eraser, 'pen'))).toEqual({ tool: 'pen', color: 'red', width: 'medium' })
+  })
+
+  it('answers what the pointer does with each tool: ink, erase or select', () => {
+    expect(modeOf(INITIAL_TOOLS)).toEqual({ kind: 'ink', ink: { tool: 'pen', color: 'ink', width: 'medium' } })
+    expect(modeOf(chooseTool(INITIAL_TOOLS, 'highlighter'))).toEqual({
+      kind: 'ink',
+      ink: { tool: 'highlighter', color: 'yellow', width: 'bold' },
+    })
+    expect(modeOf(chooseTool(INITIAL_TOOLS, 'eraser'))).toEqual({ kind: 'erase' })
+    expect(modeOf(chooseTool(INITIAL_TOOLS, 'select'))).toEqual({ kind: 'select' })
+  })
+
+  it('takes no colour or width while the Select tool is in hand, and gives the pen back as it was', () => {
+    const select = chooseTool(chooseColor(INITIAL_TOOLS, 'blue'), 'select')
+    expect(chooseColor(select, 'green')).toEqual(select)
+    expect(chooseColor(select, 'yellow')).toEqual(select)
+    expect(chooseWidth(select, 'bold')).toEqual(select)
+    expect(inkOf(chooseTool(select, 'pen'))).toEqual({ tool: 'pen', color: 'blue', width: 'medium' })
   })
 })
