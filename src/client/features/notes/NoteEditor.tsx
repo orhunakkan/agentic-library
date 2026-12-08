@@ -1,6 +1,15 @@
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ClipboardPaste, Plus, Trash2 } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
 import { cn } from '~/client/lib/cn'
@@ -403,11 +412,15 @@ export function NoteEditor({
     change((current) => addStrokes(current, pageId, ended))
   }
 
-  /** Selects `strokes` on a page, or clears the selection when there are none, and moves focus to the box. */
+  /** Selects `strokes` on a page and moves focus to the box, or clears the selection when there are none. */
   const select = (pageId: string, strokes: readonly Stroke[]) => {
     lastPage.current = pageId
+    if (strokes.length === 0) {
+      dropSelection()
+      return
+    }
     selectionsMade.current++
-    setSelection(strokes.length > 0 ? { pageId, strokes: new Set(strokes), made: selectionsMade.current } : null)
+    setSelection({ pageId, strokes: new Set(strokes), made: selectionsMade.current })
   }
 
   /** The selected strokes and their places on their page, in page order: the ones still there. */
@@ -521,8 +534,9 @@ export function NoteEditor({
   }
 
   /** The selection goes when saving stops: the note can't change until it is reloaded. */
+  const onSavingStopped = useEffectEvent(dropSelection)
   useEffect(() => {
-    if (status === 'conflict' || status === 'stopped') setSelection(null)
+    if (status === 'conflict' || status === 'stopped') onSavingStopped()
   }, [status])
 
   /** Choosing another tool clears the selection. */

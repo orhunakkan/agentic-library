@@ -486,7 +486,11 @@ export function PageCanvas({
     if (liveRef.current || !isDrawingPointer(event) || (mode.kind === 'ink' && isFull(room))) return
     /** The selection's bar has buttons of its own. */
     if (event.target instanceof Element && event.target.closest('[data-selection-bar]')) return
-    if (event.pointerType === 'pen') event.preventDefault()
+    /**
+     * A pen's default is cancelled so it never scrolls or selects. With the Select tool a mouse's is too, so pressing on
+     * the page leaves focus on the selection's box, where the keyboard works on it.
+     */
+    if (event.pointerType === 'pen' || mode.kind === 'select') event.preventDefault()
     /** The pen wins: a pinch under way ends where it is, and the pen draws through the camera it reached. */
     endPinchRef.current()
     for (const id of fingersRef.current) heldRef.current.add(id)

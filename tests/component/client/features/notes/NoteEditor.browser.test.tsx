@@ -1565,6 +1565,27 @@ describe('selecting ink', () => {
     await expect.element(notePage).toHaveAttribute('data-strokes', '1')
   })
 
+  it('keeps focus on the selection when a real mouse presses inside its box, so Delete still works', async () => {
+    await openSelecting()
+    await page.getByTestId('note-select-all').click()
+    await expect.element(selection).toHaveFocus()
+    const rect = notePage.element().getBoundingClientRect()
+    await userEvent.click(notePage, { position: { x: (600 / 2100) * rect.width, y: (900 / 2970) * rect.height } })
+    await expect.element(selection).toHaveFocus()
+    await userEvent.keyboard('{Delete}')
+    await expect.element(notePage).toHaveAttribute('data-strokes', '0')
+  })
+
+  it('clears the selection with a real tap outside its box, moving focus to its page', async () => {
+    await openSelecting()
+    lassoRound(200, 200, 1000, 600)
+    await expect.element(selection).toHaveFocus()
+    const rect = notePage.element().getBoundingClientRect()
+    await userEvent.click(notePage, { position: { x: (1500 / 2100) * rect.width, y: (2500 / 2970) * rect.height } })
+    await expect.element(selection).not.toBeInTheDocument()
+    await expect.element(page.getByRole('region', { name: 'Page 1', exact: true })).toHaveFocus()
+  })
+
   it('clears the selection with Escape, keeping the ink', async () => {
     await openSelecting()
     lassoRound(200, 200, 1000, 1000)
@@ -1653,6 +1674,7 @@ describe('selecting ink', () => {
     await userEvent.keyboard('{ArrowDown}')
     await expect.element(page.getByTestId('note-conflict'), { timeout: 3000 }).toBeVisible()
     await expect.element(selection).not.toBeInTheDocument()
+    await expect.element(page.getByRole('region', { name: 'Page 1', exact: true })).toHaveFocus()
   })
 
   /** Sends a pen's pointer event to `element`, at its middle moved by `dx` and `dy` page units at 100%. */
