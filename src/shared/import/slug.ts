@@ -10,6 +10,11 @@ export function slugify(title: string): string {
     .replace(/^-|-$/g, '')
 }
 
+/** A file name's base from a title: its slug, cut to 80 characters, or "book" when the title has no letters or digits. */
+export function titleFileBase(title: string): string {
+  return slugify(title).slice(0, 80).replace(/-$/, '') || 'book'
+}
+
 export const RESERVED_CHAPTER_SLUGS: ReadonlySet<string> = new Set(['ask'])
 
 export function uniqueSlug(base: string, used: Set<string>): string {

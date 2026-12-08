@@ -613,13 +613,15 @@ export async function loadWholeBook(db: Db, userId: number, bookId: string): Pro
       title: string
       author: string
       language: string
-      description: string | null
       text_direction: TextDirection | null
       image_bytes: number | null
       cover_bytes: number | null
-    } & CoverColumns)[]
+      article_url: string | null
+    } & DetailColumns &
+      CoverColumns)[]
   >`
-    select b.title, b.author, b.language, b.description, b.text_direction, b.image_bytes, octet_length(k.bytes) as cover_bytes,
+    select b.title, b.author, b.language, b.description, b.isbn, b.publisher, b.published_year, b.series,
+      b.series_number, b.text_direction, b.image_bytes, b.article_url, octet_length(k.bytes) as cover_bytes,
       ${db.unsafe(COVER_COLUMNS)}
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
@@ -631,6 +633,8 @@ export async function loadWholeBook(db: Db, userId: number, bookId: string): Pro
       author: book.author,
       language: book.language,
       description: book.description,
+      details: detailsOf(book),
+      articleUrl: book.article_url,
       cover: coverMetaOf(book),
       textDirection: book.text_direction,
       imageBytes: book.image_bytes ?? 0,
@@ -645,6 +649,9 @@ export interface WholeBook {
   author: string
   language: string
   description: string | null
+  details: BookDetails
+  /** The address an article was saved from; null for a book. */
+  articleUrl: string | null
   cover: PrivateCoverMeta | null
   textDirection: TextDirection | null
   imageBytes: number
@@ -652,10 +659,15 @@ export interface WholeBook {
   chapters: StoredChapter[]
 }
 
-export async function loadBookText(db: Db, userId: number, bookId: string): Promise<StoredChapter[] | null> {
+/** Whether a book is the reader's own text book or article, ready: one they can read, and download as EPUB. */
+export async function isReadyTextBook(db: Db, userId: number, bookId: string): Promise<boolean> {
   const [book] =
     await db`select 1 from user_books where id = ${bookId} and user_id = ${userId} and status = 'ready' and format is null`
-  if (!book) return null
+  return Boolean(book)
+}
+
+export async function loadBookText(db: Db, userId: number, bookId: string): Promise<StoredChapter[] | null> {
+  if (!(await isReadyTextBook(db, userId, bookId))) return null
   return db<StoredChapter[]>`
     select c.slug, c.title, c.pages
     from user_book_chapters c join user_books b on b.id = c.book_id

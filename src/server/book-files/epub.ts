@@ -138,7 +138,7 @@ function ncxDocument(source: EpubSource, chapters: readonly ChapterFile[]): stri
  * title as `<h1>`, the pictures they use, the cover with a page of its own, and a table of contents for EPUB 3
  * (nav.xhtml) and EPUB 2 readers (toc.ncx). Built in memory: a book is at most about 40 MB.
  */
-export function buildEpub(source: EpubSource, modified: Date): Uint8Array {
+export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayBuffer> {
   const used = new Map<number, EpubImage>()
   const chapters = source.chapters.map((chapter, i): ChapterFile => {
     let math = false

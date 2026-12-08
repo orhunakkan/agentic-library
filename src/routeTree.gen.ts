@@ -102,6 +102,7 @@ import { Route as AccountBookmarksAudioIdRouteImport } from './routes/account/bo
 import { Route as AccountBookmarksAudioNewRouteImport } from './routes/account/bookmarks/audio/new'
 import { Route as AccountBooksIdIndexRouteImport } from './routes/account/books/$id/index'
 import { Route as AccountBooksIdCoverRouteImport } from './routes/account/books/$id/cover'
+import { Route as AccountBooksIdEpubRouteImport } from './routes/account/books/$id/epub'
 import { Route as AccountBooksIdFinishRouteImport } from './routes/account/books/$id/finish'
 import { Route as AccountBooksIdOpenLibraryRouteImport } from './routes/account/books/$id/open-library'
 import { Route as AccountFlashcardsExportIndexRouteImport } from './routes/account/flashcards/export/index'
@@ -603,6 +604,11 @@ const AccountBooksIdCoverRoute = AccountBooksIdCoverRouteImport.update({
   path: '/account/books/$id/cover',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountBooksIdEpubRoute = AccountBooksIdEpubRouteImport.update({
+  id: '/account/books/$id/epub',
+  path: '/account/books/$id/epub',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountBooksIdFinishRoute = AccountBooksIdFinishRouteImport.update({
   id: '/account/books/$id/finish',
   path: '/account/books/$id/finish',
@@ -876,6 +882,7 @@ export interface FileRoutesByFullPath {
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
+  '/account/books/$id/epub': typeof AccountBooksIdEpubRoute
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
   '/account/flashcards/export/$book': typeof AccountFlashcardsExportBookRoute
@@ -1004,6 +1011,7 @@ export interface FileRoutesByTo {
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
+  '/account/books/$id/epub': typeof AccountBooksIdEpubRoute
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
   '/account/flashcards/export/$book': typeof AccountFlashcardsExportBookRoute
@@ -1133,6 +1141,7 @@ export interface FileRoutesById {
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
+  '/account/books/$id/epub': typeof AccountBooksIdEpubRoute
   '/account/books/$id/finish': typeof AccountBooksIdFinishRoute
   '/account/books/$id/open-library': typeof AccountBooksIdOpenLibraryRoute
   '/account/flashcards/export/$book': typeof AccountFlashcardsExportBookRoute
@@ -1263,6 +1272,7 @@ export interface FileRouteTypes {
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
     | '/account/books/$id/cover'
+    | '/account/books/$id/epub'
     | '/account/books/$id/finish'
     | '/account/books/$id/open-library'
     | '/account/flashcards/export/$book'
@@ -1391,6 +1401,7 @@ export interface FileRouteTypes {
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
     | '/account/books/$id/cover'
+    | '/account/books/$id/epub'
     | '/account/books/$id/finish'
     | '/account/books/$id/open-library'
     | '/account/flashcards/export/$book'
@@ -1519,6 +1530,7 @@ export interface FileRouteTypes {
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
     | '/account/books/$id/cover'
+    | '/account/books/$id/epub'
     | '/account/books/$id/finish'
     | '/account/books/$id/open-library'
     | '/account/flashcards/export/$book'
@@ -1648,6 +1660,7 @@ export interface RootRouteChildren {
   AccountBookmarksAudioIdRoute: typeof AccountBookmarksAudioIdRoute
   AccountBookmarksAudioNewRoute: typeof AccountBookmarksAudioNewRoute
   AccountBooksIdCoverRoute: typeof AccountBooksIdCoverRoute
+  AccountBooksIdEpubRoute: typeof AccountBooksIdEpubRoute
   AccountBooksIdFinishRoute: typeof AccountBooksIdFinishRoute
   AccountBooksIdOpenLibraryRoute: typeof AccountBooksIdOpenLibraryRoute
   AccountFlashcardsExportBookRoute: typeof AccountFlashcardsExportBookRoute
@@ -2337,6 +2350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountBooksIdCoverRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/books/$id/epub': {
+      id: '/account/books/$id/epub'
+      path: '/account/books/$id/epub'
+      fullPath: '/account/books/$id/epub'
+      preLoaderRoute: typeof AccountBooksIdEpubRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/books/$id/finish': {
       id: '/account/books/$id/finish'
       path: '/account/books/$id/finish'
@@ -2664,6 +2684,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountBookmarksAudioIdRoute: AccountBookmarksAudioIdRoute,
   AccountBookmarksAudioNewRoute: AccountBookmarksAudioNewRoute,
   AccountBooksIdCoverRoute: AccountBooksIdCoverRoute,
+  AccountBooksIdEpubRoute: AccountBooksIdEpubRoute,
   AccountBooksIdFinishRoute: AccountBooksIdFinishRoute,
   AccountBooksIdOpenLibraryRoute: AccountBooksIdOpenLibraryRoute,
   AccountFlashcardsExportBookRoute: AccountFlashcardsExportBookRoute,

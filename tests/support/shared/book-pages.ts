@@ -5,15 +5,20 @@ import { type RenderContext, renderBlocks } from '~/shared/import/render'
 export const PAGES_BOOK_ID = '0b9e3a64-5c1f-4d1e-9a51-6f3f8f6ad8e2'
 
 /** The address a stored page gives picture `n` of the book. */
-export const storedImageSrc = (n: number) => `/account/books/${PAGES_BOOK_ID}/images/${n}`
+export const storedImageSrc = (n: number, bookId = PAGES_BOOK_ID) => `/account/books/${bookId}/images/${n}`
 
 /**
  * A chapter's pages as the server stores them: its blocks rendered with `renderBlocks`, pictures at their account
- * address, and split with `paginate`. `pictures` lists the numbers of the pictures the book has, each 640 by 480.
+ * address in book `bookId`, and split with `paginate`. `pictures` lists the numbers of the pictures the book has,
+ * each 640 by 480.
  */
-export function storedPages(blocks: readonly BookBlock[], pictures: readonly number[] = []): string[] {
+export function storedPages(
+  blocks: readonly BookBlock[],
+  pictures: readonly number[] = [],
+  bookId = PAGES_BOOK_ID,
+): string[] {
   const context: RenderContext = {
-    imageSrc: storedImageSrc,
+    imageSrc: (n) => storedImageSrc(n, bookId),
     imageSize: (n) => (pictures.includes(n) ? { width: 640, height: 480 } : null),
   }
   return paginate(renderBlocks(blocks, context))

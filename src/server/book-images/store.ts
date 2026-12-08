@@ -92,6 +92,20 @@ export async function loadImage(
   return row ? { mediaType: row.media_type, bytes: new Uint8Array(row.bytes), sha256: row.sha256 } : null
 }
 
+/** Every picture of a ready book, for its owner only, in order. */
+export async function loadBookImages(
+  db: Db,
+  userId: number,
+  bookId: string,
+): Promise<{ n: number; mediaType: StoredImageType; bytes: Uint8Array }[]> {
+  const rows = await db<{ n: number; media_type: StoredImageType; bytes: Buffer }[]>`
+    select i.n, i.media_type, i.bytes
+    from user_book_images i join user_books b on b.id = i.book_id
+    where i.book_id = ${bookId} and b.user_id = ${userId} and b.status = 'ready'
+    order by i.n`
+  return rows.map((row) => ({ n: row.n, mediaType: row.media_type, bytes: new Uint8Array(row.bytes) }))
+}
+
 export async function imageBytesUsed(db: Db, userId: number): Promise<number> {
   const [row] = await db<{ bytes: string }[]>`
     select coalesce(sum(octet_length(i.bytes)), 0) as bytes

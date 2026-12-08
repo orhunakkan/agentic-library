@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { stat } from 'node:fs/promises'
+import { titleFileBase } from '../../shared/import/slug.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { sessionForRequest } from '../auth.ts'
 import { rangeResponse } from '../byte-range.ts'
@@ -7,7 +8,7 @@ import { getDb, isDatabaseConfigured } from '../db.ts'
 import { logError } from '../redact.ts'
 import { parseFileNumber } from './actions.ts'
 import { audiobooksDir, audioPath } from './files.ts'
-import { readyAudioFile, typeOfMedia } from './store.ts'
+import { type MediaType, readyAudioFile, typeOfMedia } from './store.ts'
 
 const AUDIO_HEADERS = {
   'x-content-type-options': 'nosniff',
@@ -21,6 +22,16 @@ const audioText = (status: number, text: string) =>
 const notFound = () => audioText(404, 'Not found')
 
 const missingLogged = new Set<string>()
+
+/**
+ * The name to save an audiobook's file as: its title's slug, numbered when the book has several files, with M4B's
+ * extension for an M4B file (as Folio takes M4B only) and MP3's otherwise.
+ */
+export function audioFileName(file: { title: string; fileCount: number; mediaType: MediaType }, n: number): string {
+  const base = titleFileBase(file.title)
+  const extension = file.mediaType === 'audio/mp4' ? 'm4b' : 'mp3'
+  return file.fileCount > 1 ? `${base}-${n}.${extension}` : `${base}.${extension}`
+}
 
 export async function serveAudio(request: Request, id: string, number: string): Promise<Response> {
   const fileNumber = parseFileNumber(number)
@@ -41,7 +52,12 @@ export async function serveAudio(request: Request, id: string, number: string): 
       }
       return notFound()
     }
-    return rangeResponse(request, path, info.size, { 'content-type': file.mediaType, ...AUDIO_HEADERS })
+    const download = new URL(request.url).searchParams.get('download') === '1'
+    return rangeResponse(request, path, info.size, {
+      'content-type': file.mediaType,
+      ...AUDIO_HEADERS,
+      ...(download && { 'content-disposition': `attachment; filename="${audioFileName(file, fileNumber)}"` }),
+    })
   } catch (error) {
     logError('audiobook serve', error)
     return audioText(503, 'Unavailable')

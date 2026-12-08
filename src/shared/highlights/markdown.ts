@@ -1,5 +1,5 @@
 import { hasPrivateSlugPrefix } from '../content/book-slug.ts'
-import { slugify } from '../import/slug.ts'
+import { slugify, titleFileBase } from '../import/slug.ts'
 import { compareCodeUnits, naturalOrder } from '../lib/natural-order.ts'
 import { SITE_NAME } from '../lib/site.ts'
 import { type CitationSource, type CitationStyle, citation } from './citation.ts'
@@ -198,7 +198,7 @@ export function toMarkdownAll(books: readonly ExportAllBook[], { origin, now, ci
 export type ExportExtension = 'md' | 'csv' | 'json'
 
 export function exportFileName(slug: string, title: string, ext: ExportExtension): string {
-  const base = hasPrivateSlugPrefix(slug) ? slugify(title).slice(0, 80).replace(/-$/, '') || 'book' : slug
+  const base = hasPrivateSlugPrefix(slug) ? titleFileBase(title) : slug
   return `${base}-highlights.${ext}`
 }
 

@@ -268,12 +268,15 @@ export async function readyAudioFile(
   userId: number,
   bookId: string,
   fileNumber: number,
-): Promise<{ mediaType: MediaType; bytes: number } | null> {
-  const [row] = await db<{ media_type: MediaType; bytes: string }[]>`
-    select f.media_type, f.bytes
+): Promise<{ mediaType: MediaType; bytes: number; title: string; fileCount: number } | null> {
+  const [row] = await db<{ media_type: MediaType; bytes: string; title: string; file_count: number }[]>`
+    select f.media_type, f.bytes, b.title,
+      (select count(*)::int from user_book_audio_files a where a.book_id = b.id) as file_count
     from user_book_audio_files f join user_books b on b.id = f.book_id
     where f.book_id = ${bookId} and f.n = ${fileNumber} and b.user_id = ${userId} and b.status = 'ready' and b.format = 'audio'`
-  return row ? { mediaType: row.media_type, bytes: Number(row.bytes) } : null
+  return row
+    ? { mediaType: row.media_type, bytes: Number(row.bytes), title: row.title, fileCount: row.file_count }
+    : null
 }
 
 export async function rewindFile(

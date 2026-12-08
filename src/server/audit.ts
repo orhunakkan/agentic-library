@@ -22,6 +22,7 @@ export type AuditEvent =
   | 'user.deleted'
   | 'user.role_changed'
   | 'account.exported'
+  | 'book.downloaded'
   | 'book.imported'
   | 'article.saved'
   | 'book.deleted'

@@ -522,7 +522,12 @@ describe('POST /account/books/<id>/audio/finish', () => {
       audioMs: 3 * 10057,
       files: MP3S.map((file, i) => ({ n: i + 1, bytes: file.length, mediaType: 'audio/mpeg' })),
     })
-    expect(await readyAudioFile(db(), user.id, id, 2)).toEqual({ mediaType: 'audio/mpeg', bytes: MP3S[1]?.length })
+    expect(await readyAudioFile(db(), user.id, id, 2)).toEqual({
+      mediaType: 'audio/mpeg',
+      bytes: MP3S[1]?.length,
+      title: 'The Fixture Audiobook',
+      fileCount: 3,
+    })
   })
 
   it('waits until every file is whole', async () => {
@@ -611,6 +616,38 @@ describe('GET /account/books/<id>/audio/<n>', () => {
     const head = await fetchAudio(cookie, id, '1', {}, 'HEAD')
     expect([head.status, head.headers.get('content-length'), await head.text()]).toEqual([200, String(M4B.length), ''])
     expect((await fetchAudio(cookie, id, '1', { range: `bytes=${M4B.length}-` })).status).toBe(416)
+  })
+
+  it('names the file to save with ?download=1, as M4B, and still answers a range', async () => {
+    const { cookie } = await signedIn()
+    const id = await imported(cookie)
+    expect((await fetchAudio(cookie, id, '1')).headers.get('content-disposition')).toBeNull()
+    const download = (headers: Record<string, string> = {}) =>
+      serveAudio(
+        new Request(`${origin}/account/books/${id}/audio/1?download=1`, { headers: { cookie, ...headers } }),
+        id,
+        '1',
+      )
+    const whole = await download()
+    expect(whole.status).toBe(200)
+    expect(whole.headers.get('content-disposition')).toBe('attachment; filename="the-fixture-audiobook.m4b"')
+    expect(new Uint8Array(await whole.arrayBuffer())).toEqual(M4B)
+    const part = await download({ range: 'bytes=100-199' })
+    expect(part.status).toBe(206)
+    expect(part.headers.get('content-disposition')).toBe('attachment; filename="the-fixture-audiobook.m4b"')
+    expect(part.headers.get('content-range')).toBe(`bytes 100-199/${M4B.length}`)
+  })
+
+  it('numbers each file’s name when the audiobook has several, as MP3', async () => {
+    const { cookie } = await signedIn()
+    const id = await imported(cookie, mp3Start(), MP3S)
+    const response = await serveAudio(
+      new Request(`${origin}/account/books/${id}/audio/2?download=1`, { headers: { cookie } }),
+      id,
+      '2',
+    )
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="the-fixture-audiobook-2.mp3"')
+    expect(response.headers.get('content-type')).toBe('audio/mpeg')
   })
 
   it('is a 404 for anyone else, an unfinished upload, a bad number, a missing file and audiobooks off', async () => {

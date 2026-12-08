@@ -5,6 +5,7 @@ import {
   API_KEY_LIMIT,
   ARTICLE_SAVE_LIMIT,
   ASK_LIMIT,
+  BOOK_DOWNLOAD_LIMIT,
   charactersRetryAt,
   EXPORT_LIMIT,
   IMPORT_LIMIT,
@@ -36,6 +37,7 @@ const EVENT_QUOTAS = {
   'repo-add': { limit: REPO_ADD_LIMIT, events: ['repo.added'] },
   'repo-refresh': { limit: REPO_REFRESH_LIMIT, events: ['repo.refreshed'] },
   export: { limit: EXPORT_LIMIT, events: ['account.exported'] },
+  'book-download': { limit: BOOK_DOWNLOAD_LIMIT, events: ['book.downloaded'] },
   'api-key': {
     limit: API_KEY_LIMIT,
     events: [

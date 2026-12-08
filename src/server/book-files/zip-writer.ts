@@ -30,7 +30,7 @@ function dosDateTime(when: Date): { date: number; time: number } {
  * A ZIP archive of `entries`, in the order given: UTF-8 names, no extra fields, every entry dated `modified`, and no
  * ZIP64, so it throws past 65,535 entries or 4 GB. Entries are deflated unless marked `store`.
  */
-export function writeZip(entries: readonly ZipWriteEntry[], modified: Date): Uint8Array {
+export function writeZip(entries: readonly ZipWriteEntry[], modified: Date): Uint8Array<ArrayBuffer> {
   if (entries.length > MAX_ENTRIES) throw new RangeError('A ZIP without ZIP64 holds at most 65,535 entries')
   const { date, time } = dosDateTime(modified)
   const local: Buffer[] = []

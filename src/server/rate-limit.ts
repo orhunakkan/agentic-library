@@ -30,6 +30,9 @@ export const QUOTE_CARD_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs
 
 export const EXPORT_LIMIT: Limit = { max: 10, windowMs: 60 * MINUTE, blockMs: 0 }
 
+/** Books downloaded as EPUB, each built in memory from the stored pages. */
+export const BOOK_DOWNLOAD_LIMIT: Limit = { max: 30, windowMs: 60 * MINUTE, blockMs: 0 }
+
 export const TRANSLATE_LIMIT: Limit = { max: 120, windowMs: 60 * MINUTE, blockMs: 0 }
 
 export const EMAIL_VERIFY_LIMIT: Limit = { max: 5, windowMs: 60 * MINUTE, blockMs: 0 }
