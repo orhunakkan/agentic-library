@@ -564,11 +564,18 @@ describe('searching every book from the main page', () => {
     expect(page.getByRole('link', { name: 'Export all as Markdown' }).query()).toBeNull()
   })
 
+  it('links to the daily review beside the exports', async () => {
+    await open('')
+    await expect.element(page.getByTestId('my-highlights-daily-review')).toHaveAttribute('href', '/account/review')
+    await expect.element(page.getByRole('link', { name: 'Daily review' })).toBeVisible()
+  })
+
   it('offers no export to a reader with no highlights', async () => {
     server.getHighlightsPage.mockResolvedValue({ kind: 'all', books: [], readwise: true, tags: [] })
     await open('')
     await expect.element(page.getByTestId('highlights-title')).toBeVisible()
     expect(page.getByTestId('my-highlights-export-all').query()).toBeNull()
+    expect(page.getByTestId('my-highlights-daily-review').query()).toBeNull()
   })
 
   it('points a reader with no Readwise token to the Readwise section', async () => {

@@ -12,7 +12,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { handleDailyReviewForm, handleReviewAction } from '~/server/daily-review/actions'
-import { dailyReviewState } from '~/server/daily-review/page'
+import { dailyReviewState, dailyReviewSummary } from '~/server/daily-review/page'
 import { markReviewed, setDailySize, todaysPicks } from '~/server/daily-review/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
@@ -67,6 +67,9 @@ async function lostHighlight(userId: number, bookId: string): Promise<string> {
 
 const state = (cookie: string | null) =>
   dailyReviewState(new Request(`${origin}/account/review`, { headers: cookie ? { cookie } : {} }))
+
+const summary = (cookie: string | null) =>
+  dailyReviewSummary(new Request(`${origin}/library`, { headers: cookie ? { cookie } : {} }))
 
 const act = (cookie: string | null, id: string, body: unknown) =>
   handleReviewAction(
@@ -128,6 +131,7 @@ describe('the daily review state', () => {
       label: null,
       done: true,
     })
+    expect(await summary(cookie)).toEqual({ state: 'ready', left: 1, total: 2 })
   })
 
   it('drops a highlight deleted after it was picked', async () => {
@@ -138,13 +142,25 @@ describe('the daily review state', () => {
     await raw`delete from highlights where id = ${gone}`
     const answer = await state(cookie)
     expect(answer.state === 'ready' && answer.items.map((item) => item.id)).toEqual([kept])
+    expect(await summary(cookie)).toEqual({ state: 'ready', left: 1, total: 1 })
   })
 
-  it('shows no picks when the review is off', async () => {
+  it('shows no picks when the review is off, and the card hides when off, empty or signed out', async () => {
     const { user, cookie } = await signedIn()
+    expect(await summary(cookie)).toEqual({ state: 'hidden' })
     await foundHighlight(user.id)
     await setDailySize(db(), user.id, 0)
     expect(await state(cookie)).toMatchObject({ state: 'ready', size: 0, items: [] })
+    expect(await summary(cookie)).toEqual({ state: 'hidden' })
+    expect(await summary(null)).toEqual({ state: 'hidden' })
+  })
+
+  it('counts a day with every highlight done as none left', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await foundHighlight(user.id)
+    await todaysPicks(db(), user.id, new Date())
+    await markReviewed(db(), user.id, id, 'keep', new Date())
+    expect(await summary(cookie)).toEqual({ state: 'ready', left: 0, total: 1 })
   })
 
   it('is unavailable when the database fails', async () => {
@@ -153,6 +169,8 @@ describe('the daily review state', () => {
     try {
       vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
       expect(await state(cookie)).toEqual({ state: 'unavailable' })
+      vi.mocked(getDb).mockReturnValueOnce(getDb()).mockReturnValueOnce(brokenPool)
+      expect(await summary(cookie)).toEqual({ state: 'hidden' })
     } finally {
       errors.mockRestore()
     }

@@ -232,17 +232,29 @@ function MainPage({
           data-testid="my-highlights-export-all"
         />
       )}
-      {offerReadwise && (
+      {(hasHighlights || offerReadwise) && (
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[14.5px]">
-          <Link
-            to="/account/api-keys"
-            hash="readwise"
-            data-testid="my-highlights-readwise"
-            className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
-          >
-            <Send className="size-4" aria-hidden />
-            Send your highlights to Readwise
-          </Link>
+          {hasHighlights && (
+            <Link
+              to="/account/review"
+              data-testid="my-highlights-daily-review"
+              className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
+            >
+              <Highlighter className="size-4" aria-hidden />
+              Daily review
+            </Link>
+          )}
+          {offerReadwise && (
+            <Link
+              to="/account/api-keys"
+              hash="readwise"
+              data-testid="my-highlights-readwise"
+              className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
+            >
+              <Send className="size-4" aria-hidden />
+              Send your highlights to Readwise
+            </Link>
+          )}
         </div>
       )}
       {notices}

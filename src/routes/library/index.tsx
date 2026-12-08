@@ -3,6 +3,7 @@ import { Headphones, ListFilter, Plus, Search, X } from 'lucide-react'
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCard } from '~/client/components/BookCard'
+import { DailyReviewCard } from '~/client/features/daily-review/DailyReviewCard'
 import { primaryButton, secondaryButton } from '~/client/features/home/buttons'
 import { ContinueReading } from '~/client/features/library/ContinueReading'
 import { emptyLibrary, libraryHeading, SIGNED_OUT_EMPTY } from '~/client/features/library/empty-state'
@@ -219,6 +220,7 @@ function LibraryPage() {
           <ContinueReading covers={covers} />
           {hasAudio && <ListenCard count={library.stats.audiobooks} />}
           {signedIn && <LibraryStatsCard />}
+          {signedIn && <DailyReviewCard />}
         </div>
       )}
 

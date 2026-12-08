@@ -7,6 +7,7 @@ import { buildLibrary } from '~/shared/content/library'
 import { myArticles, myShelf } from '~/shared/content/private-book'
 import { removedShelfBooks, withoutRemoved } from '~/shared/content/removed'
 import type { Catalog } from '~/shared/content/schema'
+import type { DailyReviewSummary } from '~/shared/daily-review/contract'
 import type { Stars } from '~/shared/ratings/ratings'
 import type { ReadingSummaryState } from '~/shared/reading-stats/contract'
 import type { ReadingStatus } from '~/shared/reading-status/status'
@@ -25,6 +26,7 @@ const server = vi.hoisted(() => ({
   getReadingStatuses: vi.fn<() => Promise<Record<string, ReadingStatus>>>(),
   getMyRatings: vi.fn<() => Promise<Record<string, Stars>>>(),
   getReadingSummary: vi.fn<() => Promise<ReadingSummaryState>>(),
+  getDailyReviewSummary: vi.fn<() => Promise<DailyReviewSummary>>(),
 }))
 vi.mock('~/server/functions', () => ({ getLibrary: server.getLibrary }))
 vi.mock('~/server/account-functions', () => ({
@@ -34,6 +36,7 @@ vi.mock('~/server/account-functions', () => ({
   getReadingStatuses: server.getReadingStatuses,
   getMyRatings: server.getMyRatings,
   getReadingSummary: server.getReadingSummary,
+  getDailyReviewSummary: server.getDailyReviewSummary,
 }))
 
 /** Who listens for a sync's changes, so a test can bring one in as the sync engine would. */
@@ -78,6 +81,7 @@ beforeEach(() => {
   server.getReadingStatuses.mockResolvedValue({})
   server.getMyRatings.mockResolvedValue({})
   server.getReadingSummary.mockResolvedValue({ state: 'unavailable' })
+  server.getDailyReviewSummary.mockResolvedValue({ state: 'hidden' })
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 })
 
@@ -147,6 +151,7 @@ describe('the library page', () => {
     expect(server.getMyShelf).not.toHaveBeenCalled()
     expect(server.getShelves).not.toHaveBeenCalled()
     expect(server.getReadingSummary).not.toHaveBeenCalled()
+    expect(server.getDailyReviewSummary).not.toHaveBeenCalled()
   })
 
   it('filters the shelves as the reader types, and keeps the search in the address', async () => {
@@ -637,5 +642,23 @@ describe('the library’s reading card', () => {
     await openLibrary(SIGNED_IN)
     await expect.element(card.getByTestId('library-stats-streak')).toHaveTextContent('3-day streak')
     expect(card.getByTestId('library-stats-year').elements()).toHaveLength(0)
+  })
+})
+
+describe('the library’s daily review card', () => {
+  it('shows signed in, with how many highlights are left today', async () => {
+    server.getDailyReviewSummary.mockResolvedValue({ state: 'ready', left: 2, total: 5 })
+    await openLibrary(SIGNED_IN)
+    await expect
+      .element(page.getByTestId('library-daily-review-left'))
+      .toHaveTextContent('2 highlights to look back on')
+    await expect.element(page.getByTestId('library-daily-review')).toHaveAttribute('href', '/account/review')
+  })
+
+  it('isn’t asked for or shown signed out', async () => {
+    await openLibrary(SIGNED_OUT)
+    await expect.element(count).toBeVisible()
+    expect(server.getDailyReviewSummary).not.toHaveBeenCalled()
+    await expect.element(page.getByTestId('library-daily-review')).not.toBeInTheDocument()
   })
 })

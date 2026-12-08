@@ -82,9 +82,11 @@ function PrivacyPage() {
           from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask
           conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask, your
           quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them
-          in Ask, or delete the book or your account), the books you removed from your library, reading and listening
-          places, reader settings and the AI and voice models you chose. An API key you save is kept encrypted, and is
-          never shown or sent back to your browser.
+          in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when
+          it was last shown, when it is due again and whether you chose not to see it again, and which highlights it
+          picked for today, the books you removed from your library, reading and listening places, reader settings and
+          the AI and voice models you chose. An API key you save is kept encrypted, and is never shown or sent back to
+          your browser.
         </p>
         <p>
           If you add a passkey, Folio keeps its public key, its credential id, a name for it, when you added it and last

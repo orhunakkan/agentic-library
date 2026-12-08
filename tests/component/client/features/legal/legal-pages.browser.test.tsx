@@ -167,6 +167,16 @@ describe('Privacy', () => {
       )
   })
 
+  it('says what the daily review keeps about each highlight it shows, and its picks for the day', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    await expect
+      .element(main.getByText(/It also holds what you add: your own books/))
+      .toMatchTextContent(
+        'for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today',
+      )
+  })
+
   it('says how long downloaded audiobooks stay in the browser', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

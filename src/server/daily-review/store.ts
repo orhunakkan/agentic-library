@@ -150,3 +150,11 @@ export async function setDailySize(db: Db, userId: number, size: number): Promis
   await db`update users set daily_review_size = ${size} where id = ${userId}`
   return true
 }
+
+/** Which of `ids` are still the reader's highlights, in no set order: a highlight deleted since it was picked is gone. */
+export async function stillThere(db: Db, userId: number, ids: readonly string[]): Promise<string[]> {
+  if (!ids.length) return []
+  const rows = await db<{ id: string }[]>`
+    select id from highlights where id = any(${[...ids]}::uuid[]) and user_id = ${userId}`
+  return rows.map((row) => row.id)
+}
