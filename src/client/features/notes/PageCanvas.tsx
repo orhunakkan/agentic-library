@@ -198,7 +198,8 @@ export function PageCanvas({
    *   at the new camera when a finger lifts. A second finger that lands after the browser has started scrolling, whose
    *   touchmove can't be cancelled, is left to the browser.
    * - Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms the page, and a plain wheel pans it while zoomed in.
-   * - Safari sends a pinch as gesture events, which are always cancelled so Safari never zooms the document here.
+   * - Safari sends a pinch as gesture events, which are always cancelled so Safari never zooms the document here. They
+   *   zoom the page only from a trackpad; on a touch screen the touches decide.
    *
    * While a stroke is drawn the camera holds still, as the stroke is drawn through the camera it began with.
    */
@@ -226,9 +227,15 @@ export function PageCanvas({
     }
     endPinchRef.current = () => endPinch(true)
 
+    /**
+     * Whether the browser has taken the touches on the frame to scroll, which it says by sending a touchmove that can't
+     * be cancelled. No pinch starts until every finger has lifted.
+     */
+    let scrolling = false
     /** Notes which fingers are on the frame, and holds back any that came down while a stroke is drawn. */
     const noteFingers = (fingers: readonly TouchPoint[]) => {
       fingersRef.current = fingers.map((finger) => finger.identifier)
+      if (fingers.length === 0) scrolling = false
       const held = heldRef.current
       for (const id of held) if (!fingersRef.current.includes(id)) held.delete(id)
       if (liveRef.current) for (const id of fingersRef.current) held.add(id)
@@ -238,6 +245,7 @@ export function PageCanvas({
       if (isStylusTouch(event)) event.preventDefault()
       const fingers = fingersOf(event.targetTouches)
       noteFingers(fingers)
+      if (event.type === 'touchmove' && !event.cancelable) scrolling = true
       const pinch = pinchRef.current
       if (pinch) {
         if (!event.cancelable) {
@@ -257,7 +265,7 @@ export function PageCanvas({
       /** A pinch starts as its second finger lands, never later, so a hand drifting on the page can't start one. */
       const [first, second] = fingers.filter((finger) => !heldRef.current.has(finger.identifier))
       if (event.type !== 'touchstart' || !first || !second) return
-      if (liveRef.current || !onCameraRef.current || !event.cancelable) return
+      if (liveRef.current || scrolling || !onCameraRef.current || !event.cancelable) return
       event.preventDefault()
       const start = cameraRef.current
       pinchRef.current = {
@@ -296,7 +304,11 @@ export function PageCanvas({
     const onGestureChange = (event: Event) => {
       event.preventDefault()
       const gesture = gestureOf(event)
-      if (!gesture || liveRef.current || pinchRef.current) return
+      /**
+       * On a touch screen Safari sends a pinch as touches too, and the touches decide: whether it pinches, or is left to
+       * the browser. Only a trackpad, with no finger on the frame, zooms by gesture events.
+       */
+      if (!gesture || liveRef.current || fingersRef.current.length > 0) return
       gestureStart ??= cameraRef.current
       const anchor = frameAnchor(frame.getBoundingClientRect(), gesture.clientX, gesture.clientY)
       moveCamera(zoomAround(gestureStart, gesture.scale, anchor))

@@ -401,12 +401,40 @@ describe('pinching a page with two fingers', () => {
     const { onCamera } = await mountZoomable()
     sendTouches('touchstart', [touchAt(1, 300, 495)])
     sendTouches('touchmove', [touchAt(1, 300, 450)], { cancelable: false })
-    sendTouches('touchstart', [touchAt(1, 300, 450), touchAt(2, 400, 450)], { changed: [touchAt(2, 400, 450)] })
+    const landed = sendTouches('touchstart', [touchAt(1, 300, 450), touchAt(2, 400, 450)], {
+      changed: [touchAt(2, 400, 450)],
+    })
+    expect(landed.defaultPrevented).toBe(false)
     const moved = sendTouches('touchmove', [touchAt(1, 250, 450), touchAt(2, 450, 450)], { cancelable: false })
     expect(moved.defaultPrevented).toBe(false)
     expect(transforms()).toEqual(['', ''])
     sendTouches('touchend', [], { changed: [touchAt(1, 250, 450), touchAt(2, 450, 450)] })
     expect(onCamera).not.toHaveBeenCalled()
+  })
+
+  it("leaves Safari's gesture events to the touches while fingers are on the page, still cancelling them", async () => {
+    const { onCamera } = await mountZoomable()
+    /** Safari sends a pinch on a touch screen as touches and as gesture events: the touches decide. */
+    const gesture = (type: string, scale: number) => {
+      const rect = notePage.element().getBoundingClientRect()
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.assign(event, { scale, clientX: rect.left + 350, clientY: rect.top + 495 })
+      notePage.element().dispatchEvent(event)
+      return event
+    }
+    sendTouches('touchstart', [touchAt(1, 300, 495)])
+    sendTouches('touchmove', [touchAt(1, 300, 450)], { cancelable: false })
+    sendTouches('touchstart', [touchAt(1, 300, 450), touchAt(2, 400, 450)], { changed: [touchAt(2, 400, 450)] })
+    sendTouches('touchmove', [touchAt(1, 250, 450), touchAt(2, 450, 450)], { cancelable: false })
+    gesture('gesturestart', 1)
+    expect(gesture('gesturechange', 2).defaultPrevented).toBe(true)
+    gesture('gestureend', 2)
+    sendTouches('touchend', [], { changed: [touchAt(1, 250, 450), touchAt(2, 450, 450)] })
+    expect(onCamera).not.toHaveBeenCalled()
+    /** With no finger on the page, as on a Mac's trackpad, the gesture zooms. */
+    gesture('gesturestart', 1)
+    gesture('gesturechange', 2)
+    expect(onCamera.mock.calls).toEqual([[{ zoom: 2, x: 525, y: 742.5 }]])
   })
 
   it('ignores a third finger, and ends the pinch only when one of its two fingers lifts', async () => {
