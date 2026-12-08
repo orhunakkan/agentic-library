@@ -646,6 +646,8 @@ describe('useAsk keeping quiz results', () => {
   /** Every save the fake account got, and how many more it should refuse. */
   let resultSaves: Record<string, unknown>[]
   let failResults: number
+  /** The refusal the fake account answers a failing save with. */
+  let refusedWith: { status: number; error: string }
 
   function quizzes(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
     const url = String(input)
@@ -654,7 +656,7 @@ describe('useAsk keeping quiz results', () => {
     resultSaves.push(body)
     if (failResults > 0) {
       failResults--
-      return Promise.resolve(refusal(500, { error: 'failed' }))
+      return Promise.resolve(refusal(refusedWith.status, { error: refusedWith.error }))
     }
     return Promise.resolve(refusal(200, { id: body.id }))
   }
@@ -681,6 +683,7 @@ describe('useAsk keeping quiz results', () => {
   beforeEach(() => {
     resultSaves = []
     failResults = 0
+    refusedWith = { status: 500, error: 'failed' }
     fetchSpy.mockImplementation(quizzes)
     setupMock.getAskSetup.mockResolvedValue(SETUP)
   })
@@ -766,6 +769,21 @@ describe('useAsk keeping quiz results', () => {
     hook.current.pick(1, 1, 1)
     await vi.waitFor(() => expect(resultSaves).toHaveLength(1))
     expect(resultSaves[0]).toMatchObject({ followUpOf: first })
+  })
+
+  it('stops sending a save the account refused for good, as for a book that is gone', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    const first = await quizOn(hook)
+    failResults = 99
+    refusedWith = { status: 404, error: 'not_found' }
+    hook.current.pick(first, 0, 1)
+    hook.current.pick(first, 1, 1)
+    await vi.waitFor(() => expect(resultSaves).toHaveLength(1))
+    const next = await quizOn(hook)
+    hook.current.pick(next, 0, 1)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(resultSaves).toHaveLength(1)
+    expect(quizAt(hook, first).saved).toBeUndefined()
   })
 
   it('saves nothing while signed out, and nothing for a quiz from before results were kept', async () => {

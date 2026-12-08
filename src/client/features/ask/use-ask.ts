@@ -107,6 +107,8 @@ export function useAsk(
   positionRef.current = position
   /** The ids of the quiz results on their way to the account, so each is sent once at a time. */
   const savingResults = useRef(new Set<string>())
+  /** The ids the account refused for good (its book or page is gone, or the id is taken): not sent again. */
+  const refusedResults = useRef(new Set<string>())
   const [savedResults, setSavedResults] = useState(0)
 
   useEffect(() => {
@@ -269,11 +271,14 @@ export function useAsk(
   useEffect(() => {
     if (!signedIn) return
     for (const result of unsavedResults(thread)) {
-      if (savingResults.current.has(result.id)) continue
+      if (savingResults.current.has(result.id) || refusedResults.current.has(result.id)) continue
       savingResults.current.add(result.id)
       void saveQuizResult(bookSlug, result).then((saved) => {
         savingResults.current.delete(result.id)
-        if (!saved.ok) return
+        if (!saved.ok) {
+          if (saved.problem === 'invalid' || saved.problem === 'not_found') refusedResults.current.add(result.id)
+          return
+        }
         const open = current()
         const marked = markSaved(open, result.id)
         if (marked !== open) store(marked)
