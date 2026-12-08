@@ -20,7 +20,7 @@ const base = {
 }
 
 /** What parseAskInput fills in for the optional fields a body leaves out. */
-const defaults = { highlights: false, action: null, prompt: null, spoken: false, tutor: false }
+const defaults = { highlights: false, action: null, prompt: null, spoken: false, tutor: false, followUp: null }
 
 describe('parseAskInput', () => {
   it('accepts the documented body, with highlights off unless asked for', () => {
@@ -199,5 +199,28 @@ describe('tutor', () => {
 
   it('refuses any value but true', () => {
     for (const tutor of [false, 'true', 1, null, {}]) expect(parseAskInput({ ...base, tutor })).toBeNull()
+  })
+})
+
+describe('followUp', () => {
+  const id = '0193a6f0-7c2e-4000-8000-000000000001'
+  const quiz = { ...base, action: 'quiz' }
+
+  it('is null when absent, and the result’s id, lower-cased, with a quiz', () => {
+    expect(parseAskInput(quiz)?.followUp).toBeNull()
+    expect(parseAskInput({ ...quiz, followUp: id })?.followUp).toBe(id)
+    expect(parseAskInput({ ...quiz, followUp: id.toUpperCase() })?.followUp).toBe(id)
+  })
+
+  it('refuses it with any other action, or none', () => {
+    expect(parseAskInput({ ...base, followUp: id })).toBeNull()
+    for (const action of ASK_ACTIONS.filter((a) => a !== 'quiz')) {
+      const quote = action === 'explain' || action === 'define' ? 'A passage' : null
+      expect(parseAskInput({ ...base, quote, action, followUp: id }), action).toBeNull()
+    }
+  })
+
+  it('refuses anything but a UUID', () => {
+    for (const followUp of ['quiz-1', '', 7, null, {}]) expect(parseAskInput({ ...quiz, followUp })).toBeNull()
   })
 })

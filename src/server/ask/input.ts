@@ -3,6 +3,7 @@ import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { cleanText } from '~/shared/import/blocks'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { isObject, isOneOf, only } from '~/shared/lib/json-shape'
+import { isUuid } from '~/shared/uuid'
 
 export const QUESTION_MAX = 2_000
 export const QUOTE_MAX = 1_000
@@ -36,6 +37,8 @@ export interface AskInput {
   spoken: boolean
   /** Tutor mode: lead the reader to the answer with questions and hints. Never with an action. */
   tutor: boolean
+  /** The id of the quiz result a quiz follows up, on what the reader missed in it. Only with `quiz`. */
+  followUp: string | null
 }
 
 export const clean = (text: string) => cleanText(text, true).trim()
@@ -70,6 +73,7 @@ export function parseAskInput(value: unknown): AskInput | null {
       'prompt',
       'spoken',
       'tutor',
+      'followUp',
     ])
   )
     return null
@@ -95,6 +99,8 @@ export function parseAskInput(value: unknown): AskInput | null {
   const spoken = value.spoken === true
   if (spoken && (action || prompt || value.highlights === true)) return null
   if (value.tutor !== undefined && (value.tutor !== true || action)) return null
+  const followUp = typeof value.followUp === 'string' ? value.followUp.toLowerCase() : null
+  if (value.followUp !== undefined && (!followUp || !isUuid(followUp) || action !== 'quiz')) return null
   return {
     position: where,
     wholeBook: value.wholeBook,
@@ -106,5 +112,6 @@ export function parseAskInput(value: unknown): AskInput | null {
     prompt,
     spoken,
     tutor: value.tutor === true,
+    followUp,
   }
 }

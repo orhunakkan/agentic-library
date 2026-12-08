@@ -1,5 +1,4 @@
 import '@tanstack/react-start/server-only'
-import type { PagePosition } from '~/shared/content/position'
 import {
   type QuizChapterView,
   type QuizResultsErrorCode,
@@ -7,25 +6,16 @@ import {
   quizResultsEndpoint,
 } from '~/shared/quizzes/contract'
 import { type AskBook, openAskBook } from '../ask/ask.ts'
-import type { BookText } from '../ask/book-text.ts'
 import { pageIndexAt } from '../ask/context.ts'
 import type { Db } from '../db.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
-import { deleteBookResults, listResults, type QuizResultRow, saveResult } from './store.ts'
+import { deleteBookResults, listResults, type QuizResultRow, resultPageIndex, saveResult } from './store.ts'
 
 /** A result at its longest: 10 questions of 500, 4 × 300 and 1,000 characters, at up to 4 bytes each, and more. */
 const MAX_BODY_BYTES = 128 * 1024
 
 const quizzes = signedInEndpoints<QuizResultsErrorCode>({ maxBytes: MAX_BODY_BYTES })
 const { fail } = quizzes
-
-/** A stored place as a position: a chapter book's chapter and screen page, or a paged book's printed page. */
-export const positionOf = (row: Pick<QuizResultRow, 'chapter' | 'page'>): PagePosition =>
-  row.chapter === null ? { printedPage: row.page } : { chapter: row.chapter, page: row.page }
-
-/** A result's page in the book as it is now; null when a re-import took it away. */
-export const resultPageIndex = (text: BookText, row: Pick<QuizResultRow, 'chapter' | 'page'>) =>
-  pageIndexAt(text, positionOf(row))
 
 /**
  * The reader's results in a book, a row per chapter in reading order, each with its newest result. A chapter is the one

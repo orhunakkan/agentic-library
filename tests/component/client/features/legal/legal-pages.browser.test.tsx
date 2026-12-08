@@ -157,6 +157,16 @@ describe('Privacy', () => {
       )
   })
 
+  it('says the account holds quiz results, and how they are deleted', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    await expect
+      .element(main.getByText(/It also holds what you add: your own books/))
+      .toMatchTextContent(
+        'your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account)',
+      )
+  })
+
   it('says how long downloaded audiobooks stay in the browser', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

@@ -40,7 +40,7 @@ import { PromptsMenu } from './PromptsMenu'
 import { PROMPTS_HINT, promptsFor } from './prompts'
 import { QuizTurn } from './QuizTurn'
 import { journalEntryFor, savedProblemText } from './save-answer'
-import { QUIZ_QUESTION, quickQuestions, type Suggestion, suggestions } from './suggestions'
+import { FOLLOW_UP_QUESTION, QUIZ_QUESTION, quickQuestions, type Suggestion, suggestions } from './suggestions'
 import type { AskFailure, AskSetup, useAsk } from './use-ask'
 
 export type AskState = ReturnType<typeof useAsk>
@@ -441,6 +441,7 @@ function Turn({
         busy={ask.busy}
         onPick={(question, choice) => ask.pick(index, question, choice)}
         onNewQuiz={() => void ask.ask(QUIZ_QUESTION, null, { action: 'quiz' })}
+        onFollowUp={(followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp })}
         onNavigate={onNavigate}
       />
     )
@@ -609,6 +610,8 @@ function Suggestions({
         position={positionOf(view)}
         enabled={signedIn && ask.active}
         reloadKey={ask.savedResults}
+        busy={ask.busy}
+        onFollowUp={(followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp })}
       />
     </div>
   )

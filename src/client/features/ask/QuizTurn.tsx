@@ -12,6 +12,7 @@ export function QuizTurn({
   busy,
   onPick,
   onNewQuiz,
+  onFollowUp,
   onNavigate,
 }: {
   study: Extract<ThreadStudy, { kind: 'quiz' }>
@@ -19,11 +20,14 @@ export function QuizTurn({
   busy: boolean
   onPick: (question: number, choice: number) => void
   onNewQuiz: () => void
+  /** Asks a new quiz on what the reader missed in this one, once its result is saved. */
+  onFollowUp?: (resultId: string) => void
   onNavigate?: () => void
 }) {
   const saves = useCardSaves(study.questions.length)
   const [said, setSaid] = useState('')
   const quizScore = score(study)
+  const followUpOf = study.saved && quizScore.right < quizScore.total ? study.resultId : undefined
   return (
     <li className="space-y-4">
       <p className="text-[13.5px] font-medium text-r-muted" data-testid="quiz-heading">
@@ -71,6 +75,17 @@ export function QuizTurn({
           >
             New quiz
           </button>
+          {followUpOf && onFollowUp && (
+            <button
+              type="button"
+              onClick={() => onFollowUp(followUpOf)}
+              disabled={busy}
+              data-testid="quiz-follow-up"
+              className="inline-flex h-10 items-center rounded-full border border-r-line px-4 text-[13.5px] font-medium transition hover:border-r-accent/60 disabled:opacity-50"
+            >
+              Quiz me on what I missed
+            </button>
+          )}
         </div>
       )}
       <p className="sr-only" aria-live="polite" data-testid="quiz-status">

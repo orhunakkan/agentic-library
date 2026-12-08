@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
-import { handleAsk } from '~/server/ask/ask'
-import { TUTOR_PART } from '~/server/ask/context'
+import { handleAsk, openAskBook } from '~/server/ask/ask'
+import { describePosition, studyScope, TUTOR_PART } from '~/server/ask/context'
 import { askSetup } from '~/server/ask/setup'
 import { createPrompt } from '~/server/ask-prompts/store'
 import { refFor } from '~/server/books/ref'
 import { type Config, getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { saveResult } from '~/server/quizzes/store'
 import { ASK_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
@@ -746,6 +747,98 @@ describe('Ask for a quiz or flashcards', () => {
     const out = await events(await ask('pride-and-prejudice', cookie, body(QUIZ)))
     expect(out).toEqual([{ type: 'error', code: 'bad_format' }])
     expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'quiz', items: null, error: 'bad_format' })
+  })
+})
+
+describe('Ask for a quiz on what the reader missed', () => {
+  const FOLLOW_UP = { question: 'Quiz me again on what I missed.', action: 'quiz' }
+  const PRIDE = refFor('pride-and-prejudice')
+  let results = 0
+
+  /** Keeps a result of two questions, the first missed unless `allRight`, at a place in the book. */
+  async function result(
+    userId: number,
+    place = { chapter: 'chapter-2', page: 1 },
+    { allRight = false, book = PRIDE } = {},
+  ) {
+    const id = `00000000-0000-4000-8000-${String(++results).padStart(12, '0')}`
+    const saved = await saveResult(db(), userId, book, {
+      id,
+      ...place,
+      chapterIndex: 1,
+      span: 'chapter',
+      questions: [
+        {
+          question: 'Who <dances> with Elizabeth?',
+          choices: ['Mr. Darcy', 'Mr. Bingley', 'Mr. Collins', 'Mr. Wickham'],
+          answer: 2,
+          picked: allRight ? 2 : 0,
+          why: 'Collins asks her & she accepts.',
+        },
+        {
+          question: 'Where is the ball held?',
+          choices: ['Netherfield', 'Longbourn', 'Pemberley', 'Rosings'],
+          answer: 0,
+          picked: 0,
+          why: 'Bingley gives it.',
+        },
+      ],
+      followUpOf: null,
+    })
+    if (typeof saved === 'string') throw new Error(`not saved: ${saved}`)
+    return id
+  }
+
+  it('sends the missed questions, escaped, and draws the quiz from the first quiz’s pages', async () => {
+    const { user, cookie } = await reader()
+    const followUp = await result(user.id)
+    const { sent, fetch } = capturing()
+    const out = await events(await ask('pride-and-prejudice', cookie, body({ ...FOLLOW_UP, followUp }), fetch))
+    expect(out.map((e) => e.type)).toEqual(['quiz', 'done'])
+    const last = String((sent[0]?.messages.at(-1) as { content: string } | undefined)?.content)
+    expect(last).toContain(
+      '<missed>\n<question>Who &lt;dances&gt; with Elizabeth?</question> <right-answer>Mr. Collins</right-answer> <why>Collins asks her &amp; she accepts.</why>\n</missed>',
+    )
+    expect(last).not.toContain('Where is the ball held?')
+    const opened = await openAskBook(db(), user.id, 'pride-and-prejudice')
+    if (!opened) throw new Error('no book')
+    const firstPage = opened.text.chapters[1]?.firstPage ?? -1
+    expect(last).toContain(`That quiz was asked on ${describePosition(opened.text, firstPage)}.`)
+    expect(last.indexOf('<request kind="quiz">')).toBeLessThan(last.indexOf('<missed>'))
+    expect((out[0] as unknown as { span: string }).span).toBe(studyScope(opened.text, firstPage).span)
+    /** The book still goes up to the reader's page, as for any quiz. */
+    expect(JSON.stringify(sent[0]?.messages[0])).toContain('Chapter 3: Chapter 3, page 2')
+    expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'quiz', followUp, items: 5 })
+  })
+
+  it('refuses someone else’s result, one in another book, one with nothing missed and one past the reader’s page', async () => {
+    const { user, cookie } = await reader()
+    const other = await reader()
+    const cases = [
+      await result(other.user.id),
+      await result(user.id, { chapter: 'chapter-1', page: 1 }, { book: refFor('emma') }),
+      await result(user.id, { chapter: 'chapter-2', page: 1 }, { allRight: true }),
+      await result(user.id, { chapter: 'chapter-4', page: 1 }),
+      '00000000-0000-4000-8000-0000000fffff',
+    ]
+    const { sent, fetch } = capturing()
+    for (const followUp of cases) {
+      const response = await ask('pride-and-prejudice', cookie, body({ ...FOLLOW_UP, followUp }), fetch)
+      expect([response.status, await response.json()], followUp).toEqual([400, { error: 'invalid' }])
+    }
+    expect(sent).toHaveLength(0)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(await raw`select 1 from audit_events where event = 'book.asked' and user_id = ${user.id}`).toHaveLength(0)
+  })
+
+  it('refuses a result whose page a re-import took away', async () => {
+    const { user, cookie } = await reader()
+    const slug = await importBook(user.id, 'Short', [`<p>${'Plenty of text. '.repeat(40)}</p>`, '<p>Two.</p>'])
+    const book = refFor(slug)
+    const followUp = await result(user.id, { chapter: 'only', page: 2 }, { book })
+    await raw`update user_book_chapters set pages = ${raw.json([`<p>${'Plenty of text. '.repeat(40)}</p>`])}`
+    const response = await ask(slug, cookie, body({ ...FOLLOW_UP, followUp, position: { chapter: 'only', page: 1 } }))
+    expect([response.status, await response.json()]).toEqual([400, { error: 'invalid' }])
   })
 })
 

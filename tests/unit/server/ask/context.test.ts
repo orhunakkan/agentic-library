@@ -14,6 +14,7 @@ import {
   CITED_TEXT_MAX,
   charsBesidesBook,
   citationLink,
+  followUpPart,
   highlightsForAsk,
   MAX_BOOK_TOKENS,
   pageIndexAt,
@@ -759,5 +760,47 @@ describe('the quiz and flashcards requests', () => {
     const typed = askMessages({ ...input, question: 'Why?' })
     expect(quiz[0]).toEqual(typed[0])
     expect(String(quiz.at(-1)?.content)).toContain('<request kind="quiz">')
+  })
+})
+
+describe('followUpPart', () => {
+  const missed = [
+    { question: 'Why does Jane go to Netherfield?', rightAnswer: 'She is invited', why: 'The letter asks her.' },
+    { question: 'Who walks <three> miles & back?', rightAnswer: 'Elizabeth "Lizzy"', why: 'She <insists>.' },
+  ]
+
+  it('lists each missed question with its right answer and why, and asks for new questions on the same ideas', () => {
+    expect(followUpPart(missed, 'page 2 of chapter 3')).toBe(
+      [
+        'Last time, the reader got these questions wrong. Each shows the right answer and why:',
+        '<missed>',
+        '<question>Why does Jane go to Netherfield?</question> <right-answer>She is invited</right-answer> <why>The letter asks her.</why>',
+        '<question>Who walks &lt;three&gt; miles &amp; back?</question> <right-answer>Elizabeth "Lizzy"</right-answer> <why>She &lt;insists&gt;.</why>',
+        '</missed>',
+        'That quiz was asked on page 2 of chapter 3. Use the same pages as that quiz, which end there, even if the reader has read further since.',
+        'Write new questions that test the same ideas from another angle, at least one for each missed question, then fill the quiz with other questions on the same pages. Don’t repeat these questions or their wording.'.replace(
+          '’',
+          "'",
+        ),
+      ].join('\n'),
+    )
+  })
+
+  it('sits after the action part and before the question', () => {
+    const text = lastMessageText(
+      askMessages({
+        context: built(pride, at('chapter-4', 2)),
+        wholeBook: false,
+        where: 'page 2 of chapter 4',
+        question: 'Quiz me again on what I missed.',
+        quote: null,
+        history: [],
+        action: 'quiz',
+        followUp: { missed, where: 'page 2 of chapter 3' },
+      }),
+    )
+    const order = ['<request kind="quiz">', '<missed>', 'Their question:'].map((t) => text.indexOf(t))
+    expect(order.every((i) => i >= 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
 })

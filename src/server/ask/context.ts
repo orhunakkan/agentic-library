@@ -451,6 +451,34 @@ export const TUTOR_PART = `The reader turned on tutor mode for this conversation
 - If they ask for the answer outright, or say they are stuck a second time, give it briefly, then ask one question to check they have it.
 - Keep each turn to a few sentences. Draw every question from the pages you were given, under the same rules as above: nothing after the reader's page.`
 
+/** A question the reader got wrong in the quiz a follow-up builds on. */
+export interface MissedQuestion {
+  question: string
+  rightAnswer: string
+  why: string
+}
+
+const escapeText = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+/**
+ * Asks a quiz to test again what the reader missed last time, on the pages of that quiz. The questions come from the
+ * reader's stored result, never from the browser, and are escaped as the translation prompt escapes its text.
+ */
+export function followUpPart(missed: readonly MissedQuestion[], where: string): string {
+  const items = missed.map(
+    (q) =>
+      `<question>${escapeText(q.question)}</question> <right-answer>${escapeText(q.rightAnswer)}</right-answer> <why>${escapeText(q.why)}</why>`,
+  )
+  return [
+    'Last time, the reader got these questions wrong. Each shows the right answer and why:',
+    '<missed>',
+    ...items,
+    '</missed>',
+    `That quiz was asked on ${where}. Use the same pages as that quiz, which end there, even if the reader has read further since.`,
+    "Write new questions that test the same ideas from another angle, at least one for each missed question, then fill the quiz with other questions on the same pages. Don't repeat these questions or their wording.",
+  ].join('\n')
+}
+
 export interface AskMessagesInput {
   context: BookContext
   wholeBook: boolean
@@ -466,6 +494,8 @@ export interface AskMessagesInput {
   studyFormat?: StudyFormat
   /** Tutor mode is on for this conversation. */
   tutor?: boolean
+  /** A quiz that follows up another: the questions missed in it, and where it was asked. */
+  followUp?: { missed: readonly MissedQuestion[]; where: string } | null
 }
 
 export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessageParam[] {
@@ -477,6 +507,7 @@ export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessage
     parts.push(`They selected this passage and are asking about it:\n<passage>\n${input.quote}\n</passage>`)
   if (input.highlights?.length) parts.push(highlightsPart(input.highlights))
   if (input.action) parts.push(actionPart(input.action, input.wholeBook, input.scope ?? null, input.studyFormat))
+  if (input.followUp) parts.push(followUpPart(input.followUp.missed, input.followUp.where))
   if (input.prompt) parts.push(promptPart(input.prompt.instruction))
   if (input.tutor) parts.push(TUTOR_PART)
   parts.push(`Their question:\n${input.question}`)

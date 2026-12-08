@@ -12,10 +12,12 @@ import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
 import { findPrompt } from '../ask-prompts/store.ts'
 import { NO_STORE, requestIp } from '../auth.ts'
 import { openTextBook, type TextBook } from '../books/book.ts'
+import type { BookRef } from '../books/ref.ts'
 import { getConfig } from '../config.ts'
 import type { Db, Pool } from '../db.ts'
 import { resolvedHighlights } from '../highlights/resolve.ts'
 import { OpenAiResponseError, openAiClient, openAiErrorCode } from '../openai.ts'
+import { findResult, resultPageIndex } from '../quizzes/store.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
@@ -33,6 +35,7 @@ import {
   describePosition,
   highlightsForAsk,
   MAX_BOOK_TOKENS,
+  type MissedQuestion,
   OPENAI_SYSTEM_PROMPT,
   pageIndexAt,
   positionAt,
@@ -232,6 +235,28 @@ function parseQuestion(value: unknown, book: AskBook) {
   return pageIndex === null ? null : { input, pageIndex }
 }
 
+/**
+ * What a follow-up quiz tests again: the questions the reader missed in one of their results in this book, read from
+ * the account, never the browser, and the page that quiz was asked on. Null when the result isn't theirs in this book,
+ * nothing was missed, or its page is gone or past the reader's.
+ */
+async function missedIn(
+  db: Db,
+  userId: number,
+  text: BookText,
+  book: BookRef,
+  resultId: string,
+  readerPage: number,
+): Promise<{ missed: MissedQuestion[]; pageIndex: number } | null> {
+  const result = await findResult(db, userId, book, resultId)
+  if (!result) return null
+  const missed = result.questions
+    .filter((q) => q.picked !== q.answer)
+    .map((q) => ({ question: q.question, rightAnswer: q.choices[q.answer], why: q.why }))
+  const pageIndex = resultPageIndex(text, result)
+  return missed.length && pageIndex !== null && pageIndex <= readerPage ? { missed, pageIndex } : null
+}
+
 /** Why a question was refused before any call to the provider. */
 export type AskPrepRefusal =
   | { refusal: 'no_prompt' | 'invalid' | 'too_little' | 'no_key' | 'too_long'; provider: AiProvider }
@@ -274,7 +299,11 @@ export async function prepareAsk(
   const refused = (refusal: Exclude<AskPrepRefusal['refusal'], 'limit'>) => ({ refusal, provider })
   if (input.prompt && !prompt) return refused('no_prompt')
   if (prompt && (prompt.appliesTo === 'passage') !== (input.quote !== null)) return refused('invalid')
-  const scope = isStudyAction(input.action) ? studyScope(text, pageIndex) : null
+  const followUp = input.followUp ? await missedIn(db, userId, text, found.ref, input.followUp, pageIndex) : null
+  if (input.followUp && !followUp) return refused('invalid')
+  /** A follow-up is drawn from the pages its first quiz covered; the book still goes up to the reader's page. */
+  const studyPage = followUp?.pageIndex ?? pageIndex
+  const scope = isStudyAction(input.action) ? studyScope(text, studyPage) : null
   if (scope && scope.chars < STUDY_MIN_CHARS) return refused('too_little')
 
   if (!(await canUse(db, userId, provider))) return refused('no_key')
@@ -295,6 +324,7 @@ export async function prepareAsk(
     prompt: prompt && { instruction: prompt.instruction },
     studyFormat: target.provider === 'anthropic' ? ('text' as const) : ('json' as const),
     tutor: input.tutor,
+    followUp: followUp && { missed: followUp.missed, where: describePosition(text, followUp.pageIndex) },
   }
   const built = buildContext(text, pageIndex, {
     bookTitle: found.title,
@@ -315,6 +345,7 @@ export async function prepareAsk(
       highlights: highlights.length,
       action,
       ...(input.tutor ? { tutor: true } : {}),
+      ...(input.followUp ? { followUp: input.followUp } : {}),
       ...detail,
     },
   })
@@ -332,10 +363,10 @@ export async function prepareAsk(
           scope,
           kind: studyKind,
           sourceOf: (index: number | null) => {
-            const at = index ?? pageIndex
+            const at = index ?? studyPage
             return { position: positionAt(text, at), label: text.pages[at]?.label ?? '' }
           },
-          readJson: (value: unknown) => readStudyJson(value, studyKind, text, scope, pageIndex),
+          readJson: (value: unknown) => readStudyJson(value, studyKind, text, scope, studyPage),
         },
       request: ask,
       context: built.context,

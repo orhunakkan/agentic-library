@@ -8,6 +8,7 @@ export const EXPLAIN_HIGHLIGHTS = 'Explain my highlights in this chapter.'
 export const REMIND = 'Remind me what the book has said about '
 const EXPLAIN_CODE = 'Explain the last code example.'
 export const QUIZ_QUESTION = 'Quiz me on this chapter so far.'
+export const FOLLOW_UP_QUESTION = 'Quiz me again on what I missed.'
 export const FLASHCARDS_QUESTION = 'Make flashcards from this chapter so far.'
 export const TUTOR_QUESTION = 'Tutor me on this chapter so far. Start with a question for me.'
 

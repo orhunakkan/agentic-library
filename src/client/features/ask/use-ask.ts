@@ -37,6 +37,8 @@ export interface AskFailure {
   prompt: string | null
   /** Sent with only the pages up to the reader's place, whatever the whole-book switch says, so a retry is too. */
   upToPage?: true
+  /** A follow-up quiz's first result, so a retry follows it up too. */
+  followUp?: string
 }
 
 /** Every error a stream can end with, each a problem the panel words; keyed by code so a new one can't be missed. */
@@ -146,12 +148,15 @@ export function useAsk(
         spoken?: boolean
         /** Sends the book only up to the reader's place even when the thread's whole-book switch is on. */
         upToPage?: boolean
+        /** With a quiz: the result of the quiz it follows up, on what the reader missed there. */
+        followUp?: string
       } = {},
     ) => {
       const highlights = options.highlights === true
       const upToPage = options.upToPage === true
       const action = options.action ?? null
       const prompt = options.prompt ?? null
+      const followUp = action === 'quiz' ? (options.followUp ?? null) : null
       const text = question.trim()
       if (!text || abort.current) return
       const controller = new AbortController()
@@ -198,6 +203,7 @@ export function useAsk(
             prompt,
             ...(retryAt ? { retryAt } : {}),
             ...(upToPage ? { upToPage: true as const } : {}),
+            ...(followUp ? { followUp } : {}),
           })
       }
       try {
@@ -214,6 +220,7 @@ export function useAsk(
             ...(prompt ? { prompt } : {}),
             ...(options.spoken ? { spoken: true as const } : {}),
             ...(current().tutor && !action ? { tutor: true as const } : {}),
+            ...(followUp ? { followUp } : {}),
           },
           controller.signal,
         )
@@ -225,7 +232,7 @@ export function useAsk(
         for await (const event of result.events) {
           if (event.type === 'text') answer.text += cleanModelText(event.text)
           else if (event.type === 'quiz')
-            study = newQuiz(event.span, event.questions, { upTo, resultId: crypto.randomUUID() })
+            study = newQuiz(event.span, event.questions, { upTo, resultId: crypto.randomUUID(), followUpOf: followUp })
           else if (event.type === 'cards') study = { kind: 'cards', span: event.span, cards: event.cards }
           else if (event.type === 'citation') {
             answer.text += citationMarker(answer.citations.length)
@@ -284,6 +291,7 @@ export function useAsk(
         action: failure.action,
         prompt: failure.prompt,
         upToPage: failure.upToPage,
+        followUp: failure.followUp,
       })
   }, [ask, failure])
 

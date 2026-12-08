@@ -68,6 +68,8 @@ export function QuizResults({
   position,
   enabled,
   reloadKey,
+  busy = false,
+  onFollowUp,
 }: {
   book: string
   position: PagePosition
@@ -75,6 +77,10 @@ export function QuizResults({
   enabled: boolean
   /** Changes when a quiz is saved, to load the list again. */
   reloadKey: number
+  /** An answer is on its way, so no new quiz can start. */
+  busy?: boolean
+  /** Asks a new quiz on what the reader missed in a result. */
+  onFollowUp?: (resultId: string) => void
 }) {
   const { state, remove } = useQuizResults(book, position, { enabled, reloadKey })
   const [confirming, setConfirming] = useState(false)
@@ -124,6 +130,18 @@ export function QuizResults({
                     </span>
                   )}
                 </p>
+                {chapter.canFollowUp && onFollowUp && (
+                  <button
+                    type="button"
+                    onClick={() => onFollowUp(chapter.latest.id)}
+                    disabled={busy}
+                    aria-label={`Quiz me on what I missed in ${chapterName(chapter)}`}
+                    data-testid="ask-quiz-follow-up"
+                    className="mt-1.5 -ml-3 inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-r-accent transition hover:bg-r-line/60 disabled:opacity-50"
+                  >
+                    Quiz me on what I missed
+                  </button>
+                )}
               </li>
             ))}
           </ul>

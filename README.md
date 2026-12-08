@@ -13,7 +13,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   to the page it came from (answers link to pages with a Claude model; quizzes and flashcards do with any). It only sees the pages you’ve read, unless you ask it to
   use the whole book. Select a passage to have it explained, or ask for a recap of the story so far; after a week away
   from a book, Folio offers that recap above the page, and sends nothing until you press Recap. Ask out loud and
-  hear the answer spoken, have it quiz you or make flashcards, and save the prompts you use often. If you choose,
+  hear the answer spoken, have it quiz you or make flashcards, and save the prompts you use often. Quizzes keep your
+  score for each chapter, so you can see where to look again, and can quiz you again on what you missed. If you choose,
   your conversations are kept in your account, follow you to every device and are listed in the panel to reopen or
   delete; otherwise they stay in this browser. Save any answer, with its question, to the book’s journal. Turn on tutor mode
   and Ask tutors you instead, asking questions that lead you to the answer rather than giving it. Build an X-Ray of

@@ -84,6 +84,8 @@ export interface AskRequest {
   prompt?: string
   spoken?: true
   tutor?: true
+  /** The result of the quiz a quiz follows up, on what the reader missed in it. */
+  followUp?: string
 }
 
 export type AskResult =

@@ -1242,8 +1242,12 @@ describe('Your quizzes in this book', () => {
     await expect.element(results).toBeVisible()
     expect(quizMock.listQuizResults).toHaveBeenCalledWith(VIEW.book.slug, positionOf(VIEW))
     const rows = results.getByTestId('ask-quiz-result')
-    await expect.element(rows.nth(0)).toHaveTextContent('Chapter 1: History3 of 5 right · 2 tries')
-    await expect.element(rows.nth(1)).toHaveTextContent('Chapter 32 of 5 rightWorth another look')
+    await expect
+      .element(rows.nth(0))
+      .toHaveTextContent('Chapter 1: History3 of 5 right · 2 triesQuiz me on what I missed')
+    await expect
+      .element(rows.nth(1))
+      .toHaveTextContent('Chapter 32 of 5 rightWorth another lookQuiz me on what I missed')
     await expect.element(rows.nth(0).getByText('Worth another look')).not.toBeInTheDocument()
     await expectNoAxeViolations()
   })
@@ -1293,6 +1297,26 @@ describe('Your quizzes in this book', () => {
     await expect.element(panel.getByTestId('ask-quiz-results-status')).toHaveTextContent('Quiz results deleted.')
   })
 
+  it('offers a quiz on what was missed on each row that can have one, and asks it with that result', async () => {
+    quizMock.listQuizResults.mockResolvedValue({
+      state: 'ready',
+      chapters: [chapter(0, 'History', 3), chapter(1, 'Self-Reliance', 5)],
+    })
+    await openReadyPanel()
+    const rows = results.getByTestId('ask-quiz-result')
+    await expect.element(rows.nth(1)).toBeVisible()
+    await expect.element(rows.nth(1).getByRole('button', { name: /what I missed/ })).not.toBeInTheDocument()
+    const stream = streamNextAnswer()
+    await rows.nth(0).getByRole('button', { name: 'Quiz me on what I missed in Chapter 1: History' }).click()
+    await expect.element(thread.getByText('You asked: Quiz me again on what I missed.')).toBeVisible()
+    expect(sentQuestion()).toMatchObject({
+      question: 'Quiz me again on what I missed.',
+      action: 'quiz',
+      followUp: chapter(0, 'History', 3).latest.id,
+    })
+    stream.end()
+  })
+
   it('keeps the results when the delete fails, and says so', async () => {
     quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)] })
     quizMock.deleteQuizResults.mockResolvedValue({ ok: false, problem: 'failed' })
@@ -1303,5 +1327,59 @@ describe('Your quizzes in this book', () => {
       .element(panel.getByTestId('ask-quiz-results-status'))
       .toHaveTextContent('Couldn’t delete your quiz results. Try again.')
     await expect.element(results.getByTestId('ask-quiz-result')).toBeVisible()
+  })
+})
+
+describe('Quiz me on what I missed, under a quiz', () => {
+  const question = (n: number): QuizQuestion => ({
+    question: `Question ${n}?`,
+    choices: [`Right ${n}`, `Wrong ${n}a`, `Wrong ${n}b`, `Wrong ${n}c`],
+    answer: 0,
+    why: 'The essay says so.',
+    citations: [CITATION],
+    source: { position: positionOf(VIEW), label: 'Ch. 1 · p. 2' },
+  })
+
+  async function finishQuiz(picks: number[]) {
+    await openReadyPanel()
+    const stream = streamNextAnswer()
+    await panel.getByRole('button', { name: 'Quiz me on this chapter so far' }).click()
+    stream.send(
+      { type: 'quiz', span: 'chapter', questions: picks.map((_, i) => question(i + 1)) },
+      {
+        type: 'done',
+        stop: 'end_turn',
+      },
+    )
+    for (const [i, choice] of picks.entries()) {
+      const group = thread.getByRole('group', { name: `${i + 1}. Question ${i + 1}?` })
+      await group.getByTestId('quiz-choice').nth(choice).click()
+    }
+  }
+
+  it('is offered once a quiz with a mistake is saved, and asks on what was missed with its result', async () => {
+    await finishQuiz([0, 2])
+    await expect.element(thread.getByText('Saved to your quiz results.')).toBeVisible()
+    const saved = quizMock.saveQuizResult.mock.calls[0]?.[1]
+    const stream = streamNextAnswer()
+    await thread.getByRole('button', { name: 'Quiz me on what I missed' }).click()
+    await expect.element(thread.getByText('You asked: Quiz me again on what I missed.')).toBeVisible()
+    expect(sentQuestion(1)).toMatchObject({ action: 'quiz', followUp: saved?.id })
+    stream.end()
+  })
+
+  it('isn’t offered when every answer was right', async () => {
+    await finishQuiz([0, 0])
+    await expect.element(thread.getByText('Saved to your quiz results.')).toBeVisible()
+    await expect.element(thread.getByRole('button', { name: 'Quiz me on what I missed' })).not.toBeInTheDocument()
+  })
+
+  it('isn’t offered while the result isn’t saved', async () => {
+    quizMock.saveQuizResult.mockResolvedValue({ ok: false, problem: 'failed' })
+    await finishQuiz([2, 0])
+    await expect.element(thread.getByText('You got 1 of 2 right.')).toBeVisible()
+    await expect.poll(() => quizMock.saveQuizResult.mock.calls.length).toBeGreaterThan(0)
+    await expect.element(thread.getByRole('button', { name: 'Quiz me on what I missed' })).not.toBeInTheDocument()
+    await expect.element(thread.getByRole('button', { name: 'New quiz' })).toBeVisible()
   })
 })

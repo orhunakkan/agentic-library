@@ -750,6 +750,24 @@ describe('useAsk keeping quiz results', () => {
     expect(quizAt(again, next).saved).toBeUndefined()
   })
 
+  it('sends a follow-up with the first quiz’s result, and links the new result to it, also on retry', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_TWO })
+    const first = '00000000-0000-4000-8000-0000000000aa'
+    fetchSpy.mockImplementationOnce(() => Promise.resolve(refusal(500, { error: 'failed' })))
+    void hook.current.ask('Quiz me again on what I missed.', null, { action: 'quiz', followUp: first })
+    await vi.waitFor(() => expect(hook.current.failure?.problem).toBe('failed'))
+    hook.current.retry()
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    expect(lastCall().request).toMatchObject({ action: 'quiz', followUp: first, position: PAGE_TWO })
+    lastCall().send({ type: 'quiz', span: 'two', questions: [question, second] }, { type: 'done', stop: 'end_turn' })
+    await vi.waitFor(() => expect(hook.current.thread.turns).toHaveLength(2))
+    expect(quizAt(hook, 1).followUpOf).toBe(first)
+    hook.current.pick(1, 0, 1)
+    hook.current.pick(1, 1, 1)
+    await vi.waitFor(() => expect(resultSaves).toHaveLength(1))
+    expect(resultSaves[0]).toMatchObject({ followUpOf: first })
+  })
+
   it('saves nothing while signed out, and nothing for a quiz from before results were kept', async () => {
     const signedOut = mountHook(useAt, { book: BOOK, signedIn: false, active: true, position: PAGE_ONE })
     const index = await quizOn(signedOut)
