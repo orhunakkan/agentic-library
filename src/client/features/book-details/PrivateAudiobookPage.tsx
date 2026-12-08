@@ -185,7 +185,10 @@ function Chapters({ page, offline, editing }: { page: Page; offline: boolean; ed
   )
 }
 
-/** Each of the audiobook's files as it was uploaded, for the listener to keep: plain links, with byte ranges. */
+/**
+ * Each of the audiobook's files as it was uploaded, for the listener to keep: plain links the server answers as
+ * attachments, with byte ranges. No `download` attribute, which would save an error page as the file.
+ */
 function YourFiles({ page }: { page: Page }) {
   return (
     <section aria-labelledby="files-title" data-testid="private-audiobook-files">
@@ -195,7 +198,6 @@ function YourFiles({ page }: { page: Page }) {
           <li key={file.n}>
             <a
               href={`${privateBookHref(page.id)}/audio/${file.n}?download=1`}
-              download
               data-testid="private-audiobook-file"
               className={chooserButton}
             >

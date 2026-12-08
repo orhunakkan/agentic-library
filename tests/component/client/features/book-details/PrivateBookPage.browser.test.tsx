@@ -249,7 +249,8 @@ describe('the private book page’s copy to download', () => {
     await openBook()
     const link = copy.getByRole('link', { name: 'Download as EPUB' })
     await expect.element(link).toHaveAttribute('href', `/account/books/${BOOK_ID}/epub`)
-    await expect.element(link).toHaveAttribute('download', '')
+    /** No `download` attribute: with it, the 31st download's refusal or a sign-in redirect would be saved as a file. */
+    await expect.element(link).not.toHaveAttribute('download')
     await expect.element(link).toHaveAttribute('data-testid', 'private-book-epub')
     await expect
       .element(copy)

@@ -150,7 +150,8 @@ describe('the private audiobook page', () => {
     expect(links.all()).toHaveLength(2)
     await expect.element(links.nth(0)).toHaveTextContent('File 1 · MP3 · 512 MB')
     await expect.element(links.nth(0)).toHaveAttribute('href', `/account/books/${BOOK_ID}/audio/1?download=1`)
-    await expect.element(links.nth(0)).toHaveAttribute('download', '')
+    /** No `download` attribute: with it, a refusal or a sign-in redirect would be saved as a file, unread. */
+    await expect.element(links.nth(0)).not.toHaveAttribute('download')
     await expect.element(links.nth(1)).toHaveTextContent('File 2 · MP3 · 300 KB')
     await expect.element(links.nth(1)).toHaveAttribute('href', `/account/books/${BOOK_ID}/audio/2?download=1`)
   })

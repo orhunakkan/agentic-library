@@ -688,14 +688,17 @@ const COPY_TEXT = {
     'An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it was saved from.',
 }
 
-/** The book as a file to keep: a plain link the server answers with an EPUB, so it works without JavaScript. */
+/**
+ * The book as a file to keep: a plain link the server answers with an EPUB as an attachment, so it works without
+ * JavaScript. It has no `download` attribute, which would save a refusal over the hourly limit, or the sign-in page,
+ * as a file instead of showing it.
+ */
 function YourCopy({ page }: { page: DetailsPage }) {
   return (
     <section aria-labelledby="copy-title">
       <SectionTitle id="copy-title">Your copy</SectionTitle>
       <a
         href={`${privateBookHref(page.id)}/epub`}
-        download
         data-testid="private-book-epub"
         className={cn(chooserButton, 'mt-4')}
       >
