@@ -55,6 +55,7 @@ describe('DailyReviewPage', () => {
     await expect.element(page.getByText('A few of your highlights each day, from across your books.')).toBeVisible()
     await expect.element(progress).toHaveTextContent('2 of 3')
     await expect.element(shown).toHaveAttribute('data-key', 'h2')
+    await expect.element(shown).toHaveAccessibleName('From The Prophet')
     await expect.element(shown.getByText('Passage h2')).toBeVisible()
     await expect.element(shown.getByTestId('daily-review-note')).toHaveTextContent('Note: Sharp.')
     await expect.element(shown.getByText('The Prophet')).toBeVisible()
@@ -146,6 +147,15 @@ describe('DailyReviewPage', () => {
     })
     await expect.element(shown).toBeVisible()
     await expect.element(page.getByTestId('daily-review-open')).not.toBeInTheDocument()
+  })
+
+  it('names the highlight by its book, or plainly when the book has no title', async () => {
+    await mountAt(
+      '/account/review',
+      <DailyReviewPage state={ready([item('h1', { book: { slug: 'gone', title: '', author: '' } })])} />,
+      { viewer: VIEWER },
+    )
+    await expect.element(shown).toHaveAccessibleName('A highlight')
   })
 
   it('says how to start when there are no highlights, and links to the library', async () => {

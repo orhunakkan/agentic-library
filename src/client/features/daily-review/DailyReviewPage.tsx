@@ -221,7 +221,7 @@ function ReviewCard({
       className="mt-4 rounded-[22px] border border-line bg-surface p-5 md:p-6"
       data-testid="daily-review-item"
       data-key={item.id}
-      aria-label={`From ${item.book.title}`}
+      aria-label={item.book.title ? `From ${item.book.title}` : 'A highlight'}
     >
       <div className="flex gap-3">
         <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[item.color])} />
