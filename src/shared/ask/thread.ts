@@ -1,6 +1,7 @@
-import { parsePosition } from '../content/position.ts'
+import { type PagePosition, parsePosition } from '../content/position.ts'
 import { cutAtWord } from '../lib/cut-at-word.ts'
 import { isObject } from '../lib/json-shape.ts'
+import { isUuid } from '../uuid.ts'
 import type { CardDraft, CitationLink, QuizQuestion, StudySource, StudySpan } from './events.ts'
 
 /**
@@ -12,9 +13,21 @@ export type ThreadCitation = CitationLink
 
 export type ThreadQuestion = QuizQuestion & { picked: number | null }
 
-export type ThreadStudy =
-  | { kind: 'quiz'; span: StudySpan; questions: ThreadQuestion[] }
-  | { kind: 'cards'; span: StudySpan; cards: CardDraft[] }
+export interface ThreadQuiz {
+  kind: 'quiz'
+  span: StudySpan
+  questions: ThreadQuestion[]
+  /** The reader's place the quiz was asked from. A quiz from before results were kept has none, and isn't saved. */
+  upTo?: PagePosition
+  /** The id its result is saved under, chosen when the quiz arrives, so a save tried again keeps one. */
+  resultId?: string
+  /** Set once the account holds the result. */
+  saved?: true
+  /** The result of the quiz this one followed up, on what the reader missed in it. */
+  followUpOf?: string
+}
+
+export type ThreadStudy = ThreadQuiz | { kind: 'cards'; span: StudySpan; cards: CardDraft[] }
 
 export interface ThreadTurn {
   role: 'user' | 'assistant'
@@ -111,7 +124,20 @@ function study(value: unknown): ThreadStudy | null {
   if (!isObject(value) || (value.span !== 'chapter' && value.span !== 'two')) return null
   if (value.kind === 'quiz') {
     const questions = all(value.questions, question)
-    return questions?.length ? { kind: 'quiz', span: value.span, questions } : null
+    if (!questions?.length) return null
+    const upTo = parsePosition(value.upTo)
+    const idOf = (id: unknown) => (isString(id) && isUuid(id) ? id : null)
+    const resultId = idOf(value.resultId)
+    const followUpOf = idOf(value.followUpOf)
+    return {
+      kind: 'quiz',
+      span: value.span,
+      questions,
+      ...(upTo ? { upTo } : {}),
+      ...(resultId ? { resultId } : {}),
+      ...(value.saved === true ? { saved: true } : {}),
+      ...(followUpOf ? { followUpOf } : {}),
+    }
   }
   if (value.kind === 'cards') {
     const cards = all(value.cards, card)

@@ -22,6 +22,26 @@ const question = (n: number, answer: 0 | 1 | 2 | 3 = 1): QuizQuestion => ({
 })
 
 describe('a quiz in the thread', () => {
+  it('starts with no picks, and keeps where it was asked, its result’s id and the quiz it follows up', () => {
+    const upTo = { chapter: 'chapter-3', page: 2 }
+    const resultId = '00000000-0000-4000-8000-000000000001'
+    const followUpOf = '00000000-0000-4000-8000-000000000002'
+    expect(newQuiz('two', [question(1)], { upTo, resultId, followUpOf })).toEqual({
+      kind: 'quiz',
+      span: 'two',
+      questions: [{ ...question(1), picked: null }],
+      upTo,
+      resultId,
+      followUpOf,
+    })
+    expect(newQuiz('chapter', [question(1)], { upTo, resultId, followUpOf: null })).not.toHaveProperty('followUpOf')
+    expect(newQuiz('chapter', [question(1)])).toEqual({
+      kind: 'quiz',
+      span: 'chapter',
+      questions: [{ ...question(1), picked: null }],
+    })
+  })
+
   it('takes one pick per question and never changes it', () => {
     let quiz = newQuiz('chapter', [question(1), question(2, 2), question(3)])
     quiz = pick(quiz, 0, 1)

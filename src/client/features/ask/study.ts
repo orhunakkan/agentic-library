@@ -1,5 +1,6 @@
 import { type CardDraft, type QuizQuestion, type StudySpan, withoutMarkers } from '~/shared/ask/events'
-import type { ThreadQuestion, ThreadStudy } from '~/shared/ask/thread'
+import type { ThreadQuestion, ThreadQuiz, ThreadStudy } from '~/shared/ask/thread'
+import type { PagePosition } from '~/shared/content/position'
 import { BACK_MAX } from '~/shared/flashcards/limits'
 
 const LETTERS = ['A', 'B', 'C', 'D'] as const
@@ -16,11 +17,26 @@ export function studyHeading(study: ThreadStudy): string {
   return `${n} ${n === 1 ? 'flashcard' : 'flashcards'} from ${where(study.span)}`
 }
 
-export function newQuiz(span: StudySpan, questions: readonly QuizQuestion[]): ThreadStudy {
-  return { kind: 'quiz', span, questions: questions.map((q) => ({ ...q, picked: null })) }
+/**
+ * A quiz as it arrives, with no picks. `upTo` is the place it was asked from and `resultId` the id its result is saved
+ * under; `followUpOf` is the result of the quiz it follows up.
+ */
+export function newQuiz(
+  span: StudySpan,
+  questions: readonly QuizQuestion[],
+  { upTo, resultId, followUpOf }: { upTo?: PagePosition; resultId?: string; followUpOf?: string | null } = {},
+): ThreadQuiz {
+  return {
+    kind: 'quiz',
+    span,
+    questions: questions.map((q) => ({ ...q, picked: null })),
+    ...(upTo ? { upTo } : {}),
+    ...(resultId ? { resultId } : {}),
+    ...(followUpOf ? { followUpOf } : {}),
+  }
 }
 
-export function pick(study: ThreadStudy, index: number, choice: number): ThreadStudy {
+export function pick<S extends ThreadStudy>(study: S, index: number, choice: number): S {
   if (study.kind !== 'quiz' || choice < 0 || choice > 3 || !Number.isInteger(choice)) return study
   const question = study.questions[index]
   if (!question || question.picked !== null) return study

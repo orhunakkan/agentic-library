@@ -10,6 +10,8 @@ import {
   type ThreadTurn,
 } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
+import { saveQuizResult } from '../quizzes/quiz-results-client'
+import { markSaved, unsavedResults } from '../quizzes/quiz-saves'
 import { citationMarker, cleanModelText } from './answer-format'
 import { type AskAction, type AskProblem, historyFor, isStudyAction, sendQuestion } from './ask-client'
 import { newQuiz, pick as pickIn, studyText } from './study'
@@ -101,6 +103,9 @@ export function useAsk(
   const current = useCallback(() => keeperRef.current?.view.thread ?? emptyThread(), [])
   const positionRef = useRef(position)
   positionRef.current = position
+  /** The ids of the quiz results on their way to the account, so each is sent once at a time. */
+  const savingResults = useRef(new Set<string>())
+  const [savedResults, setSavedResults] = useState(0)
 
   useEffect(() => {
     generation.current++
@@ -155,6 +160,7 @@ export function useAsk(
       setFailure(null)
       const answer: PendingAnswer = { question: text, quote, action, text: '', citations: [] }
       const studying = isStudyAction(action)
+      const upTo = positionRef.current
       let study: ThreadStudy | null = null
       setPending({ ...answer })
       const asked: ThreadTurn = {
@@ -198,7 +204,7 @@ export function useAsk(
         const result = await sendQuestion(
           bookSlug,
           {
-            position: positionRef.current,
+            position: upTo,
             wholeBook: current().wholeBook && !upToPage,
             question: text,
             quote,
@@ -218,7 +224,8 @@ export function useAsk(
         let finished = false
         for await (const event of result.events) {
           if (event.type === 'text') answer.text += cleanModelText(event.text)
-          else if (event.type === 'quiz') study = newQuiz(event.span, event.questions)
+          else if (event.type === 'quiz')
+            study = newQuiz(event.span, event.questions, { upTo, resultId: crypto.randomUUID() })
           else if (event.type === 'cards') study = { kind: 'cards', span: event.span, cards: event.cards }
           else if (event.type === 'citation') {
             answer.text += citationMarker(answer.citations.length)
@@ -247,6 +254,26 @@ export function useAsk(
     },
     [bookSlug, store, current],
   )
+
+  /**
+   * Sends each finished quiz the account doesn't hold yet, and marks it saved once it does. It runs whenever the
+   * conversation changes while signed in, so a failed save is tried again on the next pick or the next load.
+   */
+  useEffect(() => {
+    if (!signedIn) return
+    for (const result of unsavedResults(thread)) {
+      if (savingResults.current.has(result.id)) continue
+      savingResults.current.add(result.id)
+      void saveQuizResult(bookSlug, result).then((saved) => {
+        savingResults.current.delete(result.id)
+        if (!saved.ok) return
+        const open = current()
+        const marked = markSaved(open, result.id)
+        if (marked !== open) store(marked)
+        setSavedResults((n) => n + 1)
+      })
+    }
+  }, [signedIn, thread, bookSlug, store, current])
 
   const stop = useCallback(() => abort.current?.abort(), [])
 
@@ -345,5 +372,9 @@ export function useAsk(
     removeThread,
     listThreads,
     setKeep,
+    /** How many quiz results this panel has saved, so a list of them can load again. */
+    savedResults,
+    /** Whether the panel is open: anything it loads for itself waits until then. */
+    active,
   }
 }

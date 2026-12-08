@@ -82,6 +82,8 @@ function askState(patch: Partial<AskState> = {}): AskState {
     removeThread: vi.fn(),
     listThreads: vi.fn(),
     setKeep: vi.fn(),
+    savedResults: 0,
+    active: true,
     ...patch,
   }
 }

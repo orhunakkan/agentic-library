@@ -133,6 +133,34 @@ describe('a quiz or flashcards turn', () => {
     }
   })
 
+  it('keeps where a quiz was asked, its result’s id, whether it is saved and the quiz it followed', () => {
+    const study = {
+      kind: 'quiz',
+      span: 'chapter',
+      questions: [question],
+      upTo: { chapter: 'chapter-3', page: 2 },
+      resultId: '00000000-0000-4000-8000-000000000001',
+      saved: true,
+      followUpOf: '00000000-0000-4000-8000-000000000002',
+    }
+    expect(parseThreadValue(stored(study))?.turns[0]?.study).toEqual(study)
+    const paged = { kind: 'quiz', span: 'two', questions: [question], upTo: { printedPage: 12 } }
+    expect(parseThreadValue(stored(paged))?.turns[0]?.study).toEqual(paged)
+  })
+
+  it('reads a quiz from before results were kept, and drops a malformed new field but keeps the quiz', () => {
+    const plain = { kind: 'quiz', span: 'chapter', questions: [question] }
+    expect(parseThreadValue(stored(plain))?.turns[0]?.study).toEqual(plain)
+    const malformed = {
+      ...plain,
+      upTo: { chapter: 'chapter-3' },
+      resultId: 'quiz-1',
+      saved: 'yes',
+      followUpOf: 7,
+    }
+    expect(parseThreadValue(stored(malformed))?.turns[0]?.study).toEqual(plain)
+  })
+
   it('leaves older threads without a study as they were', () => {
     const parsed = parseThreadValue({ v: 1, wholeBook: true, turns: [quizTurn] })
     expect(parsed?.turns[0]).toEqual(quizTurn)

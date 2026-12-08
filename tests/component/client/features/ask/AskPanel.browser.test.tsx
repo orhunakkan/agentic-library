@@ -29,6 +29,14 @@ const journalMock = vi.hoisted(() => ({
   addJournalEntry: vi.fn<typeof import('~/client/features/book-journal/journal-client')['addJournalEntry']>(),
 }))
 vi.mock('~/client/features/book-journal/journal-client', () => ({ addJournalEntry: journalMock.addJournalEntry }))
+/** The quiz results endpoint, answered as each test sets it: no results, and every save kept, unless it says. */
+const quizMock = vi.hoisted(() => ({
+  listQuizResults: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['listQuizResults']>(),
+  saveQuizResult: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['saveQuizResult']>(),
+  deleteQuizResults: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['deleteQuizResults']>(),
+}))
+vi.mock('~/client/features/quizzes/quiz-results-client', () => quizMock)
+
 /** The prompts menu reaches the player through its menu styles, and the player loads read-aloud's server functions. */
 vi.mock('~/server/functions', () => ({ getSpeechChapter: vi.fn() }))
 
@@ -69,14 +77,17 @@ function Harness({
   initialQuote,
   onClose,
   width,
+  active = true,
 }: {
   signedIn: boolean
   initialQuote: string | null
   onClose: () => void
   /** The panel's width in pixels, as the reader's sidebar sets it; the page's width when left out. */
   width?: number
+  /** Whether the panel is open; the reader keeps its sidebar's panel mounted while closed. */
+  active?: boolean
 }) {
-  const ask = useAsk(VIEW.book.slug, positionOf(VIEW), { signedIn, active: true })
+  const ask = useAsk(VIEW.book.slug, positionOf(VIEW), { signedIn, active })
   const [quote, setQuote] = useState(initialQuote)
   return (
     <ToastProvider>
@@ -116,6 +127,11 @@ beforeEach(() => {
   }
   forget()
   setupMock.getAskSetup.mockResolvedValue(CLAUDE)
+  quizMock.listQuizResults.mockReset().mockResolvedValue({ state: 'ready', chapters: [] })
+  quizMock.saveQuizResult
+    .mockReset()
+    .mockImplementation(async (_book, result) => ({ ok: true, value: { id: result.id } }))
+  quizMock.deleteQuizResults.mockReset().mockResolvedValue({ ok: true, value: { deleted: 0 } })
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was set up for this request'))
   return forget
 })
@@ -411,6 +427,12 @@ describe('AskPanel', () => {
       await expect.element(quizQuestion.getByRole('button', { name: /One mind/ })).toBeDisabled()
       /** The score line is plain text under the quiz. */
       await expect.element(thread.getByText('You got 1 of 1 right.')).toBeVisible()
+      await expect.element(thread.getByText('Saved to your quiz results.')).toBeVisible()
+      expect(quizMock.saveQuizResult).toHaveBeenCalledTimes(1)
+      expect(quizMock.saveQuizResult).toHaveBeenCalledWith(
+        VIEW.book.slug,
+        expect.objectContaining({ upTo: positionOf(VIEW), span: 'chapter', followUpOf: null }),
+      )
     })
 
     it('says a quiz that never came failed', async () => {
@@ -1191,5 +1213,95 @@ describe('AskPanel saving an answer to the journal', () => {
     await openPanel({ signedIn: false })
     await expect.element(panel.getByTestId('ask-blocked')).toBeVisible()
     await expect.element(panel.getByRole('button', { name: 'Save to journal' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Your quizzes in this book', () => {
+  const chapter = (index: number, title: string, correct: number, attempts = 1) => ({
+    chapterIndex: index,
+    chapterTitle: title,
+    attempts,
+    latest: {
+      id: `00000000-0000-4000-8000-00000000000${index}`,
+      correct,
+      total: 5,
+      missed: 5 - correct,
+      createdAt: '2026-12-08T10:00:00.000Z',
+      label: `Ch. ${index + 1} · p. 1`,
+    },
+    canFollowUp: correct < 5,
+  })
+  const results = panel.getByRole('region', { name: 'Your quizzes in this book' })
+
+  it('lists the latest score per chapter, the tries, and marks a chapter under 60%', async () => {
+    quizMock.listQuizResults.mockResolvedValue({
+      state: 'ready',
+      chapters: [chapter(0, 'History', 3, 2), chapter(2, 'Chapter 3', 2)],
+    })
+    await openReadyPanel()
+    await expect.element(results).toBeVisible()
+    expect(quizMock.listQuizResults).toHaveBeenCalledWith(VIEW.book.slug, positionOf(VIEW))
+    const rows = results.getByTestId('ask-quiz-result')
+    await expect.element(rows.nth(0)).toHaveTextContent('Chapter 1: History3 of 5 right · 2 tries')
+    await expect.element(rows.nth(1)).toHaveTextContent('Chapter 32 of 5 rightWorth another look')
+    await expect.element(rows.nth(0).getByText('Worth another look')).not.toBeInTheDocument()
+    await expectNoAxeViolations()
+  })
+
+  it('isn’t shown with no results', async () => {
+    await openReadyPanel()
+    await expect.element(panel.getByTestId('ask-intro')).toBeVisible()
+    await expect.poll(() => quizMock.listQuizResults.mock.calls.length).toBe(1)
+    await expect.element(results).not.toBeInTheDocument()
+  })
+
+  it('asks for no results signed out', async () => {
+    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)] })
+    await openPanel({ signedIn: false })
+    await expect.element(panel.getByTestId('ask-blocked')).toBeVisible()
+    expect(quizMock.listQuizResults).not.toHaveBeenCalled()
+  })
+
+  it('asks for no results while the panel is closed, as the reader’s sidebar keeps it mounted', async () => {
+    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)] })
+    await mountAt(VIEW.canonicalPath, <Harness signedIn initialQuote={null} onClose={vi.fn()} active={false} />, {
+      viewer: { username: 'reader' },
+    })
+    await expect.element(panel.getByTestId('ask-intro')).toBeVisible()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(quizMock.listQuizResults).not.toHaveBeenCalled()
+  })
+
+  it('deletes the book’s results after asking first, and Cancel keeps them', async () => {
+    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)] })
+    await openReadyPanel()
+    const remove = results.getByRole('button', { name: 'Delete quiz results' })
+    await remove.click()
+    await expect
+      .element(results.getByText('Delete your quiz results for this book? Your conversation stays.'))
+      .toBeVisible()
+    await expect.element(results.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await results.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(remove).toHaveFocus()
+    expect(quizMock.deleteQuizResults).not.toHaveBeenCalled()
+
+    quizMock.deleteQuizResults.mockResolvedValue({ ok: true, value: { deleted: 1 } })
+    await remove.click()
+    await results.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect.element(results).not.toBeInTheDocument()
+    expect(quizMock.deleteQuizResults).toHaveBeenCalledWith(VIEW.book.slug)
+    await expect.element(panel.getByTestId('ask-quiz-results-status')).toHaveTextContent('Quiz results deleted.')
+  })
+
+  it('keeps the results when the delete fails, and says so', async () => {
+    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)] })
+    quizMock.deleteQuizResults.mockResolvedValue({ ok: false, problem: 'failed' })
+    await openReadyPanel()
+    await results.getByRole('button', { name: 'Delete quiz results' }).click()
+    await results.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect
+      .element(panel.getByTestId('ask-quiz-results-status'))
+      .toHaveTextContent('Couldn’t delete your quiz results. Try again.')
+    await expect.element(results.getByTestId('ask-quiz-result')).toBeVisible()
   })
 })

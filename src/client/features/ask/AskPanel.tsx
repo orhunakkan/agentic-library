@@ -27,6 +27,7 @@ import { MicButton, switchRoot, switchThumb } from '../ask-voice/MicButton'
 import type { AskVoice } from '../ask-voice/use-ask-voice'
 import { VoiceNotices } from '../ask-voice/VoiceNotices'
 import { addJournalEntry } from '../book-journal/journal-client'
+import { QuizResults } from '../quizzes/QuizResults'
 import { AnswerText } from './AnswerText'
 import { AskFailureNotice } from './AskFailureNotice'
 import { AskHistory } from './AskHistory'
@@ -355,6 +356,7 @@ function Thread({
           highlightPages={highlightPages}
           noPrompts={noPrompts}
           citesPages={citesPages}
+          signedIn={signedIn}
         />
       ) : (
         <ol className="space-y-4" aria-label="Questions and answers">
@@ -541,6 +543,7 @@ function Suggestions({
   highlightPages,
   noPrompts,
   citesPages,
+  signedIn,
 }: {
   view: ReaderView
   ask: AskState
@@ -548,6 +551,8 @@ function Suggestions({
   highlightPages: readonly number[]
   noPrompts: boolean
   citesPages: boolean
+  /** Signed in: the reader's quiz results in this book are listed below the suggestions. */
+  signedIn: boolean
 }) {
   const hasCode = view.page.kind === 'chapter' && view.page.html.includes('<pre>')
   const page = pageOf(positionOf(view))
@@ -599,6 +604,12 @@ function Suggestions({
           </Link>
         </p>
       )}
+      <QuizResults
+        book={view.book.slug}
+        position={positionOf(view)}
+        enabled={signedIn && ask.active}
+        reloadKey={ask.savedResults}
+      />
     </div>
   )
 }

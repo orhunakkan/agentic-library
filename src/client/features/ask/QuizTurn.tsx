@@ -57,6 +57,11 @@ export function QuizTurn({
           <p className="font-medium" data-testid="quiz-score">
             {scoreLine(study)}
           </p>
+          {study.saved && (
+            <p className="text-[13px] text-r-muted" data-testid="quiz-saved">
+              Saved to your quiz results.
+            </p>
+          )}
           <button
             type="button"
             onClick={onNewQuiz}

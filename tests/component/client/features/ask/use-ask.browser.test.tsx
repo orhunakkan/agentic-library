@@ -623,3 +623,149 @@ describe('useAsk with conversations kept in the account', () => {
     ])
   })
 })
+
+interface PlaceProps extends KeptProps {
+  position: PagePosition
+}
+
+const useAt = ({ book, signedIn, active, position }: PlaceProps) => useAsk(book, position, { signedIn, active })
+
+describe('useAsk keeping quiz results', () => {
+  const SETUP: AskSetup = {
+    signedIn: true,
+    hasKey: true,
+    keys: { anthropic: true, openai: false, compatible: false },
+    model: 'claude-opus-5-5',
+    endpointModel: null,
+    provider: 'anthropic',
+    prompts: [],
+    saveWords: true,
+    keepAskHistory: false,
+  }
+
+  /** Every save the fake account got, and how many more it should refuse. */
+  let resultSaves: Record<string, unknown>[]
+  let failResults: number
+
+  function quizzes(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+    const url = String(input)
+    if (!url.startsWith('/account/quizzes/')) return streamedAnswer(input, init)
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>
+    resultSaves.push(body)
+    if (failResults > 0) {
+      failResults--
+      return Promise.resolve(refusal(500, { error: 'failed' }))
+    }
+    return Promise.resolve(refusal(200, { id: body.id }))
+  }
+
+  const second: QuizQuestion = { ...question, question: 'Who is the captain?', answer: 1 }
+
+  /** Asks for a quiz of two questions and waits for it to arrive. */
+  async function quizOn(hook: { current: ReturnType<typeof useAsk> }) {
+    const before = calls.length
+    const turns = hook.current.thread.turns.length
+    void hook.current.ask('Quiz me', null, { action: 'quiz' })
+    await vi.waitFor(() => expect(calls).toHaveLength(before + 1))
+    lastCall().send({ type: 'quiz', span: 'two', questions: [question, second] }, { type: 'done', stop: 'end_turn' })
+    await vi.waitFor(() => expect(hook.current.thread.turns).toHaveLength(turns + 2))
+    return turns + 1
+  }
+
+  const quizAt = (hook: { current: ReturnType<typeof useAsk> }, index: number) => {
+    const study = hook.current.thread.turns[index]?.study
+    if (study?.kind !== 'quiz') throw new Error('not a quiz')
+    return study
+  }
+
+  beforeEach(() => {
+    resultSaves = []
+    failResults = 0
+    fetchSpy.mockImplementation(quizzes)
+    setupMock.getAskSetup.mockResolvedValue(SETUP)
+  })
+
+  it('saves a finished quiz once, with the place it was asked from, and says it is saved', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_TWO })
+    await vi.waitFor(() => expect(hook.current.setup).toMatchObject({ signedIn: true }))
+    const before = calls.length
+    void hook.current.ask('Quiz me', null, { action: 'quiz' })
+    await vi.waitFor(() => expect(calls).toHaveLength(before + 1))
+    hook.rerender({ book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    lastCall().send({ type: 'quiz', span: 'two', questions: [question, second] }, { type: 'done', stop: 'end_turn' })
+    await vi.waitFor(() => expect(hook.current.thread.turns).toHaveLength(2))
+    const resultId = quizAt(hook, 1).resultId
+    expect(quizAt(hook, 1)).toMatchObject({ upTo: PAGE_TWO, resultId: expect.any(String) })
+
+    hook.current.pick(1, 0, 0)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(resultSaves).toEqual([])
+    hook.current.pick(1, 1, 3)
+
+    await vi.waitFor(() => expect(quizAt(hook, 1).saved).toBe(true))
+    expect(resultSaves).toEqual([
+      {
+        action: 'save',
+        id: resultId,
+        upTo: PAGE_TWO,
+        span: 'two',
+        followUpOf: null,
+        questions: [
+          { question: question.question, choices: question.choices, answer: 0, picked: 0, why: question.why },
+          { question: second.question, choices: second.choices, answer: 1, picked: 3, why: second.why },
+        ],
+      },
+    ])
+    expect(hook.current.savedResults).toBe(1)
+    expect(loadThread(localStorage, BOOK).turns[1]?.study).toMatchObject({ saved: true })
+    hook.unmount()
+    const again = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    await vi.waitFor(() => expect(again.current.thread.turns).toHaveLength(2))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(resultSaves).toHaveLength(1)
+  })
+
+  it('tries a failed save again on the next pick, and on a reload, under the same id', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    const first = await quizOn(hook)
+    failResults = 2
+    hook.current.pick(first, 0, 1)
+    hook.current.pick(first, 1, 1)
+    await vi.waitFor(() => expect(resultSaves).toHaveLength(1))
+    expect(quizAt(hook, first).saved).toBeUndefined()
+
+    const next = await quizOn(hook)
+    hook.current.pick(next, 0, 1)
+    await vi.waitFor(() => expect(resultSaves).toHaveLength(2))
+    expect(quizAt(hook, first).saved).toBeUndefined()
+
+    hook.unmount()
+    const again = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    await vi.waitFor(() => expect(quizAt(again, first).saved).toBe(true))
+    expect(resultSaves.map((body) => body.id)).toEqual([
+      quizAt(again, first).resultId,
+      quizAt(again, first).resultId,
+      quizAt(again, first).resultId,
+    ])
+    expect(quizAt(again, next).saved).toBeUndefined()
+  })
+
+  it('saves nothing while signed out, and nothing for a quiz from before results were kept', async () => {
+    const signedOut = mountHook(useAt, { book: BOOK, signedIn: false, active: true, position: PAGE_ONE })
+    const index = await quizOn(signedOut)
+    signedOut.current.pick(index, 0, 0)
+    signedOut.current.pick(index, 1, 0)
+    await vi.waitFor(() => expect(loadThread(localStorage, BOOK).turns[index]?.study).toMatchObject({ kind: 'quiz' }))
+    signedOut.unmount()
+
+    const thread = loadThread(localStorage, BOOK)
+    const { upTo: _, ...old } = (thread.turns[index]?.study ?? {}) as Record<string, unknown>
+    saveThread(localStorage, OTHER_BOOK, {
+      ...thread,
+      turns: thread.turns.map((t, i) => (i === index ? { ...t, study: old as never } : t)),
+    })
+    mountHook(useAt, { book: OTHER_BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(resultSaves).toEqual([])
+  })
+})
