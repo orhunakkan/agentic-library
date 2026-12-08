@@ -111,6 +111,21 @@ describe('DailyReviewPage', () => {
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('says a highlight is no longer in today’s review, rather than to try again, and loads the day again', async () => {
+    vi.mocked(reviewHighlight).mockResolvedValueOnce({ ok: false, problem: 'not_found' })
+    const router = await mountAt('/account/review', <DailyReviewPage state={ready([item('h1'), item('h2')])} />, {
+      viewer: VIEWER,
+    })
+    const invalidate = vi.spyOn(router, 'invalidate')
+    await page.getByTestId('daily-review-keep').click()
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent(
+        'That highlight isn’t in today’s review any more. It may have been deleted, or a new day has begun.',
+      )
+    expect(invalidate).toHaveBeenCalled()
+  })
+
   it('posts each button as a plain form, so it works without JavaScript', async () => {
     await mountAt('/account/review', <DailyReviewPage state={ready([item('h1')])} />, { viewer: VIEWER })
     const form = page.getByTestId('daily-review-actions').element() as HTMLFormElement

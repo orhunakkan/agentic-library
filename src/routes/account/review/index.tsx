@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { Notice } from '~/client/features/account/ui'
-import { DailyReviewPage } from '~/client/features/daily-review/DailyReviewPage'
+import { DailyReviewPage, MISSING_TEXT } from '~/client/features/daily-review/DailyReviewPage'
 import { getDailyReview } from '~/server/account-functions'
 import { handleDailyReviewForm } from '~/server/daily-review/actions'
 import { DAILY_REVIEW_PATH } from '~/shared/daily-review/contract'
@@ -15,7 +15,7 @@ interface ReviewSearch {
 
 const ERROR_TEXT: Record<NonNullable<ReviewSearch['error']>, string> = {
   invalid: 'That wasn’t saved. Try again.',
-  missing: 'That highlight isn’t in today’s review any more. It may have been deleted.',
+  missing: MISSING_TEXT,
   unavailable: 'Something went wrong. Try again in a few minutes.',
 }
 

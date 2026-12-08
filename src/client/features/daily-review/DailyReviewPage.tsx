@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { AudioLines, Pause } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -28,6 +28,12 @@ const ACTIONS: { action: ReviewAction; label: string; variant: 'primary' | 'seco
   { action: 'retire', label: 'Don’t show again', variant: 'secondary' },
 ]
 
+/** Said when a highlight isn't in today's review, here and when a plain form finds the same. */
+export const MISSING_TEXT =
+  'That highlight isn’t in today’s review any more. It may have been deleted, or a new day has begun.'
+
+const PROBLEM_TEXT = { failed: 'Couldn’t save that. Try again.', missing: MISSING_TEXT } as const
+
 export function DailyReviewPage({
   state,
   notices,
@@ -51,7 +57,9 @@ export function DailyReviewPage({
 
 function ReadyReview({ state }: { state: Ready }) {
   const [done, setDone] = useState(() => new Set(state.items.filter((i) => i.done).map((i) => i.id)))
-  const [failed, setFailed] = useState(false)
+  const router = useRouter()
+  /** Why the last save didn't happen: it failed, or the highlight isn't in today's review (deleted, or a new day). */
+  const [problem, setProblem] = useState<'failed' | 'missing' | null>(null)
   const saving = useRef(false)
   /** Set by a save, so the end of the day takes focus from the button that went with the last highlight. */
   const saved = useRef(false)
@@ -76,8 +84,11 @@ function ReadyReview({ state }: { state: Ready }) {
     saving.current = true
     const result = await reviewHighlight(id, action)
     saving.current = false
-    setFailed(!result.ok)
-    if (!result.ok) return
+    setProblem(result.ok ? null : result.problem === 'not_found' ? 'missing' : 'failed')
+    if (!result.ok) {
+      if (result.problem === 'not_found') void router.invalidate()
+      return
+    }
     saved.current = true
     setDone((before) => new Set(before).add(id))
     listening?.moveOn(id)
@@ -104,9 +115,9 @@ function ReadyReview({ state }: { state: Ready }) {
             </p>
             {listening && current && <ListenButton playing={listening.playing} onListen={listening.listen} />}
           </div>
-          {failed && (
+          {problem && (
             <Notice kind="error" data-testid="daily-review-failed">
-              Couldn’t save that. Try again.
+              {PROBLEM_TEXT[problem]}
             </Notice>
           )}
           {current ? (

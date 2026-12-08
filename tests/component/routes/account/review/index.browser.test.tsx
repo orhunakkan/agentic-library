@@ -39,7 +39,9 @@ describe('the Daily review page', () => {
     await open('?error=missing')
     await expect
       .element(page.getByTestId('daily-review-error'))
-      .toHaveTextContent('That highlight isn’t in today’s review any more. It may have been deleted.')
+      .toHaveTextContent(
+        'That highlight isn’t in today’s review any more. It may have been deleted, or a new day has begun.',
+      )
   })
 
   it('shows nothing for an error it doesn’t know', async () => {
