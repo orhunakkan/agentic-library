@@ -45,6 +45,7 @@ const BOOK_PAGE: PageData = {
   note: { text: 'A slow book.\nBest a few pages a day.', updatedAt: '2026-12-03T10:00:00.000Z' },
   entries: ENTRIES,
   today: '2026-12-07',
+  latest: '2026-12-08',
 }
 
 beforeEach(() => {
@@ -113,6 +114,7 @@ describe('the Journal page', () => {
     await expect.element(note).toHaveValue('A slow book.\nBest a few pages a day.')
     await expect.element(page.getByTestId('journal-note-count')).toHaveTextContent('36 / 20,000 characters')
     await expect.element(page.getByTestId('journal-entry-day')).toHaveValue('2026-12-07')
+    await expect.element(page.getByTestId('journal-entry-day')).toHaveAttribute('max', '2026-12-08')
     const days = page.getByRole('heading', { level: 3 })
     expect(days.elements().map((d) => d.textContent)).toEqual(['Thursday, 3 December 2026', 'Tuesday, 1 December 2026'])
     const entries = page.getByTestId('journal-entry')

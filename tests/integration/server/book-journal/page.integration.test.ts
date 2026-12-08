@@ -122,7 +122,20 @@ describe('the Journal page', () => {
       note: { text: 'On the whole', updatedAt: expect.any(String) },
       entries: [expect.objectContaining({ id: newer.id }), expect.objectContaining({ id: older.id, text: 'Older' })],
       today: dayIn(new Date(), 'Asia/Tokyo'),
+      latest: expect.any(String),
     })
+  })
+
+  it('stops the date fields at the reader’s tomorrow, or at the server’s when that comes first', async () => {
+    const { user, cookie } = await signedIn()
+    const at = (zone: string) => {
+      const request = new Request(`${origin}/account/journal`, { headers: { cookie } })
+      return raw`update users set time_zone = ${zone} where id = ${user.id}`.then(() =>
+        journalPageState(request, 'the-prophet', new Date('2026-12-07T12:00:00Z')),
+      )
+    }
+    expect(await at('America/Los_Angeles')).toMatchObject({ today: '2026-12-07', latest: '2026-12-08' })
+    expect(await at('Pacific/Kiritimati')).toMatchObject({ today: '2026-12-08', latest: '2026-12-08' })
   })
 
   it('shows an empty journal for a book the reader can open, and not_found for one they can’t with nothing on it', async () => {

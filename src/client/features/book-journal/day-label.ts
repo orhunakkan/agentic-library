@@ -7,7 +7,3 @@ export const dayLabel = (day: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   })
-
-/** The calendar day after `day`, the latest a new entry can be about. */
-export const dayAfter = (day: string) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)

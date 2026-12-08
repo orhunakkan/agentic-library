@@ -3,6 +3,7 @@ import {
   type JournalBookSummary,
   type JournalPageState,
   type JournalSummaryState,
+  latestEntryDay,
   SUMMARY_ENTRIES,
   SUMMARY_NOTE_MAX,
 } from '~/shared/book-journal/contract'
@@ -62,6 +63,7 @@ export function journalPageState(request: Request, slug?: string, now = new Date
         note: note && { text: note.body, updatedAt: note.updatedAt.toISOString() },
         entries: entries.map(toEntryView),
         today: dayIn(now, zone),
+        latest: [dayIn(new Date(now.getTime() + 86_400_000), zone), latestEntryDay(now)].sort()[0] as string,
       }
     },
     { signedOut: { kind: 'signed_out' }, unavailable: { kind: 'unavailable' } },

@@ -6,7 +6,7 @@ import { AccountPage, Button, DateTime, Section } from '~/client/features/accoun
 import type { JournalEntryView, JournalPageState } from '~/shared/book-journal/contract'
 import { BOOK_NOTE_MAX, ENTRY_MAX } from '~/shared/book-journal/limits'
 import { codePointCount } from '~/shared/lib/code-point-count'
-import { dayAfter, dayLabel } from './day-label'
+import { dayLabel } from './day-label'
 
 type AllData = Extract<JournalPageState, { kind: 'all' }>
 type BookData = Extract<JournalPageState, { kind: 'book' }>
@@ -74,8 +74,14 @@ function JournalBooks({ books, zone, notices }: Omit<AllData, 'kind'> & { notice
   )
 }
 
-function BookJournalPage({ book, note, entries, today, notices }: Omit<BookData, 'kind'> & { notices: ReactNode }) {
-  const latest = dayAfter(today)
+function BookJournalPage({
+  book,
+  note,
+  entries,
+  today,
+  latest,
+  notices,
+}: Omit<BookData, 'kind'> & { notices: ReactNode }) {
   return (
     <AccountPage eyebrow="Journal" title={book.title} titleTestId="journal-book-title" lead={book.author || undefined}>
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14.5px]">

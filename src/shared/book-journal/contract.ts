@@ -153,6 +153,8 @@ export type JournalPageState =
       entries: JournalEntryView[]
       /** Today in the reader's time zone, the new entry's day unless they choose another. */
       today: string
+      /** The latest day an entry can be about: the reader's tomorrow, or `latestEntryDay` when that comes first. */
+      latest: string
     }
 
 /** The most of a book note its page shows, in characters; the rest is on the Journal page. */
