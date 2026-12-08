@@ -258,6 +258,19 @@ describe('the feeds', () => {
     expect(titles(xml)).toEqual(['Finished'])
   })
 
+  it('/opds/shelves/<id> fills a smart shelf by rating, and its audiobook rule matches no text book', async () => {
+    const ada = await reader()
+    const loved = await book(ada.id, 'Loved', 2)
+    const liked = await book(ada.id, 'Liked', 1)
+    await raw`insert into book_ratings (user_id, user_book_id, stars) values (${ada.id}, ${loved}, 5), (${ada.id}, ${liked}, 3)`
+    const best = await shelf(ada.id, 'Best', { rating: 4 })
+    const heard = await shelf(ada.id, 'Heard', { audio: true })
+    const ratedFeed = await feed(await handleOpdsShelf(get(`/opds/shelves/${best}`, ada), best))
+    expect(titles(ratedFeed.xml)).toEqual(['Loved'])
+    const audioFeed = await feed(await handleOpdsShelf(get(`/opds/shelves/${heard}`, ada), heard))
+    expect(titles(audioFeed.xml)).toEqual([])
+  })
+
   it('answers 404 for someone else’s shelf, an unknown one and a bad id', async () => {
     const ada = await reader()
     const bob = await reader('bob')
