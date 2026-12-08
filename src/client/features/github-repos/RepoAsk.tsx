@@ -2,6 +2,8 @@ import { Link } from '@tanstack/react-router'
 import { ArrowUp, Square, Trash2, X } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { getAskSetup } from '~/server/account-functions'
+import type { ThreadTurn } from '~/shared/ask/thread'
+import { questionWithQuote } from '~/shared/ask/thread'
 import type { RepoView } from '~/shared/github-repos/contract'
 import { type AiProvider, aiModelName } from '~/shared/lib/ai-models'
 import { codePointCount } from '~/shared/lib/code-point-count'
@@ -9,8 +11,6 @@ import { AnswerText } from '../ask/AnswerText'
 import { AskFailureNotice } from '../ask/AskFailureNotice'
 import { type AskProblem, historyFor, QUESTION_MAX } from '../ask/ask-client'
 import { canRetry, problemText } from '../ask/ask-problems'
-import type { ThreadTurn } from '../ask/thread-store'
-import { questionWithQuote } from '../ask/use-ask'
 import {
   type RepoAnswer,
   type RepoAskProblem,

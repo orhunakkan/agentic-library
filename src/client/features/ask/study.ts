@@ -1,6 +1,6 @@
 import { type CardDraft, type QuizQuestion, type StudySpan, withoutMarkers } from '~/shared/ask/events'
+import type { ThreadQuestion, ThreadStudy } from '~/shared/ask/thread'
 import { BACK_MAX } from '~/shared/flashcards/limits'
-import type { ThreadQuestion, ThreadStudy } from './thread-store'
 
 const LETTERS = ['A', 'B', 'C', 'D'] as const
 export const letter = (index: number) => LETTERS[index] ?? '?'

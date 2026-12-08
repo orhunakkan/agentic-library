@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { citationMarker } from '~/client/features/ask/answer-format'
 import { historyFor, isStudyAction, readEvents, sendQuestion } from '~/client/features/ask/ask-client'
-import type { ThreadTurn } from '~/client/features/ask/thread-store'
+import type { ThreadTurn } from '~/shared/ask/thread'
 
 function streamOf(chunks: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()

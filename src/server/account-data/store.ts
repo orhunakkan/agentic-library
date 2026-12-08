@@ -33,10 +33,11 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       email_bounced_at: Date | null
       time_zone: string | null
       save_words: boolean
+      keep_ask_history: boolean
     }[]
   >`
     select username, role, created_at, password_changed_at, ai_model, speech_model, notes_page_color, email, email_verified_at,
-      email_bounced_at, time_zone, save_words
+      email_bounced_at, time_zone, save_words, keep_ask_history
     from users where id = ${userId}`
   if (!account) return null
 
@@ -67,6 +68,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     ratings,
     bookNotes,
     journal,
+    askThreads,
     askPrompts,
     notes,
     speechUsage,
@@ -355,6 +357,18 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       from journal_entries where user_id = ${userId} order by day desc, created_at desc, id`,
     db<
       {
+        book_slug: string | null
+        user_book_id: string | null
+        title: string
+        thread: unknown
+        created_at: Date
+        updated_at: Date
+      }[]
+    >`
+      select book_slug, user_book_id, title, thread, created_at, updated_at
+      from ask_threads where user_id = ${userId} order by updated_at desc, id`,
+    db<
+      {
         name: string
         applies_to: string
         instruction: string
@@ -460,6 +474,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       emailBouncedAt: account.email_bounced_at,
       timeZone: account.time_zone,
       saveWords: account.save_words,
+      keepAskHistory: account.keep_ask_history,
     },
     sessions: sessions.map((session) => ({
       userAgent: session.user_agent,
@@ -663,6 +678,13 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       question: entry.question,
       createdAt: entry.created_at,
       updatedAt: entry.updated_at,
+    })),
+    askThreads: askThreads.map((kept) => ({
+      ...bookKey(kept),
+      title: kept.title,
+      thread: kept.thread,
+      createdAt: kept.created_at,
+      updatedAt: kept.updated_at,
     })),
     askPrompts: askPrompts.map((askPrompt) => ({
       name: askPrompt.name,

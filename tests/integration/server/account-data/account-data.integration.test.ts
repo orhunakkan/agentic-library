@@ -227,6 +227,19 @@ describe('GET /account/export', () => {
         updatedAt: expect.any(String),
       },
     ])
+    expect(data.askThreads).toEqual([
+      {
+        book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' },
+        title: 'ada-mark conversation',
+        thread: {
+          v: 1,
+          wholeBook: false,
+          turns: [{ role: 'user', text: 'ada-mark question', citations: [], at: 1 }],
+        },
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      },
+    ])
     expect(data.askPrompts).toEqual([
       {
         name: 'ada-mark prompt',
@@ -301,6 +314,7 @@ describe('GET /account/export', () => {
     })
     expect(data.account.timeZone).toBe('Europe/Istanbul')
     expect(data.account.saveWords).toBe(true)
+    expect(data.account.keepAskHistory).toBe(false)
     const [sessionId] = await raw<{ id: string }[]>`select id from reading_time where user_id = ${ada.userId}`
     expect(data.readingSessions.map((session: { id: string }) => session.id)).toEqual([sessionId?.id])
     expect(text.split(sessionId?.id ?? 'missing')).toHaveLength(2)

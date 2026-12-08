@@ -7,9 +7,9 @@ import {
   MAX_TURNS,
   parseThread,
   saveThread,
-  type Thread,
   threadKey,
 } from '~/client/features/ask/thread-store'
+import type { Thread } from '~/shared/ask/thread'
 import { privateBookSlug } from '~/shared/content/book-slug'
 
 function memoryStorage(full = false): Storage {
@@ -75,22 +75,11 @@ describe('the thread store', () => {
     expect(parseThread(JSON.stringify({ v: 1, turns })).turns).toHaveLength(MAX_TURNS)
   })
 
-  it('reads bad JSON, other versions and malformed turns as nothing, keeping the good turns', () => {
+  it('reads bad JSON, or anything that is not a thread, as an empty thread', () => {
     expect(parseThread('{oops')).toEqual(emptyThread())
+    expect(parseThread(null)).toEqual(emptyThread())
     expect(parseThread(JSON.stringify({ v: 2, turns: [turn(0)] }))).toEqual(emptyThread())
-    const mixed = parseThread(
-      JSON.stringify({
-        v: 1,
-        wholeBook: 'yes',
-        turns: [
-          turn(0),
-          { role: 'system', text: 'x', at: 1 },
-          { role: 'user', text: 5, at: 1 },
-          { ...turn(1), citations: [{ pageHref: 'https://evil.example/', label: 'x', citedText: 'x' }] },
-        ],
-      }),
-    )
-    expect(mixed).toEqual({ v: 1, wholeBook: false, turns: [turn(0), turn(1)] })
+    expect(parseThread(JSON.stringify([turn(0)]))).toEqual(emptyThread())
   })
 
   it('saves and loads tutor mode with the thread', () => {
@@ -99,17 +88,6 @@ describe('the thread store', () => {
     saveThread(storage, 'b', thread)
     expect(JSON.parse(storage.getItem(threadKey('b')) ?? '{}')).toMatchObject({ tutor: true })
     expect(loadThread(storage, 'b')).toEqual(thread)
-  })
-
-  it('reads a thread without tutor mode, or with anything but true, as off', () => {
-    const old = parseThread(JSON.stringify({ v: 1, wholeBook: true, turns: [turn(0)] }))
-    expect(old).toEqual({ v: 1, wholeBook: true, turns: [turn(0)] })
-    expect(old).not.toHaveProperty('tutor')
-    for (const tutor of [false, 'yes', 1, null]) {
-      expect(parseThread(JSON.stringify({ v: 1, wholeBook: false, tutor, turns: [] })), String(tutor)).toEqual(
-        emptyThread(),
-      )
-    }
   })
 
   it('treats a full or blocked store as no memory, without throwing', () => {
@@ -133,64 +111,5 @@ describe('the thread store', () => {
     expect(storage.getItem(threadKey(secondPrivate))).toBeNull()
     expect(storage.getItem(threadKey('pride-and-prejudice'))).not.toBeNull()
     expect(storage.getItem('recent-reading')).toBe('[]')
-  })
-})
-
-describe('a quiz or flashcards turn', () => {
-  const source = { position: { chapter: 'chapter-3', page: 2 }, label: 'Ch. 3 · p. 2' }
-  const citation = { pageHref: '/read/b/chapter-3/2', label: 'Ch. 3 · p. 2', citedText: 'x' }
-  const question = {
-    question: 'Q?',
-    choices: ['a', 'b', 'c', 'd'],
-    answer: 2,
-    why: 'Because.',
-    citations: [citation],
-    source,
-    picked: 1,
-  }
-  const quizTurn = { role: 'assistant', text: 'Quiz on this chapter so far: …', citations: [], at: 5 }
-  const stored = (study: unknown, extra: object[] = []) =>
-    JSON.stringify({ v: 1, wholeBook: false, turns: [...extra, { ...quizTurn, study }] })
-
-  it('round-trips with the picks', () => {
-    const study = { kind: 'quiz', span: 'two', questions: [question, { ...question, picked: null }] }
-    const thread = parseThread(stored(study))
-    expect(thread.turns[0]?.study).toEqual(study)
-    const cards = { kind: 'cards', span: 'chapter', cards: [{ front: 'f', back: 'b', citations: [citation], source }] }
-    expect(parseThread(stored(cards)).turns[0]?.study).toEqual(cards)
-    expect(
-      parseThread(
-        stored({ ...cards, cards: [{ ...cards.cards[0], source: { position: { printedPage: 4 }, label: 'p. 4' } }] }),
-      ).turns[0]?.study,
-    ).toBeDefined()
-  })
-
-  it('drops a turn whose study is malformed, and keeps the rest', () => {
-    const before = { role: 'user', text: 'Quiz me.', citations: [], at: 4 }
-    const bad = [
-      { kind: 'quiz', span: 'chapter', questions: [{ ...question, choices: ['a', 'b', 'c'] }] },
-      { kind: 'quiz', span: 'chapter', questions: [{ ...question, answer: 4 }] },
-      { kind: 'quiz', span: 'chapter', questions: [{ ...question, picked: 7 }] },
-      {
-        kind: 'quiz',
-        span: 'chapter',
-        questions: [{ ...question, citations: [{ ...citation, pageHref: 'https://evil.example' }] }],
-      },
-      { kind: 'quiz', span: 'chapter', questions: [{ ...question, source: { label: 'x' } }] },
-      { kind: 'quiz', span: 'everything', questions: [question] },
-      { kind: 'quiz', span: 'chapter', questions: [] },
-      { kind: 'cards', span: 'chapter', cards: [{ front: 1, back: 'b', citations: [], source }] },
-      { kind: 'essay', span: 'chapter' },
-      'quiz',
-    ]
-    for (const study of bad) {
-      expect(parseThread(stored(study, [before])).turns, JSON.stringify(study)).toEqual([before])
-    }
-  })
-
-  it('leaves older threads without a study as they were', () => {
-    const old = { v: 1, wholeBook: true, turns: [quizTurn] }
-    expect(parseThread(JSON.stringify(old)).turns[0]).toEqual(quizTurn)
-    expect(parseThread(JSON.stringify(old)).turns[0]).not.toHaveProperty('study')
   })
 })

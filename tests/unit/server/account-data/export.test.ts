@@ -21,6 +21,7 @@ const rows = (): AccountRows => ({
     emailBouncedAt: null,
     timeZone: 'Europe/Istanbul',
     saveWords: false,
+    keepAskHistory: true,
   },
   sessions: [
     {
@@ -288,6 +289,16 @@ const rows = (): AccountRows => ({
       updatedAt: at(29),
     },
   ],
+  askThreads: [
+    {
+      slug: 'pride-and-prejudice',
+      userBookId: null,
+      title: 'Who is Darcy?',
+      thread: { v: 1, wholeBook: false, turns: [{ role: 'user', text: 'Who is Darcy?', citations: [], at: 5 }] },
+      createdAt: at(30),
+      updatedAt: at(31),
+    },
+  ],
   askPrompts: [
     {
       name: 'Who is who',
@@ -443,6 +454,7 @@ describe('toAccountExport', () => {
       'ratings',
       'bookNotes',
       'journal',
+      'askThreads',
       'askPrompts',
       'notes',
       'speechUsage',
@@ -468,6 +480,7 @@ describe('toAccountExport', () => {
       'emailBouncedAt',
       'timeZone',
       'saveWords',
+      'keepAskHistory',
     ])
     expect(keysOf(out.sessions[0])).toEqual(['device', 'ip', 'createdAt', 'lastSeenAt', 'expiresAt'])
     expect(keysOf(out.apiKeys[0])).toEqual(['provider', 'last4', 'createdAt', 'lastUsedAt', 'lastValidatedAt'])
@@ -684,6 +697,15 @@ describe('toAccountExport', () => {
         updatedAt: at(29).toISOString(),
       },
     ])
+    expect(out.askThreads).toEqual([
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        title: 'Who is Darcy?',
+        thread: { v: 1, wholeBook: false, turns: [{ role: 'user', text: 'Who is Darcy?', citations: [], at: 5 }] },
+        createdAt: at(30).toISOString(),
+        updatedAt: at(31).toISOString(),
+      },
+    ])
     expect(out.askPrompts).toEqual([
       {
         name: 'Who is who',
@@ -790,6 +812,7 @@ describe('toAccountExport', () => {
     })
     expect(out.account.timeZone).toBe('Europe/Istanbul')
     expect(out.account.saveWords).toBe(false)
+    expect(out.account.keepAskHistory).toBe(true)
     expect(keysOf(out.activity[0])).toEqual(['event', 'at', 'ip', 'detail'])
   })
 
@@ -833,6 +856,7 @@ describe('toAccountExport', () => {
       ...out.ratings,
       ...out.bookNotes,
       ...out.journal,
+      ...out.askThreads,
       ...out.finishedBooks,
       ...out.readingStatus,
     ].map((row) => keysOf(row.book))

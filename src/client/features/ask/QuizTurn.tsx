@@ -1,10 +1,10 @@
 import { Check, X } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '~/client/lib/cn'
+import type { ThreadQuestion, ThreadStudy } from '~/shared/ask/thread'
 import { AnswerText } from './AnswerText'
 import { SaveCardButton, useCardSaves } from './SaveCardButton'
 import { cardFromQuestion, letter, score, scoreLine, studyHeading, verdict } from './study'
-import type { ThreadQuestion, ThreadStudy } from './thread-store'
 
 export function QuizTurn({
   study,

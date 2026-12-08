@@ -37,6 +37,7 @@ export const USER_TABLES: Record<string, string | null> = {
   book_ratings: 'ratings',
   book_notes: 'bookNotes',
   journal_entries: 'journal',
+  ask_threads: 'askThreads',
   ask_prompts: 'askPrompts',
   notes: 'notes',
   note_links: 'notes',
@@ -74,6 +75,8 @@ export interface AccountRows {
     timeZone: string | null
     /** Whether dictionary lookups are saved to the reader's words. */
     saveWords: boolean
+    /** Whether Ask conversations are kept in the account. */
+    keepAskHistory: boolean
   }
   sessions: { userAgent: string | null; ip: string | null; createdAt: Date; lastSeenAt: Date; expiresAt: Date }[]
   apiKeys: {
@@ -237,6 +240,8 @@ export interface AccountRows {
     createdAt: Date
     updatedAt: Date
   })[]
+  /** The Ask conversations the reader chose to keep, each as the panel shows it; newest first. */
+  askThreads: (BookKey & { title: string; thread: unknown; createdAt: Date; updatedAt: Date })[]
   askPrompts: {
     name: string
     appliesTo: string
@@ -338,6 +343,7 @@ export function toAccountExport(
       emailBouncedAt: isoOrNull(rows.account.emailBouncedAt),
       timeZone: rows.account.timeZone,
       saveWords: rows.account.saveWords,
+      keepAskHistory: rows.account.keepAskHistory,
     },
     sessions: rows.sessions.map((session) => ({
       device: describeDevice(session.userAgent),
@@ -546,6 +552,13 @@ export function toAccountExport(
       question: entry.question,
       createdAt: iso(entry.createdAt),
       updatedAt: iso(entry.updatedAt),
+    })),
+    askThreads: rows.askThreads.map((kept) => ({
+      book: book(kept),
+      title: kept.title,
+      thread: kept.thread,
+      createdAt: iso(kept.createdAt),
+      updatedAt: iso(kept.updatedAt),
     })),
     askPrompts: rows.askPrompts.map((askPrompt) => ({
       name: askPrompt.name,

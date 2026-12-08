@@ -123,6 +123,11 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into journal_entries (user_id, user_book_id, day, body, source, question)
     values (${userId}, ${bookId}, '2026-11-21', ${`${mark} entry`}, 'ask', 'Who tells it?')`
   await raw`
+    insert into ask_threads (id, user_id, user_book_id, title, thread, turn_count)
+    values (gen_random_uuid(), ${userId}, ${bookId}, ${`${mark} conversation`},
+      ${raw.json({ v: 1, wholeBook: false, turns: [{ role: 'user', text: `${mark} question`, citations: [], at: 1 }] })},
+      1)`
+  await raw`
     insert into ask_prompts (user_id, name, applies_to, instruction, position)
     values (${userId}, ${`${mark} prompt`}, 'pages', 'List who has come up so far.', 0)`
   await raw`
@@ -194,6 +199,7 @@ export const ROWS_PER_USER = {
   book_ratings: 2,
   book_notes: 1,
   journal_entries: 1,
+  ask_threads: 1,
   ask_prompts: 1,
   notes: 1,
   note_pages: 1,

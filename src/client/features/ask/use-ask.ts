@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { browserStorage } from '~/client/lib/storage-keys'
 import type { AskErrorCode } from '~/shared/ask/events'
-import type { PagePosition } from '~/shared/content/position'
-import { citationMarker, cleanModelText } from './answer-format'
-import { type AskAction, type AskProblem, historyFor, isStudyAction, sendQuestion } from './ask-client'
-import { newQuiz, pick as pickIn, studyText } from './study'
 import {
-  clearThread,
-  emptyThread,
-  loadThread,
-  saveThread,
+  questionWithQuote,
   type Thread,
   type ThreadCitation,
   type ThreadStudy,
   type ThreadTurn,
-} from './thread-store'
+} from '~/shared/ask/thread'
+import type { PagePosition } from '~/shared/content/position'
+import { citationMarker, cleanModelText } from './answer-format'
+import { type AskAction, type AskProblem, historyFor, isStudyAction, sendQuestion } from './ask-client'
+import { newQuiz, pick as pickIn, studyText } from './study'
+import { clearThread, emptyThread, loadThread, saveThread } from './thread-store'
 
 export interface PendingAnswer {
   question: string
@@ -46,10 +44,6 @@ export const STREAM_ERRORS: Record<AskErrorCode, AskProblem> = {
   unreachable: 'unreachable',
   failed: 'failed',
 }
-
-/** A question as the thread shows it, pending or saved: the passage it asks about, in quotes, above it. */
-export const questionWithQuote = (question: string, quote: string | null) =>
-  quote ? `“${quote}”\n\n${question}` : question
 
 export function useAsk(bookSlug: string, position: PagePosition) {
   const [thread, setThread] = useState<Thread>(emptyThread)

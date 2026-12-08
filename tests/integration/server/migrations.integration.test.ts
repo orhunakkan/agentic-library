@@ -40,6 +40,7 @@ describe('migrations', () => {
       'ai_endpoints',
       'api_keys',
       'ask_prompts',
+      'ask_threads',
       'audio_bookmarks',
       'audit_events',
       'book_notes',
@@ -548,7 +549,8 @@ describe('migrations', () => {
     const before = await kept()
 
     await migrate({ url: databaseUrl })
-    expect(await kept()).toEqual(before)
+    /** Later migrations add columns to users, so every column the previous release had keeps its value. */
+    expect(await kept()).toMatchObject(before)
     expect(await sql`select 1 from user_identities`).toHaveLength(0)
     const [owner] = await sql<{ id: string }[]>`select id from users where username = 'owner'`
     await sql`insert into user_identities (user_id, issuer, subject) values (${owner?.id ?? ''}, 'https://idp.test', 'a')`
@@ -736,6 +738,27 @@ describe('migrations', () => {
     ).rejects.toThrow(/reading_time_one_book/)
     await expect(sql`update reading_time set words = -1`).rejects.toThrow(/check/)
     await expect(sql`update reading_time set word_seconds = 14401`).rejects.toThrow(/check/)
+  })
+
+  it('keep Ask conversations off for the previous release’s users and for a new one, and add their table', async () => {
+    await migrateBefore('0058')
+    await sql`insert into users (username, password_hash, role) values ('asker', 'x', 'member')`
+    await migrate({ url: databaseUrl })
+    await sql`insert into users (username, password_hash, role) values ('newcomer', 'x', 'member')`
+    expect(await sql`select username, keep_ask_history from users order by username`).toEqual([
+      { username: 'asker', keep_ask_history: false },
+      { username: 'newcomer', keep_ask_history: false },
+    ])
+    const [user] = await sql<{ id: string }[]>`select id from users where username = 'asker'`
+    const thread = (id: string, values: { slug?: string | null; turns?: number; json?: unknown }) => sql`
+      insert into ask_threads (id, user_id, book_slug, title, thread, turn_count)
+      values (${id}, ${user?.id ?? ''}, ${values.slug === undefined ? 'emma' : values.slug}, 'Who is Emma?',
+        ${sql.json((values.json ?? { v: 1, wholeBook: false, turns: [] }) as never)}, ${values.turns ?? 2})`
+    await thread('00000000-0000-4000-8000-000000000001', {})
+    await expect(thread('00000000-0000-4000-8000-000000000002', { slug: null })).rejects.toThrow(/check/)
+    await expect(thread('00000000-0000-4000-8000-000000000003', { turns: 101 })).rejects.toThrow(/check/)
+    await expect(thread('00000000-0000-4000-8000-000000000004', { turns: 0 })).rejects.toThrow(/check/)
+    await expect(thread('00000000-0000-4000-8000-000000000005', { json: [1] })).rejects.toThrow(/check/)
   })
 
   it('roll a failing file back completely', async () => {

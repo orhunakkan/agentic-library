@@ -1,8 +1,8 @@
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Fragment } from 'react'
 import { AppLink } from '~/client/components/AppLink'
+import type { ThreadCitation } from '~/shared/ask/thread'
 import { type Block, type Inline, parseAnswer, readableCitation } from './answer-format'
-import type { ThreadCitation } from './thread-store'
 
 function CitationChip({ citation, onNavigate }: { citation: ThreadCitation; onNavigate?: () => void }) {
   return (

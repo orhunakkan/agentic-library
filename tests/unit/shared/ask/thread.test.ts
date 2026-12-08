@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest'
+import {
+  parseThreadValue,
+  questionOf,
+  questionWithQuote,
+  THREAD_TURNS_MAX,
+  type Thread,
+  threadTitle,
+} from '~/shared/ask/thread'
+
+const turn = (i: number, role: 'user' | 'assistant' = i % 2 ? 'assistant' : 'user') => ({
+  role,
+  text: `turn ${i}`,
+  citations: [],
+  at: 1_000 + i,
+})
+
+describe('parseThreadValue', () => {
+  it('reads a thread back as it was', () => {
+    const thread: Thread = {
+      v: 1,
+      wholeBook: true,
+      turns: [
+        turn(0),
+        {
+          ...turn(1),
+          citations: [{ pageHref: '/read/b/functions/3', label: 'Ch. 4 · p. 3', citedText: 'x' }],
+          stopped: true,
+        },
+      ],
+    }
+    expect(parseThreadValue(JSON.parse(JSON.stringify(thread)))).toEqual(thread)
+  })
+
+  it('answers null for anything that is not a thread, rather than an empty one', () => {
+    for (const value of [null, undefined, 'thread', 5, [], { v: 2, turns: [turn(0)] }, { v: 1 }, { v: 1, turns: {} }]) {
+      expect(parseThreadValue(value), JSON.stringify(value)).toBeNull()
+    }
+  })
+
+  it('keeps at most THREAD_TURNS_MAX turns, dropping the oldest', () => {
+    const turns = Array.from({ length: THREAD_TURNS_MAX + 5 }, (_, i) => turn(i))
+    const parsed = parseThreadValue({ v: 1, wholeBook: false, turns })
+    expect(THREAD_TURNS_MAX).toBe(100)
+    expect(parsed?.turns).toHaveLength(THREAD_TURNS_MAX)
+    expect(parsed?.turns[0]?.text).toBe('turn 5')
+  })
+
+  it('reads a non-boolean whole-book switch as off and drops malformed turns, keeping the good ones', () => {
+    const mixed = parseThreadValue({
+      v: 1,
+      wholeBook: 'yes',
+      turns: [
+        turn(0),
+        { role: 'system', text: 'x', at: 1 },
+        { role: 'user', text: 5, at: 1 },
+        { ...turn(1), citations: [{ pageHref: 'https://evil.example/', label: 'x', citedText: 'x' }] },
+      ],
+    })
+    expect(mixed).toEqual({ v: 1, wholeBook: false, turns: [turn(0), turn(1)] })
+  })
+
+  it('reads tutor mode when true, and as off otherwise', () => {
+    expect(parseThreadValue({ v: 1, wholeBook: false, tutor: true, turns: [turn(0)] })).toEqual({
+      v: 1,
+      wholeBook: false,
+      tutor: true,
+      turns: [turn(0)],
+    })
+    for (const tutor of [false, 'yes', 1, null]) {
+      expect(parseThreadValue({ v: 1, wholeBook: false, tutor, turns: [] }), String(tutor)).toEqual({
+        v: 1,
+        wholeBook: false,
+        turns: [],
+      })
+    }
+  })
+})
+
+describe('a quiz or flashcards turn', () => {
+  const source = { position: { chapter: 'chapter-3', page: 2 }, label: 'Ch. 3 · p. 2' }
+  const citation = { pageHref: '/read/b/chapter-3/2', label: 'Ch. 3 · p. 2', citedText: 'x' }
+  const question = {
+    question: 'Q?',
+    choices: ['a', 'b', 'c', 'd'],
+    answer: 2,
+    why: 'Because.',
+    citations: [citation],
+    source,
+    picked: 1,
+  }
+  const quizTurn = { role: 'assistant', text: 'Quiz on this chapter so far: …', citations: [], at: 5 }
+  const stored = (study: unknown, extra: object[] = []) => ({
+    v: 1,
+    wholeBook: false,
+    turns: [...extra, { ...quizTurn, study }],
+  })
+
+  it('round-trips with the picks', () => {
+    const study = { kind: 'quiz', span: 'two', questions: [question, { ...question, picked: null }] }
+    expect(parseThreadValue(stored(study))?.turns[0]?.study).toEqual(study)
+    const cards = { kind: 'cards', span: 'chapter', cards: [{ front: 'f', back: 'b', citations: [citation], source }] }
+    expect(parseThreadValue(stored(cards))?.turns[0]?.study).toEqual(cards)
+    const printed = {
+      ...cards,
+      cards: [{ ...cards.cards[0], source: { position: { printedPage: 4 }, label: 'p. 4' } }],
+    }
+    expect(parseThreadValue(stored(printed))?.turns[0]?.study).toBeDefined()
+  })
+
+  it('drops a turn whose study is malformed, and keeps the rest', () => {
+    const before = { role: 'user', text: 'Quiz me.', citations: [], at: 4 }
+    const bad = [
+      { kind: 'quiz', span: 'chapter', questions: [{ ...question, choices: ['a', 'b', 'c'] }] },
+      { kind: 'quiz', span: 'chapter', questions: [{ ...question, answer: 4 }] },
+      { kind: 'quiz', span: 'chapter', questions: [{ ...question, picked: 7 }] },
+      {
+        kind: 'quiz',
+        span: 'chapter',
+        questions: [{ ...question, citations: [{ ...citation, pageHref: 'https://evil.example' }] }],
+      },
+      { kind: 'quiz', span: 'chapter', questions: [{ ...question, source: { label: 'x' } }] },
+      { kind: 'quiz', span: 'everything', questions: [question] },
+      { kind: 'quiz', span: 'chapter', questions: [] },
+      { kind: 'cards', span: 'chapter', cards: [{ front: 1, back: 'b', citations: [], source }] },
+      { kind: 'essay', span: 'chapter' },
+      'quiz',
+    ]
+    for (const study of bad) {
+      expect(parseThreadValue(stored(study, [before]))?.turns, JSON.stringify(study)).toEqual([before])
+    }
+  })
+
+  it('leaves older threads without a study as they were', () => {
+    const parsed = parseThreadValue({ v: 1, wholeBook: true, turns: [quizTurn] })
+    expect(parsed?.turns[0]).toEqual(quizTurn)
+    expect(parsed?.turns[0]).not.toHaveProperty('study')
+  })
+})
+
+describe('questionOf', () => {
+  it('takes the question back out of a turn with a quoted passage before it', () => {
+    expect(questionOf(questionWithQuote('What does this mean?', 'It was the best of times'))).toBe(
+      'What does this mean?',
+    )
+    expect(questionOf(questionWithQuote('Why?', null))).toBe('Why?')
+  })
+
+  it('keeps a passage that itself holds a closing quote and a blank line', () => {
+    expect(questionOf(questionWithQuote('And this?', 'He said “stop”\n\nthen left'))).toBe('And this?')
+  })
+})
+
+describe('threadTitle', () => {
+  const thread = (...texts: string[]): Thread => ({
+    v: 1,
+    wholeBook: false,
+    turns: texts.map((text, i) => ({ ...turn(i), text })),
+  })
+
+  it('is the first question, without its quoted passage', () => {
+    expect(threadTitle(thread(questionWithQuote('Who is Darcy?', 'a long passage'), 'An answer', 'Next?'))).toBe(
+      'Who is Darcy?',
+    )
+  })
+
+  it('folds runs of white space', () => {
+    expect(threadTitle(thread('  Who\n is   Darcy? '))).toBe('Who is Darcy?')
+  })
+
+  it('cuts a long question at a word, to 120 characters with an ellipsis', () => {
+    const long = `${'word '.repeat(40)}end`
+    const title = threadTitle(thread(long))
+    expect([...title].length).toBeLessThanOrEqual(120)
+    expect(title.endsWith('word…')).toBe(true)
+  })
+
+  it('cuts a question with no spaces at 120 characters, counting characters not UTF-16 units', () => {
+    const title = threadTitle(thread('😀'.repeat(200)))
+    expect([...title]).toHaveLength(120)
+    expect(title.endsWith('…')).toBe(true)
+  })
+
+  it('skips answers to find the first question, and falls back when there is none', () => {
+    expect(threadTitle({ v: 1, wholeBook: false, turns: [turn(1), turn(2)] })).toBe('turn 2')
+    expect(threadTitle({ v: 1, wholeBook: false, turns: [turn(1)] })).toBe('Conversation')
+  })
+})

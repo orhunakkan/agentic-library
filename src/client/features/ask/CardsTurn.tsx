@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { CardDraft } from '~/shared/ask/events'
+import type { ThreadStudy } from '~/shared/ask/thread'
 import { AnswerText } from './AnswerText'
 import { isSaved, SaveCardButton, useCardSaves } from './SaveCardButton'
 import { studyHeading } from './study'
-import type { ThreadStudy } from './thread-store'
 
 export function CardsTurn({
   study,

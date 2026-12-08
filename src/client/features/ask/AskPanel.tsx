@@ -5,6 +5,7 @@ import { type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, 
 import { useToast } from '~/client/components/Toast'
 import { cn } from '~/client/lib/cn'
 import { getAskSetup } from '~/server/account-functions'
+import { questionWithQuote, type ThreadTurn } from '~/shared/ask/thread'
 import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
 import { pageOf } from '~/shared/content/position'
 import { labelOf, positionOf, type ReaderView } from '~/shared/content/reader-view'
@@ -23,8 +24,7 @@ import { PromptsMenu } from './PromptsMenu'
 import { PROMPTS_HINT, promptsFor } from './prompts'
 import { QuizTurn } from './QuizTurn'
 import { QUIZ_QUESTION, quickQuestions, type Suggestion, suggestions } from './suggestions'
-import type { ThreadTurn } from './thread-store'
-import { type AskFailure, questionWithQuote, type useAsk } from './use-ask'
+import type { AskFailure, useAsk } from './use-ask'
 
 export type AskState = ReturnType<typeof useAsk>
 

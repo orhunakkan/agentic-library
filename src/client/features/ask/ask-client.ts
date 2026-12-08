@@ -1,9 +1,9 @@
 import type { AskEvent } from '~/shared/ask/events'
+import type { ThreadTurn } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { isObject } from '~/shared/lib/json-shape'
 import { plainAnswer } from './answer-format'
-import type { ThreadTurn } from './thread-store'
 
 export const QUESTION_MAX = 2_000
 export const QUOTE_MAX = 1_000
