@@ -268,18 +268,23 @@ export function PageCanvas({
     return () => observer.disconnect()
   }, [])
 
+  /**
+   * The strokes the page's canvas draws: all of them, but those being moved or resized, which the overlay draws. The
+   * selection counts only while it moves, so a page is drawn again only when its strokes or its view change.
+   */
+  const lifted = moving ? selected : NO_STROKES
   const shown = useMemo(() => {
-    if (!moving || selected.length === 0) return [...strokes]
-    const lifted = new Set(selected)
-    return strokes.filter((stroke) => !lifted.has(stroke))
-  }, [strokes, selected, moving])
+    if (lifted.length === 0) return strokes
+    const away = new Set(lifted)
+    return strokes.filter((stroke) => !away.has(stroke))
+  }, [strokes, lifted])
 
   useEffect(() => {
     const canvas = baseRef.current
     const context = canvas?.getContext('2d')
     if (!canvas || !context || width === 0) return
     const scale = sizeCanvas(canvas, width)
-    renderPage(context, { version: 1, strokes: shown }, { pageColor, scale, camera })
+    renderPage(context, { version: 1, strokes: [...shown] }, { pageColor, scale, camera })
     /** A pinch that ended is shown with a transform until the page is drawn at its camera, which is now. */
     if (!pinchRef.current) canvas.style.transform = ''
   }, [shown, pageColor, width, camera])

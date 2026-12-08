@@ -47,7 +47,10 @@ import { useSiteDark } from './use-site-dark'
 
 const NOTHING_ERASED: ReadonlySet<Stroke> = new Set()
 
-/** The clipboard as the server renders the page: nothing is copied there. */
+/**
+ * No strokes, one list for all: the clipboard as the server renders the page, and the selection of every page without
+ * one, so those pages' props keep their identity and their canvases aren't drawn again.
+ */
 const NO_INK: readonly Stroke[] = []
 
 /** How far Duplicate puts the copies right and down from the strokes, in page units (5 mm). */
@@ -728,7 +731,8 @@ export function NoteEditor({
       <div className="flex flex-col gap-8">
         {history.pages.map((page, index) => {
           const shown = hidden.size === 0 ? page.strokes : page.strokes.filter((stroke) => !hidden.has(stroke))
-          const chosen = selection?.pageId === page.id ? shown.filter((stroke) => selection.strokes.has(stroke)) : []
+          const chosen =
+            selection?.pageId === page.id ? shown.filter((stroke) => selection.strokes.has(stroke)) : NO_INK
           const number = index + 1
           return (
             <PageSlot

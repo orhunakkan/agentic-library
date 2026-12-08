@@ -901,6 +901,24 @@ describe('NoteEditor', () => {
     expect(page.getByTestId('note-full').element().textContent).toContain('Page 1 is full')
   })
 
+  it("doesn't draw a page again when ink goes on another, or the save status changes", async () => {
+    const note = noteOfPages(2, [STORED.pages[0]?.page.strokes[0] as Stroke])
+    await openEditor(note)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    document.querySelectorAll('[data-page-id]')[1]?.scrollIntoView()
+    const second = pageOf(2, 2)
+    await expect.element(second).toBeVisible()
+    await expect.element(pageOf(1, 2)).toBeInTheDocument()
+    /** Let the page's first drawing settle before counting. */
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    const context = second.element().querySelector('canvas')?.getContext('2d') as CanvasRenderingContext2D
+    const redraws = vi.spyOn(context, 'fillRect')
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5], pageOf(1, 2))
+    await expect.element(pageOf(1, 2)).toHaveAttribute('data-strokes', '2')
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    expect(redraws).not.toHaveBeenCalled()
+  })
+
   it('mounts only the pages near the screen, and refuses a 51st page, saying why', async () => {
     const note = noteOfPages(49)
     await openEditor({ ...note, pages: note.pages })
