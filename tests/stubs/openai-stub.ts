@@ -58,6 +58,23 @@ function apiError(status: number, type: string, code: string | null, message: st
   return Response.json({ error: { type, code, message, param: null } }, { status, headers: RETRY_NOW })
 }
 
+const invalidKey = () => apiError(401, 'invalid_request_error', 'invalid_api_key', 'Incorrect API key provided.')
+
+/** The failure a key's ending asks for, of those the responses and speech endpoints both answer, or null for none. */
+function endingFailure(ending: string): Response | null {
+  switch (ending) {
+    case STUB_OPENAI_KEYS.rejected:
+      return invalidKey()
+    case STUB_OPENAI_KEYS.billing:
+      return apiError(429, 'insufficient_quota', 'insufficient_quota', 'You exceeded your current quota.')
+    case STUB_OPENAI_KEYS.rateLimited:
+      return apiError(429, 'requests', 'rate_limit_exceeded', 'Rate limit reached.')
+    case STUB_OPENAI_KEYS.down:
+      return apiError(503, 'server_error', null, 'The server is overloaded.')
+  }
+  return null
+}
+
 type Body = Record<string, unknown>
 type Input = { role: string; content: unknown }[]
 
@@ -98,6 +115,10 @@ type Item = { type?: string; role?: string; content?: unknown; call_id?: string;
 
 const itemsOf = (body: Body) => inputOf(body) as Item[]
 
+/** The repository question in a request: its last user item written as text. */
+const questionOf = (body: Body) =>
+  itemsOf(body).findLast((i) => i.role === 'user' && typeof i.content === 'string')?.content
+
 /**
  * Why a request with functions isn't one GPT takes: the one strict read_file function, auto or none, and each round
  * sent back whole: its encrypted reasoning and calls, then an output for every call.
@@ -120,17 +141,13 @@ function functionsProblem(body: Body): string | null {
 /** The next group of reads a repository question wants, while the request lets GPT call a function. */
 function nextReads(body: Body): string[] | null {
   if (!('tools' in body) || body.tool_choice !== 'auto') return null
-  const items = itemsOf(body)
-  const rounds = items.filter((i) => i.type === 'reasoning').length
-  const question = items.findLast((i) => i.role === 'user' && typeof i.content === 'string')?.content
-  return wantedReads(question)[rounds] ?? null
+  const rounds = itemsOf(body).filter((i) => i.type === 'reasoning').length
+  return wantedReads(questionOf(body))[rounds] ?? null
 }
 
 /** A question that says "then fail" is refused once a file has been read, as a provider can refuse any round. */
 function failsAfterReading(body: Body): boolean {
-  const items = itemsOf(body)
-  const question = items.findLast((i) => i.role === 'user' && typeof i.content === 'string')?.content
-  return String(question).includes('then fail') && items.some((i) => i.type === 'function_call_output')
+  return String(questionOf(body)).includes('then fail') && itemsOf(body).some((i) => i.type === 'function_call_output')
 }
 
 /** A round that calls read_file for each path, after its reasoning and a line of text. */
@@ -200,18 +217,27 @@ function xrayProblem(request: Request, body: Body): string | null {
   return null
 }
 
-/** The stub's X-Ray answer: its JSON, or a refusal. 1,200 tokens in and 300 out. */
-function xray(body: Body, ending: string): Response {
-  const content =
-    ending === STUB_OPENAI_KEYS.refusal
-      ? [{ type: 'refusal', refusal: 'I can’t help with that.' }]
-      : [{ type: 'output_text', text: xrayJson(inputOf(body)[0]?.content), annotations: [] }]
+/** A message's content: `text`, or a refusal when the key's ending asks for one. */
+const contentOf = (ending: string, text: string) =>
+  ending === STUB_OPENAI_KEYS.refusal
+    ? [{ type: 'refusal', refusal: 'I can’t help with that.' }]
+    : [{ type: 'output_text', text, annotations: [] }]
+
+/** A whole answer, not streamed: one message of `text` or a refusal, with 1,200 tokens in and `outputTokens` out. */
+function wholeResponse(body: Body, ending: string, text: string, outputTokens: number): Response {
   return Response.json(
     responseBody(String(body.model), 'completed', {
-      output: [{ type: 'message', id: 'msg_stub', role: 'assistant', status: 'completed', content }],
-      usage: usage(300),
+      output: [
+        { type: 'message', id: 'msg_stub', role: 'assistant', status: 'completed', content: contentOf(ending, text) },
+      ],
+      usage: usage(outputTokens),
     }),
   )
+}
+
+/** The stub's X-Ray answer: its JSON, or a refusal. 1,200 tokens in and 300 out. */
+function xray(body: Body, ending: string): Response {
+  return wholeResponse(body, ending, xrayJson(inputOf(body)[0]?.content), 300)
 }
 
 /** Why a note request isn't one the stub takes: not streamed or stored, one input, the strict schema but for a summary. */
@@ -233,16 +259,7 @@ function note(body: Body, kind: NoteKind, ending: string): Response {
   const parts = (Array.isArray(sent) ? sent : []) as { type?: string; text?: string; image_url?: string }[]
   const image = parts.some((part) => part.type === 'input_image' && part.image_url?.startsWith('data:image/png'))
   const text = typeof sent === 'string' ? sent : parts.map((part) => part.text ?? '').join('')
-  const content =
-    ending === STUB_OPENAI_KEYS.refusal
-      ? [{ type: 'refusal', refusal: 'I can’t help with that.' }]
-      : [{ type: 'output_text', text: noteAnswer(kind, { image, text }), annotations: [] }]
-  return Response.json(
-    responseBody(String(body.model), 'completed', {
-      output: [{ type: 'message', id: 'msg_stub', role: 'assistant', status: 'completed', content }],
-      usage: usage(20),
-    }),
-  )
+  return wholeResponse(body, ending, noteAnswer(kind, { image, text }), 20)
 }
 
 function seenLine(body: Body): string {
@@ -361,15 +378,11 @@ function answerEvents(body: Body, ending: string): StubEvent[] {
 
 function translation(body: Body, ending: string): Response {
   const answer = translated(translationAsk(body.instructions, inputOf(body)[0]?.content))
-  const content =
-    ending === STUB_OPENAI_KEYS.refusal
-      ? [{ type: 'refusal', refusal: 'I can’t help with that.' }]
-      : [{ type: 'output_text', text: answer, annotations: [] }]
   return Response.json(
     responseBody(String(body.model), 'completed', {
       output: [
         { type: 'reasoning', id: 'rs_stub', summary: [] },
-        { type: 'message', id: 'msg_stub', role: 'assistant', status: 'completed', content },
+        { type: 'message', id: 'msg_stub', role: 'assistant', status: 'completed', content: contentOf(ending, answer) },
       ],
       usage:
         ending === STUB_OPENAI_KEYS.cached
@@ -381,8 +394,7 @@ function translation(body: Body, ending: string): Response {
 
 async function responses(request: Request): Promise<Response> {
   const key = keyOf(request)
-  if (!key.startsWith(OPENAI_VALID_PREFIX))
-    return apiError(401, 'invalid_request_error', 'invalid_api_key', 'Incorrect API key provided.')
+  if (!key.startsWith(OPENAI_VALID_PREFIX)) return invalidKey()
   const ending = Object.values(STUB_OPENAI_KEYS).find((e) => key.endsWith(e)) ?? ''
   const body = (await request.json().catch(() => null)) as Body | null
   if (!body) return apiError(400, 'invalid_request_error', null, 'body is not JSON')
@@ -398,23 +410,15 @@ async function responses(request: Request): Promise<Response> {
         : askProblem(request, body)
   if (problem) return apiError(400, 'invalid_request_error', null, `stub: unexpected request shape (${problem})`)
   stats.asked++
-  switch (ending) {
-    case STUB_OPENAI_KEYS.rejected:
-      return apiError(401, 'invalid_request_error', 'invalid_api_key', 'Incorrect API key provided.')
-    case STUB_OPENAI_KEYS.billing:
-      return apiError(429, 'insufficient_quota', 'insufficient_quota', 'You exceeded your current quota.')
-    case STUB_OPENAI_KEYS.rateLimited:
-      return apiError(429, 'requests', 'rate_limit_exceeded', 'Rate limit reached.')
-    case STUB_OPENAI_KEYS.down:
-      return apiError(503, 'server_error', null, 'The server is overloaded.')
-    case STUB_OPENAI_KEYS.tooLong:
-      return apiError(
-        400,
-        'invalid_request_error',
-        'context_length_exceeded',
-        'Your input exceeds the context window of this model.',
-      )
-  }
+  const failure = endingFailure(ending)
+  if (failure) return failure
+  if (ending === STUB_OPENAI_KEYS.tooLong)
+    return apiError(
+      400,
+      'invalid_request_error',
+      'context_length_exceeded',
+      'Your input exceeds the context window of this model.',
+    )
   if (translating) return translation(body, ending)
   if (indexing) return xray(body, ending)
   if (noting) return note(body, noting, ending)
@@ -435,22 +439,13 @@ async function responses(request: Request): Promise<Response> {
  */
 async function speech(request: Request): Promise<Response> {
   const key = keyOf(request)
-  if (!key.startsWith(OPENAI_VALID_PREFIX))
-    return apiError(401, 'invalid_request_error', 'invalid_api_key', 'Incorrect API key provided.')
+  if (!key.startsWith(OPENAI_VALID_PREFIX)) return invalidKey()
   const body = (await request.json().catch(() => null)) as Body | null
   if (!body) return apiError(400, 'invalid_request_error', null, 'body is not JSON')
   speechBodies.push(body)
   const ending = Object.values(STUB_OPENAI_KEYS).find((e) => key.endsWith(e)) ?? ''
-  switch (ending) {
-    case STUB_OPENAI_KEYS.rejected:
-      return apiError(401, 'invalid_request_error', 'invalid_api_key', 'Incorrect API key provided.')
-    case STUB_OPENAI_KEYS.billing:
-      return apiError(429, 'insufficient_quota', 'insufficient_quota', 'You exceeded your current quota.')
-    case STUB_OPENAI_KEYS.rateLimited:
-      return apiError(429, 'requests', 'rate_limit_exceeded', 'Rate limit reached.')
-    case STUB_OPENAI_KEYS.down:
-      return apiError(503, 'server_error', null, 'The server is overloaded.')
-  }
+  const failure = endingFailure(ending)
+  if (failure) return failure
   if (!SPEECH_MODELS.includes(String(body.model)))
     return apiError(404, 'invalid_request_error', 'model_not_found', `The model ${String(body.model)} does not exist`)
   if (!SPEECH_VOICES.includes(String(body.voice)))
@@ -468,9 +463,7 @@ export async function openAiStub(request: Request): Promise<Response> {
   if (path.endsWith('/v1/models') && request.method === 'GET') {
     const key = keyOf(request)
     if (key.endsWith(STUB_OPENAI_KEYS.down)) return apiError(503, 'server_error', null, 'down')
-    return key.startsWith(OPENAI_VALID_PREFIX)
-      ? Response.json({ object: 'list', data: [] })
-      : apiError(401, 'invalid_request_error', 'invalid_api_key', 'Incorrect API key provided.')
+    return key.startsWith(OPENAI_VALID_PREFIX) ? Response.json({ object: 'list', data: [] }) : invalidKey()
   }
   if (path.endsWith('/v1/responses') && request.method === 'POST') return responses(request)
   if (path.endsWith('/v1/audio/speech') && request.method === 'POST') return speech(request)

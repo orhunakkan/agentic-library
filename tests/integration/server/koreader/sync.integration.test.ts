@@ -73,6 +73,18 @@ async function linkedEpub(userId: number) {
   return id
 }
 
+/** The book linked as a PDF of 200 pages. */
+async function linkedPdf(userId: number) {
+  const id = await book(userId)
+  await linkFile(getDb(), userId, id, {
+    partialMd5: PARTIAL,
+    nameMd5: NAME,
+    format: 'pdf',
+    fragments: null,
+    pdfPages: 200,
+  })
+}
+
 const KOREADER_HEADERS = { accept: 'application/vnd.koreader.v1+json', 'content-type': 'application/json' }
 
 function push(headers: Record<string, string>, body: unknown, ip = '203.0.113.7') {
@@ -230,28 +242,14 @@ describe('the KOReader sync server', () => {
 
   it('takes a PDF page sent as a number, and gives it back as text', async () => {
     const ada = await reader('ada')
-    const id = await book(ada.userId)
-    await linkFile(getDb(), ada.userId, id, {
-      partialMd5: PARTIAL,
-      nameMd5: NAME,
-      format: 'pdf',
-      fragments: null,
-      pdfPages: 200,
-    })
+    await linkedPdf(ada.userId)
     expect((await push(ada.headers, { ...place('', 0.5), progress: 101 })).status).toBe(200)
     expect(await (await pull(ada.headers, PARTIAL)).json()).toMatchObject({ progress: '101' })
   })
 
   it('finds the book by the file name’s digest too, and keeps a PDF’s page within the book', async () => {
     const ada = await reader('ada')
-    const id = await book(ada.userId)
-    await linkFile(getDb(), ada.userId, id, {
-      partialMd5: PARTIAL,
-      nameMd5: NAME,
-      format: 'pdf',
-      fragments: null,
-      pdfPages: 200,
-    })
+    await linkedPdf(ada.userId)
     expect((await push(ada.headers, place('101', 0.9, NAME))).status).toBe(200)
     expect(await readingPlace(ada.userId)).toMatchObject({ chapter: 'two', page: 11 })
     expect(await (await pull(ada.headers, NAME.toUpperCase())).json()).toMatchObject({

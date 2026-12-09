@@ -86,6 +86,7 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     values (${userId}, 'pride-and-prejudice', 'chapter-1', 1, 0, 9, ${`${mark} highlight`}, 'pre', 'suf', 'yellow',
       ${`${mark} note`}, '{quotes}')
     returning id`
+  const highlightId = highlight?.id ?? ''
   await raw`
     insert into bookmarks (user_id, user_book_id, chapter, page, start_offset, end_offset, exact)
     values (${userId}, ${bookId}, 'one', 1, 0, 5, ${`${mark} bm`})`
@@ -160,9 +161,10 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     values (${userId}, date_trunc('minute', now()), 321, 45, 3)`
   const [note] = await raw<{ id: string }[]>`
     insert into notes (user_id, title) values (${userId}, ${`${mark} note`}) returning id`
+  const noteId = note?.id ?? ''
   const [notePage] = await raw<{ id: string }[]>`
     insert into note_pages (note_id, position, page)
-    values (${note?.id ?? ''}, 0, ${raw.json({
+    values (${noteId}, 0, ${raw.json({
       version: 1,
       strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }],
     })})
@@ -173,14 +175,14 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`
     insert into note_links (note_id, user_id, book_slug, kind, highlight_id, chapter, page, start_offset, end_offset,
       exact, prefix, suffix)
-    values (${note?.id ?? ''}, ${userId}, 'pride-and-prejudice', 'passage', ${highlight?.id ?? ''}, 'chapter-1', 1, 0, 9,
+    values (${noteId}, ${userId}, 'pride-and-prejudice', 'passage', ${highlightId}, 'chapter-1', 1, 0, 9,
       ${`${mark} highlight`}, 'pre', 'suf')`
   await raw`
     insert into highlight_reviews (highlight_id, user_id, fsrs, due_at, reviewed_at)
-    values (${highlight?.id ?? ''}, ${userId}, '{}'::jsonb, '2026-12-11T09:00:00Z', '2026-12-08T09:00:00Z')`
+    values (${highlightId}, ${userId}, '{}'::jsonb, '2026-12-11T09:00:00Z', '2026-12-08T09:00:00Z')`
   await raw`
     insert into daily_review_picks (user_id, day, highlight_ids, done_ids)
-    values (${userId}, '2026-12-08', ${[highlight?.id ?? '']}::uuid[], ${[highlight?.id ?? '']}::uuid[])`
+    values (${userId}, '2026-12-08', ${[highlightId]}::uuid[], ${[highlightId]}::uuid[])`
   await raw`
     update users set time_zone = 'Europe/Istanbul', notes_page_color = 'dark', daily_review_size = 10
     where id = ${userId}`
@@ -229,7 +231,7 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
 
-  return { userId, username, bookId, audiobookId, shelfId, highlightId: highlight?.id ?? '' }
+  return { userId, username, bookId, audiobookId, shelfId, highlightId }
 }
 
 export const ROWS_PER_USER = {

@@ -92,6 +92,9 @@ async function bodyOf(req: IncomingMessage): Promise<unknown> {
 const refused = (res: ServerResponse) =>
   json(res, 401, { error: { message: 'Invalid API key', type: 'invalid_request_error', code: 'invalid_api_key' } })
 
+const badRequest = (res: ServerResponse, message: string) =>
+  json(res, 400, { error: { message, type: 'invalid_request_error' } })
+
 type Message = { role: string; content: unknown }
 type Body = {
   model?: unknown
@@ -101,6 +104,10 @@ type Body = {
 }
 
 const textOf = (content: unknown) => (typeof content === 'string' ? content : '')
+
+/** JSON as the model writes it: fenced when the request asked for a JSON object rather than a schema. */
+const asWritten = (chat: Body, answer: string) =>
+  chat.response_format?.type === 'json_object' ? `\`\`\`json\n${answer}\n\`\`\`` : answer
 
 /** What the model was sent of the book: how many pages, and whether earlier ones were left out. */
 function seenLine(messages: Message[]): string {
@@ -134,8 +141,7 @@ async function streamAnswer(req: IncomingMessage, res: ServerResponse, body: Bod
   if (kind === 'quiz' || kind === 'flashcards') {
     const json = studyJson(kind, messages.find((m) => m.role === 'user')?.content)
     const padding = model === STUB_ENDPOINT_BEHAVIOURS.padded ? ' '.repeat(300 * 1024) : ''
-    const content = body.response_format?.type === 'json_object' ? `\`\`\`json\n${json}\n\`\`\`` : json
-    send(chunk(model, { content: `${padding}${content}` }, 'stop'))
+    send(chunk(model, { content: `${padding}${asWritten(body, json)}` }, 'stop'))
   } else send(chunk(model, { content: seenLine(messages) }, null))
   if (model === STUB_ENDPOINT_BEHAVIOURS.slow)
     for (let i = 0; i < 40 && open; i++) {
@@ -177,6 +183,18 @@ function completion(res: ServerResponse, body: Body): void {
   })
 }
 
+/** A whole answer to a request for JSON, not streamed: `answer`, as the model writes it. */
+function jsonCompletion(res: ServerResponse, chat: Body, answer: string): void {
+  json(res, 200, {
+    id: 'chatcmpl-stub',
+    object: 'chat.completion',
+    created: 1_790_000_000,
+    model: String(chat.model),
+    choices: [{ index: 0, message: { role: 'assistant', content: asWritten(chat, answer) }, finish_reason: 'stop' }],
+    usage: USAGE,
+  })
+}
+
 /** Why a quiz or flashcards request isn't one the stub takes, or null when it is. */
 function studyProblem(body: Body): string | null {
   const kind = requestKind(body.messages?.at(-1)?.content)
@@ -213,25 +231,10 @@ function xrayProblem(chat: Body): string | null {
 function xray(res: ServerResponse, chat: Body): void {
   const problem = xrayProblem(chat)
   if (problem) {
-    json(res, 400, { error: { message: problem, type: 'invalid_request_error' } })
+    badRequest(res, problem)
     return
   }
-  const answer = xrayJson(textOf(chat.messages?.at(-1)?.content))
-  const fenced = chat.response_format?.type === 'json_object'
-  json(res, 200, {
-    id: 'chatcmpl-stub',
-    object: 'chat.completion',
-    created: 1_790_000_000,
-    model: String(chat.model),
-    choices: [
-      {
-        index: 0,
-        message: { role: 'assistant', content: fenced ? `\`\`\`json\n${answer}\n\`\`\`` : answer },
-        finish_reason: 'stop',
-      },
-    ],
-    usage: USAGE,
-  })
+  jsonCompletion(res, chat, xrayJson(textOf(chat.messages?.at(-1)?.content)))
 }
 
 /** What a note request's user message holds: its text, and whether an image came with it. */
@@ -265,30 +268,16 @@ function noteProblem(chat: Body, kind: NoteKind, text: string): string | null {
 function note(res: ServerResponse, chat: Body, kind: NoteKind): void {
   const sent = noteSent(chat)
   if (sent.image && chat.model === STUB_ENDPOINT_BEHAVIOURS.noImages) {
-    json(res, 400, { error: { message: 'model does not support image input', type: 'invalid_request_error' } })
+    badRequest(res, 'model does not support image input')
     return
   }
   const problem = noteProblem(chat, kind, sent.text)
   if (problem) {
-    json(res, 400, { error: { message: problem, type: 'invalid_request_error' } })
+    badRequest(res, problem)
     return
   }
   const answer = noteAnswer(kind, { ...sent, image: sent.image && chat.model !== STUB_ENDPOINT_BEHAVIOURS.blind })
-  const fenced = chat.response_format?.type === 'json_object'
-  json(res, 200, {
-    id: 'chatcmpl-stub',
-    object: 'chat.completion',
-    created: 1_790_000_000,
-    model: String(chat.model),
-    choices: [
-      {
-        index: 0,
-        message: { role: 'assistant', content: fenced ? `\`\`\`json\n${answer}\n\`\`\`` : answer },
-        finish_reason: 'stop',
-      },
-    ],
-    usage: USAGE,
-  })
+  jsonCompletion(res, chat, answer)
 }
 
 /**
@@ -320,11 +309,12 @@ async function handle(req: IncomingMessage, res: ServerResponse, rest: string, b
     json(res, 200, { object: 'list', data: STUB_ENDPOINT_MODELS.map((id) => ({ id, object: 'model' })) })
   else if (rest === '/chat/completions' && req.method === 'POST') {
     const chat = (typeof body === 'object' && body !== null ? body : {}) as Body
+    const noteRequest = noteKind(chat.messages?.[0]?.content)
     if (chat.model === STUB_ENDPOINT_BEHAVIOURS.down)
       json(res, 503, { error: { message: 'The model is loading', type: 'server_error', code: null } })
     else if (chat.model === STUB_ENDPOINT_BEHAVIOURS.echo)
       json(res, 422, { detail: [{ type: 'value_error', msg: 'unprocessable', input: chat.messages }] })
-    else if (noteKind(chat.messages?.[0]?.content)) note(res, chat, noteKind(chat.messages?.[0]?.content) as NoteKind)
+    else if (noteRequest) note(res, chat, noteRequest)
     else if (isXrayPrompt(chat.messages?.[0]?.content)) xray(res, chat)
     else if (studyProblem(chat))
       json(res, 400, { error: { message: studyProblem(chat), type: 'invalid_request_error' } })

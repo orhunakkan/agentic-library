@@ -8,13 +8,7 @@ describe('partialMd5', () => {
   it('hashes 1 KiB samples at 0, 1 KiB, 4 KiB, 16 KiB and on, as KOReader does', () => {
     const bytes = Uint8Array.from({ length: 300_000 }, (_, i) => i % 251)
     const samples = [0, 1024, 4096, 16_384, 65_536, 262_144].map((offset) => bytes.subarray(offset, offset + 1024))
-    const joined = new Uint8Array(samples.reduce((n, sample) => n + sample.length, 0))
-    let at = 0
-    for (const sample of samples) {
-      joined.set(sample, at)
-      at += sample.length
-    }
-    expect(partialMd5(bytes)).toBe(md5(joined))
+    expect(partialMd5(bytes)).toBe(md5(Buffer.concat(samples)))
   })
 
   it('hashes the whole of a file shorter than 1 KiB', () => {

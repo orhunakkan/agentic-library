@@ -27,6 +27,13 @@ async function migrateBefore(next: string): Promise<void> {
   }
 }
 
+/** Adds a member with a stand-in password hash, and answers their id. */
+async function newMember(username: string): Promise<string> {
+  const [user] = await sql<{ id: string }[]>`
+    insert into users (username, password_hash, role) values (${username}, 'x', 'member') returning id`
+  return user?.id ?? ''
+}
+
 describe('migrations', () => {
   beforeEach(async () => {
     await sql.unsafe('drop schema public cascade; create schema public').simple()
@@ -104,9 +111,7 @@ describe('migrations', () => {
 
   it('take a key for the reader’s own endpoint, and keep one endpoint per reader within its limits', async () => {
     await migrate({ url: databaseUrl })
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('local', 'x', 'member') returning id`
-    const userId = user?.id ?? 0
+    const userId = await newMember('local')
     await sql`
       insert into api_keys (user_id, provider, ciphertext, iv, auth_tag, kek_id, last4)
       values (${userId}, 'compatible', ${Buffer.alloc(1)}, ${Buffer.alloc(12)}, ${Buffer.alloc(16)}, 1, 'abcd')`
@@ -131,11 +136,10 @@ describe('migrations', () => {
 
   it('take ElevenLabs, OpenAI and Readwise keys beside Anthropic ones, and no other provider', async () => {
     await migrate({ url: databaseUrl })
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    const userId = await newMember('reader')
     const key = (provider: string) => sql`
       insert into api_keys (user_id, provider, ciphertext, iv, auth_tag, kek_id, last4)
-      values (${user?.id ?? 0}, ${provider}, ${Buffer.alloc(1)}, ${Buffer.alloc(12)}, ${Buffer.alloc(16)}, 1, 'abcd')`
+      values (${userId}, ${provider}, ${Buffer.alloc(1)}, ${Buffer.alloc(12)}, ${Buffer.alloc(16)}, 1, 'abcd')`
     await key('anthropic')
     await key('elevenlabs')
     await key('openai')
@@ -145,9 +149,7 @@ describe('migrations', () => {
 
   it('let an episode bookmark and place belong to a private audiobook, once each', async () => {
     await migrate({ url: databaseUrl })
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('listener', 'x', 'member') returning id`
-    const userId = user?.id ?? 0
+    const userId = await newMember('listener')
     const [book] = await sql<{ id: string }[]>`
       insert into user_books (user_id, title, author, language, chapter_count, format, audio_ms, audio_bytes)
       values (${userId}, 'Heard', 'An Author', 'en', 2, 'audio', 9000, 36000) returning id`
@@ -173,21 +175,16 @@ describe('migrations', () => {
 
   it('mark the starter books the previous release gave, and nothing else', async () => {
     await migrateBefore('0018')
-    const user = async (name: string) => {
-      const [row] = await sql<{ id: string }[]>`
-        insert into users (username, password_hash, role) values (${name}, 'x', 'member') returning id`
-      return row?.id ?? ''
-    }
     const book = (tx: postgres.Sql | postgres.TransactionSql, userId: string) => tx`
       insert into user_books (user_id, title, author, language, status, chapter_count, html_bytes, ready_at)
       values (${userId}, 'Pride and Prejudice', 'Jane Austen', 'en-GB', 'ready', 1, 10, now())`
-    const given = await user('given')
+    const given = await newMember('given')
     await sql.begin(async (tx) => {
       await book(tx, given)
       await tx`update users set starter_book_at = now() where id = ${given}`
     })
     await book(sql, given)
-    const removed = await user('removed')
+    const removed = await newMember('removed')
     await sql`update users set starter_book_at = now() where id = ${removed}`
     await book(sql, removed)
 
@@ -206,11 +203,10 @@ describe('migrations', () => {
 
   it('add articles to the previous release’s books and audiobooks, all of them not articles', async () => {
     await migrateBefore('0027')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    const userId = await newMember('reader')
     await sql`
       insert into user_books (user_id, title, author, language, chapter_count, format)
-      values (${user?.id ?? ''}, 'A book', 'a', 'en', 1, null), (${user?.id ?? ''}, 'Heard', 'a', 'en', 1, 'audio')`
+      values (${userId}, 'A book', 'a', 'en', 1, null), (${userId}, 'Heard', 'a', 'en', 1, 'audio')`
     await migrate({ url: databaseUrl })
     const rows = await sql<{ article_url: string | null; article_words: number | null }[]>`
       select article_url, article_words from user_books order by title`
@@ -227,11 +223,10 @@ describe('migrations', () => {
 
   it('add an archive date to the previous release’s articles and books, all of them in the inbox, and only for articles', async () => {
     await migrateBefore('0049')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    const userId = await newMember('reader')
     await sql`
       insert into user_books (user_id, title, author, language, chapter_count, article_url)
-      values (${user?.id ?? ''}, 'A book', 'a', 'en', 1, null), (${user?.id ?? ''}, 'Saved', 'a', 'en', 1, 'https://a.test/')`
+      values (${userId}, 'A book', 'a', 'en', 1, null), (${userId}, 'Saved', 'a', 'en', 1, 'https://a.test/')`
     await migrate({ url: databaseUrl })
     const rows = await sql<{ archived_at: Date | null }[]>`select archived_at from user_books order by title`
     expect(rows).toEqual([{ archived_at: null }, { archived_at: null }])
@@ -246,11 +241,10 @@ describe('migrations', () => {
 
   it('add a series and number to the previous release’s books, none of them in one, and never to an article', async () => {
     await migrateBefore('0050')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
+    const userId = await newMember('reader')
     await sql`
       insert into user_books (user_id, title, author, language, chapter_count, article_url)
-      values (${user?.id ?? ''}, 'A book', 'a', 'en', 1, null), (${user?.id ?? ''}, 'Saved', 'a', 'en', 1, 'https://a.test/')`
+      values (${userId}, 'A book', 'a', 'en', 1, null), (${userId}, 'Saved', 'a', 'en', 1, 'https://a.test/')`
     await migrate({ url: databaseUrl })
     const rows = await sql<{ series: string | null; series_number: string | null }[]>`
       select series, series_number from user_books order by title`
@@ -322,9 +316,7 @@ describe('migrations', () => {
 
   it('add notes and the page colour to the previous release’s users, keeping them as they were', async () => {
     await migrateBefore('0030')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('writer', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('writer')
     const before = await sql`select id, username, password_hash, role, created_at from users order by id`
 
     await migrate({ url: databaseUrl })
@@ -354,9 +346,7 @@ describe('migrations', () => {
 
   it('give each of the previous release’s notes one page, holding its strokes, at the same revision', async () => {
     await migrateBefore('0044')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('writer', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('writer')
     const inked = { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50] }] }
     const blank = { version: 1, strokes: [] }
     await sql`
@@ -392,9 +382,7 @@ describe('migrations', () => {
 
   it('add note links beside the previous release’s notes, keeping them as they were and unattached', async () => {
     await migrateBefore('0046')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('writer', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('writer')
     const [note] = await sql<{ id: string }[]>`
       insert into notes (user_id, title, revision) values (${userId}, 'Kept', 3) returning id`
     const noteId = note?.id ?? ''
@@ -421,9 +409,7 @@ describe('migrations', () => {
 
   it('make every finished book Finished, with one read on the day it was finished, and keep finished_books', async () => {
     await migrateBefore('0047')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('finisher', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('finisher')
     const [book] = await sql<{ id: string }[]>`
       insert into user_books (user_id, title, author, language, status, chapter_count, ready_at)
       values (${userId}, 'Mine', 'Ada', 'en', 'ready', 1, now()) returning id`
@@ -478,9 +464,7 @@ describe('migrations', () => {
 
   it('bring the previous release’s books and audiobooks through unpaired, and let an audiobook pair', async () => {
     await migrateBefore('0031')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('reader')
     await sql`
       insert into user_books (user_id, title, author, language, chapter_count, status, format)
       values (${userId}, 'A book', 'a', 'en', 1, 'ready', null), (${userId}, 'Heard', 'a', 'en', 1, 'ready', 'audio')`
@@ -503,11 +487,10 @@ describe('migrations', () => {
 
   it('bring the previous release’s audio chapters through matched to no ebook chapter', async () => {
     await migrateBefore('0045')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('listener', 'x', 'member') returning id`
+    const userId = await newMember('listener')
     const [book] = await sql<{ id: string }[]>`
       insert into user_books (user_id, title, author, language, chapter_count, status, format)
-      values (${user?.id ?? ''}, 'Heard', 'a', 'en', 2, 'ready', 'audio') returning id`
+      values (${userId}, 'Heard', 'a', 'en', 2, 'ready', 'audio') returning id`
     const bookId = book?.id ?? ''
     await sql`
       insert into user_book_audio_files (book_id, n, media_type, bytes, received, duration_ms)
@@ -535,9 +518,7 @@ describe('migrations', () => {
 
   it('make the previous release’s access tokens write tokens, and a new one read only', async () => {
     await migrateBefore('0033')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('scripter', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('scripter')
     const insert = (name: string, hash: Buffer) => sql`
       insert into access_tokens (user_id, token_hash, name, expires_at)
       values (${userId}, ${hash}, ${name}, now() + interval '1 day')`
@@ -617,11 +598,10 @@ describe('migrations', () => {
 
   it('count the words on each page of the previous release’s chapters as the import does', async () => {
     await migrateBefore('0051')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('importer', 'x', 'member') returning id`
+    const userId = await newMember('importer')
     const [book] = await sql<{ id: string }[]>`
       insert into user_books (user_id, title, author, language, chapter_count, status)
-      values (${user?.id ?? ''}, 'Prose', 'a', 'en', 3, 'ready') returning id`
+      values (${userId}, 'Prose', 'a', 'en', 3, 'ready') returning id`
     const bookId = book?.id ?? ''
     const prose = [
       '<p>It’s a truth <em>universally</em> acknowledged, that a single man in possession of a good fortune,</p>',
@@ -648,11 +628,10 @@ describe('migrations', () => {
 
   it('give the previous release’s highlights no tags, and take ten tags at most', async () => {
     await migrateBefore('0052')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('tagger', 'x', 'member') returning id`
+    const userId = await newMember('tagger')
     await sql`
       insert into highlights (user_id, book_slug, page, start_offset, end_offset, exact, color, note)
-      values (${user?.id ?? ''}, 'pride-and-prejudice', 1, 0, 1, 'x', 'yellow', 'kept')`
+      values (${userId}, 'pride-and-prejudice', 1, 0, 1, 'x', 'yellow', 'kept')`
     const kept = () => sql`select book_slug, exact, color, note, updated_at from highlights`
     const before = await kept()
 
@@ -667,9 +646,7 @@ describe('migrations', () => {
 
   it('give the previous release’s endpoints no speech settings and its usage no other characters', async () => {
     await migrateBefore('0053')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('listener', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('listener')
     await sql`insert into ai_endpoints (user_id, base_url, model) values (${userId}, 'https://openrouter.ai/api/v1', 'm')`
     await sql`insert into speech_usage (user_id, minute, characters, requests) values (${userId}, now(), 120, 3)`
     const endpoints = () => sql`select base_url, model, context_tokens, created_at, updated_at from ai_endpoints`
@@ -692,9 +669,8 @@ describe('migrations', () => {
 
   it('give the previous release’s shelves no rules, and keep rules to an object of at most 2,000 bytes', async () => {
     await migrateBefore('0054')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('shelver', 'x', 'member') returning id`
-    await sql`insert into shelves (user_id, name, name_key) values (${user?.id ?? ''}, 'To read', 'to read')`
+    const userId = await newMember('shelver')
+    await sql`insert into shelves (user_id, name, name_key) values (${userId}, 'To read', 'to read')`
     const kept = () => sql`select id, name, name_key, created_at from shelves`
     const before = await kept()
 
@@ -710,11 +686,10 @@ describe('migrations', () => {
 
   it('give the previous release’s books no page progression or text direction, and allow only ltr and rtl', async () => {
     await migrateBefore('0055')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('rtl-reader', 'x', 'member') returning id`
+    const userId = await newMember('rtl-reader')
     await sql`
       insert into user_books (user_id, title, author, language, chapter_count)
-      values (${user?.id ?? ''}, 'كتاب', 'a', 'ar', 1)`
+      values (${userId}, 'كتاب', 'a', 'ar', 1)`
     await migrate({ url: databaseUrl })
     expect(await sql`select page_progression, text_direction from user_books`).toEqual([
       { page_progression: null, text_direction: null },
@@ -726,9 +701,7 @@ describe('migrations', () => {
 
   it('keep the previous release’s reading time, with no book, no start and no words, and one book at most', async () => {
     await migrateBefore('0056')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('timer', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('timer')
     await sql`
       insert into reading_time (user_id, id, kind, day, seconds)
       values (${userId}, gen_random_uuid(), 'reading', '2026-12-01', 600),
@@ -842,9 +815,7 @@ describe('migrations', () => {
 
   it('add e-reader keys: a hash of 32 bytes, each once, and a name of 1 to 60 characters', async () => {
     await migrate({ url: databaseUrl })
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('reader')
     const insert = (hash: Buffer, name: string) =>
       sql`insert into opds_keys (user_id, key_hash, name) values (${userId}, ${hash}, ${name})`
     await insert(Buffer.alloc(32, 1), 'Kobo')
@@ -857,9 +828,7 @@ describe('migrations', () => {
 
   it('add KOReader files: one per book, digests of 32 hex characters, gone with the book', async () => {
     await migrate({ url: databaseUrl })
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('reader')
     const [book] = await sql<{ id: string }[]>`
       insert into user_books (user_id, title, author, language, chapter_count)
       values (${userId}, 'A book', 'a', 'en', 3) returning id`
@@ -873,11 +842,10 @@ describe('migrations', () => {
     await expect(link({ format: 'mobi' })).rejects.toThrow(/check/)
     await expect(link({ fragments: Array.from({ length: 5001 }, () => 0) })).rejects.toThrow(/check/)
     await expect(link({ format: 'pdf', pages: 2001 })).rejects.toThrow(/check/)
-    const [other] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('other', 'x', 'member') returning id`
+    const otherId = await newMember('other')
     await expect(sql`
       insert into koreader_files (user_book_id, user_id, partial_md5, name_md5, format)
-      values (${bookId}, ${other?.id ?? ''}, ${digest}, ${digest}, 'pdf')`).rejects.toThrow(/foreign key/)
+      values (${bookId}, ${otherId}, ${digest}, ${digest}, 'pdf')`).rejects.toThrow(/foreign key/)
     await link({ fragments: [0, null, 1] })
     await expect(link({})).rejects.toThrow(/duplicate/)
     expect(await sql`select fragments, ko_progress from koreader_files`).toEqual([
@@ -889,9 +857,7 @@ describe('migrations', () => {
 
   it('add a KOReader hash to e-reader keys, leaving keys made before without one', async () => {
     await migrateBefore('0063')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
-    const userId = user?.id ?? ''
+    const userId = await newMember('reader')
     await sql`insert into opds_keys (user_id, key_hash, name) values (${userId}, ${Buffer.alloc(32, 1)}, 'Old')`
     await migrate({ url: databaseUrl })
     expect(await sql`select name, sync_hash from opds_keys`).toEqual([{ name: 'Old', sync_hash: null }])
@@ -904,9 +870,8 @@ describe('migrations', () => {
 
   it('add page texts beside the previous release’s note pages, keeping the pages as they were', async () => {
     await migrateBefore('0064')
-    const [user] = await sql<{ id: string }[]>`
-      insert into users (username, password_hash, role) values ('reader', 'x', 'member') returning id`
-    const [note] = await sql<{ id: string }[]>`insert into notes (user_id) values (${user?.id ?? ''}) returning id`
+    const userId = await newMember('reader')
+    const [note] = await sql<{ id: string }[]>`insert into notes (user_id) values (${userId}) returning id`
     const page = { version: 1, strokes: [] }
     const [stored] = await sql<{ id: string }[]>`
       insert into note_pages (note_id, position, page) values (${note?.id ?? ''}, 0, ${sql.json(page)}) returning id`

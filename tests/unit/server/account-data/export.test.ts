@@ -1107,7 +1107,7 @@ describe('toAccountExport', () => {
         ],
       },
     ])
-    const unchecked = { ...rows().feeds[0], checkedAt: null } as ReturnType<typeof rows>['feeds'][number]
+    const unchecked = { ...rows().feeds[0], checkedAt: null } as AccountRows['feeds'][number]
     expect(toAccountExport({ ...rows(), feeds: [unchecked] }, options).feeds[0]?.checkedAt).toBeNull()
   })
 

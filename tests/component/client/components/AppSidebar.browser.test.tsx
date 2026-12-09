@@ -13,13 +13,17 @@ const VIEWER = { username: 'ada', role: 'member' as const }
 
 const main = page.getByRole('navigation', { name: 'Main' })
 
+/** The main navigation's links' text, in order. */
+const linkNames = () =>
+  main
+    .getByRole('link')
+    .elements()
+    .map((link) => link.textContent)
+
 describe('SidebarContent', () => {
   it('shows Notes after Highlights to a signed-in reader, and marks it on a note', async () => {
     await mountAt('/account/notes/new', <SidebarContent nav={NAV} viewer={VIEWER} />, { viewer: VIEWER })
-    const names = main
-      .getByRole('link')
-      .elements()
-      .map((link) => link.textContent)
+    const names = linkNames()
     expect(names.indexOf('Notes')).toBe(names.indexOf('Highlights') + 1)
     const notes = main.getByRole('link', { name: 'Notes' })
     await expect.element(notes).toHaveAttribute('href', '/account/notes')
@@ -28,10 +32,7 @@ describe('SidebarContent', () => {
 
   it('shows Journal after Notes to a signed-in reader, and marks it on the Journal page', async () => {
     await mountAt('/account/journal', <SidebarContent nav={NAV} viewer={VIEWER} />, { viewer: VIEWER })
-    const names = main
-      .getByRole('link')
-      .elements()
-      .map((link) => link.textContent)
+    const names = linkNames()
     expect(names.indexOf('Journal')).toBe(names.indexOf('Notes') + 1)
     const journal = main.getByRole('link', { name: 'Journal' })
     await expect.element(journal).toHaveAttribute('href', '/account/journal')
@@ -40,10 +41,7 @@ describe('SidebarContent', () => {
 
   it('shows Feed after Articles to a signed-in reader, and marks it on the Feed page', async () => {
     await mountAt('/account/feed', <SidebarContent nav={NAV} viewer={VIEWER} />, { viewer: VIEWER })
-    const names = main
-      .getByRole('link')
-      .elements()
-      .map((link) => link.textContent)
+    const names = linkNames()
     expect(names.indexOf('Feed')).toBe(names.indexOf('Articles') + 1)
     const feed = main.getByRole('link', { name: 'Feed' })
     await expect.element(feed).toHaveAttribute('href', '/account/feed')

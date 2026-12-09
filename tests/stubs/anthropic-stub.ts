@@ -126,31 +126,13 @@ function readEvents(model: string, round: number, paths: string[]): StubEvent[] 
     blockStop(i + 2),
   ])
   return [
-    {
-      type: 'message_start',
-      message: {
-        id: `msg_stub_${round}`,
-        type: 'message',
-        role: 'assistant',
-        model,
-        content: [],
-        stop_reason: null,
-        stop_sequence: null,
-        stop_details: null,
-        usage,
-      },
-    },
+    messageStart(model, usage, `msg_stub_${round}`),
     ...thinking,
     textBlockStart(1),
     textDelta(1, `Reading ${paths.join(' and ')}.`),
     blockStop(1),
     ...uses,
-    {
-      type: 'message_delta',
-      delta: { stop_reason: 'tool_use', stop_sequence: null, stop_details: null },
-      usage: { ...usage, output_tokens: 20 },
-    },
-    { type: 'message_stop' },
+    ...messageEnd(usage, 'tool_use', 20),
   ]
 }
 
@@ -163,11 +145,9 @@ function nextReads(body: Record<string, unknown>): string[] | null {
   return wantedReads(questionOf(body))[rounds.length] ?? null
 }
 
-const firstContent = (body: Record<string, unknown>) =>
-  (body.messages as { content: unknown }[] | undefined)?.[0]?.content
+const firstContent = (body: Record<string, unknown>) => messagesOf(body)[0]?.content
 
-const lastContent = (body: Record<string, unknown>) =>
-  (body.messages as { content: unknown }[] | undefined)?.at(-1)?.content
+const lastContent = (body: Record<string, unknown>) => messagesOf(body).at(-1)?.content
 
 function documents(body: Record<string, unknown>): StubDocument[] {
   const first = firstContent(body)
@@ -204,34 +184,41 @@ const textBlockStart = (index: number): StubEvent => ({
 
 const blockStop = (index: number): StubEvent => ({ type: 'content_block_stop', index })
 
+type Usage = Record<string, number>
+
+/** A streamed answer's first event: the message with no content yet, and the usage it starts with. */
+const messageStart = (model: string, usage: Usage, id = 'msg_stub'): StubEvent => ({
+  type: 'message_start',
+  message: {
+    id,
+    type: 'message',
+    role: 'assistant',
+    model,
+    content: [],
+    stop_reason: null,
+    stop_sequence: null,
+    stop_details: null,
+    usage,
+  },
+})
+
+/** A streamed answer's last events: why it stopped, and its usage with the tokens it wrote. */
+const messageEnd = (usage: Usage, stopReason: string, outputTokens: number): StubEvent[] => [
+  {
+    type: 'message_delta',
+    delta: { stop_reason: stopReason, stop_sequence: null, stop_details: null },
+    usage: { ...usage, output_tokens: outputTokens },
+  },
+  { type: 'message_stop' },
+]
+
 function answerEvents(model: string, docs: StubDocument[], ending: string, lastMessage: unknown): StubEvent[] {
   const pages = docs.flatMap((d) => d.source.content).filter((b) => HEADING.test(b.text)).length
   const last = docs.length - 1
   const lastBlock = (docs[last]?.source.content.length ?? 1) - 1
   const usage = { input_tokens: 120, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
-  const start = {
-    type: 'message_start',
-    message: {
-      id: 'msg_stub',
-      type: 'message',
-      role: 'assistant',
-      model,
-      content: [],
-      stop_reason: null,
-      stop_sequence: null,
-      stop_details: null,
-      usage,
-    },
-  }
-  const end = (stop_reason: string, output_tokens: number) => [
-    {
-      type: 'message_delta',
-      delta: { stop_reason, stop_sequence: null, stop_details: null },
-      usage: { ...usage, output_tokens },
-    },
-    { type: 'message_stop' },
-  ]
-  if (ending === STUB_KEYS.refusal) return [start, ...end('refusal', 0)]
+  const start = messageStart(model, usage)
+  if (ending === STUB_KEYS.refusal) return [start, ...messageEnd(usage, 'refusal', 0)]
   const thinking = [
     { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
     { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: '' } },
@@ -240,7 +227,7 @@ function answerEvents(model: string, docs: StubDocument[], ending: string, lastM
   ]
   const kind = requestKind(lastMessage)
   if ((kind === 'quiz' || kind === 'flashcards') && ending !== STUB_KEYS.badFormat) {
-    return [start, ...thinking, ...studyBlocks(kind, last, lastBlock), ...end('end_turn', 900)]
+    return [start, ...thinking, ...studyBlocks(kind, last, lastBlock), ...messageEnd(usage, 'end_turn', 900)]
   }
   const seen = `I can see ${pages} pages of the book${sentBesidesTheBook(lastMessage)}`
   const opening = [textBlockStart(1), textDelta(1, seen), blockStop(1)]
@@ -257,7 +244,16 @@ function answerEvents(model: string, docs: StubDocument[], ending: string, lastM
     ending === STUB_KEYS.slow
       ? Array.from({ length: 40 }, (_, i) => textDelta(3, `word${i} `))
       : [textDelta(3, '.\n\nFor example:\n\n```js\nconst answer = 42\n```')]
-  return [start, ...thinking, ...opening, ...cited, textBlockStart(3), ...words, blockStop(3), ...end('end_turn', 64)]
+  return [
+    start,
+    ...thinking,
+    ...opening,
+    ...cited,
+    textBlockStart(3),
+    ...words,
+    blockStop(3),
+    ...messageEnd(usage, 'end_turn', 64),
+  ]
 }
 
 function studyBlocks(kind: 'quiz' | 'flashcards', documentIndex: number, blockIndex: number): StubEvent[] {
@@ -320,31 +316,12 @@ function xrayProblem(request: Request, body: Record<string, unknown>): string | 
 /** One streamed X-Ray answer: the stub's JSON as one text block, or a refusal. 1,500 tokens in and 300 out. */
 function xrayEvents(model: string, ending: string, message: unknown): StubEvent[] {
   const usage = { input_tokens: 1_500, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
-  const start = {
-    type: 'message_start',
-    message: {
-      id: 'msg_stub',
-      type: 'message',
-      role: 'assistant',
-      model,
-      content: [],
-      stop_reason: null,
-      stop_sequence: null,
-      stop_details: null,
-      usage,
-    },
-  }
   const refused = ending === STUB_KEYS.refusal
   const text = refused ? [] : [textBlockStart(0), textDelta(0, xrayJson(message)), blockStop(0)]
   return [
-    start,
+    messageStart(model, usage),
     ...text,
-    {
-      type: 'message_delta',
-      delta: { stop_reason: refused ? 'refusal' : 'end_turn', stop_sequence: null, stop_details: null },
-      usage: { ...usage, output_tokens: refused ? 0 : 300 },
-    },
-    { type: 'message_stop' },
+    ...messageEnd(usage, refused ? 'refusal' : 'end_turn', refused ? 0 : 300),
   ]
 }
 
@@ -367,18 +344,46 @@ function noteProblem(request: Request, body: Record<string, unknown>, kind: Note
 
 /** What a note request's one message holds: its text, and whether an image came with it. */
 function noteSent(body: Record<string, unknown>): { image: boolean; text: string } {
-  const content = messagesOf(body)[0]?.content
-  if (typeof content === 'string') return { image: false, text: content }
-  const blocks = blocksOf(messagesOf(body)[0]) as (StubBlock & { text?: string; source?: { type?: string } })[]
+  const [message] = messagesOf(body)
+  if (typeof message?.content === 'string') return { image: false, text: message.content }
+  const blocks = blocksOf(message) as (StubBlock & { text?: string; source?: { type?: string } })[]
   return {
     image: blocks.some((block) => block.type === 'image' && block.source?.type === 'base64'),
     text: blocks.map((block) => block.text ?? '').join(''),
   }
 }
 
+/**
+ * A whole answer, not streamed: `text` as one block, or no content when the key's ending asks for a refusal, with the
+ * tokens it took in and wrote.
+ */
+function wholeMessage(
+  body: Record<string, unknown>,
+  ending: string,
+  text: string,
+  tokens: { input: number; output: number },
+): Response {
+  const refused = ending === STUB_KEYS.refusal
+  return Response.json({
+    id: 'msg_stub',
+    type: 'message',
+    role: 'assistant',
+    model: String(body.model),
+    content: refused ? [] : [{ type: 'text', text, citations: null }],
+    stop_reason: refused ? 'refusal' : 'end_turn',
+    stop_sequence: null,
+    stop_details: null,
+    usage: {
+      input_tokens: tokens.input,
+      output_tokens: refused ? 0 : tokens.output,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+    },
+  })
+}
+
 /** The stub's answer to a note request, not streamed: 1,600 tokens in and 20 out, or a refusal. */
 function noteMessage(body: Record<string, unknown>, kind: NoteKind, ending: string): Response {
-  const refused = ending === STUB_KEYS.refusal
   const answer =
     ending === STUB_KEYS.badFormat
       ? 'The page says: Stub handwriting'
@@ -387,22 +392,7 @@ function noteMessage(body: Record<string, unknown>, kind: NoteKind, ending: stri
         : ending === STUB_KEYS.controlPage
           ? JSON.stringify({ seen: true, text: 'Line\u0000 one\u0007\n\tTwo\r\nThree' })
           : noteAnswer(kind, noteSent(body))
-  return Response.json({
-    id: 'msg_stub',
-    type: 'message',
-    role: 'assistant',
-    model: String(body.model),
-    content: refused ? [] : [{ type: 'text', text: answer, citations: null }],
-    stop_reason: refused ? 'refusal' : 'end_turn',
-    stop_sequence: null,
-    stop_details: null,
-    usage: {
-      input_tokens: 1_600,
-      output_tokens: refused ? 0 : 20,
-      cache_creation_input_tokens: 0,
-      cache_read_input_tokens: 0,
-    },
-  })
+  return wholeMessage(body, ending, answer, { input: 1_600, output: 20 })
 }
 
 async function translation(request: Request, body: Record<string, unknown>, ending: string): Promise<Response> {
@@ -417,23 +407,7 @@ async function translation(request: Request, body: Record<string, unknown>, endi
     })
   }
   const answer = translated(translationAsk(body.system, firstContent(body)))
-  const refused = ending === STUB_KEYS.refusal
-  return Response.json({
-    id: 'msg_stub',
-    type: 'message',
-    role: 'assistant',
-    model: String(body.model),
-    content: refused ? [] : [{ type: 'text', text: answer, citations: null }],
-    stop_reason: refused ? 'refusal' : 'end_turn',
-    stop_sequence: null,
-    stop_details: null,
-    usage: {
-      input_tokens: 90,
-      output_tokens: refused ? 0 : 12,
-      cache_creation_input_tokens: 0,
-      cache_read_input_tokens: 0,
-    },
-  })
+  return wholeMessage(body, ending, answer, { input: 90, output: 12 })
 }
 
 async function messages(request: Request): Promise<Response> {
@@ -467,26 +441,14 @@ async function messages(request: Request): Promise<Response> {
   }
   if (translating) return translation(request, body, ending)
   if (note) return noteMessage(body, note, ending)
-  if (xray)
-    return sseResponse(
-      xrayEvents(String(body.model), ending, lastContent(body)),
-      0,
-      request.signal,
-      () => stats.aborted++,
-    )
+  const stream = (events: StubEvent[], delayMs = 0) =>
+    sseResponse(events, delayMs, request.signal, () => stats.aborted++)
+  if (xray) return stream(xrayEvents(String(body.model), ending, lastContent(body)))
   const reads = nextReads(body)
-  if (reads)
-    return sseResponse(
-      readEvents(String(body.model), messagesOf(body).length, reads),
-      0,
-      request.signal,
-      () => stats.aborted++,
-    )
-  return sseResponse(
+  if (reads) return stream(readEvents(String(body.model), messagesOf(body).length, reads))
+  return stream(
     answerEvents(String(body.model), documents(body), ending, lastContent(body)),
     ending === STUB_KEYS.slow ? 150 : 0,
-    request.signal,
-    () => stats.aborted++,
   )
 }
 
