@@ -172,6 +172,16 @@ describe('the reader’s feeds and posts', () => {
     expect(await listNewItems(getDb(), await reader())).toEqual([])
   })
 
+  it('lists undated posts found together in the feed’s own order', async () => {
+    const userId = await reader()
+    const undated = posts(1, 12).map((post) => ({ ...post, publishedAt: null }))
+    const feed = await follow(userId, [])
+    await storeItems(getDb(), feed.id, userId, undated, { first: false })
+    expect((await listNewItems(getDb(), userId)).map((item) => item.title)).toEqual(
+      Array.from({ length: 12 }, (_, i) => `Post ${12 - i}`),
+    )
+  })
+
   it('lists at most 300 new posts', async () => {
     const userId = await reader()
     for (let i = 0; i < 4; i++) {

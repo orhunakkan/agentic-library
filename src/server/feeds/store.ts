@@ -112,7 +112,8 @@ function unique(entries: readonly FeedEntry[]): FeedEntry[] {
 /**
  * Stores a feed's posts that it doesn't have yet. A first fetch keeps its newest 20 as new and the rest as
  * dismissed, so a check never shows a feed's back catalogue; later checks add at most the newest 50 new posts and leave
- * the rest for the next. A post already kept is never changed, so one saved or dismissed never comes back. The feed
+ * the rest for the next. Posts found together are a microsecond apart in `found_at`, newest first, so they list in
+ * that order even without dates. A post already kept is never changed, so one saved or dismissed never comes back. The feed
  * then keeps its newest 200 posts, and any its answer still lists, which would otherwise come back as new.
  * Answers how many new posts were added.
  */
@@ -139,13 +140,16 @@ export async function storeItems(
   let added = 0
   if (rows.length) {
     const inserted = await db<{ state: string }[]>`
-      insert into feed_items (feed_id, user_id, guid, url, title, author, summary, published_at, state)
-      select ${feedId}, ${userId}, * from unnest(
+      insert into feed_items (feed_id, user_id, guid, url, title, author, summary, published_at, state, found_at)
+      select ${feedId}, ${userId}, guid, url, title, author, summary, published_at, state,
+        now() - n * interval '1 microsecond'
+      from unnest(
         ${rows.map((row) => row.entry.guid)}::text[], ${rows.map((row) => row.entry.url)}::text[],
         ${rows.map((row) => row.entry.title)}::text[], ${rows.map((row) => row.entry.author)}::text[],
         ${rows.map((row) => row.entry.summary)}::text[],
         ${rows.map((row) => row.entry.publishedAt?.toISOString() ?? null)}::timestamptz[],
-        ${rows.map((row) => row.state)}::text[])
+        ${rows.map((row) => row.state)}::text[]
+      ) with ordinality as t(guid, url, title, author, summary, published_at, state, n)
       on conflict (feed_id, guid) do nothing
       returning state`
     added = inserted.filter((row) => row.state === 'new').length
