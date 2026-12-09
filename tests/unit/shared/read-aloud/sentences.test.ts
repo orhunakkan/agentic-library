@@ -223,10 +223,8 @@ describe('every page the app serves', () => {
 
 describe('utterances: notes and maths', () => {
   it('says a formula longer than an utterance once, and never says nothing', () => {
-    const page = chapterPageBlocks(
-      `<p>Before.</p><p><math display="block"><mrow>${'<mi>x</mi><mo>+</mo>'.repeat(120)}</mrow></math></p><p>After.</p>`,
-    )
-    expect(utterances(page, 'en').map((u) => u.say)).toEqual(['Before.', 'equation', 'After.'])
+    const formula = `<math display="block"><mrow>${'<mi>x</mi><mo>+</mo>'.repeat(120)}</mrow></math>`
+    expect(said(`<p>Before.</p><p>${formula}</p><p>After.</p>`)).toEqual(['Before.', 'equation', 'After.'])
   })
 
   it('keeps a heading that starts with a formula one heading utterance', () => {

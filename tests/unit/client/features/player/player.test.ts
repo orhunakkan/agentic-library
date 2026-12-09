@@ -463,19 +463,14 @@ describe('up next, when read aloud ends a book', () => {
 
   it('doesn’t play what comes up next when the reader started something while it was being fetched', async () => {
     vi.useFakeTimers()
-    let answer: (next: { book: string; title: string } | null) => void = () => {}
-    const upNext = vi.fn(
-      () =>
-        new Promise<{ book: string; title: string } | null>((resolve) => {
-          answer = resolve
-        }),
-    )
+    const next = Promise.withResolvers<{ book: string; title: string } | null>()
+    const upNext = vi.fn(() => next.promise)
     const t = setup({ upNext })
     await toTheEnd(t)
     vi.advanceTimersByTime(UP_NEXT_DELAY_MS)
     await flush()
     t.player.readAloud.close()
-    answer({ book: 'walden', title: 'Walden' })
+    next.resolve({ book: 'walden', title: 'Walden' })
     await flush()
     expect(t.deps.onUpNext).not.toHaveBeenCalled()
     expect(t.player.state().readAloud.book).toBeNull()

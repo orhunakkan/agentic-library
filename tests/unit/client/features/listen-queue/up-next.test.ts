@@ -7,22 +7,9 @@ import {
   upNextFrom,
 } from '~/client/features/listen-queue/up-next'
 import type { QueueItem } from '~/shared/listen-queue/contract'
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const EMMA: QueueItem = { book: 'emma', title: 'Emma', author: 'Jane Austen', kind: 'book', href: '/library/a/emma' }
-
-function memoryStorage(): Storage {
-  const values = new Map<string, string>()
-  return {
-    get length() {
-      return values.size
-    },
-    clear: () => values.clear(),
-    getItem: (key) => values.get(key) ?? null,
-    key: (i) => [...values.keys()][i] ?? null,
-    removeItem: (key) => void values.delete(key),
-    setItem: (key, value) => void values.set(key, value),
-  }
-}
 
 describe('the autoplay switch', () => {
   it('is on until the reader turns it off, and is kept on the device', () => {

@@ -21,7 +21,8 @@ function fakeServer(start: QueueItem[] = []) {
   const known = new Map([EMMA, WALDEN, ESSAY].map((i) => [i.book, i]))
   const changes: QueueChange[] = []
   let refuse: QueueResult | null = null
-  const change = vi.fn(async (next: QueueChange): Promise<QueueResult> => {
+  /** How the endpoint answers a change, for a test that holds one back before letting it answer. */
+  const answer = async (next: QueueChange): Promise<QueueResult> => {
     changes.push(next)
     if (refuse) return refuse
     if (next.intent === 'add') {
@@ -37,9 +38,10 @@ function fakeServer(start: QueueItem[] = []) {
       ]
     else items = []
     return { ok: true, value: [...items] }
-  })
+  }
   return {
-    change,
+    change: vi.fn(answer),
+    answer,
     changes,
     load: vi.fn(async (): Promise<QueueState> => ({ state: 'ready', items: [...items] })),
     refuseWith: (result: QueueResult | null) => {
@@ -148,20 +150,16 @@ describe('changes', () => {
   it('sends one change at a time, in order, so answers can’t land out of turn', async () => {
     const { store, books, server } = setup([EMMA])
     await store.start(true)
-    let release = () => {}
-    const slow = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const answer = server.change.getMockImplementation()
+    const slow = Promise.withResolvers<void>()
     server.change.mockImplementationOnce(async (change) => {
-      await slow
-      return (answer as NonNullable<typeof answer>)(change)
+      await slow.promise
+      return server.answer(change)
     })
     const first = store.add('walden')
     const second = store.remove('emma')
     await Promise.resolve()
     expect(server.change).toHaveBeenCalledOnce()
-    release()
+    slow.resolve()
     await Promise.all([first, second])
     expect(server.changes.map((c) => c.intent)).toEqual(['add', 'remove'])
     expect(books()).toEqual(['walden'])
@@ -251,17 +249,12 @@ describe('takeNext', () => {
 
 describe('signing out', () => {
   it('drops a read that answers after the reader signed out', async () => {
-    let answer: (state: QueueState) => void = () => {}
-    const load = vi.fn(
-      () =>
-        new Promise<QueueState>((resolve) => {
-          answer = resolve
-        }),
-    )
+    const read = Promise.withResolvers<QueueState>()
+    const load = vi.fn(() => read.promise)
     const { store } = setup([], { load })
     const started = store.start(true)
     await store.start(false)
-    answer({ state: 'ready', items: [EMMA] })
+    read.resolve({ state: 'ready', items: [EMMA] })
     await started
     expect(store.getSnapshot()).toEqual({ state: 'signed_out', items: [] })
   })
@@ -276,15 +269,6 @@ describe('signing out', () => {
     expect(server.load).toHaveBeenCalledTimes(2)
   })
 })
-
-/** A change that answers only when the test lets it, to put two changes, or a change and a read, in flight at once. */
-function held<T>() {
-  let release: (value: T) => void = () => {}
-  const promise = new Promise<T>((resolve) => {
-    release = resolve
-  })
-  return { promise, release }
-}
 
 describe('changes in flight together (#102 review)', () => {
   it('puts back only the refused change when two refused removals were in flight', async () => {
@@ -301,18 +285,17 @@ describe('changes in flight together (#102 review)', () => {
   it('keeps showing a change still on its way when an earlier change answers', async () => {
     const { store, books, server } = setup([EMMA, WALDEN, ESSAY])
     await store.start(true)
-    const answer = server.change.getMockImplementation()
-    const later = held<void>()
-    server.change.mockImplementationOnce(async (change) => (answer as NonNullable<typeof answer>)(change))
+    const later = Promise.withResolvers<void>()
+    server.change.mockImplementationOnce(async (change) => server.answer(change))
     server.change.mockImplementationOnce(async (change) => {
       await later.promise
-      return (answer as NonNullable<typeof answer>)(change)
+      return server.answer(change)
     })
     const first = store.remove('emma')
     const second = store.remove('walden')
     await first
     expect(books()).toEqual(['essay'])
-    later.release()
+    later.resolve()
     await second
     expect(books()).toEqual(['essay'])
   })
@@ -320,11 +303,11 @@ describe('changes in flight together (#102 review)', () => {
   it('drops a read that began before a change was sent, which would undo it', async () => {
     const { store, books, server } = setup([])
     await store.start(true)
-    const read = held<QueueState>()
+    const read = Promise.withResolvers<QueueState>()
     server.load.mockImplementationOnce(() => read.promise)
     const reloading = store.load()
     await store.add('emma')
-    read.release({ state: 'ready', items: [] })
+    read.resolve({ state: 'ready', items: [] })
     await reloading
     expect(books()).toEqual(['emma'])
   })
@@ -342,15 +325,14 @@ describe('changes in flight together (#102 review)', () => {
   it('drops the answer of a change that lands after the reader signed out', async () => {
     const { store, server } = setup([EMMA])
     await store.start(true)
-    const answer = server.change.getMockImplementation()
-    const later = held<void>()
+    const later = Promise.withResolvers<void>()
     server.change.mockImplementationOnce(async (change) => {
       await later.promise
-      return (answer as NonNullable<typeof answer>)(change)
+      return server.answer(change)
     })
     const adding = store.add('walden')
     await store.start(false)
-    later.release()
+    later.resolve()
     await adding
     expect(store.getSnapshot()).toEqual({ state: 'signed_out', items: [] })
   })
@@ -360,15 +342,14 @@ describe('takeNext, picking without the network (#102 review)', () => {
   it('answers at once, without waiting for the removal, which goes on in the background', async () => {
     const { store, books, server } = setup([EMMA, WALDEN])
     await store.start(true)
-    const removal = held<void>()
-    const answer = server.change.getMockImplementation()
+    const removal = Promise.withResolvers<void>()
     server.change.mockImplementationOnce(async (change) => {
       await removal.promise
-      return (answer as NonNullable<typeof answer>)(change)
+      return server.answer(change)
     })
     expect(await store.takeNext()).toEqual(EMMA)
     expect(books()).toEqual(['walden'])
-    removal.release()
+    removal.resolve()
   })
 
   it('never hands out the same book twice, even when its removal failed and it stays queued', async () => {

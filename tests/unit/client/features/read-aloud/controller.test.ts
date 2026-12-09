@@ -905,14 +905,11 @@ describe('OpenAI and endpoint voices', () => {
   it('waits for their list to read with a remembered OpenAI voice', async () => {
     const storage = memoryStorage()
     storage.setItem(VOICE_KEY, JSON.stringify({ en: MARIN }))
-    let resolve: (s: KeyVoicesState) => void = () => {}
-    const answer = new Promise<KeyVoicesState>((r) => {
-      resolve = r
-    })
-    const t = setup({ cloud: () => new Promise(() => {}), keys: () => answer, storage })
+    const answer = Promise.withResolvers<KeyVoicesState>()
+    const t = setup({ cloud: () => new Promise(() => {}), keys: () => answer.promise, storage })
     await t.start(page(0, 'history', 2))
     expect(t.said).toEqual([])
-    resolve(KEYS)
+    answer.resolve(KEYS)
     await flush()
     expect(t.said.at(-1)).toMatchObject({ text: 'Three.', engine: 'cloud', voice: 'Marin' })
     expect(t.state().cloudVoices).toBe('loading')
@@ -937,15 +934,12 @@ describe('OpenAI and endpoint voices', () => {
   })
 
   it('drops a list that arrives after the reader closed read aloud or moved to another book', async () => {
-    let resolve: (s: KeyVoicesState) => void = () => {}
-    const pending = new Promise<KeyVoicesState>((r) => {
-      resolve = r
-    })
-    const answers = [pending, Promise.resolve<KeyVoicesState>({ state: 'ready', openai: null, endpoint: null })]
-    const t = setup({ keys: () => answers.shift() ?? pending })
+    const pending = Promise.withResolvers<KeyVoicesState>()
+    const answers = [pending.promise, Promise.resolve<KeyVoicesState>({ state: 'ready', openai: null, endpoint: null })]
+    const t = setup({ keys: () => answers.shift() ?? pending.promise })
     await t.start(page(0, 'history', 2))
     t.readAloud.close()
-    resolve(KEYS)
+    pending.resolve(KEYS)
     await flush()
     expect(t.state().keyVoices).toEqual([])
     await t.start(page(0, 'history', 2))

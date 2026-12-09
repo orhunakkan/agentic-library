@@ -21,6 +21,7 @@ import {
   vendorOf,
   voiceName,
 } from '~/client/features/read-aloud/voices'
+import type { KeyVoicesState } from '~/shared/read-aloud/cloud'
 import { type FolioVoice, folioVoice } from '~/shared/read-aloud/folio-voices'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
 
@@ -305,19 +306,14 @@ describe('resolveVoice', () => {
 })
 
 describe('OpenAI and endpoint voices', () => {
-  const ready = {
+  const ready: KeyVoicesState = {
     state: 'ready',
     openai: ['alloy', 'marin'],
     endpoint: { host: 'kokoro.example:8880', voices: ['af_heart', 'af_bella(2)+af_sky(1)'] },
-  } as const
+  }
 
   it('become online menu entries in the book’s language, OpenAI’s first, labelled by who speaks them', () => {
-    expect(
-      keyVoiceLikes(
-        { ...ready, openai: [...ready.openai], endpoint: { ...ready.endpoint, voices: [...ready.endpoint.voices] } },
-        'en-GB',
-      ),
-    ).toEqual([
+    expect(keyVoiceLikes(ready, 'en-GB')).toEqual([
       {
         name: 'Alloy',
         lang: 'en-GB',
