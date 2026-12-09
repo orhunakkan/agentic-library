@@ -61,6 +61,8 @@ describe('migrations', () => {
       'listen_queue',
       'listening_places',
       'login_attempts',
+      'mail_addresses',
+      'mail_items',
       'note_links',
       'note_page_texts',
       'note_pages',

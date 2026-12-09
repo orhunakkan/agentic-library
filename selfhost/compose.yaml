@@ -44,6 +44,8 @@ services:
       MAIL_TRANSPORT:
       MAIL_FROM:
       RESEND_API_KEY:
+      MAIL_IN_DOMAIN:
+      MAIL_IN_SECRET:
       FETCH_VOICES:
       LIMIT_USER_AUDIO:
       LIMIT_AUDIOBOOK_SIZE:

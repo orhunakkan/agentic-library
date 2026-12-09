@@ -1,0 +1,19 @@
+From: Me <me@example.com>
+To: abcdefghijklmnopqrstuvwxyz@in.example.com
+Subject: Fwd: a book
+Message-ID: <book-1@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mix"
+
+--mix
+Content-Type: text/plain; charset=utf-8
+
+Here is the book.
+--mix
+Content-Type: application/epub+zip; name="The Book.epub"
+Content-Disposition: attachment; filename="../../etc/The Book.epub"
+Content-Transfer-Encoding: base64
+
+UEsDBCBhIHRpbnkgc3RhbmQtaW4gZm9yIGFuIEVQVUI=
+--mix--
+

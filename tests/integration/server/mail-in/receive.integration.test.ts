@@ -1,0 +1,175 @@
+import { readFileSync } from 'node:fs'
+import { afterAll, beforeEach, describe, expect } from 'vitest'
+import { type Config, getConfig } from '~/server/config'
+import { closeDb, getDb } from '~/server/db'
+import {
+  handleMailIn,
+  MAX_MESSAGE_BYTES,
+  MAX_WAITING,
+  MAX_WAITING_BYTES,
+  sweepMailItems,
+} from '~/server/mail-in/receive'
+import { MAIL_IN_LIMIT } from '~/server/rate-limit'
+import { it, raw } from '../../../support/server/db-test'
+import { spend } from '../../../support/server/quota'
+import { testUser } from '../../../support/server/users'
+
+const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const SECRET = 'a-mail-route-secret-of-at-least-32-characters'
+const DOMAIN = 'in.folio.test'
+const TOKEN = 'abcdefghijklmnopqrstuvwxyz'
+const NOW = new Date('2026-12-09T12:00:00Z')
+
+const fixture = (name: string) =>
+  new Uint8Array(readFileSync(new URL(`../../../fixtures/mail/${name}`, import.meta.url)))
+
+function post(
+  body: Uint8Array<ArrayBuffer>,
+  { to = `${TOKEN}@${DOMAIN}`, secret = SECRET }: { to?: string; secret?: string | null } = {},
+) {
+  return new Request('http://localhost/mail/in', {
+    method: 'POST',
+    headers: {
+      'content-type': 'message/rfc822',
+      'x-folio-to': to,
+      ...(secret === null ? {} : { authorization: `Bearer ${secret}` }),
+    },
+    body,
+  })
+}
+
+async function readerWithAddress(username = 'reader', token = TOKEN): Promise<number> {
+  const user = await testUser(getDb(), username, null)
+  await raw`insert into mail_addresses (user_id, token) values (${user.id}, ${token})`
+  return user.id
+}
+
+const items = (userId: number) =>
+  raw<{ kind: string; subject: string; file_name: string | null; bytes: number; html: string | null }[]>`
+    select kind, subject, file_name, bytes, html from mail_items where user_id = ${userId} order by received_at, id`
+
+afterAll(async () => {
+  config.mailIn = null
+  await closeDb()
+})
+beforeEach(() => {
+  config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET) }
+})
+
+describe('handleMailIn', () => {
+  it('answers 404 when email to Folio is off', async () => {
+    await readerWithAddress()
+    config.mailIn = null
+    expect((await handleMailIn(post(fixture('newsletter-html.eml')), NOW)).status).toBe(404)
+  })
+
+  it('answers 401 without the right secret, and stores nothing', async () => {
+    const userId = await readerWithAddress()
+    for (const secret of [null, 'wrong', `${SECRET}x`])
+      expect((await handleMailIn(post(fixture('newsletter-html.eml'), { secret }), NOW)).status).toBe(401)
+    expect(await items(userId)).toEqual([])
+  })
+
+  it('answers 404 for an address no reader has, or on another domain', async () => {
+    const userId = await readerWithAddress()
+    const unknown = `${'z'.repeat(26)}@${DOMAIN}`
+    for (const to of [unknown, `${TOKEN}@other.test`, `${TOKEN}@sub.${DOMAIN}`, 'not an address', ''])
+      expect((await handleMailIn(post(fixture('newsletter-html.eml'), { to }), NOW)).status).toBe(404)
+    expect(await items(userId)).toEqual([])
+  })
+
+  it('stores a newsletter for the reader, reading the address in any case, and records only counts', async () => {
+    const userId = await readerWithAddress()
+    const response = await handleMailIn(
+      post(fixture('newsletter-html.eml'), { to: `${TOKEN.toUpperCase()}@IN.Folio.test` }),
+      NOW,
+    )
+    expect(response.status).toBe(202)
+    const [item] = await items(userId)
+    expect(item).toMatchObject({ kind: 'newsletter', subject: 'Issue 42: On slow reading', file_name: null })
+    expect(item?.html).toContain('On slow reading')
+    expect(item?.bytes).toBe(Buffer.byteLength(item?.html ?? ''))
+    const [event] = await raw<{ detail: unknown }[]>`
+      select detail from audit_events where user_id = ${userId} and event = 'mail.received'`
+    expect(event?.detail).toEqual({ items: 1, bytes: item?.bytes })
+  })
+
+  it('stores each book file of a message, and no newsletter', async () => {
+    const userId = await readerWithAddress()
+    expect((await handleMailIn(post(fixture('epub-attachment.eml')), NOW)).status).toBe(202)
+    const content = 'PK\u0003\u0004 a tiny stand-in for an EPUB'
+    expect(await items(userId)).toEqual([
+      { kind: 'file', subject: 'Fwd: a book', file_name: 'The Book.epub', bytes: content.length, html: null },
+    ])
+    const [stored] = await raw<{ file: Buffer }[]>`select file from mail_items where user_id = ${userId}`
+    expect(stored?.file.toString('latin1')).toBe(content)
+  })
+
+  it('keeps a message delivered twice once', async () => {
+    const userId = await readerWithAddress()
+    expect((await handleMailIn(post(fixture('epub-attachment.eml')), NOW)).status).toBe(202)
+    expect((await handleMailIn(post(fixture('epub-attachment.eml')), NOW)).status).toBe(202)
+    const later = new Date(NOW.getTime() + 1000)
+    expect((await handleMailIn(post(fixture('newsletter-html.eml')), later)).status).toBe(202)
+    expect((await handleMailIn(post(fixture('newsletter-html.eml')), later)).status).toBe(202)
+    expect((await items(userId)).map((item) => item.kind)).toEqual(['file', 'newsletter'])
+  })
+
+  it('answers 429 past the daily quota', async () => {
+    const userId = await readerWithAddress()
+    await spend(getDb(), userId, 'mail-in', MAIL_IN_LIMIT.max, NOW)
+    expect((await handleMailIn(post(fixture('newsletter-html.eml')), NOW)).status).toBe(429)
+    expect(await items(userId)).toEqual([])
+  })
+
+  it('answers 429 full when the reader has 25 items waiting', async () => {
+    const userId = await readerWithAddress()
+    for (let i = 0; i < MAX_WAITING; i++)
+      await raw`
+        insert into mail_items (user_id, message_id, kind, subject, html, bytes, received_at)
+        values (${userId}, ${`m${i}`}, 'newsletter', 'Old', '<p>x</p>', 8, ${NOW})`
+    const response = await handleMailIn(post(fixture('text-only.eml')), NOW)
+    expect(response.status).toBe(429)
+    expect(await response.json()).toEqual({ error: 'full' })
+  })
+
+  it('answers 429 full when the new item would take the waiting bytes past 100 MiB', async () => {
+    const userId = await readerWithAddress()
+    const big = 20 * 1024 * 1024
+    for (let i = 0; i < MAX_WAITING_BYTES / big; i++)
+      await raw`
+        insert into mail_items (user_id, message_id, kind, subject, file_name, file, bytes, received_at)
+        values (${userId}, ${`f${i}`}, 'file', 'Big', 'big.pdf', ${Buffer.alloc(1)}, ${big}, ${NOW})`
+    const response = await handleMailIn(post(fixture('epub-attachment.eml')), NOW)
+    expect(response.status).toBe(429)
+    expect(await response.json()).toEqual({ error: 'full' })
+  })
+
+  it('answers 413 for a message over 25 MiB', async () => {
+    await readerWithAddress()
+    const huge = new Uint8Array(MAX_MESSAGE_BYTES + 1)
+    expect((await handleMailIn(post(huge), NOW)).status).toBe(413)
+  })
+
+  it('answers 422 for a message with nothing to keep', async () => {
+    const userId = await readerWithAddress()
+    const empty = new TextEncoder().encode('From: a@example.com\r\nSubject: Nothing\r\n\r\n \r\n')
+    expect((await handleMailIn(post(empty), NOW)).status).toBe(422)
+    expect(await items(userId)).toEqual([])
+  })
+
+  it('sweeps the reader’s items received more than 30 days ago when mail arrives', async () => {
+    const userId = await readerWithAddress()
+    const other = await readerWithAddress('other', 'bcdefghijklmnopqrstuvwxyza')
+    const old = new Date(NOW.getTime() - 31 * 24 * 60 * 60_000)
+    for (const owner of [userId, other])
+      await raw`
+        insert into mail_items (user_id, message_id, kind, subject, html, bytes, received_at)
+        values (${owner}, 'old', 'newsletter', 'Old', '<p>x</p>', 8, ${old})`
+    expect((await handleMailIn(post(fixture('text-only.eml')), NOW)).status).toBe(202)
+    expect((await items(userId)).map((item) => item.subject)).toEqual(['A note'])
+    expect(await items(other)).toHaveLength(1)
+    await sweepMailItems(getDb(), other, NOW)
+    expect(await items(other)).toEqual([])
+  })
+})

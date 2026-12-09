@@ -11,6 +11,7 @@ import {
   IMPORT_LIMIT,
   type Limit,
   LOOKUP_LIMIT,
+  MAIL_IN_LIMIT,
   NOTE_AI_LIMIT,
   nextAllowedAt,
   REPO_ADD_LIMIT,
@@ -40,6 +41,7 @@ const EVENT_QUOTAS = {
   'repo-refresh': { limit: REPO_REFRESH_LIMIT, events: ['repo.refreshed'] },
   export: { limit: EXPORT_LIMIT, events: ['account.exported'] },
   'book-download': { limit: BOOK_DOWNLOAD_LIMIT, events: ['book.downloaded'] },
+  'mail-in': { limit: MAIL_IN_LIMIT, events: ['mail.received'] },
   'api-key': {
     limit: API_KEY_LIMIT,
     events: [

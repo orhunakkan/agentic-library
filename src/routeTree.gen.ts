@@ -38,6 +38,7 @@ import { Route as CoversFileRouteImport } from './routes/covers/$file'
 import { Route as KoreaderHealthcheckRouteImport } from './routes/koreader/healthcheck'
 import { Route as LibraryIndexRouteImport } from './routes/library/index'
 import { Route as MailEventsRouteImport } from './routes/mail/events'
+import { Route as MailInRouteImport } from './routes/mail/in'
 import { Route as OfflineFileRouteImport } from './routes/offline/$file'
 import { Route as OgSplatRouteImport } from './routes/og/$'
 import { Route as OidcCallbackRouteImport } from './routes/oidc/callback'
@@ -299,6 +300,11 @@ const LibraryIndexRoute = LibraryIndexRouteImport.update({
 const MailEventsRoute = MailEventsRouteImport.update({
   id: '/mail/events',
   path: '/mail/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MailInRoute = MailInRouteImport.update({
+  id: '/mail/in',
+  path: '/mail/in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OfflineFileRoute = OfflineFileRouteImport.update({
@@ -935,6 +941,7 @@ export interface FileRoutesByFullPath {
   '/covers/$file': typeof CoversFileRoute
   '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
+  '/mail/in': typeof MailInRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
   '/oidc/callback': typeof OidcCallbackRoute
@@ -1083,6 +1090,7 @@ export interface FileRoutesByTo {
   '/covers/$file': typeof CoversFileRoute
   '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
+  '/mail/in': typeof MailInRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
   '/oidc/callback': typeof OidcCallbackRoute
@@ -1232,6 +1240,7 @@ export interface FileRoutesById {
   '/covers/$file': typeof CoversFileRoute
   '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
+  '/mail/in': typeof MailInRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
   '/oidc/callback': typeof OidcCallbackRoute
@@ -1382,6 +1391,7 @@ export interface FileRouteTypes {
     | '/covers/$file'
     | '/koreader/healthcheck'
     | '/mail/events'
+    | '/mail/in'
     | '/offline/$file'
     | '/og/$'
     | '/oidc/callback'
@@ -1530,6 +1540,7 @@ export interface FileRouteTypes {
     | '/covers/$file'
     | '/koreader/healthcheck'
     | '/mail/events'
+    | '/mail/in'
     | '/offline/$file'
     | '/og/$'
     | '/oidc/callback'
@@ -1678,6 +1689,7 @@ export interface FileRouteTypes {
     | '/covers/$file'
     | '/koreader/healthcheck'
     | '/mail/events'
+    | '/mail/in'
     | '/offline/$file'
     | '/og/$'
     | '/oidc/callback'
@@ -1827,6 +1839,7 @@ export interface RootRouteChildren {
   CoversFileRoute: typeof CoversFileRoute
   KoreaderHealthcheckRoute: typeof KoreaderHealthcheckRoute
   MailEventsRoute: typeof MailEventsRoute
+  MailInRoute: typeof MailInRoute
   OfflineFileRoute: typeof OfflineFileRoute
   OgSplatRoute: typeof OgSplatRoute
   OidcCallbackRoute: typeof OidcCallbackRoute
@@ -2151,6 +2164,13 @@ declare module '@tanstack/react-router' {
       path: '/mail/events'
       fullPath: '/mail/events'
       preLoaderRoute: typeof MailEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mail/in': {
+      id: '/mail/in'
+      path: '/mail/in'
+      fullPath: '/mail/in'
+      preLoaderRoute: typeof MailInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/offline/$file': {
@@ -3003,6 +3023,7 @@ const rootRouteChildren: RootRouteChildren = {
   CoversFileRoute: CoversFileRoute,
   KoreaderHealthcheckRoute: KoreaderHealthcheckRoute,
   MailEventsRoute: MailEventsRoute,
+  MailInRoute: MailInRoute,
   OfflineFileRoute: OfflineFileRoute,
   OgSplatRoute: OgSplatRoute,
   OidcCallbackRoute: OidcCallbackRoute,

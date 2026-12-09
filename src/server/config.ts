@@ -36,6 +36,8 @@ export interface Config {
   githubToken: string | null
   mail: MailConfig | null
   mailWebhookKey: Buffer | null
+  /** Email to Folio: the domain readers' addresses use and the secret its mail route posts with; null turns it off. */
+  mailIn: { domain: string; secret: Buffer } | null
   signup: SignupMode
   siteContact: SiteContact | null
   /** Where the code is published, linked from the footers. Null hides the link. */
@@ -179,6 +181,27 @@ function parseWebhookSecret(value: string | null | undefined): Buffer | null {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || key.length < 16)
     throw new ConfigError('RESEND_WEBHOOK_SECRET must be whsec_ followed by base64 for at least 16 bytes')
   return key
+}
+
+const HOST_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+const BARE_HOST = new RegExp(`^${HOST_LABEL}(?:\\.${HOST_LABEL})*$`)
+
+/** Email to Folio, on when MAIL_IN_DOMAIN is set, which then needs a secret of at least 32 characters. */
+function parseMailIn(env: Env, credential: (name: string) => string | null): Config['mailIn'] {
+  const domain = env.MAIL_IN_DOMAIN?.trim().toLowerCase()
+  if (!domain) return null
+  if (domain.length > 200 || !BARE_HOST.test(domain))
+    throw new ConfigError(
+      `MAIL_IN_DOMAIN must be a bare hostname of at most 200 characters, such as in.example.com, got "${domain}"`,
+    )
+  const secret = (credential('mail_in_secret') ?? env.MAIL_IN_SECRET)?.trim()
+  if (!secret)
+    throw new ConfigError('MAIL_IN_DOMAIN needs MAIL_IN_SECRET (the mail_in_secret credential), at least 32 characters')
+  if (secret.length < 32 || secret.length > 500 || !/^[\x21-\x7e]+$/.test(secret))
+    throw new ConfigError(
+      'MAIL_IN_SECRET must be at least 32 characters, without whitespace (generate one with: openssl rand -hex 32)',
+    )
+  return { domain, secret: Buffer.from(secret) }
 }
 
 function parseMail(env: Env, credential: (name: string) => string | null, appOrigin: string): MailConfig | null {
@@ -352,6 +375,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     githubToken: parseGitHubToken(credential('github_token') ?? env.GITHUB_TOKEN),
     mail,
     mailWebhookKey: parseWebhookSecret(credential('resend_webhook_secret') ?? env.RESEND_WEBHOOK_SECRET),
+    mailIn: parseMailIn(env, credential),
     signup,
     siteContact,
     sourceUrl: parseHttpsUrl(env.SOURCE_URL, 'SOURCE_URL'),

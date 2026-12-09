@@ -1,0 +1,12 @@
+From: friend@example.org
+To: abcdefghijklmnopqrstuvwxyz@in.example.com
+Subject: A note
+Message-ID: <text-1@example.org>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+First paragraph, with <angle> & ampersand.
+Still the first.
+
+Second paragraph.
+

@@ -704,3 +704,51 @@ describe('the free books search', () => {
     expect(() => parseConfig({ FREE_BOOKS: 'no' }, noFiles)).toThrow(ConfigError)
   })
 })
+
+describe('email to Folio settings', () => {
+  const MAIL_IN_SECRET = 'a-secret-of-at-least-thirty-two-characters'
+
+  it('are off when MAIL_IN_DOMAIN is unset, even with a secret', () => {
+    expect(parseConfig(PROD, noFiles).mailIn).toBeNull()
+    expect(parseConfig({ ...PROD, MAIL_IN_SECRET }, noFiles).mailIn).toBeNull()
+  })
+
+  it('read the domain, lower-cased, and the secret', () => {
+    const config = parseConfig({ ...PROD, MAIL_IN_DOMAIN: ' In.AgenticLibrary.app ', MAIL_IN_SECRET }, noFiles)
+    expect(config.mailIn).toEqual({ domain: 'in.agenticlibrary.app', secret: Buffer.from(MAIL_IN_SECRET) })
+  })
+
+  it('read the secret from the mail_in_secret credential first', () => {
+    const fromFile = 'b-secret-from-the-credential-file-0123456789'
+    const config = parseConfig(
+      { ...PROD, MAIL_IN_DOMAIN: 'in.example.com', MAIL_IN_SECRET, CREDENTIALS_DIRECTORY: '/run/creds' },
+      fromFiles({ '/run/creds/mail_in_secret': `${fromFile}\n` }),
+    )
+    expect(config.mailIn?.secret).toEqual(Buffer.from(fromFile))
+  })
+
+  it('refuse a domain without a secret, naming the setting', () => {
+    expect(() => parseConfig({ ...PROD, MAIL_IN_DOMAIN: 'in.example.com' }, noFiles)).toThrow(ConfigError)
+    expect(() => parseConfig({ ...PROD, MAIL_IN_DOMAIN: 'in.example.com' }, noFiles)).toThrow(/MAIL_IN_SECRET/)
+  })
+
+  it('refuse a secret shorter than 32 characters, or with whitespace inside', () => {
+    const domain = { ...PROD, MAIL_IN_DOMAIN: 'in.example.com' }
+    expect(() => parseConfig({ ...domain, MAIL_IN_SECRET: 'x'.repeat(31) }, noFiles)).toThrow(/32 characters/)
+    expect(() => parseConfig({ ...domain, MAIL_IN_SECRET: `${'x'.repeat(20)} ${'y'.repeat(20)}` }, noFiles)).toThrow(
+      /MAIL_IN_SECRET/,
+    )
+  })
+
+  it('refuse a domain that is not a bare hostname of at most 200 characters', () => {
+    for (const bad of [
+      'https://in.example.com',
+      'in.example.com/',
+      'user@in.example.com',
+      'in_example.com',
+      '-in.example.com',
+      `${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.${'d'.repeat(20)}.com`,
+    ])
+      expect(() => parseConfig({ ...PROD, MAIL_IN_DOMAIN: bad, MAIL_IN_SECRET }, noFiles)).toThrow(/MAIL_IN_DOMAIN/)
+  })
+})

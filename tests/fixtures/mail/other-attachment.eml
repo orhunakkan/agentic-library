@@ -1,0 +1,19 @@
+From: Me <me@example.com>
+To: abcdefghijklmnopqrstuvwxyz@in.example.com
+Subject: A Word file
+Message-ID: <docx-1@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mix"
+
+--mix
+Content-Type: text/plain; charset=utf-8
+
+The report is attached.
+--mix
+Content-Type: application/octet-stream; name="report.xlsx"
+Content-Disposition: attachment; filename="report.xlsx"
+Content-Transfer-Encoding: base64
+
+UEsDBCBhIHN0YW5kLWluIGZvciBhIFdvcmQgZmlsZQ==
+--mix--
+

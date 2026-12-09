@@ -76,6 +76,9 @@ export const GUTENBERG_SEARCH_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, b
 /** Project Gutenberg books downloaded per reader: twice the imports an hour, as some are looked at and left. */
 export const GUTENBERG_FILE_LIMIT: Limit = { max: 20, windowMs: 60 * MINUTE, blockMs: 0 }
 
+/** Messages delivered to a reader's Folio email address a day, the bound on what anyone who has it can send. */
+export const MAIL_IN_LIMIT: Limit = { max: 100, windowMs: 24 * 60 * MINUTE, blockMs: 0 }
+
 /** Note saves, creates and renames: enough that auto-save, a second after each stroke, never reaches it. */
 export const NOTE_SAVE_LIMIT: Limit = { max: 120, windowMs: MINUTE, blockMs: 0 }
 

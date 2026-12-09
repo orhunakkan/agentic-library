@@ -168,8 +168,8 @@ agenticlibrary.app uses. The server refuses to start, naming the setting, when a
 | `APP_ORIGIN` | The site’s own origin, such as `https://agenticlibrary.app` |
 
 Keep secrets out of the environment with systemd credentials: with `LoadCredential=`, the server reads `kek`,
-`kek_previous`, `resend_api_key`, `resend_webhook_secret`, `github_token` and `oidc_client_secret` from the
-credentials directory instead of the matching variables.
+`kek_previous`, `resend_api_key`, `resend_webhook_secret`, `mail_in_secret`, `github_token` and `oidc_client_secret`
+from the credentials directory instead of the matching variables.
 
 ### Readers’ own AI endpoints
 

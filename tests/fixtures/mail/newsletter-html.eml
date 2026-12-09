@@ -1,0 +1,20 @@
+From: "The Weekly Read" <editor@weekly.example>
+To: abcdefghijklmnopqrstuvwxyz@in.example.com
+Subject: Issue 42: On slow reading
+Message-ID: <issue-42@weekly.example>
+Date: Tue, 08 Dec 2026 07:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="alt"
+
+--alt
+Content-Type: text/plain; charset=utf-8
+
+On slow reading. Plain version.
+--alt
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><h1>On slow reading</h1><p>Read one page a day, and think about it.</p><img src=3D"https://we=
+ekly.example/p.png" alt=3D""><img src=3D"cid:logo@weekly"></body></html>
+--alt--
+

@@ -62,6 +62,7 @@ export type AuditEvent =
   | 'repo.removed'
   | 'vocabulary.saving_changed'
   | 'ask.history_changed'
+  | 'mail.received'
 
 export async function recordEvent(
   db: Db,

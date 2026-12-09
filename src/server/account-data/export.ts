@@ -58,6 +58,9 @@ export const USER_TABLES: Record<string, string | null> = {
   reading_goals: 'readingGoals',
   reading_year_goals: 'readingYearGoals',
   readwise_sync: 'readwiseSync',
+  /** Email to Folio: the reader's address and the mail waiting for them, exported once the reader can see them. */
+  mail_addresses: null,
+  mail_items: null,
 }
 
 export const EXPORT_FORMAT = 'folio-account'
