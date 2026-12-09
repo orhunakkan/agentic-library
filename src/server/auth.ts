@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { DEFAULT_AFTER_SIGN_IN } from '../shared/lib/safe-next.ts'
 import { parseAuthorization, type TokenScope } from './access-tokens/input.ts'
 import { findAccessToken, type TokenUser } from './access-tokens/store.ts'
 import { getConfig } from './config.ts'
@@ -184,4 +185,11 @@ export function forbidden(): Response {
 
 export function loginHref(next: string): string {
   return `/login?next=${encodeURIComponent(next)}`
+}
+
+/** The sign-in page saying `error`, with `next` unless it is where signing in goes anyway. */
+export function loginWith(error: string, next: string): string {
+  const query = new URLSearchParams({ error })
+  if (next !== DEFAULT_AFTER_SIGN_IN) query.set('next', next)
+  return `/login?${query}`
 }

@@ -6,7 +6,7 @@ import { DEFAULT_AFTER_SIGN_IN, safeNext } from '../../shared/lib/safe-next.ts'
 import { startSession } from '../account-actions.ts'
 import { setRole } from '../admin/store.ts'
 import { recordEvent } from '../audit.ts'
-import { forbidden, loginHref, NO_STORE, readCookie, requestIp, sessionForRequest } from '../auth.ts'
+import { forbidden, loginHref, loginWith, NO_STORE, readCookie, requestIp, sessionForRequest } from '../auth.ts'
 import { getConfig, type OidcConfig } from '../config.ts'
 import { checkCurrentPassword } from '../current-password.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
@@ -105,12 +105,6 @@ function redirect(location: string, cookies: string[] = []): Response {
 const notFound = () =>
   new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': NO_STORE } })
 
-function loginWith(error: FlowError, next: string): string {
-  const query = new URLSearchParams({ error })
-  if (next !== DEFAULT_AFTER_SIGN_IN) query.set('next', next)
-  return `/login?${query}`
-}
-
 /** Where a failure goes: back to sign in, or to the account page's single sign-on section. */
 const failedAt = (intent: StateIntent, error: FlowError, next: string) =>
   intent === 'sign-in' ? loginWith(error, next) : `/account?error=${error}#sso`
@@ -199,9 +193,15 @@ type Exchange = { ok: true; claims: OidcClaims; issuer: string } | { ok: false; 
  * audience, expiry, nonce and signature. Reads UserInfo only when the ID token has no email. Nothing it returns is
  * kept but the claims.
  */
-async function exchange(oidc: OidcConfig, options: OidcOptions, callbackUrl: URL, taken: TakenState, state: string) {
+async function exchange(
+  oidc: OidcConfig,
+  options: OidcOptions,
+  callbackUrl: URL,
+  taken: TakenState,
+  state: string,
+): Promise<Exchange> {
   const found = await oidcClient(oidc, options)
-  if (!found.ok) return { ok: false, problem: 'unavailable' } satisfies Exchange
+  if (!found.ok) return { ok: false, problem: 'unavailable' }
   const configuration = found.configuration
   try {
     const tokens = await client.authorizationCodeGrant(configuration, callbackUrl, {
@@ -220,11 +220,11 @@ async function exchange(oidc: OidcConfig, options: OidcOptions, callbackUrl: URL
         ? await client.fetchUserInfo(configuration, tokens.access_token, subject)
         : null
     const claims = readClaims(idClaims, userinfo, oidc.groupsClaim)
-    if (!claims) return { ok: false, problem: 'sso-failed' } satisfies Exchange
-    return { ok: true, claims, issuer: configuration.serverMetadata().issuer } satisfies Exchange
+    if (!claims) return { ok: false, problem: 'sso-failed' }
+    return { ok: true, claims, issuer: configuration.serverMetadata().issuer }
   } catch (error) {
     logError('oidc callback', describeOidcError(error))
-    return { ok: false, problem: isNetworkFailure(error) ? 'unavailable' : 'sso-failed' } satisfies Exchange
+    return { ok: false, problem: isNetworkFailure(error) ? 'unavailable' : 'sso-failed' }
   }
 }
 
@@ -238,11 +238,12 @@ interface Trip {
 }
 
 async function signInBack({ db, request, ip, taken, clear, finish }: Trip, oidc: OidcConfig): Promise<Response> {
+  const back = (error: FlowError) => redirect(loginWith(error, taken.next), [clear])
   const attempt = await beginAttempt(db, { username: '', ip })
   if (await ipBlockedUntil(db, ip, attempt)) {
     await discardAttempt(db, attempt)
     await recordEvent(db, 'login.locked', { ip, detail: { reason: 'ip blocked', via: 'oidc' } })
-    return redirect(loginWith('unavailable', taken.next), [clear])
+    return back('unavailable')
   }
   const refuse = async (reason: string, error: FlowError, user?: { userId: number; username: string }) => {
     await recordEvent(db, 'login.failed', {
@@ -250,13 +251,13 @@ async function signInBack({ db, request, ip, taken, clear, finish }: Trip, oidc:
       ip,
       detail: { ...(user ? { username: user.username } : {}), reason, via: 'oidc' },
     })
-    return redirect(loginWith(error, taken.next), [clear])
+    return back(error)
   }
   const exchanged = await finish()
   if (!exchanged.ok) {
     if (exchanged.problem === 'unavailable') {
       await discardAttempt(db, attempt)
-      return redirect(loginWith('unavailable', taken.next), [clear])
+      return back('unavailable')
     }
     return refuse('exchange', 'sso-failed')
   }

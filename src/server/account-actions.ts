@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import { type EndpointUrlProblem, endpointBase, readEndpointUrl } from '../shared/ai-endpoint/url.ts'
 import { isAiChoice } from '../shared/lib/ai-models.ts'
 import { isOneOf } from '../shared/lib/json-shape.ts'
-import { DEFAULT_AFTER_SIGN_IN, safeNext } from '../shared/lib/safe-next.ts'
+import { safeNext } from '../shared/lib/safe-next.ts'
 import { isSpeechModel } from '../shared/lib/speech-models.ts'
 import { ENDPOINT_VOICE } from '../shared/read-aloud/cloud.ts'
 import { isUuid } from '../shared/uuid.ts'
@@ -25,6 +25,7 @@ import { recordEvent } from './audit.ts'
 import {
   clearSessionCookie,
   forbidden,
+  loginWith,
   readSessionToken,
   requestIp,
   seeOther,
@@ -56,11 +57,7 @@ import { signedInForm } from './signed-in.ts'
 import { checkKey as checkElevenLabsKey, elevenLabsKeyProblem } from './speech/elevenlabs.ts'
 import { findUserById, normalizeUsername, setAiModel, setPasswordHash, setSpeechModel } from './users.ts'
 
-function loginError(code: 'invalid' | 'unavailable', next: string) {
-  const query = new URLSearchParams({ error: code })
-  if (next !== DEFAULT_AFTER_SIGN_IN) query.set('next', next)
-  return seeOther(`/login?${query}`)
-}
+const loginError = (code: 'invalid' | 'unavailable', next: string) => seeOther(loginWith(code, next))
 
 export async function startSession(db: Db, request: Request, userId: number): Promise<string> {
   const previous = readSessionToken(request.headers)

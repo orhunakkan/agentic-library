@@ -271,11 +271,11 @@ export const apiKeysSearch = (search: Record<string, unknown>): ApiKeysSearch =>
   provider: KEY_PROVIDERS.find((p) => p === search.provider),
 })
 
+const STATUS_TEXT: Record<ApiKeyStatus | EndpointStatus, string> = { ...API_KEY_STATUS_TEXT, ...ENDPOINT_STATUS_TEXT }
+
 /** What a status says, wherever it shows. */
 export function apiKeysStatusText(status: ApiKeyStatus | EndpointStatus): string {
-  return status in ENDPOINT_STATUS_TEXT
-    ? ENDPOINT_STATUS_TEXT[status as EndpointStatus]
-    : API_KEY_STATUS_TEXT[status as ApiKeyStatus]
+  return STATUS_TEXT[status]
 }
 
 /** What an error says in a section, or at the top of the page when it is in none. */
