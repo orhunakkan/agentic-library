@@ -381,4 +381,19 @@ describe('useRunner', () => {
     expect(running?.isConnected).toBe(false)
     expect(python.current.status).toBe('restarted')
   })
+
+  it('stops a run, and ends its frame, when the session changes under it', async () => {
+    inertFrames('run-1')
+    const first = mountSession()
+    const second = mountSession()
+    const runner = mountRunnerIn(first.current)
+    void runner.current.run('while True: pass')
+    const frame = onlyFrame()
+    await vi.waitFor(() => expect(runner.current.busy).toBe(true))
+
+    runner.rerender({ current: second.current })
+
+    expect(frame.isConnected).toBe(false)
+    await vi.waitFor(() => expect(runner.current).toMatchObject({ status: 'stopped', busy: false }))
+  })
 })

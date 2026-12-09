@@ -115,6 +115,8 @@ export function useRunner(lang: RunLang, session: RunSession) {
       /** A session's frame outlives the dialog, unless a run was going: its worker may never be free again. */
       if (run || !isSessionLang(lang)) removeFrame()
       else frame.current = null
+      /** When the session changed under a run, the panel stays: it says the run stopped, as Stop would. */
+      if (run) setState((s) => ({ ...s, status: 'stopped', output: run.output }))
     }
   }, [lang, session, end, removeFrame])
 
