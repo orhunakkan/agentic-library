@@ -286,7 +286,7 @@ describe('useRunner', () => {
     vi.advanceTimersByTime(1)
 
     expect(frame.isConnected).toBe(false)
-    await vi.waitFor(() => expect(hook.current.status).toBe('packages_failed'))
+    await vi.waitFor(() => expect(hook.current.status).toBe('packages_timeout'))
     expect(hook.current.packages).toEqual(['numpy'])
   })
 

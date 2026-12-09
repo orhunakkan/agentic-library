@@ -16,8 +16,9 @@ export const isSessionLang = (lang: RunLang): lang is SessionLang => lang === 'p
 
 /**
  * Whether a run that ended with `status` leaves the session's frame, and so its state, in place. A run that ends by
- * itself keeps it, and so does a failed package load, as Python is still sound. A run cut off mid-way, or an engine
- * or frame that failed, ends it, since the worker can't be trusted to be idle.
+ * itself keeps it, and so does a failed package load, as Python is still sound. A run cut off mid-way (a package
+ * download out of time among them), or an engine or frame that failed, ends it, since the worker can't be trusted to
+ * be idle.
  */
 export const keepsFrame = (status: RunStatus): boolean =>
   status === 'done' || status === 'error' || status === 'packages_failed'

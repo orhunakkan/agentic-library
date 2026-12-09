@@ -80,11 +80,7 @@ export function useRunner(lang: RunLang, session: RunSession) {
           const packages = message.packages
           if (packages) {
             if (run.timer) clearTimeout(run.timer)
-            /** Out of time mid-download, the worker isn't free, so its frame goes even though Python was ready. */
-            run.timer = setTimeout(() => {
-              end('packages_failed')
-              removeFrame()
-            }, ENGINE_LOAD_LIMIT)
+            run.timer = setTimeout(() => end('packages_timeout'), ENGINE_LOAD_LIMIT)
           }
           setState((s) => ({ ...s, status: 'loading', packages: packages ?? s.packages }))
           return

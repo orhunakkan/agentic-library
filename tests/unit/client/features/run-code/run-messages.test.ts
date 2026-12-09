@@ -89,6 +89,9 @@ describe('statusText', () => {
     expect(statusText({ ...python, status: 'packages_failed', packages: ['numpy'] })).toBe(
       'Couldn’t load numpy. Check your connection and try again.',
     )
+    expect(statusText({ ...python, status: 'packages_timeout', packages: ['pandas'] })).toBe(
+      'Couldn’t load pandas in time. Check your connection and try again. Python restarted, so earlier variables are gone.',
+    )
     expect(statusText({ ...python, status: 'packages_failed', packages: ['sympy', 'pandas'] })).toBe(
       'Couldn’t load sympy and pandas. Check your connection and try again.',
     )

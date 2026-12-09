@@ -15,6 +15,7 @@ describe('the run session’s rules', () => {
       'done',
       'error',
       'packages_failed',
+      'packages_timeout',
       'timeout',
       'stopped',
       'capped',
