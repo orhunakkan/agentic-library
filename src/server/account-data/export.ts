@@ -58,9 +58,9 @@ export const USER_TABLES: Record<string, string | null> = {
   reading_goals: 'readingGoals',
   reading_year_goals: 'readingYearGoals',
   readwise_sync: 'readwiseSync',
-  /** Email to Folio: the reader's address and the mail waiting for them, exported once the reader can see them. */
-  mail_addresses: null,
-  mail_items: null,
+  /** Email to Folio: the address, and each waiting item without its body or file. */
+  mail_addresses: 'mailAddress',
+  mail_items: 'mailWaiting',
 }
 
 export const EXPORT_FORMAT = 'folio-account'
@@ -343,6 +343,17 @@ export interface AccountRows {
     lastError: string | null
     nextAttemptAt: Date | null
   } | null
+  /** The reader's Folio email address, or only its token while email to Folio is off; null when they have none. */
+  mailAddress: { address: string; createdAt: Date } | null
+  /** Mail waiting to be saved, oldest first: what it is and who sent it, never its body or file. */
+  mailWaiting: {
+    kind: string
+    subject: string
+    sender: { name: string; address: string }
+    fileName: string | null
+    size: number
+    receivedAt: Date
+  }[]
   activity: { event: string; at: Date; ip: string | null; detail: unknown }[]
 }
 
@@ -710,6 +721,15 @@ export function toAccountExport(
       lastError: rows.readwiseSync.lastError,
       nextAttemptAt: isoOrNull(rows.readwiseSync.nextAttemptAt),
     },
+    mailAddress: rows.mailAddress && { address: rows.mailAddress.address, createdAt: iso(rows.mailAddress.createdAt) },
+    mailWaiting: rows.mailWaiting.map((item) => ({
+      kind: item.kind,
+      subject: item.subject,
+      sender: { name: item.sender.name, address: item.sender.address },
+      fileName: item.fileName,
+      size: item.size,
+      receivedAt: iso(item.receivedAt),
+    })),
     activity: [...rows.activity]
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .map((e) => ({ event: e.event, at: iso(e.at), ip: e.ip, detail: e.detail })),

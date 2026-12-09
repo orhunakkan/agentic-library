@@ -43,19 +43,23 @@ const FILED_LATER = article('4d7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', '2026-01-10T
   archivedAt: '2026-03-03T09:00:00Z',
 })
 
-const ready = (articles: ArticleView[]): ArticlesState => ({
+const ready = (articles: ArticleView[], mail: { address: string | null } | null = null): ArticlesState => ({
   state: 'ready',
   articles,
   max: 500,
   limits: DEFAULT_LIMITS,
   testHosts: [],
   imageBytesUsed: 0,
+  mail,
 })
 
-function mountPage(articles: ArticleView[], props: { view?: 'archive'; notice?: ArticlesNotice } = {}) {
+function mountPage(
+  articles: ArticleView[],
+  props: { view?: 'archive'; notice?: ArticlesNotice; mail?: { address: string | null } | null } = {},
+) {
   return mountAt(
     props.view ? '/account/articles?view=archive' : '/account/articles',
-    <ArticlesPage state={ready(articles)} view={props.view} notice={props.notice} />,
+    <ArticlesPage state={ready(articles, props.mail)} view={props.view} notice={props.notice} />,
     { viewer: { username: 'ada' } },
   )
 }
@@ -203,5 +207,34 @@ describe('ArticlesPage', () => {
     await expect
       .element(page.getByTestId('articles-empty'))
       .toHaveTextContent('Nothing archived yet. Archive an article when you’re done with it.')
+  })
+
+  it('shows the email address section above the save form when the server has email to Folio on', async () => {
+    await mountPage([NEW], { mail: { address: 'abcdefghijklmnopqrstuvwxyz@in.example.com' } })
+    await expect.element(page.getByTestId('mail-address')).toHaveValue('abcdefghijklmnopqrstuvwxyz@in.example.com')
+    const section = document.getElementById('mail-address')
+    const form = page.getByTestId('articles-url').element()
+    expect(section?.compareDocumentPosition(form)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('leaves the email address section out when the server has email to Folio off', async () => {
+    await mountPage([NEW], { mail: null })
+    await expect.element(page.getByTestId('articles-url')).toBeVisible()
+    expect(document.getElementById('mail-address')).toBeNull()
+  })
+
+  it('leaves the email address section out of the archive', async () => {
+    await mountPage([NEW], { view: 'archive', mail: { address: null } })
+    await expect.element(page.getByTestId('articles-empty')).toBeVisible()
+    expect(document.getElementById('mail-address')).toBeNull()
+  })
+
+  it.each([
+    ['mail-on', 'Your Folio email address is ready.'],
+    ['mail-new', 'Your new address is ready. The old one no longer works.'],
+    ['mail-off', 'Your Folio email address is off. Mail already waiting stays until you save or discard it.'],
+  ] as const)('says what %s did', async (notice, text) => {
+    await mountPage([NEW], { notice, mail: { address: null } })
+    await expect.element(page.getByTestId('articles-done')).toHaveTextContent(text)
   })
 })

@@ -1,7 +1,14 @@
+import { createHash } from 'node:crypto'
 import type { Sql } from 'postgres'
 
 export const PASSWORD_HASH = '$argon2id$v=19$m=1024,t=1,p=1$c2FsdHNhbHQ$aGFzaGhhc2g'
 export const KEY_CIPHERTEXT = Buffer.from('ciphertext-that-must-not-leak')
+
+/** A Folio email address's token for `username`, 26 letters from a-p, so each user's differs. */
+export const mailToken = (username: string) =>
+  [...createHash('sha256').update(username).digest('hex').slice(0, 26)]
+    .map((digit) => String.fromCharCode(97 + Number.parseInt(digit, 16)))
+    .join('')
 
 export interface FilledUser {
   userId: number
@@ -202,6 +209,12 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`
     insert into listen_queue (user_id, user_book_id, position, added_at)
     values (${userId}, ${bookId}, 0, '2026-12-08T09:00:00Z')`
+  await raw`insert into mail_addresses (user_id, token, created_at) values (${userId}, ${mailToken(username)}, '2026-12-09T09:00:00Z')`
+  await raw`
+    insert into mail_items (user_id, message_id, kind, subject, sender_name, sender_address, file_name, file, bytes,
+      received_at)
+    values (${userId}, ${`${mark}@example.com`}, 'file', ${`${mark} book`}, 'Ada', 'ada@example.com', 'book.epub',
+      ${Buffer.from('file-bytes-that-must-not-leak')}, 29, '2026-12-09T10:00:00Z')`
   await raw`
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
@@ -261,4 +274,6 @@ export const ROWS_PER_USER = {
   opds_keys: 1,
   koreader_files: 1,
   listen_queue: 1,
+  mail_addresses: 1,
+  mail_items: 1,
 } as const

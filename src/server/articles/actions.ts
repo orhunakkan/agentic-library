@@ -22,6 +22,7 @@ import { COVER_HEADERS } from '../book-details/actions.ts'
 import { imageBytesUsed } from '../book-images/store.ts'
 import { getConfig } from '../config.ts'
 import type { Pool } from '../db.ts'
+import { getAddress, mailAddressText, makeAddress, removeAddress } from '../mail-in/address.ts'
 import { folioUserAgent } from '../outbound.ts'
 import { libraryStatuses } from '../reading-status/read.ts'
 import { setStatus } from '../reading-status/store.ts'
@@ -126,6 +127,11 @@ type Change = keyof typeof CHANGES
 
 const isChange = (intent: unknown): intent is Change => typeof intent === 'string' && Object.hasOwn(CHANGES, intent)
 
+/** Getting an address, replacing it with a new one, and turning it off; each lands on the notice of its own name. */
+const MAIL_INTENTS = ['mail-on', 'mail-new', 'mail-off'] as const
+const isMailIntent = (intent: unknown): intent is (typeof MAIL_INTENTS)[number] =>
+  MAIL_INTENTS.some((known) => known === intent)
+
 /**
  * Archives, moves back, or marks the reader's article read or unread; false when it isn't their article. Unread is To
  * read rather than no status: an article read to its end keeps its place, which makes one with no status Reading,
@@ -145,6 +151,13 @@ export const handleArticlesForm = (request: Request) =>
     /** The Archive tab, when the form was posted from it, so the reader lands back there. */
     const back = (query: string) =>
       seeOther(`/account/articles?${form.get('view') === 'archive' ? 'view=archive&' : ''}${query}`)
+    if (isMailIntent(intent)) {
+      if (!getConfig().mailIn) return back('error=invalid')
+      const ip = requestIp(request)
+      if (intent === 'mail-off') await removeAddress(db, session.userId, ip)
+      else await makeAddress(db, session.userId, ip)
+      return back(`status=${intent}`)
+    }
     if ((intent !== 'delete' && !isChange(intent)) || typeof id !== 'string' || !isUuid(id))
       return back('error=invalid')
     if (intent === 'delete') {
@@ -178,12 +191,13 @@ function toArticleView(article: UserArticle, statuses: Record<string, ReadingSta
 
 export function articlesState(request: Request): Promise<ArticlesState> {
   return signedInRead(request, 'articles', async ({ session, db }): Promise<ArticlesState> => {
-    const [articles, used, statuses] = await Promise.all([
+    const { limits, articleTestHosts, mailIn } = getConfig()
+    const [articles, used, statuses, token] = await Promise.all([
       listArticles(db, session.userId),
       imageBytesUsed(db, session.userId),
       libraryStatuses(db, session.userId),
+      mailIn ? getAddress(db, session.userId) : null,
     ])
-    const { limits, articleTestHosts } = getConfig()
     return {
       state: 'ready',
       articles: articles.map((article) => toArticleView(article, statuses)),
@@ -191,6 +205,7 @@ export function articlesState(request: Request): Promise<ArticlesState> {
       limits,
       testHosts: articleTestHosts,
       imageBytesUsed: used,
+      mail: mailIn ? { address: token && mailAddressText(token) } : null,
     }
   })
 }

@@ -442,6 +442,17 @@ const rows = (): AccountRows => ({
     lastError: 'busy',
     nextAttemptAt: at(28),
   },
+  mailAddress: { address: 'abcdefghijklmnopqrstuvwxyz@in.example.com', createdAt: at(32) },
+  mailWaiting: [
+    {
+      kind: 'newsletter',
+      subject: 'Issue 42',
+      sender: { name: 'The Weekly Read', address: 'editor@weekly.example' },
+      fileName: null,
+      size: 1200,
+      receivedAt: at(33),
+    },
+  ],
   activity: [
     { event: 'login.succeeded', at: at(18), ip: '203.0.113.5', detail: {} },
     { event: 'logout', at: at(20), ip: null, detail: {} },
@@ -516,6 +527,8 @@ describe('toAccountExport', () => {
       'readingGoals',
       'readingYearGoals',
       'readwiseSync',
+      'mailAddress',
+      'mailWaiting',
       'activity',
     ])
     expect(keysOf(out.account)).toEqual([
@@ -1030,6 +1043,26 @@ describe('toAccountExport', () => {
 
   it('lists each yearly goal from reading_year_goals', () => {
     expect(USER_TABLES.reading_year_goals).toBe('readingYearGoals')
+  })
+
+  it('lists the Folio email address and each waiting item, without its body or file', () => {
+    expect(USER_TABLES.mail_addresses).toBe('mailAddress')
+    expect(USER_TABLES.mail_items).toBe('mailWaiting')
+    expect(out.mailAddress).toEqual({
+      address: 'abcdefghijklmnopqrstuvwxyz@in.example.com',
+      createdAt: at(32).toISOString(),
+    })
+    expect(out.mailWaiting).toEqual([
+      {
+        kind: 'newsletter',
+        subject: 'Issue 42',
+        sender: { name: 'The Weekly Read', address: 'editor@weekly.example' },
+        fileName: null,
+        size: 1200,
+        receivedAt: at(33).toISOString(),
+      },
+    ])
+    expect(toAccountExport({ ...rows(), mailAddress: null }, options).mailAddress).toBeNull()
   })
 
   it('lists the listening queue in its order, each book with when it was added', () => {

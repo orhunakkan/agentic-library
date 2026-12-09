@@ -16,7 +16,7 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
-import { KEY_CIPHERTEXT, PASSWORD_HASH, userWithEveryRow } from '../../../support/server/user-rows'
+import { KEY_CIPHERTEXT, mailToken, PASSWORD_HASH, userWithEveryRow } from '../../../support/server/user-rows'
 
 afterAll(async () => {
   await closeDb()
@@ -348,6 +348,18 @@ describe('GET /account/export', () => {
       { year: 2025, books: null, hours: 150, setAt: expect.any(String) },
       { year: 2026, books: 24, hours: null, setAt: expect.any(String) },
     ])
+    expect(data.mailAddress).toEqual({ address: mailToken('ada'), createdAt: '2026-12-09T09:00:00.000Z' })
+    expect(data.mailWaiting).toEqual([
+      {
+        kind: 'file',
+        subject: 'ada-mark book',
+        sender: { name: 'Ada', address: 'ada@example.com' },
+        fileName: 'book.epub',
+        size: 29,
+        receivedAt: '2026-12-09T10:00:00.000Z',
+      },
+    ])
+    expect(JSON.stringify(data)).not.toContain('file-bytes-that-must-not-leak')
     expect(data.readwiseSync).toEqual({
       sent: 7,
       sentThroughAt: null,

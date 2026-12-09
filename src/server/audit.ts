@@ -63,6 +63,8 @@ export type AuditEvent =
   | 'vocabulary.saving_changed'
   | 'ask.history_changed'
   | 'mail.received'
+  | 'mail_address.created'
+  | 'mail_address.removed'
 
 export async function recordEvent(
   db: Db,

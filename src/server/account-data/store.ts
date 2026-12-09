@@ -3,6 +3,7 @@ import type { TextDirection } from '../../shared/content/direction.ts'
 import type { TokenScope } from '../access-tokens/input.ts'
 import { getEndpoint } from '../ai-endpoint/store.ts'
 import type { Db } from '../db.ts'
+import { mailAddressText } from '../mail-in/address.ts'
 import { identitiesOf } from '../oidc/store.ts'
 import { listOpdsKeys } from '../opds/keys.ts'
 import { SESSION_IDLE } from '../sessions.ts'
@@ -95,6 +96,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     readingYearGoals,
     [readwiseSync],
     aiEndpoint,
+    [mailAddress],
+    mailWaiting,
     activity,
   ] = await Promise.all([
     db<{ user_agent: string | null; ip: string | null; created_at: Date; last_seen_at: Date; expires_at: Date }[]>`
@@ -523,6 +526,20 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       select sent, sent_through_at, last_sent_at, paused, last_error, next_attempt_at from readwise_sync
       where user_id = ${userId}`,
     getEndpoint(db, userId),
+    db<{ token: string; created_at: Date }[]>`select token, created_at from mail_addresses where user_id = ${userId}`,
+    db<
+      {
+        kind: string
+        subject: string
+        sender_name: string
+        sender_address: string
+        file_name: string | null
+        bytes: number
+        received_at: Date
+      }[]
+    >`
+      select kind, subject, sender_name, sender_address, file_name, bytes, received_at from mail_items
+      where user_id = ${userId} order by received_at, id`,
     db<{ event: string; at: Date; ip: string | null; detail: unknown }[]>`
       select event, at, host(ip) as ip, detail from audit_events
       where user_id = ${userId} order by at desc, id desc`,
@@ -859,6 +876,17 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         }
       : null,
     aiEndpoint,
+    mailAddress: mailAddress
+      ? { address: mailAddressText(mailAddress.token), createdAt: mailAddress.created_at }
+      : null,
+    mailWaiting: mailWaiting.map((item) => ({
+      kind: item.kind,
+      subject: item.subject,
+      sender: { name: item.sender_name, address: item.sender_address },
+      fileName: item.file_name,
+      size: item.bytes,
+      receivedAt: item.received_at,
+    })),
     activity,
   }
 }

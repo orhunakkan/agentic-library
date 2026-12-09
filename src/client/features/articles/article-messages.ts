@@ -125,6 +125,9 @@ export const DONE_TEXT = {
   unarchived: 'Moved to your inbox.',
   read: 'Marked as read.',
   unread: 'Marked as unread.',
+  'mail-on': 'Your Folio email address is ready.',
+  'mail-new': 'Your new address is ready. The old one no longer works.',
+  'mail-off': 'Your Folio email address is off. Mail already waiting stays until you save or discard it.',
 } as const
 
 export type ArticlesDone = keyof typeof DONE_TEXT

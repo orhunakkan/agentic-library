@@ -20,6 +20,7 @@ const READY: ArticlesState = {
   limits: DEFAULT_LIMITS,
   testHosts: [],
   imageBytesUsed: 0,
+  mail: null,
 }
 
 let posted: string[]

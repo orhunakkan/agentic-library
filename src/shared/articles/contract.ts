@@ -78,6 +78,8 @@ export type ArticlesState =
       limits: InstanceLimits
       testHosts: string[]
       imageBytesUsed: number
+      /** Email to Folio: the reader's address, or null when they have none; null when the server has it off. */
+      mail: { address: string | null } | null
     }
 
 export function siteOf(url: string): string {
