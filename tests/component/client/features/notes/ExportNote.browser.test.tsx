@@ -171,11 +171,13 @@ describe('ExportNote', () => {
     await download.click()
     await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(1)
     const [file] = downloads
+    const pdf = file?.blob ?? new Blob()
     expect(file?.name).toBe('Lecture 4.pdf')
-    expect(file?.blob.type).toBe('application/pdf')
-    expect(await (file?.blob ?? new Blob()).text()).toContain(`/Title ${pdfText('Lecture 4')}`)
-    expect(new TextDecoder().decode(new Uint8Array(await firstBytes(file?.blob ?? new Blob(), 5)))).toBe('%PDF-')
-    expect((await (file?.blob ?? new Blob()).text()).match(/\/Type \/Page\b/g)).toHaveLength(3)
+    expect(pdf.type).toBe('application/pdf')
+    const text = await pdf.text()
+    expect(text).toContain(`/Title ${pdfText('Lecture 4')}`)
+    expect(new TextDecoder().decode(new Uint8Array(await firstBytes(pdf, 5)))).toBe('%PDF-')
+    expect(text.match(/\/Type \/Page\b/g)).toHaveLength(3)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 

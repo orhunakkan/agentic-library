@@ -148,9 +148,9 @@ describe('the editing history', () => {
     ])
     expect(undoPageId(history)).toBeNull()
     const undone = undo(history)
-    expect(undone.pages.map((page) => page.id)).toEqual([P1])
+    expect(order(undone)).toEqual([P1])
     expect(redoPageId(undone)).toBe(P2)
-    expect(redo(undone).pages.map((page) => page.id)).toEqual([P1, P2])
+    expect(order(redo(undone))).toEqual([P1, P2])
   })
 
   it('undoes ink on an added page before the page itself', () => {
@@ -162,7 +162,7 @@ describe('the editing history', () => {
       { id: P2, strokes: [] },
     ])
     history = undo(history)
-    expect(history.pages.map((page) => page.id)).toEqual([P1])
+    expect(order(history)).toEqual([P1])
     expect(canUndo(history)).toBe(false)
   })
 

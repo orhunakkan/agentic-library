@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ComponentProps, useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { NotesPanel, type PanelView } from '~/client/features/notes/NotesPanel'
@@ -53,21 +53,20 @@ const elsewhere = (n: number, title: string) =>
     },
   })
 
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
 let fetchSpy: MockInstance<typeof fetch>
 
 beforeEach(() => {
   forgetThumbnails()
-  fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
-    async () =>
-      new Response(
-        JSON.stringify({
-          title: null,
-          pages: [{ id: idOf(99), page: { version: 1, strokes: [] } }],
-          revision: 1,
-          updatedAt: '2026-12-01T10:00:00.000Z',
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      ),
+  fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    json(200, {
+      title: null,
+      pages: [{ id: idOf(99), page: { version: 1, strokes: [] } }],
+      revision: 1,
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    }),
   )
 })
 
@@ -76,7 +75,15 @@ const NEW_NOTE = { book: 'pride-and-prejudice', chapter: 'chapter-6', page: 2 }
 
 function open(
   links: NoteLinkView[] | 'loading' | 'failed',
-  { onRetry = () => {}, onClose = () => {} }: { onRetry?: () => void; onClose?: () => void } = {},
+  {
+    onRetry = () => {},
+    onClose = () => {},
+    highlightColor,
+  }: {
+    onRetry?: () => void
+    onClose?: () => void
+    highlightColor?: ComponentProps<typeof NotesPanel>['highlightColor']
+  } = {},
 ) {
   const notes =
     typeof links === 'string'
@@ -90,6 +97,7 @@ function open(
       bookTitle="Pride and Prejudice"
       heading={<h2>Handwritten notes</h2>}
       onClose={onClose}
+      highlightColor={highlightColor}
     />,
     { viewer: { username: 'ada' } },
   )
@@ -149,18 +157,7 @@ describe('NotesPanel', () => {
   it('shows a note on a highlight with its passage in the highlight’s colour, or plain once the highlight is gone', async () => {
     const onHighlight = link(5, { title: 'Marked', kind: 'passage', highlightId: idOf(80), passage: 'It is a truth' })
     const orphan = link(6, { title: 'Was marked', kind: 'passage', highlightId: null, passage: 'universally known' })
-    await mountAt(
-      HERE,
-      <NotesPanel
-        notes={{ state: 'ready', split: splitNoteLinks([onHighlight, orphan], HERE), reload: () => {} }}
-        newNote={NEW_NOTE}
-        bookTitle="Pride and Prejudice"
-        heading={<h2>Handwritten notes</h2>}
-        onClose={() => {}}
-        highlightColor={(id) => (id === idOf(80) ? 'green' : undefined)}
-      />,
-      { viewer: { username: 'ada' } },
-    )
+    await open([onHighlight, orphan], { highlightColor: (id) => (id === idOf(80) ? 'green' : undefined) })
     const passages = panel.getByTestId('notes-panel-passage')
     await expect.element(passages.nth(0)).toHaveTextContent('It is a truth')
     await expect.element(passages.nth(0)).toHaveAttribute('data-color', 'green')
@@ -207,8 +204,6 @@ function Docked({ links, controls }: { links: NoteLinkView[]; controls: Controls
 describe('NotesPanel beside the reader', () => {
   const NOTE_ID = idOf(1)
   const PAGE_ID = idOf(50)
-  const json = (status: number, body: unknown) =>
-    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
   const notePage = page.getByRole('img', { name: 'Page 1 of 1' })
   const saveStatus = page.getByRole('status', { name: 'Save status' })
 
@@ -365,16 +360,16 @@ describe('NotesPanel beside the reader', () => {
     const { controls } = await dock()
     await panel.getByRole('link', { name: 'Darcy' }).click()
     await expect.element(notePage).toBeVisible()
-    let answerFirst: (response: Response) => void = () => {}
+    const firstAnswer = Promise.withResolvers<Response>()
     fetchSpy
-      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+      .mockImplementationOnce(() => firstAnswer.promise)
       .mockImplementation(async () => json(200, { revision: 6 }))
     draw()
     await expect.poll(() => sent().length, { timeout: 3000 }).toBe(1)
     draw()
     controls.close?.()
     await expect.element(page.getByText('Closed')).toBeVisible()
-    answerFirst(json(200, { revision: 5 }))
+    firstAnswer.resolve(json(200, { revision: 5 }))
     await expect.poll(() => sent().length).toBe(2)
     expect(sent()[1]).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { pageId: PAGE_ID, revision: 5 } })
     expect(sent()[1]?.body.page.strokes).toHaveLength(2)

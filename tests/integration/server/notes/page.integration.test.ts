@@ -12,7 +12,7 @@ import {
   noteEditorState,
   noteIdInput,
 } from '~/server/notes/page'
-import { createNote, setNotesPageColor } from '~/server/notes/store'
+import { createNote, type NewNote, setNotesPageColor } from '~/server/notes/store'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { setAiModel } from '~/server/users'
@@ -54,6 +54,18 @@ async function signedIn() {
 
 const signedOut = () => new Request(`${origin}/account/notes`)
 
+/** Makes a note for `userId`, untitled and of one page holding PAGE unless `note` says otherwise, and answers it. */
+async function noteFor(userId: number, note: Partial<NewNote> = {}) {
+  const created = await createNote(db(), userId, {
+    id: null,
+    title: null,
+    pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    ...note,
+  })
+  if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+  return created
+}
+
 describe('the note editor pages', () => {
   it('open a stored note with every page, in order, and the account’s page colour', async () => {
     const { user, request } = await signedIn()
@@ -61,8 +73,7 @@ describe('the note editor pages', () => {
       { id: crypto.randomUUID(), page: PAGE },
       { id: crypto.randomUUID(), page: { version: 1 as const, strokes: [] } },
     ]
-    const created = await createNote(db(), user.id, { id: null, title: 'Ideas', pages })
-    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    const created = await noteFor(user.id, { title: 'Ideas', pages })
     await setNotesPageColor(db(), user.id, 'dark')
     expect(await noteEditorState(request, created.id)).toEqual({
       kind: 'note',
@@ -88,8 +99,7 @@ describe('the note editor pages', () => {
       { id: crypto.randomUUID(), page: { version: 1 as const, strokes: [] } },
       { id: crypto.randomUUID(), page: PAGE },
     ]
-    const created = await createNote(db(), user.id, { id: null, title: null, pages })
-    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    const created = await noteFor(user.id, { pages })
     const [first, , third] = pages
     await raw`
       insert into note_page_texts (page_id, text, page_md5, model, read_at)
@@ -115,13 +125,9 @@ describe('the note editor pages', () => {
 
   it('open an attached note with its book and its place in it as the book’s pages are now', async () => {
     const { user, request } = await signedIn()
-    const created = await createNote(db(), user.id, {
-      id: null,
-      title: null,
-      pages: [{ id: crypto.randomUUID(), page: PAGE }],
+    const created = await noteFor(user.id, {
       link: { book: refFor('pride-and-prejudice'), row: { ...LINK, chapter: 'chapter-6', page: 2 } },
     })
-    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
     const state = await noteEditorState(request, created.id)
     expect(state).toMatchObject({
       note: {
@@ -141,13 +147,10 @@ describe('the note editor pages', () => {
 
   it('open a note attached to a book no longer in the library, whose place can’t be found', async () => {
     const { user, request } = await signedIn()
-    const created = await createNote(db(), user.id, {
-      id: null,
+    const created = await noteFor(user.id, {
       title: 'Orphan',
-      pages: [{ id: crypto.randomUUID(), page: PAGE }],
       link: { book: refFor('gone-from-the-library'), row: LINK },
     })
-    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
     expect(await noteEditorState(request, created.id)).toMatchObject({
       note: {
         link: {
@@ -161,12 +164,7 @@ describe('the note editor pages', () => {
 
   it('say whose model the reader’s Ask choice is, which reads the note’s handwriting', async () => {
     const { user, request } = await signedIn()
-    const created = await createNote(db(), user.id, {
-      id: null,
-      title: null,
-      pages: [{ id: crypto.randomUUID(), page: PAGE }],
-    })
-    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    const created = await noteFor(user.id)
     await setAiModel(db(), user.id, 'gpt-6-luna')
     expect(await noteEditorState(request, created.id)).toMatchObject({ aiProvider: 'openai' })
     await setAiModel(db(), user.id, 'compatible')
@@ -183,12 +181,7 @@ describe('the note editor pages', () => {
   it("find no note that isn't the reader's, or isn't there", async () => {
     const owner = await signedIn()
     const stranger = await signedIn()
-    const created = await createNote(db(), owner.user.id, {
-      id: null,
-      title: null,
-      pages: [{ id: crypto.randomUUID(), page: PAGE }],
-    })
-    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    const created = await noteFor(owner.user.id)
     expect(await noteEditorState(stranger.request, created.id)).toEqual({ kind: 'not_found' })
     expect(await noteEditorState(owner.request, NOWHERE)).toEqual({ kind: 'not_found' })
     expect(await noteEditorState(owner.request, 'not-a-uuid')).toEqual({ kind: 'not_found' })
@@ -229,12 +222,7 @@ describe('the note editor pages', () => {
 
   it('load the editor, or send a signed-out visitor to sign in and back, or answer not found', async () => {
     const { user, request } = await signedIn()
-    const created = await createNote(db(), user.id, {
-      id: null,
-      title: null,
-      pages: [{ id: crypto.randomUUID(), page: PAGE }],
-    })
-    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    const created = await noteFor(user.id)
     expect(await loadNoteEditor(request, created.id)).toMatchObject({ kind: 'note', note: { id: created.id } })
     expect(await loadNewNote(request)).toEqual({ kind: 'new', pageColor: 'auto', book: null, aiProvider: 'anthropic' })
     await expect(loadNoteEditor(request, NOWHERE)).rejects.toMatchObject({ isNotFound: true })
@@ -255,14 +243,8 @@ describe('the note editor pages', () => {
   it('list the reader’s notes newest-updated first, without their pages, in the account’s page colour', async () => {
     const { user, request } = await signedIn()
     const other = await signedIn()
-    const older = await createNote(db(), user.id, {
-      id: null,
-      title: 'Older',
-      pages: [{ id: crypto.randomUUID(), page: PAGE }],
-    })
-    const newer = await createNote(db(), user.id, {
-      id: null,
-      title: null,
+    const older = await noteFor(user.id, { title: 'Older' })
+    const newer = await noteFor(user.id, {
       pages: [
         { id: crypto.randomUUID(), page: PAGE },
         { id: crypto.randomUUID(), page: PAGE },
@@ -275,8 +257,6 @@ describe('the note editor pages', () => {
       pages: [{ id: crypto.randomUUID(), page: PAGE }],
       link: { book: refFor('pride-and-prejudice'), row: LINK },
     })
-    if (typeof older === 'string' || 'linked' in older || typeof newer === 'string' || 'linked' in newer)
-      throw new Error('not made')
     await raw`update notes set updated_at = now() - interval '1 hour' where id = ${older.id}`
     await setNotesPageColor(db(), user.id, 'dark')
     expect(await loadNotesList(request)).toEqual({
@@ -314,8 +294,7 @@ describe('the note editor pages', () => {
     const { user, request } = await signedIn()
     const made = async (title: string | null, texts: (string | null)[]) => {
       const pages = texts.map(() => ({ id: crypto.randomUUID(), page: PAGE }))
-      const created = await createNote(db(), user.id, { id: null, title, pages })
-      if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+      const created = await noteFor(user.id, { title, pages })
       for (const [i, text] of texts.entries())
         if (text !== null)
           await raw`

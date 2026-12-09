@@ -30,6 +30,15 @@ beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('No answer was set up'))
 })
 
+/** Answers a note's create as the server does, with the id the editor chose for it. */
+const answerCreated = async (_path: RequestInfo | URL, init?: RequestInit) =>
+  json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false })
+
+/** A request whose answer never comes back, as when the connection drops. */
+const connectionLost = async () => {
+  throw new TypeError('Network connection lost')
+}
+
 /** The path and parsed body of each request the editor sent, in order. */
 const sent = () =>
   fetchSpy.mock.calls.map(([path, init]) => ({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined }))
@@ -307,11 +316,7 @@ describe('NoteEditor', () => {
 
   it('makes the note with its first stroke a second later, then sends the ink, and hands over its id', async () => {
     const { onCreated } = await openEditor()
-    fetchSpy
-      .mockImplementationOnce(async (_path, init) =>
-        json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
-      )
-      .mockImplementationOnce(async () => json(200, { revision: 2 }))
+    fetchSpy.mockImplementationOnce(answerCreated).mockImplementationOnce(async () => json(200, { revision: 2 }))
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
     await expect.element(saveStatus).toHaveTextContent('Saving…')
     expect(fetchSpy).not.toHaveBeenCalled()
@@ -337,9 +342,7 @@ describe('NoteEditor', () => {
   it('sends the ink of a new note one page per request after the create, never all of it in one', async () => {
     await openEditor()
     fetchSpy
-      .mockImplementationOnce(async (_path, init) =>
-        json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
-      )
+      .mockImplementationOnce(answerCreated)
       .mockImplementationOnce(async () => json(200, { revision: 2 }))
       .mockImplementationOnce(async () => json(200, { revision: 3 }))
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
@@ -644,9 +647,7 @@ describe('NoteEditor', () => {
   it('sends a step again when its answer was lost and the note shows it never arrived', async () => {
     await openEditor(STORED)
     fetchSpy
-      .mockImplementationOnce(async () => {
-        throw new TypeError('Network connection lost')
-      })
+      .mockImplementationOnce(connectionLost)
       .mockImplementationOnce(async () =>
         json(200, { title: 'Ideas', pages: STORED.pages, revision: 3, updatedAt: '2026-11-30T10:00:00.000Z' }),
       )
@@ -661,9 +662,7 @@ describe('NoteEditor', () => {
   it('still calls it a conflict when the stored page is not the one whose answer was lost', async () => {
     await openEditor(STORED)
     fetchSpy
-      .mockImplementationOnce(async () => {
-        throw new TypeError('Network connection lost')
-      })
+      .mockImplementationOnce(connectionLost)
       .mockImplementationOnce(async () =>
         json(200, { title: 'Ideas', pages: STORED.pages, revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
       )
@@ -675,9 +674,7 @@ describe('NoteEditor', () => {
   it('makes one note, not two, when the answer to its create was lost, and saves its pages again on it', async () => {
     const { onCreated } = await openEditor()
     fetchSpy
-      .mockImplementationOnce(async () => {
-        throw new TypeError('Network connection lost')
-      })
+      .mockImplementationOnce(connectionLost)
       .mockImplementationOnce(async (_path, init) =>
         json(200, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: true }),
       )
@@ -759,15 +756,12 @@ describe('NoteEditor', () => {
   it('tries again, rather than calling it a conflict, when the note could not be read after an answer was lost', async () => {
     await openEditor(STORED)
     let storedPage: NotePage | null = null
-    const offline = async () => {
-      throw new TypeError('Network connection lost')
-    }
     fetchSpy
       .mockImplementationOnce(async (_path, init) => {
         storedPage = JSON.parse(String(init?.body)).page
         throw new TypeError('Network connection lost')
       })
-      .mockImplementationOnce(offline)
+      .mockImplementationOnce(connectionLost)
       .mockImplementationOnce(async () =>
         json(200, {
           title: 'Ideas',
@@ -814,9 +808,7 @@ describe('NoteEditor', () => {
 
   it('makes a new note with its pages when its first change is an added page', async () => {
     const { onCreated } = await openEditor()
-    fetchSpy.mockImplementationOnce(async (_path, init) =>
-      json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
-    )
+    fetchSpy.mockImplementationOnce(answerCreated)
     await addPageButton.click()
     await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
     expect(sent()).toEqual([
@@ -838,10 +830,8 @@ describe('NoteEditor', () => {
     const second = { id: '6f1c0000-0000-4000-8000-0000000000cc', page: STORED.pages[0]?.page as NotePage }
     await openEditor({ ...STORED, pages: [...STORED.pages, second] })
     fetchSpy
-      .mockImplementationOnce(async () => {
-        /** The server deletes page 2, but the answer never comes back. */
-        throw new TypeError('Network connection lost')
-      })
+      /** The server deletes page 2, but the answer never comes back. */
+      .mockImplementationOnce(connectionLost)
       .mockImplementationOnce(async () =>
         json(200, { title: 'Ideas', pages: [STORED.pages[0]], revision: 4, updatedAt: '2026-11-30T10:00:00.000Z' }),
       )
@@ -922,8 +912,7 @@ describe('NoteEditor', () => {
   })
 
   it('mounts only the pages near the screen, and refuses a 51st page, saying why', async () => {
-    const note = noteOfPages(49)
-    await openEditor({ ...note, pages: note.pages })
+    await openEditor(noteOfPages(49))
     await expect.element(pageOf(1, 49)).toBeVisible()
     expect(page.getByTestId('note-page').elements().length).toBeLessThan(10)
     expect(page.getByTestId('note-page-placeholder').elements().length).toBeGreaterThan(39)
@@ -1142,11 +1131,7 @@ describe('a note attached to a book', () => {
     const link = { book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 } }
     await openEditor(null, { link, bookTitle: 'Pride and Prejudice' })
     await expect.element(noteLink).toHaveTextContent('New note on Pride and Prejudice')
-    fetchSpy
-      .mockImplementationOnce(async (_path, init) =>
-        json(201, { id: JSON.parse(String(init?.body)).id, revision: 1, existed: false }),
-      )
-      .mockImplementationOnce(async () => json(200, { revision: 2 }))
+    fetchSpy.mockImplementationOnce(answerCreated).mockImplementationOnce(async () => json(200, { revision: 2 }))
     drawLine('pen', [0.2, 0.2], [0.4, 0.2])
     await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
     expect(sent()[0]).toMatchObject({ path: '/account/notes', body: { link } })

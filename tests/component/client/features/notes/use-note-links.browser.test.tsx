@@ -99,14 +99,14 @@ describe('useHandwrittenNotes', () => {
   })
 
   it('drops an answer for the book before when a newer load has started', async () => {
-    let answerFirst: (state: BookNoteLinksState) => void = () => {}
+    const firstAnswer = Promise.withResolvers<BookNoteLinksState>()
     server.getBookNoteLinks
-      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+      .mockImplementationOnce(() => firstAnswer.promise)
       .mockResolvedValueOnce(ready(link('new', HERE)))
     const hook = mountNotes({ book: 'pride-and-prejudice', pageHref: HERE, enabled: true })
     hook.rerender({ book: 'emma', pageHref: HERE, enabled: true })
     await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
-    answerFirst(ready(link('old', HERE)))
+    firstAnswer.resolve(ready(link('old', HERE)))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(hook.current.split.here.map((l) => l.noteId)).toEqual(['new'])
   })

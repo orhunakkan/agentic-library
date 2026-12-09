@@ -521,6 +521,15 @@ describe('selecting with the Select tool', () => {
       .data[3]
   }
 
+  /** The colour of a canvas's pixel at page units (x, y) at 100%. */
+  function colourAt(canvas: HTMLCanvasElement | undefined, x: number, y: number) {
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) throw new Error('No canvas')
+    const across = Math.round((x * canvas.width) / 2100)
+    const down = Math.round((y * canvas.height) / 2970)
+    return Array.from(context.getImageData(across, down, 1, 1).data)
+  }
+
   it('selects the strokes a pen draws a loop round, by their place on the page', async () => {
     const { onSelect, onMove } = await mountSelecting()
     loop(AROUND_NEAR)
@@ -595,13 +604,6 @@ describe('selecting with the Select tool', () => {
     at('pointermove', 400, 900)
     await expect.poll(() => alphaAt(overlay, 400, 900)).toBe(255)
     const red = hex(inkShade(near, 'light'))
-    const colourAt = (canvas: HTMLCanvasElement | undefined, x: number, y: number) =>
-      Array.from(
-        canvas
-          ?.getContext('2d')
-          ?.getImageData(Math.round((x * canvas.width) / 2100), Math.round((y * canvas.height) / 2970), 1, 1).data ??
-          [],
-      )
     await expect.poll(() => colourAt(base, 400, 300)).not.toEqual(red)
     expect(colourAt(base, 1600, 2500)).toEqual(hex(inkShade(far, 'light')))
     at('pointerup', 400, 900)
@@ -630,15 +632,6 @@ describe('selecting with the Select tool', () => {
     /** The page would let the box grow about 8 times before its right edge reached 2,100. */
     expect(onResize).toHaveBeenCalledWith(5)
   })
-
-  /** The colour of a canvas's pixel at page units (x, y) at 100%. */
-  function colourAt(canvas: HTMLCanvasElement | undefined, x: number, y: number) {
-    const context = canvas?.getContext('2d')
-    if (!canvas || !context) throw new Error('No canvas')
-    const across = Math.round((x * canvas.width) / 2100)
-    const down = Math.round((y * canvas.height) / 2970)
-    return Array.from(context.getImageData(across, down, 1, 1).data)
-  }
 
   it('draws moving ink with the highlighter under the pen, as the page does', async () => {
     const yellow: Stroke = { tool: 'highlighter', color: 'yellow', width: 'bold', points: [300, 300, 50, 500, 300, 50] }

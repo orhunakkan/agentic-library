@@ -12,10 +12,10 @@ import {
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 
 /** The page point shown at a point of the frame given as fractions from 0 to 1. */
-const pagePointAt = (camera: { zoom: number; x: number; y: number }, [across, down]: [number, number]) => [
-  camera.x + (across * PAGE_WIDTH) / camera.zoom,
-  camera.y + (down * PAGE_HEIGHT) / camera.zoom,
-]
+const pagePointAt = (
+  camera: { zoom: number; x: number; y: number },
+  [across, down]: [number, number],
+): [number, number] => [camera.x + (across * PAGE_WIDTH) / camera.zoom, camera.y + (down * PAGE_HEIGHT) / camera.zoom]
 
 describe('the camera', () => {
   it('fits the whole page at first, and zooms from 100% to 400% in steps of a quarter', () => {
@@ -50,8 +50,8 @@ describe('zoomAround', () => {
     expect(after.zoom).toBe(3)
     const [x, y] = pagePointAt(after, anchor)
     const [wasX, wasY] = pagePointAt(before, anchor)
-    expect(x).toBeCloseTo(wasX as number, 9)
-    expect(y).toBeCloseTo(wasY as number, 9)
+    expect(x).toBeCloseTo(wasX, 9)
+    expect(y).toBeCloseTo(wasY, 9)
   })
 
   it('zooms into the centre of the page around the middle of the frame', () => {
@@ -63,7 +63,7 @@ describe('zoomAround', () => {
     const anchor: [number, number] = [0.25, 0.75]
     const after = zoomAround(near, 2, anchor)
     expect(after.zoom).toBe(MAX_ZOOM)
-    expect(pagePointAt(after, anchor)[0]).toBeCloseTo(pagePointAt(near, anchor)[0] as number, 9)
+    expect(pagePointAt(after, anchor)[0]).toBeCloseTo(pagePointAt(near, anchor)[0], 9)
     expect(zoomAround(near, 0.01, anchor)).toEqual(FIT)
   })
 

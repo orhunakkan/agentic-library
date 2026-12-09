@@ -38,39 +38,31 @@ describe('isStylusTouch', () => {
 })
 
 describe('toPagePoint', () => {
+  /** A pen at a screen point, pressed halfway. */
+  const pen = (clientX: number, clientY: number) => ({ clientX, clientY, pressure: 0.5, pointerType: 'pen' })
+
   it('turns a screen point into page units exactly, at any page scale', () => {
     for (const width of [420, 840, 1050, 2100]) {
       const box = { left: 30, top: 200, width }
       const scale = width / PAGE_WIDTH
-      expect(toPagePoint({ clientX: 30, clientY: 200, pressure: 0.5, pointerType: 'pen' }, box)).toEqual([0, 0, 50])
-      expect(
-        toPagePoint(
-          { clientX: 30 + 1000 * scale, clientY: 200 + 1500 * scale, pressure: 0.5, pointerType: 'pen' },
-          box,
-        ),
-      ).toEqual([1000, 1500, 50])
-      expect(
-        toPagePoint(
-          { clientX: 30 + PAGE_WIDTH * scale, clientY: 200 + PAGE_HEIGHT * scale, pressure: 0.5, pointerType: 'pen' },
-          box,
-        ),
-      ).toEqual([PAGE_WIDTH, PAGE_HEIGHT, 50])
+      expect(toPagePoint(pen(30, 200), box)).toEqual([0, 0, 50])
+      expect(toPagePoint(pen(30 + 1000 * scale, 200 + 1500 * scale), box)).toEqual([1000, 1500, 50])
+      expect(toPagePoint(pen(30 + PAGE_WIDTH * scale, 200 + PAGE_HEIGHT * scale), box)).toEqual([
+        PAGE_WIDTH,
+        PAGE_HEIGHT,
+        50,
+      ])
     }
   })
 
   it('rounds to whole page units and keeps a point that strays off the page on its edge', () => {
     const box = { left: 0, top: 0, width: 1050 }
-    expect(toPagePoint({ clientX: 10.3, clientY: 20.2, pressure: 0.5, pointerType: 'pen' }, box)).toEqual([21, 40, 50])
-    expect(toPagePoint({ clientX: -40, clientY: 5000, pressure: 0.5, pointerType: 'pen' }, box)).toEqual([
-      0,
-      PAGE_HEIGHT,
-      50,
-    ])
+    expect(toPagePoint(pen(10.3, 20.2), box)).toEqual([21, 40, 50])
+    expect(toPagePoint(pen(-40, 5000), box)).toEqual([0, PAGE_HEIGHT, 50])
   })
 
   it('turns a screen point into the page units the camera shows there', () => {
     const box = { left: 30, top: 200, width: 1050 }
-    const pen = (clientX: number, clientY: number) => ({ clientX, clientY, pressure: 0.5, pointerType: 'pen' })
     const camera = { zoom: 2, x: 1050, y: 0 }
     /** At 200% on a page 1,050 pixels wide, a pixel is one page unit. */
     expect(toPagePoint(pen(30, 200), box, camera)).toEqual([1050, 0, 50])
@@ -80,7 +72,6 @@ describe('toPagePoint', () => {
 
   it('keeps a point the camera puts off the page on its edge', () => {
     const box = { left: 0, top: 0, width: 1050 }
-    const pen = (clientX: number, clientY: number) => ({ clientX, clientY, pressure: 0.5, pointerType: 'pen' })
     expect(toPagePoint(pen(1100, 1500), box, { zoom: 2, x: 1050, y: 1485 })).toEqual([PAGE_WIDTH, PAGE_HEIGHT, 50])
     expect(toPagePoint(pen(-50, -50), box, { zoom: 2, x: 0, y: 0 })).toEqual([0, 0, 50])
     /** Off the frame but still on the page, a point keeps its place: a stroke may run out of the view. */
