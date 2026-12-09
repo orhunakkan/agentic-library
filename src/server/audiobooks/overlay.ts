@@ -70,10 +70,11 @@ export async function matchOverlay(
 ): Promise<MatchResult> {
   const paired = await pairAudiobook(pool, userId, audiobookId, ebookId)
   if (paired !== 'ok') return paired
+  /** An aggregate with no group by answers one row, even for no clips. */
   const [counts] = await pool<{ matched: number; total: number }[]>`
     select count(ebook_chapter)::int as matched, count(*)::int as total
     from user_book_overlay_clips where book_id = ${audiobookId}`
-  return counts ?? { matched: 0, total: 0 }
+  return counts as { matched: number; total: number }
 }
 
 function clipOf(value: unknown): OverlayClipInput | null {

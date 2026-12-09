@@ -276,6 +276,28 @@ describe('reading the clips through the pair', () => {
     expect(await overlayClipsState(request(cookie), slug, { episode: '2' })).toEqual({ state: 'ready', clips: [] })
   })
 
+  it('answers none for a chapter or episode that can’t be one, and for a pair with no clips', async () => {
+    const { userId, cookie } = await signedIn()
+    const { audiobookId, ebookId } = await narrated(userId)
+    const slug = privateBookSlug(ebookId)
+    await pairAudiobook(db(), userId, audiobookId, ebookId)
+    expect(await overlayClipsState(request(cookie), slug, { chapter: 0 })).toEqual({ state: 'none' })
+    await addClips(db(), userId, audiobookId, 0, CLIPS)
+    await matchOverlay(db(), userId, audiobookId, ebookId)
+    for (const of of [{ chapter: 1000 }, { chapter: -1 }, { episode: '0' }, { episode: 'one' }, { episode: '12345' }])
+      expect(await overlayClipsState(request(cookie), slug, of), JSON.stringify(of)).toEqual({ state: 'none' })
+  })
+
+  it('leaves out a clip no audio chapter’s window holds', async () => {
+    const { userId, cookie } = await signedIn()
+    const { audiobookId, ebookId } = await narrated(userId)
+    await addClips(db(), userId, audiobookId, 0, CLIPS)
+    await matchOverlay(db(), userId, audiobookId, ebookId)
+    await raw`update user_book_audio_chapters set duration_ms = 1000 where book_id = ${audiobookId} and position = 1`
+    const state = await overlayClipsState(request(cookie), privateBookSlug(ebookId), { chapter: 1 })
+    expect(state).toMatchObject({ state: 'ready', clips: [{ fromMs: 0, toMs: 1000 }] })
+  })
+
   it('answers signed_out without a session', async () => {
     expect(await overlayClipsState(request(null), privateBookSlug(crypto.randomUUID()), { chapter: 0 })).toEqual({
       state: 'signed_out',
@@ -317,6 +339,7 @@ describe('POST /account/books/<id>/overlay', () => {
       { intent: 'clips', from: 0, clips: [{ ...clip, text: 'x'.repeat(4001) }] },
       { intent: 'clips', from: 0, clips: Array.from({ length: CLIP_BATCH + 1 }, () => clip) },
       { intent: 'clips', from: 1, clips: [clip] },
+      { intent: 'clips', from: 0, clips: ['not a clip'] },
       { intent: 'match', ebook: 'not-an-id' },
       { intent: 'other' },
     ]
@@ -325,6 +348,15 @@ describe('POST /account/books/<id>/overlay', () => {
       expect([JSON.stringify(body).slice(0, 80), response.status]).toEqual([JSON.stringify(body).slice(0, 80), 400])
       expect(await response.json()).toEqual({ error: 'invalid' })
     }
+  })
+
+  it('refuses to match an ebook another of the reader’s audiobooks is paired with', async () => {
+    const { userId, cookie } = await signedIn()
+    const { audiobookId, ebookId } = await narrated(userId)
+    const holder = await readyAudiobook(raw, userId)
+    expect(await pairAudiobook(db(), userId, holder, ebookId)).toBe('ok')
+    const taken = await post(audiobookId, { intent: 'match', ebook: ebookId }, cookie)
+    expect([taken.status, await taken.json()]).toEqual([400, { error: 'invalid' }])
   })
 
   it('answers not_found for another reader’s audiobook or ebook, quota past the cap, and 401 signed out', async () => {
