@@ -37,6 +37,7 @@ const page = privateAudiobook({
   audioBytes: 60,
   chapters: files.map(({ n }) => ({ position: n, title: `Part ${n}`, fileN: n, startMs: 0, durationMs: 60_000 })),
 })
+const firstFile = files[0] as (typeof files)[0]
 
 let caches: FakeCacheStorage
 let opfs: FakeOpfs
@@ -51,8 +52,8 @@ beforeEach(() => {
 })
 
 /** Writes each file whole, as a finished download leaves it. */
-async function writeAll(folder = FOLDER) {
-  for (const file of files) await opfs.put(`${folder}/${file.n}.mp3`, 'x'.repeat(file.bytes))
+async function writeAll() {
+  for (const file of files) await opfs.put(`${FOLDER}/${file.n}.mp3`, 'x'.repeat(file.bytes))
 }
 
 const audioKeys = () => caches.caches.get(AUDIO_CACHE)?.paths() ?? []
@@ -180,32 +181,29 @@ describe('a file system that answers oddly', () => {
 
 describe('audioWritable', () => {
   it('starts a file afresh, or carries on from a given byte, keeping the ones before it', async () => {
-    const fresh = await audioWritable(BOOK_ID, files[0] as (typeof files)[0], 0, env)
+    const fresh = await audioWritable(BOOK_ID, firstFile, 0, env)
     await fresh.write('abcdef')
     await fresh.close()
     expect(opfs.files()).toEqual({ [`${FOLDER}/1.mp3`]: 6 })
-    const resumed = await audioWritable(BOOK_ID, files[0] as (typeof files)[0], 4, env)
+    const resumed = await audioWritable(BOOK_ID, firstFile, 4, env)
     await resumed.write('XYZ')
     await resumed.close()
     expect(await (await audioFile(BOOK_ID, 1, env))?.text()).toBe('abcdXYZ')
-    const again = await audioWritable(BOOK_ID, files[0] as (typeof files)[0], 0, env)
+    const again = await audioWritable(BOOK_ID, firstFile, 0, env)
     await again.write('n')
     await again.close()
     expect(await (await audioFile(BOOK_ID, 1, env))?.text()).toBe('n')
   })
 
   it('refuses to carry on past the bytes the file holds, which would leave zeros in the gap', async () => {
-    const file = files[0] as (typeof files)[0]
-    await expect(audioWritable(BOOK_ID, file, 4, env)).rejects.toThrow()
+    await expect(audioWritable(BOOK_ID, firstFile, 4, env)).rejects.toThrow()
     await opfs.put(`${FOLDER}/1.mp3`, 'ab')
-    await expect(audioWritable(BOOK_ID, file, 4, env)).rejects.toThrow(/holds 2 bytes/)
+    await expect(audioWritable(BOOK_ID, firstFile, 4, env)).rejects.toThrow(/holds 2 bytes/)
     expect(opfs.files()).toEqual({ [`${FOLDER}/1.mp3`]: 2 })
   })
 
   it('throws where there’s no file system', async () => {
-    await expect(
-      audioWritable(BOOK_ID, files[0] as (typeof files)[0], 0, { ...env, files: undefined }),
-    ).rejects.toThrow()
+    await expect(audioWritable(BOOK_ID, firstFile, 0, { ...env, files: undefined })).rejects.toThrow()
   })
 })
 

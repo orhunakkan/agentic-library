@@ -70,7 +70,7 @@ function audioServer(answers: Record<number, Answer[]> = {}, stored: Record<numb
       status: 206,
       headers: { ...headers, 'content-range': `bytes ${start}-${whole.length - 1}/${whole.length}` },
     })
-  }) as typeof fetch & { mock: unknown }
+  })
   return { fetcher: fetcher as typeof fetch, asked }
 }
 
@@ -112,14 +112,8 @@ const appCaches = async () => (await caches.api.keys()).filter((name) => name.st
 /** The server, with file 2's answer held until `release()`, so a test can act while a download is partway. */
 function heldServer() {
   const { fetcher } = audioServer()
-  let release: () => void = () => {}
-  const released = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  let reached: () => void = () => {}
-  const waiting = new Promise<void>((resolve) => {
-    reached = resolve
-  })
+  const { promise: released, resolve: release } = Promise.withResolvers<void>()
+  const { promise: waiting, resolve: reached } = Promise.withResolvers<void>()
   const held = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (String(input).endsWith('/audio/2')) {
       reached()

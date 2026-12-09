@@ -3,20 +3,7 @@ import { finishEpisode, writeEpisode } from '~/client/features/player/position-s
 import { episodeForChapter } from '~/client/features/reader/listen'
 import type { PlayerEpisode } from '~/shared/content/book-page'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
-
-function memoryStorage(): Storage {
-  const map = new Map<string, string>()
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const BOOK = 'my-audiobook'
 const episode = (id: string, pageHref: string | null): PlayerEpisode => ({

@@ -244,7 +244,7 @@ describe('browserPendingSender', () => {
       )
       expect(fetchSpy).toHaveBeenCalledTimes(2)
       fetchSpy.mockResolvedValue(Response.json({ error: 'failed' }, { status: 500 }))
-      createPendingChanges(() => browser).add('ada', { ...remove('h2'), book: BOOK })
+      createPendingChanges(() => browser).add('ada', remove('h2'))
       await pending.signedIn('ada')
       pending.stop()
       await vi.advanceTimersByTimeAsync(RETRY_MS[0])

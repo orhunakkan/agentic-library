@@ -5,7 +5,6 @@ import { ToastProvider } from '~/client/components/Toast'
 import { type PendingChange, pendingChanges } from '~/client/features/offline/pending-changes'
 import { usePendingChanges } from '~/client/features/offline/use-pending-changes'
 import { ACCOUNT_KEY } from '~/client/features/sync/local'
-import type { HighlightView } from '~/shared/highlights/group'
 import { mountHook } from '../../../../support/client/mount'
 
 /** The lists a drain loads again for a downloaded book; none is downloaded here, so neither is called. */
@@ -13,7 +12,7 @@ vi.mock('~/server/account-functions', () => ({ getBookHighlights: vi.fn(), getBo
 
 const ID = '0b6f3c1e-2a4d-4e8f-9a1b-3c5d7e9f1a2b'
 
-const create: PendingChange = {
+const create: Extract<PendingChange, { kind: 'highlight-create' }> = {
   kind: 'highlight-create',
   id: ID,
   book: 'essays',
@@ -103,8 +102,7 @@ describe('usePendingChanges', () => {
 
   it('sends a highlight made offline with the id it was shown by', async () => {
     pendingChanges.add('ada', create)
-    const saved: HighlightView = create.kind === 'highlight-create' ? create.view : (undefined as never)
-    fetchSpy.mockImplementation(async () => Response.json({ highlight: saved }, { status: 201 }))
+    fetchSpy.mockImplementation(async () => Response.json({ highlight: create.view }, { status: 201 }))
     mountAs('ada')
     await vi.waitFor(() => expect(pendingChanges.count()).toBe(0))
     const [, init] = fetchSpy.mock.calls[0] ?? []

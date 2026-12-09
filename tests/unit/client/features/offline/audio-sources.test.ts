@@ -45,7 +45,7 @@ beforeEach(() => {
   env = { caches: caches.api, storage: memoryStorage(), now: () => now, files: async () => opfs.api }
 })
 
-afterEach(async () => {
+afterEach(() => {
   forgetAudioSources(BOOK_ID)
   forgetAudioSources(OTHER_ID)
 })
@@ -145,10 +145,7 @@ describe('followAudioCopies', () => {
     await prepareAudioSources(env)
     const cache = caches.caches.get(AUDIO_CACHE) as FakeCache
     const remove = cache.delete.bind(cache)
-    let open: () => void = () => {}
-    const gate = new Promise<void>((resolve) => {
-      open = resolve
-    })
+    const { promise: gate, resolve: open } = Promise.withResolvers<void>()
     /** The cache is slow to delete, as a browser's can be, so the map is read again while the copy is still whole. */
     vi.spyOn(cache, 'delete').mockImplementation(async (request) => {
       await gate

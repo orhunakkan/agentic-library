@@ -189,12 +189,11 @@ describe('a private book', () => {
     const plain = (await download(slug, owner.cookie)).book
     if (!plain) throw new Error('no copy')
     expect(plain.context.meta).not.toHaveProperty('textDirection')
-    const { textDirection: _, ...metaWithoutKey } = plain.context.meta
     const outline = [
       { slug: 'morning', title: 'Morning', pageCount: 2 },
       { slug: 'evening', title: 'Evening', pageCount: 1 },
     ]
-    expect(plain.version).toBe(privateVersion({ ...plain.context, meta: metaWithoutKey }, outline))
+    expect(plain.version).toBe(privateVersion(plain.context, outline))
 
     await raw`update user_books set text_direction = 'rtl' where id = ${id}`
     const chosen = (await download(slug, owner.cookie)).book

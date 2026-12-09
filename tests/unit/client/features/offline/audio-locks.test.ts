@@ -1,10 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { audioDownloadsRunning, audioLockName, holdingAudio } from '~/client/features/offline/audio-locks'
 import { BOOK_ID } from '../../../../fixtures/private-books'
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 describe('audioDownloadsRunning', () => {
   it('names the audiobooks whose download holds its lock, and no other lock', async () => {

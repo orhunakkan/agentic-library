@@ -973,16 +973,14 @@ describe('Reader’s tap zones at phone width', () => {
   })
 })
 
-describe('Reader’s tap zones on a highlight, signed in', () => {
-  const HIGHLIGHT_ID = '7a1c0000-0000-4000-8000-000000000002'
-  /** Paragraph 30 of the first page, after nine paragraphs of 28 characters and twenty of 29: far enough down to scroll. */
-  const deep = 'History page 1, paragraph 30.'
-  const saved: HighlightView = {
-    id: HIGHLIGHT_ID,
+/** A green highlight the reader saved on History's first page, over `text` from character `start`. */
+function savedHighlight(id: string, text: string, start: number, tags: string[] = []): HighlightView {
+  return {
+    id,
     color: 'green',
     note: null,
-    tags: [],
-    text: deep,
+    tags,
+    text,
     status: 'ok',
     place: {
       chapterIndex: 0,
@@ -990,28 +988,42 @@ describe('Reader’s tap zones on a highlight, signed in', () => {
       chapter: 'history',
       page: 1,
       pageHref: '/read/essays/history',
-      href: `/read/essays/history#h-${HIGHLIGHT_ID}`,
+      href: `/read/essays/history#h-${id}`,
       label: 'Ch. 1 · p. 1',
       position: 0,
-      start: 832,
-      end: 861,
+      start,
+      end: start + text.length,
     },
     createdAt: '2026-11-01T10:00:00Z',
     updatedAt: '2026-11-01T10:00:00Z',
   }
+}
+
+/**
+ * Answers a signed-in reader's loads with the book's `highlights` and no notes, and refuses the others, which these
+ * tests don't reach. The highlights painted in the test before are cleared first.
+ */
+function serveHighlights(highlights: HighlightView[]) {
+  CSS.highlights.clear()
+  for (const load of [
+    account.getAudioBookmarks,
+    account.getBookBookmarks,
+    account.getReadingPlace,
+    account.getSpeechVoices,
+    account.getAskSetup,
+  ])
+    load.mockRejectedValue(new Error('Not needed here'))
+  account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights })
+  account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+}
+
+describe('Reader’s tap zones on a highlight, signed in', () => {
+  /** Paragraph 30 of the first page, after nine paragraphs of 28 characters and twenty of 29: far enough down to scroll. */
+  const deep = 'History page 1, paragraph 30.'
+  const saved = savedHighlight('7a1c0000-0000-4000-8000-000000000002', deep, 832)
 
   beforeEach(async () => {
-    CSS.highlights.clear()
-    for (const load of [
-      account.getAudioBookmarks,
-      account.getBookBookmarks,
-      account.getReadingPlace,
-      account.getSpeechVoices,
-      account.getAskSetup,
-    ])
-      load.mockRejectedValue(new Error('Not needed here'))
-    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [saved] })
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    serveHighlights([saved])
     await page.viewport(PHONE.width, PHONE.height)
     keepBarsOnScreen()
     fixPageBar()
@@ -1135,14 +1147,9 @@ describe.each(SIZES)('Reader in the scroll layout at %s width', (size, { width, 
   })
 
   it('says so while the next page loads and when it fails, and loads it on Retry', async () => {
-    let fail: (error: Error) => void = () => {}
+    const { promise: nextPage, reject: fail } = Promise.withResolvers<ReaderPage>()
     serve(longEssays)
-    getReaderPage.mockImplementationOnce(
-      () =>
-        new Promise<ReaderPage>((_, reject) => {
-          fail = reject
-        }),
-    )
+    getReaderPage.mockImplementationOnce(() => nextPage)
     const router = await mountAt(
       '/read/essays/history',
       withPlayer(<RoutedReader content={longEssays} offline={false} signedIn={false} />, false),
@@ -1421,6 +1428,9 @@ function select(phrase: string) {
   throw new Error(`“${phrase}” isn’t on the page`)
 }
 
+/** Browser tests load no CSS, so a popover sits off-screen: its controls are pressed through the DOM. */
+const press = (locator: ReturnType<typeof page.getByTestId>) => (locator.element() as HTMLElement).click()
+
 /** Signed out, Ask asks the reader to sign in rather than taking the passage, so these check where Ask opens. */
 describe('Reader’s actions on a selected passage, signed out', () => {
   it('opens Ask as a sheet at phone width', async () => {
@@ -1541,8 +1551,6 @@ describe('Reader offline, with the book’s highlights and bookmarks kept on thi
     await expect.element(page.getByTestId('highlight-popover-ask')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('highlight-popover-explain')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('highlight-popover-share-image')).not.toBeInTheDocument()
-    /** Browser tests load no CSS, so the popover sits off-screen: its controls are pressed through the DOM. */
-    const press = (locator: ReturnType<typeof page.getByTestId>) => (locator.element() as HTMLElement).click()
     press(popover.getByTitle('Green'))
     await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size).toBe(1))
     await vi.waitFor(() => expect(queued()).toMatchObject([{ kind: 'highlight-create', view: { color: 'green' } }]))
@@ -1866,41 +1874,10 @@ describe('Reader’s handwritten notes, signed in', () => {
 describe('Reader’s tags from a highlight', () => {
   const HIGHLIGHT_ID = '7a1c0000-0000-4000-8000-000000000003'
   /** Paragraph 3 of the first page, after two paragraphs of 28 characters each. */
-  const saved: HighlightView = {
-    id: HIGHLIGHT_ID,
-    color: 'green',
-    note: null,
-    tags: ['stoicism'],
-    text: passage,
-    status: 'ok',
-    place: {
-      chapterIndex: 0,
-      chapterTitle: 'History',
-      chapter: 'history',
-      page: 1,
-      pageHref: '/read/essays/history',
-      href: `/read/essays/history#h-${HIGHLIGHT_ID}`,
-      label: 'Ch. 1 · p. 1',
-      position: 0,
-      start: 56,
-      end: 84,
-    },
-    createdAt: '2026-11-01T10:00:00Z',
-    updatedAt: '2026-11-01T10:00:00Z',
-  }
+  const saved = savedHighlight(HIGHLIGHT_ID, passage, 56, ['stoicism'])
 
   beforeEach(() => {
-    CSS.highlights.clear()
-    for (const load of [
-      account.getAudioBookmarks,
-      account.getBookBookmarks,
-      account.getReadingPlace,
-      account.getSpeechVoices,
-      account.getAskSetup,
-    ])
-      load.mockRejectedValue(new Error('Not needed here'))
-    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [saved] })
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    serveHighlights([saved])
   })
 
   it('opens the highlight’s tags in the Highlights tab from Edit tags in its popover', async () => {
@@ -1911,7 +1888,7 @@ describe('Reader’s tags from a highlight', () => {
     await page.getByRole('button', { name: 'Highlight', exact: true }).click()
     const tags = page.getByTestId('highlight-popover-tags')
     await expect.element(tags).toHaveTextContent('Edit tags')
-    ;(tags.element() as HTMLElement).click()
+    press(tags)
     await expect.element(page.getByTestId('tags-input')).toHaveFocus()
     await expect.element(page.getByTestId('tags-input')).toHaveValue('stoicism')
   })
@@ -1943,7 +1920,7 @@ describe('Reader’s tags from a highlight', () => {
     await page.getByRole('button', { name: 'Highlight', exact: true }).click()
     const shareImage = page.getByTestId('highlight-popover-share-image')
     await expect.element(shareImage).toHaveTextContent('Share as image')
-    ;(shareImage.element() as HTMLElement).click()
+    press(shareImage)
     await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
     expect(fetched).toHaveBeenCalledWith(`/account/highlights/image/${HIGHLIGHT_ID}`)
     const [data] = share.mock.calls[0] ?? []
@@ -1957,43 +1934,11 @@ describe('Reader’s handwritten notes from a highlight', () => {
   const HIGHLIGHT_ID = '7a1c0000-0000-4000-8000-000000000001'
   const NOTE_ID = '6f1c0000-0000-4000-8000-000000000001'
   /** Paragraph 3 of the first page, after two paragraphs of 28 characters each. */
-  const saved: HighlightView = {
-    id: HIGHLIGHT_ID,
-    color: 'green',
-    note: null,
-    tags: [],
-    text: passage,
-    status: 'ok',
-    place: {
-      chapterIndex: 0,
-      chapterTitle: 'History',
-      chapter: 'history',
-      page: 1,
-      pageHref: '/read/essays/history',
-      href: `/read/essays/history#h-${HIGHLIGHT_ID}`,
-      label: 'Ch. 1 · p. 1',
-      position: 0,
-      start: 56,
-      end: 84,
-    },
-    createdAt: '2026-11-01T10:00:00Z',
-    updatedAt: '2026-11-01T10:00:00Z',
-  }
+  const saved = savedHighlight(HIGHLIGHT_ID, passage, 56)
   const drawnNote = page.getByTestId('highlight-popover-drawn-note')
-  const press = (locator: ReturnType<typeof page.getByTestId>) => (locator.element() as HTMLElement).click()
 
   beforeEach(() => {
-    CSS.highlights.clear()
-    for (const load of [
-      account.getAudioBookmarks,
-      account.getBookBookmarks,
-      account.getReadingPlace,
-      account.getSpeechVoices,
-      account.getAskSetup,
-    ])
-      load.mockRejectedValue(new Error('Not needed here'))
-    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [saved] })
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    serveHighlights([saved])
     account.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book: { slug: 'essays', title: 'Essays' } })
   })
 
@@ -2161,9 +2106,12 @@ describe('Reader’s Look up, signed in', () => {
   })
 })
 
-describe('Reader’s Listen, for a book with a recording mapped to its chapters', () => {
-  const AUDIO = 'my-audiobook'
-  const episode = (id: string, pageHref: string | null): PlayerEpisode => ({
+/** The slug of the audiobook the essays are paired with. */
+const AUDIO = 'my-audiobook'
+
+/** Part `id` of the audiobook, read in the essays' chapter at `pageHref`, or in none. */
+function episode(id: string, pageHref: string | null): PlayerEpisode {
+  return {
     id,
     title: `Part ${id}`,
     number: Number(id),
@@ -2171,14 +2119,27 @@ describe('Reader’s Listen, for a book with a recording mapped to its chapters'
     audioUrl: `/audio/${id}.mp3`,
     startMs: 0,
     pageHref,
-  })
-  /** Credits, then two parts read in History; nothing is read in Self-Reliance. */
-  const audio: AudiobookPlayer = {
-    book: { ...metaFor('essays'), slug: AUDIO, href: '/account/books/a', coverUrl: '/c.svg', image: null },
-    episodes: [episode('1', null), episode('2', '/read/essays/history'), episode('3', '/read/essays/history')],
   }
+}
+
+/** The audiobook paired with the essays, as the player plays it, in `episodes`. */
+function recording(episodes: PlayerEpisode[]): AudiobookPlayer {
+  return {
+    book: { ...metaFor('essays'), slug: AUDIO, href: '/account/books/a', coverUrl: '/c.svg', image: null },
+    episodes,
+  }
+}
+
+const audioElement = () => page.getByTestId('audio-element').element() as HTMLAudioElement
+
+describe('Reader’s Listen, for a book with a recording mapped to its chapters', () => {
+  /** Credits, then two parts read in History; nothing is read in Self-Reliance. */
+  const audio = recording([
+    episode('1', null),
+    episode('2', '/read/essays/history'),
+    episode('3', '/read/essays/history'),
+  ])
   const listenButtons = page.getByRole('button', { name: 'Listen', exact: true })
-  const audioElement = () => page.getByTestId('audio-element').element() as HTMLAudioElement
 
   let played: string[]
   beforeEach(() => {
@@ -2244,31 +2205,17 @@ describe('Reader’s Listen, for a book with a recording mapped to its chapters'
 })
 
 describe('Reader following the narrator to the next chapter', () => {
-  const AUDIO = 'my-audiobook'
   /** The essays with a third chapter, so a reader can be somewhere neither playing chapter is. */
   const essays: ChapterBook = {
     ...chapterFixture,
     chapters: [...chapterFixture.chapters, { id: 'ch_3', slug: 'circles', title: 'Circles', pages: ['<p>c1</p>'] }],
   }
-  const episode = (id: string, pageHref: string | null): PlayerEpisode => ({
-    id,
-    title: `Part ${id}`,
-    number: Number(id),
-    durationMs: 600_000,
-    audioUrl: `/audio/${id}.mp3`,
-    startMs: 0,
-    pageHref,
-  })
   /** History, then Circles: the narrator skips Self-Reliance. */
-  const audio: AudiobookPlayer = {
-    book: { ...metaFor('essays'), slug: AUDIO, href: '/account/books/a', coverUrl: '/c.svg', image: null },
-    episodes: [episode('1', '/read/essays/history'), episode('2', '/read/essays/circles')],
-  }
+  const audio = recording([episode('1', '/read/essays/history'), episode('2', '/read/essays/circles')])
   const listen = page.getByRole('button', { name: 'Listen', exact: true }).first()
   const pathname = (router: Awaited<ReturnType<typeof mountReader>>) => router.state.location.pathname
   /** The first part plays to its end, and the player moves on to the next. */
-  const narratorReachesNext = () =>
-    (page.getByTestId('audio-element').element() as HTMLAudioElement).dispatchEvent(new Event('ended'))
+  const narratorReachesNext = () => audioElement().dispatchEvent(new Event('ended'))
 
   let played: string[]
   beforeEach(() => {
@@ -2439,17 +2386,7 @@ describe('Reader with the book read aloud, highlighting from the player', () => 
   const dock = page.getByRole('region', { name: 'Read aloud' })
 
   beforeEach(() => {
-    CSS.highlights.clear()
-    for (const load of [
-      account.getAudioBookmarks,
-      account.getBookBookmarks,
-      account.getReadingPlace,
-      account.getSpeechVoices,
-      account.getAskSetup,
-    ])
-      load.mockRejectedValue(new Error('Not needed here'))
-    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [] })
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    serveHighlights([])
     speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })
     onTestFinished(() => {
       speech.current = null
@@ -2529,7 +2466,6 @@ describe('Reader with the book read aloud, highlighting from the player', () => 
 })
 
 describe('Reader following a narrated EPUB’s audiobook sentence by sentence', () => {
-  const AUDIO = 'my-audiobook'
   /** History over three pages, as a narrated EPUB's ebook. */
   const narrated: ChapterBook = {
     kind: 'chapter',
@@ -2544,20 +2480,7 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
       { id: 'ch_2', slug: 'self-reliance', title: 'Self-Reliance', pages: ['<p>s1</p>'] },
     ],
   }
-  const audio: AudiobookPlayer = {
-    book: { ...metaFor('essays'), slug: AUDIO, href: '/account/books/a', coverUrl: '/c.svg', image: null },
-    episodes: [
-      {
-        id: '1',
-        title: 'Part 1',
-        number: 1,
-        durationMs: 600_000,
-        audioUrl: '/audio/1.mp3',
-        startMs: 0,
-        pageHref: '/read/essays/history',
-      },
-    ],
-  }
+  const audio = recording([episode('1', '/read/essays/history')])
   const clip = (fromMs: number, pageHref: string, start: number, end: number) => ({
     episode: '1',
     fromMs,
@@ -2573,7 +2496,6 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     clip(6000, '/read/essays/history/3', 0, 14),
   ]
   const listen = page.getByRole('button', { name: 'Listen', exact: true }).first()
-  const audioElement = () => page.getByTestId('audio-element').element() as HTMLAudioElement
   /** The narration reaches `ms` into the episode. */
   const narrateTo = (ms: number) => {
     audioElement().currentTime = ms / 1000

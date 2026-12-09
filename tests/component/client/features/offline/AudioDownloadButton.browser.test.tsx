@@ -36,10 +36,7 @@ const AUDIO = Uint8Array.from({ length: SIZE }, (_, i) => i % 251)
  * after its first half when held.
  */
 function fakeServer({ hold = false, status = 200 } = {}) {
-  let release: () => void = () => {}
-  const released = new Promise<void>((resolve) => {
-    release = resolve
-  })
+  const { promise: released, resolve: release } = Promise.withResolvers<void>()
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input instanceof Request ? input.url : input), location.href).pathname
     if (path === '/app-files.json') return Response.json({ build: 'aaaaaaaaaaaa', files: [] })
@@ -58,7 +55,7 @@ function fakeServer({ hold = false, status = 200 } = {}) {
     return new Response(body, { headers: { 'content-length': String(SIZE) } })
   })
   vi.stubGlobal('fetch', fetcher)
-  return { fetcher, release: () => release() }
+  return { fetcher, release }
 }
 
 beforeEach(async () => {

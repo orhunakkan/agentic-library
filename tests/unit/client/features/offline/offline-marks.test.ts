@@ -193,7 +193,7 @@ beforeEach(async () => {
 const queued = () => JSON.parse(storage.getItem(PENDING_KEY) ?? 'null')?.changes ?? []
 
 describe('offlineHighlightDeps', () => {
-  const deps = (toast = vi.fn()) => offlineHighlightDeps(BOOK, 'ada', toast, context)
+  const deps = () => offlineHighlightDeps(BOOK, 'ada', vi.fn(), context)
   const ready = (answer: HighlightLoadAnswer) => (answer.state === 'ready' ? answer.highlights : null)
 
   it('loads the snapshot with the queue laid over it', async () => {
@@ -261,7 +261,7 @@ describe('offlineHighlightDeps', () => {
 })
 
 describe('offlineBookmarkDeps', () => {
-  const deps = (toast = vi.fn()) => offlineBookmarkDeps(BOOK, 'ada', toast, context)
+  const deps = () => offlineBookmarkDeps(BOOK, 'ada', vi.fn(), context)
 
   it('loads the snapshot with the queue laid over it, and nothing for another account', async () => {
     const bookmarks = deps()
