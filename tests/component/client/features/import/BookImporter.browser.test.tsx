@@ -1335,6 +1335,24 @@ describe('BookImporter: a narrated EPUB', () => {
     expect(overlays[1]).toEqual({ intent: 'match', ebook: BOOK_ID })
   }, 30_000)
 
+  it('stops, without going to the ebook, when the page is left during the narration’s upload', async () => {
+    const chunk = deferred<Response>()
+    answer = (path, init) => (/\/audio\/\d+\?offset=/.test(path) ? chunk.promise : acceptNarration(path, init))
+    const onImported = vi.fn<(id: string, coverRefusal?: CoverRefusal) => Promise<void>>(async () => {})
+    const mounted = mount(
+      <BookImporter imageBytesUsed={0} limits={DEFAULT_LIMITS} onImported={onImported} audiobooks />,
+    )
+    await choose(await readAlong())
+    await saveButton.click()
+    await expect
+      .element(page.getByTestId('import-narration-status'), { timeout: 15_000 })
+      .toMatchTextContent(/^Uploading the narration/)
+    mounted.unmount()
+    chunk.resolve(json(200, { received: 27_020 }))
+    await vi.waitFor(() => expect(sentPaths()).toContain('/account/books'))
+    expect(onImported).not.toHaveBeenCalled()
+  }, 30_000)
+
   it('imports only the text when the box is unticked', async () => {
     answer = acceptNarration
     const onImported = renderImporter({ audiobooks: true })

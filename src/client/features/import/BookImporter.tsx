@@ -347,19 +347,21 @@ export function BookImporter({
     if (!saved) return fail(SAVE_FAILED)
     if (!saved.ok) return fail(importSaveText(saved))
     if (keepsNarration(narration)) {
-      const failed = await saveNarration(narration, saved.id, { title, author, language, details }, cover)
-      if (failed) return setStage({ kind: 'narration-failed', ebookId: saved.id, reason: failed })
+      const narrated = await saveNarration(narration, saved.id, { title, author, language, details }, cover)
+      /** The importer was left, as by following a link: the book is saved, and the page is already moving on. */
+      if (narrated === 'left') return
+      if (!narrated.ok) return setStage({ kind: 'narration-failed', ebookId: saved.id, reason: narrated.reason })
     }
     await onImported(saved.id, saved.coverRefusal)
   }
 
-  /** Imports a saved book's narration as its paired audiobook: null when it was, or why it wasn't. */
+  /** Imports a saved book's narration as its paired audiobook; 'left' when the importer was left meanwhile. */
   async function saveNarration(
     narration: Narration,
     ebookId: string,
     book: Pick<DraftBook, 'title' | 'author' | 'language' | 'details'>,
     cover: ReviewCover | null,
-  ): Promise<string | null> {
+  ): Promise<NarrationResult | 'left'> {
     const abort = new AbortController()
     narrationRun.current = abort
     const show = (progress: NarrationProgress) => {
@@ -375,12 +377,12 @@ export function BookImporter({
         abort.signal,
       )
     } catch (error) {
-      if (isAbort(error)) return null
+      if (isAbort(error)) return 'left'
       result = { ok: false, reason: 'Something went wrong while it was imported.' }
     } finally {
       if (narrationRun.current === abort) narrationRun.current = null
     }
-    return result.ok ? null : result.reason
+    return abort.signal.aborted ? 'left' : result
   }
 
   function pick(files: File[]) {
