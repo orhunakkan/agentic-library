@@ -5,6 +5,7 @@ import { closeDb, getDb } from '~/server/db'
 import {
   handleMailIn,
   MAX_MESSAGE_BYTES,
+  MAX_NEWSLETTER_CHARACTERS,
   MAX_WAITING,
   MAX_WAITING_BYTES,
   sweepAllMailItems,
@@ -150,6 +151,16 @@ describe('handleMailIn', () => {
     await readerWithAddress()
     const huge = new Uint8Array(MAX_MESSAGE_BYTES + 1)
     expect((await handleMailIn(post(huge), NOW)).status).toBe(413)
+  })
+
+  it('answers 413 for a newsletter with more text than a waiting one keeps, and stores nothing', async () => {
+    const userId = await readerWithAddress()
+    const body = `<p>${'x'.repeat(MAX_NEWSLETTER_CHARACTERS)}</p>`
+    const message = new TextEncoder().encode(
+      `From: a@example.com\r\nSubject: Long\r\nContent-Type: text/html\r\n\r\n${body}\r\n`,
+    )
+    expect((await handleMailIn(post(message), NOW)).status).toBe(413)
+    expect(await items(userId)).toEqual([])
   })
 
   it('answers 422 for a message with nothing to keep', async () => {
