@@ -30,6 +30,12 @@ const PRIDE = refFor('pride-and-prejudice')
 const readCount = async (userId: number) =>
   Number((await raw<{ n: string }[]>`select count(*) as n from book_reads where user_id = ${userId}`)[0]?.n)
 const statusOf = async (userId: number) => (await getStatus(db(), userId, PRIDE)).stored?.status ?? null
+/** Logs as many reads of Pride and Prejudice as a book may have, one a day going back from yesterday. */
+const readsToCap = (userId: number) =>
+  raw`
+    insert into book_reads (user_id, book_slug, finished_at)
+    select ${userId}, ${PRIDE.slug}, now() - make_interval(days => n)
+    from generate_series(1, ${MAX_READS_PER_BOOK}) as n`
 
 describe('setStatus', () => {
   it('stores each status, and null deletes the row', async () => {
@@ -82,10 +88,7 @@ describe('setStatus', () => {
 
   it('stops logging reads at the cap, and still changes the status', async () => {
     const user = await newUser()
-    await raw`
-      insert into book_reads (user_id, book_slug, finished_at)
-      select ${user.id}, ${PRIDE.slug}, now() - make_interval(days => n)
-      from generate_series(1, ${MAX_READS_PER_BOOK}) as n`
+    await readsToCap(user.id)
     await setStatus(db(), user.id, PRIDE, 'finished')
     expect(await statusOf(user.id)).toBe('finished')
     expect(await readCount(user.id)).toBe(MAX_READS_PER_BOOK)
@@ -93,10 +96,7 @@ describe('setStatus', () => {
 
   it('keeps every earlier read when a finish past the cap, which logged none, is undone', async () => {
     const user = await newUser()
-    await raw`
-      insert into book_reads (user_id, book_slug, finished_at)
-      select ${user.id}, ${PRIDE.slug}, now() - make_interval(days => n)
-      from generate_series(1, ${MAX_READS_PER_BOOK}) as n`
+    await readsToCap(user.id)
     await setStatus(db(), user.id, PRIDE, 'finished')
     await setStatus(db(), user.id, PRIDE, 'reading')
     expect(await readCount(user.id)).toBe(MAX_READS_PER_BOOK)

@@ -9,6 +9,16 @@ function answer(status: number, body: unknown) {
   return fetch
 }
 
+/** Makes every request fail before it reaches the server, as `fetch` does with no network. */
+function breakNetwork() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    }),
+  )
+}
+
 describe('saveGoal', () => {
   it('posts the minutes and the zone, and gives the saved goal', async () => {
     const fetch = answer(200, { goal: { minutes: 30, fromDay: '2026-11-21' } })
@@ -32,12 +42,7 @@ describe('saveGoal', () => {
     expect(await saveGoal(30, 'UTC')).toEqual({ ok: false, problem: 'failed' })
     answer(200, { goal: { minutes: '30' } })
     expect(await saveGoal(30, 'UTC')).toEqual({ ok: false, problem: 'failed' })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('Failed to fetch')
-      }),
-    )
+    breakNetwork()
     expect(await saveGoal(30, 'UTC')).toEqual({ ok: false, problem: 'failed' })
   })
 })
@@ -63,12 +68,7 @@ describe('setFinished', () => {
     expect(await setFinished('emma', false)).toEqual({ ok: false, problem: 'failed' })
     answer(200, { book: 'emma' })
     expect(await setFinished('emma', false)).toEqual({ ok: false, problem: 'failed' })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('Failed to fetch')
-      }),
-    )
+    breakNetwork()
     expect(await setFinished('emma', true)).toEqual({ ok: false, problem: 'failed' })
   })
 })
@@ -109,12 +109,7 @@ describe('saveYearGoal', () => {
       answer(200, { goal })
       expect(await saveYearGoal(24, 200, 'UTC')).toEqual({ ok: false, problem: 'failed' })
     }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('Failed to fetch')
-      }),
-    )
+    breakNetwork()
     expect(await saveYearGoal(24, 200, 'UTC')).toEqual({ ok: false, problem: 'failed' })
   })
 })

@@ -7,6 +7,11 @@ import { mountAt } from '../../../../support/client/router'
 type YearGoal = Extract<ReadingStatsState, { state: 'ready' }>['yearGoal']
 
 const noGoal: YearGoal = { year: 2026, books: null, hours: null }
+const bothGoals: YearGoal = {
+  year: 2026,
+  books: { done: 7, goal: 24, met: false, ahead: -2 },
+  hours: { done: 112, goal: 200, met: false, ahead: 3 },
+}
 
 /** Answers the form's POST as the server would, and keeps what it was sent. */
 function answer(status: number, body: unknown) {
@@ -15,7 +20,7 @@ function answer(status: number, body: unknown) {
   return fetch
 }
 
-const sentBody = (fetch: ReturnType<typeof answer>) => JSON.parse(String(fetch.mock.calls[0]?.[1].body))
+const sentBody = (fetch: ReturnType<typeof answer>): unknown => JSON.parse(String(fetch.mock.calls[0]?.[1].body))
 
 describe('YearGoalForm', () => {
   it('asks for books and hours for this year, blank when there is no goal, within the table’s range', async () => {
@@ -49,12 +54,7 @@ describe('YearGoalForm', () => {
 
   it('clears both goals when both are left blank', async () => {
     const fetch = answer(200, { goal: { year: 2026, books: null, hours: null } })
-    const set: YearGoal = {
-      year: 2026,
-      books: { done: 7, goal: 24, met: false, ahead: -2 },
-      hours: { done: 112, goal: 200, met: false, ahead: 3 },
-    }
-    await mountAt('/account/stats', <YearGoalForm yearGoal={set} />)
+    await mountAt('/account/stats', <YearGoalForm yearGoal={bothGoals} />)
     const books = page.getByLabelText('Books to finish in 2026')
     await expect.element(books).toHaveValue(24)
     await books.clear()
@@ -79,12 +79,7 @@ describe('YearGoalForm', () => {
   })
 
   it('shows each set goal’s progress and pace, with a meter', async () => {
-    const set: YearGoal = {
-      year: 2026,
-      books: { done: 7, goal: 24, met: false, ahead: -2 },
-      hours: { done: 112, goal: 200, met: false, ahead: 3 },
-    }
-    await mountAt('/account/stats', <YearGoalForm yearGoal={set} />)
+    await mountAt('/account/stats', <YearGoalForm yearGoal={bothGoals} />)
     await expect
       .element(page.getByTestId('stats-year-books-progress'))
       .toHaveTextContent('7 of 24 books in 2026 · 2 books behind')

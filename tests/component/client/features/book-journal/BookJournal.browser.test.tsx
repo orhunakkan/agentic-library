@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { BookJournal } from '~/client/features/book-journal/BookJournal'
-import type { JournalEntryView } from '~/shared/book-journal/contract'
+import type { JournalEntryView, JournalSummaryState } from '~/shared/book-journal/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
@@ -22,25 +22,22 @@ function entry(id: string, day: string, text: string, question: string | null = 
 
 const section = page.getByTestId('book-journal')
 
+/** The section on The Prophet's page, for a signed-in reader. */
+const mountJournal = (journal: JournalSummaryState) =>
+  mountAt('/library/poetry/the-prophet', <BookJournal slug="the-prophet" journal={journal} />, { viewer: VIEWER })
+
 describe('BookJournal', () => {
   it('shows the book note, the newest entries with their days, and a link to the whole journal', async () => {
-    await mountAt(
-      '/library/poetry/the-prophet',
-      <BookJournal
-        slug="the-prophet"
-        journal={{
-          state: 'ready',
-          note: 'A slow book.\nBest a few pages a day.',
-          entries: [
-            entry('e3', '2026-12-03', 'Day three'),
-            entry('e2', '2026-12-02', 'An answer', 'Who speaks?'),
-            entry('e1', '2026-12-01', 'Day one'),
-          ],
-          total: 7,
-        }}
-      />,
-      { viewer: VIEWER },
-    )
+    await mountJournal({
+      state: 'ready',
+      note: 'A slow book.\nBest a few pages a day.',
+      entries: [
+        entry('e3', '2026-12-03', 'Day three'),
+        entry('e2', '2026-12-02', 'An answer', 'Who speaks?'),
+        entry('e1', '2026-12-01', 'Day one'),
+      ],
+      total: 7,
+    })
     await expect.element(section.getByRole('heading', { level: 2, name: 'Your journal' })).toBeVisible()
     expect(section.getByTestId('book-journal-note').element().textContent).toBe('A slow book.\nBest a few pages a day.')
     const items = section.getByTestId('book-journal-entry')
@@ -55,11 +52,7 @@ describe('BookJournal', () => {
   })
 
   it('offers a note and a first entry when there is none yet, posting the entry to the Journal page', async () => {
-    await mountAt(
-      '/library/poetry/the-prophet',
-      <BookJournal slug="the-prophet" journal={{ state: 'ready', note: null, entries: [], total: 0 }} />,
-      { viewer: VIEWER },
-    )
+    await mountJournal({ state: 'ready', note: null, entries: [], total: 0 })
     await expect
       .element(section.getByRole('link', { name: 'Add a note about this book' }))
       .toHaveAttribute('href', '/account/journal?book=the-prophet#book-note')
@@ -73,14 +66,7 @@ describe('BookJournal', () => {
   })
 
   it('names one entry in the singular', async () => {
-    await mountAt(
-      '/library/poetry/the-prophet',
-      <BookJournal
-        slug="the-prophet"
-        journal={{ state: 'ready', note: null, entries: [entry('e1', '2026-12-01', 'Day one')], total: 1 }}
-      />,
-      { viewer: VIEWER },
-    )
+    await mountJournal({ state: 'ready', note: null, entries: [entry('e1', '2026-12-01', 'Day one')], total: 1 })
     await expect.element(section.getByRole('link', { name: 'Open journal (1 entry)' })).toBeVisible()
   })
 
@@ -90,13 +76,7 @@ describe('BookJournal', () => {
   })
 
   it('says so when the journal couldn’t be read', async () => {
-    await mountAt(
-      '/library/poetry/the-prophet',
-      <BookJournal slug="the-prophet" journal={{ state: 'unavailable' }} />,
-      {
-        viewer: VIEWER,
-      },
-    )
+    await mountJournal({ state: 'unavailable' })
     await expect.element(section).toHaveTextContent('Your journalYour journal couldn’t be loaded. Try again later.')
   })
 })

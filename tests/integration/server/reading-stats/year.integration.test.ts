@@ -13,7 +13,6 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { dayIn } from '~/shared/reading-stats/days'
-import type { YearReviewState } from '~/shared/reading-stats/year-review'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
@@ -58,7 +57,7 @@ const get = (cookie: string | null) =>
   new Request(`${origin}/account/stats/year/${THIS_YEAR}`, { headers: cookie ? { cookie } : {} })
 
 async function ready(cookie: string, year: number) {
-  const found: YearReviewState = await yearReviewState(get(cookie), year)
+  const found = await yearReviewState(get(cookie), year)
   if (found.state !== 'ready') throw new Error(found.state)
   return found
 }

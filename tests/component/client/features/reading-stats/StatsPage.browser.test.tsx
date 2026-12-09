@@ -98,6 +98,13 @@ const withTime = (fields: Partial<Ready> = {}): Ready => ({
   ...fields,
 })
 
+/** The text of the page's section headings, in order. */
+const sectionHeadings = () =>
+  page
+    .getByRole('heading', { level: 2 })
+    .elements()
+    .map((heading) => heading.textContent)
+
 /** The page as the router hands it new data after midnight on 31 December, with the form left in place. */
 function AcrossMidnight() {
   const lastYear = stats([2026])
@@ -125,11 +132,7 @@ describe('StatsPage', () => {
       ['2024', '/account/stats/year/2024'],
       ['2023', '/account/stats/year/2023'],
     ])
-    const headings = page
-      .getByRole('heading', { level: 2 })
-      .elements()
-      .map((heading) => heading.textContent)
-    expect(headings.slice(-2)).toEqual(['Books finished', 'Year in review'])
+    expect(sectionHeadings().slice(-2)).toEqual(['Books finished', 'Year in review'])
   })
 
   it('puts the daily goal first under Goals, then this year’s goals', async () => {
@@ -169,10 +172,7 @@ describe('StatsPage', () => {
     await expect
       .element(page.getByTestId('stats-book-time-note'))
       .toHaveTextContent('Time from before 4 December 2026 isn’t split by book.')
-    const headings = page
-      .getByRole('heading', { level: 2 })
-      .elements()
-      .map((heading) => heading.textContent)
+    const headings = sectionHeadings()
     expect(headings.slice(headings.indexOf('Totals'), headings.indexOf('Totals') + 3)).toEqual([
       'Totals',
       'Time by book',
@@ -234,10 +234,7 @@ describe('StatsPage', () => {
     expect(box.scrollLeft + box.clientWidth).toBeGreaterThanOrEqual(box.scrollWidth - 1)
     expect(box.tabIndex).toBe(0)
     expect(box.querySelector('[aria-hidden="true"]')).toBe(page.getByTestId('stats-calendar-grid').element())
-    const headings = page
-      .getByRole('heading', { level: 2 })
-      .elements()
-      .map((heading) => heading.textContent)
+    const headings = sectionHeadings()
     expect(headings.slice(headings.indexOf('The last 7 days'), headings.indexOf('The last 7 days') + 2)).toEqual([
       'The last 7 days',
       'The last year',

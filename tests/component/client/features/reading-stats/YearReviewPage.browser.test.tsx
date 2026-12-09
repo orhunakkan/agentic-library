@@ -160,10 +160,7 @@ describe('YearReviewPage', () => {
     const image = page.getByTestId('year-review-image')
     await expect.element(image).toHaveAttribute('src', '/account/stats/year/2025/image')
     await expect.element(image).toHaveAttribute('alt', yearImageAlt(review(), true))
-    const order = page
-      .getByTestId('year-review-image')
-      .element()
-      .compareDocumentPosition(page.getByTestId('year-review-stat').first().element())
+    const order = image.element().compareDocumentPosition(page.getByTestId('year-review-stat').first().element())
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
