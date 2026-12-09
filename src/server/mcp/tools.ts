@@ -3,7 +3,7 @@ import { type CallToolResult, McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { BookSearchHit } from '../../shared/content/book-search.ts'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
-import type { AiProvider } from '../../shared/lib/ai-models.ts'
+import { AI_PROVIDERS, type AiProvider, providerName } from '../../shared/lib/ai-models.ts'
 import { decodeCursor } from '../api/cursor.ts'
 import { bookData, booksData } from '../api/v1/books.ts'
 import { cardsData } from '../api/v1/cards.ts'
@@ -143,12 +143,6 @@ export function searchHitsOf(hits: readonly BookSearchHit[]): { hits: McpSearchH
   }
 }
 
-const PROVIDER_NAME: Record<AiProvider, string> = {
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  compatible: 'Your endpoint',
-}
-const MODEL_NAME: Record<AiProvider, string> = { anthropic: 'Claude', openai: 'GPT', compatible: 'Your model' }
 const BILLING: Record<AiProvider, string> = {
   anthropic: 'Check your plan or credits in the Claude Console.',
   openai: 'Check your billing and credits on the OpenAI platform.',
@@ -177,10 +171,10 @@ function refusalText(answer: Extract<AgentAnswer, { ok: false }>): string {
         : 'Save an Anthropic or OpenAI key in Folio under API keys first.',
     limit: `You’ve asked ${ASK_LIMIT.max} questions this hour.${answer.retryAt ? ` Try again after ${retryTime(answer.retryAt)}.` : ''}`,
     too_long: TOO_LONG[provider],
-    key_rejected: `${PROVIDER_NAME[provider]} rejected your API key. Update it on the API keys page in Folio.`,
-    billing: `${PROVIDER_NAME[provider]} couldn’t bill your account. ${BILLING[provider]}`,
-    busy: `${PROVIDER_NAME[provider]} is busy. Try again in a moment.`,
-    refusal: `${MODEL_NAME[provider]} couldn’t answer that question.`,
+    key_rejected: `${providerName(provider)} rejected your API key. Update it on the API keys page in Folio.`,
+    billing: `${providerName(provider)} couldn’t bill your account. ${BILLING[provider]}`,
+    busy: `${providerName(provider)} is busy. Try again in a moment.`,
+    refusal: `${AI_PROVIDERS[provider].family} couldn’t answer that question.`,
     unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that the Folio server can reach it.',
     failed: TRY_AGAIN,
     invalid: 'Ask the question in words, in 2,000 characters at most.',

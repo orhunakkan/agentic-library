@@ -34,6 +34,9 @@ export async function postBody(url: string, body: BodyInit, type: string): Promi
 
 const fail = (problem: AnswerProblem) => ({ ok: false, problem }) as const
 
+/** The refusals `readAnswer` answers as the server named them. */
+const PASSED_ON = ['stale', 'signed_out', 'not_found', 'invalid'] as const
+
 export async function readAnswer<T>(response: Response, pick: (body: Record<string, unknown>) => T | undefined) {
   const body = await jsonBody(response)
   if (response.ok) {
@@ -41,10 +44,7 @@ export async function readAnswer<T>(response: Response, pick: (body: Record<stri
     return value === undefined ? fail('failed') : ({ ok: true, value } as const)
   }
   if (body.error === 'quota') return fail(body.scope === 'user' ? 'quota-user' : 'quota-book')
-  if (body.error === 'stale' || body.error === 'signed_out' || body.error === 'not_found' || body.error === 'invalid') {
-    return fail(body.error)
-  }
-  return fail('failed')
+  return fail(PASSED_ON.find((code) => code === body.error) ?? 'failed')
 }
 
 /**

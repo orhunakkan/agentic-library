@@ -104,14 +104,15 @@ export const getBookPage = createServerFn({ method: 'GET' })
   }))
   .handler(async ({ data }) => {
     if (isPrivateBookSlug(data.book)) throw notFound()
+    const request = getRequest()
     const [catalog, content, audio, removed, rating, status, journal] = await Promise.all([
       loadCatalog(),
       loadBook(data.book),
       loadAudio(data.book),
-      libraryExclusionsFor(getRequest()),
-      ratingState(getRequest(), data.book),
-      statusState(getRequest(), data.book),
-      journalSummaryState(getRequest(), data.book),
+      libraryExclusionsFor(request),
+      ratingState(request, data.book),
+      statusState(request, data.book),
+      journalSummaryState(request, data.book),
     ])
     const page = content ? buildBookPage(catalog, content, audio, data.series, data.book) : null
     if (!page) throw notFound()

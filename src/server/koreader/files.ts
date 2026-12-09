@@ -44,6 +44,14 @@ interface Raw {
   ko_at: Date | null
 }
 
+/** KOReader's last place from a row's `ko_` columns, or null when it has sent none since the book was linked. */
+export const koreaderPlaceOf = (
+  row: Pick<Raw, 'ko_progress' | 'ko_percentage' | 'ko_device_id' | 'ko_at'>,
+): KoreaderPlace | null =>
+  row.ko_at && row.ko_progress !== null && row.ko_percentage !== null
+    ? { progress: row.ko_progress, percentage: row.ko_percentage, deviceId: row.ko_device_id ?? '', at: row.ko_at }
+    : null
+
 const toFile = (row: Raw): KoreaderFile => ({
   bookId: row.user_book_id,
   partialMd5: row.partial_md5,
@@ -52,10 +60,7 @@ const toFile = (row: Raw): KoreaderFile => ({
   fragments: row.fragments,
   pdfPages: row.pdf_pages,
   linkedAt: row.linked_at,
-  ko:
-    row.ko_at && row.ko_progress !== null && row.ko_percentage !== null
-      ? { progress: row.ko_progress, percentage: row.ko_percentage, deviceId: row.ko_device_id ?? '', at: row.ko_at }
-      : null,
+  ko: koreaderPlaceOf(row),
 })
 
 const COLUMNS = (db: Db) => db`

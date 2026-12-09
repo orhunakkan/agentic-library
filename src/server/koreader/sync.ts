@@ -101,9 +101,8 @@ const shortString = (value: unknown, max: number): value is string => typeof val
 
 /**
  * A place as KOReader pushes it: `document` (32 hex characters), `progress` (at most 2,000 characters, or a page
- * number sent as a number, taken as its text), `percentage`
- * (a number from 0 to 1), `device` and `device_id` (at most 100 characters each). Other fields, such as `metadata`,
- * are ignored. Null for anything else.
+ * number sent as a number, taken as its text), `percentage` (a number from 0 to 1), `device` and `device_id` (at most
+ * 100 characters each). Other fields, such as `metadata`, are ignored. Null for anything else.
  */
 export function parsePush(value: unknown): Push | null {
   if (!isObject(value)) return null
@@ -149,10 +148,8 @@ export const handleKoreaderPush = (request: Request) =>
     const place = toFolio(koBook(file, outline), input.progress, input.percentage)
     const chapter = outline.chapters[place.chapterIndex]
     const at = new Date()
-    const device = (input.device.trim() ? `${KOREADER_DEVICE}${input.device.trim()}` : 'KOReader').slice(
-      0,
-      STORED_DEVICE_MAX,
-    )
+    const deviceName = input.device.trim()
+    const device = (deviceName ? `${KOREADER_DEVICE}${deviceName}` : 'KOReader').slice(0, STORED_DEVICE_MAX)
     await saveBatch(db, owner.userId, device, {
       reading: [
         {

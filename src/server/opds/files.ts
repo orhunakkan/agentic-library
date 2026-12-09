@@ -28,8 +28,9 @@ export const handleOpdsDownload = (request: Request, file: string) =>
 export const handleOpdsCover = (request: Request, file: string) =>
   opdsRequest(request, 'opds cover', async ({ db, owner }) => {
     const id = idOf(file, ['png', 'jpg'])
-    const book = id === null ? null : await readyTextBookName(db, owner.userId, id)
-    if (id === null || !book) return opdsNotFound()
+    if (id === null) return opdsNotFound()
+    const book = await readyTextBookName(db, owner.userId, id)
+    if (!book) return opdsNotFound()
     const cover = await bookCoverImage(db, owner.userId, { id, ...book })
     return new Response(cover.bytes as Uint8Array<ArrayBuffer>, {
       headers: { 'content-type': cover.mediaType, 'x-content-type-options': 'nosniff' },

@@ -55,6 +55,36 @@ const idle = (db: Db) =>
   db`coalesce(k.last_used_at, k.created_at) <= now() - make_interval(days => ${OPDS_KEY_IDLE_DAYS})`
 
 /**
+ * A found key as sign-in checks it: whether it has gone idle, whether its owner is disabled, and whether it is due to
+ * be marked used.
+ */
+interface KeyState {
+  id: string
+  idle: boolean
+  disabled: boolean
+  stale: boolean
+}
+
+/** The columns of a `KeyState`, for a key by the alias `k` joined to its owner by the alias `u`. */
+const keyState = (db: Db) => db`
+  ${idle(db)} as idle, u.disabled_at is not null as disabled,
+  (k.last_used_at is null or k.last_used_at <= now() - ${TOUCH_EVERY}::interval) as stale`
+
+/**
+ * Admits a found key, or refuses it: one gone idle is deleted, and one whose owner is disabled is refused. A key
+ * admitted is marked used, at most every 10 minutes.
+ */
+async function admitKey(db: Db, key: KeyState): Promise<boolean> {
+  if (key.idle) {
+    await db`delete from opds_keys where id = ${key.id}`
+    return false
+  }
+  if (key.disabled) return false
+  if (key.stale) await db`update opds_keys set last_used_at = now() where id = ${key.id}`
+  return true
+}
+
+/**
  * Stores a new key's hashes under the user-row lock, so two at once can't pass the limit; `quota` past 5 live keys.
  * `syncHash` (syncKeyHash of the key's MD5) lets KOReader's progress sync sign in with it.
  */
@@ -85,20 +115,11 @@ export function createOpdsKey(
  * disabled. Marks it used, at most every 10 minutes.
  */
 export async function findOpdsKey(db: Db, keyHash: Buffer): Promise<OpdsKeyOwner | null> {
-  const [row] = await db<
-    { id: string; user_id: string; username: string; role: Role; idle: boolean; disabled: boolean; stale: boolean }[]
-  >`
-    select k.id, k.user_id, u.username, u.role, ${idle(db)} as idle, u.disabled_at is not null as disabled,
-      (k.last_used_at is null or k.last_used_at <= now() - ${TOUCH_EVERY}::interval) as stale
+  const [row] = await db<(KeyState & { user_id: string; username: string; role: Role })[]>`
+    select k.id, k.user_id, u.username, u.role, ${keyState(db)}
     from opds_keys k join users u on u.id = k.user_id
     where k.key_hash = ${keyHash}`
-  if (!row) return null
-  if (row.idle) {
-    await db`delete from opds_keys where id = ${row.id}`
-    return null
-  }
-  if (row.disabled) return null
-  if (row.stale) await db`update opds_keys set last_used_at = now() where id = ${row.id}`
+  if (!row || !(await admitKey(db, row))) return null
   return { userId: Number(row.user_id), username: row.username, role: row.role, keyId: row.id }
 }
 
@@ -112,20 +133,11 @@ const MD5_HEX = /^[0-9a-f]{32}$/i
  */
 export async function findSyncKey(db: Db, username: string, keyMd5: string): Promise<SyncKeyOwner | null> {
   if (!MD5_HEX.test(keyMd5)) return null
-  const [row] = await db<
-    { id: string; user_id: string; username: string; idle: boolean; disabled: boolean; stale: boolean }[]
-  >`
-    select k.id, k.user_id, u.username, ${idle(db)} as idle, u.disabled_at is not null as disabled,
-      (k.last_used_at is null or k.last_used_at <= now() - ${TOUCH_EVERY}::interval) as stale
+  const [row] = await db<(KeyState & { user_id: string; username: string })[]>`
+    select k.id, k.user_id, u.username, ${keyState(db)}
     from opds_keys k join users u on u.id = k.user_id
     where k.sync_hash = ${syncKeyHash(keyMd5)} and u.username = ${username.trim().toLowerCase()}`
-  if (!row) return null
-  if (row.idle) {
-    await db`delete from opds_keys where id = ${row.id}`
-    return null
-  }
-  if (row.disabled) return null
-  if (row.stale) await db`update opds_keys set last_used_at = now() where id = ${row.id}`
+  if (!row || !(await admitKey(db, row))) return null
   return { userId: Number(row.user_id), username: row.username, keyId: row.id }
 }
 

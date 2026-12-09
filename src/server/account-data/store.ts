@@ -3,6 +3,7 @@ import type { TextDirection } from '../../shared/content/direction.ts'
 import type { TokenScope } from '../access-tokens/input.ts'
 import { getEndpoint } from '../ai-endpoint/store.ts'
 import type { Db } from '../db.ts'
+import { koreaderPlaceOf } from '../koreader/files.ts'
 import { mailAddressText } from '../mail-in/address.ts'
 import { identitiesOf } from '../oidc/store.ts'
 import { listOpdsKeys } from '../opds/keys.ts'
@@ -785,15 +786,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       nameMd5: file.name_md5,
       format: file.format,
       linkedAt: file.linked_at,
-      koreaderPlace:
-        file.ko_at && file.ko_progress !== null && file.ko_percentage !== null
-          ? {
-              progress: file.ko_progress,
-              percentage: file.ko_percentage,
-              deviceId: file.ko_device_id ?? '',
-              at: file.ko_at,
-            }
-          : null,
+      koreaderPlace: koreaderPlaceOf(file),
     })),
     shelves: shelves.map((shelf) => ({
       id: shelf.id,

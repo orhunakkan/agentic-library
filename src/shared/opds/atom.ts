@@ -76,7 +76,8 @@ const link = (rel: string, href: string, type: string) =>
 
 const element = (name: string, text: string, indent = '    ') => `${indent}<${name}>${escapeXml(text)}</${name}>`
 
-function feed(head: FeedHead, extraLinks: string[], entries: string[]): string {
+/** A whole feed: its head, then its `self` link, the start and up links, any paging links, and its entries. */
+function feed(head: FeedHead, selfLink: string, pagingLinks: string[], entries: string[]): string {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog">',
@@ -84,10 +85,10 @@ function feed(head: FeedHead, extraLinks: string[], entries: string[]): string {
     element('title', head.title, '  '),
     element('updated', head.updated.toISOString(), '  '),
     '  <author><name>Folio</name></author>',
-    ...extraLinks.slice(0, 1),
+    selfLink,
     link('start', head.start, OPDS_NAVIGATION),
     ...(head.up === undefined ? [] : [link('up', head.up, OPDS_NAVIGATION)]),
-    ...extraLinks.slice(1),
+    ...pagingLinks,
     ...entries,
     '</feed>',
     '',
@@ -107,7 +108,7 @@ export function navigationFeed(head: FeedHead & { entries: readonly NavigationEn
       '  </entry>',
     ].join('\n'),
   )
-  return feed(head, [link('self', head.self, OPDS_NAVIGATION)], entries)
+  return feed(head, link('self', head.self, OPDS_NAVIGATION), [], entries)
 }
 
 function bookEntry(book: BookEntry): string {
@@ -153,7 +154,7 @@ export function acquisitionFeed(head: FeedHead & { entries: readonly BookEntry[]
           ...(head.page < pages ? [link('next', pageHref(head.self, head.page + 1), OPDS_ACQUISITION)] : []),
         ]
   const shown = head.entries.slice((head.page - 1) * OPDS_PAGE_SIZE, head.page * OPDS_PAGE_SIZE)
-  return feed(head, [link('self', pageHref(head.self, head.page), OPDS_ACQUISITION), ...paging], shown.map(bookEntry))
+  return feed(head, link('self', pageHref(head.self, head.page), OPDS_ACQUISITION), paging, shown.map(bookEntry))
 }
 
 /** The page a `?page=` value asks for, from 1 to the last of `total` entries; 1 when left out, null when it's no page. */

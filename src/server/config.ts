@@ -118,10 +118,11 @@ function parseBase(value: string | undefined, fallback: string, name: string): s
   return text
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
+
 function requireLocalhost(appOrigin: string, what: string): void {
   const host = new URL(appOrigin).hostname
-  if (host !== 'localhost' && host !== '127.0.0.1')
-    throw new ConfigError(`${what} only runs on localhost or 127.0.0.1, not ${host}`)
+  if (!LOCAL_HOSTS.has(host)) throw new ConfigError(`${what} only runs on localhost or 127.0.0.1, not ${host}`)
 }
 
 const hasControlCharacter = (text: string) =>
@@ -329,9 +330,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
   const kekPrevious = parseKek(credential('kek_previous') ?? env.KEK_PREVIOUS, 'KEK_PREVIOUS')
   if (kek && kekPrevious && kek.id === kekPrevious.id) throw new ConfigError('KEK_PREVIOUS is the same key as KEK')
 
-  const cookieSecureRaw = env.COOKIE_SECURE?.trim().toLowerCase()
-  if (cookieSecureRaw && cookieSecureRaw !== 'true' && cookieSecureRaw !== 'false')
-    throw new ConfigError(`COOKIE_SECURE must be true or false, got "${env.COOKIE_SECURE}"`)
+  const cookieSecure = parseSwitch(env.COOKIE_SECURE, 'COOKIE_SECURE') !== false
 
   if (production) {
     const missing = [
@@ -354,7 +353,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     kek,
     kekPrevious,
     appOrigin,
-    cookieSecure: cookieSecureRaw !== 'false',
+    cookieSecure,
     anthropicApiBase: (env.ANTHROPIC_API_BASE?.trim() || 'https://api.anthropic.com').replace(/\/+$/, ''),
     openAiApiBase: parseBase(env.OPENAI_API_BASE, 'https://api.openai.com', 'OPENAI_API_BASE'),
     elevenLabsApiBase: parseBase(env.ELEVENLABS_API_BASE, 'https://api.elevenlabs.io', 'ELEVENLABS_API_BASE'),
@@ -387,8 +386,6 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     oidc: parseOidc(env, credential, production),
   }
 }
-
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 
 function parseIssuer(text: string, production: boolean): { issuer: string; allowHttp: boolean } {
   const url = URL.parse(text)

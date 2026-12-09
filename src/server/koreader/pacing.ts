@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { KOSYNC_LIMIT, KOSYNC_SIGN_IN_LIMIT, type Limit, nextAllowedAt } from '../rate-limit.ts'
 
-/** The most keys or addresses remembered at once; the one seen longest ago is forgotten first. */
+/** The most keys, or address and username pairs, remembered at once; the one seen longest ago is forgotten first. */
 const PACED_MAX = 10_000
 
 /** Counts events per key within a limit's window, in memory: no table, and a restart only resets it. */
@@ -33,7 +33,7 @@ function pacer(limit: Limit) {
 }
 
 const requests = pacer(KOSYNC_LIMIT)
-/** Failed KOReader sign-ins, by address. */
+/** Failed KOReader sign-ins, by address and username together. */
 export const failedSignIns = pacer(KOSYNC_SIGN_IN_LIMIT)
 
 export function resetKosyncPacing(): void {
