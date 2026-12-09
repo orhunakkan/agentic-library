@@ -14,6 +14,12 @@ export const MATCH_WINDOW = 5_000
  * anywhere, so it is only looked for in the window.
  */
 export const RESYNC_MIN = 30
+/**
+ * After this many full-book searches in a row find nothing, as when the audiobook is paired with another edition or
+ * translation, clips are looked for only in the window until one is found there again. It bounds the work to a few
+ * passes over the book, not one for each of 50,000 clips.
+ */
+export const RESYNC_MISSES = 20
 
 /** The largest request `POST /account/books/<id>/overlay` takes. */
 export const OVERLAY_REQUEST_BYTES = 1 * MB
@@ -63,7 +69,8 @@ const SPACE = /\s/
 /**
  * Finds each clip's text on the book's pages, in order. Whitespace is folded away on both sides, so a line break, a
  * run of spaces, or two paragraphs whose page text joins them with none all match. A cursor walks forward: each clip
- * is looked for within `MATCH_WINDOW` past the last one found (or past the window, if it is `RESYNC_MIN` long), and
+ * is looked for within `MATCH_WINDOW` past the last one found (or past the window, if it is `RESYNC_MIN` long and the
+ * last `RESYNC_MISSES` such searches didn't all fail), and
  * one found moves the cursor past it. One not found answers null and leaves the cursor, so a chapter left out at
  * import, or a heading the narration skips, doesn't derail the rest. A clip that runs over a page's end is marked to
  * the end of the page it starts on.
@@ -89,12 +96,18 @@ export function matchClips(pages: readonly BookPage[], clips: readonly { text: s
   const folded = parts.join('')
 
   let cursor = 0
+  let misses = 0
   return clips.map((clip) => {
     const needle = clip.text.replace(/\s+/g, '')
     if (!needle) return null
     const near = folded.slice(cursor, cursor + MATCH_WINDOW + needle.length).indexOf(needle)
-    const at = near >= 0 ? cursor + near : needle.length >= RESYNC_MIN ? folded.indexOf(needle, cursor) : -1
+    let at = near < 0 ? -1 : cursor + near
+    if (at < 0 && needle.length >= RESYNC_MIN && misses < RESYNC_MISSES) {
+      at = folded.indexOf(needle, cursor)
+      if (at < 0) misses++
+    }
     if (at < 0) return null
+    misses = 0
     cursor = at + needle.length
     const pageIndex = pageAt[at] as number
     let last = at + needle.length - 1

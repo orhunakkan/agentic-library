@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chapterMapFrom, MATCH_WINDOW, matchClips } from '~/shared/audiobooks/overlay'
+import { chapterMapFrom, MATCH_WINDOW, matchClips, RESYNC_MISSES } from '~/shared/audiobooks/overlay'
 import { type BookPage, chapterPageText } from '~/shared/highlights/page-text'
 
 /** Pages of a book, chapter by chapter, each page given as its HTML. */
@@ -100,6 +100,24 @@ describe('matchClips', () => {
     const pages = book([['<p>Before the preface.</p>', skipped, '<p>The story starts after a long preface.</p>']])
     const found = matchClips(pages, clips('Before the preface.', 'The story starts after a long preface.'))
     expect(found[1]).toEqual({ pageIndex: 2, start: 0, end: 38 })
+  })
+
+  it('stops searching the whole book after many long clips in a row aren’t found, as with another edition', () => {
+    const skipped = '<p>Not narrated. </p>'.repeat(Math.ceil(MATCH_WINDOW / 10))
+    const pages = book([['<p>Before.</p>', skipped, '<p>The story starts after a long preface.</p>']])
+    const missing = Array.from({ length: RESYNC_MISSES }, (_, i) => `A long sentence number ${i} this book never had.`)
+    const found = matchClips(pages, clips('Before.', ...missing, 'The story starts after a long preface.'))
+    expect(found.at(-1)).toBeNull()
+    const fewer = matchClips(pages, clips('Before.', ...missing.slice(1), 'The story starts after a long preface.'))
+    expect(fewer.at(-1)).toEqual({ pageIndex: 2, start: 0, end: 38 })
+  })
+
+  it('searches the whole book again once a clip is found in the window', () => {
+    const skipped = '<p>Not narrated. </p>'.repeat(Math.ceil(MATCH_WINDOW / 10))
+    const pages = book([['<p>Before. Close by.</p>', skipped, '<p>The story starts after a long preface.</p>']])
+    const missing = Array.from({ length: RESYNC_MISSES }, (_, i) => `A long sentence number ${i} this book never had.`)
+    const found = matchClips(pages, clips(...missing, 'Before.', 'Close by.', 'The story starts after a long preface.'))
+    expect(found.at(-1)).toEqual({ pageIndex: 2, start: 0, end: 38 })
   })
 
   it('marks a clip that runs over a page’s end to the end of the page it starts on', () => {
