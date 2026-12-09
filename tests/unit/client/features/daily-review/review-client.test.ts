@@ -35,12 +35,7 @@ describe('reviewHighlight', () => {
   })
 
   it('is failed when the request never arrives', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('offline')
-      }),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await reviewHighlight(ID, 'retire')).toEqual({ ok: false, problem: 'failed' })
   })
 })

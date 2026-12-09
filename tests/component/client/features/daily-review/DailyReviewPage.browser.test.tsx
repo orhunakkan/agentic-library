@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ComponentProps, type ReactNode, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -30,6 +30,9 @@ function item(id: string, over: Partial<DailyReviewItem> = {}): DailyReviewItem 
 
 const ready = (items: DailyReviewItem[], size = 5) => ({ state: 'ready' as const, day: '2026-12-08', size, items })
 
+const openPage = (state: ComponentProps<typeof DailyReviewPage>['state']) =>
+  mountAt('/account/review', <DailyReviewPage state={state} />, { viewer: VIEWER })
+
 const shown = page.getByTestId('daily-review-item')
 const progress = page.getByTestId('daily-review-progress')
 
@@ -50,7 +53,7 @@ describe('DailyReviewPage', () => {
       }),
       item('h3'),
     ]
-    await mountAt('/account/review', <DailyReviewPage state={ready(items)} />, { viewer: VIEWER })
+    await openPage(ready(items))
     await expect.element(page.getByRole('heading', { level: 1, name: 'Daily review' })).toBeVisible()
     await expect.element(page.getByText('A few of your highlights each day, from across your books.')).toBeVisible()
     await expect.element(progress).toHaveTextContent('2 of 3')
@@ -68,9 +71,7 @@ describe('DailyReviewPage', () => {
   })
 
   it('moves to the next highlight on Keep, Less often and Don’t show again, then says the day is done', async () => {
-    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1'), item('h2'), item('h3')])} />, {
-      viewer: VIEWER,
-    })
+    await openPage(ready([item('h1'), item('h2'), item('h3')]))
     await page.getByTestId('daily-review-keep').click()
     await expect.element(shown).toHaveAttribute('data-key', 'h2')
     await expect.element(progress).toHaveTextContent('2 of 3')
@@ -90,7 +91,7 @@ describe('DailyReviewPage', () => {
   })
 
   it('tells a screen reader where it is after each save, and gives focus to the end of the day', async () => {
-    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1'), item('h2')])} />, { viewer: VIEWER })
+    await openPage(ready([item('h1'), item('h2')]))
     await expect.element(progress).toHaveAttribute('role', 'status')
     await page.getByTestId('daily-review-keep').click()
     await expect.element(progress).toHaveTextContent('2 of 2')
@@ -101,9 +102,7 @@ describe('DailyReviewPage', () => {
 
   it('stays on the highlight and says so when a save fails', async () => {
     vi.mocked(reviewHighlight).mockResolvedValueOnce({ ok: false, problem: 'failed' })
-    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1'), item('h2')])} />, {
-      viewer: VIEWER,
-    })
+    await openPage(ready([item('h1'), item('h2')]))
     await page.getByTestId('daily-review-keep').click()
     await expect.element(page.getByRole('alert')).toHaveTextContent('Couldn’t save that. Try again.')
     await expect.element(shown).toHaveAttribute('data-key', 'h1')
@@ -114,9 +113,7 @@ describe('DailyReviewPage', () => {
 
   it('says a highlight is no longer in today’s review, rather than to try again, and loads the day again', async () => {
     vi.mocked(reviewHighlight).mockResolvedValueOnce({ ok: false, problem: 'not_found' })
-    const router = await mountAt('/account/review', <DailyReviewPage state={ready([item('h1'), item('h2')])} />, {
-      viewer: VIEWER,
-    })
+    const router = await openPage(ready([item('h1'), item('h2')]))
     const invalidate = vi.spyOn(router, 'invalidate')
     await page.getByTestId('daily-review-keep').click()
     await expect
@@ -128,7 +125,7 @@ describe('DailyReviewPage', () => {
   })
 
   it('posts each button as a plain form, so it works without JavaScript', async () => {
-    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1')])} />, { viewer: VIEWER })
+    await openPage(ready([item('h1')]))
     const form = page.getByTestId('daily-review-actions').element() as HTMLFormElement
     /** A button named action shadows the form's action property, so read the attribute. */
     expect([form.getAttribute('method'), form.getAttribute('action')]).toEqual(['post', '/account/review'])
@@ -142,24 +139,18 @@ describe('DailyReviewPage', () => {
   })
 
   it('shows a highlight whose passage moved without a link to the reader', async () => {
-    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1', { href: null, label: null })])} />, {
-      viewer: VIEWER,
-    })
+    await openPage(ready([item('h1', { href: null, label: null })]))
     await expect.element(shown).toBeVisible()
     await expect.element(page.getByTestId('daily-review-open')).not.toBeInTheDocument()
   })
 
   it('names the highlight by its book, or plainly when the book has no title', async () => {
-    await mountAt(
-      '/account/review',
-      <DailyReviewPage state={ready([item('h1', { book: { slug: 'gone', title: '', author: '' } })])} />,
-      { viewer: VIEWER },
-    )
+    await openPage(ready([item('h1', { book: { slug: 'gone', title: '', author: '' } })]))
     await expect.element(shown).toHaveAccessibleName('A highlight')
   })
 
   it('says how to start when there are no highlights, and links to the library', async () => {
-    await mountAt('/account/review', <DailyReviewPage state={ready([])} />, { viewer: VIEWER })
+    await openPage(ready([]))
     await expect
       .element(page.getByTestId('daily-review-empty'))
       .toHaveTextContent(
@@ -171,14 +162,14 @@ describe('DailyReviewPage', () => {
   })
 
   it('says the review is off at size 0, and offers the setting', async () => {
-    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1')], 0)} />, { viewer: VIEWER })
+    await openPage(ready([item('h1')], 0))
     await expect.element(page.getByTestId('daily-review-off')).toHaveTextContent('Daily review is off.')
     await expect.element(shown).not.toBeInTheDocument()
     await expect.element(page.getByTestId('daily-review-size')).toHaveValue('0')
   })
 
   it('sets the number a day with a plain form from Off, 3, 5, 10 and 15', async () => {
-    await mountAt('/account/review', <DailyReviewPage state={ready([item('h1')], 10)} />, { viewer: VIEWER })
+    await openPage(ready([item('h1')], 10))
     const select = page.getByRole('combobox', { name: 'Highlights a day' })
     await expect.element(select).toHaveValue('10')
     const options = [...(select.element() as HTMLSelectElement).options].map((o) => [o.value, o.textContent])
@@ -196,7 +187,7 @@ describe('DailyReviewPage', () => {
   })
 
   it('says the review couldn’t be read', async () => {
-    await mountAt('/account/review', <DailyReviewPage state={{ state: 'unavailable' }} />, { viewer: VIEWER })
+    await openPage({ state: 'unavailable' })
     await expect
       .element(page.getByTestId('daily-review-unavailable'))
       .toHaveTextContent('Your daily review couldn’t be read. Try again in a few minutes.')

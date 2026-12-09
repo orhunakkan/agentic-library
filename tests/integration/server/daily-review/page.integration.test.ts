@@ -76,7 +76,7 @@ const act = (cookie: string | null, id: string, body: unknown) =>
     new Request(`${origin}/account/review/${id}`, {
       method: 'POST',
       headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
-      body: typeof body === 'string' ? body : JSON.stringify(body),
+      body: JSON.stringify(body),
     }),
     id,
   )

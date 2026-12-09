@@ -18,20 +18,19 @@ const ITEM: HighlightItem = {
   updatedAt: '2026-11-01T10:00:00Z',
 }
 
-async function mountPopover(
-  onMakeCard?: () => void,
-  {
-    item = ITEM,
-    drawnNote,
-    onTags,
-    onShareImage,
-  }: {
-    item?: HighlightItem
-    drawnNote?: { exists: boolean; onOpen: () => void }
-    onTags?: () => void
-    onShareImage?: () => void
-  } = {},
-) {
+async function mountPopover({
+  item = ITEM,
+  drawnNote,
+  onTags,
+  onMakeCard,
+  onShareImage,
+}: {
+  item?: HighlightItem
+  drawnNote?: { exists: boolean; onOpen: () => void }
+  onTags?: () => void
+  onMakeCard?: () => void
+  onShareImage?: () => void
+} = {}) {
   await mountAt(
     '/read/essays/history/2',
     <HighlightPopover
@@ -58,7 +57,7 @@ const press = (testId: string) => (page.getByTestId(testId).element() as HTMLEle
 describe('HighlightPopover, Make card', () => {
   it('offers Make card and hands it to the reader', async () => {
     const onMakeCard = vi.fn()
-    await mountPopover(onMakeCard)
+    await mountPopover({ onMakeCard })
     await expect.element(page.getByTestId('highlight-popover-card')).toHaveTextContent('Make card')
     press('highlight-popover-card')
     expect(onMakeCard).toHaveBeenCalledOnce()
@@ -76,7 +75,7 @@ describe('HighlightPopover, the drawn note', () => {
 
   it('offers to draw a note on a highlight that has none, apart from its typed note', async () => {
     const onOpen = vi.fn()
-    await mountPopover(undefined, { drawnNote: { exists: false, onOpen } })
+    await mountPopover({ drawnNote: { exists: false, onOpen } })
     await expect.element(drawn).toHaveTextContent('Draw a note')
     await expect.element(page.getByTestId('highlight-popover-note')).toHaveTextContent('Add note')
     press('highlight-popover-drawn-note')
@@ -85,7 +84,7 @@ describe('HighlightPopover, the drawn note', () => {
 
   it('offers to open the drawn note a highlight has', async () => {
     const onOpen = vi.fn()
-    await mountPopover(undefined, { item: { ...ITEM, note: 'Typed' }, drawnNote: { exists: true, onOpen } })
+    await mountPopover({ item: { ...ITEM, note: 'Typed' }, drawnNote: { exists: true, onOpen } })
     await expect.element(drawn).toHaveTextContent('Open drawn note')
     await expect.element(page.getByTestId('highlight-popover-note')).toHaveTextContent('Edit note')
     press('highlight-popover-drawn-note')
@@ -93,7 +92,7 @@ describe('HighlightPopover, the drawn note', () => {
   })
 
   it('leaves it out for a highlight not saved yet, which has no id to attach a note to', async () => {
-    await mountPopover(undefined, { item: { ...ITEM, pending: true }, drawnNote: { exists: false, onOpen: () => {} } })
+    await mountPopover({ item: { ...ITEM, pending: true }, drawnNote: { exists: false, onOpen: () => {} } })
     await expect.element(page.getByTestId('highlight-popover-note')).toBeInTheDocument()
     expect(drawn.query()).toBeNull()
   })
@@ -110,14 +109,14 @@ describe('HighlightPopover, tags', () => {
 
   it('offers to add tags to a highlight with none, and hands it to the reader', async () => {
     const onTags = vi.fn()
-    await mountPopover(undefined, { onTags })
+    await mountPopover({ onTags })
     await expect.element(tags).toHaveTextContent('Add tags')
     press('highlight-popover-tags')
     expect(onTags).toHaveBeenCalledOnce()
   })
 
   it('offers to edit the tags a highlight has', async () => {
-    await mountPopover(undefined, { item: { ...ITEM, tags: ['stoicism'] }, onTags: () => {} })
+    await mountPopover({ item: { ...ITEM, tags: ['stoicism'] }, onTags: () => {} })
     await expect.element(tags).toHaveTextContent('Edit tags')
   })
 
@@ -133,7 +132,7 @@ describe('HighlightPopover, Share as image', () => {
 
   it('offers Share as image after Copy, and hands it to the reader', async () => {
     const onShareImage = vi.fn()
-    await mountPopover(undefined, { onShareImage })
+    await mountPopover({ onShareImage })
     await expect.element(share).toHaveTextContent('Share as image')
     const copy = page.getByTestId('highlight-popover-copy').element()
     expect(copy.compareDocumentPosition(share.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -142,7 +141,7 @@ describe('HighlightPopover, Share as image', () => {
   })
 
   it('hides it while the highlight is still being saved', async () => {
-    await mountPopover(undefined, { item: { ...ITEM, pending: true }, onShareImage: vi.fn() })
+    await mountPopover({ item: { ...ITEM, pending: true }, onShareImage: vi.fn() })
     await expect.element(page.getByTestId('highlight-popover-copy')).toBeInTheDocument()
     await expect.element(share).not.toBeInTheDocument()
   })

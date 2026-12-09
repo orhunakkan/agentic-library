@@ -10,6 +10,7 @@ import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
 const card = page.getByTestId('library-daily-review')
+const leftToday = page.getByTestId('library-daily-review-left')
 
 beforeEach(() => {
   server.getDailyReviewSummary.mockReset()
@@ -23,22 +24,20 @@ describe('DailyReviewCard', () => {
     await mount()
     await expect.element(card).toHaveAttribute('href', '/account/review')
     await expect.element(card.getByRole('heading', { level: 2, name: 'Daily review' })).toBeVisible()
-    await expect
-      .element(page.getByTestId('library-daily-review-left'))
-      .toHaveTextContent('3 highlights to look back on')
+    await expect.element(leftToday).toHaveTextContent('3 highlights to look back on')
     await expectNoAxeViolations()
   })
 
   it('says one highlight in the singular', async () => {
     server.getDailyReviewSummary.mockResolvedValue({ state: 'ready', left: 1, total: 5 })
     await mount()
-    await expect.element(page.getByTestId('library-daily-review-left')).toHaveTextContent('1 highlight to look back on')
+    await expect.element(leftToday).toHaveTextContent('1 highlight to look back on')
   })
 
   it('says the day is done when none are left', async () => {
     server.getDailyReviewSummary.mockResolvedValue({ state: 'ready', left: 0, total: 5 })
     await mount()
-    await expect.element(page.getByTestId('library-daily-review-left')).toHaveTextContent('Today’s review is done')
+    await expect.element(leftToday).toHaveTextContent('Today’s review is done')
   })
 
   it('shows nothing when hidden', async () => {

@@ -11,6 +11,15 @@ const PRIDE: CitationSource = {
   url: null,
 }
 
+const ON_READING: CitationSource = {
+  kind: 'article',
+  title: 'On Reading',
+  author: 'Ada Lovelace',
+  publisher: null,
+  year: null,
+  url: 'https://example.com/on-reading',
+}
+
 function place(chapterIndex: number, label: string): HighlightPlace {
   return {
     chapterIndex,
@@ -85,15 +94,7 @@ describe('citation, APA', () => {
   })
 
   it('cites an article by its address, with no place', () => {
-    const article: CitationSource = {
-      kind: 'article',
-      title: 'On Reading',
-      author: 'Ada Lovelace',
-      publisher: null,
-      year: null,
-      url: 'https://example.com/on-reading',
-    }
-    expect(text('apa', article, CHAPTER_3)).toBe('Lovelace, A. (n.d.). On Reading. https://example.com/on-reading')
+    expect(text('apa', ON_READING, CHAPTER_3)).toBe('Lovelace, A. (n.d.). On Reading. https://example.com/on-reading')
   })
 
   it('adds no full stop after a title that ends in one, or in a question or exclamation mark', () => {
@@ -131,20 +132,14 @@ describe('citation, MLA', () => {
   })
 
   it('cites an article in quotation marks with its address', () => {
-    const article: CitationSource = {
-      kind: 'article',
-      title: 'On Reading',
-      author: 'Ada Lovelace',
-      publisher: null,
-      year: null,
-      url: 'https://example.com/on-reading',
-    }
-    expect(text('mla', article)).toBe('Lovelace, Ada. "On Reading." https://example.com/on-reading.')
-    expect(text('mla', { ...article, title: 'Why Read?' })).toBe(
+    expect(text('mla', ON_READING)).toBe('Lovelace, Ada. "On Reading." https://example.com/on-reading.')
+    expect(text('mla', { ...ON_READING, title: 'Why Read?' })).toBe(
       'Lovelace, Ada. "Why Read?" https://example.com/on-reading.',
     )
-    expect(text('mla', { ...article, title: 'Mr.' })).toBe('Lovelace, Ada. "Mr." https://example.com/on-reading.')
-    expect(text('chicago', { ...article, title: 'Mr.' })).toBe('Ada Lovelace, "Mr.," https://example.com/on-reading.')
+    expect(text('mla', { ...ON_READING, title: 'Mr.' })).toBe('Lovelace, Ada. "Mr." https://example.com/on-reading.')
+    expect(text('chicago', { ...ON_READING, title: 'Mr.' })).toBe(
+      'Ada Lovelace, "Mr.," https://example.com/on-reading.',
+    )
   })
 })
 
@@ -172,17 +167,9 @@ describe('citation, Chicago', () => {
   })
 
   it('cites an article in quotation marks with its address, and no author', () => {
-    const article: CitationSource = {
-      kind: 'article',
-      title: 'On Reading',
-      author: 'Ada Lovelace',
-      publisher: null,
-      year: null,
-      url: 'https://example.com/on-reading',
-    }
-    expect(text('chicago', article)).toBe('Ada Lovelace, "On Reading," https://example.com/on-reading.')
-    expect(text('chicago', { ...article, author: '' })).toBe('"On Reading," https://example.com/on-reading.')
-    expect(text('chicago', { ...article, title: 'Why Read?' })).toBe(
+    expect(text('chicago', ON_READING)).toBe('Ada Lovelace, "On Reading," https://example.com/on-reading.')
+    expect(text('chicago', { ...ON_READING, author: '' })).toBe('"On Reading," https://example.com/on-reading.')
+    expect(text('chicago', { ...ON_READING, title: 'Why Read?' })).toBe(
       'Ada Lovelace, "Why Read?" https://example.com/on-reading.',
     )
   })

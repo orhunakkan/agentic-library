@@ -1171,18 +1171,20 @@ describe('the endpoints', () => {
     expect(markdown).toContain('## Passages no longer found\n\n> Text that is in no book at all.')
   })
 
+  const postForm = (cookie: string, fields: Record<string, string>) =>
+    handleHighlightsForm(
+      new Request(`${origin}/account/highlights`, {
+        method: 'POST',
+        headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(fields),
+      }),
+    )
+
   it('deletes one highlight, or a whole book of them, from the account page form', async () => {
     const { user, cookie } = await signedIn()
     const highlight = await highlightOf(await create(cookie))
     await create(cookie)
-    const form = (fields: Record<string, string>, who = cookie) =>
-      handleHighlightsForm(
-        new Request(`${origin}/account/highlights`, {
-          method: 'POST',
-          headers: { origin, cookie: who, 'content-type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams(fields),
-        }),
-      )
+    const form = (fields: Record<string, string>, who = cookie) => postForm(who, fields)
     const other = await signedIn()
     expect((await form({ intent: 'delete', id: highlight.id }, other.cookie)).headers.get('location')).toBe(
       '/account/highlights?error=missing',
@@ -1209,15 +1211,6 @@ describe('the endpoints', () => {
     expect(await listForBook(db(), user.id, PRIDE)).toHaveLength(0)
     expect((await form({ intent: 'nope' })).headers.get('location')).toBe('/account/highlights?error=invalid')
   })
-
-  const postForm = (cookie: string, fields: Record<string, string>) =>
-    handleHighlightsForm(
-      new Request(`${origin}/account/highlights`, {
-        method: 'POST',
-        headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(fields),
-      }),
-    )
 
   it('keeps the tag filter when a highlight is deleted from the account page', async () => {
     const { user, cookie } = await signedIn()

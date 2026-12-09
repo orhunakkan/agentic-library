@@ -79,7 +79,7 @@ describe('seedFromBox', () => {
         scheduledDays: days,
         cardId: ID,
       })
-      expect(await parseState(JSON.parse(JSON.stringify(card)))).toEqual(card)
+      expect(parseState(JSON.parse(JSON.stringify(card)))).toEqual(card)
     },
   )
 
@@ -96,7 +96,7 @@ describe('seedFromBox', () => {
 describe('parseState', () => {
   it('reads back a state stored as JSON, with its dates', async () => {
     const { state } = await review(await seedFromBox(0, null, NOW, ID), 'good', NOW)
-    expect(await parseState(JSON.parse(JSON.stringify(state)))).toEqual(state)
+    expect(parseState(JSON.parse(JSON.stringify(state)))).toEqual(state)
   })
 
   it('only answers states the scheduler can review', async () => {
@@ -111,7 +111,7 @@ describe('parseState', () => {
 
   it('reads a new card, with no review time', async () => {
     const card = await seedFromBox(0, null, NOW, ID)
-    expect(await parseState(JSON.parse(JSON.stringify(card)))).toEqual(card)
+    expect(parseState(JSON.parse(JSON.stringify(card)))).toEqual(card)
   })
 
   it('answers null for anything else', async () => {
@@ -136,7 +136,7 @@ describe('parseState', () => {
       { ...stored, stability: -3 },
       { ...stored, difficulty: 0.5 },
     ]) {
-      expect(await parseState(junk), JSON.stringify(junk)).toBeNull()
+      expect(parseState(junk), JSON.stringify(junk)).toBeNull()
     }
   })
 })

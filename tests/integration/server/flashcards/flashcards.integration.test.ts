@@ -94,10 +94,11 @@ const answer = async (response: Response) => [
   response.status,
   ((await response.json()) as { error?: string }).error ?? null,
 ]
+const cardOf = async (response: Response) => ((await response.json()) as { card: FlashcardView }).card
 async function saved(cookie: string, over: Record<string, unknown> = {}) {
   const response = await save(cookie, over)
   expect(response.status).toBe(201)
-  return ((await response.json()) as { card: FlashcardView }).card
+  return cardOf(response)
 }
 const pageRequest = (cookie: string | null) =>
   new Request(`${origin}/account/flashcards`, { headers: cookie ? { cookie } : {} })
@@ -254,7 +255,7 @@ describe('POST /account/flashcards/<id>', () => {
     await raw`update flashcards set box = 3, reviewed_at = now() - interval '7 days', due_at = now() where id = ${card.id}`
     const good = await change(cookie, card.id, { review: 'good' })
     expect(good.status).toBe(200)
-    const after = ((await good.json()) as { card: FlashcardView }).card
+    const after = await cardOf(good)
     expect(after).toMatchObject({ id: card.id, source: card.source })
     expect(after).not.toHaveProperty('box')
     expect((new Date(after.dueAt).getTime() - Date.now()) / DAY).toBeGreaterThan(7)
@@ -272,7 +273,7 @@ describe('POST /account/flashcards/<id>', () => {
     for (const grade of ['again', 'hard', 'good', 'easy']) {
       const response = await change(cookie, card.id, { review: grade })
       expect(response.status).toBe(200)
-      dues.push(new Date(((await response.json()) as { card: FlashcardView }).card.dueAt).getTime())
+      dues.push(new Date((await cardOf(response)).dueAt).getTime())
     }
     expect(dues[0]).toBeGreaterThan(Date.now())
     const reviews = await raw<{ grade: number; user_id: string; revlog: { rating: number; reps?: number } }[]>`
@@ -335,7 +336,7 @@ describe('POST /account/flashcards/<id>, an edit', () => {
     >`select box, due_at from flashcards where id = ${card.id}`
     const response = await change(cookie, card.id, { edit: { front: 'Who is Darcy?', back: 'Proud.\nRich.' } })
     expect(response.status).toBe(200)
-    const edited = ((await response.json()) as { card: FlashcardView }).card
+    const edited = await cardOf(response)
     expect(edited).toMatchObject({ id: card.id, front: 'Who is Darcy?', back: 'Proud.\nRich.', source: card.source })
     const [after] = await raw<{ box: number; due_at: Date; front: string }[]>`
       select box, due_at, front from flashcards where id = ${card.id}`
@@ -347,7 +348,7 @@ describe('POST /account/flashcards/<id>, an edit', () => {
     const card = await saved(cookie)
     const response = await change(cookie, card.id, { edit: { front: card.front, back: 'Only the back.' } })
     expect(response.status).toBe(200)
-    expect(((await response.json()) as { card: FlashcardView }).card.back).toBe('Only the back.')
+    expect((await cardOf(response)).back).toBe('Only the back.')
   })
 
   it('answers 409 exists when another card in the book has that front, and changes nothing', async () => {
