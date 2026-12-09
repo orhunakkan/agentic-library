@@ -2636,6 +2636,21 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     expect(pathname(router)).toBe('/read/essays/history/3')
   })
 
+  it('keeps following when the narration crosses two pages before the first turn lands', async () => {
+    answerClips([...CLIPS, clip(8000, '/read/essays/self-reliance', 0, 2)])
+    const router = await mountReader({ content: narrated, audio, loadMs: 300 })
+    await listen.click()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3'])
+    narrateTo(4500)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    narrateTo(6500)
+    await expect.element(words('The last page.')).toBeInTheDocument()
+    expect(pathname(router)).toBe('/read/essays/history/3')
+    narrateTo(8500)
+    await expect.element(words('s1')).toBeInTheDocument()
+    expect(pathname(router)).toBe('/read/essays/self-reliance')
+  })
+
   it('stays where the reader turned to by hand, and marks nothing off the page', async () => {
     const router = await mountReader({ content: narrated, audio })
     await listen.click()
