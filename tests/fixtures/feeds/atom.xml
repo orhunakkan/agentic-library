@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="html">Atom &amp;amp; Eve</title>
+  <link href="https://atom.example.net/" rel="alternate"/>
+  <link href="https://atom.example.net/feed.xml" rel="self"/>
+  <id>urn:uuid:feed</id>
+  <updated>2026-12-02T00:00:00Z</updated>
+  <entry>
+    <id>urn:uuid:entry-1</id>
+    <title>An entry</title>
+    <link href="entries/1" rel="alternate"/>
+    <link href="https://atom.example.net/entries/1/comments" rel="replies"/>
+    <published>2026-11-30T12:00:00Z</published>
+    <updated>2026-12-01T12:00:00Z</updated>
+    <author><name>Bo Ray</name></author>
+    <content type="html">&lt;p&gt;The whole entry.&lt;/p&gt;</content>
+    <summary>Short entry.</summary>
+  </entry>
+  <entry>
+    <id>urn:uuid:entry-2</id>
+    <title>Updated only</title>
+    <link href="https://atom.example.net/entries/2"/>
+    <updated>2026-12-02T00:00:00Z</updated>
+  </entry>
+</feed>

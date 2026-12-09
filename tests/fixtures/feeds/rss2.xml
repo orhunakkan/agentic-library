@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Notes &amp; Letters</title>
+    <link>https://notes.example.com/</link>
+    <description>A blog</description>
+    <item>
+      <title><![CDATA[Tea & <em>toast</em>]]></title>
+      <link>/posts/tea</link>
+      <guid isPermaLink="false">post-1</guid>
+      <description>&lt;p&gt;On   the
+        making of &lt;b&gt;tea&lt;/b&gt; &amp;amp; toast.&lt;/p&gt;</description>
+      <pubDate>Mon, 07 Dec 2026 10:00:00 GMT</pubDate>
+      <dc:creator>Ann Lee</dc:creator>
+    </item>
+    <item>
+      <title>Second post</title>
+      <link>https://notes.example.com/posts/second</link>
+      <content:encoded><![CDATA[<p>Only the full text.</p>]]></content:encoded>
+      <pubDate>not a date</pubDate>
+    </item>
+    <item>
+      <description>A post with no title and no link, whose summary is long enough that its first eighty characters make the title.</description>
+      <pubDate>Sun, 06 Dec 2026 09:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Sneaky</title>
+      <link>javascript:alert(1)</link>
+      <guid>sneaky-1</guid>
+    </item>
+  </channel>
+</rss>

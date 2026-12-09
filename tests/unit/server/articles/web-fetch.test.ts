@@ -3,7 +3,15 @@ import type { AddressInfo } from 'node:net'
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ResolvedAddress } from '~/server/articles/address-guard'
-import { fetchPage, fetchPicture, looksLikeHtml, type WebFetchOptions } from '~/server/articles/web-fetch'
+import {
+  type FeedValidators,
+  fetchFeed,
+  fetchPage,
+  fetchPicture,
+  looksLikeHtml,
+  type WebFetchOptions,
+} from '~/server/articles/web-fetch'
+import { MAX_FEED_BYTES } from '~/shared/feeds/contract'
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void
 let handler: Handler = (_req, res) => res.end()
@@ -34,7 +42,7 @@ const resolve = async (host: string): Promise<ResolvedAddress[]> => {
   return next.map((address) => ({ address, family: address.includes(':') ? 6 : 4 }))
 }
 
-const options = (more: WebFetchOptions = {}): WebFetchOptions => ({
+const options = (more: WebFetchOptions & FeedValidators = {}): WebFetchOptions & FeedValidators => ({
   resolve,
   connect: (checked) => {
     seen.push(checked.address)
@@ -340,6 +348,149 @@ describe('fetchPicture', () => {
       res.end()
     }
     expect(await fetchPicture('http://example.test/p.png', options())).toEqual({ ok: false, problem: 'too_large' })
+  })
+})
+
+describe('fetchFeed', () => {
+  const feedXml = '<?xml version="1.0"?><rss version="2.0"><channel><title>F</title></channel></rss>'
+
+  it('asks for feeds first, sends no validators it wasn’t given, and answers the body with its validators', async () => {
+    let headers: IncomingMessage['headers'] = {}
+    handler = (req, res) => {
+      headers = req.headers
+      res.writeHead(200, {
+        'content-type': 'application/rss+xml',
+        etag: '"v1"',
+        'last-modified': 'Mon, 07 Dec 2026 10:00:00 GMT',
+      })
+      res.end(feedXml)
+    }
+    const result = await fetchFeed('http://example.test/feed', options())
+    expect(result).toMatchObject({
+      ok: true,
+      finalUrl: 'http://example.test/feed',
+      contentType: 'application/rss+xml',
+      etag: '"v1"',
+      lastModified: 'Mon, 07 Dec 2026 10:00:00 GMT',
+    })
+    expect(result.ok && !result.notModified && new TextDecoder().decode(result.body)).toBe(feedXml)
+    expect(headers.accept).toBe(
+      'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, application/json;q=0.8, text/html;q=0.5',
+    )
+    expect(headers['if-none-match']).toBeUndefined()
+    expect(headers['if-modified-since']).toBeUndefined()
+    expect(seen).toEqual([PUBLIC])
+  })
+
+  it('sends the validators it was given, and answers a 304 as not modified', async () => {
+    let headers: IncomingMessage['headers'] = {}
+    handler = (req, res) => {
+      headers = req.headers
+      res.writeHead(304)
+      res.end()
+    }
+    const result = await fetchFeed(
+      'http://example.test/feed',
+      options({ etag: '"v1"', lastModified: 'Mon, 07 Dec 2026 10:00:00 GMT' }),
+    )
+    expect(result).toEqual({ ok: true, notModified: true })
+    expect(headers['if-none-match']).toBe('"v1"')
+    expect(headers['if-modified-since']).toBe('Mon, 07 Dec 2026 10:00:00 GMT')
+  })
+
+  it('drops validators over 500 characters, and answers null for missing ones', async () => {
+    handler = (_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/atom+xml', etag: `"${'e'.repeat(600)}"` })
+      res.end(feedXml)
+    }
+    expect(await fetchFeed('http://example.test/feed', options())).toMatchObject({
+      ok: true,
+      etag: null,
+      lastModified: null,
+    })
+  })
+
+  it('takes each feed type, HTML, and a missing type', async () => {
+    for (const type of [
+      'application/rss+xml',
+      'application/atom+xml',
+      'application/feed+json',
+      'application/xml; charset=utf-8',
+      'text/xml',
+      'application/json',
+      'text/html',
+      'application/rdf+xml',
+      null,
+    ]) {
+      handler = (_req, res) => {
+        if (type === null) res.removeHeader('content-type')
+        res.writeHead(200, type ? { 'content-type': type } : {})
+        res.end(feedXml)
+      }
+      expect((await fetchFeed('http://example.test/feed', options())).ok, String(type)).toBe(true)
+    }
+  })
+
+  it('refuses what isn’t a feed or a page', async () => {
+    for (const type of ['application/pdf', 'image/png', 'text/plain']) {
+      handler = (_req, res) => {
+        res.writeHead(200, { 'content-type': type })
+        res.end('x')
+      }
+      expect(await fetchFeed('http://example.test/feed', options()), type).toEqual({ ok: false, problem: 'not_feed' })
+    }
+  })
+
+  it('refuses a feed over its cap', async () => {
+    handler = (_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/rss+xml' })
+      res.end(Buffer.alloc(MAX_FEED_BYTES + 1, 32))
+    }
+    expect(await fetchFeed('http://example.test/feed', options())).toEqual({ ok: false, problem: 'too_large' })
+  })
+
+  it('refuses a private address, and a redirect into a private range', async () => {
+    expect(await fetchFeed('http://10.1.2.3/feed', options())).toEqual({ ok: false, problem: 'blocked' })
+    answers['inside.test'] = [['192.168.1.20']]
+    expect(await fetchFeed('http://inside.test/feed', options())).toEqual({ ok: false, problem: 'blocked' })
+    handler = (_req, res) => {
+      res.writeHead(301, { location: 'http://169.254.169.254/latest/meta-data/' })
+      res.end()
+    }
+    expect(await fetchFeed('http://example.test/feed', options())).toEqual({ ok: false, problem: 'blocked' })
+    expect(seen).toEqual([PUBLIC])
+  })
+
+  it('follows a redirect and answers the final address', async () => {
+    handler = (req, res) => {
+      if (req.url === '/old') {
+        res.writeHead(301, { location: '/new' })
+        res.end()
+      } else {
+        res.writeHead(200, { 'content-type': 'application/rss+xml' })
+        res.end(feedXml)
+      }
+    }
+    expect(await fetchFeed('http://example.test/old', options())).toMatchObject({
+      ok: true,
+      finalUrl: 'http://example.test/new',
+    })
+  })
+
+  it('says a feed that is gone is gone', async () => {
+    for (const [status, gone] of [
+      [410, true],
+      [404, false],
+    ] as const) {
+      handler = (_req, res) => {
+        res.writeHead(status)
+        res.end()
+      }
+      const result = await fetchFeed('http://example.test/feed', options())
+      expect(result, String(status)).toEqual(
+        gone ? { ok: false, problem: 'page_not_found', gone: true } : { ok: false, problem: 'page_not_found' },
+      )
+    }
   })
 })
 
