@@ -170,15 +170,41 @@ describe('matching', () => {
 })
 
 describe('placeClips', () => {
+  const pair = (audiobookId: string, ebookId: string) =>
+    raw`update user_books set ebook_id = ${ebookId} where id = ${audiobookId}`
+
   it('answers null for an audiobook without clips, and finds none in an ebook that can’t be opened', async () => {
     const { userId } = await signedIn()
     const { audiobookId, ebookId } = await narrated(userId)
+    await pair(audiobookId, ebookId)
     expect(await placeClips(db(), userId, audiobookId, ebookId)).toBeNull()
     await addClips(db(), userId, audiobookId, 0, CLIPS)
     expect(await placeClips(db(), userId, audiobookId, ebookId)).toEqual({ matched: 4, total: 5, map: [1, 2] })
     await raw`update user_books set status = 'uploading' where id = ${ebookId}`
     expect(await placeClips(db(), userId, audiobookId, ebookId)).toEqual({ matched: 0, total: 5, map: [null, null] })
     expect((await places(audiobookId)).every((p) => p.ebook_chapter === null)).toBe(true)
+  })
+
+  it('places nothing for an ebook the audiobook is no longer paired with, as when a later pairing won', async () => {
+    const { userId } = await signedIn()
+    const { audiobookId, ebookId } = await narrated(userId)
+    await addClips(db(), userId, audiobookId, 0, CLIPS)
+    await placeClips(db(), userId, audiobookId, ebookId)
+    expect((await places(audiobookId)).every((p) => p.ebook_chapter === null)).toBe(true)
+  })
+})
+
+describe('the chapter map of a narrated audiobook', () => {
+  it('keeps the title match when none of the clips is found, as in another edition', async () => {
+    const { userId } = await signedIn()
+    const { audiobookId } = await narrated(userId)
+    await addClips(db(), userId, audiobookId, 0, CLIPS)
+    const other = await readyEbook(raw, userId, {
+      chapters: ['Chapter 1', 'Chapter 2'],
+      pages: [['<p>Different words.</p>'], ['<p>Other words again.</p>']],
+    })
+    expect(await matchOverlay(db(), userId, audiobookId, other)).toEqual({ matched: 0, total: 5 })
+    expect((await chapterMap(db(), userId, audiobookId))?.map).toEqual([0, 1])
   })
 })
 

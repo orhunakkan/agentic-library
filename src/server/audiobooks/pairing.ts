@@ -60,7 +60,8 @@ export async function pairAudiobook(
  */
 async function placeNarration(db: Db, userId: number, audiobookId: string, ebookId: string): Promise<void> {
   const placed = await placeClips(db, userId, audiobookId, ebookId)
-  if (!placed) return
+  /** With no clip found, as in another edition, the title match stays rather than a map of nothing. */
+  if (!placed?.matched) return
   await db`
     update user_book_audio_chapters c set ebook_chapter = m.chapter
     from unnest(${placed.map as number[]}::int[]) with ordinality as m (chapter, p)
