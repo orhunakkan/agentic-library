@@ -251,7 +251,7 @@ describe('JavaScript', () => {
 })
 
 describe('Python', () => {
-  it('loads once, then runs each example in fresh globals', { timeout: 30_000 }, async () => {
+  it('loads once, then shares globals between runs', { timeout: 30_000 }, async () => {
     const { run } = fakeWorker()
     const first = await run('import sys\nprint(sum(range(5)))\nkept = 1\nprint("partial", end="")', 'python', PYODIDE)
     expect(first.slice(0, 2)).toEqual([
@@ -260,9 +260,12 @@ describe('Python', () => {
     ])
     expect(textOf(first)).toEqual(['log:10', 'log:partial'])
     expect(doneOf(first)).toEqual({ kind: 'done', id: 'r1', ms: expect.any(Number) })
-    const second = await run('import sys\nprint("kept" in globals(), file=sys.stderr)', 'python', PYODIDE)
+    const second = await run('import sys\nprint(kept + 1, "sys" in globals(), file=sys.stderr)', 'python', PYODIDE)
     expect(second[0]).toEqual({ kind: 'started', id: 'r2' })
-    expect(textOf(second)).toEqual(['error:False'])
+    expect(textOf(second)).toEqual(['error:2 True'])
+    const failed = await run('kept = 5\nraise ValueError("x")', 'python', PYODIDE)
+    expect(doneOf(failed)).toMatchObject({ error: { message: 'ValueError: x' } })
+    expect(textOf(await run('print(kept)', 'python', PYODIDE))).toEqual(['log:5'])
   })
 
   it('sends a line that never ends once it is longer than a line may be', { timeout: 30_000 }, async () => {
@@ -448,13 +451,18 @@ describe('SQL', () => {
     expect(doneOf(messages)).toEqual({ kind: 'done', id: 'r1', ms: expect.any(Number) })
   })
 
-  it('starts each run with an empty database, and names the statement an error is in', async () => {
+  it('keeps the database between runs, and names the statement an error is in', async () => {
     const { run } = fakeWorker()
-    await run('create table t (a);', 'sql', '/')
-    const messages = await run('select 1;\n\nselect * from t;', 'sql', '/')
-    expect(messages[0]).toEqual({ kind: 'started', id: 'r2' })
-    expect(textOf(messages).at(-1)).toBe('error:Error in statement 2: no such table: t')
-    expect(doneOf(messages)).toMatchObject({ error: { message: 'Error in statement 2: no such table: t', line: 3 } })
+    await run("create table t (a); insert into t values ('kept');", 'sql', '/')
+    expect(entriesOf(await run('select a from t;', 'sql', '/'))).toEqual([
+      { t: 'table', columns: ['a'], rows: [['kept']] },
+    ])
+    const messages = await run('select 1;\n\nselect * from missing;', 'sql', '/')
+    expect(messages[0]).toEqual({ kind: 'started', id: 'r3' })
+    expect(textOf(messages).at(-1)).toBe('error:Error in statement 2: no such table: missing')
+    expect(doneOf(messages)).toMatchObject({
+      error: { message: 'Error in statement 2: no such table: missing', line: 3 },
+    })
     const stepping = await run('select 1;\nselect abs(-9223372036854775807 - 1);', 'sql', '/')
     expect(doneOf(stepping)).toMatchObject({ error: { message: 'Error in statement 2: integer overflow', line: 2 } })
   })

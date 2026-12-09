@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
-import { OUTPUT_EMPTY, titleText } from '~/client/features/run-code/run-messages'
+import { OUTPUT_EMPTY, sharedText, statusText, titleText } from '~/client/features/run-code/run-messages'
+import type { SessionPlace } from '~/client/features/run-code/run-session'
+import type { RunSession } from '~/client/features/run-code/use-run-session'
 import type { useRunner } from '~/client/features/run-code/use-runner'
+import type { RunLang } from '~/shared/run-code/langs'
 import { mount } from '../../../../support/client/mount'
 
 /** The sandbox is stubbed where the dialog meets it, so no iframe, engine or Pyodide ever loads. */
@@ -24,6 +27,7 @@ function stubRunner(state: Partial<Runner> = {}): Runner {
     busy: false,
     run: vi.fn(async () => {}),
     stop: vi.fn(),
+    restart: vi.fn(),
     ...state,
   }
   runner.current = stub
@@ -32,15 +36,30 @@ function stubRunner(state: Partial<Runner> = {}): Runner {
 
 const CODE = 'console.log("hello")'
 
-function Harness({ onClose }: { onClose: () => void }) {
+/** The runner is stubbed, so the session is never asked for a frame. */
+const sessionIn = (place: SessionPlace): RunSession => ({
+  scope: 'book',
+  place,
+  frame: vi.fn(),
+  owns: vi.fn(),
+  end: vi.fn(),
+})
+
+function Harness({
+  onClose,
+  lang = 'javascript',
+  place = 'book',
+}: {
+  onClose: () => void
+  lang?: RunLang
+  place?: SessionPlace
+}) {
   const [target, setTarget] = useState<RunTarget | null>(null)
+  const [session] = useState(() => sessionIn(place))
   const edits = useRunEdits('book')
   return (
     <>
-      <button
-        type="button"
-        onClick={(e) => setTarget({ lang: 'javascript', code: CODE, key: 'block-1', opener: e.currentTarget })}
-      >
+      <button type="button" onClick={(e) => setTarget({ lang, code: CODE, key: 'block-1', opener: e.currentTarget })}>
         Run this example
       </button>
       <button type="button">Outside the dialog</button>
@@ -48,6 +67,7 @@ function Harness({ onClose }: { onClose: () => void }) {
         target={target}
         access="signed_in"
         edits={edits}
+        session={session}
         onClose={() => {
           onClose()
           setTarget(null)
@@ -229,5 +249,35 @@ describe('RunDialog', () => {
     await expect.element(dialog).not.toBeInTheDocument()
     await opener.click()
     await expect.element(editor).toHaveValue('edited')
+  })
+
+  it('says Python’s variables carry over in the book, and restarts Python on request', async () => {
+    const stub = stubRunner()
+    mount(<Harness onClose={vi.fn()} lang="python" />)
+    await opener.click()
+    const python = page.getByRole('dialog', { name: titleText('python') })
+    await expect.element(python.getByTestId('run-shared')).toHaveTextContent(sharedText('python', 'book'))
+    await python.getByRole('button', { name: 'Restart' }).click()
+    expect(stub.restart).toHaveBeenCalledOnce()
+    await expect.element(python.getByRole('textbox', { name: 'Code' })).toHaveFocus()
+  })
+
+  it('says SQL’s tables carry over in a repository, and that SQLite restarted', async () => {
+    stubRunner({ status: 'restarted' })
+    mount(<Harness onClose={vi.fn()} lang="sql" place="repository" />)
+    await opener.click()
+    const sql = page.getByRole('dialog', { name: titleText('sql') })
+    await expect.element(sql.getByTestId('run-shared')).toHaveTextContent(sharedText('sql', 'repository'))
+    await expect
+      .element(sql.getByRole('status'))
+      .toHaveTextContent(statusText({ status: 'restarted', lang: 'sql', mac: false }))
+    await expect.element(sql.getByRole('button', { name: 'Restart' })).toBeVisible()
+  })
+
+  it('offers no Restart and says nothing carries over for JavaScript', async () => {
+    await openDialog()
+    await expect.element(dialog.getByRole('button', { name: 'Reset' })).toBeVisible()
+    await expect.element(dialog.getByRole('button', { name: 'Restart' })).not.toBeInTheDocument()
+    await expect.element(dialog.getByTestId('run-shared')).not.toBeInTheDocument()
   })
 })

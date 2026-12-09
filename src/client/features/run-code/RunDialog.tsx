@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { CircleAlert, type LucideIcon, Play, RotateCcw, Square, TriangleAlert, X } from 'lucide-react'
+import { CircleAlert, type LucideIcon, Play, RefreshCw, RotateCcw, Square, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { RunLang } from '~/shared/run-code/langs'
@@ -9,13 +9,16 @@ import {
   OUTPUT_EMPTY,
   ROWS_CUT,
   SIGNED_OUT_TEXT,
+  sharedText,
   shortcutText,
   statusText,
   TYPESCRIPT_NOTE,
   titleText,
 } from './run-messages'
+import { isSessionLang } from './run-session'
 import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, type ShownEntry } from './sandbox/output'
 import { MAX_RUN_CODE, type OutputLevel } from './sandbox/protocol'
+import type { RunSession } from './use-run-session'
 import { useRunner } from './use-runner'
 
 export interface RunTarget {
@@ -114,10 +117,10 @@ function Entry({ entry }: { entry: ShownEntry }) {
   )
 }
 
-function RunPanel({ target, edits }: { target: RunTarget; edits: RunEdits }) {
+function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdits; session: RunSession }) {
   const { lang, code: original, key } = target
   const [code, setCode] = useState(() => edits.get(key) ?? original)
-  const runner = useRunner(lang)
+  const runner = useRunner(lang, session)
   const editor = useRef<HTMLTextAreaElement>(null)
   const [mac, setMac] = useState(false)
   useEffect(() => setMac(isMac()), [])
@@ -196,6 +199,20 @@ function RunPanel({ target, edits }: { target: RunTarget; edits: RunEdits }) {
           <RotateCcw className="size-4" aria-hidden />
           Reset
         </button>
+        {isSessionLang(lang) && (
+          <button
+            type="button"
+            data-testid="run-restart"
+            onClick={() => {
+              runner.restart()
+              editor.current?.focus()
+            }}
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
+          >
+            <RefreshCw className="size-4" aria-hidden />
+            Restart
+          </button>
+        )}
       </div>
       {lang === 'typescript' && (
         <p className="text-[13.5px] text-muted" data-testid="run-note">
@@ -227,6 +244,11 @@ function RunPanel({ target, edits }: { target: RunTarget; edits: RunEdits }) {
             {hint}
           </p>
         )}
+        {isSessionLang(lang) && (
+          <p data-testid="run-shared" className="text-[14px] text-muted">
+            {sharedText(lang, session.place)}
+          </p>
+        )}
       </div>
     </div>
   )
@@ -236,11 +258,13 @@ export function RunDialog({
   target,
   access,
   edits,
+  session,
   onClose,
 }: {
   target: RunTarget | null
   access: RunAccess
   edits: RunEdits
+  session: RunSession
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -293,7 +317,7 @@ export function RunDialog({
             </button>
           </header>
           {access === 'signed_in' ? (
-            <RunPanel key={target.key} target={target} edits={edits} />
+            <RunPanel key={target.key} target={target} edits={edits} session={session} />
           ) : (
             <div className="min-h-0 overflow-auto">
               <div className="rounded-xl border border-line bg-inset p-4 text-[14.5px] leading-relaxed">

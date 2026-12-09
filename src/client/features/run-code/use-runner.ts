@@ -3,7 +3,7 @@ import { engineBase } from '~/shared/run-code/engines'
 import type { RunLang } from '~/shared/run-code/langs'
 import { PYTHON_IMPORTS } from '~/shared/run-code/python-packages'
 import { hintFor, type RunStatus } from './run-messages'
-import { FRAME_SANDBOX, frameHtml } from './sandbox/frame-source'
+import { isSessionLang, keepsFrame } from './run-session'
 import { appendOutput, EMPTY_OUTPUT, type Output } from './sandbox/output'
 import {
   ENGINE_LOAD_LIMIT,
@@ -13,6 +13,7 @@ import {
   type RunRequest,
 } from './sandbox/protocol'
 import { transpile } from './transpile'
+import { createRunFrame, type RunFrame, type RunSession } from './use-run-session'
 
 export interface RunnerState {
   status: RunStatus
@@ -26,39 +27,40 @@ export interface RunnerState {
 
 const IDLE: RunnerState = { status: 'idle', output: EMPTY_OUTPUT, error: null, hint: null, ms: 0, packages: [] }
 
-interface Frame {
-  el: HTMLIFrameElement
-  ready: Promise<void>
-  markReady: () => void
-}
-
 interface CurrentRun {
   id: string
   output: Output
   timer?: ReturnType<typeof setTimeout>
 }
 
-const warm = (lang: RunLang) => lang === 'python' || lang === 'sql'
-
-export function useRunner(lang: RunLang) {
+/**
+ * Runs examples in `lang`. Python and SQL run in the session's frame for the language, so their state carries over;
+ * JavaScript and TypeScript get a new frame for each run, removed when it ends.
+ */
+export function useRunner(lang: RunLang, session: RunSession) {
   const [state, setState] = useState<RunnerState>(IDLE)
-  const frame = useRef<Frame | null>(null)
+  const frame = useRef<RunFrame | null>(null)
   const currentRun = useRef<CurrentRun | null>(null)
+  const shared = isSessionLang(lang)
 
+  /** Removes the frame this runner last used: for Python and SQL, the session's, if it still is. */
   const removeFrame = useCallback(() => {
-    frame.current?.el.remove()
+    const own = frame.current
     frame.current = null
-  }, [])
+    if (!own) return
+    if (!isSessionLang(lang)) own.el.remove()
+    else if (session.owns(lang, own)) session.end(lang)
+  }, [lang, session])
 
   const end = useCallback(
-    (status: RunStatus, keepFrame = false, extra: Partial<RunnerState> = {}) => {
+    (status: RunStatus, extra: Partial<RunnerState> = {}) => {
       const run = currentRun.current
       if (run?.timer) clearTimeout(run.timer)
       currentRun.current = null
-      if (!keepFrame) removeFrame()
+      if (!(isSessionLang(lang) && keepsFrame(status))) removeFrame()
       setState((s) => ({ ...s, ...extra, status, output: run?.output ?? s.output }))
     },
-    [removeFrame],
+    [lang, removeFrame],
   )
 
   useEffect(() => {
@@ -78,7 +80,11 @@ export function useRunner(lang: RunLang) {
           const packages = message.packages
           if (packages) {
             if (run.timer) clearTimeout(run.timer)
-            run.timer = setTimeout(() => end('packages_failed'), ENGINE_LOAD_LIMIT)
+            /** Out of time mid-download, the worker isn't free, so its frame goes even though Python was ready. */
+            run.timer = setTimeout(() => {
+              end('packages_failed')
+              removeFrame()
+            }, ENGINE_LOAD_LIMIT)
           }
           setState((s) => ({ ...s, status: 'loading', packages: packages ?? s.packages }))
           return
@@ -95,12 +101,12 @@ export function useRunner(lang: RunLang) {
           return
         case 'done': {
           const error = message.error ?? null
-          const hint = error ? hintFor(lang, error.message) : null
-          end(error ? 'error' : 'done', warm(lang), { error, hint, ms: message.ms })
+          const hint = error ? hintFor(lang, error.message, session.place) : null
+          end(error ? 'error' : 'done', { error, hint, ms: message.ms })
           return
         }
         case 'failed':
-          if (message.reason === 'packages') end('packages_failed', true)
+          if (message.reason === 'packages') end('packages_failed')
           else end(message.reason === 'engine' ? 'engine_failed' : 'failed')
       }
     }
@@ -110,27 +116,11 @@ export function useRunner(lang: RunLang) {
       const run = currentRun.current
       if (run?.timer) clearTimeout(run.timer)
       currentRun.current = null
-      removeFrame()
+      /** A session's frame outlives the dialog, unless a run was going: its worker may never be free again. */
+      if (run || !isSessionLang(lang)) removeFrame()
+      else frame.current = null
     }
-  }, [lang, end, removeFrame])
-
-  const makeFrame = useCallback((): Frame => {
-    const el = document.createElement('iframe')
-    el.setAttribute('sandbox', FRAME_SANDBOX)
-    el.hidden = true
-    el.title = 'Code runner'
-    el.referrerPolicy = 'no-referrer'
-    el.setAttribute('data-testid', 'run-frame')
-    el.srcdoc = frameHtml(window.location.origin)
-    let markReady = () => {}
-    const ready = new Promise<void>((resolve) => {
-      markReady = resolve
-    })
-    const made = { el, ready, markReady }
-    frame.current = made
-    document.body.append(el)
-    return made
-  }, [])
+  }, [lang, session, end, removeFrame])
 
   const run = useCallback(
     async (code: string) => {
@@ -148,16 +138,13 @@ export function useRunner(lang: RunLang) {
           started.output = appendOutput(EMPTY_OUTPUT, [
             { t: 'line', level: 'error', text: result.error.message, indent: 0 },
           ])
-          return end('error', false, { error: result.error, hint: null })
+          return end('error', { error: result.error, hint: null })
         }
         source = result.code
       }
-      let own = warm(lang) ? frame.current : null
-      if (!own) {
-        removeFrame()
-        own = makeFrame()
-      }
-      started.timer = setTimeout(() => end(warm(lang) ? 'engine_failed' : 'failed'), ENGINE_LOAD_LIMIT)
+      const own = isSessionLang(lang) ? session.frame(lang) : createRunFrame()
+      frame.current = own
+      started.timer = setTimeout(() => end(isSessionLang(lang) ? 'engine_failed' : 'failed'), ENGINE_LOAD_LIMIT)
       await own.ready
       if (currentRun.current !== started || frame.current !== own) return
       own.el.contentWindow?.postMessage(
@@ -166,19 +153,29 @@ export function useRunner(lang: RunLang) {
           id,
           lang: lang === 'typescript' ? 'javascript' : lang,
           code: source,
-          engineBase: warm(lang) ? engineBase(lang === 'python' ? 'python' : 'sqlite', window.location.origin) : '',
+          engineBase: shared ? engineBase(lang === 'python' ? 'python' : 'sqlite', window.location.origin) : '',
           imports: lang === 'python' ? { ...PYTHON_IMPORTS } : {},
         } satisfies RunRequest,
         '*',
       )
     },
-    [lang, end, makeFrame, removeFrame],
+    [lang, session, shared, end],
   )
 
   const stop = useCallback(() => {
     if (currentRun.current) end('stopped')
   }, [end])
 
+  /** Ends the session's frame for the language, and every variable or table in it, stopping any run. */
+  const restart = useCallback(() => {
+    const run = currentRun.current
+    if (run?.timer) clearTimeout(run.timer)
+    currentRun.current = null
+    frame.current = null
+    if (isSessionLang(lang)) session.end(lang)
+    setState({ ...IDLE, status: 'restarted' })
+  }, [lang, session])
+
   const busy = state.status === 'running' || state.status === 'loading'
-  return { ...state, busy, run, stop }
+  return { ...state, busy, run, stop, restart }
 }

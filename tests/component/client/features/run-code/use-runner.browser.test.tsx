@@ -2,7 +2,10 @@ import { flushSync } from 'react-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { HINTS } from '~/client/features/run-code/run-messages'
 import { ENGINE_LOAD_LIMIT, RUN_TIME_LIMIT } from '~/client/features/run-code/sandbox/protocol'
+import type { RunSession } from '~/client/features/run-code/use-run-session'
+import { useRunSession } from '~/client/features/run-code/use-run-session'
 import { useRunner } from '~/client/features/run-code/use-runner'
+import type { RunLang } from '~/shared/run-code/langs'
 import { mountHook } from '../../../../support/client/mount'
 
 /**
@@ -21,15 +24,40 @@ function speakForFrame(frame: HTMLIFrameElement) {
     flushSync(() => window.dispatchEvent(new MessageEvent('message', { data, source: frame.contentWindow })))
 }
 
-/** Starts a Python run in an inert frame and answers for it until the run is sent, with a known id. */
-async function inertPythonRun() {
+/** A runner with a session of its own, as the reader gives each book. */
+const mountRunner = (lang: RunLang) =>
+  mountHook((current: RunLang) => useRunner(current, useRunSession('book', 'book')), lang)
+
+/** A runner using a session mounted apart from it, so the runner can unmount as the dialog closes. */
+const mountRunnerIn = (session: RunSession, lang: RunLang = 'python') =>
+  mountHook(({ current }: { current: RunSession }) => useRunner(lang, current), { current: session })
+
+const mountSession = () => mountHook(() => useRunSession('book', 'book'), undefined)
+
+/** Makes the frames inert, so a test speaks for them, and gives runs the ids it lists, in order. */
+function inertFrames(...ids: string[]) {
   inert.on = true
   onTestFinished(() => {
     inert.on = false
   })
+  const spy = vi.spyOn(crypto, 'randomUUID')
+  for (const id of ids) spy.mockReturnValueOnce(id as ReturnType<typeof crypto.randomUUID>)
+}
+
+/** Answers for a frame until the run with `id` finishes by itself. */
+async function finishRun(frame: HTMLIFrameElement, id: string, ready = true) {
+  const say = speakForFrame(frame)
+  if (ready) say({ kind: 'ready' })
+  await Promise.resolve()
+  say({ kind: 'started', id })
+  say({ kind: 'done', id, ms: 1 })
+}
+
+/** Starts a Python run in an inert frame and answers for it until the run is sent, with a known id. */
+async function inertPythonRun() {
   const id = '00000000-0000-4000-8000-000000000002'
-  vi.spyOn(crypto, 'randomUUID').mockReturnValue(id)
-  const hook = mountHook(useRunner, 'python')
+  inertFrames(id)
+  const hook = mountRunner('python')
   void hook.current.run('import numpy')
   const frame = onlyFrame()
   const say = speakForFrame(frame)
@@ -81,14 +109,14 @@ const RUN_WAIT = { timeout: 10_000 }
 
 describe('useRunner', () => {
   it('starts idle, with no frame on the page', () => {
-    const hook = mountHook(useRunner, 'javascript')
+    const hook = mountRunner('javascript')
     expect(hook.current).toMatchObject({ status: 'idle', busy: false, error: null, hint: null, ms: 0 })
     expect(hook.current.output.shown).toEqual([])
     expect(frames()).toEqual([])
   })
 
   it('runs JavaScript in a hidden sandboxed frame, shows what it logged, then removes the frame', async () => {
-    const hook = mountHook(useRunner, 'javascript')
+    const hook = mountRunner('javascript')
 
     void hook.current.run('console.log("hello", 1 + 1)')
 
@@ -107,7 +135,7 @@ describe('useRunner', () => {
   })
 
   it('reports an uncaught error with its line and a hint for the language', async () => {
-    const hook = mountHook(useRunner, 'javascript')
+    const hook = mountRunner('javascript')
 
     void hook.current.run('console.log("before")\nrequire("fs")')
 
@@ -122,7 +150,7 @@ describe('useRunner', () => {
   })
 
   it('runs TypeScript as JavaScript once its types are removed', async () => {
-    const hook = mountHook(useRunner, 'typescript')
+    const hook = mountRunner('typescript')
 
     void hook.current.run('const total: number = 2 + 3\nconsole.log(total)')
 
@@ -131,7 +159,7 @@ describe('useRunner', () => {
   })
 
   it('reports TypeScript that will not parse without making a frame', async () => {
-    const hook = mountHook(useRunner, 'typescript')
+    const hook = mountRunner('typescript')
     const append = vi.spyOn(document.body, 'append')
 
     void hook.current.run('const total: = 2')
@@ -143,7 +171,7 @@ describe('useRunner', () => {
   })
 
   it('stops a run when asked, and removes its frame', async () => {
-    const hook = mountHook(useRunner, 'javascript')
+    const hook = mountRunner('javascript')
     const started = frameSays('started')
     void hook.current.run(NEVER_ENDS)
     const frame = onlyFrame()
@@ -158,7 +186,7 @@ describe('useRunner', () => {
   })
 
   it('stops a run that is still going when another starts, and shows only the new one', async () => {
-    const hook = mountHook(useRunner, 'javascript')
+    const hook = mountRunner('javascript')
     void hook.current.run(`console.log("first")\n${NEVER_ENDS}`)
     const first = onlyFrame()
 
@@ -172,7 +200,7 @@ describe('useRunner', () => {
   it('ignores a message that looks like its run’s but comes from another window', async () => {
     const id = '00000000-0000-4000-8000-000000000001'
     vi.spyOn(crypto, 'randomUUID').mockReturnValue(id)
-    const hook = mountHook(useRunner, 'javascript')
+    const hook = mountRunner('javascript')
     void hook.current.run(NEVER_ENDS)
     const frame = onlyFrame()
     await vi.waitFor(() => expect(hook.current.status).toBe('running'), RUN_WAIT)
@@ -193,7 +221,7 @@ describe('useRunner', () => {
   })
 
   it('stops a run whose output reaches its limit', async () => {
-    const hook = mountHook(useRunner, 'javascript')
+    const hook = mountRunner('javascript')
 
     void hook.current.run('for (let i = 0; i < 5000; i++) console.log(i)')
 
@@ -204,7 +232,7 @@ describe('useRunner', () => {
 
   it('stops a run that is still going when its time is up', async () => {
     fakeTimers()
-    const hook = mountHook(useRunner, 'javascript')
+    const hook = mountRunner('javascript')
     const started = frameSays('started')
     void hook.current.run(NEVER_ENDS)
     const frame = onlyFrame()
@@ -219,7 +247,7 @@ describe('useRunner', () => {
   })
 
   it('says the engine could not be readied when it fails to load', async () => {
-    const hook = mountHook(useRunner, 'python')
+    const hook = mountRunner('python')
 
     void hook.current.run('print(1)')
 
@@ -231,7 +259,7 @@ describe('useRunner', () => {
   it('removes its frame, clears its timer and stops listening when it unmounts mid-run', async () => {
     fakeTimers()
     const removeListener = vi.spyOn(window, 'removeEventListener')
-    const hook = mountHook(useRunner, 'javascript')
+    const hook = mountRunner('javascript')
     const started = frameSays('started')
     void hook.current.run(NEVER_ENDS)
     const frame = onlyFrame()
@@ -271,5 +299,86 @@ describe('useRunner', () => {
     await vi.waitFor(() => expect(hook.current.status).toBe('packages_failed'))
     expect(hook.current).toMatchObject({ busy: false, packages: ['numpy', 'pandas'] })
     expect(frame.isConnected).toBe(true)
+  })
+
+  it('runs a book’s Python examples in one frame, kept when the dialog closes and opens on another', async () => {
+    inertFrames('run-1', 'run-2')
+    const session = mountSession()
+    const first = mountRunnerIn(session.current)
+    void first.current.run('df = 1')
+    const frame = onlyFrame()
+    await finishRun(frame, 'run-1')
+    await vi.waitFor(() => expect(first.current.status).toBe('done'))
+    expect(frame.isConnected).toBe(true)
+
+    first.unmount()
+    expect(frame.isConnected).toBe(true)
+
+    const second = mountRunnerIn(session.current)
+    void second.current.run('print(df)')
+    expect(onlyFrame()).toBe(frame)
+    await finishRun(frame, 'run-2', false)
+    await vi.waitFor(() => expect(second.current.status).toBe('done'))
+    expect(onlyFrame()).toBe(frame)
+  })
+
+  it('ends the session’s frame when a run is stopped, or the dialog closes mid-run', async () => {
+    inertFrames('run-1', 'run-2')
+    const session = mountSession()
+    const runner = mountRunnerIn(session.current, 'sql')
+    void runner.current.run('select 1')
+    const first = onlyFrame()
+
+    runner.current.stop()
+    expect(first.isConnected).toBe(false)
+    await vi.waitFor(() => expect(runner.current.status).toBe('stopped'))
+
+    void runner.current.run('select 2')
+    const second = onlyFrame()
+    expect(second).not.toBe(first)
+    runner.unmount()
+    expect(second.isConnected).toBe(false)
+  })
+
+  it('ends the session’s frame when a Python run times out', async () => {
+    fakeTimers()
+    inertFrames('run-1')
+    const hook = mountRunner('python')
+    void hook.current.run('while True: pass')
+    const frame = onlyFrame()
+    const say = speakForFrame(frame)
+    say({ kind: 'ready' })
+    await Promise.resolve()
+    say({ kind: 'started', id: 'run-1' })
+
+    vi.advanceTimersByTime(RUN_TIME_LIMIT.python)
+
+    expect(frame.isConnected).toBe(false)
+    await vi.waitFor(() => expect(hook.current.status).toBe('timeout'))
+  })
+
+  it('restarts: removes the session’s frame for its language, stopping any run, and says so', async () => {
+    inertFrames('run-1', 'run-2')
+    const session = mountSession()
+    const python = mountRunnerIn(session.current)
+    const sql = session.current.frame('sql')
+    void python.current.run('x = 1')
+    const frame = frames().find((el) => el !== sql.el)
+    if (!frame) throw new Error('No Python frame')
+    await finishRun(frame, 'run-1')
+    await vi.waitFor(() => expect(python.current.status).toBe('done'))
+
+    flushSync(() => python.current.restart())
+
+    expect(frame.isConnected).toBe(false)
+    expect(sql.el.isConnected).toBe(true)
+    expect(python.current).toMatchObject({ status: 'restarted', busy: false })
+    expect(python.current.output.shown).toEqual([])
+
+    void python.current.run('while True: pass')
+    const running = frames().find((el) => el !== sql.el)
+    flushSync(() => python.current.restart())
+    expect(running?.isConnected).toBe(false)
+    expect(python.current.status).toBe('restarted')
   })
 })

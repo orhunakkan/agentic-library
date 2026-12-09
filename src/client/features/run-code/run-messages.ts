@@ -1,5 +1,6 @@
 import { langLabel, type RunLang } from '~/shared/run-code/langs'
 import { PYTHON_PACKAGES } from '~/shared/run-code/python-packages'
+import { isSessionLang, type SessionPlace } from './run-session'
 import { RUN_TIME_LIMIT } from './sandbox/protocol'
 
 export type RunStatus =
@@ -13,6 +14,7 @@ export type RunStatus =
   | 'capped'
   | 'engine_failed'
   | 'packages_failed'
+  | 'restarted'
   | 'failed'
 
 export interface StatusFacts {
@@ -41,6 +43,17 @@ export function durationText(ms: number): string {
 
 const engineName = (lang: RunLang) => (lang === 'sql' ? 'SQLite' : langLabel(lang))
 
+/** What a Python or SQL session keeps between examples. */
+const stateName = (lang: RunLang) => (lang === 'sql' ? 'tables' : 'variables')
+
+/** Added when a cut-off run takes a session's frame, and its state, with it. */
+const lostState = (lang: RunLang) =>
+  isSessionLang(lang) ? ` ${engineName(lang)} restarted, so earlier ${stateName(lang)} are gone.` : ''
+
+/** The line under a Python or SQL example's status: what carries over to the next example. */
+export const sharedText = (lang: 'python' | 'sql', place: SessionPlace): string =>
+  `${lang === 'sql' ? 'Tables' : 'Variables'} carry over between the ${langLabel(lang)} examples you run in this ${place}.`
+
 export function statusText({ status, lang, mac, ms = 0, empty = false, line, packages = [] }: StatusFacts): string {
   switch (status) {
     case 'idle':
@@ -58,11 +71,13 @@ export function statusText({ status, lang, mac, ms = 0, empty = false, line, pac
     case 'error':
       return line ? `Stopped by an error on line ${line}.` : 'Stopped by an error.'
     case 'timeout':
-      return `Stopped after ${RUN_TIME_LIMIT[lang] / 1000} seconds. A loop or a timer may never end.`
+      return `Stopped after ${RUN_TIME_LIMIT[lang] / 1000} seconds. A loop or a timer may never end.${lostState(lang)}`
     case 'stopped':
-      return 'Stopped.'
+      return `Stopped.${lostState(lang)}`
     case 'capped':
-      return 'Stopped: the output reached its limit.'
+      return `Stopped: the output reached its limit.${lostState(lang)}`
+    case 'restarted':
+      return `${engineName(lang)} restarted. ${lang === 'sql' ? 'Tables' : 'Variables'} from earlier examples are gone.`
     case 'engine_failed':
       return `Couldn’t get ${engineName(lang)} ready. Check your connection and try again.`
     case 'packages_failed':
@@ -86,10 +101,17 @@ export const HINTS = {
   network: 'Code here has no network access.',
   python: `Folio runs Python with its standard library, ${listText(PYTHON_PACKAGES)}. This module isn’t one of them.`,
   input: 'input() can’t ask for text here. Put the value in the code instead.',
-  table: 'Each run starts with an empty database. Create the table in the same example first.',
 } as const
 
-export function hintFor(lang: RunLang, message: string): string | null {
+/** For a name an earlier example would have defined. */
+export const nameHint = (place: SessionPlace) =>
+  `Examples in this ${place} share their variables once run. Run the example that defines this name first.`
+
+/** For a table an earlier example would have created. */
+export const tableHint = (place: SessionPlace) =>
+  `Run the example that creates this table first. Tables stay until you restart SQLite or leave the ${place}.`
+
+export function hintFor(lang: RunLang, message: string, place: SessionPlace = 'book'): string | null {
   if (lang === 'javascript' || lang === 'typescript') {
     if (NODE_ONLY.test(message)) return HINTS.node
     if (NO_PAGE.test(message)) return HINTS.page
@@ -99,11 +121,12 @@ export function hintFor(lang: RunLang, message: string): string | null {
   }
   if (lang === 'python') {
     if (/^ModuleNotFoundError\b/.test(message)) return HINTS.python
+    if (/^NameError\b/.test(message)) return nameHint(place)
     if (/input\(\) isn[’']t available/.test(message)) return HINTS.input
     if (NO_NETWORK.test(message)) return HINTS.network
     return null
   }
-  return /no such table/.test(message) ? HINTS.table : null
+  return /no such table/.test(message) ? tableHint(place) : null
 }
 
 export const titleText = (lang: RunLang): string => `${langLabel(lang)} example`

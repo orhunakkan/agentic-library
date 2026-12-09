@@ -9,6 +9,7 @@ import { RunCodeContext } from '~/client/features/run-code/RunButtons'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
 import { runAccess } from '~/client/features/run-code/run-access'
 import { openLabel } from '~/client/features/run-code/run-messages'
+import { useRunSession } from '~/client/features/run-code/use-run-session'
 import { cn } from '~/client/lib/cn'
 import { useMediaQuery } from '~/client/lib/use-media-query'
 import { getRepoFolder } from '~/server/account-functions'
@@ -427,6 +428,7 @@ export function RepoViewer({
   const viewer = useRouteContext({ from: '__root__' }).viewer
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const runEdits = useRunEdits(`${repo.id}:${repo.commit}:${path}`)
+  const runSession = useRunSession(`${repo.id}:${repo.commit}`, 'repository')
   const runCode = useMemo(() => ({ open: setRunTarget }), [])
   const askable = !offline && !repo.goneAt && data.target.kind !== 'empty' && data.target.kind !== 'gone'
   const [panel, setPanel] = useState<{ tab: PanelTab; ask: RepoAskOpen } | null>(null)
@@ -645,7 +647,13 @@ export function RepoViewer({
         {!wide && panelView}
       </BottomSheet>
 
-      <RunDialog target={runTarget} access={runAccess(viewer)} edits={runEdits} onClose={() => setRunTarget(null)} />
+      <RunDialog
+        target={runTarget}
+        access={runAccess(viewer)}
+        edits={runEdits}
+        session={runSession}
+        onClose={() => setRunTarget(null)}
+      />
       <Drawer open={drawer} onClose={() => setDrawer(false)}>
         <RepoTree
           repoId={repo.id}

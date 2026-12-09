@@ -31,7 +31,7 @@ interface Python {
   runPythonAsync(code: string, options: { globals: unknown; filename: string }): Promise<unknown>
   setStdout(options: { write: (buffer: Uint8Array) => number }): void
   setStderr(options: { write: (buffer: Uint8Array) => number }): void
-  globals: { get(name: string): () => { destroy?: () => void } }
+  globals: { get(name: string): () => unknown }
   pyodide_py: { code: { find_imports(code: string): { toJs(): unknown; destroy(): void } } }
   loadPackage(names: string[], options: { checkIntegrity: boolean; messageCallback: () => void }): Promise<unknown>
   loadedPackages: Record<string, unknown>
@@ -44,7 +44,6 @@ interface Sqlite {
 interface SqliteDb {
   prepare(sql: string): SqliteStmt
   changes(total: boolean): number
-  close(): void
 }
 interface SqliteStmt {
   pointer: unknown
@@ -90,6 +89,9 @@ export function workerMain(
   let run: Run | null = null
   let python: Python | null = null
   let sqlite: Sqlite | null = null
+  /** The book's Python variables and SQLite tables: made on the first run, and kept until the frame is removed. */
+  let pythonGlobals: unknown = null
+  let database: SqliteDb | null = null
   let shimmed = false
 
   const cutText = (text: string) => (text.length <= MAX_LINE ? text : `${text.slice(0, MAX_LINE)}…`)
@@ -469,9 +471,9 @@ export function workerMain(
     const packages = packagesFor(engine, code, imports)
     if (packages.length && !(await loadPackages(owner, engine, packages))) return
     begin(owner)
-    const globals = engine.globals.get('dict')()
+    pythonGlobals ??= engine.globals.get('dict')()
     try {
-      await engine.runPythonAsync(code, { globals, filename: '<exec>' })
+      await engine.runPythonAsync(code, { globals: pythonGlobals, filename: '<exec>' })
       flushStreams(engine)
       finish(owner)
     } catch (error) {
@@ -481,8 +483,6 @@ export function workerMain(
       line('error', last)
       for (const entry of lines) line('error', entry)
       finish(owner, at ? { message: cutText(last), line: at } : { message: cutText(last) })
-    } finally {
-      globals.destroy?.()
     }
   }
 
@@ -525,7 +525,8 @@ export function workerMain(
     }
     const engine = sqlite
     begin(owner)
-    const db = new engine.oo1.DB(':memory:', 'c')
+    database ??= new engine.oo1.DB(':memory:', 'c')
+    const db = database
     let rest = code
     let consumed = 0
     let statementCount = 0
@@ -558,8 +559,6 @@ export function workerMain(
       const message = cutText(`Error in statement ${statement}: ${reason}`)
       line('error', message)
       finish(owner, { message, line: lineAt(code, start) })
-    } finally {
-      db.close()
     }
   }
 

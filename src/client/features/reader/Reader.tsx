@@ -34,6 +34,7 @@ import { noteFinished } from '~/client/features/reading-stats/finish'
 import { RunCodeContext } from '~/client/features/run-code/RunButtons'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
 import { runAccess } from '~/client/features/run-code/run-access'
+import { useRunSession } from '~/client/features/run-code/use-run-session'
 import { ReadElsewhere } from '~/client/features/sync/ReadElsewhere'
 import { XrayTab } from '~/client/features/xray/XrayTab'
 import { cn } from '~/client/lib/cn'
@@ -171,6 +172,7 @@ export function Reader({
   )
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const runEdits = useRunEdits(view.book.slug)
+  const runSession = useRunSession(view.book.slug, 'book')
   const runCode = useMemo(() => (offline ? null : { open: setRunTarget }), [offline])
   const [flash, setFlash] = useState<string | null>(null)
   const mounted: readonly ReaderView[] = useMemo(
@@ -820,6 +822,7 @@ export function Reader({
             target={runTarget}
             access={runAccess(viewer)}
             edits={runEdits}
+            session={runSession}
             onClose={() => setRunTarget(null)}
           />
         </div>
