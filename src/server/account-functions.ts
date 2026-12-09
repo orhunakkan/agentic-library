@@ -20,6 +20,7 @@ import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github
 import { parseHighlightFilter } from '~/shared/highlights/filter'
 import type { KoreaderState } from '~/shared/koreader/source'
 import { costOf } from '~/shared/lib/speech-models'
+import type { QueueState } from '~/shared/listen-queue/contract'
 import { notesListInput } from '~/shared/notes/search'
 import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
 import type { RatingState, Stars } from '~/shared/ratings/ratings'
@@ -59,6 +60,7 @@ import { parseView } from './github-repos/input.ts'
 import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
 import { koreaderState } from './koreader/link.ts'
+import { listenQueueState } from './listen-queue/read.ts'
 import { mailAvailable } from './mail/mail.ts'
 import { loadNewNote, loadNoteEditor, loadNotesList, newNoteInput, noteIdInput } from './notes/page.ts'
 import { bookNoteLinksState } from './notes/read-links.ts'
@@ -387,6 +389,11 @@ export const getBookBookmarks = createServerFn({ method: 'GET' })
 export const getBookNoteLinks = createServerFn({ method: 'GET' })
   .validator(bookInput)
   .handler(({ data }) => bookNoteLinksState(getRequest(), data.book))
+
+/** The reader's listening queue, first to play first, for Up next and the Add to queue buttons. */
+export const getListenQueue = createServerFn({ method: 'GET' }).handler(
+  (): Promise<QueueState> => listenQueueState(getRequest()),
+)
 
 export const getAudioBookmarks = createServerFn({ method: 'GET' })
   .validator(bookInput)

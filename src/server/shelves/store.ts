@@ -63,7 +63,8 @@ export async function listShelves(db: Db, userId: number): Promise<ShelfRow[]> {
   return withBooks(shelves, rows)
 }
 
-async function shelfOf(db: Db, userId: number, id: string): Promise<ShelfRow | null> {
+/** One of the reader's shelves with its books, as `listShelves` gives it; null when it isn't theirs. */
+export async function shelfOf(db: Db, userId: number, id: string): Promise<ShelfRow | null> {
   const [shelf] = await db<RawShelf[]>`select id, name, rules from shelves where id = ${id} and user_id = ${userId}`
   if (!shelf) return null
   const [row] = withBooks([shelf], await bookRows(db, userId, id))

@@ -189,6 +189,25 @@ export async function ownsBook(db: Db, userId: number, ref: BookRef): Promise<bo
 }
 
 /**
+ * The books of `refs` read aloud can play for this reader, in their order: catalogue books still in the catalogue, and
+ * the reader's own text books that are ready. Audiobooks, other readers' books and books not ready are left out. One
+ * query, however many books.
+ */
+export async function playableRefs(db: Db, userId: number, refs: readonly BookRef[]): Promise<BookRef[]> {
+  const ids = [...new Set(refs.flatMap((ref) => (ref.userBookId === null ? [] : [ref.userBookId])))]
+  const [catalogue, rows] = await Promise.all([
+    refs.some((ref) => ref.slug !== null) ? catalogueBooks() : null,
+    ids.length
+      ? db<{ id: string }[]>`
+          select id from user_books
+          where id = any(${ids}::uuid[]) and user_id = ${userId} and status = 'ready' and format is null`
+      : [],
+  ])
+  const own = new Set(rows.map((row) => row.id))
+  return refs.filter((ref) => (ref.userBookId === null ? (catalogue?.has(ref.slug) ?? false) : own.has(ref.userBookId)))
+}
+
+/**
  * The `on conflict` target for a row kept once per reader and book, for either kind of book. It names the partial
  * unique index on `(user_id, book_slug, …keys)` or `(user_id, user_book_id, …keys)`; `where` adds the rest of that
  * index's predicate, such as `kind = 'episode'`.
