@@ -25,6 +25,13 @@ interface FetchEvent {
 
 type Listener = (event: FetchEvent) => void
 
+/** What the worker's activate listener is handed: the promise it keeps the worker waiting on. */
+interface ActivateEvent {
+  waitUntil: (work: Promise<unknown>) => void
+}
+
+type ActivateListener = (event: ActivateEvent) => void
+
 let storage: FakeCacheStorage
 let network: ReturnType<typeof vi.fn<typeof fetch>>
 
@@ -33,10 +40,17 @@ let network: ReturnType<typeof vi.fn<typeof fetch>>
  * origin, Cache Storage, a network that records every request, and a fixed `crypto.randomUUID`.
  */
 function loadWorker(): Listener {
-  const listeners = new Map<string, Listener>()
+  return loadListeners().fetchListener
+}
+
+function loadListeners(): { fetchListener: Listener; activate: ActivateListener } {
+  /** sw.js runs untyped, so each listener it adds is taken as the kind its event type names. */
+  const listeners = new Map<string, Listener & ActivateListener>()
   const self = {
-    addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
+    addEventListener: (type: string, listener: Listener & ActivateListener) => listeners.set(type, listener),
     location: { origin: ORIGIN },
+    registration: { navigationPreload: null },
+    clients: { claim: async () => undefined },
   }
   runInNewContext(SOURCE, {
     self,
@@ -49,8 +63,9 @@ function loadWorker(): Listener {
     URLSearchParams,
   })
   const fetchListener = listeners.get('fetch')
-  if (!fetchListener) throw new Error('sw.js has no fetch listener')
-  return fetchListener
+  const activate = listeners.get('activate')
+  if (!fetchListener || !activate) throw new Error('sw.js has no fetch or activate listener')
+  return { fetchListener, activate }
 }
 
 /** Hands `request` to the worker, and gives back its answer, or null when it left the request to the network. */
@@ -76,6 +91,9 @@ function sized(name: string, size: number, type = 'application/epub+zip') {
   Object.defineProperty(file, 'size', { value: size })
   return file
 }
+
+/** The cache the current worker keeps the offline page in, as `CACHE` in `public/sw.js` names it. */
+const OFFLINE_CACHE = SOURCE.match(/^const CACHE = '([^']+)'/m)?.[1] ?? ''
 
 const kept = () => storage.caches.get(SHARE_CACHE)?.paths() ?? []
 /** The share's first file as the worker kept it, if it kept one. */
@@ -205,7 +223,7 @@ describe('the service worker, offline, given a downloaded audiobook', () => {
     network.mockRejectedValue(new TypeError('Failed to fetch'))
     /** The worker looks these up by path, as the fake cache keeps a path: under its own stand-in origin. */
     await (await storage.open('folio-app-aaaaaaaaaaaa')).put('/_shell.html', new Response('the app shell'))
-    await (await storage.open('folio-offline-v2')).put('/offline.html', new Response('the offline page'))
+    await (await storage.open(OFFLINE_CACHE)).put('/offline.html', new Response('the offline page'))
   })
 
   it('opens the audiobook’s page in the app shell when its copy is kept', async () => {
@@ -227,5 +245,19 @@ describe('the service worker, offline, given a downloaded audiobook', () => {
   it('leaves a range request for the audio to the network, since the player plays the file on the device', async () => {
     const request = new Request(`${ORIGIN}/account/books/${BOOK}/audio/1`, { headers: { range: 'bytes=0-' } })
     expect(await dispatch(request)).toBeNull()
+  })
+})
+
+describe('the service worker, on activate', () => {
+  it('drops the offline page an older worker kept, the one with the ring logo, and keeps the other caches', async () => {
+    await (await storage.open('folio-offline-v2')).put('/offline.html', new Response('the ring page'))
+    await (await storage.open(OFFLINE_CACHE)).put('/offline.html', new Response('the Folded F page'))
+    await storage.open('folio-books-v1')
+    const work: Promise<unknown>[] = []
+    loadListeners().activate({ waitUntil: (promise) => work.push(promise) })
+    await Promise.all(work)
+    expect(await storage.has('folio-offline-v2')).toBe(false)
+    expect((await storage.api.keys()).sort()).toEqual([OFFLINE_CACHE, 'folio-books-v1'].sort())
+    expect(await (await (await storage.open(OFFLINE_CACHE)).match('/offline.html'))?.text()).toBe('the Folded F page')
   })
 })

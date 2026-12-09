@@ -3,6 +3,7 @@ import { Resvg } from '@resvg/resvg-js'
 import { describe, expect, it } from 'vitest'
 import { cardOptions } from '~/server/card-image'
 import { renderOgSvg } from '~/server/og'
+import { brandMarkSvg } from '~/shared/pwa/app-icon'
 import { metaFor } from '../../fixtures/books'
 
 describe('renderOgSvg', () => {
@@ -16,7 +17,7 @@ describe('renderOgSvg', () => {
 
   it('embeds the book cover when given one', () => {
     const svg = renderOgSvg({ eyebrow: 'Book', title: 'Walden', subtitle: 'Thoreau', book: metaFor('walden') })
-    expect(svg).toContain('<svg x="')
+    expect(svg).toContain('<svg x="852"')
   })
 
   it('embeds a book’s own cover image in place of the generated one, clipped to its frame', () => {
@@ -24,7 +25,7 @@ describe('renderOgSvg', () => {
     const svg = renderOgSvg({ eyebrow: 'Book', title: 'Walden', subtitle: '', book: { ...metaFor('walden'), image } })
     expect(svg).toContain('href="data:image/jpeg;base64,AAAA"')
     expect(svg).toContain('preserveAspectRatio="xMidYMid slice" clip-path="url(#cover-clip)"')
-    expect(svg).not.toContain('<svg x="')
+    expect(svg).not.toContain('<svg x="852"')
   })
 
   it('is drawn by resvg: the cover area shows the embedded JPEG, not the generated cover', () => {
@@ -49,7 +50,8 @@ describe('renderOgSvg', () => {
     expect(svg).toContain('stop-color="#0B0D17"')
     expect(svg).toContain('stop-color="#1F2550"')
     expect(svg).toContain('<text x="80" y="160" fill="#B8F35C"')
-    expect(svg).toContain('<circle cx="89" cy="551" r="9" fill="#B8F35C"/>')
+    expect(svg).toContain(brandMarkSvg({ x: 80, y: 539, size: 22 }))
+    expect(svg).not.toContain('<circle')
     expect(renderOgSvg({ eyebrow: 'Series', title: 'Walden', subtitle: '', warm: true })).toContain(
       '<text x="80" y="160" fill="#FCD34D"',
     )

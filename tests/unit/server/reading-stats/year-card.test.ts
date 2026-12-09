@@ -2,6 +2,7 @@ import { Resvg } from '@resvg/resvg-js'
 import { describe, expect, it } from 'vitest'
 import { cardOptions } from '~/server/card-image'
 import { type CardCover, renderYearCardSvg } from '~/server/reading-stats/year-card'
+import { brandMarkSvg } from '~/shared/pwa/app-icon'
 import type { YearReview } from '~/shared/reading-stats/year-review'
 import { metaFor } from '../../../fixtures/books'
 
@@ -50,6 +51,12 @@ describe('renderYearCardSvg', () => {
       expect(svg).toContain(`>${line}<`)
     }
     expect(fontFamilies(svg)).toEqual(['Literata'])
+  })
+
+  it('marks the wordmark with the app icon’s Folded F', () => {
+    const svg = renderYearCardSvg(review(), [], { titles: true })
+    expect(svg).toContain(`${brandMarkSvg({ x: 90, y: 1237, size: 26 })}<text x="124" y="1262"`)
+    expect(svg).not.toContain('<circle')
   })
 
   it('leaves out a number that is nought', () => {

@@ -1,6 +1,7 @@
 import { escapeXml } from '~/shared/content/cover'
 import type { HighlightColor } from '~/shared/highlights/colors'
 import { SITE_NAME } from '~/shared/lib/site'
+import { brandMarkSvg } from '~/shared/pwa/app-icon'
 import { LINE_HEIGHT, layoutQuote, oneLine } from './layout.ts'
 
 /** The highlight colours as the reader's light theme draws its swatches (`--r-hl-*` in app.css). */
@@ -71,7 +72,7 @@ export function renderQuoteSvg(card: QuoteCard): string {
     `<rect width="12" height="${HEIGHT}" fill="${QUOTE_COLORS[color]}"/>`,
     ...passageLines,
     ...credit,
-    `<circle cx="${LEFT + 10}" cy="1251" r="10" fill="${QUOTE_COLORS[color]}"/>`,
+    brandMarkSvg({ x: LEFT, y: 1237, size: 26 }),
     text(1262, `fill="${INK}" font-size="34" font-weight="600"`, escapeXml(SITE_NAME), LEFT + 34),
     '</svg>',
   ].join('')

@@ -1,12 +1,28 @@
 import { Link } from '@tanstack/react-router'
 import { cn } from '~/client/lib/cn'
 import { SITE_NAME } from '~/shared/lib/site'
+import { FOLDED_F, ICON_GRID, ICON_LIME, TILE_RADIUS } from '~/shared/pwa/app-icon'
 
+/** The app icon's Folded F on its rounded lime tile, the same drawing as the tab icon. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" className={cn('size-7 shrink-0', className)}>
-      <circle cx="16" cy="16" r="15" fill="#B8F35C" />
-      <circle cx="16" cy="16" r="6" fill="#0B0D17" />
+    <svg viewBox={`0 0 ${ICON_GRID} ${ICON_GRID}`} aria-hidden="true" className={cn('size-7 shrink-0', className)}>
+      <rect width={ICON_GRID} height={ICON_GRID} rx={TILE_RADIUS} fill={ICON_LIME} />
+      {FOLDED_F.map((shape) =>
+        shape.kind === 'rect' ? (
+          <rect
+            key={`${shape.x},${shape.y}`}
+            x={shape.x}
+            y={shape.y}
+            width={shape.width}
+            height={shape.height}
+            rx={shape.rx}
+            fill={shape.fill}
+          />
+        ) : (
+          <path key={shape.d} d={shape.d} fill={shape.fill} fillOpacity={shape.fillOpacity} />
+        ),
+      )}
     </svg>
   )
 }

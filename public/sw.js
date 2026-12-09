@@ -1,4 +1,4 @@
-const CACHE = 'folio-offline-v2'
+const CACHE = 'folio-offline-v3'
 const BOOKS = 'folio-books-v1'
 const REPOS = 'folio-repos-v1'
 /** AUDIO_CACHE in src/shared/offline/audio.ts: each downloaded audiobook's page data and cover; its audio is in OPFS. */

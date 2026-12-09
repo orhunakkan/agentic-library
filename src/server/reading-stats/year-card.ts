@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { type CoverInput, escapeXml, renderCoverSvg, wrapTitle } from '~/shared/content/cover'
+import { brandMarkSvg } from '~/shared/pwa/app-icon'
 import { cardTimeLine, yearNumberLines } from '~/shared/reading-stats/year-copy'
 import type { YearReview } from '~/shared/reading-stats/year-review'
 import { OG_COLORS, type OgImage } from '../og.ts'
@@ -74,7 +75,7 @@ export function renderYearCardSvg(
     ...numbers,
     shownCovers,
     most,
-    `<circle cx="${LEFT + 10}" cy="1251" r="10" fill="${glow}"/>`,
+    brandMarkSvg({ x: LEFT, y: 1237, size: 26 }),
     text(LEFT + 34, 1262, 'fill="#ffffff" font-size="34" font-weight="600"', 'Folio'),
     '</svg>',
   ].join('')

@@ -174,9 +174,9 @@ describe('removeDownload', () => {
     await saveNav({ stats: {} }, env)
     expect(await readNav(env)).toEqual({ stats: {} })
     await storage.open('folio-app-abc')
-    await storage.open('folio-offline-v2')
+    await storage.open('folio-offline-v3')
     await removeDownload('essays', env)
-    expect(await storage.keys()).toEqual(['folio-offline-v2'])
+    expect(await storage.keys()).toEqual(['folio-offline-v3'])
   })
 
   it('with the last book, keeps the app files and the sidebar’s data while a repository copy is saved', async () => {

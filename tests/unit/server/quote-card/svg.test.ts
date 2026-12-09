@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { cardOptions } from '~/server/card-image'
 import { QUOTE_COLORS, renderQuoteSvg } from '~/server/quote-card/svg'
 import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
+import { brandMarkSvg } from '~/shared/pwa/app-icon'
 
 const CARD = {
   text: 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.',
@@ -26,6 +27,14 @@ describe('renderQuoteSvg', () => {
   it.each(HIGHLIGHT_COLORS)('draws the bar down the left edge in the reader’s %s', (color) => {
     const svg = renderQuoteSvg({ ...CARD, color })
     expect(svg).toContain(`<rect width="12" height="1350" fill="${QUOTE_COLORS[color]}"/>`)
+  })
+
+  it('marks the wordmark with the app icon’s Folded F, whatever the colour', () => {
+    for (const color of HIGHLIGHT_COLORS) {
+      const svg = renderQuoteSvg({ ...CARD, color })
+      expect(svg).toContain(`${brandMarkSvg({ x: 110, y: 1237, size: 26 })}<text x="144" y="1262.0"`)
+      expect(svg).not.toContain('<circle')
+    }
   })
 
   it('gives each colour its own swatch', () => {
