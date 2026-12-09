@@ -11,6 +11,13 @@ export type SpeechProvider = 'elevenlabs' | 'openai' | 'compatible'
 
 export const SPEECH_PROVIDERS: readonly SpeechProvider[] = ['elevenlabs', 'openai', 'compatible']
 
+/** Each provider as the player names what speaks a voice, and as the server's log names who refused a sentence. */
+export const SPEECH_PROVIDER_NAMES: Record<SpeechProvider, string> = {
+  elevenlabs: 'ElevenLabs',
+  openai: 'OpenAI',
+  compatible: 'Your endpoint',
+}
+
 export type SpeechFormat = 'low' | 'standard'
 
 interface SpeakCommon {

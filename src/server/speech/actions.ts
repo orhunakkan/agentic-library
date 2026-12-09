@@ -6,6 +6,7 @@ import {
   type KeyVoicesState,
   primarySubtag,
   rankCloudVoices,
+  SPEECH_PROVIDER_NAMES,
   type SpeakErrorCode,
   type SpeechFormat,
   type SpeechProvider,
@@ -49,12 +50,6 @@ const UPSTREAM_STATUS: Partial<Record<SpeakErrorCode, number>> = {
  * slower, but under the player's 30-second START_WATCHDOG_MS, so read aloud is never left waiting on it.
  */
 export const ENDPOINT_SPEECH_TIMEOUT_MS = 25_000
-
-const PROVIDER_NAMES: Record<SpeechProvider, string> = {
-  elevenlabs: 'ElevenLabs',
-  openai: 'OpenAI',
-  compatible: 'Your endpoint',
-}
 
 const speech = signedInEndpoints<SpeakErrorCode>({ maxBytes: SPEAK_BODY_BYTES })
 const { fail } = speech
@@ -119,7 +114,7 @@ function spokenFor(input: SpeakInput, loaded: LoadedChapter): Spoken | null {
 
 /** A provider's failure as the route answers it, logged by its status and code only: never the text or the key. */
 function upstreamFailure(provider: SpeechProvider, result: SpeechResult & { ok: false }): Response {
-  logError('read aloud speech', `${PROVIDER_NAMES[provider]} answered ${result.status} (${result.code})`)
+  logError('read aloud speech', `${SPEECH_PROVIDER_NAMES[provider]} answered ${result.status} (${result.code})`)
   const status = UPSTREAM_STATUS[result.code]
   return status ? fail(status, result.code) : fail(502, 'failed')
 }

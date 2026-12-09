@@ -211,11 +211,7 @@ export class ListenQueueStore {
     const next = this.snapshot.items.find((item) => item.book !== ended && !this.taken.has(item.book))
     if (!next) return null
     this.taken.add(next.book)
-    void this.send(
-      { intent: 'remove', book: next.book },
-      (items) => items.filter((item) => item.book !== next.book),
-      true,
-    )
+    void this.remove(next.book, { quiet: true })
     return next
   }
 }

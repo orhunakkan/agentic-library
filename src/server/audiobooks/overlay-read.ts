@@ -1,14 +1,10 @@
 import '@tanstack/react-start/server-only'
-import {
-  type AudioWindow,
-  chapterHolding,
-  type OverlayClip,
-  type OverlayState,
-} from '../../shared/audiobooks/overlay.ts'
+import { chapterHolding, type OverlayClip, type OverlayState } from '../../shared/audiobooks/overlay.ts'
 import { parseBookSlug, privateBookSlug } from '../../shared/content/book-slug.ts'
 import { chapterPageHref } from '../../shared/content/navigation.ts'
 import { isInt } from '../../shared/lib/json-shape.ts'
 import { signedInRead } from '../signed-in.ts'
+import { audioWindows } from './overlay-place.ts'
 import { pairedAudiobook } from './pairing.ts'
 
 const MAX_CHAPTER = 999
@@ -50,9 +46,7 @@ export function overlayClipsState(request: Request, ebookSlug: string, of: Clips
     const audiobook = await pairedAudiobook(db, session.userId, ebookId)
     if (!audiobook) return { state: 'none' }
     const [windows, stored, any] = await Promise.all([
-      db<AudioWindow[]>`
-        select position, file_n as "fileN", start_ms as "startMs", duration_ms as "durationMs"
-        from user_book_audio_chapters where book_id = ${audiobook.id}`,
+      audioWindows(db, audiobook.id),
       db<StoredClip[]>`
         select c.file_n as "fileN", c.start_ms as "startMs", c.end_ms as "endMs", ch.slug, c.page,
           c.start_offset as start, c.end_offset as "end"

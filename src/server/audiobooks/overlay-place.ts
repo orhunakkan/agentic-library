@@ -12,6 +12,12 @@ export interface Placed {
   map: ChapterMap
 }
 
+/** An audiobook's chapters, each as its window in one of its files. */
+export const audioWindows = (db: Db, audiobookId: string) =>
+  db<AudioWindow[]>`
+    select position, file_n as "fileN", start_ms as "startMs", duration_ms as "durationMs"
+    from user_book_audio_chapters where book_id = ${audiobookId}`
+
 /**
  * Finds the reader's audiobook's clips on the pages of their ebook, as `matchClips` does, and stores each clip's place
  * in one statement (none for a clip not found, or for every clip when the ebook can't be opened), only while the two
@@ -40,9 +46,7 @@ export async function placeClips(db: Db, userId: number, audiobookId: string, eb
     ) as m (seq, chapter, page, start_offset, end_offset)
     where c.book_id = ${audiobookId} and c.seq = m.seq
       and exists (select 1 from user_books a where a.id = ${audiobookId} and a.ebook_id = ${ebookId})`
-  const chapters = await db<AudioWindow[]>`
-    select position, file_n as "fileN", start_ms as "startMs", duration_ms as "durationMs"
-    from user_book_audio_chapters where book_id = ${audiobookId}`
+  const chapters = await audioWindows(db, audiobookId)
   const map = chapterMapFrom(
     chapters,
     clips.map((clip, i) => ({ ...clip, ebookChapter: pageOf[i]?.chapterIndex ?? null })),

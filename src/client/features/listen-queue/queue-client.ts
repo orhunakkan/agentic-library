@@ -20,7 +20,7 @@ function itemOf(value: unknown): QueueItem | null {
 function itemsOf(body: Record<string, unknown>): QueueItem[] | undefined {
   if (!Array.isArray(body.items)) return undefined
   const items = body.items.map(itemOf)
-  return items.every((item) => item !== null) ? (items as QueueItem[]) : undefined
+  return items.every((item) => item !== null) ? items : undefined
 }
 
 /** Sends one change to the reader's queue, and answers the queue as the server now holds it. */

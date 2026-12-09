@@ -5,27 +5,40 @@ import { useOnline } from '~/client/lib/use-online'
 import { useListenQueue } from './use-listen-queue'
 
 /**
+ * What a button that changes the listening queue needs, or null where it isn't shown: it is only for a signed-in
+ * reader who is online and whose queue could be read. It waits while the queue loads and while a change it sent is on
+ * its way; `press` sends one, unless it is waiting.
+ */
+export function useQueueButton() {
+  const queue = useListenQueue()
+  const online = useOnline()
+  const [busy, setBusy] = useState(false)
+  if (!queue.signedIn || !online || queue.state === 'signed_out' || queue.state === 'unavailable') return null
+  const waiting = busy || queue.state === 'loading'
+
+  async function press(change: () => Promise<boolean>) {
+    if (waiting) return
+    setBusy(true)
+    await change()
+    setBusy(false)
+  }
+
+  return { queue, waiting, press }
+}
+
+/**
  * Puts a book or article on the reader's listening queue, or takes it off: "Add to queue", or "In queue" while it is
  * queued. Shown only to a signed-in reader who is online and whose queue could be read; it goes only on text books and
  * articles, which read aloud can play. `compact` is an icon button, named with `name` for a screen reader.
  */
 export function AddToQueue({ book, compact = false, name }: { book: string; compact?: boolean; name?: string }) {
-  const queue = useListenQueue()
-  const online = useOnline()
-  const [busy, setBusy] = useState(false)
-  if (!queue.signedIn || !online || queue.state === 'signed_out' || queue.state === 'unavailable') return null
+  const button = useQueueButton()
+  if (!button) return null
+  const { queue, waiting, press } = button
 
   const queued = queue.items.some((item) => item.book === book)
   const label = queued ? 'In queue' : 'Add to queue'
-  const waiting = busy || queue.state === 'loading'
   const Icon = queued ? ListCheck : ListEnd
-
-  async function press() {
-    if (waiting) return
-    setBusy(true)
-    await (queued ? queue.store.remove(book) : queue.store.add(book))
-    setBusy(false)
-  }
 
   return (
     <button
@@ -35,7 +48,7 @@ export function AddToQueue({ book, compact = false, name }: { book: string; comp
       aria-pressed={queued}
       aria-disabled={waiting || undefined}
       title={compact ? label : undefined}
-      onClick={press}
+      onClick={() => press(() => (queued ? queue.store.remove(book) : queue.store.add(book)))}
       className={cn(
         'inline-flex items-center justify-center gap-2 border border-line bg-surface font-semibold text-ink transition hover:bg-panel aria-disabled:opacity-60',
         compact

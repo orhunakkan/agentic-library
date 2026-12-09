@@ -4,7 +4,7 @@ import {
   type KeyVoicesState,
   primarySubtag,
   rankCloudVoices as rankCloud,
-  type SpeechProvider,
+  SPEECH_PROVIDER_NAMES,
 } from '~/shared/read-aloud/cloud'
 import { type FolioVoice, folioVoicesFor } from '~/shared/read-aloud/folio-voices'
 import { CLOUD_VOICE_PREFIX, ENDPOINT_VOICE_PREFIX, OPENAI_VOICE_PREFIX, providerOf } from './cloud-speaker'
@@ -212,15 +212,9 @@ export function keyVoiceLikes(state: KeyVoicesState, lang: string): VoiceLike[] 
   ]
 }
 
-const PROVIDER_NAMES: Record<SpeechProvider, string> = {
-  elevenlabs: 'ElevenLabs',
-  openai: 'OpenAI',
-  compatible: 'Your endpoint',
-}
-
 /** What speaks the voice, as the player's subtitle names it. */
 export function engineName(voice: Pick<VoiceLike, 'voiceURI' | 'engine'> | null): string {
   if (voice?.engine === 'local') return 'Folio voice'
   const provider = voice?.engine === 'cloud' ? providerOf(voice.voiceURI)?.provider : undefined
-  return provider ? PROVIDER_NAMES[provider] : 'Device voice'
+  return provider ? SPEECH_PROVIDER_NAMES[provider] : 'Device voice'
 }

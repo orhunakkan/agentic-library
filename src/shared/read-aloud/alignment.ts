@@ -21,6 +21,13 @@ export interface SayGap {
 const SPACE = /\s/
 
 /**
+ * What an utterance from `start` says for a gap: its `say`, set off by spaces, when the gap starts in the utterance,
+ * and nothing for a marker or the rest of a formula begun before it. `utterances` and `sayMap` both say gaps this way,
+ * so the text a voice is sent is the text its timings are mapped back onto.
+ */
+export const gapSaid = (gap: SayGap, start: number) => (gap.say && gap.start >= start ? ` ${gap.say} ` : '')
+
+/**
  * The text an utterance says, each character mapped to its place in the page. A gap that starts in the span is said
  * as its `say`, whose characters map to the gap, the last one to the gap's end; the rest of a gap is left out.
  */
@@ -47,11 +54,8 @@ export function sayMap(pageText: string, start: number, end: number, gaps: reado
       add(pageText[i] ?? '', i)
       continue
     }
-    if (gap.say && gap.start >= start) {
-      const spoken = ` ${gap.say} `
-      for (const [k, character] of [...spoken].entries())
-        add(character, k >= spoken.length - 2 ? gap.end - 1 : gap.start)
-    }
+    const said = gapSaid(gap, start)
+    for (const [k, character] of [...said].entries()) add(character, k >= said.length - 2 ? gap.end - 1 : gap.start)
     i = gap.end - 1
   }
   return { say, offsets }

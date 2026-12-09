@@ -1,4 +1,4 @@
-import type { SayGap } from './alignment.ts'
+import { gapSaid, type SayGap } from './alignment.ts'
 import type { SpeechBlock, SpeechChapter, SpeechPageText } from './speech-text.ts'
 
 export const MAX_UTTERANCE = 200
@@ -162,8 +162,7 @@ function spoken(body: string, start: number, end: number, gaps: readonly SayGap[
   let at = start
   for (const gap of gaps) {
     if (gap.end <= at || gap.start >= end) continue
-    out += body.slice(at, Math.max(at, gap.start))
-    if (gap.say && gap.start >= start) out += ` ${gap.say} `
+    out += body.slice(at, Math.max(at, gap.start)) + gapSaid(gap, start)
     at = Math.min(end, gap.end)
   }
   return out + body.slice(at, end)
