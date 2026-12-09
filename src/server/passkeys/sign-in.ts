@@ -8,6 +8,7 @@ import { getConfig } from '../config.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
 import { PROBLEM_STATUS, readCapped, readJsonBody } from '../json-body.ts'
 import { beginAttempt, discardAttempt, ipBlockedUntil, markSucceeded, sweepAttempts } from '../login-attempts.ts'
+import { sweepAllMailItems } from '../mail-in/receive.ts'
 import { sweepStates } from '../oidc/store.ts'
 import { overLimit, PASSKEY_CHALLENGE_LIMIT } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
@@ -104,6 +105,7 @@ export async function handleSignIn(request: Request): Promise<Response> {
       sweepAttempts(db),
       sweepSessions(db),
       sweepAuditEvents(db),
+      sweepAllMailItems(db),
       sweepSignupTokens(db),
       sweepChallenges(db),
       sweepStates(db),

@@ -7,6 +7,7 @@ import {
   MAX_MESSAGE_BYTES,
   MAX_WAITING,
   MAX_WAITING_BYTES,
+  sweepAllMailItems,
   sweepMailItems,
 } from '~/server/mail-in/receive'
 import { MAIL_IN_LIMIT } from '~/server/rate-limit'
@@ -171,5 +172,23 @@ describe('handleMailIn', () => {
     expect(await items(other)).toHaveLength(1)
     await sweepMailItems(getDb(), other, NOW)
     expect(await items(other)).toEqual([])
+  })
+
+  it('sweeps every reader’s items past 30 days, as the server does after each sign-in', async () => {
+    const ada = await readerWithAddress()
+    const bob = await readerWithAddress('bob', 'bcdefghijklmnopqrstuvwxyza')
+    const old = new Date(Date.now() - 31 * 24 * 60 * 60_000)
+    for (const [owner, at, id] of [
+      [ada, old, 'old-a'],
+      [bob, old, 'old-b'],
+      [bob, new Date(), 'new-b'],
+    ] as const)
+      await raw`
+        insert into mail_items (user_id, message_id, kind, subject, html, bytes, received_at)
+        values (${owner}, ${id}, 'newsletter', 'X', '<p>x</p>', 8, ${at})`
+    expect(await sweepAllMailItems(getDb())).toBe(2)
+    expect(
+      (await raw<{ message_id: string }[]>`select message_id from mail_items`).map((row) => row.message_id),
+    ).toEqual(['new-b'])
   })
 })

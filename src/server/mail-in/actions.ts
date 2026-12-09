@@ -12,7 +12,7 @@ import type { Db } from '../db.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { findArticle } from '../user-books.ts'
 import { getAddress } from './address.ts'
-import { sweepMailItems } from './receive.ts'
+import { keptSince, sweepMailItems } from './receive.ts'
 
 const BODY_BYTES = 1024
 
@@ -68,7 +68,7 @@ export const handleMailOpen = (request: Request) =>
       { message_id: string; html: string; subject: string; sender_name: string; sender_address: string }[]
     >`
       select message_id, html, subject, sender_name, sender_address from mail_items
-      where id = ${input.id} and user_id = ${userId} and kind = 'newsletter'`
+      where id = ${input.id} and user_id = ${userId} and kind = 'newsletter' and received_at >= ${keptSince()}`
     if (!item) return fail(404, 'not_found')
     const finalUrl = mailArticleUrl(item.message_id)
     const saved = await findArticle(db, userId, finalUrl)
@@ -97,7 +97,8 @@ export const handleMailDiscard = (request: Request) =>
 export const handleMailFile = (request: Request) =>
   mail.post(request, { log: 'mail file', parse: idOf }, async ({ session, db, input }) => {
     const [item] = await db<{ file: Buffer; file_name: string }[]>`
-      select file, file_name from mail_items where id = ${input.id} and user_id = ${session.userId} and kind = 'file'`
+      select file, file_name from mail_items
+      where id = ${input.id} and user_id = ${session.userId} and kind = 'file' and received_at >= ${keptSince()}`
     if (!item) return fail(404, 'not_found')
     return new Response(new Uint8Array(item.file), {
       headers: {

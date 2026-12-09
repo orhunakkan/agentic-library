@@ -46,6 +46,15 @@ export async function sweepMailItems(db: Db, userId: number, now = new Date()): 
     where user_id = ${userId} and received_at < ${new Date(now.getTime() - MAIL_KEEP_MS)}`
 }
 
+/** Deletes every reader's waiting mail received more than 30 days ago, with the server's other sweeps. */
+export async function sweepAllMailItems(db: Db, now = new Date()): Promise<number> {
+  const swept = await db`delete from mail_items where received_at < ${new Date(now.getTime() - MAIL_KEEP_MS)}`
+  return swept.count
+}
+
+/** The oldest a waiting item may be received to be opened or fetched, before a sweep has deleted it. */
+export const keptSince = (now = new Date()) => new Date(now.getTime() - MAIL_KEEP_MS)
+
 interface NewItem {
   kind: 'newsletter' | 'file'
   html: string | null

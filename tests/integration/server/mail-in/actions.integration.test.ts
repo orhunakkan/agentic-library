@@ -158,6 +158,17 @@ describe('POST /account/mail/open', () => {
   })
 })
 
+describe('items past 30 days', () => {
+  it('are no longer opened or fetched, though the sweep hasn’t run yet', async () => {
+    const { userId, cookie } = await signedIn()
+    const old = new Date(Date.now() - 31 * 86_400_000).toISOString()
+    const newsletter = await waiting(userId, { receivedAt: old })
+    const file = await waiting(userId, { kind: 'file', messageId: 'f@x', receivedAt: old })
+    expect((await handleMailOpen(post('/account/mail/open', cookie, { id: newsletter }))).status).toBe(404)
+    expect((await handleMailFile(post('/account/mail/file', cookie, { id: file }))).status).toBe(404)
+  })
+})
+
 describe('POST /account/mail/discard', () => {
   it('deletes the reader’s item, and only theirs', async () => {
     const ada = await signedIn()

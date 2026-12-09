@@ -11,6 +11,7 @@ import {
   sweepAttempts,
   usernameLockedUntil,
 } from './login-attempts.ts'
+import { sweepAllMailItems } from './mail-in/receive.ts'
 import { sweepStates } from './oidc/store.ts'
 import { sweepOpdsKeys } from './opds/keys.ts'
 import { dummyHash, hashPassword, needsRehash, verifyPassword } from './passwords.ts'
@@ -92,6 +93,7 @@ function sweepAfterSignIn(db: Db): void {
     sweepAccessTokens(db),
     sweepOpdsKeys(db),
     sweepAuditEvents(db),
+    sweepAllMailItems(db),
     sweepSignupTokens(db),
     sweepStates(db),
   ]).catch((error) => logError('sweep', error))
