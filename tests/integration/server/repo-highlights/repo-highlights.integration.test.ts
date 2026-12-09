@@ -26,15 +26,12 @@ const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const COMMIT = '1'.repeat(40)
 const NEWER = '2'.repeat(40)
 
-let users = 0
-async function reader() {
-  const user = await testUser(db(), `repo-hl-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  const repo = await addRepo(db(), user.id, {
-    githubId: 1001,
+/** Saves a fixture repository for `userId` at COMMIT, as adding it would, without asking GitHub. */
+async function savedRepo(userId: number, githubId = 1001, name = 'sample') {
+  const repo = await addRepo(db(), userId, {
+    githubId,
     owner: 'folio-test',
-    name: 'sample',
+    name,
     defaultBranch: 'main',
     description: null,
     commitSha: COMMIT,
@@ -42,7 +39,16 @@ async function reader() {
     refKind: null,
   })
   if (typeof repo !== 'object' || 'exists' in repo) throw new Error('could not save the repository')
-  return { user, cookie: `${cookieName}=${token}`, repo: repo.id }
+  return repo.id
+}
+
+let users = 0
+async function reader() {
+  const user = await testUser(db(), `repo-hl-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const token = newSessionToken()
+  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
+  const repo = await savedRepo(user.id)
+  return { user, cookie: `${cookieName}=${token}`, repo }
 }
 
 const post = (path: string, cookie: string | null, body: unknown) =>
@@ -136,17 +142,7 @@ describe('creating', () => {
 
   it('stops at the cap for one repository, then at the cap for all of a reader’s, under the reader’s lock', async () => {
     const { user, repo } = await reader()
-    const second = await addRepo(db(), user.id, {
-      githubId: 1002,
-      owner: 'folio-test',
-      name: 'moving',
-      defaultBranch: 'main',
-      description: null,
-      commitSha: COMMIT,
-      ref: null,
-      refKind: null,
-    })
-    if (typeof second !== 'object' || 'exists' in second) throw new Error('could not save the repository')
+    const second = await savedRepo(user.id, 1002, 'moving')
     const limits = { perRepo: 2, perUser: 3 }
     const row = {
       path: 'a.md',
@@ -161,8 +157,8 @@ describe('creating', () => {
     }
     const results = await Promise.all([1, 2, 3].map(() => createRepoHighlight(db(), user.id, repo, row, limits)))
     expect(results.filter((r) => r === 'limit-repo')).toHaveLength(1)
-    expect(await createRepoHighlight(db(), user.id, second.id, row, limits)).toMatchObject({ created: true })
-    expect(await createRepoHighlight(db(), user.id, second.id, row, limits)).toBe('limit-user')
+    expect(await createRepoHighlight(db(), user.id, second, row, limits)).toMatchObject({ created: true })
+    expect(await createRepoHighlight(db(), user.id, second, row, limits)).toBe('limit-user')
   })
 
   it('answers quota at the real cap', async () => {

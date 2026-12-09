@@ -21,6 +21,7 @@ import { closeDb, getDb } from '~/server/db'
 import { ARTICLE_FETCH_LIMIT, ARTICLE_SAVE_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
+import { NO_DETAILS } from '~/shared/import/details'
 import { brokenPool } from '../../../support/server/broken-db'
 
 type Route = (request: IncomingMessage, response: ServerResponse) => void
@@ -97,12 +98,7 @@ const book = (article: string) => ({
   author: 'news.test',
   language: 'en',
   chapterCount: 1,
-  description: null,
-  isbn: null,
-  publisher: null,
-  publishedYear: null,
-  series: null,
-  seriesNumber: null,
+  ...NO_DETAILS,
   images: { count: 0, bytes: 0 },
   pageProgression: null,
   textDirection: null,

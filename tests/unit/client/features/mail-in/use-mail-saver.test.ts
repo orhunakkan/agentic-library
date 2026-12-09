@@ -94,7 +94,7 @@ function deps(outcomes: SaveOutcome[], discard = vi.fn(async () => true)) {
     return outcomes[next++] ?? { ok: false, failure: { problem: 'failed' } }
   })
   const value: MailSaverDeps = {
-    saver: { saveArticle: saveArticle as unknown as MailSaverDeps['saver']['saveArticle'], steps: baseSteps() },
+    saver: { saveArticle, steps: baseSteps() },
     open: async () => ({ ok: true, value: OPEN }),
     discard,
     budget: { imageBytesUsed: 0, userPictureBytes: 1000 },
@@ -159,18 +159,16 @@ describe('saveMailItems', () => {
 
   it('keeps a save that throws as a failure', async () => {
     const { value } = deps([])
-    value.saver.saveArticle = (async () => {
+    value.saver.saveArticle = async () => {
       throw new Error('boom')
-    }) as unknown as MailSaverDeps['saver']['saveArticle']
+    }
     expect(await run(['a'], value)).toEqual([['a', { kind: 'failed', failure: { problem: 'failed' } }]])
   })
 
   it('reports, without saving it again, a newsletter another run on the page is saving, as after leaving the tab', async () => {
     let finish = (_: SaveOutcome) => {}
     const first = deps([])
-    first.value.saver.saveArticle = vi.fn(
-      () => new Promise<SaveOutcome>((resolve) => (finish = resolve)),
-    ) as unknown as MailSaverDeps['saver']['saveArticle']
+    first.value.saver.saveArticle = vi.fn(() => new Promise<SaveOutcome>((resolve) => (finish = resolve)))
     const running = run(['a'], first.value)
     const second = deps([{ ok: true, id: 'b2', failed: 0, capped: 0 }])
     const again = run(['a', 'b'], second.value)

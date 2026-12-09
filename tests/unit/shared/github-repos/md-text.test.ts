@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { CodeTokens, MdNode, RenderedMarkdown } from '~/shared/github-repos/md-node'
+import type { CodeTokens, MdNode, MdTag, RenderedMarkdown } from '~/shared/github-repos/md-node'
 import { codeText, mdText } from '~/shared/github-repos/md-text'
 import type { SpeechPageText } from '~/shared/read-aloud/speech-text'
 
 const text = (v: string): MdNode => ({ t: 'text', v })
-const el = (tag: Extract<MdNode, { t: 'el' }>['tag'], ...c: MdNode[]): MdNode => ({ t: 'el', tag, c })
+const el = (tag: MdTag, ...c: MdNode[]): MdNode => ({ t: 'el', tag, c })
 const tokens = (...lines: string[]): CodeTokens => ({
   palette: [['#000', '#fff']],
   lines: lines.map((line) => (line ? [[line, 0, 0]] : [])),

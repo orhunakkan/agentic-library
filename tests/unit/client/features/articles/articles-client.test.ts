@@ -6,6 +6,7 @@ import {
   startArticle,
 } from '~/client/features/articles/articles-client'
 import type { ArticleErrorCode, ArticleFetch } from '~/shared/articles/contract'
+import { NO_DETAILS } from '~/shared/import/details'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
@@ -26,12 +27,7 @@ const START = {
   author: 'A',
   language: 'en',
   chapterCount: 1,
-  description: null,
-  isbn: null,
-  publisher: null,
-  publishedYear: null,
-  series: null,
-  seriesNumber: null,
+  ...NO_DETAILS,
   images: { count: 0, bytes: 0 },
   pageProgression: null,
   textDirection: null,

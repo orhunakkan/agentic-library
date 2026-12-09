@@ -14,6 +14,11 @@ function answering(response: Response | Error) {
   return fetchMock
 }
 
+const posted = (path: string, body: unknown) => [
+  path,
+  { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+]
+
 const OPEN: MailOpen = {
   fetch: 'f1',
   finalUrl: 'mid:issue-42@weekly.example',
@@ -26,11 +31,7 @@ describe('openMailItem', () => {
   it('posts the id and answers the opened newsletter', async () => {
     const fetchMock = answering(json(200, OPEN))
     expect(await openMailItem(ID)).toEqual({ ok: true, value: OPEN })
-    expect(fetchMock).toHaveBeenCalledWith('/account/mail/open', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: ID }),
-    })
+    expect(fetchMock).toHaveBeenCalledWith(...posted('/account/mail/open', { id: ID }))
   })
 
   it('fails an answer without the fields it needs', async () => {
@@ -60,11 +61,7 @@ describe('discardMailItem', () => {
   it('posts the id, and is done when it is deleted or already gone', async () => {
     const fetchMock = answering(json(200, {}))
     expect(await discardMailItem(ID)).toBe(true)
-    expect(fetchMock).toHaveBeenCalledWith('/account/mail/discard', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: ID }),
-    })
+    expect(fetchMock).toHaveBeenCalledWith(...posted('/account/mail/discard', { id: ID }))
     answering(json(404, { error: 'not_found' }))
     expect(await discardMailItem(ID)).toBe(true)
   })
@@ -85,11 +82,7 @@ describe('fetchMailFile', () => {
     const file = await fetchMailFile(ID)
     expect(file?.name).toBe('Dürer & co.epub')
     expect(new Uint8Array((await file?.arrayBuffer()) ?? new ArrayBuffer(0))).toEqual(new Uint8Array([80, 75]))
-    expect(fetchMock).toHaveBeenCalledWith('/account/mail/file', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: ID }),
-    })
+    expect(fetchMock).toHaveBeenCalledWith(...posted('/account/mail/file', { id: ID }))
   })
 
   it('names a file whose name can’t be read', async () => {

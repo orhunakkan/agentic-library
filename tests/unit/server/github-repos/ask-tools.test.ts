@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { FileLookup } from '~/server/github-repos/ask-tools'
 import {
+  type FileLookup,
   pathOfCall,
   READ_FILE_CLAUDE,
   READ_FILE_OPENAI,

@@ -51,6 +51,8 @@ async function follow(userId: number, entries: FeedEntry[] = posts(1, 3), url = 
 
 const states = (feedId: string) =>
   raw<{ guid: string; state: string }[]>`select guid, state from feed_items where feed_id = ${feedId} order by guid`
+/** The numbers of the feed's kept posts, read from their `post-n` guids. */
+const postNumbers = async (feedId: string) => (await states(feedId)).map((row) => Number(row.guid.slice(5)))
 
 async function article(userId: number): Promise<string> {
   const [row] = await raw<[{ id: string }]>`
@@ -127,7 +129,7 @@ describe('storeItems', () => {
     expect(await storeItems(getDb(), feed.id, userId, posts(1, 5), { first: false })).toBe(2)
     expect(await storeItems(getDb(), feed.id, userId, posts(1, 5), { first: false })).toBe(0)
     expect(await storeItems(getDb(), feed.id, userId, posts(1, 65), { first: false })).toBe(50)
-    const guids = (await states(feed.id)).map((row) => Number(row.guid.slice(5)))
+    const guids = await postNumbers(feed.id)
     expect(guids).toContain(65)
     expect(guids).toContain(16)
     expect(guids).not.toContain(15)
@@ -154,17 +156,17 @@ describe('storeItems', () => {
     const userId = await reader()
     const feed = await follow(userId, posts(1, 1))
     for (let n = 2; n <= 260; n += 50) await storeItems(getDb(), feed.id, userId, posts(n, n + 49), { first: false })
-    const guids = (await states(feed.id)).map((row) => Number(row.guid.slice(5)))
+    const guids = await postNumbers(feed.id)
     expect(guids).toHaveLength(200)
     expect(Math.min(...guids)).toBe(102)
     /** Post 102 is the oldest kept, so the next post would push it out, but the feed still lists it. */
     expect(await storeItems(getDb(), feed.id, userId, [entry(400), entry(102)], { first: false })).toBe(1)
-    const after = (await states(feed.id)).map((row) => Number(row.guid.slice(5)))
+    const after = await postNumbers(feed.id)
     expect(after).toHaveLength(201)
     expect(after).toContain(102)
     expect(await storeItems(getDb(), feed.id, userId, [entry(102)], { first: false })).toBe(0)
     await storeItems(getDb(), feed.id, userId, [entry(401)], { first: false })
-    expect((await states(feed.id)).map((row) => Number(row.guid.slice(5)))).not.toContain(102)
+    expect(await postNumbers(feed.id)).not.toContain(102)
   })
 })
 
