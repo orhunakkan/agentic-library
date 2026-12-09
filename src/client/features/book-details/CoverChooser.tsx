@@ -1,4 +1,4 @@
-import { ImagePlus, LoaderCircle, X } from 'lucide-react'
+import { ImagePlus, LoaderCircle, type LucideIcon, X } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { BookCover } from '~/client/components/BookCover'
 import { cn } from '~/client/lib/cn'
@@ -32,17 +32,33 @@ export function coverSourceText(source: CoverSource | null): string {
   }
 }
 
-export function ChooseImageButton({ onChoose, busy }: { onChoose: (file: File) => void; busy?: string | null }) {
+/** A button that opens the file picker: a hidden file input, and its label styled as the button. */
+export function ChooseFileButton({
+  accept,
+  icon: Icon,
+  busy,
+  onChoose,
+  testId,
+  children,
+}: {
+  accept: string
+  icon: LucideIcon
+  /** Shows a spinner in place of the icon and turns the button off. */
+  busy: boolean
+  onChoose: (file: File) => void
+  testId: string
+  children: ReactNode
+}) {
   const id = useId()
   return (
     <span>
       <input
         id={id}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept={accept}
         className="peer sr-only"
-        disabled={Boolean(busy)}
-        data-testid="cover-choose-image"
+        disabled={busy}
+        data-testid={testId}
         onChange={(e) => {
           const file = e.currentTarget.files?.[0]
           e.currentTarget.value = ''
@@ -57,14 +73,24 @@ export function ChooseImageButton({ onChoose, busy }: { onChoose: (file: File) =
           busy && 'pointer-events-none opacity-60',
         )}
       >
-        {busy ? (
-          <LoaderCircle className="size-4 animate-spin" aria-hidden />
-        ) : (
-          <ImagePlus className="size-4" aria-hidden />
-        )}
-        {busy ?? 'Choose an image…'}
+        {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Icon className="size-4" aria-hidden />}
+        {children}
       </label>
     </span>
+  )
+}
+
+export function ChooseImageButton({ onChoose, busy }: { onChoose: (file: File) => void; busy?: string | null }) {
+  return (
+    <ChooseFileButton
+      accept="image/jpeg,image/png,image/webp"
+      icon={ImagePlus}
+      busy={Boolean(busy)}
+      onChoose={onChoose}
+      testId="cover-choose-image"
+    >
+      {busy ?? 'Choose an image…'}
+    </ChooseFileButton>
   )
 }
 

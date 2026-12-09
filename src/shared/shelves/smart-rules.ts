@@ -105,10 +105,13 @@ function either(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
 }
 
+/** A rating rule's stars, such as "4 stars or more"; no rating is above 5, so that is "5 stars". */
+export const starsOrMore = (stars: Stars) =>
+  stars === 5 ? '5 stars' : `${stars} ${stars === 1 ? 'star' : 'stars'} or more`
+
 function ratingText(rating: 'unrated' | Stars): string {
   if (rating === 'unrated') return 'unrated'
-  if (rating === 5) return 'rated 5 stars'
-  return `rated ${rating} ${rating === 1 ? 'star' : 'stars'} or more`
+  return `rated ${starsOrMore(rating)}`
 }
 
 /** The line under a smart shelf's name, such as "Finished or did not finish · by Austen · has audiobook". */

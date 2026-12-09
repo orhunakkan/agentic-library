@@ -4,10 +4,10 @@ import { isLibrarySort, type LibrarySort } from '~/client/features/library/sort'
 import type { CollectionSummary, Shelf } from '~/shared/content/library'
 import { ARTICLES_HREF, MY_BOOKS_HREF } from '~/shared/content/private-book'
 import { isOneOf } from '~/shared/lib/json-shape'
-import { STATUS_LABELS } from '~/shared/reading-status/status'
+import { READING_STATUSES, STATUS_LABELS } from '~/shared/reading-status/status'
 
 /** What the library's Status menu filters by: a reading status, or `none` for the books with no status. */
-export const LIBRARY_STATUS_FILTERS = ['to_read', 'reading', 'finished', 'did_not_finish', 'none'] as const
+export const LIBRARY_STATUS_FILTERS = [...READING_STATUSES, 'none'] as const
 
 export type LibraryStatusFilter = (typeof LIBRARY_STATUS_FILTERS)[number]
 

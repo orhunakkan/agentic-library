@@ -122,16 +122,14 @@ export async function startImport(
   return pool.begin(async (tx): Promise<StartResult> => {
     await tx`select id from users where id = ${userId} for update`
     await sweepStaleUploads(tx, userId)
+    const retryAt = await retryAtLocked(tx, userId, article ? 'article-save' : 'import', now)
+    if (retryAt) return { ok: false, reason: 'rate', retryAt }
     if (article) {
-      const retryAt = await retryAtLocked(tx, userId, 'article-save', now)
-      if (retryAt) return { ok: false, reason: 'rate', retryAt }
       const existing = await findArticle(tx, userId, article.url)
       if (existing) return { ok: false, reason: 'exists', id: existing }
       if ((await countedArticles(tx, userId)) >= limits.articles)
         return { ok: false, reason: 'quota', max: limits.articles }
     } else {
-      const retryAt = await retryAtLocked(tx, userId, 'import', now)
-      if (retryAt) return { ok: false, reason: 'rate', retryAt }
       if ((await countedBooks(tx, userId)) >= limits.books) return { ok: false, reason: 'quota', max: limits.books }
     }
     const left = limits.userPictureBytes - (await imageBytesUsed(tx, userId))

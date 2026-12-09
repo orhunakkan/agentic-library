@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, Download, FileUp, Headphones, LoaderCircle, Search, Unlink, X } from 'lucide-react'
-import { type ReactNode, useId, useMemo, useRef, useState } from 'react'
+import { Archive, ArchiveRestore, Download, FileUp, Headphones, Search, Unlink, X } from 'lucide-react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
@@ -8,6 +8,7 @@ import { useToast } from '~/client/components/Toast'
 import { Button, Notice } from '~/client/features/account/ui'
 import { DELETE_NOTE } from '~/client/features/articles/article-messages'
 import {
+  ChooseFileButton,
   ChooseImageButton,
   CoverChooser,
   chooserButton,
@@ -703,7 +704,6 @@ const LINK_PROBLEM_TEXT: Record<LinkProblem, string> = {
  */
 function KoreaderLink({ bookId, state }: { bookId: string; state: KoreaderState }) {
   const hydrated = useMounted()
-  const inputId = useId()
   const [at, setAt] = useState(state.linked ? state.at : null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -748,36 +748,15 @@ function KoreaderLink({ bookId, state }: { bookId: string; state: KoreaderState 
       </p>
       {hydrated ? (
         <div className="mt-4 flex flex-wrap gap-3">
-          <span>
-            <input
-              id={inputId}
-              type="file"
-              accept=".epub,.pdf,application/epub+zip,application/pdf"
-              className="peer sr-only"
-              disabled={busy}
-              data-testid="private-book-koreader-file"
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0]
-                e.currentTarget.value = ''
-                if (file) void choose(file)
-              }}
-            />
-            <label
-              htmlFor={inputId}
-              className={cn(
-                chooserButton,
-                'cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface',
-                busy && 'pointer-events-none opacity-60',
-              )}
-            >
-              {busy ? (
-                <LoaderCircle className="size-4 animate-spin" aria-hidden />
-              ) : (
-                <FileUp className="size-4" aria-hidden />
-              )}
-              Choose the file
-            </label>
-          </span>
+          <ChooseFileButton
+            accept=".epub,.pdf,application/epub+zip,application/pdf"
+            icon={FileUp}
+            busy={busy}
+            onChoose={(file) => void choose(file)}
+            testId="private-book-koreader-file"
+          >
+            Choose the file
+          </ChooseFileButton>
           {at && (
             <button
               type="button"

@@ -1,6 +1,12 @@
 import { STAR_VALUES } from '~/shared/ratings/ratings'
 import { STATUS_LABELS } from '~/shared/reading-status/status'
-import { parseSmartRules, SMART_STATUSES, type SmartRules, type SmartStatus } from '~/shared/shelves/smart-rules'
+import {
+  parseSmartRules,
+  SMART_STATUSES,
+  type SmartRules,
+  type SmartStatus,
+  starsOrMore,
+} from '~/shared/shelves/smart-rules'
 
 type RatingChoice = '' | 'unrated' | `${(typeof STAR_VALUES)[number]}`
 
@@ -29,10 +35,7 @@ export const KIND_OPTIONS: readonly { value: SmartForm['kind']; label: string }[
 export const RATING_OPTIONS: readonly { value: RatingChoice; label: string }[] = [
   { value: '', label: 'Any' },
   { value: 'unrated', label: 'Unrated' },
-  ...STAR_VALUES.map((stars) => ({
-    value: `${stars}` as const,
-    label: stars === 5 ? '5 stars' : `${stars} ${stars === 1 ? 'star' : 'stars'} or more`,
-  })),
+  ...STAR_VALUES.map((stars) => ({ value: `${stars}` as const, label: starsOrMore(stars) })),
 ]
 
 /** The rules the form asks for, read as the server reads them; null when it asks for none. */
@@ -53,7 +56,7 @@ export function formOf(rules: SmartRules): SmartForm {
     statuses: rules.statuses ?? [],
     kind: rules.kind ?? '',
     author: rules.author ?? '',
-    rating: rules.rating === undefined ? '' : rules.rating === 'unrated' ? 'unrated' : `${rules.rating}`,
+    rating: rules.rating === undefined ? '' : `${rules.rating}`,
     audio: rules.audio === true,
   }
 }
