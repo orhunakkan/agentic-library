@@ -21,6 +21,7 @@ const FEED_ID = '0b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c'
 const POST_ID = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
 const OTHER_ID = '2c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
 const ARTICLE_ID = '3d2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
+const LISTED = '2026-12-09T12:00:00.000Z'
 
 const FEED: FeedView = {
   id: FEED_ID,
@@ -50,6 +51,7 @@ const ready = (more: Partial<Extract<FeedState, { state: 'ready' }>> = {}): Feed
   items: [POST, NO_LINK],
   max: 50,
   checking: false,
+  listedAt: LISTED,
   imageBytesUsed: 0,
   limits: DEFAULT_LIMITS,
   testHosts: [],
@@ -217,7 +219,7 @@ describe('FeedPage', () => {
     await mountFeed()
     await page.getByTestId('feed-dismiss-all').click()
     await expect.element(page.getByTestId('feed-empty-items')).toHaveTextContent('Nothing new.')
-    expect(calls).toEqual([{ path: '/account/feed/items', body: { dismiss: 'all' } }])
+    expect(calls).toEqual([{ path: '/account/feed/items', body: { dismiss: 'all', before: LISTED } }])
   })
 
   it('says when dismissing every post failed', async () => {

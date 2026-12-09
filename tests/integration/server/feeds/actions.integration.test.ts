@@ -274,9 +274,10 @@ describe('POST /account/feed/items', () => {
   it('dismisses every new post, or one feed’s', async () => {
     const { userId, cookie } = await withPosts()
     const [feed] = await raw<[{ id: string }]>`select id from feeds where user_id = ${userId}`
-    const one = await items(cookie, { dismiss: 'all', feed: feed.id })
+    const before = new Date(Date.now() + 60_000).toISOString()
+    const one = await items(cookie, { dismiss: 'all', before, feed: feed.id })
     expect(await one.json()).toEqual({ dismissed: 20 })
-    expect(await (await items(cookie, { dismiss: 'all' })).json()).toEqual({ dismissed: 0 })
+    expect(await (await items(cookie, { dismiss: 'all', before })).json()).toEqual({ dismissed: 0 })
   })
 
   it('refuses a body of any other shape', async () => {
@@ -286,8 +287,10 @@ describe('POST /account/feed/items', () => {
       { id, state: 'new' },
       { id, state: 'saved', article: 'nope' },
       { id: 'nope', state: 'dismissed' },
-      { dismiss: 'some' },
-      { dismiss: 'all', feed: 'nope' },
+      { dismiss: 'some', before: new Date().toISOString() },
+      { dismiss: 'all' },
+      { dismiss: 'all', before: 'yesterday' },
+      { dismiss: 'all', before: new Date().toISOString(), feed: 'nope' },
       { id, state: 'dismissed', extra: 1 },
     ])
       expect((await items(cookie, body)).status, JSON.stringify(body)).toBe(400)
@@ -333,6 +336,7 @@ describe('the Feed page’s state', () => {
     expect(first.testHosts).toContain(new URL(site).host)
     expect(first.feeds).toEqual([expect.objectContaining({ id: feed.id, title: 'Slow Reads', newCount: 20 })])
     expect(first.items).toHaveLength(20)
+    expect(Date.parse(first.listedAt)).toBeGreaterThan(Date.now() - 60_000)
     expect(first.items[0]).toEqual({
       id: expect.any(String),
       feedId: feed.id,

@@ -232,11 +232,21 @@ describe('the reader’s feeds and posts', () => {
     const userId = await reader()
     const blog = await follow(userId, posts(1, 2))
     await follow(userId, posts(1, 3), 'https://news.example.com/rss')
-    expect(await dismissAll(getDb(), await reader(), blog.id)).toBe(0)
-    expect(await dismissAll(getDb(), userId, blog.id)).toBe(2)
+    const listed = new Date(Date.now() + 60_000)
+    expect(await dismissAll(getDb(), await reader(), listed, blog.id)).toBe(0)
+    expect(await dismissAll(getDb(), userId, listed, blog.id)).toBe(2)
     expect(await listNewItems(getDb(), userId)).toHaveLength(3)
-    expect(await dismissAll(getDb(), userId)).toBe(3)
+    expect(await dismissAll(getDb(), userId, listed)).toBe(3)
     expect(await listNewItems(getDb(), userId)).toEqual([])
+  })
+
+  it('dismisses only the posts found by the time the page listed them', async () => {
+    const userId = await reader()
+    const feed = await follow(userId, posts(1, 2))
+    const [{ now: listed }] = await raw<[{ now: Date }]>`select now()`
+    await storeItems(getDb(), feed.id, userId, posts(1, 3), { first: false })
+    expect(await dismissAll(getDb(), userId, listed)).toBe(2)
+    expect((await listNewItems(getDb(), userId)).map((item) => item.title)).toEqual(['Post 3'])
   })
 
   it('removes only the reader’s own feed, with its posts', async () => {

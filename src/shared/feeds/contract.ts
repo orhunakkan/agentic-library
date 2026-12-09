@@ -65,6 +65,8 @@ export type FeedState =
       feeds: FeedView[]
       items: FeedItemView[]
       max: number
+      /** When the posts were listed, by the database's clock; Dismiss all dismisses only those found by then. */
+      listedAt: string
       checking: boolean
       imageBytesUsed: number
       limits: InstanceLimits

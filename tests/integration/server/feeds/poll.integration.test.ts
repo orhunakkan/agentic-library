@@ -282,7 +282,8 @@ describe('pollReaderSoon', () => {
     serve('/failing.xml', rss(1, 4))
     expect(await pollReaderSoon(userId, options)).toBeNull()
     await raw`update feeds set next_check_at = now() - interval '1 minute' where id = ${failing.id}`
-    await await pollReaderSoon(userId, options)
+    const checking = await pollReaderSoon(userId, options)
+    await checking
     expect(requests.map((request) => request.path)).toEqual(['/failing.xml'])
   })
 

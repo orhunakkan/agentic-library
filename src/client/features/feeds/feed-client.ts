@@ -92,10 +92,14 @@ export async function setFeedItem(id: string, state: FeedItemState, article?: st
   }
 }
 
-/** Dismisses every new post, or one feed's; answers how many, or null when it failed. */
-export async function dismissAllItems(feedId?: string): Promise<number | null> {
+/**
+ * Dismisses every new post, or one feed's, that the page listed at `listedAt`; answers how many, or null when it
+ * failed.
+ */
+export async function dismissAllItems(listedAt: string, feedId?: string): Promise<number | null> {
+  const dismissal = { dismiss: 'all', before: listedAt }
   try {
-    const response = await post('/account/feed/items', feedId ? { dismiss: 'all', feed: feedId } : { dismiss: 'all' })
+    const response = await post('/account/feed/items', feedId ? { ...dismissal, feed: feedId } : dismissal)
     const body: unknown = await response.json()
     return response.ok && isObject(body) && typeof body.dismissed === 'number' ? body.dismissed : null
   } catch {

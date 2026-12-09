@@ -4,6 +4,7 @@ import type { FeedView } from '~/shared/feeds/contract'
 
 const ID = '0b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c'
 const ARTICLE = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
+const LISTED = '2026-12-09T12:00:00.000Z'
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 
 function answering(response: Response | Error) {
@@ -107,19 +108,19 @@ describe('setFeedItem', () => {
 describe('dismissAllItems', () => {
   it('dismisses every new post, or one feed’s, and answers how many', async () => {
     const all = answering(json(200, { dismissed: 7 }))
-    expect(await dismissAllItems()).toBe(7)
-    expect(sent(all)).toEqual({ path: '/account/feed/items', body: { dismiss: 'all' } })
+    expect(await dismissAllItems(LISTED)).toBe(7)
+    expect(sent(all)).toEqual({ path: '/account/feed/items', body: { dismiss: 'all', before: LISTED } })
     const one = answering(json(200, { dismissed: 2 }))
-    expect(await dismissAllItems(ID)).toBe(2)
-    expect(sent(one).body).toEqual({ dismiss: 'all', feed: ID })
+    expect(await dismissAllItems(LISTED, ID)).toBe(2)
+    expect(sent(one).body).toEqual({ dismiss: 'all', before: LISTED, feed: ID })
   })
 
   it('answers null when it failed', async () => {
     answering(json(400, { error: 'invalid' }))
-    expect(await dismissAllItems()).toBeNull()
+    expect(await dismissAllItems(LISTED)).toBeNull()
     answering(json(200, { dismissed: 'many' }))
-    expect(await dismissAllItems()).toBeNull()
+    expect(await dismissAllItems(LISTED)).toBeNull()
     answering(new TypeError('offline'))
-    expect(await dismissAllItems()).toBeNull()
+    expect(await dismissAllItems(LISTED)).toBeNull()
   })
 })

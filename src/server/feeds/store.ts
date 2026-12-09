@@ -276,11 +276,20 @@ export async function setItemState(
   return rows.count > 0
 }
 
-/** Dismisses the reader's new posts, of one feed or of all; answers how many. */
-export async function dismissAll(db: Db, userId: number, feedId: string | null = null): Promise<number> {
+/**
+ * Dismisses the reader's new posts, of one feed or of all, found by `listedAt`: the time the page listed them, so a
+ * post a check found since, which the reader hasn't seen, stays new. Answers how many.
+ */
+export async function dismissAll(
+  db: Db,
+  userId: number,
+  listedAt: Date,
+  feedId: string | null = null,
+): Promise<number> {
   if (feedId !== null && !isUuid(feedId)) return 0
   const rows = await db`
     update feed_items set state = 'dismissed'
-    where user_id = ${userId} and state = 'new' and (${feedId}::uuid is null or feed_id = ${feedId}::uuid)`
+    where user_id = ${userId} and state = 'new' and found_at <= ${listedAt}
+      and (${feedId}::uuid is null or feed_id = ${feedId}::uuid)`
   return rows.count
 }

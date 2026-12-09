@@ -67,6 +67,8 @@ const toItemView = (item: FeedItemRow): FeedItemView => ({
 export function feedState(request: Request): Promise<FeedState> {
   return signedInRead(request, 'feed', async ({ session, db }): Promise<FeedState> => {
     const { limits, articleTestHosts } = getConfig()
+    /** Read before the posts, so a post listed is always found by then. */
+    const [{ now: listedAt }] = await db<[{ now: Date }]>`select now()`
     const [feedRows, items, used] = await Promise.all([
       listFeeds(db, session.userId),
       listNewItems(db, session.userId),
@@ -78,6 +80,7 @@ export function feedState(request: Request): Promise<FeedState> {
       feeds: feedRows.map(toFeedView),
       items: items.map(toItemView),
       max: MAX_FEEDS,
+      listedAt: listedAt.toISOString(),
       checking,
       imageBytesUsed: used,
       limits,
@@ -168,7 +171,9 @@ export function handleFeedFollow(request: Request, extra: WebFetchOptions = {}):
   )
 }
 
-type ItemChange = { id: string; state: FeedItemState; article: string | null } | { dismiss: 'all'; feed: string | null }
+type ItemChange =
+  | { id: string; state: FeedItemState; article: string | null }
+  | { dismiss: 'all'; before: Date; feed: string | null }
 
 const STATES: readonly FeedItemState[] = ['saved', 'dismissed']
 
@@ -182,8 +187,9 @@ function parseItemChange(value: unknown): ItemChange | null {
   if (!isObject(value)) return null
   if ('dismiss' in value) {
     const feed = optionalUuid(value.feed)
-    if (!only(value, ['dismiss', 'feed']) || value.dismiss !== 'all' || feed === undefined) return null
-    return { dismiss: 'all', feed }
+    const before = typeof value.before === 'string' ? new Date(value.before) : null
+    if (!only(value, ['dismiss', 'before', 'feed']) || value.dismiss !== 'all' || feed === undefined) return null
+    return before && !Number.isNaN(before.getTime()) ? { dismiss: 'all', before, feed } : null
   }
   const article = optionalUuid(value.article)
   if (!only(value, ['id', 'state', 'article']) || typeof value.id !== 'string' || !isUuid(value.id)) return null
@@ -193,10 +199,14 @@ function parseItemChange(value: unknown): ItemChange | null {
   return { id: value.id, state: value.state, article }
 }
 
-/** Saves (with the article it became) or dismisses one of the reader's new posts, or dismisses them all. */
+/**
+ * Saves (with the article it became) or dismisses one of the reader's new posts, or dismisses all of them, or one
+ * feed's, that the page listed (`before`, its `listedAt`).
+ */
 export const handleFeedItems = (request: Request) =>
   feeds.post(request, { log: 'feed items', parse: parseItemChange }, async ({ session, db, input }) => {
-    if ('dismiss' in input) return noStoreJson(200, { dismissed: await dismissAll(db, session.userId, input.feed) })
+    if ('dismiss' in input)
+      return noStoreJson(200, { dismissed: await dismissAll(db, session.userId, input.before, input.feed) })
     const changed = await setItemState(db, session.userId, input.id, input.state, input.article)
     return changed ? noStoreJson(200, { ok: true }) : fail(404, 'not_found')
   })

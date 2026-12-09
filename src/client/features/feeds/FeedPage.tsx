@@ -71,7 +71,7 @@ function ReadyFeed({ state, hydrated }: { state: Extract<FeedState, { state: 're
 
   const dismissAll = async () => {
     setDismissingAll(true)
-    const dismissed = await dismissAllItems()
+    const dismissed = await dismissAllItems(state.listedAt)
     setDismissingAll(false)
     setDismissAllFailed(dismissed === null)
     if (dismissed !== null) {
