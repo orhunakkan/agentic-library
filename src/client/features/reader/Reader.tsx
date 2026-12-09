@@ -1287,6 +1287,8 @@ function useOverlayFollow({
   useEffect(() => {
     if (!following) turningTo.current = null
   }, [following])
+  const stopFollowing = useCallback(() => follow(null), [follow])
+  useScrollAway(column !== null && following, stopFollowing)
 
   const clipsOn = (path: string) => clips.byChapter.get((viewFor(path) ?? view).chapterIndex) ?? []
   const listensAt = (path: string) => audio !== null && clipsOn(path).some((clip) => clip.pageHref === path)
@@ -1303,6 +1305,35 @@ function useOverlayFollow({
 }
 
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', ' ', 'Home', 'End', 'ArrowUp', 'ArrowDown'])
+
+/**
+ * While `active`, the reader's own scrolling (a wheel, a touch drag or a scroll key, outside the sidebar and dialogs)
+ * calls `stop`: in the scrolling layout, that is how a reader leaves what read aloud or the narration is following.
+ */
+function useScrollAway(active: boolean, stop: () => void) {
+  useEffect(() => {
+    if (!active) return
+    const outside = (e: Event) => !(e.target as HTMLElement | null)?.closest?.('aside, [role="dialog"]')
+    const onPointer = (e: Event) => {
+      if (outside(e)) stop()
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (!SCROLL_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return
+      const el = event.target as HTMLElement | null
+      if (el?.closest(TYPING_OR_DIALOG)) return
+      if (event.key === ' ' && el?.closest('button, a, [role="button"], [role="slider"]')) return
+      stop()
+    }
+    window.addEventListener('wheel', onPointer, { passive: true })
+    window.addEventListener('touchmove', onPointer, { passive: true })
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('wheel', onPointer)
+      window.removeEventListener('touchmove', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [active, stop])
+}
 
 function useVoiceOnPage(
   view: ReaderView,
@@ -1402,29 +1433,7 @@ function useVoiceOnPage(
     if (!following) turningTo.current = null
   }, [following])
 
-  const scrollFollowing = column !== null && following && voiceOnBook
-  useEffect(() => {
-    if (!scrollFollowing) return
-    const outside = (e: Event) => !(e.target as HTMLElement | null)?.closest?.('aside, [role="dialog"]')
-    const onPointer = (e: Event) => {
-      if (outside(e)) stopFollowing()
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (!SCROLL_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return
-      const el = event.target as HTMLElement | null
-      if (el?.closest(TYPING_OR_DIALOG)) return
-      if (event.key === ' ' && el?.closest('button, a, [role="button"], [role="slider"]')) return
-      stopFollowing()
-    }
-    window.addEventListener('wheel', onPointer, { passive: true })
-    window.addEventListener('touchmove', onPointer, { passive: true })
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('wheel', onPointer)
-      window.removeEventListener('touchmove', onPointer)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [scrollFollowing, stopFollowing])
+  useScrollAway(column !== null && following && voiceOnBook, stopFollowing)
 
   const voicePlacesPage = useCallback((href: string) => followingRef.current && voiceHref === href, [voiceHref])
 

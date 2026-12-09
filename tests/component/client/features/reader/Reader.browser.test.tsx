@@ -2693,6 +2693,20 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     expect(pathname(router)).toBe('/read/essays/history')
   })
 
+  it('stops following in the scrolling layout once the reader scrolls by hand', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    savePrefs({ layout: 'scroll' })
+    answerClips([...CLIPS, clip(8000, '/read/essays/self-reliance', 0, 2)])
+    const router = await mountReader({ content: narrated, audio })
+    await listen.click()
+    narrateTo(500)
+    await vi.waitFor(() => expect(marked()).toBe('The harbour was quiet.'))
+    document.getElementById('reader-content')?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -200 }))
+    narrateTo(8500)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(pathname(router)).toBe('/read/essays/history')
+  })
+
   it('keeps Read aloud from here on a page the narration doesn’t reach', async () => {
     account.getOverlayClips.mockResolvedValue({ state: 'none' })
     await mountReader({ content: narrated, audio })
