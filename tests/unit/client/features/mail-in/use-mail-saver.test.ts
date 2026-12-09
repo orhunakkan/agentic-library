@@ -165,6 +165,22 @@ describe('saveMailItems', () => {
     expect(await run(['a'], value)).toEqual([['a', { kind: 'failed', failure: { problem: 'failed' } }]])
   })
 
+  it('leaves out a newsletter another run on the page is still saving, as after leaving the tab and coming back', async () => {
+    let finish = (_: SaveOutcome) => {}
+    const first = deps([])
+    first.value.saver.saveArticle = vi.fn(
+      () => new Promise<SaveOutcome>((resolve) => (finish = resolve)),
+    ) as unknown as MailSaverDeps['saver']['saveArticle']
+    const running = run(['a'], first.value)
+    const second = deps([{ ok: true, id: 'b2', failed: 0, capped: 0 }])
+    expect(await run(['a', 'b'], second.value)).toEqual([['b', { kind: 'saved', id: 'b2' }]])
+    expect(second.saveArticle).toHaveBeenCalledTimes(1)
+    finish({ ok: true, id: 'b1', failed: 0, capped: 0 })
+    expect(await running).toEqual([['a', { kind: 'saved', id: 'b1' }]])
+    const third = deps([{ ok: true, id: 'b3', failed: 0, capped: 0 }])
+    expect(await run(['a'], third.value)).toEqual([['a', { kind: 'saved', id: 'b3' }]])
+  })
+
   it('saves with the reader’s picture room', async () => {
     const { value, saveArticle } = deps([{ ok: true, id: 'b1', failed: 0, capped: 0 }])
     await run(['a'], value)
