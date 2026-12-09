@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { deleteQuizResults, listQuizResults, saveQuizResult } from '~/client/features/quizzes/quiz-results-client'
 import type { QuizResultToSave } from '~/client/features/quizzes/quiz-saves'
 import type { QuizChapterView } from '~/shared/quizzes/contract'
@@ -33,10 +33,6 @@ const sent = (fetch: ReturnType<typeof answer>) => {
   const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
   return [path, init.method, JSON.parse(String(init.body))]
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 describe('the quiz results client', () => {
   it('saves a finished quiz', async () => {

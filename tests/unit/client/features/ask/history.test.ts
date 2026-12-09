@@ -7,24 +7,7 @@ import {
   threadMeta,
 } from '~/client/features/ask/history'
 import type { Thread } from '~/shared/ask/thread'
-
-function memoryStorage(): Storage {
-  const data = new Map<string, string>()
-  return {
-    get length() {
-      return data.size
-    },
-    key: (i) => [...data.keys()][i] ?? null,
-    getItem: (k) => data.get(k) ?? null,
-    setItem: (k, v) => {
-      data.set(k, v)
-    },
-    removeItem: (k) => {
-      data.delete(k)
-    },
-    clear: () => data.clear(),
-  }
-}
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const blocked = new Proxy({} as Storage, {
   get() {

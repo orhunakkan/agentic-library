@@ -778,10 +778,7 @@ describe('followUpPart', () => {
         '<question>Who walks &lt;three&gt; miles &amp; back?</question> <right-answer>Elizabeth "Lizzy"</right-answer> <why>She &lt;insists&gt;.</why>',
         '</missed>',
         'That quiz was asked on page 2 of chapter 3. Use the same pages as that quiz, which end there, even if the reader has read further since.',
-        'Write new questions that test the same ideas from another angle, at least one for each missed question, then fill the quiz with other questions on the same pages. Don’t repeat these questions or their wording.'.replace(
-          '’',
-          "'",
-        ),
+        "Write new questions that test the same ideas from another angle, at least one for each missed question, then fill the quiz with other questions on the same pages. Don't repeat these questions or their wording.",
       ].join('\n'),
     )
   })

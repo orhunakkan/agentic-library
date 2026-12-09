@@ -225,12 +225,8 @@ describe('RecapOffer', () => {
   })
 
   it('makes no offer when the reader has turned the page before the answers come', async () => {
-    let answerSetup: (value: unknown) => void = () => {}
-    account.getAskSetup.mockReturnValue(
-      new Promise((resolve) => {
-        answerSetup = resolve
-      }),
-    )
+    const { promise, resolve: answerSetup } = Promise.withResolvers()
+    account.getAskSetup.mockReturnValue(promise)
     mount(<Pager pages={[SECOND_CHAPTER, LATER_PAGE]} storage={readOnThisDevice(8)} />)
     await expect.poll(() => account.getAskSetup.mock.calls.length).toBe(1)
     await page.getByRole('button', { name: 'Next' }).click()
@@ -319,7 +315,7 @@ describe('RecapOffer', () => {
 
   it('offers nothing on a later page of the same visit', async () => {
     const storage = readOnThisDevice(8)
-    rememberReading(readerViewAt(chapterFixture, '/read/essays/history/3'), storage)
+    rememberReading(LATER_PAGE, storage)
     show({ storage })
     await settle()
     await expect.element(offer).toBeEmptyDOMElement()

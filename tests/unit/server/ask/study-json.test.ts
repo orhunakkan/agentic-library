@@ -191,7 +191,7 @@ describe('readStudyJson', () => {
       ...Array.from({ length: 10_000 }, (_, i) => question({ question: `Q${i}?`, quote: `nowhere ${i}` })),
     )
     const started = performance.now()
-    const out = readStudyJson(flood, 'quiz', pride, scope, pageIndex, first)
+    const out = read(flood)
     expect(out && 'questions' in out && out.questions).toHaveLength(QUIZ_COUNT)
     expect(performance.now() - started).toBeLessThan(1_000)
   })

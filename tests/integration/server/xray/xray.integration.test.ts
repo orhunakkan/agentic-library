@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect } from 'vitest'
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
 import { type Config, getConfig } from '~/server/config'
@@ -276,12 +276,14 @@ describe('POST /account/xray/<book>', () => {
     afterAll(async () => {
       await stub.close()
     })
+    beforeEach(() => {
+      config.aiEndpointPrivate = true
+    })
     afterEach(() => {
       config.aiEndpointPrivate = false
     })
 
     it('builds with the endpoint’s model, which the estimate names', async () => {
-      config.aiEndpointPrivate = true
       const { user, cookie } = await reader({ withKey: null })
       await saveEndpoint(db(), user.id, { baseUrl: stub.base, model: 'stub-llama', contextTokens: 32_000 })
       await setAiModel(db(), user.id, 'compatible')
@@ -294,7 +296,6 @@ describe('POST /account/xray/<book>', () => {
     })
 
     it('sends a small endpoint only the known names that fit a tenth of its context', async () => {
-      config.aiEndpointPrivate = true
       const { user, cookie } = await reader({ withKey: null })
       await saveEndpoint(db(), user.id, { baseUrl: stub.base, model: 'stub-llama', contextTokens: 4_000 })
       await setAiModel(db(), user.id, 'compatible')
@@ -310,7 +311,6 @@ describe('POST /account/xray/<book>', () => {
     })
 
     it('asks an endpoint that can’t follow a schema for any JSON object instead', async () => {
-      config.aiEndpointPrivate = true
       const { user, cookie } = await reader({ withKey: null })
       await saveEndpoint(db(), user.id, { baseUrl: stub.base, model: 'stub-object-only', contextTokens: 8_000 })
       await setAiModel(db(), user.id, 'compatible')

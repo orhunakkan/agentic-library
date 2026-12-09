@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect } from 'vi
 import { handleApiKeys } from '~/server/account-actions'
 import { deleteEndpoint, getEndpoint, saveEndpoint } from '~/server/ai-endpoint/store'
 import { canUse, getKeyStatuses, saveKey, withApiKey } from '~/server/api-keys'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { API_KEY_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -17,7 +17,7 @@ import { PASSWORD_HASH } from '../../../support/server/user-rows'
 import { testUser } from '../../../support/server/users'
 
 const db = () => getDb()
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const origin = config.appOrigin
 const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 
@@ -55,7 +55,7 @@ const post = (cookie: string, body: Record<string, string>) =>
     }),
   )
 
-type FormFields = 'base_url' | 'model' | 'key' | 'context' | 'speech_model' | 'speech_voices'
+type FormFields = 'base_url' | 'model' | 'key' | 'context' | 'remove_key' | 'speech_model' | 'speech_voices'
 const saveForm = (cookie: string, fields: Partial<Record<FormFields, string>> = {}) =>
   post(cookie, {
     intent: 'save',
@@ -67,8 +67,7 @@ const saveForm = (cookie: string, fields: Partial<Record<FormFields, string>> = 
     ...fields,
   })
 
-const at = (query: string, anchor = 'compatible') => `/account/api-keys?${query}#${anchor}`
-const back = (query: string) => at(`${query}&provider=compatible`)
+const back = (query: string) => `/account/api-keys?${query}&provider=compatible#compatible`
 
 const endpointEvents = (userId: number) =>
   raw<{ event: string; detail: unknown }[]>`
@@ -123,15 +122,7 @@ describe('saving an endpoint', () => {
   it('removes the saved key when asked to', async () => {
     const { user, cookie } = await signedIn()
     await saveForm(cookie, { base_url: stub.keyed, key: STUB_ENDPOINT_KEY })
-    const resaved = await post(cookie, {
-      intent: 'save',
-      provider: 'compatible',
-      base_url: stub.base,
-      model: 'stub-llama',
-      key: '',
-      context: '',
-      remove_key: 'on',
-    })
+    const resaved = await saveForm(cookie, { remove_key: 'on' })
     expect(resaved.headers.get('location')).toBe(back('status=endpoint-saved'))
     expect(stub.seen.at(-1)?.authorization).toBeNull()
     expect(await getKeyStatuses(db(), user.id)).toEqual([])
@@ -185,7 +176,7 @@ describe('saving an endpoint', () => {
     config.aiEndpointPrivate = false
     const { user, cookie } = await signedIn()
     const port = new URL(stub.base).port
-    const cases = [
+    const cases: [string, string][] = [
       [stub.base, 'endpoint-scheme'],
       [`https://127.0.0.1:${port}/v1`, 'endpoint-address'],
       [`https://[::ffff:7f00:1]:${port}/v1`, 'endpoint-address'],
@@ -193,9 +184,7 @@ describe('saving an endpoint', () => {
       ['https://169.254.169.254/v1', 'endpoint-address'],
     ]
     for (const [url, error] of cases)
-      expect((await saveForm(cookie, { base_url: url as string })).headers.get('location'), url).toBe(
-        back(`error=${error}`),
-      )
+      expect((await saveForm(cookie, { base_url: url })).headers.get('location'), url).toBe(back(`error=${error}`))
     expect(stub.seen).toEqual([])
     expect(await getEndpoint(db(), user.id)).toBeNull()
   })

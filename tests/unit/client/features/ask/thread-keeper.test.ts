@@ -3,27 +3,10 @@ import { type KeeperView, SAVE_DELAY_MS, ThreadKeeper } from '~/client/features/
 import { loadThread, saveThread, saveUnsaved, threadKey, unsavedThreads } from '~/client/features/ask/thread-store'
 import type { ThreadsApi } from '~/client/features/ask/threads-client'
 import { THREAD_BYTES_MAX, type Thread } from '~/shared/ask/thread'
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const BOOK = 'the-prophet'
 const AT = '2026-12-08T10:00:00.000Z'
-
-function memoryStorage(): Storage {
-  const data = new Map<string, string>()
-  return {
-    get length() {
-      return data.size
-    },
-    key: (i) => [...data.keys()][i] ?? null,
-    getItem: (k) => data.get(k) ?? null,
-    setItem: (k, v) => {
-      data.set(k, v)
-    },
-    removeItem: (k) => {
-      data.delete(k)
-    },
-    clear: () => data.clear(),
-  }
-}
 
 const threadOf = (...questions: string[]): Thread => ({
   v: 1,
@@ -74,6 +57,29 @@ function keeperWith(api: ThreadsApi) {
   const views: KeeperView[] = []
   const keeper = new ThreadKeeper(BOOK, { storage, api, newId }, (view) => views.push(view))
   return { keeper, views }
+}
+
+/** A keeper that has moved into an account holding nothing yet, with the fake account behind it. */
+async function inAccount() {
+  const { api, kept } = fakeApi()
+  const { keeper } = keeperWith(api)
+  await keeper.keepInAccount()
+  return { api, kept, keeper }
+}
+
+/** Holds the next save on its way until the returned function is called, which lets the account keep it. */
+function holdNextSave({ api, kept }: ReturnType<typeof fakeApi>) {
+  let release: () => void = () => {}
+  api.save.mockImplementationOnce(
+    (_book, id, thread) =>
+      new Promise((resolve) => {
+        release = () => {
+          kept.set(id, thread)
+          resolve({ ok: true, value: { updatedAt: AT } })
+        }
+      }),
+  )
+  return () => release()
 }
 
 beforeEach(() => {
@@ -200,13 +206,6 @@ describe('moving into the account', () => {
 })
 
 describe('saving to the account', () => {
-  async function inAccount() {
-    const { api, kept } = fakeApi()
-    const { keeper } = keeperWith(api)
-    await keeper.keepInAccount()
-    return { api, kept, keeper }
-  }
-
   it('saves the whole thread SAVE_DELAY_MS after the last change, once', async () => {
     const { api, kept, keeper } = await inAccount()
     expect(SAVE_DELAY_MS).toBe(500)
@@ -245,16 +244,7 @@ describe('saving to the account', () => {
 
   it('keeps a change made while a save is on its way unsaved, and saves it after', async () => {
     const { api, kept, keeper } = await inAccount()
-    let release: () => void = () => {}
-    api.save.mockImplementationOnce(
-      (_book, id, thread) =>
-        new Promise((resolve) => {
-          release = () => {
-            kept.set(id, thread)
-            resolve({ ok: true, value: { updatedAt: AT } })
-          }
-        }),
-    )
+    const release = holdNextSave({ api, kept })
     keeper.store(threadOf('One?'))
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
     keeper.store(threadOf('One?', 'Two?'))
@@ -387,13 +377,6 @@ describe('turning keeping on and off', () => {
 })
 
 describe('nothing a reader asked is lost when a save doesn’t reach the account', () => {
-  async function inAccount() {
-    const { api, kept } = fakeApi()
-    const { keeper } = keeperWith(api)
-    await keeper.keepInAccount()
-    return { api, kept, keeper }
-  }
-
   it('keeps an unsaved conversation in this browser until the account has it', async () => {
     const { api, keeper } = await inAccount()
     api.save.mockImplementationOnce(failed)
@@ -454,16 +437,7 @@ describe('nothing a reader asked is lost when a save doesn’t reach the account
   it('waits for a save on its way before turning off and deleting, and forgets every unsaved copy', async () => {
     const { api, kept, keeper } = await inAccount()
     saveUnsaved(storage, 'another-book', 'other', threadOf('Elsewhere?'))
-    let release: () => void = () => {}
-    api.save.mockImplementationOnce(
-      (_book, id, thread) =>
-        new Promise((resolve) => {
-          release = () => {
-            kept.set(id, thread)
-            resolve({ ok: true, value: { updatedAt: AT } })
-          }
-        }),
-    )
+    const release = holdNextSave({ api, kept })
     keeper.store(threadOf('One?'))
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
     keeper.store(threadOf('One?', 'Two?'))
@@ -483,16 +457,7 @@ describe('nothing a reader asked is lost when a save doesn’t reach the account
 
   it('waits for the open conversation’s save before deleting it, so the delete comes last', async () => {
     const { api, kept, keeper } = await inAccount()
-    let release: () => void = () => {}
-    api.save.mockImplementationOnce(
-      (_book, id, thread) =>
-        new Promise((resolve) => {
-          release = () => {
-            kept.set(id, thread)
-            resolve({ ok: true, value: { updatedAt: AT } })
-          }
-        }),
-    )
+    const release = holdNextSave({ api, kept })
     keeper.store(threadOf('One?'))
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
     keeper.store(threadOf('One?', 'Two?'))

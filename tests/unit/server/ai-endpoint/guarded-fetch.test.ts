@@ -181,10 +181,7 @@ describe('guardedFetch', () => {
   })
 
   it('streams the body as it arrives', async () => {
-    let release = () => {}
-    const second = new Promise<void>((done) => {
-      release = done
-    })
+    const { promise: second, resolve: release } = Promise.withResolvers<void>()
     handler = async (_req, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       res.write('data: one\n\n')

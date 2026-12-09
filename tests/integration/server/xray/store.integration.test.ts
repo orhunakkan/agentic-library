@@ -3,10 +3,10 @@ import { type BookRef, refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import { type BuiltChapter, chapterRows, deleteBookXray, saveChapter } from '~/server/xray/store'
-import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { it, raw } from '../../../support/server/db-test'
+import { privateRef } from '../../../support/server/refs'
 import { testUser } from '../../../support/server/users'
 
 const db = () => getDb()
@@ -20,7 +20,7 @@ const PRIDE: BookRef = refFor('pride-and-prejudice')
 let users = 0
 const reader = () => testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
 
-async function privateBook(userId: number): Promise<BookRef> {
+async function privateBook(userId: number) {
   const start = await startImport(
     db(),
     userId,
@@ -31,7 +31,7 @@ async function privateBook(userId: number): Promise<BookRef> {
   if (!start.ok) throw new Error('could not start')
   await storeChapter(db(), userId, start.id, 0, { title: 'Only', pages: ['<p>One.</p>'] }, DEFAULT_LIMITS)
   expect(await finishImport(db(), userId, start.id, null)).toBe('ok')
-  return refFor(privateBookSlug(start.id))
+  return privateRef(start.id)
 }
 
 const chapter = (over: Partial<BuiltChapter> = {}): BuiltChapter => ({
@@ -96,7 +96,7 @@ describe('the X-Ray store', () => {
     const notes = await privateBook(ada.id)
     await saveChapter(db(), ada.id, notes, chapter())
     await saveChapter(db(), ada.id, PRIDE, chapter())
-    await deleteBook(db(), ada.id, notes.userBookId as string)
+    await deleteBook(db(), ada.id, notes.userBookId)
     expect(await raw`select 1 from xray_chapters where user_book_id is not null`).toHaveLength(0)
     await raw`delete from users where id = ${ada.id}`
     expect(await raw`select 1 from xray_chapters`).toHaveLength(0)

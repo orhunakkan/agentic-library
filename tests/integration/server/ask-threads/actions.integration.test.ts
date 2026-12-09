@@ -195,9 +195,7 @@ describe('POST /account/ask-history', () => {
     const { user, cookie } = await signedIn({ keep: false })
     expect(await answer(await setting(cookie, { keep: true }))).toEqual([200, { keep: true, deleted: 0 }])
     expect(await answer(await setting(cookie, { keep: true }))).toEqual([200, { keep: true, deleted: 0 }])
-    expect((await askSetup(post('/', cookie, {}))) as { keepAskHistory?: boolean }).toMatchObject({
-      keepAskHistory: true,
-    })
+    expect(await askSetup(post('/', cookie, {}))).toMatchObject({ keepAskHistory: true })
     await threads(cookie, 'the-prophet', { action: 'save', id: idOf(1), thread: threadOf() })
     expect(await answer(await setting(cookie, { keep: false }))).toEqual([200, { keep: false, deleted: 0 }])
     expect(await raw`select 1 from ask_threads`).toHaveLength(1)

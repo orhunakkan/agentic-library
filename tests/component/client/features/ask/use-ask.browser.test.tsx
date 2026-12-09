@@ -446,18 +446,20 @@ interface KeptProps {
 
 const useKept = ({ book, signedIn, active }: KeptProps) => useAsk(book, PAGE_ONE, { signedIn, active })
 
+/** A signed-in reader with a Claude key, who keeps their conversations in the account. */
+const SETUP: AskSetup = {
+  signedIn: true,
+  hasKey: true,
+  keys: { anthropic: true, openai: false, compatible: false },
+  model: 'claude-opus-5-5',
+  endpointModel: null,
+  provider: 'anthropic',
+  prompts: [],
+  saveWords: true,
+  keepAskHistory: true,
+}
+
 describe('useAsk with conversations kept in the account', () => {
-  const SETUP: AskSetup = {
-    signedIn: true,
-    hasKey: true,
-    keys: { anthropic: true, openai: false, compatible: false },
-    model: 'claude-opus-5-5',
-    endpointModel: null,
-    provider: 'anthropic',
-    prompts: [],
-    saveWords: true,
-    keepAskHistory: true,
-  }
   const AT = '2026-12-08T10:00:00.000Z'
 
   /** The fake account: kept conversations by id, newest last, and every request to the two endpoints. */
@@ -631,18 +633,6 @@ interface PlaceProps extends KeptProps {
 const useAt = ({ book, signedIn, active, position }: PlaceProps) => useAsk(book, position, { signedIn, active })
 
 describe('useAsk keeping quiz results', () => {
-  const SETUP: AskSetup = {
-    signedIn: true,
-    hasKey: true,
-    keys: { anthropic: true, openai: false, compatible: false },
-    model: 'claude-opus-5-5',
-    endpointModel: null,
-    provider: 'anthropic',
-    prompts: [],
-    saveWords: true,
-    keepAskHistory: false,
-  }
-
   /** Every save the fake account got, and how many more it should refuse. */
   let resultSaves: Record<string, unknown>[]
   let failResults: number
@@ -685,7 +675,7 @@ describe('useAsk keeping quiz results', () => {
     failResults = 0
     refusedWith = { status: 500, error: 'failed' }
     fetchSpy.mockImplementation(quizzes)
-    setupMock.getAskSetup.mockResolvedValue(SETUP)
+    setupMock.getAskSetup.mockResolvedValue({ ...SETUP, keepAskHistory: false })
   })
 
   it('saves a finished quiz once, with the place it was asked from, and says it is saved', async () => {

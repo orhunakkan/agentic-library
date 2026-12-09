@@ -7,7 +7,7 @@ import { describePosition, studyScope, TUTOR_PART } from '~/server/ask/context'
 import { askSetup } from '~/server/ask/setup'
 import { createPrompt } from '~/server/ask-prompts/store'
 import { refFor } from '~/server/books/ref'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { saveResult } from '~/server/quizzes/store'
 import { ASK_LIMIT } from '~/server/rate-limit'
@@ -795,7 +795,7 @@ describe('Ask for a quiz on what the reader missed', () => {
     const { sent, fetch } = capturing()
     const out = await events(await ask('pride-and-prejudice', cookie, body({ ...FOLLOW_UP, followUp }), fetch))
     expect(out.map((e) => e.type)).toEqual(['quiz', 'done'])
-    const last = String((sent[0]?.messages.at(-1) as { content: string } | undefined)?.content)
+    const last = String(sent[0]?.messages.at(-1)?.content)
     expect(last).toContain(
       '<missed>\n<question>Who &lt;dances&gt; with Elizabeth?</question> <right-answer>Mr. Collins</right-answer> <why>Collins asks her &amp; she accepts.</why>\n</missed>',
     )
@@ -805,7 +805,7 @@ describe('Ask for a quiz on what the reader missed', () => {
     const firstPage = opened.text.chapters[1]?.firstPage ?? -1
     expect(last).toContain(`That quiz was asked on ${describePosition(opened.text, firstPage)}.`)
     expect(last.indexOf('<request kind="quiz">')).toBeLessThan(last.indexOf('<missed>'))
-    expect((out[0] as unknown as { span: string }).span).toBe(studyScope(opened.text, firstPage).span)
+    expect(out[0]?.span).toBe(studyScope(opened.text, firstPage).span)
     /** The book still goes up to the reader's page, as for any quiz. */
     expect(JSON.stringify(sent[0]?.messages[0])).toContain('Chapter 3: Chapter 3, page 2')
     expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'quiz', followUp, items: 5 })
@@ -977,7 +977,7 @@ describe('Ask on a GPT model', () => {
       await ask('pride-and-prejudice', cookie, body({ question: 'Cards', action: 'flashcards' })),
     )
     expect(out.map((e) => e.type)).toEqual(['cards', 'done'])
-    expect((out[0] as unknown as { cards: unknown[] }).cards).toHaveLength(8)
+    expect(out[0]?.cards).toHaveLength(8)
     expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'flashcards', items: 8 })
   })
 
@@ -1034,7 +1034,7 @@ describe('Ask on a GPT model', () => {
 })
 
 describe('Ask on the reader’s own endpoint', () => {
-  const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+  const config = getConfig()
   let stub: CompatibleStub
   beforeAll(async () => {
     stub = await startCompatibleStub()
@@ -1232,7 +1232,7 @@ describe('Ask on the reader’s own endpoint', () => {
       await ask('pride-and-prejudice', cookie, body({ question: 'Cards', action: 'flashcards' })),
     )
     expect(out.map((e) => e.type)).toEqual(['cards', 'done'])
-    expect((out[0] as unknown as { cards: unknown[] }).cards).toHaveLength(8)
+    expect(out[0]?.cards).toHaveLength(8)
   })
 
   it('asks once more for any JSON object, with the schema in the prompt, when the endpoint refuses a schema', async () => {

@@ -2,27 +2,17 @@ import { useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { type Locator, page, userEvent } from 'vitest/browser'
 import { XrayTab } from '~/client/features/xray/XrayTab'
-import { buildReaderView, positionOf } from '~/shared/content/reader-view'
+import { positionOf } from '~/shared/content/reader-view'
 import { isObject } from '~/shared/lib/json-shape'
 import type { XrayEntry, XrayMentionsAnswer, XrayRefusal, XrayState } from '~/shared/xray/contract'
-import { chapterFixture, metaFor } from '../../../../fixtures/books'
-import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { chapterFixture } from '../../../../fixtures/books'
+import { readerViewAt } from '../../../../support/client/reader-view'
 import { mountAt } from '../../../../support/client/router'
 
-const builtView = buildReaderView({ meta: metaFor('essays'), catalog: fixtureCatalog }, chapterFixture, 'history', '2')
-if (!builtView) throw new Error('The essays fixture has no page 2 of History')
-const VIEW = builtView
 /** History's page `n`; page 1 has no number in its address. */
-const pageView = (n: number) => {
-  const view = buildReaderView(
-    { meta: metaFor('essays'), catalog: fixtureCatalog },
-    chapterFixture,
-    'history',
-    n === 1 ? undefined : String(n),
-  )
-  if (!view) throw new Error(`The essays fixture has no page ${n} of History`)
-  return view
-}
+const pageView = (n: number) =>
+  readerViewAt(chapterFixture, n === 1 ? '/read/essays/history' : `/read/essays/history/${n}`)
+const VIEW = pageView(2)
 
 /** The tab with buttons that turn the reader's page, as the docked panel stays open while they read. */
 function Turning() {

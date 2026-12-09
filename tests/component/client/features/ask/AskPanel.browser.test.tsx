@@ -834,6 +834,11 @@ describe('AskPanel conversations kept in the account', () => {
   let kept: Map<string, { thread: Thread; title: string; updatedAt: string }>
   let requests: { url: string; body: Record<string, unknown> }[]
 
+  /** Keeps a conversation of one question and its answer in the fake account, titled by its question. */
+  function keep(n: number, question: string, answer: string, updatedAt: string) {
+    kept.set(idOf(n), { thread: conversation(question, answer), title: question, updatedAt })
+  }
+
   function account(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
     const url = String(input)
     const body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
@@ -962,16 +967,8 @@ describe('AskPanel conversations kept in the account', () => {
     })
 
     it('lists this book’s conversations newest first, marks the open one, and opens another', async () => {
-      kept.set(idOf(1), {
-        thread: conversation('Older?', 'Old answer.'),
-        title: 'Older?',
-        updatedAt: '2026-11-12T12:00:00.000Z',
-      })
-      kept.set(idOf(2), {
-        thread: conversation('Newer?', 'New answer.'),
-        title: 'Newer?',
-        updatedAt: '2026-12-01T12:00:00.000Z',
-      })
+      keep(1, 'Older?', 'Old answer.', '2026-11-12T12:00:00.000Z')
+      keep(2, 'Newer?', 'New answer.', '2026-12-01T12:00:00.000Z')
       fetchSpy.mockImplementation(account)
       await openReadyPanel({ setup: KEEPING })
       await expect.element(thread.getByText('New answer.')).toBeVisible()
@@ -996,11 +993,7 @@ describe('AskPanel conversations kept in the account', () => {
     })
 
     it('starts a new conversation with New, keeping the last one in the list', async () => {
-      kept.set(idOf(1), {
-        thread: conversation('First?', 'One.'),
-        title: 'First?',
-        updatedAt: '2026-12-01T12:00:00.000Z',
-      })
+      keep(1, 'First?', 'One.', '2026-12-01T12:00:00.000Z')
       fetchSpy.mockImplementation(account)
       await openReadyPanel({ setup: KEEPING })
       await expect.element(thread.getByText('One.')).toBeVisible()
@@ -1026,16 +1019,8 @@ describe('AskPanel conversations kept in the account', () => {
     })
 
     it('deletes a conversation only after the reader confirms', async () => {
-      kept.set(idOf(1), {
-        thread: conversation('Gone?', 'Soon.'),
-        title: 'Gone?',
-        updatedAt: '2026-11-12T12:00:00.000Z',
-      })
-      kept.set(idOf(2), {
-        thread: conversation('Open?', 'Here.'),
-        title: 'Open?',
-        updatedAt: '2026-12-01T12:00:00.000Z',
-      })
+      keep(1, 'Gone?', 'Soon.', '2026-11-12T12:00:00.000Z')
+      keep(2, 'Open?', 'Here.', '2026-12-01T12:00:00.000Z')
       fetchSpy.mockImplementation(account)
       await openReadyPanel({ setup: KEEPING })
       await historyButton.click()
@@ -1066,11 +1051,7 @@ describe('AskPanel conversations kept in the account', () => {
     })
 
     it('turns keeping off and keeps what was kept, going back to this browser with the open conversation', async () => {
-      kept.set(idOf(1), {
-        thread: conversation('Kept?', 'Yes.'),
-        title: 'Kept?',
-        updatedAt: '2026-12-01T12:00:00.000Z',
-      })
+      keep(1, 'Kept?', 'Yes.', '2026-12-01T12:00:00.000Z')
       fetchSpy.mockImplementation(account)
       await openReadyPanel({ setup: KEEPING })
       await expect.element(thread.getByText('Yes.')).toBeVisible()
@@ -1086,11 +1067,7 @@ describe('AskPanel conversations kept in the account', () => {
     })
 
     it('turns keeping off and deletes what was kept', async () => {
-      kept.set(idOf(1), {
-        thread: conversation('Kept?', 'Yes.'),
-        title: 'Kept?',
-        updatedAt: '2026-12-01T12:00:00.000Z',
-      })
+      keep(1, 'Kept?', 'Yes.', '2026-12-01T12:00:00.000Z')
       fetchSpy.mockImplementation(account)
       await openReadyPanel({ setup: KEEPING })
       await historyButton.click()
@@ -1126,8 +1103,8 @@ describe('AskPanel saving an answer to the journal', () => {
   }
 
   it('saves the answer as plain text with its question, then says so', async () => {
-    let finish: (value: { ok: true; value: typeof ENTRY }) => void = () => {}
-    journalMock.addJournalEntry.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    const { promise, resolve: finish } = Promise.withResolvers<{ ok: true; value: typeof ENTRY }>()
+    journalMock.addJournalEntry.mockReturnValueOnce(promise)
     await answered()
     await saveButton.click()
     await expect.element(thread.getByRole('button', { name: 'Saving…' })).toBeDisabled()
