@@ -2,12 +2,14 @@ import '@tanstack/react-start/server-only'
 import {
   bookNoteText,
   entryText,
+  isEntryDay,
   type JournalErrorAnswer,
   type JournalErrorCode,
   parseEntryChange,
   parseEntryCreate,
 } from '~/shared/book-journal/contract'
 import { MAX_ENTRIES_PER_BOOK, MAX_ENTRIES_PER_USER } from '~/shared/book-journal/limits'
+import { isOneOf } from '~/shared/lib/json-shape'
 import { dayIn } from '~/shared/reading-stats/days'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { isUuid } from '../../shared/uuid.ts'
@@ -81,9 +83,6 @@ type FormStatus = 'note-saved' | 'added' | 'saved' | 'deleted'
 const FORM_ERRORS = ['invalid', 'quota', 'missing', 'unavailable'] as const
 type FormError = (typeof FORM_ERRORS)[number]
 
-const isFormError = (outcome: FormStatus | FormError): outcome is FormError =>
-  (FORM_ERRORS as readonly string[]).includes(outcome)
-
 /** Back to one book's journal with what came of the form; with no book, to the main page. */
 function backTo(book: string | null, answer: { status: FormStatus } | { error: FormError }): Response {
   const query = new URLSearchParams({ ...(book ? { book } : {}), ...answer })
@@ -99,8 +98,7 @@ const field = (form: FormData, name: string) => {
 function formDay(form: FormData, now: Date): string | undefined | null {
   const day = field(form, 'day')
   if (!day) return undefined
-  const parsed = parseEntryChange({ day }, now)
-  return parsed && 'day' in parsed && parsed.day !== undefined ? parsed.day : null
+  return isEntryDay(day, now) ? day : null
 }
 
 /**
@@ -144,7 +142,7 @@ export const handleJournalForm = (request: Request, now = new Date()) =>
       if (!isBookSlug(book)) return backTo(null, { error: 'invalid' })
       const ref = refFor(book)
       const answer = (outcome: FormStatus | FormError) =>
-        backTo(book, isFormError(outcome) ? { error: outcome } : { status: outcome })
+        backTo(book, isOneOf(outcome, FORM_ERRORS) ? { error: outcome } : { status: outcome })
       const intent = field(form, 'intent')
       const text = field(form, 'text')
       if (intent === 'save-note' && text !== null) return answer(await saveNote(db, userId, book, ref, text))

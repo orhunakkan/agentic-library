@@ -1,5 +1,6 @@
-import type { YearGoalCounts } from '~/shared/reading-stats/contract'
+import { YEAR_GOAL_LIMITS, type YearGoalCounts } from '~/shared/reading-stats/contract'
 import { type Day, weekdayOf } from '~/shared/reading-stats/days'
+import { MONTH_NAMES } from '~/shared/reading-stats/year-copy'
 import type { YearPace } from '~/shared/reading-stats/year-goal'
 import type { FinishedProblem, GoalProblem } from './stats-client'
 
@@ -30,31 +31,17 @@ export const bestLine = (best: number): string | null => (best >= 1 ? `Best: ${p
 
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const LONG_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-export const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
 
 export const dayLabel = (day: Day, today: Day): string => (day === today ? 'Today' : (SHORT_DAYS[weekdayOf(day)] ?? ''))
 
+/** "2 December": a day of the year, without the year. */
+const dayOfMonth = (day: Day) => `${Number(day.slice(8, 10))} ${MONTH_NAMES[Number(day.slice(5, 7)) - 1]}`
+
 export function dayName(day: Day, seconds: number, met: boolean): string {
-  const date = `${LONG_DAYS[weekdayOf(day)]} ${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`
+  const date = `${LONG_DAYS[weekdayOf(day)]} ${dayOfMonth(day)}`
   if (seconds < 60 && !met) return `${date}: no reading`
   return `${date}: ${plural(minutesOf(seconds), 'minute', 'minutes')}, ${met ? 'goal met' : 'goal not met'}`
 }
-
-/** "2 December": a day of the year, without the year. */
-const dayOfMonth = (day: Day) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`
 
 /** "4 sessions · last read 2 December": a book's sessions this year and the last day it was read. */
 export const bookTimeLine = (sessions: number, lastDay: Day): string =>
@@ -151,8 +138,11 @@ export const GOAL_ERRORS: Record<GoalProblem, string> = {
   failed: 'Couldn’t save your goal. Try again.',
 }
 
+const BOOKS_MAX = YEAR_GOAL_LIMITS.books.max.toLocaleString('en-GB')
+const HOURS_MAX = YEAR_GOAL_LIMITS.hours.max.toLocaleString('en-GB')
+
 export const YEAR_GOAL_ERRORS: Record<GoalProblem, string> = {
-  invalid: 'Enter whole numbers: up to 1,000 books and 5,000 hours.',
+  invalid: `Enter whole numbers: up to ${BOOKS_MAX} books and ${HOURS_MAX} hours.`,
   signed_out: 'Sign in again to change your goals.',
   failed: 'Couldn’t save your goals. Try again.',
 }

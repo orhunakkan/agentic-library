@@ -1,5 +1,5 @@
 import { isBookSlug } from '../../shared/content/book-slug.ts'
-import { exactly, isObject } from '../../shared/lib/json-shape.ts'
+import { exactly, isInt, isObject } from '../../shared/lib/json-shape.ts'
 import { YEAR_GOAL_LIMITS, type YearGoalCounts } from '../../shared/reading-stats/contract.ts'
 import { isTimeZone } from '../../shared/reading-stats/days.ts'
 import { isGoalChoice } from '../../shared/reading-stats/goals.ts'
@@ -27,9 +27,8 @@ export function parseGoal(value: unknown): GoalInput | null {
 
 /** Null, or a whole number within the kind's bounds. */
 function isYearCount(value: unknown, kind: keyof typeof YEAR_GOAL_LIMITS): value is number | null {
-  if (value === null) return true
   const { min, max } = YEAR_GOAL_LIMITS[kind]
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+  return value === null || isInt(value, min, max)
 }
 
 export function parseYearGoal(value: unknown): YearGoalInput | null {

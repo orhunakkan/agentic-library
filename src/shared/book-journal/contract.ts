@@ -62,7 +62,7 @@ export function isEntryView(value: unknown): value is JournalEntryView {
  */
 export const latestEntryDay = (now: Date): Day => dayIn(new Date(now.getTime() + 86_400_000), 'UTC')
 
-const isEntryDay = (value: unknown, now: Date): value is Day => isDay(value) && value <= latestEntryDay(now)
+export const isEntryDay = (value: unknown, now: Date): value is Day => isDay(value) && value <= latestEntryDay(now)
 
 /** An entry's text, cleaned with its line breaks kept; null when it is empty or too long. */
 export function entryText(value: unknown): string | null {

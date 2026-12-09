@@ -1,3 +1,5 @@
+import { isInt } from '../lib/json-shape.ts'
+
 /** The years a review can be asked for, whatever the reader's data. */
 export const FIRST_REVIEW_YEAR = 2000
 export const LAST_REVIEW_YEAR = 2200
@@ -35,8 +37,7 @@ export type YearReviewState =
   | { state: 'not_found' }
   | { state: 'ready'; review: YearReview; years: number[] }
 
-export const isReviewYear = (value: unknown): value is number =>
-  Number.isInteger(value) && (value as number) >= FIRST_REVIEW_YEAR && (value as number) <= LAST_REVIEW_YEAR
+export const isReviewYear = (value: unknown): value is number => isInt(value, FIRST_REVIEW_YEAR, LAST_REVIEW_YEAR)
 
 /** The year in a path, as four digits only, or null. */
 export function yearParam(param: string): number | null {

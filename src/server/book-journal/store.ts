@@ -1,10 +1,9 @@
 import '@tanstack/react-start/server-only'
+import type { EntrySource } from '~/shared/book-journal/contract'
 import { MAX_ENTRIES_PER_BOOK, MAX_ENTRIES_PER_USER } from '~/shared/book-journal/limits'
 import { type Capped, insertCapped, onBook, onBookConflict, ownedBook } from '../books/book.ts'
 import { type BookRef, bookOf } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
-
-export type EntrySource = 'mine' | 'ask'
 
 export interface BookNoteRow {
   body: string

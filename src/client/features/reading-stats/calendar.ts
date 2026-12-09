@@ -1,5 +1,6 @@
 import type { CalendarDay } from '~/shared/reading-stats/contract'
-import { formatDuration, MONTHS } from './stats-copy'
+import { MONTH_NAMES } from '~/shared/reading-stats/year-copy'
+import { formatDuration } from './stats-copy'
 
 /** How dark a day's cell is: 0 for none, then under half the goal, under the goal, the goal met, twice the goal. */
 export type CalendarLevel = 0 | 1 | 2 | 3 | 4
@@ -31,7 +32,7 @@ export function calendarWeeks(days: readonly CalendarDay[]): CalendarWeek[] {
     const sunday = week[0]?.day ?? ''
     const before = weeks.at(-1)?.days[0]?.day
     const starts = before === undefined || monthOf(before) !== monthOf(sunday)
-    weeks.push({ month: starts ? (MONTHS[monthOf(sunday) - 1]?.charAt(0) ?? null) : null, days: week })
+    weeks.push({ month: starts ? (MONTH_NAMES[monthOf(sunday) - 1]?.charAt(0) ?? null) : null, days: week })
   }
   return weeks
 }
@@ -55,7 +56,7 @@ export function monthRows(days: readonly CalendarDay[]): MonthRow[] {
   }
   return [...months].map(([month, { read, seconds }]) => ({
     month,
-    label: `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`,
+    label: `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`,
     line: `${read.toLocaleString('en-GB')} ${read === 1 ? 'day' : 'days'}, ${formatDuration(seconds)}`,
   }))
 }

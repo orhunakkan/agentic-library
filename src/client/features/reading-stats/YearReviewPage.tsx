@@ -11,7 +11,7 @@ import {
   yearReviewHref,
   yearTitle,
 } from '~/shared/reading-stats/year-copy'
-import type { YearBook, YearReview, YearReviewState } from '~/shared/reading-stats/year-review'
+import type { YearReview, YearReviewState } from '~/shared/reading-stats/year-review'
 import { finishedDateLine, formatDuration, totalsLine } from './stats-copy'
 import { YearImage } from './YearImage'
 
@@ -137,7 +137,7 @@ function YearBooks({ review }: { review: YearReview }) {
   const inYear = new Date(review.year, 6, 1)
   return (
     <ol className="divide-y divide-line">
-      {review.finished.map((book: YearBook) => (
+      {review.finished.map((book) => (
         <li
           key={`${book.book}-${book.finishedAt}`}
           data-testid="year-review-book"
