@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import { createHash } from 'node:crypto'
 import { parseFeed } from 'feedsmith'
 import { parse } from 'node-html-parser'
-import { parseArticleUrl } from '../../shared/articles/article-url.ts'
+import { type ArticleUrlOptions, parseArticleUrl } from '../../shared/articles/article-url.ts'
 import { MAX_ARTICLE_URL_LENGTH } from '../../shared/articles/contract.ts'
 import { cutAtWord } from '../../shared/lib/cut-at-word.ts'
 import { isObject } from '../../shared/lib/json-shape.ts'
@@ -30,7 +30,8 @@ const MAX_FEED_TITLE = 300
 const MAX_TITLE = 500
 const MAX_AUTHOR = 200
 const MAX_SUMMARY = 600
-const MAX_GUID = 2000
+/** The most bytes of a guid kept as it is: a longer one wouldn't fit the unique index on (feed_id, guid). */
+const MAX_GUID_BYTES = 2000
 /** How much of a post's summary names a post that has no title. */
 const TITLE_FROM_SUMMARY = 80
 
@@ -121,11 +122,11 @@ const SHAPES: Record<string, Shape> = {
 /** HTML, or text that may hold some, as plain text on one line. */
 const plain = (html: string) => parse(html).text.replace(/\s+/g, ' ').trim()
 
-/** `value` in at most `max` characters, cut hard: for keys, where an ellipsis would be wrong. */
+/** `value` in at most `max` characters, cut without an ellipsis. */
 const cutHard = (value: string, max: number) => [...value].slice(0, max).join('')
 
 /** A link resolved against the feed's address, kept only when Folio would fetch it as an article. */
-function checkedLink(link: string, base: string): string | null {
+function checkedLink(link: string, base: string, options: ArticleUrlOptions): string | null {
   if (!link.trim()) return null
   let resolved: URL
   try {
@@ -133,7 +134,7 @@ function checkedLink(link: string, base: string): string | null {
   } catch {
     return null
   }
-  const checked = parseArticleUrl(resolved.href)
+  const checked = parseArticleUrl(resolved.href, options)
   return checked.ok && checked.url.href.length <= MAX_ARTICLE_URL_LENGTH ? checked.url.href : null
 }
 
@@ -143,17 +144,14 @@ function dateOf(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-function toEntry(raw: RawItem, feedUrl: string): FeedEntry {
-  const url = checkedLink(raw.link, feedUrl)
+function toEntry(raw: RawItem, feedUrl: string, options: ArticleUrlOptions): FeedEntry {
+  const url = checkedLink(raw.link, feedUrl, options)
   const summary = cutAtWord(plain(raw.summary), MAX_SUMMARY)
   const title = cutAtWord(plain(raw.title), MAX_TITLE) || cutHard(summary, TITLE_FROM_SUMMARY).trimEnd() || 'Untitled'
   const publishedAt = dateOf(raw.date)
-  const hashed = () =>
-    createHash('sha256')
-      .update(`${title}\n${publishedAt?.toISOString() ?? ''}`)
-      .digest('hex')
+  const key = raw.id.trim() || url || raw.link.trim()
   return {
-    guid: cutHard(raw.id.trim() || url || raw.link.trim() || hashed(), MAX_GUID),
+    guid: key ? guidOf(key) : sha256(`${title}\n${publishedAt?.toISOString() ?? ''}`),
     url,
     title,
     author: cutAtWord(plain(raw.author), MAX_AUTHOR),
@@ -161,6 +159,11 @@ function toEntry(raw: RawItem, feedUrl: string): FeedEntry {
     publishedAt,
   }
 }
+
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex')
+
+/** A post's key as kept: itself, or its SHA-256 when it is too long for the index. */
+const guidOf = (key: string) => (Buffer.byteLength(key) > MAX_GUID_BYTES ? sha256(key) : key)
 
 const hostOf = (address: string) => new URL(address).hostname
 
@@ -178,9 +181,15 @@ function decodeFeed(body: Uint8Array, contentType: string | null): string {
 
 /**
  * A fetched feed (RSS 2.0, RSS 1.0, Atom or JSON Feed) as Folio keeps it: titles and summaries as plain text, links
- * resolved and checked as article addresses, and every field cut to what the tables hold. Null when it isn't a feed.
+ * resolved and checked as article addresses (with `options`' own and test hosts), and every field cut to what the
+ * tables hold. Null when it isn't a feed.
  */
-export function readFeed(body: Uint8Array, contentType: string | null, feedUrl: string): ParsedFeed | null {
+export function readFeed(
+  body: Uint8Array,
+  contentType: string | null,
+  feedUrl: string,
+  options: ArticleUrlOptions = {},
+): ParsedFeed | null {
   let parsed: unknown
   try {
     parsed = parseFeed(decodeFeed(body, contentType))
@@ -190,13 +199,13 @@ export function readFeed(body: Uint8Array, contentType: string | null, feedUrl: 
   const shape = SHAPES[text(field(parsed, 'format'))]
   const feed = field(parsed, 'feed')
   if (!shape || !isObject(feed)) return null
-  const siteUrl = checkedLink(shape.site(feed), feedUrl)
+  const siteUrl = checkedLink(shape.site(feed), feedUrl, options)
   return {
     title: cutAtWord(plain(shape.title(feed)), MAX_FEED_TITLE) || hostOf(siteUrl ?? feedUrl),
     siteUrl,
     items: shape
       .items(feed)
       .slice(0, MAX_FEED_ITEMS)
-      .map((item) => toEntry(shape.item(item), feedUrl)),
+      .map((item) => toEntry(shape.item(item), feedUrl, options)),
   }
 }

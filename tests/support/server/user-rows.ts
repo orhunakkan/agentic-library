@@ -215,6 +215,16 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
       received_at)
     values (${userId}, ${`${mark}@example.com`}, 'file', ${`${mark} book`}, 'Ada', 'ada@example.com', 'book.epub',
       ${Buffer.from('file-bytes-that-must-not-leak')}, 29, '2026-12-09T10:00:00Z')`
+  const [feed] = await raw<{ id: string }[]>`
+    insert into feeds (user_id, url, site_url, title, checked_at, created_at)
+    values (${userId}, ${`https://${mark}.example.com/feed.xml`}, ${`https://${mark}.example.com/`}, ${`${mark} feed`},
+      '2026-12-09T11:00:00Z', '2026-12-09T10:30:00Z')
+    returning id`
+  await raw`
+    insert into feed_items (feed_id, user_id, guid, url, title, author, summary, published_at, found_at, state,
+      article_id)
+    values (${feed?.id as string}, ${userId}, 'post-1', ${`https://${mark}.example.com/1`}, ${`${mark} post`}, 'Ada',
+      'A short summary', '2026-12-08T09:00:00Z', '2026-12-09T11:00:00Z', 'saved', ${bookId})`
   await raw`
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
@@ -276,4 +286,6 @@ export const ROWS_PER_USER = {
   listen_queue: 1,
   mail_addresses: 1,
   mail_items: 1,
+  feeds: 1,
+  feed_items: 1,
 } as const

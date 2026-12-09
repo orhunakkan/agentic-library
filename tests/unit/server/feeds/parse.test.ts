@@ -157,7 +157,7 @@ describe('readFeed', () => {
     })
   })
 
-  it('cuts long titles, summaries, authors and guids', () => {
+  it('cuts long titles, summaries and authors', () => {
     const long = 'word '.repeat(400)
     const feed = readFeed(
       rss(
@@ -172,7 +172,15 @@ describe('readFeed', () => {
     expect([...(item?.title ?? '')].length).toBeLessThanOrEqual(500)
     expect([...(item?.summary ?? '')].length).toBeLessThanOrEqual(600)
     expect(item?.author.length).toBeLessThanOrEqual(200)
-    expect(item?.guid).toHaveLength(2000)
+    expect(item?.guid).toBe(createHash('sha256').update('g'.repeat(3000)).digest('hex'))
+  })
+
+  it('keeps a guid of up to 2,000 bytes, and keys a longer one by its SHA-256, so it fits the table’s index', () => {
+    const guidOf = (guid: string) =>
+      readFeed(rss(`<item><title>t</title><guid>${guid}</guid></item>`), null, 'https://e.example.com/f')?.items[0]
+        ?.guid
+    expect(guidOf('g'.repeat(2000))).toBe('g'.repeat(2000))
+    expect(guidOf('é'.repeat(1001))).toBe(createHash('sha256').update('é'.repeat(1001)).digest('hex'))
   })
 
   it('reads at most the first 200 items', () => {

@@ -8,3 +8,51 @@ export const MAX_FEED_BYTES = 5 * 1024 * 1024
  * didn't parse as a feed (`unreadable`).
  */
 export type FeedProblem = WebFetchProblem | 'not_feed' | 'unreadable'
+
+/** The most feeds a reader follows. */
+export const MAX_FEEDS = 50
+
+/** What a feed's refusal says, as the follow and items routes answer it. */
+export type FeedErrorCode =
+  | 'signed_out'
+  | 'invalid'
+  | 'not_found'
+  | 'exists'
+  | 'quota'
+  | 'limited'
+  | 'busy'
+  | 'failed'
+  | 'no_feed'
+  | WebFetchProblem
+
+/** A feed the reader follows. */
+export interface FeedView {
+  id: string
+  title: string
+  url: string
+  siteUrl: string | null
+  /** When Folio last read it, or null before the first check after following. */
+  checkedAt: string | null
+  /** Why the last check failed, or null when it worked. */
+  problem: FeedProblem | null
+  /** Whether Folio stopped checking it, after two weeks of failures or a 410. */
+  stopped: boolean
+  /** How many of its posts are new. */
+  newCount: number
+}
+
+/** A new post in one of the reader's feeds. */
+export interface FeedItemView {
+  id: string
+  feedId: string
+  feedTitle: string
+  title: string
+  /** The post's own page, or null when the feed gave none Folio would fetch. */
+  url: string | null
+  author: string
+  summary: string
+  publishedAt: string | null
+}
+
+/** What the reader does with a new post. */
+export type FeedItemState = 'saved' | 'dismissed'

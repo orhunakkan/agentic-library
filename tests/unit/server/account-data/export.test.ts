@@ -453,6 +453,25 @@ const rows = (): AccountRows => ({
       receivedAt: at(33),
     },
   ],
+  feeds: [
+    {
+      url: 'https://slow.example.com/feed.xml',
+      siteUrl: 'https://slow.example.com/',
+      title: 'Slow Reads',
+      followedAt: at(34),
+      checkedAt: at(35),
+      items: [
+        {
+          title: 'On slow reading',
+          url: 'https://slow.example.com/1',
+          state: 'saved',
+          publishedAt: at(33),
+          foundAt: at(35),
+        },
+        { title: 'No link', url: null, state: 'new', publishedAt: null, foundAt: at(35) },
+      ],
+    },
+  ],
   activity: [
     { event: 'login.succeeded', at: at(18), ip: '203.0.113.5', detail: {} },
     { event: 'logout', at: at(20), ip: null, detail: {} },
@@ -529,6 +548,7 @@ describe('toAccountExport', () => {
       'readwiseSync',
       'mailAddress',
       'mailWaiting',
+      'feeds',
       'activity',
     ])
     expect(keysOf(out.account)).toEqual([
@@ -1063,6 +1083,32 @@ describe('toAccountExport', () => {
       },
     ])
     expect(toAccountExport({ ...rows(), mailAddress: null }, options).mailAddress).toBeNull()
+  })
+
+  it('lists each feed followed with its posts, their states and dates', () => {
+    expect(USER_TABLES.feeds).toBe('feeds')
+    expect(USER_TABLES.feed_items).toBe('feeds')
+    expect(out.feeds).toEqual([
+      {
+        url: 'https://slow.example.com/feed.xml',
+        siteUrl: 'https://slow.example.com/',
+        title: 'Slow Reads',
+        followedAt: at(34).toISOString(),
+        checkedAt: at(35).toISOString(),
+        items: [
+          {
+            title: 'On slow reading',
+            url: 'https://slow.example.com/1',
+            state: 'saved',
+            publishedAt: at(33).toISOString(),
+            foundAt: at(35).toISOString(),
+          },
+          { title: 'No link', url: null, state: 'new', publishedAt: null, foundAt: at(35).toISOString() },
+        ],
+      },
+    ])
+    const unchecked = { ...rows().feeds[0], checkedAt: null } as ReturnType<typeof rows>['feeds'][number]
+    expect(toAccountExport({ ...rows(), feeds: [unchecked] }, options).feeds[0]?.checkedAt).toBeNull()
   })
 
   it('lists the listening queue in its order, each book with when it was added', () => {

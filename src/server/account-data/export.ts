@@ -61,6 +61,9 @@ export const USER_TABLES: Record<string, string | null> = {
   /** Email to Folio: the address, and each waiting item without its body or file. */
   mail_addresses: 'mailAddress',
   mail_items: 'mailWaiting',
+  /** Feeds followed, each with the posts Folio found in it. */
+  feeds: 'feeds',
+  feed_items: 'feeds',
 }
 
 export const EXPORT_FORMAT = 'folio-account'
@@ -353,6 +356,15 @@ export interface AccountRows {
     fileName: string | null
     size: number
     receivedAt: Date
+  }[]
+  /** Feeds followed, oldest first, each with its posts newest found first: what they are and what became of them. */
+  feeds: {
+    url: string
+    siteUrl: string | null
+    title: string
+    followedAt: Date
+    checkedAt: Date | null
+    items: { title: string; url: string | null; state: string; publishedAt: Date | null; foundAt: Date }[]
   }[]
   activity: { event: string; at: Date; ip: string | null; detail: unknown }[]
 }
@@ -729,6 +741,20 @@ export function toAccountExport(
       fileName: item.fileName,
       size: item.size,
       receivedAt: iso(item.receivedAt),
+    })),
+    feeds: rows.feeds.map((feed) => ({
+      url: feed.url,
+      siteUrl: feed.siteUrl,
+      title: feed.title,
+      followedAt: iso(feed.followedAt),
+      checkedAt: isoOrNull(feed.checkedAt),
+      items: feed.items.map((item) => ({
+        title: item.title,
+        url: item.url,
+        state: item.state,
+        publishedAt: isoOrNull(item.publishedAt),
+        foundAt: iso(item.foundAt),
+      })),
     })),
     activity: [...rows.activity]
       .sort((a, b) => b.at.getTime() - a.at.getTime())

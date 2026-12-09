@@ -360,6 +360,24 @@ describe('GET /account/export', () => {
       },
     ])
     expect(JSON.stringify(data)).not.toContain('file-bytes-that-must-not-leak')
+    expect(data.feeds).toEqual([
+      {
+        url: 'https://ada-mark.example.com/feed.xml',
+        siteUrl: 'https://ada-mark.example.com/',
+        title: 'ada-mark feed',
+        followedAt: '2026-12-09T10:30:00.000Z',
+        checkedAt: '2026-12-09T11:00:00.000Z',
+        items: [
+          {
+            title: 'ada-mark post',
+            url: 'https://ada-mark.example.com/1',
+            state: 'saved',
+            publishedAt: '2026-12-08T09:00:00.000Z',
+            foundAt: '2026-12-09T11:00:00.000Z',
+          },
+        ],
+      },
+    ])
     expect(data.readwiseSync).toEqual({
       sent: 7,
       sentThroughAt: null,

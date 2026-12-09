@@ -98,6 +98,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     aiEndpoint,
     [mailAddress],
     mailWaiting,
+    feeds,
+    feedItems,
     activity,
   ] = await Promise.all([
     db<{ user_agent: string | null; ip: string | null; created_at: Date; last_seen_at: Date; expires_at: Date }[]>`
@@ -540,6 +542,28 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select kind, subject, sender_name, sender_address, file_name, bytes, received_at from mail_items
       where user_id = ${userId} order by received_at, id`,
+    db<
+      {
+        id: string
+        url: string
+        site_url: string | null
+        title: string
+        created_at: Date
+        checked_at: Date | null
+      }[]
+    >`select id, url, site_url, title, created_at, checked_at from feeds where user_id = ${userId} order by created_at, id`,
+    db<
+      {
+        feed_id: string
+        title: string
+        url: string | null
+        state: string
+        published_at: Date | null
+        found_at: Date
+      }[]
+    >`
+      select feed_id, title, url, state, published_at, found_at from feed_items
+      where user_id = ${userId} order by found_at desc, published_at desc nulls last, id`,
     db<{ event: string; at: Date; ip: string | null; detail: unknown }[]>`
       select event, at, host(ip) as ip, detail from audit_events
       where user_id = ${userId} order by at desc, id desc`,
@@ -886,6 +910,22 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       fileName: item.file_name,
       size: item.bytes,
       receivedAt: item.received_at,
+    })),
+    feeds: feeds.map((feed) => ({
+      url: feed.url,
+      siteUrl: feed.site_url,
+      title: feed.title,
+      followedAt: feed.created_at,
+      checkedAt: feed.checked_at,
+      items: feedItems
+        .filter((item) => item.feed_id === feed.id)
+        .map((item) => ({
+          title: item.title,
+          url: item.url,
+          state: item.state,
+          publishedAt: item.published_at,
+          foundAt: item.found_at,
+        })),
     })),
     activity,
   }

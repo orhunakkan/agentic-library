@@ -50,6 +50,8 @@ describe('migrations', () => {
       'bookmarks',
       'daily_review_picks',
       'email_tokens',
+      'feed_items',
+      'feeds',
       'finished_books',
       'flashcard_reviews',
       'flashcards',

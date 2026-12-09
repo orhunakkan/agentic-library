@@ -64,7 +64,11 @@ describe('the foreign keys to users and user_books', () => {
         .sort(),
     ).toEqual(expected)
     const toBooks = keys.filter((k) => k.references === 'user_books').map((k) => `${k.table} ${k.rule}`)
-    expect(toBooks.filter((k) => !k.endsWith(' cascade'))).toEqual(['reading_time set null', 'user_books set null'])
+    expect(toBooks.filter((k) => !k.endsWith(' cascade'))).toEqual([
+      'feed_items set null',
+      'reading_time set null',
+      'user_books set null',
+    ])
   })
 })
 

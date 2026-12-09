@@ -58,6 +58,8 @@ import { Route as AccountBooksIndexRouteImport } from './routes/account/books/in
 import { Route as AccountBooksLookupRouteImport } from './routes/account/books/lookup'
 import { Route as AccountBooksNewRouteImport } from './routes/account/books/new'
 import { Route as AccountBooksNewAudiobookRouteImport } from './routes/account/books/new-audiobook'
+import { Route as AccountFeedFollowRouteImport } from './routes/account/feed/follow'
+import { Route as AccountFeedItemsRouteImport } from './routes/account/feed/items'
 import { Route as AccountFlashcardsIndexRouteImport } from './routes/account/flashcards/index'
 import { Route as AccountFlashcardsIdRouteImport } from './routes/account/flashcards/$id'
 import { Route as AccountFlashcardsNewRouteImport } from './routes/account/flashcards/new'
@@ -406,6 +408,16 @@ const AccountBooksNewAudiobookRoute =
     path: '/account/books/new-audiobook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AccountFeedFollowRoute = AccountFeedFollowRouteImport.update({
+  id: '/account/feed/follow',
+  path: '/account/feed/follow',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountFeedItemsRoute = AccountFeedItemsRouteImport.update({
+  id: '/account/feed/items',
+  path: '/account/feed/items',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountFlashcardsIndexRoute = AccountFlashcardsIndexRouteImport.update({
   id: '/account/flashcards/',
   path: '/account/flashcards/',
@@ -979,6 +991,8 @@ export interface FileRoutesByFullPath {
   '/account/books/lookup': typeof AccountBooksLookupRoute
   '/account/books/new': typeof AccountBooksNewRoute
   '/account/books/new-audiobook': typeof AccountBooksNewAudiobookRoute
+  '/account/feed/follow': typeof AccountFeedFollowRoute
+  '/account/feed/items': typeof AccountFeedItemsRoute
   '/account/flashcards/$id': typeof AccountFlashcardsIdRoute
   '/account/flashcards/new': typeof AccountFlashcardsNewRoute
   '/account/highlights/$id': typeof AccountHighlightsIdRoute
@@ -1131,6 +1145,8 @@ export interface FileRoutesByTo {
   '/account/books/lookup': typeof AccountBooksLookupRoute
   '/account/books/new': typeof AccountBooksNewRoute
   '/account/books/new-audiobook': typeof AccountBooksNewAudiobookRoute
+  '/account/feed/follow': typeof AccountFeedFollowRoute
+  '/account/feed/items': typeof AccountFeedItemsRoute
   '/account/flashcards/$id': typeof AccountFlashcardsIdRoute
   '/account/flashcards/new': typeof AccountFlashcardsNewRoute
   '/account/highlights/$id': typeof AccountHighlightsIdRoute
@@ -1284,6 +1300,8 @@ export interface FileRoutesById {
   '/account/books/lookup': typeof AccountBooksLookupRoute
   '/account/books/new': typeof AccountBooksNewRoute
   '/account/books/new-audiobook': typeof AccountBooksNewAudiobookRoute
+  '/account/feed/follow': typeof AccountFeedFollowRoute
+  '/account/feed/items': typeof AccountFeedItemsRoute
   '/account/flashcards/$id': typeof AccountFlashcardsIdRoute
   '/account/flashcards/new': typeof AccountFlashcardsNewRoute
   '/account/highlights/$id': typeof AccountHighlightsIdRoute
@@ -1438,6 +1456,8 @@ export interface FileRouteTypes {
     | '/account/books/lookup'
     | '/account/books/new'
     | '/account/books/new-audiobook'
+    | '/account/feed/follow'
+    | '/account/feed/items'
     | '/account/flashcards/$id'
     | '/account/flashcards/new'
     | '/account/highlights/$id'
@@ -1590,6 +1610,8 @@ export interface FileRouteTypes {
     | '/account/books/lookup'
     | '/account/books/new'
     | '/account/books/new-audiobook'
+    | '/account/feed/follow'
+    | '/account/feed/items'
     | '/account/flashcards/$id'
     | '/account/flashcards/new'
     | '/account/highlights/$id'
@@ -1742,6 +1764,8 @@ export interface FileRouteTypes {
     | '/account/books/lookup'
     | '/account/books/new'
     | '/account/books/new-audiobook'
+    | '/account/feed/follow'
+    | '/account/feed/items'
     | '/account/flashcards/$id'
     | '/account/flashcards/new'
     | '/account/highlights/$id'
@@ -1895,6 +1919,8 @@ export interface RootRouteChildren {
   AccountBooksLookupRoute: typeof AccountBooksLookupRoute
   AccountBooksNewRoute: typeof AccountBooksNewRoute
   AccountBooksNewAudiobookRoute: typeof AccountBooksNewAudiobookRoute
+  AccountFeedFollowRoute: typeof AccountFeedFollowRoute
+  AccountFeedItemsRoute: typeof AccountFeedItemsRoute
   AccountFlashcardsIdRoute: typeof AccountFlashcardsIdRoute
   AccountFlashcardsNewRoute: typeof AccountFlashcardsNewRoute
   AccountHighlightsIdRoute: typeof AccountHighlightsIdRoute
@@ -2343,6 +2369,20 @@ declare module '@tanstack/react-router' {
       path: '/account/books/new-audiobook'
       fullPath: '/account/books/new-audiobook'
       preLoaderRoute: typeof AccountBooksNewAudiobookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/feed/follow': {
+      id: '/account/feed/follow'
+      path: '/account/feed/follow'
+      fullPath: '/account/feed/follow'
+      preLoaderRoute: typeof AccountFeedFollowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/feed/items': {
+      id: '/account/feed/items'
+      path: '/account/feed/items'
+      fullPath: '/account/feed/items'
+      preLoaderRoute: typeof AccountFeedItemsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/flashcards/': {
@@ -3103,6 +3143,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccountBooksLookupRoute: AccountBooksLookupRoute,
   AccountBooksNewRoute: AccountBooksNewRoute,
   AccountBooksNewAudiobookRoute: AccountBooksNewAudiobookRoute,
+  AccountFeedFollowRoute: AccountFeedFollowRoute,
+  AccountFeedItemsRoute: AccountFeedItemsRoute,
   AccountFlashcardsIdRoute: AccountFlashcardsIdRoute,
   AccountFlashcardsNewRoute: AccountFlashcardsNewRoute,
   AccountHighlightsIdRoute: AccountHighlightsIdRoute,

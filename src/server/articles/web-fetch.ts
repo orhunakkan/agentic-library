@@ -6,7 +6,7 @@ import type { Readable, Transform } from 'node:stream'
 import zlib from 'node:zlib'
 import { isTestHost, parseArticleUrl } from '../../shared/articles/article-url.ts'
 import { MAX_PAGE_BYTES, MAX_PICTURE_BYTES, type WebFetchProblem } from '../../shared/articles/contract.ts'
-import { type FeedProblem, MAX_FEED_BYTES } from '../../shared/feeds/contract.ts'
+import { MAX_FEED_BYTES } from '../../shared/feeds/contract.ts'
 import { fixedLookup, systemResolve } from '../outbound-address.ts'
 import { logError } from '../redact.ts'
 import { checkAddresses, type ResolvedAddress } from './address-guard.ts'
@@ -28,7 +28,7 @@ export type FeedFetchResult =
       lastModified: string | null
     }
   /** `gone` when the server said 410: the feed was taken down for good. */
-  | { ok: false; problem: FeedProblem; gone?: true }
+  | { ok: false; problem: WebFetchProblem | 'not_feed'; gone?: true }
 
 /** The validators of a feed's last answer, sent so an unchanged feed answers 304 without a body. */
 export interface FeedValidators {

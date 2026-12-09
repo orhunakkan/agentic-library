@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { parseArticleUrl } from '../../shared/articles/article-url.ts'
+import { type ArticleUrlOptions, parseArticleUrl } from '../../shared/articles/article-url.ts'
 import { parseHtml } from '../../shared/import/html.ts'
 
 /** The most feed links tried for one page. */
@@ -13,7 +13,7 @@ const words = (value: string | undefined) => (value ?? '').toLowerCase().split(/
  * The feeds a page offers in its `<link rel="alternate">` tags, of type RSS, Atom or JSON Feed: resolved against the
  * page, checked as article addresses, without repeats, in page order, at most 5.
  */
-export function feedLinks(html: string, pageUrl: string): string[] {
+export function feedLinks(html: string, pageUrl: string, options: ArticleUrlOptions = {}): string[] {
   const found: string[] = []
   for (const link of parseHtml(html).querySelectorAll('link')) {
     if (found.length >= MAX_LINKS) break
@@ -27,7 +27,7 @@ export function feedLinks(html: string, pageUrl: string): string[] {
     } catch {
       continue
     }
-    const checked = parseArticleUrl(resolved.href)
+    const checked = parseArticleUrl(resolved.href, options)
     if (checked.ok && !found.includes(checked.url.href)) found.push(checked.url.href)
   }
   return found

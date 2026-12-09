@@ -65,6 +65,8 @@ export type AuditEvent =
   | 'mail.received'
   | 'mail_address.created'
   | 'mail_address.removed'
+  | 'feed.followed'
+  | 'feed.unfollowed'
 
 export async function recordEvent(
   db: Db,

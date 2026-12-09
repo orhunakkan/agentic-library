@@ -8,6 +8,7 @@ import {
   BOOK_DOWNLOAD_LIMIT,
   charactersRetryAt,
   EXPORT_LIMIT,
+  FEED_FOLLOW_LIMIT,
   IMPORT_LIMIT,
   type Limit,
   LOOKUP_LIMIT,
@@ -42,6 +43,7 @@ const EVENT_QUOTAS = {
   export: { limit: EXPORT_LIMIT, events: ['account.exported'] },
   'book-download': { limit: BOOK_DOWNLOAD_LIMIT, events: ['book.downloaded'] },
   'mail-in': { limit: MAIL_IN_LIMIT, events: ['mail.received'] },
+  'feed-follow': { limit: FEED_FOLLOW_LIMIT, events: ['feed.followed'] },
   'api-key': {
     limit: API_KEY_LIMIT,
     events: [

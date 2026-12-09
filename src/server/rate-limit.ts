@@ -70,6 +70,8 @@ export const REPO_VIEW_LIMIT: Limit = { max: 600, windowMs: 60 * MINUTE, blockMs
 export const ARTICLE_FETCH_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
 export const ARTICLE_PICTURE_LIMIT: Limit = { max: 1200, windowMs: 60 * MINUTE, blockMs: 0 }
 export const ARTICLE_SAVE_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
+/** Feeds followed per reader, counted by the audit event; each follow fetches up to 6 addresses. */
+export const FEED_FOLLOW_LIMIT: Limit = { max: 30, windowMs: 60 * MINUTE, blockMs: 0 }
 
 /** Searches of Project Gutenberg's free books per reader, kept in memory like the article fetches. */
 export const GUTENBERG_SEARCH_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }

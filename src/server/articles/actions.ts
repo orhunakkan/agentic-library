@@ -39,7 +39,7 @@ const BODY_BYTES = 4 * 1024
 const articles = signedInEndpoints<ArticleErrorCode>({ maxBytes: BODY_BYTES })
 const { fail } = articles
 
-const PROBLEM_STATUSES: Record<WebFetchProblem, number> = {
+export const PROBLEM_STATUSES: Record<WebFetchProblem, number> = {
   blocked: 422,
   page_not_found: 404,
   refused: 422,
@@ -49,7 +49,7 @@ const PROBLEM_STATUSES: Record<WebFetchProblem, number> = {
   unavailable: 502,
 }
 
-function fetchOptions(extra: WebFetchOptions): WebFetchOptions {
+export function fetchOptions(extra: WebFetchOptions = {}): WebFetchOptions {
   const config = getConfig()
   return {
     ownHosts: [new URL(config.appOrigin).hostname],
