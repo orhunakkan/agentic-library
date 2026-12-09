@@ -1,8 +1,44 @@
+import { flushSync } from 'react-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { HINTS } from '~/client/features/run-code/run-messages'
-import { RUN_TIME_LIMIT } from '~/client/features/run-code/sandbox/protocol'
+import { ENGINE_LOAD_LIMIT, RUN_TIME_LIMIT } from '~/client/features/run-code/sandbox/protocol'
 import { useRunner } from '~/client/features/run-code/use-runner'
 import { mountHook } from '../../../../support/client/mount'
+
+/**
+ * While `inert.on` is set, the frames the hook makes run nothing, so a test can speak for the frame: it sends the
+ * messages a slow package download or a failed one would, from the frame's own window.
+ */
+const inert = vi.hoisted(() => ({ on: false }))
+vi.mock('~/client/features/run-code/sandbox/frame-source', async (original) => {
+  const real = await original<typeof import('~/client/features/run-code/sandbox/frame-source')>()
+  return { ...real, frameHtml: (origin: string) => (inert.on ? '<!doctype html>' : real.frameHtml(origin)) }
+})
+
+/** Sends a message as the frame, and renders what it changes at once, so no wait moves a faked clock. */
+function speakForFrame(frame: HTMLIFrameElement) {
+  return (data: unknown) =>
+    flushSync(() => window.dispatchEvent(new MessageEvent('message', { data, source: frame.contentWindow })))
+}
+
+/** Starts a Python run in an inert frame and answers for it until the run is sent, with a known id. */
+async function inertPythonRun() {
+  inert.on = true
+  onTestFinished(() => {
+    inert.on = false
+  })
+  const id = '00000000-0000-4000-8000-000000000002'
+  vi.spyOn(crypto, 'randomUUID').mockReturnValue(id)
+  const hook = mountHook(useRunner, 'python')
+  void hook.current.run('import numpy')
+  const frame = onlyFrame()
+  const say = speakForFrame(frame)
+  say({ kind: 'ready' })
+  await Promise.resolve()
+  say({ kind: 'loading', id, engine: 'python' })
+  expect(hook.current.status).toBe('loading')
+  return { hook, frame, say, id }
+}
 
 /**
  * The code runs for real, in the sandboxed frame and worker the hook makes. The frame is hidden and has no role, so it
@@ -207,5 +243,33 @@ describe('useRunner', () => {
     expect(frame.isConnected).toBe(false)
     expect(vi.getTimerCount()).toBe(0)
     expect(removeListener).toHaveBeenCalledWith('message', expect.any(Function))
+  })
+
+  it('gives a package download its own time, and names the packages that didn’t load in time', async () => {
+    fakeTimers()
+    const { hook, frame, say, id } = await inertPythonRun()
+
+    vi.advanceTimersByTime(ENGINE_LOAD_LIMIT - 1)
+    say({ kind: 'loading', id, engine: 'python', packages: ['numpy'] })
+    expect(hook.current).toMatchObject({ status: 'loading', packages: ['numpy'] })
+
+    vi.advanceTimersByTime(ENGINE_LOAD_LIMIT - 1)
+    expect(frame.isConnected).toBe(true)
+    vi.advanceTimersByTime(1)
+
+    expect(frame.isConnected).toBe(false)
+    await vi.waitFor(() => expect(hook.current.status).toBe('packages_failed'))
+    expect(hook.current.packages).toEqual(['numpy'])
+  })
+
+  it('says which packages failed to load, and keeps Python’s frame', async () => {
+    const { hook, frame, say, id } = await inertPythonRun()
+
+    say({ kind: 'loading', id, engine: 'python', packages: ['numpy', 'pandas'] })
+    say({ kind: 'failed', id, reason: 'packages' })
+
+    await vi.waitFor(() => expect(hook.current.status).toBe('packages_failed'))
+    expect(hook.current).toMatchObject({ busy: false, packages: ['numpy', 'pandas'] })
+    expect(frame.isConnected).toBe(true)
   })
 })

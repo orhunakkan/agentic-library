@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url'
 import { createContext, runInContext } from 'node:vm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { inspect } from '~/client/features/run-code/sandbox/inspect'
 import type { FrameMessage, OutputEntry } from '~/client/features/run-code/sandbox/protocol'
 import { type WorkerEvent, type WorkerScope, workerMain } from '~/client/features/run-code/sandbox/worker-main'
+import { PYTHON_IMPORTS } from '~/shared/run-code/python-packages'
 
 const PYODIDE = fileURLToPath(new URL('../../../../../../node_modules/pyodide/', import.meta.url))
 
@@ -43,11 +44,11 @@ function fakeWorker(load: (url: string) => Promise<unknown> = nodeLoad) {
   workerMain(inspect, scope, load)
   let n = 0
   const send = (data: unknown) => listeners.get('message')?.({ data, preventDefault: () => {} })
-  const run = (code: string, lang = 'javascript', engineBase = '') => {
+  const run = (code: string, lang = 'javascript', engineBase = '', imports: Record<string, string> = {}) => {
     const id = `r${++n}`
     const from = messages.length
     const finished = new Promise<void>((resolve) => waiting.set(id, resolve))
-    send({ kind: 'run', id, lang, code, engineBase })
+    send({ kind: 'run', id, lang, code, engineBase, imports })
     return finished.then(() => messages.slice(from).filter((m) => 'id' in m && m.id === id))
   }
   return { messages, listeners, revoked, run, send }
@@ -300,6 +301,118 @@ describe('Python', () => {
       { kind: 'loading', id: 'r1', engine: 'python' },
       { kind: 'failed', id: 'r1', reason: 'engine' },
     ])
+  })
+})
+
+/**
+ * A stand-in for Pyodide, loaded through the worker's `load`, for what the real one can't show in Node without the
+ * packages' wheels: which packages an example's imports load, and when. Its `find_imports` reads `import` and `from`
+ * lines, and `loadPackage` marks the names loaded unless told to fail.
+ */
+function fakePython(loadPackage: (names: string[]) => Promise<unknown> = async () => []) {
+  const loadedPackages: Record<string, string> = {}
+  const engine = {
+    runPython: () => undefined,
+    runPythonAsync: async () => undefined,
+    setStdout: () => {},
+    setStderr: () => {},
+    globals: { get: () => () => ({ destroy: () => {} }) },
+    pyodide_py: {
+      code: {
+        find_imports: (code: string) => ({
+          toJs: () => [...code.matchAll(/^\s*(?:import|from)\s+([\w.]+)/gm)].map((found) => found[1]),
+          destroy: () => {},
+        }),
+      },
+    },
+    loadedPackages,
+    loadPackage: vi.fn(async (names: string[], options: unknown) => {
+      await loadPackage(names)
+      for (const name of names) loadedPackages[name] = 'default channel'
+      return options
+    }),
+  }
+  const load = async () => ({ loadPyodide: async () => engine })
+  return { engine, load }
+}
+
+describe('Python packages', () => {
+  it('loads the packages an example imports once, naming them, before the run starts', async () => {
+    const { engine, load } = fakePython()
+    const { run } = fakeWorker(load)
+
+    const first = await run(
+      'import numpy as np\nfrom pandas.api import types\nimport numpy.linalg',
+      'python',
+      '/',
+      PYTHON_IMPORTS,
+    )
+
+    expect(first.slice(0, 3)).toEqual([
+      { kind: 'loading', id: 'r1', engine: 'python' },
+      { kind: 'loading', id: 'r1', engine: 'python', packages: ['numpy', 'pandas'] },
+      { kind: 'started', id: 'r1' },
+    ])
+    expect(engine.loadPackage).toHaveBeenCalledWith(['numpy', 'pandas'], {
+      checkIntegrity: true,
+      messageCallback: expect.any(Function),
+    })
+    expect(doneOf(first)).toEqual({ kind: 'done', id: 'r1', ms: expect.any(Number) })
+
+    const second = await run('import numpy\nimport sympy', 'python', '/', PYTHON_IMPORTS)
+    expect(second.slice(0, 2)).toEqual([
+      { kind: 'loading', id: 'r2', engine: 'python', packages: ['sympy'] },
+      { kind: 'started', id: 'r2' },
+    ])
+    const third = await run('import numpy, sympy', 'python', '/', PYTHON_IMPORTS)
+    expect(third[0]).toEqual({ kind: 'started', id: 'r3' })
+    expect(engine.loadPackage).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves an import outside the set to Python, and loads a package through its other import names', async () => {
+    const { engine, load } = fakePython()
+    const { run } = fakeWorker(load)
+
+    const unknown = await run('import scipy\nimport os\nimport constructor', 'python', '/', PYTHON_IMPORTS)
+    expect(unknown.slice(0, 2)).toEqual([
+      { kind: 'loading', id: 'r1', engine: 'python' },
+      { kind: 'started', id: 'r1' },
+    ])
+    expect(engine.loadPackage).not.toHaveBeenCalled()
+
+    await run('import dateutil', 'python', '/', PYTHON_IMPORTS)
+    expect(engine.loadPackage).toHaveBeenCalledWith(['python-dateutil'], expect.anything())
+  })
+
+  it('loads nothing when the page sends no imports', async () => {
+    const { engine, load } = fakePython()
+    const { send, messages } = fakeWorker(load)
+    send({ kind: 'run', id: 'old', lang: 'python', code: 'import numpy', engineBase: '/' })
+    await vi.waitFor(() => expect(messages.at(-1)).toMatchObject({ kind: 'done', id: 'old' }))
+    expect(engine.loadPackage).not.toHaveBeenCalled()
+  })
+
+  it('says the packages failed when loading throws or leaves one unloaded, and tries again next run', async () => {
+    let fail = true
+    const { engine, load } = fakePython(async () => {
+      if (fail) throw new Error('offline')
+    })
+    const { run } = fakeWorker(load)
+
+    expect((await run('import numpy', 'python', '/', PYTHON_IMPORTS)).slice(1)).toEqual([
+      { kind: 'loading', id: 'r1', engine: 'python', packages: ['numpy'] },
+      { kind: 'failed', id: 'r1', reason: 'packages' },
+    ])
+
+    fail = false
+    engine.loadPackage.mockImplementationOnce(async () => [])
+    expect(await run('import numpy', 'python', '/', PYTHON_IMPORTS)).toEqual([
+      { kind: 'loading', id: 'r2', engine: 'python', packages: ['numpy'] },
+      { kind: 'failed', id: 'r2', reason: 'packages' },
+    ])
+
+    const third = await run('import numpy', 'python', '/', PYTHON_IMPORTS)
+    expect(third.map((m) => m.kind)).toEqual(['loading', 'started', 'done'])
   })
 })
 

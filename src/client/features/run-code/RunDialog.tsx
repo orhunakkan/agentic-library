@@ -128,7 +128,7 @@ function RunPanel({ target, edits }: { target: RunTarget; edits: RunEdits }) {
     else edits.set(key, next)
   }
   const start = () => void runner.run(code)
-  const { status, output, error, hint, ms, busy } = runner
+  const { status, output, error, hint, ms, busy, packages } = runner
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -220,7 +220,7 @@ function RunPanel({ target, edits }: { target: RunTarget; edits: RunEdits }) {
       </section>
       <div className="space-y-1">
         <p role="status" data-testid="run-status" className="text-[14px] text-body">
-          {statusText({ status, lang, mac, ms, empty: output.count === 0, line: error?.line })}
+          {statusText({ status, lang, mac, ms, empty: output.count === 0, line: error?.line, packages })}
         </p>
         {hint && (
           <p data-testid="run-hint" className="text-[14px] text-muted">

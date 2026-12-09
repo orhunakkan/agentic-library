@@ -32,6 +32,9 @@ interface Python {
   setStdout(options: { write: (buffer: Uint8Array) => number }): void
   setStderr(options: { write: (buffer: Uint8Array) => number }): void
   globals: { get(name: string): () => { destroy?: () => void } }
+  pyodide_py: { code: { find_imports(code: string): { toJs(): unknown; destroy(): void } } }
+  loadPackage(names: string[], options: { checkIntegrity: boolean; messageCallback: () => void }): Promise<unknown>
+  loadedPackages: Record<string, unknown>
 }
 
 interface Sqlite {
@@ -419,7 +422,34 @@ export function workerMain(
     }
   }
 
-  const runPython = async (owner: Run, code: string, base: string) => {
+  /** The packages the code imports that Folio serves and Pyodide hasn't loaded yet, by the top-level name of each import. */
+  const packagesFor = (engine: Python, code: string, imports: Map<string, string>): string[] => {
+    const found = engine.pyodide_py.code.find_imports(code)
+    let names: unknown
+    try {
+      names = found.toJs()
+    } finally {
+      found.destroy()
+    }
+    const wanted = new Set<string>()
+    for (const name of Array.isArray(names) ? names : []) {
+      const known = imports.get(String(name).split('.')[0] ?? '')
+      if (known && !Object.hasOwn(engine.loadedPackages, known)) wanted.add(known)
+    }
+    return [...wanted]
+  }
+
+  /** Loads them, each checked against the lock's hash. Pyodide reports a failed download without throwing, so it checks. */
+  const loadPackages = async (owner: Run, engine: Python, packages: string[]): Promise<boolean> => {
+    post({ kind: 'loading', id: owner.id, engine: 'python', packages })
+    await engine.loadPackage(packages, { checkIntegrity: true, messageCallback: () => {} }).catch(() => null)
+    if (packages.every((name) => Object.hasOwn(engine.loadedPackages, name))) return true
+    owner.ended = true
+    post({ kind: 'failed', id: owner.id, reason: 'packages' })
+    return false
+  }
+
+  const runPython = async (owner: Run, code: string, base: string, imports: Map<string, string>) => {
     if (!python) {
       post({ kind: 'loading', id: owner.id, engine: 'python' })
       try {
@@ -436,6 +466,8 @@ export function workerMain(
       }
     }
     const engine = python
+    const packages = packagesFor(engine, code, imports)
+    if (packages.length && !(await loadPackages(owner, engine, packages))) return
     begin(owner)
     const globals = engine.globals.get('dict')()
     try {
@@ -532,7 +564,14 @@ export function workerMain(
   }
 
   scope.addEventListener('message', (event) => {
-    const request = event.data as { kind?: unknown; id?: unknown; lang?: unknown; code?: unknown; engineBase?: unknown }
+    const request = event.data as {
+      kind?: unknown
+      id?: unknown
+      lang?: unknown
+      code?: unknown
+      engineBase?: unknown
+      imports?: unknown
+    }
     if (request?.kind !== 'run' || typeof request.id !== 'string' || typeof request.code !== 'string') return
     if (run && !run.ended) return
     const owner: Run = {
@@ -549,7 +588,11 @@ export function workerMain(
     }
     run = owner
     const base = typeof request.engineBase === 'string' ? request.engineBase : ''
-    if (request.lang === 'python') void runPython(owner, request.code, base)
+    const imports = new Map<string, string>()
+    if (typeof request.imports === 'object' && request.imports !== null)
+      for (const [name, known] of Object.entries(request.imports))
+        if (typeof known === 'string') imports.set(name, known)
+    if (request.lang === 'python') void runPython(owner, request.code, base, imports)
     else if (request.lang === 'sql') void runSql(owner, request.code, base)
     else void runJavaScript(owner, request.code)
   })

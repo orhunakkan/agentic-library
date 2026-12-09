@@ -20,6 +20,8 @@ describe('parseFrameMessage', () => {
       { kind: 'done', id: 'r1', ms: 3, error: { message: 'Error' } },
       { kind: 'failed', id: 'r1', reason: 'engine' },
       { kind: 'failed', id: 'r1', reason: 'worker' },
+      { kind: 'failed', id: 'r1', reason: 'packages' },
+      { kind: 'loading', id: 'r1', engine: 'python', packages: ['numpy', 'python-dateutil', 'ruamel.yaml'] },
     ]
     for (const message of messages) expect(parseFrameMessage(message)).toEqual(message)
     for (const level of ['info', 'warn', 'error'])
@@ -58,6 +60,13 @@ describe('parseFrameMessage', () => {
       { kind: 'done', id: 'r', ms: 1, error: { message: 'x', line: 0 } },
       { kind: 'done', id: 'r', ms: 1, error: { message: 'x', stack: 'y' } },
       { kind: 'failed', id: 'r', reason: 'other' },
+      { kind: 'loading', id: 'r', engine: 'python', packages: [] },
+      { kind: 'loading', id: 'r', engine: 'python', packages: 'numpy' },
+      { kind: 'loading', id: 'r', engine: 'python', packages: [1] },
+      { kind: 'loading', id: 'r', engine: 'python', packages: [''] },
+      { kind: 'loading', id: 'r', engine: 'python', packages: ['<b>numpy</b>'] },
+      { kind: 'loading', id: 'r', engine: 'python', packages: ['num py'] },
+      { kind: 'loading', id: 'r', engine: 'sqlite', packages: ['numpy'] },
     ]
     for (const message of refused) expect(parseFrameMessage(message)).toBeNull()
   })
@@ -74,5 +83,14 @@ describe('parseFrameMessage', () => {
     const wide = Array.from({ length: 101 }, () => 'c')
     expect(parseFrameMessage(output([{ t: 'table', columns: wide, rows: [] }]))).toBeNull()
     expect(parseFrameMessage({ kind: 'done', id: 'r', ms: 1, error: { message: 'x'.repeat(20_001) } })).toBeNull()
+  })
+
+  it('takes 1 to 20 package names of 1 to 50 characters', () => {
+    const loading = (packages: string[]) => ({ kind: 'loading', id: 'r', engine: 'python', packages })
+    const names = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`)
+    expect(parseFrameMessage(loading(names(20)))).not.toBeNull()
+    expect(parseFrameMessage(loading(names(21)))).toBeNull()
+    expect(parseFrameMessage(loading(['x'.repeat(50)]))).not.toBeNull()
+    expect(parseFrameMessage(loading(['x'.repeat(51)]))).toBeNull()
   })
 })

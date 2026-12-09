@@ -6,7 +6,7 @@ export const MAX_RUN_CODE = 100_000
 export const RUN_TIME_LIMIT: Record<RunLang, number> = {
   javascript: 5_000,
   typescript: 5_000,
-  python: 10_000,
+  python: 20_000,
   sql: 5_000,
 }
 
@@ -33,15 +33,17 @@ export interface RunRequest {
   lang: FrameLang
   code: string
   engineBase: string
+  /** Each import name of the Python packages Folio serves, to its package: `PYTHON_IMPORTS`, which the worker can't import. */
+  imports: Record<string, string>
 }
 
 export type FrameMessage =
   | { kind: 'ready' }
-  | { kind: 'loading'; id: string; engine: Engine }
+  | { kind: 'loading'; id: string; engine: Engine; packages?: string[] }
   | { kind: 'started'; id: string }
   | { kind: 'output'; id: string; entries: OutputEntry[] }
   | { kind: 'done'; id: string; ms: number; error?: RunError }
-  | { kind: 'failed'; id: string; reason: 'engine' | 'worker' }
+  | { kind: 'failed'; id: string; reason: 'engine' | 'worker' | 'packages' }
 
 const MAX_ENTRIES = 1_000
 const MAX_TEXT = 20_000
@@ -50,6 +52,9 @@ const MAX_COLUMNS = 100
 const MAX_INDENT = 100
 const MAX_ID = 64
 const LEVELS: readonly string[] = ['log', 'info', 'warn', 'error']
+const MAX_PACKAGES = 20
+const PACKAGE_NAME = /^[A-Za-z0-9_.-]{1,50}$/
+const FAILURES: readonly string[] = ['engine', 'worker', 'packages']
 
 type Fields = Record<string, unknown>
 
@@ -62,6 +67,12 @@ const isText = (value: unknown, max = MAX_TEXT): value is string => typeof value
 const isId = (value: unknown): value is string => isText(value, MAX_ID) && value.length > 0
 const isTextRow = (value: unknown, max: number): value is string[] =>
   Array.isArray(value) && value.length <= max && value.every((cell) => isText(cell))
+
+const isPackages = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.length >= 1 &&
+  value.length <= MAX_PACKAGES &&
+  value.every((name) => typeof name === 'string' && PACKAGE_NAME.test(name))
 
 function isEntry(value: unknown): value is OutputEntry {
   if (!isObject(value)) return false
@@ -99,10 +110,13 @@ export function parseFrameMessage(value: unknown): FrameMessage | null {
   if (kind === 'ready') return hasKeys(value, ['kind']) ? { kind } : null
   if (!isId(id)) return null
   switch (kind) {
-    case 'loading':
-      return hasKeys(value, ['kind', 'id', 'engine']) && (value.engine === 'python' || value.engine === 'sqlite')
-        ? { kind, id, engine: value.engine }
-        : null
+    case 'loading': {
+      const { engine, packages } = value
+      if (!hasKeys(value, ['kind', 'id', 'engine'], ['packages'])) return null
+      if (engine !== 'python' && engine !== 'sqlite') return null
+      if (packages === undefined) return { kind, id, engine }
+      return engine === 'python' && isPackages(packages) ? { kind, id, engine, packages } : null
+    }
     case 'started':
       return hasKeys(value, ['kind', 'id']) ? { kind, id } : null
     case 'output': {
@@ -125,8 +139,8 @@ export function parseFrameMessage(value: unknown): FrameMessage | null {
       }
     }
     case 'failed':
-      return hasKeys(value, ['kind', 'id', 'reason']) && (value.reason === 'engine' || value.reason === 'worker')
-        ? { kind, id, reason: value.reason }
+      return hasKeys(value, ['kind', 'id', 'reason']) && FAILURES.includes(value.reason as string)
+        ? { kind, id, reason: value.reason as 'engine' | 'worker' | 'packages' }
         : null
     default:
       return null

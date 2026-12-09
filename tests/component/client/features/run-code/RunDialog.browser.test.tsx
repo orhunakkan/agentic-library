@@ -20,6 +20,7 @@ function stubRunner(state: Partial<Runner> = {}): Runner {
     error: null,
     hint: null,
     ms: 0,
+    packages: [],
     busy: false,
     run: vi.fn(async () => {}),
     stop: vi.fn(),

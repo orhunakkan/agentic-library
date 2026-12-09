@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { engineBase } from '~/shared/run-code/engines'
 import type { RunLang } from '~/shared/run-code/langs'
+import { PYTHON_IMPORTS } from '~/shared/run-code/python-packages'
 import { hintFor, type RunStatus } from './run-messages'
 import { FRAME_SANDBOX, frameHtml } from './sandbox/frame-source'
 import { appendOutput, EMPTY_OUTPUT, type Output } from './sandbox/output'
@@ -19,9 +20,11 @@ export interface RunnerState {
   error: RunError | null
   hint: string | null
   ms: number
+  /** The Python packages being loaded, or that failed to load. */
+  packages: string[]
 }
 
-const IDLE: RunnerState = { status: 'idle', output: EMPTY_OUTPUT, error: null, hint: null, ms: 0 }
+const IDLE: RunnerState = { status: 'idle', output: EMPTY_OUTPUT, error: null, hint: null, ms: 0, packages: [] }
 
 interface Frame {
   el: HTMLIFrameElement
@@ -71,9 +74,15 @@ export function useRunner(lang: RunLang) {
       const run = currentRun.current
       if (!run || message.id !== run.id) return
       switch (message.kind) {
-        case 'loading':
-          setState((s) => ({ ...s, status: 'loading' }))
+        case 'loading': {
+          const packages = message.packages
+          if (packages) {
+            if (run.timer) clearTimeout(run.timer)
+            run.timer = setTimeout(() => end('packages_failed'), ENGINE_LOAD_LIMIT)
+          }
+          setState((s) => ({ ...s, status: 'loading', packages: packages ?? s.packages }))
           return
+        }
         case 'started':
           if (run.timer) clearTimeout(run.timer)
           run.timer = setTimeout(() => end('timeout'), RUN_TIME_LIMIT[lang])
@@ -91,7 +100,8 @@ export function useRunner(lang: RunLang) {
           return
         }
         case 'failed':
-          end(message.reason === 'engine' ? 'engine_failed' : 'failed')
+          if (message.reason === 'packages') end('packages_failed', true)
+          else end(message.reason === 'engine' ? 'engine_failed' : 'failed')
       }
     }
     window.addEventListener('message', onMessage)
@@ -157,6 +167,7 @@ export function useRunner(lang: RunLang) {
           lang: lang === 'typescript' ? 'javascript' : lang,
           code: source,
           engineBase: warm(lang) ? engineBase(lang === 'python' ? 'python' : 'sqlite', window.location.origin) : '',
+          imports: lang === 'python' ? { ...PYTHON_IMPORTS } : {},
         } satisfies RunRequest,
         '*',
       )

@@ -33,7 +33,7 @@ describe('statusText', () => {
     expect(statusText({ ...js, status: 'error' })).toBe('Stopped by an error.')
     expect(statusText({ ...js, status: 'timeout' })).toBe('Stopped after 5 seconds. A loop or a timer may never end.')
     expect(statusText({ status: 'timeout', lang: 'python', mac: false })).toBe(
-      'Stopped after 10 seconds. A loop or a timer may never end.',
+      'Stopped after 20 seconds. A loop or a timer may never end.',
     )
     expect(statusText({ ...js, status: 'stopped' })).toBe('Stopped.')
     expect(statusText({ ...js, status: 'capped' })).toBe('Stopped: the output reached its limit.')
@@ -44,6 +44,28 @@ describe('statusText', () => {
       'Couldn’t get SQLite ready. Check your connection and try again.',
     )
     expect(statusText({ ...js, status: 'failed' })).toBe('Something went wrong. Try again.')
+  })
+
+  it('names the packages it loads, and the ones it couldn’t', () => {
+    const python = { lang: 'python', mac: false } as const
+    expect(statusText({ ...python, status: 'loading', packages: ['numpy'] })).toBe(
+      'Loading numpy. The first time downloads it once.',
+    )
+    expect(statusText({ ...python, status: 'loading', packages: ['numpy', 'pandas'] })).toBe(
+      'Loading numpy and pandas. The first time downloads them once.',
+    )
+    expect(statusText({ ...python, status: 'loading', packages: ['numpy', 'pandas', 'sympy'] })).toBe(
+      'Loading numpy, pandas and sympy. The first time downloads them once.',
+    )
+    expect(statusText({ ...python, status: 'loading', packages: [] })).toBe(
+      'Getting Python ready. The first time downloads about 12 MB.',
+    )
+    expect(statusText({ ...python, status: 'packages_failed', packages: ['numpy'] })).toBe(
+      'Couldn’t load numpy. Check your connection and try again.',
+    )
+    expect(statusText({ ...python, status: 'packages_failed', packages: ['sympy', 'pandas'] })).toBe(
+      'Couldn’t load sympy and pandas. Check your connection and try again.',
+    )
   })
 
   it('writes durations in milliseconds, then seconds', () => {
@@ -82,7 +104,10 @@ describe('hintFor', () => {
   })
 
   it('explains Python’s missing modules, input() and the network', () => {
-    expect(hintFor('python', "ModuleNotFoundError: No module named 'numpy'")).toBe(HINTS.python)
+    expect(hintFor('python', "ModuleNotFoundError: No module named 'scipy'")).toBe(HINTS.python)
+    expect(HINTS.python).toBe(
+      'Folio runs Python with its standard library, numpy, pandas and sympy. This module isn’t one of them.',
+    )
     expect(hintFor('python', "RuntimeError: input() isn't available here")).toBe(HINTS.input)
     expect(hintFor('python', 'JsException: TypeError: Failed to fetch')).toBe(HINTS.network)
     expect(hintFor('python', 'ZeroDivisionError: division by zero')).toBeNull()
