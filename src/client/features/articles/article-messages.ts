@@ -23,7 +23,7 @@ export type ArticleProblem =
   | 'failed'
 
 export const INTRO =
-  'Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed.'
+  'Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too.'
 export const EMPTY_INBOX = 'Nothing in your inbox. Articles you save land here.'
 export const EMPTY_ARCHIVE = 'Nothing archived yet. Archive an article when you’re done with it.'
 export const NEEDS_JAVASCRIPT = 'Saving articles needs JavaScript.'

@@ -67,14 +67,18 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   flashcards from a note attached to a book, which save to that book. Nothing is sent until you press a button.
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file
   (a Project Gutenberg text keeps its title, author and language, without Gutenberg's header and footer), a saved web
-  page, a Word document (.docx) or a FictionBook file (.fb2 or .fb2.zip). Your browser reads the file, so the file
-  itself is never uploaded, and the book is yours alone: no one else can open it. With no files to hand, search
+  page, a Word document (.docx) or a FictionBook file (.fb2 or .fb2.zip). Your browser reads the file, so a file you
+  pick is never uploaded, and the book is yours alone: no one else can open it. With no files to hand, search
   Project Gutenberg's free public-domain books on the books page and import one: Folio's server fetches the file, keeps
   no copy, and your browser imports it like any other, into your own library (`FREE_BOOKS=off` turns the search off).
   An EPUB or FictionBook file keeps its footnotes, which open from their markers, an EPUB its equations, and
   Markdown's `$…$` and `$$…$$` maths shows as equations too. Add an audiobook as one M4B file or the MP3 files of one
-  book (its audio is uploaded to your account), and save web articles to read later, in an inbox you archive them
-  from. Download each book or article as an EPUB that Folio
+  book (its audio is uploaded to your account), and save web articles and newsletters to read later, in an inbox you
+  archive them from. Where the server has [email to Folio](#email-to-folio) on, get a private address on Articles and
+  email newsletters and book files to it: a newsletter is saved as an article the next time you open Articles, and a
+  book file waits on the books page for you to import it. An emailed file passes through Folio's server, unlike one
+  you pick, and waits there until you import or discard it, for 30 days at most. Download each book or article as an
+  EPUB that Folio
   builds from what it keeps (its text, cover, pictures, footnotes and maths, not your original file), and each
   audiobook's files as you uploaded them. On Android, share a link or a book file to the installed
   app to save or import it; iPhones and iPads don’t offer this to web apps.
@@ -182,6 +186,59 @@ When you run Folio for yourself, set `AI_ENDPOINT_PRIVATE_ADDRESSES=allow` to le
 or its network, such as Ollama at `http://localhost:11434/v1`. It allows `http://` too. Link-local addresses, where
 cloud metadata services live, stay refused. Leave it unset on a server open to sign-ups: anyone with an account could
 then make the server call addresses on its own network.
+
+### Email to Folio
+
+Readers can have a private address, `<26 random letters and digits>@<MAIL_IN_DOMAIN>`, to send newsletters and book
+files to. Folio doesn't receive mail itself: a mail route posts each message to `POST /mail/in` on Folio, which keeps
+a newsletter, or each attached EPUB, PDF, Markdown or ZIP file up to 20 MB, until the reader's browser saves or
+discards it, for 30 days at most. A reader may have 25 items, 100 MB, waiting and receive 100 messages a day. It is off
+unless both settings are set:
+
+| Setting | What it is |
+|---|---|
+| `MAIL_IN_DOMAIN` | The domain the addresses use, such as `in.example.com`: a bare hostname. Unset turns it off, and `/mail/in` answers 404 |
+| `MAIL_IN_SECRET` | At least 32 characters (`openssl rand -hex 32`), which the mail route sends as `authorization: Bearer <secret>`. The `mail_in_secret` credential |
+
+Use a subdomain, so the route can't take over any address you already receive mail at. Keep the secret out of logs,
+shell history and command lines: anyone who has it can deliver mail to any reader.
+
+**With Cloudflare** (the domain's DNS on Cloudflare): in Email Routing, add the subdomain, which adds its MX and TXT
+records. Deploy the worker in [scripts/mail-in/email-worker.ts](scripts/mail-in/email-worker.ts) and give it Folio's
+address and the secret:
+
+```sh
+npx wrangler deploy scripts/mail-in/email-worker.ts --name folio-mail-in --compatibility-date 2026-12-01 \
+  --var FOLIO_URL:https://folio.example.com
+npx wrangler secret put MAIL_IN_SECRET --name folio-mail-in
+```
+
+Then add a catch-all routing rule for the subdomain that sends to the worker. Email Routing and Workers' free plan
+cover this. The worker refuses a message over 25 MB, bounces one Folio refuses for good (an unknown address, too
+large, or a full mailbox), and leaves any other failure for the sending server to try again.
+
+**Without Cloudflare**: any mail server that can pipe a message to a command can deliver it. Point the subdomain's MX
+record at it, and have it pipe each message for the subdomain to a script such as this one, with the secret in a file
+only the script's user can read (`authorization: Bearer <secret>` on one line):
+
+```sh
+#!/bin/sh
+# /usr/local/bin/folio-mail-in: delivers the message on stdin to Folio; $1 is the envelope recipient.
+code=$(curl --silent --output /dev/null --write-out '%{http_code}' --data-binary @- \
+  -H @/etc/folio/mail-in-headers -H "x-folio-to: $1" -H 'content-type: message/rfc822' \
+  https://folio.example.com/mail/in) || exit 75
+case "$code" in
+  202) exit 0 ;;
+  404) exit 67 ;;
+  413|429) exit 69 ;;
+  *) exit 75 ;;
+esac
+```
+
+With Postfix, that is a `pipe` transport in `master.cf` (`flags=q user=folio argv=/usr/local/bin/folio-mail-in
+${recipient}`), with the subdomain in `relay_domains` and mapped to the transport in `transport_maps`. The exit codes
+bounce an unknown address (67) or a refused message (69), and defer anything else (75). Folio doesn't listen for SMTP
+itself: port 25, TLS and spam filtering stay with your mail server.
 
 ## Limits
 

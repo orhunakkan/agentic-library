@@ -76,7 +76,12 @@ describe('the page’s lines', () => {
   })
   it('tells an Android reader about the share menu', () => {
     expect(INTRO).toMatch(
-      / On Android, you can also share a page to Folio from the share menu once Folio is installed\.$/,
+      / On Android, you can also share a page to Folio from the share menu once Folio is installed\. /,
+    )
+  })
+  it('says newsletters can be emailed to the reader’s Folio address', () => {
+    expect(INTRO).toMatch(
+      / Newsletters emailed to your Folio address, where this server offers one, are saved here too\.$/,
     )
   })
   it('offers Retry only where it may work', () => {

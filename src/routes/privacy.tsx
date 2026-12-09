@@ -98,6 +98,15 @@ function PrivacyPage() {
           unlink a book on its page.
         </p>
         <p>
+          If you get a Folio email address on Articles, mail sent to it passes through Cloudflare’s Email Routing to
+          Folio’s server. Folio keeps a newsletter’s text, subject and sender, or an attached book file with its name,
+          the subject and the sender, only until you save or discard it, and deletes it after 30 days. A newsletter you
+          save is kept like any article. For each message, Folio counts how many items and bytes it kept, never the
+          subject or sender, to hold each address to 100 messages a day. Turning the address off, or making a new one,
+          stops mail to the old one at once. Your address and what waits (without its text or file) are in your data’s
+          download, and deleting your account deletes them.
+        </p>
+        <p>
           If you add a passkey, Folio keeps its public key, its credential id, a name for it, when you added it and last
           used it, and whether it’s synced between your devices. Never your fingerprint, face or PIN: those stay on your
           device, which only tells Folio it checked them. Resetting your password removes every passkey.

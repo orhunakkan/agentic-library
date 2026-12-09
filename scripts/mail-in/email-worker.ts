@@ -1,0 +1,52 @@
+/**
+ * A Cloudflare Email Worker that delivers mail sent to readers' Folio addresses: Email Routing hands it each message
+ * for the subdomain (a catch-all rule), and it posts the raw message to Folio's /mail/in with the shared secret. Deploy
+ * it with `npx wrangler deploy scripts/mail-in/email-worker.ts --name folio-mail-in`, with FOLIO_URL as a variable and
+ * MAIL_IN_SECRET as a secret (`npx wrangler secret put MAIL_IN_SECRET`). It holds no state and logs nothing of a
+ * message. A message Folio can't take for good is rejected, so the sender gets a bounce; anything else throws, so the
+ * message isn't accepted and the sending server tries again later.
+ */
+
+/** The largest message Folio takes, Cloudflare Email Routing's own limit. */
+export const MAX_MESSAGE_BYTES = 25 * 1024 * 1024
+
+/** The part of Cloudflare's ForwardableEmailMessage the worker uses. */
+export interface EmailMessage {
+  /** The envelope recipient: the reader's address. */
+  readonly to: string
+  readonly raw: ReadableStream<Uint8Array>
+  readonly rawSize: number
+  setReject(reason: string): void
+}
+
+export interface Env {
+  /** Folio's origin, such as https://agenticlibrary.app. */
+  FOLIO_URL: string
+  MAIL_IN_SECRET: string
+}
+
+/** What the sender is told for each answer that means the message can never be delivered. */
+const REJECTIONS: Record<number, string> = {
+  404: 'No such address',
+  413: 'Message too large',
+  429: 'This mailbox is full. Try again tomorrow.',
+}
+
+export default {
+  async email(message: EmailMessage, env: Env): Promise<void> {
+    if (message.rawSize > MAX_MESSAGE_BYTES) return message.setReject('Message too large')
+    const response = await fetch(`${env.FOLIO_URL.replace(/\/+$/, '')}/mail/in`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${env.MAIL_IN_SECRET}`,
+        'x-folio-to': message.to,
+        'content-type': 'message/rfc822',
+      },
+      body: await new Response(message.raw).arrayBuffer(),
+    })
+    if (response.status === 202) return
+    const rejection = REJECTIONS[response.status]
+    if (rejection) return message.setReject(rejection)
+    throw new Error(`Folio answered ${response.status}; the message is left for the sender to retry`)
+  },
+}
