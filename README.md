@@ -215,7 +215,7 @@ npx wrangler secret put MAIL_IN_SECRET --name folio-mail-in
 
 Then add a catch-all routing rule for the subdomain that sends to the worker. Email Routing and Workers' free plan
 cover this. The worker refuses a message over 25 MB, bounces one Folio refuses for good (an unknown address, too
-large, or a full mailbox), and leaves any other failure for the sending server to try again.
+large, unreadable, or a full mailbox), and leaves any other failure for the sending server to try again.
 
 **Without Cloudflare**: any mail server that can pipe a message to a command can deliver it. Point the subdomain's MX
 record at it, and have it pipe each message for the subdomain to a script such as this one, with the secret in a file
@@ -230,7 +230,7 @@ code=$(curl --silent --output /dev/null --write-out '%{http_code}' --data-binary
 case "$code" in
   202) exit 0 ;;
   404) exit 67 ;;
-  413|429) exit 69 ;;
+  413|422|429) exit 69 ;;
   *) exit 75 ;;
 esac
 ```

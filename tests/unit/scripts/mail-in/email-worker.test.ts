@@ -53,6 +53,7 @@ describe('the email worker', () => {
   it.each([
     [404, 'No such address'],
     [413, 'Message too large'],
+    [422, 'Message could not be read'],
     [429, 'This mailbox is full. Try again tomorrow.'],
   ])('rejects a message Folio answers %i, saying why', async (status, reason) => {
     answering(new Response(null, { status }))
@@ -61,15 +62,12 @@ describe('the email worker', () => {
     expect(sent.rejected).toEqual([reason])
   })
 
-  it.each([401, 422, 500, 502])(
-    'throws on %i, so the message isn’t accepted and the sender tries again',
-    async (status) => {
-      answering(new Response(null, { status }))
-      const sent = message()
-      await expect(worker.email(sent, ENV)).rejects.toThrow(String(status))
-      expect(sent.rejected).toEqual([])
-    },
-  )
+  it.each([401, 500, 502])('throws on %i, so the message isn’t accepted and the sender tries again', async (status) => {
+    answering(new Response(null, { status }))
+    const sent = message()
+    await expect(worker.email(sent, ENV)).rejects.toThrow(String(status))
+    expect(sent.rejected).toEqual([])
+  })
 
   it('throws when Folio can’t be reached, so the sender tries again', async () => {
     answering(new TypeError('network'))

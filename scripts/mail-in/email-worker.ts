@@ -29,6 +29,8 @@ export interface Env {
 const REJECTIONS: Record<number, string> = {
   404: 'No such address',
   413: 'Message too large',
+  /** Reading a message gives the same answer every time, so sending it again only spends the reader's daily 100. */
+  422: 'Message could not be read',
   429: 'This mailbox is full. Try again tomorrow.',
 }
 
