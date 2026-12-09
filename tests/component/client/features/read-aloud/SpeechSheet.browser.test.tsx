@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
+import { UP_NEXT_DELAY_MS } from '~/client/features/player/player'
+import type { QueueItem, QueueState } from '~/shared/listen-queue/contract'
 import {
   deviceVoice,
   readAloudDock as dock,
@@ -19,13 +22,20 @@ const speech = vi.hoisted(() => ({ current: null as FakeSpeech | null }))
 vi.mock('~/client/features/read-aloud/browser-read-aloud', () => ({
   browserReadAloud: () => () => speech.current?.parts ?? null,
 }))
-/** The listening bookmarks load from a server function, which imports TanStack Start; this book has none. */
-vi.mock('~/server/account-functions', () => ({
+/**
+ * The listening bookmarks and the listening queue load from server functions, which import TanStack Start; this book
+ * has no bookmarks, and nothing is queued unless a test says so.
+ */
+const server = vi.hoisted(() => ({
   getAudioBookmarks: vi.fn(async () => ({ state: 'ready', bookmarks: [] })),
+  getListenQueue: vi.fn<() => Promise<QueueState>>(),
 }))
+vi.mock('~/server/account-functions', () => server)
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear()
+  await listenQueue.start(false)
+  server.getListenQueue.mockResolvedValue({ state: 'ready', items: [] })
   speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })
 })
 
@@ -226,5 +236,54 @@ describe('SpeechSheet’s Highlight pill', () => {
     await openSheet()
     await expect.element(sheet.getByRole('button', { name: 'Bookmark this moment' })).toBeVisible()
     await expect.element(highlightPill).not.toBeInTheDocument()
+  })
+})
+
+describe('SpeechSheet: up next', () => {
+  const WALDEN: QueueItem = {
+    book: 'walden',
+    title: 'Walden',
+    author: 'Henry David Thoreau',
+    kind: 'book',
+    href: '/library/thoreau/walden',
+  }
+  const ESSAYS: QueueItem = { ...WALDEN, book: 'essays', title: 'Essays', author: 'Ralph Waldo Emerson' }
+  const upNext = sheet.getByRole('region', { name: 'Up next' })
+  const toast = page.getByTestId('toast')
+  const posted = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.map(([input, init]) => [String(input), JSON.parse(String((init as RequestInit).body))])
+
+  it('lists the queue in the sheet, and at the end of the book plays the queued one with a toast', async () => {
+    server.getListenQueue.mockResolvedValue({ state: 'ready', items: [WALDEN] })
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ items: [] }), { status: 200 }))
+    await mountReadAloud()
+    await openSheet()
+    await expect.element(upNext.getByText('Walden', { exact: true })).toBeVisible()
+    await nextChapter.click()
+    await vi.waitFor(() => expect(said().at(-1)).toBe('Chapter 2. Self-Reliance.'))
+    speech.current?.finish()
+    await vi.waitFor(() => expect(said().at(-1)).toBe('Trust thyself.'))
+    speech.current?.finish()
+    await expect.element(toast, { timeout: UP_NEXT_DELAY_MS + 3000 }).toHaveTextContent('Up next: Walden')
+    await vi.waitFor(() => expect(said().at(-1)).toBe('Chapter 1. History.'))
+    expect(posted(fetchSpy)).toEqual([['/account/listen-queue', { intent: 'remove', book: 'walden' }]])
+    /** Starting another book closes the sheet to the dock, as it always has; the queue is now empty. */
+    await vi.waitFor(() => expect(listenQueue.getSnapshot().items).toEqual([]))
+  })
+
+  it('takes a queued book off the queue when the reader starts it by hand', async () => {
+    server.getListenQueue.mockResolvedValue({ state: 'ready', items: [ESSAYS, WALDEN] })
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ items: [WALDEN] }), { status: 200 }))
+    await mountReadAloud()
+    await vi.waitFor(() => expect(listenQueue.has('essays')).toBe(true))
+    await openSheet()
+    await vi.waitFor(() =>
+      expect(posted(fetchSpy)).toEqual([['/account/listen-queue', { intent: 'remove', book: 'essays' }]]),
+    )
+    await expect.element(upNext.getByText('Essays', { exact: true })).not.toBeInTheDocument()
   })
 })

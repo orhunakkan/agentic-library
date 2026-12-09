@@ -23,7 +23,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
 - **Listen.** Any book can be read aloud by your device’s own voices, or by the Folio voice: a natural voice in many
   languages that runs in your browser, sounds the same on every device and, once downloaded, works offline. English,
   German, Dutch and Brazilian Portuguese have a second Folio voice to choose from. Each sentence is marked as it’s
-  spoken, the page turns by itself, and the reading carries on while you browse the library.
+  spoken, the page turns by itself, and the reading carries on while you browse the library. With an account, queue
+  books, articles and whole shelves under Up next, and they play one after another: when one ends, the next starts at
+  your place in it.
   With an account, ElevenLabs voices can read too on your own ElevenLabs key, OpenAI’s voices on your OpenAI key, and
   a speech server you run, such as Kokoro-FastAPI, through your own endpoint. OpenAI’s and your endpoint’s voices
   mark the sentence being read but not each word. With an account, import an M4B or MP3

@@ -9,6 +9,7 @@ import {
 import { isMemorySpeechKey } from '~/client/features/read-aloud/memory-speech'
 import type { DownloadNotice } from '~/client/features/read-aloud/messages'
 import { voiceItem } from '~/client/features/read-aloud/position-store'
+import { browserTimers, type Timers } from '~/client/features/read-aloud/speaker'
 import type { OutboxItem } from '~/client/features/sync/outbox'
 import type { AudioBookmarkView } from '~/shared/bookmarks/audio'
 import { createArbiter } from './arbitration'
@@ -37,7 +38,15 @@ export interface PlayerDeps {
   lockScreen?: (actions: LockScreenActions) => LockScreen
   /** Where an audiobook's file plays from: a downloaded file's object URL, or its own address. */
   sourceOf?: (url: string) => string
+  /** What plays when read aloud ends a book: the next book queued, taken off the queue, or null for none. */
+  upNext?: () => Promise<{ book: string; title: string } | null>
+  /** Tells the reader that read aloud went on to the next book. */
+  onUpNext?: (title: string) => void
+  timers?: Timers
 }
+
+/** How long read aloud waits after a book ends before it starts the next one queued. */
+export const UP_NEXT_DELAY_MS = 2000
 
 export interface PlayerState {
   audiobook: TransportState
@@ -179,6 +188,32 @@ export function createPlayer(deps: PlayerDeps): Player {
     changed(true)
   }
 
+  const timers = deps.timers ?? browserTimers
+  /** Counts the ends of books, so only the latest can play what's next. */
+  let ends = 0
+  /** The end waiting to play what's next; cleared once read aloud starts, pauses or closes. */
+  let waiting: number | null = null
+
+  /**
+   * After read aloud ends a book, plays the next one queued at its saved place, after a pause, unless the reader has
+   * started, paused or closed something since. The end-of-chapter sleep timer counts the book's end as its chapter's
+   * end, so it ends there and nothing more plays.
+   */
+  const playUpNext = () => {
+    if (arbiter.partEnded() === 'stop' || !deps.upNext) return
+    const { upNext } = deps
+    const end = ++ends
+    waiting = end
+    const still = () => waiting === end && reading !== null && readAloudState.status === 'ended'
+    timers.setTimeout(async () => {
+      if (!still()) return
+      const next = await upNext()
+      if (!next || !still()) return
+      readAloud.start(next.book, { kind: 'saved' })
+      deps.onUpNext?.(next.title)
+    }, UP_NEXT_DELAY_MS)
+  }
+
   const startReading = () => {
     stopReading()
     if (!factory) return
@@ -190,13 +225,16 @@ export function createPlayer(deps: PlayerDeps): Player {
       arbiter,
       onState: (next) => {
         readAloudState = next
+        if (next.status !== 'ended') waiting = null
         changed(true)
       },
       onSaved: (book, saved) => {
         /** A repository file or a daily review keeps no place: the server would refuse it, and the outbox drops a refused batch. */
         if (isMemorySpeechKey(book)) return
         deps.queue(voiceItem(deps.storage, book, saved, Date.now()))
-        if (saved === null) deps.onBookFinished({ slug: book, title: controller.state().book?.title ?? book })
+        if (saved !== null) return
+        deps.onBookFinished({ slug: book, title: controller.state().book?.title ?? book })
+        playUpNext()
       },
       onNotice: deps.onNotice,
     })

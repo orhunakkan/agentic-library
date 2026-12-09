@@ -85,9 +85,10 @@ function PrivacyPage() {
           choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter
           it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each
           highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it
-          again, and which highlights it picked for today, the books you removed from your library, reading and
-          listening places, reader settings and the AI and voice models you chose. An API key you save is kept
-          encrypted, and is never shown or sent back to your browser.
+          again, and which highlights it picked for today, the books you removed from your library, your listening queue
+          (which books and articles, in which order, until you clear it or delete your account), reading and listening
+          places, reader settings and the AI and voice models you chose. An API key you save is kept encrypted, and is
+          never shown or sent back to your browser.
         </p>
         <p>
           For each EPUB or PDF you import, Folio keeps a fingerprint of the file (an MD5 of small samples of it and of

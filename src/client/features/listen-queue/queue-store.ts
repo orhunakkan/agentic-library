@@ -139,9 +139,10 @@ export class ListenQueueStore {
     return true
   }
 
-  async remove(book: string): Promise<boolean> {
+  /** Takes a book off the queue; `quiet` leaves a refusal unsaid, for removals the reader didn't ask for. */
+  async remove(book: string, { quiet = false }: { quiet?: boolean } = {}): Promise<boolean> {
     const shown = this.snapshot.items.filter((item) => item.book !== book)
-    return (await this.send({ intent: 'remove', book }, shown)) !== null
+    return (await this.send({ intent: 'remove', book }, shown, quiet)) !== null
   }
 
   /** Puts the queue in this order: the books named first, the rest after them in their places. */

@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
+import { startedByHand, upNextFrom } from '~/client/features/listen-queue/up-next'
+import { listenQueue, useListenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { audioSource, followAudioCopies, prepareAudioSources } from '~/client/features/offline/audio-sources'
 import { browserReadAloud } from '~/client/features/read-aloud/browser-read-aloud'
 import { noticeMessage, problemMessage } from '~/client/features/read-aloud/messages'
@@ -35,8 +37,12 @@ export function PlayerProvider({ children, signedIn = false }: { children: React
       onNotice: (notice) => latest.current.toast(noticeMessage(notice)),
       lockScreen: (actions) => createLockScreen(navigator, actions),
       sourceOf: audioSource,
+      upNext: () => upNextFrom(listenQueue, browserStorage()),
+      onUpNext: (title) => latest.current.toast(`Up next: ${title}`),
     }),
   )
+  /** Loads the reader's listening queue for the whole app, so read aloud can play on into it. */
+  const queueState = useListenQueue().state
   const state: PlayerState = useSyncExternalStore(player.subscribe, player.state, player.state)
 
   useEffect(() => {
@@ -69,6 +75,11 @@ export function PlayerProvider({ children, signedIn = false }: { children: React
   useEffect(() => {
     readingTime.setListening(playing, playingBook)
   }, [playing, playingBook])
+
+  /** A book read aloud starts leaves the queue, checked again once the queue has loaded. */
+  const readingBook = now.source === 'read-aloud' ? now.book.slug : null
+  // biome-ignore lint/correctness/useExhaustiveDependencies: queueState only says when to look at the queue again
+  useEffect(() => startedByHand(listenQueue, readingBook), [readingBook, queueState])
 
   useEffect(() => {
     if (!reading.book && reading.problem) toast(problemMessage(reading.problem))

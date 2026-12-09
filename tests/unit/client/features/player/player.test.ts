@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPlayer, type ReadAloudFactory } from '~/client/features/player/player'
+import { createPlayer, type PlayerDeps, type ReadAloudFactory, UP_NEXT_DELAY_MS } from '~/client/features/player/player'
 import type { FetchResult } from '~/client/features/read-aloud/controller'
 import { repoSpeechData, repoSpeechKey } from '~/client/features/read-aloud/repo-speech'
 import type { Speaker, SpeakHandlers } from '~/client/features/read-aloud/speaker'
@@ -57,10 +57,11 @@ const flush = async () => {
 
 function setup(
   options: {
-    fetch?: () => Promise<FetchResult>
+    fetch?: (book: string, index: number) => Promise<FetchResult>
     signedIn?: boolean
     speaks?: boolean
     sourceOf?: (url: string) => string
+    upNext?: PlayerDeps['upNext']
   } = {},
 ) {
   const audio = fakeAudio()
@@ -107,6 +108,8 @@ function setup(
     onNotice: vi.fn(),
     lockScreen: vi.fn(() => ({ update: vi.fn(), dispose: vi.fn() })),
     sourceOf: options.sourceOf,
+    upNext: options.upNext,
+    onUpNext: vi.fn(),
   }
   const player = createPlayer(deps)
   player.attach({ audiobook: audio, readAloud })
@@ -364,5 +367,126 @@ describe('a repository file read aloud', () => {
     await book.readAloud()
     book.player.readAloud.pause()
     expect(book.deps.queue).toHaveBeenCalledWith(expect.objectContaining({ book: 'essays', kind: 'voice' }))
+  })
+})
+
+describe('up next, when read aloud ends a book', () => {
+  const lastChapter = { kind: 'page', chapter: 1, position: { chapter: 'self', page: 1 } } as const
+  const fetched: string[] = []
+  const fetch = async (book: string, index: number): Promise<FetchResult> => {
+    fetched.push(book)
+    const chapter = speechChapter(essays, index)
+    return chapter ? { ok: true, data: { book: essaysInfo, chapter } } : { ok: false, reason: 'not-found' }
+  }
+
+  /** Reads the last chapter to its end: its title, then its one sentence. */
+  async function toTheEnd(t: ReturnType<typeof setup>) {
+    await t.readAloud(lastChapter)
+    await t.end()
+    await t.end()
+    expect(t.player.state().readAloud.status).toBe('ended')
+  }
+
+  it('starts the next book at its saved place after the pause, and says which', async () => {
+    vi.useFakeTimers()
+    fetched.length = 0
+    const upNext = vi.fn(async () => ({ book: 'walden', title: 'Walden' }))
+    const t = setup({ fetch, upNext })
+    const start = vi.spyOn(t.player.readAloud, 'start')
+    await toTheEnd(t)
+    expect(t.deps.onBookFinished).toHaveBeenCalledWith({ slug: 'essays', title: 'Essays' })
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS - 1)
+    await flush()
+    expect(upNext).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    await flush()
+    expect(upNext).toHaveBeenCalledOnce()
+    expect(start).toHaveBeenLastCalledWith('walden', { kind: 'saved' })
+    expect(t.deps.onUpNext).toHaveBeenCalledWith('Walden')
+    expect(fetched.at(-1)).toBe('walden')
+    expect(t.player.state().readAloud.status).toBe('playing')
+  })
+
+  it('stays ended when nothing is up next: autoplay off or an empty queue', async () => {
+    vi.useFakeTimers()
+    const upNext = vi.fn(async () => null)
+    const t = setup({ upNext })
+    await toTheEnd(t)
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS)
+    await flush()
+    expect(upNext).toHaveBeenCalledOnce()
+    expect(t.deps.onUpNext).not.toHaveBeenCalled()
+    expect(t.player.state().readAloud.status).toBe('ended')
+  })
+
+  it('stops at the book’s end when the sleep timer is set to the end of the chapter, which ends the timer', async () => {
+    vi.useFakeTimers()
+    const upNext = vi.fn(async () => ({ book: 'walden', title: 'Walden' }))
+    const t = setup({ upNext })
+    t.player.setSleep('end-of-part')
+    await toTheEnd(t)
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS)
+    await flush()
+    expect(upNext).not.toHaveBeenCalled()
+    expect(t.player.state()).toMatchObject({ sleepChoice: 'off', readAloud: { status: 'ended' } })
+    expect(t.deps.onSleepEnded).toHaveBeenCalledOnce()
+  })
+
+  it('carries a minutes timer on into the next book', async () => {
+    vi.useFakeTimers()
+    const t = setup({ upNext: async () => ({ book: 'walden', title: 'Walden' }) })
+    t.player.setSleep(30)
+    await toTheEnd(t)
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS)
+    await flush()
+    expect(t.deps.onUpNext).toHaveBeenCalledWith('Walden')
+    expect(t.player.state().sleepChoice).toBe(30)
+  })
+
+  it('lets a book the reader starts during the pause win, and does nothing once they close the player', async () => {
+    vi.useFakeTimers()
+    const upNext = vi.fn(async () => ({ book: 'walden', title: 'Walden' }))
+    const t = setup({ upNext })
+    await toTheEnd(t)
+    await t.readAloud()
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS)
+    await flush()
+    expect(upNext).not.toHaveBeenCalled()
+
+    const closed = setup({ upNext })
+    await toTheEnd(closed)
+    closed.player.readAloud.close()
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS)
+    await flush()
+    expect(upNext).not.toHaveBeenCalled()
+  })
+
+  it('doesn’t play what comes up next when the reader started something while it was being fetched', async () => {
+    vi.useFakeTimers()
+    let answer: (next: { book: string; title: string } | null) => void = () => {}
+    const upNext = vi.fn(
+      () =>
+        new Promise<{ book: string; title: string } | null>((resolve) => {
+          answer = resolve
+        }),
+    )
+    const t = setup({ upNext })
+    await toTheEnd(t)
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS)
+    await flush()
+    t.player.readAloud.close()
+    answer({ book: 'walden', title: 'Walden' })
+    await flush()
+    expect(t.deps.onUpNext).not.toHaveBeenCalled()
+    expect(t.player.state().readAloud.book).toBeNull()
+  })
+
+  it('waits for nothing when the player has no queue', async () => {
+    vi.useFakeTimers()
+    const t = setup()
+    await toTheEnd(t)
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS)
+    await flush()
+    expect(t.player.state().readAloud.status).toBe('ended')
   })
 })

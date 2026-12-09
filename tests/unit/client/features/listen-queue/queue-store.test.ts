@@ -180,6 +180,15 @@ describe('changes', () => {
     expect(books()).toEqual(['emma', 'walden'])
   })
 
+  it('removes quietly when asked, putting the book back without a word if refused', async () => {
+    const { store, books, server, toast } = setup([EMMA, WALDEN])
+    await store.start(true)
+    server.refuseWith({ ok: false, problem: 'offline' })
+    expect(await store.remove('emma', { quiet: true })).toBe(false)
+    expect(books()).toEqual(['emma', 'walden'])
+    expect(toast).not.toHaveBeenCalled()
+  })
+
   it('names each refusal', async () => {
     const { store, server, toast } = setup()
     await store.start(true)

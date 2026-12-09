@@ -1,6 +1,7 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { RotateCw, SkipBack, SkipForward, StepBack, StepForward } from 'lucide-react'
 import { useState } from 'react'
+import { UpNext } from '~/client/features/listen-queue/UpNext'
 import { BookmarkMomentButton } from '~/client/features/player/BookmarkMomentButton'
 import { ChaptersMenu } from '~/client/features/player/ChaptersMenu'
 import { HighlightSentenceButton } from '~/client/features/player/HighlightSentenceButton'
@@ -154,6 +155,7 @@ export function SpeechSheet() {
           </>
         )}
       </SheetSettings>
+      <UpNext />
       {bookmarkable && <ListeningBookmarks book={book.slug} />}
     </SheetFrame>
   )

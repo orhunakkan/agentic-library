@@ -167,6 +167,16 @@ describe('Privacy', () => {
       )
   })
 
+  it('says the account holds the listening queue, and until when', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    await expect
+      .element(main.getByText(/It also holds what you add: your own books/))
+      .toMatchTextContent(
+        'your listening queue (which books and articles, in which order, until you clear it or delete your account)',
+      )
+  })
+
   it('says what the daily review keeps about each highlight it shows, and its picks for the day', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */
