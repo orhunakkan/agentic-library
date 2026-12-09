@@ -268,6 +268,18 @@ describe('Python', () => {
     expect(textOf(await run('print(kept)', 'python', PYODIDE))).toEqual(['log:5'])
   })
 
+  it('runs examples as the main module, so an `if __name__ == "__main__":` block runs', {
+    timeout: 30_000,
+  }, async () => {
+    const { run } = fakeWorker()
+    const messages = await run(
+      'def main():\n    print("ran")\n\nif __name__ == "__main__":\n    main()',
+      'python',
+      PYODIDE,
+    )
+    expect(textOf(messages)).toEqual(['log:ran'])
+  })
+
   it('sends a line that never ends once it is longer than a line may be', { timeout: 30_000 }, async () => {
     const { run } = fakeWorker()
     const messages = await run(

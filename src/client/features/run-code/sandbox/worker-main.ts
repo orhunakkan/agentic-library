@@ -27,7 +27,7 @@ export interface WorkerEvent {
 }
 
 interface Python {
-  runPython(code: string, options?: { filename: string }): unknown
+  runPython(code: string, options?: { filename: string; globals?: unknown }): unknown
   runPythonAsync(code: string, options: { globals: unknown; filename: string }): Promise<unknown>
   setStdout(options: { write: (buffer: Uint8Array) => number }): void
   setStderr(options: { write: (buffer: Uint8Array) => number }): void
@@ -471,7 +471,11 @@ export function workerMain(
     const packages = packagesFor(engine, code, imports)
     if (packages.length && !(await loadPackages(owner, engine, packages))) return
     begin(owner)
-    pythonGlobals ??= engine.globals.get('dict')()
+    if (!pythonGlobals) {
+      pythonGlobals = engine.globals.get('dict')()
+      /** Without it, `__name__` falls through to the builtins module's, and a `__main__` block silently never runs. */
+      engine.runPython('__name__ = "__main__"', { globals: pythonGlobals, filename: '<folio>' })
+    }
     try {
       await engine.runPythonAsync(code, { globals: pythonGlobals, filename: '<exec>' })
       flushStreams(engine)
