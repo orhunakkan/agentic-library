@@ -400,7 +400,7 @@ describe('up next, when read aloud ends a book', () => {
     expect(upNext).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
     await flush()
-    expect(upNext).toHaveBeenCalledOnce()
+    expect(upNext).toHaveBeenCalledWith('essays')
     expect(start).toHaveBeenLastCalledWith('walden', { kind: 'saved' })
     expect(t.deps.onUpNext).toHaveBeenCalledWith('Walden')
     expect(fetched.at(-1)).toBe('walden')

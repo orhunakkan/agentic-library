@@ -41,20 +41,21 @@ describe('the autoplay switch', () => {
 })
 
 describe('upNextFrom', () => {
-  it('takes the next book off the queue, with its title, while autoplay is on', async () => {
+  it('takes the next book off the queue, with its title, while autoplay is on, passing over the one that ended', async () => {
     const queue = { takeNext: vi.fn(async () => EMMA) }
-    expect(await upNextFrom(queue, memoryStorage())).toEqual({ book: 'emma', title: 'Emma' })
+    expect(await upNextFrom(queue, memoryStorage(), 'walden')).toEqual({ book: 'emma', title: 'Emma' })
+    expect(queue.takeNext).toHaveBeenCalledWith('walden')
   })
 
   it('is null for an empty queue', async () => {
-    expect(await upNextFrom({ takeNext: async () => null }, memoryStorage())).toBeNull()
+    expect(await upNextFrom({ takeNext: async () => null }, memoryStorage(), 'walden')).toBeNull()
   })
 
   it('leaves the queue alone while autoplay is off', async () => {
     const storage = memoryStorage()
     setAutoplay(storage, false)
     const queue = { takeNext: vi.fn(async () => EMMA) }
-    expect(await upNextFrom(queue, storage)).toBeNull()
+    expect(await upNextFrom(queue, storage, 'walden')).toBeNull()
     expect(queue.takeNext).not.toHaveBeenCalled()
   })
 })

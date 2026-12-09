@@ -11,13 +11,17 @@ export function setAutoplay(storage: Storage | null, on: boolean): void {
   writeItem(storage, AUTOPLAY_KEY, on ? 'on' : 'off')
 }
 
-/** What read aloud plays when a book ends: the first book queued, taken off the queue, or null for none or autoplay off. */
+/**
+ * What read aloud plays when the book `ended` ends: the first other book queued, taken off the queue, or null for none
+ * or autoplay off.
+ */
 export async function upNextFrom(
   queue: Pick<ListenQueueStore, 'takeNext'>,
   storage: Storage | null,
+  ended: string,
 ): Promise<{ book: string; title: string } | null> {
   if (!autoplayOn(storage)) return null
-  const next = await queue.takeNext()
+  const next = await queue.takeNext(ended)
   return next && { book: next.book, title: next.title }
 }
 

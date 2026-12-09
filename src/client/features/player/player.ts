@@ -38,8 +38,8 @@ export interface PlayerDeps {
   lockScreen?: (actions: LockScreenActions) => LockScreen
   /** Where an audiobook's file plays from: a downloaded file's object URL, or its own address. */
   sourceOf?: (url: string) => string
-  /** What plays when read aloud ends a book: the next book queued, taken off the queue, or null for none. */
-  upNext?: () => Promise<{ book: string; title: string } | null>
+  /** What plays when read aloud ends the book `ended`: the next book queued, taken off the queue, or null for none. */
+  upNext?: (ended: string) => Promise<{ book: string; title: string } | null>
   /** Tells the reader that read aloud went on to the next book. */
   onUpNext?: (title: string) => void
   timers?: Timers
@@ -199,7 +199,7 @@ export function createPlayer(deps: PlayerDeps): Player {
    * started, paused or closed something since. The end-of-chapter sleep timer counts the book's end as its chapter's
    * end, so it ends there and nothing more plays.
    */
-  const playUpNext = () => {
+  const playUpNext = (ended: string) => {
     if (arbiter.partEnded() === 'stop' || !deps.upNext) return
     const { upNext } = deps
     const end = ++ends
@@ -207,7 +207,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     const still = () => waiting === end && reading !== null && readAloudState.status === 'ended'
     timers.setTimeout(async () => {
       if (!still()) return
-      const next = await upNext()
+      const next = await upNext(ended)
       if (!next || !still()) return
       readAloud.start(next.book, { kind: 'saved' })
       deps.onUpNext?.(next.title)
@@ -234,7 +234,7 @@ export function createPlayer(deps: PlayerDeps): Player {
         deps.queue(voiceItem(deps.storage, book, saved, Date.now()))
         if (saved !== null) return
         deps.onBookFinished({ slug: book, title: controller.state().book?.title ?? book })
-        playUpNext()
+        playUpNext(book)
       },
       onNotice: deps.onNotice,
     })

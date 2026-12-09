@@ -221,7 +221,7 @@ describe('takeNext', () => {
     await store.start(true)
     expect(await store.takeNext()).toEqual(EMMA)
     expect(books()).toEqual(['walden'])
-    expect(server.changes).toEqual([{ intent: 'remove', book: 'emma' }])
+    await vi.waitFor(() => expect(server.changes).toEqual([{ intent: 'remove', book: 'emma' }]))
   })
 
   it('waits for the queue to load first', async () => {
@@ -237,7 +237,7 @@ describe('takeNext', () => {
     await store.start(true)
     server.refuseWith({ ok: false, problem: 'offline' })
     expect(await store.takeNext()).toEqual(EMMA)
-    expect(books()).toEqual(['emma', 'walden'])
+    await vi.waitFor(() => expect(books()).toEqual(['emma', 'walden']))
     expect(toast).not.toHaveBeenCalled()
   })
 
@@ -274,5 +274,126 @@ describe('signing out', () => {
     await store.start(true)
     expect(books()).toEqual(['emma'])
     expect(server.load).toHaveBeenCalledTimes(2)
+  })
+})
+
+/** A change that answers only when the test lets it, to put two changes, or a change and a read, in flight at once. */
+function held<T>() {
+  let release: (value: T) => void = () => {}
+  const promise = new Promise<T>((resolve) => {
+    release = resolve
+  })
+  return { promise, release }
+}
+
+describe('changes in flight together (#102 review)', () => {
+  it('puts back only the refused change when two refused removals were in flight', async () => {
+    const { store, books, server } = setup([EMMA, WALDEN, ESSAY])
+    await store.start(true)
+    server.refuseWith({ ok: false, problem: 'offline' })
+    const first = store.remove('emma')
+    const second = store.remove('walden')
+    expect(books()).toEqual(['essay'])
+    await Promise.all([first, second])
+    expect(books()).toEqual(['emma', 'walden', 'essay'])
+  })
+
+  it('keeps showing a change still on its way when an earlier change answers', async () => {
+    const { store, books, server } = setup([EMMA, WALDEN, ESSAY])
+    await store.start(true)
+    const answer = server.change.getMockImplementation()
+    const later = held<void>()
+    server.change.mockImplementationOnce(async (change) => (answer as NonNullable<typeof answer>)(change))
+    server.change.mockImplementationOnce(async (change) => {
+      await later.promise
+      return (answer as NonNullable<typeof answer>)(change)
+    })
+    const first = store.remove('emma')
+    const second = store.remove('walden')
+    await first
+    expect(books()).toEqual(['essay'])
+    later.release()
+    await second
+    expect(books()).toEqual(['essay'])
+  })
+
+  it('drops a read that began before a change was sent, which would undo it', async () => {
+    const { store, books, server } = setup([])
+    await store.start(true)
+    const read = held<QueueState>()
+    server.load.mockImplementationOnce(() => read.promise)
+    const reloading = store.load()
+    await store.add('emma')
+    read.release({ state: 'ready', items: [] })
+    await reloading
+    expect(books()).toEqual(['emma'])
+  })
+
+  it('carries on with later changes after one throws', async () => {
+    const { store, books, server, toast } = setup([EMMA])
+    await store.start(true)
+    server.change.mockRejectedValueOnce(new TypeError('null body'))
+    expect(await store.remove('emma')).toBe(false)
+    expect(toast).toHaveBeenLastCalledWith('Couldn’t change your queue. Try again.')
+    expect(await store.add('walden')).toBe(true)
+    expect(books()).toEqual(['emma', 'walden'])
+  })
+
+  it('drops the answer of a change that lands after the reader signed out', async () => {
+    const { store, server } = setup([EMMA])
+    await store.start(true)
+    const answer = server.change.getMockImplementation()
+    const later = held<void>()
+    server.change.mockImplementationOnce(async (change) => {
+      await later.promise
+      return (answer as NonNullable<typeof answer>)(change)
+    })
+    const adding = store.add('walden')
+    await store.start(false)
+    later.release()
+    await adding
+    expect(store.getSnapshot()).toEqual({ state: 'signed_out', items: [] })
+  })
+})
+
+describe('takeNext, picking without the network (#102 review)', () => {
+  it('answers at once, without waiting for the removal, which goes on in the background', async () => {
+    const { store, books, server } = setup([EMMA, WALDEN])
+    await store.start(true)
+    const removal = held<void>()
+    const answer = server.change.getMockImplementation()
+    server.change.mockImplementationOnce(async (change) => {
+      await removal.promise
+      return (answer as NonNullable<typeof answer>)(change)
+    })
+    expect(await store.takeNext()).toEqual(EMMA)
+    expect(books()).toEqual(['walden'])
+    removal.release()
+  })
+
+  it('never hands out the same book twice, even when its removal failed and it stays queued', async () => {
+    const { store, books, server } = setup([EMMA, WALDEN])
+    await store.start(true)
+    server.refuseWith({ ok: false, problem: 'offline' })
+    expect(await store.takeNext()).toEqual(EMMA)
+    await vi.waitFor(() => expect(books()).toEqual(['emma', 'walden']))
+    expect(await store.takeNext()).toEqual(WALDEN)
+  })
+
+  it('skips the book that just ended, which the reader may have queued while hearing it', async () => {
+    const { store } = setup([EMMA, WALDEN])
+    await store.start(true)
+    expect(await store.takeNext('emma')).toEqual(WALDEN)
+  })
+
+  it('hands a book out again once the reader adds it again', async () => {
+    const { store, server } = setup([EMMA])
+    await store.start(true)
+    server.refuseWith({ ok: false, problem: 'offline' })
+    expect(await store.takeNext()).toEqual(EMMA)
+    server.refuseWith(null)
+    await store.remove('emma')
+    await store.add('emma')
+    expect(await store.takeNext()).toEqual(EMMA)
   })
 })

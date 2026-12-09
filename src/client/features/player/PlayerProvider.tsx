@@ -37,7 +37,7 @@ export function PlayerProvider({ children, signedIn = false }: { children: React
       onNotice: (notice) => latest.current.toast(noticeMessage(notice)),
       lockScreen: (actions) => createLockScreen(navigator, actions),
       sourceOf: audioSource,
-      upNext: () => upNextFrom(listenQueue, browserStorage()),
+      upNext: (ended) => upNextFrom(listenQueue, browserStorage(), ended),
       onUpNext: (title) => latest.current.toast(`Up next: ${title}`),
     }),
   )
