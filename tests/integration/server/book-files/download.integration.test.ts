@@ -19,6 +19,7 @@ import type { BookBlock } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details'
 import { readEpub } from '~/shared/import/epub'
 import { sniffImage } from '~/shared/import/image'
+import { readZip } from '~/shared/import/zip'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { readyAudiobook } from '../../../support/server/audiobooks'
 import { brokenPool } from '../../../support/server/broken-db'
@@ -147,7 +148,6 @@ describe('GET /account/books/<id>/epub', () => {
     const response = await download(id, ada.cookie)
     expect(response.status).toBe(200)
     expect(response.headers.get('content-disposition')).toBe('attachment; filename="a-saved-article.epub"')
-    const { readZip } = await import('~/shared/import/zip')
     const opf = new TextDecoder().decode(
       (await readZip(new Uint8Array(await response.arrayBuffer()))).get('OEBPS/content.opf'),
     )

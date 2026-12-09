@@ -166,13 +166,10 @@ describe('POST /account/books/gutenberg/file', () => {
 
   it('downloads at most two files at once across the server, and says busy to a third', async () => {
     const [first, second, third] = [await signedIn(), await signedIn(), await signedIn()]
-    let open: () => void = () => {}
-    const gate = new Promise<void>((resolve) => {
-      open = resolve
-    })
+    const gate = Promise.withResolvers<void>()
     const held = {
       fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
-        await gate
+        await gate.promise
         return stubFetch(input, init)
       }) as typeof fetch,
     }
@@ -181,7 +178,7 @@ describe('POST /account/books/gutenberg/file', () => {
     await vi.waitFor(async () =>
       expect(await answer(await file(third.cookie, { id: 161 }))).toEqual([503, { error: 'busy' }]),
     )
-    open()
+    gate.resolve()
     const sent = await Promise.all(downloads)
     expect(sent.map((r) => r.status)).toEqual([200, 200])
     await Promise.all(sent.map((r) => r.arrayBuffer()))
@@ -190,21 +187,21 @@ describe('POST /account/books/gutenberg/file', () => {
   })
 
   it('holds a download’s place until its file has been sent, or the reader stops taking it', async () => {
-    const readers = [await signedIn(), await signedIn(), await signedIn()]
+    const [ada, bob, cy] = [await signedIn(), await signedIn(), await signedIn()]
     vi.useFakeTimers({ toFake: ['Date'] })
     const take = async (cookie: string, id: number) => {
       vi.setSystemTime(Date.now() + 1000)
       return file(cookie, { id }, options)
     }
-    const [first, second] = [await take(readers[0]?.cookie ?? '', 1342), await take(readers[1]?.cookie ?? '', 158)]
+    const [first, second] = [await take(ada.cookie, 1342), await take(bob.cookie, 158)]
     expect([first.status, second.status]).toEqual([200, 200])
-    expect(await answer(await take(readers[2]?.cookie ?? '', 161))).toEqual([503, { error: 'busy' }])
+    expect(await answer(await take(cy.cookie, 161))).toEqual([503, { error: 'busy' }])
     expect(new Uint8Array(await first.arrayBuffer())).toEqual(new Uint8Array(STUB_EPUB))
-    const third = await take(readers[2]?.cookie ?? '', 161)
+    const third = await take(cy.cookie, 161)
     expect(third.status).toBe(200)
-    expect(await answer(await take(readers[0]?.cookie ?? '', 105))).toEqual([503, { error: 'busy' }])
+    expect(await answer(await take(ada.cookie, 105))).toEqual([503, { error: 'busy' }])
     await second.body?.cancel()
-    const fourth = await take(readers[0]?.cookie ?? '', 105)
+    const fourth = await take(ada.cookie, 105)
     expect(fourth.status).toBe(200)
     await Promise.all([third.arrayBuffer(), fourth.arrayBuffer()])
   })

@@ -29,7 +29,7 @@ type StartAnswer = Awaited<ReturnType<PrivateBookSteps<Refusal<ImportProblem>>['
  * `log` records what happened, in order.
  */
 function stepsOf(
-  more: { read?: QueueSteps['read']; start?: (title: string) => StartAnswer; onSaved?: () => void } = {},
+  more: { read?: QueueSteps['read']; start?: (title: string) => StartAnswer | undefined; onSaved?: () => void } = {},
 ) {
   const log: string[] = []
   let saved = 0
@@ -192,7 +192,7 @@ describe('runQueue', () => {
 
   it('lists a book that can’t be saved with the text the single import shows, and goes on', async () => {
     const { steps } = stepsOf({
-      start: (title) => (title === 'book 1' ? { ok: false, problem: 'invalid' } : undefined) as StartAnswer,
+      start: (title) => (title === 'book 1' ? { ok: false, problem: 'invalid' } : undefined),
     })
     steps.prepare = async (draft) =>
       draft.title === 'book 2' ? { ok: false, problem: 'none' } : stepsOf().steps.prepare(draft, 0)
@@ -231,8 +231,7 @@ describe('runQueue', () => {
     const retryAt = '2026-12-04T14:32:00.000Z'
     let limited = true
     const { steps, log } = stepsOf({
-      start: (title) =>
-        (title === 'book 2' && limited ? { ok: false, problem: 'rate', retryAt } : undefined) as StartAnswer,
+      start: (title) => (title === 'book 2' && limited ? { ok: false, problem: 'rate', retryAt } : undefined),
     })
     const signal = new AbortController().signal
     const held = await runQueue(queueFiles(files(3), ROOM), steps, () => {}, signal)
@@ -253,7 +252,7 @@ describe('runQueue', () => {
 
   it('refuses the file and every waiting one when the library fills, naming the limit', async () => {
     const { steps } = stepsOf({
-      start: (title) => (title === 'book 2' ? { ok: false, problem: 'quota', max: 25 } : undefined) as StartAnswer,
+      start: (title) => (title === 'book 2' ? { ok: false, problem: 'quota', max: 25 } : undefined),
     })
     const done = await runQueue(queueFiles(files(3), ROOM), steps, () => {}, new AbortController().signal)
     expect(done.map((item) => item.state)).toEqual([
@@ -279,7 +278,7 @@ describe('runQueue', () => {
     const closed: string[] = []
     const { steps } = stepsOf({
       read: async (picked) => ({ draft: draftOf(picked.name), close: () => closed.push(picked.name) }),
-      start: (title) => (title === 'b.pdf' ? { ok: false, problem: 'invalid' } : undefined) as StartAnswer,
+      start: (title) => (title === 'b.pdf' ? { ok: false, problem: 'invalid' } : undefined),
     })
     await runQueue(queueFiles([file('a.pdf'), file('b.pdf')], ROOM), steps, () => {}, new AbortController().signal)
     expect(closed).toEqual(['a.pdf', 'b.pdf'])

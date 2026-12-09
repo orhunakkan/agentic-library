@@ -82,14 +82,6 @@ function bodySentTo(path: string): unknown {
   return request ? JSON.parse(String(request.init?.body)) : undefined
 }
 
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {}
-  const promise = new Promise<T>((settle) => {
-    resolve = settle
-  })
-  return { promise, resolve }
-}
-
 async function fixture(url: string, name: string, type = '') {
   return new File([await (await realFetch(url)).arrayBuffer()], name, { type })
 }
@@ -163,7 +155,7 @@ function drop(...files: File[]) {
  * `reads` counts the whole reads and the slices read.
  */
 function slowFile(file: File) {
-  const gate = deferred<void>()
+  const gate = Promise.withResolvers<void>()
   let reads = 0
   const arrayBuffer = vi.spyOn(file, 'arrayBuffer').mockImplementation(async () => {
     reads++
@@ -311,7 +303,7 @@ describe('BookImporter', () => {
     })
 
     it('saves the book: starts it, uploads its cover and chapters in order, finishes it, then hands over the id', async () => {
-      const finishing = deferred<Response>()
+      const finishing = Promise.withResolvers<Response>()
       answer = (path, init) => (path.endsWith('/finish') ? finishing.promise : acceptEverything(path, init))
       const onImported = renderImporter()
       const file = await fieldNotes()
@@ -782,7 +774,7 @@ describe('BookImporter', () => {
     })
 
     it('holds a file offered while a book saves, says it is busy, and takes the file when the save ends', async () => {
-      const finishing = deferred<Response>()
+      const finishing = Promise.withResolvers<Response>()
       answer = (path, init) => (path.endsWith('/finish') ? finishing.promise : acceptEverything(path, init))
       const onBusy = vi.fn<(busy: boolean) => void>()
       mount(<Offering first={await fieldNotes()} second={await gardenDiary()} onBusy={onBusy} />)
@@ -949,7 +941,7 @@ describe('BookImporter', () => {
     const stop = page.getByRole('button', { name: 'Stop after this book' })
     const retry = page.getByRole('button', { name: 'Try the rest again' })
     const importMore = page.getByRole('button', { name: 'Import more books' })
-    const named = (name: string) => async () => fixture(fieldNotesUrl, name, 'application/epub+zip')
+    const named = (name: string) => fixture(fieldNotesUrl, name, 'application/epub+zip')
     const starts = () => sentPaths().filter((path) => path === '/account/books/new' || path.endsWith('/finish'))
 
     /** Whether closing the tab would ask first, as the browser decides from a beforeunload handler. */
@@ -959,7 +951,7 @@ describe('BookImporter', () => {
       answer = numberedBooks()
       const onQueueDone = vi.fn()
       const onImported = renderImporter({ onQueueDone })
-      await userEvent.upload(picker, [await named('one.epub')(), await figures(), await named('three.epub')()])
+      await userEvent.upload(picker, [await named('one.epub'), await figures(), await named('three.epub')])
 
       await expect.element(page.getByRole('heading', { name: 'Importing 3 books' })).toHaveFocus()
       await expect.element(summary).toHaveTextContent('3 of 3 imported')
@@ -1002,7 +994,7 @@ describe('BookImporter', () => {
       answer = numberedBooks()
       renderImporter()
       const broken = new File(['not a zip at all'], 'broken.epub', { type: 'application/epub+zip' })
-      await userEvent.upload(picker, [await named('one.epub')(), broken, await gardenDiary()])
+      await userEvent.upload(picker, [await named('one.epub'), broken, await gardenDiary()])
 
       await expect.element(summary).toHaveTextContent('2 of 3 imported')
       await expect
@@ -1018,11 +1010,7 @@ describe('BookImporter', () => {
       answer = (path, init) =>
         path === '/account/books/new' && ++starts === 2 ? json(429, { error: 'rate', retryAt }) : accept(path, init)
       renderImporter()
-      await userEvent.upload(picker, [
-        await named('one.epub')(),
-        await named('two.epub')(),
-        await named('three.epub')(),
-      ])
+      await userEvent.upload(picker, [await named('one.epub'), await named('two.epub'), await named('three.epub')])
 
       await expect.element(retry).toBeVisible()
       await expect.element(summary).toHaveTextContent('1 of 3 imported')
@@ -1032,7 +1020,7 @@ describe('BookImporter', () => {
           .toHaveTextContent(IMPORT_PROBLEM_TEXT.rate(retryAt))
       await expect.element(importMore).toBeVisible()
 
-      const finishing = deferred<Response>()
+      const finishing = Promise.withResolvers<Response>()
       answer = (path, init) => (path === '/account/books/book-2/finish' ? finishing.promise : accept(path, init))
       await retry.click()
       await expect.element(stop).toHaveFocus()
@@ -1044,14 +1032,10 @@ describe('BookImporter', () => {
 
     it('stops after the book being saved, leaving the rest waiting, and asks before the tab closes while it runs', async () => {
       const accept = numberedBooks()
-      const finishing = deferred<Response>()
+      const finishing = Promise.withResolvers<Response>()
       answer = (path, init) => (path === '/account/books/book-1/finish' ? finishing.promise : accept(path, init))
       renderImporter()
-      await userEvent.upload(picker, [
-        await named('one.epub')(),
-        await named('two.epub')(),
-        await named('three.epub')(),
-      ])
+      await userEvent.upload(picker, [await named('one.epub'), await named('two.epub'), await named('three.epub')])
 
       await expect.element(row('one.epub').getByTestId('import-queue-status')).toMatchTextContent(/^Saving chapter/)
       expect(asksBeforeClosing()).toBe(true)
@@ -1071,7 +1055,7 @@ describe('BookImporter', () => {
     it('imports a PDF in the queue as it was first read', async () => {
       answer = numberedBooks()
       renderImporter()
-      await userEvent.upload(picker, [await pdfPaper(), await named('one.epub')()])
+      await userEvent.upload(picker, [await pdfPaper(), await named('one.epub')])
 
       await expect.element(summary).toHaveTextContent('2 of 2 imported')
       expect(sentPaths().filter((path) => path === '/account/books/new')).toHaveLength(2)
@@ -1080,7 +1064,7 @@ describe('BookImporter', () => {
     it('queues several files dropped together', async () => {
       answer = numberedBooks()
       renderImporter()
-      drop(await named('one.epub')(), await gardenDiary())
+      drop(await named('one.epub'), await gardenDiary())
 
       await expect.element(page.getByRole('heading', { name: 'Importing 2 books' })).toBeVisible()
       await expect.element(summary).toHaveTextContent('2 of 2 imported')
@@ -1089,7 +1073,7 @@ describe('BookImporter', () => {
     it('lists the files past the room left in the library as not imported, naming the limit', async () => {
       answer = numberedBooks()
       renderImporter({ bookCount: DEFAULT_LIMITS.books - 1 })
-      await userEvent.upload(picker, [await named('one.epub')(), await named('two.epub')()])
+      await userEvent.upload(picker, [await named('one.epub'), await named('two.epub')])
 
       await expect.element(summary).toHaveTextContent('1 of 2 imported')
       await expect
@@ -1099,7 +1083,7 @@ describe('BookImporter', () => {
 
     it('still opens the review for one file', async () => {
       renderImporter()
-      await userEvent.upload(picker, [await named('one.epub')()])
+      await userEvent.upload(picker, [await named('one.epub')])
 
       await expect.element(review).toBeVisible()
       await expect.element(queue).not.toBeInTheDocument()
@@ -1340,7 +1324,7 @@ describe('BookImporter: a narrated EPUB', () => {
   }, 30_000)
 
   it('stops, without going to the ebook, when the page is left during the narration’s upload', async () => {
-    const chunk = deferred<Response>()
+    const chunk = Promise.withResolvers<Response>()
     answer = (path, init) => (/\/audio\/\d+\?offset=/.test(path) ? chunk.promise : acceptNarration(path, init))
     const onImported = vi.fn<(id: string, coverRefusal?: CoverRefusal) => Promise<void>>(async () => {})
     const mounted = mount(

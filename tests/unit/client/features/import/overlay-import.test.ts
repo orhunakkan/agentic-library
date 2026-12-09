@@ -15,6 +15,7 @@ import {
   sendClips,
 } from '~/client/features/import/overlay-import'
 import { CLIP_BATCH, MAX_OVERLAY_CLIPS, type OverlayClipInput } from '~/shared/audiobooks/overlay'
+import { NO_DETAILS } from '~/shared/import/details'
 import type { EpubOverlay } from '~/shared/import/epub'
 import type { ZipEntry } from '~/shared/import/zip'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
@@ -166,7 +167,7 @@ const draft = (files: File[]): AudiobookDraft => ({
   author: 'Tag Author',
   narrator: 'Tag Narrator',
   language: 'de',
-  details: { description: null, isbn: null, publisher: null, publishedYear: null, series: null, seriesNumber: null },
+  details: NO_DETAILS,
   cover: null,
   chapters: files.map((_, i) => ({ title: `Track ${i + 1}`, fileN: i + 1, startMs: 0, durationMs: 10_000 })),
   from: 'files',
@@ -222,7 +223,7 @@ const input = (more: Partial<NarrationInput> = {}): NarrationInput => ({
     title: 'The Narrated Harbour',
     author: 'Ada Tester',
     language: 'en',
-    details: { description: null, isbn: null, publisher: null, publishedYear: 2020, series: null, seriesNumber: null },
+    details: { ...NO_DETAILS, publishedYear: 2020 },
   },
   cover: null,
   audioBytesUsed: 0,
@@ -389,10 +390,7 @@ describe('the overlay client', () => {
     expect(await sendClips('a', 0, clips)).toBe('quota')
     answering(400, { error: 'invalid' })
     expect(await sendClips('a', 0, clips)).toBe('failed')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Promise.reject(new TypeError('offline'))),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await sendClips('a', 0, clips)).toBe('failed')
   })
 
@@ -403,10 +401,7 @@ describe('the overlay client', () => {
     expect(await matchNarration('a', 'e')).toBeNull()
     answering(404, { error: 'not_found' })
     expect(await matchNarration('a', 'e')).toBeNull()
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Promise.reject(new TypeError('offline'))),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await matchNarration('a', 'e')).toBeNull()
   })
 })

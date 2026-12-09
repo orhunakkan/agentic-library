@@ -107,10 +107,7 @@ describe('fetchGutenbergFile', () => {
       }),
       { headers: { 'content-type': 'application/epub+zip' } },
     )
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => broken),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(broken))
     expect(await fetchGutenbergFile(3)).toEqual({ code: 'offline' })
   })
 })

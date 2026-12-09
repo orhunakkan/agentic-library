@@ -14,17 +14,13 @@ afterAll(async () => {
 
 const db = () => getDb()
 const COVER = new Uint8Array(readFileSync(new URL('../../../fixtures/images/cover.jpg', import.meta.url)))
+const info = (bytes: Uint8Array) => sniffImage(bytes) as NonNullable<ReturnType<typeof sniffImage>>
 
 describe('bookCoverImage', () => {
   it('gives the cover stored for the book, as it was stored', async () => {
     const ada = await testUser(db(), 'ada', null)
     const id = await readyEbook(raw, ada.id)
-    await setCover(
-      db(),
-      ada.id,
-      id,
-      newCover(COVER, sniffImage(COVER) as NonNullable<ReturnType<typeof sniffImage>>, 'upload'),
-    )
+    await setCover(db(), ada.id, id, newCover(COVER, info(COVER), 'upload'))
     expect(await bookCoverImage(db(), ada.id, { id, title: 'Read', author: 'Ada' })).toEqual({
       mediaType: 'image/jpeg',
       bytes: COVER,
@@ -35,12 +31,7 @@ describe('bookCoverImage', () => {
     const ada = await testUser(db(), 'ada', null)
     const bob = await testUser(db(), 'bob', null)
     const id = await readyEbook(raw, ada.id)
-    await setCover(
-      db(),
-      ada.id,
-      id,
-      newCover(COVER, sniffImage(COVER) as NonNullable<ReturnType<typeof sniffImage>>, 'upload'),
-    )
+    await setCover(db(), ada.id, id, newCover(COVER, info(COVER), 'upload'))
     for (const userId of [bob.id, ada.id]) {
       const book = userId === ada.id ? await readyEbook(raw, ada.id) : id
       const cover = await bookCoverImage(db(), userId, { id: book, title: 'Read', author: 'Ada' })

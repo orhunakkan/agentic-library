@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { parseBlob } from 'music-metadata'
 import { describe, expect, it, vi } from 'vitest'
 import { AudiobookReadError, readAudiobook } from '~/client/features/audiobook-import/read-audiobook'
+import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 
 const fixture = (name: string, as = name) =>
@@ -160,12 +161,8 @@ describe('readAudiobook', () => {
     expect(draft.cover).toBeNull()
     const tagged = parsing(60, [], { comment: [{ text: 'Read in one sitting.' }], language: 'English!', year: 3000 })
     expect((await read([fixture('chapter-1.mp3')], { parse: tagged })).details).toEqual({
+      ...NO_DETAILS,
       description: 'Read in one sitting.',
-      isbn: null,
-      publisher: null,
-      publishedYear: null,
-      series: null,
-      seriesNumber: null,
     })
     let calls = 0
     const coverFails = vi.fn(async (file: Blob, options: object) => {

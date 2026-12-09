@@ -24,6 +24,13 @@ function sanitise(html: string): string {
     .join('')
 }
 
+/** What `walkHtml` makes of `html`: its blocks, with each heading as `{ heading: <its title> }`. */
+function blocks(html: string, options: WalkOptions = {}) {
+  const items: HtmlItem[] = []
+  walkHtml(parseHtml(html), items, options)
+  return items.map((item) => (item.kind === 'block' ? item.block : { heading: item.title }))
+}
+
 describe('walkHtml: the reader subset survives', () => {
   it('keeps headings with their level and plain title', () => {
     const items: HtmlItem[] = []
@@ -166,11 +173,6 @@ describe('walkHtml: pictures', () => {
       size: (n) => sizes[keys[n - 1] ?? ''] ?? (keys[n - 1]?.startsWith('svg:') ? null : { width: 600, height: 400 }),
     }
     return { pictures, keys, svgs }
-  }
-  const blocks = (html: string, options: WalkOptions) => {
-    const items: HtmlItem[] = []
-    walkHtml(parseHtml(html), items, options)
-    return items.map((item) => (item.kind === 'block' ? item.block : { heading: item.title }))
   }
 
   it('reads an img and a figure with its caption', () => {
@@ -355,11 +357,6 @@ describe('walkHtml: elements named like Object.prototype properties', () => {
 
 describe('walkHtml: notes', () => {
   const body: Run[][] = [[{ text: 'The note.' }]]
-  const blocks = (html: string, options: WalkOptions = {}) => {
-    const items: HtmlItem[] = []
-    walkHtml(parseHtml(html), items, options)
-    return items.map((item) => (item.kind === 'block' ? item.block : { heading: item.title }))
-  }
   const notes = (known: Record<string, Run[][]>) => (href: string) => known[href] ?? null
 
   it('turns a reference to a note into a note run carrying the note, and leaves the note’s aside out', () => {
@@ -422,11 +419,6 @@ describe('noteParagraphs', () => {
 })
 
 describe('walkHtml: maths', () => {
-  const blocks = (html: string) => {
-    const items: HtmlItem[] = []
-    walkHtml(parseHtml(html), items)
-    return items.map((item) => (item.kind === 'block' ? item.block : { heading: item.title }))
-  }
   const half: MathChild[] = [
     {
       tag: 'mfrac',

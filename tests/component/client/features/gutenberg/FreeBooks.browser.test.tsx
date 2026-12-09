@@ -23,15 +23,6 @@ const AUSTEN = [
 ]
 const LATER = [{ id: 17797, title: 'Memoir of Jane Austen', author: null }]
 
-/** A promise and the call that settles it, to look at the page while a request is still out. */
-function pending<T>() {
-  let settle: (value: T) => void = () => {}
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve
-  })
-  return { promise, settle }
-}
-
 beforeEach(() => {
   client.searchGutenberg.mockReset()
   client.fetchGutenbergFile.mockReset()
@@ -55,7 +46,7 @@ async function search(query: string) {
 
 describe('FreeBooks', () => {
   it('says what it searches, and searches only when the form is sent, saying so while it waits', async () => {
-    const answer = pending<Searched>()
+    const answer = Promise.withResolvers<Searched>()
     client.searchGutenberg.mockReturnValue(answer.promise)
     render()
     await expect
@@ -70,7 +61,7 @@ describe('FreeBooks', () => {
     await searchButton.click()
     expect(client.searchGutenberg).toHaveBeenCalledWith('austen', 1)
     await expect.element(page.getByRole('status')).toHaveTextContent('Searching…')
-    answer.settle({ ok: true, value: { books: AUSTEN, next: false } })
+    answer.resolve({ ok: true, value: { books: AUSTEN, next: false } })
     await expect.element(results.first()).toBeVisible()
     expect(results.elements().map((row) => [row.dataset.key, row.textContent])).toEqual([
       ['1342', 'Pride and PrejudiceJane AustenImport Pride and Prejudice'],
@@ -84,7 +75,7 @@ describe('FreeBooks', () => {
     client.searchGutenberg
       .mockResolvedValueOnce({ ok: true, value: { books: AUSTEN, next: true } })
       .mockResolvedValueOnce({ ok: true, value: { books: LATER, next: false } })
-      .mockResolvedValueOnce({ ok: true, value: { books: [AUSTEN[1] as (typeof AUSTEN)[number]], next: false } })
+      .mockResolvedValueOnce({ ok: true, value: { books: AUSTEN.slice(1), next: false } })
     render()
     await search('austen')
     await more.click()
@@ -137,7 +128,7 @@ describe('FreeBooks', () => {
 
   it('fetches the book chosen and hands its file over, once per Import', async () => {
     client.searchGutenberg.mockResolvedValue({ ok: true, value: { books: AUSTEN, next: false } })
-    const download = pending<File | GutenbergProblem>()
+    const download = Promise.withResolvers<File | GutenbergProblem>()
     client.fetchGutenbergFile.mockReturnValue(download.promise)
     const onFile = render()
     await search('austen')
@@ -147,7 +138,7 @@ describe('FreeBooks', () => {
     await expect.element(importEmma).toHaveAccessibleName('Fetching… Emma')
     await expect.element(page.getByRole('button', { name: 'Import Pride and Prejudice' })).toBeDisabled()
     const file = new File(['PK'], 'pg158.epub', { type: 'application/epub+zip' })
-    download.settle(file)
+    download.resolve(file)
     await vi.waitFor(() => expect(onFile).toHaveBeenCalledTimes(1))
     expect(onFile.mock.calls[0]?.[0]).toBe(file)
     await expect.element(page.getByRole('status')).toHaveTextContent('Emma is open for review under Import a book.')

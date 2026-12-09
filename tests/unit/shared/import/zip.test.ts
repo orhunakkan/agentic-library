@@ -3,6 +3,7 @@ import { openZip, openZipBlob, readZip, ZipError } from '~/shared/import/zip'
 import { makeZip } from '../../../fixtures/zip'
 
 const text = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes)
+const asBlob = (bytes: Uint8Array) => new Blob([bytes as Uint8Array<ArrayBuffer>])
 
 /** Rewrites the uncompressed size the central directory gives the archive's first entry. */
 function declareSize(zip: Uint8Array, size: number) {
@@ -96,7 +97,7 @@ describe('openZipBlob', () => {
     { name: 'OEBPS/audio/one.mp3', data: new Uint8Array(4000).map((_, i) => i % 251), store: true },
     { name: 'ünïcode.md', data: '名前' },
   ])
-  const blob = new Blob([zip as Uint8Array<ArrayBuffer>])
+  const blob = asBlob(zip)
 
   it('lists the same entries and reads the same bytes as openZip', async () => {
     const fromBytes = openZip(zip)
@@ -124,36 +125,36 @@ describe('openZipBlob', () => {
       { name: 'big.bin', data: new Uint8Array(1_000_000), store: true },
     ])
     const sliced: number[] = []
-    const watched = new Blob([big as Uint8Array<ArrayBuffer>])
+    const watched = asBlob(big)
     const slice = watched.slice.bind(watched)
     watched.slice = (start?: number, end?: number) => {
       sliced.push((end ?? watched.size) - (start ?? 0))
       return slice(start, end)
     }
     const entries = await openZipBlob(watched)
-    expect(new TextDecoder().decode(await entries.get('small.txt')?.read())).toBe('tiny')
+    expect(text(await entries.get('small.txt')?.read())).toBe('tiny')
     expect(entries.get('big.bin')?.blob()?.size).toBe(1_000_000)
     expect(Math.max(...sliced.filter((n) => n !== 1_000_000))).toBeLessThan(70_000)
   })
 
   it('counts only what it would inflate against the bomb guard, as stored entries are read from the file', async () => {
-    const mixed = new Blob([
+    const mixed = asBlob(
       makeZip([
         { name: 'a', data: '0'.repeat(600) },
         { name: 'audio.mp3', data: new Uint8Array(5000), store: true },
-      ]) as Uint8Array<ArrayBuffer>,
-    ])
+      ]),
+    )
     await expect(openZipBlob(mixed, { maxTotalBytes: 1000 })).resolves.toBeInstanceOf(Map)
     await expect(openZipBlob(mixed, { maxTotalBytes: 500 })).rejects.toThrow(/too large once uncompressed/)
   })
 
   it('counts the stored entries it reads against the bomb guard, so one stretch of the file listed again and again can’t fill memory', async () => {
-    const twice = new Blob([
+    const twice = asBlob(
       makeZip([
         { name: 'one.xhtml', data: 'x'.repeat(1000), store: true },
         { name: 'two.xhtml', data: 'y'.repeat(1000), store: true },
-      ]) as Uint8Array<ArrayBuffer>,
-    ])
+      ]),
+    )
     const entries = await openZipBlob(twice, { maxTotalBytes: 1500 })
     await expect(entries.get('one.xhtml')?.read()).resolves.toHaveLength(1000)
     await expect(entries.get('two.xhtml')?.read()).rejects.toThrow(/too large once uncompressed/)
@@ -163,12 +164,11 @@ describe('openZipBlob', () => {
   it('stops an entry that inflates past the size it declares', async () => {
     const bomb = makeZip([{ name: 'bomb', data: '0'.repeat(100_000) }])
     declareSize(bomb, 100)
-    const entries = await openZipBlob(new Blob([bomb as Uint8Array<ArrayBuffer>]))
+    const entries = await openZipBlob(asBlob(bomb))
     await expect(entries.get('bomb')?.read()).rejects.toThrow(/more than its declared size/)
   })
 
   it('refuses something that is not a ZIP, and a file cut short, as openZip does', async () => {
-    const asBlob = (bytes: Uint8Array) => new Blob([bytes as Uint8Array<ArrayBuffer>])
     await expect(openZipBlob(asBlob(new TextEncoder().encode('no archive here')))).rejects.toThrow(/not a ZIP file/)
     await expect(openZipBlob(new Blob([]))).rejects.toThrow(/not a ZIP file/)
     const end = zip.subarray(zip.length - 22)
