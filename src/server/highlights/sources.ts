@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { isMailArticle } from '~/shared/articles/contract'
 import type { CitationSource } from '~/shared/highlights/citation'
 import type { ExportBook } from '~/shared/highlights/markdown'
 import { refFor } from '../books/ref.ts'
@@ -40,7 +41,8 @@ export async function exportSources(
         author: book.author,
         publisher: row?.publisher ?? null,
         year: row?.published_year ?? null,
-        url: row?.article_url ?? null,
+        /** An emailed newsletter's mid: address is no page a reader of the citation could visit. */
+        url: row?.article_url && !isMailArticle(row.article_url) ? row.article_url : null,
       }
       return [book.slug, source]
     }),

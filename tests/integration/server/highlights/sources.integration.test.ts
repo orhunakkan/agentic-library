@@ -66,6 +66,14 @@ describe('exportSources', () => {
     })
   })
 
+  it('cites an emailed newsletter as an article without its mid: address, which is no page to visit', async () => {
+    const user = await newUser()
+    const newsletter = await bookOf(user.id, 'Issue 42')
+    await raw`update user_books set article_url = 'mid:issue-42@weekly.example' where id = ${newsletter.id}`
+    const sources = await exportSources(db(), user.id, [book(newsletter.slug, 'Issue 42')])
+    expect(sources.get(newsletter.slug)).toMatchObject({ kind: 'article', url: null })
+  })
+
   it('never reads another reader’s book, and answers no sources for no books', async () => {
     const owner = await newUser()
     const theirs = await bookOf(owner.id, 'Theirs')
