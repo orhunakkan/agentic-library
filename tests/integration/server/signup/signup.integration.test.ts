@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, vi } from 'vitest'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { it, raw } from '../../../support/server/db-test'
 
@@ -23,7 +23,7 @@ import { handleSignup, signupPage, signupWorkSettled } from '~/server/signup/act
 import { createAccountFromToken, createInvite, createSignupToken } from '~/server/signup/store'
 import { createUser, findUserByUsername, type User } from '~/server/users'
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const origin = config.appOrigin
 const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 const PASSWORD = 'a long new password for ann'

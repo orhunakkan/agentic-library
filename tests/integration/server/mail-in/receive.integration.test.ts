@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeEach, describe, expect } from 'vitest'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import {
   handleMailIn,
@@ -16,7 +16,7 @@ import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
 import { testUser } from '../../../support/server/users'
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const SECRET = 'a-mail-route-secret-of-at-least-32-characters'
 const DOMAIN = 'in.folio.test'
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz'

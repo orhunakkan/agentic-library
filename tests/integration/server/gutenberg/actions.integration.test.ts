@@ -6,7 +6,7 @@ vi.mock('~/server/db', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
 
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleGutenbergFile, handleGutenbergSearch } from '~/server/gutenberg/actions'
 import { resetGutenberg } from '~/server/gutenberg/client'
@@ -17,7 +17,7 @@ import { createSession } from '~/server/sessions'
 import { gutenbergStub, STUB_BOOKS, STUB_EPUB, STUB_QUERIES } from '../../../stubs/gutenberg-stub'
 import { testUser } from '../../../support/server/users'
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const BASE = config.gutenbergBase as string
 const origin = config.appOrigin
 const cookieName = config.cookieSecure ? '__Host-session' : 'session'

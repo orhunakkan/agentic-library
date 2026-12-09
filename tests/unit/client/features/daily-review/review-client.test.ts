@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { reviewHighlight } from '~/client/features/daily-review/review-client'
 
 const ID = '6f1c0000-0000-4000-8000-000000000001'
@@ -8,10 +8,6 @@ function answer(status: number, body: unknown) {
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 describe('reviewHighlight', () => {
   it('posts the action to the highlight’s review and reads back that it is done', async () => {

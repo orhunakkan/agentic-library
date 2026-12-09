@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, vi } from 'vitest'
 import { handleAccount } from '~/server/account-actions'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { confirmPage, emailSection, handleConfirmEmail } from '~/server/email/actions'
 import { createToken, markBounced, pendingAddress } from '~/server/email/store'
@@ -16,7 +16,7 @@ import { createSession } from '~/server/sessions'
 import { createUser, findUserById } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const origin = config.appOrigin
 const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 const PASSWORD = 'the reader’s own long password'

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fetchGutenbergFile, gutenbergProblemText, searchGutenberg } from '~/client/features/gutenberg/gutenberg-client'
 
 const BOOKS = [{ id: 1342, title: 'Pride and Prejudice', author: 'Jane Austen' }]
@@ -12,10 +12,6 @@ function answer(status: number, body: string | Uint8Array<ArrayBuffer> | object,
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 describe('searchGutenberg', () => {
   it('posts the query and page, and reads back the books', async () => {

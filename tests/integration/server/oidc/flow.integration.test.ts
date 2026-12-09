@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
-import { type Config, getConfig, type OidcConfig } from '~/server/config'
+import { getConfig, type OidcConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 
 vi.mock('~/server/db', async (importOriginal) => {
@@ -29,7 +29,7 @@ import {
 import { brokenPool } from '../../../support/server/broken-db'
 import { it, raw } from '../../../support/server/db-test'
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const origin = config.appOrigin
 const sessionName = config.cookieSecure ? '__Host-session' : 'session'
 const stateName = config.cookieSecure ? '__Host-oidc' : 'oidc'

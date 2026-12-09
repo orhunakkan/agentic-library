@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { linkFile, sendLink, unlinkFile } from '~/client/features/koreader/koreader-client'
 import { nameMd5, partialMd5 } from '~/shared/koreader/digest'
 
@@ -14,10 +14,6 @@ function answer(status: number, reply: unknown) {
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 describe('sendLink', () => {
   it('posts the link and answers when it was linked', async () => {

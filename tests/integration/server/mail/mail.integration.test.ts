@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, vi } from 'vitest'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { createToken, pendingAddress } from '~/server/email/store'
 import { isMarkedBounced, mailAvailable, sendMail } from '~/server/mail/mail'
@@ -13,7 +13,7 @@ import { EMAIL_VERIFY_LIMIT } from '~/server/rate-limit'
 import { createUser, findUserById } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const KEY = Buffer.alloc(24, 5)
 const NOW = new Date('2026-11-06T12:00:00Z')
 const SECONDS = String(NOW.getTime() / 1000)

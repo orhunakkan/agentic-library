@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { it, raw } from '../../../support/server/db-test'
 
@@ -16,7 +16,7 @@ import { createSession, type SessionUser } from '~/server/sessions'
 import { signupPage } from '~/server/signup/actions'
 import { createUser, type Role } from '~/server/users'
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const origin = config.appOrigin
 const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 const HASH = '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA'

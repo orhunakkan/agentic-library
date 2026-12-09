@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from
 import { handleAccount } from '~/server/account-actions'
 import { readAccount } from '~/server/account-data/store'
 import { handleUserChange } from '~/server/admin/actions'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { checkCurrentPassword } from '~/server/current-password'
 import { closeDb, getDb } from '~/server/db'
 import { databaseUrl } from '../../../support/server/db'
@@ -47,7 +47,7 @@ import {
 import { SoftAuthenticator, strayKey } from '../../../support/server/authenticator'
 import { brokenPool } from '../../../support/server/broken-db'
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const origin = config.appOrigin
 const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 const PASSWORD = 'the reader’s own long password'

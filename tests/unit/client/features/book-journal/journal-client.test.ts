@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { addJournalEntry, changeJournalEntry } from '~/client/features/book-journal/journal-client'
 
 const ENTRY = {
@@ -22,10 +22,6 @@ const sent = (fetch: ReturnType<typeof answer>) => {
   const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
   return [path, init.method, JSON.parse(String(init.body))]
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 describe('addJournalEntry', () => {
   it('posts the entry and reads back the one made', async () => {

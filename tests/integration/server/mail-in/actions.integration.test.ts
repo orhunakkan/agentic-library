@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect } from 'vitest'
 import { articlesState } from '~/server/articles/actions'
 import { pictureAllowed, resetPending } from '~/server/articles/pending'
 import { handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleMailDiscard, handleMailFile, handleMailOpen, myBooksMail } from '~/server/mail-in/actions'
 import { makeAddress } from '~/server/mail-in/address'
@@ -13,7 +13,7 @@ import { origin } from '../../../support/server/api'
 import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 const NEWSLETTER = `<h1>On slow reading</h1><p>Read a page a day.</p>
 <img src="https://weekly.example/p.png"><img src="/relative.png"><img src="cid:logo@weekly">`

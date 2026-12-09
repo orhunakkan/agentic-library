@@ -6,7 +6,7 @@ vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), ca
 import { handleAccount, handleApiKeys } from '~/server/account-actions'
 import { deleteKey, getKeyStatuses, rotateKeys, saveKey, withApiKey } from '~/server/api-keys'
 import { recordEvent } from '~/server/audit'
-import { type Config, getConfig, type Kek, kekId } from '~/server/config'
+import { getConfig, type Kek, kekId } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import {
   beginAttempt,
@@ -916,7 +916,7 @@ describe('deleting your own account', () => {
 })
 
 describe('unlinking single sign-on', () => {
-  const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+  const config = getConfig()
   const ISSUER = 'https://id.example.org'
 
   beforeEach(() => {

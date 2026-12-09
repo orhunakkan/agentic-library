@@ -10,7 +10,7 @@ vi.mock('~/server/repository', async (importOriginal) => {
 
 import { saveKey } from '~/server/api-keys'
 import { openBook } from '~/server/books/book'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { loadBook } from '~/server/repository'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -483,7 +483,7 @@ describe('speechVoicesState', () => {
   })
 })
 
-const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+const config = getConfig()
 
 describe('read aloud on OpenAI and the reader’s own endpoint', () => {
   let endpoint: CompatibleStub

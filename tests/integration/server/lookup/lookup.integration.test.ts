@@ -10,7 +10,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
-import { type Config, getConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleTranslate, handleWordLookup } from '~/server/lookup/actions'
 import { MAX_IN_FLIGHT, requestsInFlight, resetWikimedia } from '~/server/lookup/wikimedia'
@@ -507,7 +507,7 @@ describe('POST /account/lookup/translate on a GPT model', () => {
 })
 
 describe('POST /account/lookup/translate on the reader’s own endpoint', () => {
-  const config = getConfig() as { -readonly [K in keyof Config]: Config[K] }
+  const config = getConfig()
   let stub: CompatibleStub
   beforeAll(async () => {
     stub = await startCompatibleStub()

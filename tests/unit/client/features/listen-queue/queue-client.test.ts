@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { changeQueue } from '~/client/features/listen-queue/queue-client'
 import type { QueueItem } from '~/shared/listen-queue/contract'
 
@@ -9,8 +9,6 @@ function answer(status: number, body: unknown) {
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
-
-afterEach(() => vi.unstubAllGlobals())
 
 describe('changeQueue', () => {
   it('posts the change and answers the queue as it now is', async () => {
