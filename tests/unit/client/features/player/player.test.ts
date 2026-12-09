@@ -481,6 +481,18 @@ describe('up next, when read aloud ends a book', () => {
     expect(t.player.state().readAloud.book).toBeNull()
   })
 
+  it('plays what comes up next once when the reader ends the same book again within the pause', async () => {
+    vi.useFakeTimers()
+    const upNext = vi.fn(async () => ({ book: 'walden', title: 'Walden' }))
+    const t = setup({ upNext })
+    await toTheEnd(t)
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS / 2)
+    await toTheEnd(t)
+    vi.advanceTimersByTime(UP_NEXT_DELAY_MS)
+    await flush()
+    expect(upNext).toHaveBeenCalledOnce()
+  })
+
   it('waits for nothing when the player has no queue', async () => {
     vi.useFakeTimers()
     const t = setup()
