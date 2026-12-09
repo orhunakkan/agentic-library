@@ -10,6 +10,7 @@ import {
   Newspaper,
   NotebookPen,
   NotebookText,
+  Rss,
   Search,
 } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
@@ -67,6 +68,7 @@ export function SearchButton({ className, onOpen }: { className?: string; onOpen
 const VIEWER_ITEMS = [
   { href: '/account/books', key: 'my-books', label: 'My books', icon: LibraryBig },
   { href: '/account/articles', key: 'articles', label: 'Articles', icon: Newspaper },
+  { href: '/account/feed', key: 'feed', label: 'Feed', icon: Rss },
   { href: '/account/highlights', key: 'highlights', label: 'Highlights', icon: Highlighter },
   { href: '/account/notes', key: 'notes', label: 'Notes', icon: NotebookPen },
   { href: '/account/journal', key: 'journal', label: 'Journal', icon: NotebookText },

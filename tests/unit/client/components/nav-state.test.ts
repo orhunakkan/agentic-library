@@ -51,6 +51,12 @@ describe('activeMainItem', () => {
     expect(activeMainItem('/account/articles/', undefined)).toBe('articles')
   })
 
+  it('marks Feed on /account/feed, but not on its endpoints', () => {
+    expect(activeMainItem('/account/feed', undefined)).toBe('feed')
+    expect(activeMainItem('/account/feed/', undefined)).toBe('feed')
+    expect(activeMainItem('/account/feed/follow', undefined)).toBeNull()
+  })
+
   it('marks My books on /account/books and below', () => {
     expect(activeMainItem('/account/books', undefined)).toBe('my-books')
     expect(activeMainItem('/account/books/123', undefined)).toBe('my-books')

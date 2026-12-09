@@ -1,7 +1,14 @@
 import '@tanstack/react-start/server-only'
 import { parseArticleUrl } from '../../shared/articles/article-url.ts'
 import type { WebFetchProblem } from '../../shared/articles/contract.ts'
-import { type FeedErrorCode, type FeedItemState, type FeedView, MAX_FEEDS } from '../../shared/feeds/contract.ts'
+import {
+  type FeedErrorCode,
+  type FeedItemState,
+  type FeedItemView,
+  type FeedState,
+  type FeedView,
+  MAX_FEEDS,
+} from '../../shared/feeds/contract.ts'
 import { exactly, isObject, isOneOf, only } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { fetchOptions, PROBLEM_STATUSES } from '../articles/actions.ts'
@@ -10,11 +17,24 @@ import { decodePage } from '../articles/page.ts'
 import { fetchFeed, looksLikeHtml, type WebFetchOptions } from '../articles/web-fetch.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther } from '../auth.ts'
+import { imageBytesUsed } from '../book-images/store.ts'
+import { getConfig } from '../config.ts'
 import { take } from '../quota.ts'
-import { signedInEndpoints, signedInForm } from '../signed-in.ts'
+import { signedInEndpoints, signedInForm, signedInRead } from '../signed-in.ts'
 import { feedLinks } from './discover.ts'
 import { type ParsedFeed, readFeed } from './parse.ts'
-import { addFeed, dismissAll, type FeedWithCount, findFeedId, removeFeed, setItemState } from './store.ts'
+import { pollReaderSoon } from './poll.ts'
+import {
+  addFeed,
+  dismissAll,
+  type FeedItemRow,
+  type FeedWithCount,
+  findFeedId,
+  listFeeds,
+  listNewItems,
+  removeFeed,
+  setItemState,
+} from './store.ts'
 
 const BODY_BYTES = 4 * 1024
 
@@ -32,6 +52,38 @@ export function toFeedView(feed: FeedWithCount): FeedView {
     stopped: feed.stoppedAt !== null,
     newCount: feed.newCount,
   }
+}
+
+const toItemView = (item: FeedItemRow): FeedItemView => ({
+  ...item,
+  publishedAt: item.publishedAt?.toISOString() ?? null,
+})
+
+/**
+ * The Feed page's data: the reader's feeds and new posts. Opening it also checks, in the background, the feeds not
+ * checked in the last 15 minutes, so a reader back after a month away, whose feeds weren't polled, sees new posts
+ * within a minute; `checking` tells the page to load again once.
+ */
+export function feedState(request: Request): Promise<FeedState> {
+  return signedInRead(request, 'feed', async ({ session, db }): Promise<FeedState> => {
+    const { limits, articleTestHosts } = getConfig()
+    const [feedRows, items, used] = await Promise.all([
+      listFeeds(db, session.userId),
+      listNewItems(db, session.userId),
+      imageBytesUsed(db, session.userId),
+    ])
+    const checking = (await pollReaderSoon(session.userId, fetchOptions(), db)) !== null
+    return {
+      state: 'ready',
+      feeds: feedRows.map(toFeedView),
+      items: items.map(toItemView),
+      max: MAX_FEEDS,
+      checking,
+      imageBytesUsed: used,
+      limits,
+      testHosts: articleTestHosts,
+    }
+  })
 }
 
 const HTML_TYPE = /^\s*(?:text\/html|application\/xhtml\+xml)\s*(?:;|$)/i

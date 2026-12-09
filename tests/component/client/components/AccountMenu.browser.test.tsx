@@ -33,3 +33,15 @@ describe('AccountMenu in the top bar', () => {
     await expect.poll(() => signOut.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight)
   })
 })
+
+describe('AccountMenu’s links', () => {
+  it('lists Feed after Articles', async () => {
+    await openInTopBar()
+    const links = page.getByTestId('account-menu-link').elements()
+    const keys = links.map((link) => link.dataset.key)
+    expect(keys.indexOf('feed')).toBe(keys.indexOf('articles') + 1)
+    const feed = links.find((link) => link.dataset.key === 'feed')
+    expect(feed?.getAttribute('href')).toBe('/account/feed')
+    expect(feed?.textContent).toBe('Feed')
+  })
+})

@@ -1,4 +1,5 @@
 import type { WebFetchProblem } from '../articles/contract.ts'
+import type { InstanceLimits } from '../limits/limits.ts'
 
 /** The most bytes Folio reads of a feed. */
 export const MAX_FEED_BYTES = 5 * 1024 * 1024
@@ -56,3 +57,18 @@ export interface FeedItemView {
 
 /** What the reader does with a new post. */
 export type FeedItemState = 'saved' | 'dismissed'
+
+/** The Feed page's data. `checking` is true when opening it started a check of the reader's feeds. */
+export type FeedState =
+  | {
+      state: 'ready'
+      feeds: FeedView[]
+      items: FeedItemView[]
+      max: number
+      checking: boolean
+      imageBytesUsed: number
+      limits: InstanceLimits
+      testHosts: string[]
+    }
+  | { state: 'signed_out' }
+  | { state: 'unavailable' }

@@ -165,7 +165,8 @@ export async function storeItems(
 
 /**
  * Follows a feed and stores its first posts, in one transaction with the reader's row locked, so two follows can't
- * both pass the cap. Answers the feed, the one already followed at that address, or 'quota' past 50.
+ * both pass the cap. Answers the feed, the one already followed at that address, or 'quota' past 50. A feed Folio
+ * stopped checking is restarted instead, as read now, with its new posts.
  */
 export function addFeed(
   pool: Pool,
@@ -175,8 +176,19 @@ export function addFeed(
 ): Promise<AddFeedResult> {
   return pool.begin(async (tx): Promise<AddFeedResult> => {
     await tx`select id from users where id = ${userId} for update`
-    const [existing] = await tx<{ id: string }[]>`select id from feeds where user_id = ${userId} and url = ${feed.url}`
-    if (existing) return { exists: existing.id }
+    const [existing] = await tx<{ id: string; stopped: boolean }[]>`
+      select id, stopped_at is not null as stopped from feeds where user_id = ${userId} and url = ${feed.url}`
+    if (existing && !existing.stopped) return { exists: existing.id }
+    if (existing) {
+      const [restarted] = await tx<RawFeed[]>`
+        update feeds set site_url = ${feed.siteUrl}, title = ${feed.title}, etag = ${feed.etag},
+          last_modified = ${feed.lastModified}, checked_at = now(), next_check_at = now() + interval '1 hour',
+          failures = 0, problem = null, stopped_at = null
+        where id = ${existing.id}
+        returning ${FEED_COLUMNS(tx)}`
+      const row = toFeedRow(restarted as RawFeed)
+      return { ...row, newCount: await storeItems(tx, row.id, userId, entries, { first: false }) }
+    }
     const [count] = await tx<{ n: string }[]>`select count(*) as n from feeds where user_id = ${userId}`
     if (Number(count?.n ?? 0) >= MAX_FEEDS) return 'quota'
     const [row] = await tx<RawFeed[]>`
@@ -189,9 +201,10 @@ export function addFeed(
   }) as Promise<AddFeedResult>
 }
 
-/** The reader's feed at exactly this address, or null. */
+/** The reader's feed at exactly this address that Folio still checks, or null. */
 export async function findFeedId(db: Db, userId: number, url: string): Promise<string | null> {
-  const [row] = await db<{ id: string }[]>`select id from feeds where user_id = ${userId} and url = ${url}`
+  const [row] = await db<{ id: string }[]>`
+    select id from feeds where user_id = ${userId} and url = ${url} and stopped_at is null`
   return row?.id ?? null
 }
 

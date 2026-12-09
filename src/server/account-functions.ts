@@ -17,6 +17,7 @@ import {
 } from '~/shared/content/private-book'
 import type { SearchEntry } from '~/shared/content/search-index'
 import type { DailyReviewState, DailyReviewSummary } from '~/shared/daily-review/contract'
+import type { FeedState } from '~/shared/feeds/contract'
 import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github-repos/contract'
 import { parseHighlightFilter } from '~/shared/highlights/filter'
 import type { KoreaderState } from '~/shared/koreader/source'
@@ -56,6 +57,7 @@ import { dailyReviewState, dailyReviewSummary } from './daily-review/page.ts'
 import { getDb, isDatabaseConfigured } from './db.ts'
 import { describeDevice } from './device.ts'
 import { type ConfirmPage, confirmPage, emailSection, type ResetPage, resetPage } from './email/actions.ts'
+import { feedState } from './feeds/actions.ts'
 import { bookFlashcardsState, flashcardBooksState } from './flashcards/page.ts'
 import { repoFolderState, reposState, repoViewState } from './github-repos/actions.ts'
 import { parseView } from './github-repos/input.ts'
@@ -328,6 +330,8 @@ export const getMySearchIndex = createServerFn({ method: 'GET' }).handler(() =>
 export const getArticles = createServerFn({ method: 'GET' }).handler(
   (): Promise<ArticlesState> => articlesState(getRequest()),
 )
+
+export const getFeed = createServerFn({ method: 'GET' }).handler((): Promise<FeedState> => feedState(getRequest()))
 
 export const getMyArticles = createServerFn({ method: 'GET' }).handler(() => myArticlesState(getRequest()))
 

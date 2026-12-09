@@ -13,6 +13,7 @@ export type MainItem =
   | 'listen'
   | 'my-books'
   | 'articles'
+  | 'feed'
   | 'highlights'
   | 'notes'
   | 'journal'
@@ -30,6 +31,7 @@ const isLibraryIndex = (pathname: string) => isPage(pathname, '/library')
 export function activeMainItem(pathname: string, filter: string | undefined): MainItem | null {
   if (isWithin(pathname, '/account/books')) return 'my-books'
   if (isPage(pathname, '/account/articles')) return 'articles'
+  if (isPage(pathname, '/account/feed')) return 'feed'
   if (isPage(pathname, '/account/highlights')) return 'highlights'
   if (isWithin(pathname, '/account/notes')) return 'notes'
   if (isWithin(pathname, '/account/journal')) return 'journal'

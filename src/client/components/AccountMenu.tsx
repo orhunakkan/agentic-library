@@ -11,6 +11,7 @@ import {
   LogIn,
   LogOut,
   Newspaper,
+  Rss,
   Sparkles,
   UserRound,
 } from 'lucide-react'
@@ -40,6 +41,7 @@ const MENU_LINKS = [
   { to: '/account', label: 'Account', icon: UserRound, key: 'account' },
   { to: '/account/books', label: 'My books', icon: BookMarked, key: 'books' },
   { to: '/account/articles', label: 'Articles', icon: Newspaper, key: 'articles' },
+  { to: '/account/feed', label: 'Feed', icon: Rss, key: 'feed' },
   { to: '/account/highlights', label: 'Highlights', icon: Highlighter, key: 'highlights' },
   { to: '/account/stats', label: 'Stats', icon: ChartNoAxesColumn, key: 'stats' },
   { to: '/account/repos', label: 'Repositories', icon: FolderGit2, key: 'repos' },

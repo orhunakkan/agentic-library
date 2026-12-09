@@ -94,6 +94,25 @@ describe('addFeed', () => {
     expect(await addFeed(getDb(), other, FEED, [])).toMatchObject({ url: FEED.url })
   })
 
+  it('restarts a stopped feed followed again, adding its new posts, and finds only feeds still checked', async () => {
+    const userId = await reader()
+    const feed = await follow(userId, posts(1, 2))
+    await raw`update feeds set stopped_at = now(), failures = 14, problem = 'unavailable', checked_at = null where id = ${feed.id}`
+    expect(await findFeedId(getDb(), userId, FEED.url)).toBeNull()
+    const again = await addFeed(getDb(), userId, { ...FEED, title: 'Blog, renamed', etag: '"v9"' }, posts(1, 4))
+    expect(again).toMatchObject({
+      id: feed.id,
+      title: 'Blog, renamed',
+      etag: '"v9"',
+      failures: 0,
+      problem: null,
+      stoppedAt: null,
+      newCount: 2,
+    })
+    expect((again as { checkedAt: Date | null }).checkedAt).toBeInstanceOf(Date)
+    expect(await findFeedId(getDb(), userId, FEED.url)).toBe(feed.id)
+  })
+
   it(`refuses a feed past the ${MAX_FEEDS}th`, async () => {
     const userId = await reader()
     for (let i = 0; i < MAX_FEEDS; i++) await follow(userId, [], `https://blog.example.com/feed-${i}.xml`)

@@ -58,6 +58,7 @@ import { Route as AccountBooksIndexRouteImport } from './routes/account/books/in
 import { Route as AccountBooksLookupRouteImport } from './routes/account/books/lookup'
 import { Route as AccountBooksNewRouteImport } from './routes/account/books/new'
 import { Route as AccountBooksNewAudiobookRouteImport } from './routes/account/books/new-audiobook'
+import { Route as AccountFeedIndexRouteImport } from './routes/account/feed/index'
 import { Route as AccountFeedFollowRouteImport } from './routes/account/feed/follow'
 import { Route as AccountFeedItemsRouteImport } from './routes/account/feed/items'
 import { Route as AccountFlashcardsIndexRouteImport } from './routes/account/flashcards/index'
@@ -408,6 +409,11 @@ const AccountBooksNewAudiobookRoute =
     path: '/account/books/new-audiobook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AccountFeedIndexRoute = AccountFeedIndexRouteImport.update({
+  id: '/account/feed/',
+  path: '/account/feed/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountFeedFollowRoute = AccountFeedFollowRouteImport.update({
   id: '/account/feed/follow',
   path: '/account/feed/follow',
@@ -1037,6 +1043,7 @@ export interface FileRoutesByFullPath {
   '/read/$book/ask': typeof ReadBookAskRoute
   '/account/articles/': typeof AccountArticlesIndexRoute
   '/account/books/': typeof AccountBooksIndexRoute
+  '/account/feed/': typeof AccountFeedIndexRoute
   '/account/flashcards/': typeof AccountFlashcardsIndexRoute
   '/account/highlights/': typeof AccountHighlightsIndexRoute
   '/account/journal/': typeof AccountJournalIndexRoute
@@ -1191,6 +1198,7 @@ export interface FileRoutesByTo {
   '/read/$book/ask': typeof ReadBookAskRoute
   '/account/articles': typeof AccountArticlesIndexRoute
   '/account/books': typeof AccountBooksIndexRoute
+  '/account/feed': typeof AccountFeedIndexRoute
   '/account/flashcards': typeof AccountFlashcardsIndexRoute
   '/account/highlights': typeof AccountHighlightsIndexRoute
   '/account/journal': typeof AccountJournalIndexRoute
@@ -1346,6 +1354,7 @@ export interface FileRoutesById {
   '/read/$book/ask': typeof ReadBookAskRoute
   '/account/articles/': typeof AccountArticlesIndexRoute
   '/account/books/': typeof AccountBooksIndexRoute
+  '/account/feed/': typeof AccountFeedIndexRoute
   '/account/flashcards/': typeof AccountFlashcardsIndexRoute
   '/account/highlights/': typeof AccountHighlightsIndexRoute
   '/account/journal/': typeof AccountJournalIndexRoute
@@ -1502,6 +1511,7 @@ export interface FileRouteTypes {
     | '/read/$book/ask'
     | '/account/articles/'
     | '/account/books/'
+    | '/account/feed/'
     | '/account/flashcards/'
     | '/account/highlights/'
     | '/account/journal/'
@@ -1656,6 +1666,7 @@ export interface FileRouteTypes {
     | '/read/$book/ask'
     | '/account/articles'
     | '/account/books'
+    | '/account/feed'
     | '/account/flashcards'
     | '/account/highlights'
     | '/account/journal'
@@ -1810,6 +1821,7 @@ export interface FileRouteTypes {
     | '/read/$book/ask'
     | '/account/articles/'
     | '/account/books/'
+    | '/account/feed/'
     | '/account/flashcards/'
     | '/account/highlights/'
     | '/account/journal/'
@@ -1965,6 +1977,7 @@ export interface RootRouteChildren {
   ReadBookAskRoute: typeof ReadBookAskRoute
   AccountArticlesIndexRoute: typeof AccountArticlesIndexRoute
   AccountBooksIndexRoute: typeof AccountBooksIndexRoute
+  AccountFeedIndexRoute: typeof AccountFeedIndexRoute
   AccountFlashcardsIndexRoute: typeof AccountFlashcardsIndexRoute
   AccountHighlightsIndexRoute: typeof AccountHighlightsIndexRoute
   AccountJournalIndexRoute: typeof AccountJournalIndexRoute
@@ -2369,6 +2382,13 @@ declare module '@tanstack/react-router' {
       path: '/account/books/new-audiobook'
       fullPath: '/account/books/new-audiobook'
       preLoaderRoute: typeof AccountBooksNewAudiobookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/feed/': {
+      id: '/account/feed/'
+      path: '/account/feed'
+      fullPath: '/account/feed/'
+      preLoaderRoute: typeof AccountFeedIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/feed/follow': {
@@ -3189,6 +3209,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReadBookAskRoute: ReadBookAskRoute,
   AccountArticlesIndexRoute: AccountArticlesIndexRoute,
   AccountBooksIndexRoute: AccountBooksIndexRoute,
+  AccountFeedIndexRoute: AccountFeedIndexRoute,
   AccountFlashcardsIndexRoute: AccountFlashcardsIndexRoute,
   AccountHighlightsIndexRoute: AccountHighlightsIndexRoute,
   AccountJournalIndexRoute: AccountJournalIndexRoute,

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect } from 'vitest'
 import { resetPacing } from '~/server/articles/pacing'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { handleFeedFollow, handleFeedForm, handleFeedItems } from '~/server/feeds/actions'
+import { feedState, handleFeedFollow, handleFeedForm, handleFeedItems } from '~/server/feeds/actions'
 import { listNewItems } from '~/server/feeds/store'
 import { FEED_FOLLOW_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -184,6 +184,20 @@ describe('POST /account/feed/follow', () => {
     expect(await viaPage.json()).toEqual({ error: 'exists', id: first.feed.id })
   })
 
+  it('follows a stopped feed again, restarting it', async () => {
+    const { userId, cookie } = await signedIn()
+    const { feed } = (await (await follow(cookie, `${site}/feed.xml`)).json()) as { feed: { id: string } }
+    await raw`update feeds set stopped_at = now(), failures = 14, problem = 'unavailable' where id = ${feed.id}`
+    const again = await follow(cookie, `${site}/feed.xml`)
+    expect(again.status).toBe(201)
+    expect(((await again.json()) as { feed: unknown }).feed).toMatchObject({
+      id: feed.id,
+      stopped: false,
+      problem: null,
+    })
+    expect(await raw`select count(*)::int as n from feeds where user_id = ${userId}`).toEqual([{ n: 1 }])
+  })
+
   it(`refuses a feed past the ${MAX_FEEDS}th`, async () => {
     const { userId, cookie } = await signedIn()
     await raw`
@@ -304,5 +318,41 @@ describe('POST /account/feed (unfollow)', () => {
     expect((await form(cookie, { intent: 'unfollow', id: 'x' })).headers.get('location')).toBe(
       '/account/feed?error=invalid',
     )
+  })
+})
+
+describe('the Feed page’s state', () => {
+  const get = (cookie: string | null) => new Request(`${origin}/account/feed`, { headers: cookie ? { cookie } : {} })
+
+  it('answers the feeds, the new posts, and whether opening the page started a check', async () => {
+    const { userId, cookie } = await signedIn()
+    const { feed } = (await (await follow(cookie, `${site}/feed.xml`)).json()) as { feed: { id: string } }
+    const first = await feedState(get(cookie))
+    if (first.state !== 'ready') throw new Error(first.state)
+    expect(first).toMatchObject({ max: MAX_FEEDS, checking: false, imageBytesUsed: 0, limits: getConfig().limits })
+    expect(first.testHosts).toContain(new URL(site).host)
+    expect(first.feeds).toEqual([expect.objectContaining({ id: feed.id, title: 'Slow Reads', newCount: 20 })])
+    expect(first.items).toHaveLength(20)
+    expect(first.items[0]).toEqual({
+      id: expect.any(String),
+      feedId: feed.id,
+      feedTitle: 'Slow Reads',
+      title: 'Post 25',
+      url: 'https://slow.example.com/25',
+      author: '',
+      summary: '',
+      publishedAt: '2026-12-02T00:00:00.000Z',
+    })
+    await raw`update feeds set checked_at = now() - interval '1 hour' where user_id = ${userId}`
+    const second = await feedState(get(cookie))
+    expect(second).toMatchObject({ state: 'ready', checking: true })
+    /** The check runs in the background: wait for it to give its lease up. */
+    await expect
+      .poll(async () => (await raw`select 1 from feeds where user_id = ${userId} and polling_since is null`).length)
+      .toBe(1)
+  })
+
+  it('answers signed out without a session', async () => {
+    expect(await feedState(get(null))).toEqual({ state: 'signed_out' })
   })
 })
