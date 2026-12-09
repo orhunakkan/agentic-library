@@ -14,14 +14,23 @@ export function checkedTestDatabaseUrl(url: string | undefined): string {
 const url = checkedTestDatabaseUrl(process.env.DATABASE_URL)
 process.env.KEK ??= randomBytes(32).toString('base64')
 
-/** Drops the database's `public` schema and migrates a new one: this worker's own database, unless told another. */
-export async function freshDatabase(target = url): Promise<void> {
+/**
+ * Drops the database's `public` schema and makes an empty one. The drop locks every table, index and constraint in one
+ * transaction, about 1,300 locks, so drop several databases one after another: Postgres's default lock table
+ * (`max_locks_per_transaction` 64 × 100 connections) can't hold eight such drops at once.
+ */
+export async function emptyDatabase(target = url): Promise<void> {
   const sql = postgres(checkedTestDatabaseUrl(target), { max: 1, onnotice: () => {} })
   try {
     await sql.unsafe('drop schema public cascade; create schema public').simple()
   } finally {
     await sql.end()
   }
+}
+
+/** Drops the database's `public` schema and migrates a new one: this worker's own database, unless told another. */
+export async function freshDatabase(target = url): Promise<void> {
+  await emptyDatabase(target)
   await migrate({ url: target })
 }
 

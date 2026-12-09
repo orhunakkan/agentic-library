@@ -5,13 +5,14 @@ import { DATABASE_WORKERS, testDatabaseUrl, workerDatabaseUrl } from '../../test
  * Gives each database-test worker its own database, named after the test database with `_w<id>` before the `_test`
  * ending, and with a fresh, migrated schema, before any test file starts. A worker database is created, through the
  * test database, only when it doesn't exist yet: creating one costs Postgres a checkpoint, which takes seconds, so they
- * are kept between runs. They don't wait for the disk on commit, which a test database needs no protection from.
+ * are kept between runs. Their schemas are dropped one at a time and migrated together. They don't wait for the disk on commit, which a test database needs no protection from.
  */
 export default async function migrateWorkerDatabases(): Promise<void> {
   /** `./db.ts` checks the `_test` name of the URL it's imported under, as it does in a worker. */
   const base = testDatabaseUrl()
   process.env.DATABASE_URL = base
-  const { checkedTestDatabaseUrl, freshDatabase } = await import('./db.ts')
+  const { checkedTestDatabaseUrl, emptyDatabase } = await import('./db.ts')
+  const { migrate } = await import('../../../scripts/db/migrate.ts')
   const urls = Array.from({ length: DATABASE_WORKERS }, (_, i) =>
     checkedTestDatabaseUrl(workerDatabaseUrl(base, i + 1)),
   )
@@ -28,5 +29,7 @@ export default async function migrateWorkerDatabases(): Promise<void> {
   } finally {
     await admin.end()
   }
-  await Promise.all(urls.map((url) => freshDatabase(url)))
+  /** One drop at a time: eight at once overflow Postgres's default lock table (see `emptyDatabase`). */
+  for (const url of urls) await emptyDatabase(url)
+  await Promise.all(urls.map((url) => migrate({ url })))
 }
