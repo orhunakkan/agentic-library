@@ -273,6 +273,20 @@ describe('SpeechSheet: up next', () => {
     await vi.waitFor(() => expect(listenQueue.getSnapshot().items).toEqual([]))
   })
 
+  it('cancels Clear’s question on Escape, leaving the sheet open', async () => {
+    server.getListenQueue.mockResolvedValue({ state: 'ready', items: [WALDEN] })
+    await mountReadAloud()
+    await openSheet()
+    await upNext.getByTestId('up-next-clear').click()
+    await expect.element(upNext.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(upNext.getByTestId('up-next-clear')).toHaveFocus()
+    /** Past the sheet's closing slide, which would still show it for a moment had Escape closed it. */
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    await expect.element(sheet).toBeVisible()
+    await expect.element(dock.getByRole('button', { name: /^Open player: / })).not.toBeInTheDocument()
+  })
+
   it('takes a queued book off the queue when the reader starts it by hand', async () => {
     server.getListenQueue.mockResolvedValue({ state: 'ready', items: [ESSAYS, WALDEN] })
     const fetchSpy = vi

@@ -108,6 +108,34 @@ describe('UpNext', () => {
     expect(sent()).toEqual([['/account/listen-queue', { intent: 'remove', book: 'walden' }]])
   })
 
+  it('keeps focus in the list when a book is removed, on the next one, or the one before at the end, and says so', async () => {
+    await mountUpNext()
+    fetchSpy.mockResolvedValueOnce(answer(200, { items: [EMMA, ESSAYS] }))
+    await row(WALDEN).getByRole('button', { name: 'Remove Walden' }).click()
+    await expect.element(row(ESSAYS).getByRole('button', { name: 'Remove Essays' })).toHaveFocus()
+    await expect.element(section.getByRole('status')).toHaveTextContent('Walden removed')
+    fetchSpy.mockResolvedValueOnce(answer(200, { items: [EMMA] }))
+    await userEvent.keyboard('{Enter}')
+    await expect.element(row(EMMA).getByRole('button', { name: 'Remove Emma' })).toHaveFocus()
+    fetchSpy.mockResolvedValueOnce(answer(200, { items: [] }))
+    await userEvent.keyboard('{Enter}')
+    await expect.element(section.getByRole('heading', { name: 'Up next' })).toHaveFocus()
+  })
+
+  it('asks in a group named by its question, which Escape cancels, and keeps focus once cleared', async () => {
+    await mountUpNext()
+    await section.getByTestId('up-next-clear').click()
+    const ask = section.getByRole('group', { name: 'Clear all 3 from your queue?' })
+    await expect.element(ask.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(ask).not.toBeInTheDocument()
+    await expect.element(section.getByTestId('up-next-clear')).toHaveFocus()
+    fetchSpy.mockResolvedValueOnce(answer(200, { items: [] }))
+    await section.getByTestId('up-next-clear').click()
+    await ask.getByRole('button', { name: 'Clear queue' }).click()
+    await expect.element(section.getByRole('heading', { name: 'Up next' })).toHaveFocus()
+  })
+
   it('asks before clearing, and Cancel keeps the queue', async () => {
     await mountUpNext()
     await section.getByTestId('up-next-clear').click()

@@ -31,6 +31,7 @@ export function UpNext() {
 function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueue>; titleId: string }) {
   const { readAloud } = usePlayer()
   const list = useRef<HTMLOListElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const clearButton = useRef<HTMLButtonElement>(null)
   const [confirming, setConfirming] = useState(false)
   const [moved, setMoved] = useState('')
@@ -50,12 +51,29 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
     const atEdge = by === -1 ? to === 0 : to === items.length - 1
     const same = by === -1 ? 'up' : 'down'
     const other = by === -1 ? 'down' : 'up'
-    const kind = atEdge ? other : same
-    requestAnimationFrame(() =>
-      list.current
-        ?.querySelector<HTMLButtonElement>(`[data-key="${CSS.escape(book)}"] [data-testid="up-next-${kind}"]`)
-        ?.focus(),
-    )
+    focusRow(book, atEdge ? other : same)
+  }
+
+  /** Focuses a button of `book`'s row once the list has drawn it, or the heading when there is no such book. */
+  function focusRow(book: string | undefined, kind: string) {
+    requestAnimationFrame(() => {
+      const button =
+        book === undefined
+          ? null
+          : list.current?.querySelector<HTMLButtonElement>(
+              `[data-key="${CSS.escape(book)}"] [data-testid="up-next-${kind}"]`,
+            )
+      ;(button ?? heading.current)?.focus()
+    })
+  }
+
+  /** Removes a book, keeping focus in the list: on the next book's Remove, the one before at the end, or the heading. */
+  function remove(item: QueueItem) {
+    const at = items.findIndex((i) => i.book === item.book)
+    const next = items[at + 1] ?? items[at - 1]
+    void store.remove(item.book)
+    setMoved(`${item.title} removed`)
+    focusRow(next?.book, 'remove')
   }
 
   function playNow(item: QueueItem) {
@@ -68,15 +86,22 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
     requestAnimationFrame(() => clearButton.current?.focus())
   }
 
+  /** Clears the queue, with focus on the heading as the list goes; back on Clear if the server refuses. */
   async function clear() {
     setConfirming(false)
-    await store.clear()
+    requestAnimationFrame(() => heading.current?.focus())
+    if (!(await store.clear())) requestAnimationFrame(() => clearButton.current?.focus())
   }
 
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h2 id={titleId} className="font-display text-[16px] font-semibold text-ink">
+        <h2
+          ref={heading}
+          id={titleId}
+          tabIndex={-1}
+          className="font-display text-[16px] font-semibold text-ink outline-none"
+        >
           Up next
         </h2>
         {items.length > 0 && !confirming && (
@@ -92,8 +117,17 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
         )}
       </div>
       {confirming && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3">
-          <p className="text-[14.5px] text-body">Clear all {items.length} from your queue?</p>
+        <fieldset
+          onKeyDown={(event) => {
+            /** Escape cancels the question, not the whole sheet around it. */
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            event.stopPropagation()
+            cancelClear()
+          }}
+          className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3"
+        >
+          <legend className="float-left mr-1 text-[14.5px] text-body">Clear all {items.length} from your queue?</legend>
           <button
             type="button"
             onClick={clear}
@@ -106,10 +140,10 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
           <button type="button" autoFocus onClick={cancelClear} className={textButton}>
             Cancel
           </button>
-        </div>
+        </fieldset>
       )}
       <AutoplaySwitch />
-      <QueueList queue={queue} listRef={list} onMove={move} onPlay={playNow} />
+      <QueueList queue={queue} listRef={list} onMove={move} onPlay={playNow} onRemove={remove} />
       <p role="status" className="sr-only">
         {moved}
       </p>
@@ -159,11 +193,13 @@ function QueueList({
   listRef,
   onMove,
   onPlay,
+  onRemove,
 }: {
   queue: ReturnType<typeof useListenQueue>
   listRef: RefObject<HTMLOListElement | null>
   onMove: (book: string, by: -1 | 1) => void
   onPlay: (item: QueueItem) => void
+  onRemove: (item: QueueItem) => void
 }) {
   const { state, items, store } = queue
   if (state === 'loading' && items.length === 0) return <p className={MESSAGE}>Loading your queue…</p>
@@ -229,7 +265,7 @@ function QueueList({
           </button>
           <button
             type="button"
-            onClick={() => void store.remove(item.book)}
+            onClick={() => onRemove(item)}
             aria-label={`Remove ${item.title}`}
             title="Remove"
             data-testid="up-next-remove"
