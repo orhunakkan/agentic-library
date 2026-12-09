@@ -44,7 +44,10 @@ describe('fetchPackages', () => {
       { file: 'b-1.0-py3-none-any.whl', outcome: 'kept' },
     ])
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(fetch).toHaveBeenCalledWith(`${packagesUrl('314.0.8')}a-1.0-py3-none-any.whl`, { redirect: 'follow' })
+    expect(fetch).toHaveBeenCalledWith(`${packagesUrl('314.0.8')}a-1.0-py3-none-any.whl`, {
+      redirect: 'follow',
+      signal: expect.any(AbortSignal),
+    })
     expect(readFileSync(join(dir, 'a-1.0-py3-none-any.whl'), 'utf8')).toBe(CONTENTS.a)
     expect(readdirSync(dir).sort()).toEqual(['a-1.0-py3-none-any.whl', 'b-1.0-py3-none-any.whl'])
   })
@@ -90,5 +93,46 @@ describe('fetchPackages', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(existsSync(join(dir, 'b-1.0-py3-none-any.whl'))).toBe(false)
     expect(readdirSync(dir)).toEqual([])
+  })
+
+  it('gives up on a download that stalls, after its time limit', async () => {
+    const stalled = vi.fn(
+      (_url: string, init: { signal: AbortSignal }) =>
+        new Promise<Response>((_resolve, reject) =>
+          init.signal.addEventListener('abort', () => reject(init.signal.reason)),
+        ),
+    )
+    await expect(
+      fetchPackages(fakeLock(CONTENTS), ['b'], dir, { ...quiet, fetch: stalled, timeoutMs: 20 }),
+    ).rejects.toThrow(/timed out|aborted/i)
+    expect(stalled).toHaveBeenCalledTimes(3)
+  })
+
+  it('gives each download a part file of its own, so two at once never write into one file', async () => {
+    const both = Promise.withResolvers<void>()
+    let started = 0
+    const partsSeen: string[][] = []
+    const slowly = async () =>
+      new Response(
+        new ReadableStream({
+          async start(controller) {
+            controller.enqueue(new TextEncoder().encode('wheel'))
+            if (++started === 2) both.resolve()
+            await both.promise
+            await new Promise((resolve) => setTimeout(resolve, 10))
+            partsSeen.push(readdirSync(dir).filter((file) => file.endsWith('.part')))
+            controller.enqueue(new TextEncoder().encode(' b'))
+            controller.close()
+          },
+        }),
+      )
+    const lock = fakeLock(CONTENTS)
+    await Promise.all([
+      fetchPackages(lock, ['b'], dir, { ...quiet, fetch: slowly }),
+      fetchPackages(lock, ['b'], dir, { ...quiet, fetch: slowly }),
+    ])
+    expect(partsSeen[0]).toHaveLength(2)
+    expect(readFileSync(join(dir, 'b-1.0-py3-none-any.whl'), 'utf8')).toBe(CONTENTS.b)
+    expect(readdirSync(dir)).toEqual(['b-1.0-py3-none-any.whl'])
   })
 })

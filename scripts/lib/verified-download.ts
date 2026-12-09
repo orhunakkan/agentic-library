@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { rename, rm, stat } from 'node:fs/promises'
 import { Readable, Transform } from 'node:stream'
@@ -23,10 +23,12 @@ export interface VerifiedFile {
 }
 
 export interface DownloadOptions {
-  fetch?: (url: string, init: { redirect: 'follow' }) => Promise<Response>
+  fetch?: (url: string, init: { redirect: 'follow'; signal: AbortSignal }) => Promise<Response>
   log?: (line: string) => void
   tries?: number
   retryMs?: number
+  /** How long one attempt may take, body included, before it is given up and tried again. */
+  timeoutMs?: number
 }
 
 export class HashMismatch extends Error {}
@@ -43,9 +45,14 @@ async function isValid(file: VerifiedFile): Promise<boolean> {
   return (await sha256Of(file.path)) === file.sha256
 }
 
-async function download(file: VerifiedFile, fetcher: NonNullable<DownloadOptions['fetch']>): Promise<void> {
-  const part = `${file.path}.part`
-  const response = await fetcher(file.url, { redirect: 'follow' })
+async function download(
+  file: VerifiedFile,
+  fetcher: NonNullable<DownloadOptions['fetch']>,
+  timeoutMs: number,
+): Promise<void> {
+  /** Its own name, so a second download of the same file at once, as `pnpm dev` beside `pnpm build`, never shares it. */
+  const part = `${file.path}.${randomUUID()}.part`
+  const response = await fetcher(file.url, { redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) })
   if (!response.ok || !response.body)
     throw new Error(`${file.name}: ${new URL(file.url).host} answered ${response.status}`)
   const hash = createHash('sha256')
@@ -68,11 +75,11 @@ async function download(file: VerifiedFile, fetcher: NonNullable<DownloadOptions
 
 /** Keeps the file if it is already there with the right hash, and otherwise downloads it. */
 export async function fetchVerified(file: VerifiedFile, options: DownloadOptions = {}): Promise<'kept' | 'fetched'> {
-  const { fetch: fetcher = fetch, log = console.log, tries = 3, retryMs = 3000 } = options
+  const { fetch: fetcher = fetch, log = console.log, tries = 3, retryMs = 3000, timeoutMs = 600_000 } = options
   if (await isValid(file)) return 'kept'
   for (let attempt = 1; ; attempt++) {
     try {
-      await download(file, fetcher)
+      await download(file, fetcher, timeoutMs)
       return 'fetched'
     } catch (error) {
       if (error instanceof HashMismatch || attempt >= tries) throw error
