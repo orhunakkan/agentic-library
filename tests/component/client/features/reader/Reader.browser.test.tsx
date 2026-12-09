@@ -53,6 +53,7 @@ const account = vi.hoisted(() => ({
   getBookNoteLinks: vi.fn(),
   getNewNote: vi.fn(),
   getNoteEditor: vi.fn(),
+  getOverlayClips: vi.fn(),
   getReadingPlace: vi.fn(),
   getSpeechVoices: vi.fn(),
 }))
@@ -2524,5 +2525,148 @@ describe('Reader with the book read aloud, highlighting from the player', () => 
     const queued = () => JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null')?.changes ?? []
     await vi.waitFor(() => expect(queued()).toMatchObject([{ kind: 'highlight-create', view: { text: 'One mind.' } }]))
     expect(fetchSpy).not.toHaveBeenCalledWith('/account/highlights/new', expect.anything())
+  })
+})
+
+describe('Reader following a narrated EPUB’s audiobook sentence by sentence', () => {
+  const AUDIO = 'my-audiobook'
+  /** History over three pages, as a narrated EPUB's ebook. */
+  const narrated: ChapterBook = {
+    kind: 'chapter',
+    slug: 'essays',
+    chapters: [
+      {
+        id: 'ch_1',
+        slug: 'history',
+        title: 'History',
+        pages: ['<p>The harbour was quiet. Boats slept.</p>', '<p>Over the page.</p>', '<p>The last page.</p>'],
+      },
+      { id: 'ch_2', slug: 'self-reliance', title: 'Self-Reliance', pages: ['<p>s1</p>'] },
+    ],
+  }
+  const audio: AudiobookPlayer = {
+    book: { ...metaFor('essays'), slug: AUDIO, href: '/account/books/a', coverUrl: '/c.svg', image: null },
+    episodes: [
+      {
+        id: '1',
+        title: 'Part 1',
+        number: 1,
+        durationMs: 600_000,
+        audioUrl: '/audio/1.mp3',
+        startMs: 0,
+        pageHref: '/read/essays/history',
+      },
+    ],
+  }
+  const clip = (fromMs: number, pageHref: string, start: number, end: number) => ({
+    episode: '1',
+    fromMs,
+    toMs: fromMs + 2000,
+    pageHref,
+    start,
+    end,
+  })
+  const CLIPS = [
+    clip(0, '/read/essays/history', 0, 22),
+    clip(2000, '/read/essays/history', 23, 35),
+    clip(4000, '/read/essays/history/2', 0, 14),
+    clip(6000, '/read/essays/history/3', 0, 14),
+  ]
+  const listen = page.getByRole('button', { name: 'Listen', exact: true }).first()
+  const audioElement = () => page.getByTestId('audio-element').element() as HTMLAudioElement
+  /** The narration reaches `ms` into the episode. */
+  const narrateTo = (ms: number) => {
+    audioElement().currentTime = ms / 1000
+    audioElement().dispatchEvent(new Event('timeupdate'))
+  }
+  const marked = () => [...(CSS.highlights.get('ra-sentence') ?? [])][0]?.toString() ?? null
+  const pathname = (router: Awaited<ReturnType<typeof mountReader>>) => router.state.location.pathname
+
+  let played: string[]
+  beforeEach(() => {
+    localStorage.clear()
+    CSS.highlights.clear()
+    played = playAtOnce()
+    account.getOverlayClips.mockImplementation(async ({ data }: { data: { chapter: number } }) =>
+      data.chapter === 0 ? { state: 'ready', clips: CLIPS } : { state: 'ready', clips: [] },
+    )
+  })
+
+  it('marks the sentence being narrated, and keeps it marked between sentences', async () => {
+    await mountReader({ content: narrated, audio })
+    await listen.click()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3'])
+    narrateTo(500)
+    await vi.waitFor(() => expect(marked()).toBe('The harbour was quiet.'))
+    narrateTo(2500)
+    await vi.waitFor(() => expect(marked()).toBe('Boats slept.'))
+    expect(account.getOverlayClips).toHaveBeenCalledWith({ data: { book: 'essays', chapter: 0 } })
+  })
+
+  it('turns the page with the narration while following', async () => {
+    const router = await mountReader({ content: narrated, audio })
+    await listen.click()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3'])
+    narrateTo(4500)
+    await expect.element(words('Over the page.')).toBeInTheDocument()
+    expect(pathname(router)).toBe('/read/essays/history/2')
+    await vi.waitFor(() => expect(marked()).toBe('Over the page.'))
+    narrateTo(6500)
+    await expect.element(words('The last page.')).toBeInTheDocument()
+    expect(pathname(router)).toBe('/read/essays/history/3')
+  })
+
+  it('stays where the reader turned to by hand, and marks nothing off the page', async () => {
+    const router = await mountReader({ content: narrated, audio })
+    await listen.click()
+    narrateTo(500)
+    await vi.waitFor(() => expect(marked()).toBe('The harbour was quiet.'))
+    await nextLink.click()
+    await expect.element(words('Over the page.')).toBeInTheDocument()
+    narrateTo(6500)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(pathname(router)).toBe('/read/essays/history/2')
+    expect(marked()).toBeNull()
+  })
+
+  it('clears the mark when the audiobook closes', async () => {
+    serve(narrated)
+    await mountAt(
+      '/read/essays/history',
+      withPlayer(
+        <>
+          <RoutedReader content={narrated} offline={false} signedIn={false} audio={audio} />
+          <PlayerDock />
+        </>,
+        false,
+      ),
+    )
+    await listen.click()
+    narrateTo(500)
+    await vi.waitFor(() => expect(marked()).toBe('The harbour was quiet.'))
+    await page.getByRole('button', { name: 'Close player' }).click()
+    await vi.waitFor(() => expect(marked()).toBeNull())
+  })
+
+  it('offers Listen from here on a narrated page, and plays from the selected sentence', async () => {
+    await mountReader({ content: narrated, audio })
+    await vi.waitFor(() => expect(account.getOverlayClips).toHaveBeenCalled())
+    select('Boats slept.')
+    const listenFromHere = page.getByTestId('selection-listen')
+    await expect.element(listenFromHere).toHaveAccessibleName('Listen from here')
+    await expect.element(page.getByTestId('selection-read-aloud')).not.toBeInTheDocument()
+    await listenFromHere.click()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3'])
+    await expect.poll(() => audioElement().currentTime).toBe(2)
+    await vi.waitFor(() => expect(marked()).toBe('Boats slept.'))
+  })
+
+  it('keeps Read aloud from here on a page the narration doesn’t reach', async () => {
+    account.getOverlayClips.mockResolvedValue({ state: 'none' })
+    await mountReader({ content: narrated, audio })
+    await vi.waitFor(() => expect(account.getOverlayClips).toHaveBeenCalled())
+    select('Boats slept.')
+    await expect.element(page.getByTestId('selection-read-aloud')).toBeInTheDocument()
+    await expect.element(page.getByTestId('selection-listen')).not.toBeInTheDocument()
   })
 })

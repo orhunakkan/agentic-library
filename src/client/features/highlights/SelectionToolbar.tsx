@@ -149,6 +149,8 @@ export function SelectionToolbar({
   explainDisabled,
   onHighlight,
   onReadAloud,
+  listensAt,
+  onListen,
   lang,
   onLookUp,
 }: {
@@ -161,6 +163,9 @@ export function SelectionToolbar({
   explainDisabled: boolean
   onHighlight: (passage: Selected, withNote: boolean, path: string) => void
   onReadAloud?: (start: number, path: string) => void
+  /** Whether a page has narration from a read-along audiobook, so "Listen from here" takes read aloud's place. */
+  listensAt?: (path: string) => boolean
+  onListen?: (start: number, path: string) => void
   lang: string
   onLookUp?: (selection: LookupTarget) => void
 }) {
@@ -301,21 +306,39 @@ export function SelectionToolbar({
           <span className="max-[419px]:sr-only">{spot.lookup.kind === 'term' ? 'Look up' : 'Translate'}</span>
         </button>
       )}
-      {passage && onReadAloud && (
+      {passage && onListen && listensAt?.(path) ? (
         <button
           type="button"
           onMouseDown={keep}
-          title="Read aloud from here"
-          data-testid="selection-read-aloud"
+          title="Listen from here"
+          data-testid="selection-listen"
           onClick={() => {
-            onReadAloud(passage.start, path)
+            onListen(passage.start, path)
             setSpot(null)
           }}
           className={cn(button, 'whitespace-nowrap')}
         >
           <AudioLines className="size-4 shrink-0 text-r-accent" aria-hidden />
-          <span className="max-[559px]:sr-only">Read aloud from here</span>
+          <span className="max-[559px]:sr-only">Listen from here</span>
         </button>
+      ) : (
+        passage &&
+        onReadAloud && (
+          <button
+            type="button"
+            onMouseDown={keep}
+            title="Read aloud from here"
+            data-testid="selection-read-aloud"
+            onClick={() => {
+              onReadAloud(passage.start, path)
+              setSpot(null)
+            }}
+            className={cn(button, 'whitespace-nowrap')}
+          >
+            <AudioLines className="size-4 shrink-0 text-r-accent" aria-hidden />
+            <span className="max-[559px]:sr-only">Read aloud from here</span>
+          </button>
+        )
       )}
     </div>
   )

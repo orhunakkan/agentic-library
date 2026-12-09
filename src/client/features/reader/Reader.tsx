@@ -41,6 +41,8 @@ import { isEmbedded } from '~/client/lib/embed'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { useMediaQuery } from '~/client/lib/use-media-query'
 import { useOnline } from '~/client/lib/use-online'
+import { getOverlayClips } from '~/server/account-functions'
+import type { OverlayClip } from '~/shared/audiobooks/overlay'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import type { NavTarget } from '~/shared/content/navigation'
 import { toStored } from '~/shared/content/position'
@@ -53,6 +55,7 @@ import { rememberReading } from './continue-reading'
 import { episodeForChapter } from './listen'
 import * as navigation from './navigation-intent'
 import { useNoteLinks } from './note-links'
+import { clipAt, clipFrom } from './overlay-follow'
 import { type Direction, type OnRoot, type OnTap, Page, type PageRoot, type Turn, turnFor } from './Page'
 import { BottomBar, SideArrows } from './PageNav'
 import { PictureViewer, usePictureLinks } from './PictureViewer'
@@ -223,7 +226,27 @@ export function Reader({
     scrollMode ? column : null,
     intent,
   )
-  const { canListen, listeningHere, listenHere } = useListenHere(view, audio, embedded, intent)
+  const overlayClips = useOverlayClips(view, audio, !embedded && !offline)
+  const narrated = useNarratedClip(view, audio, overlayClips)
+  const { canListen, listeningHere, listenHere, followed, follow } = useListenHere(
+    view,
+    audio,
+    embedded,
+    intent,
+    narrated !== null,
+  )
+  const { listensAt, listenFrom } = useOverlayFollow({
+    view,
+    audio,
+    clips: overlayClips,
+    narrated,
+    roots,
+    viewFor,
+    column: scrollMode ? column : null,
+    intent,
+    followed,
+    follow,
+  })
 
   const toggleAsk = () => {
     if (!desktop) {
@@ -777,6 +800,8 @@ export function Reader({
               explainDisabled={ask.busy}
               onHighlight={highlightSelection}
               onReadAloud={canReadAloud ? readAloudFrom : undefined}
+              listensAt={embedded ? undefined : listensAt}
+              onListen={listenFrom}
               lang={view.book.language}
               onLookUp={
                 embedded || offline
@@ -1045,8 +1070,15 @@ function useHighlightArrival(
  * Listen also follows the narrator, as read aloud's `following` does: when the playing part moves on to another
  * chapter while the reader is still at the chapter that was playing, the reader turns to that chapter's first page.
  * Turning pages inside the chapter keeps following; leaving it by hand stops following until Listen is pressed again.
+ * When the narration's sentences are known (`byClip`), `useOverlayFollow` turns to the sentence's page instead.
  */
-function useListenHere(view: ReaderView, audio: AudiobookPlayer | null, embedded: boolean, intent: NavigationIntent) {
+function useListenHere(
+  view: ReaderView,
+  audio: AudiobookPlayer | null,
+  embedded: boolean,
+  intent: NavigationIntent,
+  byClip: boolean,
+) {
   const router = useRouter()
   const player = usePlayer()
   const tocHref = view.toc[view.chapterIndex]?.href ?? null
@@ -1078,14 +1110,197 @@ function useListenHere(view: ReaderView, audio: AudiobookPlayer | null, embedded
     if (followedRef.current !== null && tocHref !== followedRef.current) setFollowed(null)
   }, [tocHref])
 
+  const byClipRef = useRef(byClip)
+  byClipRef.current = byClip
   useEffect(() => {
     if (followed === null || playingChapter === null || playingChapter === followed) return
     setFollowed(playingChapter)
+    if (byClipRef.current) return
     intent.send({ type: 'voiceTurned' })
     router.navigate({ href: playingChapter, replace: true }).catch(() => intent.send({ type: 'voiceTurnFailed' }))
   }, [playingChapter, followed, router, intent])
 
-  return { canListen, listeningHere, listenHere }
+  return { canListen, listeningHere, listenHere, followed, follow: setFollowed }
+}
+
+/**
+ * The read-along clips of the ebook's chapters, loaded once a chapter, through the audiobook paired with it: the
+ * chapter on screen, for "Listen from here", and the one the narration is in while the paired audiobook is loaded in
+ * the player. Once the server says the pair has none, it asks no more.
+ */
+function useOverlayClips(
+  view: ReaderView,
+  audio: AudiobookPlayer | null,
+  enabled: boolean,
+): ReadonlyMap<number, OverlayClip[]> {
+  const player = usePlayer()
+  const onAudio = audio !== null && player.book?.slug === audio.book.slug
+  const playingHref = onAudio ? (player.current?.pageHref ?? null) : null
+  const playingChapter = playingHref === null ? -1 : view.toc.findIndex((t) => t.href === playingHref)
+  const book = view.book.slug
+  const [loaded, setLoaded] = useState<{ book: string; clips: ReadonlyMap<number, OverlayClip[]> }>({
+    book,
+    clips: new Map(),
+  })
+  const asked = useRef<{ book: string; chapters: Set<number>; none: boolean }>({
+    book,
+    chapters: new Set(),
+    none: false,
+  })
+  const wanted = [view.chapterIndex, playingChapter].filter((chapter) => chapter >= 0).join(',')
+  useEffect(() => {
+    if (!enabled || audio === null) return
+    if (asked.current.book !== book) asked.current = { book, chapters: new Set(), none: false }
+    const ask = asked.current
+    for (const chapter of wanted.split(',').map(Number)) {
+      if (ask.none || ask.chapters.has(chapter)) continue
+      ask.chapters.add(chapter)
+      /** Started in a promise, so a call that throws at once only means no clips, never a broken reader. */
+      Promise.resolve({ data: { book, chapter } })
+        .then((options) => getOverlayClips(options))
+        .then(
+          (state) => {
+            if (state?.state === 'none') ask.none = true
+            if (state?.state !== 'ready' || ask !== asked.current) return
+            setLoaded((current) => ({
+              book,
+              clips: new Map(current.book === book ? current.clips : []).set(chapter, state.clips),
+            }))
+          },
+          () => {},
+        )
+    }
+  }, [enabled, audio, book, wanted])
+  return loaded.book === book ? loaded.clips : new Map()
+}
+
+/** The clip the paired audiobook is narrating, in the chapter its playing part is read in; null when none is. */
+function useNarratedClip(
+  view: ReaderView,
+  audio: AudiobookPlayer | null,
+  clips: ReadonlyMap<number, OverlayClip[]>,
+): OverlayClip | null {
+  const player = usePlayer()
+  const current = audio !== null && player.book?.slug === audio.book.slug ? player.current : null
+  if (!current?.pageHref) return null
+  const chapter = view.toc.findIndex((t) => t.href === current.pageHref)
+  return clipAt(clips.get(chapter) ?? [], current.id, player.positionMs)
+}
+
+/**
+ * Marks the sentence the paired audiobook is narrating, with read aloud's marker, when its page is on screen, and
+ * while Listen is following turns to its page as the narration moves on (in the scrolling layout, scrolls it into
+ * view). A page turned by hand ends following, as leaving the chapter does. The mark stays while paused, and goes
+ * when the audiobook closes. Also "Listen from here": plays the audiobook from the clip at a place on a page.
+ */
+function useOverlayFollow({
+  view,
+  audio,
+  clips,
+  narrated,
+  roots,
+  viewFor,
+  column,
+  intent,
+  followed,
+  follow,
+}: {
+  view: ReaderView
+  audio: AudiobookPlayer | null
+  clips: ReadonlyMap<number, OverlayClip[]>
+  narrated: OverlayClip | null
+  roots: ReadonlyMap<string, HTMLElement>
+  viewFor: (path: string) => ReaderView | null
+  column: React.RefObject<ColumnHandle | null> | null
+  intent: NavigationIntent
+  followed: string | null
+  follow: (chapter: string | null) => void
+}) {
+  const router = useRouter()
+  const reduce = useReducedMotion()
+  const player = usePlayer()
+  const following = followed !== null
+  const readingAloud = player.readAloud.book !== null
+  const markRoot = narrated && viewFor(narrated.pageHref) ? (roots.get(narrated.pageHref) ?? null) : null
+
+  const painted = useRef(false)
+  useEffect(() => {
+    if (!markRoot || !narrated) {
+      /** Read aloud closes the audiobook as it starts, and paints the same marker: its mark is left alone. */
+      if (painted.current && !readingAloud) paintSpeaking(null)
+      painted.current = false
+      return
+    }
+    const range = rangeFor(readPage(markRoot), narrated.start, narrated.end)
+    paintSpeaking(range)
+    painted.current = range !== null
+    if (!range || !following) return
+    const rect = range.getBoundingClientRect()
+    if (rect.top < 80 || rect.bottom > window.innerHeight - 160)
+      window.scrollBy({
+        top: rect.top + rect.height / 2 - window.innerHeight / 2,
+        behavior: reduce ? 'auto' : 'smooth',
+      })
+  }, [markRoot, narrated, following, reduce, readingAloud])
+  useEffect(
+    () => () => {
+      if (painted.current) paintSpeaking(null)
+    },
+    [],
+  )
+
+  /** The page this hook last turned to, so its own arrival isn't taken for the reader's. */
+  const turningTo = useRef<string | null>(null)
+  const clipPage = narrated?.pageHref ?? null
+  /**
+   * Read through a ref, so only the narration moving on (or following starting) turns the page: a page the reader
+   * turned to by hand must not send them back to the sentence's, before following ends.
+   */
+  const shownRef = useRef(view)
+  shownRef.current = view
+  useEffect(() => {
+    const shown = shownRef.current
+    if (!following || clipPage === null || clipPage === shown.canonicalPath || turningTo.current === clipPage) return
+    turningTo.current = clipPage
+    if (column?.current && shown.nav.dots.some((d) => d.href === clipPage)) {
+      column.current.reveal(clipPage, { scroll: false })
+      return
+    }
+    const chapter = shown.toc.find((t) => clipPage === t.href || clipPage.startsWith(`${t.href}/`))?.href
+    if (chapter) follow(chapter)
+    intent.send({ type: 'voiceTurned' })
+    router.navigate({ href: clipPage, replace: true }).catch(() => intent.send({ type: 'voiceTurnFailed' }))
+  }, [following, clipPage, column, router, intent, follow])
+
+  /** In the page layout, arriving at a page that is neither the sentence's nor this hook's turn was the reader's own. */
+  const clipPageRef = useRef(clipPage)
+  clipPageRef.current = clipPage
+  const followingRef = useRef(following)
+  followingRef.current = following
+  const paged = column === null
+  useEffect(() => {
+    const path = view.canonicalPath
+    if (!paged || !followingRef.current || clipPageRef.current === null) return
+    if (path === turningTo.current || path === clipPageRef.current) return
+    turningTo.current = null
+    follow(null)
+  }, [view.canonicalPath, paged, follow])
+  useEffect(() => {
+    if (!following) turningTo.current = null
+  }, [following])
+
+  const clipsOn = (path: string) => clips.get((viewFor(path) ?? view).chapterIndex) ?? []
+  const listensAt = (path: string) => audio !== null && clipsOn(path).some((clip) => clip.pageHref === path)
+  const listenFrom = (offset: number, path: string) => {
+    const clip = clipFrom(clipsOn(path), path, offset)
+    if (!audio || !clip) return
+    document.getSelection()?.removeAllRanges()
+    const page = viewFor(path) ?? view
+    turningTo.current = null
+    follow(page.toc[page.chapterIndex]?.href ?? null)
+    player.playAt(audio.book, audio.episodes, clip.episode, clip.fromMs)
+  }
+  return { listensAt, listenFrom }
 }
 
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', ' ', 'Home', 'End', 'ArrowUp', 'ArrowDown'])

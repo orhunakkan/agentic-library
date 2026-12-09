@@ -712,6 +712,11 @@ describe('BookImporter', () => {
         .element(picker)
         .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.fb2,.fb2.zip,.m4b,.mp3')
       await expect.element(picker).toHaveAccessibleDescription(/An audiobook is one M4B file/)
+      await expect
+        .element(picker)
+        .toHaveAccessibleDescription(
+          /An EPUB with its own narration may be larger, up to your audiobook limit, and its narration is uploaded as an audiobook\./,
+        )
 
       drop(new File(['not really audio'], 'story.m4b', { type: 'audio/mp4' }))
 

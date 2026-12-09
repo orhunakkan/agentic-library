@@ -33,6 +33,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   with your own ebook of the same book, and the two switch at each chapter: Listen in the reader plays the chapter on
   the page, “Read this chapter” in the player opens the one you’re hearing, and the page follows the narrator into the
   next chapter. Folio matches the chapters when you pair them, and you can change any match on the audiobook’s page.
+  An EPUB 3 book with its own narration, such as one Storyteller makes, imports as the ebook and a paired audiobook
+  of its MP3 or MP4 audio, and plays with each sentence marked as it’s narrated: the page turns with the narrator, and
+  “Listen from here” starts at a sentence you select.
   Ask a question out loud while you listen: the reading pauses, and you hear the answer.
 - **Remember.** With an account, highlight a passage in one of four colours, add a note to it and tag it. Highlights
   follow you to every device and gather on one page, where a tag gathers its highlights from every book. One book’s

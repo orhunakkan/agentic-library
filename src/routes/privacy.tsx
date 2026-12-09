@@ -159,7 +159,8 @@ function PrivacyPage() {
         <p>
           Audiobooks you import are uploaded and kept on Folio’s server for you alone: only your account can play them.
           They’re deleted at once with the audiobook or your account, and they aren’t in Folio’s backups, so keep your
-          own copy.
+          own copy. A narrated EPUB’s audio is kept the same way, as an audiobook, with the timing of each sentence it
+          reads and where that sentence is in your copy of the book; they go with the audiobook.
         </p>
         <p>Signed in, Folio sets one cookie, which keeps you signed in. It has no other cookies.</p>
       </Part>

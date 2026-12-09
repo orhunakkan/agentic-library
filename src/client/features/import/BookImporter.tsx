@@ -653,7 +653,7 @@ function Picker({
             </p>
             <p id={`${id}-audio-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
               {audiobooks
-                ? 'An audiobook is one M4B file, or all the MP3 files of one audiobook: pick them together.'
+                ? 'An audiobook is one M4B file, or all the MP3 files of one audiobook: pick them together. An EPUB with its own narration may be larger, up to your audiobook limit, and its narration is uploaded as an audiobook.'
                 : problemText(problem('off'))}
             </p>
           </>
