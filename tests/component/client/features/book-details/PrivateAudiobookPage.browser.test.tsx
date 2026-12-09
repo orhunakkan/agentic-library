@@ -96,14 +96,14 @@ describe('the private audiobook page', () => {
   })
 
   it('offers no text direction in its details, as an audiobook has no pages', async () => {
-    await openAudiobook(privateAudiobook())
+    await openAudiobook()
     await expect.element(page.getByRole('region', { name: 'Cover and details' })).toBeVisible()
     expect(page.getByTestId('private-book-details-direction').query()).toBeNull()
     expect(page.getByTestId('private-book-details-language').query()).toBeNull()
   })
 
   it('shows the reader’s journal of the audiobook', async () => {
-    await openAudiobook(privateAudiobook())
+    await openAudiobook()
     const journal = page.getByTestId('book-journal')
     await expect
       .element(journal.getByRole('link', { name: 'Open journal (0 entries)' }))

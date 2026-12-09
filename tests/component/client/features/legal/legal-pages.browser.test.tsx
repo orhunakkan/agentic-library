@@ -118,6 +118,9 @@ describe('Copyright', () => {
 })
 
 describe('Privacy', () => {
+  /** The paragraph listing what an account holds: plain text in a part, with no role or name of its own to check. */
+  const accountHolds = main.getByText(/It also holds what you add: your own books/)
+
   it('has its parts in order, the contact, and nothing about billing', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     await expectMainAndTitle('privacy-title', 'Privacy')
@@ -135,20 +138,19 @@ describe('Privacy', () => {
 
   it('says the account keeps whether and when each saved article was archived', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
-    /** Plain text in a part, with no role or name of its own to check. */
     await expect
-      .element(main.getByText(/It also holds what you add: your own books/))
+      .element(accountHolds)
       .toMatchTextContent('your own books (and whether you archived each saved article, and when), highlights')
   })
 
   it('says Ask conversations are kept only if the reader chooses, and still that questions aren’t logged', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
-    /** Plain text in a part, with no role or name of its own to check. */
     await expect
-      .element(main.getByText(/It also holds what you add: your own books/))
+      .element(accountHolds)
       .toMatchTextContent(
         'your Ask conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask',
       )
+    /** Plain text in a part, with no role or name of its own to check. */
     const asking = main.getByText(/Folio doesn’t log your questions or prompts\./)
     await expect
       .element(asking)
@@ -159,9 +161,8 @@ describe('Privacy', () => {
 
   it('says the account holds quiz results, and how they are deleted', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
-    /** Plain text in a part, with no role or name of its own to check. */
     await expect
-      .element(main.getByText(/It also holds what you add: your own books/))
+      .element(accountHolds)
       .toMatchTextContent(
         'your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account)',
       )
@@ -169,9 +170,8 @@ describe('Privacy', () => {
 
   it('says the account holds the listening queue, and until when', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
-    /** Plain text in a part, with no role or name of its own to check. */
     await expect
-      .element(main.getByText(/It also holds what you add: your own books/))
+      .element(accountHolds)
       .toMatchTextContent(
         'your listening queue (which books and articles, in which order, until you clear it or delete your account)',
       )
@@ -179,9 +179,8 @@ describe('Privacy', () => {
 
   it('says what the daily review keeps about each highlight it shows, and its picks for the day', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
-    /** Plain text in a part, with no role or name of its own to check. */
     await expect
-      .element(main.getByText(/It also holds what you add: your own books/))
+      .element(accountHolds)
       .toMatchTextContent(
         'for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today',
       )
@@ -189,12 +188,12 @@ describe('Privacy', () => {
 
   it('says what reading a note’s handwriting with AI sends and keeps, and that no image is stored', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
-    /** Plain text in a part, with no role or name of its own to check. */
     await expect
-      .element(main.getByText(/It also holds what you add: your own books/))
+      .element(accountHolds)
       .toMatchTextContent(
         'the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed)',
       )
+    /** Plain text in a part, with no role or name of its own to check. */
     const reading = main.getByText(/When you read a note’s handwriting with AI/)
     await expect
       .element(reading)

@@ -3,7 +3,7 @@ import { createRatingSender, type RatingSnapshot } from '~/client/features/ratin
 import type { RatingResult } from '~/client/features/ratings/ratings-client'
 import type { Stars } from '~/shared/ratings/ratings'
 
-function harness(saved: Stars | null = null) {
+function harness(saved: Stars | null = null, onKept?: (stars: Stars | null) => void) {
   const requests: { stars: Stars | null; answer: (result: RatingResult) => Promise<void> }[] = []
   const snapshots: RatingSnapshot[] = []
   const send = vi.fn(
@@ -18,33 +18,23 @@ function harness(saved: Stars | null = null) {
         })
       }),
   )
-  const sender = createRatingSender({ saved, send, onChange: (s) => snapshots.push(s) })
+  const sender = createRatingSender({ saved, send, onChange: (s) => snapshots.push(s), onKept })
   const ok = (stars: Stars | null): RatingResult => ({ ok: true, value: stars })
   return { sender, send, requests, snapshots, ok }
 }
 
 describe('createRatingSender', () => {
   it('says each time a rating is kept, and not when one is refused', async () => {
-    const requests: ((result: RatingResult) => void)[] = []
     const kept = vi.fn()
-    const sender = createRatingSender({
-      saved: null,
-      send: () => new Promise<RatingResult>((resolve) => requests.push(resolve)),
-      onChange: () => {},
-      onKept: kept,
-    })
-    const settle = () => new Promise((r) => setTimeout(r, 0))
+    const { sender, requests, ok } = harness(null, kept)
     sender.choose(3)
-    requests[0]?.({ ok: true, value: 3 })
-    await settle()
+    await requests[0]?.answer(ok(3))
     expect(kept.mock.calls).toEqual([[3]])
     sender.choose(null)
-    requests[1]?.({ ok: false, problem: 'failed' })
-    await settle()
+    await requests[1]?.answer({ ok: false, problem: 'failed' })
     expect(kept).toHaveBeenCalledTimes(1)
     sender.choose(null)
-    requests[2]?.({ ok: true, value: null })
-    await settle()
+    await requests[2]?.answer(ok(null))
     expect(kept.mock.calls).toEqual([[3], [null]])
   })
 

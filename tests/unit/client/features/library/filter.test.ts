@@ -252,10 +252,8 @@ describe('a smart shelf', () => {
   it('reads no marks for a reader with no statuses, ratings or articles', () => {
     const none = libraryMarks({}, {}, null)
     expect([none.status('walden'), none.stars('walden'), none.isArticle(ESSAY)]).toEqual([null, null, false])
-    expect(slugs(filterShelves(all, '', shelfFilter(smart({ audio: true }).id), [smart({ audio: true })]))).toEqual([
-      'essays',
-      'walden',
-    ])
+    const audiobooks = smart({ audio: true })
+    expect(slugs(filterShelves(all, '', shelfFilter(audiobooks.id), [audiobooks]))).toEqual(['essays', 'walden'])
   })
 })
 

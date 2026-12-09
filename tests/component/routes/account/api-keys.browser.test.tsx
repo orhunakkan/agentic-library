@@ -191,13 +191,13 @@ describe('the OpenAI section', () => {
 })
 
 describe('the endpoint section', () => {
-  const ENDPOINT = {
+  const ENDPOINT: NonNullable<ApiKeysPage['endpoint']> = {
     baseUrl: 'http://localhost:11434/v1',
     model: 'llama3.3',
     contextTokens: 64000,
-    speechModel: null as string | null,
-    speechVoices: [] as string[],
-    keyLast4: null as string | null,
+    speechModel: null,
+    speechVoices: [],
+    keyLast4: null,
     savedAt: '2026-03-14T09:30:00Z',
   }
 

@@ -121,7 +121,7 @@ describe('the private book page', () => {
       entries: [
         {
           id: 'e1',
-          book: privateBookSlug(BOOK_ID),
+          book: SLUG,
           day: '2026-12-02',
           text: 'Rachel sets sail.',
           source: 'mine',
@@ -139,7 +139,7 @@ describe('the private book page', () => {
       .toHaveTextContent('Wednesday, 2 December 2026Rachel sets sail.')
     await expect
       .element(journal.getByRole('link', { name: 'Open journal (1 entry)' }))
-      .toHaveAttribute('href', `/account/journal?book=${privateBookSlug(BOOK_ID)}`)
+      .toHaveAttribute('href', `/account/journal?book=${SLUG}`)
   })
 
   it('shows the book: its title, author, description, facts, contents and a way to start reading', async () => {

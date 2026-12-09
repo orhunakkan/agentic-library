@@ -52,6 +52,10 @@ async function stash(id: string) {
 const open = (query: string, context = SIGNED_IN) =>
   mountRoute(Route, '/account/books/', { sourceUrl: null }, { url: `/account/books${query}`, context })
 
+/** The address a fetch stub was asked for, whatever form the page passed it in. */
+const pathOf = (input: RequestInfo | URL) =>
+  typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+
 const review = page.getByRole('form', { name: 'Review before saving' })
 const pickError = page.getByTestId('import-pick-error')
 
@@ -115,7 +119,7 @@ describe('My books after importing several files', () => {
   it('lists the books the queue imported once it finishes, without leaving the page', async () => {
     const diary = new File([await (await fetch(gardenDiaryUrl)).arrayBuffer()], 'garden-diary.md')
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const path = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      const path = pathOf(input)
       if (path === '/account/books/new') return Response.json({ id: 'book-1', imageBytesLeft: 0 }, { status: 201 })
       if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
       return Response.json({}, { status: 404 })
@@ -159,7 +163,7 @@ describe('My books’ free public-domain books', () => {
   it('hands the book chosen to the importer, which opens its review', async () => {
     const epub = await (await fetch(fieldNotesUrl)).arrayBuffer()
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const path = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      const path = pathOf(input)
       if (path === '/account/books/gutenberg/search')
         return Response.json({
           books: [{ id: 1342, title: 'Pride and Prejudice', author: 'Jane Austen' }],
@@ -203,8 +207,6 @@ describe('My books’ files from your email', () => {
   }
   const withFile = async () =>
     server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), mailFiles: [emailed] })
-  const pathOf = (input: RequestInfo | URL) =>
-    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
 
   it('lists each waiting file above the importer, with its name, size, sender and date', async () => {
     await withFile()

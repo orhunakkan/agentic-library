@@ -48,9 +48,9 @@ function open(props: Partial<Parameters<typeof OpdsSection>[0]> = {}) {
 
 const section = page.getByRole('region', { name: 'E-readers (OPDS)' })
 
-async function makeKey(password = 'a long enough passphrase') {
+async function makeKey() {
   await page.getByRole('button', { name: 'Make a key' }).click()
-  if (password) await page.getByLabelText('Current password').fill(password)
+  await page.getByLabelText('Current password').fill('a long enough passphrase')
   await page.getByRole('button', { name: 'Make key' }).click()
 }
 
