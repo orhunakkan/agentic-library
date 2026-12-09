@@ -1,13 +1,20 @@
 import { beforeEach, describe, expect, it, type Mock, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { ToastProvider } from '~/client/components/Toast'
+import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { ShelfActions } from '~/client/features/shelves/ShelfActions'
 import { useShelves } from '~/client/features/shelves/use-shelves'
 import { isObject } from '~/shared/lib/json-shape'
+import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
 import type { ShelfAnswer, ShelfDeletedAnswer, ShelfErrorAnswer, ShelfView } from '~/shared/shelves/contract'
 import { mountAt } from '../../../../support/client/router'
 
-/** The hook loads the shelves itself only when the page has none; these tests always give it the page's list. */
-vi.mock('~/server/account-functions', () => ({ getShelves: vi.fn() }))
+/**
+ * The hook loads the shelves itself only when the page has none; these tests always give it the page's list. The
+ * listening queue, which Queue this shelf adds to, loads its own.
+ */
+const server = vi.hoisted(() => ({ getShelves: vi.fn(), getListenQueue: vi.fn<() => Promise<QueueState>>() }))
+vi.mock('~/server/account-functions', () => server)
 
 const TO_READ = {
   id: '6f1c0000-0000-4000-8000-000000000001',
@@ -32,8 +39,10 @@ const SHELVES: readonly ShelfView[] = [TO_READ, FAVOURITES, DONE]
 const changeUrl = `/account/shelves/${TO_READ.id}`
 
 /** The shelf endpoint's answers, typed by its contract so a renamed code or field fails the typecheck. */
-const answer = (status: number, body: ShelfAnswer | ShelfDeletedAnswer | ShelfErrorAnswer) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (
+  status: number,
+  body: ShelfAnswer | ShelfDeletedAnswer | ShelfErrorAnswer | QueueAnswer | QueueErrorAnswer,
+) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 let fetchSpy: MockInstance<typeof fetch>
 
@@ -44,7 +53,9 @@ const sent = () =>
     return [String(input), isObject(body) ? body : null]
   })
 
-beforeEach(() => {
+beforeEach(async () => {
+  await listenQueue.start(false)
+  server.getListenQueue.mockResolvedValue({ state: 'ready', items: [] })
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was set up'))
 })
 
@@ -74,7 +85,13 @@ let onDeleted: Mock<(name: string) => void>
 
 const mountShelves = async () => {
   onDeleted = vi.fn<(name: string) => void>()
-  await mountAt('/library', <Shelves onDeleted={onDeleted} />, { viewer: { username: 'reader' } })
+  await mountAt(
+    '/library',
+    <ToastProvider>
+      <Shelves onDeleted={onDeleted} />
+    </ToastProvider>,
+    { viewer: { username: 'reader' } },
+  )
 }
 
 const toRead = page.getByRole('region', { name: 'To read' })
@@ -90,6 +107,40 @@ async function startRename() {
   await renameButton.click()
   await expect.element(nameField).toHaveFocus()
 }
+
+describe('ShelfActions: queueing a shelf', () => {
+  const queueToRead = toRead.getByRole('button', { name: 'Queue this shelf' })
+  const MOBY: QueueItem = {
+    book: 'moby-dick',
+    title: 'Moby-Dick',
+    author: 'Herman Melville',
+    kind: 'book',
+    href: '/library/sea-stories/moby-dick',
+  }
+
+  it('offers Queue this shelf on a manual shelf, not on a smart one', async () => {
+    await mountShelves()
+    await expect.element(queueToRead).toBeVisible()
+    expect(page.getByRole('region', { name: 'Done' }).getByTestId('queue-shelf').query()).toBeNull()
+  })
+
+  it('adds the shelf’s books to the end of the queue and says how many', async () => {
+    await mountShelves()
+    await expect.element(queueToRead).toBeVisible()
+    fetchSpy.mockResolvedValueOnce(answer(200, { items: [MOBY] }))
+    await queueToRead.click()
+    await expect.element(page.getByText('Added 1 book to your queue')).toBeVisible()
+    expect(sent()).toEqual([['/account/listen-queue', { intent: 'add-shelf', shelf: TO_READ.id, at: 'end' }]])
+  })
+
+  it('says when the queue is full', async () => {
+    await mountShelves()
+    await expect.element(queueToRead).toBeVisible()
+    fetchSpy.mockResolvedValueOnce(answer(409, { error: 'full', max: 200 }))
+    await queueToRead.click()
+    await expect.element(page.getByText('Your queue is full (200)')).toBeVisible()
+  })
+})
 
 describe('ShelfActions: a smart shelf’s rules', () => {
   const done = page.getByRole('region', { name: 'Done' })

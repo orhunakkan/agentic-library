@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { Applied, LookupMatch, UploadedCover } from '~/client/features/book-details/details-client'
+import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { writeEpisode } from '~/client/features/player/position-store'
 import { Route } from '~/routes/account/books/$id/index'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
@@ -10,6 +11,7 @@ import type { PrivateBookPage } from '~/shared/content/private-book'
 import { NO_DETAILS } from '~/shared/import/details'
 import { nameMd5, partialMd5 } from '~/shared/koreader/digest'
 import type { KoreaderState } from '~/shared/koreader/source'
+import type { QueueState } from '~/shared/listen-queue/contract'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
@@ -25,6 +27,7 @@ import { mountRoute, type TestRouteContext } from '../../../../support/client/ro
 const server = vi.hoisted(() => ({
   getPrivateBookPage: vi.fn<() => Promise<unknown>>(),
   getShelves: vi.fn<() => Promise<ShelvesState>>(),
+  getListenQueue: vi.fn<() => Promise<QueueState>>(),
 }))
 vi.mock('~/server/account-functions', () => server)
 vi.mock('~/server/book-details/actions', () => ({ handleBookForm: vi.fn() }))
@@ -63,8 +66,10 @@ const posted = (path: string) => fetchSpy.mock.calls.filter(([input]) => String(
 const coverFile = async () =>
   new File([await (await realFetch(coverJpgUrl)).arrayBuffer()], 'cover.jpg', { type: 'image/jpeg' })
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear()
+  await listenQueue.start(false)
+  server.getListenQueue.mockResolvedValue({ state: 'ready', items: [] })
   server.getShelves.mockResolvedValue({ state: 'ready', shelves: [] })
   functions.searchInBook.mockResolvedValue([])
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
@@ -95,6 +100,18 @@ const lookupPanel = page.getByRole('region', { name: 'Find cover and details' })
 
 const NO_JOURNAL: JournalSummaryState = { state: 'ready', note: null, entries: [], total: 0 }
 const NO_KOREADER: KoreaderState = { enabled: false, linked: false, at: null }
+
+describe('the private book page: the listening queue', () => {
+  it('offers Add to queue beside Add to shelf, and shows In queue for a queued book', async () => {
+    server.getListenQueue.mockResolvedValue({
+      state: 'ready',
+      items: [{ book: SLUG, title: 'Notes', author: 'Ada', kind: 'book', href: `/account/books/${BOOK_ID}` }],
+    })
+    await openBook()
+    await expect.element(page.getByTestId('book-add-to-shelf')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'In queue' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
 
 describe('the private book page', () => {
   it('shows the reader’s journal of the book with its note and entries', async () => {

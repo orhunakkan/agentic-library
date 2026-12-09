@@ -1,7 +1,9 @@
 import { AppLink } from '~/client/components/AppLink'
 import { agoText } from '~/client/features/github-repos/repo-messages'
+import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { cn } from '~/client/lib/cn'
 import type { ArticlesView, ArticleView } from '~/shared/articles/contract'
+import { privateBookSlug } from '~/shared/content/book-slug'
 import { cardLine, READ_STATE_TEXT } from './article-messages'
 
 function Ago({ iso }: { iso: string }) {
@@ -98,6 +100,7 @@ export function ArticleCard({ article, view }: { article: ArticleView; view: Art
         <ReadState article={article} />
       </div>
       <div className="flex flex-wrap gap-2">
+        <AddToQueue book={privateBookSlug(article.id)} compact name={article.title} />
         {archived ? (
           <CardAction
             intent="unarchive"

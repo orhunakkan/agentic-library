@@ -10,6 +10,7 @@ import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearc
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
 import { StartOrContinue } from '~/client/features/library/StartOrContinue'
 import { useInBookSearch } from '~/client/features/library/use-in-book-search'
+import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { DownloadButton } from '~/client/features/offline/DownloadButton'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { BookRating } from '~/client/features/ratings/BookRating'
@@ -135,6 +136,7 @@ function BookHero({ onListen }: { onListen: () => void }) {
             )}
             <ReadAloudButton slug={meta.slug} />
             <AddToShelf slug={meta.slug} />
+            <AddToQueue book={meta.slug} />
             <DownloadButton slug={meta.slug} title={meta.title} />
             <RemoveFromLibrary slug={meta.slug} removed={page.removed} />
           </StartOrContinue>

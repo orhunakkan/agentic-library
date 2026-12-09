@@ -28,6 +28,7 @@ import { seriesHref } from '~/client/features/library/library-view'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
 import { StartOrContinue } from '~/client/features/library/StartOrContinue'
 import { useInBookSearch } from '~/client/features/library/use-in-book-search'
+import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { DownloadButton } from '~/client/features/offline/DownloadButton'
 import { BookRating } from '~/client/features/ratings/BookRating'
 import { BookStatus } from '~/client/features/reading-status/BookStatus'
@@ -272,6 +273,7 @@ function Header({ page, rating, status }: { page: Page; rating: RatingState; sta
         <ReadAloudButton slug={page.slug} />
         {page.audiobook && <ListenButton audio={page.audiobook.player} />}
         <AddToShelf slug={page.slug} />
+        <AddToQueue book={page.slug} />
         <DownloadButton slug={page.slug} title={page.title} />
         {page.article && <ArchiveButton id={page.id} article={page.article} />}
       </StartOrContinue>

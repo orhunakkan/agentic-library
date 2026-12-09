@@ -1,10 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { type ArticlesNotice, ArticlesPage } from '~/client/features/articles/ArticlesPage'
+import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import type { ArticlesState, ArticleView } from '~/shared/articles/contract'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import type { QueueState } from '~/shared/listen-queue/contract'
 import { mountAt } from '../../../../support/client/router'
+
+/** The listening queue, which each card's Add to queue button reads. */
+const server = vi.hoisted(() => ({ getListenQueue: vi.fn<() => Promise<QueueState>>() }))
+vi.mock('~/server/account-functions', () => server)
+
+beforeEach(async () => {
+  await listenQueue.start(false)
+  server.getListenQueue.mockResolvedValue({ state: 'ready', items: [] })
+})
 
 /** An article saved on `savedAt`, archived on `archivedAt` when given, unread unless `read` says otherwise. */
 function article(id: string, savedAt: string, more: Partial<ArticleView> = {}): ArticleView {
@@ -65,6 +76,24 @@ function fields(testId: string, id: string): Record<string, FormDataEntryValue> 
   expect(owner.getAttribute('action')).toBe('/account/articles')
   return Object.fromEntries(new FormData(owner))
 }
+
+describe('ArticlesPage: the listening queue', () => {
+  it('puts an Add to queue button on each card, named with the article, that adds it', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ items: [] }), { status: 200 }))
+    await mountPage([NEW, OLD])
+    const add = page.getByRole('button', { name: `Add to queue ${OLD.title}` })
+    await expect.element(add).toBeVisible()
+    await add.click()
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalled())
+    const [path, init] = fetchSpy.mock.calls[0] ?? []
+    expect([String(path), JSON.parse(String(init?.body))]).toEqual([
+      '/account/listen-queue',
+      { intent: 'add', books: [privateBookSlug(OLD.id)], at: 'end' },
+    ])
+  })
+})
 
 describe('ArticlesPage', () => {
   it('opens on the inbox: the save form and the articles not archived, newest saved first', async () => {

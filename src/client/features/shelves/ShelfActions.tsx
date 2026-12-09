@@ -1,6 +1,7 @@
 import { ListFilter, Pencil, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
+import { QueueShelf } from '~/client/features/listen-queue/QueueShelf'
 import { isSmartShelf } from '~/shared/shelves/contract'
 import { cleanShelfName, SHELF_NAME_MAX } from '~/shared/shelves/shelves'
 import { SmartShelfDialog } from './SmartShelfDialog'
@@ -200,6 +201,8 @@ export function ShelfActions({
           onClose={() => setEditingRules(false)}
         />
       )}
+      {/** A smart shelf's books are picked by the library page, so the server can't queue them (#102). */}
+      {!isSmartShelf(shelf) && !shelf.pending && <QueueShelf shelf={shelf.id} className={textButton} />}
       {!renaming && (
         <button
           ref={renameButton}
