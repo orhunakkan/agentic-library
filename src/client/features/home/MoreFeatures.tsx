@@ -42,7 +42,7 @@ const TILES: readonly Tile[] = [
     icon: SquareTerminal,
     hue: 'cyan',
     title: 'Run the code in a book',
-    text: 'JavaScript, TypeScript, Python and SQL code blocks run in your browser.',
+    text: 'JavaScript, TypeScript, Python (with numpy, pandas and sympy) and SQL code blocks run in your browser.',
   },
   {
     icon: FolderGit2,

@@ -59,6 +59,11 @@ function PrivacyPage() {
           If you download the Folio voice, its files come from Folio’s own server and stay in this browser until you
           remove them from the Voice menu. It speaks on your device: the text of the book you open isn’t sent anywhere.
         </p>
+        <p>
+          When you run a book’s Python or SQL code, Python, SQLite and Python’s packages download from Folio’s own
+          server and stay in this browser’s cache. The code you run stays in your browser, with no network access, and
+          isn’t sent to Folio or anyone else.
+        </p>
       </Part>
 
       <Part id="with-account" title="With an account">
