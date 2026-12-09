@@ -25,6 +25,7 @@ import figuresUrl from '../../../../fixtures/imports/figures.epub?url'
 import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
 import pdfPaperUrl from '../../../../fixtures/imports/pdf-paper.pdf?url'
 import pdfScannedUrl from '../../../../fixtures/imports/pdf-scanned.pdf?url'
+import readAlongUrl from '../../../../fixtures/imports/read-along.epub?url'
 import teamHandbookUrl from '../../../../fixtures/imports/team-handbook.zip?url'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mount } from '../../../../support/client/mount'
@@ -157,11 +158,30 @@ function drop(...files: File[]) {
   zone.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }))
 }
 
-/** A file whose reading waits until the test lets it finish. */
+/**
+ * A file whose reading waits until the test lets it finish: read whole, as a PDF is, or by slices, as an EPUB is.
+ * `reads` counts the whole reads and the slices read.
+ */
 function slowFile(file: File) {
-  const bytes = deferred<ArrayBuffer>()
-  const arrayBuffer = vi.spyOn(file, 'arrayBuffer').mockReturnValue(bytes.promise)
-  return { bytes, arrayBuffer, finish: async () => bytes.resolve(await new Response(file).arrayBuffer()) }
+  const gate = deferred<void>()
+  let reads = 0
+  const arrayBuffer = vi.spyOn(file, 'arrayBuffer').mockImplementation(async () => {
+    reads++
+    await gate.promise
+    return new Response(file).arrayBuffer()
+  })
+  const slice = file.slice.bind(file)
+  vi.spyOn(file, 'slice').mockImplementation((start, end, type) => {
+    const part = slice(start, end, type)
+    const read = part.arrayBuffer.bind(part)
+    part.arrayBuffer = async () => {
+      reads++
+      await gate.promise
+      return read()
+    }
+    return part
+  })
+  return { arrayBuffer, reads: () => reads, finish: async () => gate.resolve() }
 }
 
 describe('BookImporter', () => {
@@ -204,7 +224,9 @@ describe('BookImporter', () => {
       await reading.finish()
 
       await expect.element(review).toBeVisible()
-      expect(reading.arrayBuffer).toHaveBeenCalledOnce()
+      /** An EPUB is read by slices, never whole, so its narration's audio stays on disk. */
+      expect(reading.arrayBuffer).not.toHaveBeenCalled()
+      expect(reading.reads()).toBeGreaterThan(0)
       await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Field Notes')
       await expect.element(page.getByRole('textbox', { name: 'Author' })).toHaveValue('Ada Tester')
       await expect.element(page.getByRole('textbox', { name: 'Language' })).toHaveValue('en')
@@ -655,7 +677,7 @@ describe('BookImporter', () => {
 
     it('refuses a file over 100 MB before reading it', async () => {
       renderImporter()
-      const huge = new File(['x'], 'huge.epub', { type: 'application/epub+zip' })
+      const huge = new File(['x'], 'huge.md', { type: 'text/markdown' })
       Object.defineProperty(huge, 'size', { value: MAX_SOURCE_BYTES + 1 })
       const arrayBuffer = vi.spyOn(huge, 'arrayBuffer')
       drop(huge)
@@ -709,18 +731,20 @@ describe('BookImporter', () => {
       )
     }
 
-    it('goes straight to the review of a shared EPUB, reading it once', async () => {
+    it('goes straight to the review of a shared EPUB, reading it by slices', async () => {
       const file = await fieldNotes()
       const arrayBuffer = vi.spyOn(file, 'arrayBuffer')
+      const slice = vi.spyOn(file, 'slice')
       renderShared({ offered: { file, key: 'share' } })
       await expect.element(review).toBeVisible()
       await expect.element(chapterTitle(1)).toBeVisible()
-      expect(arrayBuffer).toHaveBeenCalledTimes(1)
+      expect(arrayBuffer).not.toHaveBeenCalled()
+      expect(slice).toHaveBeenCalled()
       expect(sentPaths()).toEqual([])
     })
 
     it('refuses a shared file over 100 MB with the usual message', async () => {
-      const huge = new File(['x'], 'huge.epub', { type: 'application/epub+zip' })
+      const huge = new File(['x'], 'huge.md', { type: 'text/markdown' })
       Object.defineProperty(huge, 'size', { value: MAX_SOURCE_BYTES + 1 })
       renderShared({ offered: { file: huge, key: 'share' } })
       await expect.element(alert).toHaveTextContent('The file is larger than 100 MB.')
@@ -738,15 +762,16 @@ describe('BookImporter', () => {
     it('reads a second file offered under a new key, and not one offered again under the same key', async () => {
       const first = await fieldNotes()
       const second = await gardenDiary()
-      const firstRead = vi.spyOn(first, 'arrayBuffer')
+      const firstRead = vi.spyOn(first, 'slice')
       mount(<Offering first={first} second={second} />)
       const title = page.getByRole('textbox', { name: 'Title' })
       await expect.element(title).toHaveValue('Field Notes')
+      const readOnce = firstRead.mock.calls.length
       await page.getByRole('button', { name: 'Offer the next' }).click()
       await expect.element(title).toHaveValue('Garden Diary')
       await page.getByRole('button', { name: 'Offer the same key' }).click()
       await expect.element(title).toHaveValue('Garden Diary')
-      expect(firstRead).toHaveBeenCalledTimes(1)
+      expect(firstRead).toHaveBeenCalledTimes(readOnce)
     })
 
     it('holds a file offered while a book saves, says it is busy, and takes the file when the save ends', async () => {
@@ -1229,4 +1254,137 @@ describe('BookImporter', () => {
       await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Garden Diary')
     })
   })
+})
+
+describe('BookImporter: a narrated EPUB', () => {
+  const AUDIO_ID = 'audio-1'
+  const readAlong = () => fixture(readAlongUrl, 'read-along.epub', 'application/epub+zip')
+  const note = page.getByTestId('import-overlay')
+  const keep = page.getByRole('checkbox', { name: 'Import the narration too' })
+
+  /** The server taking the ebook, then the audiobook made of its narration, its chunks, its clips and the match. */
+  const acceptNarration: Answer = async (path, init) => {
+    if (path === '/account/books/new-audiobook') return json(201, { id: AUDIO_ID })
+    const chunk = /^\/account\/books\/audio-1\/audio\/\d+\?offset=(\d+)$/.exec(path)
+    if (chunk) return json(200, { received: Number(chunk[1]) + ((init?.body as Blob | undefined)?.size ?? 0) })
+    if (path === `/account/books/${AUDIO_ID}/overlay`) {
+      const body = JSON.parse(String(init?.body)) as { intent: string; from: number; clips: unknown[] }
+      return body.intent === 'clips'
+        ? json(200, { stored: body.from + body.clips.length })
+        : json(200, { matched: 10, total: 10 })
+    }
+    return acceptEverything(path, init)
+  }
+
+  it('says the book is narrated and for how long, with a box to import the narration, ticked', async () => {
+    renderImporter({ audiobooks: true })
+    await choose(await readAlong())
+    await expect
+      .element(note)
+      .toHaveTextContent(
+        'Narrated: 1 min. The audio is imported as an audiobook paired with this book, and the sentence being read is marked as it plays.',
+      )
+    await expect.element(keep).toBeChecked()
+    await expect.element(page.getByRole('region', { name: 'Narration' })).toBeVisible()
+    await expectNoAxeViolations(review.element())
+  })
+
+  it('saves the ebook, then the audiobook, its audio, its clips and the match, and goes to the ebook', async () => {
+    answer = acceptNarration
+    const onImported = renderImporter({ audiobooks: true })
+    await choose(await readAlong())
+    await expect.element(keep).toBeChecked()
+    await saveButton.click()
+
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined), { timeout: 15_000 })
+    const paths = sentPaths()
+    const at = (path: string) => paths.indexOf(path)
+    expect(at(`/account/books/${BOOK_ID}/finish`)).toBeLessThan(at('/account/books/new-audiobook'))
+    expect(
+      paths.filter((p) => p.startsWith(`/account/books/${AUDIO_ID}/audio/`) && p.includes('offset')).sort(),
+    ).toEqual([`/account/books/${AUDIO_ID}/audio/1?offset=0`, `/account/books/${AUDIO_ID}/audio/2?offset=0`])
+    expect(at(`/account/books/${AUDIO_ID}/audio/finish`)).toBeLessThan(at(`/account/books/${AUDIO_ID}/overlay`))
+
+    expect(bodySentTo('/account/books/new-audiobook')).toMatchObject({
+      title: 'The Narrated Harbour',
+      author: 'Ada Tester',
+      narrator: 'Rex Reader',
+      files: [
+        { type: 'mp3', bytes: 27_020 },
+        { type: 'mp3', bytes: 27_019 },
+      ],
+    })
+    const overlays = sent()
+      .filter((request) => request.path === `/account/books/${AUDIO_ID}/overlay`)
+      .map((request) => JSON.parse(String(request.init?.body)))
+    expect(overlays).toHaveLength(2)
+    expect(overlays[0]).toMatchObject({ intent: 'clips', from: 0 })
+    expect(overlays[0].clips).toHaveLength(10)
+    expect(overlays[0].clips[0]).toMatchObject({
+      file: 1,
+      beginMs: 0,
+      endMs: 2000,
+      text: expect.stringMatching(/^River /),
+    })
+    expect(overlays[0].clips[9]).toMatchObject({ file: 2, beginMs: 8000, endMs: 9900 })
+    expect(overlays[1]).toEqual({ intent: 'match', ebook: BOOK_ID })
+  }, 30_000)
+
+  it('imports only the text when the box is unticked', async () => {
+    answer = acceptNarration
+    const onImported = renderImporter({ audiobooks: true })
+    await choose(await readAlong())
+    await keep.click()
+    await expect.element(keep).not.toBeChecked()
+    await saveButton.click()
+
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+    expect(sentPaths().filter((p) => !p.startsWith(`/account/books/${BOOK_ID}`) && p !== '/account/books/new')).toEqual(
+      [],
+    )
+  })
+
+  it('hides the box and says the narration is left out when audiobooks are off', async () => {
+    renderImporter({ audiobooks: false })
+    await choose(await readAlong())
+    await expect
+      .element(note)
+      .toHaveTextContent(
+        'Narrated: 1 min. Audiobooks aren’t turned on for this server, so the narration will be left out.',
+      )
+    await expect.element(page.getByTestId('import-overlay-keep')).not.toBeInTheDocument()
+  })
+
+  it('counts the book as two, and leaves the narration out when the library has room for one', async () => {
+    renderImporter({ audiobooks: true, bookCount: DEFAULT_LIMITS.books - 1 })
+    await choose(await readAlong())
+    await expect
+      .element(note)
+      .toHaveTextContent(`Narrated: 1 min. The narration will be left out: ${bookQuotaText(DEFAULT_LIMITS.books)}`)
+    await expect.element(page.getByTestId('import-overlay-keep')).not.toBeInTheDocument()
+  })
+
+  it('keeps the ebook, says why when the narration fails, discards its audiobook and links to the book', async () => {
+    answer = (path, init) =>
+      path === `/account/books/${AUDIO_ID}/overlay` && String(init?.body).includes('"match"')
+        ? json(404, { error: 'not_found' })
+        : acceptNarration(path, init)
+    const onImported = renderImporter({ audiobooks: true })
+    await choose(await readAlong())
+    await saveButton.click()
+
+    await expect
+      .element(page.getByTestId('import-narration-failed'), { timeout: 15_000 })
+      .toHaveTextContent(
+        'The book was imported, but its narration wasn’t. Folio couldn’t pair it with the book. Import the file again to try once more.',
+      )
+    await expect
+      .element(page.getByRole('link', { name: 'Open the book' }))
+      .toHaveAttribute('href', `/account/books/${BOOK_ID}?status=imported`)
+    expect(onImported).not.toHaveBeenCalled()
+    const discard = sent().find(
+      (request) => request.path === '/account/books' && String(request.init?.body).includes('delete'),
+    )
+    expect(String(discard?.init?.body)).toBe(`intent=delete&id=${AUDIO_ID}`)
+  }, 30_000)
 })

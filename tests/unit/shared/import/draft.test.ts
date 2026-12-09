@@ -11,6 +11,7 @@ import {
   finishDraft,
   mergeIntoPrevious,
   openBook,
+  openEpub,
   oversizedChapters,
   type PictureState,
   planPictures,
@@ -406,5 +407,41 @@ describe('maths in an imported Markdown book', () => {
     }
     await openBook('book.zip', makeZip([{ name: 'a.md', data: '# A\n\nSee $x$.' }]), { maths })
     expect(loads).toBe(1)
+  })
+})
+
+describe('openEpub', () => {
+  const readAlong = () =>
+    new File([readFileSync(new URL('../../../fixtures/imports/read-along.epub', import.meta.url))], 'read-along.epub')
+
+  it('reads an EPUB from its file, with its narration, as openBook reads its bytes', async () => {
+    const file = readAlong()
+    const { draft, overlay } = await openEpub(file)
+    expect(draft).toEqual(await openBook(file.name, new Uint8Array(await file.arrayBuffer())))
+    expect(overlay?.clips).toHaveLength(10)
+    expect(overlay?.audio[0]?.entry.blob()?.size).toBe(overlay?.audio[0]?.bytes)
+  })
+
+  it('holds the EPUB to the source limit without its audio, and says so when it is over', async () => {
+    const file = readAlong()
+    const audio = 27_020 + 27_019
+    await expect(openEpub(file, { maxSourceBytes: file.size - audio })).resolves.toMatchObject({
+      draft: { title: 'The Narrated Harbour' },
+    })
+    await expect(openEpub(file, { maxSourceBytes: file.size - audio - 1 })).rejects.toThrow(
+      `This EPUB is larger than ${((file.size - audio - 1) / (1024 * 1024)).toLocaleString('en-GB')} MB, not counting its narration.`,
+    )
+    const epub = makeEpub({ files: [{ name: 'a.xhtml', body: `<p>${words(300)}</p>` }] })
+    const plain = new File([epub as Uint8Array<ArrayBuffer>], 'plain.epub')
+    await expect(openEpub(plain, { maxSourceBytes: plain.size - 1 })).rejects.toThrow(/larger than .* MB\.$/)
+  })
+
+  it('names a ZIP64 EPUB as too large to read, and a damaged one as unreadable', async () => {
+    const bytes = new Uint8Array(await readAlong().arrayBuffer())
+    new DataView(bytes.buffer).setUint32(bytes.length - 22 + 16, 0xffffffff, true)
+    await expect(openEpub(new File([bytes], 'big.epub'))).rejects.toThrow('This EPUB is too large to read (over 4 GB).')
+    await expect(openEpub(new File(['not a zip'], 'bad.epub'))).rejects.toThrow(
+      /^This file couldn’t be read: not a ZIP file/,
+    )
   })
 })

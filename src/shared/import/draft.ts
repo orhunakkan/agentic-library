@@ -3,7 +3,7 @@ import { isObject } from '../lib/json-shape.ts'
 import type { BookBlock, DraftBook, DraftChapter, SourceProblem } from './blocks.ts'
 import { chapterWords } from './detect.ts'
 import { loadMammoth, type MammothLoader, readDocx } from './docx.ts'
-import { readEpub } from './epub.ts'
+import { type EpubOverlay, readEpub } from './epub.ts'
 import { readFb2 } from './fb2.ts'
 import { readHtmlFile } from './html-file.ts'
 import {
@@ -20,6 +20,7 @@ import { loadTemml, type MathsLoader } from './markdown-maths.ts'
 import { paginate } from './paginate.ts'
 import { NO_PICTURES, type RenderContext, renderBlocks } from './render.ts'
 import { readTextFile } from './text.ts'
+import { openZipBlob, ZipError } from './zip.ts'
 
 export class ImportError extends Error {
   name = 'ImportError'
@@ -63,6 +64,40 @@ export async function openBook(
     throw new ImportError(`This file couldn’t be read: ${message}${/[.?!]$/.test(message) ? '' : '.'}`)
   }
   return finishDraft(book)
+}
+
+/** An EPUB's audio, as narrated EPUBs store it: kept out of the source size, held to the audiobook limits instead. */
+const AUDIO_ENTRY = /\.(mp3|m4a|m4b|mp4|aac|opus|ogg|oga|flac|wav)$/i
+
+const megabytes = (bytes: number) => (bytes / MB).toLocaleString('en-GB')
+
+/**
+ * Reads an EPUB from its file by slices, as `openBook` reads one from its bytes, with its narration if it has one. The
+ * file is held to `maxSourceBytes` without its stored audio entries, which stay on disk until they are uploaded.
+ */
+export async function openEpub(
+  file: File,
+  { maxSourceBytes = MAX_SOURCE_BYTES }: { maxSourceBytes?: number } = {},
+): Promise<{ draft: DraftBook; overlay: EpubOverlay | null }> {
+  try {
+    let audio = 0
+    for (const entry of (await openZipBlob(file)).values())
+      if (AUDIO_ENTRY.test(entry.name) && entry.blob()) audio += entry.size
+    if (file.size - audio > maxSourceBytes)
+      throw new ImportError(
+        audio
+          ? `This EPUB is larger than ${megabytes(maxSourceBytes)} MB, not counting its narration.`
+          : `The file is larger than ${megabytes(maxSourceBytes)} MB.`,
+      )
+    const { overlay, ...book } = await readEpub(file, { fileName: file.name })
+    return { draft: finishDraft(book), overlay }
+  } catch (error) {
+    if (error instanceof ImportError) throw error
+    const { message } = error as Error
+    if (error instanceof ZipError && /ZIP64/.test(message))
+      throw new ImportError('This EPUB is too large to read (over 4 GB).')
+    throw new ImportError(`This file couldn’t be read: ${message}${/[.?!]$/.test(message) ? '' : '.'}`)
+  }
 }
 
 export function finishDraft(book: DraftBook): DraftBook {

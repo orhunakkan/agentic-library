@@ -96,6 +96,25 @@ describe('readAudiobook', () => {
     expect(await refusal([fixture('three-chapters.m4b'), fixture('chapter-1.mp3')])).toEqual({ code: 'mixed' })
   })
 
+  it('keeps the files in the order given, and takes several M4B files, for a narrated EPUB’s audio', async () => {
+    const files = [fixture('chapter-3.mp3', 'c.mp3'), fixture('chapter-1.mp3', 'a.mp3')]
+    const draft = await read(files, { keepOrder: true })
+    expect(draft.files.map((f) => f.name)).toEqual(['c.mp3', 'a.mp3'])
+    expect(draft.chapters.map((c) => [c.title, c.fileN])).toEqual([
+      ['The Departure', 1],
+      ['The Arrival', 2],
+    ])
+    const m4bs = await read([fixture('three-chapters.m4b', 'one.m4b'), fixture('three-chapters.m4b', 'two.m4b')], {
+      keepOrder: true,
+    })
+    expect(m4bs).toMatchObject({ type: 'mp4' })
+    expect(m4bs.chapters.map((c) => c.fileN)).toEqual([1, 2])
+    expect(await refusal([fixture('three-chapters.m4b'), fixture('three-chapters.m4b')])).toEqual({ code: 'mixed' })
+    expect(await refusal([fixture('three-chapters.m4b'), fixture('chapter-1.mp3')], { keepOrder: true })).toEqual({
+      code: 'mixed',
+    })
+  })
+
   it('checks the files, the size and the account’s room before reading anything', async () => {
     const parse = parsing(10)
     const tooMany = Array.from({ length: 501 }, (_, i) => sized(`${i}.mp3`, 1))

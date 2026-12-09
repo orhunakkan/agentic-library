@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { DraftChapter } from '~/shared/import/blocks'
 import { nameMd5, partialMd5 } from '~/shared/koreader/digest'
-import { fileSource, KOREADER_LINK_MAX_BYTES, linkBody } from '~/shared/koreader/source'
+import { fileSource, fileSourceOf, KOREADER_LINK_MAX_BYTES, linkBody } from '~/shared/koreader/source'
 
 const bytes = Uint8Array.from({ length: 5000 }, (_, i) => i % 199)
 
@@ -24,6 +24,17 @@ describe('fileSource', () => {
   it('leaves out every other format', () => {
     for (const name of ['notes.md', 'notes.zip', 'story.txt', 'page.html', 'letter.docx', 'tale.fb2'])
       expect(fileSource(name, bytes)).toBeNull()
+  })
+})
+
+describe('fileSourceOf', () => {
+  it('fingerprints a file read by slices as fileSource does its bytes, without reading it whole', async () => {
+    const big = new Uint8Array(5 * 1024 * 1024).map((_, i) => (i * 31) % 251)
+    const file = new File([big], 'Narrated.epub')
+    const read = vi.spyOn(file, 'slice')
+    expect(await fileSourceOf(file)).toEqual(fileSource('Narrated.epub', big))
+    expect(read.mock.calls.every(([start = 0, end = file.size]) => end - start <= 1024)).toBe(true)
+    expect(await fileSourceOf(new File([bytes], 'notes.md'))).toBeNull()
   })
 })
 

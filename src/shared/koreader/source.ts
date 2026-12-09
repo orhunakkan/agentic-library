@@ -1,6 +1,6 @@
 import type { DraftChapter } from '../import/blocks.ts'
 import { sourceKind } from '../import/draft.ts'
-import { nameMd5, partialMd5 } from './digest.ts'
+import { nameMd5, partialMd5, partialMd5Of } from './digest.ts'
 import { fragmentMap } from './fragments.ts'
 
 /** The most a link's body may be, as `POST /account/books/<id>/koreader` takes it. */
@@ -44,6 +44,13 @@ export function fileSource(fileName: string, bytes: Uint8Array): KoreaderSource 
   const kind = sourceKind(fileName)
   if (kind !== 'epub' && kind !== 'pdf') return null
   return { partialMd5: partialMd5(bytes), nameMd5: nameMd5(fileName), format: kind }
+}
+
+/** `fileSource` of a file read by slices, as a narrated EPUB is too large to read whole. */
+export async function fileSourceOf(file: File): Promise<KoreaderSource | null> {
+  const kind = sourceKind(file.name)
+  if (kind !== 'epub' && kind !== 'pdf') return null
+  return { partialMd5: await partialMd5Of(file), nameMd5: nameMd5(file.name), format: kind }
 }
 
 /**

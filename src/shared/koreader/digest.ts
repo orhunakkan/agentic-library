@@ -11,11 +11,26 @@ const SAMPLE = 1024
  */
 export function partialMd5(bytes: Uint8Array): string {
   const hash = md5.create()
+  for (const offset of sampleOffsets(bytes.length)) hash.update(bytes.subarray(offset, offset + SAMPLE))
+  return bytesToHex(hash.digest())
+}
+
+/** Where `partialMd5` samples a file of `size` bytes. */
+function sampleOffsets(size: number): number[] {
+  const offsets: number[] = []
   for (let i = -1; i <= 10; i++) {
     const offset = i < 0 ? 0 : SAMPLE << (2 * i)
-    if (offset >= bytes.length) break
-    hash.update(bytes.subarray(offset, offset + SAMPLE))
+    if (offset >= size) break
+    offsets.push(offset)
   }
+  return offsets
+}
+
+/** `partialMd5` of a file read by its samples' slices, so a large file is never read whole. */
+export async function partialMd5Of(file: Blob): Promise<string> {
+  const hash = md5.create()
+  for (const offset of sampleOffsets(file.size))
+    hash.update(new Uint8Array(await file.slice(offset, offset + SAMPLE).arrayBuffer()))
   return bytesToHex(hash.digest())
 }
 

@@ -151,6 +151,11 @@ export interface ReadOptions {
   onProgress?: (done: number, total: number) => void
   signal?: AbortSignal
   parse?: Parse
+  /**
+   * Keeps the files in the order given, and takes several MP4 files, for a narrated EPUB's audio, whose order is the
+   * book's. Otherwise MP3s are put in track order, and MP4 audio is one M4B file.
+   */
+  keepOrder?: boolean
 }
 
 export async function readAudiobook(picked: readonly File[], options: ReadOptions): Promise<AudiobookDraft> {
@@ -172,10 +177,11 @@ export async function readAudiobook(picked: readonly File[], options: ReadOption
     () => options.onProgress?.(++done, picked.length),
   )
   const type = reads[0]?.type ?? 'mp3'
-  if (reads.some((r) => r.type !== type) || (type === 'mp4' && reads.length !== 1)) fail(problem('mixed'))
+  if (reads.some((r) => r.type !== type) || (type === 'mp4' && reads.length !== 1 && !options.keepOrder))
+    fail(problem('mixed'))
 
   const ordered =
-    type === 'mp3'
+    type === 'mp3' && !options.keepOrder
       ? playOrder(reads.map((r) => ({ name: r.file.name, disc: r.tags.disk.no, track: r.tags.track.no }))).map(
           (i) => reads[i] as FileRead,
         )

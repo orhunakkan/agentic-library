@@ -130,7 +130,7 @@ describe('parseAudiobookStart', () => {
     expect(parseAudiobookStart(body({ files: [mp3(500), mp3(501)], chapters: two }), 1000)).toBeNull()
   })
 
-  it('wants one M4B or MP3s of one kind, within the sizes', () => {
+  it('wants files of one kind, MP4 or MP3, within the sizes, several MP4s as a narrated EPUB has', () => {
     const mp3 = (bytes: number) => ({ type: 'mp3', bytes })
     const tiled = (n: number) =>
       Array.from({ length: n }, (_, i) => ({ title: 'c', fileN: i + 1, startMs: 0, durationMs: 1 }))
@@ -145,8 +145,8 @@ describe('parseAudiobookStart', () => {
           chapters: tiled(2),
         }),
         MAX_BYTES,
-      ),
-    ).toBeNull()
+      )?.files,
+    ).toEqual([1, 1])
     expect(
       parseAudiobookStart(body({ files: [mp3(1), { type: 'mp4', bytes: 1 }], chapters: tiled(2) }), MAX_BYTES),
     ).toBeNull()

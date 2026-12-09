@@ -56,6 +56,11 @@ describe('pickRefusal', () => {
     expect(pickRefusal('mixed', 30, 2)).toBeNull()
   })
 
+  it('refuses when the library has no room for as many books as the import makes', () => {
+    expect(pickRefusal('book', 0, 2, 2)).toBeNull()
+    expect(pickRefusal('book', 1, 2, 2)).toBe('Your library holds up to 2 books. Delete one to import another.')
+  })
+
   it('refuses several books only when the library has no room for any', () => {
     expect(pickRefusal('books', 24, 25)).toBeNull()
     expect(pickRefusal('books', 25, 25)).toBe('Your library holds up to 25 books. Delete one to import another.')

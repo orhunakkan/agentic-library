@@ -28,6 +28,7 @@ import {
   type LeftOutReason,
   mergeIntoPrevious,
   openBook,
+  openEpub,
   type PicturePlan,
   planPictures,
   previewPages,
@@ -40,7 +41,7 @@ import { DESCRIPTION_MAX, MAX_BOOK_IMAGES, MAX_SOURCE_BYTES, MB, PUBLISHER_MAX }
 import type { PdfOverrides } from '~/shared/import/pdf/types'
 import type { RenderContext } from '~/shared/import/render'
 import { parseSeriesNumber, SERIES_MAX, SERIES_NUMBER_PATTERN, seriesNumberText } from '~/shared/import/series'
-import { fileSource, type KoreaderSource } from '~/shared/koreader/source'
+import { fileSource, fileSourceOf, type KoreaderSource } from '~/shared/koreader/source'
 import { formatBytes } from '~/shared/lib/format-bytes'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { ImportQueue, savingText } from './ImportQueue'
@@ -55,6 +56,14 @@ import {
 } from './import-problems'
 import { type QueueItem, type QueueRead, type QueueSteps, queueFiles, runQueue } from './import-queue'
 import { latestPick, type PickToken } from './latest-pick'
+import { keepsNarration, type Narration, NarrationFailed, NarrationNote, NarrationStatus } from './NarrationImport'
+import {
+  checkNarration,
+  importNarration,
+  NARRATION_STEPS,
+  type NarrationProgress,
+  type NarrationResult,
+} from './overlay-import'
 import { PdfReading } from './PdfReading'
 import type { PdfBook, PdfProgress, PdfRead } from './pdf-open'
 import { plural } from './pdf-reading'
@@ -100,6 +109,7 @@ type Stage =
       error?: string
       pdf?: PdfReview
       koreader?: KoreaderSource | null
+      narration?: Narration
     }
   | {
       kind: 'saving'
@@ -108,8 +118,12 @@ type Stage =
       progress: SaveProgress
       pdf?: PdfReview
       koreader?: KoreaderSource | null
+      narration?: Narration
     }
   | { kind: 'queue'; items: QueueItem[]; running: boolean }
+  /** The book is saved, and its narration is being imported as an audiobook. */
+  | { kind: 'narrating'; progress: NarrationProgress }
+  | { kind: 'narration-failed'; ebookId: string; reason: string }
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
@@ -157,13 +171,19 @@ export function BookImporter({
 
   async function read(file: File) {
     const pick = picks.start()
-    if (file.size > MAX_SOURCE_BYTES) return backToPicker(SOURCE_TOO_LARGE)
+    const kind = sourceKind(file.name)
+    /** An EPUB is held to the limit without its narration's audio, which only reading its directory tells. */
+    if (kind !== 'epub' && file.size > MAX_SOURCE_BYTES) return backToPicker(SOURCE_TOO_LARGE)
     try {
-      if (sourceKind(file.name) === 'pdf') {
+      if (kind === 'pdf') {
         await readPdf(file, pick)
         return
       }
       setStage({ kind: 'reading', fileName: file.name })
+      if (kind === 'epub') {
+        await readEpubFile(file, pick)
+        return
+      }
       const bytes = new Uint8Array(await file.arrayBuffer())
       const draft = await openBook(file.name, bytes)
       const koreader = epubSource(file.name, bytes, draft)
@@ -173,6 +193,29 @@ export function BookImporter({
       if (isAbort(error)) return backToPicker()
       backToPicker(error instanceof ImportError ? error.message : 'This file couldn’t be read.')
     }
+  }
+
+  /** Reads an EPUB by slices, so a narrated one's audio stays on disk, then checks whether its narration can come too. */
+  async function readEpubFile(file: File, pick: PickToken) {
+    const { draft, overlay } = await openEpub(file)
+    const source = await fileSourceOf(file)
+    const koreader = source && (draft.spine ? { ...source, spine: draft.spine } : source)
+    if (!picks.isCurrent(pick)) return
+    setStage({
+      kind: 'review',
+      draft,
+      fileName: file.name,
+      koreader,
+      narration: overlay ? { overlay, check: null, keep: true } : undefined,
+    })
+    if (!overlay) return
+    const check = await checkNarration(overlay, { audiobooks, audioBytesUsed, bookCount, limits }).catch(() => ({
+      kind: 'refused' as const,
+      reason: 'Its audio couldn’t be read.',
+    }))
+    setStage((s) =>
+      s.kind === 'review' && s.narration?.overlay === overlay ? { ...s, narration: { ...s.narration, check } } : s,
+    )
   }
 
   async function readPdf(file: File, pick: PickToken) {
@@ -238,7 +281,9 @@ export function BookImporter({
   const queueRun = useRef<AbortController | null>(null)
   const [stopping, setStopping] = useState(false)
   useEffect(() => () => queueRun.current?.abort(), [])
-  const queueRunning = stage.kind === 'queue' && stage.running
+  const queueRunning = (stage.kind === 'queue' && stage.running) || stage.kind === 'narrating'
+  const narrationRun = useRef<AbortController | null>(null)
+  useEffect(() => () => narrationRun.current?.abort(), [])
   useEffect(() => {
     if (!queueRunning) return
     const ask = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -278,7 +323,8 @@ export function BookImporter({
   ) {
     const pdf = stage.kind === 'review' ? stage.pdf : undefined
     const koreader = stage.kind === 'review' ? stage.koreader : undefined
-    const fail = (error: string) => setStage({ kind: 'review', draft, fileName, error, pdf, koreader })
+    const narration = stage.kind === 'review' ? stage.narration : undefined
+    const fail = (error: string) => setStage({ kind: 'review', draft, fileName, error, pdf, koreader, narration })
     const saveable = saveableChapters(plan.chapters)
     if (!saveable.ok) return fail(importSaveText(saveable))
     if (isBadIsbn(draft.details.isbn)) return fail(BAD_ISBN)
@@ -296,11 +342,45 @@ export function BookImporter({
         koreader,
       },
       BOOK_STEPS,
-      (progress) => setStage({ kind: 'saving', draft, fileName, progress, pdf, koreader }),
+      (progress) => setStage({ kind: 'saving', draft, fileName, progress, pdf, koreader, narration }),
     ).catch(() => null)
     if (!saved) return fail(SAVE_FAILED)
     if (!saved.ok) return fail(importSaveText(saved))
+    if (keepsNarration(narration)) {
+      const failed = await saveNarration(narration, saved.id, { title, author, language, details }, cover)
+      if (failed) return setStage({ kind: 'narration-failed', ebookId: saved.id, reason: failed })
+    }
     await onImported(saved.id, saved.coverRefusal)
+  }
+
+  /** Imports a saved book's narration as its paired audiobook: null when it was, or why it wasn't. */
+  async function saveNarration(
+    narration: Narration,
+    ebookId: string,
+    book: Pick<DraftBook, 'title' | 'author' | 'language' | 'details'>,
+    cover: ReviewCover | null,
+  ): Promise<string | null> {
+    const abort = new AbortController()
+    narrationRun.current = abort
+    const show = (progress: NarrationProgress) => {
+      if (!abort.signal.aborted) setStage({ kind: 'narrating', progress })
+    }
+    show({ step: 'reading', done: 0, total: narration.overlay.audio.length })
+    let result: NarrationResult
+    try {
+      result = await importNarration(
+        { ebookId, overlay: narration.overlay, book, cover, audioBytesUsed, limits },
+        NARRATION_STEPS,
+        show,
+        abort.signal,
+      )
+    } catch (error) {
+      if (isAbort(error)) return null
+      result = { ok: false, reason: 'Something went wrong while it was imported.' }
+    } finally {
+      if (narrationRun.current === abort) narrationRun.current = null
+    }
+    return result.ok ? null : result.reason
   }
 
   function pick(files: File[]) {
@@ -320,7 +400,11 @@ export function BookImporter({
   }
 
   /** Saving, an audiobook's form or upload, or a queue running: a new file would cut it off, so an offered one waits. */
-  const busy = stage.kind === 'saving' || stage.kind === 'audio' || (stage.kind === 'queue' && stage.running)
+  const busy =
+    stage.kind === 'saving' ||
+    stage.kind === 'audio' ||
+    stage.kind === 'narrating' ||
+    (stage.kind === 'queue' && stage.running)
   useEffect(() => {
     onBusy?.(busy)
   }, [busy, onBusy])
@@ -360,6 +444,8 @@ export function BookImporter({
         onDone={() => backToPicker()}
       />
     )
+  if (stage.kind === 'narrating') return <NarrationStatus progress={stage.progress} />
+  if (stage.kind === 'narration-failed') return <NarrationFailed ebookId={stage.ebookId} reason={stage.reason} />
   if (stage.kind === 'audio')
     return (
       <Suspense
@@ -388,6 +474,10 @@ export function BookImporter({
       imageBytesLeft={Math.max(0, limits.userPictureBytes - imageBytesUsed)}
       userPictureBytes={limits.userPictureBytes}
       chaptersLocked={pdf?.rereading ?? false}
+      narration={stage.narration}
+      onNarration={(keep) =>
+        setStage((s) => (s.kind === 'review' && s.narration ? { ...s, narration: { ...s.narration, keep } } : s))
+      }
       howRead={
         pdf && (
           <PdfReading
@@ -408,6 +498,7 @@ export function BookImporter({
           fileName: stage.fileName,
           pdf: pdf && { ...pdf, edited: pdf.edited || draft.chapters !== stage.draft.chapters },
           koreader: stage.koreader,
+          narration: stage.narration,
         })
       }
       onSave={(draft, cover, plan, pictures) => save(draft, stage.fileName, cover, plan, pictures)}
@@ -580,6 +671,9 @@ interface ReviewProps {
   userPictureBytes: number
   howRead?: ReactNode
   chaptersLocked?: boolean
+  /** A narrated EPUB's narration, and the reader's choice to import it or not. */
+  narration?: Narration
+  onNarration?: (keep: boolean) => void
   onChange: (draft: DraftBook) => void
   onSave: (
     draft: DraftBook,
@@ -626,6 +720,8 @@ function Review({
   userPictureBytes,
   howRead,
   chaptersLocked = false,
+  narration,
+  onNarration,
   onChange,
   onSave,
   onCancel,
@@ -642,7 +738,8 @@ function Review({
     [draft.chapters, pictures, imageBytesLeft],
   )
   const hasPictures = draft.chapters.some((c) => c.blocks.some(isPicture))
-  const reading = hasPictures && !ready
+  /** Saving waits for the pictures to be drawn, and for the narration's audio to be checked. */
+  const reading = (hasPictures && !ready) || narration?.check === null
   const context = useMemo<RenderContext>(
     () => ({
       imageSrc: (n) => pictures.get(n)?.url ?? '',
@@ -718,6 +815,8 @@ function Review({
       />
 
       {howRead}
+
+      {narration && <NarrationNote narration={narration} disabled={busy} onKeep={(keep) => onNarration?.(keep)} />}
 
       <fieldset disabled={busy || chaptersLocked}>
         <legend className="text-[14px] font-medium text-ink">

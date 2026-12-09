@@ -26,8 +26,16 @@ const BOOKS_ACCEPT = BOOK_FILE_EXTENSIONS.join(',')
 
 export const pickerAccept = (audiobooks: boolean) => (audiobooks ? `${BOOKS_ACCEPT},.m4b,.mp3` : BOOKS_ACCEPT)
 
-/** Refuses a pick at once when the library has no room for a book at all; the queue refuses what is past its room. */
-export function pickRefusal(kind: NonNullable<PickRoute>['kind'], bookCount: number, maxBooks: number): string | null {
+/**
+ * Refuses a pick at once when the library has no room for the books it makes (`needed`: one, or two for a narrated
+ * EPUB kept with its audiobook); the queue refuses what is past its room.
+ */
+export function pickRefusal(
+  kind: NonNullable<PickRoute>['kind'],
+  bookCount: number,
+  maxBooks: number,
+  needed = 1,
+): string | null {
   if (kind === 'mixed') return null
-  return bookCount >= maxBooks ? bookQuotaText(maxBooks) : null
+  return bookCount + needed > maxBooks ? bookQuotaText(maxBooks) : null
 }

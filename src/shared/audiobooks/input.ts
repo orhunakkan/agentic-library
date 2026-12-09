@@ -77,7 +77,8 @@ export function parseAudiobookStart(value: unknown, maxBytes: number, now = new 
     type = file.type
     files.push(file.bytes)
   }
-  if (!type || (type === 'mp4' && files.length !== 1)) return null
+  /** Several MP4 files are a narrated EPUB's audio; the picker still takes one M4B file for an audiobook. */
+  if (!type) return null
   if (files.reduce((n, b) => n + b, 0) > maxBytes) return null
 
   if (!Array.isArray(value.chapters) || value.chapters.length < 1 || value.chapters.length > MAX_AUDIO_CHAPTERS)
