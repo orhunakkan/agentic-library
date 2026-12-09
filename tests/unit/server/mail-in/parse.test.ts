@@ -92,6 +92,20 @@ describe('readMessage', () => {
     expect(mail?.files.map((file) => file.name)).toEqual(names.slice(0, 5))
   })
 
+  it('keeps the first of two files with the same name, as one message keeps a name once', async () => {
+    const mail = await readMessage(
+      withAttachments([
+        { name: 'same.epub', size: 5 },
+        { name: 'same.epub', size: 9 },
+        { name: 'other.epub', size: 3 },
+      ]),
+    )
+    expect(mail?.files.map((file) => [file.name, file.bytes.length])).toEqual([
+      ['same.epub', 5],
+      ['other.epub', 3],
+    ])
+  })
+
   it('cuts a long file name to 255 characters, keeping its extension', async () => {
     const mail = await readMessage(withAttachments([{ name: `${'a'.repeat(300)}.EPUB`, size: 5 }]))
     const name = mail?.files[0]?.name ?? ''

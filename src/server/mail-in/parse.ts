@@ -73,7 +73,8 @@ function bookFiles(attachments: readonly Attachment[]): IncomingMail['files'] {
   for (const attachment of attachments) {
     if (files.length >= MAX_MAIL_FILES) break
     const name = fileNameOf(attachment.filename)
-    if (!name || !isBookFile(name)) continue
+    /** A message keeps each name once, as the table does, so its counts and caps hold only what is stored. */
+    if (!name || !isBookFile(name) || files.some((file) => file.name === name)) continue
     const bytes = bytesOf(attachment.content)
     if (bytes.length > MAX_MAIL_FILE_BYTES) continue
     files.push({ name, bytes })
