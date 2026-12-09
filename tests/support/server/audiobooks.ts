@@ -34,6 +34,8 @@ export interface EbookRow {
   articleUrl?: string | null
   /** Its chapters' titles, each one page long, slugged "one", "two"…; one "Chapter one" if not given. */
   chapters?: readonly string[]
+  /** Each chapter's pages as HTML, by chapter; `<p>Once.</p>` alone for a chapter not given. */
+  pages?: readonly (readonly string[])[]
 }
 
 const SLUGS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
@@ -42,7 +44,14 @@ const SLUGS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', '
 export async function readyEbook(
   raw: Sql,
   userId: number,
-  { title = 'Read', author = 'Ada', uploading = false, articleUrl = null, chapters = ['Chapter one'] }: EbookRow = {},
+  {
+    title = 'Read',
+    author = 'Ada',
+    uploading = false,
+    articleUrl = null,
+    chapters = ['Chapter one'],
+    pages = [],
+  }: EbookRow = {},
 ) {
   const [book] = await raw<{ id: string }[]>`
     insert into user_books (user_id, title, author, language, status, chapter_count, ready_at, article_url)
@@ -54,6 +63,7 @@ export async function readyEbook(
   for (const [position, chapter] of chapters.entries())
     await raw`
       insert into user_book_chapters (book_id, position, slug, title, pages)
-      values (${id}, ${position}, ${SLUGS[position] ?? `c${position}`}, ${chapter}, ${raw.json(['<p>Once.</p>'])})`
+      values (${id}, ${position}, ${SLUGS[position] ?? `c${position}`}, ${chapter},
+        ${raw.json([...(pages[position] ?? ['<p>Once.</p>'])])})`
   return id
 }

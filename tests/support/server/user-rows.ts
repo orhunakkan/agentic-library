@@ -68,6 +68,10 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`
     insert into user_book_audio_chapters (book_id, position, title, file_n, start_ms, duration_ms)
     values (${audiobookId}, 1, ${`${mark} audio chapter`}, 1, 0, 9000)`
+  await raw`
+    insert into user_book_overlay_clips (book_id, seq, file_n, start_ms, end_ms, text, ebook_chapter, page,
+      start_offset, end_offset)
+    values (${audiobookId}, 0, 1, 0, 2000, ${`${mark} narrated sentence`}, 0, 1, 0, 20)`
 
   const [highlight] = await raw<{ id: string }[]>`
     insert into highlights (user_id, book_slug, chapter, page, start_offset, end_offset, exact, prefix, suffix, color,
@@ -215,6 +219,7 @@ export const ROWS_PER_USER = {
   user_book_chapters: 1,
   user_book_audio_files: 1,
   user_book_audio_chapters: 1,
+  user_book_overlay_clips: 1,
   user_book_covers: 1,
   user_book_images: 1,
   highlights: 1,

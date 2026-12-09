@@ -55,6 +55,7 @@ const SEAMS: Seam[] = [
       'src/server/user-books.ts': 'private books themselves',
       'src/server/audiobooks/store.ts': 'an audiobook import',
       'src/server/audiobooks/pairing.ts': "an audiobook and its ebook's pair",
+      'src/server/audiobooks/overlay.ts': "an audiobook's read-along clips",
       'src/server/book-details/store.ts': "a book's details",
       'src/server/book-images/store.ts': "a book's pictures",
       'src/server/books/book.ts': 'the one 404 rule (ownedBook, onReadableBook)',

@@ -5,6 +5,7 @@ import type { AudiobookPlayerInput, PairChapterMap, PrivateCoverMeta } from '../
 import { type CoverColumns, coverMetaOf } from '../book-details/store.ts'
 import type { Db, Pool } from '../db.ts'
 import { COVER_COLUMNS } from '../user-books.ts'
+import { placeClips } from './overlay-place.ts'
 import { audiobookChapters } from './store.ts'
 
 /** One side of an audiobook and ebook pair, as the other side's page names it. */
@@ -20,10 +21,16 @@ export type PairResult = 'ok' | 'missing' | 'not_ebook' | 'taken'
  * Pairs the reader's ready audiobook with one of their own ready text books that isn't an article, moving the
  * audiobook off any ebook it had. Refused when another of their audiobooks has that ebook already. Postgres keeps the
  * two books with one reader and one audiobook per ebook (`0031_audiobook_ebook.sql`); the rest is checked here, under
- * the user-row lock.
+ * the user-row lock. An audiobook with read-along clips then has them found on the ebook's pages, and its chapter map
+ * made from them.
  */
-export function pairAudiobook(pool: Pool, userId: number, audiobookId: string, ebookId: string): Promise<PairResult> {
-  return pool.begin(async (tx): Promise<PairResult> => {
+export async function pairAudiobook(
+  pool: Pool,
+  userId: number,
+  audiobookId: string,
+  ebookId: string,
+): Promise<PairResult> {
+  const result = await pool.begin(async (tx): Promise<PairResult> => {
     await tx`select id from users where id = ${userId} for update`
     const audiobook = await tx`
       select 1 from user_books
@@ -42,6 +49,23 @@ export function pairAudiobook(pool: Pool, userId: number, audiobookId: string, e
     await writeMap(tx, audiobookId, await matchChapters(tx, audiobookId, ebookId))
     return 'ok'
   })
+  if (result === 'ok') await placeNarration(pool, userId, audiobookId, ebookId)
+  return result
+}
+
+/**
+ * Places a narrated audiobook's clips on its ebook's pages and stores the chapter map they give, while the two are
+ * still paired. Done outside the pairing's transaction, as opening and searching a long book takes a while; a pair
+ * changed meanwhile keeps its own map.
+ */
+async function placeNarration(db: Db, userId: number, audiobookId: string, ebookId: string): Promise<void> {
+  const placed = await placeClips(db, userId, audiobookId, ebookId)
+  if (!placed) return
+  await db`
+    update user_book_audio_chapters c set ebook_chapter = m.chapter
+    from unnest(${placed.map as number[]}::int[]) with ordinality as m (chapter, p)
+    where c.book_id = ${audiobookId} and c.position = m.p
+      and exists (select 1 from user_books a where a.id = ${audiobookId} and a.ebook_id = ${ebookId})`
 }
 
 /** Unpairs the reader's ready audiobook and clears its chapter map; false when there is no such audiobook. */
@@ -142,14 +166,20 @@ export function saveChapterMap(
   })
 }
 
-/** Matches the reader's paired audiobook to its ebook again, undoing their own matches; 'missing' when unpaired. */
-export function rematch(pool: Pool, userId: number, audiobookId: string): Promise<'ok' | 'missing'> {
-  return pool.begin(async (tx) => {
+/**
+ * Matches the reader's paired audiobook to its ebook again, undoing their own matches; 'missing' when unpaired. A
+ * narrated audiobook's clips are found on the ebook's pages again, and its map made from them.
+ */
+export async function rematch(pool: Pool, userId: number, audiobookId: string): Promise<'ok' | 'missing'> {
+  const ebookId = await pool.begin(async (tx) => {
     const pair = await lockedPair(tx, userId, audiobookId)
-    if (!pair) return 'missing'
+    if (!pair) return null
     await writeMap(tx, audiobookId, await matchChapters(tx, audiobookId, pair.ebookId))
-    return 'ok'
+    return pair.ebookId
   })
+  if (ebookId === null) return 'missing'
+  await placeNarration(pool, userId, audiobookId, ebookId)
+  return 'ok'
 }
 
 /** The ready ebook the reader's ready audiobook is paired with, or null. */

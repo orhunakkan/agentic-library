@@ -89,6 +89,7 @@ describe('migrations', () => {
       'user_book_chapters',
       'user_book_covers',
       'user_book_images',
+      'user_book_overlay_clips',
       'user_books',
       'user_identities',
       'users',

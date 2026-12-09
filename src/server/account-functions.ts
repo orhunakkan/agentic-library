@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import type { ArticlesState } from '~/shared/articles/contract'
 import type { AskPromptsState } from '~/shared/ask-prompts/prompts'
+import type { OverlayState } from '~/shared/audiobooks/overlay'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import { isBookSlug, privateBookSlug, refFor } from '~/shared/content/book-slug'
 import { chapterPageHref } from '~/shared/content/navigation'
@@ -42,6 +43,7 @@ import { articlesState, myArticlesState } from './articles/actions.ts'
 import { type AskSetup, askSetup } from './ask/setup.ts'
 import { askPromptsState } from './ask-prompts/actions.ts'
 import { audiobooksOn } from './audiobooks/files.ts'
+import { overlayClipsState } from './audiobooks/overlay-read.ts'
 import { audioBytesUsed } from './audiobooks/store.ts'
 import { loginHref, readSessionToken, sessionForRequest, viewerForRequest } from './auth.ts'
 import { loadPrivateBookPage } from './book-details/page.ts'
@@ -402,6 +404,16 @@ export const getAudioBookmarks = createServerFn({ method: 'GET' })
 export const getSpeechVoices = createServerFn({ method: 'GET' })
   .validator(bookInput)
   .handler(({ data }): Promise<SpeechVoicesState> => speechVoicesState(getRequest(), data.book))
+
+const overlayInput = (data: { book: string; chapter: number }) => {
+  if (!isBookSlug(data?.book) || !Number.isInteger(data?.chapter)) throw new Error('Invalid book')
+  return { book: data.book, chapter: data.chapter }
+}
+
+/** The read-along clips of one chapter of the reader's ebook, through its paired audiobook. */
+export const getOverlayClips = createServerFn({ method: 'GET' })
+  .validator(overlayInput)
+  .handler(({ data }): Promise<OverlayState> => overlayClipsState(getRequest(), data.book, data.chapter))
 
 export const getKeyVoices = createServerFn({ method: 'GET' })
   .validator(bookInput)
