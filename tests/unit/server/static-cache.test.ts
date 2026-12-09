@@ -43,6 +43,15 @@ describe('headersFor', () => {
     expect(headersFor('/run-code/pyodide-314.0.8/python_stdlib.zip')).toEqual(common)
   })
 
+  it('has the browser check Pyodide’s lock each time, as it changes with the Python packages Folio serves', () => {
+    expect(headersFor('/run-code/pyodide-314.0.8/pyodide-lock.json')).toEqual({
+      'access-control-allow-origin': '*',
+      'cache-control': 'no-cache',
+      'x-content-type-options': 'nosniff',
+      'content-type': 'application/json',
+    })
+  })
+
   it('leaves every other path alone', () => {
     for (const path of [
       '/sw.js',
