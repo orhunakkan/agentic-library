@@ -33,8 +33,6 @@ import {
   setNotesPageColor,
 } from './store.ts'
 
-type PagesChange = Exclude<NoteChangeInput, { kind: 'title' | 'unlink' }>
-
 const notes = signedInEndpoints<NoteErrorCode, NoteErrorAnswer>({
   maxBytes: NOTE_REQUEST_MAX_BYTES,
   codes: {
@@ -103,29 +101,26 @@ export const handleNoteCreate = (request: Request) =>
 
 const pageQuota = () => fail(409, 'quota', { scope: 'pages', max: MAX_NOTE_PAGES_PER_USER })
 
-/** Makes one change to a note's pages, or answers the refusal the store gave. */
-async function changePages(db: Pool, userId: number, id: string, input: PagesChange) {
+/**
+ * Makes one change to a note, or answers the refusal the store gave. A detach answers the note's revision, whether or
+ * not the note was attached.
+ */
+async function changeNote(db: Pool, userId: number, id: string, input: NoteChangeInput) {
+  if (input.kind === 'title') return renameNote(db, userId, id, input.title)
+  if (input.kind === 'unlink') {
+    await unlinkNote(db, userId, id)
+    return noteRevision(db, userId, id)
+  }
   if (input.kind === 'pages') return setNotePages(db, userId, id, input.pages, input.revision)
   if (input.kind === 'first-page') return saveFirstNotePage(db, userId, id, input.page, input.revision)
   return saveNotePage(db, userId, id, input.pageId, input.page, input.revision)
-}
-
-/** Detaches the reader's note from its book, whether or not it was attached, and answers the note's revision. */
-async function detach(db: Pool, userId: number, id: string) {
-  await unlinkNote(db, userId, id)
-  return noteRevision(db, userId, id)
 }
 
 export const handleNoteChange = (request: Request, id: string) =>
   notes.serve(noteChange(id), request, { log: 'note change', before: noteId(id) }, async ({ session, db, input }) => {
     const limited = overPace(session.userId)
     if (limited) return limited
-    const saved =
-      input.kind === 'title'
-        ? await renameNote(db, session.userId, id, input.title)
-        : input.kind === 'unlink'
-          ? await detach(db, session.userId, id)
-          : await changePages(db, session.userId, id, input)
+    const saved = await changeNote(db, session.userId, id, input)
     if (saved === 'missing') return fail(404, 'not_found')
     if (saved === 'conflict') return fail(409, 'conflict')
     if (saved === 'no-page' || saved === 'invalid') return fail(400, 'invalid')

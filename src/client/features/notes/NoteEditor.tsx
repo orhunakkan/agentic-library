@@ -544,7 +544,7 @@ export function NoteEditor({
   const selectionActions: SelectionActions = {
     onDelete: deleteSelection,
     onClear: dropSelection,
-    onMove: (dx, dy) => moveSelection(dx, dy),
+    onMove: moveSelection,
     onScale: (factor) => scaleSelection(factor, 'centre'),
     onRecolour: (ink) => reshape((strokes) => recolourStrokes(strokes, ink)),
     onCopy: copySelection,

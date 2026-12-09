@@ -17,6 +17,21 @@ type Loaded =
 
 const HEADER_BUTTON = 'grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60'
 
+/** Closes the reader's handwritten notes panel, from its list or from a note in it. */
+export function ClosePanelButton({ onClose }: { onClose: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label="Close handwritten notes"
+      className={HEADER_BUTTON}
+      data-testid="notes-panel-close"
+    >
+      <X className="size-5" aria-hidden />
+    </button>
+  )
+}
+
 /**
  * One note beside the reader: a header with the way back to the list, the note's name and a link to its full page, and
  * the editor in its panel layout. A stored note is loaded as its page loads it; a new note opens blank, in the
@@ -103,15 +118,7 @@ export function PanelNote({
             Open full page
           </Link>
         )}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close handwritten notes"
-          className={HEADER_BUTTON}
-          data-testid="notes-panel-close"
-        >
-          <X className="size-5" aria-hidden />
-        </button>
+        <ClosePanelButton onClose={onClose} />
       </div>
       <div className="min-h-0 flex-1">
         {loaded.state === 'loading' && (

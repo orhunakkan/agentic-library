@@ -210,7 +210,9 @@ async function askEndpoint(
 
 const ERROR_CODES = { anthropic: askErrorCode, openai: openAiErrorCode, compatible: compatibleErrorCode }
 
-const modelOf = (target: NoteAiTarget) => (target.provider === 'compatible' ? target.endpoint.model : target.model)
+/** The model a target names: a listed model's id, or the endpoint's model name. */
+export const modelOf = (target: NoteAiTarget) =>
+  target.provider === 'compatible' ? target.endpoint.model : target.model
 
 /** Makes one call, mapping a provider's error as Ask does, or to no_vision for an endpoint that refuses images. */
 async function ask(

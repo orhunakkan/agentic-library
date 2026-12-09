@@ -12,6 +12,7 @@ import { take } from '../quota.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { getAiModel } from '../users.ts'
 import {
+  modelOf,
   type NoteAiError,
   type NoteAiOptions,
   type NoteAiResult,
@@ -46,8 +47,6 @@ async function whoAnswers(db: Pool, userId: number): Promise<NoteAiTarget | null
   return (await canUse(db, userId, provider)) ? { provider, model: choice as AiModelId } : null
 }
 
-const modelOf = (target: NoteAiTarget) => (target.provider === 'compatible' ? target.endpoint.model : target.model)
-
 const isInked = (page: NotePage) => page.strokes.length > 0
 
 /** How a failed call is answered: too_long as the request being too large, anything else as the model failing. */
@@ -58,28 +57,31 @@ interface Use {
   userId: number
   noteId: string
   action: 'read' | 'summary' | 'cards'
-  target: NoteAiTarget
   request: Request
 }
 
 /**
- * Makes one call on the reader's key, or their endpoint with its key if one is saved: it takes a unit of the reader's
- * note AI quota first, recorded as `note.ai_used`, and settles it with the call's tokens or its error. Answers the
- * call's result, or a 429 past the limit.
+ * Makes one call with the model that answers the reader, on their key, or their endpoint with its key if one is saved:
+ * it takes a unit of the reader's note AI quota first, recorded as `note.ai_used`, and settles it with the call's
+ * tokens or its error. Answers the call's result, a 409 when the reader has neither a key nor an endpoint, or a 429
+ * past the limit.
  */
 async function use<R extends NoteAiResult<object>>(
-  { db, userId, noteId, action, target, request }: Use,
-  call: (apiKey: string | null) => Promise<R>,
+  { db, userId, noteId, action, request }: Use,
+  call: (target: NoteAiTarget, apiKey: string | null) => Promise<R>,
 ): Promise<R | Response> {
+  const target = await whoAnswers(db, userId)
+  if (!target) return fail(409, 'no_key')
   const taken = await take(db, userId, 'note-ai', {
     ip: requestIp(request),
     detail: { note: noteId, action, model: modelOf(target) },
   })
   if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
+  const withTarget = (apiKey: string | null) => call(target, apiKey)
   const result =
     target.provider === 'compatible'
-      ? await withOptionalKey(userId, 'compatible', call, db)
-      : await withApiKey(userId, target.provider, call, db)
+      ? await withOptionalKey(userId, 'compatible', withTarget, db)
+      : await withApiKey(userId, target.provider, withTarget, db)
   const spent = { inputTokens: result.inputTokens, outputTokens: result.outputTokens }
   await taken.settle('error' in result ? { error: result.error, ...spent } : spent)
   return result
@@ -110,10 +112,8 @@ export const handleNoteAi = (request: Request, id: string, options: NoteAiHandle
         const known = texts.find((text) => text.pageId === input.pageId)
         if (known?.current)
           return { status: 200, answer: { action: 'read', text: pageTextView(known) } satisfies NoteAiAnswer }
-        const target = await whoAnswers(db, userId)
-        if (!target) return fail(409, 'no_key')
         /** The page is drawn only once the quota is taken, so the limit bounds the server's own work too. */
-        const result = await use({ db, userId, noteId: id, action: 'read', target, request }, (apiKey) =>
+        const result = await use({ db, userId, noteId: id, action: 'read', request }, (target, apiKey) =>
           readPage(target, pageImage(page.page), apiKey, callOptions),
         )
         if (result instanceof Response) return result
@@ -137,9 +137,7 @@ export const handleNoteAi = (request: Request, id: string, options: NoteAiHandle
       const pagesText = inked.map((entry) => current.get(entry.id) as string)
 
       if (input.action === 'summary') {
-        const target = await whoAnswers(db, userId)
-        if (!target) return fail(409, 'no_key')
-        const result = await use({ db, userId, noteId: id, action: 'summary', target, request }, (apiKey) =>
+        const result = await use({ db, userId, noteId: id, action: 'summary', request }, (target, apiKey) =>
           summariseNote(target, pagesText, apiKey, callOptions),
         )
         if (result instanceof Response) return result
@@ -153,9 +151,7 @@ export const handleNoteAi = (request: Request, id: string, options: NoteAiHandle
       const link = await linkOf(db, userId, note)
       const place = link?.place
       if (!link || !place) return fail(409, 'no_book')
-      const target = await whoAnswers(db, userId)
-      if (!target) return fail(409, 'no_key')
-      const result = await use({ db, userId, noteId: id, action: 'cards', target, request }, (apiKey) =>
+      const result = await use({ db, userId, noteId: id, action: 'cards', request }, (target, apiKey) =>
         noteCards(target, pagesText, link.book.title, apiKey, callOptions),
       )
       if (result instanceof Response) return result

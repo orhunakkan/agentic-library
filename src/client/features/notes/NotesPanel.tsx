@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useId } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
@@ -11,7 +11,7 @@ import { linkOfSearch, type NewNoteSearch } from './link-search'
 import { NoteThumbnail } from './NoteCard'
 import { noteName } from './note-dates'
 import type { SplitNoteLinks } from './note-links'
-import { PanelNote, type PanelNoteView } from './PanelNote'
+import { ClosePanelButton, PanelNote, type PanelNoteView } from './PanelNote'
 import { useSiteDark } from './use-site-dark'
 
 /** The notes the panel lists: loading, ready, or not loaded, which a retry loads again. */
@@ -142,15 +142,7 @@ export function NotesPanel({
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink" data-testid="notes-panel">
       <div className="flex items-center gap-1 border-b border-r-line py-2 pr-2 pl-5">
         <div className="min-w-0 flex-1">{heading}</div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close handwritten notes"
-          data-testid="notes-panel-close"
-          className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60"
-        >
-          <X className="size-5" aria-hidden />
-        </button>
+        <ClosePanelButton onClose={onClose} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
         {notes.state === 'loading' && (

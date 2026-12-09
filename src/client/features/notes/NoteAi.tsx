@@ -225,14 +225,19 @@ export function NoteAi({
     return result.ok || result.problem === 'stopped' ? null : result
   }
 
-  const start = async (chosen: Task) => {
-    const aborts = new AbortController()
-    controller.current = aborts
-    setTask(chosen)
+  /** Clears what the last task left: its problem, its done line, and the summary or cards it made. */
+  const clearAnswers = () => {
     setStop(null)
     setDone(false)
     setSummary(null)
     setCards(null)
+  }
+
+  const start = async (chosen: Task) => {
+    const aborts = new AbortController()
+    controller.current = aborts
+    setTask(chosen)
+    clearAnswers()
     let stopped = await readPages(aborts.signal)
     if (!stopped && !aborts.signal.aborted) {
       if (chosen === 'read') setDone(true)
@@ -259,10 +264,7 @@ export function NoteAi({
   }
 
   const show = () => {
-    setStop(null)
-    setDone(false)
-    setSummary(null)
-    setCards(null)
+    clearAnswers()
     setOpen(true)
   }
 
