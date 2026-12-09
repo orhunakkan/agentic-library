@@ -272,6 +272,20 @@ describe('pollReaderSoon', () => {
     expect(await pollReaderSoon(userId, options)).toBeNull()
   })
 
+  it('leaves a failing feed alone until its backoff ends, so opening the page can’t stop it early', async () => {
+    const userId = await reader()
+    const failing = await followed(userId, '/failing.xml')
+    await raw`
+      update feeds set failures = 3, problem = 'unavailable', checked_at = now() - interval '1 hour',
+        next_check_at = now() + interval '7 hours'
+      where id = ${failing.id}`
+    serve('/failing.xml', rss(1, 4))
+    expect(await pollReaderSoon(userId, options)).toBeNull()
+    await raw`update feeds set next_check_at = now() - interval '1 minute' where id = ${failing.id}`
+    await await pollReaderSoon(userId, options)
+    expect(requests.map((request) => request.path)).toEqual(['/failing.xml'])
+  })
+
   it('answers null when there is nothing to check, and never throws', async () => {
     expect(await pollReaderSoon(await reader(), options)).toBeNull()
     const userId = await reader()

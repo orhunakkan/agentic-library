@@ -117,7 +117,8 @@ export async function pollDueFeeds(db: Pool, options: WebFetchOptions): Promise<
 export const pollAllDue = () => pollDueFeeds(getDb(), fetchOptions())
 
 /**
- * Checks, in the background, the reader's feeds not checked in the last 15 minutes, whether due or not, under the same
+ * Checks, in the background, the reader's feeds not checked in the last 15 minutes, due or not, but a failing feed
+ * only once its backoff is over, so reloading the page can't stop a feed early. It uses the same
  * lease as `pollDueFeeds`, so a reader back after their feeds were paused gets new posts soon after opening the Feed.
  * Answers the background check, which never rejects, or null when there was nothing to check. Never throws.
  */
@@ -133,6 +134,7 @@ export async function pollReaderSoon(
         select id from feeds
         where user_id = ${userId} and stopped_at is null
           and (checked_at is null or checked_at < now() - interval '15 minutes')
+          and (failures = 0 or next_check_at <= now())
           and (polling_since is null or polling_since < now() - interval '10 minutes')
         for update skip locked)
       returning ${FEED_COLUMNS(db)}`
