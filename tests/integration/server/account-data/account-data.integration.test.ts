@@ -211,6 +211,13 @@ describe('GET /account/export', () => {
         },
       },
     ])
+    expect(data.listenQueue).toEqual([
+      {
+        book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' },
+        position: 0,
+        addedAt: '2026-12-08T09:00:00.000Z',
+      },
+    ])
     expect(data.speechUsage).toEqual([
       { minute: expect.any(String), characters: 321, otherCharacters: 45, requests: 3 },
     ])

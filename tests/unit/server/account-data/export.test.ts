@@ -268,6 +268,10 @@ const rows = (): AccountRows => ({
       device: 'Safari on Mac',
     },
   ],
+  listenQueue: [
+    { slug: null, userBookId: BOOK_ID, position: 0, addedAt: at(16) },
+    { slug: 'pride-and-prejudice', userBookId: null, position: 1, addedAt: at(17) },
+  ],
   shelves: [
     {
       id: 'shelf-1',
@@ -493,6 +497,7 @@ describe('toAccountExport', () => {
       'audioBookmarks',
       'readingPlaces',
       'listeningPlaces',
+      'listenQueue',
       'koreaderFiles',
       'shelves',
       'removedBooks',
@@ -1025,6 +1030,18 @@ describe('toAccountExport', () => {
 
   it('lists each yearly goal from reading_year_goals', () => {
     expect(USER_TABLES.reading_year_goals).toBe('readingYearGoals')
+  })
+
+  it('lists the listening queue in its order, each book with when it was added', () => {
+    expect(USER_TABLES.listen_queue).toBe('listenQueue')
+    expect(out.listenQueue).toEqual([
+      { book: { slug: privateBookSlug(BOOK_ID), title: 'My notes' }, position: 0, addedAt: at(16).toISOString() },
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        position: 1,
+        addedAt: at(17).toISOString(),
+      },
+    ])
   })
 
   it('keeps the endpoint as the chosen model', () => {

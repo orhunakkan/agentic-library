@@ -196,6 +196,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     values (${bookId}, ${userId}, ${'a'.repeat(32)}, ${'b'.repeat(32)}, 'epub', ${[0]}::integer[],
       '/body/DocFragment[1].0', 0.5, ${`${mark}-kobo`}, '2026-12-02T09:00:00Z')`
   await raw`
+    insert into listen_queue (user_id, user_book_id, position, added_at)
+    values (${userId}, ${bookId}, 0, '2026-12-08T09:00:00Z')`
+  await raw`
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
 
@@ -252,4 +255,5 @@ export const ROWS_PER_USER = {
   user_identities: 1,
   opds_keys: 1,
   koreader_files: 1,
+  listen_queue: 1,
 } as const

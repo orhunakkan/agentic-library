@@ -36,6 +36,7 @@ export const USER_TABLES: Record<string, string | null> = {
   reading_places: 'readingPlaces',
   koreader_files: 'koreaderFiles',
   listening_places: 'listeningPlaces',
+  listen_queue: 'listenQueue',
   reader_settings: 'readerSettings',
   shelves: 'shelves',
   shelf_books: 'shelves',
@@ -238,6 +239,8 @@ export interface AccountRows {
     at: Date
     device: string
   })[]
+  /** The listening queue, first to play first. */
+  listenQueue: (BookKey & { position: number; addedAt: Date })[]
   /** The file each imported book came from, as KOReader finds it, and the last place KOReader sent for it. */
   koreaderFiles: (BookKey & {
     partialMd5: string
@@ -581,6 +584,11 @@ export function toAccountExport(
       page: listeningPlace.page,
       at: iso(listeningPlace.at),
       device: listeningPlace.device,
+    })),
+    listenQueue: rows.listenQueue.map((row) => ({
+      book: book(row),
+      position: row.position,
+      addedAt: iso(row.addedAt),
     })),
     koreaderFiles: rows.koreaderFiles.map((file) => ({
       book: book(file),

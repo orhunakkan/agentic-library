@@ -74,6 +74,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     audioBookmarks,
     readingPlaces,
     listeningPlaces,
+    listenQueue,
     koreaderFiles,
     shelves,
     shelfBooks,
@@ -348,6 +349,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     >`
       select book_slug, user_book_id, kind, episode, position_ms, chapter, page, at, device from listening_places
       where user_id = ${userId} order by at desc`,
+    db<{ book_slug: string | null; user_book_id: string | null; position: number; added_at: Date }[]>`
+      select book_slug, user_book_id, position, added_at from listen_queue where user_id = ${userId} order by position`,
     db<
       {
         user_book_id: string
@@ -733,6 +736,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       at: listeningPlace.at,
       device: listeningPlace.device,
     })),
+    listenQueue: listenQueue.map((row) => ({ ...bookKey(row), position: row.position, addedAt: row.added_at })),
     koreaderFiles: koreaderFiles.map((file) => ({
       slug: null,
       userBookId: file.user_book_id,

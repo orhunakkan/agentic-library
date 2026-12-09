@@ -58,6 +58,7 @@ describe('migrations', () => {
       'highlights',
       'journal_entries',
       'koreader_files',
+      'listen_queue',
       'listening_places',
       'login_attempts',
       'note_links',
