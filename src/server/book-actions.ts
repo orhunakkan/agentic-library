@@ -132,6 +132,7 @@ export const handleFinish = (request: Request, id: string) =>
       const result = await finishImport(db, session.userId, id, requestIp(request))
       if (result === 'missing') return notFound()
       if (result === 'incomplete') return fail(409, 'incomplete')
+      if (result !== 'ok') return noStoreJson(409, { error: 'exists', id: result.exists })
       return noStoreJson(200, { ok: true })
     },
   )

@@ -118,6 +118,34 @@ describe('POST /account/mail/open', () => {
     expect(again.status).toBe(200)
   })
 
+  it('keeps one article when two devices open and save the same newsletter at once', async () => {
+    const { userId, cookie } = await signedIn()
+    const id = await waiting(userId)
+    const meta = { title: 'Issue 42', author: 'The Weekly Read', language: 'en', chapterCount: 1 }
+    const chapter = { title: 'Issue 42', blocks: [{ type: 'paragraph', runs: [{ text: 'Read a page a day.' }] }] }
+    /** Each device opens the newsletter and starts its book before either finishes. */
+    const started: string[] = []
+    for (let device = 0; device < 2; device++) {
+      const opened = (await (await handleMailOpen(post('/account/mail/open', cookie, { id }))).json()) as {
+        fetch: string
+      }
+      const start = await handleNewBook(post('/account/books/new', cookie, { ...meta, article: opened.fetch }))
+      expect(start.status).toBe(201)
+      const { id: bookId } = (await start.json()) as { id: string }
+      await handleChapter(post(`/account/books/${bookId}/chapters/0`, cookie, chapter), bookId, '0')
+      started.push(bookId)
+    }
+    const [first, second] = started as [string, string]
+    expect((await handleFinish(post(`/account/books/${first}/finish`, cookie, {}), first)).status).toBe(200)
+    const late = await handleFinish(post(`/account/books/${second}/finish`, cookie, {}), second)
+    expect(late.status).toBe(409)
+    expect(await late.json()).toEqual({ error: 'exists', id: first })
+    expect((await listArticles(getDb(), userId)).map((article) => article.id)).toEqual([first])
+    const [{ count }] = await raw<[{ count: number }]>`
+      select count(*)::int as count from user_books where user_id = ${userId}`
+    expect(count).toBe(1)
+  })
+
   it('answers 409 exists for a newsletter already saved, so another device discards it', async () => {
     const { userId, cookie } = await signedIn()
     await raw`

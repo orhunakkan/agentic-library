@@ -195,7 +195,8 @@ export async function storeChapter(
   })
 }
 
-export type FinishResult = 'ok' | 'missing' | 'incomplete'
+/** `exists` names the article an emailed newsletter was already saved as, when this upload of it was refused. */
+export type FinishResult = 'ok' | 'missing' | 'incomplete' | { exists: string }
 
 function wordsInPages(pages: readonly string[]): number {
   return pages.reduce((n, page) => {
@@ -223,6 +224,20 @@ export async function finishImport(
         (select count(*) from user_book_images where book_id = ${bookId}) as images`
     if (Number(stored?.chapters ?? 0) !== book.chapter_count) return 'incomplete'
     if (Number(stored?.images ?? 0) !== (book.image_count ?? 0)) return 'incomplete'
+    if (book.article_url !== null && isMailArticle(book.article_url)) {
+      /**
+       * Two devices can open one newsletter and start saving it before either finishes, as only a finished article is
+       * refused at the start: the later finish gives way, so it is saved once.
+       */
+      const [saved] = await tx<{ id: string }[]>`
+        select id from user_books
+        where user_id = ${userId} and article_url = ${book.article_url} and status = 'ready' and id <> ${bookId}
+        limit 1`
+      if (saved) {
+        await tx`delete from user_books where id = ${bookId}`
+        return { exists: saved.id }
+      }
+    }
     if (book.article_url !== null) {
       const chapters = await tx<{ pages: string[] }[]>`select pages from user_book_chapters where book_id = ${bookId}`
       const words = wordsInPages(chapters.flatMap((c) => c.pages))
