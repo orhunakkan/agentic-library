@@ -7,8 +7,8 @@ import { signedInRead } from '../signed-in.ts'
 import { listQueue } from './store.ts'
 
 /**
- * The reader's queue as read aloud and Up next show it, first to play first. A book deleted, not ready, or gone from
- * the catalogue is left out, though its row stays until the next change or its cascade.
+ * The reader's queue as read aloud and Up next show it, first to play first. A book not ready, or gone from the
+ * catalogue, is left out; its row stays and counts toward the limit. A deleted private book's row goes with it.
  */
 export async function queueItems(db: Db, userId: number): Promise<QueueItem[]> {
   const refs = (await listQueue(db, userId)).map((row) => row.ref)

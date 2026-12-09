@@ -107,6 +107,7 @@ export function orderQueue(pool: Pool, userId: number, refs: readonly BookRef[])
   })
 }
 
-export async function clearQueue(db: Db, userId: number): Promise<void> {
-  await db`delete from listen_queue where user_id = ${userId}`
+/** Empties the queue, with the user row locked like every change, so a change under way can't bring books back. */
+export function clearQueue(pool: Pool, userId: number): Promise<void> {
+  return change(pool, userId, (rows) => ({ rows: rows.length > 0 ? [] : null, result: undefined }))
 }

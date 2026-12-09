@@ -101,6 +101,29 @@ describe('changing the queue', () => {
   })
 })
 
+describe('changes at once from two devices', () => {
+  it('makes a clear wait for a change holding the reader’s lock, so the change can’t bring cleared books back', async () => {
+    const user = await newUser()
+    await addToQueue(db(), user.id, [PROPHET], 'end')
+    let cleared = false
+    let clearing: Promise<void> = Promise.resolve()
+    await raw.begin(async (tx) => {
+      await tx`select id from users where id = ${user.id} for update`
+      await tx`delete from listen_queue where user_id = ${user.id}`
+      await tx`
+        insert into listen_queue (user_id, book_slug, position)
+        values (${user.id}, 'the-prophet', 0), (${user.id}, 'emma', 1)`
+      clearing = clearQueue(db(), user.id).then(() => {
+        cleared = true
+      })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(cleared).toBe(false)
+    })
+    await clearing
+    expect(await listQueue(db(), user.id)).toEqual([])
+  })
+})
+
 describe('the rows go with what they belong to', () => {
   it('when the private book is deleted, and when the reader is', async () => {
     const user = await newUser()
