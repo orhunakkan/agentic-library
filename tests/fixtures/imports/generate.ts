@@ -101,6 +101,54 @@ writeFileSync(
   ]),
 )
 
+/** A sentence of `count` words from the vocabulary, capitalised and ending with a full stop. */
+function sentence(count: number, seed: number): string {
+  const words = Array.from({ length: count }, (_, i) => VOCABULARY[(i * 5 + seed * 11) % VOCABULARY.length] as string)
+  const text = words.join(' ')
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
+}
+
+/**
+ * A narrated EPUB 3, as Storyteller makes one: two chapters of five sentences, each sentence a `<span id>` that a
+ * SMIL clip narrates two seconds of, from chapter-1.mp3 and chapter-2.mp3 (ten seconds each). The headings aren't
+ * narrated, and the afterword has no narration, so there are three chapters for the importer to split.
+ */
+const readAlongChapters = ['Chapter One', 'Chapter Two']
+const audioFixture = (name: string) => new Uint8Array(readFileSync(join(DIR, '../audio', name)))
+writeFileSync(
+  join(DIR, 'read-along.epub'),
+  makeEpub({
+    title: 'The Narrated Harbour',
+    author: 'Ada Tester',
+    language: 'en',
+    files: [
+      ...readAlongChapters.map((title, c) => ({
+        name: `chapter-${c + 1}.xhtml`,
+        body: `<h2>${title}</h2><p>${Array.from({ length: 5 }, (_, s) => `<span id="c${c + 1}-s${s + 1}">${sentence(24, c * 5 + s)}</span>`).join(' ')}</p>`,
+      })),
+      { name: 'afterword.xhtml', body: `<h2>Afterword</h2><p>${prose(120, 9)}</p>` },
+    ],
+    overlays: {
+      narrator: 'Rex Reader',
+      duration: '0:00:20.000',
+      audio: [
+        { name: 'chapter-1.mp3', data: audioFixture('chapter-1.mp3') },
+        { name: 'chapter-2.mp3', data: audioFixture('chapter-2.mp3') },
+      ],
+      smil: readAlongChapters.map((_, c) => ({
+        file: `chapter-${c + 1}.xhtml`,
+        duration: '0:00:10.000',
+        clips: Array.from({ length: 5 }, (_, s) => ({
+          id: `c${c + 1}-s${s + 1}`,
+          audio: `chapter-${c + 1}.mp3`,
+          begin: `${s * 2}s`,
+          end: s === 4 ? '9.9s' : `${s * 2 + 2}s`,
+        })),
+      })),
+    },
+  }),
+)
+
 const fixtureImage = (name: string) => new Uint8Array(readFileSync(join(DIR, '../images', name)))
 
 writeFileSync(

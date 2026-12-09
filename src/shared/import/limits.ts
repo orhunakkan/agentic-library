@@ -10,6 +10,9 @@ export const MAX_META_REQUEST_BYTES = 16 * KB
 export const MAX_SOURCE_BYTES = 100 * MB
 export const MAX_ZIP_TOTAL_BYTES = 300 * MB
 
+/** The most text one read-along clip narrates: a sentence, or a paragraph at most. */
+export const MAX_CLIP_TEXT = 4000
+
 export const STALE_UPLOAD_HOURS = 24
 
 /** Books and audiobooks a reader can import in an hour, checked on the server and named in the importer. */

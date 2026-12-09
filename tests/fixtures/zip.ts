@@ -58,6 +58,35 @@ export interface EpubCover {
 
 const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+/** One SMIL `par`: the id of the element it narrates in its spine file, and its audio file's name and clip times. */
+export interface OverlayClipInput {
+  id: string
+  audio: string
+  begin: string
+  end: string
+}
+
+/**
+ * A narrated EPUB's media overlays, as Storyteller writes them: a SMIL file in `OEBPS/smil/` for each spine file
+ * named in `smil`, linked by the spine item's `media-overlay`, and the audio files stored (not deflated) in
+ * `OEBPS/audio/`.
+ */
+export interface EpubOverlays {
+  audio: { name: string; data: Uint8Array; mediaType?: string }[]
+  smil: { file: string; duration: string; clips: OverlayClipInput[] }[]
+  /** The whole book's `media:duration`. */
+  duration: string
+  narrator?: string
+}
+
+function smilFile(file: string, clips: readonly OverlayClipInput[]): string {
+  const pars = clips.map(
+    (clip, i) =>
+      `<par id="par${i}"><text src="../${file}#${clip.id}"/><audio src="../audio/${clip.audio}" clipBegin="${clip.begin}" clipEnd="${clip.end}"/></par>`,
+  )
+  return `<?xml version="1.0" encoding="UTF-8"?><smil xmlns="http://www.w3.org/ns/SMIL" xmlns:epub="http://www.idpf.org/2007/ops" version="3.0"><body><seq id="seq0" epub:textref="../${file}" epub:type="chapter">${pars.join('')}</seq></body></smil>`
+}
+
 export function makeEpub({
   title = 'A Test Book',
   author = 'Ada Tester',
@@ -74,6 +103,7 @@ export function makeEpub({
   meta: extraMeta = '',
   assets = [],
   pageProgression,
+  overlays,
 }: {
   title?: string
   author?: string
@@ -92,10 +122,26 @@ export function makeEpub({
   assets?: { name: string; data: Uint8Array | string }[]
   /** The spine's page-progression-direction attribute, left off when not given. */
   pageProgression?: string
+  overlays?: EpubOverlays
 }): Uint8Array {
-  const manifest = files.map((f, i) => `<item id="c${i}" href="${f.name}" media-type="application/xhtml+xml"/>`)
+  const smilOf = (name: string) => overlays?.smil.findIndex((s) => s.file === name) ?? -1
+  const manifest = files.map((f, i) => {
+    const n = smilOf(f.name)
+    return `<item id="c${i}" href="${f.name}" media-type="application/xhtml+xml"${n < 0 ? '' : ` media-overlay="mo${n}"`}/>`
+  })
   const images: EpubCover[] = []
   const meta: string[] = []
+  if (overlays) {
+    overlays.smil.forEach((s, n) => {
+      manifest.push(`<item id="mo${n}" href="smil/${s.file}.smil" media-type="application/smil+xml"/>`)
+      meta.push(`<meta property="media:duration" refines="#mo${n}">${s.duration}</meta>`)
+    })
+    for (const [n, a] of overlays.audio.entries())
+      manifest.push(`<item id="au${n}" href="audio/${a.name}" media-type="${a.mediaType ?? 'audio/mpeg'}"/>`)
+    meta.push(`<meta property="media:duration">${overlays.duration}</meta>`)
+    if (overlays.narrator) meta.push(`<meta property="media:narrator">${escapeXml(overlays.narrator)}</meta>`)
+    meta.push('<meta property="media:active-class">-epub-media-overlay-active</meta>')
+  }
   if (cover) {
     manifest.push(
       `<item id="cover-new" href="${cover.name}" media-type="${cover.mediaType ?? 'image/jpeg'}" properties="cover-image"/>`,
@@ -135,6 +181,8 @@ export function makeEpub({
     })),
     ...images.map((image) => ({ name: `OEBPS/${image.name}`, data: image.data })),
     ...assets.map((asset) => ({ name: `OEBPS/${asset.name}`, data: asset.data })),
+    ...(overlays?.smil ?? []).map((s) => ({ name: `OEBPS/smil/${s.file}.smil`, data: smilFile(s.file, s.clips) })),
+    ...(overlays?.audio ?? []).map((a) => ({ name: `OEBPS/audio/${a.name}`, data: a.data, store: true })),
   ])
 }
 

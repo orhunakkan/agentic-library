@@ -536,3 +536,132 @@ describe('readEpub: references and back links', () => {
     })
   })
 })
+
+describe('readEpub: narration (media overlays)', () => {
+  const readAlong = new Uint8Array(readFileSync(new URL('../../../fixtures/imports/read-along.epub', import.meta.url)))
+  const mp3 = (name: string) => readFileSync(new URL(`../../../fixtures/audio/${name}`, import.meta.url)).length
+
+  it('reads the clips in reading order, with their text and times, and the audio files they use', async () => {
+    const book = await readEpub(readAlong)
+    const overlay = book.overlay
+    expect(overlay?.narrator).toBe('Rex Reader')
+    expect(overlay?.durationMs).toBe(20_000)
+    expect(overlay?.audio.map((a) => [a.path, a.bytes])).toEqual([
+      ['OEBPS/audio/chapter-1.mp3', mp3('chapter-1.mp3')],
+      ['OEBPS/audio/chapter-2.mp3', mp3('chapter-2.mp3')],
+    ])
+    expect(overlay?.clips).toHaveLength(10)
+    expect(overlay?.clips.map((c) => [c.audio, c.beginMs, c.endMs])).toEqual([
+      [0, 0, 2000],
+      [0, 2000, 4000],
+      [0, 4000, 6000],
+      [0, 6000, 8000],
+      [0, 8000, 9900],
+      [1, 0, 2000],
+      [1, 2000, 4000],
+      [1, 4000, 6000],
+      [1, 6000, 8000],
+      [1, 8000, 9900],
+    ])
+    expect(overlay?.clips[0]?.text).toMatch(/^River orchard letter .* quiet bridge\.$/)
+    expect(overlay?.clips[5]?.text).toMatch(/^[A-Z][a-z]+ .*\.$/)
+    const firstChapter = book.chapters[0]?.blocks.flatMap((b) => ('runs' in b ? b.runs : []))
+    expect(firstChapter?.map((r) => ('text' in r ? r.text : '')).join('')).toContain(overlay?.clips[1]?.text)
+  })
+
+  it('keeps the audio entries as slices of the file when it is read as a Blob', async () => {
+    const book = await readEpub(new Blob([readAlong]))
+    const audio = book.overlay?.audio[1]
+    expect(audio?.entry.blob()?.size).toBe(mp3('chapter-2.mp3'))
+    expect(book.chapters.map((c) => c.title)).toEqual(['Chapter One', 'Chapter Two', 'Afterword'])
+  })
+
+  /** An EPUB whose first spine file, `firstBody`, is narrated by `clips` from a.mp3 and b.mp3. */
+  const narrated = (clips: { id: string; audio: string; begin: string; end: string }[], firstBody: string) =>
+    makeEpub({
+      files: [
+        { name: 'one.xhtml', body: firstBody },
+        { name: 'two.xhtml', body: body('Two') },
+        { name: 'three.xhtml', body: body('Three') },
+      ],
+      overlays: {
+        duration: '0:00:09',
+        audio: [
+          { name: 'a.mp3', data: new Uint8Array(100) },
+          { name: 'b.mp3', data: new Uint8Array(200) },
+        ],
+        smil: [{ file: 'one.xhtml', duration: '0:00:09', clips }],
+      },
+    })
+
+  it('drops a clip whose element is missing or empty, or longer than 4,000 characters, and collapses whitespace', async () => {
+    const book = await readEpub(
+      narrated(
+        [
+          { id: 'gone', audio: 'a.mp3', begin: '0s', end: '1s' },
+          { id: 'empty', audio: 'a.mp3', begin: '1s', end: '2s' },
+          { id: 'long', audio: 'a.mp3', begin: '2s', end: '3s' },
+          { id: 'kept', audio: 'b.mp3', begin: '3s', end: '4s' },
+          { id: 'nested', audio: 'a.mp3', begin: '4s', end: '5s' },
+        ],
+        `${body('One')}<p><span id="empty">  </span><span id="long">${'x'.repeat(4001)}</span><span id="kept">Kept
+          as   one &amp; line.</span></p><div id="nested"><p>Two</p><p>paragraphs.</p></div>`,
+      ),
+    )
+    expect(book.overlay?.clips).toEqual([
+      { text: 'Kept as one & line.', audio: 0, beginMs: 3000, endMs: 4000 },
+      { text: 'Two paragraphs.', audio: 1, beginMs: 4000, endMs: 5000 },
+    ])
+    expect(book.overlay?.audio.map((a) => a.path)).toEqual(['OEBPS/audio/b.mp3', 'OEBPS/audio/a.mp3'])
+    expect(book.overlay?.narrator).toBeNull()
+  })
+
+  it('drops a clip whose audio file isn’t in the EPUB', async () => {
+    const book = await readEpub(
+      narrated(
+        [
+          { id: 'one', audio: 'missing.mp3', begin: '0s', end: '1s' },
+          { id: 'one', audio: 'a.mp3', begin: '1s', end: '2s' },
+        ],
+        `${body('One')}<p id="one">The sentence.</p>`,
+      ),
+    )
+    expect(book.overlay?.clips).toEqual([{ text: 'The sentence.', audio: 0, beginMs: 1000, endMs: 2000 }])
+    expect(book.overlay?.audio.map((a) => a.path)).toEqual(['OEBPS/audio/a.mp3'])
+  })
+
+  it('takes the duration from the clips’ ends in each audio file when the EPUB gives none', async () => {
+    const withoutDuration = makeEpub({
+      files: [
+        { name: 'one.xhtml', body: `${body('One')}<p id="one">Words.</p><p id="two">More.</p>` },
+        { name: 'two.xhtml', body: body('Two') },
+        { name: 'three.xhtml', body: body('Three') },
+      ],
+      overlays: {
+        duration: '',
+        audio: [
+          { name: 'a.mp3', data: new Uint8Array(100) },
+          { name: 'b.mp3', data: new Uint8Array(100) },
+        ],
+        smil: [
+          {
+            file: 'one.xhtml',
+            duration: '',
+            clips: [
+              { id: 'one', audio: 'a.mp3', begin: '1s', end: '2.5s' },
+              { id: 'two', audio: 'b.mp3', begin: '0s', end: '4s' },
+            ],
+          },
+        ],
+      },
+    })
+    expect((await readEpub(withoutDuration)).overlay?.durationMs).toBe(6500)
+  })
+
+  it('has no overlay for an EPUB without narration, or whose clips all miss', async () => {
+    const plain = makeEpub({ files: [{ name: 'one.xhtml', body: body('One') + body('Two') + body('Three') }] })
+    expect((await readEpub(plain)).overlay).toBeNull()
+    const missed = narrated([{ id: 'gone', audio: 'a.mp3', begin: '0s', end: '1s' }], body('One'))
+    expect((await readEpub(missed)).overlay).toBeNull()
+  })
+})
