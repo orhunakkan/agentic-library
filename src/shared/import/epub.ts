@@ -1,4 +1,5 @@
 import { NodeType } from 'node-html-parser'
+import { isClipEnd, isClipText } from '../audiobooks/overlay.ts'
 import { textDirectionOrNull } from '../content/direction.ts'
 import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
 import { type BookDetails, cleanDescription, yearFrom } from './details.ts'
@@ -14,7 +15,7 @@ import {
 } from './html.ts'
 import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
-import { MAX_CLIP_TEXT, MB, PUBLISHER_MAX } from './limits.ts'
+import { MB, PUBLISHER_MAX } from './limits.ts'
 import { decodePath, dirname, joinPath } from './path.ts'
 import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
 import { parseSeriesNumber, seriesNameFrom } from './series.ts'
@@ -182,7 +183,8 @@ export async function readEpub(file: Uint8Array | Blob, options: EpubOptions = {
 /**
  * The narration, from each spine item's `media-overlay` SMIL file, in spine order. A clip's text is its element's,
  * whitespace collapsed, read after the walk took back links out of notes. A clip is dropped when its element is
- * missing or empty, its text is over `MAX_CLIP_TEXT`, or its audio file isn't in the EPUB; a SMIL file that is
+ * missing or empty, it couldn't be stored (`isClipText`, `isClipEnd`), or its audio file isn't in the EPUB; a SMIL
+ * file that is
  * missing or can't be read is passed over, as the narration is extra to the book. Null when no clip is left.
  */
 async function readOverlay(
@@ -230,7 +232,7 @@ async function readOverlay(
     for (const par of readSmil(utf8.decode(smil), smilPath)) {
       const element = elementAt(par.textSrc)
       const text = element ? element.structuredText.replace(/\s+/g, ' ').trim() : ''
-      if (!text || text.length > MAX_CLIP_TEXT) continue
+      if (!isClipText(text) || !isClipEnd(par.endMs)) continue
       let n = audioIndex.get(par.audioSrc)
       if (n === undefined) {
         const entry = find(par.audioSrc)

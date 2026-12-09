@@ -1,6 +1,7 @@
 import type { BookPage } from '../highlights/page-text.ts'
-import { MB } from '../import/limits.ts'
+import { MAX_CLIP_TEXT, MB } from '../import/limits.ts'
 import type { ChapterMap } from './chapter-map.ts'
+import { MAX_FILE_MS } from './limits.ts'
 
 /** The most clips one audiobook keeps: a long book narrated sentence by sentence. */
 export const MAX_OVERLAY_CLIPS = 50_000
@@ -42,6 +43,17 @@ export type OverlayRequest =
 
 /** The answers to an overlay request: how many clips are stored, or how many of them were found in the ebook. */
 export type OverlayAnswer = { stored: number } | { matched: number; total: number }
+
+/** A clip's text as it can be stored: one to `MAX_CLIP_TEXT` characters, well-formed, with no NUL, which Postgres refuses. */
+export const isClipText = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length >= 1 &&
+  value.length <= MAX_CLIP_TEXT &&
+  value.isWellFormed() &&
+  !value.includes('\u0000')
+
+/** A clip's end as it can be stored: within the longest audio file an audiobook takes. */
+export const isClipEnd = (endMs: number) => endMs <= MAX_FILE_MS
 
 /** A matched clip of one ebook chapter, as the reader marks it while the paired audiobook plays. */
 export interface OverlayClip {

@@ -616,6 +616,20 @@ describe('readEpub: narration (media overlays)', () => {
     expect(book.overlay?.narrator).toBeNull()
   })
 
+  it('drops a clip the server would refuse, so one can’t fail the narration: a NUL, or a time past 48 hours', async () => {
+    const book = await readEpub(
+      narrated(
+        [
+          { id: 'nul', audio: 'a.mp3', begin: '0s', end: '1s' },
+          { id: 'late', audio: 'a.mp3', begin: '0s', end: '49:00:00' },
+          { id: 'kept', audio: 'a.mp3', begin: '1s', end: '2s' },
+        ],
+        `${body('One')}<p id="nul">Bad\u0000text.</p><p id="late">Too late.</p><p id="kept">Kept.</p>`,
+      ),
+    )
+    expect(book.overlay?.clips.map((c) => c.text)).toEqual(['Kept.'])
+  })
+
   it('drops a clip whose audio file isn’t in the EPUB', async () => {
     const book = await readEpub(
       narrated(
@@ -656,6 +670,31 @@ describe('readEpub: narration (media overlays)', () => {
       },
     })
     expect((await readEpub(withoutDuration)).overlay?.durationMs).toBe(6500)
+  })
+
+  it('passes over a SMIL file that can’t be read, and keeps the rest of the narration and the book', async () => {
+    const clipOf = (id: string) => ({ id, audio: 'a.mp3', begin: '0s', end: '1s' })
+    const epub = makeEpub({
+      files: [
+        { name: 'one.xhtml', body: `${body('One')}<p id="one">First.</p>` },
+        { name: 'two.xhtml', body: `${body('Two')}<p id="two">Second.</p>` },
+        { name: 'three.xhtml', body: body('Three') },
+      ],
+      overlays: {
+        duration: '0:00:02',
+        audio: [{ name: 'a.mp3', data: new Uint8Array(100) }],
+        smil: [
+          { file: 'one.xhtml', duration: '0:00:01', clips: [clipOf('one')] },
+          { file: 'two.xhtml', duration: '0:00:01', clips: [clipOf('two')] },
+        ],
+      },
+    })
+    const name = new TextEncoder().encode('OEBPS/smil/one.xhtml.smil')
+    const header = epub.findIndex((_, i) => name.every((byte, k) => epub[i + k] === byte))
+    epub.fill(0xff, header + name.length, header + name.length + 8)
+    const book = await readEpub(epub)
+    expect(book.chapters.map((c) => c.title)).toEqual(['One', 'Two', 'Three'])
+    expect(book.overlay?.clips.map((c) => c.text)).toEqual(['Second.'])
   })
 
   it('has no overlay for an EPUB without narration, or whose clips all miss', async () => {

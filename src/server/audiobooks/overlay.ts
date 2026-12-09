@@ -2,12 +2,12 @@ import '@tanstack/react-start/server-only'
 import { MAX_AUDIO_FILES, MAX_FILE_MS } from '../../shared/audiobooks/limits.ts'
 import {
   CLIP_BATCH,
+  isClipText,
   MAX_OVERLAY_CLIPS,
   OVERLAY_REQUEST_BYTES,
   type OverlayClipInput,
   type OverlayRequest,
 } from '../../shared/audiobooks/overlay.ts'
-import { MAX_CLIP_TEXT } from '../../shared/import/limits.ts'
 import { exactly, isInt, isObject } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { noStoreJson } from '../auth.ts'
@@ -75,14 +75,6 @@ export async function matchOverlay(
     from user_book_overlay_clips where book_id = ${audiobookId}`
   return counts ?? { matched: 0, total: 0 }
 }
-
-/** A clip's text as stored: one to `MAX_CLIP_TEXT` characters, well-formed, with no NUL, which Postgres refuses. */
-const isClipText = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  value.length >= 1 &&
-  value.length <= MAX_CLIP_TEXT &&
-  value.isWellFormed() &&
-  !value.includes('\u0000')
 
 function clipOf(value: unknown): OverlayClipInput | null {
   if (!isObject(value) || !exactly(value, ['text', 'file', 'beginMs', 'endMs'])) return null
