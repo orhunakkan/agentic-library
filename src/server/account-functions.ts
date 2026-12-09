@@ -43,7 +43,7 @@ import { articlesState, myArticlesState } from './articles/actions.ts'
 import { type AskSetup, askSetup } from './ask/setup.ts'
 import { askPromptsState } from './ask-prompts/actions.ts'
 import { audiobooksOn } from './audiobooks/files.ts'
-import { overlayClipsState } from './audiobooks/overlay-read.ts'
+import { type ClipsOf, overlayClipsState } from './audiobooks/overlay-read.ts'
 import { audioBytesUsed } from './audiobooks/store.ts'
 import { loginHref, readSessionToken, sessionForRequest, viewerForRequest } from './auth.ts'
 import { loadPrivateBookPage } from './book-details/page.ts'
@@ -405,15 +405,18 @@ export const getSpeechVoices = createServerFn({ method: 'GET' })
   .validator(bookInput)
   .handler(({ data }): Promise<SpeechVoicesState> => speechVoicesState(getRequest(), data.book))
 
-const overlayInput = (data: { book: string; chapter: number }) => {
-  if (!isBookSlug(data?.book) || !Number.isInteger(data?.chapter)) throw new Error('Invalid book')
-  return { book: data.book, chapter: data.chapter }
+const overlayInput = (data: { book: string; chapter?: number; episode?: string }): { book: string; of: ClipsOf } => {
+  if (!isBookSlug(data?.book)) throw new Error('Invalid book')
+  if (typeof data.episode === 'string') return { book: data.book, of: { episode: data.episode } }
+  if (typeof data.chapter === 'number' && Number.isInteger(data.chapter))
+    return { book: data.book, of: { chapter: data.chapter } }
+  throw new Error('Invalid place')
 }
 
-/** The read-along clips of one chapter of the reader's ebook, through its paired audiobook. */
+/** The read-along clips of one chapter of the reader's ebook, or of one audio chapter, through its paired audiobook. */
 export const getOverlayClips = createServerFn({ method: 'GET' })
   .validator(overlayInput)
-  .handler(({ data }): Promise<OverlayState> => overlayClipsState(getRequest(), data.book, data.chapter))
+  .handler(({ data }): Promise<OverlayState> => overlayClipsState(getRequest(), data.book, data.of))
 
 export const getKeyVoices = createServerFn({ method: 'GET' })
   .validator(bookInput)

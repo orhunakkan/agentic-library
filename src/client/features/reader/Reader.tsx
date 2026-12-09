@@ -227,7 +227,7 @@ export function Reader({
     intent,
   )
   const overlayClips = useOverlayClips(view, audio, !embedded && !offline)
-  const narrated = useNarratedClip(view, audio, overlayClips)
+  const narrated = useNarratedClip(audio, overlayClips)
   const { canListen, listeningHere, listenHere, followed, follow } = useListenHere(
     view,
     audio,
@@ -1123,68 +1123,67 @@ function useListenHere(
   return { canListen, listeningHere, listenHere, followed, follow: setFollowed }
 }
 
+/** Read-along clips loaded so far: by ebook chapter (every episode's), and by episode (in every ebook chapter). */
+interface OverlayClips {
+  byChapter: ReadonlyMap<number, OverlayClip[]>
+  byEpisode: ReadonlyMap<string, OverlayClip[]>
+}
+
+const NO_CLIPS: OverlayClips = { byChapter: new Map(), byEpisode: new Map() }
+
 /**
- * The read-along clips of the ebook's chapters, loaded once a chapter, through the audiobook paired with it: the
- * chapter on screen, for "Listen from here", and the one the narration is in while the paired audiobook is loaded in
- * the player. Once the server says the pair has none, it asks no more.
+ * The read-along clips the reader needs, loaded once each, through the audiobook paired with the ebook: the chapter on
+ * screen's, for "Listen from here", and the playing episode's, in every chapter it reads, for marking it, while the
+ * paired audiobook is loaded in the player. Once the server says the pair has none, it asks no more.
  */
-function useOverlayClips(
-  view: ReaderView,
-  audio: AudiobookPlayer | null,
-  enabled: boolean,
-): ReadonlyMap<number, OverlayClip[]> {
+function useOverlayClips(view: ReaderView, audio: AudiobookPlayer | null, enabled: boolean): OverlayClips {
   const player = usePlayer()
   const onAudio = audio !== null && player.book?.slug === audio.book.slug
-  const playingHref = onAudio ? (player.current?.pageHref ?? null) : null
-  const playingChapter = playingHref === null ? -1 : view.toc.findIndex((t) => t.href === playingHref)
+  const episode = onAudio ? (player.current?.id ?? null) : null
   const book = view.book.slug
-  const [loaded, setLoaded] = useState<{ book: string; clips: ReadonlyMap<number, OverlayClip[]> }>({
-    book,
-    clips: new Map(),
-  })
-  const asked = useRef<{ book: string; chapters: Set<number>; none: boolean }>({
-    book,
-    chapters: new Set(),
-    none: false,
-  })
-  const wanted = [view.chapterIndex, playingChapter].filter((chapter) => chapter >= 0).join(',')
+  const [loaded, setLoaded] = useState<{ book: string; clips: OverlayClips }>({ book, clips: NO_CLIPS })
+  const asked = useRef<{ book: string; keys: Set<string>; none: boolean }>({ book, keys: new Set(), none: false })
+  const chapter = view.chapterIndex
   useEffect(() => {
     if (!enabled || audio === null) return
-    if (asked.current.book !== book) asked.current = { book, chapters: new Set(), none: false }
+    if (asked.current.book !== book) asked.current = { book, keys: new Set(), none: false }
     const ask = asked.current
-    for (const chapter of wanted.split(',').map(Number)) {
-      if (ask.none || ask.chapters.has(chapter)) continue
-      ask.chapters.add(chapter)
+    const wanted: ({ chapter: number } | { episode: string })[] = [{ chapter }]
+    if (episode !== null) wanted.push({ episode })
+    for (const of of wanted) {
+      const key = 'chapter' in of ? `chapter:${of.chapter}` : `episode:${of.episode}`
+      if (ask.none || ask.keys.has(key)) continue
+      ask.keys.add(key)
       /** Started in a promise, so a call that throws at once only means no clips, never a broken reader. */
-      Promise.resolve({ data: { book, chapter } })
+      Promise.resolve({ data: { book, ...of } })
         .then((options) => getOverlayClips(options))
         .then(
           (state) => {
             if (state?.state === 'none') ask.none = true
             if (state?.state !== 'ready' || ask !== asked.current) return
-            setLoaded((current) => ({
-              book,
-              clips: new Map(current.book === book ? current.clips : []).set(chapter, state.clips),
-            }))
+            setLoaded((current) => {
+              const clips = current.book === book ? current.clips : NO_CLIPS
+              return {
+                book,
+                clips:
+                  'chapter' in of
+                    ? { ...clips, byChapter: new Map(clips.byChapter).set(of.chapter, state.clips) }
+                    : { ...clips, byEpisode: new Map(clips.byEpisode).set(of.episode, state.clips) },
+              }
+            })
           },
           () => {},
         )
     }
-  }, [enabled, audio, book, wanted])
-  return loaded.book === book ? loaded.clips : new Map()
+  }, [enabled, audio, book, chapter, episode])
+  return loaded.book === book ? loaded.clips : NO_CLIPS
 }
 
-/** The clip the paired audiobook is narrating, in the chapter its playing part is read in; null when none is. */
-function useNarratedClip(
-  view: ReaderView,
-  audio: AudiobookPlayer | null,
-  clips: ReadonlyMap<number, OverlayClip[]>,
-): OverlayClip | null {
+/** The clip the paired audiobook is narrating, in whichever chapter of the ebook it is; null when none is. */
+function useNarratedClip(audio: AudiobookPlayer | null, clips: OverlayClips): OverlayClip | null {
   const player = usePlayer()
   const current = audio !== null && player.book?.slug === audio.book.slug ? player.current : null
-  if (!current?.pageHref) return null
-  const chapter = view.toc.findIndex((t) => t.href === current.pageHref)
-  return clipAt(clips.get(chapter) ?? [], current.id, player.positionMs)
+  return current ? clipAt(clips.byEpisode.get(current.id) ?? [], current.id, player.positionMs) : null
 }
 
 /**
@@ -1207,7 +1206,7 @@ function useOverlayFollow({
 }: {
   view: ReaderView
   audio: AudiobookPlayer | null
-  clips: ReadonlyMap<number, OverlayClip[]>
+  clips: OverlayClips
   narrated: OverlayClip | null
   roots: ReadonlyMap<string, HTMLElement>
   viewFor: (path: string) => ReaderView | null
@@ -1289,7 +1288,7 @@ function useOverlayFollow({
     if (!following) turningTo.current = null
   }, [following])
 
-  const clipsOn = (path: string) => clips.get((viewFor(path) ?? view).chapterIndex) ?? []
+  const clipsOn = (path: string) => clips.byChapter.get((viewFor(path) ?? view).chapterIndex) ?? []
   const listensAt = (path: string) => audio !== null && clipsOn(path).some((clip) => clip.pageHref === path)
   const listenFrom = (offset: number, path: string) => {
     const clip = clipFrom(clipsOn(path), path, offset)

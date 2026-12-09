@@ -217,15 +217,15 @@ describe('reading the clips through the pair', () => {
     await addClips(db(), userId, audiobookId, 0, CLIPS)
     await matchOverlay(db(), userId, audiobookId, ebookId)
     const slug = privateBookSlug(ebookId)
-    expect(await overlayClipsState(request(cookie), slug, 1)).toEqual({
+    expect(await overlayClipsState(request(cookie), slug, { chapter: 1 })).toEqual({
       state: 'ready',
       clips: [
         { episode: '1', fromMs: 0, toMs: 2000, pageHref: `/read/${slug}/two`, start: 11, end: 33 },
         { episode: '1', fromMs: 2000, toMs: 4000, pageHref: `/read/${slug}/two/2`, start: 0, end: 25 },
       ],
     })
-    expect((await overlayClipsState(request(cookie), slug, 2)).state).toBe('ready')
-    expect(await overlayClipsState(request(cookie), slug, 3)).toEqual({ state: 'ready', clips: [] })
+    expect((await overlayClipsState(request(cookie), slug, { chapter: 2 })).state).toBe('ready')
+    expect(await overlayClipsState(request(cookie), slug, { chapter: 3 })).toEqual({ state: 'ready', clips: [] })
   })
 
   it('times a clip from the start of its audio chapter, when a file holds several', async () => {
@@ -234,7 +234,7 @@ describe('reading the clips through the pair', () => {
     const ebookId = await readyEbook(raw, userId, { chapters: ['One'], pages: [['<p>Late in the file.</p>']] })
     await addClips(db(), userId, audiobookId, 0, [{ text: 'Late in the file.', file: 1, beginMs: 6500, endMs: 7000 }])
     await matchOverlay(db(), userId, audiobookId, ebookId)
-    const state = await overlayClipsState(request(cookie), privateBookSlug(ebookId), 0)
+    const state = await overlayClipsState(request(cookie), privateBookSlug(ebookId), { chapter: 0 })
     expect(state).toMatchObject({ state: 'ready', clips: [{ episode: '2', fromMs: 1500, toMs: 2000 }] })
   })
 
@@ -243,18 +243,41 @@ describe('reading the clips through the pair', () => {
     const other = await signedIn()
     const { audiobookId, ebookId } = await narrated(userId)
     const slug = privateBookSlug(ebookId)
-    expect(await overlayClipsState(request(cookie), slug, 1)).toEqual({ state: 'none' })
+    expect(await overlayClipsState(request(cookie), slug, { chapter: 1 })).toEqual({ state: 'none' })
     await addClips(db(), userId, audiobookId, 0, CLIPS)
     await matchOverlay(db(), userId, audiobookId, ebookId)
-    expect(await overlayClipsState(request(other.cookie), slug, 1)).toEqual({ state: 'none' })
-    expect(await overlayClipsState(request(cookie), 'pride-and-prejudice', 1)).toEqual({ state: 'none' })
+    expect(await overlayClipsState(request(other.cookie), slug, { chapter: 1 })).toEqual({ state: 'none' })
+    expect(await overlayClipsState(request(cookie), 'pride-and-prejudice', { chapter: 1 })).toEqual({ state: 'none' })
     expect(await unpairAudiobook(db(), userId, audiobookId)).toBe(true)
     expect(await clipCount(audiobookId)).toBe(5)
-    expect(await overlayClipsState(request(cookie), slug, 1)).toEqual({ state: 'none' })
+    expect(await overlayClipsState(request(cookie), slug, { chapter: 1 })).toEqual({ state: 'none' })
+  })
+
+  it('answers an audio chapter’s clips across every ebook chapter it reads, for one file narrating several', async () => {
+    const { userId, cookie } = await signedIn()
+    const audiobookId = await readyAudiobook(raw, userId, [20_000], ['The whole book'])
+    const ebookId = await readyEbook(raw, userId, {
+      chapters: ['One', 'Two'],
+      pages: [['<p>The first chapter.</p>'], ['<p>The second chapter.</p>']],
+    })
+    await addClips(db(), userId, audiobookId, 0, [
+      { text: 'The first chapter.', file: 1, beginMs: 0, endMs: 2000 },
+      { text: 'The second chapter.', file: 1, beginMs: 12_000, endMs: 14_000 },
+    ])
+    await matchOverlay(db(), userId, audiobookId, ebookId)
+    const slug = privateBookSlug(ebookId)
+    expect(await overlayClipsState(request(cookie), slug, { episode: '1' })).toEqual({
+      state: 'ready',
+      clips: [
+        { episode: '1', fromMs: 0, toMs: 2000, pageHref: `/read/${slug}/one`, start: 0, end: 18 },
+        { episode: '1', fromMs: 12_000, toMs: 14_000, pageHref: `/read/${slug}/two`, start: 0, end: 19 },
+      ],
+    })
+    expect(await overlayClipsState(request(cookie), slug, { episode: '2' })).toEqual({ state: 'ready', clips: [] })
   })
 
   it('answers signed_out without a session', async () => {
-    expect(await overlayClipsState(request(null), privateBookSlug(crypto.randomUUID()), 0)).toEqual({
+    expect(await overlayClipsState(request(null), privateBookSlug(crypto.randomUUID()), { chapter: 0 })).toEqual({
       state: 'signed_out',
     })
   })

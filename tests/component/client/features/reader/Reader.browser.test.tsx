@@ -2580,6 +2580,16 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     audioElement().dispatchEvent(new Event('timeupdate'))
   }
   const marked = () => [...(CSS.highlights.get('ra-sentence') ?? [])][0]?.toString() ?? null
+  /** The server's answers: an episode's clips in every chapter, or one chapter's clips of every episode. */
+  const answerClips = (clips: typeof CLIPS) =>
+    account.getOverlayClips.mockImplementation(async ({ data }: { data: { chapter?: number; episode?: string } }) => ({
+      state: 'ready',
+      clips: clips.filter((c) =>
+        data.episode !== undefined
+          ? c.episode === data.episode
+          : c.pageHref.startsWith(`/read/essays/${data.chapter === 0 ? 'history' : 'self-reliance'}`),
+      ),
+    }))
   const pathname = (router: Awaited<ReturnType<typeof mountReader>>) => router.state.location.pathname
 
   let played: string[]
@@ -2587,9 +2597,7 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     localStorage.clear()
     CSS.highlights.clear()
     played = playAtOnce()
-    account.getOverlayClips.mockImplementation(async ({ data }: { data: { chapter: number } }) =>
-      data.chapter === 0 ? { state: 'ready', clips: CLIPS } : { state: 'ready', clips: [] },
-    )
+    answerClips(CLIPS)
   })
 
   it('marks the sentence being narrated, and keeps it marked between sentences', async () => {
@@ -2601,6 +2609,18 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     narrateTo(2500)
     await vi.waitFor(() => expect(marked()).toBe('Boats slept.'))
     expect(account.getOverlayClips).toHaveBeenCalledWith({ data: { book: 'essays', chapter: 0 } })
+    expect(account.getOverlayClips).toHaveBeenCalledWith({ data: { book: 'essays', episode: '1' } })
+  })
+
+  it('follows one audio chapter into the next ebook chapter, and marks its sentence there', async () => {
+    answerClips([...CLIPS, clip(8000, '/read/essays/self-reliance', 0, 2)])
+    const router = await mountReader({ content: narrated, audio })
+    await listen.click()
+    await expect.poll(() => played).toEqual(['/audio/1.mp3'])
+    narrateTo(8500)
+    await expect.element(words('s1')).toBeInTheDocument()
+    expect(pathname(router)).toBe('/read/essays/self-reliance')
+    await vi.waitFor(() => expect(marked()).toBe('s1'))
   })
 
   it('turns the page with the narration while following', async () => {
@@ -2659,6 +2679,18 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     await expect.poll(() => played).toEqual(['/audio/1.mp3'])
     await expect.poll(() => audioElement().currentTime).toBe(2)
     await vi.waitFor(() => expect(marked()).toBe('Boats slept.'))
+  })
+
+  it('marks the sentence on the next page in the scrolling layout, keeping the column where it is', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    savePrefs({ layout: 'scroll' })
+    const router = await mountReader({ content: narrated, audio })
+    await listen.click()
+    narrateTo(500)
+    await vi.waitFor(() => expect(marked()).toBe('The harbour was quiet.'))
+    narrateTo(4500)
+    await vi.waitFor(() => expect(marked()).toBe('Over the page.'))
+    expect(pathname(router)).toBe('/read/essays/history')
   })
 
   it('keeps Read aloud from here on a page the narration doesn’t reach', async () => {
