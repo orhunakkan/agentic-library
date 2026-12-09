@@ -151,7 +151,8 @@ export function BookImporter({
   limits: InstanceLimits
   audiobooks?: boolean
   audioBytesUsed?: number
-  onImported: (id: string, coverRefusal?: CoverRefusal) => Promise<void>
+  /** Told each book saved, with the file it was read from when it was a single book file (not an audiobook). */
+  onImported: (id: string, coverRefusal?: CoverRefusal, source?: File) => Promise<void>
   /** Called each time a queue of several files stops, so the page can list the books it imported. */
   onQueueDone?: () => void
   /** Told whether the importer is saving, uploading or running a queue, when an offered file has to wait. */
@@ -169,8 +170,12 @@ export function BookImporter({
   }, [pdfBook])
   useEffect(() => () => openPdfBook.current?.close(), [])
 
+  /** The book file being read or reviewed, which `onImported` names once it is saved. */
+  const source = useRef<File | undefined>(undefined)
+
   async function read(file: File) {
     const pick = picks.start()
+    source.current = file
     const kind = sourceKind(file.name)
     /** An EPUB is held to the limit without its narration's audio, which only reading its directory tells. */
     if (kind !== 'epub' && file.size > MAX_SOURCE_BYTES) return backToPicker(SOURCE_TOO_LARGE)
@@ -352,7 +357,7 @@ export function BookImporter({
       if (narrated === 'left') return
       if (!narrated.ok) return setStage({ kind: 'narration-failed', ebookId: saved.id, reason: narrated.reason })
     }
-    await onImported(saved.id, saved.coverRefusal)
+    await onImported(saved.id, saved.coverRefusal, source.current)
   }
 
   /** Imports a saved book's narration as its paired audiobook; 'left' when the importer was left meanwhile. */

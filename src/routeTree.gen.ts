@@ -68,6 +68,7 @@ import { Route as AccountJournalIndexRouteImport } from './routes/account/journa
 import { Route as AccountLookupTranslateRouteImport } from './routes/account/lookup/translate'
 import { Route as AccountLookupWordRouteImport } from './routes/account/lookup/word'
 import { Route as AccountMailDiscardRouteImport } from './routes/account/mail/discard'
+import { Route as AccountMailFileRouteImport } from './routes/account/mail/file'
 import { Route as AccountMailOpenRouteImport } from './routes/account/mail/open'
 import { Route as AccountNotesIndexRouteImport } from './routes/account/notes/index'
 import { Route as AccountNotesNewRouteImport } from './routes/account/notes/new'
@@ -453,6 +454,11 @@ const AccountLookupWordRoute = AccountLookupWordRouteImport.update({
 const AccountMailDiscardRoute = AccountMailDiscardRouteImport.update({
   id: '/account/mail/discard',
   path: '/account/mail/discard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountMailFileRoute = AccountMailFileRouteImport.update({
+  id: '/account/mail/file',
+  path: '/account/mail/file',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountMailOpenRoute = AccountMailOpenRouteImport.update({
@@ -980,6 +986,7 @@ export interface FileRoutesByFullPath {
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/mail/discard': typeof AccountMailDiscardRoute
+  '/account/mail/file': typeof AccountMailFileRoute
   '/account/mail/open': typeof AccountMailOpenRoute
   '/account/notes/new': typeof AccountNotesNewRoute
   '/account/notes/page-color': typeof AccountNotesPageColorRoute
@@ -1131,6 +1138,7 @@ export interface FileRoutesByTo {
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/mail/discard': typeof AccountMailDiscardRoute
+  '/account/mail/file': typeof AccountMailFileRoute
   '/account/mail/open': typeof AccountMailOpenRoute
   '/account/notes/new': typeof AccountNotesNewRoute
   '/account/notes/page-color': typeof AccountNotesPageColorRoute
@@ -1283,6 +1291,7 @@ export interface FileRoutesById {
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/mail/discard': typeof AccountMailDiscardRoute
+  '/account/mail/file': typeof AccountMailFileRoute
   '/account/mail/open': typeof AccountMailOpenRoute
   '/account/notes/new': typeof AccountNotesNewRoute
   '/account/notes/page-color': typeof AccountNotesPageColorRoute
@@ -1436,6 +1445,7 @@ export interface FileRouteTypes {
     | '/account/lookup/translate'
     | '/account/lookup/word'
     | '/account/mail/discard'
+    | '/account/mail/file'
     | '/account/mail/open'
     | '/account/notes/new'
     | '/account/notes/page-color'
@@ -1587,6 +1597,7 @@ export interface FileRouteTypes {
     | '/account/lookup/translate'
     | '/account/lookup/word'
     | '/account/mail/discard'
+    | '/account/mail/file'
     | '/account/mail/open'
     | '/account/notes/new'
     | '/account/notes/page-color'
@@ -1738,6 +1749,7 @@ export interface FileRouteTypes {
     | '/account/lookup/translate'
     | '/account/lookup/word'
     | '/account/mail/discard'
+    | '/account/mail/file'
     | '/account/mail/open'
     | '/account/notes/new'
     | '/account/notes/page-color'
@@ -1890,6 +1902,7 @@ export interface RootRouteChildren {
   AccountLookupTranslateRoute: typeof AccountLookupTranslateRoute
   AccountLookupWordRoute: typeof AccountLookupWordRoute
   AccountMailDiscardRoute: typeof AccountMailDiscardRoute
+  AccountMailFileRoute: typeof AccountMailFileRoute
   AccountMailOpenRoute: typeof AccountMailOpenRoute
   AccountNotesNewRoute: typeof AccountNotesNewRoute
   AccountNotesPageColorRoute: typeof AccountNotesPageColorRoute
@@ -2400,6 +2413,13 @@ declare module '@tanstack/react-router' {
       path: '/account/mail/discard'
       fullPath: '/account/mail/discard'
       preLoaderRoute: typeof AccountMailDiscardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/mail/file': {
+      id: '/account/mail/file'
+      path: '/account/mail/file'
+      fullPath: '/account/mail/file'
+      preLoaderRoute: typeof AccountMailFileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/mail/open': {
@@ -3090,6 +3110,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountLookupTranslateRoute: AccountLookupTranslateRoute,
   AccountLookupWordRoute: AccountLookupWordRoute,
   AccountMailDiscardRoute: AccountMailDiscardRoute,
+  AccountMailFileRoute: AccountMailFileRoute,
   AccountMailOpenRoute: AccountMailOpenRoute,
   AccountNotesNewRoute: AccountNotesNewRoute,
   AccountNotesPageColorRoute: AccountNotesPageColorRoute,

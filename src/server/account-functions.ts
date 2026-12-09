@@ -64,6 +64,7 @@ import { bookHighlightsState } from './highlights/read.ts'
 import { koreaderState } from './koreader/link.ts'
 import { listenQueueState } from './listen-queue/read.ts'
 import { mailAvailable } from './mail/mail.ts'
+import { myBooksMail } from './mail-in/actions.ts'
 import { loadNewNote, loadNoteEditor, loadNotesList, newNoteInput, noteIdInput } from './notes/page.ts'
 import { bookNoteLinksState } from './notes/read-links.ts'
 import { identitiesOf } from './oidc/store.ts'
@@ -239,6 +240,7 @@ export const getMyBooksPage = createServerFn({ method: 'GET' }).handler(async ()
     limits: getConfig().limits,
     freeBooks: getConfig().gutenbergBase !== null,
     articleIds: (await listArticles(getDb(), session.userId)).map((a) => a.id),
+    ...(await myBooksMail(getDb(), session.userId)),
     books: books.map((book) => ({
       id: book.id,
       title: book.title,

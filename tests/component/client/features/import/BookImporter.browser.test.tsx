@@ -314,7 +314,8 @@ describe('BookImporter', () => {
       const finishing = deferred<Response>()
       answer = (path, init) => (path.endsWith('/finish') ? finishing.promise : acceptEverything(path, init))
       const onImported = renderImporter()
-      await choose(await fieldNotes())
+      const file = await fieldNotes()
+      await choose(file)
       await expect.element(page.getByText('From the book’s file')).toBeVisible()
 
       await saveButton.click()
@@ -326,7 +327,8 @@ describe('BookImporter', () => {
       expect(onImported).not.toHaveBeenCalled()
       finishing.resolve(json(200, { ok: true }))
 
-      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+      /** The file it was read from goes with the id, so the page knows which offered file was imported. */
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, file))
       expect(sentPaths()).toEqual([
         '/account/books/new',
         `/account/books/${BOOK_ID}/cover?source=epub`,
@@ -364,7 +366,7 @@ describe('BookImporter', () => {
 
       await saveButton.click()
 
-      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File)))
       expect(bodySentTo(`/account/books/${BOOK_ID}/koreader`)).toEqual({
         partialMd5: partialMd5(bytes),
         nameMd5: nameMd5('field-notes.epub'),
@@ -392,7 +394,7 @@ describe('BookImporter', () => {
 
       await saveButton.click()
 
-      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File)))
       expect(sentPaths().at(-1)).toBe(`/account/books/${BOOK_ID}/koreader`)
     })
 
@@ -418,7 +420,7 @@ describe('BookImporter', () => {
 
       await saveButton.click()
 
-      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File)))
       expect(sentPaths()).not.toContain(`/account/books/${BOOK_ID}/cover?source=epub`)
       expect(bodySentTo('/account/books/new')).toMatchObject({
         title: 'Field Notes, Revised',
@@ -507,7 +509,7 @@ describe('BookImporter', () => {
 
       await saveButton.click()
 
-      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File)))
       const pictures = sent().filter((request) => /\/images\/\d+$/.test(request.path))
       expect(pictures.map((request) => request.path).sort()).toEqual([
         `/account/books/${BOOK_ID}/images/1`,
@@ -564,7 +566,7 @@ describe('BookImporter', () => {
 
       await expect.element(page.getByText('Your image')).toBeVisible()
       await saveButton.click()
-      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File)))
       const cover = sent().find((request) => request.path.includes('/cover'))
       expect(cover?.path).toBe(`/account/books/${BOOK_ID}/cover?source=upload`)
       expect(cover?.init?.body).toBeInstanceOf(Blob)
@@ -893,7 +895,7 @@ describe('BookImporter', () => {
 
       await saveButton.click()
 
-      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, 'small'))
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, 'small', expect.any(File)))
     })
 
     it('marks a bad ISBN and saves nothing until it’s fixed', async () => {
@@ -1157,7 +1159,7 @@ describe('BookImporter', () => {
       await page.getByRole('textbox', { name: 'Author' }).click()
       await userEvent.keyboard('{Enter}')
 
-      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File)))
     })
 
     it('works the chapter list and the preview from the keyboard', async () => {
@@ -1301,7 +1303,9 @@ describe('BookImporter: a narrated EPUB', () => {
     await expect.element(keep).toBeChecked()
     await saveButton.click()
 
-    await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined), { timeout: 15_000 })
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File)), {
+      timeout: 15_000,
+    })
     const paths = sentPaths()
     const at = (path: string) => paths.indexOf(path)
     expect(at(`/account/books/${BOOK_ID}/finish`)).toBeLessThan(at('/account/books/new-audiobook'))
@@ -1361,7 +1365,7 @@ describe('BookImporter: a narrated EPUB', () => {
     await expect.element(keep).not.toBeChecked()
     await saveButton.click()
 
-    await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined))
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File)))
     expect(sentPaths().filter((p) => !p.startsWith(`/account/books/${BOOK_ID}`) && p !== '/account/books/new')).toEqual(
       [],
     )

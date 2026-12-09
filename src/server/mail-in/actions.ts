@@ -2,13 +2,16 @@ import '@tanstack/react-start/server-only'
 import { type ArticleErrorCode, mailArticleUrl } from '../../shared/articles/contract.ts'
 import { exactly, isObject } from '../../shared/lib/json-shape.ts'
 import type { MailItemView, MailOpen } from '../../shared/mail-in/contract.ts'
+import { SHARE_NAME_HEADER } from '../../shared/share/stash.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { pictureAddresses } from '../articles/page.ts'
 import { hold } from '../articles/pending.ts'
 import { noStoreJson } from '../auth.ts'
+import { getConfig } from '../config.ts'
 import type { Db } from '../db.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { findArticle } from '../user-books.ts'
+import { getAddress } from './address.ts'
 import { sweepMailItems } from './receive.ts'
 
 const BODY_BYTES = 1024
@@ -86,3 +89,32 @@ export const handleMailDiscard = (request: Request) =>
     const deleted = await db`delete from mail_items where id = ${input.id} and user_id = ${session.userId}`
     return deleted.count ? noStoreJson(200, {}) : fail(404, 'not_found')
   })
+
+/**
+ * One of the reader's waiting book files, for the importer: its bytes, with its name in the header a shared file's
+ * name travels in. Never kept by the browser's cache.
+ */
+export const handleMailFile = (request: Request) =>
+  mail.post(request, { log: 'mail file', parse: idOf }, async ({ session, db, input }) => {
+    const [item] = await db<{ file: Buffer; file_name: string }[]>`
+      select file, file_name from mail_items where id = ${input.id} and user_id = ${session.userId} and kind = 'file'`
+    if (!item) return fail(404, 'not_found')
+    return new Response(new Uint8Array(item.file), {
+      headers: {
+        'content-type': 'application/octet-stream',
+        'content-length': String(item.file.length),
+        [SHARE_NAME_HEADER]: encodeURIComponent(item.file_name),
+        'cache-control': 'no-store',
+      },
+    })
+  })
+
+/**
+ * My books' part of email to Folio: the waiting book files, oldest first, and whether to mention the address, which
+ * it does only with email to Folio on, when the reader has no address and no file waiting.
+ */
+export async function myBooksMail(db: Db, userId: number): Promise<{ mailFiles: MailItemView[]; mailOffer: boolean }> {
+  const mailFiles = await listMailItems(db, userId, 'file')
+  const mailOffer = getConfig().mailIn !== null && mailFiles.length === 0 && (await getAddress(db, userId)) === null
+  return { mailFiles, mailOffer }
+}

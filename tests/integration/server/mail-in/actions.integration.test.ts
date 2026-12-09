@@ -4,7 +4,8 @@ import { pictureAllowed, resetPending } from '~/server/articles/pending'
 import { handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
 import { type Config, getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { handleMailDiscard, handleMailOpen } from '~/server/mail-in/actions'
+import { handleMailDiscard, handleMailFile, handleMailOpen, myBooksMail } from '~/server/mail-in/actions'
+import { makeAddress } from '~/server/mail-in/address'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { listArticles } from '~/server/user-books'
@@ -166,5 +167,61 @@ describe('the Articles page’s waiting newsletters', () => {
       fileName: null,
     })
     expect(await itemIds(userId)).toHaveLength(3)
+  })
+})
+
+describe('POST /account/mail/file', () => {
+  it('answers the reader’s waiting file, named, never stored by the browser’s cache', async () => {
+    const { userId, cookie } = await signedIn()
+    await raw`
+      insert into mail_items (user_id, message_id, kind, subject, file_name, file, bytes)
+      values (${userId}, 'f@x', 'file', 'A book', 'Dürer & co.epub', ${Buffer.from('PK book')}, 7)`
+    const [{ id }] = await raw<[{ id: string }]>`select id from mail_items where user_id = ${userId}`
+    const response = await handleMailFile(post('/account/mail/file', cookie, { id }))
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('application/octet-stream')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(decodeURIComponent(response.headers.get('x-folio-name') ?? '')).toBe('Dürer & co.epub')
+    expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('PK book')
+  })
+
+  it('answers 404 for another reader’s file or a newsletter', async () => {
+    const ada = await signedIn()
+    const bob = await signedIn()
+    const bobs = await waiting(bob.userId, { kind: 'file', messageId: 'f@x' })
+    const newsletter = await waiting(ada.userId)
+    for (const id of [bobs, newsletter])
+      expect((await handleMailFile(post('/account/mail/file', ada.cookie, { id }))).status).toBe(404)
+  })
+})
+
+describe('My books’ waiting files', () => {
+  it('lists the files oldest first, without newsletters, and offers no address while there are some', async () => {
+    const { userId } = await signedIn()
+    const later = await waiting(userId, {
+      kind: 'file',
+      messageId: 'b@x',
+      receivedAt: new Date(Date.now() - 60_000).toISOString(),
+    })
+    const earlier = await waiting(userId, {
+      kind: 'file',
+      messageId: 'a@x',
+      receivedAt: new Date(Date.now() - 120_000).toISOString(),
+    })
+    await waiting(userId, { messageId: 'n@x', receivedAt: new Date().toISOString() })
+    const mail = await myBooksMail(getDb(), userId)
+    expect(mail.mailFiles.map((item) => item.id)).toEqual([earlier, later])
+    expect(mail.mailFiles[0]).toMatchObject({ kind: 'file', fileName: 'book.epub' })
+    expect(mail.mailOffer).toBe(false)
+  })
+
+  it('offers an address only with email to Folio on, none made and nothing waiting', async () => {
+    const { userId } = await signedIn()
+    expect((await myBooksMail(getDb(), userId)).mailOffer).toBe(true)
+    await makeAddress(getDb(), userId, null)
+    expect((await myBooksMail(getDb(), userId)).mailOffer).toBe(false)
+    const other = await signedIn()
+    config.mailIn = null
+    expect(await myBooksMail(getDb(), other.userId)).toEqual({ mailFiles: [], mailOffer: false })
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { discardMailItem, openMailItem } from '~/client/features/mail-in/mail-client'
+import { discardMailItem, fetchMailFile, openMailItem } from '~/client/features/mail-in/mail-client'
 import type { MailOpen } from '~/shared/mail-in/contract'
 
 const ID = '0b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c'
@@ -74,5 +74,33 @@ describe('discardMailItem', () => {
     expect(await discardMailItem(ID)).toBe(false)
     answering(new TypeError('offline'))
     expect(await discardMailItem(ID)).toBe(false)
+  })
+})
+
+describe('fetchMailFile', () => {
+  it('posts the id and answers the file, named as the server says', async () => {
+    const fetchMock = answering(
+      new Response(new Uint8Array([80, 75]), { headers: { 'x-folio-name': encodeURIComponent('Dürer & co.epub') } }),
+    )
+    const file = await fetchMailFile(ID)
+    expect(file?.name).toBe('Dürer & co.epub')
+    expect(new Uint8Array((await file?.arrayBuffer()) ?? new ArrayBuffer(0))).toEqual(new Uint8Array([80, 75]))
+    expect(fetchMock).toHaveBeenCalledWith('/account/mail/file', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: ID }),
+    })
+  })
+
+  it('names a file whose name can’t be read', async () => {
+    answering(new Response(new Uint8Array([1]), { headers: { 'x-folio-name': '%E0%A4%A' } }))
+    expect((await fetchMailFile(ID))?.name).toBe('emailed-book')
+  })
+
+  it('answers null when the file is gone or the request fails', async () => {
+    answering(json(404, { error: 'not_found' }))
+    expect(await fetchMailFile(ID)).toBeNull()
+    answering(new TypeError('offline'))
+    expect(await fetchMailFile(ID)).toBeNull()
   })
 })

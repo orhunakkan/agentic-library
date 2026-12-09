@@ -28,6 +28,8 @@ beforeEach(async () => {
     bookCount: 0,
     limits: DEFAULT_LIMITS,
     freeBooks: true,
+    mailFiles: [],
+    mailOffer: false,
   })
 })
 
@@ -185,5 +187,125 @@ describe('My books’ free public-domain books', () => {
     await page.getByRole('button', { name: 'Search', exact: true }).click()
     await expect.element(page.getByRole('button', { name: 'Import Pride and Prejudice' })).toBeDisabled()
     await expect.element(page.getByTestId('free-books-blocked')).toHaveTextContent(bookQuotaText(DEFAULT_LIMITS.books))
+  })
+})
+
+describe('My books’ files from your email', () => {
+  const MAIL_ID = '7a8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b'
+  const emailed = {
+    id: MAIL_ID,
+    kind: 'file',
+    subject: 'Fwd: a book',
+    sender: { name: 'Grace', address: 'grace@example.org' },
+    receivedAt: '2026-12-09T09:00:00.000Z',
+    bytes: 1_500_000,
+    fileName: 'field-notes.epub',
+  }
+  const withFile = async () =>
+    server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), mailFiles: [emailed] })
+  const pathOf = (input: RequestInfo | URL) =>
+    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+
+  it('lists each waiting file above the importer, with its name, size, sender and date', async () => {
+    await withFile()
+    await open('')
+    const item = page.getByTestId('mail-file')
+    await expect.element(item).toBeVisible()
+    const text = item.element().textContent ?? ''
+    for (const part of ['field-notes.epub', '1.4 MB', 'Grace', '9 Dec 2026']) expect(text).toContain(part)
+    await expect.element(page.getByTestId('mail-file-import')).toHaveAccessibleName('Import field-notes.epub')
+    await expect.element(page.getByTestId('mail-file-discard')).toHaveAccessibleName('Discard field-notes.epub')
+    const order = [...document.querySelectorAll('section')].map((section) => section.id)
+    expect(order.indexOf('mail-files')).toBe(order.indexOf('import') - 1)
+  })
+
+  it('hands the file to the importer on Import, and discards it once it is imported', async () => {
+    await withFile()
+    const epub = await (await fetch(fieldNotesUrl)).arrayBuffer()
+    const posted: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const path = pathOf(input)
+      posted.push(`${path} ${typeof init?.body === 'string' ? init.body : ''}`)
+      if (path === '/account/mail/file')
+        return new Response(epub, { headers: { 'x-folio-name': encodeURIComponent('field-notes.epub') } })
+      if (path === '/account/books/new')
+        return Response.json({ id: 'book-1', imageBytesLeft: 10_000_000 }, { status: 201 })
+      if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
+      if (path === '/account/mail/discard') return Response.json({})
+      return Response.json({}, { status: 404 })
+    })
+    await open('')
+    await page.getByTestId('mail-file-import').click()
+    await expect.element(review).toBeVisible()
+    await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Field Notes')
+    expect(posted).not.toContain(`/account/mail/discard ${JSON.stringify({ id: MAIL_ID })}`)
+    await page.getByRole('button', { name: 'Save to my shelf' }).click()
+    await vi.waitFor(() => expect(posted).toContain(`/account/mail/discard ${JSON.stringify({ id: MAIL_ID })}`))
+  })
+
+  it('keeps the emailed file when the reader picks and imports another file instead', async () => {
+    await withFile()
+    const epub = await (await fetch(fieldNotesUrl)).arrayBuffer()
+    const diary = new File([await (await fetch(gardenDiaryUrl)).arrayBuffer()], 'garden-diary.md')
+    const posted: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = pathOf(input)
+      posted.push(path)
+      if (path === '/account/mail/file')
+        return new Response(epub, { headers: { 'x-folio-name': encodeURIComponent('field-notes.epub') } })
+      if (path === '/account/books/new')
+        return Response.json({ id: 'book-1', imageBytesLeft: 10_000_000 }, { status: 201 })
+      if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
+      return Response.json({}, { status: 404 })
+    })
+    await open('')
+    await page.getByTestId('mail-file-import').click()
+    await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Field Notes')
+    await page.getByRole('button', { name: 'Choose another file' }).click()
+    await userEvent.upload(page.getByRole('button', { name: 'Choose book files' }), [diary])
+    await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Garden Diary')
+    await page.getByRole('button', { name: 'Save to my shelf' }).click()
+    await vi.waitFor(() => expect(posted).toContain('/account/books/book-1/finish'))
+    expect(posted).not.toContain('/account/mail/discard')
+  })
+
+  it('says when the file can’t be fetched', async () => {
+    await withFile()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}, { status: 404 }))
+    await open('')
+    await page.getByTestId('mail-file-import').click()
+    await expect
+      .element(page.getByTestId('mail-file-error'))
+      .toHaveTextContent('That file couldn’t be fetched. It may have been imported or discarded already.')
+  })
+
+  it('discards a waiting file on Discard', async () => {
+    await withFile()
+    const discard = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}))
+    await open('')
+    server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), mailFiles: [] })
+    await page.getByTestId('mail-file-discard').click()
+    await expect.element(page.getByTestId('mail-file')).not.toBeInTheDocument()
+    expect(discard).toHaveBeenCalledWith(
+      '/account/mail/discard',
+      expect.objectContaining({ body: JSON.stringify({ id: MAIL_ID }) }),
+    )
+  })
+
+  it('mentions the Folio address under the importer when the reader has none and nothing waits', async () => {
+    server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), mailOffer: true })
+    await open('')
+    const offer = page.getByTestId('mail-offer')
+    await expect
+      .element(offer)
+      .toHaveTextContent('You can also email a book file to your Folio address. Get one on Articles.')
+    await expect.element(offer.getByRole('link', { name: 'Articles' })).toHaveAttribute('href', '/account/articles')
+  })
+
+  it('leaves the mention out otherwise', async () => {
+    await open('')
+    await expect.element(page.getByRole('button', { name: 'Choose book files' })).toBeVisible()
+    expect(page.getByTestId('mail-offer').query()).toBeNull()
+    expect(page.getByTestId('mail-file').query()).toBeNull()
   })
 })

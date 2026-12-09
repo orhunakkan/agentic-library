@@ -8,6 +8,8 @@ import { FreeBooks } from '~/client/features/gutenberg/FreeBooks'
 import { bookQuotaText } from '~/client/features/import/import-problems'
 import type { CoverRefusal } from '~/client/features/import/private-book-save'
 import { takeSharedFile } from '~/client/features/import/shared-files'
+import { MailFiles } from '~/client/features/mail-in/MailFiles'
+import { discardMailItem } from '~/client/features/mail-in/mail-client'
 import { forgetUnlistedCopies } from '~/client/features/offline/reconcile'
 import { useMounted } from '~/client/lib/use-mounted'
 import { getMyBooksPage } from '~/server/account-functions'
@@ -67,14 +69,25 @@ export const Route = createFileRoute('/account/books/')({
 })
 
 function BooksScreen() {
-  const { books, articleIds, imageBytesUsed, audiobooks, audioBytesUsed, bookCount, limits, freeBooks } =
-    Route.useLoaderData()
+  const {
+    books,
+    articleIds,
+    imageBytesUsed,
+    audiobooks,
+    audioBytesUsed,
+    bookCount,
+    limits,
+    freeBooks,
+    mailFiles,
+    mailOffer,
+  } = Route.useLoaderData()
   const { status, error, shared } = Route.useSearch()
   const navigate = useNavigate({ from: '/account/books/' })
   const router = useRouter()
   const hydrated = useMounted()
   const [sharedPick, setSharedPick] = useState<SharedPick | null>(null)
-  const [freeBook, setFreeBook] = useState<{ file: File; key: string } | null>(null)
+  /** A file handed to the importer from this page: a free book, or a book file emailed to the reader. */
+  const [offer, setOffer] = useState<{ file: File; key: string; mailId?: string } | null>(null)
   const [importing, setImporting] = useState(false)
   const shareTaken = useRef(false)
   useEffect(() => {
@@ -94,17 +107,25 @@ function BooksScreen() {
 
   /** A free book fetched from Project Gutenberg goes to the importer, which the reader is taken to. */
   function offerFreeBook(file: File, key: string) {
-    setFreeBook({ file, key })
+    setOffer({ file, key })
+    document.getElementById('import')?.scrollIntoView({ block: 'start' })
+  }
+
+  /** An emailed book file goes to the importer the same way, and leaves the waiting list once it is imported. */
+  function offerMailFile(file: File, mailId: string) {
+    setOffer({ file, key: `mail:${mailId}:${Date.now()}`, mailId })
     document.getElementById('import')?.scrollIntoView({ block: 'start' })
   }
   const sharedFile = sharedPick && 'file' in sharedPick ? { file: sharedPick.file, key: 'shared' } : undefined
 
-  const imported = (id: string, cover?: CoverRefusal) =>
-    navigate({
+  const imported = async (id: string, cover?: CoverRefusal, source?: File) => {
+    if (offer?.mailId && source === offer.file) await discardMailItem(offer.mailId)
+    await navigate({
       to: '/account/books/$id',
       params: { id },
       search: { status: 'imported', ...(cover ? { cover } : {}) },
     })
+  }
 
   return (
     <AccountPage
@@ -130,6 +151,14 @@ function BooksScreen() {
         </Notice>
       )}
 
+      {hydrated && (
+        <MailFiles
+          items={mailFiles}
+          importBlocked={importing ? 'Finish the import below first, then choose another book.' : undefined}
+          onFile={offerMailFile}
+        />
+      )}
+
       <Section id="import" title="Import a book">
         <p className="text-[14.5px] leading-relaxed text-muted">
           Import only books you have the right to read. Imported books are private to your account.
@@ -149,7 +178,7 @@ function BooksScreen() {
                 audioBytesUsed={audioBytesUsed}
                 bookCount={bookCount}
                 limits={limits}
-                offered={freeBook ?? sharedFile}
+                offered={offer ?? sharedFile}
                 initialProblem={sharedPick && 'problem' in sharedPick ? sharedPick.problem : undefined}
                 onImported={imported}
                 onQueueDone={() => void router.invalidate()}
@@ -160,6 +189,19 @@ function BooksScreen() {
         ) : (
           <p className="mt-4 text-[14.5px] font-medium text-ink" data-testid="import-needs-javascript">
             Importing needs JavaScript.
+          </p>
+        )}
+        {mailOffer && (
+          <p className="mt-4 text-[14px] text-muted" data-testid="mail-offer">
+            You can also email a book file to your Folio address. Get one on{' '}
+            <AppLink
+              href="/account/articles"
+              data-testid="mail-offer-articles"
+              className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
+            >
+              Articles
+            </AppLink>
+            .
           </p>
         )}
       </Section>
