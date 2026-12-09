@@ -1,5 +1,5 @@
 import { post } from '~/client/lib/post'
-import { isObject } from '~/shared/lib/json-shape'
+import { isObject, isString } from '~/shared/lib/json-shape'
 import type {
   Definition,
   Sense,
@@ -39,36 +39,35 @@ const TRANSLATE_CODES: readonly TranslateProblem[] = [
 ]
 
 type Json = Record<string, unknown>
-const isText = (value: unknown): value is string => typeof value === 'string'
 
 function isDefinition(value: unknown): value is Definition {
-  return isObject(value) && isText(value.text) && (value.lemma === undefined || isText(value.lemma))
+  return isObject(value) && isString(value.text) && (value.lemma === undefined || isString(value.lemma))
 }
 
 function isSense(value: unknown): value is Sense {
   return (
     isObject(value) &&
-    isText(value.partOfSpeech) &&
+    isString(value.partOfSpeech) &&
     Array.isArray(value.definitions) &&
     value.definitions.every(isDefinition)
   )
 }
 
 function isWordAnswer(body: Json): boolean {
-  if (body.state === 'not-found') return body.searchUrl === undefined || isText(body.searchUrl)
-  if (body.state === 'ambiguous') return isText(body.title) && isText(body.url)
-  if (body.state !== 'found' || !isText(body.url)) return false
+  if (body.state === 'not-found') return body.searchUrl === undefined || isString(body.searchUrl)
+  if (body.state === 'ambiguous') return isString(body.title) && isString(body.url)
+  if (body.state !== 'found' || !isString(body.url)) return false
   if (body.source === 'dictionary')
     return (
-      isText(body.term) &&
-      isText(body.language) &&
-      isText(body.languageName) &&
+      isString(body.term) &&
+      isString(body.language) &&
+      isString(body.languageName) &&
       typeof body.otherLanguage === 'boolean' &&
       Array.isArray(body.senses) &&
       body.senses.every(isSense)
     )
   if (body.source === 'wikipedia')
-    return isText(body.title) && isText(body.extract) && (body.description === null || isText(body.description))
+    return isString(body.title) && isString(body.extract) && (body.description === null || isString(body.description))
   return false
 }
 
@@ -96,7 +95,7 @@ async function send<T, P extends string>(
   }
   const code = codes.find((c) => c === body.error)
   if (!code) return { ok: false, problem: 'failed' }
-  const retryAt = code === 'rate' && isText(body.retryAt) ? new Date(body.retryAt) : null
+  const retryAt = code === 'rate' && isString(body.retryAt) ? new Date(body.retryAt) : null
   return retryAt && !Number.isNaN(retryAt.getTime())
     ? { ok: false, problem: code, retryAt }
     : { ok: false, problem: code }
@@ -108,6 +107,8 @@ export function lookUpWord(request: WordRequest): Promise<LookupResult<WordAnswe
 
 export function translate(request: TranslateRequest): Promise<LookupResult<TranslateAnswer, TranslateProblem>> {
   return send('/account/lookup/translate', request, TRANSLATE_CODES, (body) =>
-    isText(body.translation) && isText(body.model) ? { translation: body.translation, model: body.model } : undefined,
+    isString(body.translation) && isString(body.model)
+      ? { translation: body.translation, model: body.model }
+      : undefined,
   )
 }

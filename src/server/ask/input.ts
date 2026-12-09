@@ -59,6 +59,17 @@ export function parseHistory(value: unknown): AskTurn[] | null {
   return total <= HISTORY_CHARS_MAX ? turns : null
 }
 
+/** The question and the passage it quotes, cleaned and within their limits, or null. A missing quote is ''. */
+export function parseQuestionAndQuote(value: Record<string, unknown>): { question: string; quote: string } | null {
+  if (typeof value.question !== 'string') return null
+  const question = clean(value.question)
+  if (!question || codePointCount(question) > QUESTION_MAX) return null
+  if (value.quote !== null && value.quote !== undefined && typeof value.quote !== 'string') return null
+  const quote = typeof value.quote === 'string' ? clean(value.quote) : ''
+  if (codePointCount(quote) > QUOTE_MAX) return null
+  return { question, quote }
+}
+
 export function parseAskInput(value: unknown): AskInput | null {
   if (
     !isObject(value) ||
@@ -78,12 +89,10 @@ export function parseAskInput(value: unknown): AskInput | null {
   )
     return null
   const where = parsePosition(value.position)
-  if (!where || typeof value.wholeBook !== 'boolean' || typeof value.question !== 'string') return null
-  const question = clean(value.question)
-  if (!question || codePointCount(question) > QUESTION_MAX) return null
-  if (value.quote !== null && value.quote !== undefined && typeof value.quote !== 'string') return null
-  const quote = typeof value.quote === 'string' ? clean(value.quote) : ''
-  if (codePointCount(quote) > QUOTE_MAX) return null
+  if (!where || typeof value.wholeBook !== 'boolean') return null
+  const asked = parseQuestionAndQuote(value)
+  if (!asked) return null
+  const { question, quote } = asked
   const turns = parseHistory(value.history ?? [])
   if (!turns) return null
   if (value.highlights !== undefined && typeof value.highlights !== 'boolean') return null

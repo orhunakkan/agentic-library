@@ -161,6 +161,11 @@ export function noStoreText(status: number, body: string): Response {
   })
 }
 
+/** A 429's `Retry-After` value: the whole seconds from `now` (milliseconds) until `retryAt`, at least 1. */
+export function retryAfterHeader(retryAt: Date, now: number): string {
+  return String(Math.max(1, Math.ceil((retryAt.getTime() - now) / 1000)))
+}
+
 /** A file to download, named `fileName`, of `type`, kept out of every cache. */
 export function attachment(body: string, fileName: string, type: string): Response {
   return new Response(body, {

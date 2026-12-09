@@ -1,6 +1,5 @@
-import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
-import { type AskTurn, clean, parseHistory, QUESTION_MAX, QUOTE_MAX } from '../ask/input.ts'
+import { type AskTurn, parseHistory, parseQuestionAndQuote } from '../ask/input.ts'
 import { parsePath } from './input.ts'
 
 export interface RepoAskInput {
@@ -20,13 +19,9 @@ export function parseRepoAskInput(value: unknown): RepoAskInput | null {
     path = parsePath(value.path)
     if (!path) return null
   }
-  if (typeof value.question !== 'string') return null
-  const question = clean(value.question)
-  if (!question || codePointCount(question) > QUESTION_MAX) return null
-  if (value.quote !== null && value.quote !== undefined && typeof value.quote !== 'string') return null
-  const quote = typeof value.quote === 'string' ? clean(value.quote) : ''
-  if (codePointCount(quote) > QUOTE_MAX) return null
+  const asked = parseQuestionAndQuote(value)
+  if (!asked) return null
   const history = parseHistory(value.history ?? [])
   if (!history) return null
-  return { path, question, quote: quote || null, history }
+  return { path, question: asked.question, quote: asked.quote || null, history }
 }

@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { randomInt } from 'node:crypto'
-import { isObject } from '~/shared/lib/json-shape'
+import { isObject, isString } from '~/shared/lib/json-shape'
 import type { BookText } from './book-text.ts'
 import { CITED_TEXT_MAX, cut, type StudyScope } from './context.ts'
 import {
@@ -141,17 +141,15 @@ export function locateQuote(text: BookText, scope: StudyScope, pageIndex: number
   return placeQuote(scopePages(text, scope, pageIndex), quote)
 }
 
-const isText = (value: unknown): value is string => typeof value === 'string'
-
 /** A quiz question's fields and quote as the model wrote them, or null when one is missing or of the wrong type. */
 function questionOf(item: unknown): (QuestionFields & { quote: string }) | null {
-  if (!isObject(item) || !isText(item.question) || !isText(item.why) || !isText(item.quote)) return null
-  if (!Array.isArray(item.choices) || !item.choices.every(isText) || typeof item.answer !== 'number') return null
+  if (!isObject(item) || !isString(item.question) || !isString(item.why) || !isString(item.quote)) return null
+  if (!Array.isArray(item.choices) || !item.choices.every(isString) || typeof item.answer !== 'number') return null
   return { question: item.question, choices: item.choices, answer: item.answer, why: item.why, quote: item.quote }
 }
 
 function cardOf(item: unknown): { front: string; back: string; quote: string } | null {
-  if (!isObject(item) || !isText(item.front) || !isText(item.back) || !isText(item.quote)) return null
+  if (!isObject(item) || !isString(item.front) || !isString(item.back) || !isString(item.quote)) return null
   return { front: item.front, back: item.back, quote: item.quote }
 }
 

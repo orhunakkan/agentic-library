@@ -16,6 +16,7 @@ import { problem, problemText } from '~/client/features/audiobook-import/audiobo
 import { CoverChooser, coverSourceText, IMAGE_PROBLEM_TEXT } from '~/client/features/book-details/CoverChooser'
 import { drawCover } from '~/client/features/book-details/cover-image'
 import { LanguageField } from '~/client/features/import/LanguageField'
+import { isAbort } from '~/client/lib/abort'
 import { cn } from '~/client/lib/cn'
 import { privateCover } from '~/shared/content/private-book'
 import type { DraftBook, DraftChapter } from '~/shared/import/blocks'
@@ -124,8 +125,6 @@ type Stage =
   /** The book is saved, and its narration is being imported as an audiobook. */
   | { kind: 'narrating'; progress: NarrationProgress }
   | { kind: 'narration-failed'; ebookId: string; reason: string }
-
-const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
 export function BookImporter({
   imageBytesUsed,

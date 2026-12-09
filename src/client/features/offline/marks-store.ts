@@ -5,7 +5,7 @@ import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import { isHighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
 import { parseTags } from '~/shared/highlights/tags'
-import { isObject } from '~/shared/lib/json-shape'
+import { isObject, isString } from '~/shared/lib/json-shape'
 import { offlineBookUrl } from '~/shared/offline/book'
 import { BOOKS_CACHE, existingCache, type OfflineEnv, offlineEnv, parseCached } from './store'
 
@@ -26,7 +26,6 @@ export interface OfflineMarks {
 
 export type MarksToSave = Omit<OfflineMarks, 'v' | 'savedAt'>
 
-const isString = (value: unknown): value is string => typeof value === 'string'
 const isNote = (value: unknown): value is string | null => value === null || typeof value === 'string'
 const isStatus = (value: unknown) => value === 'ok' || value === 'moved' || value === 'missing'
 const isPlace = (value: unknown) => value === null || (isObject(value) && isString(value.pageHref))

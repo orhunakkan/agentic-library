@@ -20,7 +20,7 @@ import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { isHighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
 import { parseTags } from '~/shared/highlights/tags'
-import { isObject } from '~/shared/lib/json-shape'
+import { isObject, isString } from '~/shared/lib/json-shape'
 import { isBookmarkView, isHighlightView, withTags } from './marks-store'
 
 /** Where the queue is kept in `localStorage`. */
@@ -120,7 +120,6 @@ export interface PendingQueue {
   drain: (account: string, senders: PendingSenders) => Promise<DrainAnswer>
 }
 
-const isString = (value: unknown): value is string => typeof value === 'string'
 const isNote = (value: unknown): value is string | null => value === null || typeof value === 'string'
 
 const isTagsOrNone = (value: unknown) => value === undefined || parseTags(value) !== null

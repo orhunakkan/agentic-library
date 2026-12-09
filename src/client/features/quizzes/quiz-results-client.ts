@@ -1,6 +1,6 @@
 import { type ChangeResult, post, readChange } from '~/client/lib/post'
 import type { PagePosition } from '~/shared/content/position'
-import { isObject } from '~/shared/lib/json-shape'
+import { isObject, isString } from '~/shared/lib/json-shape'
 import {
   type QuizChapterView,
   type QuizResultSaved,
@@ -16,22 +16,21 @@ export type QuizResultsResult<T> = ChangeResult<T, QuizResultsErrorCode>
 
 const CODES = ['signed_out', 'not_found', 'invalid'] as const satisfies readonly QuizResultsErrorCode[]
 
-const isText = (value: unknown): value is string => typeof value === 'string'
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0
 
 const isLatest = (value: unknown): value is QuizChapterView['latest'] =>
   isObject(value) &&
-  isText(value.id) &&
+  isString(value.id) &&
   isCount(value.correct) &&
   isCount(value.total) &&
   isCount(value.missed) &&
-  isText(value.createdAt) &&
-  isText(value.label)
+  isString(value.createdAt) &&
+  isString(value.label)
 
 const isChapter = (value: unknown): value is QuizChapterView =>
   isObject(value) &&
   isCount(value.chapterIndex) &&
-  isText(value.chapterTitle) &&
+  isString(value.chapterTitle) &&
   isCount(value.attempts) &&
   isLatest(value.latest) &&
   typeof value.canFollowUp === 'boolean'
@@ -52,7 +51,7 @@ async function send<T>(
 /** Keeps a finished quiz in the reader's account; it answers the id it is kept under. */
 export const saveQuizResult = (book: string, result: QuizResultToSave) =>
   send<QuizResultSaved>(book, { action: 'save', ...result }, (answer) =>
-    isText(answer.id) ? { id: answer.id } : undefined,
+    isString(answer.id) ? { id: answer.id } : undefined,
   )
 
 /** The reader's quizzes in a book, a chapter at a time; null when they couldn't be read. */

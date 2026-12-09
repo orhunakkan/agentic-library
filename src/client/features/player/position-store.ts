@@ -87,10 +87,12 @@ export function listEpisodes(storage: Storage | null): StoredEpisode[] {
   }
 }
 
+/** The most recently saved of `saved`, or null when it is empty. */
+export const newestEpisode = (saved: readonly StoredEpisode[]): StoredEpisode | null =>
+  saved.reduce<StoredEpisode | null>((newest, e) => (!newest || e.at > newest.at ? e : newest), null)
+
 export function continueEpisode(storage: Storage | null, book: string, episodes: readonly string[]): string | null {
-  const last = listEpisodes(storage)
-    .filter((e) => e.book === book && episodes.includes(e.episode))
-    .reduce<StoredEpisode | null>((newest, e) => (!newest || e.at > newest.at ? e : newest), null)
+  const last = newestEpisode(listEpisodes(storage).filter((e) => e.book === book && episodes.includes(e.episode)))
   if (!last) return null
   if (last.ms !== null) return last.episode
   return episodes[episodes.indexOf(last.episode) + 1] ?? null

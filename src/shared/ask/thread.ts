@@ -1,6 +1,6 @@
 import { type PagePosition, parsePosition } from '../content/position.ts'
 import { cutAtWord } from '../lib/cut-at-word.ts'
-import { isObject } from '../lib/json-shape.ts'
+import { isObject, isString } from '../lib/json-shape.ts'
 import { isUuid } from '../uuid.ts'
 import type { CardDraft, CitationLink, QuizQuestion, StudySource, StudySpan } from './events.ts'
 
@@ -57,8 +57,6 @@ export const THREAD_BYTES_MAX = 480 * 1024
 
 /** The longest title of a conversation, in characters. */
 export const THREAD_TITLE_MAX = 120
-
-const isString = (v: unknown): v is string => typeof v === 'string'
 
 function citation(rawCitation: unknown): ThreadCitation | null {
   if (!isObject(rawCitation)) return null

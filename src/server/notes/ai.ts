@@ -5,7 +5,13 @@ import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
 import type { AiModelId } from '~/shared/lib/ai-models'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { isObject } from '~/shared/lib/json-shape'
-import { compatibleClient, compatibleErrorCode, endpointFailure } from '../ai-endpoint/client.ts'
+import {
+  compatibleClient,
+  compatibleErrorCode,
+  endpointFailure,
+  refusesResponseFormat,
+  schemaInstruction,
+} from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import type { AiEndpoint } from '../ai-endpoint/store.ts'
 import { anthropicClient } from '../anthropic.ts'
@@ -143,10 +149,6 @@ async function askGpt(model: AiModelId, call: Call, apiKey: string, options: Not
 type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
 type ChatPart = OpenAI.Chat.Completions.ChatCompletionContentPart
 
-/** Whether an endpoint answered 400 because it can't follow a JSON schema, as some servers can't. */
-const refusesResponseFormat = (error: unknown) =>
-  error instanceof OpenAI.APIError && error.status === 400 && /response_format|json_schema/i.test(error.message)
-
 /** Whether an endpoint answered 4xx because its model can't take an image. */
 const refusesImages = (error: unknown) =>
   error instanceof OpenAI.APIError &&
@@ -190,7 +192,7 @@ async function askEndpoint(
     completion = await create(params)
   } catch (error) {
     if (!call.schema || !refusesResponseFormat(error)) throw error
-    const schema = `Answer with one JSON object, and nothing else, that follows this JSON schema:\n${JSON.stringify(call.schema.schema)}`
+    const schema = schemaInstruction(call.schema.schema)
     completion = await create({
       ...params,
       messages: [

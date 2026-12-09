@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { ApiError } from '../../../shared/api/v1.ts'
-import { NO_STORE, noStoreJson } from '../../auth.ts'
+import { NO_STORE, noStoreJson, retryAfterHeader } from '../../auth.ts'
 import { getConfig } from '../../config.ts'
 import { type Gate, signedInEndpoints } from '../../signed-in.ts'
 import { takeApiRead } from '../pacing.ts'
@@ -12,10 +12,9 @@ export const { fail } = reads
 
 /** Over the pacing limit: 429 limited, saying when to try again in the body and in Retry-After. */
 function limited(retryAt: Date): Response {
-  const seconds = Math.max(1, Math.ceil((retryAt.getTime() - Date.now()) / 1000))
   return Response.json(
     { error: 'limited', retryAt: retryAt.toISOString() },
-    { status: 429, headers: { 'cache-control': NO_STORE, 'retry-after': String(seconds) } },
+    { status: 429, headers: { 'cache-control': NO_STORE, 'retry-after': retryAfterHeader(retryAt, Date.now()) } },
   )
 }
 

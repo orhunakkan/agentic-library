@@ -1,6 +1,6 @@
 import type { PagePosition } from '~/shared/content/position'
 import { AI_PROVIDERS } from '~/shared/lib/ai-models'
-import { isObject, isOneOf } from '~/shared/lib/json-shape'
+import { isObject, isOneOf, isString } from '~/shared/lib/json-shape'
 import {
   XRAY_KINDS,
   type XrayBody,
@@ -28,20 +28,19 @@ const BUILD_ERRORS = [
 ] as const
 const CODES: readonly XrayErrorCode[] = ['signed_out', 'not_found', 'invalid', 'no_key', ...BUILD_ERRORS]
 
-const isText = (value: unknown): value is string => typeof value === 'string'
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value)
 const isList = <T>(value: unknown, each: (item: unknown) => item is T): value is T[] =>
   Array.isArray(value) && value.every(each)
 
 const isNote = (value: unknown) =>
-  isObject(value) && isCount(value.chapter) && isText(value.chapterTitle) && isText(value.note)
+  isObject(value) && isCount(value.chapter) && isString(value.chapterTitle) && isString(value.note)
 
 function isEntry(value: unknown): value is XrayEntry {
   return (
     isObject(value) &&
-    isText(value.name) &&
+    isString(value.name) &&
     isOneOf(value.kind, XRAY_KINDS) &&
-    isList(value.aliases, isText) &&
+    isList(value.aliases, isString) &&
     isCount(value.firstChapter) &&
     Array.isArray(value.notes) &&
     value.notes.every(isNote)
@@ -54,15 +53,15 @@ function isEstimate(value: unknown): boolean {
     isCount(value.chapters) &&
     isCount(value.tokens) &&
     isOneOf(value.provider, Object.keys(AI_PROVIDERS)) &&
-    isText(value.model) &&
-    isText(value.modelName)
+    isString(value.model) &&
+    isString(value.modelName)
   )
 }
 
 function isStopped(value: unknown): boolean {
   return (
     value === null ||
-    (isObject(value) && isOneOf(value.error, BUILD_ERRORS) && (value.retryAt === null || isText(value.retryAt)))
+    (isObject(value) && isOneOf(value.error, BUILD_ERRORS) && (value.retryAt === null || isString(value.retryAt)))
   )
 }
 
@@ -70,7 +69,7 @@ function isCurrent(value: unknown): boolean {
   return (
     isObject(value) &&
     isCount(value.tokens) &&
-    (value.builtTo === null || isText(value.builtTo)) &&
+    (value.builtTo === null || isString(value.builtTo)) &&
     typeof value.upToDate === 'boolean' &&
     typeof value.builtWhole === 'boolean'
   )
@@ -94,10 +93,10 @@ function isState(value: unknown): value is XrayState {
 function isMention(value: unknown): value is XrayMention {
   return (
     isObject(value) &&
-    isText(value.href) &&
-    isText(value.label) &&
+    isString(value.href) &&
+    isString(value.label) &&
     Array.isArray(value.snippet) &&
-    value.snippet.every((part) => isObject(part) && isText(part.text) && typeof part.hit === 'boolean')
+    value.snippet.every((part) => isObject(part) && isString(part.text) && typeof part.hit === 'boolean')
   )
 }
 

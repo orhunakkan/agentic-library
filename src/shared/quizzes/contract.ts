@@ -3,7 +3,7 @@ import { type PagePosition, parsePosition } from '../content/position.ts'
 import { codePointCount } from '../lib/code-point-count.ts'
 import { endpoint } from '../lib/endpoint.ts'
 import { exactly, isObject } from '../lib/json-shape.ts'
-import { isUuid } from '../uuid.ts'
+import { parseUuid } from '../uuid.ts'
 
 /** One question of a finished quiz as the account keeps it: as asked, with the reader's choice. */
 export interface QuizResultQuestion {
@@ -114,13 +114,6 @@ export type QuizResultsAnswer = QuizResultsReady | QuizResultSaved | QuizResults
 
 export type QuizResultsErrorCode = 'signed_out' | 'not_found' | 'invalid' | 'failed'
 
-/** An id as the server keeps it: a UUID, lower-cased. */
-function idOf(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const id = value.toLowerCase()
-  return isUuid(id) ? id : null
-}
-
 const isSpan = (value: unknown): value is StudySpan => value === 'chapter' || value === 'two'
 
 /** The body checked: a known action with exactly the fields it takes. */
@@ -133,10 +126,10 @@ export function parseQuizResultsBody(value: unknown): QuizResultsBody | null {
     return position && { action, position }
   }
   if (action !== 'save' || !exactly(value, ['action', 'id', 'upTo', 'span', 'questions', 'followUpOf'])) return null
-  const id = idOf(value.id)
+  const id = parseUuid(value.id)
   const upTo = parsePosition(value.upTo)
   const questions = parseResultQuestions(value.questions)
-  const followUpOf = value.followUpOf === null ? null : idOf(value.followUpOf)
+  const followUpOf = value.followUpOf === null ? null : parseUuid(value.followUpOf)
   if (!id || !upTo || !isSpan(value.span) || !questions || (value.followUpOf !== null && !followUpOf)) return null
   return { action, id, upTo, span: value.span, questions, followUpOf }
 }

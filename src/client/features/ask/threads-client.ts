@@ -12,17 +12,16 @@ import {
   askHistoryEndpoint,
   askThreadsEndpoint,
 } from '~/shared/ask/thread-contract'
-import { isObject } from '~/shared/lib/json-shape'
+import { isObject, isString } from '~/shared/lib/json-shape'
 
 export type ThreadsResult<T> = ChangeResult<T, AskThreadsErrorCode>
 
 const CODES = ['signed_out', 'not_found', 'invalid', 'taken', 'off'] as const satisfies readonly AskThreadsErrorCode[]
 
-const isText = (value: unknown): value is string => typeof value === 'string'
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0
 
 const isSummary = (value: unknown): value is AskThreadSummary =>
-  isObject(value) && isText(value.id) && isText(value.title) && isCount(value.turns) && isText(value.updatedAt)
+  isObject(value) && isString(value.id) && isString(value.title) && isCount(value.turns) && isString(value.updatedAt)
 
 /** Posts a body and checks the answer with `pick`; a request that never arrives is `failed`. */
 async function send<T>(
@@ -47,13 +46,13 @@ const listOf = (answer: Record<string, unknown>): AskThreadsList | undefined =>
 
 function openedOf(answer: Record<string, unknown>): AskThreadOpened | undefined {
   const thread = parseThreadValue(answer.thread)
-  return thread && isText(answer.id) && isText(answer.updatedAt)
+  return thread && isString(answer.id) && isString(answer.updatedAt)
     ? { id: answer.id, thread, updatedAt: answer.updatedAt }
     : undefined
 }
 
 const savedOf = (answer: Record<string, unknown>): AskThreadSaved | undefined =>
-  isText(answer.updatedAt) ? { updatedAt: answer.updatedAt } : undefined
+  isString(answer.updatedAt) ? { updatedAt: answer.updatedAt } : undefined
 
 const deletedOf = (answer: Record<string, unknown>): AskThreadsDeleted | undefined =>
   isCount(answer.deleted) ? { deleted: answer.deleted } : undefined

@@ -7,6 +7,7 @@ import { LanguageField } from '~/client/features/import/LanguageField'
 import { plural } from '~/client/features/import/pdf-reading'
 import { type CoverRefusal, refusalOf } from '~/client/features/import/private-book-save'
 import { StatusLine } from '~/client/features/import/StatusLine'
+import { isAbort } from '~/client/lib/abort'
 import { formatLength } from '~/shared/audiobooks/chapters'
 import { fileSize } from '~/shared/content/private-book'
 import { isBadIsbn } from '~/shared/import/isbn'
@@ -23,8 +24,6 @@ type Stage =
   | { kind: 'uploading'; draft: AudiobookDraft; id: string; sent: number }
   | { kind: 'stopped'; draft: AudiobookDraft; id: string; received: number[]; sent: number }
   | { kind: 'checking'; draft: AudiobookDraft }
-
-const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
 const sum = (bytes: readonly number[]) => bytes.reduce((n, b) => n + b, 0)
 

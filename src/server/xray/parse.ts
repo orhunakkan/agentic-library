@@ -1,12 +1,10 @@
 import '@tanstack/react-start/server-only'
 import { codePointCount } from '~/shared/lib/code-point-count'
-import { isObject, isOneOf } from '~/shared/lib/json-shape'
+import { isObject, isOneOf, isString } from '~/shared/lib/json-shape'
 import { foldText } from '~/shared/lib/search'
 import { XRAY_KINDS, type XrayChapterEntry } from '~/shared/xray/contract'
 import { ALIASES_MAX, ENTRIES_PER_CHAPTER_MAX, NAME_MAX, NOTE_MAX } from '~/shared/xray/limits'
 import { cut } from '../ask/context.ts'
-
-const isText = (value: unknown): value is string => typeof value === 'string'
 
 /** A name as it is kept: trimmed, with one space for any run of whitespace; null when empty or over NAME_MAX. */
 function nameOf(value: string): string | null {
@@ -16,8 +14,8 @@ function nameOf(value: string): string | null {
 
 /** One entry as the model wrote it, trimmed; null when a field is missing or the wrong type, or the name too long. */
 function entryOf(item: unknown): XrayChapterEntry | null {
-  if (!isObject(item) || !isText(item.name) || !isText(item.note) || !isOneOf(item.kind, XRAY_KINDS)) return null
-  if (!Array.isArray(item.aliases) || !item.aliases.every(isText)) return null
+  if (!isObject(item) || !isString(item.name) || !isString(item.note) || !isOneOf(item.kind, XRAY_KINDS)) return null
+  if (!Array.isArray(item.aliases) || !item.aliases.every(isString)) return null
   const name = nameOf(item.name)
   if (!name) return null
   const note = item.note.trim()

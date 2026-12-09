@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { takeApiRead } from '../api/pacing.ts'
-import { NO_STORE, noStoreText } from '../auth.ts'
+import { NO_STORE, noStoreText, retryAfterHeader } from '../auth.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { logError } from '../redact.ts'
 import { hashToken } from '../security.ts'
@@ -25,7 +25,7 @@ function challenge(): Response {
 
 function limited(retryAt: Date): Response {
   const response = noStoreText(429, 'Too many requests. Try again later.')
-  response.headers.set('retry-after', String(Math.max(1, Math.ceil((retryAt.getTime() - Date.now()) / 1000))))
+  response.headers.set('retry-after', retryAfterHeader(retryAt, Date.now()))
   return response
 }
 

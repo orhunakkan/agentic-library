@@ -1,6 +1,6 @@
 import { endpoint } from '../lib/endpoint.ts'
 import { exactly, isObject } from '../lib/json-shape.ts'
-import { isUuid } from '../uuid.ts'
+import { parseUuid } from '../uuid.ts'
 import { parseThreadValue, type Thread } from './thread.ts'
 
 /** What the Ask panel asks of a book's kept conversations. The id is the browser's, a UUID. */
@@ -58,13 +58,6 @@ export interface AskHistoryAnswer {
 
 export type AskHistoryErrorCode = 'signed_out' | 'invalid' | 'failed'
 
-/** The id as the server keeps it: a UUID, lower-cased, so the same conversation never has two. */
-function idOf(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const id = value.toLowerCase()
-  return isUuid(id) ? id : null
-}
-
 /**
  * The body checked: a known action with exactly the fields it takes. A save's thread goes through the same parser the
  * panel reads it with, which keeps its last THREAD_TURNS_MAX turns; a thread with no turns left is refused.
@@ -74,11 +67,11 @@ export function parseAskThreadsBody(value: unknown): AskThreadsBody | null {
   const { action } = value
   if (action === 'list' || action === 'delete_book') return exactly(value, ['action']) ? { action } : null
   if (action === 'open' || action === 'delete') {
-    const id = exactly(value, ['action', 'id']) ? idOf(value.id) : null
+    const id = exactly(value, ['action', 'id']) ? parseUuid(value.id) : null
     return id ? { action, id } : null
   }
   if (action !== 'save' || !exactly(value, ['action', 'id', 'thread'])) return null
-  const id = idOf(value.id)
+  const id = parseUuid(value.id)
   const thread = parseThreadValue(value.thread)
   return id && thread?.turns.length ? { action, id, thread } : null
 }

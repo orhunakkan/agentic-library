@@ -1,4 +1,5 @@
 import { uploadCover } from '~/client/features/book-details/details-client'
+import { isAbort } from '~/client/lib/abort'
 import { formatDuration } from '~/client/lib/format'
 import { post } from '~/client/lib/post'
 import { type AudioFileType, MAX_AUDIO_FILES, SNIFF_BYTES } from '~/shared/audiobooks/limits'
@@ -216,8 +217,6 @@ function reasonOf(found: AudiobookProblem): string {
   if (found.code === 'stopped' || found.code === 'interrupted') return 'The upload stopped before it finished.'
   return problemText(found)
 }
-
-const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
 /**
  * Imports a narrated EPUB's narration after its ebook was saved: reads the audio files from the EPUB in its order,

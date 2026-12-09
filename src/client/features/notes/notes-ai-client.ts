@@ -1,5 +1,5 @@
 import { type PagePosition, parsePosition } from '~/shared/content/position'
-import { isObject } from '~/shared/lib/json-shape'
+import { isObject, isString } from '~/shared/lib/json-shape'
 import { type NoteAiAnswer, type NoteAiBody, type NoteAiCard, noteAi, type PageText } from '~/shared/notes/ai-contract'
 
 /** Refusals that carry nothing more than their code. */
@@ -37,17 +37,15 @@ export type NoteAiResult<T> = { ok: true; value: T } | NoteAiFailure
 
 const isPlain = (value: unknown): value is (typeof PLAIN)[number] => PLAIN.some((code) => code === value)
 
-const isText = (value: unknown): value is string => typeof value === 'string'
-
 /** Reads a refusal's body by its code; one this client doesn't know, or one missing what its code carries, is failed. */
 function refusal(body: unknown): NoteAiFailure {
   if (!isObject(body)) return { ok: false, problem: 'failed' }
   if (body.error === 'rate')
-    return isText(body.retryAt)
+    return isString(body.retryAt)
       ? { ok: false, problem: 'rate', retryAt: body.retryAt }
       : { ok: false, problem: 'failed' }
   if (body.error === 'unread')
-    return Array.isArray(body.pageIds) && body.pageIds.every(isText)
+    return Array.isArray(body.pageIds) && body.pageIds.every(isString)
       ? { ok: false, problem: 'unread', pageIds: body.pageIds }
       : { ok: false, problem: 'failed' }
   return { ok: false, problem: isPlain(body.error) ? body.error : 'failed' }
@@ -80,7 +78,7 @@ async function ask<T>(
 function pageTextOf(value: unknown): PageText | undefined {
   if (!isObject(value)) return undefined
   const { pageId, text, model, readAt, current } = value
-  return isText(pageId) && isText(text) && isText(model) && isText(readAt) && typeof current === 'boolean'
+  return isString(pageId) && isString(text) && isString(model) && isString(readAt) && typeof current === 'boolean'
     ? { pageId, text, model, readAt, current }
     : undefined
 }
@@ -89,7 +87,7 @@ function cardsOf(value: unknown): NoteAiCard[] | undefined {
   if (!Array.isArray(value)) return undefined
   const cards: NoteAiCard[] = []
   for (const card of value) {
-    if (!isObject(card) || !isText(card.front) || !isText(card.back)) return undefined
+    if (!isObject(card) || !isString(card.front) || !isString(card.back)) return undefined
     cards.push({ front: card.front, back: card.back })
   }
   return cards
@@ -106,7 +104,7 @@ export function summariseNote(
   signal: AbortSignal,
 ): Promise<NoteAiResult<Omit<Extract<NoteAiAnswer, { action: 'summary' }>, 'action'>>> {
   return ask(id, { action: 'summary' }, signal, ({ summary, model }) =>
-    isText(summary) && isText(model) ? { summary, model } : undefined,
+    isString(summary) && isString(model) ? { summary, model } : undefined,
   )
 }
 
@@ -123,8 +121,8 @@ export function noteCards(id: string, signal: AbortSignal): Promise<NoteAiResult
     const cards = cardsOf(answer.cards)
     const position = parsePosition(answer.position)
     const { book, model } = answer
-    if (!cards || !position || !isText(model) || !isObject(book)) return undefined
-    return isText(book.slug) && isText(book.title)
+    if (!cards || !position || !isString(model) || !isObject(book)) return undefined
+    return isString(book.slug) && isString(book.title)
       ? { cards, book: { slug: book.slug, title: book.title }, position, model }
       : undefined
   })

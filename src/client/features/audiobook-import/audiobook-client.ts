@@ -1,3 +1,4 @@
+import { isAbort } from '~/client/lib/abort'
 import { post } from '~/client/lib/post'
 import type { AudioChapter } from '~/shared/audiobooks/chapters'
 import type { AudioFileType } from '~/shared/audiobooks/limits'
@@ -24,7 +25,7 @@ async function answerOf(request: Promise<Response>): Promise<{ status: number; b
   try {
     response = await request
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    if (isAbort(error)) throw error
     return null
   }
   return { status: response.status, body: (await response.json().catch(() => ({}))) as Body }

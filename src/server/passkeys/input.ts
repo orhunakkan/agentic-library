@@ -5,7 +5,7 @@ import {
   type RegistrationCredentialJSON,
   type Transport,
 } from '../../shared/passkeys/passkeys.ts'
-import { isUuid } from '../../shared/uuid.ts'
+import { parseUuid } from '../../shared/uuid.ts'
 
 const LIMITS = {
   credentialId: 1023,
@@ -121,8 +121,5 @@ export function parseNext(value: unknown): string | null {
   return typeof value === 'string' && value.length <= NEXT_MAX ? value : null
 }
 
-export function parsePasskeyId(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const id = value.toLowerCase()
-  return isUuid(id) ? id : null
-}
+/** A passkey's id from the account page's form: a UUID, lower-cased. */
+export const parsePasskeyId = parseUuid

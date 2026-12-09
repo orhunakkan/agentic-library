@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import { privateBookHref } from '../../shared/content/book-slug.ts'
 import { titleFileBase } from '../../shared/import/slug.ts'
 import { isUuid } from '../../shared/uuid.ts'
-import { NO_STORE, noStoreText, requestIp, sessionForRequest, toSignIn } from '../auth.ts'
+import { NO_STORE, noStoreText, requestIp, retryAfterHeader, sessionForRequest, toSignIn } from '../auth.ts'
 import { type Db, getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { take } from '../quota.ts'
 import { BOOK_DOWNLOAD_LIMIT } from '../rate-limit.ts'
@@ -44,10 +44,7 @@ export async function epubResponse(
   const taken = await take(db, userId, 'book-download', { now, ip, detail: { book: id, ...detail } })
   if (!taken.ok) {
     const response = noStoreText(429, LIMITED)
-    response.headers.set(
-      'retry-after',
-      String(Math.max(1, Math.ceil((taken.retryAt.getTime() - now.getTime()) / 1000))),
-    )
+    response.headers.set('retry-after', retryAfterHeader(taken.retryAt, now.getTime()))
     return response
   }
   const file = await epubFile(db, userId, id, now)

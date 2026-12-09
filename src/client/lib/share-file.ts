@@ -1,3 +1,5 @@
+import { isAbort } from './abort'
+
 /** What sharing a file needs of the browser's navigator. */
 export interface ShareNavigator {
   canShare?: (data: ShareData) => boolean
@@ -38,6 +40,6 @@ export async function shareImage(
     await nav.share({ files: [file], title })
     return 'shared'
   } catch (error) {
-    return error instanceof DOMException && error.name === 'AbortError' ? 'cancelled' : 'failed'
+    return isAbort(error) ? 'cancelled' : 'failed'
   }
 }

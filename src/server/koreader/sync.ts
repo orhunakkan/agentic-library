@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import { type KoBook, toFolio, toKoreader } from '../../shared/koreader/position.ts'
 import { isObject } from '../../shared/lib/json-shape.ts'
-import { NO_STORE, requestIp } from '../auth.ts'
+import { NO_STORE, requestIp, retryAfterHeader } from '../auth.ts'
 import { refFor } from '../books/ref.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { readJsonBody } from '../json-body.ts'
@@ -40,7 +40,7 @@ const limited = (retryAt: Date) =>
   json(
     429,
     { message: 'Too many requests. Try again later.' },
-    { 'retry-after': String(Math.max(1, Math.ceil((retryAt.getTime() - Date.now()) / 1000))) },
+    { 'retry-after': retryAfterHeader(retryAt, Date.now()) },
   )
 
 export const handleKoreaderHealthcheck = () => json(200, { state: 'OK' })

@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { slugify } from '~/shared/import/slug'
 import { isUuid } from '~/shared/uuid'
-import { NO_STORE, noStoreText, sessionForRequest, toSignIn } from '../auth.ts'
+import { NO_STORE, noStoreText, retryAfterHeader, sessionForRequest, toSignIn } from '../auth.ts'
 import { COVER_HEADERS } from '../book-details/actions.ts'
 import { renderCardPng } from '../card-image.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
@@ -20,10 +20,13 @@ function quoteFileName(title: string): string {
 }
 
 function limited(retryAt: Date): Response {
-  const seconds = Math.max(1, Math.ceil((retryAt.getTime() - Date.now()) / 1000))
   return new Response('You’ve made a lot of images. Try again in a few minutes.', {
     status: 429,
-    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': NO_STORE, 'retry-after': String(seconds) },
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': NO_STORE,
+      'retry-after': retryAfterHeader(retryAt, Date.now()),
+    },
   })
 }
 
