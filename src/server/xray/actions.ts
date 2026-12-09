@@ -180,12 +180,13 @@ async function build(job: BuildJob, todo: readonly Todo[]): Promise<XrayState['s
         detail: { book: found.slug, chapter: chapterIndex, model, ...(toPage === null ? {} : { toPage }) },
       })
       if (!taken.ok) return { error: 'rate', retryAt: taken.retryAt.toISOString() }
-      const before = visibleIndex(text, (text.chapters[chapterIndex] as ChapterText).firstPage, rows).shown
+      const chapter = text.chapters[chapterIndex] as ChapterText
+      const before = visibleIndex(text, chapter.firstPage, rows).shown
       const result = await extractChapter(
         {
           target,
           bookTitle: found.title,
-          chapterTitle: (text.chapters[chapterIndex] as ChapterText).title,
+          chapterTitle: chapter.title,
           chapterNumber: chapterIndex + 1,
           knownNames: namesFor(target, knownNames(mergeChapters(before.map((row) => asChapter(text, row))))),
           parts: chapterParts(text, chapterIndex, to, partChars(target)),
@@ -259,6 +260,25 @@ async function mentionsOf(place: Place, name: string): Promise<XrayMention[] | n
     .map(({ pageIndex: _, ...mention }) => mention)
 }
 
+/**
+ * What one build request builds: the next missing chapters, up to BUILD_CHAPTERS_PER_REQUEST; or, with `scope:
+ * 'current'`, the reader's chapter up to their page, unless it has no text up to there or is built whole.
+ */
+function chaptersToBuild(
+  text: BookText,
+  pageIndex: number,
+  rows: readonly ChapterRow[],
+  scope: 'current' | undefined,
+): Todo[] {
+  if (scope !== 'current')
+    return visibleIndex(text, pageIndex, rows)
+      .missing.slice(0, BUILD_CHAPTERS_PER_REQUEST)
+      .map((chapterIndex) => ({ chapterIndex, toPage: null }))
+  const chapter = chapterAt(text, pageIndex)
+  if (!chapterText(text, chapter, pageIndex) || visibleIndex(text, pageIndex, rows).built.includes(chapter)) return []
+  return [{ chapterIndex: chapter, toPage: pageIndex }]
+}
+
 async function openedBook({ session, db }: Gate, slug: string) {
   return (await openAskBook(db, session.userId, slug)) ?? fail(404, 'not_found')
 }
@@ -292,16 +312,7 @@ export const handleXray = (request: Request, slug: string, options: XrayOptions 
           if (!who.target || !(await canUse(db, session.userId, who.provider))) return fail(409, 'no_key')
           if (tooLong(pre.text)) return fail(413, 'too_long')
           const rows = await chapterRows(db, session.userId, pre.found.ref)
-          const chapter = chapterAt(pre.text, pageIndex)
-          const todo: Todo[] =
-            input.scope === 'current'
-              ? chapterText(pre.text, chapter, pageIndex) &&
-                !visibleIndex(pre.text, pageIndex, rows).built.includes(chapter)
-                ? [{ chapterIndex: chapter, toPage: pageIndex }]
-                : []
-              : visibleIndex(pre.text, pageIndex, rows)
-                  .missing.slice(0, BUILD_CHAPTERS_PER_REQUEST)
-                  .map((chapterIndex) => ({ chapterIndex, toPage: null }))
+          const todo = chaptersToBuild(pre.text, pageIndex, rows, input.scope)
           const stopped = todo.length
             ? await build(
                 { place, target: who.target, ip: requestIp(request), signal: request.signal, fetch: options.fetch },

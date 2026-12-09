@@ -6,6 +6,12 @@ import { AnswerText } from './AnswerText'
 import { SaveCardButton, useCardSaves } from './SaveCardButton'
 import { cardFromQuestion, letter, score, scoreLine, studyHeading, verdict } from './study'
 
+const quizButton =
+  'inline-flex h-10 items-center rounded-full border border-r-line px-4 text-[13.5px] font-medium transition hover:border-r-accent/60 disabled:opacity-50'
+
+/** The mark beside a picked question's right answer, and beside the reader's own when it is wrong. */
+const answerMark = 'inline-flex shrink-0 items-center gap-1 text-[12px] font-medium'
+
 export function QuizTurn({
   study,
   bookSlug,
@@ -66,13 +72,7 @@ export function QuizTurn({
               Saved to your quiz results.
             </p>
           )}
-          <button
-            type="button"
-            onClick={onNewQuiz}
-            disabled={busy}
-            data-testid="quiz-new"
-            className="inline-flex h-10 items-center rounded-full border border-r-line px-4 text-[13.5px] font-medium transition hover:border-r-accent/60 disabled:opacity-50"
-          >
+          <button type="button" onClick={onNewQuiz} disabled={busy} data-testid="quiz-new" className={quizButton}>
             New quiz
           </button>
           {followUpOf && onFollowUp && (
@@ -81,7 +81,7 @@ export function QuizTurn({
               onClick={() => onFollowUp(followUpOf)}
               disabled={busy}
               data-testid="quiz-follow-up"
-              className="inline-flex h-10 items-center rounded-full border border-r-line px-4 text-[13.5px] font-medium transition hover:border-r-accent/60 disabled:opacity-50"
+              className={quizButton}
             >
               Quiz me on what I missed
             </button>
@@ -140,19 +140,13 @@ function Question({
               <span className="w-4 shrink-0 font-semibold">{letter(j)}</span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{choice}</span>
               {right && (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium"
-                  data-testid="quiz-right-answer"
-                >
+                <span className={answerMark} data-testid="quiz-right-answer">
                   <Check className="size-3.5" aria-hidden />
                   Right answer
                 </span>
               )}
               {wrong && (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium"
-                  data-testid="quiz-your-answer"
-                >
+                <span className={answerMark} data-testid="quiz-your-answer">
                   <X className="size-3.5" aria-hidden />
                   Your answer
                 </span>

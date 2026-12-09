@@ -1,5 +1,4 @@
-import type { PagePosition } from '../content/position.ts'
-import { parsePosition } from '../content/position.ts'
+import { type PagePosition, parsePosition } from '../content/position.ts'
 import type { AiProvider } from '../lib/ai-models.ts'
 import { codePointCount } from '../lib/code-point-count.ts'
 import { endpoint } from '../lib/endpoint.ts'

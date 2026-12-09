@@ -1,10 +1,16 @@
 import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
-import OpenAI from 'openai'
+import type OpenAI from 'openai'
 import { toResponseInputItems } from 'openai/lib/responses/ResponseInputItems'
 import type { BookContent } from '~/shared/content/schema'
 import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
-import { compatibleClient, compatibleErrorCode, endpointFailure } from '../ai-endpoint/client.ts'
+import {
+  compatibleClient,
+  compatibleErrorCode,
+  endpointFailure,
+  refusesResponseFormat,
+  schemaInstruction,
+} from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import { type AiEndpoint, getEndpoint } from '../ai-endpoint/store.ts'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
@@ -238,8 +244,8 @@ function parseQuestion(value: unknown, book: AskBook) {
 /**
  * What a follow-up quiz tests again: the questions the reader missed in one of their results in this book, and the page
  * that quiz was asked on. They are read from the account, not taken from the follow-up's request, but the browser saved
- * them, so they are no more trusted than a typed question: followUpPart escapes them. Null when the result isn't theirs in this book,
- * nothing was missed, or its page is gone or past the reader's.
+ * them, so they are no more trusted than a typed question: followUpPart escapes them. Null when the result isn't theirs
+ * in this book, nothing was missed, or its page is gone or past the reader's.
  */
 async function missedIn(
   db: Db,
@@ -659,13 +665,9 @@ const gpt: Runner<AskRequest & { provider: 'openai' }> = {
   errorCode: openAiErrorCode,
 }
 
-/** Whether an endpoint answered 400 because it can't follow a JSON schema, as some servers can't. */
-const refusesResponseFormat = (error: unknown) =>
-  error instanceof OpenAI.APIError && error.status === 400 && /response_format|json_schema/i.test(error.message)
-
 /** The same request asking for any JSON object, with the schema it should follow in the reader's last message. */
 function asJsonObject(params: CompatibleAskParams, kind: StudyKind): CompatibleAskParams {
-  const schema = `Answer with one JSON object, and nothing else, that follows this JSON schema:\n${JSON.stringify(STUDY_SCHEMAS[kind].schema)}`
+  const schema = schemaInstruction(STUDY_SCHEMAS[kind].schema)
   const messages = params.messages.map((message, i) =>
     i === params.messages.length - 1 && message.role === 'user' && typeof message.content === 'string'
       ? { ...message, content: `${message.content}\n\n${schema}` }

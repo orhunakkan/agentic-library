@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { codePointCount } from '~/shared/lib/code-point-count'
 import { isObject, isOneOf } from '~/shared/lib/json-shape'
 import { foldText } from '~/shared/lib/search'
 import { XRAY_KINDS, type XrayChapterEntry } from '~/shared/xray/contract'
@@ -10,7 +11,7 @@ const isText = (value: unknown): value is string => typeof value === 'string'
 /** A name as it is kept: trimmed, with one space for any run of whitespace; null when empty or over NAME_MAX. */
 function nameOf(value: string): string | null {
   const name = value.replace(/\s+/g, ' ').trim()
-  return name && [...name].length <= NAME_MAX ? name : null
+  return name && codePointCount(name) <= NAME_MAX ? name : null
 }
 
 /** One entry as the model wrote it, trimmed; null when a field is missing or the wrong type, or the name too long. */
@@ -24,7 +25,7 @@ function entryOf(item: unknown): XrayChapterEntry | null {
     name,
     kind: item.kind,
     aliases: item.aliases.map(nameOf).filter((a) => a !== null),
-    note: [...note].length <= NOTE_MAX ? note : cut(note, NOTE_MAX - 1),
+    note: codePointCount(note) <= NOTE_MAX ? note : cut(note, NOTE_MAX - 1),
   }
 }
 

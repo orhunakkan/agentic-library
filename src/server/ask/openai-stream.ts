@@ -78,7 +78,7 @@ const attribute = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 /** A message part as plain text: a document becomes a <document> of its pages. */
-export function partText(part: Anthropic.Beta.BetaContentBlockParam): string {
+function partText(part: Anthropic.Beta.BetaContentBlockParam): string {
   if (part.type === 'text') return part.text
   if (part.type === 'document' && part.source.type === 'content' && Array.isArray(part.source.content)) {
     const text = part.source.content.map((b) => (b.type === 'text' ? b.text : '')).join('\n\n')
@@ -87,13 +87,14 @@ export function partText(part: Anthropic.Beta.BetaContentBlockParam): string {
   return ''
 }
 
+/** A message's content as plain text, its parts separated by a blank line. */
+export const messageText = (message: Anthropic.Beta.BetaMessageParam) =>
+  typeof message.content === 'string' ? message.content : (message.content ?? []).map(partText).join('\n\n')
+
 /**
  * The same messages Claude is sent, as Responses API input: each document becomes a <document> of its pages' text,
  * since OpenAI has no cited documents. Nothing is added or dropped, so both models see the same book and question.
  */
 export function openAiInput(messages: readonly Anthropic.Beta.BetaMessageParam[]): OpenAI.Responses.ResponseInput {
-  return messages.map((m) => ({
-    role: m.role,
-    content: typeof m.content === 'string' ? m.content : (m.content ?? []).map(partText).join('\n\n'),
-  }))
+  return messages.map((m) => ({ role: m.role, content: messageText(m) }))
 }

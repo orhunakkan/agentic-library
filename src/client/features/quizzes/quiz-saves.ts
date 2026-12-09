@@ -1,5 +1,4 @@
-import type { StudySpan } from '~/shared/ask/events'
-import { withoutMarkers } from '~/shared/ask/events'
+import { type StudySpan, withoutMarkers } from '~/shared/ask/events'
 import type { Thread, ThreadQuiz } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
 import { parseResultQuestions, type QuizResultQuestion } from '~/shared/quizzes/contract'
@@ -44,7 +43,7 @@ export const unsavedResults = (thread: Thread): QuizResultToSave[] =>
 export function markSaved(thread: Thread, resultId: string): Thread {
   const index = thread.turns.findIndex((t) => t.study?.kind === 'quiz' && t.study.resultId === resultId)
   const turn = thread.turns[index]
-  if (!turn?.study) return thread
-  const study: ThreadQuiz = { ...(turn.study as ThreadQuiz), saved: true }
+  if (turn?.study?.kind !== 'quiz') return thread
+  const study: ThreadQuiz = { ...turn.study, saved: true }
   return { ...thread, turns: thread.turns.map((t, i) => (i === index ? { ...turn, study } : t)) }
 }

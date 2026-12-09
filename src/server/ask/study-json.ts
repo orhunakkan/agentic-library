@@ -122,12 +122,11 @@ function placeQuote(scope: ScopePages, quote: string): StudyCitation | null {
     let to = from + MIN_RUN_WORDS
     let citation = cite(scope, words.slice(from, to))
     if (!citation) continue
-    for (let next = citation; next && to < words.length; ) {
-      next = cite(scope, words.slice(from, to + 1)) as StudyCitation
-      if (next) {
-        citation = next
-        to++
-      }
+    while (to < words.length) {
+      const next = cite(scope, words.slice(from, to + 1))
+      if (!next) break
+      citation = next
+      to++
     }
     if (!best || to - from > best.to - best.from) best = { from, to, citation }
   }

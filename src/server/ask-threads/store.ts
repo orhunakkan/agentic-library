@@ -53,9 +53,10 @@ export async function getThread(db: Db, userId: number, book: BookRef, id: strin
 
 /**
  * Saves a conversation under the id the browser chose, replacing what that id held, under the reader's row lock. It
- * answers `'off'` while the reader has keeping off, `'missing'` when the book isn't the reader's, and `'taken'` when the id is another reader's or another
- * book's. After a new conversation, the least recently updated past THREADS_PER_BOOK in the book, then past
- * THREADS_PER_USER in all, are deleted. The thread is saved as given: the caller checks it has turns, at most 100.
+ * answers `'off'` while the reader has keeping off, `'missing'` when the book isn't the reader's, and `'taken'` when
+ * the id is another reader's or another book's. After a new conversation, the least recently updated past
+ * THREADS_PER_BOOK in the book, then past THREADS_PER_USER in all, are deleted. The thread is saved as given: the
+ * caller checks it has turns, at most 100.
  */
 export function saveThread(
   pool: Pool,

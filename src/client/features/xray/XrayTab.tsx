@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { TAB_MESSAGE } from '~/client/features/reader/TabNotice'
 import type { PagePosition } from '~/shared/content/position'
 import { positionOf, type ReaderView } from '~/shared/content/reader-view'
+import { providerName } from '~/shared/lib/ai-models'
 import type { XrayEstimate, XrayState } from '~/shared/xray/contract'
 import { XrayIndex } from './XrayIndex'
 import { buildCurrentXray, buildXray, deleteXray, loadXray, type XrayProblem } from './xray-client'
@@ -116,8 +117,7 @@ function useXray(view: ReaderView, signedIn: boolean) {
 function sentTo(estimate: XrayEstimate): string {
   const tokens = `about ${estimate.tokens.toLocaleString('en-US')} tokens`
   if (estimate.provider === 'compatible') return `${estimate.modelName} on your endpoint: ${tokens}`
-  const provider = estimate.provider === 'openai' ? 'OpenAI' : 'Anthropic'
-  return `${estimate.modelName} on your ${provider} key: ${tokens}`
+  return `${estimate.modelName} on your ${providerName(estimate.provider)} key: ${tokens}`
 }
 
 function Problem({ text, apiKeys = false }: { text: string; apiKeys?: boolean }) {
@@ -163,6 +163,15 @@ function DeleteXray({ onDelete }: { onDelete: () => void }) {
   )
 }
 
+/** What the tab says of the reader's chapter: built whole, built up to a page, or not yet. */
+function currentText(current: XrayState['current']): string {
+  if (current.builtWhole) return 'This chapter is built. Its entries appear when you finish it again.'
+  if (!current.builtTo) return 'Entries from this chapter appear when you finish it, or add it now up to your page.'
+  return current.upToDate
+    ? `This chapter is in X-Ray up to ${current.builtTo}, the page you’re on.`
+    : `This chapter is in X-Ray up to ${current.builtTo}.`
+}
+
 /**
  * The reader's chapter: added only when they ask, one call each time, since it changes with every page they turn.
  */
@@ -180,17 +189,10 @@ function CurrentChapter({
   const { current } = data
   if (current.tokens === 0) return null
   const canExtend = canAdd && !current.upToDate && !current.builtWhole
-  const added = current.builtWhole
-    ? 'This chapter is built. Its entries appear when you finish it again.'
-    : current.builtTo
-      ? current.upToDate
-        ? `This chapter is in X-Ray up to ${current.builtTo}, the page you’re on.`
-        : `This chapter is in X-Ray up to ${current.builtTo}.`
-      : 'Entries from this chapter appear when you finish it, or add it now up to your page.'
   return (
     <div className="space-y-2 rounded-xl bg-r-paper/60 px-3 py-2.5">
       <p data-testid="xray-current" className="text-[13px] leading-relaxed text-r-muted">
-        {added}
+        {currentText(current)}
         {canExtend && ` Adding it sends about ${current.tokens.toLocaleString('en-US')} tokens.`}
       </p>
       {adding ? (

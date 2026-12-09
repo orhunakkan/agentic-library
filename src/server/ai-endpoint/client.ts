@@ -50,6 +50,14 @@ export function compatibleClient({
   })
 }
 
+/** Whether an endpoint answered 400 because it can't follow a JSON schema, as some servers can't. */
+export const refusesResponseFormat = (error: unknown) =>
+  error instanceof OpenAI.APIError && error.status === 400 && /response_format|json_schema/i.test(error.message)
+
+/** What an endpoint that can't follow a JSON schema is asked instead, at the end of the reader's last message. */
+export const schemaInstruction = (schema: unknown) =>
+  `Answer with one JSON object, and nothing else, that follows this JSON schema:\n${JSON.stringify(schema)}`
+
 /**
  * An endpoint's failure as Ask reports it: a connection that failed, or an address the guard refused, is unreachable;
  * an answer from the server is read as GPT's are.

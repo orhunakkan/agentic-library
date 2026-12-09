@@ -36,11 +36,13 @@ export function chaptersLabel(missing: readonly number[]): string {
   return first === last ? `Add chapter ${first}` : `Add chapters ${first}–${last}`
 }
 
-const TEXT: Record<Exclude<XrayProblem, 'key_rejected' | 'billing' | 'busy' | 'unreachable' | 'stopped'>, string> = {
+/** The problems the tab words with a fixed text; xrayProblemText words the rest itself. */
+type FixedProblem = Exclude<XrayProblem, 'key_rejected' | 'billing' | 'busy' | 'unreachable' | 'no_key' | 'stopped'>
+
+const TEXT: Record<FixedProblem, string> = {
   signed_out: 'Sign in to build an X-Ray of this book.',
   not_found: 'X-Ray isn’t available for this book.',
   invalid: 'X-Ray isn’t available for this page.',
-  no_key: '',
   rate: 'You’ve built a lot of X-Ray this hour.',
   too_long: 'This book is too long for X-Ray for now.',
   bad_format: 'A chapter didn’t come back as a list. Try again.',

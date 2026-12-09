@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { isObject } from '../../shared/lib/json-shape.ts'
 import { ENDPOINT_VOICE } from '../../shared/read-aloud/cloud.ts'
 import { readCapped } from '../json-body.ts'
 import { BlockedAddress, type BlockedReason } from './guarded-fetch.ts'
@@ -16,10 +17,8 @@ const CHECK_TIMEOUT_MS = 15_000
 const MAX_LIST_BYTES = 4 * 1024 * 1024
 
 function lists(value: unknown, model: string): boolean {
-  if (typeof value !== 'object' || value === null || !('data' in value) || !Array.isArray(value.data)) return false
-  return value.data.some(
-    (entry: unknown) => typeof entry === 'object' && entry !== null && 'id' in entry && entry.id === model,
-  )
+  if (!isObject(value) || !Array.isArray(value.data)) return false
+  return value.data.some((entry: unknown) => isObject(entry) && entry.id === model)
 }
 
 async function listed(response: Response, model: string): Promise<boolean> {
@@ -83,7 +82,7 @@ export async function listSpeechVoices(
     }
     const bytes = await readCapped(response, MAX_VOICES_BYTES)
     const body: unknown = bytes ? JSON.parse(bytes.toString('utf8')) : null
-    const listed = typeof body === 'object' && body !== null && 'voices' in body ? body.voices : null
+    const listed = isObject(body) ? body.voices : null
     if (!Array.isArray(listed)) return null
     const voices = new Set(listed.filter((v): v is string => typeof v === 'string' && ENDPOINT_VOICE.test(v)))
     return voices.size > 0 ? [...voices].slice(0, MAX_SPEECH_VOICES) : null

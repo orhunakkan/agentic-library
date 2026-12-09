@@ -3,7 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import type OpenAI from 'openai'
 import type { AskEvent } from '~/shared/ask/events'
 import { OPENAI_SYSTEM_PROMPT } from './context.ts'
-import { type OpenAiUsage, partText } from './openai-stream.ts'
+import { messageText, type OpenAiUsage } from './openai-stream.ts'
 
 type Chunk = OpenAI.Chat.Completions.ChatCompletionChunk
 type FinishReason = Chunk['choices'][number]['finish_reason']
@@ -63,9 +63,6 @@ export function compatibleMessages(
 ): OpenAI.Chat.Completions.ChatCompletionMessageParam[] {
   return [
     { role: 'system', content: OPENAI_SYSTEM_PROMPT },
-    ...messages.map((m) => ({
-      role: m.role,
-      content: typeof m.content === 'string' ? m.content : (m.content ?? []).map(partText).join('\n\n'),
-    })),
+    ...messages.map((m) => ({ role: m.role, content: messageText(m) })),
   ]
 }

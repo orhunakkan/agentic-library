@@ -1,11 +1,17 @@
 import '@tanstack/react-start/server-only'
-import OpenAI from 'openai'
+import type OpenAI from 'openai'
 import type { AskErrorCode } from '~/shared/ask/events'
 import type { AiModelId } from '~/shared/lib/ai-models'
 import { foldText } from '~/shared/lib/search'
 import type { XrayChapterEntry } from '~/shared/xray/contract'
 import { KNOWN_NAMES_MAX } from '~/shared/xray/limits'
-import { compatibleClient, compatibleErrorCode, endpointFailure } from '../ai-endpoint/client.ts'
+import {
+  compatibleClient,
+  compatibleErrorCode,
+  endpointFailure,
+  refusesResponseFormat,
+  schemaInstruction,
+} from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import type { AiEndpoint } from '../ai-endpoint/store.ts'
 import { anthropicClient } from '../anthropic.ts'
@@ -118,10 +124,6 @@ async function askGpt(model: AiModelId, messages: Messages, apiKey: string, job:
 
 type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
 
-/** Whether an endpoint answered 400 because it can't follow a JSON schema, as some servers can't. */
-const refusesResponseFormat = (error: unknown) =>
-  error instanceof OpenAI.APIError && error.status === 400 && /response_format|json_schema/i.test(error.message)
-
 /**
  * The reader's endpoint, to the strict schema, through the guarded fetch. One that can't follow a schema is asked
  * again for any JSON object, with the schema in the message. Its answer gets a quarter of its context.
@@ -145,7 +147,7 @@ async function askEndpoint(
     completion = await create(params)
   } catch (error) {
     if (!refusesResponseFormat(error)) throw error
-    const schema = `Answer with one JSON object, and nothing else, that follows this JSON schema:\n${JSON.stringify(XRAY_SCHEMA)}`
+    const schema = schemaInstruction(XRAY_SCHEMA)
     const [message] = messages
     completion = await create({
       ...params,

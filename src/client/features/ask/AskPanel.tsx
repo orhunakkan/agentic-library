@@ -45,13 +45,11 @@ import type { AskFailure, AskSetup, useAsk } from './use-ask'
 
 export type AskState = ReturnType<typeof useAsk>
 
-type Setup = AskSetup
-
 const COUNT_FROM = 1_800
 
 type Blocker = 'signed_out' | 'no_key'
 
-function blockedBy(setup: Setup | null): Blocker | null {
+function blockedBy(setup: AskSetup | null): Blocker | null {
   if (!setup) return null
   if (!setup.signedIn) return 'signed_out'
   return setup.hasKey ? null : 'no_key'
@@ -69,7 +67,7 @@ function statusText(pending: AskState['pending'], failure: AskFailure | null, pr
 }
 
 /** Who gets the question: the chosen model's provider, or Anthropic until the setup says. */
-const providerFor = (setup: Setup | null): AiProvider => (setup?.signedIn ? setup.provider : 'anthropic')
+const providerFor = (setup: AskSetup | null): AiProvider => (setup?.signedIn ? setup.provider : 'anthropic')
 
 export interface AskPanelProps {
   view: ReaderView
@@ -125,6 +123,8 @@ export function AskPanel({
   }
   const headerButton =
     'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink'
+  /** New in the account, Clear in this browser: both once the conversation has turns. */
+  const canReset = !blocked && !showHistory && ask.thread.turns.length > 0
   const startQuestion = (text: string) => {
     setQuestion(text)
     requestAnimationFrame(() => {
@@ -164,7 +164,7 @@ export function AskPanel({
             History
           </button>
         )}
-        {!blocked && !showHistory && ask.thread.turns.length > 0 && ask.keptIn === 'account' && (
+        {canReset && ask.keptIn === 'account' && (
           <button
             type="button"
             onClick={() => {
@@ -178,7 +178,7 @@ export function AskPanel({
             New
           </button>
         )}
-        {!blocked && !showHistory && ask.thread.turns.length > 0 && ask.keptIn === 'browser' && (
+        {canReset && ask.keptIn === 'browser' && (
           <button
             type="button"
             onClick={() => {
@@ -489,10 +489,18 @@ function Turn({
   )
 }
 
+type SaveState = 'idle' | 'saving' | 'saved'
+
+const SAVE_LABELS: Record<SaveState, string> = {
+  idle: 'Save to journal',
+  saving: 'Saving…',
+  saved: 'Saved to journal',
+}
+
 /** Saves an answer, with its question, to the book's journal: "Saving…", then "Saved to journal", or why not. */
 function SaveToJournal({ ask, index, bookSlug, at }: { ask: AskState; index: number; bookSlug: string; at: number }) {
   const toast = useToast()
-  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [state, setState] = useState<SaveState>('idle')
   const save = async () => {
     const entry = journalEntryFor(bookSlug, ask.thread.turns, index)
     if (!entry) return
@@ -515,7 +523,7 @@ function SaveToJournal({ ask, index, bookSlug, at }: { ask: AskState; index: num
       ) : (
         <NotebookPen className="size-3.5" aria-hidden />
       )}
-      {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved to journal' : 'Save to journal'}
+      {SAVE_LABELS[state]}
     </button>
   )
 }
@@ -579,27 +587,23 @@ function Suggestions({
       <p className="mb-3 text-[13.5px] text-r-muted" data-testid="ask-intro">
         {citesPages ? 'Ask about what you’ve read. Answers link to the pages they use.' : 'Ask about what you’ve read.'}
       </p>
-      {list.map((suggestion) => {
-        return (
-          <button
-            key={suggestion.id}
-            type="button"
-            className={chip}
-            onClick={() => choose(suggestion, ask, onStart)}
-            data-testid="ask-suggestion"
-            data-key={suggestion.id}
-          >
-            {suggestion.id === 'quiz' && <ListChecks className="mr-2 -mt-0.5 inline size-4 text-r-muted" aria-hidden />}
-            {suggestion.id === 'flashcards' && (
-              <Layers className="mr-2 -mt-0.5 inline size-4 text-r-muted" aria-hidden />
-            )}
-            {suggestion.label}
-            {suggestion.kind === 'ask' && suggestion.hint && (
-              <span className="mt-0.5 block text-[12.5px] text-r-muted">{suggestion.hint}</span>
-            )}
-          </button>
-        )
-      })}
+      {list.map((suggestion) => (
+        <button
+          key={suggestion.id}
+          type="button"
+          className={chip}
+          onClick={() => choose(suggestion, ask, onStart)}
+          data-testid="ask-suggestion"
+          data-key={suggestion.id}
+        >
+          {suggestion.id === 'quiz' && <ListChecks className="mr-2 -mt-0.5 inline size-4 text-r-muted" aria-hidden />}
+          {suggestion.id === 'flashcards' && <Layers className="mr-2 -mt-0.5 inline size-4 text-r-muted" aria-hidden />}
+          {suggestion.label}
+          {suggestion.kind === 'ask' && suggestion.hint && (
+            <span className="mt-0.5 block text-[12.5px] text-r-muted">{suggestion.hint}</span>
+          )}
+        </button>
+      ))}
       {noPrompts && (
         <p className="pt-2 text-[13px] text-r-muted" data-testid="ask-prompts-hint">
           {PROMPTS_HINT}{' '}
@@ -629,20 +633,18 @@ function QuickQuestions({ view, ask }: { view: ReaderView; ask: AskState }) {
   const list = quickQuestions({ chapterIndex: view.chapterIndex, wholeBook: ask.thread.wholeBook })
   return (
     <fieldset aria-label="Quick questions" className="flex min-w-0 flex-wrap gap-2">
-      {list.map((quickQuestion) => {
-        return (
-          <button
-            key={quickQuestion.id}
-            type="button"
-            onClick={() => choose(quickQuestion, ask, () => {})}
-            data-testid="ask-quick-question"
-            data-key={quickQuestion.id}
-            className="inline-flex min-h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] transition hover:border-r-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {quickQuestion.label}
-          </button>
-        )
-      })}
+      {list.map((quickQuestion) => (
+        <button
+          key={quickQuestion.id}
+          type="button"
+          onClick={() => choose(quickQuestion, ask, () => {})}
+          data-testid="ask-quick-question"
+          data-key={quickQuestion.id}
+          className="inline-flex min-h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] transition hover:border-r-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {quickQuestion.label}
+        </button>
+      ))}
     </fieldset>
   )
 }
