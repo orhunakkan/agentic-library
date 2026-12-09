@@ -93,6 +93,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     you look up in the dictionary gather on a Words page, by book, with the sentence you met them in, and turn into
     flashcards. Saving them can be turned off there.
   - **Run the code in a book**: JavaScript, TypeScript, Python and SQL code blocks run in your browser.
+  - **Follow feeds**: follow a site's RSS or Atom feed. New posts gather on the Feed page, and saving one makes it an
+    article.
   - **Read GitHub repositories**: browse public repositories as they were at the last refresh, ask about one with
     citations to its files, highlight and note its Markdown files, and hear one read aloud. Folio never changes
     anything on GitHub.
@@ -257,6 +259,10 @@ Storage section shows the limits in effect.
 Sizes take a unit (`KB`, `MB` or `GB`) and are binary, so `1GB` is 1024³ bytes. A bare number is refused for a size,
 so `LIMIT_USER_AUDIO=1` can’t mean one byte. `LIMIT_AUDIOBOOK_SIZE` can’t be larger than `LIMIT_USER_AUDIO`, and
 `LIMIT_ARTICLE_TEXT` can’t be larger than `8MB`.
+
+Feeds aren’t a setting: a reader follows at most 50, and each keeps its newest 200 posts. Folio’s server checks each
+feed about once an hour, from the server process itself, with no cron job, and only for readers seen in the last 30
+days. Opening the Feed page checks a returning reader’s feeds again.
 
 ## Running with Docker
 

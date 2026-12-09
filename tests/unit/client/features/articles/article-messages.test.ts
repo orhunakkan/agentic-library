@@ -81,8 +81,11 @@ describe('the page’s lines', () => {
   })
   it('says newsletters can be emailed to the reader’s Folio address', () => {
     expect(INTRO).toMatch(
-      / Newsletters emailed to your Folio address, where this server offers one, are saved here too\.$/,
+      / Newsletters emailed to your Folio address, where this server offers one, are saved here too\. /,
     )
+  })
+  it('points to the Feed page for following a site', () => {
+    expect(INTRO).toMatch(/ Or follow a site’s feed on the Feed page\.$/)
   })
   it('offers Retry only where it may work', () => {
     expect(canRetry('unavailable')).toBe(true)

@@ -297,6 +297,20 @@ describe('Privacy', () => {
     await expect.element(sso).toMatchTextContent('never the provider’s tokens')
   })
 
+  it('says what following feeds keeps, until when, and that sites see Folio’s server', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const feeds = main.getByText(/If you follow feeds/)
+    await expect.element(feeds).toMatchTextContent('the feeds you follow (their address and title)')
+    await expect
+      .element(feeds)
+      .toMatchTextContent(
+        'the posts Folio found in them (title, link, author, a short summary, dates, and whether you saved or dismissed each)',
+      )
+    await expect.element(feeds).toMatchTextContent('until you unfollow the feed or delete your account')
+    await expect.element(feeds).toMatchTextContent('so the site sees Folio’s server, not you')
+  })
+
   it('says searches and removals for notices are logged with the reason', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

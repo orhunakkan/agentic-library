@@ -107,6 +107,14 @@ function PrivacyPage() {
           download, and deleting your account deletes them.
         </p>
         <p>
+          If you follow feeds on the Feed page, Folio keeps the feeds you follow (their address and title) and the posts
+          Folio found in them (title, link, author, a short summary, dates, and whether you saved or dismissed each)
+          until you unfollow the feed or delete your account, at most the 200 newest of each feed. Folio’s server
+          fetches each feed about once an hour, only for readers seen in the last 30 days, so the site sees Folio’s
+          server, not you. A post you save is kept like any article. Your feeds and their posts are in your data’s
+          download.
+        </p>
+        <p>
           If you add a passkey, Folio keeps its public key, its credential id, a name for it, when you added it and last
           used it, and whether it’s synced between your devices. Never your fingerprint, face or PIN: those stay on your
           device, which only tells Folio it checked them. Resetting your password removes every passkey.
