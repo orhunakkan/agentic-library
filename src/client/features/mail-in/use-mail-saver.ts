@@ -23,11 +23,11 @@ export interface MailSaverDeps {
 }
 
 /**
- * The newsletters a run on this page is saving or about to save. A run started while another holds one leaves it out,
- * as when the Articles page's list is mounted again after the reader went to the Archive tab and back mid-save:
- * saving it twice could make two articles, as only a finished one is refused as a duplicate.
+ * The outcome of each newsletter a run on this page is saving or about to save. A later run reports that outcome
+ * instead of saving it again, as when the Articles page's list is mounted again after the reader went to the Archive
+ * tab and back mid-save: saving it twice could make two articles, and the new list still learns how it ended.
  */
-const claimed = new Set<string>()
+const claimed = new Map<string, Promise<MailSaveOutcome>>()
 
 /** Problems every later newsletter would meet too, so saving stops at the first and they all keep it. */
 const STOPPING: readonly ArticleProblem[] = ['signed_out', 'quota', 'limited']
@@ -64,27 +64,32 @@ async function saveOne(id: string, deps: MailSaverDeps): Promise<MailSaveOutcome
 }
 
 /**
- * Saves the waiting newsletters `ids` one at a time, reporting each one's outcome as it lands, leaving out any that
- * another run on the page holds. A problem every later one would meet too (signed out, the article quota, the hourly
- * limit) stops it, and the rest keep that problem.
+ * Saves the waiting newsletters `ids` one at a time, reporting each one's outcome as it lands; one another run on the
+ * page holds is reported when that run is done with it. A problem every later one would meet too (signed out, the
+ * article quota, the hourly limit) stops the saving, and the rest keep that problem.
  */
 export async function saveMailItems(
   ids: readonly string[],
   deps: MailSaverDeps,
   onOutcome: (id: string, outcome: MailSaveOutcome) => void,
 ): Promise<void> {
-  const mine = ids.filter((id) => !claimed.has(id))
-  for (const id of mine) claimed.add(id)
-  const settle = (id: string, outcome: MailSaveOutcome) => {
-    claimed.delete(id)
-    onOutcome(id, outcome)
+  const others = new Map(ids.flatMap((id) => (claimed.has(id) ? [[id, claimed.get(id)]] : [])))
+  const mine = new Map<string, (outcome: MailSaveOutcome) => void>()
+  for (const id of ids) {
+    if (others.has(id)) continue
+    claimed.set(id, new Promise((resolve) => mine.set(id, resolve)))
   }
-  for (const [i, id] of mine.entries()) {
-    const outcome = await saveOne(id, deps)
-    settle(id, outcome)
-    if (outcome.kind === 'failed' && STOPPING.includes(outcome.failure.problem)) {
-      for (const rest of mine.slice(i + 1)) settle(rest, outcome)
-      return
+  let stopped: MailSaveOutcome | null = null
+  for (const id of ids) {
+    const elsewhere = others.get(id)
+    if (elsewhere) {
+      onOutcome(id, await elsewhere)
+      continue
     }
+    const outcome: MailSaveOutcome = stopped ?? (await saveOne(id, deps))
+    claimed.delete(id)
+    mine.get(id)?.(outcome)
+    onOutcome(id, outcome)
+    if (outcome.kind === 'failed' && STOPPING.includes(outcome.failure.problem)) stopped = outcome
   }
 }
