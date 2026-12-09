@@ -1,4 +1,4 @@
-import { listEpisodes } from '~/client/features/player/position-store'
+import { listEpisodes, type StoredEpisode } from '~/client/features/player/position-store'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 
 /** Which episode the reader's Listen plays for a chapter, and whether from the saved place or the start. */
@@ -22,10 +22,7 @@ export function episodeForChapter(
   if (first === undefined) return null
   const last = listEpisodes(storage)
     .filter((e) => e.book === audio.book.slug)
-    .reduce<ReturnType<typeof listEpisodes>[number] | null>(
-      (newest, e) => (!newest || e.at > newest.at ? e : newest),
-      null,
-    )
+    .reduce<StoredEpisode | null>((newest, e) => (!newest || e.at > newest.at ? e : newest), null)
   if (last && last.ms !== null && inChapter.includes(last.episode)) return { episodeId: last.episode, from: 'saved' }
   return { episodeId: first, from: 'start' }
 }

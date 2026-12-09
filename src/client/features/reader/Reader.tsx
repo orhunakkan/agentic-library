@@ -357,6 +357,11 @@ export function Reader({
     showTocTab('highlights')
     setEditing(next)
   }
+  /** Closes the popover and opens its highlight in the Highlights tab, at its note, or at its tags or a new card. */
+  const editPopoverItem = (at: Pick<Editing, 'tags' | 'card'> = {}) => {
+    setPopover(null)
+    if (popoverItem) openHighlights({ key: popoverItem.key, focus: true, ...at })
+  }
   const openBookmarks = () => showTocTab('bookmarks')
   const ribbonFor = (page: ReaderView) =>
     (offline && !marksOffline) || bookmarks.state === 'off' ? null : (
@@ -883,14 +888,8 @@ export function Reader({
         tone={view.book.tone}
         onClose={() => setPopover(null)}
         onColor={(color) => popoverItem && highlights.recolor(popoverItem.key, color)}
-        onNote={() => {
-          setPopover(null)
-          if (popoverItem) openHighlights({ key: popoverItem.key, focus: true })
-        }}
-        onTags={() => {
-          setPopover(null)
-          if (popoverItem) openHighlights({ key: popoverItem.key, focus: true, tags: true })
-        }}
+        onNote={() => editPopoverItem()}
+        onTags={() => editPopoverItem({ tags: true })}
         drawnNote={
           notesEnabled && popoverItem
             ? {
@@ -902,14 +901,7 @@ export function Reader({
               }
             : undefined
         }
-        onMakeCard={
-          offline
-            ? undefined
-            : () => {
-                setPopover(null)
-                if (popoverItem) openHighlights({ key: popoverItem.key, focus: true, card: true })
-              }
-        }
+        onMakeCard={offline ? undefined : () => editPopoverItem({ card: true })}
         onAsk={
           offline
             ? undefined
@@ -1236,13 +1228,7 @@ function useOverlayFollow({
     const range = rangeFor(readPage(markRoot), narrated.start, narrated.end)
     paintSpeaking(range)
     painted.current = range !== null
-    if (!range || !following) return
-    const rect = range.getBoundingClientRect()
-    if (rect.top < 80 || rect.bottom > window.innerHeight - 160)
-      window.scrollBy({
-        top: rect.top + rect.height / 2 - window.innerHeight / 2,
-        behavior: reduce ? 'auto' : 'smooth',
-      })
+    if (range && following) keepSpokenInView(range, reduce)
   }, [markRoot, narrated, following, reduce, readingAloud])
   useEffect(
     () => () => {
@@ -1305,6 +1291,16 @@ function useOverlayFollow({
     player.playAt(audio.book, audio.episodes, clip.episode, clip.fromMs)
   }
   return { listensAt, listenFrom }
+}
+
+/**
+ * Keeps the passage being spoken in view as it moves on: once it nears the top of the window, or the bars at its
+ * foot, it is scrolled to the middle.
+ */
+function keepSpokenInView(range: Range, reduce: boolean | null) {
+  const rect = range.getBoundingClientRect()
+  if (rect.top < 80 || rect.bottom > window.innerHeight - 160)
+    window.scrollBy({ top: rect.top + rect.height / 2 - window.innerHeight / 2, behavior: reduce ? 'auto' : 'smooth' })
 }
 
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', ' ', 'Home', 'End', 'ArrowUp', 'ArrowDown'])
@@ -1390,13 +1386,7 @@ function useVoiceOnPage(
     }
     const range = rangeFor(readPage(voiceRoot), utterance.start, utterance.end)
     paintSpeaking(range)
-    if (!range || !following) return
-    const rect = range.getBoundingClientRect()
-    if (rect.top < 80 || rect.bottom > window.innerHeight - 160)
-      window.scrollBy({
-        top: rect.top + rect.height / 2 - window.innerHeight / 2,
-        behavior: reduce ? 'auto' : 'smooth',
-      })
+    if (range && following) keepSpokenInView(range, reduce)
   }, [voiceRoot, utterance, following, reduce])
   useEffect(() => () => paintSpeaking(null), [])
 

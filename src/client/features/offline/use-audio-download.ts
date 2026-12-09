@@ -4,15 +4,10 @@ import { isEmbedded } from '~/client/lib/embed'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import { type AudioDownloadResult, downloadAudiobook } from './audio-download'
 import { canKeepAudio, listAudioCopies, removeAudioCopy } from './audio-store'
-
-export type AudioDownloadState =
-  | { kind: 'unavailable' }
-  | { kind: 'idle' }
-  | { kind: 'downloading'; percent: number }
-  | { kind: 'downloaded'; bytes: number }
+import type { DownloadState } from './use-download'
 
 export function useAudioDownload(page: PrivateAudiobookPage, nav: unknown) {
-  const [state, setState] = useState<AudioDownloadState>({ kind: 'unavailable' })
+  const [state, setState] = useState<DownloadState>({ kind: 'unavailable' })
   const account = useRouteContext({ from: '__root__' }).viewer?.username ?? null
   const controller = useRef<AbortController | null>(null)
   const { id } = page

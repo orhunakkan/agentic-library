@@ -86,51 +86,46 @@ export function FootnoteSheet({ tone, note, onClose }: { tone: Tone; note?: Open
   )
 }
 
-/** The reader's handwritten notes on a phone, from the bottom of the screen. */
-export function NotesSheet({
-  open,
-  onOpenChange,
-  tone,
-  children,
-}: {
+/** What a sheet holding one of the reader's side panels takes. */
+interface PanelSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   tone: Tone
   children: React.ReactNode
-}) {
+}
+
+/** The reader's handwritten notes on a phone, from the bottom of the screen. */
+export function NotesSheet(props: PanelSheetProps) {
   return (
-    <BottomSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      tone={tone}
-      data-testid="reader-notes-sheet"
+    <PanelSheet
+      {...props}
+      testId="reader-notes-sheet"
       className="flex h-[70dvh] max-w-[640px] flex-col overflow-hidden bg-r-page"
-    >
-      <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-r-line" aria-hidden />
-      <div className="min-h-0 flex-1">{children}</div>
-    </BottomSheet>
+    />
   )
 }
 
-export function AskSheet({
+export function AskSheet(props: PanelSheetProps) {
+  return (
+    <PanelSheet
+      {...props}
+      testId="reader-ask-sheet"
+      className="flex h-[85dvh] max-w-[640px] flex-col overflow-hidden bg-r-page"
+    />
+  )
+}
+
+/** A side panel on a phone: a sheet from the bottom of the screen, with a handle above the panel. */
+function PanelSheet({
   open,
   onOpenChange,
   tone,
   children,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  tone: Tone
-  children: React.ReactNode
-}) {
+  testId,
+  className,
+}: PanelSheetProps & { testId: string; className: string }) {
   return (
-    <BottomSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      tone={tone}
-      data-testid="reader-ask-sheet"
-      className="flex h-[85dvh] max-w-[640px] flex-col overflow-hidden bg-r-page"
-    >
+    <BottomSheet open={open} onOpenChange={onOpenChange} tone={tone} data-testid={testId} className={className}>
       <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-r-line" aria-hidden />
       <div className="min-h-0 flex-1">{children}</div>
     </BottomSheet>

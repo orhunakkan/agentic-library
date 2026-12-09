@@ -7,6 +7,7 @@ import {
 import {
   createHighlight,
   deleteHighlight,
+  type HighlightChange,
   type HighlightProblem,
   type NewHighlightRequest,
   updateHighlight,
@@ -16,7 +17,7 @@ import type { ChangeResult } from '~/client/lib/post'
 import { browserStorage, readItem, writeItem } from '~/client/lib/storage-keys'
 import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import { type PagePosition, parsePosition } from '~/shared/content/position'
-import { type HighlightColor, isHighlightColor } from '~/shared/highlights/colors'
+import { isHighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
 import { parseTags } from '~/shared/highlights/tags'
 import { isObject } from '~/shared/lib/json-shape'
@@ -29,8 +30,6 @@ export const PENDING_KEY = 'offline-changes'
 export const MAX_PENDING_CHANGES = 500
 
 export const QUEUE_FULL_TEXT = 'Too many changes are waiting to be saved. Go online to save them.'
-
-export type HighlightChange = { color?: HighlightColor; note?: string | null; tags?: string[] }
 
 /**
  * A change made offline, waiting to be sent. `view` is what the reader saw, so the list can show it offline. A

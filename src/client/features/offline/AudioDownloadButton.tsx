@@ -7,20 +7,15 @@ import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import { formatBytes } from '~/shared/lib/format-bytes'
 import { LARGE_AUDIO_BYTES } from './audio-download'
 import { SECONDARY, TEXT_BUTTON } from './DownloadButton'
-import { defaultStorageManager } from './download'
+import { storageUse } from './device-downloads'
 import { useAudioDownload } from './use-audio-download'
 
 type Focus = 'cancel' | 'remove' | 'download' | 'confirm'
 
 /** The room this browser lets Folio use and hasn't, from its estimate; null when it gives none. */
 async function freeRoom(): Promise<number | null> {
-  try {
-    const estimate = await defaultStorageManager()?.estimate()
-    if (estimate?.quota === undefined) return null
-    return Math.max(0, estimate.quota - (estimate.usage ?? 0))
-  } catch {
-    return null
-  }
+  const storage = await storageUse()
+  return storage ? Math.max(0, storage.quota - storage.usage) : null
 }
 
 /**

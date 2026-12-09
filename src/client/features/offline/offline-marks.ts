@@ -1,6 +1,6 @@
 import type { Deps as BookmarkDeps } from '~/client/features/bookmarks/bookmark-list'
 import type { HighlightDeps } from '~/client/features/highlights/highlight-list'
-import type { NewHighlightRequest } from '~/client/features/highlights/highlights-client'
+import type { HighlightChange, NewHighlightRequest } from '~/client/features/highlights/highlights-client'
 import { type BookmarkView, pageAnchor } from '~/shared/bookmarks/bookmarks'
 import type { PagePosition } from '~/shared/content/position'
 import { contextAt } from '~/shared/highlights/anchor'
@@ -84,6 +84,14 @@ export function bookmarkViewAt(
   }
 }
 
+/** `highlight` with a change's color, note and tags laid over it: what the change leaves out stays as it was. */
+const withChange = (highlight: HighlightView, change: HighlightChange): HighlightView => ({
+  ...highlight,
+  color: change.color ?? highlight.color,
+  note: change.note === undefined ? highlight.note : change.note,
+  tags: change.tags ?? highlight.tags,
+})
+
 /**
  * The snapshot's highlights with the queued changes laid over them: creates added, then updates applied and deletes
  * left out, a create's too (a change made while its create was on its way is queued after it).
@@ -97,13 +105,7 @@ export function withPendingHighlights(
     .filter((highlight) => !pending.deleted.has(highlight.id))
     .map((highlight) => {
       const change = pending.changed.get(highlight.id)
-      if (!change) return highlight
-      return {
-        ...highlight,
-        color: change.color ?? highlight.color,
-        note: change.note === undefined ? highlight.note : change.note,
-        tags: change.tags ?? highlight.tags,
-      }
+      return change ? withChange(highlight, change) : highlight
     })
 }
 
@@ -198,10 +200,7 @@ export function offlineHighlightDeps(
       if (!highlight) return refused('not_found')
       const at = context.now()
       if (marks.add({ kind: 'highlight-update', id, book, change, at }) === 'full') return refused('failed')
-      const color = change.color ?? highlight.color
-      const note = change.note === undefined ? highlight.note : change.note
-      const tags = change.tags ?? highlight.tags
-      return { ok: true, value: { ...highlight, color, note, tags, updatedAt: iso(at) } }
+      return { ok: true, value: { ...withChange(highlight, change), updatedAt: iso(at) } }
     },
     remove: async (id) => {
       if (marks.add({ kind: 'highlight-delete', id, book, at: context.now() }) === 'full') return refused('failed')

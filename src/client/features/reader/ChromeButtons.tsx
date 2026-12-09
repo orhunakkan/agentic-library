@@ -1,4 +1,4 @@
-import { AudioLines, Headphones, MessagesSquare, Pause } from 'lucide-react'
+import { AudioLines, Headphones, type LucideIcon, MessagesSquare, Pause } from 'lucide-react'
 import { cn } from '~/client/lib/cn'
 
 const pillClass = (compact: boolean | undefined) =>
@@ -37,48 +37,47 @@ export function AskButton({
   )
 }
 
-export function ReadAloudButton({
-  reading,
-  onClick,
-  compact,
-}: {
-  reading: boolean
+/** What a press on a play button does, and whether the button shows its icon alone. */
+interface PlayProps {
   onClick: () => void
   compact?: boolean
-}) {
-  const label = reading ? 'Pause reading' : 'Read aloud'
-  const Icon = reading ? Pause : AudioLines
+}
+
+export function ReadAloudButton({ reading, ...play }: PlayProps & { reading: boolean }) {
   return (
-    <button
-      type="button"
-      data-testid="reader-read-aloud"
-      onClick={onClick}
-      aria-label={compact ? label : undefined}
-      title={label}
-      className={pillClass(compact)}
-    >
-      <Icon className="size-[18px]" aria-hidden />
-      {!compact && <span>{label}</span>}
-    </button>
+    <PlayPill
+      testId="reader-read-aloud"
+      label={reading ? 'Pause reading' : 'Read aloud'}
+      icon={reading ? Pause : AudioLines}
+      {...play}
+    />
   )
 }
 
 /** Plays the recording of the chapter on the page: the book's own, or a paired audiobook's. */
-export function ListenButton({
-  listening,
+export function ListenButton({ listening, ...play }: PlayProps & { listening: boolean }) {
+  return (
+    <PlayPill
+      testId="reader-listen"
+      label={listening ? 'Pause listening' : 'Listen'}
+      icon={listening ? Pause : Headphones}
+      {...play}
+    />
+  )
+}
+
+/** A pill that plays or pauses: its label shows beside the icon, or is the button's name alone when `compact`. */
+function PlayPill({
+  testId,
+  label,
+  icon: Icon,
   onClick,
   compact,
-}: {
-  listening: boolean
-  onClick: () => void
-  compact?: boolean
-}) {
-  const label = listening ? 'Pause listening' : 'Listen'
-  const Icon = listening ? Pause : Headphones
+}: PlayProps & { testId: string; label: string; icon: LucideIcon }) {
   return (
     <button
       type="button"
-      data-testid="reader-listen"
+      data-testid={testId}
       onClick={onClick}
       aria-label={compact ? label : undefined}
       title={label}

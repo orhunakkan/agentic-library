@@ -55,6 +55,8 @@ interface TabProps {
 
 const tabClass =
   'relative -mb-px flex min-h-14 flex-col items-center justify-center gap-1 border-b-2 border-transparent px-1 text-r-muted transition hover:text-r-ink data-[active]:border-r-accent data-[active]:text-r-ink'
+/** The Highlights, X-Ray and Bookmarks tabs' panels, each a list that scrolls on its own. */
+const panelClass = 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 outline-none'
 
 function Segment({ icon: Icon, label, count = 0 }: { icon: typeof List; label: string; count?: number }) {
   return (
@@ -217,20 +219,17 @@ export function TocPanel({
           </ReaderSearch>
         </Tabs.Panel>
         {highlights !== null && (
-          <Tabs.Panel
-            value="highlights"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 outline-none"
-          >
+          <Tabs.Panel value="highlights" className={panelClass}>
             {highlights}
           </Tabs.Panel>
         )}
         {xray !== null && highlights !== null && (
-          <Tabs.Panel value="xray" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 outline-none">
+          <Tabs.Panel value="xray" className={panelClass}>
             {xray}
           </Tabs.Panel>
         )}
         {bookmarks !== null && (
-          <Tabs.Panel value="bookmarks" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 outline-none">
+          <Tabs.Panel value="bookmarks" className={panelClass}>
             {bookmarks}
           </Tabs.Panel>
         )}
