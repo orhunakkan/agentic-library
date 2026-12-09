@@ -10,7 +10,7 @@ import type { PagePosition } from '~/shared/content/position'
 import { DEFAULT_COLOR, type HighlightColor } from '~/shared/highlights/colors'
 import type { HighlightPlace, HighlightView } from '~/shared/highlights/group'
 import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
-import type { HighlightProblem, NewHighlightRequest } from './highlights-client'
+import type { HighlightChange, HighlightProblem, NewHighlightRequest } from './highlights-client'
 
 export type HighlightsState = CollectionSnapshot<HighlightView>['state']
 
@@ -35,8 +35,6 @@ export interface NewHighlight {
 }
 
 export type HighlightLoadAnswer = NamedLoadAnswer<'highlights', HighlightView>
-
-type HighlightChange = { color?: HighlightColor; note?: string | null; tags?: string[] }
 
 export interface HighlightDeps {
   load: (book: string) => Promise<HighlightLoadAnswer>

@@ -71,6 +71,11 @@ const toRow = (highlight: Raw): HighlightRow => ({
   updatedAt: highlight.updated_at,
 })
 
+/** A highlight with the book it is in. */
+type HighlightWithBook = HighlightRow & { book: BookRef }
+
+const toRowWithBook = (row: RawWithBook): HighlightWithBook => ({ ...toRow(row), book: bookOf(row) })
+
 /** `'taken'` when the id given is another reader's or another book's highlight. */
 export type CreateResult = Capped<HighlightRow> | 'taken'
 
@@ -110,28 +115,20 @@ export async function listForBook(db: Db, userId: number, book: BookRef): Promis
   return rows.map(toRow)
 }
 
-export async function getHighlight(
-  db: Db,
-  userId: number,
-  id: string,
-): Promise<(HighlightRow & { book: BookRef }) | null> {
+export async function getHighlight(db: Db, userId: number, id: string): Promise<HighlightWithBook | null> {
   if (!isHighlightId(id)) return null
   const [row] = await db<RawWithBook[]>`
     select ${db(WITH_BOOK)} from highlights where id = ${id} and user_id = ${userId}`
-  return row ? { ...toRow(row), book: bookOf(row) } : null
+  return row ? toRowWithBook(row) : null
 }
 
 /** The reader's highlights among `ids`, each with its book, in no set order; ids that aren't theirs are left out. */
-export async function highlightsById(
-  db: Db,
-  userId: number,
-  ids: readonly string[],
-): Promise<(HighlightRow & { book: BookRef })[]> {
+export async function highlightsById(db: Db, userId: number, ids: readonly string[]): Promise<HighlightWithBook[]> {
   const wanted = ids.filter(isHighlightId)
   if (!wanted.length) return []
   const rows = await db<RawWithBook[]>`
     select ${db(WITH_BOOK)} from highlights where id = any(${wanted}::uuid[]) and user_id = ${userId}`
-  return rows.map((row) => ({ ...toRow(row), book: bookOf(row) }))
+  return rows.map(toRowWithBook)
 }
 
 export async function updateHighlight(
@@ -139,7 +136,7 @@ export async function updateHighlight(
   userId: number,
   id: string,
   change: { color?: string; note?: string | null; tags?: readonly string[] },
-): Promise<(HighlightRow & { book: BookRef }) | null> {
+): Promise<HighlightWithBook | null> {
   const { color, note, tags } = change
   if (!isHighlightId(id) || (color === undefined && note === undefined && tags === undefined)) return null
   const [row] = await db<RawWithBook[]>`
@@ -150,7 +147,7 @@ export async function updateHighlight(
       updated_at = now()
     where id = ${id} and user_id = ${userId}
     returning ${db(WITH_BOOK)}`
-  return row ? { ...toRow(row), book: bookOf(row) } : null
+  return row ? toRowWithBook(row) : null
 }
 
 export async function deleteHighlight(db: Db, userId: number, id: string): Promise<boolean> {
@@ -165,11 +162,11 @@ export async function deleteForBook(db: Db, userId: number, book: BookRef): Prom
 }
 
 /** A row of a highlights page: the highlight, its book, and its `updated_at` to the microsecond, for the cursor. */
-export type PagedHighlight = HighlightRow & { book: BookRef; at: string }
+export type PagedHighlight = HighlightWithBook & { at: string }
 
 type PagedRaw = RawWithBook & { at: string }
 
-const toPaged = (row: PagedRaw): PagedHighlight => ({ ...toRow(row), book: bookOf(row), at: row.at })
+const toPaged = (row: PagedRaw): PagedHighlight => ({ ...toRowWithBook(row), at: row.at })
 
 /** The rows after `cursor` in the order a page is walked, `updated_at` then `id`; every row when there is none. */
 const afterCursor = (db: Db, cursor: PageCursor | null) =>

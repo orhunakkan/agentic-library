@@ -81,6 +81,8 @@ export function HighlightFilters({
     Object.entries(fields).map(([name, value]) =>
       value === undefined ? null : <input key={name} type="hidden" name={name} value={value} />,
     )
+  /** What a form's hidden `noted` field holds: "1" while "With a note" is on. */
+  const noted = filter.noted ? '1' : undefined
 
   return (
     <search className="mt-6 block">
@@ -116,17 +118,17 @@ export function HighlightFilters({
             Search
           </button>
         </div>
-        {hidden({ color: filter.color, noted: filter.noted ? '1' : undefined, tag: filter.tag })}
+        {hidden({ color: filter.color, noted, tag: filter.tag })}
       </form>
       <form id={colorForm} method="get" action={ACTION} hidden>
-        {hidden({ book, q: filter.q, noted: filter.noted ? '1' : undefined, tag: filter.tag })}
+        {hidden({ book, q: filter.q, noted, tag: filter.tag })}
       </form>
       <form id={notedForm} method="get" action={ACTION} hidden>
         {hidden({ book, q: filter.q, color: filter.color, tag: filter.tag })}
       </form>
       {tags.length > 0 && (
         <form id={tagForm} method="get" action={ACTION} hidden>
-          {hidden({ book, q: filter.q, color: filter.color, noted: filter.noted ? '1' : undefined })}
+          {hidden({ book, q: filter.q, color: filter.color, noted })}
         </form>
       )}
       <fieldset aria-label="Filter highlights" className="mt-4 flex min-w-0 flex-wrap items-center gap-2">

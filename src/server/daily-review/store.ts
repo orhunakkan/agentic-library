@@ -19,15 +19,21 @@ import { zoneOf } from '../reading-stats/read.ts'
 export type StoredCandidate = ReviewCandidate & { ref: BookRef }
 
 /**
+ * The `from` and `where` that `reviewCandidates` and `anyCandidate` share, so the two agree on what could come back:
+ * each highlight is `h`, and its review, when it has one, `r`.
+ */
+const candidatesAt = (db: Db, userId: number, now: Date) => db`
+  from highlights h left join highlight_reviews r on r.highlight_id = h.id
+  where h.user_id = ${userId}
+    and (r.highlight_id is null or (r.retired_at is null and r.due_at <= ${now}))`
+
+/**
  * The reader's highlights that could come back at `now`: those never shown, and those shown before that are due and
  * not retired.
  */
 export async function reviewCandidates(db: Db, userId: number, now: Date): Promise<StoredCandidate[]> {
   const rows = await db<{ id: string; book_slug: string | null; user_book_id: string | null; due_at: Date | null }[]>`
-    select h.id, h.book_slug, h.user_book_id, r.due_at
-    from highlights h left join highlight_reviews r on r.highlight_id = h.id
-    where h.user_id = ${userId}
-      and (r.highlight_id is null or (r.retired_at is null and r.due_at <= ${now}))`
+    select h.id, h.book_slug, h.user_book_id, r.due_at ${candidatesAt(db, userId, now)}`
   return rows.map((row) => {
     const ref = bookOf(row)
     return { id: row.id, book: slugOf(ref), dueAt: row.due_at?.toISOString() ?? null, ref }
@@ -57,11 +63,7 @@ async function storedPicks(db: Db, userId: number, day: string): Promise<PicksRo
 /** Whether any of the reader's highlights could come back at `now`, without reading them. */
 async function anyCandidate(db: Db, userId: number, now: Date): Promise<boolean> {
   const [row] = await db<{ found: boolean }[]>`
-    select exists (
-      select 1 from highlights h left join highlight_reviews r on r.highlight_id = h.id
-      where h.user_id = ${userId}
-        and (r.highlight_id is null or (r.retired_at is null and r.due_at <= ${now}))
-    ) as found`
+    select exists (select 1 ${candidatesAt(db, userId, now)}) as found`
   return row?.found === true
 }
 

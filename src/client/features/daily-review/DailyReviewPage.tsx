@@ -55,8 +55,11 @@ export function DailyReviewPage({
   )
 }
 
+/** The ids of the highlights the server says are done today. */
+const doneIn = (items: readonly DailyReviewItem[]) => new Set(items.filter((item) => item.done).map((item) => item.id))
+
 function ReadyReview({ state }: { state: Ready }) {
-  const [done, setDone] = useState(() => new Set(state.items.filter((item) => item.done).map((item) => item.id)))
+  const [done, setDone] = useState(() => doneIn(state.items))
   const router = useRouter()
   /** Why the last save didn't happen: it failed, or the highlight isn't in today's review (deleted, or a new day). */
   const [problem, setProblem] = useState<'failed' | 'missing' | null>(null)
@@ -66,7 +69,7 @@ function ReadyReview({ state }: { state: Ready }) {
   const doneLine = useRef<HTMLParagraphElement>(null)
   /** A new state from the server, after a reload or a plain form, starts from what it says is done. */
   useEffect(() => {
-    setDone(new Set(state.items.filter((item) => item.done).map((item) => item.id)))
+    setDone(doneIn(state.items))
   }, [state])
 
   const total = state.items.length
@@ -84,11 +87,13 @@ function ReadyReview({ state }: { state: Ready }) {
     saving.current = true
     const result = await reviewHighlight(id, action)
     saving.current = false
-    setProblem(result.ok ? null : result.problem === 'not_found' ? 'missing' : 'failed')
     if (!result.ok) {
-      if (result.problem === 'not_found') void router.invalidate()
+      const missing = result.problem === 'not_found'
+      setProblem(missing ? 'missing' : 'failed')
+      if (missing) void router.invalidate()
       return
     }
+    setProblem(null)
     saved.current = true
     setDone((before) => new Set(before).add(id))
     listening?.moveOn(id)

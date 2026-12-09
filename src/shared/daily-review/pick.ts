@@ -1,3 +1,5 @@
+import { compareCodeUnits } from '../lib/natural-order.ts'
+
 /** How many highlights a day a reader can choose: 0 turns the daily review off. */
 export const DAILY_SIZES = [0, 3, 5, 10, 15] as const
 
@@ -31,7 +33,7 @@ function fnv1a(text: string): number {
 /** `keys` in the order the seed gives them, ties broken by the key, so the same seed always gives the same order. */
 function seeded(keys: readonly string[], seed: string): string[] {
   const ranks = new Map(keys.map((key) => [key, fnv1a(`${seed}:${key}`)]))
-  return [...keys].sort((a, b) => (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0) || (a < b ? -1 : a > b ? 1 : 0))
+  return [...keys].sort((a, b) => (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0) || compareCodeUnits(a, b))
 }
 
 /** A book's highlights in the order the day takes them: due ones first, earliest due first, then new ones seeded. */

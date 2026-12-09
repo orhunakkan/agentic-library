@@ -18,14 +18,14 @@ import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
 import { TAG_ERROR } from '~/shared/highlights/tags'
 import { SITE_NAME } from '~/shared/lib/site'
 
-interface HighlightsSearch extends HighlightFilter {
-  book?: string
-  status?: 'deleted' | 'deleted-book' | 'tagged'
-  error?: 'missing' | 'invalid' | 'unavailable' | 'tags'
-}
-
 const ERRORS = ['missing', 'invalid', 'unavailable', 'tags'] as const
 const STATUSES = ['deleted', 'deleted-book', 'tagged'] as const
+
+interface HighlightsSearch extends HighlightFilter {
+  book?: string
+  status?: (typeof STATUSES)[number]
+  error?: (typeof ERRORS)[number]
+}
 
 type HighlightsData = Awaited<ReturnType<typeof getHighlightsPage>>
 type BookData = Pick<Extract<HighlightsData, { kind: 'book' }>, 'book' | 'highlights' | 'total' | 'tags' | 'tagsInUse'>

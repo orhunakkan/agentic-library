@@ -1,3 +1,5 @@
+import { codePointCount } from '~/shared/lib/code-point-count'
+
 /** The most characters of a passage a quote card shows; a longer one is cut and ends with "…". */
 export const QUOTE_MAX = 600
 
@@ -110,11 +112,16 @@ function wrapParagraph(paragraph: string, units: number): string[] {
   return lines
 }
 
+/** The start of `text`, its last graphemes dropped until an ellipsis fits after it within `units`. */
+function roomForEllipsis(text: string, units: number): string {
+  const parts = graphemesOf(text)
+  while (parts.length > 0 && widthOf(parts.join('')) + 1 > units) parts.pop()
+  return parts.join('')
+}
+
 /** A line with an ellipsis added, losing its last graphemes when the ellipsis wouldn't fit. */
 function withEllipsis(line: string, units: number): string {
-  const parts = graphemesOf(line)
-  while (parts.length > 0 && widthOf(parts.join('')) + 1 > units) parts.pop()
-  return `${parts.join('').trimEnd()}${ELLIPSIS}`
+  return `${roomForEllipsis(line, units).trimEnd()}${ELLIPSIS}`
 }
 
 /**
@@ -124,7 +131,7 @@ function withEllipsis(line: string, units: number): string {
  */
 export function layoutQuote(text: string): { lines: string[]; fontSize: number } {
   const paragraphs = paragraphsOf(cutPassage(paragraphsOf(text).join('\n')))
-  const length = [...paragraphs.join('\n')].length
+  const length = codePointCount(paragraphs.join('\n'))
   const first = SIZES.findIndex((size) => length <= size.upTo)
   let lines: string[] = []
   let fontSize: number = SIZES[first]?.fontSize ?? 38
@@ -145,7 +152,5 @@ export function layoutQuote(text: string): { lines: string[]; fontSize: number }
 export function oneLine(text: string, units: number): string {
   const clean = text.replace(/\s+/g, ' ').trim()
   if (widthOf(clean) <= units) return clean
-  const parts = graphemesOf(clean)
-  while (parts.length > 0 && widthOf(parts.join('')) + 1 > units) parts.pop()
-  return cutShort(clean, parts.join(''))
+  return cutShort(clean, roomForEllipsis(clean, units))
 }

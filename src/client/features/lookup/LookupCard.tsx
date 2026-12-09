@@ -577,7 +577,7 @@ function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentH
       </label>
       {choosing && <EngineChoice lookup={lookup} setup={setup} />}
       <p className="text-[13px] text-r-muted" data-testid="lookup-privacy">
-        {lookup.translateWith === 'device' ? DEVICE_PRIVACY_TEXT : translatePrivacyText(providerFor(setup))}
+        {translateWith === 'device' ? DEVICE_PRIVACY_TEXT : translatePrivacyText(providerFor(setup))}
       </p>
       <TranslateBody lookup={lookup} currentHref={currentHref} />
     </div>

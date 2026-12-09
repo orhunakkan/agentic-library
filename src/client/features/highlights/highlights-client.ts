@@ -18,6 +18,9 @@ export interface NewHighlightRequest {
   tags?: string[]
 }
 
+/** A change to a highlight: its colour, its note (null to clear it), or its tags, the whole list. */
+export type HighlightChange = { color?: HighlightColor; note?: string | null; tags?: string[] }
+
 const highlightOf = (body: Record<string, unknown>) =>
   body.highlight && typeof body.highlight === 'object' ? (body.highlight as HighlightView) : undefined
 
@@ -39,7 +42,7 @@ export function createHighlight(request: NewHighlightRequest): Promise<ChangeRes
 
 export function updateHighlight(
   id: string,
-  change: { color?: HighlightColor; note?: string | null; tags?: string[] },
+  change: HighlightChange,
 ): Promise<ChangeResult<HighlightView, HighlightProblem>> {
   return send(`/account/highlights/${encodeURIComponent(id)}`, { intent: 'update', ...change }, highlightOf)
 }
