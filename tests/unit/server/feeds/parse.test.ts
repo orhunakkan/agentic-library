@@ -190,6 +190,26 @@ describe('readFeed', () => {
     expect(feed?.items[199]?.guid).toBe('g199')
   })
 
+  it('drops NUL characters, which Postgres can’t store in text', () => {
+    const json = JSON.stringify({
+      version: 'https://jsonfeed.org/version/1.1',
+      title: 'Nu\u0000ll',
+      items: [
+        {
+          id: 'a\u0000b',
+          title: 'Ti\u0000tle',
+          summary: 'Su\u0000m',
+          url: 'https://e.example.com/1',
+          authors: [{ name: 'A\u0000n' }],
+        },
+      ],
+    })
+    const feed = readFeed(bytes(json), 'application/feed+json', 'https://e.example.com/feed.json')
+    expect(feed?.title).toBe('Null')
+    expect(feed?.items[0]).toMatchObject({ guid: 'ab', title: 'Title', summary: 'Sum', author: 'An' })
+    expect(JSON.stringify(feed)).not.toContain('\\u0000')
+  })
+
   it('answers null for what is not a feed', () => {
     expect(
       readFeed(bytes('<!doctype html><html><body>Hi</body></html>'), 'text/html', 'https://e.example.com/'),

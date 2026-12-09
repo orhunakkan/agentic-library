@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import type { FeedProblem } from '../../shared/feeds/contract.ts'
 import { fetchOptions } from '../articles/actions.ts'
 import { fetchFeed, type WebFetchOptions } from '../articles/web-fetch.ts'
 import { type Db, getDb, type Pool } from '../db.ts'
@@ -53,17 +54,26 @@ export async function pollFeed(db: Pool, feed: FeedRow, options: WebFetchOptions
       return added
     })) as number
   }
-  const problem = fetched.ok ? 'unreadable' : fetched.problem
-  const gone = !fetched.ok && fetched.gone === true
+  await failed(db, feed.id, fetched.ok ? 'unreadable' : fetched.problem, !fetched.ok && fetched.gone === true)
+  return 0
+}
+
+/**
+ * Records a failed check: one more failure, the problem, and a wait twice as long as the last, from 2 hours up to a
+ * day. 14 failures in a row, or a feed that is gone, stop it.
+ */
+async function failed(db: Db, feedId: string, problem: FeedProblem, gone: boolean) {
   await db`
     update feeds set failures = least(failures + 1, 1000), problem = ${problem}, checked_at = now(),
       next_check_at = now() + least(interval '24 hours', interval '1 hour' * power(2, least(failures + 1, 10))),
       stopped_at = case when ${gone} or failures + 1 >= ${MAX_FAILURES} then now() else stopped_at end
-    where id = ${feed.id}`
-  return 0
+    where id = ${feedId}`
 }
 
-/** Checks the leased feeds, 4 at a time, giving up each lease when its check ends, whatever happened. */
+/**
+ * Checks the leased feeds, 4 at a time, giving up each lease when its check ends, whatever happened. A check that
+ * throws, such as a post the table refuses, counts as a failure, so the feed backs off instead of staying due.
+ */
 async function pollLeased(db: Pool, feeds: readonly FeedRow[], options: WebFetchOptions): Promise<void> {
   let next = 0
   const worker = async () => {
@@ -73,6 +83,7 @@ async function pollLeased(db: Pool, feeds: readonly FeedRow[], options: WebFetch
         await pollFeed(db, feed, options)
       } catch (error) {
         logError('feed poll', error)
+        await failed(db, feed.id, 'unreadable', false).catch((failure) => logError('feed poll failure', failure))
       } finally {
         await db`update feeds set polling_since = null where id = ${feed.id}`.catch((error) =>
           logError('feed poll lease', error),

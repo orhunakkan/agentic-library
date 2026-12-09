@@ -235,7 +235,7 @@ describe('pollDueFeeds', () => {
     expect(await pollDueFeeds(getDb(), options)).toBe(2)
   })
 
-  it('keeps going past a feed whose check throws, and logs it', async () => {
+  it('records a check that throws as failed, so the feed backs off, and keeps going', async () => {
     const userId = await reader()
     const bad = await followed(userId, '/bad.xml')
     await followed(userId, '/good.xml')
@@ -250,7 +250,7 @@ describe('pollDueFeeds', () => {
     } finally {
       await raw`alter table feed_items drop constraint test_no_p4`
     }
-    expect(await row(bad.id)).toMatchObject({ polling: false })
+    expect(await row(bad.id)).toMatchObject({ polling: false, failures: 1, problem: 'unreadable', hours_to_next: 2 })
     expect(await raw`select count(*)::int as n from feed_items where feed_id <> ${bad.id}`).toEqual([{ n: 4 }])
     expect(vi.mocked(console.error).mock.calls.flat().join(' ')).toContain('feed poll')
   })

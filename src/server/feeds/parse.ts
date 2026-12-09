@@ -46,7 +46,8 @@ interface RawItem {
 }
 
 const field = (value: unknown, key: string): unknown => (isObject(value) ? value[key] : undefined)
-const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+/** A string field, without NUL characters, which Postgres can't store in text; '' for anything else. */
+const text = (value: unknown): string => (typeof value === 'string' ? value.replaceAll('\u0000', '') : '')
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const first = (value: unknown): unknown => list(value)[0]
 /** An Atom text construct, `{ value, type }`. */
