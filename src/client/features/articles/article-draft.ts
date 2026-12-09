@@ -131,8 +131,14 @@ export function draftArticle(article: ReadabilityResult | null, finalUrl: string
   walkHtml(root, items, { pictures: pictures.lookup })
   const blocks = blocksOf(items, title)
   const characters = line(blocks.map(textOf).join(' ')).length
-  /** The minimum tells a page Readability found no article in; an emailed message was sent to be kept, however short. */
-  if (characters < (isMailArticle(finalUrl) ? 1 : MIN_ARTICLE_CHARACTERS)) return { ok: false, problem: 'no_article' }
+  /**
+   * The minimum tells a page Readability found no article in. An emailed message was sent to be kept, however short,
+   * and many newsletters are pictures alone, so it needs only some text or a picture.
+   */
+  const enough = isMailArticle(finalUrl)
+    ? characters > 0 || blocks.some((block) => block.type === 'image')
+    : characters >= MIN_ARTICLE_CHARACTERS
+  if (!enough) return { ok: false, problem: 'no_article' }
 
   const byline = line(article.byline).replace(/^by\s+/i, '')
   const siteName = line(article.siteName)

@@ -182,6 +182,11 @@ describe('draftArticle refuses', () => {
     expect(short.book).toMatchObject({ title: 'A note', author: 'Friend' })
     expect(draft({ content: '<p>Too short.</p>' }, mid).book.author).toBe('Email')
   })
+  it('not an emailed newsletter of pictures alone, as many are', () => {
+    const pictures = '<p><img src="https://news.example/banner.png" width="600" height="400"></p>'
+    expect(draftArticle({ content: pictures, title: 'Sale' }, 'mid:sale@example.org').ok).toBe(true)
+    expect(draftArticle({ content: pictures, title: 'Sale' }, news.finalUrl).ok).toBe(false)
+  })
   it('counts the text of every kind of block', () => {
     const many =
       '<blockquote><p>q</p></blockquote><ul><li>i<ul><li>n</li></ul></li></ul><table><tr><td>c</td></tr></table><pre>code</pre>'
