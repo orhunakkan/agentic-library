@@ -121,26 +121,29 @@ function ReadyArticles({
   return (
     <>
       <ViewTabs open={view} counts={{ inbox: tabs.inbox.length, archive: tabs.archive.length }} />
-      {view === 'inbox' && state.mail && <MailAddressSection address={state.mail.address} hydrated={hydrated} />}
-      {view === 'inbox' && hydrated && (
-        <MailWaitingList items={state.mailWaiting} imageBytesUsed={state.imageBytesUsed} limits={state.limits} />
+      {view === 'inbox' && (
+        <>
+          {state.mail && <MailAddressSection address={state.mail.address} hydrated={hydrated} />}
+          {hydrated && (
+            <MailWaitingList items={state.mailWaiting} imageBytesUsed={state.imageBytesUsed} limits={state.limits} />
+          )}
+          {hydrated ? (
+            <SaveArticleForm
+              initialUrl={initialUrl}
+              shareId={shareId}
+              max={state.max}
+              testHosts={state.testHosts}
+              imageBytesUsed={state.imageBytesUsed}
+              limits={state.limits}
+              articles={state.articles}
+            />
+          ) : (
+            <p className="mt-8 text-[14.5px] font-medium text-ink" data-testid="articles-needs-javascript">
+              {NEEDS_JAVASCRIPT}
+            </p>
+          )}
+        </>
       )}
-      {view === 'inbox' &&
-        (hydrated ? (
-          <SaveArticleForm
-            initialUrl={initialUrl}
-            shareId={shareId}
-            max={state.max}
-            testHosts={state.testHosts}
-            imageBytesUsed={state.imageBytesUsed}
-            limits={state.limits}
-            articles={state.articles}
-          />
-        ) : (
-          <p className="mt-8 text-[14.5px] font-medium text-ink" data-testid="articles-needs-javascript">
-            {NEEDS_JAVASCRIPT}
-          </p>
-        ))}
       <p className="mt-10 text-[14px] font-medium text-muted" data-testid="articles-count">
         {countText(state.articles.length, state.max)}
       </p>

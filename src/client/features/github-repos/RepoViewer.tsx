@@ -430,6 +430,7 @@ export function RepoViewer({
   const runEdits = useRunEdits(`${repo.id}:${repo.commit}:${path}`)
   const runSession = useRunSession(`${repo.id}:${repo.commit}`, 'repository')
   const runCode = useMemo(() => ({ open: setRunTarget }), [])
+  /** Online, with files to read: what Ask, highlights and the download all need. */
   const askable = !offline && !repo.goneAt && data.target.kind !== 'empty' && data.target.kind !== 'gone'
   const [panel, setPanel] = useState<{ tab: PanelTab; ask: RepoAskOpen } | null>(null)
   const [editing, setEditing] = useState<EditingNote | null>(null)
@@ -576,9 +577,7 @@ export function RepoViewer({
             </a>
           </div>
         </div>
-        {!offline && !repo.goneAt && data.target.kind !== 'empty' && data.target.kind !== 'gone' && (
-          <RepoDownload repo={repo} />
-        )}
+        {askable && <RepoDownload repo={repo} />}
         {refreshed && (
           <Notice kind="success" data-testid="repo-refreshed">
             {refreshedText(refreshed.changed, repo.commit)}

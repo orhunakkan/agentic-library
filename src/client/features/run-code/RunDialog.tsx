@@ -117,6 +117,10 @@ function Entry({ entry }: { entry: ShownEntry }) {
   )
 }
 
+/** Stop, Reset and Restart: the buttons beside Run. */
+const secondaryButton =
+  'inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel'
+
 function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdits; session: RunSession }) {
   const { lang, code: original, key } = target
   const [code, setCode] = useState(() => edits.get(key) ?? original)
@@ -162,12 +166,7 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
       />
       <div className="flex flex-wrap items-center gap-2">
         {busy ? (
-          <button
-            type="button"
-            data-testid="run-stop"
-            onClick={runner.stop}
-            className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
-          >
+          <button type="button" data-testid="run-stop" onClick={runner.stop} className={secondaryButton}>
             <Square className="size-4" aria-hidden />
             Stop
           </button>
@@ -194,7 +193,7 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
             change(original)
             editor.current?.focus()
           }}
-          className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel disabled:cursor-not-allowed disabled:opacity-50"
+          className={`${secondaryButton} disabled:cursor-not-allowed disabled:opacity-50`}
         >
           <RotateCcw className="size-4" aria-hidden />
           Reset
@@ -207,7 +206,7 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
               runner.restart()
               editor.current?.focus()
             }}
-            className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
+            className={secondaryButton}
           >
             <RefreshCw className="size-4" aria-hidden />
             Restart

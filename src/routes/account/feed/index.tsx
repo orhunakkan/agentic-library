@@ -1,17 +1,17 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { type FeedNotice, FeedPage } from '~/client/features/feeds/FeedPage'
-import { FEED_DONE_TEXT, FEED_NOTICE_TEXT } from '~/client/features/feeds/feed-messages'
+import { FeedPage } from '~/client/features/feeds/FeedPage'
+import { FEED_DONE_TEXT, FEED_NOTICE_TEXT, type FeedDone, type FeedError } from '~/client/features/feeds/feed-messages'
 import { getFeed } from '~/server/account-functions'
 import { handleFeedForm } from '~/server/feeds/actions'
 import { SITE_NAME } from '~/shared/lib/site'
 
 interface FeedSearch {
-  status?: keyof typeof FEED_DONE_TEXT
-  error?: keyof typeof FEED_NOTICE_TEXT
+  status?: FeedDone
+  error?: FeedError
 }
 
-const STATUSES = Object.keys(FEED_DONE_TEXT) as (keyof typeof FEED_DONE_TEXT)[]
-const ERRORS = Object.keys(FEED_NOTICE_TEXT) as (keyof typeof FEED_NOTICE_TEXT)[]
+const STATUSES = Object.keys(FEED_DONE_TEXT) as FeedDone[]
+const ERRORS = Object.keys(FEED_NOTICE_TEXT) as FeedError[]
 
 export const Route = createFileRoute('/account/feed/')({
   validateSearch: (search: Record<string, unknown>): FeedSearch => ({
@@ -31,6 +31,5 @@ export const Route = createFileRoute('/account/feed/')({
 
 function FeedScreen() {
   const { status, error } = Route.useSearch()
-  const notice: FeedNotice | undefined = status ?? error
-  return <FeedPage state={Route.useLoaderData()} notice={notice} />
+  return <FeedPage state={Route.useLoaderData()} notice={status ?? error} />
 }

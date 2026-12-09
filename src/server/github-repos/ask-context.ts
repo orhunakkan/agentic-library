@@ -173,7 +173,7 @@ export function repoAskMessages(input: RepoAskMessagesInput): Anthropic.Beta.Bet
   ]
 }
 
-/** Why a file can't be sent, from its tree entry or its bytes; null when it can. */
+/** Why a file can't be sent, from its tree entry or its bytes. */
 type Unsent = 'over 1 MB' | 'a picture' | 'a symbolic link' | 'a submodule' | 'not text'
 
 /** A file read for Ask: its text, cut, or why it can't be sent. */

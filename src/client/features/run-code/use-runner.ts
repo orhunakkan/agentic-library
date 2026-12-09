@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { engineBase } from '~/shared/run-code/engines'
 import type { RunLang } from '~/shared/run-code/langs'
 import { PYTHON_IMPORTS } from '~/shared/run-code/python-packages'
@@ -33,6 +33,14 @@ interface CurrentRun {
   timer?: ReturnType<typeof setTimeout>
 }
 
+/** Takes the run going, if there is one, out of `currentRun`, and clears its timer. */
+function takeRun(currentRun: RefObject<CurrentRun | null>): CurrentRun | null {
+  const run = currentRun.current
+  if (run?.timer) clearTimeout(run.timer)
+  currentRun.current = null
+  return run
+}
+
 /**
  * Runs examples in `lang`. Python and SQL run in the session's frame for the language, so their state carries over;
  * JavaScript and TypeScript get a new frame for each run, removed when it ends.
@@ -54,9 +62,7 @@ export function useRunner(lang: RunLang, session: RunSession) {
 
   const end = useCallback(
     (status: RunStatus, extra: Partial<RunnerState> = {}) => {
-      const run = currentRun.current
-      if (run?.timer) clearTimeout(run.timer)
-      currentRun.current = null
+      const run = takeRun(currentRun)
       if (!(isSessionLang(lang) && keepsFrame(status))) removeFrame()
       setState((s) => ({ ...s, ...extra, status, output: run?.output ?? s.output }))
     },
@@ -109,9 +115,7 @@ export function useRunner(lang: RunLang, session: RunSession) {
     window.addEventListener('message', onMessage)
     return () => {
       window.removeEventListener('message', onMessage)
-      const run = currentRun.current
-      if (run?.timer) clearTimeout(run.timer)
-      currentRun.current = null
+      const run = takeRun(currentRun)
       /** A session's frame outlives the dialog, unless a run was going: its worker may never be free again. */
       if (run || !isSessionLang(lang)) removeFrame()
       else frame.current = null
@@ -166,9 +170,7 @@ export function useRunner(lang: RunLang, session: RunSession) {
 
   /** Ends the session's frame for the language, and every variable or table in it, stopping any run. */
   const restart = useCallback(() => {
-    const run = currentRun.current
-    if (run?.timer) clearTimeout(run.timer)
-    currentRun.current = null
+    takeRun(currentRun)
     frame.current = null
     if (isSessionLang(lang)) session.end(lang)
     setState({ ...IDLE, status: 'restarted' })

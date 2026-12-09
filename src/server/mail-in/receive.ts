@@ -39,21 +39,19 @@ function tokenOf(recipient: string | null, domain: string): string | null {
   return at > 0 && address.slice(at + 1) === domain && TOKEN.test(token) ? token : null
 }
 
+/** The oldest a waiting item may be received to be opened or fetched, before a sweep has deleted it. */
+export const keptSince = (now = new Date()) => new Date(now.getTime() - MAIL_KEEP_MS)
+
 /** Deletes the reader's waiting mail received more than 30 days before `now`. */
 export async function sweepMailItems(db: Db, userId: number, now = new Date()): Promise<void> {
-  await db`
-    delete from mail_items
-    where user_id = ${userId} and received_at < ${new Date(now.getTime() - MAIL_KEEP_MS)}`
+  await db`delete from mail_items where user_id = ${userId} and received_at < ${keptSince(now)}`
 }
 
 /** Deletes every reader's waiting mail received more than 30 days ago, with the server's other sweeps. */
 export async function sweepAllMailItems(db: Db, now = new Date()): Promise<number> {
-  const swept = await db`delete from mail_items where received_at < ${new Date(now.getTime() - MAIL_KEEP_MS)}`
+  const swept = await db`delete from mail_items where received_at < ${keptSince(now)}`
   return swept.count
 }
-
-/** The oldest a waiting item may be received to be opened or fetched, before a sweep has deleted it. */
-export const keptSince = (now = new Date()) => new Date(now.getTime() - MAIL_KEEP_MS)
 
 interface NewItem {
   kind: 'newsletter' | 'file'

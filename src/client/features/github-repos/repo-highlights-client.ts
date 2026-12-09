@@ -2,6 +2,7 @@ import { type ChangeResult, post } from '~/client/lib/post'
 import type { RepoHighlightView } from '~/shared/github-repos/highlights'
 import { repoPath } from '~/shared/github-repos/links'
 import type { HighlightColor } from '~/shared/highlights/colors'
+import { isObject } from '~/shared/lib/json-shape'
 
 /** Why a change to a repository highlight didn't happen, as the endpoints answer it. */
 export type RepoHighlightProblem =
@@ -39,7 +40,7 @@ async function send<T>(
   try {
     response = await post(path, body)
     const json: unknown = await response.json().catch(() => ({}))
-    answer = typeof json === 'object' && json !== null ? (json as Record<string, unknown>) : {}
+    answer = isObject(json) ? json : {}
   } catch {
     return { ok: false, problem: 'failed' }
   }

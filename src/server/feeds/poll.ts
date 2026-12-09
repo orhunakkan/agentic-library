@@ -41,21 +41,24 @@ export async function pollFeed(db: Pool, feed: FeedRow, options: WebFetchOptions
     ...(feed.etag ? { etag: feed.etag } : {}),
     ...(feed.lastModified ? { lastModified: feed.lastModified } : {}),
   })
-  const read =
-    fetched.ok && !fetched.notModified && readFeed(fetched.body, fetched.contentType, fetched.finalUrl, options)
-  if (fetched.ok && (fetched.notModified || read)) {
-    if (!read) {
-      await checked(db, feed)
-      return 0
-    }
-    return (await db.begin(async (tx) => {
-      const added = await storeItems(tx, feed.id, feed.userId, read.items, { first: false })
-      await checked(tx, feed, { ...read, etag: fetched.etag, lastModified: fetched.lastModified })
-      return added
-    })) as number
+  if (!fetched.ok) {
+    await failed(db, feed.id, fetched.problem, fetched.gone === true)
+    return 0
   }
-  await failed(db, feed.id, fetched.ok ? 'unreadable' : fetched.problem, !fetched.ok && fetched.gone === true)
-  return 0
+  if (fetched.notModified) {
+    await checked(db, feed)
+    return 0
+  }
+  const read = readFeed(fetched.body, fetched.contentType, fetched.finalUrl, options)
+  if (!read) {
+    await failed(db, feed.id, 'unreadable', false)
+    return 0
+  }
+  return (await db.begin(async (tx) => {
+    const added = await storeItems(tx, feed.id, feed.userId, read.items, { first: false })
+    await checked(tx, feed, { ...read, etag: fetched.etag, lastModified: fetched.lastModified })
+    return added
+  })) as number
 }
 
 /**

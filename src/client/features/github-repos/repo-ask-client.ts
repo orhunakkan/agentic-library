@@ -1,6 +1,7 @@
 import type { AskEvent } from '~/shared/ask/events'
 import type { ThreadCitation, ThreadTurn } from '~/shared/ask/thread'
 import type { AiProvider } from '~/shared/lib/ai-models'
+import { isObject } from '~/shared/lib/json-shape'
 import { citationMarker, cleanModelText } from '../ask/answer-format'
 import { ASK_REFUSALS, type AskProblem, readEvents } from '../ask/ask-client'
 import { failureText } from '../ask/ask-problems'
@@ -39,7 +40,7 @@ export async function sendRepoQuestion(
   })
   if (response.ok && response.body) return { ok: true, events: readEvents(response.body) }
   const body: unknown = await response.json().catch(() => ({}))
-  const { error, retryAt } = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
+  const { error, retryAt }: Record<string, unknown> = isObject(body) ? body : {}
   const problem = GITHUB[String(error)] ?? ASK_REFUSALS.find((p) => p === error) ?? 'failed'
   return { ok: false, problem, ...(typeof retryAt === 'string' ? { retryAt } : {}) }
 }

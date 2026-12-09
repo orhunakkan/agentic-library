@@ -276,15 +276,10 @@ async function fetchWeb(address: string, kind: Kind, options: WebFetchOptions & 
         current = redirectTarget(response.headers.location, current, options)
         continue
       }
-      const problem = statusProblem(status)
+      const problem = statusProblem(status) ?? typeProblem(kind, mediaType(response.headers['content-type']))
       if (problem) {
         response.destroy()
         throw new Failure(problem, status)
-      }
-      const refused = typeProblem(kind, mediaType(response.headers['content-type']))
-      if (refused) {
-        response.destroy()
-        throw new Failure(refused, status)
       }
       const body = await readBody(response, MAX_BYTES[kind], timeouts.stallMs)
       if (kind === 'page' && !response.headers['content-type'] && !looksLikeHtml(body))
