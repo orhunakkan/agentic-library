@@ -1,5 +1,5 @@
 import type { DraftBook } from './blocks.ts'
-import { cleanDescription, NO_DETAILS } from './details.ts'
+import { cleanDescription, NO_DETAILS, oneLine } from './details.ts'
 import { chaptersOf, languageTag, titleFromFileName } from './detect.ts'
 import { type HtmlItem, parseHtml, walkHtml } from './html.ts'
 import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
@@ -24,7 +24,7 @@ const utf8 = new TextDecoder('utf-8')
 async function coreProperties(zip: ReturnType<typeof openZip>) {
   const entry = zip.get('docProps/core.xml')
   const core = entry ? parseHtml(utf8.decode(await entry.read())) : null
-  const dc = (name: string) => core?.getElementsByTagName(`dc:${name}`)[0]?.text.replace(/\s+/g, ' ').trim() || null
+  const dc = (name: string) => oneLine(core?.getElementsByTagName(`dc:${name}`)[0]?.text)
   return { title: dc('title'), author: dc('creator'), language: dc('language'), description: dc('description') }
 }
 

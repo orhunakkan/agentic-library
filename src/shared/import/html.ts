@@ -71,7 +71,8 @@ export function parseHtml(html: string): HTMLElement {
   })
 }
 
-function tagOf(node: Node): string {
+/** An element's tag name in lower case; empty for text and any other node. */
+export function tagOf(node: Node): string {
   return node.nodeType === NodeType.ELEMENT_NODE ? ((node as HTMLElement).rawTagName ?? '').toLowerCase() : ''
 }
 
@@ -130,7 +131,7 @@ const TEX = /^(?:application\/x-tex|text\/x-tex|application\/x-latex|tex|latex)$
  * which Temml writes for Markdown maths. A formula over the caps the server takes keeps only its alt text, or its
  * text.
  */
-function mathRun(el: HTMLElement): Run {
+function mathRun(el: HTMLElement): MathRun | TextRun {
   let tex = ''
   const math = mathFromHtml(el, (dropped) => {
     if (!tex && TEX.test(dropped.getAttribute('encoding') ?? '')) tex = dropped.text.trim()
@@ -415,7 +416,6 @@ function walk(node: Node, out: HtmlItem[], state: Walk, except = ''): void {
 function mathTitle(el: HTMLElement): string {
   const run = mathRun(el)
   if ('text' in run) return run.text
-  if (!('math' in run)) return ''
   const text = (children: readonly MathChild[]): string =>
     children.map((child) => (typeof child === 'string' ? child : text(child.children))).join('')
   return run.tex ? `$${run.tex}$` : run.alt || text(run.math)

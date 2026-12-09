@@ -119,50 +119,53 @@ function phraseStarts(text: string, tokens: Token[], words: readonly Token[], qu
   return starts
 }
 
-function searchPhrase(content: BookContent, query: string, options: SearchOptions): BookSearchHit[] {
-  const words = tokenize(query)
-  if (words.map((w) => w.folded).join('').length < 2) return []
+/**
+ * The paragraphs `snippetOf` finds a match in, as hits in reading order: the first on each page, up to `limit` hits
+ * and no further than the page at index `upTo`.
+ */
+function collectHits(
+  content: BookContent,
+  options: SearchOptions,
+  snippetOf: (text: string, tokens: Token[]) => BookSearchHit['snippet'] | null,
+): BookSearchHit[] {
   const limit = options.limit ?? 50
   const hits: BookSearchHit[] = []
   const seen = new Set<string>()
   for (const para of paragraphs(content)) {
     if (hits.length >= limit || para.pageIndex > (options.upTo ?? Number.POSITIVE_INFINITY)) break
     if (seen.has(para.href)) continue
-    const tokens = tokenize(para.text)
-    const starts = phraseStarts(para.text, tokens, words, query, options.capitals === true)
-    if (!starts.length) continue
+    const snippet = snippetOf(para.text, tokenize(para.text))
+    if (!snippet) continue
+    seen.add(para.href)
+    hits.push({ href: para.href, chapterTitle: para.chapterTitle, page: para.page, snippet })
+  }
+  return hits
+}
+
+function searchPhrase(content: BookContent, query: string, options: SearchOptions): BookSearchHit[] {
+  const words = tokenize(query)
+  if (words.map((w) => w.folded).join('').length < 2) return []
+  return collectHits(content, options, (text, tokens) => {
+    const starts = phraseStarts(text, tokens, words, query, options.capitals === true)
+    if (!starts.length) return null
     const inMatch = new Set(starts.flatMap((start) => words.map((_, j) => start + j)))
     const hitTokens = new Set([...inMatch].map((i) => tokens[i]))
     const startSet = new Set(starts)
-    seen.add(para.href)
-    const snippet = snippetAround(
-      para.text,
+    return snippetAround(
+      text,
       tokens,
       (t) => hitTokens.has(t),
       (i) => inMatch.has(i) && inMatch.has(i - 1) && !startSet.has(i),
     )
-    hits.push({ href: para.href, chapterTitle: para.chapterTitle, page: para.page, snippet })
-  }
-  return hits
+  })
 }
 
 export function searchBook(content: BookContent, query: string, options: SearchOptions = {}): BookSearchHit[] {
   if (options.phrase) return searchPhrase(content, query, options)
   const words = foldText(query).split(' ').filter(Boolean)
   if (words.join('').length < 2) return []
-  const limit = options.limit ?? 50
   const isHit = (t: Token) => words.some((w) => t.folded.startsWith(w))
-  const hits: BookSearchHit[] = []
-  const seen = new Set<string>()
-
-  for (const para of paragraphs(content)) {
-    if (hits.length >= limit || para.pageIndex > (options.upTo ?? Number.POSITIVE_INFINITY)) break
-    if (seen.has(para.href)) continue
-    const tokens = tokenize(para.text)
-    if (!words.every((w) => tokens.some((t) => t.folded.startsWith(w)))) continue
-    seen.add(para.href)
-    const snippet = snippetAround(para.text, tokens, isHit)
-    hits.push({ href: para.href, chapterTitle: para.chapterTitle, page: para.page, snippet })
-  }
-  return hits
+  return collectHits(content, options, (text, tokens) =>
+    words.every((w) => tokens.some((t) => t.folded.startsWith(w))) ? snippetAround(text, tokens, isHit) : null,
+  )
 }

@@ -21,6 +21,9 @@ export const NO_DETAILS: BookDetails = {
   seriesNumber: null,
 }
 
+/** A metadata field's text on one line, each run of whitespace one space, trimmed; null when nothing is left. */
+export const oneLine = (text: string | null | undefined): string | null => text?.replace(/\s+/g, ' ').trim() || null
+
 const range = (from: number, to: number) => `${String.fromCharCode(from)}-${String.fromCharCode(to)}`
 /**
  * Control characters, bidi embeddings, overrides and isolates, and the noncharacters U+FFFE and U+FFFF, which XML

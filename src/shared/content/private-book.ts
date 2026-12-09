@@ -407,9 +407,10 @@ export function privateAudiobookPlayer(
     startMs: chapter.startMs,
   }))
   const pageHref = (source: { number: number }) => {
-    const textIndex = chapterMap && textFor(chapterMap.map, source.number)
-    const chapter = textIndex === null ? undefined : chapterMap?.textChapters[textIndex]
-    return chapterMap && chapter ? chapterPageHref(chapterMap.ebookSlug, chapter.slug, 1) : null
+    if (!chapterMap) return null
+    const textIndex = textFor(chapterMap.map, source.number)
+    const chapter = textIndex === null ? undefined : chapterMap.textChapters[textIndex]
+    return chapter ? chapterPageHref(chapterMap.ebookSlug, chapter.slug, 1) : null
   }
   return { book: privatePlayerBook(book.id, book), episodes: playerEpisodes(sources, pageHref) }
 }

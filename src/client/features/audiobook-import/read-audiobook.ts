@@ -19,7 +19,7 @@ import {
 import { playOrder, titleFromFileName } from '~/shared/audiobooks/order'
 import { sniffAudio } from '~/shared/audiobooks/sniff'
 import { LANGUAGE_TAG, type SourceCover } from '~/shared/import/blocks'
-import { type BookDetails, cleanDescription } from '~/shared/import/details'
+import { type BookDetails, cleanDescription, NO_DETAILS } from '~/shared/import/details'
 import { sniffImage } from '~/shared/import/image'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { type AudiobookProblem, problem } from './audiobook-problems'
@@ -206,7 +206,7 @@ export async function readAudiobook(picked: readonly File[], options: ReadOption
     author: author.slice(0, 200),
     narrator: composer && composer !== author ? composer.slice(0, 200) : '',
     language: LANGUAGE_TAG.test(language) ? language : 'en',
-    details: { description, isbn: null, publisher: null, publishedYear: year, series: null, seriesNumber: null },
+    details: { ...NO_DETAILS, description, publishedYear: year },
     cover: await coverOf(first.file, parse),
     chapters: built.chapters,
     from: built.from,

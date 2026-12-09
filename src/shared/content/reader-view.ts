@@ -142,6 +142,7 @@ function pagedView(ctx: ReaderContext, content: PagedBook, part: string, n?: str
   const range = (from: number, to: number) =>
     Array.from({ length: to - from + 1 }, (_, i) => pagedHref(content.slug, from + i))
   const navChapters = content.chapters.map((c) => ({ title: c.title, pageHrefs: range(c.startPage, c.endPage) }))
+  const pageIndex = pageNumber - chapter.startPage
 
   return {
     book,
@@ -162,8 +163,8 @@ function pagedView(ctx: ReaderContext, content: PagedBook, part: string, n?: str
     breadcrumbs,
     documentTitle: `${breadcrumbs.join(' › ')} | ${book.collectionTitle}`,
     canonicalPath: pagedHref(content.slug, pageNumber),
-    nav: buildNavigation(navChapters, chapterIndex, pageNumber - chapter.startPage),
-    words: wordsFrom(ctx, content, navChapters, chapterIndex, pageNumber - chapter.startPage),
+    nav: buildNavigation(navChapters, chapterIndex, pageIndex),
+    words: wordsFrom(ctx, content, navChapters, chapterIndex, pageIndex),
     page: { kind: 'paged', pageNumber, blocks: page.blocks, footnotes: page.footnotes },
   }
 }

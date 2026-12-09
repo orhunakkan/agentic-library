@@ -43,6 +43,10 @@ export function sourceKind(fileName: string): SourceKind | null {
 /** What a reader is told about a file the importer doesn't read. */
 export const UNKNOWN_FILE_TEXT = 'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.'
 
+/** A reader's failure as the importer tells it, ended with a full stop unless the reader's message ends a sentence. */
+const unreadable = (message: string) =>
+  new ImportError(`This file couldn’t be read: ${message}${/[.?!]$/.test(message) ? '' : '.'}`)
+
 /**
  * `maths` loads the TeX converter for Markdown maths, and is only called for a book with maths in it; `mammoth` loads
  * the Word converter, and is only called for a Word document.
@@ -61,7 +65,7 @@ export async function openBook(
     book = await readSource(kind, bytes, fileName, { maths, mammoth })
   } catch (error) {
     const { message } = error as Error
-    throw new ImportError(`This file couldn’t be read: ${message}${/[.?!]$/.test(message) ? '' : '.'}`)
+    throw unreadable(message)
   }
   return finishDraft(book)
 }
@@ -100,7 +104,7 @@ export async function openEpub(
     const { message } = error as Error
     if (error instanceof ZipError && /ZIP64/.test(message))
       throw new ImportError('This EPUB is too large to read (over 4 GB).')
-    throw new ImportError(`This file couldn’t be read: ${message}${/[.?!]$/.test(message) ? '' : '.'}`)
+    throw unreadable(message)
   }
 }
 

@@ -2,7 +2,7 @@ import { NodeType } from 'node-html-parser'
 import { isClipEnd, isClipText } from '../audiobooks/overlay.ts'
 import { textDirectionOrNull } from '../content/direction.ts'
 import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
-import { type BookDetails, cleanDescription, yearFrom } from './details.ts'
+import { type BookDetails, cleanDescription, oneLine, yearFrom } from './details.ts'
 import { type ChapterLevel, chaptersOf, type FileStart, languageTag, titleFromFileName } from './detect.ts'
 import {
   epubTypes,
@@ -142,7 +142,7 @@ export async function readEpub(file: Uint8Array | Blob, options: EpubOptions = {
     walkHtml(body, items, { pictures: pool.lookup(dirname(path)), notes: (href) => notes(targetOf(href, path)) })
   }
 
-  const dc = (name: string) => opf.getElementsByTagName(`dc:${name}`)[0]?.text.replace(/\s+/g, ' ').trim() || null
+  const dc = (name: string) => oneLine(opf.getElementsByTagName(`dc:${name}`)[0]?.text)
   const title = dc('title') ?? titleFromFileName(options.fileName ?? 'Untitled')
 
   const isbn =
@@ -184,8 +184,8 @@ export async function readEpub(file: Uint8Array | Blob, options: EpubOptions = {
  * The narration, from each spine item's `media-overlay` SMIL file, in spine order. A clip's text is its element's,
  * whitespace collapsed, read after the walk took back links out of notes. A clip is dropped when its element is
  * missing or empty, it couldn't be stored (`isClipText`, `isClipEnd`), or its audio file isn't in the EPUB; a SMIL
- * file that is
- * missing or can't be read is passed over, as the narration is extra to the book. Null when no clip is left.
+ * file that is missing or can't be read is passed over, as the narration is extra to the book. Null when no clip is
+ * left.
  */
 async function readOverlay(
   opf: Opf,

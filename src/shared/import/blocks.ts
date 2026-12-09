@@ -205,9 +205,7 @@ function checkMathRun(value: Record<string, unknown>): MathRun {
     out.display = true
   }
   if (run.alt !== undefined) {
-    if (typeof run.alt !== 'string') throw invalid('alt must be text')
-    const alt = cleanAlt(run.alt)
-    if (alt.length > ALT_MAX) throw new UploadError('too-long', `alt: longer than ${ALT_MAX} characters`)
+    const alt = checkAlt(run.alt)
     if (alt) out.alt = alt
   }
   if (run.tex !== undefined) out.tex = string(run.tex, MATH_TEXT_MAX, 'tex', true)
@@ -285,14 +283,20 @@ export const cleanAlt = (text: string): string => cleanText(text).replace(/\s+/g
 
 const runsText = (runs: readonly Run[]) => runs.reduce((n, r) => n + ('text' in r ? r.text.length : 0), 0)
 
+/** A picture's or a formula's alt text, cleaned: refused when it isn't text or is longer than `ALT_MAX`. */
+function checkAlt(value: unknown): string {
+  if (typeof value !== 'string') throw invalid('alt must be text')
+  const alt = cleanAlt(value)
+  if (alt.length > ALT_MAX) throw new UploadError('too-long', `alt: longer than ${ALT_MAX} characters`)
+  return alt
+}
+
 function checkImage(value: Record<string, unknown>): ImageBlock {
   const block = shape(value, ['type', 'image', 'alt'], ['caption'])
   const pictureNumber = block.image
   if (!isInt(pictureNumber, 0, MAX_BOOK_IMAGES))
     throw invalid(`image must be a picture number from 0 to ${MAX_BOOK_IMAGES}`)
-  if (typeof block.alt !== 'string') throw invalid('alt must be text')
-  const alt = cleanAlt(block.alt)
-  if (alt.length > ALT_MAX) throw new UploadError('too-long', `alt: longer than ${ALT_MAX} characters`)
+  const alt = checkAlt(block.alt)
   const caption = block.caption === undefined ? [] : checkRuns(block.caption)
   if (runsText(caption) > CAPTION_MAX)
     throw new UploadError('too-long', `caption: longer than ${CAPTION_MAX} characters`)

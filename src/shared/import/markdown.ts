@@ -20,7 +20,7 @@ import { type MathsLoader, mathsExtension, needsMaths } from './markdown-maths.t
 import { decodePath, dirname, joinPath } from './path.ts'
 import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
 import { parseSeriesNumber, seriesNameFrom } from './series.ts'
-import { openZip, type ZipEntry, type ZipOptions } from './zip.ts'
+import { isHidden, openZip, type ZipEntry, type ZipOptions } from './zip.ts'
 
 export interface MarkdownBook extends DraftBook {
   chapterLevel: ChapterLevel | null
@@ -124,7 +124,6 @@ export async function readMarkdownFile(
 const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path)
 const COVER_NAMES = ['cover.jpg', 'cover.jpeg', 'cover.png']
 const MAX_ZIP_COVER_BYTES = 10 * MB
-const isHidden = (path: string) => path.split('/').some((part) => part.startsWith('.') || part === '__MACOSX')
 const shallowFirst = (a: string, b: string) => a.split('/').length - b.split('/').length || naturalOrder.compare(a, b)
 
 export function summaryOrder(summary: string, summaryPath: string, available: ReadonlySet<string>): string[] {

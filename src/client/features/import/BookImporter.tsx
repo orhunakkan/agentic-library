@@ -191,7 +191,7 @@ export function BookImporter({
       }
       const bytes = new Uint8Array(await file.arrayBuffer())
       const draft = await openBook(file.name, bytes)
-      const koreader = epubSource(file.name, bytes, draft)
+      const koreader = epubSource(fileSource(file.name, bytes), draft)
       if (picks.isCurrent(pick)) setStage({ kind: 'review', draft, fileName: file.name, koreader })
     } catch (error) {
       if (!picks.isCurrent(pick)) return
@@ -203,8 +203,7 @@ export function BookImporter({
   /** Reads an EPUB by slices, so a narrated one's audio stays on disk, then checks whether its narration can come too. */
   async function readEpubFile(file: File, pick: PickToken) {
     const { draft, overlay } = await openEpub(file)
-    const source = await fileSourceOf(file)
-    const koreader = source && (draft.spine ? { ...source, spine: draft.spine } : source)
+    const koreader = epubSource(await fileSourceOf(file), draft)
     if (!picks.isCurrent(pick)) return
     setStage({
       kind: 'review',
@@ -522,7 +521,7 @@ async function readForQueue(file: File): Promise<QueueRead> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (sourceKind(file.name) !== 'pdf') {
     const draft = await openBook(file.name, bytes)
-    return { draft, koreader: epubSource(file.name, bytes, draft) }
+    return { draft, koreader: epubSource(fileSource(file.name, bytes), draft) }
   }
   const source = fileSource(file.name, bytes)
   const { openPdf } = await import('./pdf-open')
@@ -531,9 +530,8 @@ async function readForQueue(file: File): Promise<QueueRead> {
   return { draft: book.draft, close: () => book.close(), koreader }
 }
 
-/** An EPUB's fingerprints and spine, so KOReader can find its book; null for a file KOReader can't sync. */
-function epubSource(fileName: string, bytes: Uint8Array, draft: DraftBook): KoreaderSource | null {
-  const source = fileSource(fileName, bytes)
+/** A file's fingerprints with an EPUB's spine, so KOReader can find its book; null for a file KOReader can't sync. */
+function epubSource(source: KoreaderSource | null, draft: DraftBook): KoreaderSource | null {
   return source && (draft.spine ? { ...source, spine: draft.spine } : source)
 }
 

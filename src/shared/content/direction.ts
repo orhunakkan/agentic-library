@@ -1,3 +1,5 @@
+import { isObject } from '../lib/json-shape.ts'
+
 /**
  * Which way a book's lines run. The server and the browser must agree, or a page would change direction while it
  * hydrates, so this is a fixed list rather than `Intl.Locale.getTextInfo()`, which Firefox lacks.
@@ -79,12 +81,10 @@ function runTexts(value: unknown, into: string[]): void {
     for (const item of value) runTexts(item, into)
     return
   }
-  if (typeof value !== 'object' || value === null) return
-  const node = value as Record<string, unknown>
-  if (node.type === 'code' || node.style === 'code') return
-  if (typeof node.text === 'string') into.push(node.text)
+  if (!isObject(value) || value.type === 'code' || value.style === 'code') return
+  if (typeof value.text === 'string') into.push(value.text)
   for (const key of ['runs', 'paragraphs', 'items', 'lists', 'head', 'body', 'caption'])
-    if (key in node) runTexts(node[key], into)
+    if (key in value) runTexts(value[key], into)
 }
 
 /** The chapter titles and the text of the first chapters, up to 5,000 characters. */

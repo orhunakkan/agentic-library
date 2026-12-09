@@ -43,6 +43,8 @@ th, td { border: 1px solid currentColor; padding: 0.2em 0.4em; }
 `
 
 const extension = (type: EpubImageType) => (type === 'image/png' ? 'png' : 'jpg')
+/** Where a picture, or the cover, is kept in the EPUB, from its `OEBPS` folder. */
+const imagePath = (name: number | 'cover', type: EpubImageType) => `images/${name}.${extension(type)}`
 const chapterName = (place: number) => `chapter-${String(place).padStart(4, '0')}.xhtml`
 
 /** An XHTML document of the book's language and direction, with the book's style sheet at `css`. */
@@ -89,12 +91,7 @@ function packageDocument(
     ...(source.cover
       ? [
           item('cover', 'cover.xhtml', 'application/xhtml+xml'),
-          item(
-            'cover-image',
-            `images/cover.${extension(source.cover.mediaType)}`,
-            source.cover.mediaType,
-            'cover-image',
-          ),
+          item('cover-image', imagePath('cover', source.cover.mediaType), source.cover.mediaType, 'cover-image'),
         ]
       : []),
     ...chapters.map((chapter) =>
@@ -105,7 +102,7 @@ function packageDocument(
         chapter.math ? 'mathml' : '',
       ),
     ),
-    ...pictures.map(([n, image]) => item(`image-${n}`, `images/${n}.${extension(image.mediaType)}`, image.mediaType)),
+    ...pictures.map(([n, image]) => item(`image-${n}`, imagePath(n, image.mediaType), image.mediaType)),
   ]
   const spine = [
     ...(source.cover ? ['<itemref idref="cover"/>'] : []),
@@ -151,7 +148,7 @@ export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayB
           const image = source.images.get(pictureNumber)
           if (!image) return null
           used.set(pictureNumber, image)
-          return `../images/${pictureNumber}.${extension(image.mediaType)}`
+          return `../${imagePath(pictureNumber, image.mediaType)}`
         },
       }
       const page = pageToXhtml(html, context)
@@ -168,7 +165,7 @@ export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayB
   })
   const pictures = [...used].sort(([a], [b]) => a - b)
   const { cover } = source
-  const coverFile = cover && `images/cover.${extension(cover.mediaType)}`
+  const coverFile = cover && imagePath('cover', cover.mediaType)
 
   const entries: ZipWriteEntry[] = [
     { name: 'mimetype', data: 'application/epub+zip', store: true },
@@ -196,7 +193,7 @@ export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayB
       : []),
     ...chapters.map((chapter) => ({ name: `OEBPS/text/${chapter.name}`, data: chapter.xhtml })),
     ...pictures.map(([n, image]) => ({
-      name: `OEBPS/images/${n}.${extension(image.mediaType)}`,
+      name: `OEBPS/${imagePath(n, image.mediaType)}`,
       data: image.bytes,
       store: true,
     })),

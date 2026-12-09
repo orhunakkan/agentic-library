@@ -25,6 +25,9 @@ export interface ZipOptions {
 
 const utf8 = new TextDecoder('utf-8')
 
+/** Whether a path in an archive is hidden: it is or is in a dot file or folder, or in macOS's `__MACOSX` folder. */
+export const isHidden = (path: string) => path.split('/').some((part) => part.startsWith('.') || part === '__MACOSX')
+
 /** The most the end-of-directory record can sit from the end of the file: its own 22 bytes and a comment. */
 const END_SEARCH = 22 + 0xffff
 

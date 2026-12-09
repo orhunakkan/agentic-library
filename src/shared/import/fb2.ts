@@ -1,9 +1,9 @@
 import { type HTMLElement, type Node, NodeType, TextNode } from 'node-html-parser'
 import type { DraftBook, Run, SourceCover } from './blocks.ts'
-import { cleanDescription, yearFrom } from './details.ts'
+import { cleanDescription, oneLine, yearFrom } from './details.ts'
 import { chaptersOf, languageTag, titleFromFileName } from './detect.ts'
 import { capped } from './epub.ts'
-import { type HtmlItem, noteParagraphs, parseHtml, walkHtml } from './html.ts'
+import { type HtmlItem, noteParagraphs, parseHtml, tagOf, walkHtml } from './html.ts'
 import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
 import { MB, PUBLISHER_MAX } from './limits.ts'
@@ -11,7 +11,7 @@ import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
 import { escapeAttribute, escapeHtml } from './render.ts'
 import { parseSeriesNumber, seriesNameFrom } from './series.ts'
 import { decodeDeclared } from './text.ts'
-import { openZip, type ZipOptions } from './zip.ts'
+import { isHidden, openZip, type ZipOptions } from './zip.ts'
 
 export class Fb2Error extends Error {
   name = 'Fb2Error'
@@ -21,10 +21,7 @@ export class Fb2Error extends Error {
 const DECLARATION = /<\?xml\b[^>]*?\bencoding\s*=\s*["']([\w.:-]+)["']/i
 const MAX_FB2_COVER_BYTES = 10 * MB
 
-const tagOf = (node: Node) =>
-  node.nodeType === NodeType.ELEMENT_NODE ? ((node as HTMLElement).rawTagName ?? '').toLowerCase() : ''
 const elements = (el: HTMLElement, tag: string) => el.childNodes.filter((c) => tagOf(c) === tag) as HTMLElement[]
-const tidy = (text: string | null | undefined) => text?.replace(/\s+/g, ' ').trim() || null
 
 /** An element's link, from an `href` in any namespace: FictionBook writes `l:href`, and some tools `xlink:href`. */
 function hrefOf(el: HTMLElement): string {
@@ -55,7 +52,7 @@ function inline(node: Node): string {
   if (node.nodeType !== NodeType.ELEMENT_NODE) return ''
   const el = node as HTMLElement
   const tag = tagOf(el)
-  const inner = el.childNodes.map(inline).join('')
+  const inner = inlineHtml(el)
   const html = INLINE_TAGS.get(tag)
   if (html) return `<${html}>${inner}</${html}>`
   if (tag === 'a') {
@@ -66,10 +63,15 @@ function inline(node: Node): string {
   return inner
 }
 
+/** A node's children as one string of inline HTML. */
+function inlineHtml(node: Node): string {
+  return node.childNodes.map(inline).join('')
+}
+
 /** A title's paragraphs, joined into one line of inline HTML. */
 function titleHtml(title: HTMLElement): string {
   const paragraphs = elements(title, 'p')
-  return (paragraphs.length ? paragraphs : [title]).map((p) => p.childNodes.map(inline).join('').trim()).join(' ')
+  return (paragraphs.length ? paragraphs : [title]).map((p) => inlineHtml(p).trim()).join(' ')
 }
 
 const boldLine = (html: string) => (html ? `<p><strong>${html}</strong></p>` : '')
@@ -86,7 +88,7 @@ function poemHtml(poem: HTMLElement, depth: number): string {
         const part = tagOf(c)
         return part === 'title' || part === 'subtitle' ? boldLine(titleHtml(c as HTMLElement)) : ''
       })
-      const lines = elements(el, 'v').map((v) => `${v.childNodes.map(inline).join('').trim()}<br>`)
+      const lines = elements(el, 'v').map((v) => `${inlineHtml(v).trim()}<br>`)
       return `${head.join('')}<p>${lines.join('')}</p>`
     })
     .join('')
@@ -96,9 +98,7 @@ function tableHtml(table: HTMLElement): string {
   const rows = elements(table, 'tr').map((row) => {
     const cells = row.childNodes.flatMap((cell) => {
       const tag = tagOf(cell)
-      return tag === 'th' || tag === 'td'
-        ? [`<${tag}>${(cell as HTMLElement).childNodes.map(inline).join('')}</${tag}>`]
-        : []
+      return tag === 'th' || tag === 'td' ? [`<${tag}>${inlineHtml(cell)}</${tag}>`] : []
     })
     return `<tr>${cells.join('')}</tr>`
   })
@@ -125,9 +125,9 @@ function blockHtml(node: Node, depth: number): string {
     case 'p':
     case 'text-author':
     case 'date':
-      return `<p>${el.childNodes.map(inline).join('')}</p>`
+      return `<p>${inlineHtml(el)}</p>`
     case 'subtitle':
-      return `<h4>${el.childNodes.map(inline).join('')}</h4>`
+      return `<h4>${inlineHtml(el)}</h4>`
     case 'epigraph':
     case 'cite':
       return `<blockquote>${children()}</blockquote>`
@@ -186,7 +186,7 @@ function notesOf(bodies: readonly HTMLElement[]): (href: string) => Run[][] | nu
 }
 
 function authorName(author: HTMLElement): string {
-  const part = (tag: string) => tidy(elements(author, tag)[0]?.text)
+  const part = (tag: string) => oneLine(elements(author, tag)[0]?.text)
   const names = [part('first-name'), part('middle-name'), part('last-name')].filter(Boolean)
   return names.length ? names.join(' ') : (part('nickname') ?? '')
 }
@@ -198,8 +198,6 @@ function coverOf(titleInfo: HTMLElement | null, binaries: ReadonlyMap<string, Ui
   const info = sniffImage(bytes)
   return info ? { bytes, info, from: 'fb2' } : null
 }
-
-const isHidden = (path: string) => path.split('/').some((part) => part.startsWith('.') || part === '__MACOSX')
 
 /** The FictionBook text: the file's own, or that of the first `.fb2` in a `.fb2.zip`, told apart by the ZIP's bytes. */
 async function fb2Bytes(bytes: Uint8Array, zipOptions?: ZipOptions): Promise<Uint8Array> {
@@ -239,7 +237,7 @@ export async function readFb2(
   const description = root.querySelector('description')
   const titleInfo = description?.querySelector('title-info') ?? null
   const publishInfo = description?.querySelector('publish-info') ?? null
-  const info = (el: HTMLElement | null, tag: string) => (el ? tidy(elements(el, tag)[0]?.text) : null)
+  const info = (el: HTMLElement | null, tag: string) => (el ? oneLine(elements(el, tag)[0]?.text) : null)
   const annotation = titleInfo ? elements(titleInfo, 'annotation')[0] : undefined
   const sequence = titleInfo ? elements(titleInfo, 'sequence')[0] : undefined
   const series = seriesNameFrom(sequence?.getAttribute('name'))
