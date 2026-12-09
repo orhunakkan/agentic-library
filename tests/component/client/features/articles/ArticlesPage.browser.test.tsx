@@ -6,6 +6,7 @@ import type { ArticlesState, ArticleView } from '~/shared/articles/contract'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { QueueState } from '~/shared/listen-queue/contract'
+import type { MailItemView } from '~/shared/mail-in/contract'
 import { mountAt } from '../../../../support/client/router'
 
 /** The listening queue, which each card's Add to queue button reads. */
@@ -43,7 +44,11 @@ const FILED_LATER = article('4d7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', '2026-01-10T
   archivedAt: '2026-03-03T09:00:00Z',
 })
 
-const ready = (articles: ArticleView[], mail: { address: string | null } | null = null): ArticlesState => ({
+const ready = (
+  articles: ArticleView[],
+  mail: { address: string | null } | null = null,
+  mailWaiting: MailItemView[] = [],
+): ArticlesState => ({
   state: 'ready',
   articles,
   max: 500,
@@ -51,15 +56,21 @@ const ready = (articles: ArticleView[], mail: { address: string | null } | null 
   testHosts: [],
   imageBytesUsed: 0,
   mail,
+  mailWaiting,
 })
 
 function mountPage(
   articles: ArticleView[],
-  props: { view?: 'archive'; notice?: ArticlesNotice; mail?: { address: string | null } | null } = {},
+  props: {
+    view?: 'archive'
+    notice?: ArticlesNotice
+    mail?: { address: string | null } | null
+    mailWaiting?: MailItemView[]
+  } = {},
 ) {
   return mountAt(
     props.view ? '/account/articles?view=archive' : '/account/articles',
-    <ArticlesPage state={ready(articles, props.mail)} view={props.view} notice={props.notice} />,
+    <ArticlesPage state={ready(articles, props.mail, props.mailWaiting)} view={props.view} notice={props.notice} />,
     { viewer: { username: 'ada' } },
   )
 }
@@ -236,5 +247,44 @@ describe('ArticlesPage', () => {
   ] as const)('says what %s did', async (notice, text) => {
     await mountPage([NEW], { notice, mail: { address: null } })
     await expect.element(page.getByTestId('articles-done')).toHaveTextContent(text)
+  })
+
+  it('saves a waiting newsletter as an article through the article saver, titled with its subject', async () => {
+    const waiting: MailItemView = {
+      id: '5e7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d',
+      kind: 'newsletter',
+      subject: 'Issue 42',
+      sender: { name: 'The Weekly Read', address: 'editor@weekly.example' },
+      receivedAt: '2026-12-09T09:00:00.000Z',
+      bytes: 40,
+      fileName: null,
+    }
+    const bookId = '6f7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d'
+    const json = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    const sent: [string, unknown][] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const path = String(input)
+      sent.push([path, typeof init?.body === 'string' ? JSON.parse(init.body) : null])
+      if (path === '/account/mail/open')
+        return json(200, {
+          fetch: 'f1',
+          finalUrl: 'mid:issue-42@weekly.example',
+          html: '<p>Read one page a day, and think about it.</p>',
+          subject: 'Issue 42',
+          sender: waiting.sender,
+        })
+      if (path === '/account/books/new') return json(200, { id: bookId, imageBytesLeft: 10_000_000 })
+      if (path.startsWith(`/account/books/${bookId}/`)) return json(200, { ok: true })
+      throw new TypeError('Failed to fetch')
+    })
+    await mountPage([NEW], { mail: { address: null }, mailWaiting: [waiting] })
+    await vi.waitFor(() => expect(sent.map(([path]) => path)).toContain(`/account/books/${bookId}/finish`))
+    expect(sent[0]).toEqual(['/account/mail/open', { id: waiting.id }])
+    expect(sent.find(([path]) => path === '/account/books/new')?.[1]).toMatchObject({
+      title: 'Issue 42',
+      author: 'The Weekly Read',
+      article: 'f1',
+    })
   })
 })

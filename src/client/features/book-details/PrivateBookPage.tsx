@@ -37,6 +37,7 @@ import { cn } from '~/client/lib/cn'
 import { pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { useMounted } from '~/client/lib/use-mounted'
+import { isMailArticle } from '~/shared/articles/contract'
 import { readTimeText } from '~/shared/articles/read-time'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import type { TextDirection } from '~/shared/content/direction'
@@ -205,17 +206,22 @@ export function BookHeader({
 function ArticleLine({ article }: { article: NonNullable<Page['article']> }) {
   return (
     <p className="mt-1 text-[15px] text-muted" data-testid="article-line">
-      From {article.site} · saved <LocalDate iso={article.savedAt} /> · {readTimeText(article.words)} ·{' '}
-      {article.archivedAt !== null && 'archived · '}
-      <a
-        href={article.url}
-        target="_blank"
-        rel="noopener noreferrer nofollow"
-        className={link}
-        data-testid="article-original"
-      >
-        Original article
-      </a>
+      From {article.site} · saved <LocalDate iso={article.savedAt} /> · {readTimeText(article.words)}
+      {article.archivedAt !== null && ' · archived'}
+      {!isMailArticle(article.url) && (
+        <>
+          {' · '}
+          <a
+            href={article.url}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className={link}
+            data-testid="article-original"
+          >
+            Original article
+          </a>
+        </>
+      )}
     </p>
   )
 }

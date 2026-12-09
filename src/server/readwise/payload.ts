@@ -30,6 +30,9 @@ export interface ReadwiseHighlight {
 /** The highlight's own address in Folio, which Readwise treats as its identity, so sending it again updates it. */
 export const readwiseHighlightUrl = (origin: string, id: string) => `${origin}/account/highlights/${id}`
 
+/** An article's address as Readwise's source, only for a web page: an emailed newsletter's mid: address isn't one. */
+const webSource = (url: string) => (/^https?:\/\//i.test(url) ? { source_url: url } : {})
+
 /**
  * One highlight as Readwise takes it. Its page's position in the book, plus one, keeps Readwise in reading order; a
  * highlight Folio can no longer place goes without one.
@@ -40,7 +43,7 @@ export function toReadwiseHighlight(view: HighlightView, book: ReadwiseBook, ori
     ...(book.title ? { title: book.title.slice(0, MAX_TITLE) } : {}),
     ...(book.author ? { author: book.author.slice(0, MAX_AUTHOR) } : {}),
     ...(view.note ? { note: view.note } : {}),
-    ...(book.articleUrl ? { category: 'articles', source_url: book.articleUrl } : { category: 'books' }),
+    ...(book.articleUrl ? { category: 'articles', ...webSource(book.articleUrl) } : { category: 'books' }),
     source_type: 'folio',
     ...(view.place ? { location: view.place.position + 1, location_type: 'order' } : {}),
     highlighted_at: view.createdAt,

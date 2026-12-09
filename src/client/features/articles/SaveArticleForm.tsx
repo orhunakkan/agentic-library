@@ -2,34 +2,14 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
-import { discardUpload, finishBook, uploadChapter, uploadPicture } from '~/client/features/import/import-client'
-import { drawPicture } from '~/client/features/import/picture-draw'
 import { takeSharedLink } from '~/client/features/import/shared-files'
 import { parseArticleUrl } from '~/shared/articles/article-url'
 import type { ArticleView } from '~/shared/articles/contract'
 import { privateBookHref } from '~/shared/content/private-book'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { articleProblemText, canRetry, progressText, type SaveStage, savedText } from './article-messages'
-import type { SaveSteps } from './article-save'
-import { type ArticleFailure, fetchArticle, fetchArticlePicture, startArticle } from './articles-client'
-
-async function loadSaver() {
-  const [{ saveArticle }, { readArticle }, { draftArticle }] = await Promise.all([
-    import('./article-save'),
-    import('./readability'),
-    import('./article-draft'),
-  ])
-  const steps: SaveSteps = {
-    fetchArticle,
-    read: async (html, finalUrl) => readArticle(html, finalUrl),
-    draft: async (result, finalUrl) => draftArticle(result, finalUrl),
-    fetchPicture: fetchArticlePicture,
-    drawPicture,
-    startArticle,
-    upload: { uploadPicture, uploadChapter, finish: finishBook, discard: discardUpload },
-  }
-  return { saveArticle, steps }
-}
+import { loadSaver } from './article-saver'
+import type { ArticleFailure } from './articles-client'
 
 type State =
   | { kind: 'idle' }

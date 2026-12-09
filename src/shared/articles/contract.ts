@@ -1,4 +1,5 @@
 import type { InstanceLimits } from '../limits/limits.ts'
+import type { MailItemView } from '../mail-in/contract.ts'
 
 export const MAX_ARTICLE_URL_LENGTH = 2000
 export const MAX_PAGE_BYTES = 5 * 1024 * 1024
@@ -80,9 +81,21 @@ export type ArticlesState =
       imageBytesUsed: number
       /** Email to Folio: the reader's address, or null when they have none; null when the server has it off. */
       mail: { address: string | null } | null
+      /** Newsletters emailed to the reader, waiting for the browser to save them, oldest first. */
+      mailWaiting: MailItemView[]
     }
 
+/** An emailed newsletter's article address: the RFC 2392 URL of its message, `mid:<message id>`. */
+export const MAIL_ARTICLE_PREFIX = 'mid:'
+
+export const mailArticleUrl = (messageId: string) => `${MAIL_ARTICLE_PREFIX}${messageId}`
+
+/** Whether an article came by email rather than from a web page. */
+export const isMailArticle = (url: string) =>
+  url.slice(0, MAIL_ARTICLE_PREFIX.length).toLowerCase() === MAIL_ARTICLE_PREFIX
+
 export function siteOf(url: string): string {
+  if (isMailArticle(url)) return 'Email'
   try {
     return new URL(url).hostname.replace(/^www\./, '')
   } catch {

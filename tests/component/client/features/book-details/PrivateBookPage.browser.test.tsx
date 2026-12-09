@@ -649,6 +649,15 @@ describe('a saved article’s page', () => {
     await expect.element(main.getByRole('term').nth(2)).toHaveTextContent('Saved')
   })
 
+  it('says an emailed newsletter came by email, with no original to link', async () => {
+    await openBook(
+      privateBook({ title: 'Issue 42', author: 'Ada', articleUrl: 'mid:issue-42@weekly.example', articleWords: 900 }),
+    )
+    await expect.element(main.getByTestId('article-line')).toBeVisible()
+    expect(main.getByTestId('article-line').element().textContent).toBe('From Email · saved 14 Mar 2026 · 4 min read')
+    expect(main.getByTestId('article-original').query()).toBeNull()
+  })
+
   it('archives from the page while in the inbox, without saying it is archived', async () => {
     await openBook(article())
     await expect.element(main.getByTestId('article-line')).not.toHaveTextContent('archived')

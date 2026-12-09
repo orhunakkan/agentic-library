@@ -67,6 +67,8 @@ import { Route as AccountHighlightsNewRouteImport } from './routes/account/highl
 import { Route as AccountJournalIndexRouteImport } from './routes/account/journal/index'
 import { Route as AccountLookupTranslateRouteImport } from './routes/account/lookup/translate'
 import { Route as AccountLookupWordRouteImport } from './routes/account/lookup/word'
+import { Route as AccountMailDiscardRouteImport } from './routes/account/mail/discard'
+import { Route as AccountMailOpenRouteImport } from './routes/account/mail/open'
 import { Route as AccountNotesIndexRouteImport } from './routes/account/notes/index'
 import { Route as AccountNotesNewRouteImport } from './routes/account/notes/new'
 import { Route as AccountNotesPageColorRouteImport } from './routes/account/notes/page-color'
@@ -446,6 +448,16 @@ const AccountLookupTranslateRoute = AccountLookupTranslateRouteImport.update({
 const AccountLookupWordRoute = AccountLookupWordRouteImport.update({
   id: '/account/lookup/word',
   path: '/account/lookup/word',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountMailDiscardRoute = AccountMailDiscardRouteImport.update({
+  id: '/account/mail/discard',
+  path: '/account/mail/discard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountMailOpenRoute = AccountMailOpenRouteImport.update({
+  id: '/account/mail/open',
+  path: '/account/mail/open',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountNotesIndexRoute = AccountNotesIndexRouteImport.update({
@@ -967,6 +979,8 @@ export interface FileRoutesByFullPath {
   '/account/highlights/new': typeof AccountHighlightsNewRoute
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
+  '/account/mail/discard': typeof AccountMailDiscardRoute
+  '/account/mail/open': typeof AccountMailOpenRoute
   '/account/notes/new': typeof AccountNotesNewRoute
   '/account/notes/page-color': typeof AccountNotesPageColorRoute
   '/account/opds-keys/new': typeof AccountOpdsKeysNewRoute
@@ -1116,6 +1130,8 @@ export interface FileRoutesByTo {
   '/account/highlights/new': typeof AccountHighlightsNewRoute
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
+  '/account/mail/discard': typeof AccountMailDiscardRoute
+  '/account/mail/open': typeof AccountMailOpenRoute
   '/account/notes/new': typeof AccountNotesNewRoute
   '/account/notes/page-color': typeof AccountNotesPageColorRoute
   '/account/opds-keys/new': typeof AccountOpdsKeysNewRoute
@@ -1266,6 +1282,8 @@ export interface FileRoutesById {
   '/account/highlights/new': typeof AccountHighlightsNewRoute
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
+  '/account/mail/discard': typeof AccountMailDiscardRoute
+  '/account/mail/open': typeof AccountMailOpenRoute
   '/account/notes/new': typeof AccountNotesNewRoute
   '/account/notes/page-color': typeof AccountNotesPageColorRoute
   '/account/opds-keys/new': typeof AccountOpdsKeysNewRoute
@@ -1417,6 +1435,8 @@ export interface FileRouteTypes {
     | '/account/highlights/new'
     | '/account/lookup/translate'
     | '/account/lookup/word'
+    | '/account/mail/discard'
+    | '/account/mail/open'
     | '/account/notes/new'
     | '/account/notes/page-color'
     | '/account/opds-keys/new'
@@ -1566,6 +1586,8 @@ export interface FileRouteTypes {
     | '/account/highlights/new'
     | '/account/lookup/translate'
     | '/account/lookup/word'
+    | '/account/mail/discard'
+    | '/account/mail/open'
     | '/account/notes/new'
     | '/account/notes/page-color'
     | '/account/opds-keys/new'
@@ -1715,6 +1737,8 @@ export interface FileRouteTypes {
     | '/account/highlights/new'
     | '/account/lookup/translate'
     | '/account/lookup/word'
+    | '/account/mail/discard'
+    | '/account/mail/open'
     | '/account/notes/new'
     | '/account/notes/page-color'
     | '/account/opds-keys/new'
@@ -1865,6 +1889,8 @@ export interface RootRouteChildren {
   AccountHighlightsNewRoute: typeof AccountHighlightsNewRoute
   AccountLookupTranslateRoute: typeof AccountLookupTranslateRoute
   AccountLookupWordRoute: typeof AccountLookupWordRoute
+  AccountMailDiscardRoute: typeof AccountMailDiscardRoute
+  AccountMailOpenRoute: typeof AccountMailOpenRoute
   AccountNotesNewRoute: typeof AccountNotesNewRoute
   AccountNotesPageColorRoute: typeof AccountNotesPageColorRoute
   AccountOpdsKeysNewRoute: typeof AccountOpdsKeysNewRoute
@@ -2367,6 +2393,20 @@ declare module '@tanstack/react-router' {
       path: '/account/lookup/word'
       fullPath: '/account/lookup/word'
       preLoaderRoute: typeof AccountLookupWordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/mail/discard': {
+      id: '/account/mail/discard'
+      path: '/account/mail/discard'
+      fullPath: '/account/mail/discard'
+      preLoaderRoute: typeof AccountMailDiscardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/mail/open': {
+      id: '/account/mail/open'
+      path: '/account/mail/open'
+      fullPath: '/account/mail/open'
+      preLoaderRoute: typeof AccountMailOpenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/notes/': {
@@ -3049,6 +3089,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccountHighlightsNewRoute: AccountHighlightsNewRoute,
   AccountLookupTranslateRoute: AccountLookupTranslateRoute,
   AccountLookupWordRoute: AccountLookupWordRoute,
+  AccountMailDiscardRoute: AccountMailDiscardRoute,
+  AccountMailOpenRoute: AccountMailOpenRoute,
   AccountNotesNewRoute: AccountNotesNewRoute,
   AccountNotesPageColorRoute: AccountNotesPageColorRoute,
   AccountOpdsKeysNewRoute: AccountOpdsKeysNewRoute,

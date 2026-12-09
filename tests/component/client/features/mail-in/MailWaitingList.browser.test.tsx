@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
+import type { SaveOutcome, SaveSteps } from '~/client/features/articles/article-save'
+import { MailWaitingList } from '~/client/features/mail-in/MailWaitingList'
+import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import type { MailItemView } from '~/shared/mail-in/contract'
+import { mountAt } from '../../../../support/client/router'
+
+/** The article saver and the mail endpoints, which the list drives. */
+const saver = vi.hoisted(() => ({
+  saveArticle: vi.fn<(id: string, steps: SaveSteps) => Promise<SaveOutcome>>(),
+}))
+const client = vi.hoisted(() => ({
+  openMailItem: vi.fn(),
+  discardMailItem: vi.fn<(id: string) => Promise<boolean>>(),
+}))
+vi.mock('~/client/features/articles/article-saver', () => ({
+  loadSaver: async () => ({ saveArticle: saver.saveArticle, steps: {} }),
+}))
+vi.mock('~/client/features/mail-in/mail-client', () => client)
+
+const item = (id: string, subject: string): MailItemView => ({
+  id,
+  kind: 'newsletter',
+  subject,
+  sender: { name: 'The Weekly Read', address: 'editor@weekly.example' },
+  receivedAt: '2026-12-09T09:00:00.000Z',
+  bytes: 1200,
+  fileName: null,
+})
+const FIRST = item('0b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c', 'Issue 42')
+const SECOND = item('1b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c', 'Issue 43')
+
+const mountList = (items: MailItemView[]) =>
+  mountAt('/account/articles', <MailWaitingList items={items} imageBytesUsed={0} limits={DEFAULT_LIMITS} />)
+
+beforeEach(() => {
+  saver.saveArticle.mockReset()
+  client.discardMailItem.mockReset().mockResolvedValue(true)
+})
+
+describe('MailWaitingList', () => {
+  it('shows nothing when no newsletter is waiting', async () => {
+    await mountList([])
+    expect(page.getByTestId('mail-saving').query()).toBeNull()
+    expect(saver.saveArticle).not.toHaveBeenCalled()
+  })
+
+  it('says how many newsletters it is saving, saves them in turn, and refreshes the list after each', async () => {
+    let finish = (_: SaveOutcome) => {}
+    saver.saveArticle.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+    const router = await mountList([FIRST, SECOND])
+    const invalidate = vi.spyOn(router, 'invalidate')
+    await expect.element(page.getByTestId('mail-saving')).toHaveTextContent('Saving 2 newsletters from your email…')
+    expect(saver.saveArticle).toHaveBeenCalledTimes(1)
+    expect(saver.saveArticle.mock.calls[0]?.[0]).toBe(FIRST.id)
+    finish({ ok: true, id: 'b1', failed: 0, capped: 0 })
+    await expect.element(page.getByTestId('mail-saving')).toHaveTextContent('Saving 1 newsletter from your email…')
+    await vi.waitFor(() => expect(invalidate).toHaveBeenCalled())
+    expect(saver.saveArticle.mock.calls[1]?.[0]).toBe(SECOND.id)
+    finish({ ok: true, id: 'b2', failed: 0, capped: 0 })
+    await expect.element(page.getByTestId('mail-saving')).not.toBeInTheDocument()
+    expect(page.getByTestId('mail-item').query()).toBeNull()
+  })
+
+  it('keeps a failure with its message, Retry and Discard', async () => {
+    saver.saveArticle.mockResolvedValue({ ok: false, failure: { problem: 'no_article' } })
+    await mountList([FIRST])
+    const failure = page.getByTestId('mail-item')
+    await expect.element(failure).toBeVisible()
+    expect(failure.element().textContent).toContain('Issue 42 · from The Weekly Read')
+    expect(failure.element().textContent).toContain('Folio couldn’t find an article')
+    await expect.element(page.getByTestId('mail-item-retry')).toBeVisible()
+    await expect.element(page.getByTestId('mail-item-discard')).toBeVisible()
+  })
+
+  it('saves a failure again on Retry', async () => {
+    saver.saveArticle
+      .mockResolvedValueOnce({ ok: false, failure: { problem: 'failed' } })
+      .mockResolvedValueOnce({ ok: true, id: 'b1', failed: 0, capped: 0 })
+    await mountList([FIRST])
+    await page.getByTestId('mail-item-retry').click()
+    await expect.element(page.getByTestId('mail-item')).not.toBeInTheDocument()
+    expect(saver.saveArticle).toHaveBeenCalledTimes(2)
+  })
+
+  it('discards a failure on Discard', async () => {
+    saver.saveArticle.mockResolvedValue({ ok: false, failure: { problem: 'no_article' } })
+    await mountList([FIRST])
+    await page.getByTestId('mail-item-discard').click()
+    await expect.element(page.getByTestId('mail-item')).not.toBeInTheDocument()
+    expect(client.discardMailItem).toHaveBeenCalledWith(FIRST.id)
+  })
+
+  it('keeps the item when Discard fails, and says so', async () => {
+    saver.saveArticle.mockResolvedValue({ ok: false, failure: { problem: 'no_article' } })
+    client.discardMailItem.mockResolvedValue(false)
+    await mountList([FIRST])
+    await page.getByTestId('mail-item-discard').click()
+    await vi.waitFor(() =>
+      expect(page.getByTestId('mail-item').element().textContent).toContain('Couldn’t discard it. Try again.'),
+    )
+  })
+})

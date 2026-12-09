@@ -175,6 +175,13 @@ describe('draftArticle refuses', () => {
       problem: 'no_article',
     })
   })
+  it('an emailed newsletter with no text, but not one that is merely short', () => {
+    const mid = 'mid:note@example.org'
+    expect(draftArticle({ content: '<p>  </p><img src="cid:x">' }, mid)).toEqual({ ok: false, problem: 'no_article' })
+    const short = draft({ content: '<p>Too short for a web page.</p>', title: 'A note', byline: 'Friend' }, mid)
+    expect(short.book).toMatchObject({ title: 'A note', author: 'Friend' })
+    expect(draft({ content: '<p>Too short.</p>' }, mid).book.author).toBe('Email')
+  })
   it('counts the text of every kind of block', () => {
     const many =
       '<blockquote><p>q</p></blockquote><ul><li>i<ul><li>n</li></ul></li></ul><table><tr><td>c</td></tr></table><pre>code</pre>'

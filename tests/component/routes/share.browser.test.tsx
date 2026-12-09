@@ -21,6 +21,7 @@ const READY: ArticlesState = {
   testHosts: [],
   imageBytesUsed: 0,
   mail: null,
+  mailWaiting: [],
 }
 
 let posted: string[]

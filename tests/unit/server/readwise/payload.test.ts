@@ -52,6 +52,15 @@ describe('toReadwiseHighlight', () => {
     )
   })
 
+  it('files an emailed newsletter under articles, without its mid: address as a source', () => {
+    const newsletter = { title: 'Issue 42', author: 'The Weekly Read', articleUrl: 'mid:issue-42@weekly.example' }
+    const sent = toReadwiseHighlight(view(), newsletter, ORIGIN)
+    expect(sent.category).toBe('articles')
+    expect(sent).not.toHaveProperty('source_url')
+    const web = { ...newsletter, articleUrl: 'https://weekly.example/42' }
+    expect(toReadwiseHighlight(view(), web, ORIGIN).source_url).toBe('https://weekly.example/42')
+  })
+
   it('never sends the colour', () => {
     expect(Object.keys(toReadwiseHighlight(view({ color: 'pink' }), BOOK, ORIGIN))).not.toContain('color')
   })

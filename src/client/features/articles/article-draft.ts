@@ -1,5 +1,5 @@
 import { pictureUrl } from '~/shared/articles/article-url'
-import { MAX_ARTICLE_PICTURES, MIN_ARTICLE_CHARACTERS, siteOf } from '~/shared/articles/contract'
+import { isMailArticle, MAX_ARTICLE_PICTURES, MIN_ARTICLE_CHARACTERS, siteOf } from '~/shared/articles/contract'
 import { chooseCandidate, parseSrcset } from '~/shared/articles/srcset'
 import {
   AUTHOR_MAX,
@@ -131,7 +131,8 @@ export function draftArticle(article: ReadabilityResult | null, finalUrl: string
   walkHtml(root, items, { pictures: pictures.lookup })
   const blocks = blocksOf(items, title)
   const characters = line(blocks.map(textOf).join(' ')).length
-  if (characters < MIN_ARTICLE_CHARACTERS) return { ok: false, problem: 'no_article' }
+  /** The minimum tells a page Readability found no article in; an emailed message was sent to be kept, however short. */
+  if (characters < (isMailArticle(finalUrl) ? 1 : MIN_ARTICLE_CHARACTERS)) return { ok: false, problem: 'no_article' }
 
   const byline = line(article.byline).replace(/^by\s+/i, '')
   const siteName = line(article.siteName)

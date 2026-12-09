@@ -1,6 +1,7 @@
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Notice } from '~/client/features/account/ui'
 import { MailAddressSection } from '~/client/features/mail-in/MailAddressSection'
+import { MailWaitingList } from '~/client/features/mail-in/MailWaitingList'
 import { cn } from '~/client/lib/cn'
 import { useMounted } from '~/client/lib/use-mounted'
 import type { ArticlesState, ArticlesView, ArticleView } from '~/shared/articles/contract'
@@ -121,6 +122,9 @@ function ReadyArticles({
     <>
       <ViewTabs open={view} counts={{ inbox: tabs.inbox.length, archive: tabs.archive.length }} />
       {view === 'inbox' && state.mail && <MailAddressSection address={state.mail.address} hydrated={hydrated} />}
+      {view === 'inbox' && hydrated && (
+        <MailWaitingList items={state.mailWaiting} imageBytesUsed={state.imageBytesUsed} limits={state.limits} />
+      )}
       {view === 'inbox' &&
         (hydrated ? (
           <SaveArticleForm

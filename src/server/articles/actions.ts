@@ -22,6 +22,7 @@ import { COVER_HEADERS } from '../book-details/actions.ts'
 import { imageBytesUsed } from '../book-images/store.ts'
 import { getConfig } from '../config.ts'
 import type { Pool } from '../db.ts'
+import { listMailItems } from '../mail-in/actions.ts'
 import { getAddress, mailAddressText, makeAddress, removeAddress } from '../mail-in/address.ts'
 import { folioUserAgent } from '../outbound.ts'
 import { libraryStatuses } from '../reading-status/read.ts'
@@ -192,11 +193,12 @@ function toArticleView(article: UserArticle, statuses: Record<string, ReadingSta
 export function articlesState(request: Request): Promise<ArticlesState> {
   return signedInRead(request, 'articles', async ({ session, db }): Promise<ArticlesState> => {
     const { limits, articleTestHosts, mailIn } = getConfig()
-    const [articles, used, statuses, token] = await Promise.all([
+    const [articles, used, statuses, token, mailWaiting] = await Promise.all([
       listArticles(db, session.userId),
       imageBytesUsed(db, session.userId),
       libraryStatuses(db, session.userId),
       mailIn ? getAddress(db, session.userId) : null,
+      listMailItems(db, session.userId, 'newsletter'),
     ])
     return {
       state: 'ready',
@@ -206,6 +208,7 @@ export function articlesState(request: Request): Promise<ArticlesState> {
       testHosts: articleTestHosts,
       imageBytesUsed: used,
       mail: mailIn ? { address: token && mailAddressText(token) } : null,
+      mailWaiting,
     }
   })
 }

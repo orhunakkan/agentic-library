@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { isMailArticle, MAIL_ARTICLE_PREFIX } from '../shared/articles/contract.ts'
 import { privateBookHref, privateBookSlug } from '../shared/content/book-slug.ts'
 import type { TextDirection } from '../shared/content/direction.ts'
 import { chapterPageHref } from '../shared/content/navigation.ts'
@@ -228,6 +229,12 @@ export async function finishImport(
       await tx`
         update user_books set status = 'ready', ready_at = now(), article_words = ${words} where id = ${bookId}`
       await recordEvent(tx, 'article.saved', { userId, ip, detail: { id: bookId, pictures: book.image_count ?? 0 } })
+      /** A saved newsletter leaves the waiting mail once, whichever device saved it. */
+      if (isMailArticle(book.article_url))
+        await tx`
+          delete from mail_items
+          where user_id = ${userId} and kind = 'newsletter'
+            and message_id = ${book.article_url.slice(MAIL_ARTICLE_PREFIX.length)}`
       return 'ok'
     }
     await tx`update user_books set status = 'ready', ready_at = now() where id = ${bookId}`
