@@ -185,4 +185,32 @@ describe('thirdPartyNotices', () => {
     })
     for (const name of ['plain 1.0.0', 'copying 1.0.0', 'british 1.0.0']) expect(text).toContain(`\n${name}\n`)
   })
+
+  it('adds the notices it is given for files Vite never sees, sorted among the rest', () => {
+    const python = {
+      name: 'numpy',
+      version: '2.4.6',
+      licence: 'BSD-3-Clause',
+      texts: [{ file: 'LICENSE.txt', text: 'numpy licence' }],
+      note: 'a Python package',
+    }
+    const notices = thirdPartyNotices({ root, extraPackages: ['plain'], sourceUrl: null, extraNotices: () => [python] })
+    const [text] = runHook(notices.client.generateBundle, {
+      'index.js': { type: 'chunk', moduleIds: [join(modules(), 'copying/a.js')] },
+    })
+    expect(text?.match(/^\S+ 1\.0\.0$|^numpy 2\.4\.6$/gm)).toEqual(['copying 1.0.0', 'numpy 2.4.6', 'plain 1.0.0'])
+    expect(text).toContain('numpy 2.4.6\nLicense: BSD-3-Clause\na Python package\n\nLICENSE.txt:\n\nnumpy licence')
+  })
+
+  it('fails the build when the extra notices can’t be made', () => {
+    const notices = thirdPartyNotices({
+      root,
+      extraPackages: [],
+      sourceUrl: null,
+      extraNotices: () => {
+        throw new Error('scipy has no entry')
+      },
+    })
+    expect(() => runHook(notices.client.generateBundle, {})).toThrow('scipy has no entry')
+  })
 })

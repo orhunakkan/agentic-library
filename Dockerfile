@@ -19,7 +19,9 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store pnpm install --frozen-lo
 COPY . .
 # The source /third-party-licenses.txt names. CI passes the repository's URL.
 ARG SOURCE_URL
-RUN SOURCE_URL="$SOURCE_URL" pnpm build
+# The build fetches the Python wheels Folio serves from Pyodide's CDN, each checked against the lock's SHA-256, and
+# keeps them in a cache between builds. A cached wheel is checked again before it is used.
+RUN --mount=type=cache,id=run-code-packages,target=/app/.cache/run-code SOURCE_URL="$SOURCE_URL" pnpm build
 
 # dist/server/server.js and the scripts import their packages from node_modules at run time.
 FROM pnpm AS deps

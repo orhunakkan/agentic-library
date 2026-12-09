@@ -1,23 +1,28 @@
 import { randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { pythonNotices } from './scripts/build/python-licences.ts'
 import { thirdPartyNotices } from './scripts/build/third-party-notices.ts'
+import { fetchPackages, installedLock, packagesCacheDir } from './scripts/run-code/fetch-packages.ts'
 import { ConfigError, parseConfig, parseHttpsUrl, voicesDirOf } from './src/server/config.ts'
 import { headersFor } from './src/server/static-cache.ts'
 import { VOICES_PREFIX, voiceResponse } from './src/server/voices-static.ts'
-import { ENGINES, engineFile, RUN_CODE_PREFIX } from './src/shared/run-code/engines.ts'
+import { ENGINES, engineFile, PYODIDE_LOCK, RUN_CODE_PREFIX } from './src/shared/run-code/engines.ts'
+import { closureEntries, PYTHON_PACKAGES, trimLock } from './src/shared/run-code/python-packages.ts'
 
 export default defineConfig(({ command }) => {
   const notices = thirdPartyNotices({
     root: fileURLToPath(new URL('.', import.meta.url)),
     extraPackages: Object.values(ENGINES).map((engine) => engine.package),
     sourceUrl: sourceUrlForNotices(),
+    extraNotices: () => pythonNotices(closureEntries(installedLock(), PYTHON_PACKAGES)),
   })
   if (command === 'build') prerenderEnv()
   else refuseBadConfig()
@@ -62,29 +67,57 @@ function folioVoices(): Plugin {
   }
 }
 
+/**
+ * Serves `/run-code/` as the build lays it out: the engines' files from `node_modules`, Pyodide's lock cut to the
+ * packages Folio serves, and their wheels from `.cache/run-code/`, fetched and checked on the first request for one.
+ */
 function runCodeEngines(): Plugin {
   return {
     name: 'run-code-engines',
     configureServer(server) {
+      const lock = installedLock()
+      const wheels = closureEntries(lock, PYTHON_PACKAGES).map((entry) => entry.file_name)
+      const cacheDir = packagesCacheDir()
+      let fetching: Promise<unknown> | null = null
+      const fetchWheels = () => {
+        fetching ??= fetchPackages(lock, PYTHON_PACKAGES, cacheDir).finally(() => {
+          fetching = null
+        })
+        return fetching
+      }
       server.middlewares.use((req, res, next) => {
         const pathname = req.url?.split('?')[0] ?? ''
         if (!pathname.startsWith(RUN_CODE_PREFIX)) return next()
-        const found = engineFile(pathname)
+        const found = engineFile(pathname, wheels)
         if (!found || (req.method !== 'GET' && req.method !== 'HEAD')) {
           res.writeHead(404, { 'content-type': 'text/plain', 'x-content-type-options': 'nosniff' })
           return res.end('Not found')
         }
-        const path = fileURLToPath(new URL(`./node_modules/${found.package}/${found.file}`, import.meta.url))
-        stat(path).then((info) => {
-          const type = engineContentType(pathname)
+        const headers = { ...headersFor(pathname) }
+        if ('package' in found && found.file === PYODIDE_LOCK) {
+          const body = JSON.stringify(trimLock(lock, PYTHON_PACKAGES))
           res.writeHead(200, {
-            ...(type ? { 'content-type': type } : {}),
-            ...headersFor(pathname),
-            'content-length': info.size,
+            ...headers,
+            'content-type': 'application/json',
+            'content-length': Buffer.byteLength(body),
           })
-          if (req.method === 'HEAD') res.end()
-          else createReadStream(path).pipe(res)
-        }, next)
+          return res.end(req.method === 'HEAD' ? undefined : body)
+        }
+        const serve = (path: string) =>
+          stat(path).then((info) => {
+            const type = engineContentType(pathname)
+            res.writeHead(200, { ...(type ? { 'content-type': type } : {}), ...headers, 'content-length': info.size })
+            if (req.method === 'HEAD') res.end()
+            else createReadStream(path).pipe(res)
+          })
+        if ('wheel' in found) {
+          const path = join(cacheDir, found.wheel)
+          serve(path)
+            .catch(() => fetchWheels().then(() => serve(path)))
+            .catch(next)
+          return
+        }
+        serve(fileURLToPath(new URL(`./node_modules/${found.package}/${found.file}`, import.meta.url))).catch(next)
       })
     },
   }

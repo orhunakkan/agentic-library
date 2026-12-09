@@ -7,8 +7,9 @@ import { LICENCE_OVERRIDES, type LicenceOverride } from './licence-overrides.ts'
 /**
  * Writes `third-party-licenses.txt` to the client build: every package whose code is sent to browsers, with its
  * licence text. It reads the module ids of every client chunk and of every web worker's chunks, plus the engine
- * packages that are copied into the output after the build. A package with no licence file fails the build, unless
- * `licence-overrides.ts` supplies its text. The file is sorted and has no timestamps, so a lockfile gives one file.
+ * packages that are copied into the output after the build, and takes the notices it is given for the Python wheels
+ * served beside Pyodide. A package with no licence file fails the build, unless `licence-overrides.ts` supplies its
+ * text. The file is sorted and has no timestamps, so a lockfile gives one file.
  */
 
 export const NOTICES_FILE = 'third-party-licenses.txt'
@@ -106,11 +107,15 @@ export function collectPackages(
     const notice = readPackage(packageRoot, overrides)
     byKey.set(`${notice.name}@${notice.version}`, notice)
   }
-  return [...byKey.values()].sort((a, b) => {
+  return sortNotices([...byKey.values()])
+}
+
+/** Sorted by name, then version, so a lockfile gives one file. */
+export const sortNotices = (notices: PackageNotice[]): PackageNotice[] =>
+  notices.sort((a, b) => {
     if (a.name !== b.name) return a.name < b.name ? -1 : 1
     return a.version.localeCompare(b.version)
   })
-}
 
 const RULE = '-'.repeat(79)
 
@@ -146,6 +151,8 @@ export interface NoticesOptions {
   /** Packages copied into the output after the build, which Vite never sees. */
   extraPackages: readonly string[]
   sourceUrl: string | null
+  /** Notices for files that aren't npm packages, such as the Python wheels. Throwing fails the build. */
+  extraNotices?: () => PackageNotice[]
 }
 
 /**
@@ -180,7 +187,10 @@ export function thirdPartyNotices(options: NoticesOptions): { client: Plugin; wo
       applyToEnvironment: (environment) => environment.name === 'client',
       generateBundle(_, bundle) {
         collect(bundle)
-        const packages = collectPackages(moduleIds, options.root, options.extraPackages)
+        const packages = sortNotices([
+          ...collectPackages(moduleIds, options.root, options.extraPackages),
+          ...(options.extraNotices?.() ?? []),
+        ])
         this.emitFile({ type: 'asset', fileName: NOTICES_FILE, source: noticesText(packages, options.sourceUrl) })
       },
     },

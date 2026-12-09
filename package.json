@@ -23,6 +23,7 @@
     "coverage:ratchet": "node scripts/coverage/ratchet.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "voices:fetch": "node --env-file-if-exists=.env scripts/voices/fetch.ts",
+    "run-code:fetch": "node scripts/run-code/fetch-packages.ts",
     "db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.ts",
     "db:users": "node --env-file-if-exists=.env scripts/db/users.ts",
     "db:books": "node --env-file-if-exists=.env scripts/db/books.ts"

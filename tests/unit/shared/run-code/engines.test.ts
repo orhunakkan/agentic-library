@@ -45,4 +45,22 @@ describe('the engines', () => {
     ])
       expect(engineFile(path), path).toBeNull()
   })
+
+  it('answers the wheels it is given, only in Pyodide’s folder', () => {
+    const wheels = ['numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl']
+    expect(
+      engineFile('/run-code/pyodide-314.0.8/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl', wheels),
+    ).toEqual({
+      wheel: 'numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl',
+    })
+    for (const path of [
+      '/run-code/pyodide-314.0.8/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl',
+      '/run-code/sqlite-3.54.1-build1/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl',
+    ])
+      expect(engineFile(path, path.includes('sqlite') ? wheels : []), path).toBeNull()
+    expect(engineFile('/run-code/pyodide-314.0.8/pyodide-lock.json', wheels)).toEqual({
+      package: 'pyodide',
+      file: 'pyodide-lock.json',
+    })
+  })
 })
