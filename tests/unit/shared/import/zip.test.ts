@@ -147,6 +147,19 @@ describe('openZipBlob', () => {
     await expect(openZipBlob(mixed, { maxTotalBytes: 500 })).rejects.toThrow(/too large once uncompressed/)
   })
 
+  it('counts the stored entries it reads against the bomb guard, so one stretch of the file listed again and again can’t fill memory', async () => {
+    const twice = new Blob([
+      makeZip([
+        { name: 'one.xhtml', data: 'x'.repeat(1000), store: true },
+        { name: 'two.xhtml', data: 'y'.repeat(1000), store: true },
+      ]) as Uint8Array<ArrayBuffer>,
+    ])
+    const entries = await openZipBlob(twice, { maxTotalBytes: 1500 })
+    await expect(entries.get('one.xhtml')?.read()).resolves.toHaveLength(1000)
+    await expect(entries.get('two.xhtml')?.read()).rejects.toThrow(/too large once uncompressed/)
+    expect(entries.get('two.xhtml')?.blob()?.size).toBe(1000)
+  })
+
   it('stops an entry that inflates past the size it declares', async () => {
     const bomb = makeZip([{ name: 'bomb', data: '0'.repeat(100_000) }])
     declareSize(bomb, 100)

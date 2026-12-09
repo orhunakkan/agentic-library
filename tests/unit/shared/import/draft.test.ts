@@ -436,6 +436,16 @@ describe('openEpub', () => {
     await expect(openEpub(plain, { maxSourceBytes: plain.size - 1 })).rejects.toThrow(/larger than .* MB\.$/)
   })
 
+  it('leaves only the narration’s own audio out of the limit, not any stored file named like audio', async () => {
+    const extra = new Uint8Array(5000)
+    const epub = makeEpub({
+      files: [{ name: 'a.xhtml', body: `<p>${words(300)}</p>` }],
+      assets: [{ name: 'extra.mp3', data: extra, store: true }],
+    })
+    const file = new File([epub as Uint8Array<ArrayBuffer>], 'extra.epub')
+    await expect(openEpub(file, { maxSourceBytes: file.size - 1 })).rejects.toThrow(/larger than/)
+  })
+
   it('names a ZIP64 EPUB as too large to read, and a damaged one as unreadable', async () => {
     const bytes = new Uint8Array(await readAlong().arrayBuffer())
     new DataView(bytes.buffer).setUint32(bytes.length - 22 + 16, 0xffffffff, true)

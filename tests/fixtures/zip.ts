@@ -119,7 +119,8 @@ export function makeEpub({
   date?: string
   /** More OPF metadata, written as given after the rest, such as a series in either EPUB 3's or Calibre's form. */
   meta?: string
-  assets?: { name: string; data: Uint8Array | string }[]
+  /** Other files in OEBPS/, deflated unless `store` is set. */
+  assets?: { name: string; data: Uint8Array | string; store?: boolean }[]
   /** The spine's page-progression-direction attribute, left off when not given. */
   pageProgression?: string
   overlays?: EpubOverlays
@@ -180,7 +181,7 @@ export function makeEpub({
       data: `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>${f.body}</body></html>`,
     })),
     ...images.map((image) => ({ name: `OEBPS/${image.name}`, data: image.data })),
-    ...assets.map((asset) => ({ name: `OEBPS/${asset.name}`, data: asset.data })),
+    ...assets.map((asset) => ({ name: `OEBPS/${asset.name}`, data: asset.data, store: asset.store })),
     ...(overlays?.smil ?? []).map((s) => ({ name: `OEBPS/smil/${s.file}.smil`, data: smilFile(s.file, s.clips) })),
     ...(overlays?.audio ?? []).map((a) => ({ name: `OEBPS/audio/${a.name}`, data: a.data, store: true })),
   ])

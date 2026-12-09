@@ -73,7 +73,8 @@ const megabytes = (bytes: number) => (bytes / MB).toLocaleString('en-GB')
 
 /**
  * Reads an EPUB from its file by slices, as `openBook` reads one from its bytes, with its narration if it has one. The
- * file is held to `maxSourceBytes` without its stored audio entries, which stay on disk until they are uploaded.
+ * file is held to `maxSourceBytes` without its narration's stored audio, which stays on disk until it is uploaded:
+ * first, before reading, without every stored entry named like audio, then exactly, without the narration's own.
  */
 export async function openEpub(
   file: File,
@@ -83,13 +84,16 @@ export async function openEpub(
     let audio = 0
     for (const entry of (await openZipBlob(file)).values())
       if (AUDIO_ENTRY.test(entry.name) && entry.blob()) audio += entry.size
-    if (file.size - audio > maxSourceBytes)
-      throw new ImportError(
-        audio
+    const tooLarge = (narration: number) =>
+      new ImportError(
+        narration
           ? `This EPUB is larger than ${megabytes(maxSourceBytes)} MB, not counting its narration.`
           : `The file is larger than ${megabytes(maxSourceBytes)} MB.`,
       )
+    if (file.size - audio > maxSourceBytes) throw tooLarge(audio)
     const { overlay, ...book } = await readEpub(file, { fileName: file.name })
+    const narration = overlay?.audio.reduce((n, a) => n + (a.entry.blob() ? a.bytes : 0), 0) ?? 0
+    if (file.size - narration > maxSourceBytes) throw tooLarge(narration)
     return { draft: finishDraft(book), overlay }
   } catch (error) {
     if (error instanceof ImportError) throw error

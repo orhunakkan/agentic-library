@@ -84,7 +84,12 @@ interface DirectoryEntry {
  * stored or deflate, and an archive whose entries add up past `maxTotalBytes`, counting stored entries only when
  * `countStored` (an archive read from a `Blob` slices them from the file rather than holding them).
  */
-function readDirectory(read: Reader, end: End, maxTotalBytes: number, countStored: boolean): DirectoryEntry[] {
+function readDirectory(
+  read: Reader,
+  end: End,
+  maxTotalBytes: number,
+  countStored: boolean,
+): { entries: DirectoryEntry[]; total: number } {
   const entries: DirectoryEntry[] = []
   let total = 0
   let at = end.directoryAt
@@ -110,7 +115,7 @@ function readDirectory(read: Reader, end: End, maxTotalBytes: number, countStore
     if (total > maxTotalBytes) throw new ZipError('the archive is too large once uncompressed')
     entries.push({ name, method, size, compressedSize, localAt })
   }
-  return entries
+  return { entries, total }
 }
 
 /** Where an entry's data starts, after its local header. */
@@ -127,7 +132,7 @@ export function openZip(
   const end = findEnd(zip.subarray(tailAt), tailAt)
   const read = readerOf(zip)
   const files = new Map<string, ZipEntry>()
-  for (const entry of readDirectory(read, end, maxTotalBytes, true)) {
+  for (const entry of readDirectory(read, end, maxTotalBytes, true).entries) {
     const { name, method, size } = entry
     const data = read.bytes(dataStart(read, entry), entry.compressedSize)
     files.set(name, {
@@ -143,8 +148,9 @@ export function openZip(
 /**
  * Opens a ZIP from a `Blob` (a `File`) without holding it: it reads the end record and the central directory by
  * slices, the local header of each stored entry (so `blob()` can answer its slice at once), and a compressed entry's
- * header and data only when it is read. Stored entries don't count against `maxTotalBytes`: they are read from the
- * file as they are, and the caller holds the file's size to its own limit.
+ * header and data only when it is read. A stored entry counts against `maxTotalBytes` only when it is read into
+ * memory, not when it is sliced, so a narrated EPUB's audio doesn't; reading it whole does, as does reading one
+ * stretch of the file that the directory lists under many names.
  */
 export async function openZipBlob(
   blob: Blob,
@@ -167,7 +173,13 @@ export async function openZipBlob(
   }
 
   const files = new Map<string, ZipEntry>()
-  for (const entry of readDirectory(directory, end, maxTotalBytes, false)) {
+  const { entries, total } = readDirectory(directory, end, maxTotalBytes, false)
+  let held = total
+  const hold = (bytes: number) => {
+    held += bytes
+    if (held > maxTotalBytes) throw new ZipError('the archive is too large once uncompressed')
+  }
+  for (const entry of entries) {
     const { name, method, size, compressedSize } = entry
     if (entry.localAt + 30 + compressedSize > end.directoryAt) throw new ZipError('truncated ZIP file')
     if (method === 0) {
@@ -176,7 +188,10 @@ export async function openZipBlob(
       files.set(name, {
         name,
         size,
-        read: async () => new Uint8Array(await data.arrayBuffer()),
+        read: async () => {
+          hold(size)
+          return new Uint8Array(await data.arrayBuffer())
+        },
         blob: () => data,
       })
     } else {
