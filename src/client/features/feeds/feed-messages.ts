@@ -58,7 +58,7 @@ export function feedStatusText(feed: FeedView): string | null {
   if (feed.stopped)
     return feed.problem === 'page_not_found'
       ? 'Stopped: the site no longer has this feed. Follow it again to try again.'
-      : 'Stopped: this feed hasn’t answered for two weeks. Follow it again to try again.'
+      : 'Stopped: this feed hasn’t answered for over a week. Follow it again to try again.'
   return feed.problem ? `The last check failed: ${LAST_CHECK[feed.problem]}. It will try again.` : null
 }
 

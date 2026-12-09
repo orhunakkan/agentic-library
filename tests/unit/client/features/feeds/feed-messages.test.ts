@@ -58,7 +58,7 @@ describe('feedStatusText', () => {
 
   it('says a stopped feed was stopped, and how to start it again', () => {
     expect(feedStatusText({ ...FEED, problem: 'unavailable', stopped: true })).toBe(
-      'Stopped: this feed hasn’t answered for two weeks. Follow it again to try again.',
+      'Stopped: this feed hasn’t answered for over a week. Follow it again to try again.',
     )
     expect(feedStatusText({ ...FEED, problem: 'page_not_found', stopped: true })).toBe(
       'Stopped: the site no longer has this feed. Follow it again to try again.',

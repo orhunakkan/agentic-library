@@ -5,7 +5,8 @@ import { DATABASE_WORKERS, testDatabaseUrl, workerDatabaseUrl } from '../../test
  * Gives each database-test worker its own database, named after the test database with `_w<id>` before the `_test`
  * ending, and with a fresh, migrated schema, before any test file starts. A worker database is created, through the
  * test database, only when it doesn't exist yet: creating one costs Postgres a checkpoint, which takes seconds, so they
- * are kept between runs. Their schemas are dropped one at a time and migrated together. They don't wait for the disk on commit, which a test database needs no protection from.
+ * are kept between runs. Their schemas are dropped one at a time and migrated together. They don't wait for the disk
+ * on commit, which a test database needs no protection from.
  */
 export default async function migrateWorkerDatabases(): Promise<void> {
   /** `./db.ts` checks the `_test` name of the URL it's imported under, as it does in a worker. */

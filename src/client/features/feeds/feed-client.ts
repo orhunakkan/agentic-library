@@ -70,15 +70,16 @@ function refusal(body: Record<string, unknown>): FollowFailure {
 /** Follows the feed at a feed's or a site's address. */
 export async function followFeed(url: string): Promise<FollowResult> {
   let response: Response
-  let body: Record<string, unknown>
+  let body: unknown
   try {
     response = await post('/account/feed/follow', { url })
-    body = (await response.json()) as Record<string, unknown>
+    body = await response.json()
   } catch {
     return failed({ problem: 'failed' })
   }
-  if (!response.ok) return failed(refusal(isObject(body) ? body : {}))
-  const feed = feedViewOf(isObject(body) ? body.feed : null)
+  if (!isObject(body)) return failed({ problem: 'failed' })
+  if (!response.ok) return failed(refusal(body))
+  const feed = feedViewOf(body.feed)
   return feed ? { ok: true, feed } : failed({ problem: 'failed' })
 }
 

@@ -36,7 +36,7 @@ export interface FeedView {
   checkedAt: string | null
   /** Why the last check failed, or null when it worked. */
   problem: FeedProblem | null
-  /** Whether Folio stopped checking it, after two weeks of failures or a 410. */
+  /** Whether Folio stopped checking it, after 14 failures in a row (about ten days) or a 410. */
   stopped: boolean
   /** How many of its posts are new. */
   newCount: number

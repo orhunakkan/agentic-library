@@ -11,7 +11,7 @@ import { FEED_COLUMNS, type FeedRow, type RawFeed, storeItems, toFeedRow } from 
 export const POLL_BATCH = 25
 /** The feeds a run fetches at once. */
 export const POLL_AT_ONCE = 4
-/** Failures in a row after which Folio stops checking a feed: with the backoff, about two weeks. */
+/** Failures in a row after which Folio stops checking a feed: with the backoff, about ten days. */
 export const MAX_FAILURES = 14
 
 /**
@@ -106,7 +106,8 @@ export async function pollDueFeeds(db: Pool, options: WebFetchOptions): Promise<
       select f.id from feeds f
       where f.stopped_at is null and f.next_check_at <= now()
         and (f.polling_since is null or f.polling_since < now() - interval '10 minutes')
-        and exists (select 1 from sessions s where s.user_id = f.user_id and s.last_seen_at > now() - interval '30 days')
+        and exists (
+          select 1 from sessions s where s.user_id = f.user_id and s.last_seen_at > now() - interval '30 days')
       order by f.next_check_at limit ${POLL_BATCH} for update skip locked)
     returning ${FEED_COLUMNS(db)}`
   await pollLeased(db, rows.map(toFeedRow), options)

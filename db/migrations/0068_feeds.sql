@@ -1,8 +1,8 @@
 -- Feeds: the RSS, Atom and JSON feeds a reader follows, and the posts Folio found in them. Folio's server checks each
 -- feed about once an hour (next_check_at), with the last answer's validators (etag, last_modified) so an unchanged
--- feed costs a 304. A failing feed waits longer each time (failures, problem) and is stopped after two weeks of
--- failures or a 410 (stopped_at). polling_since is a lease: a process sets it when it takes the feed, so two
--- processes never poll one feed at once, and one that died holding it gives it up after ten minutes.
+-- feed costs a 304. A failing feed waits longer each time (failures, problem) and is stopped after 14 failures in a
+-- row, about ten days, or a 410 (stopped_at). polling_since is a lease: a process sets it when it takes the feed, so
+-- two processes never poll one feed at once, and one that died holding it gives it up after ten minutes.
 --
 -- feed_items keeps each post once per feed (the guid key), so a post the reader saved or dismissed never comes back
 -- as new. 'saved' points at the article the post became; deleting the article only clears article_id. A reader

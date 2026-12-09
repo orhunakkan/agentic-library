@@ -240,7 +240,9 @@ describe('FeedPage', () => {
       }),
     )
     const [stopped, failing] = page.getByTestId('feed-row-status').elements()
-    expect(stopped?.textContent).toBe('Stopped: this feed hasn’t answered for two weeks. Follow it again to try again.')
+    expect(stopped?.textContent).toBe(
+      'Stopped: this feed hasn’t answered for over a week. Follow it again to try again.',
+    )
     expect(failing?.textContent).toBe('The last check failed: the site didn’t let Folio in. It will try again.')
     expect(page.getByTestId('feed-row').first().element().textContent).toContain('Not checked yet')
   })
