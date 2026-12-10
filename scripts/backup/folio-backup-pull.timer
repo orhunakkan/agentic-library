@@ -1,0 +1,15 @@
+# Starts folio-backup-pull.service every morning, after the server's 03:30 backup has had time to finish. A morning
+# missed while this machine was off is caught up when it is next on. For it to run with nobody signed in, run
+# `loginctl enable-linger` once.
+
+[Unit]
+Description=Copy Folio's backups from the server every morning
+
+[Timer]
+OnCalendar=*-*-* 06:00:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=folio-backup-pull.service
+
+[Install]
+WantedBy=timers.target

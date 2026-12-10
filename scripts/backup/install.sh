@@ -9,16 +9,23 @@
 # writes a commented /etc/folio/backup.env when there is none, makes the restic password when there is none, and
 # installs the systemd units. Once backup.env is filled in, a second run gives folio-backup read access to DIRS,
 # creates the restic repository and starts the timers.
+#
+# It also creates folio-pull, the login the pull machine copies the repository with (see pull.sh). Pass the pull
+# machine's public key as the second argument, and install.sh adds it to folio-pull's authorized_keys, restricted to
+# `rrsync -ro` on the repository:
+#
+#   sudo sh install.sh /tmp/folio-backup-src /tmp/pull-machine.pub
 set -eu
 
-src=${1:?usage: install.sh <directory holding scripts/backup>}
+src=${1:?usage: install.sh <directory holding scripts/backup> [public key of the pull machine]}
+pull_key=${2:-}
 for file in backup.ts steps.ts backup.env.example folio-backup.service folio-backup.timer; do
   [ -f "$src/$file" ] || { echo "install.sh: $src/$file is missing" >&2; exit 1; }
 done
 [ "$(id -u)" -eq 0 ] || { echo 'install.sh: run it as root (sudo)' >&2; exit 1; }
-for tool in node restic pg_dump psql setfacl openssl; do
+for tool in node restic pg_dump psql setfacl openssl rrsync python3; do
   command -v "$tool" >/dev/null 2>&1 || {
-    echo "install.sh: $tool is missing (restic: apt install restic; setfacl: apt install acl)" >&2
+    echo "install.sh: $tool is missing (restic: apt install restic; setfacl: apt install acl; rrsync: apt install rsync python3)" >&2
     exit 1
   }
 done
@@ -73,6 +80,29 @@ grant pg_read_all_data to "folio-backup";
 SQL
 
 install -d -o folio-backup -g folio-backup -m 0750 "$state"
+
+# The pull machine's login. It has a shell, because sshd runs a key's command through it, but no password ('*'), and
+# its one key may only run rrsync, read-only, inside the repository. It reads the repository through the folio-backup
+# group.
+if ! id folio-pull >/dev/null 2>&1; then
+  useradd --system --create-home --home-dir /var/lib/folio-pull --shell /bin/sh --groups folio-backup folio-pull
+  usermod -p '*' folio-pull
+fi
+install -d -o folio-pull -g folio-pull -m 0700 /var/lib/folio-pull/.ssh
+if [ -n "$pull_key" ]; then
+  key=$(grep -E '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+|sk-[a-z0-9@.-]+) [A-Za-z0-9+/=]+' "$pull_key" | head -n 1 |
+    cut -d ' ' -f 1,2)
+  [ -n "$key" ] || { echo "install.sh: $pull_key holds no ssh public key" >&2; exit 1; }
+  keys=/var/lib/folio-pull/.ssh/authorized_keys
+  touch "$keys"
+  if ! grep -qF "$key" "$keys"; then
+    repository_dir=$(setting RESTIC_REPOSITORY)
+    printf 'command="%s -ro %s",restrict %s folio-pull\n' "$(command -v rrsync)" "${repository_dir:-$state/restic}" "$key" >> "$keys"
+    echo "install.sh: folio-pull now takes $pull_key, for rrsync -ro on ${repository_dir:-$state/restic} only"
+  fi
+  chown folio-pull:folio-pull "$keys"
+  chmod 0600 "$keys"
+fi
 install -o root -g root -m 0644 "$src/folio-backup.service" "$src/folio-backup.timer" /etc/systemd/system/
 systemd=false
 [ -d /run/systemd/system ] && systemd=true

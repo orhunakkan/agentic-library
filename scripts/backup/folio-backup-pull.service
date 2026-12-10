@@ -1,0 +1,16 @@
+# Pulls Folio's restic repository from the server and checks the copy, on the operator's second machine. A user unit:
+# install it with pull.sh as the README's "Backups" section says, and see how it went with
+# `journalctl --user -u folio-backup-pull`.
+
+[Unit]
+Description=Copy Folio's backups from the server and check the copy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/folio-backup/pull.env
+ExecStart=/bin/sh %h/.local/share/folio-backup/pull.sh
+TimeoutStartSec=3h
+Nice=10
+IOSchedulingClass=idle
