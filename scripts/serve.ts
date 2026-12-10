@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { type ServerMiddleware, serve } from 'srvx'
 import { staticMiddleware } from 'srvx/static'
 import { type Config, ConfigError, parseConfig } from '../src/server/config.ts'
+import { startErrorReporting } from '../src/server/error-reporting.ts'
 import { log } from '../src/server/log.ts'
 import { securityHeaders, withHeaders } from '../src/server/security-headers.ts'
 import { cacheControlFor, headersFor } from '../src/server/static-cache.ts'
@@ -49,6 +50,8 @@ export async function startServer(options: ServerOptions = {}) {
     log.error('config', { error: error.message })
     process.exit(1)
   }
+  /** Loads @sentry/node only when ERROR_REPORTING_DSN is set; otherwise this does nothing. */
+  await startErrorReporting(config.errorReportingDsn)
   const entry =
     options.entry ??
     ((await import(new URL('../dist/server/server.js', import.meta.url).href)) as { default: App }).default

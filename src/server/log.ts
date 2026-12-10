@@ -1,3 +1,4 @@
+import { reportError } from './error-reporting.ts'
 import { describeError, redact } from './redact.ts'
 import { currentRequestId } from './request-context.ts'
 
@@ -75,7 +76,11 @@ export const log = {
   error: (event: string, fields?: LogFields) => write('error', event, fields),
 }
 
-/** Logs a failure under `context`, with the error's redacted stack and causes. */
+/**
+ * Logs a failure under `context`, with the error's redacted stack and causes, and sends it to the error tracker when
+ * ERROR_REPORTING_DSN turned one on (`error-reporting.ts`).
+ */
 export function logError(context: string, error: unknown): void {
   log.error(context, { error: describeError(error) })
+  reportError(context, error)
 }

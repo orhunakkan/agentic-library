@@ -38,6 +38,13 @@ function PrivacyPage() {
           records your IP address and the page you asked for, and keeps them for up to 14 days.
         </p>
         <p>
+          Folio’s own log records each request too, for up to 14 days: the page, without anything after a question mark,
+          whether it worked, how long it took, a random id for the request, and, when you’re signed in, your account’s
+          number. Errors are logged with their details, with keys and tokens removed. When an error happens, Folio can
+          send it to an error tracker its operator runs: the error, where in the code it happened, the request’s id and
+          the page. It never sends what you sent with the request, or anything from your books, notes or questions.
+        </p>
+        <p>
           Books you download stay in this browser until you remove them. Your own books’ downloads are deleted when you
           sign out, and after 30 days without a connection.
         </p>

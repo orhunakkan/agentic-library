@@ -53,6 +53,8 @@ export interface Config {
   oidc: OidcConfig | null
   /** How `log.ts` writes lines: JSON objects, the default in production, or text for a terminal. */
   logFormat: LogFormat
+  /** Where `error-reporting.ts` sends server errors, a Sentry-compatible DSN such as GlitchTip's; null turns it off. */
+  errorReportingDsn: string | null
 }
 
 export interface OidcConfig {
@@ -388,6 +390,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     limits: parseLimits(env),
     oidc: parseOidc(env, credential, production),
     logFormat: checkedLogFormat(env),
+    errorReportingDsn: parseDsn(env.ERROR_REPORTING_DSN),
   }
 }
 
@@ -487,6 +490,16 @@ function parseAudiobooksDir(value: string | undefined): string | null {
   if (!text) return null
   if (!isAbsolute(text)) throw new ConfigError(`AUDIOBOOKS_DIR must be an absolute path, got "${text}"`)
   return resolve(text)
+}
+
+/** A Sentry-compatible DSN: http(s)://<public key>@<host>/<project>, or null when unset. */
+function parseDsn(value: string | undefined): string | null {
+  const text = value?.trim()
+  if (!text) return null
+  const url = URL.parse(text)
+  if (!url || !/^https?:$/.test(url.protocol) || !url.username || !/^\/[^/]+$/.test(url.pathname.replace(/\/$/, '')))
+    throw new ConfigError('ERROR_REPORTING_DSN must be a DSN such as https://<key>@<host>/<project>')
+  return text
 }
 
 function checkedLogFormat(env: Env): LogFormat {

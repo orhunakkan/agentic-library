@@ -767,3 +767,26 @@ describe('LOG_FORMAT', () => {
     )
   })
 })
+
+describe('ERROR_REPORTING_DSN', () => {
+  it('is off unless set', () => {
+    expect(parseConfig(PROD, noFiles).errorReportingDsn).toBeNull()
+  })
+
+  it('takes a Sentry-compatible DSN, such as a self-hosted GlitchTip’s', () => {
+    const dsn = 'https://0123456789abcdef@glitchtip.example/3'
+    expect(parseConfig({ ...PROD, ERROR_REPORTING_DSN: ` ${dsn} ` }, noFiles).errorReportingDsn).toBe(dsn)
+  })
+
+  it('refuses one without its key or its project', () => {
+    for (const dsn of [
+      'https://glitchtip.example/3',
+      'https://key@glitchtip.example/',
+      'ftp://key@host/3',
+      'not a url',
+    ])
+      expect(() => parseConfig({ ...PROD, ERROR_REPORTING_DSN: dsn }, noFiles)).toThrow(
+        'ERROR_REPORTING_DSN must be a DSN such as https://<key>@<host>/<project>',
+      )
+  })
+})

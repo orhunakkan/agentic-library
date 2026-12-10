@@ -182,6 +182,12 @@ digits and dashes, and sent back in `x-request-id`. Every line logged while serv
 `request` line records the method, the path without its query, the status and the time taken, and the error page
 shows it to the reader as "Reference: …", so a report can be matched to the log.
 
+To be told about errors without reading the log, set `ERROR_REPORTING_DSN` to the DSN of a Sentry-compatible error
+tracker, such as a self-hosted [GlitchTip](https://glitchtip.com), which is free and open source. Each error the server
+logs is then sent there too: the error, its stack, the request id and the path, with keys and tokens redacted. No
+request bodies and no reader content are sent. Unset, nothing is sent and `@sentry/node` isn't loaded. If you open
+your copy to other people, the privacy page says this; keep it true for your service.
+
 Keep secrets out of the environment with systemd credentials: with `LoadCredential=`, the server reads `kek`,
 `kek_previous`, `resend_api_key`, `resend_webhook_secret`, `mail_in_secret`, `github_token` and `oidc_client_secret`
 from the credentials directory instead of the matching variables.

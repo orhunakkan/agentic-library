@@ -1,11 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 /**
- * What the log knows about the request being served: its id, and the reader once their session is found. Kept in an
+ * What the log knows about the request being served: its id, its path, and the reader once their session is found. Kept in an
  * AsyncLocalStorage, so every `log` call made while serving the request finds it without being handed it.
  */
 export interface RequestContext {
   requestId: string
+  /** The path asked for, without its query, as error reports tag it. */
+  path?: string
   userId?: number
 }
 

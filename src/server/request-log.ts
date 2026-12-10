@@ -24,8 +24,8 @@ export async function logRequest<R extends { response: Response }>(
   request: Request,
   next: () => Promise<R>,
 ): Promise<R> {
-  const context: RequestContext = { requestId: requestIdFrom(request.headers.get('x-request-id')) }
   const path = new URL(request.url).pathname
+  const context: RequestContext = { requestId: requestIdFrom(request.headers.get('x-request-id')), path }
   const started = performance.now()
   const line = (status: number) => {
     if (QUIET.test(path)) return
