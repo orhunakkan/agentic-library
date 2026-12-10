@@ -14,7 +14,7 @@ import { isUuid } from '../../shared/uuid.ts'
 import { fetchOptions, PROBLEM_STATUSES } from '../articles/actions.ts'
 import { enter, takeFetch } from '../articles/pacing.ts'
 import { decodePage } from '../articles/page.ts'
-import { fetchFeed, looksLikeHtml, type WebFetchOptions } from '../articles/web-fetch.ts'
+import { type FeedFetchResult, fetchFeed, looksLikeHtml, type WebFetchOptions } from '../articles/web-fetch.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther } from '../auth.ts'
 import { imageBytesUsed } from '../book-images/store.ts'
@@ -93,6 +93,14 @@ const HTML_TYPE = /^\s*(?:text\/html|application\/xhtml\+xml)\s*(?:;|$)/i
 
 type Found = { ok: true; url: string; feed: ParsedFeed; etag: string | null; lastModified: string | null }
 type Missed = { ok: false; problem: WebFetchProblem | 'no_feed' }
+/** A feed's answer that came with a body: not a failure, nor a 304. */
+type FeedBody = Extract<FeedFetchResult, { finalUrl: string }>
+
+/** The feed in an answer that has a body, with its validators; null when the body doesn't read as a feed. */
+function foundIn(fetched: FeedBody, options: WebFetchOptions): Found | null {
+  const feed = readFeed(fetched.body, fetched.contentType, fetched.finalUrl, options)
+  return feed && { ok: true, url: fetched.finalUrl, feed, etag: fetched.etag, lastModified: fetched.lastModified }
+}
 
 /**
  * Reads the feed at `address`, or, when it is a page, the first of the feeds it links to that reads. Every address
@@ -103,16 +111,14 @@ async function findFeed(address: string, options: WebFetchOptions): Promise<Foun
   if (!fetched.ok) return { ok: false, problem: fetched.problem === 'not_feed' ? 'no_feed' : fetched.problem }
   /** A 304 to a request that sent no validators has no body to read. */
   if (fetched.notModified) return { ok: false, problem: 'unavailable' }
-  const feed = readFeed(fetched.body, fetched.contentType, fetched.finalUrl, options)
-  if (feed) return { ok: true, url: fetched.finalUrl, feed, etag: fetched.etag, lastModified: fetched.lastModified }
+  const found = foundIn(fetched, options)
+  if (found) return found
   const html = HTML_TYPE.test(fetched.contentType ?? '') || (!fetched.contentType && looksLikeHtml(fetched.body))
   if (!html) return { ok: false, problem: 'no_feed' }
   for (const link of feedLinks(decodePage(fetched.body, fetched.contentType), fetched.finalUrl, options)) {
     const linked = await fetchFeed(link, options)
-    if (!linked.ok || linked.notModified) continue
-    const read = readFeed(linked.body, linked.contentType, linked.finalUrl, options)
-    if (read)
-      return { ok: true, url: linked.finalUrl, feed: read, etag: linked.etag, lastModified: linked.lastModified }
+    const linkedFeed = linked.ok && !linked.notModified ? foundIn(linked, options) : null
+    if (linkedFeed) return linkedFeed
   }
   return { ok: false, problem: 'no_feed' }
 }

@@ -386,6 +386,12 @@ const bookInput = (data: { book: string }) => {
   return { book: data.book }
 }
 
+/** Like `bookInput`, for a page: a value that isn't a book slug is not found. */
+const bookPageInput = (data: { book: string }) => {
+  if (!isBookSlug(data?.book)) throw notFound()
+  return { book: data.book }
+}
+
 export const getBookHighlights = createServerFn({ method: 'GET' })
   .validator(bookInput)
   .handler(({ data }) => bookHighlightsState(getRequest(), data.book))
@@ -497,10 +503,7 @@ export const getFlashcardBooks = createServerFn({ method: 'GET' }).handler(async
 })
 
 export const getBookFlashcards = createServerFn({ method: 'GET' })
-  .validator((data: { book: string }) => {
-    if (!isBookSlug(data?.book)) throw notFound()
-    return { book: data.book }
-  })
+  .validator(bookPageInput)
   .handler(async ({ data }) => {
     const state = await bookFlashcardsState(getRequest(), data.book)
     if (state.kind === 'signed_out') throw redirect({ href: loginHref(`/account/flashcards?book=${data.book}`) })
@@ -515,10 +518,7 @@ export const getVocabularyBooks = createServerFn({ method: 'GET' }).handler(asyn
 })
 
 export const getBookVocabulary = createServerFn({ method: 'GET' })
-  .validator((data: { book: string }) => {
-    if (!isBookSlug(data?.book)) throw notFound()
-    return { book: data.book }
-  })
+  .validator(bookPageInput)
   .handler(async ({ data }) => {
     const state = await bookVocabularyState(getRequest(), data.book)
     if (state.kind === 'signed_out') throw redirect({ href: loginHref(`/account/vocabulary?book=${data.book}`) })

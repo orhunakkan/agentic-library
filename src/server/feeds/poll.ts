@@ -54,11 +54,11 @@ export async function pollFeed(db: Pool, feed: FeedRow, options: WebFetchOptions
     await failed(db, feed.id, 'unreadable', false)
     return 0
   }
-  return (await db.begin(async (tx) => {
+  return db.begin(async (tx) => {
     const added = await storeItems(tx, feed.id, feed.userId, read.items, { first: false })
     await checked(tx, feed, { ...read, etag: fetched.etag, lastModified: fetched.lastModified })
     return added
-  })) as number
+  })
 }
 
 /**

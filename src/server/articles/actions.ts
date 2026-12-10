@@ -13,7 +13,7 @@ import type { Shelf } from '../../shared/content/library.ts'
 import { chapterPageHref } from '../../shared/content/navigation.ts'
 import { myArticles } from '../../shared/content/private-book.ts'
 import { sniffImage } from '../../shared/import/image.ts'
-import { exactly, isObject } from '../../shared/lib/json-shape.ts'
+import { exactly, isObject, isOneOf } from '../../shared/lib/json-shape.ts'
 import type { ReadingStatus } from '../../shared/reading-status/status.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { recordEvent } from '../audit.ts'
@@ -130,8 +130,6 @@ const isChange = (intent: unknown): intent is Change => typeof intent === 'strin
 
 /** Getting an address, replacing it with a new one, and turning it off; each lands on the notice of its own name. */
 const MAIL_INTENTS = ['mail-on', 'mail-new', 'mail-off'] as const
-const isMailIntent = (intent: unknown): intent is (typeof MAIL_INTENTS)[number] =>
-  MAIL_INTENTS.some((known) => known === intent)
 
 /**
  * Archives, moves back, or marks the reader's article read or unread; false when it isn't their article. Unread is To
@@ -152,7 +150,7 @@ export const handleArticlesForm = (request: Request) =>
     /** The Archive tab, when the form was posted from it, so the reader lands back there. */
     const back = (query: string) =>
       seeOther(`/account/articles?${form.get('view') === 'archive' ? 'view=archive&' : ''}${query}`)
-    if (isMailIntent(intent)) {
+    if (isOneOf(intent, MAIL_INTENTS)) {
       if (!getConfig().mailIn) return back('error=invalid')
       const ip = requestIp(request)
       if (intent === 'mail-off') await removeAddress(db, session.userId, ip)

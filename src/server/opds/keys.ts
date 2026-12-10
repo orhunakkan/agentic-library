@@ -4,7 +4,7 @@ import type { RevokeVia } from '../access-tokens/store.ts'
 import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
 import { syncKeyHash } from '../security.ts'
-import type { Role } from '../users.ts'
+import { normalizeUsername, type Role } from '../users.ts'
 
 export { MAX_OPDS_KEYS }
 
@@ -136,7 +136,7 @@ export async function findSyncKey(db: Db, username: string, keyMd5: string): Pro
   const [row] = await db<(KeyState & { user_id: string; username: string })[]>`
     select k.id, k.user_id, u.username, ${keyState(db)}
     from opds_keys k join users u on u.id = k.user_id
-    where k.sync_hash = ${syncKeyHash(keyMd5)} and u.username = ${username.trim().toLowerCase()}`
+    where k.sync_hash = ${syncKeyHash(keyMd5)} and u.username = ${normalizeUsername(username)}`
   if (!row || !(await admitKey(db, row))) return null
   return { userId: Number(row.user_id), username: row.username, keyId: row.id }
 }

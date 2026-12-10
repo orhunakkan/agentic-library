@@ -8,7 +8,7 @@ import { rebaseAudioUrl } from './audio-base'
 const CONTENT_DIRS = (process.env.CONTENT_DIR ?? 'content').split(delimiter).map((dir) => resolve(dir))
 
 let catalogPromise: Promise<Catalog> | undefined
-const bookIndexes = new WeakMap<Catalog, ReadonlyMap<string, BookMeta>>()
+let bookIndexPromise: Promise<ReadonlyMap<string, BookMeta>> | undefined
 const bookCache = new Map<string, Promise<BookContent | null>>()
 const audioCache = new Map<string, Promise<AudioBook | null>>()
 
@@ -49,16 +49,13 @@ export function loadCatalog(): Promise<Catalog> {
   return catalogPromise
 }
 
-export async function catalogueBooks(): Promise<ReadonlyMap<string, BookMeta>> {
-  const catalog = await loadCatalog()
-  let index = bookIndexes.get(catalog)
-  if (!index) {
+export function catalogueBooks(): Promise<ReadonlyMap<string, BookMeta>> {
+  bookIndexPromise ??= loadCatalog().then((catalog) => {
     const books = new Map<string, BookMeta>()
     for (const book of catalog.books) if (!books.has(book.slug)) books.set(book.slug, book)
-    index = books
-    bookIndexes.set(catalog, index)
-  }
-  return index
+    return books
+  })
+  return bookIndexPromise
 }
 
 export async function catalogueBook(slug: string): Promise<BookMeta | undefined> {

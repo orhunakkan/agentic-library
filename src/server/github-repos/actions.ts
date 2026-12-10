@@ -28,7 +28,7 @@ import {
   getRepoById,
   resolveRef,
 } from './github.ts'
-import type { RepoInfo } from './github-parse.ts'
+import { isSha, type RepoInfo } from './github-parse.ts'
 import { isRepoId, parseAdd, parsePath, parseRepoAction } from './input.ts'
 import { takeView } from './pacing.ts'
 import {
@@ -71,7 +71,6 @@ interface ResolvedRef {
   path: string
 }
 
-const FULL_SHA = /^[0-9a-f]{40}$/
 const SHORT_SHA = /^[0-9a-f]{7,39}$/
 
 async function resolveNamedRef(
@@ -79,14 +78,14 @@ async function resolveNamedRef(
   ref: string,
   options: GitHubOptions,
 ): Promise<GitHubResult<{ kind: RefKind; commit: string }>> {
-  if (!FULL_SHA.test(ref)) {
+  if (!isSha(ref)) {
     const branch = await resolveRef(info.owner, info.name, `heads/${ref}`, options)
     if (branch.ok) return { ok: true, value: { kind: 'branch', commit: branch.value } }
     if (branch.problem !== 'not-found') return branch
   }
   const plain = await resolveRef(info.owner, info.name, ref, options)
   if (!plain.ok) return plain
-  const kind: RefKind = FULL_SHA.test(ref) || (SHORT_SHA.test(ref) && plain.value.startsWith(ref)) ? 'commit' : 'tag'
+  const kind: RefKind = isSha(ref) || (SHORT_SHA.test(ref) && plain.value.startsWith(ref)) ? 'commit' : 'tag'
   return { ok: true, value: { kind, commit: plain.value } }
 }
 

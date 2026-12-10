@@ -16,6 +16,12 @@ const CHECK_TIMEOUT_MS = 15_000
 /** OpenRouter's list, with every model's description, is a few hundred kilobytes; a longer one isn't read. */
 const MAX_LIST_BYTES = 4 * 1024 * 1024
 
+/** A GET for JSON from the endpoint, with its key as a bearer token when there is one. */
+const jsonRequest = (key: string | null): RequestInit => ({
+  headers: { accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+  signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+})
+
 function lists(value: unknown, model: string): boolean {
   if (!isObject(value) || !Array.isArray(value.data)) return false
   return value.data.some((entry: unknown) => isObject(entry) && entry.id === model)
@@ -43,10 +49,7 @@ export async function checkEndpoint(
 ): Promise<EndpointCheck> {
   let response: Response
   try {
-    response = await doFetch(`${baseUrl}/models`, {
-      headers: { accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
-      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
-    })
+    response = await doFetch(`${baseUrl}/models`, jsonRequest(key))
   } catch (error) {
     return error instanceof BlockedAddress ? { result: 'blocked', reason: error.reason } : { result: 'unreachable' }
   }
@@ -72,10 +75,7 @@ export async function listSpeechVoices(
   doFetch: typeof fetch,
 ): Promise<string[] | null> {
   try {
-    const response = await doFetch(`${baseUrl}/audio/voices`, {
-      headers: { accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
-      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
-    })
+    const response = await doFetch(`${baseUrl}/audio/voices`, jsonRequest(key))
     if (response.status !== 200) {
       await response.body?.cancel().catch(() => {})
       return null

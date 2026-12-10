@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { DAILY_REVIEW_PATH, isReviewAction, parseReviewBody } from '~/shared/daily-review/contract'
 import { noStoreJson, seeOther } from '../auth.ts'
+import { formField } from '../json-body.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { markReviewed, setDailySize } from './store.ts'
 
@@ -24,13 +25,8 @@ function backTo(answer: FormAnswer): Response {
   return seeOther(answer ? `${DAILY_REVIEW_PATH}?${new URLSearchParams(answer)}` : DAILY_REVIEW_PATH)
 }
 
-const field = (form: FormData, name: string) => {
-  const value = form.get(name)
-  return typeof value === 'string' ? value : null
-}
-
 /** A size from a form's field: a whole number written plainly, or null. */
-const sizeField = (value: string | null) => (value && /^\d{1,2}$/.test(value) ? Number(value) : null)
+const sizeField = (value: string) => (/^\d{1,2}$/.test(value) ? Number(value) : null)
 
 /** The Daily review page's plain forms, so it works without JavaScript: a review of one highlight, or the size. */
 export const handleDailyReviewForm = (request: Request, now = new Date()) =>
@@ -38,15 +34,15 @@ export const handleDailyReviewForm = (request: Request, now = new Date()) =>
     request,
     { log: 'daily review form', next: DAILY_REVIEW_PATH, failed: () => backTo({ error: 'unavailable' }) },
     async ({ session, db, form }) => {
-      const intent = field(form, 'intent')
+      const intent = formField(form, 'intent')
       if (intent === 'review') {
-        const action = field(form, 'action')
+        const action = formField(form, 'action')
         if (!isReviewAction(action)) return backTo({ error: 'invalid' })
-        const done = await markReviewed(db, session.userId, field(form, 'id') ?? '', action, now)
+        const done = await markReviewed(db, session.userId, formField(form, 'id'), action, now)
         return backTo(done === 'done' ? null : { error: 'missing' })
       }
       if (intent === 'size') {
-        const size = sizeField(field(form, 'size'))
+        const size = sizeField(formField(form, 'size'))
         const saved = size !== null && (await setDailySize(db, session.userId, size))
         return backTo(saved ? { status: 'size' } : { error: 'invalid' })
       }

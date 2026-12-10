@@ -133,14 +133,6 @@ function placeQuote(scope: ScopePages, quote: string): StudyCitation | null {
   return best?.citation ?? null
 }
 
-/**
- * Where a model's quote is in the study's scope: the pages from the first of `scope.fromChapter` to the reader's, the
- * nearest first. Null when it isn't found.
- */
-export function locateQuote(text: BookText, scope: StudyScope, pageIndex: number, quote: string): StudyCitation | null {
-  return placeQuote(scopePages(text, scope, pageIndex), quote)
-}
-
 /** A quiz question's fields and quote as the model wrote them, or null when one is missing or of the wrong type. */
 function questionOf(item: unknown): (QuestionFields & { quote: string }) | null {
   if (!isObject(item) || !isString(item.question) || !isString(item.why) || !isString(item.quote)) return null

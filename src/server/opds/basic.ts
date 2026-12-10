@@ -1,4 +1,5 @@
 import { isWellFormedOpdsKey } from '../security.ts'
+import { normalizeUsername } from '../users.ts'
 
 /** Longer than any username and key could make it: a header past this isn't decoded. */
 const MAX_HEADER = 512
@@ -27,7 +28,7 @@ export function parseBasic(header: string | null): { username: string; key: stri
   }
   const colon = pair.indexOf(':')
   if (colon < 0) return null
-  const username = pair.slice(0, colon).trim().toLowerCase()
+  const username = normalizeUsername(pair.slice(0, colon))
   const key = pair.slice(colon + 1).trim()
   return username && isWellFormedOpdsKey(key) ? { username, key } : null
 }
