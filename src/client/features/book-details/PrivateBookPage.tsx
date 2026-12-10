@@ -777,7 +777,7 @@ function KoreaderLink({ bookId, state }: { bookId: string; state: KoreaderState 
   )
 }
 
-const DELETE_TEXT = 'Deleted books are removed at once. Nightly backups keep a copy for up to 14 days.'
+const DELETE_TEXT = 'Deleted books are removed at once. Nightly backups keep a copy for up to eight months.'
 
 const COPY_TEXT = {
   book: 'An EPUB built from the pages Folio keeps, with the cover, pictures, footnotes and maths. It isn’t your original file, which Folio never had.',

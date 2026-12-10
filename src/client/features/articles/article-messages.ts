@@ -27,7 +27,7 @@ export const INTRO =
 export const EMPTY_INBOX = 'Nothing in your inbox. Articles you save land here.'
 export const EMPTY_ARCHIVE = 'Nothing archived yet. Archive an article when you’re done with it.'
 export const NEEDS_JAVASCRIPT = 'Saving articles needs JavaScript.'
-export const DELETE_NOTE = 'Deleted articles are removed at once. Nightly backups keep a copy for up to 14 days.'
+export const DELETE_NOTE = 'Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.'
 
 const SENTENCES: Record<Exclude<ArticleProblem, 'quota' | 'limited' | 'article_too_large'>, string> = {
   empty: 'Paste an article’s address.',

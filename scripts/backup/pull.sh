@@ -11,14 +11,16 @@
 # here. A copy is kept only once `restic check --read-data-subset=5%` passes on it, and only if it holds at least half
 # as many snapshots as the last good copy and a newest snapshot no older than that copy's: someone with the server's
 # restic password could empty the repository and leave a valid one. The KEEP newest copies are kept, and the first
-# copy of each of the last MONTHS months, so an emptied repository pulled day after day can't rotate them all out.
+# copy of each of the last MONTHS months (2 by default), so an emptied repository pulled day after day can't rotate
+# them all out. Each copy holds up to six months of snapshots, so the default keeps data for up to eight months, which
+# the privacy page says: raise MONTHS only with it.
 set -eu
 
 : "${SERVER:?set SERVER in pull.env: the ssh destination of the server, such as folio-pull@server}"
 : "${RESTIC_PASSWORD_FILE:?set RESTIC_PASSWORD_FILE in pull.env: a file holding the repository password}"
 copies=${COPIES_DIR:-$HOME/folio-backup-copies}
 keep=${KEEP:-14}
-months=${MONTHS:-6}
+months=${MONTHS:-2}
 for count in "$keep" "$months"; do
   case $count in
     [1-9] | [1-9][0-9] | [1-9][0-9][0-9]) ;;

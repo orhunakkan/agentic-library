@@ -167,7 +167,7 @@ describe('the private book page', () => {
       .toBeVisible()
     await expect.element(main.getByRole('button', { name: 'Delete The Voyage Out' })).toBeVisible()
     await expect
-      .element(main.getByText('Deleted books are removed at once. Nightly backups keep a copy for up to 14 days.'))
+      .element(main.getByText('Deleted books are removed at once. Nightly backups keep a copy for up to eight months.'))
       .toBeVisible()
   })
 

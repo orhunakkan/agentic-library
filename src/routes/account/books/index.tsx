@@ -299,8 +299,7 @@ function BooksScreen() {
           </ul>
         )}
         <p className="mt-5 text-[13.5px] text-muted">
-          Deleted books are removed at once. Nightly backups keep a copy for up to 14 days. Audiobook files aren’t in
-          the backups, so keep your own copy.
+          Deleted books are removed at once. Nightly backups keep a copy for up to eight months.
         </p>
       </Section>
     </AccountPage>

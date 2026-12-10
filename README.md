@@ -370,7 +370,8 @@ A backup holds three things. Without any one of them, a restore loses readers' d
 On a systemd install, [scripts/backup/](scripts/backup/) backs all three up every night at 03:30 with
 [restic](https://restic.net), which encrypts and deduplicates the backups. It keeps 7 daily, 4 weekly and 6 monthly
 backups. A second machine you own copies them every morning, and every Sunday the server checks that the newest one
-restores. A restore can lose up to 24 hours of changes, the time since the last backup.
+restores. A restore can lose up to 24 hours of changes, the time since the last backup. What a reader deletes stays in
+the backups for up to eight months.
 
 The KEK is kept inside the encrypted restic repository, never beside the data in plain form. The repository's password
 is in `/etc/folio/restic-password` on the server, which the backup needs to write. Keep a copy offline too, in your
@@ -416,8 +417,9 @@ repository from the server with rsync over SSH every morning at 06:00. The serve
 someone who breaks into the server can't delete or encrypt the copies there. Each copy is checked with
 `restic check --read-data-subset=5%` and kept only if the check passes. A copy with fewer than half the snapshots of
 the last one, or an older newest snapshot, is set aside too: someone with the server's restic password could empty
-the repository and leave a valid one. The 14 newest copies are kept, and the first of each of the last 6 months,
-hard-linked, so files that haven't changed take no extra space.
+the repository and leave a valid one. The 14 newest copies are kept, and the first of each of the last 2 months,
+hard-linked, so files that haven't changed take no extra space. With six months of snapshots in each copy, deleted
+data stays in the backups for up to eight months, which the privacy page tells readers.
 
 On the second machine, with `rsync`, `ssh` and `restic` installed:
 

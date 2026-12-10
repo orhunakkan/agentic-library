@@ -258,7 +258,7 @@ export function PrivateAudiobookPage({
       {!offline && (
         <DeleteBook
           page={page}
-          text="Deleted audiobooks are removed at once, file and all. Audiobook files aren’t in Folio’s backups, so download them first if you have no copy."
+          text="Deleted audiobooks are removed at once, file and all, so download them first if you have no copy. Nightly backups keep a copy for up to eight months."
         />
       )}
     </main>
