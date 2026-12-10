@@ -178,8 +178,13 @@ export const resticRestoreArgs = (dumpFile: string, target: string): string[] =>
   dumpFile,
 ]
 
-/** Without owners and grants, so the scratch database belongs to whoever runs the check. */
+/**
+ * Over whatever the scratch database holds (`--clean --if-exists` drops each object first), and without owners and
+ * grants, so it belongs to whoever runs the check.
+ */
 export const pgRestoreArgs = (database: string, file: string): string[] => [
+  '--clean',
+  '--if-exists',
   '--no-owner',
   '--no-privileges',
   '--exit-on-error',

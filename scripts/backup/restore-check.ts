@@ -31,6 +31,8 @@ const METRIC = 'folio_backup_last_restore_check_timestamp_seconds'
 const MAINTENANCE_DATABASE = 'postgres'
 
 type Env = Record<string, string | undefined>
+/** Runs one step's command; `runStep`, but a stand-in in the unit test. */
+type Run = (step: string, command: string, args: readonly string[], env: Env) => Promise<string>
 
 export interface Comparison {
   live: Counts
@@ -38,30 +40,49 @@ export interface Comparison {
   problems: string[]
 }
 
-async function countRows(database: string, env: Env): Promise<Counts> {
-  return parseCounts(await runStep(`count ${database}`, 'psql', psqlArgs(database, countsQuery()), env))
+async function countRows(database: string, env: Env, run: Run): Promise<Counts> {
+  return parseCounts(await run(`count ${database}`, 'psql', psqlArgs(database, countsQuery()), env))
 }
 
-async function dropScratch(scratch: string, env: Env): Promise<void> {
+async function dropScratch(scratch: string, env: Env, run: Run): Promise<void> {
   const sql = `drop database if exists "${scratch}" with (force)`
-  await runStep(`drop ${scratch}`, 'psql', psqlArgs(MAINTENANCE_DATABASE, sql), env)
+  await run(`drop ${scratch}`, 'psql', psqlArgs(MAINTENANCE_DATABASE, sql), env)
 }
 
 /**
- * Restores `dumpFile`, a `pg_dump --format=custom` of `database`, into the scratch database and compares its counts
- * with the live database's. The scratch database is dropped before and after, whatever happens in between.
+ * Restores `dumpFile`, a `pg_dump --format=custom` of `database`, into the existing database `scratch`, over whatever
+ * it holds, and compares the restored counts with the live database's.
  */
-export async function restoreAndCompare(database: string, dumpFile: string, env: Env): Promise<Comparison> {
+export async function compareRestore(
+  database: string,
+  scratch: string,
+  dumpFile: string,
+  env: Env,
+  run: Run = runStep,
+): Promise<Comparison> {
+  await run(`restore ${database}`, 'pg_restore', pgRestoreArgs(scratch, dumpFile), env)
+  const restored = await countRows(scratch, env, run)
+  const live = await countRows(database, env, run)
+  return { live, restored, problems: compareCounts(live, restored) }
+}
+
+/**
+ * `compareRestore` into a fresh scratch database, `<database>_restore_check`, which is dropped before and after,
+ * whatever happens in between.
+ */
+export async function restoreAndCompare(
+  database: string,
+  dumpFile: string,
+  env: Env,
+  run: Run = runStep,
+): Promise<Comparison> {
   const scratch = scratchDatabase(database)
-  await dropScratch(scratch, env)
+  await dropScratch(scratch, env, run)
   try {
-    await runStep(`create ${scratch}`, 'psql', psqlArgs(MAINTENANCE_DATABASE, `create database "${scratch}"`), env)
-    await runStep(`restore ${database}`, 'pg_restore', pgRestoreArgs(scratch, dumpFile), env)
-    const restored = await countRows(scratch, env)
-    const live = await countRows(database, env)
-    return { live, restored, problems: compareCounts(live, restored) }
+    await run(`create ${scratch}`, 'psql', psqlArgs(MAINTENANCE_DATABASE, `create database "${scratch}"`), env)
+    return await compareRestore(database, scratch, dumpFile, env, run)
   } finally {
-    await dropScratch(scratch, env)
+    await dropScratch(scratch, env, run)
   }
 }
 

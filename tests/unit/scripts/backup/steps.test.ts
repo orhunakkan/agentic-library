@@ -203,8 +203,10 @@ describe('the restore check', () => {
     ])
   })
 
-  it('restores the dump without its owners and grants, stopping at the first error', () => {
+  it('restores the dump over what is there, without its owners and grants, stopping at the first error', () => {
     expect(pgRestoreArgs('agentic_prod_restore_check', '/tmp/agentic_prod.dump')).toEqual([
+      '--clean',
+      '--if-exists',
       '--no-owner',
       '--no-privileges',
       '--exit-on-error',

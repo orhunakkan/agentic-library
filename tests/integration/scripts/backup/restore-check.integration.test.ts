@@ -1,9 +1,9 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect } from 'vitest'
-import { restoreAndCompare } from '../../../../scripts/backup/restore-check.ts'
-import { BackupError, pgDumpArgs, runStep, scratchDatabase } from '../../../../scripts/backup/steps.ts'
+import { afterEach, beforeAll, beforeEach, describe, expect } from 'vitest'
+import { compareRestore } from '../../../../scripts/backup/restore-check.ts'
+import { BackupError, pgDumpArgs, runStep } from '../../../../scripts/backup/steps.ts'
 import { databaseUrl } from '../../../support/server/db'
 import { it, raw } from '../../../support/server/db-test'
 import { userWithEveryRow } from '../../../support/server/user-rows'
@@ -35,8 +35,17 @@ const env = {
   PGPASSWORD: decodeURIComponent(url.password),
 }
 
-const scratchExists = async () =>
-  (await raw`select 1 from pg_database where datname = ${scratchDatabase(database)}`).length > 0
+/**
+ * The worker's scratch database, kept between runs like the worker databases themselves: dropping a database makes
+ * Postgres checkpoint, which under the full suite can wait minutes for the other workers' writes. So the test restores
+ * over it with `compareRestore`, and the drop and create around it in `restoreAndCompare` have a unit test instead.
+ */
+const scratch = `${database.slice(0, -'_test'.length)}_restore_test`
+
+beforeAll(async () => {
+  if ((await raw`select 1 from pg_database where datname = ${scratch}`).length === 0)
+    await raw`create database ${raw(scratch)}`
+})
 
 let dir: string
 beforeEach(() => {
@@ -50,29 +59,25 @@ async function dump(): Promise<string> {
   return file
 }
 
-describe('restoreAndCompare', () => {
-  it('restores a dump into a scratch database, finds the same rows as the live one, and drops it', async () => {
+describe('compareRestore', () => {
+  it('restores a dump into the scratch database, over what an earlier check left there, and finds the live rows', async () => {
     await userWithEveryRow(raw, 'ada')
+    await compareRestore(database, scratch, await dump(), env)
     await userWithEveryRow(raw, 'grace')
-    const file = await dump()
 
-    const result = await restoreAndCompare(database, file, env)
+    const result = await compareRestore(database, scratch, await dump(), env)
 
     expect(result.problems).toEqual([])
     expect(result.restored).toEqual(result.live)
     expect(result.restored.users).toBe(2)
     expect(Math.min(result.restored.user_books, result.restored.highlights, result.restored.notes)).toBeGreaterThan(0)
-    expect(await scratchExists()).toBe(false)
   })
 
   it('fails a dump that holds none of the rows the live database has', async () => {
     const file = await dump()
     await userWithEveryRow(raw, 'ada')
 
-    const result = await restoreAndCompare(database, file, env)
-
-    expect(result.problems).toContain('users: none restored, 1 live')
-    expect(await scratchExists()).toBe(false)
+    expect((await compareRestore(database, scratch, file, env)).problems).toContain('users: none restored, 1 live')
   })
 
   it('fails a dump that holds more rows than the live database', async () => {
@@ -81,28 +86,18 @@ describe('restoreAndCompare', () => {
     const file = await dump()
     await raw`delete from users where username = 'grace'`
 
-    const result = await restoreAndCompare(database, file, env)
-
-    expect(result.problems).toContain('users: 2 restored, more than the 1 live')
+    expect((await compareRestore(database, scratch, file, env)).problems).toContain(
+      'users: 2 restored, more than the 1 live',
+    )
   })
 
-  it('replaces a scratch database a stopped check left behind', async () => {
-    await userWithEveryRow(raw, 'ada')
-    const file = await dump()
-    await raw`create database ${raw(scratchDatabase(database))}`
-
-    expect((await restoreAndCompare(database, file, env)).problems).toEqual([])
-    expect(await scratchExists()).toBe(false)
-  })
-
-  it('names the step when the dump can’t be restored, and still drops the scratch database', async () => {
+  it('names the step when the dump can’t be restored', async () => {
     const file = join(dir, 'broken.dump')
     writeFileSync(file, 'not a dump')
 
-    const error = await restoreAndCompare(database, file, env).catch((caught: unknown) => caught)
+    const error = await compareRestore(database, scratch, file, env).catch((caught: unknown) => caught)
 
     expect(error).toBeInstanceOf(BackupError)
     expect((error as Error).message).toMatch(new RegExp(`^restore ${database} failed`))
-    expect(await scratchExists()).toBe(false)
   })
 })
