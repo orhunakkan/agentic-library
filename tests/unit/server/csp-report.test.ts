@@ -97,6 +97,17 @@ describe('handleCspReport', () => {
     expect(lines.join('\n')).not.toMatch(/token=abc|abcdefghijklmnopqrstuvwxyz/)
   })
 
+  it('logs at most 5 violations from one batch, each counted against the address’s 20 a minute', async () => {
+    const one = { type: 'csp-violation', body: { effectiveDirective: 'img-src', documentURL: `${ORIGIN}/library` } }
+    const batch = JSON.stringify(Array.from({ length: 50 }, () => one))
+    expect((await handleCspReport(report(batch, 'application/reports+json'))).status).toBe(204)
+    expect(lines).toHaveLength(5)
+    for (let i = 0; i < 3; i++) await handleCspReport(report(batch, 'application/reports+json'))
+    expect(lines).toHaveLength(20)
+    expect((await handleCspReport(report(batch, 'application/reports+json'))).status).toBe(429)
+    expect(lines).toHaveLength(20)
+  })
+
   it('refuses a body over 8 KiB with 413', async () => {
     const response = await handleCspReport(report(JSON.stringify({ 'csp-report': { pad: 'x'.repeat(8192) } })))
     expect(response.status).toBe(413)

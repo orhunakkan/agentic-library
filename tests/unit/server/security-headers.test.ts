@@ -86,17 +86,29 @@ describe('contentSecurityPolicy', () => {
   it('lets workers, pictures and media come from blob: URLs, and pictures and media from data: URLs', () => {
     const policy = directives(contentSecurityPolicy({ nonce: 'abc', oidcIssuer: null }))
     expect(policy.get('worker-src')).toEqual(["'self'", 'blob:'])
-    expect(policy.get('img-src')).toEqual(["'self'", 'data:', 'blob:'])
+    expect(policy.get('img-src')).toEqual(["'self'", 'data:', 'blob:', 'https:'])
     expect(policy.get('media-src')).toEqual(["'self'", 'data:', 'blob:'])
   })
 
-  it('posts forms to this site, and to the sign-in provider when there is one', () => {
+  it('shows pictures from other sites over https, such as Open Library’s covers and pictures in repositories', () => {
+    expect(directives(contentSecurityPolicy({ nonce: 'a', oidcIssuer: null })).get('img-src')).toContain('https:')
+  })
+
+  it('posts forms to this site only when there is no single sign-on', () => {
     expect(directives(contentSecurityPolicy({ nonce: 'a', oidcIssuer: null })).get('form-action')).toEqual(["'self'"])
+  })
+
+  it('lets the sign-in form’s redirects reach any https provider with single sign-on, as one can hand on to another', () => {
     expect(
       directives(contentSecurityPolicy({ nonce: 'a', oidcIssuer: 'https://id.example/realms/folio' })).get(
         'form-action',
       ),
-    ).toEqual(["'self'", 'https://id.example'])
+    ).toEqual(["'self'", 'https:'])
+    expect(
+      directives(contentSecurityPolicy({ nonce: 'a', oidcIssuer: 'http://localhost:8080/realms/folio' })).get(
+        'form-action',
+      ),
+    ).toEqual(["'self'", 'https:', 'http://localhost:8080'])
   })
 
   it('reports each violation to /csp-report as it happens, not batched through the Reporting API', () => {

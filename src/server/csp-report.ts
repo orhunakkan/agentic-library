@@ -12,6 +12,8 @@ import { clientIp } from './security.ts'
  */
 
 const MAX_BYTES = 8 * 1024
+/** The most violations one report logs: a Reporting API batch can hold hundreds. */
+const MAX_PER_REPORT = 5
 const ADDRESSES_MAX = 10_000
 /** The most of any one field the log keeps. */
 const FIELD_MAX = 200
@@ -24,7 +26,7 @@ export function resetCspReportPacing(): void {
   recent.clear()
 }
 
-/** Counts one report from `address`; false when it has sent its 20 this minute. */
+/** Counts one logged line, or one empty report, from `address`; false when it has had its 20 this minute. */
 function take(address: string, now: number): boolean {
   const times = (recent.get(address) ?? []).filter((t) => t > now - CSP_REPORT_LIMIT.windowMs)
   const allowed = !nextAllowedAt(
@@ -116,7 +118,14 @@ export async function handleCspReport(request: Request, now = Date.now()): Promi
     return new Response(null, { status: 400 })
   }
   const address = clientIp(request.headers, (request as Request & { ip?: string }).ip) ?? 'unknown'
-  if (!take(address, now)) return new Response(null, { status: 429 })
-  for (const violation of violationsIn(body)) log.warn('csp-report', fieldsOf(violation))
+  const violations = violationsIn(body).slice(0, MAX_PER_REPORT)
+  /** Each line logged counts against the address's limit, so a batch can't write more lines than single reports. */
+  let logged = 0
+  for (const violation of violations) {
+    if (!take(address, now)) break
+    log.warn('csp-report', fieldsOf(violation))
+    logged++
+  }
+  if (logged === 0 && (violations.length > 0 || !take(address, now))) return new Response(null, { status: 429 })
   return new Response(null, { status: 204 })
 }

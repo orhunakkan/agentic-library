@@ -75,18 +75,31 @@ export function newNonce(): string {
  * The page's Content-Security-Policy. Scripts come from this site, or inline with the response's nonce (TanStack
  * Start's hydration scripts and the boot script carry it), with WebAssembly for Pyodide, Piper, onnxruntime and SQLite,
  * and never eval. Workers, pictures and media may come from blob: URLs the page makes, and pictures and media from
- * data: URLs (read aloud primes its audio element with a silent data: clip when the reader presses play).
+ * data: URLs (read aloud primes its audio element with a silent data: clip when the reader presses play). Pictures
+ * may also come from any https: address: word lookups show Open Library's covers, and a repository's Markdown shows
+ * pictures from other sites once the reader asks for them.
  * Styles allow inline `style` attributes, which server-rendered React writes. Forms post to this site, and to the
- * single sign-on provider, which the sign-in form's redirect reaches. Readers' AI endpoints and the Translator API are
+ * single sign-on provider, which the sign-in form's redirects reach. Readers' AI endpoints and the Translator API are
  * reached by the server or the browser itself, never by the page, so nothing beyond this site is fetched.
  */
 export function contentSecurityPolicy({ nonce, oidcIssuer }: { nonce: string; oidcIssuer: string | null }): string {
-  const formAction = ["'self'", ...(oidcIssuer ? [new URL(oidcIssuer).origin] : [])]
+  /**
+   * With single sign-on, the sign-in form posts to /oidc/start, which redirects to the provider's authorization
+   * endpoint, and a provider may redirect on to another (to a federated one, or to an endpoint on another host than
+   * its issuer). Chromium checks form-action on each of those redirects, so it allows any https: address, and the
+   * issuer's own origin for a local http: one. Scripts stay locked to the nonce, which matters more.
+   */
+  const issuer = oidcIssuer ? new URL(oidcIssuer) : null
+  const formAction = [
+    "'self'",
+    ...(issuer ? ['https:'] : []),
+    ...(issuer && issuer.protocol === 'http:' ? [issuer.origin] : []),
+  ]
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
     "font-src 'self' data:",
