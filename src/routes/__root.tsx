@@ -1,9 +1,18 @@
 /// <reference types="vite/client" />
-import { createRootRoute, HeadContent, Outlet, Scripts, useRouter, useRouterState } from '@tanstack/react-router'
+import {
+  createRootRouteWithContext,
+  type ErrorComponentProps,
+  HeadContent,
+  Outlet,
+  Scripts,
+  useRouter,
+  useRouterState,
+} from '@tanstack/react-router'
 import { MotionConfig } from 'motion/react'
 import { type ReactNode, useEffect } from 'react'
 import { AppSidebar, type NavData } from '~/client/components/AppSidebar'
 import { CommandPaletteProvider } from '~/client/components/CommandPalette'
+import { ErrorPage } from '~/client/components/ErrorPage'
 import { isPrivateBookPath, shellFor } from '~/client/components/nav-state'
 import { SiteFooter } from '~/client/components/SiteFooter'
 import { ToastProvider } from '~/client/components/Toast'
@@ -35,7 +44,12 @@ const EMPTY_NAV: NavData = {
 const prerendering = () =>
   import.meta.env.SSR && typeof process !== 'undefined' && process.env.TSS_PRERENDERING === 'true'
 
-export const Route = createRootRoute({
+/** What `src/router.tsx` gives every route: the page's request id, for the error page's reference. */
+export interface RouterContext {
+  requestId: string | undefined
+}
+
+export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: async () => {
     try {
       return { viewer: await getViewer(), offline: false, shell: prerendering() }
@@ -78,7 +92,22 @@ export const Route = createRootRoute({
   }),
   shellComponent: RootDocument,
   component: RootComponent,
+  errorComponent: RootError,
 })
+
+/** A page that failed: the error page, with the page's request id to quote. */
+function RootError({ reset }: ErrorComponentProps) {
+  const router = useRouter()
+  return (
+    <ErrorPage
+      requestId={router.options.context.requestId}
+      onRetry={() => {
+        reset()
+        void router.invalidate()
+      }}
+    />
+  )
+}
 
 function RootComponent() {
   const nav = Route.useLoaderData()
@@ -143,11 +172,15 @@ function SendChangesMadeOffline({ username }: { username: string | null }) {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  const { options } = useRouter()
   /** The response's CSP nonce on the server; the browser hides it once read, so the hydration check skips it. */
-  const nonce = useRouter().options.ssr?.nonce
+  const nonce = options.ssr?.nonce
+  /** Written for `src/router.tsx` to read back in the browser, and for server function calls to send. */
+  const requestId = options.context.requestId
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {requestId && <meta name="request-id" content={requestId} />}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static pre-paint script built from constants. */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         <HeadContent />

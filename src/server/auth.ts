@@ -5,6 +5,7 @@ import { findAccessToken, type TokenUser } from './access-tokens/store.ts'
 import { getConfig } from './config.ts'
 import { type Db, getDb, isDatabaseConfigured } from './db.ts'
 import { logError } from './redact.ts'
+import { noteRequestUser } from './request-context.ts'
 import { clientIp, hashToken, isSameOrigin, isWellFormedToken } from './security.ts'
 import { findSession, type SessionUser } from './sessions.ts'
 import { signedInEndpoints } from './signed-in.ts'
@@ -63,10 +64,16 @@ export function sessionForRequest(request: Request): Promise<SessionUser | null>
     lookup =
       !token || !isDatabaseConfigured()
         ? Promise.resolve(null)
-        : findSession(getDb(), hashToken(token)).catch((error) => {
-            logError('session lookup', error)
-            return null
-          })
+        : findSession(getDb(), hashToken(token)).then(
+            (session) => {
+              if (session) noteRequestUser(session.userId)
+              return session
+            },
+            (error: unknown) => {
+              logError('session lookup', error)
+              return null
+            },
+          )
     lookups.set(request, lookup)
   }
   return lookup
@@ -130,6 +137,7 @@ export async function apiCaller(request: Request, signedOut: () => Response): Pr
   const user = await tokenForRequest(request, auth.token)
   if (!user) return { ok: false, response: challenged(signedOut(), true) }
   const { tokenId, scope, ...session } = user
+  noteRequestUser(session.userId)
   return { ok: true, session, via: 'token', tokenId, scope }
 }
 

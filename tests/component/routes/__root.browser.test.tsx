@@ -55,10 +55,22 @@ const NO_NETWORK = () => Promise.reject(new TypeError('Failed to fetch'))
 /** `update` types only the options a file route can change; the shell is the root's own. */
 RootRoute.update({ shellComponent: undefined } as never)
 const anyPage = createRoute({ getParentRoute: () => RootRoute, path: '$', component: () => <p>The page itself</p> })
-const routeTree = RootRoute.addChildren([anyPage])
+const brokenPage = createRoute({
+  getParentRoute: () => RootRoute,
+  path: 'broken',
+  loader: () => {
+    throw new Error('the server is down')
+  },
+  component: () => <p>Never shown</p>,
+})
+const routeTree = RootRoute.addChildren([anyPage, brokenPage])
 
-async function openAt(url: string): Promise<AnyRouter> {
-  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }) })
+async function openAt(url: string, requestId?: string): Promise<AnyRouter> {
+  const router = createRouter({
+    routeTree,
+    context: { requestId },
+    history: createMemoryHistory({ initialEntries: [url] }),
+  })
   await router.load()
   mount(<RouterProvider router={router} />)
   return router
@@ -74,7 +86,7 @@ beforeEach(async () => {
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 })
 
-const rootContext = (router: AnyRouter) => router.state.matches[0]?.context as Record<string, unknown>
+const rootContext = (router: AnyRouter): Record<string, unknown> => ({ ...router.state.matches[0]?.context })
 const metaOf = (router: AnyRouter) => router.state.matches[0]?.meta ?? []
 const body = page.getByText('The page itself')
 const skipLink = page.getByRole('link', { name: 'Skip to content' })
@@ -115,6 +127,15 @@ describe('the app shell', () => {
   })
 })
 
+describe('the error page', () => {
+  it('shows when a page fails, with the page’s request id to quote', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await openAt('/broken', 'reader-ref-42')
+    await expect.element(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+    await expect.element(page.getByText('Reference: reader-ref-42')).toBeVisible()
+  })
+})
+
 describe('the app shell offline', () => {
   it('opens with no reader and the nav this device kept when there’s no network', async () => {
     server.getViewer.mockImplementation(NO_NETWORK)
@@ -134,21 +155,23 @@ describe('the app shell offline', () => {
     expect(sourceLink.query()).toBeNull()
   })
 
-  it('shows the router’s error for a failure that isn’t the network’s', async () => {
+  it('shows the error page, not the error’s text, for a failure that isn’t the network’s', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
     server.getViewer.mockRejectedValue(new Error('The session store is down'))
     await openAt('/library')
-    await expect.element(page.getByText('The session store is down')).toBeInTheDocument()
+    await expect.element(page.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument()
+    expect(page.getByText('The session store is down').query()).toBeNull()
     expect(body.query()).toBeNull()
   })
 
-  it('shows the router’s error when the nav fails for another reason', async () => {
+  it('shows the error page when the nav fails for another reason', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
     server.getNavData.mockRejectedValue(new Error('The catalogue is missing'))
     await openAt('/library')
-    await expect.element(page.getByText('The catalogue is missing')).toBeInTheDocument()
+    await expect.element(page.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument()
+    expect(page.getByText('The catalogue is missing').query()).toBeNull()
   })
 })
 

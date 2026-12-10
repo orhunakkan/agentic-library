@@ -177,7 +177,10 @@ agenticlibrary.app uses. The server refuses to start, naming the setting, when a
 
 In production the server logs one JSON object a line, `{ time, level, event, ... }`, which `journalctl -o cat` or
 `docker logs` show and `jq` can filter, with keys and tokens redacted. Set `LOG_FORMAT=text` for plain lines, which
-`pnpm dev` writes by default.
+`pnpm dev` writes by default. Each request gets an id, kept from a proxy's `x-request-id` when it is 1–64 letters,
+digits and dashes, and sent back in `x-request-id`. Every line logged while serving it carries it as `requestId`, a
+`request` line records the method, the path without its query, the status and the time taken, and the error page
+shows it to the reader as "Reference: …", so a report can be matched to the log.
 
 Keep secrets out of the environment with systemd credentials: with `LoadCredential=`, the server reads `kek`,
 `kek_previous`, `resend_api_key`, `resend_webhook_secret`, `mail_in_secret`, `github_token` and `oidc_client_secret`

@@ -4,19 +4,35 @@ import { NotFound } from './client/components/NotFound'
 import { routeTree } from './routeTree.gen'
 
 /**
- * The nonce `src/start.ts` made for this response's Content-Security-Policy, which the router puts on every inline
- * script it writes. Undefined in the browser, which needs none.
+ * A string the request middlewares in `src/start.ts` put in the request's context; undefined in the browser, and when
+ * the router is made outside a request (TanStack makes one to resolve a server function's redirect), where
+ * `getGlobalStartContext` throws.
  */
-function cspNonce(): string | undefined {
-  const context: unknown = getGlobalStartContext()
-  if (typeof context !== 'object' || context === null || !('cspNonce' in context)) return undefined
-  return typeof context.cspNonce === 'string' ? context.cspNonce : undefined
+function fromRequest(key: 'cspNonce' | 'requestId'): string | undefined {
+  let context: unknown
+  try {
+    context = getGlobalStartContext()
+  } catch {
+    return undefined
+  }
+  if (typeof context !== 'object' || context === null || !(key in context)) return undefined
+  const value: unknown = (context as Record<string, unknown>)[key]
+  return typeof value === 'string' ? value : undefined
+}
+
+/** The request id the server wrote into the page, read back in the browser so hydration matches. */
+function pageRequestId(): string | undefined {
+  if (typeof document === 'undefined') return undefined
+  return document.querySelector<HTMLMetaElement>('meta[name="request-id"]')?.content || undefined
 }
 
 export function getRouter() {
   return createRouter({
     routeTree,
-    ssr: { nonce: cspNonce() },
+    /** The page's request id, for the error page's reference: the server's on the server, the page's in the browser. */
+    context: { requestId: fromRequest('requestId') ?? pageRequestId() },
+    /** The response's CSP nonce, which the router puts on every inline script it writes. */
+    ssr: { nonce: fromRequest('cspNonce') },
     scrollRestoration: true,
     defaultPreload: 'intent',
     defaultNotFoundComponent: NotFound,

@@ -60,4 +60,36 @@ const withSecurityHeaders = createMiddleware().server(async ({ next }) => {
   return { ...result, response: withPagePolicy(withHeaders(result.response, headers), policy, production) }
 })
 
-export const startInstance = createStart(() => ({ requestMiddleware: [withSecurityHeaders, noStoreForAccounts] }))
+/** The request log, imported on the first request so `node:async_hooks` stays off the client. */
+let requestLog: Promise<typeof import('./server/request-log')> | undefined
+function loadRequestLog() {
+  requestLog ??= import('./server/request-log')
+  return requestLog
+}
+
+/**
+ * Serves each request under an id (`server/request-log.ts`): kept from a good incoming `x-request-id` or made new, set
+ * on the response, added to every log line written meanwhile, and handed to `src/router.tsx` for the error page. One
+ * `request` line records it, without the query string. It runs first, so its line has the final status.
+ */
+const withRequestId = createMiddleware().server(async ({ request, next }) => {
+  const { logRequest, currentRequestId } = await loadRequestLog()
+  return logRequest(request, () => Promise.resolve(next({ context: { requestId: currentRequestId() } })))
+})
+
+/**
+ * Sends the page's request id, which the root route writes in a `request-id` meta tag, with each server function
+ * call, so the lines those calls log carry the id an error page shows. Nothing outside the browser.
+ */
+const sendRequestId = createMiddleware({ type: 'function' }).client(({ next }) => {
+  const id =
+    typeof document === 'undefined'
+      ? undefined
+      : document.querySelector<HTMLMetaElement>('meta[name="request-id"]')?.content
+  return id ? next({ headers: { 'x-request-id': id } }) : next()
+})
+
+export const startInstance = createStart(() => ({
+  requestMiddleware: [withRequestId, withSecurityHeaders, noStoreForAccounts],
+  functionMiddleware: [sendRequestId],
+}))

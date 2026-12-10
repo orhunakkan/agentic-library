@@ -1,8 +1,10 @@
 import { describeError, redact } from './redact.ts'
+import { currentRequestId } from './request-context.ts'
 
 /**
  * The server's log: one line per event, as a JSON object (`{ time, level, event, ...fields }`) for the journal or
- * `docker logs` to filter, or as `[event] field=value` text for a terminal. LOG_FORMAT chooses, read on each line so a
+ * `docker logs` to filter, or as `[event] field=value` text for a terminal. A line written while a request is served
+ * carries its `requestId` (`request-log.ts`). LOG_FORMAT chooses, read on each line so a
  * test can change it; the default is JSON in production and text otherwise. Lines go through `console`, info to
  * stdout and warnings and errors to stderr, and every string in them through `redact()` first.
  */
@@ -38,7 +40,7 @@ function clean(value: unknown, depth = 0): unknown {
   return value === undefined ? undefined : redact(String(value))
 }
 
-const RESERVED = new Set(['time', 'level', 'event'])
+const RESERVED = new Set(['time', 'level', 'event', 'requestId'])
 
 function write(level: Level, event: string, fields: LogFields = {}): void {
   const extra = Object.fromEntries(
@@ -47,8 +49,16 @@ function write(level: Level, event: string, fields: LogFields = {}): void {
       .map(([key, value]) => [key, clean(value)]),
   )
   const name = redact(event)
+  const requestId = currentRequestId()
   let line: string
-  if (format() === 'json') line = JSON.stringify({ time: new Date().toISOString(), level, event: name, ...extra })
+  if (format() === 'json')
+    line = JSON.stringify({
+      time: new Date().toISOString(),
+      level,
+      event: name,
+      ...(requestId ? { requestId } : {}),
+      ...extra,
+    })
   else {
     const { error, ...rest } = extra
     const parts = Object.entries(rest).map(([key, value]) => `${key}=${JSON.stringify(value)}`)
