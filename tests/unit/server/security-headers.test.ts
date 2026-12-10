@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CSP_HEADER,
   contentSecurityPolicy,
   newNonce,
   securityHeaders,
@@ -116,15 +115,21 @@ describe('newNonce', () => {
 })
 
 describe('withPagePolicy', () => {
-  it('adds the page’s policy', () => {
-    expect(withPagePolicy(new Response('page'), "default-src 'self'").headers.get(CSP_HEADER)).toBe(
-      "default-src 'self'",
-    )
+  it('enforces the page’s policy in production', () => {
+    const response = withPagePolicy(new Response('page'), "default-src 'self'", true)
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'self'")
+    expect(response.headers.has('content-security-policy-report-only')).toBe(false)
+  })
+
+  it('only reports under the dev server, whose own scripts carry no nonce', () => {
+    const response = withPagePolicy(new Response('page'), "default-src 'self'", false)
+    expect(response.headers.get('content-security-policy-report-only')).toBe("default-src 'self'")
+    expect(response.headers.has('content-security-policy')).toBe(false)
   })
 
   it('leaves a response that set its own policy alone, as the run-code frame does', () => {
     const own = new Response('frame', { headers: { 'content-security-policy': "default-src 'none'" } })
-    const response = withPagePolicy(own, "default-src 'self'")
+    const response = withPagePolicy(own, "default-src 'self'", true)
     expect(response.headers.get('content-security-policy')).toBe("default-src 'none'")
     expect(response.headers.has('content-security-policy-report-only')).toBe(false)
   })

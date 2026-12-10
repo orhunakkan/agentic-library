@@ -66,12 +66,6 @@ export function withHeaders(response: Response, headers: Record<string, string>,
 /** Where browsers post the violations a page's policy finds: `src/routes/csp-report.ts`. */
 export const CSP_REPORT_PATH = '/csp-report'
 
-/**
- * The header the page policy goes in. Report-only for now: a violation is reported to CSP_REPORT_PATH and nothing is
- * blocked, until a few days of reports from dev show the policy blocks nothing Folio needs.
- */
-export const CSP_HEADER = 'content-security-policy-report-only'
-
 /** A fresh nonce for one response's inline scripts: 16 random bytes, in base64. */
 export function newNonce(): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64')
@@ -106,11 +100,14 @@ export function contentSecurityPolicy({ nonce, oidcIssuer }: { nonce: string; oi
 }
 
 /**
- * The response with the page's policy. A response with a policy of its own, such as the run-code frame's, is left as
- * it is. The policy reports with `report-uri` alone: with `report-to` beside it, Chromium ignores `report-uri` and
- * sends reports late, in batches, through the Reporting API.
+ * The response with the page's policy: enforced in production, and only reported under the dev server, whose own
+ * scripts carry no nonce and whose run-code frame takes the page's policy. A violation is reported to CSP_REPORT_PATH
+ * either way. A response with a policy of its own, such as the run-code frame's, is left as it is. The policy reports
+ * with `report-uri` alone: with `report-to` beside it, Chromium ignores `report-uri` and sends reports late, in
+ * batches, through the Reporting API.
  */
-export function withPagePolicy(response: Response, policy: string): Response {
+export function withPagePolicy(response: Response, policy: string, enforce: boolean): Response {
   if (response.headers.has('content-security-policy')) return response
-  return withHeaders(response, { [CSP_HEADER]: policy }, true)
+  const header = enforce ? 'content-security-policy' : 'content-security-policy-report-only'
+  return withHeaders(response, { [header]: policy }, true)
 }

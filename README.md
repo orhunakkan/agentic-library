@@ -338,6 +338,10 @@ NODE_ENV=production pnpm start
 - Folio sends its own security headers on every response: `Strict-Transport-Security` (when `APP_ORIGIN` is
   `https://`), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and
   `Cross-Origin-Opener-Policy`. If your proxy adds any of these too, remove them there, or browsers get each one twice.
+- Its pages also carry a `Content-Security-Policy`, with a fresh nonce for each response's inline scripts, enforced
+  when `NODE_ENV=production` and only reported otherwise. Browsers report what it blocks to `/csp-report`, and the
+  server logs each report as one `[csp-report]` line, so search the logs for those after an upgrade. Don't set a
+  policy in the proxy: it would apply on top of Folio's, without the nonce.
 - Set `AUDIOBOOKS_DIR` to an absolute path to turn audiobook uploads on. The audio is kept there, outside the database.
 - If migrations connect as a different role from the one that should own the tables, set `DB_OWNER_ROLE`.
 
