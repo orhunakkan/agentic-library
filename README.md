@@ -307,9 +307,7 @@ Folio answers at http://localhost:3000, on this machine only.
 - **Settings.** [selfhost/.env.example](selfhost/.env.example) lists the settings the compose file passes on, such as
   `SIGNUP`, `SITE_CONTACT`, mail and the [limits](#limits).
 - **Upgrades.** `docker compose pull && docker compose up -d`. The migrations run on every start.
-- **Backups.** `docker compose exec postgres pg_dump -U postgres folio > folio.sql` saves the database, and
-  `docker compose cp folio:/data/audiobooks ./audiobooks` copies the audiobooks out. The voices can be downloaded
-  again.
+- **Backups.** See [Backups](#backups): with Docker, a cron line saves the database each night.
 - **Tags.** `latest` is what agenticlibrary.app runs in production, `main` is every commit that passed CI, and
   `sha-<commit>` is one exact build. Set `FOLIO_IMAGE` in `.env` to choose another, such as
   `ghcr.io/orhunakkan/agentic-library:main`.
@@ -350,6 +348,148 @@ NODE_ENV=production pnpm start
 - To rotate `KEK`, move the old key to `KEK_PREVIOUS`, set a new `KEK`, and run
   `node --env-file-if-exists=.env scripts/db/rotate-kek.ts`, which re-encrypts every saved API key with the new one.
   Then remove `KEK_PREVIOUS`.
+
+## Backups
+
+A backup holds three things. Without any one of them, a restore loses readers' data:
+
+- **The databases**, with every account, book, highlight and note.
+- **The files kept on disk**: the audiobooks in `AUDIOBOOKS_DIR`, and any other directory a site keeps files in.
+- **The KEK**, which encrypts the API keys readers save. Without it, those keys can't be read after a restore, so
+  readers would have to enter them again.
+
+On a systemd install, [scripts/backup/](scripts/backup/) backs all three up every night at 03:30 with
+[restic](https://restic.net), which encrypts and deduplicates the backups. It keeps 7 daily, 4 weekly and 6 monthly
+backups. A second machine you own copies them every morning, and every Sunday the server checks that the newest one
+restores. A restore can lose up to 24 hours of changes, the time since the last backup.
+
+The KEK is kept inside the encrypted restic repository, never beside the data in plain form. The repository's password
+is in `/etc/folio/restic-password` on the server, which the backup needs to write. Keep a copy offline too, in your
+password manager: if the server's disk is lost and you have no other copy of the password, the backups can't be read.
+
+### Installing the backup
+
+On the server, with Folio and Postgres already installed:
+
+```sh
+sudo apt install restic acl
+scp -r scripts/backup server:/tmp/folio-backup-src
+ssh -t server 'sudo sh /tmp/folio-backup-src/install.sh /tmp/folio-backup-src'
+```
+
+The first run creates the `folio-backup` user and its Postgres role, writes `/etc/folio/backup.env` and makes the restic
+password. Copy the password to your password manager. Then fill in `/etc/folio/backup.env`:
+
+- `DATABASES`: the databases to back up, such as `agentic_prod,agentic_dev`.
+- `DIRS`: the directories to back up beside them, such as the audiobook directories and the directory with the app's
+  credentials, which holds the KEK.
+
+Run `install.sh` again. It gives `folio-backup` read access to those directories, creates the restic repository in
+`/var/lib/folio-backup/restic` and starts the two timers. Run a backup and a restore check now, rather than waiting:
+
+```sh
+sudo systemctl start folio-backup
+sudo systemctl start folio-backup-restore-check
+journalctl -u folio-backup -u folio-backup-restore-check
+```
+
+Each writes the time it last passed to `/var/lib/folio-backup/last-success.prom` and `last-restore-check.prom`, which
+node_exporter's textfile collector can read. Run `install.sh` again after changing `DIRS`.
+
+### The copy on a second machine
+
+[scripts/backup/pull.sh](scripts/backup/pull.sh) runs on a machine you own, such as a home computer, and copies the
+repository from the server with rsync over SSH every morning at 06:00. The server holds no key for that machine, so
+someone who breaks into the server can't delete or encrypt the copies there. Each copy is checked with
+`restic check --read-data-subset=5%` and kept only if the check passes. The 14 newest are kept, hard-linked, so files
+that haven't changed take no extra space.
+
+On the second machine, with `rsync`, `ssh` and `restic` installed:
+
+```sh
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/folio-pull
+mkdir -p ~/.local/share/folio-backup ~/.config/folio-backup ~/.config/systemd/user
+cp scripts/backup/pull.sh ~/.local/share/folio-backup/
+cp scripts/backup/pull.env.example ~/.config/folio-backup/pull.env
+cp scripts/backup/folio-backup-pull.service scripts/backup/folio-backup-pull.timer ~/.config/systemd/user/
+```
+
+Put the restic password in a file only you can read, such as `~/.config/folio-backup/restic-password`
+(`chmod 600`). Fill in `~/.config/folio-backup/pull.env` with absolute paths: `SERVER=folio-pull@<server>`,
+`SSH_KEY` and `RESTIC_PASSWORD_FILE`. Then give the server the public key. `install.sh` adds it to the `folio-pull`
+user, which may only run `rrsync -ro` on the repository:
+
+```sh
+scp ~/.ssh/folio-pull.pub server:/tmp/folio-pull.pub
+scp -r scripts/backup server:/tmp/folio-backup-src
+ssh -t server 'sudo sh /tmp/folio-backup-src/install.sh /tmp/folio-backup-src /tmp/folio-pull.pub'
+```
+
+Back on the second machine, try one pull, then start the timer. `enable-linger` lets it run while nobody is signed in:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user start folio-backup-pull
+journalctl --user -u folio-backup-pull
+systemctl --user enable --now folio-backup-pull.timer
+loginctl enable-linger
+```
+
+### Restoring
+
+These steps restore a whole site from the newest backup, on the same server or a new one. On a new server, install
+Postgres, Folio and its systemd unit first, and create the app's database role, so the restored tables have an owner.
+
+1. Stop Folio, so nothing writes to the database while it's restored: `sudo systemctl stop <the app's unit>`.
+2. Find the repository. On a working server, it is `/var/lib/folio-backup/restic`. If the server's disk was lost,
+   use the newest copy on the second machine, `~/folio-backup-copies/<newest>`, copied to the server.
+3. Restore the newest backup into an empty directory:
+
+   ```sh
+   sudo restic --repo /var/lib/folio-backup/restic --password-file /etc/folio/restic-password \
+     restore latest --tag folio --target /root/folio-restore
+   ```
+
+   With an older backup in mind, `restic snapshots --tag folio` lists them; give its ID in place of `latest`.
+4. Restore each database. Drop the old one first if it is still there, then create it empty, owned by the app's role,
+   and load the dump:
+
+   ```sh
+   sudo -u postgres dropdb --if-exists agentic_prod
+   sudo -u postgres createdb --owner=<the app's role> agentic_prod
+   sudo cat /root/folio-restore/var/lib/folio-backup/dumps/agentic_prod.dump |
+     sudo -u postgres pg_restore --exit-on-error --dbname=agentic_prod
+   ```
+
+   The dump goes in through `sudo cat`, as the `postgres` user can't read `/root`.
+
+5. Put the files back. Each directory in `DIRS` is under `/root/folio-restore` at its full path, with its owners and
+   modes:
+
+   ```sh
+   sudo rsync -a /root/folio-restore/srv/folio/audiobooks/ /srv/folio/audiobooks/
+   ```
+
+6. Put the KEK back the same way, from the credentials directory, so it is where the app's unit reads it
+   (`LoadCredential=`). `rsync -a` keeps its owner, mode and ACL as they were. Without it, the app starts, but saved
+   API keys can't be read.
+7. Start Folio, check that `/healthz` answers `ok`, and sign in.
+8. Delete `/root/folio-restore`: it holds the database dumps and the KEK unencrypted.
+
+### Backups with Docker
+
+The scripted setup is for a systemd install. With [Docker](#running-with-docker), save a dump each night with a cron
+line on the host (`crontab -e`), in the folder that holds `compose.yaml`:
+
+```sh
+30 3 * * * cd /path/to/folio && mkdir -p backups && docker compose exec -T postgres pg_dump -U postgres --format=custom folio > backups/folio-$(date +\%F).dump && find backups -name 'folio-*.dump' -mtime +14 -delete
+```
+
+Copy the `backups` folder, the `audiobooks` volume (`docker compose cp folio:/data/audiobooks ./audiobooks`) and
+`.env`, which holds the KEK, to another machine. `.env` and the dumps aren't encrypted, so keep the copies somewhere
+private. To restore, start Postgres alone with `docker compose up -d postgres`, then load a dump:
+`docker compose exec -T postgres pg_restore -U postgres --clean --if-exists --dbname=folio < backups/folio-<date>.dump`.
+The voices can be downloaded again.
 
 ## Single sign-on
 
