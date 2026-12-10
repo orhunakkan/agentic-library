@@ -3,8 +3,8 @@
 # restic repository. `systemctl start folio-backup` runs one by hand; `journalctl -u folio-backup` shows how it went.
 #
 # It runs as folio-backup, which reads the databases through the pg_read_all_data role over the local socket (peer
-# authentication) and the backed-up directories through ACLs that install.sh sets. The repository and the dumps live
-# in the state directory, /var/lib/folio-backup, the only place it can write. A repository elsewhere needs a drop-in
+# authentication) and the backed-up paths through CAP_DAC_READ_SEARCH. The repository and the dumps live in the
+# state directory, /var/lib/folio-backup, the only place it can write. A repository elsewhere needs a drop-in
 # with ReadWritePaths= (systemctl edit folio-backup).
 
 [Unit]
@@ -23,6 +23,11 @@ StateDirectoryMode=0750
 UMask=0027
 CacheDirectory=folio-backup
 Environment=RESTIC_CACHE_DIR=/var/cache/folio-backup
+# Read any file, but change none, as restic's documentation suggests: the app keeps audiobooks in 0700 folders as
+# 0600 files, and backup.env and the restic password are root's alone. Writing is limited to the state and cache
+# directories by ProtectSystem=strict below.
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 TimeoutStartSec=3h
 MemoryMax=1G
 Nice=10

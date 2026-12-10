@@ -7,8 +7,11 @@
 # It is safe to run again: each step leaves what's already right alone. It creates the folio-backup system user and
 # its Postgres role, copies the scripts to /opt/folio-backup (root-owned, so the service can't change what runs),
 # writes a commented /etc/folio/backup.env when there is none, makes the restic password when there is none, and
-# installs the systemd units. Once backup.env is filled in, a second run gives folio-backup read access to DIRS,
-# creates the restic repository and starts the timers.
+# installs the systemd units. Once backup.env is filled in, a second run creates the restic repository and starts the
+# timers. It never changes a directory that is already there, such as /etc/folio or the password file's.
+#
+# The services read DIRS, backup.env and the password through CAP_DAC_READ_SEARCH (see folio-backup.service), so the
+# app's own 0600 and 0700 files need no change of mode or ACL, and the two settings files stay root's alone.
 #
 # It also creates folio-pull, the login the pull machine copies the repository with (see pull.sh). Pass the pull
 # machine's public key as the second argument, and install.sh adds it to folio-pull's authorized_keys, restricted to
@@ -24,9 +27,9 @@ for file in backup.ts restore-check.ts steps.ts backup.env.example folio-backup.
   [ -f "$src/$file" ] || { echo "install.sh: $src/$file is missing" >&2; exit 1; }
 done
 [ "$(id -u)" -eq 0 ] || { echo 'install.sh: run it as root (sudo)' >&2; exit 1; }
-for tool in node restic pg_dump psql setfacl openssl rrsync python3; do
+for tool in node restic pg_dump psql openssl rrsync python3; do
   command -v "$tool" >/dev/null 2>&1 || {
-    echo "install.sh: $tool is missing (restic: apt install restic; setfacl: apt install acl; rrsync: apt install rsync python3)" >&2
+    echo "install.sh: $tool is missing (restic: apt install restic; rrsync: apt install rsync python3)" >&2
     exit 1
   }
 done
@@ -44,9 +47,9 @@ install -o root -g root -m 0644 "$src/backup.ts" "$src/restore-check.ts" "$src/s
 printf '{ "type": "module" }\n' > /opt/folio-backup/package.json
 chmod 0644 /opt/folio-backup/package.json
 
-install -d -o root -g folio-backup -m 0750 /etc/folio
+[ -d /etc/folio ] || install -d -o root -g root -m 0755 /etc/folio
 if [ ! -e "$env_file" ]; then
-  install -o root -g folio-backup -m 0640 "$src/backup.env.example" "$env_file"
+  install -o root -g root -m 0600 "$src/backup.env.example" "$env_file"
   echo "install.sh: wrote $env_file; fill in DATABASES and DIRS, then run install.sh again"
 fi
 
@@ -57,14 +60,11 @@ setting() {
 
 password_file=$(setting RESTIC_PASSWORD_FILE)
 if [ -n "$password_file" ] && [ ! -s "$password_file" ]; then
-  install -d -o root -g folio-backup -m 0750 "$(dirname "$password_file")"
+  password_dir=$(dirname "$password_file")
+  [ -d "$password_dir" ] || install -d -o root -g root -m 0700 "$password_dir"
   (umask 077 && openssl rand -base64 33 > "$password_file")
   echo "install.sh: made the restic password in $password_file. Copy it to your password manager now:"
   echo '  without it, nobody can read the backups.'
-fi
-if [ -n "$password_file" ] && [ -e "$password_file" ]; then
-  chown root:folio-backup "$password_file"
-  chmod 0640 "$password_file"
 fi
 
 # The role peer authentication maps the folio-backup user to. pg_read_all_data reads every table, and CREATEDB lets
@@ -86,7 +86,7 @@ install -d -o folio-backup -g folio-backup -m 0750 "$state"
 
 # The pull machine's login. It has a shell, because sshd runs a key's command through it, but no password ('*'), and
 # its one key may only run rrsync, read-only, inside the repository. It reads the repository through the folio-backup
-# group.
+# group, which gives it nothing else: the settings and the password are root's alone.
 if ! id folio-pull >/dev/null 2>&1; then
   useradd --system --create-home --home-dir /var/lib/folio-pull --shell /bin/sh --groups folio-backup folio-pull
   usermod -p '*' folio-pull
@@ -120,39 +120,24 @@ if [ -z "$databases" ] || [ -z "$dirs" ] || [ -z "$repository" ] || [ -z "$passw
   exit 0
 fi
 
-# Read access to each backed-up directory, for files there now (-R) and made later (the default ACL on directories),
-# and the right to pass through any parent that others can't.
+# Each path in DIRS must be there, or every backup would fail on it.
 old_ifs=$IFS
 IFS=,
-for dir in $dirs; do
+for path in $dirs; do
   IFS=$old_ifs
-  dir=$(printf '%s' "$dir" | sed 's/^ *//; s/ *$//')
-  [ -n "$dir" ] || continue
-  if [ ! -d "$dir" ]; then
-    echo "install.sh: DIRS lists $dir, which isn't a directory" >&2
-    exit 1
-  fi
-  setfacl -R -m u:folio-backup:rX "$dir"
-  find "$dir" -type d -exec setfacl -d -m u:folio-backup:rX {} +
-  parent=$(dirname "$dir")
-  while [ "$parent" != / ]; do
-    case $(stat -c %A "$parent") in
-      *[xt]) ;;
-      *) setfacl -m u:folio-backup:x "$parent" ;;
-    esac
-    parent=$(dirname "$parent")
-  done
+  path=$(printf '%s' "$path" | sed 's/^ *//; s/ *$//')
+  [ -z "$path" ] || [ -e "$path" ] || { echo "install.sh: DIRS lists $path, which isn't there" >&2; exit 1; }
 done
 IFS=$old_ifs
 
-# A repository in a local directory is created here, and made group-readable for folio-pull, the pull machine's user.
-# restic sees its config file is group-readable and writes every later file the same way.
+# A repository in a local directory is created here, owned by folio-backup and group-readable for folio-pull, the pull
+# machine's user. restic sees its config file is group-readable and writes every later file the same way.
 case $repository in
   /*)
     if [ ! -f "$repository/config" ]; then
       install -d -o folio-backup -g folio-backup -m 0750 "$repository"
-      runuser -u folio-backup -- env RESTIC_REPOSITORY="$repository" RESTIC_PASSWORD_FILE="$password_file" \
-        restic --no-cache init
+      RESTIC_REPOSITORY="$repository" RESTIC_PASSWORD_FILE="$password_file" restic --no-cache init
+      chown -R folio-backup:folio-backup "$repository"
     fi
     chmod -R g+rX "$repository"
     ;;

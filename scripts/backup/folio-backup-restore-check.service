@@ -7,7 +7,9 @@
 
 [Unit]
 Description=Folio restore check: restore the newest backup into a scratch database and compare it with the live one
-After=postgresql.service
+# Started together with a backup, after the machine was off, it waits for the backup to finish; restic's own
+# --retry-lock covers a backup still running when the timer fires.
+After=postgresql.service folio-backup.service
 
 [Service]
 Type=oneshot
@@ -19,6 +21,11 @@ StateDirectoryMode=0750
 UMask=0027
 CacheDirectory=folio-backup
 Environment=RESTIC_CACHE_DIR=/var/cache/folio-backup
+# Read any file, but change none, as restic's documentation suggests: the app keeps audiobooks in 0700 folders as
+# 0600 files, and backup.env and the restic password are root's alone. Writing is limited to the state and cache
+# directories by ProtectSystem=strict below.
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 TimeoutStartSec=3h
 MemoryMax=1G
 Nice=10

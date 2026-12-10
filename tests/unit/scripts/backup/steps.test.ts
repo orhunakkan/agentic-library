@@ -100,6 +100,7 @@ describe('the commands', () => {
   it('backs up the dumps and the directories in one snapshot, tagged folio', () => {
     expect(resticBackupArgs(config, '/var/lib/folio-backup/dumps')).toEqual([
       'backup',
+      '--retry-lock=2h',
       '--tag',
       'folio',
       '--',
@@ -109,11 +110,14 @@ describe('the commands', () => {
     ])
   })
 
-  it('keeps 7 daily, 4 weekly and 6 monthly snapshots, and prunes the rest', () => {
+  it('keeps 7 daily, 4 weekly and 6 monthly snapshots, grouped by tag so a change to DIRS starts no new group', () => {
     expect(resticForgetArgs()).toEqual([
       'forget',
+      '--retry-lock=2h',
       '--tag',
       'folio',
+      '--group-by',
+      'host,tags',
       '--prune',
       '--keep-daily',
       '7',
@@ -188,6 +192,7 @@ describe('the restore check', () => {
   it('restores only the one dump from the latest folio snapshot', () => {
     expect(resticRestoreArgs('/var/lib/folio-backup/dumps/agentic_prod.dump', '/var/lib/folio-backup/check')).toEqual([
       'restore',
+      '--retry-lock=2h',
       'latest',
       '--tag',
       'folio',

@@ -11,7 +11,7 @@ import { isAbsolute } from 'node:path'
 export interface BackupConfig {
   /** The Postgres databases to dump, each reached by name over the local socket (peer authentication). */
   databases: string[]
-  /** Absolute paths of the directories backed up beside the dumps: audiobooks, pictures, the app's credentials. */
+  /** Absolute paths backed up beside the dumps, directories or files: the audiobooks, pictures, the KEK. */
   dirs: string[]
   repository: string
   passwordFile: string
@@ -82,9 +82,16 @@ export const pgDumpArgs = (database: string, file: string): string[] => [
   `--dbname=${database}`,
 ]
 
+/**
+ * How long a restic command waits for another to finish with the repository. The backup and the weekly check can
+ * start together after the machine was off, and `forget --prune` locks the repository for itself.
+ */
+const RETRY_LOCK = '--retry-lock=2h'
+
 /** One snapshot holding the dumps and the directories. `--` keeps a path from ever being read as an option. */
 export const resticBackupArgs = (config: BackupConfig, dumpsDir: string): string[] => [
   'backup',
+  RETRY_LOCK,
   '--tag',
   'folio',
   '--',
@@ -92,10 +99,14 @@ export const resticBackupArgs = (config: BackupConfig, dumpsDir: string): string
   ...config.dirs,
 ]
 
+/** Grouped by host and tag, not restic's default of host and paths, so a change to DIRS starts no new group. */
 export const resticForgetArgs = (): string[] => [
   'forget',
+  RETRY_LOCK,
   '--tag',
   'folio',
+  '--group-by',
+  'host,tags',
   '--prune',
   '--keep-daily',
   '7',
@@ -157,6 +168,7 @@ export function scratchDatabase(database: string): string {
 /** Restores one file of the newest `folio` snapshot under `target`, at its full original path. */
 export const resticRestoreArgs = (dumpFile: string, target: string): string[] => [
   'restore',
+  RETRY_LOCK,
   'latest',
   '--tag',
   'folio',

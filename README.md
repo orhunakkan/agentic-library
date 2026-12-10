@@ -377,7 +377,7 @@ password manager: if the server's disk is lost and you have no other copy of the
 On the server, with Folio and Postgres already installed:
 
 ```sh
-sudo apt install restic acl
+sudo apt install restic
 scp -r scripts/backup server:/tmp/folio-backup-src
 ssh -t server 'sudo sh /tmp/folio-backup-src/install.sh /tmp/folio-backup-src'
 ```
@@ -386,11 +386,13 @@ The first run creates the `folio-backup` user and its Postgres role, writes `/et
 password. Copy the password to your password manager. Then fill in `/etc/folio/backup.env`:
 
 - `DATABASES`: the databases to back up, such as `agentic_prod,agentic_dev`.
-- `DIRS`: the directories to back up beside them, such as the audiobook directories and the directory with the app's
-  credentials, which holds the KEK.
+- `DIRS`: the directories and files to back up beside them: the audiobook directories, and each site's KEK file, such
+  as `/etc/credstore/kek`. List the KEK files rather than the whole credentials directory, which may hold other
+  services' secrets.
 
-Run `install.sh` again. It gives `folio-backup` read access to those directories, creates the restic repository in
-`/var/lib/folio-backup/restic` and starts the two timers. Run a backup and a restore check now, rather than waiting:
+Run `install.sh` again. It creates the restic repository in `/var/lib/folio-backup/restic` and starts the two timers.
+The services read what they back up through the `CAP_DAC_READ_SEARCH` capability, which reads any file and changes
+none, so the app's own files keep their modes. Run a backup and a restore check now, rather than waiting:
 
 ```sh
 sudo systemctl start folio-backup
@@ -399,15 +401,19 @@ journalctl -u folio-backup -u folio-backup-restore-check
 ```
 
 Each writes the time it last passed to `/var/lib/folio-backup/last-success.prom` and `last-restore-check.prom`, which
-node_exporter's textfile collector can read. Run `install.sh` again after changing `DIRS`.
+node_exporter's textfile collector can read. The restore check fails when the backup holds more rows of a table than
+the live database, so rows deleted between that night's backup and the check, on Sunday at 05:00, show up as a
+failure: run it again after the next backup to tell that from a real one.
 
 ### The copy on a second machine
 
 [scripts/backup/pull.sh](scripts/backup/pull.sh) runs on a machine you own, such as a home computer, and copies the
 repository from the server with rsync over SSH every morning at 06:00. The server holds no key for that machine, so
 someone who breaks into the server can't delete or encrypt the copies there. Each copy is checked with
-`restic check --read-data-subset=5%` and kept only if the check passes. The 14 newest are kept, hard-linked, so files
-that haven't changed take no extra space.
+`restic check --read-data-subset=5%` and kept only if the check passes. A copy with fewer than half the snapshots of
+the last one, or an older newest snapshot, is set aside too: someone with the server's restic password could empty
+the repository and leave a valid one. The 14 newest copies are kept, and the first of each of the last 6 months,
+hard-linked, so files that haven't changed take no extra space.
 
 On the second machine, with `rsync`, `ssh` and `restic` installed:
 
@@ -446,8 +452,10 @@ These steps restore a whole site from the newest backup, on the same server or a
 Postgres, Folio and its systemd unit first, and create the app's database role, so the restored tables have an owner.
 
 1. Stop Folio, so nothing writes to the database while it's restored: `sudo systemctl stop <the app's unit>`.
-2. Find the repository. On a working server, it is `/var/lib/folio-backup/restic`. If the server's disk was lost,
-   use the newest copy on the second machine, `~/folio-backup-copies/<newest>`, copied to the server.
+2. Find the repository and its password. On a working server, they are `/var/lib/folio-backup/restic` and
+   `/etc/folio/restic-password`. If the server's disk was lost, copy the newest copy from the second machine,
+   `~/folio-backup-copies/<newest>`, to the server, put the password from your password manager in a file only root
+   can read, and use those two paths below.
 3. Restore the newest backup into an empty directory:
 
    ```sh
@@ -468,16 +476,18 @@ Postgres, Folio and its systemd unit first, and create the app's database role, 
 
    The dump goes in through `sudo cat`, as the `postgres` user can't read `/root`.
 
-5. Put the files back. Each directory in `DIRS` is under `/root/folio-restore` at its full path, with its owners and
+5. Put the files back. Each path in `DIRS` is under `/root/folio-restore` at its full path, with its owners and
    modes:
 
    ```sh
    sudo rsync -a /root/folio-restore/srv/folio/audiobooks/ /srv/folio/audiobooks/
    ```
 
-6. Put the KEK back the same way, from the credentials directory, so it is where the app's unit reads it
-   (`LoadCredential=`). `rsync -a` keeps its owner, mode and ACL as they were. Without it, the app starts, but saved
-   API keys can't be read.
+   restic restores owners by number, so on a new server, where the app's user may have another one, give the files
+   back to it: `sudo chown -R <the app's user>: /srv/folio/audiobooks`.
+
+6. Put the KEK back the same way, where the app's unit reads it (`LoadCredential=`), owned by root and readable by
+   root only. Without it, the app starts, but saved API keys can't be read.
 7. Start Folio, check that `/healthz` answers `ok`, and sign in.
 8. Delete `/root/folio-restore`: it holds the database dumps and the KEK unencrypted.
 
