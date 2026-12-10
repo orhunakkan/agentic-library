@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ENGINES } from '../../src/shared/run-code/engines.ts'
+import { ENGINES, PYODIDE_LOCK } from '../../src/shared/run-code/engines.ts'
 import {
   closureEntries,
   PYTHON_PACKAGES,
@@ -26,7 +26,7 @@ export const packagesCacheDir = (projectRoot = root) => join(projectRoot, '.cach
 
 /** The lock in the installed `pyodide` package, parsed. */
 export function installedLock(modules = join(root, 'node_modules')): PyodideLock {
-  const path = join(modules, ENGINES.python.package, 'pyodide-lock.json')
+  const path = join(modules, ENGINES.python.package, PYODIDE_LOCK)
   return parseLock(JSON.parse(readFileSync(path, 'utf8')))
 }
 

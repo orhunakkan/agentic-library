@@ -1,7 +1,5 @@
-import { cleanText } from '../import/blocks.ts'
+import { CHAPTER_TITLE_MAX, cleanText } from '../import/blocks.ts'
 import { MAX_AUDIO_CHAPTERS, MAX_CHAPTER_MS, PART_MS } from './limits.ts'
-
-export const CHAPTER_TITLE_MAX = 300
 
 export interface AudioChapter {
   title: string

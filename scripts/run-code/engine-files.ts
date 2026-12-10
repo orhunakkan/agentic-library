@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ENGINES, PYODIDE_LOCK, RUN_CODE_PREFIX } from '../../src/shared/run-code/engines.ts'
@@ -6,10 +6,9 @@ import {
   closureEntries,
   PYTHON_PACKAGES,
   type PyodideLock,
-  parseLock,
   trimLock,
 } from '../../src/shared/run-code/python-packages.ts'
-import { fetchPackages, packagesCacheDir } from './fetch-packages.ts'
+import { fetchPackages, installedLock, packagesCacheDir } from './fetch-packages.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -47,7 +46,7 @@ export async function copyEngineFiles(clientDir: string, options: EngineFileOpti
       count++
     }
   }
-  const lock = parseLock(JSON.parse(readFileSync(join(modules, ENGINES.python.package, PYODIDE_LOCK), 'utf8')))
+  const lock = installedLock(modules)
   const pythonDir = join(target, ENGINES.python.dir)
   writeFileSync(join(pythonDir, PYODIDE_LOCK), JSON.stringify(trimLock(lock, PYTHON_PACKAGES)))
   count++
