@@ -35,6 +35,5 @@ export function describeError(error: unknown, depth = 0): string {
   }
 }
 
-export function logError(context: string, error: unknown): void {
-  console.error(`[${redact(context)}] ${describeError(error)}`)
-}
+/** Logs a failure, now through the structured log in `log.ts`; kept here for its many callers. */
+export { logError } from './log.ts'

@@ -20,7 +20,9 @@ function startFeedPoller() {
   feedPollerAsked = true
   import('./server/feeds/poller')
     .then((poller) => poller.startFeedPoller())
-    .catch((error: unknown) => console.error('[feed poller] could not start', error))
+    .catch((error: unknown) =>
+      import('./server/redact').then(({ logError }) => logError('feed poller could not start', error)),
+    )
 }
 
 const noStoreForAccounts = createMiddleware().server(async ({ request, pathname, next }) => {

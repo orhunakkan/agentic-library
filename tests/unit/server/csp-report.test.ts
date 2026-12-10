@@ -26,18 +26,34 @@ const LEGACY = JSON.stringify({
 let lines: string[]
 beforeEach(() => {
   resetCspReportPacing()
+  vi.stubEnv('LOG_FORMAT', 'json')
   lines = []
   vi.spyOn(console, 'warn').mockImplementation((line: unknown) => {
     lines.push(String(line))
   })
 })
 
+/** The fields of each logged line, without its time. */
+const logged = () =>
+  lines.map((line) => {
+    const { time: _, ...fields } = JSON.parse(line) as Record<string, unknown>
+    return fields
+  })
+
 describe('handleCspReport', () => {
   it('logs one line for a report in the older application/csp-report shape, and answers 204', async () => {
     const response = await handleCspReport(report(LEGACY))
     expect(response.status).toBe(204)
-    expect(lines).toEqual([
-      '[csp-report] report script-src-elem blocked inline on /read/a-book/2 (source /assets/app-1234.js:12)',
+    expect(logged()).toEqual([
+      {
+        level: 'warn',
+        event: 'csp-report',
+        disposition: 'report',
+        directive: 'script-src-elem',
+        blocked: 'inline',
+        document: '/read/a-book/2',
+        source: '/assets/app-1234.js:12',
+      },
     ])
   })
 
@@ -57,7 +73,16 @@ describe('handleCspReport', () => {
     ])
     const response = await handleCspReport(report(batch, 'application/reports+json'))
     expect(response.status).toBe(204)
-    expect(lines).toEqual(['[csp-report] enforce img-src blocked https://pictures.example/cover.jpg on /library'])
+    expect(logged()).toEqual([
+      {
+        level: 'warn',
+        event: 'csp-report',
+        disposition: 'enforce',
+        directive: 'img-src',
+        blocked: 'https://pictures.example/cover.jpg',
+        document: '/library',
+      },
+    ])
   })
 
   it('keeps queries, keys and tokens out of the log', async () => {

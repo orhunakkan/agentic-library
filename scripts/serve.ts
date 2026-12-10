@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { type ServerMiddleware, serve } from 'srvx'
 import { staticMiddleware } from 'srvx/static'
 import { type Config, ConfigError, parseConfig } from '../src/server/config.ts'
+import { log } from '../src/server/log.ts'
 import { securityHeaders, withHeaders } from '../src/server/security-headers.ts'
 import { cacheControlFor, headersFor } from '../src/server/static-cache.ts'
 import { VOICES_PREFIX, voiceResponse } from '../src/server/voices-static.ts'
@@ -45,13 +46,15 @@ export async function startServer(options: ServerOptions = {}) {
     config = parseConfig(process.env)
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error
-    console.error(`agentic-library: ${error.message}`)
+    log.error('config', { error: error.message })
     process.exit(1)
   }
   const entry =
     options.entry ??
     ((await import(new URL('../dist/server/server.js', import.meta.url).href)) as { default: App }).default
-  return serve({
+  const server = serve({
+    /** srvx's own "Listening on" line isn't in the log's format; the line below says the same. */
+    silent: true,
     port: options.port ?? Number(process.env.PORT ?? 3000),
     hostname: process.env.HOST ?? '127.0.0.1',
     middleware: [
@@ -61,6 +64,11 @@ export async function startServer(options: ServerOptions = {}) {
     ],
     fetch: (request) => entry.fetch(request),
   })
+  server.ready().then(
+    () => log.info('listening', { url: server.url }),
+    () => {},
+  )
+  return server
 }
 
 if (import.meta.main) await startServer()

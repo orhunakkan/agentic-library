@@ -1,13 +1,14 @@
 import '@tanstack/react-start/server-only'
 import { readCapped } from './json-body.ts'
+import { log } from './log.ts'
 import { CSP_REPORT_LIMIT, nextAllowedAt } from './rate-limit.ts'
-import { redact } from './redact.ts'
 import { clientIp } from './security.ts'
 
 /**
  * `POST /csp-report`: where browsers send what the page's Content-Security-Policy found (`security-headers.ts`), in
- * the older `application/csp-report` shape or as a Reporting API batch. Each violation is logged as one line, with no
- * query string and with `redact()` run over it, so a token in an address never reaches the log. Nothing is stored.
+ * the older `application/csp-report` shape or as a Reporting API batch. Each violation is logged as one `csp-report`
+ * line, its addresses without query strings, and through `redact()` like every log field, so a token in an address
+ * never reaches the log. Nothing is stored.
  */
 
 const MAX_BYTES = 8 * 1024
@@ -82,22 +83,26 @@ function violationsIn(body: unknown): Violation[] {
   )
 }
 
-/** A field as text, cut short and redacted: an address without its query or fragment, or a word such as `inline`. */
-function clean(value: unknown, pathOnly = false): string {
-  if (typeof value !== 'string' && typeof value !== 'number') return '-'
+/** A field as text, cut short: an address without its query or fragment, or a word such as `inline`. */
+function clean(value: unknown, pathOnly = false): string | undefined {
+  if (typeof value !== 'string' && typeof value !== 'number') return undefined
   const text = String(value)
   const url = URL.parse(text)
   const shown =
     url && /^https?:$/.test(url.protocol) ? (pathOnly ? url.pathname : `${url.origin}${url.pathname}`) : text
-  return redact(shown.slice(0, FIELD_MAX)).replace(/\s+/g, ' ')
+  return shown.slice(0, FIELD_MAX).replace(/\s+/g, ' ')
 }
 
-function describe(violation: Violation): string {
-  const source =
-    violation.source === undefined
-      ? ''
-      : ` (source ${clean(violation.source, true)}${violation.line === undefined ? '' : `:${clean(violation.line)}`})`
-  return `${clean(violation.disposition)} ${clean(violation.directive)} blocked ${clean(violation.blocked)} on ${clean(violation.document, true)}${source}`
+function fieldsOf(violation: Violation): Record<string, string | undefined> {
+  const source = clean(violation.source, true)
+  const line = clean(violation.line)
+  return {
+    disposition: clean(violation.disposition),
+    directive: clean(violation.directive),
+    blocked: clean(violation.blocked),
+    document: clean(violation.document, true),
+    source: source && line ? `${source}:${line}` : source,
+  }
 }
 
 export async function handleCspReport(request: Request, now = Date.now()): Promise<Response> {
@@ -112,6 +117,6 @@ export async function handleCspReport(request: Request, now = Date.now()): Promi
   }
   const address = clientIp(request.headers, (request as Request & { ip?: string }).ip) ?? 'unknown'
   if (!take(address, now)) return new Response(null, { status: 429 })
-  for (const violation of violationsIn(body)) console.warn(`[csp-report] ${describe(violation)}`)
+  for (const violation of violationsIn(body)) log.warn('csp-report', fieldsOf(violation))
   return new Response(null, { status: 204 })
 }

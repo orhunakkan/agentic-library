@@ -175,6 +175,10 @@ agenticlibrary.app uses. The server refuses to start, naming the setting, when a
 | `KEK` | 32 random bytes in base64 (`openssl rand -base64 32`), which encrypt the API keys readers save |
 | `APP_ORIGIN` | The site’s own origin, such as `https://agenticlibrary.app` |
 
+In production the server logs one JSON object a line, `{ time, level, event, ... }`, which `journalctl -o cat` or
+`docker logs` show and `jq` can filter, with keys and tokens redacted. Set `LOG_FORMAT=text` for plain lines, which
+`pnpm dev` writes by default.
+
 Keep secrets out of the environment with systemd credentials: with `LoadCredential=`, the server reads `kek`,
 `kek_previous`, `resend_api_key`, `resend_webhook_secret`, `mail_in_secret`, `github_token` and `oidc_client_secret`
 from the credentials directory instead of the matching variables.

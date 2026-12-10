@@ -6,6 +6,7 @@
  *   node scripts/docker/start.ts
  */
 import { ConfigError, parseConfig } from '../../src/server/config.ts'
+import { log } from '../../src/server/log.ts'
 import { migrate } from '../db/migrate.ts'
 import { startServer } from '../serve.ts'
 import { fetchVoices } from '../voices/fetch.ts'
@@ -33,7 +34,7 @@ async function start() {
     plan = startPlan(process.env)
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error
-    console.error(`agentic-library: ${error.message}`)
+    log.error('config', { error: error.message })
     process.exit(1)
   }
   if (plan.migrate && config.databaseUrl) {
@@ -41,21 +42,21 @@ async function start() {
       await migrate({
         url: config.databaseUrl,
         role: process.env.DB_OWNER_ROLE || undefined,
-        log: (message) => console.log(`migrate: ${message}`),
+        log: (message) => log.info('migrate', { message }),
       })
     } catch (error) {
-      console.error(`agentic-library: migrate: ${messageOf(error)}`)
+      log.error('migrate', { error: messageOf(error) })
       process.exit(1)
     }
   }
   await (await startServer()).ready()
   if (!plan.fetchVoices) return
   fetchVoices([], config.voicesDir).then(
-    () => console.log(`voices: the Folio voices are ready, in ${config.voicesDir}`),
+    () => log.info('voices', { message: 'the Folio voices are ready', dir: config.voicesDir }),
     (error: unknown) =>
-      console.error(
-        `voices: couldn't fetch the Folio voices (${messageOf(error)}); read aloud uses the device's voices until the next start`,
-      ),
+      log.error('voices', {
+        error: `couldn't fetch the Folio voices (${messageOf(error)}); read aloud uses the device's voices until the next start`,
+      }),
   )
 }
 

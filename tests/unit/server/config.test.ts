@@ -752,3 +752,18 @@ describe('email to Folio settings', () => {
       expect(() => parseConfig({ ...PROD, MAIL_IN_DOMAIN: bad, MAIL_IN_SECRET }, noFiles)).toThrow(/MAIL_IN_DOMAIN/)
   })
 })
+
+describe('LOG_FORMAT', () => {
+  it('writes JSON lines in production and readable text otherwise, unless set', () => {
+    expect(parseConfig(PROD, noFiles).logFormat).toBe('json')
+    expect(parseConfig({}, noFiles).logFormat).toBe('text')
+    expect(parseConfig({ ...PROD, LOG_FORMAT: 'text' }, noFiles).logFormat).toBe('text')
+    expect(parseConfig({ LOG_FORMAT: ' JSON ' }, noFiles).logFormat).toBe('json')
+  })
+
+  it('refuses any other value', () => {
+    expect(() => parseConfig({ LOG_FORMAT: 'pretty' }, noFiles)).toThrow(
+      new ConfigError('LOG_FORMAT must be json or text, got "pretty"'),
+    )
+  })
+})

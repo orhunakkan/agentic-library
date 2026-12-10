@@ -6,6 +6,7 @@ import { KB, MAX_BOOK_HTML_BYTES, MB } from '../shared/import/limits.ts'
 import { DEFAULT_LIMITS, type InstanceLimits } from '../shared/limits/limits.ts'
 import { SIGNUP_MODES, type SignupMode } from '../shared/signup/signup.ts'
 import { parseEmail } from './email/input.ts'
+import { type LogFormat, parseLogFormat } from './log.ts'
 
 export interface Kek {
   key: Buffer
@@ -50,6 +51,8 @@ export interface Config {
   limits: InstanceLimits
   /** Single sign-on through OpenID Connect, or null when OIDC_ISSUER is unset, which turns it off. */
   oidc: OidcConfig | null
+  /** How `log.ts` writes lines: JSON objects, the default in production, or text for a terminal. */
+  logFormat: LogFormat
 }
 
 export interface OidcConfig {
@@ -384,6 +387,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     aiEndpointPrivate: parseAiEndpointPrivate(env.AI_ENDPOINT_PRIVATE_ADDRESSES),
     limits: parseLimits(env),
     oidc: parseOidc(env, credential, production),
+    logFormat: checkedLogFormat(env),
   }
 }
 
@@ -483,6 +487,12 @@ function parseAudiobooksDir(value: string | undefined): string | null {
   if (!text) return null
   if (!isAbsolute(text)) throw new ConfigError(`AUDIOBOOKS_DIR must be an absolute path, got "${text}"`)
   return resolve(text)
+}
+
+function checkedLogFormat(env: Env): LogFormat {
+  const format = parseLogFormat(env)
+  if (!format) throw new ConfigError(`LOG_FORMAT must be json or text, got "${env.LOG_FORMAT?.trim()}"`)
+  return format
 }
 
 export const voicesDirOf = (env: Env) => resolve(env.VOICES_DIR?.trim() || '.cache/voices')
