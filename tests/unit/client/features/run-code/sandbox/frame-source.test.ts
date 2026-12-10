@@ -9,6 +9,7 @@ import {
   frameHtml,
   frameMain,
   framePolicy,
+  runFrameResponse,
 } from '~/client/features/run-code/sandbox/frame-source'
 
 const ORIGIN = 'https://dev.agenticlibrary.app'
@@ -20,6 +21,17 @@ describe('the frame’s policy and sandbox', () => {
         'https://dev.agenticlibrary.app/run-code/; worker-src blob:; connect-src https://dev.agenticlibrary.app/run-code/',
     )
     expect(FRAME_SANDBOX).toBe('allow-scripts')
+  })
+
+  it('is served at its own address under its own policy, framed by this site only, and sandboxed even opened alone', async () => {
+    const response = runFrameResponse(ORIGIN)
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    expect(response.headers.get('content-security-policy')).toBe(
+      `${framePolicy(ORIGIN)}; frame-ancestors 'self'; sandbox allow-scripts`,
+    )
+    expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN')
+    expect(response.headers.get('cache-control')).toBe('no-cache')
+    expect(await response.text()).toBe(frameHtml(ORIGIN))
   })
 
   it('never gives the frame its origin back, in any file of the feature', () => {

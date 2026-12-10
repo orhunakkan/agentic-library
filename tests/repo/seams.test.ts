@@ -191,6 +191,8 @@ const SEAMS: Seam[] = [
         'in-memory pacing of KOReader sync requests and failed sign-ins, as the public API reads are paced',
       'src/server/gutenberg/pacing.ts':
         'in-memory pacing of Project Gutenberg searches and downloads: outbound fetches that store nothing (#98)',
+      'src/server/csp-report.ts':
+        'in-memory pacing of the log lines CSP reports make, per address, not per user (#145)',
     },
   },
   {

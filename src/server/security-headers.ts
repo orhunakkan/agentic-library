@@ -10,7 +10,6 @@
  */
 const DENIED_FEATURES = [
   'accelerometer',
-  'browsing-topics',
   'camera',
   'display-capture',
   'geolocation',
@@ -62,4 +61,56 @@ export function withHeaders(response: Response, headers: Record<string, string>,
     set(copy.headers)
     return copy
   }
+}
+
+/** Where browsers post the violations a page's policy finds: `src/routes/csp-report.ts`. */
+export const CSP_REPORT_PATH = '/csp-report'
+
+/**
+ * The header the page policy goes in. Report-only for now: a violation is reported to CSP_REPORT_PATH and nothing is
+ * blocked, until a few days of reports from dev show the policy blocks nothing Folio needs.
+ */
+export const CSP_HEADER = 'content-security-policy-report-only'
+
+/** A fresh nonce for one response's inline scripts: 16 random bytes, in base64. */
+export function newNonce(): string {
+  return Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64')
+}
+
+/**
+ * The page's Content-Security-Policy. Scripts come from this site, or inline with the response's nonce (TanStack
+ * Start's hydration scripts and the boot script carry it), with WebAssembly for Pyodide, Piper, onnxruntime and SQLite,
+ * and never eval. Workers, pictures and media may come from blob: URLs the page makes, and pictures and media from
+ * data: URLs (read aloud primes its audio element with a silent data: clip when the reader presses play).
+ * Styles allow inline `style` attributes, which server-rendered React writes. Forms post to this site, and to the
+ * single sign-on provider, which the sign-in form's redirect reaches. Readers' AI endpoints and the Translator API are
+ * reached by the server or the browser itself, never by the page, so nothing beyond this site is fetched.
+ */
+export function contentSecurityPolicy({ nonce, oidcIssuer }: { nonce: string; oidcIssuer: string | null }): string {
+  const formAction = ["'self'", ...(oidcIssuer ? [new URL(oidcIssuer).origin] : [])]
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    `form-action ${formAction.join(' ')}`,
+    "frame-ancestors 'none'",
+    `report-uri ${CSP_REPORT_PATH}`,
+  ].join('; ')
+}
+
+/**
+ * The response with the page's policy. A response with a policy of its own, such as the run-code frame's, is left as
+ * it is. The policy reports with `report-uri` alone: with `report-to` beside it, Chromium ignores `report-uri` and
+ * sends reports late, in batches, through the Reporting API.
+ */
+export function withPagePolicy(response: Response, policy: string): Response {
+  if (response.headers.has('content-security-policy')) return response
+  return withHeaders(response, { [CSP_HEADER]: policy }, true)
 }

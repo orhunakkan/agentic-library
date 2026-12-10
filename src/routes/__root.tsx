@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router'
+import { createRootRoute, HeadContent, Outlet, Scripts, useRouter, useRouterState } from '@tanstack/react-router'
 import { MotionConfig } from 'motion/react'
 import { type ReactNode, useEffect } from 'react'
 import { AppSidebar, type NavData } from '~/client/components/AppSidebar'
@@ -143,11 +143,13 @@ function SendChangesMadeOffline({ username }: { username: string | null }) {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  /** The response's CSP nonce on the server; the browser hides it once read, so the hydration check skips it. */
+  const nonce = useRouter().options.ssr?.nonce
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static pre-paint script built from constants. */}
-        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

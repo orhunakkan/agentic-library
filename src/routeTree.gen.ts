@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConfirmEmailRouteImport } from './routes/confirm-email'
 import { Route as CopyrightRouteImport } from './routes/copyright'
 import { Route as CreditsRouteImport } from './routes/credits'
+import { Route as CspReportRouteImport } from './routes/csp-report'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LoginRouteImport } from './routes/login'
@@ -20,6 +21,7 @@ import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RunFrameRouteImport } from './routes/run-frame'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -183,6 +185,11 @@ const CreditsRoute = CreditsRouteImport.update({
   path: '/credits',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CspReportRoute = CspReportRouteImport.update({
+  id: '/csp-report',
+  path: '/csp-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
@@ -216,6 +223,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RunFrameRoute = RunFrameRouteImport.update({
+  id: '/run-frame',
+  path: '/run-frame',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShareRoute = ShareRouteImport.update({
@@ -954,6 +966,7 @@ export interface FileRoutesByFullPath {
   '/confirm-email': typeof ConfirmEmailRoute
   '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
+  '/csp-report': typeof CspReportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
@@ -961,6 +974,7 @@ export interface FileRoutesByFullPath {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/run-frame': typeof RunFrameRoute
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
@@ -1109,6 +1123,7 @@ export interface FileRoutesByTo {
   '/confirm-email': typeof ConfirmEmailRoute
   '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
+  '/csp-report': typeof CspReportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
@@ -1116,6 +1131,7 @@ export interface FileRoutesByTo {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/run-frame': typeof RunFrameRoute
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
@@ -1265,6 +1281,7 @@ export interface FileRoutesById {
   '/confirm-email': typeof ConfirmEmailRoute
   '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
+  '/csp-report': typeof CspReportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
@@ -1272,6 +1289,7 @@ export interface FileRoutesById {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/run-frame': typeof RunFrameRoute
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
@@ -1422,6 +1440,7 @@ export interface FileRouteTypes {
     | '/confirm-email'
     | '/copyright'
     | '/credits'
+    | '/csp-report'
     | '/forgot-password'
     | '/healthz'
     | '/login'
@@ -1429,6 +1448,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/privacy'
     | '/reset-password'
+    | '/run-frame'
     | '/share'
     | '/signup'
     | '/terms'
@@ -1577,6 +1597,7 @@ export interface FileRouteTypes {
     | '/confirm-email'
     | '/copyright'
     | '/credits'
+    | '/csp-report'
     | '/forgot-password'
     | '/healthz'
     | '/login'
@@ -1584,6 +1605,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/privacy'
     | '/reset-password'
+    | '/run-frame'
     | '/share'
     | '/signup'
     | '/terms'
@@ -1732,6 +1754,7 @@ export interface FileRouteTypes {
     | '/confirm-email'
     | '/copyright'
     | '/credits'
+    | '/csp-report'
     | '/forgot-password'
     | '/healthz'
     | '/login'
@@ -1739,6 +1762,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/privacy'
     | '/reset-password'
+    | '/run-frame'
     | '/share'
     | '/signup'
     | '/terms'
@@ -1888,6 +1912,7 @@ export interface RootRouteChildren {
   ConfirmEmailRoute: typeof ConfirmEmailRoute
   CopyrightRoute: typeof CopyrightRoute
   CreditsRoute: typeof CreditsRoute
+  CspReportRoute: typeof CspReportRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HealthzRoute: typeof HealthzRoute
   LoginRoute: typeof LoginRoute
@@ -1895,6 +1920,7 @@ export interface RootRouteChildren {
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RunFrameRoute: typeof RunFrameRoute
   ShareRoute: typeof ShareRoute
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
@@ -2069,6 +2095,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreditsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/csp-report': {
+      id: '/csp-report'
+      path: '/csp-report'
+      fullPath: '/csp-report'
+      preLoaderRoute: typeof CspReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forgot-password': {
       id: '/forgot-password'
       path: '/forgot-password'
@@ -2116,6 +2149,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/run-frame': {
+      id: '/run-frame'
+      path: '/run-frame'
+      fullPath: '/run-frame'
+      preLoaderRoute: typeof RunFrameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/share': {
@@ -3120,6 +3160,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfirmEmailRoute: ConfirmEmailRoute,
   CopyrightRoute: CopyrightRoute,
   CreditsRoute: CreditsRoute,
+  CspReportRoute: CspReportRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HealthzRoute: HealthzRoute,
   LoginRoute: LoginRoute,
@@ -3127,6 +3168,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RunFrameRoute: RunFrameRoute,
   ShareRoute: ShareRoute,
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,

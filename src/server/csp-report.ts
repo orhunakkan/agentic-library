@@ -1,0 +1,117 @@
+import '@tanstack/react-start/server-only'
+import { readCapped } from './json-body.ts'
+import { CSP_REPORT_LIMIT, nextAllowedAt } from './rate-limit.ts'
+import { redact } from './redact.ts'
+import { clientIp } from './security.ts'
+
+/**
+ * `POST /csp-report`: where browsers send what the page's Content-Security-Policy found (`security-headers.ts`), in
+ * the older `application/csp-report` shape or as a Reporting API batch. Each violation is logged as one line, with no
+ * query string and with `redact()` run over it, so a token in an address never reaches the log. Nothing is stored.
+ */
+
+const MAX_BYTES = 8 * 1024
+const ADDRESSES_MAX = 10_000
+/** The most of any one field the log keeps. */
+const FIELD_MAX = 200
+const TYPES = /^application\/(csp-report|reports\+json)\b/i
+
+/** Recent report times per address, in memory: losing them on a restart only lets a few more lines through. */
+const recent = new Map<string, number[]>()
+
+export function resetCspReportPacing(): void {
+  recent.clear()
+}
+
+/** Counts one report from `address`; false when it has sent its 20 this minute. */
+function take(address: string, now: number): boolean {
+  const times = (recent.get(address) ?? []).filter((t) => t > now - CSP_REPORT_LIMIT.windowMs)
+  const allowed = !nextAllowedAt(
+    times.map((t) => new Date(t)),
+    CSP_REPORT_LIMIT,
+    new Date(now),
+  )
+  if (allowed) times.push(now)
+  recent.delete(address)
+  recent.set(address, times)
+  while (recent.size > ADDRESSES_MAX) recent.delete(recent.keys().next().value as string)
+  return allowed
+}
+
+interface Violation {
+  disposition: unknown
+  directive: unknown
+  blocked: unknown
+  document: unknown
+  source: unknown
+  line: unknown
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The violations in a body of either shape; anything else in it is ignored. */
+function violationsIn(body: unknown): Violation[] {
+  if (isRecord(body) && isRecord(body['csp-report'])) {
+    const old = body['csp-report']
+    return [
+      {
+        disposition: old.disposition,
+        directive: old['effective-directive'] ?? old['violated-directive'],
+        blocked: old['blocked-uri'],
+        document: old['document-uri'],
+        source: old['source-file'],
+        line: old['line-number'],
+      },
+    ]
+  }
+  if (!Array.isArray(body)) return []
+  return body.flatMap((entry) =>
+    isRecord(entry) && entry.type === 'csp-violation' && isRecord(entry.body)
+      ? [
+          {
+            disposition: entry.body.disposition,
+            directive: entry.body.effectiveDirective,
+            blocked: entry.body.blockedURL,
+            document: entry.body.documentURL,
+            source: entry.body.sourceFile,
+            line: entry.body.lineNumber,
+          },
+        ]
+      : [],
+  )
+}
+
+/** A field as text, cut short and redacted: an address without its query or fragment, or a word such as `inline`. */
+function clean(value: unknown, pathOnly = false): string {
+  if (typeof value !== 'string' && typeof value !== 'number') return '-'
+  const text = String(value)
+  const url = URL.parse(text)
+  const shown =
+    url && /^https?:$/.test(url.protocol) ? (pathOnly ? url.pathname : `${url.origin}${url.pathname}`) : text
+  return redact(shown.slice(0, FIELD_MAX)).replace(/\s+/g, ' ')
+}
+
+function describe(violation: Violation): string {
+  const source =
+    violation.source === undefined
+      ? ''
+      : ` (source ${clean(violation.source, true)}${violation.line === undefined ? '' : `:${clean(violation.line)}`})`
+  return `${clean(violation.disposition)} ${clean(violation.directive)} blocked ${clean(violation.blocked)} on ${clean(violation.document, true)}${source}`
+}
+
+export async function handleCspReport(request: Request, now = Date.now()): Promise<Response> {
+  if (!TYPES.test(request.headers.get('content-type') ?? '')) return new Response(null, { status: 415 })
+  const bytes = await readCapped(request, MAX_BYTES)
+  if (!bytes) return new Response(null, { status: 413 })
+  let body: unknown
+  try {
+    body = JSON.parse(bytes.toString('utf8'))
+  } catch {
+    return new Response(null, { status: 400 })
+  }
+  const address = clientIp(request.headers, (request as Request & { ip?: string }).ip) ?? 'unknown'
+  if (!take(address, now)) return new Response(null, { status: 429 })
+  for (const violation of violationsIn(body)) console.warn(`[csp-report] ${describe(violation)}`)
+  return new Response(null, { status: 204 })
+}

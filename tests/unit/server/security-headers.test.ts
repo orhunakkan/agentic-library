@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { securityHeaders, withHeaders } from '~/server/security-headers'
+import {
+  CSP_HEADER,
+  contentSecurityPolicy,
+  newNonce,
+  securityHeaders,
+  withHeaders,
+  withPagePolicy,
+} from '~/server/security-headers'
 
 describe('securityHeaders', () => {
   it('sends HSTS for an https: origin, for a year and the subdomains, without preload', () => {
@@ -25,6 +32,7 @@ describe('securityHeaders', () => {
     const policy = securityHeaders('http://localhost:3000')['permissions-policy'] ?? ''
     for (const feature of ['camera', 'geolocation', 'payment', 'usb', 'display-capture'])
       expect(policy).toContain(`${feature}=()`)
+    expect(policy, 'a feature Chromium doesn’t know makes it warn in the console').not.toContain('browsing-topics')
     expect(policy).toContain('microphone=(self)')
     expect(policy).not.toMatch(/fullscreen|web-share|clipboard|publickey-credentials|translator/)
   })
@@ -55,5 +63,69 @@ describe('withHeaders', () => {
     expect(result.headers.get('location')).toBe('http://localhost:3000/library')
     expect(result.headers.get('x-frame-options')).toBe('DENY')
     expect(await result.text()).toBe('')
+  })
+})
+
+describe('contentSecurityPolicy', () => {
+  const directives = (policy: string) =>
+    new Map(policy.split(';').map((part) => [part.trim().split(' ')[0], part.trim().split(' ').slice(1)]))
+
+  it('allows only this site by default, and no framing, plugins or other base', () => {
+    const policy = directives(contentSecurityPolicy({ nonce: 'abc', oidcIssuer: null }))
+    expect(policy.get('default-src')).toEqual(["'self'"])
+    expect(policy.get('frame-ancestors')).toEqual(["'none'"])
+    expect(policy.get('object-src')).toEqual(["'none'"])
+    expect(policy.get('base-uri')).toEqual(["'self'"])
+  })
+
+  it('runs this site’s scripts, the inline ones carrying the nonce, and WebAssembly, but never eval', () => {
+    const policy = contentSecurityPolicy({ nonce: 'abc', oidcIssuer: null })
+    expect(directives(policy).get('script-src')).toEqual(["'self'", "'nonce-abc'", "'wasm-unsafe-eval'"])
+    expect(policy).not.toContain("'unsafe-eval'")
+  })
+
+  it('lets workers, pictures and media come from blob: URLs, and pictures and media from data: URLs', () => {
+    const policy = directives(contentSecurityPolicy({ nonce: 'abc', oidcIssuer: null }))
+    expect(policy.get('worker-src')).toEqual(["'self'", 'blob:'])
+    expect(policy.get('img-src')).toEqual(["'self'", 'data:', 'blob:'])
+    expect(policy.get('media-src')).toEqual(["'self'", 'data:', 'blob:'])
+  })
+
+  it('posts forms to this site, and to the sign-in provider when there is one', () => {
+    expect(directives(contentSecurityPolicy({ nonce: 'a', oidcIssuer: null })).get('form-action')).toEqual(["'self'"])
+    expect(
+      directives(contentSecurityPolicy({ nonce: 'a', oidcIssuer: 'https://id.example/realms/folio' })).get(
+        'form-action',
+      ),
+    ).toEqual(["'self'", 'https://id.example'])
+  })
+
+  it('reports each violation to /csp-report as it happens, not batched through the Reporting API', () => {
+    const policy = directives(contentSecurityPolicy({ nonce: 'a', oidcIssuer: null }))
+    expect(policy.get('report-uri')).toEqual(['/csp-report'])
+    expect(policy.has('report-to')).toBe(false)
+  })
+})
+
+describe('newNonce', () => {
+  it('is different on every request, and long enough not to be guessed', () => {
+    const nonces = new Set(Array.from({ length: 100 }, () => newNonce()))
+    expect(nonces.size).toBe(100)
+    for (const nonce of nonces) expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/)
+  })
+})
+
+describe('withPagePolicy', () => {
+  it('adds the page’s policy', () => {
+    expect(withPagePolicy(new Response('page'), "default-src 'self'").headers.get(CSP_HEADER)).toBe(
+      "default-src 'self'",
+    )
+  })
+
+  it('leaves a response that set its own policy alone, as the run-code frame does', () => {
+    const own = new Response('frame', { headers: { 'content-security-policy': "default-src 'none'" } })
+    const response = withPagePolicy(own, "default-src 'self'")
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'none'")
+    expect(response.headers.has('content-security-policy-report-only')).toBe(false)
   })
 })

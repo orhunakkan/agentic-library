@@ -4,6 +4,13 @@ import { workerMain } from './worker-main'
 
 export const FRAME_SANDBOX = 'allow-scripts'
 
+/**
+ * Where a production build loads the frame from (`src/routes/run-frame.ts`), with a policy of its own. A `srcdoc`
+ * frame would take the page's Content-Security-Policy as well as its own, and the page's has no `'unsafe-eval'`,
+ * which running a reader's JavaScript needs.
+ */
+export const RUN_FRAME_PATH = '/run-frame'
+
 export function framePolicy(origin: string): string {
   const engines = `${origin}${RUN_CODE_PREFIX}`
   return [
@@ -69,4 +76,20 @@ export function frameHtml(origin: string): string {
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(framePolicy(origin))}">`,
     `<script>(${String(frameMain)})(${source}, self)</script>`,
   ].join('')
+}
+
+/**
+ * The frame as `src/routes/run-frame.ts` serves it at RUN_FRAME_PATH: under its own policy (which allows eval inside
+ * the sandbox) and not the page's, framed by this site only, and sandboxed even when opened on its own, so it stays in
+ * an opaque origin, away from the reader's cookies and storage.
+ */
+export function runFrameResponse(origin: string): Response {
+  return new Response(frameHtml(origin), {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-cache',
+      'content-security-policy': `${framePolicy(origin)}; frame-ancestors 'self'; sandbox ${FRAME_SANDBOX}`,
+      'x-frame-options': 'SAMEORIGIN',
+    },
+  })
 }

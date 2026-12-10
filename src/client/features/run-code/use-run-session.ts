@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { SESSION_IDLE_LIMIT, type SessionLang, type SessionPlace } from './run-session'
-import { FRAME_SANDBOX, frameHtml } from './sandbox/frame-source'
+import { FRAME_SANDBOX, frameHtml, RUN_FRAME_PATH } from './sandbox/frame-source'
 
 /** A hidden, sandboxed frame that runs code in its worker, and resolves `ready` when it says so. */
 export interface RunFrame {
@@ -16,7 +16,9 @@ export function createRunFrame(): RunFrame {
   el.title = 'Code runner'
   el.referrerPolicy = 'no-referrer'
   el.setAttribute('data-testid', 'run-frame')
-  el.srcdoc = frameHtml(window.location.origin)
+  /** The dev server and the component tests have no /run-frame route, and send no enforced page policy. */
+  if (import.meta.env.PROD) el.src = RUN_FRAME_PATH
+  else el.srcdoc = frameHtml(window.location.origin)
   let markReady = () => {}
   const ready = new Promise<void>((resolve) => {
     markReady = resolve

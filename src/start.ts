@@ -1,6 +1,12 @@
 import { createMiddleware, createStart } from '@tanstack/react-start'
 import { privateHeaders } from './server/private-pages'
-import { securityHeaders, withHeaders } from './server/security-headers'
+import {
+  contentSecurityPolicy,
+  newNonce,
+  securityHeaders,
+  withHeaders,
+  withPagePolicy,
+} from './server/security-headers'
 
 /** Whether this module has asked for the feed poller; the poller itself starts once a process. */
 let feedPollerAsked = false
@@ -24,18 +30,26 @@ const noStoreForAccounts = createMiddleware().server(async ({ request, pathname,
   return headers ? { ...result, response: withHeaders(result.response, headers, true) } : result
 })
 
-/** The security headers for the site's origin, read once. The config is imported here so it stays off the client. */
-let siteHeaders: Promise<Record<string, string>> | undefined
-const headersForSite = () =>
-  (siteHeaders ??= import('./server/config').then(({ getConfig }) => securityHeaders(getConfig().appOrigin)))
+/** What the security headers need from the config, read once. The config is imported here so it stays off the client. */
+let siteSettings: Promise<{ headers: Record<string, string>; oidcIssuer: string | null }> | undefined
+const settingsForSite = () =>
+  (siteSettings ??= import('./server/config').then(({ getConfig }) => {
+    const config = getConfig()
+    return { headers: securityHeaders(config.appOrigin), oidcIssuer: config.oidc?.issuer ?? null }
+  }))
 
 /**
  * Adds the security headers to everything the app answers, keeping any a route set itself, such as the token pages'
- * stricter Referrer-Policy. `scripts/serve.ts` adds them to static files too.
+ * stricter Referrer-Policy, and the page's Content-Security-Policy with a fresh nonce, which `src/router.tsx` hands
+ * to the inline scripts through the request's context. `scripts/serve.ts` adds the security headers to static files
+ * too.
  */
 const withSecurityHeaders = createMiddleware().server(async ({ next }) => {
-  const result = await next()
-  return { ...result, response: withHeaders(result.response, await headersForSite()) }
+  const cspNonce = newNonce()
+  const result = await next({ context: { cspNonce } })
+  const { headers, oidcIssuer } = await settingsForSite()
+  const policy = contentSecurityPolicy({ nonce: cspNonce, oidcIssuer })
+  return { ...result, response: withPagePolicy(withHeaders(result.response, headers), policy) }
 })
 
 export const startInstance = createStart(() => ({ requestMiddleware: [withSecurityHeaders, noStoreForAccounts] }))
