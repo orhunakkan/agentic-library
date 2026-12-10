@@ -182,8 +182,7 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
       element.stop()
       cache.clear()
       format = 'low'
-      audio.removeAttribute('src')
-      audio.load()
+      element.release()
     },
   }
 }

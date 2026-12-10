@@ -1,4 +1,4 @@
-import { type ChangeResult, post, readChange } from '~/client/lib/post'
+import { type ChangeResult, sendChange } from '~/client/lib/post'
 import { parseThreadValue, type Thread } from '~/shared/ask/thread'
 import {
   type AskHistoryAnswer,
@@ -23,18 +23,11 @@ const isCount = (value: unknown): value is number => typeof value === 'number' &
 const isSummary = (value: unknown): value is AskThreadSummary =>
   isObject(value) && isString(value.id) && isString(value.title) && isCount(value.turns) && isString(value.updatedAt)
 
-/** Posts a body and checks the answer with `pick`; a request that never arrives is `failed`. */
-async function send<T>(
+const send = <T>(
   path: string,
   body: unknown,
   pick: (answer: Record<string, unknown>) => T | undefined,
-): Promise<ThreadsResult<T>> {
-  try {
-    return await readChange(await post(path, body), pick, CODES)
-  } catch {
-    return { ok: false, problem: 'failed' }
-  }
-}
+): Promise<ThreadsResult<T>> => sendChange(path, body, pick, CODES)
 
 const ask = <T>(book: string, body: AskThreadsBody, pick: (answer: Record<string, unknown>) => T | undefined) =>
   send(askThreadsEndpoint(book).path, body, pick)

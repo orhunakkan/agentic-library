@@ -5,7 +5,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
 import { useToast } from '~/client/components/Toast'
-import { Button, Notice } from '~/client/features/account/ui'
+import { Button, LocalDate, Notice } from '~/client/features/account/ui'
 import { DELETE_NOTE } from '~/client/features/articles/article-messages'
 import {
   ChooseFileButton,
@@ -70,14 +70,6 @@ const languageName = (tag: string) => {
   } catch {
     return tag
   }
-}
-
-function LocalDate({ iso }: { iso: string }) {
-  return (
-    <time dateTime={iso} suppressHydrationWarning>
-      {new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-    </time>
-  )
 }
 
 function FactValue({ fact }: { fact: PrivateBookFact }) {

@@ -1,4 +1,4 @@
-import { type ChangeResult, post, readChange } from '~/client/lib/post'
+import { type ChangeResult, sendChange } from '~/client/lib/post'
 import { isObject } from '~/shared/lib/json-shape'
 import {
   FINISHED_ERROR_CODES,
@@ -26,19 +26,6 @@ export interface FinishedAnswer {
   added: boolean
 }
 
-async function send<T, P extends string>(
-  path: string,
-  body: unknown,
-  pick: (body: Record<string, unknown>) => T | undefined,
-  codes: readonly P[],
-): Promise<ChangeResult<T, P | 'failed'>> {
-  try {
-    return await readChange(await post(path, body), pick, codes)
-  } catch {
-    return { ok: false, problem: 'failed' }
-  }
-}
-
 const goalOf = (body: Record<string, unknown>): SavedGoal | undefined => {
   const { goal } = body
   return isObject(goal) && typeof goal.minutes === 'number' && typeof goal.fromDay === 'string'
@@ -61,7 +48,7 @@ const finishedOf = (body: Record<string, unknown>): FinishedAnswer | undefined =
     : undefined
 
 export function saveGoal(minutes: number, zone: string): Promise<ChangeResult<SavedGoal, GoalProblem>> {
-  return send('/account/stats/goal', { minutes, zone }, goalOf, GOAL_ERROR_CODES)
+  return sendChange('/account/stats/goal', { minutes, zone }, goalOf, GOAL_ERROR_CODES)
 }
 
 /** Sets this year's goal, the year being today's in the zone; both null clears it. */
@@ -70,9 +57,9 @@ export function saveYearGoal(
   hours: number | null,
   zone: string,
 ): Promise<ChangeResult<SavedYearGoal, GoalProblem>> {
-  return send('/account/stats/year-goal', { books, hours, zone }, yearGoalOf, GOAL_ERROR_CODES)
+  return sendChange('/account/stats/year-goal', { books, hours, zone }, yearGoalOf, GOAL_ERROR_CODES)
 }
 
 export function setFinished(book: string, finished: boolean): Promise<ChangeResult<FinishedAnswer, FinishedProblem>> {
-  return send('/account/stats/finished', { book, finished }, finishedOf, FINISHED_ERROR_CODES)
+  return sendChange('/account/stats/finished', { book, finished }, finishedOf, FINISHED_ERROR_CODES)
 }

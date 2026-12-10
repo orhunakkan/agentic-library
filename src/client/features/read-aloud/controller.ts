@@ -199,12 +199,35 @@ const cloudVoicesOf = (answer: SpeechVoicesState, lang: string): CloudVoices => 
   }
 }
 
+/**
+ * A list of voices for one book at a time, asked for once and shared. An answer that isn't `ready` is forgotten, so the
+ * next call asks again; a load that throws answers `failed`.
+ */
+function listPerBook<T extends { state: string }>(failed: T) {
+  let list: { book: string; answer: Promise<T> } | null = null
+  return {
+    get: (book: string, load: (book: string) => Promise<T>): Promise<T> => {
+      if (list?.book !== book) {
+        const entry = { book, answer: load(book).catch(() => failed) }
+        list = entry
+        void entry.answer.then((a) => {
+          if (a.state !== 'ready' && list === entry) list = null
+        })
+      }
+      return list.answer
+    },
+    forget: () => {
+      list = null
+    },
+  }
+}
+
 export function createReadAloud(deps: ControllerDeps): ReadAloud {
   const now = deps.now ?? Date.now
   const closed = () => closedState(readSpeed(deps.storage))
   let state = closed()
-  let cloudList: { book: string; answer: Promise<SpeechVoicesState> } | null = null
-  let keyList: { book: string; answer: Promise<KeyVoicesState> } | null = null
+  const cloudLists = listPerBook<SpeechVoicesState>({ state: 'unavailable' })
+  const keyLists = listPerBook<KeyVoicesState>({ state: 'unavailable' })
   let session = 0
   let slug: string | null = null
   let chapters = new Map<number, Promise<FetchResult>>()
@@ -524,8 +547,8 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       s.stop()
       s.close()
     }
-    cloudList = null
-    keyList = null
+    cloudLists.forget()
+    keyLists.forget()
     session++
     slug = null
     chapters = new Map()
@@ -544,15 +567,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     /** A repository file or a daily review has no cloud voices: cloud speech reads its text from the server, which has none for it. */
     if (!deps.cloudSpeaker || !deps.loadCloudVoices || isMemorySpeechKey(book))
       return Promise.resolve({ state: 'signed_out' })
-    if (cloudList?.book !== book) {
-      const answer = deps.loadCloudVoices(book).catch((): SpeechVoicesState => ({ state: 'unavailable' }))
-      const entry = { book, answer }
-      cloudList = entry
-      void answer.then((a) => {
-        if (a.state !== 'ready' && cloudList === entry) cloudList = null
-      })
-    }
-    return cloudList.answer
+    return cloudLists.get(book, deps.loadCloudVoices)
   }
 
   const showCloudVoices = (mine: number, answer: SpeechVoicesState, lang: string) => {
@@ -568,15 +583,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     /** As for ElevenLabs: these voices read the server's copy, which a repository file or a daily review hasn't. */
     if (!deps.cloudSpeaker || !deps.loadKeyVoices || isMemorySpeechKey(book))
       return Promise.resolve({ state: 'signed_out' })
-    if (keyList?.book !== book) {
-      const answer = deps.loadKeyVoices(book).catch((): KeyVoicesState => ({ state: 'unavailable' }))
-      const entry = { book, answer }
-      keyList = entry
-      void answer.then((a) => {
-        if (a.state !== 'ready' && keyList === entry) keyList = null
-      })
-    }
-    return keyList.answer
+    return keyLists.get(book, deps.loadKeyVoices)
   }
 
   const showKeyVoices = (mine: number, answer: KeyVoicesState, lang: string) => {

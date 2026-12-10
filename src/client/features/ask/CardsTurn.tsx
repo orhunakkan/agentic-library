@@ -1,9 +1,8 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
 import type { CardDraft } from '~/shared/ask/events'
 import type { ThreadStudy } from '~/shared/ask/thread'
 import { AnswerText } from './AnswerText'
-import { isSaved, SaveCardButton, useCardSaves } from './SaveCardButton'
+import { SaveCardButton, useCardSaves } from './SaveCardButton'
 import { studyHeading } from './study'
 
 export function CardsTurn({
@@ -16,7 +15,6 @@ export function CardsTurn({
   onNavigate?: () => void
 }) {
   const saves = useCardSaves(study.cards.length)
-  const [savingAll, setSavingAll] = useState(false)
   const request = (card: CardDraft) => ({
     book: bookSlug,
     front: card.front,
@@ -24,12 +22,7 @@ export function CardsTurn({
     position: card.source.position,
     origin: 'flashcards' as const,
   })
-  const saveAll = async () => {
-    setSavingAll(true)
-    for (const [i, card] of study.cards.entries()) await saves.save(i, request(card))
-    setSavingAll(false)
-  }
-  const saved = saves.states.filter(isSaved).length
+  const { saved } = saves
   const allSaved = saved === study.cards.length
   return (
     <li className="space-y-3">
@@ -44,12 +37,12 @@ export function CardsTurn({
         ) : (
           <button
             type="button"
-            onClick={() => void saveAll()}
-            disabled={savingAll}
+            onClick={() => void saves.saveAll(study.cards.map(request))}
+            disabled={saves.savingAll}
             data-testid="cards-save-all"
             className="inline-flex h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] font-medium transition hover:border-r-accent/60 disabled:opacity-50"
           >
-            {savingAll ? 'Saving…' : 'Save all'}
+            {saves.savingAll ? 'Saving…' : 'Save all'}
           </button>
         )}
       </div>

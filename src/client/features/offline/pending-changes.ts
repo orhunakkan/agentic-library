@@ -21,7 +21,7 @@ import { isHighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
 import { parseTags } from '~/shared/highlights/tags'
 import { isObject, isString } from '~/shared/lib/json-shape'
-import { isBookmarkView, isHighlightView, withTags } from './marks-store'
+import { isBookmarkView, isHighlightView, isNote, withTags } from './marks-store'
 
 /** Where the queue is kept in `localStorage`. */
 export const PENDING_KEY = 'offline-changes'
@@ -119,8 +119,6 @@ export interface PendingQueue {
   forget: () => void
   drain: (account: string, senders: PendingSenders) => Promise<DrainAnswer>
 }
-
-const isNote = (value: unknown): value is string | null => value === null || typeof value === 'string'
 
 const isTagsOrNone = (value: unknown) => value === undefined || parseTags(value) !== null
 

@@ -451,7 +451,7 @@ export function RepoViewer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new commit is the trigger: what was placed was in the old one.
   useEffect(() => setPlaced(new Map()), [repo.commit])
   const onPlaced = useCallback(
-    (_path: string, found: ReadonlyMap<string, Placed>) =>
+    (found: ReadonlyMap<string, Placed>) =>
       setPlaced((known) => {
         const same = [...found].every(([key, at]) => {
           const was = known.get(key)
@@ -620,7 +620,6 @@ export function RepoViewer({
                 highlights={highlights}
                 onAsk={(quote) => openAsk(quote)}
                 onExplain={(quote) => openAsk(quote, EXPLAIN_QUESTION)}
-                explainDisabled={false}
                 onNote={openNote}
                 onPlaced={onPlaced}
                 onReadAloud={listen && previewed ? listen.listenFrom : undefined}

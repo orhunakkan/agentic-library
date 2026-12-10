@@ -14,9 +14,9 @@ const METER_LABELS: Record<YearGoalKind, (year: number) => string> = {
   hours: (year) => `Hours read and listened in ${year} against your goal`,
 }
 
-/** A blank box is no goal; anything else the input's own checks have kept to a whole number in range. */
 const HINT_ID = 'stats-year-hint'
 
+/** A blank box is no goal; anything else the input's own checks have kept to a whole number in range. */
 const countFromBox = (text: string): number | null => (text.trim() === '' ? null : Number(text))
 
 function Progress({ kind, pace, year }: { kind: YearGoalKind; pace: YearPace; year: number }) {

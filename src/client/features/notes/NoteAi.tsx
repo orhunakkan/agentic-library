@@ -4,7 +4,7 @@ import { type ReactNode, useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
 import { problemText } from '~/client/features/ask/ask-problems'
-import { isSaved, SaveCardButton, useCardSaves } from '~/client/features/ask/SaveCardButton'
+import { SaveCardButton, useCardSaves } from '~/client/features/ask/SaveCardButton'
 import { timeOfDay } from '~/client/lib/format'
 import type { AiProvider } from '~/shared/lib/ai-models'
 import { isOneOf } from '~/shared/lib/json-shape'
@@ -94,7 +94,6 @@ export function CopyButton({ text, testId, statusTestId }: { text: string; testI
 /** The cards a note's text gave, each saved to the note's book at its place, one at a time or all together. */
 function NoteCards({ value }: { value: NoteCardsValue }) {
   const saves = useCardSaves(value.cards.length)
-  const [savingAll, setSavingAll] = useState(false)
   const request = (card: { front: string; back: string }) => ({
     book: value.book.slug,
     front: card.front,
@@ -102,12 +101,7 @@ function NoteCards({ value }: { value: NoteCardsValue }) {
     position: value.position,
     origin: 'note' as const,
   })
-  const saveAll = async () => {
-    setSavingAll(true)
-    for (const [i, card] of value.cards.entries()) await saves.save(i, request(card))
-    setSavingAll(false)
-  }
-  const saved = saves.states.filter(isSaved).length
+  const { saved } = saves
   return (
     <section className="mt-5" aria-label="Flashcards">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -119,12 +113,12 @@ function NoteCards({ value }: { value: NoteCardsValue }) {
         ) : (
           <button
             type="button"
-            onClick={() => void saveAll()}
-            disabled={savingAll}
+            onClick={() => void saves.saveAll(value.cards.map(request))}
+            disabled={saves.savingAll}
             data-testid="cards-save-all"
             className="inline-flex h-9 items-center rounded-full border border-line px-3.5 text-[13px] font-medium transition hover:border-accent/60 disabled:opacity-50"
           >
-            {savingAll ? 'Saving…' : 'Save all'}
+            {saves.savingAll ? 'Saving…' : 'Save all'}
           </button>
         )}
       </div>

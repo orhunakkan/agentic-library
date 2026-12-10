@@ -26,7 +26,7 @@ export interface OfflineMarks {
 
 export type MarksToSave = Omit<OfflineMarks, 'v' | 'savedAt'>
 
-const isNote = (value: unknown): value is string | null => value === null || typeof value === 'string'
+export const isNote = (value: unknown): value is string | null => value === null || typeof value === 'string'
 const isStatus = (value: unknown) => value === 'ok' || value === 'moved' || value === 'missing'
 const isPlace = (value: unknown) => value === null || (isObject(value) && isString(value.pageHref))
 

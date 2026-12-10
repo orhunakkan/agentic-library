@@ -1,4 +1,4 @@
-import { type ChangeResult, post, readChange } from '~/client/lib/post'
+import { type ChangeResult, sendChange } from '~/client/lib/post'
 import type { PagePosition } from '~/shared/content/position'
 import { isObject, isString } from '~/shared/lib/json-shape'
 import {
@@ -35,18 +35,11 @@ const isChapter = (value: unknown): value is QuizChapterView =>
   isLatest(value.latest) &&
   typeof value.canFollowUp === 'boolean'
 
-/** Posts a body and checks the answer with `pick`; a request that never arrives is `failed`. */
-async function send<T>(
+const send = <T>(
   book: string,
   body: QuizResultsBody,
   pick: (answer: Record<string, unknown>) => T | undefined,
-): Promise<QuizResultsResult<T>> {
-  try {
-    return await readChange(await post(quizResultsEndpoint(book).path, body), pick, CODES)
-  } catch {
-    return { ok: false, problem: 'failed' }
-  }
-}
+): Promise<QuizResultsResult<T>> => sendChange(quizResultsEndpoint(book).path, body, pick, CODES)
 
 /** Keeps a finished quiz in the reader's account; it answers the id it is kept under. */
 export const saveQuizResult = (book: string, result: QuizResultToSave) =>

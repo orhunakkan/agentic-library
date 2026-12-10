@@ -346,8 +346,12 @@ export function Reader({
     void ask.ask(RECAP_QUESTION, null, { action: 'recap', upToPage: true })
   }
   const popoverItem = (popover && highlights.items.find((h) => h.key === popover.key)) || null
-  const popoverQuote = () =>
-    popoverItem ? [...popoverItem.text.replace(/\s+/g, ' ')].slice(0, QUOTE_MAX).join('') : null
+  /** Closes the popover and hands its passage, as a quote no longer than Ask takes, to `send`. */
+  const sendPopoverQuote = (send: (quote: string) => void) => () => {
+    const quote = popoverItem ? [...popoverItem.text.replace(/\s+/g, ' ')].slice(0, QUOTE_MAX).join('') : null
+    setPopover(null)
+    if (quote) send(quote)
+  }
   const showTocTab = (tab: TocTab) => {
     setTocTab(tab)
     if (!desktop) setTocOpen(true)
@@ -375,10 +379,10 @@ export function Reader({
     setTocTab('contents')
     setTocOpen(true)
   }
-  const openPopover = (key: string) => {
+  const openPopover = useCallback((key: string) => {
     const rect = paintedRect(ranges.current, key)
     if (rect) setPopover({ key, rect })
-  }
+  }, [])
 
   const highlightSelection = (passage: Selected, withNote: boolean, path: string) => {
     document.getSelection()?.removeAllRanges()
@@ -409,13 +413,11 @@ export function Reader({
       if (document.getSelection()?.isCollapsed === false) return
       if ((e.target as HTMLElement).closest?.('a, button, input, textarea, [data-run-layer]')) return
       const key = hitTest(ranges.current, e.clientX, e.clientY)
-      if (!key) return
-      const rect = paintedRect(ranges.current, key)
-      if (rect) setPopover({ key, rect })
+      if (key) openPopover(key)
     }
     area.addEventListener('click', onClick)
     return () => area.removeEventListener('click', onClick)
-  }, [])
+  }, [openPopover])
 
   useHighlightArrival(view.canonicalPath, pageItems, pageRoot, reduce, setFlash)
 
@@ -902,24 +904,8 @@ export function Reader({
             : undefined
         }
         onMakeCard={offline ? undefined : () => editPopoverItem({ card: true })}
-        onAsk={
-          offline
-            ? undefined
-            : () => {
-                const quote = popoverQuote()
-                setPopover(null)
-                if (quote) askAbout(quote)
-              }
-        }
-        onExplain={
-          offline
-            ? undefined
-            : () => {
-                const quote = popoverQuote()
-                setPopover(null)
-                if (quote) explain(quote)
-              }
-        }
+        onAsk={offline ? undefined : sendPopoverQuote(askAbout)}
+        onExplain={offline ? undefined : sendPopoverQuote(explain)}
         explainDisabled={ask.busy}
         onCopy={async () => {
           const text = popoverItem?.text ?? ''

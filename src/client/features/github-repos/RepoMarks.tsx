@@ -36,7 +36,6 @@ export function RepoMarks({
   highlights,
   onAsk,
   onExplain,
-  explainDisabled,
   onNote,
   onPlaced,
   onReadAloud,
@@ -47,9 +46,8 @@ export function RepoMarks({
   highlights: RepoHighlights
   onAsk: (quote: string) => void
   onExplain: (quote: string) => void
-  explainDisabled: boolean
   onNote: (key: string) => void
-  onPlaced: (path: string, placed: ReadonlyMap<string, Placed>) => void
+  onPlaced: (placed: ReadonlyMap<string, Placed>) => void
   /** Reads the preview aloud from an offset in its text; left out where read aloud can't run. */
   onReadAloud?: (offset: number) => void
 }) {
@@ -85,7 +83,7 @@ export function RepoMarks({
     const page = readPage(root)
     const placed = placeInFile(items, preview, page.text)
     placedNow.current = placed
-    onPlaced(preview, placed)
+    onPlaced(placed)
     const paintable = items.flatMap((item) => {
       const place = placed.get(item.key)
       return place ? [{ ...item, place }] : []
@@ -152,7 +150,7 @@ export function RepoMarks({
         highlighting={preview !== null && highlights.state === 'ready'}
         onAsk={onAsk}
         onExplain={onExplain}
-        explainDisabled={explainDisabled}
+        explainDisabled={false}
         onHighlight={highlight}
         onReadAloud={onReadAloud}
         lang="en"
@@ -169,7 +167,7 @@ export function RepoMarks({
         }}
         onAsk={fromPopover(onAsk)}
         onExplain={fromPopover(onExplain)}
-        explainDisabled={explainDisabled}
+        explainDisabled={false}
         onCopy={async () => {
           const text = item?.text ?? ''
           setPopover(null)

@@ -83,3 +83,17 @@ export async function readChange<T, P extends string>(
   }
   return { ok: false, problem: codes.find((code) => code === body.error) ?? 'failed' }
 }
+
+/** Posts a change and reads its answer as `readChange` does; a request that never arrived is `failed`. */
+export async function sendChange<T, P extends string>(
+  path: string,
+  body: unknown,
+  pick: (body: Record<string, unknown>) => T | undefined,
+  codes: readonly P[],
+): Promise<ChangeResult<T, P | 'failed'>> {
+  try {
+    return await readChange(await post(path, body), pick, codes)
+  } catch {
+    return { ok: false, problem: 'failed' }
+  }
+}

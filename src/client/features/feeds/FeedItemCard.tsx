@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
+import { LocalDate } from '~/client/features/account/ui'
 import { articleProblemText, progressText, type SaveStage } from '~/client/features/articles/article-messages'
 import { loadSaver } from '~/client/features/articles/article-saver'
 import type { ArticleFailure } from '~/client/features/articles/articles-client'
@@ -18,14 +19,6 @@ type State =
 const link = 'font-semibold underline underline-offset-2'
 const action =
   'inline-flex h-10 items-center justify-center rounded-xl px-4 text-[14px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50'
-
-function PostDate({ iso }: { iso: string }) {
-  return (
-    <time dateTime={iso} suppressHydrationWarning>
-      {new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-    </time>
-  )
-}
 
 /**
  * A new post: its title linked to the site, the feed's name, the date and two lines of summary. Save makes it an
@@ -104,7 +97,7 @@ export function FeedItemCard({
         {item.publishedAt && (
           <>
             {' · '}
-            <PostDate iso={item.publishedAt} />
+            <LocalDate iso={item.publishedAt} />
           </>
         )}
       </p>

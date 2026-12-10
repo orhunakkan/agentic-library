@@ -197,3 +197,12 @@ export function DateTime({ iso, timeOnly = false, timeZone }: { iso: string; tim
     </time>
   )
 }
+
+/** A date in en-GB, such as 5 Dec 2026, in the zone of whoever renders it. */
+export function LocalDate({ iso }: { iso: string }) {
+  return (
+    <time dateTime={iso} suppressHydrationWarning>
+      {new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+    </time>
+  )
+}

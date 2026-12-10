@@ -10,7 +10,7 @@ export type SaveState =
   | { state: 'existed' }
   | { state: 'failed'; problem: FlashcardProblem }
 
-export const isSaved = (s: SaveState) => s.state === 'saved' || s.state === 'existed'
+const isSaved = (s: SaveState) => s.state === 'saved' || s.state === 'existed'
 
 export function useCardSaves(count: number) {
   const [states, setStates] = useState<SaveState[]>(() => Array.from({ length: count }, () => ({ state: 'idle' })))
@@ -31,7 +31,14 @@ export function useCardSaves(count: number) {
       result.ok ? { state: result.value.existed ? 'existed' : 'saved' } : { state: 'failed', problem: result.problem },
     )
   }
-  return { states, save }
+  const [savingAll, setSavingAll] = useState(false)
+  /** Saves every card, one after another: `requests` holds one for each card, in order. */
+  const saveAll = async (requests: readonly NewCardRequest[]) => {
+    setSavingAll(true)
+    for (const [i, request] of requests.entries()) await save(i, request)
+    setSavingAll(false)
+  }
+  return { states, save, saveAll, savingAll, saved: states.filter(isSaved).length }
 }
 
 const LABEL: Record<Exclude<SaveState['state'], 'idle' | 'failed'>, string> = {
