@@ -1,5 +1,6 @@
-import { createFileRoute, ErrorComponent, type ErrorComponentProps } from '@tanstack/react-router'
+import { createFileRoute, type ErrorComponentProps } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { RouteError } from '~/client/components/ErrorPage'
 import { NotFound } from '~/client/components/NotFound'
 import { refreshCopy } from '~/client/features/offline/download'
 import { offlineFallback } from '~/client/features/offline/network'
@@ -80,7 +81,7 @@ function ReaderNotFound() {
 }
 
 function ReaderError(props: ErrorComponentProps) {
-  if (!isOfflineMissing(props.error)) return <ErrorComponent {...props} />
+  if (!isOfflineMissing(props.error)) return <RouteError {...props} />
   return (
     <OfflineMissingPage
       title="You’re offline"

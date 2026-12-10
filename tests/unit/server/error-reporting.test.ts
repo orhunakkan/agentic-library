@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { errorReportingLoaded, flushErrorReports, REPORTING_KEY, startErrorReporting } from '~/server/error-reporting'
+import {
+  errorReportingLoaded,
+  flushErrorReports,
+  REPORTING_KEY,
+  redactEvent,
+  startErrorReporting,
+} from '~/server/error-reporting'
 import { logError } from '~/server/redact'
 import { requestContext } from '~/server/request-context'
 import { type ErrorTrackerStub, startErrorTrackerStub } from '../../stubs/error-tracker-stub'
@@ -65,5 +71,23 @@ describe('error reporting, with a DSN', () => {
 
   it('starts once, however often it is asked', async () => {
     expect(await startErrorReporting(tracker.dsn)).toBe(true)
+  })
+})
+
+describe('redactEvent', () => {
+  it('drops the extra data the SDK keeps of a thrown object that isn’t an Error, which can hold anything', () => {
+    const event = redactEvent({ type: undefined, extra: { __serialized__: { token: KEY } } })
+    expect(event.extra).toBeUndefined()
+  })
+
+  it('redacts the tags and the machine’s name', () => {
+    const event = redactEvent({
+      type: undefined,
+      tags: { path: `/library?token=${KEY}`, requestId: 'abc' },
+      server_name: 'folio-prod',
+    })
+    expect(JSON.stringify(event)).not.toContain('1234567890abcdefghijklmnop')
+    expect(event.tags?.requestId).toBe('abc')
+    expect(event.server_name).toBeUndefined()
   })
 })

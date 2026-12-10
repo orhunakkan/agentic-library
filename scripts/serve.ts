@@ -4,6 +4,7 @@ import { staticMiddleware } from 'srvx/static'
 import { type Config, ConfigError, parseConfig } from '../src/server/config.ts'
 import { startErrorReporting } from '../src/server/error-reporting.ts'
 import { log } from '../src/server/log.ts'
+import { requestIdFrom } from '../src/server/request-log.ts'
 import { securityHeaders, withHeaders } from '../src/server/security-headers.ts'
 import { cacheControlFor, headersFor } from '../src/server/static-cache.ts'
 import { VOICES_PREFIX, voiceResponse } from '../src/server/voices-static.ts'
@@ -15,7 +16,7 @@ interface App {
 }
 
 /**
- * Adds each response's cache and type headers, and the security headers, to everything the server answers: the
+ * Adds each response's cache and type headers, the security headers and a request id, to everything the server answers: the
  * static files, the voices and the app's own pages, which `src/start.ts` gives the same security headers.
  */
 const responseHeaders =
@@ -25,7 +26,9 @@ const responseHeaders =
     const pathname = new URL(request.url).pathname
     const cache = cacheControlFor(pathname)
     const own = { ...(cache ? { 'cache-control': cache } : {}), ...(response.ok ? (headersFor(pathname) ?? {}) : {}) }
-    return withHeaders(withHeaders(response, own, true), securityHeaders(config.appOrigin))
+    /** The app's answers carry their request id already; the static files and voices get one here. */
+    const requestId = { 'x-request-id': requestIdFrom(request.headers.get('x-request-id')) }
+    return withHeaders(withHeaders(response, own, true), { ...securityHeaders(config.appOrigin), ...requestId })
   }
 
 const voices =

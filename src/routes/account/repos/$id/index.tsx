@@ -1,5 +1,6 @@
-import { createFileRoute, ErrorComponent, type ErrorComponentProps, notFound, redirect } from '@tanstack/react-router'
+import { createFileRoute, type ErrorComponentProps, notFound, redirect } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { RouteError } from '~/client/components/ErrorPage'
 import { NotFound } from '~/client/components/NotFound'
 import { RepoOffline, RepoUnavailable, RepoViewer } from '~/client/features/github-repos/RepoViewer'
 import { offlineFallback } from '~/client/features/offline/network'
@@ -63,7 +64,7 @@ function RepoScreen() {
 }
 
 function RepoError(props: ErrorComponentProps) {
-  if (!isRepoOfflineMissing(props.error)) return <ErrorComponent {...props} />
+  if (!isRepoOfflineMissing(props.error)) return <RouteError {...props} />
   return <RepoOffline />
 }
 

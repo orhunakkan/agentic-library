@@ -26,7 +26,6 @@ function startFeedPoller() {
 }
 
 const noStoreForAccounts = createMiddleware().server(async ({ request, pathname, next }) => {
-  startFeedPoller()
   const result = await next()
   const headers = privateHeaders(pathname, request.headers.get('cookie'))
   return headers ? { ...result, response: withHeaders(result.response, headers, true) } : result
@@ -73,8 +72,17 @@ function loadRequestLog() {
  * `request` line records it, without the query string. It runs first, so its line has the final status.
  */
 const withRequestId = createMiddleware().server(async ({ request, next }) => {
+  /** Before the request's context is entered, so the poller's timer carries no request's id. */
+  startFeedPoller()
   const { logRequest, currentRequestId } = await loadRequestLog()
-  return logRequest(request, () => Promise.resolve(next({ context: { requestId: currentRequestId() } })))
+  /**
+   * The prerendered offline shell gets no id: it is one file for every reader, and its id would be the reference on
+   * every offline error page and sent with every server function call after.
+   */
+  const prerendering = process.env.TSS_PRERENDERING === 'true'
+  return logRequest(request, () =>
+    Promise.resolve(next({ context: { requestId: prerendering ? undefined : currentRequestId() } })),
+  )
 })
 
 /**

@@ -1,5 +1,6 @@
-import { createFileRoute, ErrorComponent, type ErrorComponentProps, redirect } from '@tanstack/react-router'
+import { createFileRoute, type ErrorComponentProps, redirect } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { RouteError } from '~/client/components/ErrorPage'
 import { NotFound } from '~/client/components/NotFound'
 import { PrivateAudiobookPage } from '~/client/features/book-details/PrivateAudiobookPage'
 import { PrivateBookPage } from '~/client/features/book-details/PrivateBookPage'
@@ -68,7 +69,7 @@ function BookScreen() {
 }
 
 function BookError(props: ErrorComponentProps) {
-  if (!isAudioOfflineMissing(props.error)) return <ErrorComponent {...props} />
+  if (!isAudioOfflineMissing(props.error)) return <RouteError {...props} />
   return (
     <OfflineMissingPage
       title="You’re offline"

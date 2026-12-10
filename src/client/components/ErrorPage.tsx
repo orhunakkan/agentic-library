@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { type ErrorComponentProps, Link, useRouter } from '@tanstack/react-router'
 
 /**
  * What a reader sees when a page fails: a way back, and the request's id as a reference they can quote to the site's
@@ -38,5 +38,23 @@ export function ErrorPage({ requestId, onRetry }: { requestId: string | undefine
         </Link>
       </div>
     </main>
+  )
+}
+
+/**
+ * The error page for any route that fails, on the server and in the browser alike: the router's default error
+ * component, the root's, and the fallback of routes with an offline case of their own. It shows the page's request id
+ * from the router's context, never the error's own text.
+ */
+export function RouteError({ reset }: ErrorComponentProps) {
+  const router = useRouter()
+  return (
+    <ErrorPage
+      requestId={router.options.context.requestId}
+      onRetry={() => {
+        reset()
+        void router.invalidate()
+      }}
+    />
   )
 }

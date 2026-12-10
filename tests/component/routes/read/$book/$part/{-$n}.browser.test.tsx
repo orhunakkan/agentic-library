@@ -119,12 +119,13 @@ describe('the reader route', () => {
     await expect.element(page.getByRole('link', { name: 'Downloaded books' })).toHaveAttribute('href', '/offline.html')
   })
 
-  it('shows the router’s error for a failure that isn’t the network’s', async () => {
+  it('shows the error page, not the error’s text, for a failure that isn’t the network’s', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
     server.getReaderPage.mockRejectedValue(new Error('The book store is down'))
     await openReader('/read/essays/history')
-    await expect.element(page.getByText('The book store is down')).toBeInTheDocument()
+    await expect.element(page.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument()
+    expect(page.getByText('The book store is down').query()).toBeNull()
     expect(page.getByRole('heading', { name: 'You’re offline' }).query()).toBeNull()
   })
 

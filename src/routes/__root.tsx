@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 import {
   createRootRouteWithContext,
-  type ErrorComponentProps,
   HeadContent,
   Outlet,
   Scripts,
@@ -12,7 +11,7 @@ import { MotionConfig } from 'motion/react'
 import { type ReactNode, useEffect } from 'react'
 import { AppSidebar, type NavData } from '~/client/components/AppSidebar'
 import { CommandPaletteProvider } from '~/client/components/CommandPalette'
-import { ErrorPage } from '~/client/components/ErrorPage'
+import { RouteError } from '~/client/components/ErrorPage'
 import { isPrivateBookPath, shellFor } from '~/client/components/nav-state'
 import { SiteFooter } from '~/client/components/SiteFooter'
 import { ToastProvider } from '~/client/components/Toast'
@@ -92,22 +91,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   }),
   shellComponent: RootDocument,
   component: RootComponent,
-  errorComponent: RootError,
+  errorComponent: RouteError,
 })
-
-/** A page that failed: the error page, with the page's request id to quote. */
-function RootError({ reset }: ErrorComponentProps) {
-  const router = useRouter()
-  return (
-    <ErrorPage
-      requestId={router.options.context.requestId}
-      onRetry={() => {
-        reset()
-        void router.invalidate()
-      }}
-    />
-  )
-}
 
 function RootComponent() {
   const nav = Route.useLoaderData()

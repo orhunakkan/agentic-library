@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { isDatabaseConfigured } from '../db.ts'
 import { logError } from '../redact.ts'
+import { requestContext } from '../request-context.ts'
 import { pollAllDue } from './poll.ts'
 
 /** How often the poller looks for due feeds. */
@@ -21,15 +22,21 @@ const holder = globalThis as { [HOLDER]?: NodeJS.Timeout }
 export function startFeedPoller(poll: () => Promise<unknown> = pollAllDue): boolean {
   if (holder[HOLDER] || !isDatabaseConfigured()) return false
   let running = false
-  const timer = setInterval(() => {
-    if (running) return
-    running = true
-    poll()
-      .catch((error) => logError('feed poller', error))
-      .finally(() => {
-        running = false
-      })
-  }, POLL_EVERY_MS)
+  /**
+   * Outside any request: the first request a process serves starts the poller, and a timer made inside its context
+   * would carry that request's id and path into every poll's log lines and error reports.
+   */
+  const timer = requestContext.exit(() =>
+    setInterval(() => {
+      if (running) return
+      running = true
+      poll()
+        .catch((error) => logError('feed poller', error))
+        .finally(() => {
+          running = false
+        })
+    }, POLL_EVERY_MS),
+  )
   timer.unref()
   holder[HOLDER] = timer
   return true

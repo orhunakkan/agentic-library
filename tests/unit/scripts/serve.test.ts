@@ -50,6 +50,13 @@ describe('the production server’s security headers', () => {
     expect(response.headers.get('x-frame-options')).toBe('DENY')
   })
 
+  it('gives a static file a request id too, echoing a good one', async () => {
+    const asked = await fetch(`${base}/assets/app-1234.js`, { headers: { 'x-request-id': 'reader-report-7' } })
+    expect(asked.headers.get('x-request-id')).toBe('reader-report-7')
+    const fresh = await fetch(`${base}/assets/app-1234.js`)
+    expect(fresh.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
   it('serves the static file itself, not the app', async () => {
     expect(await (await fetch(`${base}/assets/app-1234.js`)).text()).toBe('console.log("hello")')
   })

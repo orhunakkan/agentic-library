@@ -28,8 +28,17 @@ const state: Reporting = store[REPORTING_KEY]
 
 export const errorReportingLoaded = (): boolean => state.sentry !== null
 
-/** Every string in an event redacted: its message, its exceptions' types and values, and its breadcrumbs. */
+/**
+ * An event made safe to send: its message, exceptions, breadcrumbs and tags redacted, and dropped outright the extra
+ * data the SDK keeps of a thrown object that isn't an Error (which can hold anything) and the machine's name.
+ */
 export function redactEvent(event: ErrorEvent): ErrorEvent {
+  delete event.extra
+  delete event.server_name
+  if (event.tags)
+    event.tags = Object.fromEntries(
+      Object.entries(event.tags).map(([name, value]) => [name, typeof value === 'string' ? redact(value) : value]),
+    )
   if (event.message) event.message = redact(event.message)
   for (const exception of event.exception?.values ?? []) {
     if (exception.value) exception.value = redact(exception.value)
@@ -62,6 +71,7 @@ export function startErrorReporting(dsn: string | null): Promise<boolean> {
         mcp: { inputs: false, outputs: false },
       },
       includeLocalVariables: false,
+      includeServerName: false,
       tracesSampleRate: 0,
       defaultIntegrations: false,
       sendClientReports: false,
@@ -83,7 +93,7 @@ export function reportError(context: string, error: unknown): void {
   sentry.withScope((scope) => {
     scope.setTag('context', redact(context))
     if (request?.requestId) scope.setTag('requestId', request.requestId)
-    if (request?.path) scope.setTag('path', request.path)
+    if (request?.path) scope.setTag('path', redact(request.path))
     sentry.captureException(error)
   })
 }

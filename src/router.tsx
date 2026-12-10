@@ -1,5 +1,6 @@
 import { createRouter } from '@tanstack/react-router'
 import { getGlobalStartContext } from '@tanstack/react-start'
+import { RouteError } from './client/components/ErrorPage'
 import { NotFound } from './client/components/NotFound'
 import { routeTree } from './routeTree.gen'
 
@@ -36,6 +37,8 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreload: 'intent',
     defaultNotFoundComponent: NotFound,
+    /** Every failed route shows the error page with its reference, on the server too, not the router's own box. */
+    defaultErrorComponent: RouteError,
   })
 }
 
