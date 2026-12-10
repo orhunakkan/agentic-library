@@ -1,5 +1,6 @@
 import { createMiddleware, createStart } from '@tanstack/react-start'
 import { privateHeaders } from './server/private-pages'
+import { securityHeaders, withHeaders } from './server/security-headers'
 
 /** Whether this module has asked for the feed poller; the poller itself starts once a process. */
 let feedPollerAsked = false
@@ -20,18 +21,21 @@ const noStoreForAccounts = createMiddleware().server(async ({ request, pathname,
   startFeedPoller()
   const result = await next()
   const headers = privateHeaders(pathname, request.headers.get('cookie'))
-  if (!headers) return result
-  const set = (target: Headers) => {
-    for (const [name, value] of Object.entries(headers)) target.set(name, value)
-  }
-  try {
-    set(result.response.headers)
-    return result
-  } catch {
-    const response = new Response(result.response.body, result.response)
-    set(response.headers)
-    return { ...result, response }
-  }
+  return headers ? { ...result, response: withHeaders(result.response, headers, true) } : result
 })
 
-export const startInstance = createStart(() => ({ requestMiddleware: [noStoreForAccounts] }))
+/** The security headers for the site's origin, read once. The config is imported here so it stays off the client. */
+let siteHeaders: Promise<Record<string, string>> | undefined
+const headersForSite = () =>
+  (siteHeaders ??= import('./server/config').then(({ getConfig }) => securityHeaders(getConfig().appOrigin)))
+
+/**
+ * Adds the security headers to everything the app answers, keeping any a route set itself, such as the token pages'
+ * stricter Referrer-Policy. `scripts/serve.ts` adds them to static files too.
+ */
+const withSecurityHeaders = createMiddleware().server(async ({ next }) => {
+  const result = await next()
+  return { ...result, response: withHeaders(result.response, await headersForSite()) }
+})
+
+export const startInstance = createStart(() => ({ requestMiddleware: [withSecurityHeaders, noStoreForAccounts] }))

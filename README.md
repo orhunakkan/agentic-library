@@ -295,6 +295,8 @@ docker compose exec folio node scripts/db/users.ts create <name> --role admin
 Folio answers at http://localhost:3000, on this machine only.
 
 - **HTTPS.** Put a reverse proxy that terminates TLS in front of Folio, and set `APP_ORIGIN` to its `https://` origin.
+  Folio sends its own security headers (see [Running from source](#running-from-source)), so don't add them in the
+  proxy.
   Folio listens on `127.0.0.1`, for a proxy on the same machine. Set `FOLIO_BIND` (to `0.0.0.0`, say) only if the proxy
   is on another host, and `FOLIO_PORT` if port 3000 is taken.
 - **Plain HTTP.** The sign-in cookie needs HTTPS. Browsers count `http://localhost` as secure, so signing in works
@@ -333,6 +335,9 @@ NODE_ENV=production pnpm start
 - `pnpm voices:fetch` downloads the Folio voice’s files to `VOICES_DIR`.
 - `pnpm start` listens on `HOST` and `PORT` (`127.0.0.1:3000` by default). Put a reverse proxy that terminates TLS in
   front of it.
+- Folio sends its own security headers on every response: `Strict-Transport-Security` (when `APP_ORIGIN` is
+  `https://`), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and
+  `Cross-Origin-Opener-Policy`. If your proxy adds any of these too, remove them there, or browsers get each one twice.
 - Set `AUDIOBOOKS_DIR` to an absolute path to turn audiobook uploads on. The audio is kept there, outside the database.
 - If migrations connect as a different role from the one that should own the tables, set `DB_OWNER_ROLE`.
 

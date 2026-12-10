@@ -1,56 +1,65 @@
 import { fileURLToPath } from 'node:url'
 import { type ServerMiddleware, serve } from 'srvx'
 import { staticMiddleware } from 'srvx/static'
-import { ConfigError, parseConfig } from '../src/server/config.ts'
+import { type Config, ConfigError, parseConfig } from '../src/server/config.ts'
+import { securityHeaders, withHeaders } from '../src/server/security-headers.ts'
 import { cacheControlFor, headersFor } from '../src/server/static-cache.ts'
 import { VOICES_PREFIX, voiceResponse } from '../src/server/voices-static.ts'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
-const staticCacheHeaders: ServerMiddleware = async (request, next) => {
-  const response = await next()
-  const pathname = new URL(request.url).pathname
-  const cache = cacheControlFor(pathname)
-  const headers: Record<string, string> = {
-    ...(cache ? { 'cache-control': cache } : {}),
-    ...(response.ok ? (headersFor(pathname) ?? {}) : {}),
-  }
-  if (!Object.keys(headers).length) return response
-  const set = (target: Headers) => {
-    for (const [name, value] of Object.entries(headers)) target.set(name, value)
-  }
-  try {
-    set(response.headers)
-    return response
-  } catch {
-    const copy = new Response(response.body, response)
-    set(copy.headers)
-    return copy
-  }
+interface App {
+  fetch: (request: Request) => Response | Promise<Response>
 }
+
+/**
+ * Adds each response's cache and type headers, and the security headers, to everything the server answers: the
+ * static files, the voices and the app's own pages, which `src/start.ts` gives the same security headers.
+ */
+const responseHeaders =
+  (config: Config): ServerMiddleware =>
+  async (request, next) => {
+    const response = await next()
+    const pathname = new URL(request.url).pathname
+    const cache = cacheControlFor(pathname)
+    const own = { ...(cache ? { 'cache-control': cache } : {}), ...(response.ok ? (headersFor(pathname) ?? {}) : {}) }
+    return withHeaders(withHeaders(response, own, true), securityHeaders(config.appOrigin))
+  }
 
 const voices =
   (dir: string): ServerMiddleware =>
   (request, next) =>
     new URL(request.url).pathname.startsWith(VOICES_PREFIX) ? voiceResponse(request, dir) : next()
 
-export async function startServer() {
-  let voicesDir: string
+export interface ServerOptions {
+  /** The app's handler; the built one in `dist/server` unless given. */
+  entry?: App
+  /** The folder of static files; the built `dist/client` unless given. */
+  clientDir?: string
+  port?: number
+}
+
+export async function startServer(options: ServerOptions = {}) {
+  let config: Config
   try {
-    voicesDir = parseConfig(process.env).voicesDir
+    config = parseConfig(process.env)
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error
     console.error(`agentic-library: ${error.message}`)
     process.exit(1)
   }
-  const entry = (await import(new URL('../dist/server/server.js', import.meta.url).href)) as {
-    default: { fetch: (request: Request) => Response | Promise<Response> }
-  }
+  const entry =
+    options.entry ??
+    ((await import(new URL('../dist/server/server.js', import.meta.url).href)) as { default: App }).default
   return serve({
-    port: Number(process.env.PORT ?? 3000),
+    port: options.port ?? Number(process.env.PORT ?? 3000),
     hostname: process.env.HOST ?? '127.0.0.1',
-    middleware: [staticCacheHeaders, voices(voicesDir), staticMiddleware({ dir: `${root}dist/client` })],
-    fetch: (request) => entry.default.fetch(request),
+    middleware: [
+      responseHeaders(config),
+      voices(config.voicesDir),
+      staticMiddleware({ dir: options.clientDir ?? `${root}dist/client` }),
+    ],
+    fetch: (request) => entry.fetch(request),
   })
 }
 
