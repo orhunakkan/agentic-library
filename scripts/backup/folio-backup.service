@@ -1,0 +1,44 @@
+# Folio's nightly backup, started by folio-backup.timer. Installed by install.sh beside this file, which says how to
+# run it. It dumps the databases in /etc/folio/backup.env and backs them up, with the directories listed there, to the
+# restic repository. `systemctl start folio-backup` runs one by hand; `journalctl -u folio-backup` shows how it went.
+#
+# It runs as folio-backup, which reads the databases through the pg_read_all_data role over the local socket (peer
+# authentication) and the backed-up directories through ACLs that install.sh sets. The repository and the dumps live
+# in the state directory, /var/lib/folio-backup, the only place it can write. A repository elsewhere needs a drop-in
+# with ReadWritePaths= (systemctl edit folio-backup).
+
+[Unit]
+Description=Folio backup: dump the databases and back them up with the files, with restic
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=folio-backup
+Group=folio-backup
+ExecStart=/usr/bin/node /opt/folio-backup/backup.ts
+StateDirectory=folio-backup
+# The pull machine's user, folio-pull, is in the folio-backup group and reads the repository through it.
+StateDirectoryMode=0750
+UMask=0027
+CacheDirectory=folio-backup
+Environment=RESTIC_CACHE_DIR=/var/cache/folio-backup
+TimeoutStartSec=3h
+MemoryMax=1G
+Nice=10
+IOSchedulingClass=idle
+
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

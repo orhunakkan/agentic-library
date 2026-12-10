@@ -1,0 +1,14 @@
+# Starts folio-backup.service every night at 03:30, up to 15 minutes later at random. A night missed while the machine
+# was off is caught up at the next boot.
+
+[Unit]
+Description=Run Folio's backup every night
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=folio-backup.service
+
+[Install]
+WantedBy=timers.target
