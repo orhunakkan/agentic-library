@@ -25,7 +25,10 @@ and merged.
 
    `--with-deps` installs the system libraries Chromium needs, which may ask for your password. Leave it out if they’re
    already there.
-3. Optionally, turn on the git hooks. The pre-commit hook scans the staged changes for secrets, then runs Biome, the
+3. Install Postgres 18’s command-line client, which the backup restore check’s integration test runs (`pg_dump`,
+   `pg_restore` and `psql`). On Ubuntu 26.04 that’s `sudo apt install postgresql-client`; elsewhere, the
+   `postgresql-client-18` package from [the PostgreSQL apt repository](https://wiki.postgresql.org/wiki/Apt).
+4. Optionally, turn on the git hooks. The pre-commit hook scans the staged changes for secrets, then runs Biome, the
    typecheck, the repo checks in `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (a
    second or two; a commit of docs alone runs none). The pre-push hook runs `pnpm check`, `pnpm test:integration` and
    `pnpm test:browser` in full, then `pnpm coverage:changed`, so it needs Postgres running and a working tree with no

@@ -141,3 +141,70 @@ export function writeMetric(file: string, name: string, at: Date): void {
   writeFileSync(partial, metricText(name, at), { mode: 0o644 })
   renameSync(partial, file)
 }
+
+/** The tables the restore check counts, in the order `countsQuery` reads them. */
+export const COUNTED_TABLES = ['users', 'user_books', 'highlights', 'notes'] as const
+export type Counts = Record<(typeof COUNTED_TABLES)[number], number>
+
+/** The database a dump is restored into for the check, dropped again afterwards. */
+export function scratchDatabase(database: string): string {
+  const scratch = `${database}_restore_check`
+  if (!DATABASE_NAME.test(scratch))
+    throw new BackupError(`${database}: the scratch database ${scratch} would be longer than Postgres allows`)
+  return scratch
+}
+
+/** Restores one file of the newest `folio` snapshot under `target`, at its full original path. */
+export const resticRestoreArgs = (dumpFile: string, target: string): string[] => [
+  'restore',
+  'latest',
+  '--tag',
+  'folio',
+  '--target',
+  target,
+  '--include',
+  dumpFile,
+]
+
+/** Without owners and grants, so the scratch database belongs to whoever runs the check. */
+export const pgRestoreArgs = (database: string, file: string): string[] => [
+  '--no-owner',
+  '--no-privileges',
+  '--exit-on-error',
+  `--dbname=${database}`,
+  file,
+]
+
+export const psqlArgs = (database: string, sql: string): string[] => [
+  '--no-psqlrc',
+  '--quiet',
+  '--no-align',
+  '--tuples-only',
+  '--set=ON_ERROR_STOP=1',
+  `--dbname=${database}`,
+  `--command=${sql}`,
+]
+
+export const countsQuery = (): string =>
+  `select ${COUNTED_TABLES.map((table) => `(select count(*) from ${table})`).join(', ')}`
+
+/** Reads the one `a|b|c|d` row psql prints for `countsQuery`. */
+export function parseCounts(text: string): Counts {
+  const fields = text.trim().split('|')
+  if (fields.length !== COUNTED_TABLES.length || !fields.every((field) => /^\d+$/.test(field)))
+    throw new BackupError(`psql answered "${text.trim()}", not four counts`)
+  return Object.fromEntries(COUNTED_TABLES.map((table, i) => [table, Number(fields[i])])) as Counts
+}
+
+/**
+ * What is wrong with a restore, table by table: none restored where the live database has rows, or more restored
+ * than it has. A backup is up to a day old, so fewer is expected. An empty list means the check passed.
+ */
+export function compareCounts(live: Counts, restored: Counts): string[] {
+  return COUNTED_TABLES.flatMap((table) => {
+    if (live[table] > 0 && restored[table] === 0) return [`${table}: none restored, ${live[table]} live`]
+    if (restored[table] > live[table])
+      return [`${table}: ${restored[table]} restored, more than the ${live[table]} live`]
+    return []
+  })
+}

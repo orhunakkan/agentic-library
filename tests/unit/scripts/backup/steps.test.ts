@@ -4,13 +4,21 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   BackupError,
+  COUNTED_TABLES,
+  compareCounts,
+  countsQuery,
   metricText,
   parseBackupConfig,
+  parseCounts,
   pgDumpArgs,
+  pgRestoreArgs,
+  psqlArgs,
   resticBackupArgs,
   resticEnv,
   resticForgetArgs,
+  resticRestoreArgs,
   runStep,
+  scratchDatabase,
   writeMetric,
 } from '../../../../scripts/backup/steps.ts'
 
@@ -165,5 +173,82 @@ describe('writeMetric', () => {
     const file = join(dir, 'last-success.prom')
     writeMetric(file, 'folio_backup_last_success_timestamp_seconds', new Date('2026-12-10T03:30:00Z'))
     expect(readFileSync(file, 'utf8')).toBe('folio_backup_last_success_timestamp_seconds 1796873400\n')
+  })
+})
+
+describe('the restore check', () => {
+  it('restores into a scratch database named after the live one', () => {
+    expect(scratchDatabase('agentic_prod')).toBe('agentic_prod_restore_check')
+  })
+
+  it('refuses a scratch name longer than Postgres allows', () => {
+    expect(() => scratchDatabase('a'.repeat(50))).toThrow(BackupError)
+  })
+
+  it('restores only the one dump from the latest folio snapshot', () => {
+    expect(resticRestoreArgs('/var/lib/folio-backup/dumps/agentic_prod.dump', '/var/lib/folio-backup/check')).toEqual([
+      'restore',
+      'latest',
+      '--tag',
+      'folio',
+      '--target',
+      '/var/lib/folio-backup/check',
+      '--include',
+      '/var/lib/folio-backup/dumps/agentic_prod.dump',
+    ])
+  })
+
+  it('restores the dump without its owners and grants, stopping at the first error', () => {
+    expect(pgRestoreArgs('agentic_prod_restore_check', '/tmp/agentic_prod.dump')).toEqual([
+      '--no-owner',
+      '--no-privileges',
+      '--exit-on-error',
+      '--dbname=agentic_prod_restore_check',
+      '/tmp/agentic_prod.dump',
+    ])
+  })
+
+  it('runs SQL through psql without the user’s psqlrc, stopping at the first error', () => {
+    expect(psqlArgs('postgres', 'select 1')).toEqual([
+      '--no-psqlrc',
+      '--quiet',
+      '--no-align',
+      '--tuples-only',
+      '--set=ON_ERROR_STOP=1',
+      '--dbname=postgres',
+      '--command=select 1',
+    ])
+  })
+
+  it('counts the four tables in one row, read back by name', () => {
+    expect(COUNTED_TABLES).toEqual(['users', 'user_books', 'highlights', 'notes'])
+    expect(countsQuery()).toBe(
+      'select (select count(*) from users), (select count(*) from user_books), (select count(*) from highlights), (select count(*) from notes)',
+    )
+    expect(parseCounts('12|40|300|7\n')).toEqual({ users: 12, user_books: 40, highlights: 300, notes: 7 })
+  })
+
+  it('refuses counts it can’t read', () => {
+    expect(() => parseCounts('12|40|300\n')).toThrow('psql answered "12|40|300", not four counts')
+    expect(() => parseCounts('a|b|c|d')).toThrow(BackupError)
+  })
+
+  it('passes when every restored count is above 0 where the live one is, and none is above the live one', () => {
+    const live = { users: 12, user_books: 40, highlights: 300, notes: 0 }
+    expect(compareCounts(live, { users: 12, user_books: 38, highlights: 290, notes: 0 })).toEqual([])
+  })
+
+  it('fails a table restored empty while the live one has rows', () => {
+    const live = { users: 12, user_books: 40, highlights: 300, notes: 7 }
+    expect(compareCounts(live, { users: 12, user_books: 40, highlights: 0, notes: 7 })).toEqual([
+      'highlights: none restored, 300 live',
+    ])
+  })
+
+  it('fails a table restored with more rows than the live one', () => {
+    const live = { users: 12, user_books: 40, highlights: 300, notes: 7 }
+    expect(compareCounts(live, { users: 13, user_books: 40, highlights: 300, notes: 7 })).toEqual([
+      'users: 13 restored, more than the 12 live',
+    ])
   })
 })

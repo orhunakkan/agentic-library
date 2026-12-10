@@ -90,6 +90,13 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile --prefer-offline
+      # The backup restore check's test runs pg_dump, pg_restore and psql against the service above. The runner's own
+      # client is Postgres 16, and pg_dump refuses a newer server, so this installs 18's from the PostgreSQL project's
+      # apt repository, with the script Ubuntu's postgresql-common ships for adding it.
+      - name: Install the Postgres 18 client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
       # The default test database, postgres://postgres:postgres@127.0.0.1:5432/agentic_test, is the service above.
       - run: pnpm test:integration
       - name: Coverage summary

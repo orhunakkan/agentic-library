@@ -1,0 +1,14 @@
+# Starts folio-backup-restore-check.service every Sunday at 05:00, after that night's backup. A Sunday missed while
+# the machine was off is caught up at the next boot.
+
+[Unit]
+Description=Check every week that Folio's newest backup restores
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=folio-backup-restore-check.service
+
+[Install]
+WantedBy=timers.target

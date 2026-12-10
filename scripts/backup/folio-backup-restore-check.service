@@ -1,0 +1,40 @@
+# Folio's weekly restore check, started by folio-backup-restore-check.timer. Installed by install.sh beside this file.
+# It restores the newest snapshot's dump of each database into <database>_restore_check, compares row counts with the
+# live database, and drops the scratch database. `systemctl start folio-backup-restore-check` runs one by hand;
+# `journalctl -u folio-backup-restore-check` shows how it went.
+#
+# It runs as folio-backup, whose Postgres role may create databases for this, with the same sandbox as the backup.
+
+[Unit]
+Description=Folio restore check: restore the newest backup into a scratch database and compare it with the live one
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=folio-backup
+Group=folio-backup
+ExecStart=/usr/bin/node /opt/folio-backup/restore-check.ts
+StateDirectory=folio-backup
+StateDirectoryMode=0750
+UMask=0027
+CacheDirectory=folio-backup
+Environment=RESTIC_CACHE_DIR=/var/cache/folio-backup
+TimeoutStartSec=3h
+MemoryMax=1G
+Nice=10
+IOSchedulingClass=idle
+
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

@@ -19,7 +19,8 @@ set -eu
 
 src=${1:?usage: install.sh <directory holding scripts/backup> [public key of the pull machine]}
 pull_key=${2:-}
-for file in backup.ts steps.ts backup.env.example folio-backup.service folio-backup.timer; do
+for file in backup.ts restore-check.ts steps.ts backup.env.example folio-backup.service folio-backup.timer \
+  folio-backup-restore-check.service folio-backup-restore-check.timer; do
   [ -f "$src/$file" ] || { echo "install.sh: $src/$file is missing" >&2; exit 1; }
 done
 [ "$(id -u)" -eq 0 ] || { echo 'install.sh: run it as root (sudo)' >&2; exit 1; }
@@ -38,7 +39,7 @@ if ! id folio-backup >/dev/null 2>&1; then
 fi
 
 install -d -o root -g root -m 0755 /opt/folio-backup
-install -o root -g root -m 0644 "$src/backup.ts" "$src/steps.ts" /opt/folio-backup/
+install -o root -g root -m 0644 "$src/backup.ts" "$src/restore-check.ts" "$src/steps.ts" /opt/folio-backup/
 # Node reads the files as ES modules, whatever it would guess.
 printf '{ "type": "module" }\n' > /opt/folio-backup/package.json
 chmod 0644 /opt/folio-backup/package.json
@@ -66,7 +67,8 @@ if [ -n "$password_file" ] && [ -e "$password_file" ]; then
   chmod 0640 "$password_file"
 fi
 
-# The role peer authentication maps the folio-backup user to. pg_read_all_data reads every table, and nothing else.
+# The role peer authentication maps the folio-backup user to. pg_read_all_data reads every table, and CREATEDB lets
+# the restore check make its scratch databases, which the role then owns and drops.
 runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
 set client_min_messages = warning;
 do $$
@@ -77,6 +79,7 @@ begin
 end
 $$;
 grant pg_read_all_data to "folio-backup";
+alter role "folio-backup" createdb;
 SQL
 
 install -d -o folio-backup -g folio-backup -m 0750 "$state"
@@ -103,7 +106,8 @@ if [ -n "$pull_key" ]; then
   chown folio-pull:folio-pull "$keys"
   chmod 0600 "$keys"
 fi
-install -o root -g root -m 0644 "$src/folio-backup.service" "$src/folio-backup.timer" /etc/systemd/system/
+install -o root -g root -m 0644 "$src/folio-backup.service" "$src/folio-backup.timer" \
+  "$src/folio-backup-restore-check.service" "$src/folio-backup-restore-check.timer" /etc/systemd/system/
 systemd=false
 [ -d /run/systemd/system ] && systemd=true
 if $systemd; then systemctl daemon-reload; fi
@@ -156,8 +160,10 @@ case $repository in
 esac
 
 if $systemd; then
-  systemctl enable --now folio-backup.timer
-  echo 'install.sh: the backup timer is running. Try one now: systemctl start folio-backup; journalctl -u folio-backup'
+  systemctl enable --now folio-backup.timer folio-backup-restore-check.timer
+  echo 'install.sh: the backup and restore check timers are running. Try them now:'
+  echo '  systemctl start folio-backup && systemctl start folio-backup-restore-check'
+  echo '  journalctl -u folio-backup -u folio-backup-restore-check'
 else
-  echo 'install.sh: installed, but systemd is not running here, so start /opt/folio-backup/backup.ts yourself'
+  echo 'install.sh: installed, but systemd is not running here, so start /opt/folio-backup/backup.ts and restore-check.ts yourself'
 fi
