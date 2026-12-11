@@ -22,7 +22,7 @@ import {
 
 type Shown = Exclude<YearReviewState, { state: 'signed_out' } | { state: 'not_found' }>
 
-export const YEAR_REVIEW_UNAVAILABLE = msg`Your year in review can’t be loaded right now. Try again in a moment.`
+const YEAR_REVIEW_UNAVAILABLE = msg`Your year in review can’t be loaded right now. Try again in a moment.`
 
 const linkClass = 'font-medium text-ink transition [overflow-wrap:anywhere] hover:text-accent'
 

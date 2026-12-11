@@ -87,7 +87,6 @@ function FactValue({ fact }: { fact: PrivateBookFact }) {
   return <>{typeof value === 'string' ? value : t(value)}</>
 }
 
-/** "Book 2 of The Expanse", or "Part of The Expanse" when the book has no number. */
 /** A fact's name, in the page's language when the fact has a key. */
 function FactName({ fact }: { fact: PrivateBookFact }) {
   const { t } = useLingui()
@@ -95,6 +94,7 @@ function FactName({ fact }: { fact: PrivateBookFact }) {
   return <>{typeof label === 'string' ? label : t(label)}</>
 }
 
+/** "Book 2 of The Expanse", or "Part of The Expanse" when the book has no number. */
 function seriesMessage(name: string, seriesNumber: number | null, locale: string): MessageDescriptor {
   if (seriesNumber === null) return msg`Part of ${name}`
   const number = seriesNumberIn(locale, seriesNumber)

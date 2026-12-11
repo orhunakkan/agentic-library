@@ -150,7 +150,7 @@ export const ENDPOINT_STATUS_MESSAGES = {
   'endpoint-unlisted': msg`Endpoint saved. Its list of models doesn’t name this one, but some servers don’t list every model they run, so check the name if answers fail.`,
   'endpoint-removed': msg`Endpoint removed.`,
 } as const satisfies Record<string, MessageDescriptor>
-export type EndpointStatus = keyof typeof ENDPOINT_STATUS_MESSAGES
+type EndpointStatus = keyof typeof ENDPOINT_STATUS_MESSAGES
 const ENDPOINT_STATUSES = Object.keys(ENDPOINT_STATUS_MESSAGES) as EndpointStatus[]
 
 /** The endpoint section's own errors, and the field each is about. */
@@ -167,7 +167,7 @@ const ENDPOINT_ERROR_MESSAGES = {
   'endpoint-voices': msg`Name at least one voice for read aloud.`,
   unreachable: msg`Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.`,
 } as const satisfies Record<string, MessageDescriptor>
-export type EndpointError = keyof typeof ENDPOINT_ERROR_MESSAGES
+type EndpointError = keyof typeof ENDPOINT_ERROR_MESSAGES
 export const ENDPOINT_ERRORS = Object.keys(ENDPOINT_ERROR_MESSAGES) as EndpointError[]
 
 const isEndpointError = (error: string): error is EndpointError => error in ENDPOINT_ERROR_MESSAGES

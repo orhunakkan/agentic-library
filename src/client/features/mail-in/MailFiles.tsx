@@ -8,7 +8,7 @@ import { byteSize } from '~/client/lib/byte-size'
 import type { MailItemView } from '~/shared/mail-in/contract'
 import { discardMailItem, fetchMailFile } from './mail-client'
 
-export const FILE_GONE = msg`That file couldn’t be fetched. It may have been imported or discarded already.`
+const FILE_GONE = msg`That file couldn’t be fetched. It may have been imported or discarded already.`
 const DISCARD_FAILED = msg`That file couldn’t be discarded. Try again.`
 
 /**

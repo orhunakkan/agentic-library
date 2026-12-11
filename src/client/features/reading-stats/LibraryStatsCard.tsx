@@ -13,19 +13,19 @@ import { flushReadingTime } from './reading-time'
 type Summary = Extract<ReadingSummaryState, { state: 'ready' }>
 
 /** Today's reading against the daily goal, such as "Today: 12 of 15 min". */
-export function cardTodayLine(todaySeconds: number, goalMinutes: number, met: boolean): MessageDescriptor {
+function cardTodayLine(todaySeconds: number, goalMinutes: number, met: boolean): MessageDescriptor {
   const minutes = Math.floor(todaySeconds / 60)
   return met ? msg`Today: ${minutes} min · goal met` : msg`Today: ${minutes} of ${goalMinutes} min`
 }
 
 /** "7 of 24 books this year": the books goal's progress, its count written for `locale`. */
-export function cardYearLine(pace: YearPace, locale: string): MessageDescriptor {
+function cardYearLine(pace: YearPace, locale: string): MessageDescriptor {
   const done = pace.done.toLocaleString(locale)
   return msg`${done} of ${plural(pace.goal, { one: '# book this year', other: '# books this year' })}`
 }
 
 /** The reader's streak, such as "3-day streak", or null with none. */
-export const cardStreakLine = (current: number): MessageDescriptor | null =>
+const cardStreakLine = (current: number): MessageDescriptor | null =>
   current >= 1 ? msg`${plural(current, { one: '#-day streak', other: '#-day streak' })}` : null
 
 export function LibraryStatsCard() {

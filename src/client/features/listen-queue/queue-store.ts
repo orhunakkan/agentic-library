@@ -20,7 +20,7 @@ export interface QueueSnapshot {
 
 const max = MAX_QUEUE
 
-export const QUEUE_PROBLEMS: Record<QueueProblem, MessageDescriptor> = {
+const QUEUE_PROBLEMS: Record<QueueProblem, MessageDescriptor> = {
   full: msg`Your queue is full (${max})`,
   signed_out: msg`You’ve been signed out. Sign in to keep a queue.`,
   not_found: msg`That can’t be queued: it may have been removed, or be an audiobook.`,

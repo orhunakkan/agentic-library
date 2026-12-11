@@ -3,9 +3,9 @@ import { useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Button, mutedText, Section, TextField } from '~/client/features/account/ui'
 
-export const MAIL_OFFER = msg`Get a private address to send newsletters and book files to Folio.`
-export const MAIL_HELP = msg`Subscribe to newsletters with it, or forward them to it. Send an EPUB, PDF, Markdown or ZIP file as an attachment, up to 20 MB. Keep the address to yourself: anyone who has it can send you mail. If it leaks, make a new one.`
-export const MAIL_NEW_WARNING = msg`Your current address will stop working at once.`
+const MAIL_OFFER = msg`Get a private address to send newsletters and book files to Folio.`
+const MAIL_HELP = msg`Subscribe to newsletters with it, or forward them to it. Send an EPUB, PDF, Markdown or ZIP file as an attachment, up to 20 MB. Keep the address to yourself: anyone who has it can send you mail. If it leaks, make a new one.`
+const MAIL_NEW_WARNING = msg`Your current address will stop working at once.`
 
 const textButton =
   'font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent'

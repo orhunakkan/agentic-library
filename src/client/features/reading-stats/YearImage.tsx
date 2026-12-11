@@ -8,7 +8,7 @@ import { yearReviewHref } from '~/shared/reading-stats/year-copy'
 import type { YearReview } from '~/shared/reading-stats/year-review'
 import { yearImageAltText } from './year-text'
 
-export const SHARE_FAILED = msg`Couldn’t share the image. Download it instead.`
+const SHARE_FAILED = msg`Couldn’t share the image. Download it instead.`
 
 const action =
   'inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-[14px] font-semibold text-ink transition hover:bg-panel disabled:opacity-50'

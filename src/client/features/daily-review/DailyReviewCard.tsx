@@ -10,7 +10,7 @@ import type { DailyReviewSummary } from '~/shared/daily-review/contract'
 type Summary = Extract<DailyReviewSummary, { state: 'ready' }>
 
 /** What the card says is waiting: how many highlights are left today, or that the day is done. */
-export function leftLine(left: number): MessageDescriptor {
+function leftLine(left: number): MessageDescriptor {
   if (left === 0) return msg`Today’s review is done`
   return msg`${plural(left, { one: '# highlight to look back on', other: '# highlights to look back on' })}`
 }
