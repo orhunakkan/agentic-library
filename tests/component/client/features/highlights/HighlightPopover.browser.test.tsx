@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import type { HighlightItem } from '~/client/features/highlights/use-highlights'
+import { shownText } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
 
 const ITEM: HighlightItem = {
@@ -150,5 +151,44 @@ describe('HighlightPopover, Share as image', () => {
     await mountPopover()
     await expect.element(page.getByTestId('highlight-popover-copy')).toBeInTheDocument()
     await expect.element(share).not.toBeInTheDocument()
+  })
+})
+
+/** The popover with every action offered, for a highlight with no note or tags, or one with both. */
+async function mountEverything(item: HighlightItem, drawn: boolean) {
+  await mountAt(
+    '/read/essays/history/2',
+    <HighlightPopover
+      item={item}
+      drawnNote={{ exists: drawn, onOpen: () => {} }}
+      rect={new DOMRect(40, 40, 120, 20)}
+      tone="default"
+      onClose={() => {}}
+      onColor={() => {}}
+      onNote={() => {}}
+      onTags={() => {}}
+      onMakeCard={() => {}}
+      onAsk={() => {}}
+      onExplain={() => {}}
+      explainDisabled={drawn}
+      onCopy={() => {}}
+      onShareImage={() => {}}
+      onDelete={() => {}}
+    />,
+  )
+  await expect.element(page.getByTestId('highlight-popover')).toBeInTheDocument()
+}
+
+describe('HighlightPopover’s text', () => {
+  it('reads in English as it did before translation: a plain highlight', async () => {
+    await mountEverything({ ...ITEM, text: 'Ĥíśţóŕý' }, false)
+    expect(shownText()).toMatchSnapshot()
+  })
+
+  it('reads in English as it did before translation: a highlight with a note and tags, deleting', async () => {
+    await mountEverything({ ...ITEM, text: 'Ĥíśţóŕý', note: 'Ńóţé', tags: ['ţáĝ'] }, true)
+    press('highlight-popover-delete')
+    await expect.element(page.getByTestId('highlight-popover-delete')).toHaveTextContent('Delete highlight and note?')
+    expect(shownText()).toMatchSnapshot()
   })
 })

@@ -1,11 +1,13 @@
 import '~/client/styles/app.css'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
+import { ACCOUNT_ERRORS, ACCOUNT_STATUSES } from '~/client/features/account/account-messages'
 import { Route } from '~/routes/account/index'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { privateAudiobook } from '../../../fixtures/private-books'
 import { clearAudioCopies, keepAudioCopy } from '../../../support/client/audio-copies'
 import { expectNoAxeViolations } from '../../../support/client/axe'
+import { pageText, shownText } from '../../../support/client/page-text'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 /** What getAccountPage sends: the reader, their email, passkeys, sessions, access tokens and storage. */
@@ -517,5 +519,162 @@ describe('the account page’s password and delete sections', () => {
       .toHaveTextContent('You’re the only admin. Make someone else an admin on the Users page first.')
     await expect.element(deleteSection.getByLabelText('Current password')).not.toHaveAttribute('aria-invalid')
     await expect.element(deleteSection.getByRole('button', { name: 'Delete my account' })).toBeVisible()
+  })
+})
+
+/** An account with every section filled, its names and addresses accented so no data reads as English. */
+const FULL: Partial<AccountAnswer> = {
+  username: 'ádá',
+  role: 'admin',
+  email: { confirmed: { email: 'ádá@éxámƥļé.çóm', verifiedAt: '2026-03-10T10:00:00Z' }, bounced: false, pending: null },
+  passkeys: [
+    {
+      id: '2b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+      name: 'Ļáƥţóƥ',
+      createdAt: '2026-03-01T10:00:00Z',
+      lastUsedAt: '2026-03-14T12:00:00Z',
+      backedUp: true,
+    },
+    {
+      id: '3b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+      name: 'Ƥĥóñé',
+      createdAt: '2026-04-01T10:00:00Z',
+      lastUsedAt: null,
+      backedUp: false,
+    },
+  ],
+  sso: {
+    name: 'Ķéýçļóáķ',
+    identity: { email: 'ádá@ŝŝó.éxámƥļé', createdAt: '2026-03-01T10:00:00Z', lastUsedAt: '2026-03-14T12:00:00Z' },
+  },
+  sessions: [
+    { ...THIS_DEVICE, createdAt: '2026-03-01T10:00:00Z' },
+    { ...PHONE, createdAt: '2026-02-01T10:00:00Z' },
+  ],
+  accessTokens: [
+    {
+      id: '0b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+      name: 'Ŝçŕíƥţ',
+      createdAt: '2026-03-01T10:00:00Z',
+      lastUsedAt: null,
+      expiresAt: '2026-03-31T10:00:00Z',
+      current: false,
+      scope: 'read',
+    },
+    {
+      id: '1b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+      name: 'Áĝéñţ',
+      createdAt: '2026-03-02T10:00:00Z',
+      lastUsedAt: '2026-03-05T10:00:00Z',
+      expiresAt: '2026-04-01T10:00:00Z',
+      current: false,
+      scope: 'write',
+    },
+  ],
+  opds: {
+    url: 'https://ƒóļíó.éxámƥļé/opds',
+    syncUrl: 'https://ƒóļíó.éxámƥļé/koreader',
+    keys: [
+      {
+        id: '4b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+        name: 'Ķóbó',
+        createdAt: '2026-11-01T10:00:00Z',
+        lastUsedAt: '2026-11-03T10:00:00Z',
+        sync: true,
+      },
+      {
+        id: '5b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+        name: 'Bóóẋ',
+        createdAt: '2026-10-01T10:00:00Z',
+        lastUsedAt: null,
+        sync: false,
+      },
+    ],
+  },
+  storage: {
+    bookCount: 26,
+    articleCount: 1,
+    audioBytes: 412 * 1024 * 1024,
+    pictureBytes: 3 * 1024,
+    audiobooks: true,
+    limits: DEFAULT_LIMITS,
+  },
+  language: {
+    locale: null,
+    choices: [
+      { locale: 'en', name: 'English' },
+      { locale: 'en-XA', name: 'Ƥśéúđó' },
+    ],
+  },
+}
+
+/** Each state of the account page, as a query and what getAccountPage sends. */
+const STATES: [state: string, query: string, account: Partial<AccountAnswer>, context?: TestRouteContext][] = [
+  ['a new account', '?status=welcome', { username: 'ádá' }],
+  ['every section filled, for an admin', '', FULL, { viewer: { username: 'ádá', role: 'admin' } }],
+  ['single sign-on only, not confirmed', '', { ...FULL, hasPassword: false, confirmed: false }],
+  ['single sign-on only, confirmed', '', { ...FULL, hasPassword: false, confirmed: true }],
+  ['no password and no single sign-on', '', { ...FULL, hasPassword: false, sso: null }],
+  ['a server with no email', '?status=welcome', { ...FULL, email: null }],
+  [
+    'an address waiting for confirmation',
+    '',
+    { ...FULL, email: { confirmed: null, bounced: false, pending: { email: 'ńéŵ@éxámƥļé.çóm', bounced: false } } },
+  ],
+  [
+    'addresses that bounced',
+    '',
+    {
+      ...FULL,
+      email: {
+        confirmed: { email: 'ádá@éxámƥļé.çóm', verifiedAt: '2026-03-10T10:00:00Z' },
+        bounced: true,
+        pending: { email: 'ńéŵ@éxámƥļé.çóm', bounced: true },
+      },
+    },
+  ],
+  ['single sign-on not linked', '', { ...FULL, sso: { name: 'Ķéýçļóáķ', identity: null } }],
+  [
+    'single sign-on not linked, no password',
+    '',
+    { ...FULL, hasPassword: false, confirmed: true, sso: { name: 'Ķéýçļóáķ', identity: null } },
+  ],
+  ['no passkeys, tokens or keys', '', { ...FULL, passkeys: [], accessTokens: [], opds: { ...ACCOUNT.opds, keys: [] } }],
+]
+
+/** Waits for the page, and for the Passkeys section, which learns in an effect whether the browser makes passkeys. */
+async function settled() {
+  await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect
+    .poll(() => section('Passkeys').element().querySelector('.border-t')?.childElementCount ?? 0)
+    .toBeGreaterThan(0)
+}
+
+/** The text of the page's notices, in its sections too. */
+const noticeText = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="status"], [role="alert"]')].flatMap((notice) => shownText(notice))
+
+describe('the account page’s text', () => {
+  it.each(STATES)('reads in English as it did before translation: %s', async (_state, query, account, context) => {
+    const router = await openAccount(query, account, context)
+    await settled()
+    expect(pageText(router)).toMatchSnapshot()
+  })
+
+  it.each(ACCOUNT_STATUSES)('says each status in English as before: %s', async (status) => {
+    await openAccount(`?status=${status}`, FULL)
+    await settled()
+    expect(noticeText()).toMatchSnapshot()
+  })
+
+  it.each([
+    ...ACCOUNT_ERRORS.map((error) => `?error=${error}`),
+    '?error=policy&reason=short',
+    '?error=policy&reason=long',
+    '?error=policy&reason=username',
+  ])('says each error in English as before: %s', async (query) => {
+    await openAccount(query, FULL)
+    await settled()
+    expect(noticeText()).toMatchSnapshot()
   })
 })

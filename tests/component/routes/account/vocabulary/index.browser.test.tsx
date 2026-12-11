@@ -5,6 +5,7 @@ import { saveProblemText } from '~/client/features/flashcards/flashcard-problems
 import { Route } from '~/routes/account/vocabulary/index'
 import type { BookVocabularyState, VocabularyBooksState } from '~/server/vocabulary/page'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
 
 type Books = Extract<VocabularyBooksState, { kind: 'all' }>
@@ -95,5 +96,83 @@ describe('/account/vocabulary', () => {
     await open('?book=walden')
     await expect.element(page.getByRole('heading', { level: 2, name: 'Words (1)' })).toBeVisible()
     await expectNoAxeViolations()
+  })
+})
+
+/** Words with accented text, so no data reads as English. */
+const word = (n: number, extra: Partial<Book['words'][number]> = {}): Book['words'][number] => ({
+  id: `6f1c0000-0000-4000-8000-00000000001${n}`,
+  term: `śáúñţéŕíñĝ${n}`,
+  lemma: null,
+  language: 'en',
+  sentence: null,
+  definition: 'Ṽéŕƀ: śţŕóļļíñĝ.',
+  source: null,
+  cardId: null,
+  lookups: 1,
+  createdAt: '2026-11-01T10:00:00Z',
+  ...extra,
+})
+
+const ŴÁĻĐÉŃ: Book = {
+  kind: 'book',
+  book: { slug: 'walden', title: 'Ŵáļđéñ', href: '/library/walden/walden', language: 'en' },
+  words: [
+    word(1, {
+      lemma: 'śáúñţéŕ',
+      sentence: 'Í ŵéñţ śáúñţéŕíñĝ.',
+      source: { pageHref: '/read/walden/1/2', label: 'Ch. 1 · p. 2' },
+    }),
+    word(2, { cardId: '6f1c0000-0000-4000-8000-000000000099', lookups: 3 }),
+    word(3, { source: { pageHref: '/read/walden/12', label: 'p. 12' } }),
+  ],
+}
+
+const BOOKS: Books = {
+  kind: 'all',
+  saveWords: true,
+  books: [
+    { slug: 'walden', title: 'Ŵáļđéñ', removed: false, words: 3, activeAt: '2026-11-20T10:00:00Z' },
+    { slug: 'gone', title: 'Ĝóñé', removed: true, words: 1, activeAt: '2026-11-19T10:00:00Z' },
+  ],
+}
+
+const TEXT_STATES: [state: string, query: string][] = [
+  ['books', ''],
+  ['no books', ''],
+  ...['deleted-book', 'saving-on', 'saving-off', 'missing', 'invalid', 'unavailable'].map(
+    (status): [string, string] => [`notice ${status}`, `?status=${status}`],
+  ),
+  ['a book’s words', '?book=walden'],
+  ['every word has a card', '?book=walden&status=cards-made&made=0'],
+  ['one card made', '?book=walden&status=cards-made&made=1'],
+  ['cards made', '?book=walden&status=cards-made&made=2'],
+  ['stopped at the book’s cap', '?book=walden&error=quota&scope=book&made=0'],
+  ['stopped at the account’s cap after some', '?book=walden&error=quota&scope=user&made=2'],
+  ['a book with no words left', '?book=walden&empty'],
+]
+
+describe('the words page’s text', () => {
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (state, query) => {
+    server.getVocabularyBooks.mockResolvedValue(
+      state === 'no books' ? { ...BOOKS, saveWords: false, books: [] } : BOOKS,
+    )
+    server.getBookVocabulary.mockResolvedValue(query.endsWith('&empty') ? { ...ŴÁĻĐÉŃ, words: [] } : ŴÁĻĐÉŃ)
+    const router = await open(query.replace('&empty', ''))
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(pageText(router)).toMatchSnapshot()
+  })
+
+  it('reads in English as it did before translation: deleting a word', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 500 }))
+    server.getBookVocabulary.mockResolvedValue(ŴÁĻĐÉŃ)
+    const router = await open('?book=walden')
+    await page.getByTestId('vocabulary-word-delete').first().click()
+    expect(pageText(router)).toMatchSnapshot()
+    await page.getByTestId('vocabulary-word-delete-confirm').click()
+    await expect.element(page.getByTestId('vocabulary-word-delete-error')).toBeVisible()
+    await page.getByTestId('vocabulary-word-make-card').first().click()
+    await expect.element(page.getByTestId('vocabulary-word-card-error').first()).toBeVisible()
+    expect(pageText(router)).toMatchSnapshot()
   })
 })

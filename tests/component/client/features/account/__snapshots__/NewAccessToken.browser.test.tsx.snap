@@ -1,0 +1,134 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: closed 1`] = `
+[
+  "Make a token",
+]
+`;
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: failed 1`] = `
+[
+  "Name",
+  "So you know which script, app or agent uses it.",
+  "Lasts (days)",
+  "From 1 to 30. A token unused for 7 days ends sooner.",
+  "Access",
+  "Read onlyRead and write",
+  "Current password",
+  "Something went wrong. Try again in a few minutes.",
+  "Make tokenCancel",
+  "Make an access token",
+]
+`;
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: invalid 1`] = `
+[
+  "Name",
+  "So you know which script, app or agent uses it.",
+  "Lasts (days)",
+  "From 1 to 30. A token unused for 7 days ends sooner.",
+  "Access",
+  "Read onlyRead and write",
+  "Current password",
+  "Check the name and the number of days, from 1 to 30.",
+  "Make tokenCancel",
+  "Make an access token",
+]
+`;
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: limited 1`] = `
+[
+  "Name",
+  "So you know which script, app or agent uses it.",
+  "Lasts (days)",
+  "From 1 to 30. A token unused for 7 days ends sooner.",
+  "Access",
+  "Read onlyRead and write",
+  "Current password",
+  "Too many wrong passwords. Try again in 15 minutes.",
+  "Make tokenCancel",
+  "Make an access token",
+]
+`;
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: made 1`] = `
+[
+  "Your new access token",
+  "Copy it now. Folio won’t show it again.",
+  "CopyDone",
+]
+`;
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: network 1`] = `
+[
+  "Name",
+  "So you know which script, app or agent uses it.",
+  "Lasts (days)",
+  "From 1 to 30. A token unused for 7 days ends sooner.",
+  "Access",
+  "Read onlyRead and write",
+  "Current password",
+  "Couldn’t reach Folio. Check your connection and try again.",
+  "Make tokenCancel",
+  "Make an access token",
+]
+`;
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: open 1`] = `
+[
+  "Name",
+  "So you know which script, app or agent uses it.",
+  "Lasts (days)",
+  "From 1 to 30. A token unused for 7 days ends sooner.",
+  "Access",
+  "Read onlyRead and write",
+  "Current password",
+  "Make tokenCancel",
+  "Make an access token",
+]
+`;
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: quota 1`] = `
+[
+  "Name",
+  "So you know which script, app or agent uses it.",
+  "Lasts (days)",
+  "From 1 to 30. A token unused for 7 days ends sooner.",
+  "Access",
+  "Read onlyRead and write",
+  "Current password",
+  "You have 10 access tokens, the most an account can have. Revoke one to make another.",
+  "Make tokenCancel",
+  "Make an access token",
+]
+`;
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: signed out 1`] = `
+[
+  "Name",
+  "So you know which script, app or agent uses it.",
+  "Lasts (days)",
+  "From 1 to 30. A token unused for 7 days ends sooner.",
+  "Access",
+  "Read onlyRead and write",
+  "Current password",
+  "You’ve been signed out. Sign in again to make a token.",
+  "Make tokenCancel",
+  "Make an access token",
+]
+`;
+
+exports[`NewAccessToken’s text > reads in English as it did before translation: wrong password 1`] = `
+[
+  "Name",
+  "So you know which script, app or agent uses it.",
+  "Lasts (days)",
+  "From 1 to 30. A token unused for 7 days ends sooner.",
+  "Access",
+  "Read onlyRead and write",
+  "Your password is incorrect.",
+  "Current password",
+  "Make tokenCancel",
+  "Make an access token",
+]
+`;

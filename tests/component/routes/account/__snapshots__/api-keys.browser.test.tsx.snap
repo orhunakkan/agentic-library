@@ -1,0 +1,1413 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the API keys page’s text > reads in English as it did before translation: Readwise paused, one waiting 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "API keys",
+    "Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms.",
+    "Account",
+    "My books",
+    "Highlights",
+    "Flashcards",
+    "Words",
+    "Prompts",
+    "API keys",
+    "Anthropic",
+    "sk-ant-…abcd",
+    "Saved 14 Mar 2026, hh:mm · not used yet",
+    "Replace",
+    "Delete",
+    "OpenAI",
+    "sk-…wxyz",
+    "Saved 14 Mar 2026, hh:mm · last used 15 Mar 2026, hh:mm",
+    "Replace",
+    "Delete",
+    "Your own endpoint",
+    "ļļáḿá at https://ƒóļíó.éxámƥļé/v1 · 64,000 tokens · key …éƒĝĥ · reads aloud with ķóķóŕó, 2 voices",
+    "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
+    "OpenRouter: https://openrouter.ai/api/v1",
+    "Ollama: http://localhost:11434/v1",
+    "LM Studio: http://localhost:1234/v1",
+    "vLLM: http://localhost:8000/v1",
+    "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio.",
+    "Base URL",
+    "Model name",
+    "API key (optional)",
+    "Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama.",
+    "Remove the saved key",
+    "Context size, in tokens",
+    "How much text the model reads at once. Folio sends the pages nearest yours that fit.",
+    "For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is http://localhost:8880/v1 with the model kokoro. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is.",
+    "Speech model",
+    "Such as kokoro or tts-1.",
+    "Voices",
+    "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.",
+    "Save",
+    "Remove",
+    "Model for agent features",
+    "Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own endpoint costs what its provider charges, or nothing on your own machine.",
+    "Claude Opus 5.5 (default) · Anthropic",
+    "The most capable. A first question on a long book costs about $1–2, follow-ups a few cents.",
+    "Claude Sonnet 5.5 · Anthropic",
+    "Quick and capable, about half the cost of Opus: $0.60–1 for a first question on a long book.",
+    "Claude Haiku 5.5 · Anthropic",
+    "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that.",
+    "GPT-6.2 Astra · OpenAI",
+    "OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents.",
+    "GPT-6.1 Terra · OpenAI",
+    "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.",
+    "GPT-6 Luna · OpenAI",
+    "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
+    "Your endpoint: ļļáḿá",
+    "The model you saved under Your own endpoint, at the address you gave.",
+    "Save model",
+    "ElevenLabs",
+    "…abcd",
+    "Saved 14 Mar 2026, hh:mm · not used yet",
+    "Replace",
+    "Delete",
+    "Read aloud used 54,000 characters on this key in the last 30 days (about $4.32 at Eleven v4’s pay-as-you-go price).",
+    "Voice model",
+    "Prices are ElevenLabs’ pay-as-you-go rates; a subscription’s included characters cost less.",
+    "Eleven v4 Turbo (default)",
+    "Fast, about $2.20 an hour of listening",
+    "Eleven v4",
+    "The most natural, about $4.30 an hour of listening",
+    "Save voice model",
+    "Readwise",
+    "…abcd",
+    "Saved 14 Mar 2026, hh:mm · not used yet",
+    "Replace",
+    "Delete",
+    "1 highlight sent to Readwise.",
+    "1 highlight is waiting to be sent.",
+    "Readwise refused your token. Save a new one.",
+    "Send now",
+    "Account",
+    "https://openrouter.ai/api/v1",
+    "llama3.3",
+    "kokoro",
+    "af_heart, am_michael",
+  ],
+  "title": "API keys | Folio",
+}
+`;
+
+exports[`the API keys page’s text > reads in English as it did before translation: Readwise unanswered, nothing sent 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "API keys",
+    "Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms.",
+    "Account",
+    "My books",
+    "Highlights",
+    "Flashcards",
+    "Words",
+    "Prompts",
+    "API keys",
+    "Anthropic",
+    "sk-ant-…abcd",
+    "Saved 14 Mar 2026, hh:mm · not used yet",
+    "Replace",
+    "Delete",
+    "OpenAI",
+    "sk-…wxyz",
+    "Saved 14 Mar 2026, hh:mm · last used 15 Mar 2026, hh:mm",
+    "Replace",
+    "Delete",
+    "Your own endpoint",
+    "ļļáḿá at https://ƒóļíó.éxámƥļé/v1 · 64,000 tokens · no key · reads aloud with ķóķóŕó, 1 voice",
+    "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
+    "OpenRouter: https://openrouter.ai/api/v1",
+    "Ollama: http://localhost:11434/v1",
+    "LM Studio: http://localhost:1234/v1",
+    "vLLM: http://localhost:8000/v1",
+    "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio.",
+    "Base URL",
+    "Model name",
+    "API key (optional)",
+    "Leave it empty for a server that needs none, such as Ollama.",
+    "Context size, in tokens",
+    "How much text the model reads at once. Folio sends the pages nearest yours that fit.",
+    "For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is http://localhost:8880/v1 with the model kokoro. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is.",
+    "Speech model",
+    "Such as kokoro or tts-1.",
+    "Voices",
+    "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.",
+    "Save",
+    "Remove",
+    "Model for agent features",
+    "Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own endpoint costs what its provider charges, or nothing on your own machine.",
+    "Claude Opus 5.5 (default) · Anthropic",
+    "The most capable. A first question on a long book costs about $1–2, follow-ups a few cents.",
+    "Claude Sonnet 5.5 · Anthropic",
+    "Quick and capable, about half the cost of Opus: $0.60–1 for a first question on a long book.",
+    "Claude Haiku 5.5 · Anthropic",
+    "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that.",
+    "GPT-6.2 Astra · OpenAI",
+    "OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents.",
+    "GPT-6.1 Terra · OpenAI",
+    "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.",
+    "GPT-6 Luna · OpenAI",
+    "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
+    "Your endpoint: ļļáḿá",
+    "The model you saved under Your own endpoint, at the address you gave.",
+    "Save model",
+    "ElevenLabs",
+    "…abcd",
+    "Saved 14 Mar 2026, hh:mm · not used yet",
+    "Replace",
+    "Delete",
+    "Read aloud hasn’t used this key in the last 30 days.",
+    "Voice model",
+    "Prices are ElevenLabs’ pay-as-you-go rates; a subscription’s included characters cost less.",
+    "Eleven v4 Turbo (default)",
+    "Fast, about $2.20 an hour of listening",
+    "Eleven v4",
+    "The most natural, about $4.30 an hour of listening",
+    "Save voice model",
+    "Readwise",
+    "…abcd",
+    "Saved 14 Mar 2026, hh:mm · not used yet",
+    "Replace",
+    "Delete",
+    "No highlights sent to Readwise yet.",
+    "Readwise didn’t answer. Folio will try again with your next highlight, or when you send now.",
+    "Send now",
+    "Account",
+    "https://openrouter.ai/api/v1",
+    "llama3.3",
+    "kokoro",
+    "af_heart, am_michael",
+  ],
+  "title": "API keys | Folio",
+}
+`;
+
+exports[`the API keys page’s text > reads in English as it did before translation: an endpoint with no key or voice 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "API keys",
+    "Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms.",
+    "Account",
+    "My books",
+    "Highlights",
+    "Flashcards",
+    "Words",
+    "Prompts",
+    "API keys",
+    "Anthropic",
+    "Anthropic API key",
+    "Save",
+    "OpenAI",
+    "An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to pages.",
+    "Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI.",
+    "OpenAI API key",
+    "Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.",
+    "Save",
+    "Your own endpoint",
+    "ļļáḿá at https://ƒóļíó.éxámƥļé/v1 · 64,000 tokens · no key",
+    "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
+    "OpenRouter: https://openrouter.ai/api/v1",
+    "Ollama: http://localhost:11434/v1",
+    "LM Studio: http://localhost:1234/v1",
+    "vLLM: http://localhost:8000/v1",
+    "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio.",
+    "Base URL",
+    "Model name",
+    "API key (optional)",
+    "Leave it empty for a server that needs none, such as Ollama.",
+    "Context size, in tokens",
+    "How much text the model reads at once. Folio sends the pages nearest yours that fit.",
+    "For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is http://localhost:8880/v1 with the model kokoro. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is.",
+    "Speech model",
+    "Such as kokoro or tts-1.",
+    "Voices",
+    "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.",
+    "Save",
+    "Remove",
+    "Model for agent features",
+    "Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own endpoint costs what its provider charges, or nothing on your own machine.",
+    "Claude Opus 5.5 (default) · Anthropic",
+    "The most capable. A first question on a long book costs about $1–2, follow-ups a few cents.",
+    "No Anthropic key saved yet.",
+    "Claude Sonnet 5.5 · Anthropic",
+    "Quick and capable, about half the cost of Opus: $0.60–1 for a first question on a long book.",
+    "No Anthropic key saved yet.",
+    "Claude Haiku 5.5 · Anthropic",
+    "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that.",
+    "No Anthropic key saved yet.",
+    "GPT-6.2 Astra · OpenAI",
+    "OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents.",
+    "No OpenAI key saved yet.",
+    "GPT-6.1 Terra · OpenAI",
+    "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.",
+    "No OpenAI key saved yet.",
+    "GPT-6 Luna · OpenAI",
+    "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
+    "No OpenAI key saved yet.",
+    "Your endpoint: ļļáḿá",
+    "The model you saved under Your own endpoint, at the address you gave.",
+    "Save model",
+    "ElevenLabs",
+    "ElevenLabs voices read books aloud in Read aloud, on your key.",
+    "ElevenLabs API key",
+    "Create a key in ElevenLabs under Developers → API keys. It needs Text to Speech and Voices (read). On ElevenLabs’ free plan, what it speaks is for your own non-commercial use.",
+    "Save key",
+    "Voice model",
+    "Prices are ElevenLabs’ pay-as-you-go rates; a subscription’s included characters cost less.",
+    "Eleven v4 Turbo (default)",
+    "Fast, about $2.20 an hour of listening",
+    "Eleven v4",
+    "The most natural, about $4.30 an hour of listening",
+    "Save voice model",
+    "Readwise",
+    "With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones you have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it.",
+    "Readwise access token",
+    "Copy your token from readwise.io/access_token while signed in to Readwise.",
+    "Save token",
+    "Account",
+    "sk-ant-…",
+    "sk-…",
+    "https://openrouter.ai/api/v1",
+    "llama3.3",
+    "kokoro",
+    "af_heart, am_michael",
+    "Your ElevenLabs API key",
+    "Your Readwise access token",
+  ],
+  "title": "API keys | Folio",
+}
+`;
+
+exports[`the API keys page’s text > reads in English as it did before translation: every key and an endpoint 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "API keys",
+    "Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms.",
+    "Account",
+    "My books",
+    "Highlights",
+    "Flashcards",
+    "Words",
+    "Prompts",
+    "API keys",
+    "Anthropic",
+    "sk-ant-…abcd",
+    "Saved 14 Mar 2026, hh:mm · not used yet",
+    "Replace",
+    "Delete",
+    "OpenAI",
+    "sk-…wxyz",
+    "Saved 14 Mar 2026, hh:mm · last used 15 Mar 2026, hh:mm",
+    "Replace",
+    "Delete",
+    "Your own endpoint",
+    "ļļáḿá at https://ƒóļíó.éxámƥļé/v1 · 64,000 tokens · key …éƒĝĥ · reads aloud with ķóķóŕó, 2 voices",
+    "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
+    "OpenRouter: https://openrouter.ai/api/v1",
+    "Ollama: http://localhost:11434/v1",
+    "LM Studio: http://localhost:1234/v1",
+    "vLLM: http://localhost:8000/v1",
+    "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio.",
+    "Base URL",
+    "Model name",
+    "API key (optional)",
+    "Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama.",
+    "Remove the saved key",
+    "Context size, in tokens",
+    "How much text the model reads at once. Folio sends the pages nearest yours that fit.",
+    "For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is http://localhost:8880/v1 with the model kokoro. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is.",
+    "Speech model",
+    "Such as kokoro or tts-1.",
+    "Voices",
+    "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.",
+    "Save",
+    "Remove",
+    "Model for agent features",
+    "Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own endpoint costs what its provider charges, or nothing on your own machine.",
+    "Claude Opus 5.5 (default) · Anthropic",
+    "The most capable. A first question on a long book costs about $1–2, follow-ups a few cents.",
+    "Claude Sonnet 5.5 · Anthropic",
+    "Quick and capable, about half the cost of Opus: $0.60–1 for a first question on a long book.",
+    "Claude Haiku 5.5 · Anthropic",
+    "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that.",
+    "GPT-6.2 Astra · OpenAI",
+    "OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents.",
+    "GPT-6.1 Terra · OpenAI",
+    "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.",
+    "GPT-6 Luna · OpenAI",
+    "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
+    "Your endpoint: ļļáḿá",
+    "The model you saved under Your own endpoint, at the address you gave.",
+    "Save model",
+    "ElevenLabs",
+    "…abcd",
+    "Saved 14 Mar 2026, hh:mm · not used yet",
+    "Replace",
+    "Delete",
+    "Read aloud used 54,000 characters on this key in the last 30 days (about $4.32 at Eleven v4’s pay-as-you-go price).",
+    "Voice model",
+    "Prices are ElevenLabs’ pay-as-you-go rates; a subscription’s included characters cost less.",
+    "Eleven v4 Turbo (default)",
+    "Fast, about $2.20 an hour of listening",
+    "Eleven v4",
+    "The most natural, about $4.30 an hour of listening",
+    "Save voice model",
+    "Readwise",
+    "…abcd",
+    "Saved 14 Mar 2026, hh:mm · not used yet",
+    "Replace",
+    "Delete",
+    "1,250 highlights sent to Readwise, last 15 Mar 2026, hh:mm.",
+    "3 highlights are waiting to be sent.",
+    "Readwise is busy. Folio can send again after 15 Mar 2026, hh:mm, with your next highlight or when you send now.",
+    "Send now",
+    "Account",
+    "https://openrouter.ai/api/v1",
+    "llama3.3",
+    "kokoro",
+    "af_heart, am_michael",
+  ],
+  "title": "API keys | Folio",
+}
+`;
+
+exports[`the API keys page’s text > reads in English as it did before translation: no keys 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "API keys",
+    "Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms.",
+    "Account",
+    "My books",
+    "Highlights",
+    "Flashcards",
+    "Words",
+    "Prompts",
+    "API keys",
+    "Anthropic",
+    "Anthropic API key",
+    "Save",
+    "OpenAI",
+    "An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to pages.",
+    "Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI.",
+    "OpenAI API key",
+    "Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.",
+    "Save",
+    "Your own endpoint",
+    "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
+    "OpenRouter: https://openrouter.ai/api/v1",
+    "Ollama: http://localhost:11434/v1",
+    "LM Studio: http://localhost:1234/v1",
+    "vLLM: http://localhost:8000/v1",
+    "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio.",
+    "Base URL",
+    "Model name",
+    "API key (optional)",
+    "Leave it empty for a server that needs none, such as Ollama.",
+    "Context size, in tokens",
+    "How much text the model reads at once. Folio sends the pages nearest yours that fit.",
+    "For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is http://localhost:8880/v1 with the model kokoro. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is.",
+    "Speech model",
+    "Such as kokoro or tts-1.",
+    "Voices",
+    "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.",
+    "Save",
+    "Model for agent features",
+    "Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own endpoint costs what its provider charges, or nothing on your own machine.",
+    "Claude Opus 5.5 (default) · Anthropic",
+    "The most capable. A first question on a long book costs about $1–2, follow-ups a few cents.",
+    "No Anthropic key saved yet.",
+    "Claude Sonnet 5.5 · Anthropic",
+    "Quick and capable, about half the cost of Opus: $0.60–1 for a first question on a long book.",
+    "No Anthropic key saved yet.",
+    "Claude Haiku 5.5 · Anthropic",
+    "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that.",
+    "No Anthropic key saved yet.",
+    "GPT-6.2 Astra · OpenAI",
+    "OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents.",
+    "No OpenAI key saved yet.",
+    "GPT-6.1 Terra · OpenAI",
+    "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.",
+    "No OpenAI key saved yet.",
+    "GPT-6 Luna · OpenAI",
+    "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
+    "No OpenAI key saved yet.",
+    "Your endpoint",
+    "The model you saved under Your own endpoint, at the address you gave.",
+    "Save your endpoint above first.",
+    "Save model",
+    "ElevenLabs",
+    "ElevenLabs voices read books aloud in Read aloud, on your key.",
+    "ElevenLabs API key",
+    "Create a key in ElevenLabs under Developers → API keys. It needs Text to Speech and Voices (read). On ElevenLabs’ free plan, what it speaks is for your own non-commercial use.",
+    "Save key",
+    "Voice model",
+    "Prices are ElevenLabs’ pay-as-you-go rates; a subscription’s included characters cost less.",
+    "Eleven v4 Turbo (default)",
+    "Fast, about $2.20 an hour of listening",
+    "Eleven v4",
+    "The most natural, about $4.30 an hour of listening",
+    "Save voice model",
+    "Readwise",
+    "With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones you have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it.",
+    "Readwise access token",
+    "Copy your token from readwise.io/access_token while signed in to Readwise.",
+    "Save token",
+    "Account",
+    "sk-ant-…",
+    "sk-…",
+    "https://openrouter.ai/api/v1",
+    "llama3.3",
+    "kokoro",
+    "af_heart, am_michael",
+    "Your ElevenLabs API key",
+    "Your Readwise access token",
+  ],
+  "title": "API keys | Folio",
+}
+`;
+
+exports[`the API keys page’s text > reads in English as it did before translation: private endpoints allowed 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "API keys",
+    "Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms.",
+    "Account",
+    "My books",
+    "Highlights",
+    "Flashcards",
+    "Words",
+    "Prompts",
+    "API keys",
+    "Anthropic",
+    "Anthropic API key",
+    "Save",
+    "OpenAI",
+    "An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to pages.",
+    "Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI.",
+    "OpenAI API key",
+    "Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.",
+    "Save",
+    "Your own endpoint",
+    "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
+    "OpenRouter: https://openrouter.ai/api/v1",
+    "Ollama: http://localhost:11434/v1",
+    "LM Studio: http://localhost:1234/v1",
+    "vLLM: http://localhost:8000/v1",
+    "Base URL",
+    "Model name",
+    "API key (optional)",
+    "Leave it empty for a server that needs none, such as Ollama.",
+    "Context size, in tokens",
+    "How much text the model reads at once. Folio sends the pages nearest yours that fit.",
+    "For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is http://localhost:8880/v1 with the model kokoro. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is.",
+    "Speech model",
+    "Such as kokoro or tts-1.",
+    "Voices",
+    "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.",
+    "Save",
+    "Model for agent features",
+    "Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own endpoint costs what its provider charges, or nothing on your own machine.",
+    "Claude Opus 5.5 (default) · Anthropic",
+    "The most capable. A first question on a long book costs about $1–2, follow-ups a few cents.",
+    "No Anthropic key saved yet.",
+    "Claude Sonnet 5.5 · Anthropic",
+    "Quick and capable, about half the cost of Opus: $0.60–1 for a first question on a long book.",
+    "No Anthropic key saved yet.",
+    "Claude Haiku 5.5 · Anthropic",
+    "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that.",
+    "No Anthropic key saved yet.",
+    "GPT-6.2 Astra · OpenAI",
+    "OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents.",
+    "No OpenAI key saved yet.",
+    "GPT-6.1 Terra · OpenAI",
+    "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.",
+    "No OpenAI key saved yet.",
+    "GPT-6 Luna · OpenAI",
+    "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
+    "No OpenAI key saved yet.",
+    "Your endpoint",
+    "The model you saved under Your own endpoint, at the address you gave.",
+    "Save your endpoint above first.",
+    "Save model",
+    "ElevenLabs",
+    "ElevenLabs voices read books aloud in Read aloud, on your key.",
+    "ElevenLabs API key",
+    "Create a key in ElevenLabs under Developers → API keys. It needs Text to Speech and Voices (read). On ElevenLabs’ free plan, what it speaks is for your own non-commercial use.",
+    "Save key",
+    "Voice model",
+    "Prices are ElevenLabs’ pay-as-you-go rates; a subscription’s included characters cost less.",
+    "Eleven v4 Turbo (default)",
+    "Fast, about $2.20 an hour of listening",
+    "Eleven v4",
+    "The most natural, about $4.30 an hour of listening",
+    "Save voice model",
+    "Readwise",
+    "With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones you have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it.",
+    "Readwise access token",
+    "Copy your token from readwise.io/access_token while signed in to Readwise.",
+    "Save token",
+    "Account",
+    "sk-ant-…",
+    "sk-…",
+    "https://openrouter.ai/api/v1",
+    "llama3.3",
+    "kokoro",
+    "af_heart, am_michael",
+    "Your ElevenLabs API key",
+    "Your Readwise access token",
+  ],
+  "title": "API keys | Folio",
+}
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=anthropic 1`] = `
+[
+  "That doesn’t look like an Anthropic API key. Keys start with sk-ant- and have no spaces.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=anthropic&provider=anthropic 1`] = `
+[
+  "That doesn’t look like an Anthropic API key. Keys start with sk-ant- and have no spaces.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=anthropic&provider=compatible 1`] = `[]`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=anthropic&provider=elevenlabs 1`] = `
+[
+  "That’s an Anthropic key. Paste it in the Anthropic section above.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=anthropic&provider=openai 1`] = `
+[
+  "That’s an Anthropic key. Paste it in the Anthropic section above.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=anthropic&provider=readwise 1`] = `
+[
+  "That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-address 1`] = `
+[
+  "Folio won’t call that address: it is on a private, local or reserved network.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-address&provider=anthropic 1`] = `
+[
+  "Folio won’t call that address: it is on a private, local or reserved network.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-address&provider=compatible 1`] = `
+[
+  "Folio won’t call that address: it is on a private, local or reserved network.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-address&provider=elevenlabs 1`] = `
+[
+  "Folio won’t call that address: it is on a private, local or reserved network.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-address&provider=openai 1`] = `
+[
+  "Folio won’t call that address: it is on a private, local or reserved network.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-address&provider=readwise 1`] = `
+[
+  "Folio won’t call that address: it is on a private, local or reserved network.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-context 1`] = `
+[
+  "Enter the context size in tokens, a whole number from 4,000 to 2,000,000.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-context&provider=anthropic 1`] = `
+[
+  "Enter the context size in tokens, a whole number from 4,000 to 2,000,000.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-context&provider=compatible 1`] = `
+[
+  "Enter the context size in tokens, a whole number from 4,000 to 2,000,000.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-context&provider=elevenlabs 1`] = `
+[
+  "Enter the context size in tokens, a whole number from 4,000 to 2,000,000.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-context&provider=openai 1`] = `
+[
+  "Enter the context size in tokens, a whole number from 4,000 to 2,000,000.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-context&provider=readwise 1`] = `
+[
+  "Enter the context size in tokens, a whole number from 4,000 to 2,000,000.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-model 1`] = `
+[
+  "Enter the model’s name as your endpoint lists it, in at most 200 characters.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-model&provider=anthropic 1`] = `
+[
+  "Enter the model’s name as your endpoint lists it, in at most 200 characters.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-model&provider=compatible 1`] = `
+[
+  "Enter the model’s name as your endpoint lists it, in at most 200 characters.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-model&provider=elevenlabs 1`] = `
+[
+  "Enter the model’s name as your endpoint lists it, in at most 200 characters.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-model&provider=openai 1`] = `
+[
+  "Enter the model’s name as your endpoint lists it, in at most 200 characters.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-model&provider=readwise 1`] = `
+[
+  "Enter the model’s name as your endpoint lists it, in at most 200 characters.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-own-host 1`] = `
+[
+  "That’s this Folio server’s own address.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-own-host&provider=anthropic 1`] = `
+[
+  "That’s this Folio server’s own address.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-own-host&provider=compatible 1`] = `
+[
+  "That’s this Folio server’s own address.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-own-host&provider=elevenlabs 1`] = `
+[
+  "That’s this Folio server’s own address.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-own-host&provider=openai 1`] = `
+[
+  "That’s this Folio server’s own address.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-own-host&provider=readwise 1`] = `
+[
+  "That’s this Folio server’s own address.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-redirect 1`] = `
+[
+  "That address redirects somewhere else. Enter the address it redirects to.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-redirect&provider=anthropic 1`] = `
+[
+  "That address redirects somewhere else. Enter the address it redirects to.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-redirect&provider=compatible 1`] = `
+[
+  "That address redirects somewhere else. Enter the address it redirects to.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-redirect&provider=elevenlabs 1`] = `
+[
+  "That address redirects somewhere else. Enter the address it redirects to.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-redirect&provider=openai 1`] = `
+[
+  "That address redirects somewhere else. Enter the address it redirects to.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-redirect&provider=readwise 1`] = `
+[
+  "That address redirects somewhere else. Enter the address it redirects to.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-scheme 1`] = `
+[
+  "This server calls endpoints over https:// only.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-scheme&provider=anthropic 1`] = `
+[
+  "This server calls endpoints over https:// only.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-scheme&provider=compatible 1`] = `
+[
+  "This server calls endpoints over https:// only.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-scheme&provider=elevenlabs 1`] = `
+[
+  "This server calls endpoints over https:// only.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-scheme&provider=openai 1`] = `
+[
+  "This server calls endpoints over https:// only.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-scheme&provider=readwise 1`] = `
+[
+  "This server calls endpoints over https:// only.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-speech-model 1`] = `
+[
+  "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-speech-model&provider=anthropic 1`] = `
+[
+  "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-speech-model&provider=compatible 1`] = `
+[
+  "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-speech-model&provider=elevenlabs 1`] = `
+[
+  "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-speech-model&provider=openai 1`] = `
+[
+  "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-speech-model&provider=readwise 1`] = `
+[
+  "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-url 1`] = `
+[
+  "Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-url&provider=anthropic 1`] = `
+[
+  "Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-url&provider=compatible 1`] = `
+[
+  "Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-url&provider=elevenlabs 1`] = `
+[
+  "Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-url&provider=openai 1`] = `
+[
+  "Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-url&provider=readwise 1`] = `
+[
+  "Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voice 1`] = `
+[
+  "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voice&provider=anthropic 1`] = `
+[
+  "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voice&provider=compatible 1`] = `
+[
+  "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voice&provider=elevenlabs 1`] = `
+[
+  "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voice&provider=openai 1`] = `
+[
+  "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voice&provider=readwise 1`] = `
+[
+  "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voices 1`] = `
+[
+  "Name at least one voice for read aloud.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voices&provider=anthropic 1`] = `
+[
+  "Name at least one voice for read aloud.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voices&provider=compatible 1`] = `
+[
+  "Name at least one voice for read aloud.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voices&provider=elevenlabs 1`] = `
+[
+  "Name at least one voice for read aloud.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voices&provider=openai 1`] = `
+[
+  "Name at least one voice for read aloud.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voices&provider=readwise 1`] = `
+[
+  "Name at least one voice for read aloud.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=failed 1`] = `
+[
+  "Something went wrong. Try again in a few minutes.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=failed&provider=anthropic 1`] = `
+[
+  "Something went wrong. Try again in a few minutes.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=failed&provider=compatible 1`] = `
+[
+  "Something went wrong. Try again in a few minutes.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=failed&provider=elevenlabs 1`] = `
+[
+  "Something went wrong. Try again in a few minutes.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=failed&provider=openai 1`] = `
+[
+  "Something went wrong. Try again in a few minutes.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=failed&provider=readwise 1`] = `
+[
+  "Something went wrong. Try again in a few minutes.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=invalid 1`] = `
+[
+  "That request wasn’t understood. Try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=invalid&provider=anthropic 1`] = `
+[
+  "That request wasn’t understood. Try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=invalid&provider=compatible 1`] = `
+[
+  "That request wasn’t understood. Try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=invalid&provider=elevenlabs 1`] = `
+[
+  "That request wasn’t understood. Try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=invalid&provider=openai 1`] = `
+[
+  "That request wasn’t understood. Try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=invalid&provider=readwise 1`] = `
+[
+  "That request wasn’t understood. Try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=limit 1`] = `
+[
+  "Too many key changes in the last hour. Try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=limit&provider=anthropic 1`] = `
+[
+  "Too many key changes in the last hour. Try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=limit&provider=compatible 1`] = `
+[
+  "Too many key changes in the last hour. Try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=limit&provider=elevenlabs 1`] = `
+[
+  "Too many key changes in the last hour. Try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=limit&provider=openai 1`] = `
+[
+  "Too many key changes in the last hour. Try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=limit&provider=readwise 1`] = `
+[
+  "Too many key changes in the last hour. Try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=openai 1`] = `
+[
+  "That’s an OpenAI key. Paste it in the OpenAI section below.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=openai&provider=anthropic 1`] = `
+[
+  "That’s an OpenAI key. Paste it in the OpenAI section below.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=openai&provider=compatible 1`] = `[]`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=openai&provider=elevenlabs 1`] = `
+[
+  "That doesn’t look like an ElevenLabs API key.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=openai&provider=openai 1`] = `
+[
+  "That doesn’t look like an OpenAI API key. Keys start with sk- and have no spaces.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=openai&provider=readwise 1`] = `
+[
+  "That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=permission 1`] = `
+[
+  "This key was rejected.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=permission&provider=anthropic 1`] = `
+[
+  "This key was rejected.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=permission&provider=compatible 1`] = `
+[
+  "Your endpoint refused this key.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=permission&provider=elevenlabs 1`] = `
+[
+  "This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=permission&provider=openai 1`] = `
+[
+  "This key was rejected.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=permission&provider=readwise 1`] = `
+[
+  "Readwise refused this token. Copy a new one from readwise.io/access_token.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-busy 1`] = `
+[
+  "Readwise isn’t taking highlights right now. Folio will try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-busy&provider=anthropic 1`] = `
+[
+  "Readwise isn’t taking highlights right now. Folio will try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-busy&provider=compatible 1`] = `
+[
+  "Readwise isn’t taking highlights right now. Folio will try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-busy&provider=elevenlabs 1`] = `
+[
+  "Readwise isn’t taking highlights right now. Folio will try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-busy&provider=openai 1`] = `
+[
+  "Readwise isn’t taking highlights right now. Folio will try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-busy&provider=readwise 1`] = `
+[
+  "Readwise isn’t taking highlights right now. Folio will try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-refused 1`] = `
+[
+  "Readwise refused your token. Save a new one.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-refused&provider=anthropic 1`] = `
+[
+  "Readwise refused your token. Save a new one.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-refused&provider=compatible 1`] = `
+[
+  "Readwise refused your token. Save a new one.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-refused&provider=elevenlabs 1`] = `
+[
+  "Readwise refused your token. Save a new one.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-refused&provider=openai 1`] = `
+[
+  "Readwise refused your token. Save a new one.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-refused&provider=readwise 1`] = `
+[
+  "Readwise refused your token. Save a new one.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=rejected 1`] = `
+[
+  "This key was rejected.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=rejected&provider=anthropic 1`] = `
+[
+  "This key was rejected.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=rejected&provider=compatible 1`] = `
+[
+  "Your endpoint refused this key.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=rejected&provider=elevenlabs 1`] = `
+[
+  "This key was rejected.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=rejected&provider=openai 1`] = `
+[
+  "This key was rejected.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=rejected&provider=readwise 1`] = `
+[
+  "Readwise refused this token. Copy a new one from readwise.io/access_token.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=shape 1`] = `
+[
+  "That doesn’t look like an Anthropic API key. Keys start with sk-ant- and have no spaces.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=shape&provider=anthropic 1`] = `
+[
+  "That doesn’t look like an Anthropic API key. Keys start with sk-ant- and have no spaces.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=shape&provider=compatible 1`] = `
+[
+  "An API key is at most 300 characters, with no spaces.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=shape&provider=elevenlabs 1`] = `
+[
+  "That doesn’t look like an ElevenLabs API key.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=shape&provider=openai 1`] = `
+[
+  "That doesn’t look like an OpenAI API key. Keys start with sk- and have no spaces.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=shape&provider=readwise 1`] = `
+[
+  "That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unavailable 1`] = `
+[
+  "Couldn’t check the key, try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unavailable&provider=anthropic 1`] = `
+[
+  "Couldn’t check the key, try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unavailable&provider=compatible 1`] = `
+[
+  "Couldn’t check the key, try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unavailable&provider=elevenlabs 1`] = `
+[
+  "Couldn’t check the key, try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unavailable&provider=openai 1`] = `
+[
+  "Couldn’t check the key, try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unavailable&provider=readwise 1`] = `
+[
+  "Couldn’t check the token with Readwise, try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unreachable 1`] = `
+[
+  "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unreachable&provider=anthropic 1`] = `
+[
+  "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unreachable&provider=compatible 1`] = `
+[
+  "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unreachable&provider=elevenlabs 1`] = `
+[
+  "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unreachable&provider=openai 1`] = `
+[
+  "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unreachable&provider=readwise 1`] = `
+[
+  "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=deleted 1`] = `
+[
+  "Key deleted.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=endpoint-removed&provider=compatible 1`] = `
+[
+  "Endpoint removed.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=endpoint-saved&provider=compatible 1`] = `
+[
+  "Endpoint saved.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=endpoint-unlisted&provider=compatible 1`] = `
+[
+  "Endpoint saved. Its list of models doesn’t name this one, but some servers don’t list every model they run, so check the name if answers fail.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=model-saved 1`] = `
+[
+  "Model saved.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=readwise-nothing 1`] = `
+[
+  "Nothing was waiting to go to Readwise.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=readwise-running 1`] = `
+[
+  "Folio is already sending your highlights to Readwise.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=readwise-sent 1`] = `
+[
+  "Your waiting highlights were sent to Readwise.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=saved 1`] = `
+[
+  "Key saved.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?status=speech-model-saved 1`] = `
+[
+  "Voice model saved.",
+]
+`;

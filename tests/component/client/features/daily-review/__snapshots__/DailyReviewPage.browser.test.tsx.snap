@@ -1,0 +1,55 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the daily review’s listening text > reads in English as it did before translation: Listen 1`] = `
+[
+  "HIGHLIGHTS",
+  "Daily review",
+  "A few of your highlights each day, from across your books.",
+  "1 of 1",
+  "Listen",
+  "Yellow highlight:",
+  "Ƥáśśáĝé",
+  "Éḿḿá · Áúśţéñ",
+  "p. 3",
+  "Keep",
+  "Less often",
+  "Don’t show again",
+  "Highlights a day",
+  "Highlights a day",
+  "Off",
+  "3",
+  "5",
+  "10",
+  "15",
+  "Save",
+  "A day already under way keeps its highlights; a new number counts from tomorrow.",
+  "From Éḿḿá",
+]
+`;
+
+exports[`the daily review’s listening text > reads in English as it did before translation: Pause 1`] = `
+[
+  "HIGHLIGHTS",
+  "Daily review",
+  "A few of your highlights each day, from across your books.",
+  "1 of 1",
+  "Pause",
+  "Yellow highlight:",
+  "Ƥáśśáĝé",
+  "Éḿḿá · Áúśţéñ",
+  "p. 3",
+  "Keep",
+  "Less often",
+  "Don’t show again",
+  "Highlights a day",
+  "Highlights a day",
+  "Off",
+  "3",
+  "5",
+  "10",
+  "15",
+  "Save",
+  "A day already under way keeps its highlights; a new number counts from tomorrow.",
+  "From Éḿḿá",
+]
+`;

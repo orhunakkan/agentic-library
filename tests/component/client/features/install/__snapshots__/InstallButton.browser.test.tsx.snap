@@ -1,0 +1,17 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`InstallButton’s text > reads in English as it did before translation: offered 1`] = `
+[
+  "Install app",
+]
+`;
+
+exports[`InstallButton’s text > reads in English as it did before translation: the steps 1`] = `
+[
+  "Install app",
+  "Install Folio",
+  "Tap the Share button, then Add to Home Screen. Folio then opens from your Home Screen in its own window.",
+  "The Home Screen app keeps its own sign-in and settings, so sign in there once more.",
+  "Done",
+]
+`;

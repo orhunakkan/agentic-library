@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/confirm-email'
 import type { ConfirmPage } from '~/server/email/actions'
 import { expectNoAxeViolations } from '../../support/client/axe'
+import { pageText } from '../../support/client/page-text'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -81,5 +82,22 @@ describe('the confirm-email page', () => {
   it('says confirming isn’t working', async () => {
     await openConfirm({ state: 'unavailable' })
     await expect.element(alert).toHaveTextContent('Confirming isn’t working right now. Try again in a few minutes.')
+  })
+})
+
+const CONFIRM_STATES: [state: string, answer: ConfirmPage][] = [
+  ['ready', { state: 'ready', email: 'ádá@éxámƥļé.çóm' }],
+  ['email off', { state: 'off' }],
+  ['unavailable', { state: 'unavailable' }],
+  ['a dead link', { state: 'invalid' }],
+  ['signed out', { state: 'signed-out' }],
+  ['another account', { state: 'other-account' }],
+]
+
+describe('the confirm-email page’s text', () => {
+  it.each(CONFIRM_STATES)('reads in English as it did before translation: %s', async (_state, answer) => {
+    const router = await openConfirm(answer)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(pageText(router)).toMatchSnapshot()
   })
 })

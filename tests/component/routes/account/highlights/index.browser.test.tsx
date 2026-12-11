@@ -8,6 +8,7 @@ import { isFiltering, matchesHighlight, parseHighlightFilter } from '~/shared/hi
 import type { HighlightView } from '~/shared/highlights/group'
 import { countTags } from '~/shared/highlights/tags'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageText, shownText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
 
 type PageData = Exclude<HighlightsPageState, { kind: 'signed_out' } | { kind: 'not_found' }>
@@ -687,5 +688,132 @@ describe('searching every book from the main page', () => {
     shareLinkOf(HITS[1]?.id ?? '')?.click()
     await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
     expect(share.mock.calls[0]?.[0].title).toBe('My notes')
+  })
+})
+
+/** A book and its highlights with accented text, so no data reads as English: two chapters and a lost passage. */
+const ÉMMÁ = { slug: 'emma', title: 'Éḿḿá', author: 'Јáñé Áúśţéñ', removed: false }
+
+function placed(id: string, chapterIndex: number, page: number, extra: Partial<HighlightView> = {}): HighlightView {
+  const base = view(id, 'Ŵíţĥ á çóḿƒóŕţáƀļé ĥóḿé', 'blue', null, chapterIndex * 10 + page)
+  return {
+    ...base,
+    place: base.place && {
+      ...base.place,
+      chapterIndex,
+      chapterTitle: `Ćĥáƥţéŕ ${chapterIndex + 1}`,
+      page,
+      label: `Ch. ${chapterIndex + 1} · p. ${page}`,
+    },
+    ...extra,
+  }
+}
+
+const ÉMMÁ_HIGHLIGHTS = [
+  placed('1', 0, 1, { color: 'yellow', note: 'Á ńóţé', tags: ['ţáĝ'] }),
+  placed('2', 0, 2, { color: 'green' }),
+  placed('3', 1, 1, { color: 'pink', tags: ['ţáĝ', 'óţĥéŕ'] }),
+  placed('4', 1, 2, { status: 'missing', place: null }),
+]
+
+const bookPage = (highlights: HighlightView[], book = ÉMMÁ, total = ÉMMÁ_HIGHLIGHTS.length): PageData => ({
+  kind: 'book',
+  book,
+  total,
+  highlights,
+  tags: countTags(ÉMMÁ_HIGHLIGHTS),
+  tagsInUse: ['ţáĝ', 'óţĥéŕ'],
+})
+
+const ÉMMÁ_HIT = {
+  id: '6f1c0000-0000-4000-8000-0000000000d1',
+  color: 'yellow' as const,
+  text: 'Ŵíţĥ á çóḿƒóŕţáƀļé ĥóḿé',
+  note: 'Á ńóţé',
+  tags: ['ţáĝ'],
+  updatedAt: '2026-11-29T10:00:00.000Z',
+  book: ÉMMÁ,
+}
+
+/** The page's states: a query, and what getHighlightsPage sends. */
+const TEXT_STATES: [state: string, query: string, data: PageData][] = [
+  ['no highlights yet', '', { kind: 'all', books: [], readwise: false, tags: [] }],
+  [
+    'books with highlights',
+    '',
+    {
+      kind: 'all',
+      books: [
+        { ...ÉMMÁ, highlights: 4, notes: 1, updatedAt: '2026-11-29T10:00:00.000Z' },
+        {
+          ...ÉMMÁ,
+          slug: 'gone',
+          title: 'Ĝóñé',
+          author: '',
+          removed: true,
+          highlights: 1,
+          notes: 0,
+          updatedAt: '2026-11-28T10:00:00.000Z',
+        },
+      ],
+      readwise: true,
+      tags: countTags(ÉMMÁ_HIGHLIGHTS),
+    },
+  ],
+  [
+    'matches in every book',
+    '?q=%C3%A1',
+    {
+      kind: 'search',
+      filter: { q: 'á' },
+      hits: [
+        ÉMMÁ_HIT,
+        {
+          ...ÉMMÁ_HIT,
+          id: '6f1c0000-0000-4000-8000-0000000000d2',
+          note: null,
+          tags: [],
+          book: { ...ÉMMÁ, author: '' },
+        },
+      ],
+      more: false,
+      tags: [],
+    },
+  ],
+  [
+    'one match in every book',
+    '?q=%C3%A1',
+    { kind: 'search', filter: { q: 'á' }, hits: [ÉMMÁ_HIT], more: false, tags: [] },
+  ],
+  ['too many matches', '?q=%C3%A1', { kind: 'search', filter: { q: 'á' }, hits: [ÉMMÁ_HIT], more: true, tags: [] }],
+  ['no match in every book', '?q=%C3%A1', { kind: 'search', filter: { q: 'á' }, hits: [], more: false, tags: [] }],
+  ['a book’s highlights', '?book=emma', bookPage(ÉMMÁ_HIGHLIGHTS)],
+  ['a book’s highlights, filtered', '?book=emma&color=green', bookPage(ÉMMÁ_HIGHLIGHTS.slice(1, 2))],
+  ['one highlight in a book', '?book=emma', bookPage(ÉMMÁ_HIGHLIGHTS.slice(0, 1), ÉMMÁ, 1)],
+  ['no match in a book', '?book=emma&color=pink&noted=1', bookPage([])],
+  ['a book with no highlights', '?book=emma', bookPage([], ÉMMÁ, 0)],
+  ['a removed book', '?book=emma', bookPage(ÉMMÁ_HIGHLIGHTS, { ...ÉMMÁ, removed: true })],
+]
+
+const NOTICE_QUERIES = [
+  ...['deleted', 'deleted-book', 'tagged'].map((status) => `?book=emma&status=${status}`),
+  ...['missing', 'invalid', 'unavailable', 'tags'].map((error) => `?book=emma&error=${error}`),
+]
+
+describe('the highlights page’s text', () => {
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, query, data) => {
+    server.getHighlightsPage.mockResolvedValue(data)
+    const router = await open(query)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    for (const summary of document.querySelectorAll('summary')) summary.click()
+    expect(pageText(router)).toMatchSnapshot()
+  })
+
+  it.each(NOTICE_QUERIES)('says each notice in English as before: %s', async (query) => {
+    server.getHighlightsPage.mockResolvedValue(bookPage(ÉMMÁ_HIGHLIGHTS))
+    await open(query)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const notices = [...document.querySelectorAll<HTMLElement>('[role="status"], [role="alert"]')]
+    expect(notices.flatMap((notice) => shownText(notice))).toMatchSnapshot()
   })
 })

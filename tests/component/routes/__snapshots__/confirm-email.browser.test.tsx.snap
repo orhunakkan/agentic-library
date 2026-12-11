@@ -1,0 +1,70 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the confirm-email page’s text > reads in English as it did before translation: a dead link 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Confirm your email address",
+    "This link has expired or was already used.",
+    "Send a new one from your account",
+  ],
+  "title": "Confirm your email address | Folio",
+}
+`;
+
+exports[`the confirm-email page’s text > reads in English as it did before translation: another account 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Confirm your email address",
+    "This link is for a different account. Sign out, then open it again.",
+  ],
+  "title": "Confirm your email address | Folio",
+}
+`;
+
+exports[`the confirm-email page’s text > reads in English as it did before translation: email off 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Confirm your email address",
+    "Email isn’t set up on this server, so there is nothing to confirm.",
+  ],
+  "title": "Confirm your email address | Folio",
+}
+`;
+
+exports[`the confirm-email page’s text > reads in English as it did before translation: ready 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Confirm your email address",
+    "Use ádá@éxámƥļé.çóm as your account’s email address?",
+    "Confirm address",
+  ],
+  "title": "Confirm your email address | Folio",
+}
+`;
+
+exports[`the confirm-email page’s text > reads in English as it did before translation: signed out 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Confirm your email address",
+    "Sign in to confirm this address. The link only works for the account that asked for it.",
+    "Sign in",
+  ],
+  "title": "Confirm your email address | Folio",
+}
+`;
+
+exports[`the confirm-email page’s text > reads in English as it did before translation: unavailable 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Confirm your email address",
+    "Confirming isn’t working right now. Try again in a few minutes.",
+  ],
+  "title": "Confirm your email address | Folio",
+}
+`;

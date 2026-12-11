@@ -17,6 +17,7 @@ import { REPO_ID } from '../../../../fixtures/offline-repos'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { audioFolderOf, clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
 import { mount } from '../../../../support/client/mount'
+import { shownText } from '../../../../support/client/page-text'
 
 /**
  * The downloads are kept for real in Chromium's Cache Storage and OPFS, as finished downloads leave them, and removed
@@ -24,10 +25,10 @@ import { mount } from '../../../../support/client/mount'
  */
 
 /** Keeps a book's entry in the books cache, with `bytes` in its summary. */
-async function keepBook(bytes: number) {
+async function keepBook(bytes: number, title = 'Essays') {
   const summary = {
     slug: 'essays',
-    title: 'Essays',
+    title,
     author: 'Emerson',
     owner: null,
     bytes,
@@ -42,12 +43,12 @@ async function keepBook(bytes: number) {
 }
 
 /** Keeps a repository's entry in the repositories cache, with `bytes` in its summary. */
-async function keepRepo(bytes: number) {
+async function keepRepo(bytes: number, owner = 'folio-test', name = 'sample') {
   const summary: RepoCopySummary = {
     id: REPO_ID,
     account: 'ada',
-    owner: 'folio-test',
-    name: 'sample',
+    owner,
+    name,
     commit: '1'.repeat(40),
     bytes,
     savedAt: 2,
@@ -60,8 +61,8 @@ async function keepRepo(bytes: number) {
   )
 }
 
-const keepAudio = (bytes: number) =>
-  keepAudioCopy(privateAudiobook({ files: [{ n: 1, bytes, mediaType: 'audio/mp4' }], audioBytes: bytes }))
+const keepAudio = (bytes: number, title = 'The Waves') =>
+  keepAudioCopy(privateAudiobook({ title, files: [{ n: 1, bytes, mediaType: 'audio/mp4' }], audioBytes: bytes }))
 
 const estimate = (value: StorageEstimate) => vi.spyOn(navigator.storage, 'estimate').mockResolvedValue(value)
 
@@ -134,5 +135,31 @@ describe('DeviceDownloads', () => {
     await userEvent.click(page.getByRole('button', { name: 'Remove folio-test/sample' }))
     await expect.poll(() => page.getByTestId('device-downloads').query()).toBeNull()
     expect(await caches.has(REPOS_CACHE)).toBe(false)
+  })
+})
+
+/** Keeps a download of each kind, their titles accented so no data reads as English. */
+async function keepOneOfEach() {
+  await keepBook(2 * MB, 'Éśśáýś')
+  await keepRepo(3 * MB, 'ƒóļíó', 'śáḿƥļé')
+  await keepAudio(4096, 'Ŵáṽéś')
+}
+
+describe('DeviceDownloads’ text', () => {
+  it('reads in English as it did before translation: three downloads', async () => {
+    await keepOneOfEach()
+    show()
+    await expect.poll(() => rows.all().length).toBe(3)
+    await expect.element(page.getByTestId('device-downloads-allowance')).toBeVisible()
+    expect(shownText()).toMatchSnapshot()
+  })
+
+  it('reads in English as it did before translation: one removed', async () => {
+    await keepOneOfEach()
+    show()
+    await userEvent.click(page.getByRole('button', { name: 'Remove Ŵáṽéś' }))
+    await expect.poll(() => rows.all().length).toBe(2)
+    await expect.element(page.getByRole('status').last()).toBeVisible()
+    expect(shownText()).toMatchSnapshot()
   })
 })

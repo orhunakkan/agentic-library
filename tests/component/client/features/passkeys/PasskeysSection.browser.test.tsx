@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { PasskeysSection } from '~/client/features/passkeys/PasskeysSection'
 import { mount } from '../../../../support/client/mount'
+import { shownText } from '../../../../support/client/page-text'
 
 /** The server's answer to the password, as POST /account/passkeys/options gives it for a wrong one. */
 const answer = (status: number, body: unknown) =>
@@ -85,5 +86,61 @@ describe('PasskeysSection', () => {
       '/account/passkeys/options',
       expect.objectContaining({ body: JSON.stringify({ password: '' }) }),
     )
+  })
+})
+
+const LAPTOP = {
+  id: '2b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+  name: 'Ļáƥţóƥ',
+  createdAt: '2026-03-01T10:00:00Z',
+  lastUsedAt: null,
+  backedUp: true,
+}
+
+/** What the section says when the server refuses to start adding a passkey, by its code. */
+const REFUSALS = ['password', 'quota', 'expired', 'taken', 'refused', 'invalid', 'failed', 'signed_out'] as const
+
+describe('PasskeysSection’s text', () => {
+  it.each(REFUSALS)('reads in English as it did before translation: refused with %s', async (code) => {
+    fetchSpy.mockResolvedValue(answer(400, { error: code }))
+    mount(<PasskeysSection username="reader" initial={[LAPTOP]} max={10} removed={null} />)
+    await page.getByRole('button', { name: 'Add a passkey' }).click()
+    await password.fill('a long enough passphrase')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect.element(page.getByRole('alert')).toBeVisible()
+    expect(shownText()).toMatchSnapshot()
+  })
+
+  it('reads in English as it did before translation: no network', async () => {
+    fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'))
+    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={null} />)
+    await page.getByRole('button', { name: 'Add a passkey' }).click()
+    await password.fill('a long enough passphrase')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect.element(page.getByRole('alert')).toBeVisible()
+    expect(shownText()).toMatchSnapshot()
+  })
+
+  it('reads in English as it did before translation: waiting for the passkey', async () => {
+    fetchSpy.mockReturnValue(new Promise<Response>(() => {}))
+    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={null} />)
+    await page.getByRole('button', { name: 'Add a passkey' }).click()
+    await password.fill('a long enough passphrase')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect.element(section.getByRole('button', { disabled: true })).toBeVisible()
+    expect(shownText()).toMatchSnapshot()
+  })
+
+  it('reads in English as it did before translation: a browser with no passkeys', async () => {
+    vi.stubGlobal('PublicKeyCredential', undefined)
+    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={null} />)
+    await expect.element(page.getByTestId('passkey-unsupported')).toBeVisible()
+    expect(shownText()).toMatchSnapshot()
+  })
+
+  it('reads in English as it did before translation: at the most passkeys', async () => {
+    mount(<PasskeysSection username="reader" initial={[LAPTOP]} max={1} removed={null} />)
+    await expect.element(page.getByTestId('passkey-quota')).toBeVisible()
+    expect(shownText()).toMatchSnapshot()
   })
 })

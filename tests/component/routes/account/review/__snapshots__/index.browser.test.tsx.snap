@@ -1,0 +1,253 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Daily review page’s text > reads in English as it did before translation: a highlight to review 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "2 of 3",
+    "Green highlight:",
+    "Ƥáśśáĝé h2",
+    "Note:",
+    "Śĥáŕƥ.",
+    "Éḿḿá · Јáñé Áúśţéñ",
+    "p. 12",
+    "Keep",
+    "Less often",
+    "Don’t show again",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+    "From Éḿḿá",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: a highlight with no place or author 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "1 of 1",
+    "Yellow highlight:",
+    "Ƥáśśáĝé h1",
+    "Keep",
+    "Less often",
+    "Don’t show again",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+    "A highlight",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: a save that failed 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "1 of 1",
+    "Couldn’t save that. Try again.",
+    "Yellow highlight:",
+    "Ƥáśśáĝé h1",
+    "Éḿḿá · Јáñé Áúśţéñ",
+    "Ch. 1 · p. 1",
+    "Keep",
+    "Less often",
+    "Don’t show again",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+    "From Éḿḿá",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: error invalid 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "That wasn’t saved. Try again.",
+    "Highlight passages while you read, and a few will come back here each day. Go to your library",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: error missing 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "That highlight isn’t in today’s review any more. It may have been deleted, or a new day has begun.",
+    "Highlight passages while you read, and a few will come back here each day. Go to your library",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: error unavailable 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "Something went wrong. Try again in a few minutes.",
+    "Highlight passages while you read, and a few will come back here each day. Go to your library",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: nothing highlighted 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "Highlight passages while you read, and a few will come back here each day. Go to your library",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: review off 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "Daily review is off.",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: size saved 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "Highlights a day saved.",
+    "Highlight passages while you read, and a few will come back here each day. Go to your library",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: the day done 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "1 of 1",
+    "That’s today’s review. More tomorrow.",
+    "Highlights a day",
+    "Highlights a day",
+    "Off",
+    "3",
+    "5",
+    "10",
+    "15",
+    "Save",
+    "A day already under way keeps its highlights; a new number counts from tomorrow.",
+  ],
+  "title": "Daily review | Folio",
+}
+`;
+
+exports[`the Daily review page’s text > reads in English as it did before translation: unavailable 1`] = `
+{
+  "text": [
+    "HIGHLIGHTS",
+    "Daily review",
+    "A few of your highlights each day, from across your books.",
+    "Your daily review couldn’t be read. Try again in a few minutes.",
+  ],
+  "title": "Daily review | Folio",
+}
+`;

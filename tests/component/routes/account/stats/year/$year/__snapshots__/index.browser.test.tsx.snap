@@ -1,0 +1,194 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the year in review’s text > reads in English as it did before translation: a finished year 1`] = `
+{
+  "text": [
+    "READING STATS",
+    "Your 2025 in reading",
+    "Show book covers and titles",
+    "Download image",
+    "Share image",
+    "The year in numbers",
+    "Time reading and listening",
+    "2 h 30 min",
+    "Reading 2 h · Listening 30 min",
+    "Days read",
+    "142 days",
+    "Longest run",
+    "23 days in a row",
+    "Busiest month",
+    "Most in March",
+    "Books finished",
+    "2 books (1 re-read)",
+    "Highlights made",
+    "1,318",
+    "Most highlighted",
+    "Éḿḿá",
+    "40 highlights",
+    "Books you finished",
+    "Ţíţļé éḿḿá",
+    "Јáñé Áúśţéñ",
+    "Finished 15 March",
+    "Ţíţļé ƥéŕśúáśíóñ",
+    "Finished 2 November",
+    "Read again",
+    "All reading stats",
+    "2026",
+    "2024",
+    "Your 2025 in reading: 2 hours reading and listening, 142 days with reading, 23 days in a row, 2 books finished, 1,318 highlights. Most highlighted: Éḿḿá.",
+    "Other years",
+  ],
+  "title": "Your 2025 in reading | Folio",
+}
+`;
+
+exports[`the year in review’s text > reads in English as it did before translation: a year so far, ones 1`] = `
+{
+  "text": [
+    "READING STATS",
+    "Your 2026 so far",
+    "Show book covers and titles",
+    "Download image",
+    "Share image",
+    "The year in numbers",
+    "Time reading and listening",
+    "1 min",
+    "Reading 1 min",
+    "Days read",
+    "1 day",
+    "Longest run",
+    "1 day in a row",
+    "Busiest month",
+    "None",
+    "Books finished",
+    "1 book (1 re-read)",
+    "Highlights made",
+    "1",
+    "Most highlighted",
+    "Éḿḿá",
+    "1 highlight",
+    "Books you finished",
+    "Ţíţļé éḿḿá",
+    "Јáñé Áúśţéñ",
+    "Finished 2 January",
+    "Read again",
+    "All reading stats",
+    "Your 2026 so far: 1 minute reading and listening, 1 day with reading, 1 day in a row, 1 book finished, 1 highlight. Most highlighted: Éḿḿá.",
+    "Other years",
+  ],
+  "title": "Your 2026 so far | Folio",
+}
+`;
+
+exports[`the year in review’s text > reads in English as it did before translation: an empty finished year 1`] = `
+{
+  "text": [
+    "READING STATS",
+    "Your 2025 in reading",
+    "Nothing read in 2025.",
+    "All reading stats",
+    "2026",
+    "Other years",
+  ],
+  "title": "Your 2025 in reading | Folio",
+}
+`;
+
+exports[`the year in review’s text > reads in English as it did before translation: an empty year so far 1`] = `
+{
+  "text": [
+    "READING STATS",
+    "Your 2026 so far",
+    "Nothing read in 2026 yet. Time you spend reading while signed in shows here.",
+    "All reading stats",
+    "Other years",
+  ],
+  "title": "Your 2026 so far | Folio",
+}
+`;
+
+exports[`the year in review’s text > reads in English as it did before translation: time but no books or highlights 1`] = `
+{
+  "text": [
+    "READING STATS",
+    "Your 2025 in reading",
+    "Show book covers and titles",
+    "Download image",
+    "Share image",
+    "The year in numbers",
+    "Time reading and listening",
+    "2 h",
+    "Reading 2 h",
+    "Days read",
+    "2 days",
+    "Longest run",
+    "2 days in a row",
+    "Busiest month",
+    "None",
+    "Books finished",
+    "0 books",
+    "Highlights made",
+    "0",
+    "Most highlighted",
+    "None",
+    "Books you finished",
+    "No books finished in 2025.",
+    "All reading stats",
+    "Your 2025 in reading: 2 hours reading and listening, 2 days with reading, 2 days in a row.",
+    "Other years",
+  ],
+  "title": "Your 2025 in reading | Folio",
+}
+`;
+
+exports[`the year in review’s text > reads in English as it did before translation: unavailable 1`] = `
+{
+  "text": [
+    "READING STATS",
+    "Year in review",
+    "Your year in review can’t be loaded right now. Try again in a moment.",
+  ],
+  "title": "Year in review | Folio",
+}
+`;
+
+exports[`the year in review’s text > reads in English as it did before translation: without covers, after a share that failed 1`] = `
+{
+  "text": [
+    "READING STATS",
+    "Your 2025 in reading",
+    "Show book covers and titles",
+    "Download image",
+    "Share image",
+    "Couldn’t share the image. Download it instead.",
+    "The year in numbers",
+    "Time reading and listening",
+    "2 h 30 min",
+    "Reading 2 h · Listening 30 min",
+    "Days read",
+    "142 days",
+    "Longest run",
+    "23 days in a row",
+    "Busiest month",
+    "Most in March",
+    "Books finished",
+    "2 books (1 re-read)",
+    "Highlights made",
+    "1,318",
+    "Most highlighted",
+    "Éḿḿá",
+    "40 highlights",
+    "Books you finished",
+    "Ţíţļé éḿḿá",
+    "Јáñé Áúśţéñ",
+    "Finished 15 March",
+    "Ţíţļé ƥéŕśúáśíóñ",
+    "Finished 2 November",
+    "Read again",
+    "All reading stats",
+    "Your 2025 in reading: 2 hours reading and listening, 142 days with reading, 23 days in a row, 2 books finished, 1,318 highlights.",
+    "Other years",
+  ],
+  "title": "Your 2025 in reading | Folio",
+}
+`;

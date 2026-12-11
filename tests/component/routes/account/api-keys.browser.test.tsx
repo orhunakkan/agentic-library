@@ -1,10 +1,12 @@
 import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { API_KEY_ERRORS, API_KEY_STATUSES, ENDPOINT_ERRORS } from '~/client/features/account/account-messages'
 import { Route } from '~/routes/account/api-keys'
 import type { AiChoice } from '~/shared/lib/ai-models'
 import type { SpeechModelId } from '~/shared/lib/speech-models'
 import { expectNoAxeViolations } from '../../../support/client/axe'
+import { pageText, shownText } from '../../../support/client/page-text'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 /** What getApiKeysPage sends: the chosen models, read aloud's usage, and each provider's saved key, if any. */
@@ -590,5 +592,102 @@ describe('the API keys page’s notices', () => {
     await openPage('?error=failed')
     await expect.element(page.getByRole('alert')).toHaveTextContent('Something went wrong. Try again in a few minutes.')
     expect(anthropic.getByRole('alert').query()).toBeNull()
+  })
+})
+
+/** Every key saved, Readwise waiting out a busy spell, and an endpoint that reads aloud, its data accented. */
+const EVERYTHING = withKeys(
+  {
+    anthropic: { ...SAVED, createdAt: '2026-03-14T10:30:00Z' },
+    openai: { last4: 'wxyz', createdAt: '2026-03-14T10:30:00Z', lastUsedAt: '2026-03-15T10:30:00Z' },
+    elevenlabs: { ...SAVED, createdAt: '2026-03-14T10:30:00Z' },
+    readwise: { ...SAVED, createdAt: '2026-03-14T10:30:00Z' },
+  },
+  {
+    model: 'compatible',
+    speechModel: 'eleven_v4',
+    speechUsage: { characters: 54_000, cost: 4.32 },
+    readwise: {
+      sent: 1250,
+      lastSentAt: '2026-03-15T10:00:00Z',
+      waiting: 3,
+      paused: false,
+      lastError: 'busy',
+      nextAttemptAt: '2026-03-15T11:00:00Z',
+    },
+    endpoint: {
+      baseUrl: 'https://ƒóļíó.éxámƥļé/v1',
+      model: 'ļļáḿá',
+      contextTokens: 64000,
+      speechModel: 'ķóķóŕó',
+      speechVoices: ['áƒ_ĥéáŕţ', 'áḿ_ḿíçĥáéļ'],
+      keyLast4: 'éƒĝĥ',
+      savedAt: '2026-03-14T10:30:00Z',
+    },
+  },
+)
+
+/** The page's states, each as what getApiKeysPage sends. */
+const PAGE_STATES: [state: string, answer: ApiKeysPage][] = [
+  ['no keys', NO_KEYS],
+  ['every key and an endpoint', EVERYTHING],
+  ['private endpoints allowed', { ...NO_KEYS, endpointPrivate: true }],
+  [
+    'Readwise paused, one waiting',
+    {
+      ...EVERYTHING,
+      readwise: { sent: 1, lastSentAt: null, waiting: 1, paused: true, lastError: null, nextAttemptAt: null },
+    },
+  ],
+  [
+    'Readwise unanswered, nothing sent',
+    {
+      ...EVERYTHING,
+      speechUsage: { characters: 0, cost: 0 },
+      readwise: { sent: 0, lastSentAt: null, waiting: 0, paused: false, lastError: 'unavailable', nextAttemptAt: null },
+      endpoint: EVERYTHING.endpoint && {
+        ...EVERYTHING.endpoint,
+        keyLast4: null,
+        speechModel: 'ķóķóŕó',
+        speechVoices: ['áƒ_ĥéáŕţ'],
+      },
+    },
+  ],
+  [
+    'an endpoint with no key or voice',
+    {
+      ...NO_KEYS,
+      endpoint: EVERYTHING.endpoint && { ...EVERYTHING.endpoint, keyLast4: null, speechModel: null, speechVoices: [] },
+    },
+  ],
+]
+
+/** Each status, and each error said in each section and at the top of the page. */
+const NOTICE_QUERIES = [
+  ...API_KEY_STATUSES.map((status) => `?status=${status}`),
+  ...['endpoint-saved', 'endpoint-unlisted', 'endpoint-removed'].map(
+    (status) => `?status=${status}&provider=compatible`,
+  ),
+  ...[undefined, 'anthropic', 'openai', 'elevenlabs', 'readwise', 'compatible'].flatMap((provider) =>
+    [...API_KEY_ERRORS, ...ENDPOINT_ERRORS].map((error) => `?error=${error}${provider ? `&provider=${provider}` : ''}`),
+  ),
+]
+
+const noticeText = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="status"], [role="alert"]')].flatMap((notice) => shownText(notice))
+
+describe('the API keys page’s text', () => {
+  it.each(PAGE_STATES)('reads in English as it did before translation: %s', async (_state, answer) => {
+    server.getApiKeysPage.mockResolvedValue(answer)
+    const router = await openPage()
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(pageText(router)).toMatchSnapshot()
+  })
+
+  it.each(NOTICE_QUERIES)('says each notice in English as before: %s', async (query) => {
+    server.getApiKeysPage.mockResolvedValue(EVERYTHING)
+    await openPage(query)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(noticeText()).toMatchSnapshot()
   })
 })

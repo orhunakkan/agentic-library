@@ -1,0 +1,164 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: a browser with no passkeys 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "No passkeys yet.",
+  "This browser can’t make passkeys.",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: at the most passkeys 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "Ļáƥţóƥ",
+  "Added 1 Mar 2026 · Never used",
+  "Remove",
+  "You have 10 passkeys, the most an account can have. Remove one to add another.",
+  "Your passkeys",
+  "Remove Ļáƥţóƥ, added 1 Mar 2026",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: no network 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "No passkeys yet.",
+  "Couldn’t reach Folio. Check your connection and try again.",
+  "Current password",
+  "Continue",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: refused with expired 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "Ļáƥţóƥ",
+  "Added 1 Mar 2026 · Never used",
+  "Remove",
+  "That took too long. Try again.",
+  "Current password",
+  "Continue",
+  "Your passkeys",
+  "Remove Ļáƥţóƥ, added 1 Mar 2026",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: refused with failed 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "Ļáƥţóƥ",
+  "Added 1 Mar 2026 · Never used",
+  "Remove",
+  "Folio couldn’t check that passkey. Try again.",
+  "Current password",
+  "Continue",
+  "Your passkeys",
+  "Remove Ļáƥţóƥ, added 1 Mar 2026",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: refused with invalid 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "Ļáƥţóƥ",
+  "Added 1 Mar 2026 · Never used",
+  "Remove",
+  "Folio couldn’t check that passkey. Try again.",
+  "Current password",
+  "Continue",
+  "Your passkeys",
+  "Remove Ļáƥţóƥ, added 1 Mar 2026",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: refused with password 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "Ļáƥţóƥ",
+  "Added 1 Mar 2026 · Never used",
+  "Remove",
+  "Your password is incorrect.",
+  "Current password",
+  "Continue",
+  "Your passkeys",
+  "Remove Ļáƥţóƥ, added 1 Mar 2026",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: refused with quota 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "Ļáƥţóƥ",
+  "Added 1 Mar 2026 · Never used",
+  "Remove",
+  "You have 10 passkeys, the most an account can have. Remove one to add another.",
+  "Current password",
+  "Continue",
+  "Your passkeys",
+  "Remove Ļáƥţóƥ, added 1 Mar 2026",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: refused with refused 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "Ļáƥţóƥ",
+  "Added 1 Mar 2026 · Never used",
+  "Remove",
+  "Folio couldn’t check that passkey. Try again.",
+  "Current password",
+  "Continue",
+  "Your passkeys",
+  "Remove Ļáƥţóƥ, added 1 Mar 2026",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: refused with signed_out 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "Ļáƥţóƥ",
+  "Added 1 Mar 2026 · Never used",
+  "Remove",
+  "You’ve been signed out. Sign in again to add a passkey.",
+  "Current password",
+  "Continue",
+  "Your passkeys",
+  "Remove Ļáƥţóƥ, added 1 Mar 2026",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: refused with taken 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "Ļáƥţóƥ",
+  "Added 1 Mar 2026 · Never used",
+  "Remove",
+  "This passkey is already set up for a Folio account.",
+  "Current password",
+  "Continue",
+  "Your passkeys",
+  "Remove Ļáƥţóƥ, added 1 Mar 2026",
+]
+`;
+
+exports[`PasskeysSection’s text > reads in English as it did before translation: waiting for the passkey 1`] = `
+[
+  "Passkeys",
+  "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
+  "No passkeys yet.",
+  "Current password",
+  "Waiting for your passkey…",
+]
+`;

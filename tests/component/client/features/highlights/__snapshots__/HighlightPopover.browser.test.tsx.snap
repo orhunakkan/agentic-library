@@ -1,0 +1,28 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`HighlightPopover’s text > reads in English as it did before translation: a highlight with a note and tags, deleting 1`] = `
+[
+  "Highlight",
+  "Colour",
+  "YellowGreenBluePink",
+  "Edit noteEdit tagsOpen drawn noteMake cardAsk about thisExplainCopyShare as imageDelete highlight and note?",
+  "Yellow",
+  "Green",
+  "Blue",
+  "Pink",
+  "Wait for the current answer to finish",
+]
+`;
+
+exports[`HighlightPopover’s text > reads in English as it did before translation: a plain highlight 1`] = `
+[
+  "Highlight",
+  "Colour",
+  "YellowGreenBluePink",
+  "Add noteAdd tagsDraw a noteMake cardAsk about thisExplainCopyShare as imageDelete",
+  "Yellow",
+  "Green",
+  "Blue",
+  "Pink",
+]
+`;

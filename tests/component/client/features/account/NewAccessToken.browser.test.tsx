@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { NewAccessToken } from '~/client/features/account/NewAccessToken'
 import { mount } from '../../../../support/client/mount'
+import { shownText } from '../../../../support/client/page-text'
 
 const TOKEN = `folio_at_${'a'.repeat(43)}`
 
@@ -145,5 +146,39 @@ describe('NewAccessToken', () => {
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect.element(password).not.toBeInTheDocument()
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+/** The form's states: closed, open, the token made, and each problem the server or the network gives. */
+const TEXT_STATES: [state: string, answer: Response | Error | null, submitted: boolean][] = [
+  ['closed', null, false],
+  ['open', null, false],
+  ['made', answer(201, MADE), true],
+  ['wrong password', answer(401, { error: 'invalid_credentials' }), true],
+  ['limited', answer(429, { error: 'limited' }), true],
+  ['quota', answer(409, { error: 'quota', max: 10 }), true],
+  ['invalid', answer(400, { error: 'invalid' }), true],
+  ['signed out', answer(401, { error: 'signed_out' }), true],
+  ['failed', answer(500, { error: 'failed' }), true],
+  ['network', new TypeError('Failed to fetch'), true],
+]
+
+async function reach(state: string, response: Response | Error | null, submitted: boolean) {
+  if (response instanceof Error) fetchSpy.mockRejectedValue(response)
+  else if (response) fetchSpy.mockResolvedValue(response)
+  if (state === 'closed') return
+  await openForm()
+  if (!submitted) return
+  await page.getByLabelText('Name').fill('Áĝéñţ')
+  await password.fill('a long enough passphrase')
+  await submit()
+  await expect.element(page.getByRole(state === 'made' ? 'textbox' : 'alert').first()).toBeVisible()
+}
+
+describe('NewAccessToken’s text', () => {
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (state, response, submitted) => {
+    mount(<NewAccessToken onMade={() => {}} />)
+    await reach(state, response, submitted)
+    expect(shownText()).toMatchSnapshot()
   })
 })

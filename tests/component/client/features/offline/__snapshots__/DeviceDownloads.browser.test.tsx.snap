@@ -1,0 +1,45 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`DeviceDownloads’ text > reads in English as it did before translation: one removed 1`] = `
+[
+  "On this device",
+  "What this browser keeps for reading and listening offline. Removing a download here frees its space; the book, repository or audiobook stays in your account.",
+  "Repository",
+  "ƒóļíó/śáḿƥļé",
+  "3 MB",
+  "Remove",
+  "Book",
+  "Éśśáýś",
+  "2 MB",
+  "Remove",
+  "2 downloads, 5 MB in all",
+  "This browser lets Folio use about 10 GB; 1.5 GB is in use.",
+  "Download removed.",
+  "Remove ƒóļíó/śáḿƥļé",
+  "Remove Éśśáýś",
+]
+`;
+
+exports[`DeviceDownloads’ text > reads in English as it did before translation: three downloads 1`] = `
+[
+  "On this device",
+  "What this browser keeps for reading and listening offline. Removing a download here frees its space; the book, repository or audiobook stays in your account.",
+  "Audiobook",
+  "Ŵáṽéś",
+  "4 KB",
+  "Remove",
+  "Repository",
+  "ƒóļíó/śáḿƥļé",
+  "3 MB",
+  "Remove",
+  "Book",
+  "Éśśáýś",
+  "2 MB",
+  "Remove",
+  "3 downloads, 5 MB in all",
+  "This browser lets Folio use about 10 GB; 1.5 GB is in use.",
+  "Remove Ŵáṽéś",
+  "Remove ƒóļíó/śáḿƥļé",
+  "Remove Éśśáýś",
+]
+`;

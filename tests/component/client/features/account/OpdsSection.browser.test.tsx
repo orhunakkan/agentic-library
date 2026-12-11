@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { type OpdsKeyItem, OpdsSection } from '~/client/features/account/OpdsSection'
+import { shownText } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
 
 const KEY = `folio_ek_${'b'.repeat(43)}`
@@ -184,5 +185,39 @@ describe('OpdsSection', () => {
     await page.getByRole('button', { name: 'Make key' }).click()
     await expect.element(page.getByTestId('opds-key-made')).toHaveValue(KEY)
     expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toEqual({ name: 'E-reader', password: '' })
+  })
+})
+
+/** The new-key form's states: open, the key made, and each problem the server or the network gives. */
+const TEXT_STATES: [state: string, response: Response | Error | null][] = [
+  ['open', null],
+  ['made', answer(201, { key: KEY, id: KOBO.id, name: 'E-reader' })],
+  ['wrong password', answer(401, { error: 'invalid_credentials' })],
+  ['limited', answer(429, { error: 'limited' })],
+  ['quota', answer(409, { error: 'quota' })],
+  ['invalid', answer(400, { error: 'invalid' })],
+  ['signed out', answer(401, { error: 'signed_out' })],
+  ['failed', answer(500, { error: 'failed' })],
+  ['network', new TypeError('Failed to fetch')],
+]
+
+describe('OpdsSection’s text', () => {
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (state, response) => {
+    if (response instanceof Error) fetchSpy.mockRejectedValue(response)
+    else if (response) fetchSpy.mockResolvedValue(response)
+    await open()
+    if (response) {
+      await makeKey()
+      await expect.element(page.getByRole(state === 'made' ? 'textbox' : 'alert').first()).toBeVisible()
+    } else await page.getByRole('button', { name: 'Make a key' }).click()
+    expect(shownText()).toMatchSnapshot()
+  })
+
+  it('reads in English as it did before translation: at the most keys', async () => {
+    await open({
+      keys: Array.from({ length: 5 }, (_, i) => ({ ...KOBO, id: `${i}b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f` })),
+    })
+    await expect.element(page.getByTestId('opds-key-quota')).toBeVisible()
+    expect(shownText()).toMatchSnapshot()
   })
 })
