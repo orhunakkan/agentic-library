@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookTab, hitCount, hitPlace } from '~/client/features/library/book-page-text'
+import { bookTab, durationMessage, hitCount, hitPlace } from '~/client/features/library/book-page-text'
 import { IN_BOOK_HIT_LIMIT } from '~/shared/content/book-search'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
@@ -43,5 +43,17 @@ describe('the matches’ text in the pseudo-locale', () => {
       hitPlace('Ĥíšţóŕý', 2, true),
     ]
     expect(untranslatedWords(texts.map((m) => pseudo._(m)))).toEqual([])
+  })
+})
+
+describe('durationMessage', () => {
+  it('writes a length in hours and minutes, at least a minute', () => {
+    expect([10_000, 50 * 60_000, 120 * 60_000, 75 * 60_000].map((ms) => english._(durationMessage(ms)))).toEqual([
+      '1 min',
+      '50 min',
+      '2 hr',
+      '1 hr 15 min',
+    ])
+    expect(untranslatedWords([75 * 60_000, 60 * 60_000].map((ms) => pseudo._(durationMessage(ms))))).toEqual([])
   })
 })

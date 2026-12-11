@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Pencil, RotateCcw } from 'lucide-react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button } from '~/client/features/account/ui'
@@ -13,14 +14,15 @@ const selectClass =
 export function ChapterMatch({ chapterMap, index }: { chapterMap: Map; index: number }) {
   const textIndex = chapterMap.map[index] ?? null
   const text = textIndex === null ? undefined : chapterMap.textChapters[textIndex]
+  const chapterTitle = text?.title
   return (
     <span className="mt-0.5 block text-[14px] font-normal text-muted" data-testid="chapter-map-match">
       {text ? (
-        <>
-          In the ebook: <i>{text.title}</i>
-        </>
+        <Trans>
+          In the ebook: <i>{chapterTitle}</i>
+        </Trans>
       ) : (
-        'Not in the ebook'
+        <Trans>Not in the ebook</Trans>
       )}
     </span>
   )
@@ -38,7 +40,7 @@ export function ChapterMatchEditLink({ page }: { page: PrivateAudiobookPage }) {
       className={`mt-5 ${linkClass}`}
     >
       <Pencil className="size-4" aria-hidden />
-      Edit chapter matches
+      <Trans>Edit chapter matches</Trans>
     </AppLink>
   )
 }
@@ -49,6 +51,7 @@ export function ChapterMatchEditLink({ page }: { page: PrivateAudiobookPage }) {
  * the editor only when asked for it (`?edit=chapters`).
  */
 export function ChapterMatchEditor({ page, chapterMap }: { page: PrivateAudiobookPage; chapterMap: Map }) {
+  const { t } = useLingui()
   const { episodes } = page.player
   return (
     <section
@@ -58,11 +61,13 @@ export function ChapterMatchEditor({ page, chapterMap }: { page: PrivateAudioboo
       data-testid="chapter-map-edit"
     >
       <h3 id="chapter-map-edit-title" className="text-[15px] font-semibold text-ink">
-        Edit chapter matches
+        <Trans>Edit chapter matches</Trans>
       </h3>
       <p className="mt-2 text-[15px] text-muted">
-        Choose the ebook chapter each audio chapter is read in. Listen and Read switch between the two at these
-        chapters.
+        <Trans>
+          Choose the ebook chapter each audio chapter is read in. Listen and Read switch between the two at these
+          chapters.
+        </Trans>
       </p>
       <form method="post" className="mt-4">
         <input type="hidden" name="intent" value="chapter-map" />
@@ -80,7 +85,7 @@ export function ChapterMatchEditor({ page, chapterMap }: { page: PrivateAudioboo
                   defaultValue={String(chapterMap.map[i] ?? '')}
                   className={`mt-1.5 ${selectClass}`}
                 >
-                  <option value="">Not in the ebook</option>
+                  <option value="">{t`Not in the ebook`}</option>
                   {chapterMap.textChapters.map((chapter, textIndex) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: a chapter's index is what the option posts, and chapters don't move.
                     <option key={textIndex} value={textIndex}>
@@ -93,22 +98,26 @@ export function ChapterMatchEditor({ page, chapterMap }: { page: PrivateAudioboo
           })}
         </ol>
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Button data-testid="chapter-map-save">Save</Button>
+          <Button data-testid="chapter-map-save">
+            <Trans>Save</Trans>
+          </Button>
           <AppLink
             href={`${privateBookHref(page.id)}#chapters-title`}
             data-testid="chapter-map-cancel"
             className={linkClass}
           >
-            Cancel
+            <Trans>Cancel</Trans>
           </AppLink>
         </div>
       </form>
       <form method="post" className="mt-4 border-t border-line pt-4">
         <input type="hidden" name="intent" value="rematch" />
-        <p className="text-[14px] text-muted">Matching again replaces your changes with the automatic matches.</p>
+        <p className="text-[14px] text-muted">
+          <Trans>Matching again replaces your changes with the automatic matches.</Trans>
+        </p>
         <Button variant="secondary" className="mt-3" data-testid="chapter-map-rematch">
           <RotateCcw className="size-4" aria-hidden />
-          Match again
+          <Trans>Match again</Trans>
         </Button>
       </form>
     </section>

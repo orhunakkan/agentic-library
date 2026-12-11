@@ -36,3 +36,15 @@ export function timesAsIso(): void {
   for (const time of document.querySelectorAll<HTMLTimeElement>('time'))
     if (time.dateTime) time.textContent = time.dateTime
 }
+
+/**
+ * Every month's and weekday's name, long and short, as `Intl` writes them in `locale`: a check allows them where a
+ * date sits inside a message, as `timesAsIso` can't take the date out without the message around it.
+ */
+export function intlDateWords(locale: string): string[] {
+  const days = Array.from({ length: 12 }, (_, month) => new Date(Date.UTC(2026, month, month + 1)))
+  const formats = [{ month: 'long' }, { month: 'short' }, { weekday: 'long' }, { weekday: 'short' }] as const
+  return intlWords(
+    ...formats.flatMap((format) => days.map((day) => day.toLocaleDateString(locale, { ...format, timeZone: 'UTC' }))),
+  )
+}

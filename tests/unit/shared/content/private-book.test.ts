@@ -189,8 +189,8 @@ describe('buildPrivateBookPage', () => {
 
   it('counts the pictures after the chapters when the book has any', () => {
     expect(buildPrivateBookPage({ ...base, imageCount: 42 }).facts.slice(0, 2)).toEqual([
-      { label: 'Chapters', value: '2' },
-      { label: 'Pictures', value: '42' },
+      { key: 'chapters', label: 'Chapters', value: '2' },
+      { key: 'pictures', label: 'Pictures', value: '42' },
     ])
     expect(buildPrivateBookPage({ ...base, imageCount: 0 }).facts.map((f) => f.label)).not.toContain('Pictures')
   })
@@ -198,9 +198,9 @@ describe('buildPrivateBookPage', () => {
   it('gives the facts in order, the contents and the start, without a description', () => {
     const page = buildPrivateBookPage(base)
     expect(page.facts).toEqual([
-      { label: 'Chapters', value: '2' },
-      { label: 'Language', value: 'en-GB', format: 'language' },
-      { label: 'Imported', value: '2026-11-05T10:00:00.000Z', format: 'date' },
+      { key: 'chapters', label: 'Chapters', value: '2' },
+      { key: 'language', label: 'Language', value: 'en-GB', format: 'language' },
+      { key: 'imported', label: 'Imported', value: '2026-11-05T10:00:00.000Z', format: 'date' },
     ])
     expect(page.startHref).toBe(`/read/${SLUG}/morning`)
     expect(page.toc).toEqual([
@@ -232,9 +232,9 @@ describe('buildPrivateBookPage', () => {
       openLibraryWork: 'OL66554W',
     })
     expect(page.facts.slice(3)).toEqual([
-      { label: 'ISBN', value: '9780141439518' },
-      { label: 'Publisher', value: 'Penguin' },
-      { label: 'Published', value: '1813' },
+      { key: 'isbn', label: 'ISBN', value: '9780141439518' },
+      { key: 'publisher', label: 'Publisher', value: 'Penguin' },
+      { key: 'published', label: 'Published', value: '1813' },
     ])
     expect(page).toMatchObject({
       coverSource: 'open-library',
@@ -248,11 +248,11 @@ describe('buildPrivateBookPage', () => {
   it('adds the series, with the book’s number in it when it has one', () => {
     const numbered = { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 1.5 }
     expect(buildPrivateBookPage({ ...base, details: numbered }).facts.slice(3)).toEqual([
-      { label: 'Series', value: 'The Expanse, book 1.5' },
+      { key: 'series', label: 'Series', value: 'The Expanse, book 1.5', series: { name: 'The Expanse', number: 1.5 } },
     ])
     const unnumbered = { ...NO_DETAILS, series: 'The Expanse' }
     expect(buildPrivateBookPage({ ...base, details: unnumbered }).facts.slice(3)).toEqual([
-      { label: 'Series', value: 'The Expanse' },
+      { key: 'series', label: 'Series', value: 'The Expanse', series: { name: 'The Expanse', number: null } },
     ])
   })
 
@@ -526,8 +526,11 @@ describe('buildPrivateAudiobookPage', () => {
     expect(page.player.book.coverUrl).toMatch(/^data:image\/svg\+xml/)
     expect(page.openLibraryUrl).toBeNull()
     expect(buildPrivateAudiobookPage({ ...base, type: 'mp3', fileCount: 1 }).facts[2]).toEqual({
+      key: 'files',
       label: 'File',
       value: '1 MP3 file · 482 MB',
+      files: { type: 'mp3', count: 1, bytes: 482 * 1024 * 1024 },
     })
+    expect(page.facts[0]).toMatchObject({ key: 'audiobook', ms: base.audioMs })
   })
 })

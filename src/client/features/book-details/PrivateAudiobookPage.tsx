@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CloudOff, Download, Pause, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BackLink } from '~/client/components/BackLink'
@@ -13,17 +15,17 @@ import { onSynced } from '~/client/features/sync/engine'
 import { cn } from '~/client/lib/cn'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { useMounted } from '~/client/lib/use-mounted'
-import { formatLength } from '~/shared/audiobooks/chapters'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import {
   type AudiobookPlayer,
-  fileSize,
   MY_BOOKS_HREF,
   type PrivateAudiobookPage as Page,
   privateBookHref,
 } from '~/shared/content/private-book'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
+import { fileSizeMessage, lengthMessage } from './book-facts'
 import { ChapterMatch, ChapterMatchEditLink, ChapterMatchEditor } from './ChapterMatches'
 import { chooserButton } from './CoverChooser'
 import { PairedEbook } from './PairedEbook'
@@ -83,11 +85,12 @@ function Header({
   status: BookStatusState
   offline: boolean
 }) {
+  const { t } = useLingui()
   const { resume, listen } = useListen(page.player)
   return (
     <BookHeader
       page={page}
-      eyebrow="My shelf · Audiobook"
+      eyebrow={t`My shelf · Audiobook`}
       titleTestId="private-audiobook-title"
       narrator={page.narrator}
       editable={!offline}
@@ -98,7 +101,7 @@ function Header({
           data-testid="private-audiobook-offline"
         >
           <CloudOff className="size-4" aria-hidden />
-          Offline
+          <Trans>Offline</Trans>
         </span>
       )}
       <div className="mt-7 flex flex-wrap gap-3">
@@ -109,7 +112,7 @@ function Header({
           className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent-fill px-6 text-[15px] font-bold text-on-accent transition hover:-translate-y-0.5 active:scale-[.98]"
         >
           <Play className="size-4" fill="currentColor" aria-hidden />
-          {resume ? 'Continue listening' : 'Listen'}
+          {resume ? t`Continue listening` : t`Listen`}
         </button>
         {!offline && <AddToShelf slug={page.slug} />}
         <AudioDownloadButton page={page} offline={offline} />
@@ -121,13 +124,14 @@ function Header({
 }
 
 function Chapters({ page, offline, editing }: { page: Page; offline: boolean; editing: boolean }) {
+  const { t } = useLingui()
   const player = usePlayer()
   const { book, episodes } = page.player
   /** An offline copy saved before chapter maps has none. */
   const chapterMap = page.chapterMap ?? null
   return (
     <section aria-labelledby="chapters-title">
-      <SectionTitle id="chapters-title">Chapters</SectionTitle>
+      <SectionTitle id="chapters-title">{t`Chapters`}</SectionTitle>
       <ol className="mt-4 space-y-2">
         {episodes.map((episode, i) => {
           const current = player.book?.slug === page.slug && player.current?.id === episode.id
@@ -160,9 +164,9 @@ function Chapters({ page, offline, editing }: { page: Page; offline: boolean; ed
                     current ? 'text-accent' : 'text-ink',
                   )}
                 >
-                  <span className="sr-only">{playing ? 'Pause' : 'Play'} </span>
+                  <span className="sr-only">{playing ? t`Pause` : t`Play`} </span>
                   {episode.number}. {episode.title}
-                  <span className="font-normal text-subtle"> · {formatLength(episode.durationMs)}</span>
+                  <span className="font-normal text-subtle"> · {t(lengthMessage(episode.durationMs))}</span>
                   {chapterMap && <ChapterMatch chapterMap={chapterMap} index={i} />}
                 </span>
                 {current && (
@@ -170,7 +174,7 @@ function Chapters({ page, offline, editing }: { page: Page; offline: boolean; ed
                     className="shrink-0 text-[13px] font-semibold text-accent"
                     data-testid="private-audiobook-playing"
                   >
-                    Playing
+                    <Trans>Playing</Trans>
                   </span>
                 )}
               </button>
@@ -185,14 +189,29 @@ function Chapters({ page, offline, editing }: { page: Page; offline: boolean; ed
   )
 }
 
+/** A file to download: its number, its format and its size, "File 1 · M4B · 30 MB". */
+function fileLine(n: number, m4b: boolean, size: string) {
+  return m4b ? (
+    <Trans>
+      File {n} · M4B · {size}
+    </Trans>
+  ) : (
+    <Trans>
+      File {n} · MP3 · {size}
+    </Trans>
+  )
+}
+
 /**
  * Each of the audiobook's files as it was uploaded, for the listener to keep: plain links the server answers as
  * attachments, with byte ranges. No `download` attribute, which would save an error page as the file.
  */
 function YourFiles({ page }: { page: Page }) {
+  const { t, i18n } = useLingui()
+  const locale = intlLocale(i18n.locale)
   return (
     <section aria-labelledby="files-title" data-testid="private-audiobook-files">
-      <SectionTitle id="files-title">Your files</SectionTitle>
+      <SectionTitle id="files-title">{t`Your files`}</SectionTitle>
       <ul className="mt-4 flex flex-wrap gap-3">
         {page.files.map((file) => (
           <li key={file.n}>
@@ -202,7 +221,7 @@ function YourFiles({ page }: { page: Page }) {
               className={chooserButton}
             >
               <Download className="size-4" aria-hidden />
-              File {file.n} · {file.mediaType === 'audio/mp4' ? 'M4B' : 'MP3'} · {fileSize(file.bytes)}
+              {fileLine(file.n, file.mediaType === 'audio/mp4', t(fileSizeMessage(file.bytes, locale)))}
             </a>
           </li>
         ))}
@@ -235,14 +254,15 @@ export function PrivateAudiobookPage({
   /** Open the chapter match editor, which the page renders only when asked: it lists every ebook chapter per chapter. */
   editChapters?: boolean
 }) {
+  const { t } = useLingui()
   const hydrated = useMounted()
   const actions = useCoverActions(page)
   return (
     <main id="main" className="page-wrap pt-7" style={{ paddingBottom: 'var(--player-h)' }}>
-      <BackLink href={MY_BOOKS_HREF} label="My books" />
+      <BackLink href={MY_BOOKS_HREF} label={t`My books`} />
       {notices.map((n) => (
-        <Notice key={n.text} kind={n.kind} data-testid={n.testId}>
-          {n.text}
+        <Notice key={n.testId} kind={n.kind} data-testid={n.testId}>
+          {t(n.message)}
         </Notice>
       ))}
       <Header page={page} rating={rating} status={status} offline={offline} />
@@ -258,7 +278,7 @@ export function PrivateAudiobookPage({
       {!offline && (
         <DeleteBook
           page={page}
-          text="Deleted audiobooks are removed at once, file and all, so download them first if you have no copy. Nightly backups keep a copy for up to eight months."
+          text={msg`Deleted audiobooks are removed at once, file and all, so download them first if you have no copy. Nightly backups keep a copy for up to eight months.`}
         />
       )}
     </main>

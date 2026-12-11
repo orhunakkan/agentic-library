@@ -192,10 +192,33 @@ export function myArticles(
 
 const openLibraryWorkUrl = (work: string) => `https://openlibrary.org/works/${work}`
 
+/** What a fact on a private book's page is, which the page names in its own language. */
+export type PrivateBookFactKey =
+  | 'chapters'
+  | 'pictures'
+  | 'language'
+  | 'imported'
+  | 'saved'
+  | 'isbn'
+  | 'publisher'
+  | 'published'
+  | 'series'
+  | 'audiobook'
+  | 'files'
+
+/**
+ * A fact on a private book's page. `label` and `value` are its English, which a page saved on a device before facts
+ * had a `key` shows as they are; the page writes a fact with a key in its own language, from the raw values given
+ * with it: the audiobook's length, its files' format, count and size, and the series and the book's number in it.
+ */
 export interface PrivateBookFact {
+  key?: PrivateBookFactKey
   label: string
   value: string
   format?: 'language' | 'date'
+  ms?: number
+  files?: { type: 'mp4' | 'mp3'; count: number; bytes: number }
+  series?: { name: string; number: number | null }
 }
 
 export interface PrivateBookPage {
@@ -261,12 +284,17 @@ export interface PrivateBookPageInput {
 
 function detailFacts(details: BookDetails): PrivateBookFact[] {
   const facts: PrivateBookFact[] = []
-  if (details.isbn) facts.push({ label: 'ISBN', value: details.isbn })
-  if (details.publisher) facts.push({ label: 'Publisher', value: details.publisher })
-  if (details.publishedYear) facts.push({ label: 'Published', value: String(details.publishedYear) })
+  if (details.isbn) facts.push({ key: 'isbn', label: 'ISBN', value: details.isbn })
+  if (details.publisher) facts.push({ key: 'publisher', label: 'Publisher', value: details.publisher })
+  if (details.publishedYear) facts.push({ key: 'published', label: 'Published', value: String(details.publishedYear) })
   if (details.series) {
     const number = details.seriesNumber === null ? '' : `, book ${seriesNumberText(details.seriesNumber)}`
-    facts.push({ label: 'Series', value: `${details.series}${number}` })
+    facts.push({
+      key: 'series',
+      label: 'Series',
+      value: `${details.series}${number}`,
+      series: { name: details.series, number: details.seriesNumber },
+    })
   }
   return facts
 }
@@ -314,10 +342,12 @@ export function buildPrivateBookPage(
       }
     : null
   const facts: PrivateBookFact[] = [
-    { label: 'Chapters', value: String(book.chapters.length) },
-    ...(book.imageCount ? [{ label: 'Pictures', value: String(book.imageCount) }] : []),
-    { label: 'Language', value: book.language, format: 'language' },
-    { label: article ? 'Saved' : 'Imported', value: book.readyAt.toISOString(), format: 'date' },
+    { key: 'chapters', label: 'Chapters', value: String(book.chapters.length) },
+    ...(book.imageCount ? [{ key: 'pictures' as const, label: 'Pictures', value: String(book.imageCount) }] : []),
+    { key: 'language', label: 'Language', value: book.language, format: 'language' },
+    article
+      ? { key: 'saved', label: 'Saved', value: book.readyAt.toISOString(), format: 'date' }
+      : { key: 'imported', label: 'Imported', value: book.readyAt.toISOString(), format: 'date' },
     ...detailFacts(book.details),
   ]
   const first = book.chapters[0]
@@ -448,11 +478,16 @@ export function buildPrivateAudiobookPage(
       ? `M4B · ${fileSize(book.audioBytes)}`
       : `${book.fileCount} MP3 ${book.fileCount === 1 ? 'file' : 'files'} · ${fileSize(book.audioBytes)}`
   const facts: PrivateBookFact[] = [
-    { label: 'Audiobook', value: formatLength(book.audioMs) },
-    { label: 'Chapters', value: String(book.chapters.length) },
-    { label: book.fileCount === 1 ? 'File' : 'Files', value: files },
-    { label: 'Language', value: book.language, format: 'language' },
-    { label: 'Imported', value: book.readyAt.toISOString(), format: 'date' },
+    { key: 'audiobook', label: 'Audiobook', value: formatLength(book.audioMs), ms: book.audioMs },
+    { key: 'chapters', label: 'Chapters', value: String(book.chapters.length) },
+    {
+      key: 'files',
+      label: book.fileCount === 1 ? 'File' : 'Files',
+      value: files,
+      files: { type: book.type, count: book.fileCount, bytes: book.audioBytes },
+    },
+    { key: 'language', label: 'Language', value: book.language, format: 'language' },
+    { key: 'imported', label: 'Imported', value: book.readyAt.toISOString(), format: 'date' },
     ...detailFacts(book.details),
   ]
   return {

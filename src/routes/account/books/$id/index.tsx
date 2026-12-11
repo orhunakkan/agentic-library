@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { createFileRoute, type ErrorComponentProps, redirect } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { RouteError } from '~/client/components/ErrorPage'
@@ -11,6 +13,7 @@ import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage
 import { forgetGoneAudioCopy } from '~/client/features/offline/reconcile'
 import { getPrivateBookPage } from '~/server/account-functions'
 import { handleBookForm } from '~/server/book-details/actions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/account/books/$id/')({
@@ -31,8 +34,11 @@ export const Route = createFileRoute('/account/books/$id/')({
       return audiobookPageFromCopy(params.id)
     }
   },
-  head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData?.page.title ?? 'My book'} | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }],
+  head: ({ loaderData, match }) => ({
+    meta: [
+      { title: `${loaderData?.page.title ?? pageI18n(match.context)._(msg`My book`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
   }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request, params }) => handleBookForm(request, params.id) } },
@@ -69,12 +75,13 @@ function BookScreen() {
 }
 
 function BookError(props: ErrorComponentProps) {
+  const { t } = useLingui()
   if (!isAudioOfflineMissing(props.error)) return <RouteError {...props} />
   return (
     <OfflineMissingPage
-      title="You’re offline"
-      text="This page needs a connection, unless it’s an audiobook downloaded on this device."
-      downloadsLabel="Downloads"
+      title={t`You’re offline`}
+      text={t`This page needs a connection, unless it’s an audiobook downloaded on this device.`}
+      downloadsLabel={t`Downloads`}
       testId="audiobook-offline"
     />
   )

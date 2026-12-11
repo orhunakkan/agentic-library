@@ -1,10 +1,11 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { BookCover } from '~/client/components/BookCover'
 import { cn } from '~/client/lib/cn'
 import { privateCover } from '~/shared/content/private-book'
 import { type Applied, applyMatch, type LookupMatch, lookup } from './details-client'
-import { LOOKUP_PROBLEM_TEXT, matchesText } from './lookup-problems'
+import { LOOKUP_PROBLEMS, matchesMessage } from './lookup-problems'
 
 const field =
   'mt-2 h-12 w-full rounded-xl border border-line bg-page px-4 text-[16px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15'
@@ -27,6 +28,7 @@ export function LookupPanel({
   onApplied: (applied: Applied) => void
   onClose: () => void
 }) {
+  const { t } = useLingui()
   const id = useId()
   const [title, setTitle] = useState(book.title)
   const [author, setAuthor] = useState(book.author)
@@ -45,7 +47,7 @@ export function LookupPanel({
     e.preventDefault()
     if (searching) return
     if (!title.trim() && !isbn.trim()) {
-      setStatus(LOOKUP_PROBLEM_TEXT.invalid)
+      setStatus(t(LOOKUP_PROBLEMS.invalid))
       return
     }
     setSearching(true)
@@ -53,11 +55,11 @@ export function LookupPanel({
     const found = await lookup({ book: book.id, title, author, isbn })
     setSearching(false)
     if (!found.ok) {
-      setStatus(LOOKUP_PROBLEM_TEXT[found.problem])
+      setStatus(t(LOOKUP_PROBLEMS[found.problem]))
       return
     }
     setMatches(found.value)
-    setStatus(matchesText(found.value.length))
+    setStatus(t(matchesMessage(found.value.length)))
   }
 
   async function use(match: LookupMatch) {
@@ -72,10 +74,10 @@ export function LookupPanel({
     })
     setApplying(null)
     if (!applied.ok) {
-      setStatus(LOOKUP_PROBLEM_TEXT[applied.problem])
+      setStatus(t(LOOKUP_PROBLEMS[applied.problem]))
       return
     }
-    if (applied.value.coverProblem) setStatus(LOOKUP_PROBLEM_TEXT[applied.value.coverProblem])
+    if (applied.value.coverProblem) setStatus(t(LOOKUP_PROBLEMS[applied.value.coverProblem]))
     onApplied(applied.value)
   }
 
@@ -92,11 +94,11 @@ export function LookupPanel({
     >
       <div className="flex items-start gap-3">
         <h4 id={`${id}-title`} className="min-w-0 flex-1 pt-2.5 text-[15px] font-semibold text-ink">
-          Find cover and details
+          <Trans>Find cover and details</Trans>
         </h4>
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t`Close`}
           onClick={onClose}
           data-testid="book-lookup-close"
           className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-panel hover:text-ink"
@@ -105,13 +107,15 @@ export function LookupPanel({
         </button>
       </div>
       <p className="mt-2 max-w-[68ch] text-[14px] leading-relaxed text-muted">
-        Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches. Your browser
-        then shows the covers it finds from Open Library. Nothing else about you or your books is sent.
+        <Trans>
+          Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches. Your
+          browser then shows the covers it finds from Open Library. Nothing else about you or your books is sent.
+        </Trans>
       </p>
 
       <form onSubmit={search} className="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_180px_auto] sm:items-end">
         <label className="block text-[14px] font-medium text-ink">
-          Title
+          <Trans>Title</Trans>
           <input
             ref={titleField}
             value={title}
@@ -122,7 +126,7 @@ export function LookupPanel({
           />
         </label>
         <label className="block text-[14px] font-medium text-ink">
-          Author
+          <Trans>Author</Trans>
           <input
             value={author}
             maxLength={200}
@@ -132,7 +136,7 @@ export function LookupPanel({
           />
         </label>
         <label className="block text-[14px] font-medium text-ink">
-          ISBN
+          <Trans>ISBN</Trans>
           <input
             value={isbn}
             inputMode="numeric"
@@ -153,7 +157,7 @@ export function LookupPanel({
           ) : (
             <Search className="size-4" aria-hidden />
           )}
-          {searching ? 'Searching…' : 'Search'}
+          {searching ? t`Searching…` : t`Search`}
         </button>
       </form>
 
@@ -164,7 +168,9 @@ export function LookupPanel({
         {matches && matches.length > 0 && (
           <>
             <fieldset className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-              <legend className="sr-only">What to use from a match</legend>
+              <legend className="sr-only">
+                <Trans>What to use from a match</Trans>
+              </legend>
               <label className="inline-flex min-h-11 items-center gap-2 text-[14.5px] text-ink">
                 <input
                   type="checkbox"
@@ -173,7 +179,7 @@ export function LookupPanel({
                   className="size-5 accent-accent"
                   data-testid="book-lookup-use-cover"
                 />
-                Use its cover
+                <Trans>Use its cover</Trans>
               </label>
               <label className="inline-flex min-h-11 items-center gap-2 text-[14.5px] text-ink">
                 <input
@@ -183,56 +189,66 @@ export function LookupPanel({
                   className="size-5 accent-accent"
                   data-testid="book-lookup-use-description"
                 />
-                Use its description
+                <Trans>Use its description</Trans>
               </label>
             </fieldset>
             <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
-              {matches.map((match) => (
-                <li
-                  key={match.work}
-                  className="flex flex-wrap items-center gap-3 p-3"
-                  data-testid="book-lookup-match"
-                  data-key={match.work}
-                >
-                  {match.thumb ? (
-                    <img
-                      src={match.thumb}
-                      alt=""
-                      width={48}
-                      height={72}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      className="aspect-[2/3] w-12 shrink-0 rounded-md bg-surface object-cover"
-                    />
-                  ) : (
-                    <BookCover
-                      title={match.title}
-                      author={match.author ?? ''}
-                      cover={privateCover(match.title)}
-                      className="w-12 shrink-0 rounded-md"
-                    />
-                  )}
-                  <div className="min-w-0 flex-[1_1_160px] text-[14.5px]">
-                    <p className="font-semibold break-words text-ink">{match.title}</p>
-                    <p className="text-muted">{[match.author, match.year].filter(Boolean).join(' · ')}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => use(match)}
-                    disabled={applying !== null}
-                    data-testid="book-lookup-use-match"
+              {matches.map((match) => {
+                const matchTitle = match.title
+                return (
+                  <li
+                    key={match.work}
+                    className="flex flex-wrap items-center gap-3 p-3"
+                    data-testid="book-lookup-match"
                     data-key={match.work}
-                    className={cn(
-                      button,
-                      'border border-line bg-surface text-ink hover:border-accent-line hover:bg-panel',
-                    )}
                   >
-                    {applying === match.work && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-                    {applying === match.work ? 'Applying…' : 'Use this match'}
-                    <span className="sr-only"> for {match.title}</span>
-                  </button>
-                </li>
-              ))}
+                    {match.thumb ? (
+                      <img
+                        src={match.thumb}
+                        alt=""
+                        width={48}
+                        height={72}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="aspect-[2/3] w-12 shrink-0 rounded-md bg-surface object-cover"
+                      />
+                    ) : (
+                      <BookCover
+                        title={match.title}
+                        author={match.author ?? ''}
+                        cover={privateCover(match.title)}
+                        className="w-12 shrink-0 rounded-md"
+                      />
+                    )}
+                    <div className="min-w-0 flex-[1_1_160px] text-[14.5px]">
+                      <p className="font-semibold break-words text-ink">{match.title}</p>
+                      <p className="text-muted">{[match.author, match.year].filter(Boolean).join(' · ')}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => use(match)}
+                      disabled={applying !== null}
+                      data-testid="book-lookup-use-match"
+                      data-key={match.work}
+                      className={cn(
+                        button,
+                        'border border-line bg-surface text-ink hover:border-accent-line hover:bg-panel',
+                      )}
+                    >
+                      {applying === match.work && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+                      {applying === match.work ? (
+                        <Trans>
+                          Applying…<span className="sr-only"> for {matchTitle}</span>
+                        </Trans>
+                      ) : (
+                        <Trans>
+                          Use this match<span className="sr-only"> for {matchTitle}</span>
+                        </Trans>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </>
         )}

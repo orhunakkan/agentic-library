@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { Archive, ArchiveRestore, Download, FileUp, Headphones, Search, Unlink, X } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
@@ -6,19 +9,19 @@ import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
 import { useToast } from '~/client/components/Toast'
 import { Button, LocalDate, Notice } from '~/client/features/account/ui'
-import { DELETE_NOTE } from '~/client/features/articles/article-messages'
+import { factLabel, factValue } from '~/client/features/book-details/book-facts'
 import {
   ChooseFileButton,
   ChooseImageButton,
   CoverChooser,
   chooserButton,
-  coverSourceText,
-  IMAGE_PROBLEM_TEXT,
+  coverSource,
+  IMAGE_PROBLEMS,
 } from '~/client/features/book-details/CoverChooser'
 import { drawCover } from '~/client/features/book-details/cover-image'
 import { type Applied, uploadCover } from '~/client/features/book-details/details-client'
 import { LookupPanel } from '~/client/features/book-details/LookupPanel'
-import { appliedText } from '~/client/features/book-details/lookup-problems'
+import { appliedMessage } from '~/client/features/book-details/lookup-problems'
 import { useListen } from '~/client/features/book-details/PrivateAudiobookPage'
 import type { PageNotice } from '~/client/features/book-details/page-notices'
 import { BookJournal } from '~/client/features/book-journal/BookJournal'
@@ -39,7 +42,7 @@ import { pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { useMounted } from '~/client/lib/use-mounted'
 import { isMailArticle } from '~/shared/articles/contract'
-import { readTimeText } from '~/shared/articles/read-time'
+import { minutesFor } from '~/shared/articles/read-time'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import type { TextDirection } from '~/shared/content/direction'
 import { PRIVATE_SHELF_HUE } from '~/shared/content/hues'
@@ -51,9 +54,10 @@ import {
   type PrivateBookFact,
   privateBookHref,
 } from '~/shared/content/private-book'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
-import { SERIES_MAX, SERIES_NUMBER_PATTERN, seriesLine, seriesNumberText } from '~/shared/import/series'
+import { SERIES_MAX, SERIES_NUMBER_PATTERN, seriesNumberText } from '~/shared/import/series'
 import type { KoreaderState } from '~/shared/koreader/source'
 import { matchesQuery } from '~/shared/lib/search'
 import type { RatingState } from '~/shared/ratings/ratings'
@@ -64,18 +68,36 @@ export type DetailsPage = Omit<Page, 'startHref' | 'toc' | 'audiobook' | 'textDi
   textDirection?: TextDirection | null
 }
 
-const languageName = (tag: string) => {
+/** A language's name in `locale`, or its tag when `Intl` doesn't know it. */
+export const languageName = (tag: string, locale: string) => {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) ?? tag
+    return new Intl.DisplayNames([locale], { type: 'language' }).of(tag) ?? tag
   } catch {
     return tag
   }
 }
 
 function FactValue({ fact }: { fact: PrivateBookFact }) {
-  if (fact.format === 'language') return <>{languageName(fact.value)}</>
+  const { t, i18n } = useLingui()
+  const locale = intlLocale(i18n.locale)
+  if (fact.format === 'language') return <>{languageName(fact.value, locale)}</>
   if (fact.format === 'date') return <LocalDate iso={fact.value} />
-  return <>{fact.value}</>
+  const value = factValue(fact, locale, t)
+  return <>{typeof value === 'string' ? value : t(value)}</>
+}
+
+/** "Book 2 of The Expanse", or "Part of The Expanse" when the book has no number. */
+/** A fact's name, in the page's language when the fact has a key. */
+function FactName({ fact }: { fact: PrivateBookFact }) {
+  const { t } = useLingui()
+  const label = factLabel(fact)
+  return <>{typeof label === 'string' ? label : t(label)}</>
+}
+
+function seriesMessage(name: string, seriesNumber: number | null, locale: string): MessageDescriptor {
+  if (seriesNumber === null) return msg`Part of ${name}`
+  const number = seriesNumber.toLocaleString(locale, { maximumFractionDigits: 2 })
+  return msg`Book ${number} of ${name}`
 }
 
 const link = 'font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent'
@@ -98,6 +120,7 @@ export function BookHeader({
   editable?: boolean
   children: ReactNode
 }) {
+  const { t, i18n } = useLingui()
   const colors = HUE_CLASSES[PRIVATE_SHELF_HUE]
   const first = page.aboutParagraphs[0]
   return (
@@ -134,11 +157,15 @@ export function BookHeader({
               className="underline decoration-line underline-offset-4 transition hover:text-ink hover:decoration-accent"
               data-testid="private-book-series-link"
             >
-              {seriesLine(page.details.series, page.details.seriesNumber)}
+              {t(seriesMessage(page.details.series, page.details.seriesNumber, intlLocale(i18n.locale)))}
             </AppLink>
           </p>
         )}
-        {narrator && <p className="mt-1 text-[15px] text-muted">Read by {narrator}</p>}
+        {narrator && (
+          <p className="mt-1 text-[15px] text-muted">
+            <Trans>Read by {narrator}</Trans>
+          </p>
+        )}
         {page.article && <ArticleLine article={page.article} />}
         {first ? (
           <>
@@ -151,17 +178,19 @@ export function BookHeader({
                 className={cn('mt-2 inline-block text-[15px]', link)}
                 data-testid="private-book-read-more"
               >
-                Read more
+                <Trans>Read more</Trans>
               </a>
             )}
           </>
         ) : (
           editable && (
             <p className="mt-4 text-[16px] text-subtle">
-              No description yet.{' '}
-              <a href="#details" className={link} data-testid="private-book-add-description">
-                Add one
-              </a>
+              <Trans>
+                No description yet.{' '}
+                <a href="#details" className={link} data-testid="private-book-add-description">
+                  Add one
+                </a>
+              </Trans>
             </p>
           )
         )}
@@ -175,7 +204,9 @@ export function BookHeader({
             data-testid="private-book-fact"
             data-key={fact.label}
           >
-            <dt className="text-[13px] text-subtle">{fact.label}</dt>
+            <dt className="text-[13px] text-subtle">
+              <FactName fact={fact} />
+            </dt>
             <dd className="mt-1 font-display text-[18px] font-semibold break-words text-ink">
               <FactValue fact={fact} />
             </dd>
@@ -183,7 +214,9 @@ export function BookHeader({
         ))}
         {audiobook && (
           <div className="rounded-2xl bg-surface/70 p-5" data-testid="private-book-audiobook">
-            <dt className="text-[13px] text-subtle">Audiobook</dt>
+            <dt className="text-[13px] text-subtle">
+              <Trans>Audiobook</Trans>
+            </dt>
             <dd className="mt-1 font-display text-[18px] font-semibold break-words text-ink">
               <AppLink href={audiobook.href} data-testid="private-book-audiobook-link" className={link}>
                 {audiobook.title}
@@ -197,10 +230,16 @@ export function BookHeader({
 }
 
 function ArticleLine({ article }: { article: NonNullable<Page['article']> }) {
+  const { t } = useLingui()
+  /** An emailed article's site is "Email", which the server writes in English. */
+  const site = isMailArticle(article.url) ? t`Email` : article.site
+  const minutes = minutesFor(article.words)
   return (
     <p className="mt-1 text-[15px] text-muted" data-testid="article-line">
-      From {article.site} · saved <LocalDate iso={article.savedAt} /> · {readTimeText(article.words)}
-      {article.archivedAt !== null && ' · archived'}
+      <Trans>
+        From {site} · saved <LocalDate iso={article.savedAt} /> · {minutes} min read
+      </Trans>
+      {article.archivedAt !== null && ` · ${t`archived`}`}
       {!isMailArticle(article.url) && (
         <>
           {' · '}
@@ -211,7 +250,7 @@ function ArticleLine({ article }: { article: NonNullable<Page['article']> }) {
             className={link}
             data-testid="article-original"
           >
-            Original article
+            <Trans>Original article</Trans>
           </a>
         </>
       )}
@@ -236,7 +275,7 @@ function ArchiveButton({ id, article }: { id: string; article: NonNullable<Page[
         className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5 hover:bg-panel active:scale-[.98]"
       >
         <Icon className="size-[18px]" aria-hidden />
-        {archived ? 'Move to inbox' : 'Archive'}
+        {archived ? <Trans>Move to inbox</Trans> : <Trans>Archive</Trans>}
       </button>
     </form>
   )
@@ -255,16 +294,17 @@ function ListenButton({ audio }: { audio: AudiobookPlayer }) {
       className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5 hover:bg-panel active:scale-[.98]"
     >
       <Headphones className="size-[18px]" aria-hidden />
-      Listen
+      <Trans>Listen</Trans>
     </button>
   )
 }
 
 function Header({ page, rating, status }: { page: Page; rating: RatingState; status: BookStatusState }) {
+  const { t } = useLingui()
   return (
     <BookHeader
       page={page}
-      eyebrow={page.article ? 'Article' : 'My shelf'}
+      eyebrow={page.article ? t`Article` : t`My shelf`}
       titleTestId="private-book-title"
       audiobook={page.audiobook}
     >
@@ -295,10 +335,11 @@ export function SectionTitle({ id, children }: { id: string; children: string })
 }
 
 export function About({ page }: { page: DetailsPage }) {
+  const { t } = useLingui()
   if (!page.aboutParagraphs.length) return null
   return (
     <section id="about" aria-labelledby="about-title" className="scroll-mt-[calc(var(--site-nav-h)+24px)]">
-      <SectionTitle id="about-title">About this book</SectionTitle>
+      <SectionTitle id="about-title">{t`About this book`}</SectionTitle>
       <div className="mt-4 max-w-[68ch] space-y-4 text-[16.5px] leading-relaxed break-words text-body">
         {page.aboutParagraphs.map((p, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: paragraphs have no id, and the list only changes as a whole
@@ -314,7 +355,7 @@ export function About({ page }: { page: DetailsPage }) {
             className="text-accent underline underline-offset-2"
             data-testid="private-book-open-library"
           >
-            Details from Open Library
+            <Trans>Details from Open Library</Trans>
           </a>
         </p>
       )}
@@ -323,6 +364,7 @@ export function About({ page }: { page: DetailsPage }) {
 }
 
 function Contents({ page }: { page: Page }) {
+  const { t } = useLingui()
   const [query, setQuery] = useState('')
   const chapters = useMemo(() => page.toc.filter((c) => matchesQuery(query, [c.title])), [page.toc, query])
   const trimmed = query.trim()
@@ -331,7 +373,7 @@ function Contents({ page }: { page: Page }) {
     <section aria-labelledby="toc-title">
       <div className="flex flex-wrap items-center gap-4">
         <h2 id="toc-title" className="eyebrow text-ink">
-          Contents
+          <Trans>Contents</Trans>
         </h2>
         <span className="h-px flex-1 bg-line" aria-hidden />
         <InBookSearchBox query={query} onQuery={setQuery} />
@@ -357,7 +399,7 @@ function Contents({ page }: { page: Page }) {
         </ol>
       ) : (
         <p className="mt-8 break-words text-muted" data-testid="private-book-no-chapters">
-          No chapters match “{trimmed}”.
+          {t`No chapters match “${trimmed}”.`}
         </p>
       )}
       {hits && <TextHits hits={hits} paged={false} />}
@@ -373,7 +415,7 @@ function SeriesFields({ details }: { details: DetailsPage['details'] }) {
   return (
     <div className="grid gap-5 sm:grid-cols-[1fr_100px]">
       <label className="block text-[14px] font-medium text-ink">
-        Series
+        <Trans>Series</Trans>
         <input
           name="series"
           maxLength={SERIES_MAX}
@@ -383,7 +425,7 @@ function SeriesFields({ details }: { details: DetailsPage['details'] }) {
         />
       </label>
       <label className="block text-[14px] font-medium text-ink">
-        Number in series
+        <Trans>Number in series</Trans>
         <input
           name="series_number"
           inputMode="decimal"
@@ -399,26 +441,27 @@ function SeriesFields({ details }: { details: DetailsPage['details'] }) {
 
 /** The book's language, which read aloud and Look up use too, and the way its lines run. */
 function ReadingFields({ language, direction }: { language: string; direction: TextDirection | null }) {
+  const { t } = useLingui()
   const [tag, setTag] = useState(language)
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <LanguageField
         value={tag}
         onChange={setTag}
-        note="Read aloud and Look up use this language too."
+        note={t`Read aloud and Look up use this language too.`}
         data-testid="private-book-details-language"
       />
       <label className="block text-[14px] font-medium text-ink">
-        Text direction
+        <Trans>Text direction</Trans>
         <select
           name="direction"
           defaultValue={direction ?? 'auto'}
           className={cn(inputClass, 'h-12')}
           data-testid="private-book-details-direction"
         >
-          <option value="auto">Automatic, from the language</option>
-          <option value="ltr">Left to right</option>
-          <option value="rtl">Right to left</option>
+          <option value="auto">{t`Automatic, from the language`}</option>
+          <option value="ltr">{t`Left to right`}</option>
+          <option value="rtl">{t`Right to left`}</option>
         </select>
       </label>
     </div>
@@ -426,16 +469,20 @@ function ReadingFields({ language, direction }: { language: string; direction: T
 }
 
 function DetailsForm({ page }: { page: DetailsPage }) {
+  const { i18n } = useLingui()
+  const locale = intlLocale(i18n.locale)
   const [description, setDescription] = useState(page.details.description ?? '')
   const [isbn, setIsbn] = useState(page.details.isbn ?? '')
   const badIsbn = isBadIsbn(isbn)
   const nextYear = new Date().getFullYear() + 1
+  const written = description.length.toLocaleString(locale)
+  const max = DESCRIPTION_MAX.toLocaleString(locale)
   return (
     <form method="post" className="mt-6 grid gap-5" onSubmit={(e) => badIsbn && e.preventDefault()}>
       <input type="hidden" name="intent" value="details" />
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block text-[14px] font-medium text-ink">
-          Title
+          <Trans>Title</Trans>
           <input
             name="title"
             required
@@ -446,7 +493,7 @@ function DetailsForm({ page }: { page: DetailsPage }) {
           />
         </label>
         <label className="block text-[14px] font-medium text-ink">
-          Author
+          <Trans>Author</Trans>
           <input
             name="author"
             required
@@ -459,7 +506,7 @@ function DetailsForm({ page }: { page: DetailsPage }) {
       </div>
       <div>
         <label htmlFor="details-description" className="block text-[14px] font-medium text-ink">
-          Description
+          <Trans>Description</Trans>
         </label>
         <textarea
           id="details-description"
@@ -477,13 +524,15 @@ function DetailsForm({ page }: { page: DetailsPage }) {
           className="mt-1 text-[13px] text-muted tabular"
           data-testid="private-book-details-description-count"
         >
-          {description.length.toLocaleString('en-GB')} of {DESCRIPTION_MAX.toLocaleString('en-GB')}
+          <Trans>
+            {written} of {max}
+          </Trans>
         </p>
       </div>
       <div className="grid gap-5 sm:grid-cols-[1fr_1fr_120px]">
         <div>
           <label htmlFor="details-isbn" className="block text-[14px] font-medium text-ink">
-            ISBN
+            <Trans>ISBN</Trans>
           </label>
           <input
             id="details-isbn"
@@ -502,12 +551,12 @@ function DetailsForm({ page }: { page: DetailsPage }) {
               className="mt-1 text-[13px] text-red-700 dark:text-red-300"
               data-testid="private-book-details-isbn-error"
             >
-              Not a valid ISBN.
+              <Trans>Not a valid ISBN.</Trans>
             </p>
           )}
         </div>
         <label className="block text-[14px] font-medium text-ink">
-          Publisher
+          <Trans>Publisher</Trans>
           <input
             name="publisher"
             maxLength={PUBLISHER_MAX}
@@ -517,7 +566,7 @@ function DetailsForm({ page }: { page: DetailsPage }) {
           />
         </label>
         <label className="block text-[14px] font-medium text-ink">
-          Year
+          <Trans>Year</Trans>
           <input
             name="year"
             inputMode="numeric"
@@ -533,19 +582,22 @@ function DetailsForm({ page }: { page: DetailsPage }) {
       {page.textDirection !== undefined && <ReadingFields language={page.language} direction={page.textDirection} />}
       {!page.article && <SeriesFields details={page.details} />}
       <div>
-        <Button data-testid="private-book-details-save">Save details</Button>
+        <Button data-testid="private-book-details-save">
+          <Trans>Save details</Trans>
+        </Button>
       </div>
     </form>
   )
 }
 
-const FAILURE_TEXT = {
-  not_found: 'This book isn’t on your shelf any more.',
-  signed_out: 'You’ve been signed out. Sign in and try again.',
-  unavailable: 'Something went wrong. Try again in a few minutes.',
+const FAILURES = {
+  not_found: msg`This book isn’t on your shelf any more.`,
+  signed_out: msg`You’ve been signed out. Sign in and try again.`,
+  unavailable: msg`Something went wrong. Try again in a few minutes.`,
 } as const
 
 export function useCoverActions(page: DetailsPage) {
+  const { t } = useLingui()
   const router = useRouter()
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
@@ -555,23 +607,23 @@ export function useCoverActions(page: DetailsPage) {
 
   async function choose(file: File) {
     setError(null)
-    setBusy('Saving the cover…')
+    setBusy(t`Saving the cover…`)
     const drawn = await drawCover(file)
     if ('problem' in drawn) {
       setBusy(null)
-      setError(IMAGE_PROBLEM_TEXT[drawn.problem])
+      setError(t(IMAGE_PROBLEMS[drawn.problem]))
       return
     }
     const saved = await uploadCover(page.id, drawn.blob, 'upload')
     if (!saved.ok) {
       setBusy(null)
       const p = saved.problem
-      setError(p === 'small' || p === 'unreadable' ? IMAGE_PROBLEM_TEXT[p] : FAILURE_TEXT[p])
+      setError(t(p === 'small' || p === 'unreadable' ? IMAGE_PROBLEMS[p] : FAILURES[p]))
       return
     }
     await router.invalidate()
     setBusy(null)
-    toast('Cover saved.')
+    toast(t`Cover saved.`)
   }
 
   function open() {
@@ -587,7 +639,7 @@ export function useCoverActions(page: DetailsPage) {
     await router.invalidate()
     if (result.coverProblem) return
     setPanel(false)
-    toast(appliedText(result))
+    toast(t(appliedMessage(result)))
     requestAnimationFrame(() => document.getElementById('details-title')?.focus())
   }
 
@@ -608,12 +660,13 @@ function FindButton({ actions }: { actions: CoverActions }) {
       data-testid="book-lookup-open"
     >
       <Search className="size-4" aria-hidden />
-      Find cover and details
+      <Trans>Find cover and details</Trans>
     </button>
   )
 }
 
 export function CoverAndDetails({ page, actions }: { page: DetailsPage; actions: CoverActions | null }) {
+  const { t } = useLingui()
   const source =
     page.coverSource === 'open-library' && page.openLibraryUrl ? (
       <a
@@ -623,10 +676,10 @@ export function CoverAndDetails({ page, actions }: { page: DetailsPage; actions:
         className="underline underline-offset-2"
         data-testid="cover-open-library"
       >
-        Cover from Open Library
+        <Trans>Cover from Open Library</Trans>
       </a>
     ) : (
-      coverSourceText(page.coverSource)
+      t(coverSource(page.coverSource))
     )
   return (
     <section id="details" aria-labelledby="details-title" className="scroll-mt-[calc(var(--site-nav-h)+24px)]">
@@ -635,10 +688,12 @@ export function CoverAndDetails({ page, actions }: { page: DetailsPage; actions:
         tabIndex={-1}
         className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink outline-none"
       >
-        Cover and details
+        <Trans>Cover and details</Trans>
       </h2>
       <div className="mt-4 rounded-[22px] border border-line bg-surface p-5 md:p-6">
-        <h3 className="text-[15px] font-semibold text-ink">Cover</h3>
+        <h3 className="text-[15px] font-semibold text-ink">
+          <Trans>Cover</Trans>
+        </h3>
         <div className="mt-3">
           <CoverChooser
             title={page.title}
@@ -654,8 +709,8 @@ export function CoverAndDetails({ page, actions }: { page: DetailsPage; actions:
             {!actions && (
               <p className="text-[14.5px] font-medium text-ink">
                 {page.article
-                  ? 'Choosing an image needs JavaScript.'
-                  : 'Choosing an image and finding details need JavaScript.'}
+                  ? t`Choosing an image needs JavaScript.`
+                  : t`Choosing an image and finding details need JavaScript.`}
               </p>
             )}
             {page.image && (
@@ -663,7 +718,7 @@ export function CoverAndDetails({ page, actions }: { page: DetailsPage; actions:
                 <input type="hidden" name="intent" value="remove-cover" />
                 <button type="submit" className={chooserButton} data-testid="cover-use-generated">
                   <X className="size-4" aria-hidden />
-                  Use the generated cover
+                  <Trans>Use the generated cover</Trans>
                 </button>
               </form>
             )}
@@ -676,17 +731,19 @@ export function CoverAndDetails({ page, actions }: { page: DetailsPage; actions:
             onClose={actions.close}
           />
         )}
-        <h3 className="mt-8 text-[15px] font-semibold text-ink">Details</h3>
+        <h3 className="mt-8 text-[15px] font-semibold text-ink">
+          <Trans>Details</Trans>
+        </h3>
         <DetailsForm page={page} />
       </div>
     </section>
   )
 }
 
-const LINK_PROBLEM_TEXT: Record<LinkProblem, string> = {
-  format: 'Choose the EPUB or PDF file you imported.',
-  unreadable: 'That file couldn’t be read. Choose the EPUB or PDF you imported.',
-  failed: 'Couldn’t link the file. Try again.',
+const LINK_PROBLEMS: Record<LinkProblem, MessageDescriptor> = {
+  format: msg`Choose the EPUB or PDF file you imported.`,
+  unreadable: msg`That file couldn’t be read. Choose the EPUB or PDF you imported.`,
+  failed: msg`Couldn’t link the file. Try again.`,
 }
 
 /**
@@ -695,6 +752,7 @@ const LINK_PROBLEM_TEXT: Record<LinkProblem, string> = {
  * that can sync.
  */
 function KoreaderLink({ bookId, state }: { bookId: string; state: KoreaderState }) {
+  const { t } = useLingui()
   const hydrated = useMounted()
   const [at, setAt] = useState(state.linked ? state.at : null)
   const [busy, setBusy] = useState(false)
@@ -713,30 +771,32 @@ function KoreaderLink({ bookId, state }: { bookId: string; state: KoreaderState 
   const choose = (file: File) =>
     run(async () => {
       const linked = await linkFile(bookId, file)
-      if (!linked.ok) return setProblem(LINK_PROBLEM_TEXT[linked.problem])
+      if (!linked.ok) return setProblem(t(LINK_PROBLEMS[linked.problem]))
       setAt(linked.at)
-      setDone('Linked. KOReader can find this book now.')
+      setDone(t`Linked. KOReader can find this book now.`)
     })
   const remove = () =>
     run(async () => {
-      if (!(await unlinkFile(bookId))) return setProblem(LINK_PROBLEM_TEXT.failed)
+      if (!(await unlinkFile(bookId))) return setProblem(t(LINK_PROBLEMS.failed))
       setAt(null)
-      setDone('Unlinked.')
+      setDone(t`Unlinked.`)
     })
   return (
     <section aria-labelledby="koreader-title" data-testid="private-book-koreader">
       <SectionTitle id="koreader-title">KOReader</SectionTitle>
       <p className="mt-4 max-w-[68ch] text-[15px] text-ink">
         {at ? (
-          <>
+          <Trans>
             Linked to a file on <LocalDate iso={at} />.
-          </>
+          </Trans>
         ) : (
-          'Not linked yet: choose the EPUB or PDF you imported, so KOReader can find this book.'
+          t`Not linked yet: choose the EPUB or PDF you imported, so KOReader can find this book.`
         )}
       </p>
       <p className="mt-2 max-w-[68ch] text-[14.5px] text-muted">
-        KOReader’s progress sync finds a book by its file. The file is read in your browser and isn’t uploaded.
+        <Trans>
+          KOReader’s progress sync finds a book by its file. The file is read in your browser and isn’t uploaded.
+        </Trans>
       </p>
       {hydrated ? (
         <div className="mt-4 flex flex-wrap gap-3">
@@ -747,7 +807,7 @@ function KoreaderLink({ bookId, state }: { bookId: string; state: KoreaderState 
             onChoose={(file) => void choose(file)}
             testId="private-book-koreader-file"
           >
-            Choose the file
+            <Trans>Choose the file</Trans>
           </ChooseFileButton>
           {at && (
             <button
@@ -758,12 +818,14 @@ function KoreaderLink({ bookId, state }: { bookId: string; state: KoreaderState 
               data-testid="private-book-koreader-unlink"
             >
               <Unlink className="size-4" aria-hidden />
-              Unlink
+              <Trans>Unlink</Trans>
             </button>
           )}
         </div>
       ) : (
-        <p className="mt-4 text-[14.5px] font-medium text-ink">Choosing the file needs JavaScript.</p>
+        <p className="mt-4 text-[14.5px] font-medium text-ink">
+          <Trans>Choosing the file needs JavaScript.</Trans>
+        </p>
       )}
       <p role="status" className="mt-3 text-[14.5px] text-ink empty:hidden">
         {done}
@@ -777,13 +839,8 @@ function KoreaderLink({ bookId, state }: { bookId: string; state: KoreaderState 
   )
 }
 
-const DELETE_TEXT = 'Deleted books are removed at once. Nightly backups keep a copy for up to eight months.'
-
-const COPY_TEXT = {
-  book: 'An EPUB built from the pages Folio keeps, with the cover, pictures, footnotes and maths. It isn’t your original file, which Folio never had.',
-  article:
-    'An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it was saved from.',
-}
+const DELETE_TEXT = msg`Deleted books are removed at once. Nightly backups keep a copy for up to eight months.`
+const DELETE_ARTICLE_TEXT = msg`Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.`
 
 /**
  * The book as a file to keep: a plain link the server answers with an EPUB as an attachment, so it works without
@@ -791,55 +848,77 @@ const COPY_TEXT = {
  * as a file instead of showing it.
  */
 function YourCopy({ page }: { page: DetailsPage }) {
+  const { t } = useLingui()
   return (
     <section aria-labelledby="copy-title">
-      <SectionTitle id="copy-title">Your copy</SectionTitle>
+      <SectionTitle id="copy-title">{t`Your copy`}</SectionTitle>
       <a
         href={`${privateBookHref(page.id)}/epub`}
         data-testid="private-book-epub"
         className={cn(chooserButton, 'mt-4')}
       >
         <Download className="size-4" aria-hidden />
-        Download as EPUB
+        <Trans>Download as EPUB</Trans>
       </a>
       <p className="mt-3 max-w-[68ch] text-[14.5px] text-muted">
-        {page.article ? COPY_TEXT.article : COPY_TEXT.book} Highlights and notes aren’t in it: export them from{' '}
-        <a href="/account/highlights" className={link}>
-          Highlights
-        </a>
-        .
+        {page.article ? (
+          <Trans>
+            An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it
+            was saved from. Highlights and notes aren’t in it: export them from{' '}
+            <a href="/account/highlights" className={link}>
+              Highlights
+            </a>
+            .
+          </Trans>
+        ) : (
+          <Trans>
+            An EPUB built from the pages Folio keeps, with the cover, pictures, footnotes and maths. It isn’t your
+            original file, which Folio never had. Highlights and notes aren’t in it: export them from{' '}
+            <a href="/account/highlights" className={link}>
+              Highlights
+            </a>
+            .
+          </Trans>
+        )}
       </p>
     </section>
   )
 }
 
-export function DeleteBook({ page, text }: { page: DetailsPage; text?: string }) {
+export function DeleteBook({ page, text }: { page: DetailsPage; text?: MessageDescriptor }) {
+  const { t } = useLingui()
   const article = Boolean(page.article)
+  const { title } = page
   return (
     <section aria-labelledby="delete-title" className="mt-12">
-      <SectionTitle id="delete-title">{article ? 'Delete this article' : 'Delete this book'}</SectionTitle>
+      <SectionTitle id="delete-title">{article ? t`Delete this article` : t`Delete this book`}</SectionTitle>
       <form method="post" action={article ? ARTICLES_HREF : MY_BOOKS_HREF} className="mt-4">
         <input type="hidden" name="intent" value="delete" />
         <input type="hidden" name="id" value={page.id} />
         <Button variant="danger" data-testid="private-book-delete">
-          Delete<span className="sr-only"> {page.title}</span>
+          <Trans>
+            Delete<span className="sr-only"> {title}</span>
+          </Trans>
         </Button>
       </form>
-      <p className="mt-4 text-[13.5px] text-muted">{text ?? (article ? DELETE_NOTE : DELETE_TEXT)}</p>
+      <p className="mt-4 text-[13.5px] text-muted">{t(text ?? (article ? DELETE_ARTICLE_TEXT : DELETE_TEXT))}</p>
     </section>
   )
 }
 
 export function CoverPrompt({ actions }: { actions: CoverActions }) {
+  const { t } = useLingui()
   const [dismissed, setDismissed] = useState(false)
   if (dismissed) return null
   return (
     <aside
-      aria-label="No cover yet"
+      aria-label={t`No cover yet`}
       data-testid="cover-prompt"
       className="mt-8 flex flex-wrap items-center gap-4 rounded-[22px] border border-line bg-surface p-5"
     >
-      <p className="min-w-0 flex-[1_1_200px] text-[15px] font-medium text-ink">This book has no cover yet.</p>
+      <p className="min-w-0 flex-[1_1_200px] text-[15px] font-medium text-ink">
+        <Trans>This book has no cover yet.</Trans>
+      </p>
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
@@ -851,7 +930,7 @@ export function CoverPrompt({ actions }: { actions: CoverActions }) {
           }}
         >
           <Search className="size-4" aria-hidden />
-          Find cover and details
+          <Trans>Find cover and details</Trans>
         </button>
         <ChooseImageButton onChoose={(file) => void actions.choose(file)} busy={actions.busy} />
       </div>
@@ -861,7 +940,7 @@ export function CoverPrompt({ actions }: { actions: CoverActions }) {
         data-testid="cover-prompt-dismiss"
         className="ml-auto inline-flex h-11 items-center rounded-xl px-3 text-[14px] font-medium text-muted transition hover:bg-panel hover:text-ink"
       >
-        Not now
+        <Trans>Not now</Trans>
       </button>
     </aside>
   )
@@ -883,18 +962,19 @@ export function PrivateBookPage({
   /** Whether the reader can sync with KOReader, and when this book was linked to its file. */
   koreader: KoreaderState
 }) {
+  const { t } = useLingui()
   const hydrated = useMounted()
   const actions = useCoverActions(page)
   return (
     <main id="main" className="page-wrap pt-7" style={{ paddingBottom: 'var(--player-h)' }}>
       {page.article ? (
-        <BackLink href={ARTICLES_HREF} label="Articles" />
+        <BackLink href={ARTICLES_HREF} label={t`Articles`} />
       ) : (
-        <BackLink href={MY_BOOKS_HREF} label="My books" />
+        <BackLink href={MY_BOOKS_HREF} label={t`My books`} />
       )}
       {notices.map((n) => (
-        <Notice key={n.text} kind={n.kind} data-testid={n.testId}>
-          {n.text}
+        <Notice key={n.testId} kind={n.kind} data-testid={n.testId}>
+          {t(n.message)}
         </Notice>
       ))}
       <Header page={page} rating={rating} status={status} />

@@ -21,10 +21,10 @@ import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import { AUDIOBOOK_ID, BOOK_ID, PAIRED_AUDIOBOOK, privateBook } from '../../../../fixtures/private-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { pageTitle, visibleText } from '../../../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
-import { settleCovers } from '../../../../support/client/text-states'
+import { accented, intlDateWords, intlWords, settleCovers } from '../../../../support/client/text-states'
 
 /** The page's loader and the shelf picker's list are server functions; the page's POST is server code too. */
 const server = vi.hoisted(() => ({
@@ -972,8 +972,8 @@ describe('the private book page’s text', () => {
                 ],
               }),
           })
-          await userEvent.click(findButton)
-          await userEvent.click(lookupPanel.getByTestId('book-lookup-search'))
+          await userEvent.click(page.getByTestId('book-lookup-open'))
+          await userEvent.click(page.getByTestId('book-lookup-search'))
         },
         ready: 'book-lookup-match',
       },
@@ -985,7 +985,7 @@ describe('the private book page’s text', () => {
         act: async () => {
           answerWith({ '/account/books/lookup': () => answer(200, { matches: [] }) })
           await userEvent.click(page.getByTestId('cover-prompt-find'))
-          await userEvent.click(lookupPanel.getByTestId('book-lookup-search'))
+          await userEvent.click(page.getByTestId('book-lookup-search'))
         },
         ready: 'book-lookup-status',
       },
@@ -1055,5 +1055,26 @@ describe('the private book page’s text', () => {
   it.each(STATES)('records the English: %s', async (_state, state) => {
     const router = await openState(state, (text) => text)
     expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
+    const router = await openState(state, accented, 'en-XA')
+    /**
+     * The site's and KOReader's names; an article's site and a search, which the test typed; what `Intl` writes, a language's and a date's names; and the units of the offline buttons'
+     * sizes, which that feature's own conversion writes.
+     */
+    const allowed = [
+      'Folio',
+      'KOReader',
+      'KOREADER',
+      'example',
+      'com',
+      'zz',
+      'KB',
+      'MB',
+      ...intlDateWords('en-XA'),
+      ...intlWords(new Intl.DisplayNames(['en-XA'], { type: 'language' }).of('en') ?? ''),
+    ]
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], allowed)).toEqual([])
   })
 })

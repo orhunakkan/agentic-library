@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { ImagePlus, LoaderCircle, type LucideIcon, X } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { BookCover } from '~/client/components/BookCover'
@@ -9,12 +12,20 @@ import type { CoverStyle } from '~/shared/content/schema'
 export const chooserButton =
   'inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel disabled:cursor-not-allowed disabled:opacity-60'
 
+export const IMAGE_PROBLEMS = {
+  unreadable: msg`That image couldn’t be read. Choose a JPEG, PNG or WebP image.`,
+  small: msg`That image is too small. Choose one at least 64 pixels wide.`,
+} as const
+
+/**
+ * The English twins of IMAGE_PROBLEMS and coverSource, for the import page until it is translated (#166's imports
+ * half); a unit test keeps each equal to its message. Remove them once nothing imports them.
+ */
 export const IMAGE_PROBLEM_TEXT = {
   unreadable: 'That image couldn’t be read. Choose a JPEG, PNG or WebP image.',
   small: 'That image is too small. Choose one at least 64 pixels wide.',
 } as const
 
-/** Where a book's cover came from; a book with none has the cover generated from its title. */
 export function coverSourceText(source: CoverSource | null): string {
   switch (source) {
     case 'epub':
@@ -29,6 +40,24 @@ export function coverSourceText(source: CoverSource | null): string {
       return 'Cover from Open Library'
     default:
       return 'Generated from the title'
+  }
+}
+
+/** Where a book's cover came from; a book with none has the cover generated from its title. */
+export function coverSource(source: CoverSource | null): MessageDescriptor {
+  switch (source) {
+    case 'epub':
+    case 'zip':
+    case 'pdf':
+    case 'audio':
+    case 'fb2':
+      return msg`From the book’s file`
+    case 'upload':
+      return msg`Your image`
+    case 'open-library':
+      return msg`Cover from Open Library`
+    default:
+      return msg`Generated from the title`
   }
 }
 
@@ -81,6 +110,7 @@ export function ChooseFileButton({
 }
 
 export function ChooseImageButton({ onChoose, busy }: { onChoose: (file: File) => void; busy?: string | null }) {
+  const { t } = useLingui()
   return (
     <ChooseFileButton
       accept="image/jpeg,image/png,image/webp"
@@ -89,7 +119,7 @@ export function ChooseImageButton({ onChoose, busy }: { onChoose: (file: File) =
       onChoose={onChoose}
       testId="cover-choose-image"
     >
-      {busy ?? 'Choose an image…'}
+      {busy ?? t`Choose an image…`}
     </ChooseFileButton>
   )
 }
@@ -117,6 +147,7 @@ export function CoverChooser({
   error?: string | null
   children?: ReactNode
 }) {
+  const { t } = useLingui()
   return (
     <div className="flex flex-wrap items-start gap-5">
       <BookCover
@@ -139,7 +170,7 @@ export function CoverChooser({
               data-testid="cover-use-generated"
             >
               <X className="size-4" aria-hidden />
-              Use the generated cover
+              {t`Use the generated cover`}
             </button>
           )}
           {children}

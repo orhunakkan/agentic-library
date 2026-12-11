@@ -47,6 +47,22 @@ msgstr "{count, plural, one {# book you removed isn’t shown.} other {# books y
 msgid "{count, plural, one {# book} other {# books}}"
 msgstr "{count, plural, one {# book} other {# books}}"
 
+#: src/routes/library/$series/$book.tsx
+msgid "{count, plural, one {# chapter} other {# chapters}} · {length}"
+msgstr "{count, plural, one {# chapter} other {# chapters}} · {length}"
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "{count, plural, one {# match} other {# matches}}"
+msgstr "{count, plural, one {# match} other {# matches}}"
+
+#: src/client/features/book-details/book-facts.ts
+msgid "{count, plural, one {# MP3 file} other {# MP3 files}} · {size}"
+msgstr "{count, plural, one {# MP3 file} other {# MP3 files}} · {size}"
+
+#: src/client/features/book-details/book-facts.ts
+msgid "{count, plural, one {File} other {Files}}"
+msgstr "{count, plural, one {File} other {Files}}"
+
 #: src/client/features/admin/task-text.ts
 msgid "{count, plural, one {No success in a minute} other {No success in # minutes}}"
 msgstr "{count, plural, one {No success in a minute} other {No success in # minutes}}"
@@ -67,10 +83,34 @@ msgstr "{count, plural, one {Runs every minute.} other {Runs every # minutes.}}"
 msgid "{current, plural, one {#-day streak} other {#-day streak}}"
 msgstr "{current, plural, one {#-day streak} other {#-day streak}}"
 
+#: src/client/features/book-details/page-notices.ts
+msgid "{DESCRIPTION_MAX, plural, other {The description is over # characters. Shorten it, then save again.}}"
+msgstr "{DESCRIPTION_MAX, plural, other {The description is over # characters. Shorten it, then save again.}}"
+
 #. placeholder {0}: pace.goal
 #: src/client/features/reading-stats/LibraryStatsCard.tsx
 msgid "{done} of {0, plural, one {# book this year} other {# books this year}}"
 msgstr "{done} of {0, plural, one {# book this year} other {# books this year}}"
+
+#: src/client/features/book-details/book-facts.ts
+msgid "{hours} h"
+msgstr "{hours} h"
+
+#: src/client/features/book-details/book-facts.ts
+msgid "{hours} h {rest} min"
+msgstr "{hours} h {rest} min"
+
+#: src/client/features/library/book-page-text.ts
+msgid "{hours} hr"
+msgstr "{hours} hr"
+
+#: src/client/features/library/book-page-text.ts
+msgid "{hours} hr {minutes} min"
+msgstr "{hours} hr {minutes} min"
+
+#: src/client/features/book-details/book-facts.ts
+msgid "{kilobytes} KB"
+msgstr "{kilobytes} KB"
 
 #: src/client/features/daily-review/DailyReviewCard.tsx
 msgid "{left, plural, one {# highlight to look back on} other {# highlights to look back on}}"
@@ -84,6 +124,19 @@ msgstr "{max, plural, one {(the newest # at most)} other {(the newest # at most)
 msgid "{max, plural, one {There is already # open invite. Revoke it first.} other {There are already # open invites. Revoke one first.}}"
 msgstr "{max, plural, one {There is already # open invite. Revoke it first.} other {There are already # open invites. Revoke one first.}}"
 
+#: src/client/features/book-details/book-facts.ts
+msgid "{megabytes} MB"
+msgstr "{megabytes} MB"
+
+#: src/client/features/book-details/book-facts.ts
+#: src/client/features/library/book-page-text.ts
+msgid "{minutes} min"
+msgstr "{minutes} min"
+
+#: src/client/features/book-details/book-facts.ts
+msgid "{name}, book {number}"
+msgstr "{name}, book {number}"
+
 #: src/client/features/shelves/rules-text.ts
 msgid "{rest} or {last}"
 msgstr "{rest} or {last}"
@@ -91,6 +144,10 @@ msgstr "{rest} or {last}"
 #: src/client/features/admin/task-text.ts
 msgid "{runs, plural, one {# run, {failures} failed} other {# runs, {failures} failed}}"
 msgstr "{runs, plural, one {# run, {failures} failed} other {# runs, {failures} failed}}"
+
+#: src/client/features/book-details/book-facts.ts
+msgid "{seconds} s"
+msgstr "{seconds} s"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "{sessions, plural, =0 {No sessions} one {# session} other {# sessions}}"
@@ -172,6 +229,10 @@ msgstr "{volumes} vol."
 msgid "{written} / {max} characters"
 msgstr "{written} / {max} characters"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "{written} of {max}"
+msgstr "{written} of {max}"
+
 #: src/routes/library/index.tsx
 msgid "<0>Import a book</0> to start reading."
 msgstr "<0>Import a book</0> to start reading."
@@ -179,6 +240,10 @@ msgstr "<0>Import a book</0> to start reading."
 #: src/routes/library/index.tsx
 msgid "<0>Import a book</0>, or <1>find a free public-domain book</1>, to start reading."
 msgstr "<0>Import a book</0>, or <1>find a free public-domain book</1>, to start reading."
+
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "<0>Import this book’s EPUB, PDF or Markdown</0> to pair it with this audiobook."
+msgstr "<0>Import this book’s EPUB, PDF or Markdown</0> to pair it with this audiobook."
 
 #: src/routes/reset-password.tsx
 #: src/routes/signup.tsx
@@ -196,6 +261,18 @@ msgstr "3–32 characters: a–z, 0–9, _ and -, starting with a letter or digi
 #: src/client/features/shelves/rules-text.ts
 msgid "5 stars"
 msgstr "5 stars"
+
+#: src/client/features/import/LanguageField.tsx
+msgid "A tag such as en or pt-BR"
+msgstr "A tag such as en or pt-BR"
+
+#: src/client/features/import/LanguageField.tsx
+msgid "A tag such as en or pt-BR. {note}"
+msgstr "A tag such as en or pt-BR. {note}"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "About this book"
+msgstr "About this book"
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
@@ -340,6 +417,14 @@ msgstr "All books"
 msgid "Already have an account? <0>Sign in</0>"
 msgstr "Already have an account? <0>Sign in</0>"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it was saved from. Highlights and notes aren’t in it: export them from <0>Highlights</0>."
+msgstr "An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it was saved from. Highlights and notes aren’t in it: export them from <0>Highlights</0>."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "An EPUB built from the pages Folio keeps, with the cover, pictures, footnotes and maths. It isn’t your original file, which Folio never had. Highlights and notes aren’t in it: export them from <0>Highlights</0>."
+msgstr "An EPUB built from the pages Folio keeps, with the cover, pictures, footnotes and maths. It isn’t your original file, which Folio never had. Highlights and notes aren’t in it: export them from <0>Highlights</0>."
+
 #: src/client/features/admin/InvitesList.tsx
 msgid "An invite link lets one person create a member account. It works once, for 7 days."
 msgstr "An invite link lets one person create a member account. It works once, for 7 days."
@@ -385,12 +470,29 @@ msgctxt "activity event"
 msgid "api_key.saved"
 msgstr "api_key.saved"
 
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "Applying…<0> for {matchTitle}</0>"
+msgstr "Applying…<0> for {matchTitle}</0>"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Archive"
+msgstr "Archive"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "archived"
+msgstr "archived"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Article"
+msgstr "Article"
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "article.saved"
 msgstr "article.saved"
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/library/own-shelves.ts
 #: src/client/features/shelves/smart-form.ts
 msgid "Articles"
@@ -422,9 +524,20 @@ msgstr "Asked: {question}"
 msgid "Audio"
 msgstr "Audio"
 
+#: src/routes/library/$series/$book.tsx
+msgid "Audio:"
+msgstr "Audio:"
+
 #: src/client/components/BookCard.tsx
+#: src/client/features/book-details/book-facts.ts
+#: src/client/features/book-details/PrivateBookPage.tsx
+#: src/routes/library/$series/$book.tsx
 msgid "Audiobook"
 msgstr "Audiobook"
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Audiobook imported. It’s on your shelf."
+msgstr "Audiobook imported. It’s on your shelf."
 
 #: src/client/features/library/library-view.ts
 msgid "Audiobooks"
@@ -434,10 +547,16 @@ msgstr "Audiobooks"
 msgid "Auditor"
 msgstr "Auditor"
 
+#: src/client/features/book-details/LookupPanel.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/library/sort.ts
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Author"
 msgstr "Author"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Automatic, from the language"
+msgstr "Automatic, from the language"
 
 #: src/client/features/removed-books/RemoveFromLibrary.tsx
 msgid "Back in your library."
@@ -450,6 +569,14 @@ msgstr "Back to sign in"
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Back to the book"
 msgstr "Back to the book"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Book {number} of {name}"
+msgstr "Book {number} of {name}"
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Book imported. It’s on your shelf."
+msgstr "Book imported. It’s on your shelf."
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Book note"
@@ -560,7 +687,10 @@ msgstr "by {author}"
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/client/features/admin/DeleteUserDialog.tsx
 #: src/client/features/admin/InviteDialog.tsx
+#: src/client/features/book-details/ChapterMatches.tsx
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DownloadButton.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Cancel"
@@ -582,6 +712,20 @@ msgstr "Change your own account on the Account page."
 msgid "changed <0/>"
 msgstr "changed <0/>"
 
+#: src/routes/library/$series/$book.tsx
+msgid "Chapter {number}"
+msgstr "Chapter {number}"
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Chapter matches saved."
+msgstr "Chapter matches saved."
+
+#: src/client/features/book-details/book-facts.ts
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+#: src/routes/library/$series/$book.tsx
+msgid "Chapters"
+msgstr "Chapters"
+
 #: src/client/features/account/signup-messages.ts
 msgid "Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours."
 msgstr "Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours."
@@ -598,9 +742,41 @@ msgstr "Choose a different password."
 msgid "Choose a new password"
 msgstr "Choose a new password"
 
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "Choose an ebook"
+msgstr "Choose an ebook"
+
+#: src/client/features/book-details/CoverChooser.tsx
+msgid "Choose an image…"
+msgstr "Choose an image…"
+
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Choose at least one rule."
 msgstr "Choose at least one rule."
+
+#: src/client/features/book-details/ChapterMatches.tsx
+msgid "Choose the ebook chapter each audio chapter is read in. Listen and Read switch between the two at these chapters."
+msgstr "Choose the ebook chapter each audio chapter is read in. Listen and Read switch between the two at these chapters."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Choose the EPUB or PDF file you imported."
+msgstr "Choose the EPUB or PDF file you imported."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Choose the file"
+msgstr "Choose the file"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Choosing an image and finding details need JavaScript."
+msgstr "Choosing an image and finding details need JavaScript."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Choosing an image needs JavaScript."
+msgstr "Choosing an image needs JavaScript."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Choosing the file needs JavaScript."
+msgstr "Choosing the file needs JavaScript."
 
 #: src/client/features/admin/task-text.ts
 msgid "Clean-up"
@@ -629,6 +805,7 @@ msgstr "Clear queue"
 msgid "Clear rating"
 msgstr "Clear rating"
 
+#: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Close"
 msgstr "Close"
@@ -644,6 +821,15 @@ msgstr "Confirm password"
 #: src/client/features/admin/UsersList.tsx
 msgid "Confirmed"
 msgstr "Confirmed"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+#: src/routes/library/$series/$book.tsx
+msgid "Contents"
+msgstr "Contents"
+
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "Continue listening"
+msgstr "Continue listening"
 
 #: src/client/features/library/ContinueReading.tsx
 #: src/client/features/library/StartOrContinue.tsx
@@ -666,6 +852,18 @@ msgstr "Couldn’t change your queue. Try again."
 msgid "Couldn’t delete the shelf. Try again."
 msgstr "Couldn’t delete the shelf. Try again."
 
+#: src/client/features/offline/AudioDownloadButton.tsx
+msgid "Couldn’t download this audiobook. Check your connection and try again."
+msgstr "Couldn’t download this audiobook. Check your connection and try again."
+
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Couldn’t download this book. Check your connection and try again."
+msgstr "Couldn’t download this book. Check your connection and try again."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Couldn’t link the file. Try again."
+msgstr "Couldn’t link the file. Try again."
+
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "Couldn’t reach Folio. Check your connection and try again."
 msgstr "Couldn’t reach Folio. Check your connection and try again."
@@ -682,6 +880,31 @@ msgstr "Couldn’t save your rating. Try again."
 #: src/client/features/reading-status/status-text.ts
 msgid "Couldn’t save your reading status. Try again."
 msgstr "Couldn’t save your reading status. Try again."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Cover"
+msgstr "Cover"
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "Cover added."
+msgstr "Cover added."
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "Cover and description added."
+msgstr "Cover and description added."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Cover and details"
+msgstr "Cover and details"
+
+#: src/client/features/book-details/CoverChooser.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Cover from Open Library"
+msgstr "Cover from Open Library"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Cover saved."
+msgstr "Cover saved."
 
 #: src/client/features/library/empty-state.ts
 msgid "Create a free account to import EPUB, PDF and Markdown books and save articles."
@@ -725,6 +948,14 @@ msgstr "Delete {username}?"
 msgid "Delete shelf"
 msgstr "Delete shelf"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Delete this article"
+msgstr "Delete this article"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Delete this book"
+msgstr "Delete this book"
+
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Delete user"
 msgstr "Delete user"
@@ -733,17 +964,53 @@ msgstr "Delete user"
 msgid "Delete…"
 msgstr "Delete…"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Delete<0> {title}</0>"
+msgstr "Delete<0> {title}</0>"
+
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Delete<0> the</0> entry<1> of {day}</1>"
 msgstr "Delete<0> the</0> entry<1> of {day}</1>"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months."
+msgstr "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months."
+
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "Deleted audiobooks are removed at once, file and all, so download them first if you have no copy. Nightly backups keep a copy for up to eight months."
+msgstr "Deleted audiobooks are removed at once, file and all, so download them first if you have no copy. Nightly backups keep a copy for up to eight months."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Deleted books are removed at once. Nightly backups keep a copy for up to eight months."
+msgstr "Deleted books are removed at once. Nightly backups keep a copy for up to eight months."
 
 #: src/client/features/admin/task-text.ts
 msgid "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
 msgstr "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Description"
+msgstr "Description"
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "Description added."
+msgstr "Description added."
+
 #: src/routes/account/activity.tsx
 msgid "Detail"
 msgstr "Detail"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Details"
+msgstr "Details"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Details from Open Library"
+msgstr "Details from Open Library"
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Details saved."
+msgstr "Details saved."
 
 #: src/client/features/shelves/rules-text.ts
 msgid "did not finish"
@@ -774,13 +1041,69 @@ msgstr "Don’t use your username."
 msgid "Done"
 msgstr "Done"
 
+#: src/client/features/offline/AudioDownloadButton.tsx
+msgid "Download"
+msgstr "Download"
+
 #: src/routes/account/activity.tsx
 msgid "Download as CSV"
 msgstr "Download as CSV"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Download as EPUB"
+msgstr "Download as EPUB"
+
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Download for offline"
+msgstr "Download for offline"
+
+#: src/client/features/offline/AudioDownloadButton.tsx
+msgid "Download for offline · {size}"
+msgstr "Download for offline · {size}"
+
+#: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Download removed."
+msgstr "Download removed."
+
+#: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Downloaded · {size}"
+msgstr "Downloaded · {size}"
+
+#: src/client/features/offline/AudioDownloadButton.tsx
+msgid "Downloaded for offline listening."
+msgstr "Downloaded for offline listening."
+
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Downloaded for offline reading."
+msgstr "Downloaded for offline reading."
+
+#: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Downloading {title}"
+msgstr "Downloading {title}"
+
+#: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Downloading… {percent}%"
+msgstr "Downloading… {percent}%"
+
+#: src/routes/account/books/$id/index.tsx
+msgid "Downloads"
+msgstr "Downloads"
+
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "e.g. To read"
 msgstr "e.g. To read"
+
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "Ebook"
+msgstr "Ebook"
+
+#: src/client/features/book-details/ChapterMatches.tsx
+msgid "Edit chapter matches"
+msgstr "Edit chapter matches"
 
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Edit rules"
@@ -795,6 +1118,7 @@ msgid "Edit<0> the entry of {day}</0>"
 msgstr "Edit<0> the entry of {day}</0>"
 
 #: src/client/features/admin/UsersList.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Email"
 msgstr "Email"
 
@@ -838,6 +1162,10 @@ msgstr "email.verified"
 #: src/client/features/admin/admin-client.ts
 msgid "Enable"
 msgstr "Enable"
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "Enter a title or an ISBN."
+msgstr "Enter a title or an ISBN."
 
 #: src/client/features/account/signup-messages.ts
 msgid "Enter an email address, like name@example.com."
@@ -922,6 +1250,14 @@ msgstr "feed.unfollowed"
 msgid "Feeds"
 msgstr "Feeds"
 
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "File {n} · M4B · {size}"
+msgstr "File {n} · M4B · {size}"
+
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "File {n} · MP3 · {size}"
+msgstr "File {n} · MP3 · {size}"
+
 #: src/routes/account/activity.tsx
 msgid "Filter"
 msgstr "Filter"
@@ -929,6 +1265,11 @@ msgstr "Filter"
 #: src/routes/library/index.tsx
 msgid "Filter books"
 msgstr "Filter books"
+
+#: src/client/features/book-details/LookupPanel.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Find cover and details"
+msgstr "Find cover and details"
 
 #: src/client/features/shelves/rules-text.ts
 msgid "finished"
@@ -963,6 +1304,10 @@ msgstr "Folio mails you a link to finish signing up. It uses the address only fo
 msgid "Folio needs at least one admin. Make someone else an admin first."
 msgstr "Folio needs at least one admin. Make someone else an admin first."
 
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches. Your browser then shows the covers it finds from Open Library. Nothing else about you or your books is sent."
+msgstr "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches. Your browser then shows the covers it finds from Open Library. Nothing else about you or your books is sent."
+
 #: src/routes/signup.tsx
 msgid "For <0>{email}</0>."
 msgstr "For <0>{email}</0>."
@@ -975,9 +1320,17 @@ msgstr "For the account <0>{username}</0>. Changing it signs you out everywhere.
 msgid "Forgot your password?"
 msgstr "Forgot your password?"
 
+#: src/routes/library/$series/$book.tsx
+msgid "Format"
+msgstr "Format"
+
 #: src/routes/account/activity.tsx
 msgid "From"
 msgstr "From"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "From {site} · saved <0/> · {minutes} min read"
+msgstr "From {site} · saved <0/> · {minutes} min read"
 
 #: src/client/features/book-journal/BookJournal.tsx
 #: src/client/features/book-journal/JournalPage.tsx
@@ -987,6 +1340,14 @@ msgstr "From Ask"
 #: src/client/features/book-journal/BookJournal.tsx
 msgid "From Ask: {question}"
 msgstr "From Ask: {question}"
+
+#: src/client/features/book-details/CoverChooser.tsx
+msgid "From the book’s file"
+msgstr "From the book’s file"
+
+#: src/client/features/book-details/CoverChooser.tsx
+msgid "Generated from the title"
+msgstr "Generated from the title"
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Give the shelf a name."
@@ -1034,6 +1395,10 @@ msgstr "identity.unlinked"
 msgid "If that account has a confirmed email address, a link is on its way. It works once, for 30 minutes. Check your spam folder if it doesn’t arrive."
 msgstr "If that account has a confirmed email address, a link is on its way. It works once, for 30 minutes. Check your spam folder if it doesn’t arrive."
 
+#: src/client/features/book-details/book-facts.ts
+msgid "Imported"
+msgstr "Imported"
+
 #: src/client/features/listen-queue/AddToQueue.tsx
 msgid "In queue"
 msgstr "In queue"
@@ -1041,6 +1406,10 @@ msgstr "In queue"
 #: src/client/features/listen-queue/AddToQueue.tsx
 msgid "In queue {name}"
 msgstr "In queue {name}"
+
+#: src/client/features/book-details/ChapterMatches.tsx
+msgid "In the ebook: <0>{chapterTitle}</0>"
+msgstr "In the ebook: <0>{chapterTitle}</0>"
 
 #: src/client/features/library/book-page-text.ts
 msgid "In the text · {count, plural, one {# match} other {# matches}}"
@@ -1086,6 +1455,12 @@ msgstr "IP"
 msgid "IP address or range"
 msgstr "IP address or range"
 
+#: src/client/features/book-details/book-facts.ts
+#: src/client/features/book-details/LookupPanel.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "ISBN"
+msgstr "ISBN"
+
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "It lists every book that meets all the rules you choose."
 msgstr "It lists every book that meets all the rules you choose."
@@ -1102,6 +1477,16 @@ msgstr "Key saved"
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Kind"
 msgstr "Kind"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "KOReader’s progress sync finds a book by its file. The file is read in your browser and isn’t uploaded."
+msgstr "KOReader’s progress sync finds a book by its file. The file is read in your browser and isn’t uploaded."
+
+#: src/client/features/book-details/book-facts.ts
+#: src/client/features/import/LanguageField.tsx
+#: src/routes/library/$series/$book.tsx
+msgid "Language"
+msgstr "Language"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "Last active"
@@ -1123,6 +1508,11 @@ msgstr "Last failure"
 msgid "Last success"
 msgstr "Last success"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Left to right"
+msgstr "Left to right"
+
+#: src/routes/library/$series/$book.tsx
 #: src/routes/library/$series/index.tsx
 #: src/routes/library/index.tsx
 msgid "Library"
@@ -1132,6 +1522,17 @@ msgstr "Library"
 msgid "Library stats"
 msgstr "Library stats"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Linked to a file on <0/>."
+msgstr "Linked to a file on <0/>."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Linked. KOReader can find this book now."
+msgstr "Linked. KOReader can find this book now."
+
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
+#: src/routes/library/$series/$book.tsx
 #: src/routes/library/index.tsx
 msgid "Listen"
 msgstr "Listen"
@@ -1172,6 +1573,10 @@ msgstr "login.succeeded"
 msgctxt "activity event"
 msgid "logout"
 msgstr "logout"
+
+#: src/client/features/book-details/book-facts.ts
+msgid "M4B · {size}"
+msgstr "M4B · {size}"
 
 #: src/client/features/admin/InvitesList.tsx
 msgid "Made by <0>{by}</0> · Expires {expires}"
@@ -1217,9 +1622,21 @@ msgstr "Make member"
 msgid "Managing users needs JavaScript."
 msgstr "Managing users needs JavaScript."
 
+#: src/client/features/book-details/ChapterMatches.tsx
+msgid "Match again"
+msgstr "Match again"
+
+#: src/client/features/book-details/ChapterMatches.tsx
+msgid "Matching again replaces your changes with the automatic matches."
+msgstr "Matching again replaces your changes with the automatic matches."
+
 #: src/client/features/admin/role-names.ts
 msgid "Member"
 msgstr "Member"
+
+#: src/routes/library/$series/$book.tsx
+msgid "More from this series"
+msgstr "More from this series"
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Move down"
@@ -1229,6 +1646,10 @@ msgstr "Move down"
 msgid "Move down {title}"
 msgstr "Move down {title}"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Move to inbox"
+msgstr "Move to inbox"
+
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Move up"
 msgstr "Move up"
@@ -1237,14 +1658,25 @@ msgstr "Move up"
 msgid "Move up {title}"
 msgstr "Move up {title}"
 
+#: src/routes/account/books/$id/index.tsx
+msgid "My book"
+msgstr "My book"
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
 msgid "My books"
 msgstr "My books"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/library/own-shelves.ts
 msgid "My shelf"
 msgstr "My shelf"
+
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "My shelf · Audiobook"
+msgstr "My shelf · Audiobook"
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Name"
@@ -1292,6 +1724,19 @@ msgstr "No books match these rules yet."
 msgid "No books on “{shelfName}” yet. Open a book and choose Add to shelf."
 msgstr "No books on “{shelfName}” yet. Open a book and choose Add to shelf."
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+#: src/routes/library/$series/$book.tsx
+msgid "No chapters match “{trimmed}”."
+msgstr "No chapters match “{trimmed}”."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "No cover yet"
+msgstr "No cover yet"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "No description yet. <0>Add one</0>"
+msgstr "No description yet. <0>Add one</0>"
+
 #: src/client/features/admin/UsersList.tsx
 msgid "No email"
 msgstr "No email"
@@ -1320,6 +1765,10 @@ msgstr "No journal yet. Open a book’s page to write about it."
 msgid "No key"
 msgstr "No key"
 
+#: src/client/features/book-details/lookup-problems.ts
+msgid "No matches on Open Library. Try fewer words, or the ISBN."
+msgstr "No matches on Open Library. Try fewer words, or the ISBN."
+
 #: src/client/features/admin/InvitesList.tsx
 msgid "No note"
 msgstr "No note"
@@ -1344,6 +1793,22 @@ msgstr "No status"
 msgid "None"
 msgstr "None"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Not a valid ISBN."
+msgstr "Not a valid ISBN."
+
+#: src/client/features/book-details/ChapterMatches.tsx
+msgid "Not in the ebook"
+msgstr "Not in the ebook"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Not linked yet: choose the EPUB or PDF you imported, so KOReader can find this book."
+msgstr "Not linked yet: choose the EPUB or PDF you imported, so KOReader can find this book."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Not now"
+msgstr "Not now"
+
 #: src/client/features/ratings/rating-text.ts
 msgid "Not rated yet"
 msgstr "Not rated yet"
@@ -1364,6 +1829,14 @@ msgstr "note.ai_used"
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Nothing queued. Add books and articles with Add to queue."
 msgstr "Nothing queued. Add books and articles with Add to queue."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Number in series"
+msgstr "Number in series"
+
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "Offline"
+msgstr "Offline"
 
 #: src/routes/account/activity.tsx
 msgid "Older events"
@@ -1400,13 +1873,49 @@ msgstr "opds_key.revoked"
 msgid "Open invites"
 msgstr "Open invites"
 
+#: src/client/features/book-details/lookup-problems.ts
+msgid "Open Library couldn’t be reached. Try again later."
+msgstr "Open Library couldn’t be reached. Try again later."
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "Open Library is busy. Try again in a moment."
+msgstr "Open Library is busy. Try again in a moment."
+
 #: src/client/features/passkeys/PasskeySignIn.tsx
 msgid "or"
 msgstr "or"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Original article"
+msgstr "Original article"
+
 #: src/client/features/reading-status/status-text.ts
 msgid "p. {page}"
 msgstr "p. {page}"
+
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "Pair"
+msgstr "Pair"
+
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "Pair it with the ebook to switch between reading and listening."
+msgstr "Pair it with the ebook to switch between reading and listening."
+
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "Paired ebook"
+msgstr "Paired ebook"
+
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "Paired with <0>{title}</0> by {author}"
+msgstr "Paired with <0>{title}</0> by {author}"
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Paired. Each book’s page now links to the other."
+msgstr "Paired. Each book’s page now links to the other."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Part of {name}"
+msgstr "Part of {name}"
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -1456,13 +1965,33 @@ msgctxt "activity event"
 msgid "password.reset_requested"
 msgstr "password.reset_requested"
 
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "Pause"
+msgstr "Pause"
+
+#: src/routes/library/$series/$book.tsx
+msgid "Pause {title}, Chapter {number}, {length}"
+msgstr "Pause {title}, Chapter {number}, {length}"
+
 #: src/client/features/library/ReadAloudButton.tsx
 msgid "Pause reading"
 msgstr "Pause reading"
 
+#: src/client/features/book-details/book-facts.ts
+msgid "Pictures"
+msgstr "Pictures"
+
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "Play"
+msgstr "Play"
+
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Play {title} now"
 msgstr "Play {title} now"
+
+#: src/routes/library/$series/$book.tsx
+msgid "Play {title}, Chapter {number}, {length}"
+msgstr "Play {title}, Chapter {number}, {length}"
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Play now"
@@ -1472,6 +2001,10 @@ msgstr "Play now"
 msgid "Play the next one when a book ends"
 msgstr "Play the next one when a book ends"
 
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "Playing"
+msgstr "Playing"
+
 #: src/routes/library/index.tsx
 msgid "Private"
 msgstr "Private"
@@ -1480,6 +2013,15 @@ msgstr "Private"
 #: src/client/features/account/ui.tsx
 msgid "Prompts"
 msgstr "Prompts"
+
+#: src/client/features/book-details/book-facts.ts
+msgid "Published"
+msgstr "Published"
+
+#: src/client/features/book-details/book-facts.ts
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Publisher"
+msgstr "Publisher"
 
 #: src/client/features/listen-queue/QueueShelf.tsx
 msgid "Queue this shelf"
@@ -1493,6 +2035,14 @@ msgstr "rated {stars}"
 msgid "Rating"
 msgstr "Rating"
 
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "Read"
+msgstr "Read"
+
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "Read {title}"
+msgstr "Read {title}"
+
 #: src/client/features/reading-status/status-text.ts
 msgid "Read again"
 msgstr "Read again"
@@ -1500,6 +2050,18 @@ msgstr "Read again"
 #: src/client/features/library/ReadAloudButton.tsx
 msgid "Read aloud"
 msgstr "Read aloud"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Read aloud and Look up use this language too."
+msgstr "Read aloud and Look up use this language too."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Read by {narrator}"
+msgstr "Read by {narrator}"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Read more"
+msgstr "Read more"
 
 #: src/client/features/shelves/rules-text.ts
 msgid "reading"
@@ -1533,6 +2095,11 @@ msgstr "Remove"
 msgid "Remove {title}"
 msgstr "Remove {title}"
 
+#: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Remove download"
+msgstr "Remove download"
+
 #: src/client/features/removed-books/RemoveFromLibrary.tsx
 msgid "Remove from library"
 msgstr "Remove from library"
@@ -1544,6 +2111,11 @@ msgstr "Removed from your library"
 #: src/client/features/removed-books/RemoveFromLibrary.tsx
 msgid "Removed from your library. It no longer shows in your library, its series or search; others still see it."
 msgstr "Removed from your library. It no longer shows in your library, its series or search; others still see it."
+
+#: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Removed when you sign out."
+msgstr "Removed when you sign out."
 
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Rename"
@@ -1627,6 +2199,10 @@ msgstr "Revoke the invite: {note}"
 msgid "Revoke this invite?"
 msgstr "Revoke this invite?"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Right to left"
+msgstr "Right to left"
+
 #: src/client/features/admin/AddUserDialog.tsx
 #: src/client/features/admin/UsersList.tsx
 msgid "Role"
@@ -1640,10 +2216,20 @@ msgstr "Running"
 msgid "Runs"
 msgstr "Runs"
 
+#: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DownloadButton.tsx
+msgid "Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them."
+msgstr "Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them."
+
+#: src/client/features/book-details/ChapterMatches.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Save"
 msgstr "Save"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Save details"
+msgstr "Save details"
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Save it empty to delete it."
@@ -1658,12 +2244,21 @@ msgid "Save<0> the entry of {day}</0>"
 msgstr "Save<0> the entry of {day}</0>"
 
 #: src/client/features/admin/UsersList.tsx
+#: src/client/features/book-details/book-facts.ts
 msgid "Saved"
 msgstr "Saved"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Saving the cover…"
+msgstr "Saving the cover…"
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Saving…"
 msgstr "Saving…"
+
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "Search"
+msgstr "Search"
 
 #: src/routes/library/index.tsx
 msgid "Search books"
@@ -1672,6 +2267,10 @@ msgstr "Search books"
 #: src/client/features/library/InBookSearch.tsx
 msgid "Search in book"
 msgstr "Search in book"
+
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "Searching…"
+msgstr "Searching…"
 
 #: src/routes/library/$series/index.tsx
 msgid "See removed books"
@@ -1689,6 +2288,8 @@ msgstr "Send reset link"
 msgid "Send sign-up link"
 msgstr "Send sign-up link"
 
+#: src/client/features/book-details/book-facts.ts
+#: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/library/library-view.ts
 #: src/client/features/library/sort.ts
 #: src/routes/library/$series/index.tsx
@@ -1794,6 +2395,8 @@ msgid "Smart shelf"
 msgstr "Smart shelf"
 
 #: src/client/features/admin/admin-client.ts
+#: src/client/features/book-details/page-notices.ts
+#: src/client/features/book-details/PrivateBookPage.tsx
 #: src/routes/account/journal/index.tsx
 msgid "Something went wrong. Try again in a few minutes."
 msgstr "Something went wrong. Try again in a few minutes."
@@ -1839,6 +2442,22 @@ msgstr "Stopped at <0>{place}</0>"
 msgid "System"
 msgstr "System"
 
+#: src/routes/library/$series/$book.tsx
+msgid "Text"
+msgstr "Text"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Text direction"
+msgstr "Text direction"
+
+#: src/routes/library/$series/$book.tsx
+msgid "Text:"
+msgstr "Text:"
+
+#: src/client/features/book-details/page-notices.ts
+msgid "That book can’t be paired. Choose one of your own ebooks that has finished importing, not an article."
+msgstr "That book can’t be paired. Choose one of your own ebooks that has finished importing, not an article."
+
 #: src/client/features/reading-status/status-text.ts
 msgid "That book isn’t finished any more. Reload the page to see its status."
 msgstr "That book isn’t finished any more. Reload the page to see its status."
@@ -1847,13 +2466,49 @@ msgstr "That book isn’t finished any more. Reload the page to see its status."
 msgid "That book or entry wasn’t found. It may have been deleted already."
 msgstr "That book or entry wasn’t found. It may have been deleted already."
 
+#: src/client/features/book-details/page-notices.ts
+msgid "That book wasn’t found. It may have been deleted already."
+msgstr "That book wasn’t found. It may have been deleted already."
+
 #: src/client/features/listen-queue/queue-store.ts
 msgid "That can’t be queued: it may have been removed, or be an audiobook."
 msgstr "That can’t be queued: it may have been removed, or be an audiobook."
 
+#: src/client/features/book-details/lookup-problems.ts
+msgid "That cover couldn’t be fetched. (The description is still applied.)"
+msgstr "That cover couldn’t be fetched. (The description is still applied.)"
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "That cover is too large to use. (The description is still applied.)"
+msgstr "That cover is too large to use. (The description is still applied.)"
+
+#: src/client/features/book-details/page-notices.ts
+msgid "That ebook is already paired with another audiobook. Unpair it there first."
+msgstr "That ebook is already paired with another audiobook. Unpair it there first."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "That file couldn’t be read. Choose the EPUB or PDF you imported."
+msgstr "That file couldn’t be read. Choose the EPUB or PDF you imported."
+
+#: src/client/features/book-details/CoverChooser.tsx
+msgid "That image couldn’t be read. Choose a JPEG, PNG or WebP image."
+msgstr "That image couldn’t be read. Choose a JPEG, PNG or WebP image."
+
+#: src/client/features/book-details/CoverChooser.tsx
+msgid "That image is too small. Choose one at least 64 pixels wide."
+msgstr "That image is too small. Choose one at least 64 pixels wide."
+
+#: src/client/features/book-details/page-notices.ts
+msgid "That ISBN isn’t valid. Check it, or leave it empty."
+msgstr "That ISBN isn’t valid. Check it, or leave it empty."
+
 #: src/routes/account/activity.tsx
 msgid "That isn’t an IP address or a range such as 203.0.113.0/24."
 msgstr "That isn’t an IP address or a range such as 203.0.113.0/24."
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "That match had nothing new to add."
+msgstr "That match had nothing new to add."
 
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "That passkey didn’t work. Try again, or sign in with your password."
@@ -1887,6 +2542,22 @@ msgstr "That username isn’t available. Try another."
 msgid "That wasn’t saved. A book note can be up to {noteMax} characters, and an entry needs some text, up to {entryMax}, and a day no later than tomorrow."
 msgstr "That wasn’t saved. A book note can be up to {noteMax} characters, and an entry needs some text, up to {entryMax}, and a day no later than tomorrow."
 
+#: src/client/features/book-details/page-notices.ts
+msgid "The book was imported without its cover: it couldn’t be saved."
+msgstr "The book was imported without its cover: it couldn’t be saved."
+
+#: src/client/features/book-details/page-notices.ts
+msgid "The book was imported without its cover: the image couldn’t be read."
+msgstr "The book was imported without its cover: the image couldn’t be read."
+
+#: src/client/features/book-details/page-notices.ts
+msgid "The book was imported without its cover: the image is too large."
+msgstr "The book was imported without its cover: the image is too large."
+
+#: src/client/features/book-details/page-notices.ts
+msgid "The book was imported without its cover: the image is too small."
+msgstr "The book was imported without its cover: the image is too small."
+
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "The books stay in your library."
 msgstr "The books stay in your library."
@@ -1894,6 +2565,10 @@ msgstr "The books stay in your library."
 #: src/routes/login.tsx
 msgid "The database isn’t configured on this server, so signing in isn’t available."
 msgstr "The database isn’t configured on this server, so signing in isn’t available."
+
+#: src/client/features/book-details/page-notices.ts
+msgid "The generated cover is back."
+msgstr "The generated cover is back."
 
 #: src/client/features/admin/users-store.ts
 msgid "The invite was revoked."
@@ -1911,6 +2586,14 @@ msgstr "The new passwords don’t match."
 msgid "Their highlights, notes, bookmarks, shelves, private books, saved key and sessions are deleted for good. This can’t be undone."
 msgstr "Their highlights, notes, bookmarks, shelves, private books, saved key and sessions are deleted for good. This can’t be undone."
 
+#: src/client/features/offline/AudioDownloadButton.tsx
+msgid "There isn’t room on this device for this audiobook ({needed})."
+msgstr "There isn’t room on this device for this audiobook ({needed})."
+
+#: src/client/features/offline/DownloadButton.tsx
+msgid "There isn’t room on this device for this book ({size})."
+msgstr "There isn’t room on this device for this book ({size})."
+
 #: src/routes/library/index.tsx
 msgid "These rules can’t be read any more. Edit them to use this shelf."
 msgstr "These rules can’t be read any more. Edit them to use this shelf."
@@ -1923,6 +2606,14 @@ msgstr "They are signed out everywhere and can’t sign in until you enable them
 msgid "They are signed out everywhere. You’ll see the new password once."
 msgstr "They are signed out everywhere. You’ll see the new password once."
 
+#: src/client/features/offline/AudioDownloadButton.tsx
+msgid "This audiobook is {size}. Download it to this device?"
+msgstr "This audiobook is {size}. Download it to this device?"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "This book has no cover yet."
+msgstr "This book has no cover yet."
+
 #: src/client/features/ratings/rating-text.ts
 #: src/client/features/reading-status/status-text.ts
 #: src/client/features/removed-books/removed-books-client.ts
@@ -1934,14 +2625,33 @@ msgstr "This book is no longer available."
 msgid "This book is no longer in the library. Its journal is kept: you can change or delete what’s here, but not add to it."
 msgstr "This book is no longer in the library. Its journal is kept: you can change or delete what’s here, but not add to it."
 
+#: src/client/features/book-details/lookup-problems.ts
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "This book isn’t on your shelf any more."
+msgstr "This book isn’t on your shelf any more."
+
+#: src/client/features/offline/AudioDownloadButton.tsx
+msgid "This browser has about {free} free."
+msgstr "This browser has about {free} free."
+
 #: src/client/features/account/sign-in-text.ts
 msgid "This link has expired or was already used."
 msgstr "This link has expired or was already used."
+
+#: src/routes/account/books/$id/index.tsx
+msgid "This page needs a connection, unless it’s an audiobook downloaded on this device."
+msgstr "This page needs a connection, unless it’s an audiobook downloaded on this device."
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Those details couldn’t be saved. Check the title and author, then try again."
+msgstr "Those details couldn’t be saved. Check the title and author, then try again."
 
 #: src/routes/account/activity.tsx
 msgid "Time"
 msgstr "Time"
 
+#: src/client/features/book-details/LookupPanel.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/library/sort.ts
 msgid "Title"
 msgstr "Title"
@@ -2001,13 +2711,33 @@ msgstr "Too many sign-in attempts from this network. Try again in 15 minutes."
 msgid "Too many sign-up requests from this network. Try again in an hour."
 msgstr "Too many sign-up requests from this network. Try again in an hour."
 
+#: src/client/features/offline/OfflineMissingPage.tsx
+msgid "Try again"
+msgstr "Try again"
+
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Type {username} to confirm"
 msgstr "Type {username} to confirm"
 
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Unlink"
+msgstr "Unlink"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Unlinked."
+msgstr "Unlinked."
+
 #: src/client/features/admin/admin-client.ts
 msgid "Unlock"
 msgstr "Unlock"
+
+#: src/client/features/book-details/PairedEbook.tsx
+msgid "Unpair"
+msgstr "Unpair"
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Unpaired. The two books are separate again."
+msgstr "Unpaired. The two books are separate again."
 
 #: src/client/features/shelves/rules-text.ts
 msgid "unrated"
@@ -2032,6 +2762,23 @@ msgstr "Use at least 15 characters."
 #: src/client/features/account/password-text.ts
 msgid "Use at most 256 characters."
 msgstr "Use at most 256 characters."
+
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "Use its cover"
+msgstr "Use its cover"
+
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "Use its description"
+msgstr "Use its description"
+
+#: src/client/features/book-details/CoverChooser.tsx
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Use the generated cover"
+msgstr "Use the generated cover"
+
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "Use this match<0> for {matchTitle}</0>"
+msgstr "Use this match<0> for {matchTitle}</0>"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "User"
@@ -2128,6 +2875,10 @@ msgstr "What Folio does on its own, and whether it’s working. A task is late w
 msgid "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."
 msgstr "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."
 
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "What to use from a match"
+msgstr "What to use from a match"
+
 #: src/client/features/admin/InviteDialog.tsx
 msgid "Who it’s for. Only admins see it."
 msgstr "Who it’s for. Only admins see it."
@@ -2151,6 +2902,10 @@ msgstr "word.translated"
 #: src/client/features/account/ui.tsx
 msgid "Words"
 msgstr "Words"
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Year"
+msgstr "Year"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "You"
@@ -2184,6 +2939,10 @@ msgstr "You removed every book in this series."
 msgid "You took these out of your library, its series and search. Everyone else still sees them. Restore one to put it back."
 msgstr "You took these out of your library, its series and search. Everyone else still sees them. Restore one to put it back."
 
+#: src/routes/account/books/$id/index.tsx
+msgid "You’re offline"
+msgstr "You’re offline"
+
 #: src/client/features/listen-queue/queue-store.ts
 msgid "You’re offline. Try again when you’re back online."
 msgstr "You’re offline. Try again when you’re back online."
@@ -2196,9 +2955,18 @@ msgstr "You’re signed in as <0>{username}</0>. Sign out first to create anothe
 msgid "You’ve been invited to Folio."
 msgstr "You’ve been invited to Folio."
 
+#: src/client/features/book-details/lookup-problems.ts
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "You’ve been signed out. Sign in and try again."
+msgstr "You’ve been signed out. Sign in and try again."
+
 #: src/client/features/listen-queue/queue-store.ts
 msgid "You’ve been signed out. Sign in to keep a queue."
 msgstr "You’ve been signed out. Sign in to keep a queue."
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "You’ve looked up 30 times in the last hour. Try again later."
+msgstr "You’ve looked up 30 times in the last hour. Try again later."
 
 #: src/routes/signup.tsx
 msgid "Your account"
@@ -2215,6 +2983,18 @@ msgstr "Your books"
 #: src/client/features/library/empty-state.ts
 msgid "Your books, to read and listen to."
 msgstr "Your books, to read and listen to."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Your copy"
+msgstr "Your copy"
+
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "Your files"
+msgstr "Your files"
+
+#: src/client/features/book-details/CoverChooser.tsx
+msgid "Your image"
+msgstr "Your image"
 
 #: src/client/features/book-journal/BookJournal.tsx
 msgid "Your journal"

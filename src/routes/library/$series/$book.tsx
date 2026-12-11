@@ -1,3 +1,5 @@
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { BookOpen, Headphones, Pause, Play } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -5,7 +7,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
 import { BookJournal } from '~/client/features/book-journal/BookJournal'
-import { bookTab } from '~/client/features/library/book-page-text'
+import { bookTab, durationMessage } from '~/client/features/library/book-page-text'
 import { InBookSearchBox, TextHits } from '~/client/features/library/InBookSearch'
 import { ReadAloudButton } from '~/client/features/library/ReadAloudButton'
 import { StartOrContinue } from '~/client/features/library/StartOrContinue'
@@ -18,10 +20,12 @@ import { BookStatus } from '~/client/features/reading-status/BookStatus'
 import { RemoveFromLibrary } from '~/client/features/removed-books/RemoveFromLibrary'
 import { AddToShelf } from '~/client/features/shelves/AddToShelf'
 import { cn } from '~/client/lib/cn'
-import { formatDuration, pad2 } from '~/client/lib/format'
+import { pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { getBookPage } from '~/server/functions'
 import { catalogCoverImage } from '~/shared/content/library'
+import { intlLocale } from '~/shared/i18n/intl-locale'
+import { SOURCE_LOCALE } from '~/shared/i18n/locales'
 import { matchesQuery } from '~/shared/lib/search'
 import { SITE_NAME } from '~/shared/lib/site'
 import { englishName } from '~/shared/lookup/languages'
@@ -87,12 +91,14 @@ function BookPage() {
 }
 
 function BookHero({ onListen }: { onListen: () => void }) {
+  const { t, i18n } = useLingui()
   const page = Route.useLoaderData()
   const { meta, audio } = page
   const colors = HUE_CLASSES[page.hue]
   return (
     <>
-      <BackLink href={page.back.href} label={page.back.label} />
+      {/** The server names the way back "Library" in English, or the series' title, which is data. */}
+      <BackLink href={page.back.href} label={page.back.href === '/library' ? t`Library` : page.back.label} />
       <section
         aria-labelledby="book-title"
         className={cn(
@@ -131,7 +137,7 @@ function BookHero({ onListen }: { onListen: () => void }) {
                 className="inline-flex h-12 items-center gap-2 rounded-xl bg-hue-cyan px-6 text-[15px] font-semibold text-on-hue transition hover:-translate-y-0.5 active:scale-[.98]"
               >
                 <Play className="size-4" fill="currentColor" aria-hidden />
-                Listen
+                <Trans>Listen</Trans>
               </button>
             )}
             <ReadAloudButton slug={meta.slug} />
@@ -144,18 +150,28 @@ function BookHero({ onListen }: { onListen: () => void }) {
           <BookStatus slug={meta.slug} status={page.status} />
         </div>
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3 md:col-span-2 xl:col-span-1 xl:grid-cols-1">
-          <Fact label="Chapters" value={String(meta.chapterCount)} />
-          {audio && <Fact label="Audiobook" value={formatDuration(audio.totalMs)} />}
-          <Fact label="Language" value={englishName(meta.language)} />
+          <Fact factKey="chapters" label={t`Chapters`} value={String(meta.chapterCount)} />
+          {audio && <Fact factKey="audiobook" label={t`Audiobook`} value={t(durationMessage(audio.totalMs))} />}
+          <Fact factKey="language" label={t`Language`} value={bookLanguage(meta.language, i18n.locale)} />
         </dl>
       </section>
     </>
   )
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+/** A language's name: from Folio's own list in English, as before, and from `Intl` in any other language. */
+function bookLanguage(tag: string, locale: string): string {
+  if (locale === SOURCE_LOCALE) return englishName(tag)
+  try {
+    return new Intl.DisplayNames([intlLocale(locale)], { type: 'language' }).of(tag) ?? tag
+  } catch {
+    return tag
+  }
+}
+
+function Fact({ factKey, label, value }: { factKey: string; label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-surface/70 p-5" data-testid="book-fact" data-key={label.toLowerCase()}>
+    <div className="rounded-2xl bg-surface/70 p-5" data-testid="book-fact" data-key={factKey}>
       <dt className="text-[13px] text-subtle">{label}</dt>
       <dd className="mt-1 font-display text-[18px] font-semibold text-ink">{value}</dd>
     </div>
@@ -163,15 +179,16 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 const FORMATS = [
-  { format: 'text', label: 'Text', Icon: BookOpen },
-  { format: 'audio', label: 'Audiobook', Icon: Headphones },
+  { format: 'text', label: msg`Text`, Icon: BookOpen },
+  { format: 'audio', label: msg`Audiobook`, Icon: Headphones },
 ] as const
 
 function FormatTabs({ showAudio, onSelect }: { showAudio: boolean; onSelect: (tab: 'text' | 'audio') => void }) {
+  const { t } = useLingui()
   return (
     <div
       role="tablist"
-      aria-label="Format"
+      aria-label={t`Format`}
       data-testid="book-format-tabs"
       className="mb-8 inline-flex rounded-full border border-line bg-surface p-1"
     >
@@ -192,7 +209,7 @@ function FormatTabs({ showAudio, onSelect }: { showAudio: boolean; onSelect: (ta
             )}
           >
             <Icon className="size-4" aria-hidden />
-            {label}
+            {t(label)}
           </button>
         )
       })}
@@ -206,7 +223,7 @@ function MoreFromSeries() {
     <aside aria-labelledby="siblings-title" className="xl:sticky xl:top-[calc(var(--site-nav-h)+24px)] xl:self-start">
       <div className="rounded-[22px] border border-line bg-surface p-5">
         <h2 id="siblings-title" className="eyebrow text-subtle">
-          More from this series
+          <Trans>More from this series</Trans>
         </h2>
         <ul className="mt-4 grid grid-cols-4 gap-3 xl:grid-cols-2">
           {siblings.map((sibling) => (
@@ -243,7 +260,7 @@ function Colophon() {
   const { meta, audio } = Route.useLoaderData()
   return (
     <p className="pb-4 text-[13px] text-subtle">
-      Text:{' '}
+      <Trans>Text:</Trans>{' '}
       <a
         className="text-accent underline underline-offset-2 hover:text-accent-strong"
         href={meta.source.url}
@@ -257,7 +274,7 @@ function Colophon() {
       {audio && (
         <>
           {' '}
-          · Audio:{' '}
+          · <Trans>Audio:</Trans>{' '}
           <a
             className="text-accent underline underline-offset-2 hover:text-accent-strong"
             href={audio.sourceUrl}
@@ -274,6 +291,7 @@ function Colophon() {
 }
 
 function Contents() {
+  const { t } = useLingui()
   const page = Route.useLoaderData()
   const [query, setQuery] = useState('')
   const chapters = useMemo(() => page.toc.filter((c) => matchesQuery(query, [c.title])), [page.toc, query])
@@ -284,7 +302,7 @@ function Contents() {
     <section aria-labelledby="toc-title">
       <div className="flex flex-wrap items-center gap-4">
         <h2 id="toc-title" className="eyebrow text-ink">
-          Contents
+          <Trans>Contents</Trans>
         </h2>
         <span className="h-px flex-1 bg-line" aria-hidden />
         <InBookSearchBox query={query} onQuery={setQuery} />
@@ -311,7 +329,7 @@ function Contents() {
         </ol>
       ) : (
         <p className="mt-8 text-muted" data-testid="book-no-chapters">
-          No chapters match “{trimmed}”.
+          {t`No chapters match “${trimmed}”.`}
         </p>
       )}
 
@@ -320,7 +338,12 @@ function Contents() {
   )
 }
 
+/** "2 chapters · 1 hr 15 min": the audiobook's chapters and its whole length. */
+const audioSummary = (count: number, length: string) =>
+  msg`${plural(count, { one: '# chapter', other: '# chapters' })} · ${length}`
+
 function AudioList() {
+  const { t } = useLingui()
   const page = Route.useLoaderData()
   const player = usePlayer()
   const audio = page.audio
@@ -329,15 +352,17 @@ function AudioList() {
     <section aria-labelledby="audio-title">
       <div className="flex items-center gap-4">
         <h2 id="audio-title" className="eyebrow text-ink">
-          Audiobook
+          <Trans>Audiobook</Trans>
         </h2>
         <span className="h-px flex-1 bg-line" aria-hidden />
         <span className="text-[13px] text-subtle" data-testid="book-audio-summary">
-          {audio.episodes.length} chapters · {formatDuration(audio.totalMs)}
+          {t(audioSummary(audio.episodes.length, t(durationMessage(audio.totalMs))))}
         </span>
       </div>
       <ol className="mt-4 space-y-2">
         {audio.episodes.map((episode) => {
+          const { title, number } = episode
+          const length = t(durationMessage(episode.durationMs))
           const isCurrent = player.book?.slug === page.meta.slug && player.current?.id === episode.id
           const playing = isCurrent && player.playing
           const Icon = playing ? Pause : Play
@@ -349,7 +374,11 @@ function AudioList() {
                 data-testid="book-episode"
                 data-key={episode.id}
                 aria-pressed={isCurrent}
-                aria-label={`${playing ? 'Pause' : 'Play'} ${episode.title}, Chapter ${episode.number}, ${formatDuration(episode.durationMs)}`}
+                aria-label={
+                  playing
+                    ? t`Pause ${title}, Chapter ${number}, ${length}`
+                    : t`Play ${title}, Chapter ${number}, ${length}`
+                }
                 className={cn(
                   'flex w-full items-center gap-4 rounded-2xl border px-4 py-3 text-left transition',
                   isCurrent ? 'border-accent-line bg-panel' : 'border-line bg-surface hover:border-accent-line',
@@ -370,9 +399,11 @@ function AudioList() {
                   >
                     {episode.title}
                   </span>
-                  <span className="block text-[13px] text-subtle">Chapter {episode.number}</span>
+                  <span className="block text-[13px] text-subtle">
+                    <Trans>Chapter {number}</Trans>
+                  </span>
                 </span>
-                <span className="text-[13px] text-subtle tabular">{formatDuration(episode.durationMs)}</span>
+                <span className="text-[13px] text-subtle tabular">{length}</span>
               </button>
             </li>
           )
