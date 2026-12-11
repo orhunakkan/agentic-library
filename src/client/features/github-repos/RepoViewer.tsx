@@ -481,10 +481,7 @@ export function RepoViewer({
     [shown],
   )
   const listen = useRepoListen(repo, previewed, body)
-  const file = shown && {
-    path: shown.path,
-    preview: shown.content.kind === 'markdown' && shown.content.view === 'preview',
-  }
+  const file = shown && { path: shown.path, preview: previewed !== null }
   const panelView = panel && (
     <RepoPanel
       tab={panel.tab}

@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { QUESTION_MAX } from '~/client/features/ask/ask-client'
+import { languageName } from '~/client/features/read-aloud/voices'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { isOneOf } from '~/shared/lib/json-shape'
 
@@ -32,14 +33,7 @@ export const voiceErrorCode = (code: string): VoiceErrorCode => (isOneOf(code, B
 export type Vendor = 'Google' | 'Microsoft' | 'Apple' | null
 
 /** The book's language, from its tag such as `fr-CA`, by name in the page's `locale`: “French” in English. */
-export function bookLanguageName(lang: string, locale: string): string {
-  const base = lang.replace(/_/g, '-').toLowerCase().split('-')[0] ?? ''
-  try {
-    return new Intl.DisplayNames([intlLocale(locale)], { type: 'language' }).of(base) ?? lang
-  } catch {
-    return lang
-  }
-}
+export const bookLanguageName = (lang: string, locale: string): string => languageName(lang, intlLocale(locale))
 
 /** Why speech wasn't turned into a question, in a notice above the question box. `language` is the book's, by name. */
 export function voiceErrorText(code: VoiceErrorCode, language: string): MessageDescriptor {

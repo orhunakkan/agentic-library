@@ -134,26 +134,27 @@ function buildIntro(estimate: XrayEstimate): MessageDescriptor {
 /** Where adding the missing chapters sends them: a sentence for one chapter and one for several. */
 function updateEstimate(estimate: XrayEstimate, chapters: number): MessageDescriptor {
   const { modelName, tokens } = estimate
+  if (estimate.provider === 'compatible') {
+    if (chapters === 1)
+      return msg`${plural(tokens, {
+        one: `Sends it to ${modelName} on your endpoint: about # token.`,
+        other: `Sends it to ${modelName} on your endpoint: about # tokens.`,
+      })}`
+    return msg`${plural(tokens, {
+      one: `Sends them to ${modelName} on your endpoint: about # token.`,
+      other: `Sends them to ${modelName} on your endpoint: about # tokens.`,
+    })}`
+  }
   const provider = providerName(estimate.provider)
-  if (estimate.provider === 'compatible')
-    return chapters === 1
-      ? msg`${plural(tokens, {
-          one: `Sends it to ${modelName} on your endpoint: about # token.`,
-          other: `Sends it to ${modelName} on your endpoint: about # tokens.`,
-        })}`
-      : msg`${plural(tokens, {
-          one: `Sends them to ${modelName} on your endpoint: about # token.`,
-          other: `Sends them to ${modelName} on your endpoint: about # tokens.`,
-        })}`
-  return chapters === 1
-    ? msg`${plural(tokens, {
-        one: `Sends it to ${modelName} on your ${provider} key: about # token.`,
-        other: `Sends it to ${modelName} on your ${provider} key: about # tokens.`,
-      })}`
-    : msg`${plural(tokens, {
-        one: `Sends them to ${modelName} on your ${provider} key: about # token.`,
-        other: `Sends them to ${modelName} on your ${provider} key: about # tokens.`,
-      })}`
+  if (chapters === 1)
+    return msg`${plural(tokens, {
+      one: `Sends it to ${modelName} on your ${provider} key: about # token.`,
+      other: `Sends it to ${modelName} on your ${provider} key: about # tokens.`,
+    })}`
+  return msg`${plural(tokens, {
+    one: `Sends them to ${modelName} on your ${provider} key: about # token.`,
+    other: `Sends them to ${modelName} on your ${provider} key: about # tokens.`,
+  })}`
 }
 
 function Problem({ text, apiKeys = false }: { text: string; apiKeys?: boolean }) {

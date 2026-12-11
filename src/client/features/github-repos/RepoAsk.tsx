@@ -20,6 +20,7 @@ import {
   sendRepoQuestion,
   setRepoThread,
 } from './repo-ask-client'
+import { shortSha } from './repo-messages'
 
 type Setup = Awaited<ReturnType<typeof getAskSetup>>
 
@@ -167,7 +168,7 @@ export function RepoAsk({
     void send(question, quote)
   }
   const tooLong = codePointCount(question) > QUESTION_MAX
-  const commit = repo.commit.slice(0, 7)
+  const commit = shortSha(repo.commit)
 
   return (
     <div data-tone="default" className="flex h-full min-h-0 flex-col bg-surface text-ink">

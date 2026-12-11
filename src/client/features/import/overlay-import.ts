@@ -42,7 +42,6 @@ import { discardUpload } from './import-client'
 import { pickRefusal } from './pick'
 import type { CoverFrom } from './private-book-save'
 
-/** What becomes of a narrated EPUB's narration: imported, left out as the server takes no audiobooks, or refused. */
 /** Why a narration isn't imported: a message, or an audiobook problem, which the page words with its sizes. */
 export type NarrationReason = MessageDescriptor | AudiobookProblem
 
@@ -50,6 +49,7 @@ export type NarrationReason = MessageDescriptor | AudiobookProblem
 export const narrationReason = (reason: NarrationReason, size: SizeText, locale: string): MessageDescriptor =>
   'code' in reason ? problemText(reason, size, locale) : reason
 
+/** What becomes of a narrated EPUB's narration: imported, left out as the server takes no audiobooks, or refused. */
 export type NarrationCheck = { kind: 'ready' } | { kind: 'off' } | { kind: 'refused'; reason: NarrationReason }
 
 export interface NarrationContext {

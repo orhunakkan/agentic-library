@@ -14,7 +14,6 @@ type Mentions = { state: 'loading' } | { state: 'ready'; mentions: XrayMention[]
 /** An entry's mentions, with the page they were found up to. */
 type Found = Mentions & { at: string }
 
-/** The pages up to the reader's that name an entry, fetched when it is first opened. */
 /** A note's chapter, numbered from 1, with its title when it has one. */
 function ChapterLabel({ chapter, title }: { chapter: number; title: string }) {
   const { t } = useLingui()
@@ -22,6 +21,7 @@ function ChapterLabel({ chapter, title }: { chapter: number; title: string }) {
   return title ? t`Chapter ${number}: ${title}` : t`Chapter ${number}`
 }
 
+/** The pages up to the reader's that name an entry, fetched when it is first opened. */
 function MentionList({ mentions, onNavigate }: { mentions: Mentions; onNavigate?: () => void }) {
   const { t } = useLingui()
   if (mentions.state === 'loading') return <p className="text-[13px] text-r-muted">{t`Finding mentions…`}</p>

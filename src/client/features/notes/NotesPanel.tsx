@@ -52,9 +52,7 @@ function NoteLabel({
   const color = link.highlightId === null ? undefined : highlightColor?.(link.highlightId)
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate text-[14.5px] font-medium">
-        {noteName({ title: link.title, createdAt: link.createdAt }, intlLocale(i18n.locale))}
-      </span>
+      <span className="truncate text-[14.5px] font-medium">{noteName(link, intlLocale(i18n.locale))}</span>
       {link.kind === 'passage' && (
         <span
           className={cn(
