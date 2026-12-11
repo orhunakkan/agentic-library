@@ -146,7 +146,7 @@ describe('why a file couldn’t be read', () => {
 })
 
 describe('the import problems in the pseudo-locale', () => {
-  it('leave no English, but for the clock Intl writes and the reading library’s own words', () => {
+  it('leave no English', () => {
     const pseudo = testI18n('en-XA')
     const at = '2026-12-04T14:32:00.000Z'
     const messages = [
@@ -178,11 +178,6 @@ describe('the import problems in the pseudo-locale', () => {
         ] as const
       ).map((problem) => importFileText(problem, 'en-XA')),
     ]
-    expect(
-      untranslatedWords(
-        messages.map((message) => pseudo._(message)),
-        ['AM', 'PM'],
-      ),
-    ).toEqual([])
+    expect(untranslatedWords(messages.map((message) => pseudo._(message)))).toEqual([])
   })
 })

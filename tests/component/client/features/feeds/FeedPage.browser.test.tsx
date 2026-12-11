@@ -9,6 +9,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+import { timesAsIso } from '../../../../support/client/text-states'
 
 /** The article saver, which Save runs, and whether the page has hydrated, which a test without JavaScript turns off. */
 const saver = vi.hoisted(() => ({ saveArticle: vi.fn<(url: string) => Promise<SaveOutcome>>() }))
@@ -420,12 +421,9 @@ async function showState(act: () => Promise<string>, before?: () => void, locale
   await expect.element(page.getByTestId(await act())).toBeVisible()
 }
 
-/**
- * The page's text with each time written as its ISO value: Intl writes a time in words of its own, such as a month's
- * name, which the pseudo-locale's catalogue doesn't accent.
- */
+/** The page's text with each time written as its ISO value, as `timesAsIso` explains. */
 function textWithoutTimes(): string[] {
-  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+  timesAsIso()
   return visibleText(document.body)
 }
 

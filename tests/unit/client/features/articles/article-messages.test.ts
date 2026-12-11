@@ -16,6 +16,7 @@ import {
   savedText,
   viewLabel,
 } from '~/client/features/articles/article-messages'
+import { byteSize } from '~/client/lib/byte-size'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
@@ -203,7 +204,7 @@ describe('the messages in the pseudo-locale', () => {
   const messages: MessageDescriptor[] = [
     ...problems.map((problem) => articleProblemText(problem)),
     articleProblemText('quota', { max: 500 }),
-    articleProblemText('article_too_large', { max: 2048 }),
+    articleProblemText('article_too_large', { max: 2048, size: (bytes) => byteSize(pseudo, bytes) }),
     articleProblemText('limited', { retryAt: '2026-11-21T14:05:00Z', locale: 'en-XA' }),
     INTRO,
     EMPTY_INBOX,
@@ -226,12 +227,11 @@ describe('the messages in the pseudo-locale', () => {
     ...Object.values(DONE_TEXT),
   ]
 
-  /** Intl, which has no pseudo-locale, writes its times as English's, with AM or PM. */
-  it('leaves no English, but for the byte unit and the clock Intl writes', () => {
+  it('leaves no English', () => {
     expect(
       untranslatedWords(
         messages.map((message) => pseudo._(message)),
-        ['Folio', 'KB', 'AM', 'PM'],
+        ['Folio'],
       ),
     ).toEqual([])
   })

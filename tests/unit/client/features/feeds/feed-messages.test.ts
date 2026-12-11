@@ -143,9 +143,8 @@ describe('the messages in the pseudo-locale', () => {
     ),
   ]
 
-  /** Intl, which has no pseudo-locale, writes its times as English's, with AM or PM. */
-  it('leaves no English, but for the clock Intl writes', () => {
+  it('leaves no English', () => {
     const texts = messages.flatMap((message) => (message ? [pseudo._(message)] : []))
-    expect(untranslatedWords(texts, ['Folio', 'AM', 'PM'])).toEqual([])
+    expect(untranslatedWords(texts, ['Folio'])).toEqual([])
   })
 })

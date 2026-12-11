@@ -11,6 +11,7 @@ import type { QueueState } from '~/shared/listen-queue/contract'
 import type { MailItemView } from '~/shared/mail-in/contract'
 import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute } from '../../../../support/client/router'
+import { timesAsIso } from '../../../../support/client/text-states'
 
 /** The page's loader, and the listening queue each card's Add to queue button reads. */
 const server = vi.hoisted(() => ({
@@ -130,15 +131,9 @@ const STATES: [string, string, ArticlesState][] = [
 const textOf = (body: HTMLElement) =>
   visibleText(body).map((text) => text.replace(/^\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}:\d{2}$/, '(the time it was saved)'))
 
-/**
- * The page's text with each time, and its tooltip, written as its ISO value: Intl writes a time in words of its own,
- * such as AM, which the pseudo-locale's catalogue doesn't accent.
- */
+/** The page's text with each time written as its ISO value, as `timesAsIso` explains. */
 function textWithoutTimes(): string[] {
-  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) {
-    time.textContent = time.dateTime
-    if (time.title) time.title = time.dateTime
-  }
+  timesAsIso()
   return visibleText(document.body)
 }
 
