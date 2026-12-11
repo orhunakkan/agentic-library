@@ -1,9 +1,11 @@
 import '~/client/styles/app.css'
+import type { AnyRouter } from '@tanstack/react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/users/index'
 import type { AdminUserView, InviteView } from '~/shared/admin/users'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, visibleText } from '../../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
 /** What getUsersPage sends: every account, the open invites, sign-up's mode and what the viewer may change. */
@@ -109,5 +111,215 @@ describe('the Users page', () => {
   it('has no Users tab for a member', async () => {
     await openUsers({}, { viewer: { username: 'ada', role: 'member' } })
     expect(tabs()).not.toContain('users')
+  })
+})
+
+/**
+ * The accounts and invites the text tests show. The usernames and notes are accented, so data never reads as English
+ * left untranslated in the pseudo-locale. Between them they hold every status, role, email state and session count.
+ */
+const TEXT_USERS = [
+  user('ādā', { sessions: 2, hasKey: true, email: 'confirmed', lastActiveAt: '2026-12-10T09:30:00.000Z' }),
+  user('bōss', { role: 'admin', you: true, sessions: 1, email: 'bounced', lastActiveAt: '2026-12-10T08:00:00.000Z' }),
+  user('dōrā', { status: 'disabled' }),
+  user('rēadēr', { role: 'auditor', status: 'locked', lockedUntil: '2026-12-10T10:00:00.000Z', sessions: 3 }),
+]
+const TEXT_INVITES: InviteView[] = [
+  { ...OPEN_INVITE, note: 'Fōr Bēn', by: 'bōss' },
+  { ...OPEN_INVITE, id: '1c8e7d3f-4a6b-4d2e-8f9a-8b7a6f5e4d3c', note: null, by: null },
+]
+const ADMIN_VIEWER: TestRouteContext = { viewer: { username: 'bōss', role: 'admin' } }
+const AUDITOR_VIEWER: TestRouteContext = { viewer: { username: 'rēadēr', role: 'auditor' } }
+
+/** An answer from a user or invite endpoint, as `src/server/admin/actions.ts` and `invites.ts` send it. */
+const answer = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+/** The endpoints answer each request with `body`, at `status`. */
+const answerWith = (status: number, body: Record<string, unknown>) =>
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answer(status, body))
+
+/** The element with `key` among those `testId` marks that a reader can see, as a locator to act on. */
+function visibleKeyed(testId: string, key: string) {
+  const element = page
+    .getByTestId(testId)
+    .elements()
+    .find((found) => found.getAttribute('data-key') === key && found.checkVisibility())
+  if (!element) throw new Error(`No visible ${testId} for ${key}`)
+  return page.elementLocator(element)
+}
+
+/** Opens the row menu of `username`'s account, on whichever of the table or the cards is showing. */
+async function openMenu(username: string) {
+  await visibleKeyed('user-actions', username).click()
+  await expect.element(page.getByRole('menu')).toBeVisible()
+}
+
+/** Opens `username`'s row menu and chooses `action` in it. */
+async function chooseAction(username: string, action: string) {
+  await openMenu(username)
+  await visibleKeyed('user-action', action).click()
+  await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull()
+}
+
+const dialog = () => page.getByRole('dialog')
+
+const WIDE = [1280, 800] as const
+const PHONE = [390, 844] as const
+
+const AUDITOR_ANSWER: Partial<UsersAnswer> = {
+  users: TEXT_USERS.map((u) => ({ ...u, you: u.username === 'rēadēr' })),
+  invites: [],
+  manage: { users: false, invites: false },
+}
+
+/** Opens the Users page at a screen size, as the admin, or as the auditor when `change` says they may manage nothing. */
+async function showUsers(
+  context: TestRouteContext,
+  [w, h]: readonly [number, number],
+  change: Partial<UsersAnswer> = {},
+): Promise<AnyRouter> {
+  await page.viewport(w, h)
+  const viewer = change.manage?.users === false ? AUDITOR_VIEWER : ADMIN_VIEWER
+  const router = await openUsers({ users: TEXT_USERS, invites: TEXT_INVITES, ...change }, { ...viewer, ...context })
+  await expect.element(page.getByTestId('users-title')).toBeVisible()
+  return router
+}
+
+/** Opens the page as the admin on a wide screen, then takes `steps` there. */
+async function adminThen(context: TestRouteContext, steps: () => Promise<void>): Promise<AnyRouter> {
+  const router = await showUsers(context, WIDE)
+  await steps()
+  return router
+}
+
+/**
+ * Every state of the Users page, each reached as a reader reaches it: the list as an admin and an auditor, on a wide
+ * screen and a phone, the invites' states, the row menu, each dialog and the notices after a change.
+ */
+const USERS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][] = [
+  ['an admin, on a wide screen', (context) => showUsers(context, WIDE)],
+  ['an admin, on a phone', (context) => showUsers(context, PHONE)],
+  ['an auditor, on a wide screen', (context) => showUsers(context, WIDE, AUDITOR_ANSWER)],
+  ['an auditor, on a phone', (context) => showUsers(context, PHONE, AUDITOR_ANSWER)],
+  ['sign-up turned off', (context) => showUsers(context, WIDE, { signup: 'off' })],
+  ['no open invites', (context) => showUsers(context, WIDE, { invites: [] })],
+  ['a row’s menu', (context) => adminThen(context, () => openMenu('rēadēr'))],
+  [
+    'adding a user',
+    (context) =>
+      adminThen(context, async () => {
+        await page.getByTestId('users-add').click()
+        await expect.element(dialog()).toBeVisible()
+      }),
+  ],
+  [
+    'adding a user whose name is taken',
+    (context) =>
+      adminThen(context, async () => {
+        answerWith(409, { error: 'taken' })
+        await page.getByTestId('users-add').click()
+        await page.getByTestId('add-user-username').fill('ādā')
+        await page.getByTestId('add-user-confirm').click()
+        await expect.element(page.getByTestId('users-dialog-error')).toBeVisible()
+      }),
+  ],
+  [
+    'disabling a user',
+    (context) =>
+      adminThen(context, async () => {
+        await chooseAction('ādā', 'disable')
+        await expect.element(dialog()).toBeVisible()
+      }),
+  ],
+  [
+    'resetting a password',
+    (context) =>
+      adminThen(context, async () => {
+        await chooseAction('ādā', 'reset-password')
+        await expect.element(dialog()).toBeVisible()
+      }),
+  ],
+  [
+    'a new password',
+    (context) =>
+      adminThen(context, async () => {
+        answerWith(200, { user: TEXT_USERS[0], password: 'ūñgūēśśāblē-pāśśwōrd' })
+        await chooseAction('ādā', 'reset-password')
+        await page.getByTestId('user-action-confirm').click()
+        await expect.element(page.getByTestId('user-password')).toBeVisible()
+      }),
+  ],
+  [
+    'deleting a user',
+    (context) =>
+      adminThen(context, async () => {
+        await chooseAction('ādā', 'delete')
+        await expect.element(dialog()).toBeVisible()
+      }),
+  ],
+  [
+    'inviting someone',
+    (context) =>
+      adminThen(context, async () => {
+        await page.getByTestId('invite-open').click()
+        await expect.element(dialog()).toBeVisible()
+      }),
+  ],
+  [
+    'an invite link',
+    (context) =>
+      adminThen(context, async () => {
+        answerWith(201, {
+          invite: { ...OPEN_INVITE, id: '2d9f8e4a-5b7c-4e3f-9a0b-9c8b7a6f5e4d', note: null, by: 'bōss' },
+          link: 'https://ēxāmplē.ōrg/signup?invite=ābc',
+        })
+        await page.getByTestId('invite-open').click()
+        await page.getByTestId('invite-confirm').click()
+        await expect.element(page.getByTestId('invite-link')).toBeVisible()
+      }),
+  ],
+  [
+    'revoking an invite',
+    (context) =>
+      adminThen(context, async () => {
+        await page.getByTestId('invite-revoke').first().click()
+        await expect.element(dialog()).toBeVisible()
+      }),
+  ],
+  [
+    'a change made',
+    (context) =>
+      adminThen(context, async () => {
+        answerWith(200, { user: { ...TEXT_USERS[3], status: 'active', lockedUntil: null } })
+        await chooseAction('rēadēr', 'unlock')
+        await expect.element(page.getByTestId('users-status')).toBeVisible()
+      }),
+  ],
+  [
+    'signed out during a change',
+    (context) =>
+      adminThen(context, async () => {
+        answerWith(401, { error: 'signed_out' })
+        await chooseAction('rēadēr', 'sign-out')
+        await expect.element(page.getByTestId('users-sign-in')).toBeVisible()
+      }),
+  ],
+]
+
+/**
+ * The page's text with each time the accounts' rows show written as its ISO timestamp. Those times are in the zone of
+ * whoever renders them, which differs between machines; the account pages' own tests check how they're written.
+ */
+function usersText(): string[] {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('[data-testid="user"] time'))
+    time.textContent = time.dateTime
+  return visibleText(document.body)
+}
+
+describe('the Users page’s text', () => {
+  it.each(USERS_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
+    const router = await show({})
+    expect({ title: pageTitle(router), text: usersText() }).toMatchSnapshot()
   })
 })

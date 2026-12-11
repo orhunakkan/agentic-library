@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/system'
 import type { TaskStatusView } from '~/shared/system/tasks'
 import { expectNoAxeViolations } from '../../../support/client/axe'
+import { pageTitle, visibleText } from '../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 /** What getSystemPage sends: each scheduled task, with its last runs. */
@@ -87,5 +88,38 @@ describe('the System page', () => {
       .elements()
       .map((tab) => tab.getAttribute('data-key'))
     expect(tabs.includes('system')).toBe(shown)
+  })
+})
+
+/** The tasks as Folio registers them, with what the System page calls them and says they do. */
+const REAL_SWEEPS: TaskStatusView = {
+  ...SWEEPS,
+  about:
+    'Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year.',
+}
+const REAL_FEEDS: TaskStatusView = { ...FEEDS, about: 'Checks the feeds readers follow for new posts.' }
+
+/** Every state a task can be in, with one run and with many. */
+const SYSTEM_STATES: [string, TaskStatusView[]][] = [
+  ['late, with an error, beside one running', [REAL_SWEEPS, REAL_FEEDS]],
+  ['failing, after one run', [{ ...REAL_SWEEPS, health: 'failing', lastSucceededAt: null, runs: 1, failures: 1 }]],
+  ['not run yet', [{ ...REAL_FEEDS, health: 'waiting', lastSucceededAt: null, runs: 0 }]],
+]
+
+/**
+ * The page's text with each run's time written as its ISO timestamp: those times are in the zone of whoever renders
+ * them, which differs between machines, and the account pages' own tests check how they're written.
+ */
+function systemText(): string[] {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('[data-testid="system-task"] time'))
+    time.textContent = time.dateTime
+  return visibleText(document.body)
+}
+
+describe('the System page’s text', () => {
+  it.each(SYSTEM_STATES)('reads in English as it did before translation: %s', async (_state, tasks) => {
+    const router = await openSystem(tasks)
+    await expect.element(page.getByTestId('system-title')).toBeVisible()
+    expect({ title: pageTitle(router), text: systemText() }).toMatchSnapshot()
   })
 })

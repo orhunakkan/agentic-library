@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/activity'
 import type { ActivityEventView, ActivityPageView } from '~/shared/activity/contract'
 import { expectNoAxeViolations } from '../../../support/client/axe'
+import { pageTitle, visibleText } from '../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 const server = vi.hoisted(() => ({ getActivityPage: vi.fn<(input: { data: unknown }) => Promise<ActivityPageView>>() }))
@@ -129,5 +130,44 @@ describe('the Activity page', () => {
       .elements()
       .map((tab) => tab.getAttribute('data-key'))
     expect(tabs.includes('activity')).toBe(shown)
+  })
+})
+
+/**
+ * The events the text tests show. Their accounts and detail are accented, as a username or a recorded value is data,
+ * which never reads as English left untranslated in the pseudo-locale.
+ */
+const TEXT_EVENTS: ActivityEventView[] = [
+  { ...SIGN_IN, username: 'ādā', detail: [['vīā', 'pāśśwōrd']] },
+  { ...SIGN_UP },
+  { id: '0', at: '2026-12-09T20:00:00.000Z', username: 'bōss', event: 'logout', ip: '2001:db8::1', detail: [] },
+]
+
+/** Every state of the Activity page: events listed, filtered with a next page, nothing yet, nothing matching, a bad IP. */
+const ACTIVITY_STATES: [string, ActivityPageView, string][] = [
+  ['events', view({ events: TEXT_EVENTS }), '/account/activity'],
+  [
+    'filtered, with older events',
+    view({ events: TEXT_EVENTS, filter: { event: 'login.' }, next: 'b2xkZXI' }),
+    '/account/activity?event=login.',
+  ],
+  ['no events yet', view({ events: [] }), '/account/activity'],
+  ['nothing matching', view({ events: [], filter: { user: 'nōbōdy' } }), '/account/activity?user=n%C5%8Db%C5%8Ddy'],
+  ['an IP that isn’t one', view({ events: [], filter: { ip: 'nope' }, problem: 'ip' }), '/account/activity?ip=nope'],
+]
+
+/** What the event filter offers: each group's label, then each option, as a reader opening it meets them. */
+const eventOptions = () =>
+  [
+    ...document.querySelectorAll<HTMLOptGroupElement | HTMLOptionElement>(
+      '#activity-event optgroup, #activity-event option',
+    ),
+  ].map((element) => (element instanceof HTMLOptGroupElement ? element.label : element.text))
+
+describe('the Activity page’s text', () => {
+  it.each(ACTIVITY_STATES)('reads in English as it did before translation: %s', async (_state, answer, url) => {
+    const router = await openActivity(answer, url)
+    await expect.element(page.getByTestId('activity-title')).toBeVisible()
+    expect({ title: pageTitle(router), text: visibleText(document.body), options: eventOptions() }).toMatchSnapshot()
   })
 })
