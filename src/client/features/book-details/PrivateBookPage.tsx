@@ -54,7 +54,7 @@ import {
   type PrivateBookFact,
   privateBookHref,
 } from '~/shared/content/private-book'
-import { inPage } from '~/shared/i18n/intl-format'
+import { formatNumber, inPage } from '~/shared/i18n/intl-format'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
@@ -471,13 +471,12 @@ function ReadingFields({ language, direction }: { language: string; direction: T
 
 function DetailsForm({ page }: { page: DetailsPage }) {
   const { i18n } = useLingui()
-  const locale = intlLocale(i18n.locale)
   const [description, setDescription] = useState(page.details.description ?? '')
   const [isbn, setIsbn] = useState(page.details.isbn ?? '')
   const badIsbn = isBadIsbn(isbn)
   const nextYear = new Date().getFullYear() + 1
-  const written = description.length.toLocaleString(locale)
-  const max = DESCRIPTION_MAX.toLocaleString(locale)
+  const written = formatNumber(i18n.locale, description.length)
+  const max = formatNumber(i18n.locale, DESCRIPTION_MAX)
   return (
     <form method="post" className="mt-6 grid gap-5" onSubmit={(e) => badIsbn && e.preventDefault()}>
       <input type="hidden" name="intent" value="details" />

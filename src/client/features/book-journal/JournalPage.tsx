@@ -6,7 +6,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, DateTime, Section } from '~/client/features/account/ui'
 import type { JournalEntryView, JournalPageState } from '~/shared/book-journal/contract'
 import { BOOK_NOTE_MAX, ENTRY_MAX } from '~/shared/book-journal/limits'
-import { intlLocale } from '~/shared/i18n/intl-locale'
+import { formatNumber } from '~/shared/i18n/intl-format'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { dayLabel } from './day-label'
 
@@ -146,11 +146,10 @@ function BookJournalPage({
 
 function NoteForm({ slug, note }: { slug: string; note: string }) {
   const { t, i18n } = useLingui()
-  const locale = intlLocale(i18n.locale)
   const [length, setLength] = useState(() => codePointCount(note))
   const id = useId()
-  const written = length.toLocaleString(locale)
-  const max = BOOK_NOTE_MAX.toLocaleString(locale)
+  const written = formatNumber(i18n.locale, length)
+  const max = formatNumber(i18n.locale, BOOK_NOTE_MAX)
   return (
     <Section id="book-note" title={t`Book note`}>
       <form method="post" action={PAGE} className="grid gap-3">

@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router'
 import { ChartNoAxesColumn } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getReadingSummary } from '~/server/account-functions'
-import { intlLocale } from '~/shared/i18n/intl-locale'
+import { formatNumber } from '~/shared/i18n/intl-format'
 import type { ReadingSummaryState } from '~/shared/reading-stats/contract'
 import type { YearPace } from '~/shared/reading-stats/year-goal'
 import { flushReadingTime } from './reading-time'
@@ -20,7 +20,7 @@ function cardTodayLine(todaySeconds: number, goalMinutes: number, met: boolean):
 
 /** "7 of 24 books this year": the books goal's progress, its count written for `locale`. */
 function cardYearLine(pace: YearPace, locale: string): MessageDescriptor {
-  const done = pace.done.toLocaleString(locale)
+  const done = formatNumber(locale, pace.done)
   return msg`${done} of ${plural(pace.goal, { one: '# book this year', other: '# books this year' })}`
 }
 
@@ -65,7 +65,7 @@ export function LibraryStatsCard() {
         )}
         {summary.yearBooks && (
           <p className="mt-1 text-[14.5px] text-muted" data-testid="library-stats-year">
-            {t(cardYearLine(summary.yearBooks, intlLocale(i18n.locale)))}
+            {t(cardYearLine(summary.yearBooks, i18n.locale))}
           </p>
         )}
       </div>

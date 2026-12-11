@@ -4,19 +4,21 @@ export function pad2(value: number): string {
   return String(value).padStart(2, '0')
 }
 
-export function formatDuration(ms: number): string {
+/** A length to the minute, at least one, as whole hours and the minutes left over. */
+function hoursAndMinutes(ms: number): { hours: number; minutes: number } {
   const totalMinutes = Math.max(1, Math.floor(ms / 60_000))
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
+  return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60 }
+}
+
+export function formatDuration(ms: number): string {
+  const { hours, minutes } = hoursAndMinutes(ms)
   if (hours === 0) return `${minutes} min`
   return minutes === 0 ? `${hours} hr` : `${hours} hr ${minutes} min`
 }
 
 /** `formatDuration`'s length in the page's language: "45 min", "2 hr" or "1 hr 5 min" in English. */
 export function lengthText(i18n: I18n, ms: number): string {
-  const totalMinutes = Math.max(1, Math.floor(ms / 60_000))
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
+  const { hours, minutes } = hoursAndMinutes(ms)
   if (hours === 0) return i18n._(msg`${minutes} min`)
   return minutes === 0 ? i18n._(msg`${hours} hr`) : i18n._(msg`${hours} hr ${minutes} min`)
 }

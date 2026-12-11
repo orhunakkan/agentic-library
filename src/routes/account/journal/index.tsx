@@ -8,7 +8,7 @@ import { getJournalPage } from '~/server/account-functions'
 import { handleJournalForm } from '~/server/book-journal/actions'
 import { BOOK_NOTE_MAX, ENTRY_MAX, MAX_ENTRIES_PER_BOOK, MAX_ENTRIES_PER_USER } from '~/shared/book-journal/limits'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { intlLocale } from '~/shared/i18n/intl-locale'
+import { formatNumber } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
 
 const STATUSES = ['note-saved', 'added', 'saved', 'deleted'] as const
@@ -29,7 +29,7 @@ const STATUS_MESSAGES: Record<NonNullable<JournalSearch['status']>, MessageDescr
 
 /** Why a form wasn't saved, with the journal's limits written for `locale`. */
 function errorMessage(error: NonNullable<JournalSearch['error']>, locale: string): MessageDescriptor {
-  const n = (value: number) => value.toLocaleString(locale)
+  const n = (value: number) => formatNumber(locale, value)
   switch (error) {
     case 'invalid': {
       const noteMax = n(BOOK_NOTE_MAX)
@@ -84,7 +84,7 @@ function JournalScreen() {
       )}
       {error && (
         <Notice kind="error" data-testid="journal-error">
-          {t(errorMessage(error, intlLocale(i18n.locale)))}
+          {t(errorMessage(error, i18n.locale))}
         </Notice>
       )}
     </>
