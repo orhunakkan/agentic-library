@@ -4,7 +4,7 @@ import { MB } from '../../shared/import/limits.ts'
 import { getConfig } from '../config.ts'
 import { getDb } from '../db.ts'
 import { answerCache, fetchCapped, folioUserAgent, type OutboundProblem } from '../outbound.ts'
-import { takeTurn } from '../outbound-turns.ts'
+import { waitTurn } from '../outbound-turns.ts'
 import { parseSearch } from './opds.ts'
 
 /**
@@ -45,19 +45,6 @@ export function resetGutenberg(): void {
   cache.clear()
 }
 
-/**
- * Waits for this request's turn, shared by every app process (`outbound-turns.ts`), so Gutenberg sees at most one
- * request a second from Folio; false when the turn is over 5 s away.
- */
-async function waitTurn(): Promise<boolean> {
-  const now = new Date()
-  const start = await takeTurn(getDb(), 'gutenberg', { spacingMs: SPACING_MS, maxWaitMs: MAX_WAIT_MS }, now)
-  if (!start) return false
-  const wait = start.getTime() - now.getTime()
-  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
-  return true
-}
-
 /** Gutenberg's own base; null when FREE_BOOKS=off, in which case the endpoints never call here. */
 const gutenbergBase = () => getConfig().gutenbergBase
 
@@ -73,7 +60,9 @@ async function request(
   how: { accept: string; maxBytes: number; timeoutMs: number; redirects: number },
   options: GutenbergOptions,
 ): Promise<GutenbergResult<Uint8Array<ArrayBuffer>>> {
-  if (!(await waitTurn())) return { ok: false, problem: 'busy' }
+  /** A turn shared by every app process, so Gutenberg sees at most one request a second from Folio. */
+  if (!(await waitTurn(getDb(), 'gutenberg', { spacingMs: SPACING_MS, maxWaitMs: MAX_WAIT_MS })))
+    return { ok: false, problem: 'busy' }
   const answer = await fetchCapped(`${base}${path}`, {
     ...how,
     allowRedirect: sameHost(base),

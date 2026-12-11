@@ -28,7 +28,7 @@ export function decodeCursor(value: string): PageCursor | null {
 }
 
 /** Whether a UTC time names a real moment: its date and clock read back unchanged. */
-function isUtcTime(value: string): boolean {
+export function isUtcTime(value: string): boolean {
   const time = Date.parse(value)
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === value.slice(0, 19)
 }

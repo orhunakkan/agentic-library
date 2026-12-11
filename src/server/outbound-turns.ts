@@ -26,3 +26,16 @@ export async function takeTurn(db: Db, service: OutboundService, spacing: Spacin
     returning next_start - make_interval(secs => ${spacing.spacingMs / 1000}) as start`
   return rows[0]?.start ?? null
 }
+
+/**
+ * Takes the next turn to send a request to `service` and waits until it starts; false, without waiting, when it is
+ * more than `maxWaitMs` away.
+ */
+export async function waitTurn(db: Db, service: OutboundService, spacing: Spacing): Promise<boolean> {
+  const now = new Date()
+  const start = await takeTurn(db, service, spacing, now)
+  if (!start) return false
+  const wait = start.getTime() - now.getTime()
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+  return true
+}

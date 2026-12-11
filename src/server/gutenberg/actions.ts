@@ -106,27 +106,24 @@ export async function handleGutenbergFile(request: Request, options: GutenbergOp
       /** A place first, so a busy answer doesn't count against the reader's hour. */
       const release = enterDownload()
       if (!release) return fail(503, 'busy')
+      /** Freed here unless the file is sent, when the stream frees it. */
+      let sending = false
       try {
         const refused = await limited(db, 'file', session.userId)
-        if (refused) {
-          release()
-          return refused
-        }
+        if (refused) return refused
         const epub = await fetchEpub(input.id, { signal: request.signal, ...options })
-        if (!epub.ok) {
-          release()
-          return failure(epub.problem)
-        }
-        return new Response(sentThenFreed(epub.value, release), {
+        if (!epub.ok) return failure(epub.problem)
+        const response = new Response(sentThenFreed(epub.value, release), {
           headers: {
             ...FILE_HEADERS,
             'content-length': String(epub.value.length),
             'content-disposition': `attachment; filename="${gutenbergFileName(input.id)}"`,
           },
         })
-      } catch (error) {
-        release()
-        throw error
+        sending = true
+        return response
+      } finally {
+        if (!sending) release()
       }
     },
   )

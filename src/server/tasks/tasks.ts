@@ -36,14 +36,14 @@ const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
   'access tokens': sweepAccessTokens,
   'e-reader keys': sweepOpdsKeys,
   'activity older than a year': sweepAuditEvents,
-  'emailed files': (db) => sweepAllMailItems(db),
+  'emailed files': sweepAllMailItems,
   'sign-up links': sweepSignupTokens,
   'emailed links': sweepEmailTokens,
   'online voice counts': sweepSpeechUsage,
   'passkey challenges': sweepChallenges,
   'single sign-on states': sweepStates,
-  'request counts': (db) => sweepPaceEvents(db),
-  'hand-offs between requests': (db) => sweepHandoffs(db),
+  'request counts': sweepPaceEvents,
+  'hand-offs between requests': sweepHandoffs,
 }
 
 /**

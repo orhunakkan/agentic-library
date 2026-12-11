@@ -3,7 +3,7 @@ import { KB, MB } from '../../shared/import/limits.ts'
 import { getConfig } from '../config.ts'
 import { getDb } from '../db.ts'
 import { answerCache, fetchCapped, folioUserAgent, type OutboundProblem } from '../outbound.ts'
-import { takeTurn } from '../outbound-turns.ts'
+import { waitTurn } from '../outbound-turns.ts'
 import type { LookupQuery } from './input.ts'
 import { MAX_MATCHES, type OpenLibraryMatch, parseSearch, parseWork } from './open-library-parse.ts'
 
@@ -34,19 +34,6 @@ export function resetOpenLibrary(): void {
   cache.clear()
 }
 
-/**
- * Waits for this request's turn, shared by every app process (`outbound-turns.ts`), so Open Library sees at most one
- * request a spacing from Folio; false when the turn is over 5 s away.
- */
-async function waitTurn(): Promise<boolean> {
-  const now = new Date()
-  const start = await takeTurn(getDb(), 'open-library', { spacingMs: spacing(), maxWaitMs: MAX_WAIT_MS }, now)
-  if (!start) return false
-  const wait = start.getTime() - now.getTime()
-  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
-  return true
-}
-
 function allowedRedirect(target: URL): boolean {
   const { openLibraryBase, openLibraryCoversBase } = getConfig()
   for (const base of [openLibraryBase, openLibraryCoversBase]) {
@@ -62,7 +49,9 @@ async function request(
   max: number,
   options: OpenLibraryOptions,
 ): Promise<OpenLibraryResult<Uint8Array>> {
-  if (!(await waitTurn())) return { ok: false, problem: 'busy' }
+  /** A turn shared by every app process, so Open Library sees at most one request a spacing from Folio. */
+  if (!(await waitTurn(getDb(), 'open-library', { spacingMs: spacing(), maxWaitMs: MAX_WAIT_MS })))
+    return { ok: false, problem: 'busy' }
   const answer = await fetchCapped(url, {
     accept,
     maxBytes: max,
