@@ -1,4 +1,4 @@
-import type { MessageDescriptor } from '@lingui/core'
+import type { I18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link, useRouterState } from '@tanstack/react-router'
@@ -18,12 +18,12 @@ const SECTION_MARGIN = 24
 const SLIDE_MS = 450
 
 /** Where a bookmark is: its page's label for read aloud, or its chapter and time in an audiobook. */
-function momentLabel(item: AudioBookmarkItem): MessageDescriptor | string | null {
-  if (item.kind === 'voice') return item.place?.label ?? null
+function momentLabel(item: AudioBookmarkItem, i18n: I18n): string | null {
+  if (item.kind === 'voice') return item.place ? pageLabelText(i18n, item.place.label) : null
   if (!item.episode) return null
   const { number } = item.episode
   const time = formatClock(item.positionMs)
-  return msg`Chapter ${number} · ${time}`
+  return i18n._(msg`Chapter ${number} · ${time}`)
 }
 
 const isFound = (item: AudioBookmarkItem) => (item.kind === 'voice' ? item.place : item.episode) != null
@@ -162,8 +162,7 @@ function BookmarksBody({
 function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi }) {
   const { t, i18n } = useLingui()
   const player = usePlayer()
-  const moment = momentLabel(item)
-  const label = moment === null ? null : typeof moment === 'string' ? pageLabelText(i18n, moment) : t(moment)
+  const label = momentLabel(item, i18n)
   const play = () => player.playBookmark(item)
   const second =
     item.kind === 'voice'

@@ -94,10 +94,9 @@ export function Reader({
    */
   offlineAccount?: string | null
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const router = useRouter()
   const toast = useToast()
-  const { i18n } = useLingui()
   const desktop = useMediaQuery('(min-width: 900px)')
   const [prefs, update] = useReaderPrefs()
   const scrollMode = prefs.layout === 'scroll'

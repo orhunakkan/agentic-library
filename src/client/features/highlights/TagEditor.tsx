@@ -1,6 +1,7 @@
 import { useLingui } from '@lingui/react/macro'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { tagsFromText } from '~/shared/highlights/tags'
+import { useFocusOnOpen } from './NoteEditor'
 
 /**
  * A highlight's tags in one field, separated by spaces or commas, with the tags already used in the book offered as
@@ -26,15 +27,7 @@ export function TagEditor({
   const [refused, setRefused] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focus once, when it opens
-  useEffect(() => {
-    if (!autoFocus) return
-    const frame = requestAnimationFrame(() => {
-      box.current?.focus()
-      box.current?.setSelectionRange(text.length, text.length)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [])
+  useFocusOnOpen(box, autoFocus, text.length)
 
   const save = async () => {
     if (saving) return

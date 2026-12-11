@@ -1,8 +1,25 @@
 import { useLingui } from '@lingui/react/macro'
-import { useEffect, useId, useRef, useState } from 'react'
+import { type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { MAX_NOTE, NOTE_COUNT_FROM } from '~/shared/highlights/limits'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { codePointCount } from '~/shared/lib/code-point-count'
+
+/** Focuses `box` once, when it opens with `autoFocus`, with the caret after its first `length` characters. */
+export function useFocusOnOpen(
+  box: RefObject<HTMLInputElement | HTMLTextAreaElement | null>,
+  autoFocus: boolean,
+  length: number,
+) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: focus once, when it opens
+  useEffect(() => {
+    if (!autoFocus) return
+    const frame = requestAnimationFrame(() => {
+      box.current?.focus()
+      box.current?.setSelectionRange(length, length)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+}
 
 export function NoteEditor({
   initial,
@@ -26,15 +43,7 @@ export function NoteEditor({
   const typed = numbers.format(count)
   const limit = numbers.format(MAX_NOTE)
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focus once, when it opens
-  useEffect(() => {
-    if (!autoFocus) return
-    const frame = requestAnimationFrame(() => {
-      box.current?.focus()
-      box.current?.setSelectionRange(text.length, text.length)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [])
+  useFocusOnOpen(box, autoFocus, text.length)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
   useEffect(() => {

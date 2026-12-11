@@ -25,8 +25,9 @@ export function useListenQueue() {
   const { i18n } = useLingui()
   const signedIn = useRouteContext({ from: '__root__', select: (context) => context.viewer !== null })
   /** The store's toasts are said in the language of the page that shows them. */
-  const toastRef = useRef((message: MessageDescriptor) => toast(i18n._(message)))
-  toastRef.current = (message) => toast(i18n._(message))
+  const say = (message: MessageDescriptor) => toast(i18n._(message))
+  const toastRef = useRef(say)
+  toastRef.current = say
   useEffect(() => {
     toastNow = (message) => toastRef.current(message)
   })
