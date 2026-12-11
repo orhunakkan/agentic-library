@@ -721,7 +721,9 @@ or made for anyone else.
 
 - `OIDC_LINK_BY_EMAIL=true` trusts the provider to verify addresses. Folio links an account when the provider says
   `email_verified: true` and exactly one enabled account has that confirmed address. Turn it on only if your provider
-  never lets a user set an address they haven't proved.
+  never lets a user set an address they haven't proved. It never links an admin or an auditor: they link single
+  sign-on from their account page, which asks for their password. A sign-in that matches one of them is refused, makes
+  no new account even with `OIDC_NEW_ACCOUNTS=true`, and shows on the Activity page as `identity.link_refused`.
 - `OIDC_NEW_ACCOUNTS=true` makes an account for anyone the provider signs in. `SIGNUP` doesn't govern these accounts,
   only password sign-up and invites, so narrow it with `OIDC_ALLOWED_GROUPS`. The accounts have no password. To change
   their email, add a passkey or delete themselves, readers confirm by signing in at the provider again, so they can't

@@ -175,16 +175,16 @@ export async function accountForEmail(
   db: Db,
   email: string,
   issuer: string,
-): Promise<{ userId: number; username: string } | null> {
-  const rows = await db<{ id: string; username: string; linked: boolean }[]>`
-    select u.id, u.username,
+): Promise<{ userId: number; username: string; role: Role } | null> {
+  const rows = await db<{ id: string; username: string; role: Role; linked: boolean }[]>`
+    select u.id, u.username, u.role,
       exists (select 1 from user_identities i where i.user_id = u.id and i.issuer = ${issuer}) as linked
     from users u
     where lower(u.email) = lower(${email}) and u.email_verified_at is not null and u.disabled_at is null
     limit 2`
   const [only] = rows
   if (rows.length !== 1 || !only || only.linked) return null
-  return { userId: Number(only.id), username: only.username }
+  return { userId: Number(only.id), username: only.username, role: only.role }
 }
 
 class IdentityTaken extends Error {}

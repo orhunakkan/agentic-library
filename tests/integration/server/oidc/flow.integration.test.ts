@@ -502,6 +502,36 @@ describe('a first sign-in that no account is linked to', () => {
       expect(await raw`select 1 from user_identities`).toHaveLength(1)
     })
 
+    it('never links an admin or auditor by email, records the refusal, and makes no account instead', async () => {
+      config.oidc = { ...OIDC, linkByEmail: true, newAccounts: true }
+      for (const role of ['admin', 'auditor'] as const) {
+        await raw`delete from users`
+        await raw`delete from oidc_states`
+        const held = await withEmail('ada', 'ada@example.org')
+        await raw`update users set role = ${role} where id = ${held.id}`
+        expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+        expect(await raw`select 1 from user_identities`).toHaveLength(0)
+        expect(await raw`select username from users`).toEqual([{ username: 'ada' }])
+        expect(await events('identity.link_refused')).toEqual([
+          { userId: held.id, detail: { issuer: STUB_ISSUER, email: 'Ada@Example.org', reason: 'role' } },
+        ])
+        expect(await events('identity.linked')).toEqual([])
+        await raw`delete from audit_events`
+      }
+    })
+
+    it('still lets an admin link single sign-on from the account page, with their password', async () => {
+      const { user, cookie } = await signedIn('ada')
+      await raw`update users set role = 'admin', email = 'ada@example.org', email_verified_at = now()`
+      oidcStubState.claims = verified
+      const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
+      const response = await callback(trip.query, both(cookie, trip.stateCookie))
+      expect(response.headers.get('location')).toBe('/account?status=sso-linked#sso')
+      expect(await findIdentity(getDb(), STUB_ISSUER, 'sub-new')).toMatchObject({ userId: user.id, role: 'admin' })
+      await raw`delete from oidc_states`
+      expect((await signInAs(verified)).headers.get('location')).toBe('/library/1')
+    })
+
     it('doesn’t link an account that already has another identity from this provider', async () => {
       const ada = await withEmail('ada', 'ada@example.org')
       await linkIdentity(getDb(), { userId: ada.id, issuer: STUB_ISSUER, subject: 'ada-sub', email: null })

@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto'
 import * as client from 'openid-client'
 import { isOneOf } from '../../shared/lib/json-shape.ts'
 import { DEFAULT_AFTER_SIGN_IN, safeNext } from '../../shared/lib/safe-next.ts'
+import { isPrivileged } from '../../shared/permissions.ts'
 import { startSession } from '../account-actions.ts'
 import { setRole } from '../admin/store.ts'
 import { recordEvent } from '../audit.ts'
@@ -299,8 +300,10 @@ const USERNAME_TRIES = 3
 
 /**
  * A first sign-in with an identity no account is linked to. With OIDC_LINK_BY_EMAIL, a verified email links the one
- * account it matches; with OIDC_NEW_ACCOUNTS, a new member is made. Null when neither applies, so the sign-in is
- * refused.
+ * account it matches, unless that account may do more than a member: an admin or auditor links only from the account
+ * page, with their password, so a provider that lets someone claim their address can't sign in as them. That refusal
+ * is recorded, and refuses the sign-in even with OIDC_NEW_ACCOUNTS, so no second account takes the address. With
+ * OIDC_NEW_ACCOUNTS, a new member is made. Null when neither applies, so the sign-in is refused.
  */
 async function firstSignIn(
   db: Pool,
@@ -311,6 +314,14 @@ async function firstSignIn(
   const verifiedEmail = claims.emailVerified ? parseEmail(claims.email) : null
   if (oidc.linkByEmail && verifiedEmail) {
     const match = await accountForEmail(db, verifiedEmail, issuer)
+    if (match && isPrivileged(match.role)) {
+      await recordEvent(db, 'identity.link_refused', {
+        userId: match.userId,
+        ip,
+        detail: { issuer, email: claims.email, reason: 'role' },
+      })
+      return null
+    }
     const linked =
       match && (await linkIdentity(db, { userId: match.userId, issuer, subject: claims.subject, email: claims.email }))
     if (match && linked === 'linked') {

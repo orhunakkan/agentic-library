@@ -53,6 +53,7 @@ export const AUDIT_EVENTS = [
   'passkey.refused',
   'identity.linked',
   'identity.unlinked',
+  'identity.link_refused',
   'token.created',
   'token.revoked',
   'opds_key.created',

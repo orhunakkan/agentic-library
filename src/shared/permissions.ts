@@ -39,3 +39,10 @@ export function can(role: Role, permission: Permission): boolean {
 
 /** The roles that hold `permission`, for a query that looks for such accounts. */
 export const rolesWith = (permission: Permission): Role[] => ROLES.filter((role) => can(role, permission))
+
+/**
+ * Whether `role` may do anything a member can't. Single sign-on never links such an account by email alone
+ * (`OIDC_LINK_BY_EMAIL`): only from the account page, which asks for the password.
+ */
+export const isPrivileged = (role: Role): boolean =>
+  PERMISSIONS.some((permission) => can(role, permission) && !can('member', permission))

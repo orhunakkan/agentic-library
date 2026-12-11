@@ -142,13 +142,12 @@ the reader chooses what to give it.
 | --- | --- | --- |
 | S | Forged or replayed callbacks | Authorization code with PKCE (S256), state and nonce; the state is single-use, lasts 10 minutes and is tied to a `__Host-oidc` cookie; `openid-client` checks issuer, audience, expiry, nonce and signature (`src/server/oidc/flow.ts`, `src/server/oidc/store.ts`) |
 | E | Linking someone else's identity to an account | Linking from the account page asks for the password; confirmations need a sign-in in the last 5 minutes with the same identity |
+| E | Taking an admin's or auditor's account with a provider identity that claims their email | `OIDC_LINK_BY_EMAIL` links only members; an account that may do more links from the account page, with its password, and a refused link is recorded as `identity.link_refused` (`src/server/oidc/flow.ts`, `isPrivileged` in `src/shared/permissions.ts`) |
 | E | Gaining admin through groups | Only `OIDC_ADMIN_GROUPS`, matched exactly, make an admin, and the last admin is never demoted (`src/server/oidc/groups.ts`) |
 | D | Starting many sign-ins | 30 starts per 15 minutes per IP |
 
-Open risks:
-
-- With `OIDC_LINK_BY_EMAIL=true`, a verified email from the provider links any account with that email, admins
-  included, with no password: [#160](https://github.com/orhunakkan/agentic-library/issues/160).
+Accepted: with `OIDC_LINK_BY_EMAIL=true`, a member's account links to any provider identity whose verified email
+matches it, so the provider's checks on addresses are trusted for members.
 
 ## Accepted, across the app
 

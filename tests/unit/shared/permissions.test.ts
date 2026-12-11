@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   can,
+  isPrivileged,
   PERMISSIONS,
   type Permission,
   ROLE_IN_SENTENCE,
@@ -78,5 +79,11 @@ describe('rolesWith', () => {
   it('names the roles that hold a permission, in the order of ROLES', () => {
     expect(rolesWith('users.manage')).toEqual(['admin'])
     expect(rolesWith('users.view')).toEqual(['admin', 'auditor'])
+  })
+})
+
+describe('isPrivileged', () => {
+  it('holds for every role that may do more than a member, and no other', () => {
+    expect(ROLES.filter(isPrivileged)).toEqual(['admin', 'auditor'])
   })
 })
