@@ -1,3 +1,4 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   browserShareDeps,
@@ -10,6 +11,9 @@ import {
   shareHighlightImage,
 } from '~/client/features/highlights/share-image'
 import type { ShareNavigator } from '~/client/lib/share-file'
+import { testI18n } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
 
 const ID = '6f1c0000-0000-4000-8000-000000000001'
 const HIGHLIGHT = { id: ID, title: 'Pride and Prejudice' }
@@ -30,7 +34,7 @@ function deps(over: Partial<ShareImageDeps> = {}) {
     fetch: card(),
     navigator: device(true),
     download: vi.fn((_file: File) => {}),
-    toast: vi.fn((_message: string) => {}),
+    toast: vi.fn((_message: MessageDescriptor) => {}),
     ...over,
   } satisfies ShareImageDeps
 }
@@ -99,7 +103,7 @@ describe('shareHighlightImage', () => {
     const given = deps({ fetch: card(429) })
     await shareHighlightImage(HIGHLIGHT, given)
     expect(given.toast).toHaveBeenCalledExactlyOnceWith(IMAGE_LIMITED)
-    expect(IMAGE_LIMITED).toBe('You’ve made a lot of images. Try again in a few minutes.')
+    expect(english._(IMAGE_LIMITED)).toBe('You’ve made a lot of images. Try again in a few minutes.')
     expect(given.navigator.share).not.toHaveBeenCalled()
     expect(given.download).not.toHaveBeenCalled()
   })
@@ -133,7 +137,7 @@ describe('shareHighlightImage', () => {
     const given = deps(over)
     await shareHighlightImage(HIGHLIGHT, given)
     expect(given.toast).toHaveBeenCalledExactlyOnceWith(IMAGE_FAILED)
-    expect(IMAGE_FAILED).toBe('Couldn’t make the image. Try again.')
+    expect(english._(IMAGE_FAILED)).toBe('Couldn’t make the image. Try again.')
     expect(given.download).not.toHaveBeenCalled()
   })
 })
@@ -171,20 +175,21 @@ describe('browserShareDeps', () => {
     vi.unstubAllGlobals()
   })
 
-  it('uses the browser’s fetch, navigator and a link download, with the page’s toast', async () => {
+  it('uses the browser’s fetch, navigator and a link download, with the page’s toast in its language', async () => {
     const fetched = vi.fn(async (_url: string) => new Response(PNG))
     vi.stubGlobal('fetch', fetched)
     const toast = vi.fn()
-    const given = browserShareDeps(toast)
+    const given = browserShareDeps(toast, (message) => english._(message))
     await given.fetch('/card')
     expect(fetched).toHaveBeenCalledWith('/card')
     expect(given.navigator).toBe(globalThis.navigator)
     expect(given.download).toBe(downloadFile)
-    expect(given.toast).toBe(toast)
+    given.toast(IMAGE_SAVED)
+    expect(toast).toHaveBeenCalledWith('Image saved')
   })
 
   it('has no navigator where there is none', () => {
     vi.stubGlobal('navigator', undefined)
-    expect(browserShareDeps(vi.fn()).navigator).toBeUndefined()
+    expect(browserShareDeps(vi.fn(), vi.fn()).navigator).toBeUndefined()
   })
 })

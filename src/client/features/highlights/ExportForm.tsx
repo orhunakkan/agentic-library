@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Download } from 'lucide-react'
 import { useId } from 'react'
 import { Button } from '~/client/features/account/ui'
@@ -29,6 +30,7 @@ export function ExportForm({
   label: string
   'data-testid': string
 }) {
+  const { t } = useLingui()
   const formatId = useId()
   const citeId = useId()
   return (
@@ -41,7 +43,7 @@ export function ExportForm({
     >
       <div>
         <label htmlFor={formatId} className={LABEL}>
-          Format
+          <Trans>Format</Trans>
         </label>
         <select id={formatId} name="format" data-testid="highlights-export-format" className={SELECT}>
           {EXPORT_FORMATS.map((format) => (
@@ -53,10 +55,10 @@ export function ExportForm({
       </div>
       <div>
         <label htmlFor={citeId} className={LABEL}>
-          Citation
+          <Trans>Citation</Trans>
         </label>
         <select id={citeId} name="cite" data-testid="highlights-export-cite" className={SELECT}>
-          <option value="">None</option>
+          <option value="">{t`None`}</option>
           {CITATION_STYLES.map((style) => (
             <option key={style} value={style}>
               {STYLE_NAMES[style]}
@@ -66,7 +68,7 @@ export function ExportForm({
       </div>
       <Button variant="secondary" data-testid="highlights-export-submit" className="h-11">
         <Download className="size-4" aria-hidden />
-        Export
+        <Trans>Export</Trans>
       </Button>
     </form>
   )

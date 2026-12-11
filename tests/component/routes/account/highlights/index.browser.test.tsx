@@ -8,6 +8,7 @@ import { isFiltering, matchesHighlight, parseHighlightFilter } from '~/shared/hi
 import type { HighlightView } from '~/shared/highlights/group'
 import { countTags } from '~/shared/highlights/tags'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { pageText, shownText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
 
@@ -815,5 +816,34 @@ describe('the highlights page’s text', () => {
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     const notices = [...document.querySelectorAll<HTMLElement>('[role="status"], [role="alert"]')]
     expect(notices.flatMap((notice) => shownText(notice))).toMatchSnapshot()
+  })
+})
+
+/** Names that stay as they are in every language: the export formats and citation styles. */
+const FORMATS = ['Folio', 'Markdown', 'CSV', 'JSON', 'APA', 'MLA', 'Chicago']
+
+const openPseudo = (query: string) =>
+  mountRoute(
+    Route,
+    '/account/highlights/',
+    { sourceUrl: null },
+    { url: `/account/highlights${query}`, context: { viewer: { username: 'ádá' }, locale: 'en-XA' } },
+  )
+
+describe('the highlights page in the pseudo-locale', () => {
+  it.each(TEXT_STATES)('leaves no English: %s', async (_state, query, data) => {
+    server.getHighlightsPage.mockResolvedValue(data)
+    const router = await openPseudo(query)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    for (const summary of document.querySelectorAll('summary')) summary.click()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], FORMATS)).toEqual([])
+  })
+
+  it.each(NOTICE_QUERIES)('leaves no English in a notice: %s', async (query) => {
+    server.getHighlightsPage.mockResolvedValue(bookPage(ÉMMÁ_HIGHLIGHTS))
+    await openPseudo(query)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const notices = [...document.querySelectorAll<HTMLElement>('[role="status"], [role="alert"]')]
+    expect(untranslatedWords(notices.flatMap((notice) => visibleText(notice)))).toEqual([])
   })
 })

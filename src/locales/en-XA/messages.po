@@ -26,6 +26,21 @@ msgstr ""
 msgid "{0, plural, one {# entry} other {# entries}}"
 msgstr ""
 
+#. placeholder {0}: hits.length
+#: src/routes/account/highlights/index.tsx
+msgid "{0, plural, one {# highlight matches.} other {# highlights match.}}"
+msgstr ""
+
+#. placeholder {0}: book.highlights
+#: src/routes/account/highlights/index.tsx
+msgid "{0, plural, one {# highlight} other {# highlights}}"
+msgstr ""
+
+#. placeholder {0}: book.notes
+#: src/routes/account/highlights/index.tsx
+msgid "{0, plural, one {# note} other {# notes}}"
+msgstr ""
+
 #. placeholder {0}: books.length
 #: src/routes/library/$series/index.tsx
 msgid "{0, plural, one {# volume} other {# volumes}}"
@@ -69,6 +84,10 @@ msgstr ""
 msgid "{chapterTitle} · page {page}"
 msgstr ""
 
+#: src/routes/account/highlights/index.tsx
+msgid "{colour} highlight:"
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "{count, plural, one {# audiobook} other {# audiobooks}}"
 msgstr ""
@@ -95,6 +114,10 @@ msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
 msgid "{count, plural, one {File} other {Files}}"
+msgstr ""
+
+#: src/client/features/highlights/HighlightFilters.tsx
+msgid "{count, plural, one {highlight} other {highlights}}"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -243,6 +266,10 @@ msgstr ""
 msgid "{tokens} tokens"
 msgstr ""
 
+#: src/routes/account/highlights/index.tsx
+msgid "{total, plural, one {This deletes the highlight and their notes. It can’t be undone.} other {This deletes all # highlights and their notes. It can’t be undone.}}"
+msgstr ""
+
 #: src/client/features/admin/role-names.ts
 msgid "{username} is now a member."
 msgstr ""
@@ -381,6 +408,7 @@ msgstr ""
 #: src/client/features/book-journal/JournalPage.tsx
 #: src/routes/account/activity.tsx
 #: src/routes/account/api-keys.tsx
+#: src/routes/account/highlights/index.tsx
 #: src/routes/account/index.tsx
 #: src/routes/account/system.tsx
 #: src/routes/account/users/index.tsx
@@ -464,6 +492,14 @@ msgstr ""
 msgid "Add entry"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Add note"
+msgstr ""
+
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Add tags"
+msgstr ""
+
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Add to “{addsToName}”"
 msgstr ""
@@ -530,12 +566,18 @@ msgctxt "activity event"
 msgid "ai_model.changed"
 msgstr ""
 
+#: src/client/features/highlights/HighlightFilters.tsx
 #: src/client/features/library/library-view.ts
 msgid "All"
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
+#: src/routes/account/highlights/index.tsx
 msgid "All books"
+msgstr ""
+
+#: src/client/features/highlights/HighlightFilters.tsx
+msgid "All tags"
 msgstr ""
 
 #: src/routes/signup.tsx
@@ -644,6 +686,10 @@ msgstr ""
 msgid "articles only"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Ask about this"
+msgstr ""
+
 #: src/routes/reset-password.tsx
 #: src/routes/signup.tsx
 msgid "Ask for a new one"
@@ -724,6 +770,10 @@ msgstr ""
 
 #: src/routes/account/api-keys.tsx
 msgid "Base URL"
+msgstr ""
+
+#: src/client/features/highlights/highlight-text.ts
+msgid "Blue"
 msgstr ""
 
 #: src/client/features/offline/DeviceDownloads.tsx
@@ -864,6 +914,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
+#: src/client/features/highlights/highlight-text.ts
 #: src/client/features/reading-status/status-text.ts
 msgid "Ch. {chapter} · p. {page}"
 msgstr ""
@@ -882,6 +933,7 @@ msgid "Change your own account on the Account page."
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
+#: src/routes/account/highlights/index.tsx
 msgid "changed <0/>"
 msgstr ""
 
@@ -963,6 +1015,10 @@ msgstr ""
 msgid "Choosing the file needs JavaScript."
 msgstr ""
 
+#: src/client/features/highlights/ExportForm.tsx
+msgid "Citation"
+msgstr ""
+
 #: src/client/features/admin/task-text.ts
 msgid "Clean-up"
 msgstr ""
@@ -993,6 +1049,10 @@ msgstr ""
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Close"
+msgstr ""
+
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Colour"
 msgstr ""
 
 #: src/routes/confirm-email.tsx
@@ -1051,6 +1111,7 @@ msgid "Copied"
 msgstr ""
 
 #: src/client/features/admin/PasswordPanel.tsx
+#: src/client/features/highlights/HighlightPopover.tsx
 msgid "Copy"
 msgstr ""
 
@@ -1088,6 +1149,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Couldn’t link the file. Try again."
+msgstr ""
+
+#: src/client/features/highlights/share-image.ts
+msgid "Couldn’t make the image. Try again."
 msgstr ""
 
 #: src/client/features/account/access-token-text.ts
@@ -1175,6 +1240,7 @@ msgid "Current password"
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewCard.tsx
+#: src/routes/account/highlights/index.tsx
 msgid "Daily review"
 msgstr ""
 
@@ -1182,6 +1248,7 @@ msgstr ""
 msgid "Day"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/routes/account/api-keys.tsx
 msgid "Delete"
@@ -1197,6 +1264,18 @@ msgstr ""
 
 #: src/routes/account/index.tsx
 msgid "Delete account"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Delete all highlights"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Delete all highlights in this book"
+msgstr ""
+
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Delete highlight and note?"
 msgstr ""
 
 #: src/routes/account/index.tsx
@@ -1231,6 +1310,10 @@ msgstr ""
 msgid "Delete<0> the</0> entry<1> of {day}</1>"
 msgstr ""
 
+#: src/routes/account/highlights/index.tsx
+msgid "Delete<0> this highlight</0>"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months."
 msgstr ""
@@ -1241,6 +1324,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Deleted books are removed at once. Nightly backups keep a copy for up to eight months."
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Deleted every highlight in this book."
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -1357,6 +1444,10 @@ msgstr ""
 msgid "Downloads"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Draw a note"
+msgstr ""
+
 #: src/client/features/account/OpdsSection.tsx
 msgid "E-reader"
 msgstr ""
@@ -1381,12 +1472,24 @@ msgstr ""
 msgid "Edit chapter matches"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Edit note"
+msgstr ""
+
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Edit rules"
 msgstr ""
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Edit rules for “{editing}”"
+msgstr ""
+
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Edit tags"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Edit tags<0> of this highlight</0>"
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
@@ -1554,12 +1657,32 @@ msgstr ""
 msgid "Everything on this shelf is already in your queue"
 msgstr ""
 
+#: src/routes/account/highlights/index.tsx
+msgid "Everything you’ve highlighted, by book. Your highlights and notes are private to your account."
+msgstr ""
+
 #: src/routes/account/index.tsx
 msgid "Everything your account holds, in one JSON file: your highlights and notes, your handwritten Notes pages (as strokes), bookmarks, shelves, reading and listening places, settings, the details of your private books and audiobooks (with their chapters), your sessions and your account’s activity. Your books’ text, pictures and audio aren’t in this file: download each book as an EPUB, and each audiobook’s files, from its page."
 msgstr ""
 
 #: src/client/features/account/access-token-text.ts
 msgid "Expires {expires}"
+msgstr ""
+
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Explain"
+msgstr ""
+
+#: src/client/features/highlights/ExportForm.tsx
+msgid "Export"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Export all highlights"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Export this book’s highlights"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -1611,6 +1734,14 @@ msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "Filter books"
+msgstr ""
+
+#: src/client/features/highlights/HighlightFilters.tsx
+msgid "Filter by tag"
+msgstr ""
+
+#: src/client/features/highlights/HighlightFilters.tsx
+msgid "Filter highlights"
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
@@ -1699,6 +1830,7 @@ msgstr ""
 msgid "Forgot your password?"
 msgstr ""
 
+#: src/client/features/highlights/ExportForm.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Format"
 msgstr ""
@@ -1740,6 +1872,10 @@ msgstr ""
 msgid "Give the shelf a name."
 msgstr ""
 
+#: src/client/features/highlights/highlight-text.ts
+msgid "Green"
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "Groups"
 msgstr ""
@@ -1753,8 +1889,17 @@ msgstr ""
 msgid "Has audiobook"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Highlight"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Highlight deleted."
+msgstr ""
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/routes/account/highlights/index.tsx
 msgid "Highlights"
 msgstr ""
 
@@ -1788,6 +1933,10 @@ msgstr ""
 
 #: src/routes/forgot-password.tsx
 msgid "If that account has a confirmed email address, a link is on its way. It works once, for 30 minutes. Check your spam folder if it doesn’t arrive."
+msgstr ""
+
+#: src/client/features/highlights/share-image.ts
+msgid "Image saved"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -2094,6 +2243,10 @@ msgstr ""
 msgid "Make auditor"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Make card"
+msgstr ""
+
 #: src/client/features/account/OpdsSection.tsx
 msgid "Make key"
 msgstr ""
@@ -2116,6 +2269,10 @@ msgstr ""
 
 #: src/client/features/book-details/ChapterMatches.tsx
 msgid "Matching again replaces your changes with the automatic matches."
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Matching highlights"
 msgstr ""
 
 #: src/client/features/admin/role-names.ts
@@ -2289,8 +2446,20 @@ msgstr ""
 msgid "No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page."
 msgstr ""
 
+#: src/routes/account/highlights/index.tsx
+msgid "No highlights in this book."
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "No highlights match. <0>Clear filters</0>"
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "No highlights sent to Readwise yet."
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "No highlights yet. Select text while reading to highlight it."
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
@@ -2334,6 +2503,7 @@ msgid "No status"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
+#: src/client/features/highlights/ExportForm.tsx
 msgid "None"
 msgstr ""
 
@@ -2367,6 +2537,10 @@ msgstr ""
 
 #: src/client/features/admin/InviteDialog.tsx
 msgid "Note (optional)"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Note:"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -2429,6 +2603,10 @@ msgctxt "activity event"
 msgid "opds_key.revoked"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Open drawn note"
+msgstr ""
+
 #: src/client/features/admin/InvitesList.tsx
 msgid "Open invites"
 msgstr ""
@@ -2465,6 +2643,7 @@ msgstr ""
 msgid "Over the limit, delete some to add more."
 msgstr ""
 
+#: src/client/features/highlights/highlight-text.ts
 #: src/client/features/reading-status/status-text.ts
 msgid "p. {page}"
 msgstr ""
@@ -2491,6 +2670,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Part of {name}"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Passages no longer found"
 msgstr ""
 
 #: src/client/features/passkeys/passkey-problems.ts
@@ -2573,6 +2756,10 @@ msgstr ""
 #: src/client/features/account/storage-text.ts
 #: src/client/features/book-details/book-facts.ts
 msgid "Pictures"
+msgstr ""
+
+#: src/client/features/highlights/highlight-text.ts
+msgid "Pink"
 msgstr ""
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
@@ -2915,6 +3102,7 @@ msgstr ""
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
 #: src/routes/account/api-keys.tsx
+#: src/routes/account/highlights/index.tsx
 msgid "Save"
 msgstr ""
 
@@ -2988,11 +3176,16 @@ msgid "Saving…"
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
+#: src/client/features/highlights/HighlightFilters.tsx
 msgid "Search"
 msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "Search books"
+msgstr ""
+
+#: src/client/features/highlights/HighlightFilters.tsx
+msgid "Search highlights"
 msgstr ""
 
 #: src/client/features/library/InBookSearch.tsx
@@ -3035,6 +3228,10 @@ msgstr ""
 msgid "Send sign-up link"
 msgstr ""
 
+#: src/routes/account/highlights/index.tsx
+msgid "Send your highlights to Readwise"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives."
 msgstr ""
@@ -3069,12 +3266,28 @@ msgstr ""
 msgid "Set password"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Share as image"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Share as image<0> of this highlight</0>"
+msgstr ""
+
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Shelf name"
 msgstr ""
 
 #: src/client/features/library/sort.ts
 msgid "Shelf order"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Showing {shown} of {all}"
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Showing the {most} most recently changed matches. Add a word to narrow them."
 msgstr ""
 
 #: src/client/features/admin/PasswordPanel.tsx
@@ -3188,6 +3401,10 @@ msgstr ""
 msgid "Single sign-on is unlinked."
 msgstr ""
 
+#: src/routes/account/highlights/index.tsx
+msgid "Single words, separated by spaces or commas. Leave it empty to remove them all."
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "Smart shelf"
 msgstr ""
@@ -3261,6 +3478,18 @@ msgstr ""
 msgid "System"
 msgstr ""
 
+#: src/routes/account/highlights/index.tsx
+msgid "Tags"
+msgstr ""
+
+#: src/client/features/highlights/highlight-text.ts
+msgid "Tags are single words of up to 32 letters, numbers, hyphens or underscores, ten at most."
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "Tags saved."
+msgstr ""
+
 #: src/routes/library/$series/$book.tsx
 msgid "Text"
 msgstr ""
@@ -3327,6 +3556,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "That file couldn’t be read. Choose the EPUB or PDF you imported."
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "That highlight wasn’t found. It may have been deleted already."
 msgstr ""
 
 #: src/client/features/book-details/CoverChooser.tsx
@@ -3559,6 +3792,10 @@ msgstr ""
 
 #: src/routes/account/books/$id/index.tsx
 msgid "This page needs a connection, unless it’s an audiobook downloaded on this device."
+msgstr ""
+
+#: src/routes/account/highlights/index.tsx
+msgid "This passage changed or moved, so it can’t be shown on the page."
 msgstr ""
 
 #: src/client/features/passkeys/passkey-problems.ts
@@ -3818,6 +4055,10 @@ msgstr ""
 msgid "Voices"
 msgstr ""
 
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Wait for the current answer to finish"
+msgstr ""
+
 #: src/routes/account/index.tsx
 msgid "Waiting for confirmation: <0>{waiting}</0>. Open the link we sent within 24 hours, while signed in."
 msgstr ""
@@ -3867,6 +4108,10 @@ msgstr ""
 msgid "Who it’s for. Only admins see it."
 msgstr ""
 
+#: src/client/features/highlights/HighlightFilters.tsx
+msgid "With a note"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones you have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it."
 msgstr ""
@@ -3895,8 +4140,16 @@ msgstr ""
 msgid "Words"
 msgstr ""
 
+#: src/client/features/highlights/HighlightFilters.tsx
+msgid "Words in a passage, note or tag"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Year"
+msgstr ""
+
+#: src/client/features/highlights/highlight-text.ts
+msgid "Yellow"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -4000,6 +4253,10 @@ msgstr ""
 msgid "You’ve looked up 30 times in the last hour. Try again later."
 msgstr ""
 
+#: src/client/features/highlights/share-image.ts
+msgid "You’ve made a lot of images. Try again in a few minutes."
+msgstr ""
+
 #: src/client/features/account/AccessTokensSection.tsx
 msgid "Your access tokens"
 msgstr ""
@@ -4037,6 +4294,7 @@ msgid "Your account isn’t linked to {name}. Link it to sign in with {name} as 
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
+#: src/routes/account/highlights/index.tsx
 msgid "Your books"
 msgstr ""
 

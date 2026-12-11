@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import type { HighlightItem } from '~/client/features/highlights/use-highlights'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { shownText } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
 
@@ -190,5 +191,35 @@ describe('HighlightPopover’s text', () => {
     press('highlight-popover-delete')
     await expect.element(page.getByTestId('highlight-popover-delete')).toHaveTextContent('Delete highlight and note?')
     expect(shownText()).toMatchSnapshot()
+  })
+})
+
+describe('HighlightPopover in the pseudo-locale', () => {
+  it.each([false, true])('leaves no English, with a note, tags and a drawn note: %s', async (full) => {
+    await mountAt(
+      '/read/essays/history/2',
+      <HighlightPopover
+        item={full ? { ...ITEM, note: 'Ńóţé', tags: ['ţáĝ'] } : ITEM}
+        drawnNote={{ exists: full, onOpen: () => {} }}
+        rect={new DOMRect(40, 40, 120, 20)}
+        tone="default"
+        onClose={() => {}}
+        onColor={() => {}}
+        onNote={() => {}}
+        onTags={() => {}}
+        onMakeCard={() => {}}
+        onAsk={() => {}}
+        onExplain={() => {}}
+        explainDisabled={full}
+        onCopy={() => {}}
+        onShareImage={() => {}}
+        onDelete={() => {}}
+      />,
+      { locale: 'en-XA' },
+    )
+    await expect.element(page.getByTestId('highlight-popover')).toBeInTheDocument()
+    if (full) press('highlight-popover-delete')
+    await expect.element(page.getByTestId('highlight-popover-delete')).toBeInTheDocument()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

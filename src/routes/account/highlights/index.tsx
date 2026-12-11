@@ -1,21 +1,27 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { Highlighter, ImageDown, Send } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { useToast } from '~/client/components/Toast'
+import { FAILED_MESSAGE, INVALID_MESSAGE } from '~/client/features/account/account-messages'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
 import { ExportForm } from '~/client/features/highlights/ExportForm'
 import { HighlightFilters } from '~/client/features/highlights/HighlightFilters'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
+import { COLOR_MESSAGES, placeLabel, TAG_ERROR_MESSAGE } from '~/client/features/highlights/highlight-text'
 import { browserShareDeps, highlightImageHref, shareHighlightImage } from '~/client/features/highlights/share-image'
 import { cn } from '~/client/lib/cn'
 import { getHighlightsPage } from '~/server/account-functions'
 import { handleHighlightsForm } from '~/server/highlights/actions'
-import { COLOR_NAMES, type HighlightColor } from '~/shared/highlights/colors'
+import type { HighlightColor } from '~/shared/highlights/colors'
 import { type HighlightFilter, isFiltering, parseHighlightFilter } from '~/shared/highlights/filter'
 import { groupByChapter, type HighlightView } from '~/shared/highlights/group'
 import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
-import { TAG_ERROR } from '~/shared/highlights/tags'
+import { pageI18n } from '~/shared/i18n/catalogs'
+import { formatNumber } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
 
 const ERRORS = ['missing', 'invalid', 'unavailable', 'tags'] as const
@@ -32,11 +38,11 @@ type BookData = Pick<Extract<HighlightsData, { kind: 'book' }>, 'book' | 'highli
 type AllData = Extract<HighlightsData, { kind: 'all' }>
 type SearchData = Extract<HighlightsData, { kind: 'search' }>
 
-const ERROR_TEXT: Record<NonNullable<HighlightsSearch['error']>, string> = {
-  missing: 'That highlight wasn’t found. It may have been deleted already.',
-  invalid: 'That request wasn’t understood. Try again.',
-  unavailable: 'Something went wrong. Try again in a few minutes.',
-  tags: TAG_ERROR,
+const ERROR_MESSAGES: Record<NonNullable<HighlightsSearch['error']>, MessageDescriptor> = {
+  missing: msg`That highlight wasn’t found. It may have been deleted already.`,
+  invalid: INVALID_MESSAGE,
+  unavailable: FAILED_MESSAGE,
+  tags: TAG_ERROR_MESSAGE,
 }
 
 export const Route = createFileRoute('/account/highlights/')({
@@ -52,13 +58,19 @@ export const Route = createFileRoute('/account/highlights/')({
   },
   loaderDeps: ({ search: { book, q, color, noted, tag } }) => ({ book, q, color, noted, tag }),
   loader: ({ deps }) => getHighlightsPage({ data: deps }),
-  head: () => ({ meta: [{ title: `Highlights | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Highlights`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleHighlightsForm(request) } },
   component: HighlightsScreen,
 })
 
 function HighlightsScreen() {
+  const { t } = useLingui()
   const page = Route.useLoaderData()
   const search = Route.useSearch()
   const { status, error } = search
@@ -67,22 +79,22 @@ function HighlightsScreen() {
     <>
       {status === 'deleted' && (
         <Notice kind="success" data-testid="my-highlights-deleted">
-          Highlight deleted.
+          <Trans>Highlight deleted.</Trans>
         </Notice>
       )}
       {status === 'tagged' && (
         <Notice kind="success" data-testid="my-highlights-tagged">
-          Tags saved.
+          <Trans>Tags saved.</Trans>
         </Notice>
       )}
       {status === 'deleted-book' && (
         <Notice kind="success" data-testid="my-highlights-deleted-book">
-          Deleted every highlight in this book.
+          <Trans>Deleted every highlight in this book.</Trans>
         </Notice>
       )}
       {error && (
         <Notice kind="error" data-testid="my-highlights-error">
-          {ERROR_TEXT[error]}
+          {t(ERROR_MESSAGES[error])}
         </Notice>
       )}
     </>
@@ -113,12 +125,15 @@ function BookHighlights({
   filter,
   notices,
 }: BookData & { filter: HighlightFilter; notices: ReactNode }) {
+  const { t, i18n } = useLingui()
   const { chapters, missing } = groupByChapter(highlights)
   const filtering = isFiltering(filter)
   const tagList = useId()
+  const shown = formatNumber(i18n.locale, highlights.length)
+  const all = formatNumber(i18n.locale, total)
   return (
     <AccountPage
-      eyebrow="Highlights"
+      eyebrow={t`Highlights`}
       title={book.title}
       titleTestId="highlights-book-title"
       lead={book.author || undefined}
@@ -129,13 +144,13 @@ function BookHighlights({
           className="font-medium text-accent underline-offset-2 hover:underline"
           data-testid="my-highlights-all-books"
         >
-          All books
+          <Trans>All books</Trans>
         </Link>
       </div>
       {!book.removed && (
         <ExportForm
           action={`/account/highlights/export/${book.slug}`}
-          label="Export this book’s highlights"
+          label={t`Export this book’s highlights`}
           data-testid="my-highlights-export-book"
         />
       )}
@@ -148,12 +163,14 @@ function BookHighlights({
       </datalist>
       {filtering && total > 0 && (
         <p className="mt-4 text-[14px] text-subtle" aria-live="polite" data-testid="my-highlights-count">
-          Showing {highlights.length.toLocaleString('en-US')} of {total.toLocaleString('en-US')}
+          <Trans>
+            Showing {shown} of {all}
+          </Trans>
         </p>
       )}
       {total === 0 && (
         <p className="mt-8 text-[14.5px] text-muted" data-testid="my-highlights-empty">
-          No highlights in this book.
+          <Trans>No highlights in this book.</Trans>
         </p>
       )}
       {total > 0 && highlights.length === 0 && <NoMatch book={book.slug} />}
@@ -173,7 +190,7 @@ function BookHighlights({
         </Section>
       ))}
       {missing.length > 0 && (
-        <Section id="missing" title="Passages no longer found">
+        <Section id="missing" title={t`Passages no longer found`}>
           <HighlightList highlights={missing} title={book.title} linked={false} filter={filter} tagList={tagList} />
         </Section>
       )}
@@ -183,17 +200,20 @@ function BookHighlights({
             className="cursor-pointer text-[14.5px] font-semibold text-ink"
             data-testid="my-highlights-delete-all-open"
           >
-            Delete all highlights in this book
+            <Trans>Delete all highlights in this book</Trans>
           </summary>
           <p className="mt-3 text-[14.5px] text-muted" data-testid="my-highlights-delete-all-count">
-            This deletes {total === 1 ? 'the highlight' : `all ${total.toLocaleString('en-US')} highlights`} and their
-            notes. It can’t be undone.
+            <Plural
+              value={total}
+              one="This deletes the highlight and their notes. It can’t be undone."
+              other="This deletes all # highlights and their notes. It can’t be undone."
+            />
           </p>
           <form method="post" action="/account/highlights" className="mt-4">
             <input type="hidden" name="intent" value="delete-book" />
             <input type="hidden" name="book" value={book.slug} />
             <Button variant="danger" data-testid="my-highlights-delete-all">
-              Delete all highlights
+              <Trans>Delete all highlights</Trans>
             </Button>
           </form>
         </details>
@@ -215,20 +235,21 @@ function MainPage({
   filter: HighlightFilter
   notices: ReactNode
 }) {
+  const { t } = useLingui()
   const hasHighlights = page.kind === 'search' || page.books.length > 0
   const offerReadwise = page.kind === 'all' && !page.readwise
   return (
     <AccountPage
-      eyebrow="Account"
-      title="Highlights"
+      eyebrow={t`Account`}
+      title={t`Highlights`}
       titleTestId="highlights-title"
-      lead="Everything you’ve highlighted, by book. Your highlights and notes are private to your account."
+      lead={t`Everything you’ve highlighted, by book. Your highlights and notes are private to your account.`}
       nav
     >
       {hasHighlights && (
         <ExportForm
           action="/account/highlights/export"
-          label="Export all highlights"
+          label={t`Export all highlights`}
           data-testid="my-highlights-export-all"
         />
       )}
@@ -241,7 +262,7 @@ function MainPage({
               className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
             >
               <Highlighter className="size-4" aria-hidden />
-              Daily review
+              <Trans>Daily review</Trans>
             </Link>
           )}
           {offerReadwise && (
@@ -252,7 +273,7 @@ function MainPage({
               className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline"
             >
               <Send className="size-4" aria-hidden />
-              Send your highlights to Readwise
+              <Trans>Send your highlights to Readwise</Trans>
             </Link>
           )}
         </div>
@@ -269,11 +290,12 @@ function MainPage({
 }
 
 function HighlightedBooks({ books }: { books: AllData['books'] }) {
+  const { t } = useLingui()
   return (
-    <Section id="books" title="Your books">
+    <Section id="books" title={t`Your books`}>
       {books.length === 0 ? (
         <p className="text-[14.5px] text-muted" data-testid="my-highlights-empty">
-          No highlights yet. Select text while reading to highlight it.
+          <Trans>No highlights yet. Select text while reading to highlight it.</Trans>
         </p>
       ) : (
         <ul className="divide-y divide-line">
@@ -301,8 +323,11 @@ function HighlightedBooks({ books }: { books: AllData['books'] }) {
                 )}
                 <p className="text-muted" data-testid="my-highlights-book-counts" data-key={book.slug}>
                   {book.author && `${book.author} · `}
-                  {count(book.highlights, 'highlight', 'highlights')} · {count(book.notes, 'note', 'notes')} · changed{' '}
-                  <DateTime iso={book.updatedAt} />
+                  <Plural value={book.highlights} one="# highlight" other="# highlights" /> ·{' '}
+                  <Plural value={book.notes} one="# note" other="# notes" /> ·{' '}
+                  <Trans>
+                    changed <DateTime iso={book.updatedAt} />
+                  </Trans>
                 </p>
               </div>
             </li>
@@ -318,17 +343,21 @@ function HighlightedBooks({ books }: { books: AllData['books'] }) {
  * filter, where each highlight links to its place in the reader and can be deleted.
  */
 function SearchResults({ hits, more, filter }: Pick<SearchData, 'hits' | 'more' | 'filter'>) {
+  const { t } = useLingui()
   if (hits.length === 0) return <NoMatch />
+  const most = MAX_SEARCH_HITS
   return (
-    <Section id="matches" title="Matching highlights">
+    <Section id="matches" title={t`Matching highlights`}>
       <p
         className="mb-4 text-[14px] text-subtle"
         aria-live="polite"
         data-testid={more ? 'my-highlights-more' : 'my-highlights-count'}
       >
-        {more
-          ? `Showing the ${MAX_SEARCH_HITS} most recently changed matches. Add a word to narrow them.`
-          : `${count(hits.length, 'highlight matches', 'highlights match')}.`}
+        {more ? (
+          <Trans>Showing the {most} most recently changed matches. Add a word to narrow them.</Trans>
+        ) : (
+          <Plural value={hits.length} one="# highlight matches." other="# highlights match." />
+        )}
       </p>
       <ul className="divide-y divide-line">
         {hits.map((hit) => (
@@ -355,7 +384,10 @@ function SearchResults({ hits, more, filter }: Pick<SearchData, 'hits' | 'more' 
                     {hit.book.title}
                   </Link>
                 )}
-                {hit.book.author && ` · ${hit.book.author}`} · changed <DateTime iso={hit.updatedAt} />
+                {hit.book.author && ` · ${hit.book.author}`} ·{' '}
+                <Trans>
+                  changed <DateTime iso={hit.updatedAt} />
+                </Trans>
               </p>
               <div className="mt-2">
                 <ShareImageLink id={hit.id} title={hit.book.title} />
@@ -368,21 +400,21 @@ function SearchResults({ hits, more, filter }: Pick<SearchData, 'hits' | 'more' 
   )
 }
 
-const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
-
 /** Says no highlight matches the filter, with a link that clears it on `book`'s list, or on the main page. */
 function NoMatch({ book }: { book?: string }) {
   return (
     <p className="mt-8 text-[14.5px] text-muted" data-testid="my-highlights-no-match">
-      No highlights match.{' '}
-      <Link
-        to="/account/highlights"
-        search={{ book }}
-        className="font-medium text-accent underline-offset-2 hover:underline"
-        data-testid="my-highlights-clear"
-      >
-        Clear filters
-      </Link>
+      <Trans>
+        No highlights match.{' '}
+        <Link
+          to="/account/highlights"
+          search={{ book }}
+          className="font-medium text-accent underline-offset-2 hover:underline"
+          data-testid="my-highlights-clear"
+        >
+          Clear filters
+        </Link>
+      </Trans>
     </p>
   )
 }
@@ -399,20 +431,22 @@ function HighlightBody({
   note: string | null
   tags: readonly string[]
 }) {
+  const { t } = useLingui()
+  const colour = t(COLOR_MESSAGES[color])
   return (
     <>
-      <span className="sr-only">{COLOR_NAMES[color]} highlight: </span>
+      <span className="sr-only">{t`${colour} highlight:`} </span>
       <blockquote className="font-serif leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
         {text}
       </blockquote>
       {note && (
         <p className="mt-2 leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]">
-          <span className="sr-only">Note: </span>
+          <span className="sr-only">{t`Note:`} </span>
           {note}
         </p>
       )}
       {tags.length > 0 && (
-        <ul aria-label="Tags" className="mt-2 flex flex-wrap gap-1.5">
+        <ul aria-label={t`Tags`} className="mt-2 flex flex-wrap gap-1.5">
           {tags.map((tag) => (
             <li key={tag} className="min-w-0">
               <Link
@@ -457,6 +491,7 @@ function TagForm({
   filter: HighlightFilter
   tagList: string
 }) {
+  const { t } = useLingui()
   const hint = useId()
   return (
     <details className="mt-1">
@@ -465,14 +500,16 @@ function TagForm({
         data-key={highlight.id}
         className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full px-3 text-[13px] font-medium text-accent transition hover:bg-accent/10 [&::-webkit-details-marker]:hidden"
       >
-        Edit tags<span className="sr-only"> of this highlight</span>
+        <Trans>
+          Edit tags<span className="sr-only"> of this highlight</span>
+        </Trans>
       </summary>
       <form method="post" action="/account/highlights" className="mt-2 flex max-w-[520px] flex-wrap items-end gap-2">
         <input type="hidden" name="intent" value="tags" />
         <input type="hidden" name="id" value={highlight.id} />
         <FilterFields filter={filter} />
         <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-[13px] font-medium text-body">
-          Tags
+          {t`Tags`}
           <input
             type="text"
             name="tags"
@@ -488,10 +525,10 @@ function TagForm({
           />
         </label>
         <Button variant="secondary" className="h-11" data-testid="my-highlights-tags-save">
-          Save
+          <Trans>Save</Trans>
         </Button>
         <p id={hint} className="w-full text-[12.5px] text-subtle">
-          Single words, separated by spaces or commas. Leave it empty to remove them all.
+          <Trans>Single words, separated by spaces or commas. Leave it empty to remove them all.</Trans>
         </p>
       </form>
     </details>
@@ -503,6 +540,7 @@ function TagForm({
  * JavaScript a plain click opens the device's share sheet instead, or downloads the image where files can't be shared.
  */
 function ShareImageLink({ id, title }: { id: string; title: string }) {
+  const { t } = useLingui()
   const toast = useToast()
   return (
     <a
@@ -512,14 +550,16 @@ function ShareImageLink({ id, title }: { id: string; title: string }) {
         /** A click with a modifier key is the browser's: a download or a new tab, as the reader asked. */
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
         event.preventDefault()
-        void shareHighlightImage({ id, title }, browserShareDeps(toast))
+        void shareHighlightImage({ id, title }, browserShareDeps(toast, t))
       }}
       data-testid="my-highlights-share-image"
       data-key={id}
       className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-accent transition hover:bg-accent/10"
     >
       <ImageDown className="size-4" aria-hidden />
-      Share as image<span className="sr-only"> of this highlight</span>
+      <Trans>
+        Share as image<span className="sr-only"> of this highlight</span>
+      </Trans>
     </a>
   )
 }
@@ -539,6 +579,7 @@ function HighlightList({
   /** The id of the datalist of tags in use. */
   tagList: string
 }) {
+  const { i18n } = useLingui()
   return (
     <ul className="divide-y divide-line">
       {highlights.map((highlight) => (
@@ -553,7 +594,7 @@ function HighlightList({
             <HighlightBody color={highlight.color} text={highlight.text} note={highlight.note} tags={highlight.tags} />
             {highlight.status === 'missing' && (
               <p className="mt-2 text-[13.5px] text-muted" data-testid="my-highlights-missing" data-key={highlight.id}>
-                This passage changed or moved, so it can’t be shown on the page.
+                <Trans>This passage changed or moved, so it can’t be shown on the page.</Trans>
               </p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -565,7 +606,7 @@ function HighlightList({
                   data-key={highlight.id}
                   className="inline-flex min-h-9 items-center rounded-full bg-accent/12 px-3 text-[13px] font-medium text-accent transition hover:bg-accent/20"
                 >
-                  {highlight.place.label}
+                  {placeLabel(i18n, highlight.place.label)}
                 </AppLink>
               )}
               <ShareImageLink id={highlight.id} title={title} />
@@ -579,7 +620,9 @@ function HighlightList({
                   data-key={highlight.id}
                   className="inline-flex min-h-9 items-center rounded-full px-3 text-[13px] text-red-700 transition hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
                 >
-                  Delete<span className="sr-only"> this highlight</span>
+                  <Trans>
+                    Delete<span className="sr-only"> this highlight</span>
+                  </Trans>
                 </button>
               </form>
             </div>

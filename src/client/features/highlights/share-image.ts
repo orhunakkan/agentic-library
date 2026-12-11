@@ -1,8 +1,10 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import type { ShareNavigator } from '~/client/lib/share-file'
 
-export const IMAGE_SAVED = 'Image saved'
-export const IMAGE_LIMITED = 'You’ve made a lot of images. Try again in a few minutes.'
-export const IMAGE_FAILED = 'Couldn’t make the image. Try again.'
+export const IMAGE_SAVED = msg`Image saved`
+export const IMAGE_LIMITED = msg`You’ve made a lot of images. Try again in a few minutes.`
+export const IMAGE_FAILED = msg`Couldn’t make the image. Try again.`
 
 /** How long a downloaded image's object URL is kept, so the browser has read it before it is let go. */
 const REVOKE_AFTER_MS = 60_000
@@ -16,7 +18,8 @@ export interface ShareImageDeps {
   fetch: (url: string) => Promise<Response>
   navigator: ShareNavigator | undefined
   download: (file: File) => void
-  toast: (message: string) => void
+  /** Says what happened, in a message the page translates. */
+  toast: (message: MessageDescriptor) => void
 }
 
 /** The file name the server gave the card, or "quote.png". */
@@ -71,10 +74,13 @@ export function downloadFile(file: File): void {
   setTimeout(() => URL.revokeObjectURL(href), REVOKE_AFTER_MS)
 }
 
-/** The browser's own fetch, navigator and download, with the page's toast. */
-export const browserShareDeps = (toast: (message: string) => void): ShareImageDeps => ({
+/** The browser's own fetch, navigator and download, with the page's toast saying `translate`'s words. */
+export const browserShareDeps = (
+  toast: (message: string) => void,
+  translate: (message: MessageDescriptor) => string,
+): ShareImageDeps => ({
   fetch: (url) => fetch(url),
   navigator: typeof navigator === 'undefined' ? undefined : navigator,
   download: downloadFile,
-  toast,
+  toast: (message) => toast(translate(message)),
 })

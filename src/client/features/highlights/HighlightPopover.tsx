@@ -1,9 +1,11 @@
 import { Popover } from '@base-ui/react/popover'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Copy, ImageDown, Layers, Lightbulb, MessagesSquare, NotebookPen, PenLine, Tag, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { Tone } from '~/shared/content/schema'
-import { COLOR_NAMES, HIGHLIGHT_COLORS, type HighlightColor } from '~/shared/highlights/colors'
+import { HIGHLIGHT_COLORS, type HighlightColor } from '~/shared/highlights/colors'
+import { COLOR_MESSAGES } from './highlight-text'
 import type { HighlightItem } from './use-highlights'
 
 export const SWATCH: Record<HighlightColor, string> = {
@@ -64,6 +66,7 @@ export function HighlightPopover({
   /** Called once it has finished closing, and focus has gone back: what opens next can take the focus. */
   onClosed?: () => void
 }) {
+  const { t } = useLingui()
   const [confirming, setConfirming] = useState(false)
   const key = item?.key
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset per highlight
@@ -94,16 +97,20 @@ export function HighlightPopover({
             finalFocus={() => document.getElementById('reader-content')}
             className="w-[min(272px,calc(100vw-24px))] rounded-2xl border border-r-line bg-r-paper p-2 font-sans text-r-ink shadow-[0_18px_40px_-14px_rgba(18,28,58,.35)] outline-none"
           >
-            <Popover.Title className="sr-only">Highlight</Popover.Title>
+            <Popover.Title className="sr-only">
+              <Trans>Highlight</Trans>
+            </Popover.Title>
             {item && (
               <>
                 <fieldset className="px-3 pt-1.5 pb-2">
-                  <legend className="eyebrow mb-2 text-r-muted">Colour</legend>
+                  <legend className="eyebrow mb-2 text-r-muted">
+                    <Trans>Colour</Trans>
+                  </legend>
                   <div className="flex gap-2">
                     {HIGHLIGHT_COLORS.map((color) => (
                       <label
                         key={color}
-                        title={COLOR_NAMES[color]}
+                        title={t(COLOR_MESSAGES[color])}
                         className="relative grid size-11 place-items-center"
                       >
                         <input
@@ -123,7 +130,7 @@ export function HighlightPopover({
                             SWATCH[color],
                           )}
                         />
-                        <span className="sr-only">{COLOR_NAMES[color]}</span>
+                        <span className="sr-only">{t(COLOR_MESSAGES[color])}</span>
                       </label>
                     ))}
                   </div>
@@ -131,12 +138,12 @@ export function HighlightPopover({
                 <div className="border-t border-r-line pt-1">
                   <button type="button" data-testid="highlight-popover-note" onClick={onNote} className={action}>
                     <NotebookPen className="size-4 text-r-muted" aria-hidden />
-                    {item.note ? 'Edit note' : 'Add note'}
+                    {item.note ? t`Edit note` : t`Add note`}
                   </button>
                   {onTags && (
                     <button type="button" data-testid="highlight-popover-tags" onClick={onTags} className={action}>
                       <Tag className="size-4 text-r-muted" aria-hidden />
-                      {item.tags?.length ? 'Edit tags' : 'Add tags'}
+                      {item.tags?.length ? t`Edit tags` : t`Add tags`}
                     </button>
                   )}
                   {drawnNote && !item.pending && (
@@ -147,19 +154,19 @@ export function HighlightPopover({
                       className={action}
                     >
                       <PenLine className="size-4 text-r-muted" aria-hidden />
-                      {drawnNote.exists ? 'Open drawn note' : 'Draw a note'}
+                      {drawnNote.exists ? t`Open drawn note` : t`Draw a note`}
                     </button>
                   )}
                   {onMakeCard && (
                     <button type="button" data-testid="highlight-popover-card" onClick={onMakeCard} className={action}>
                       <Layers className="size-4 text-r-muted" aria-hidden />
-                      Make card
+                      <Trans>Make card</Trans>
                     </button>
                   )}
                   {onAsk && (
                     <button type="button" data-testid="highlight-popover-ask" onClick={onAsk} className={action}>
                       <MessagesSquare className="size-4 text-r-muted" aria-hidden />
-                      Ask about this
+                      <Trans>Ask about this</Trans>
                     </button>
                   )}
                   {onExplain && (
@@ -168,19 +175,19 @@ export function HighlightPopover({
                       data-testid="highlight-popover-explain"
                       onClick={onExplain}
                       disabled={explainDisabled}
-                      title={explainDisabled ? 'Wait for the current answer to finish' : undefined}
+                      title={explainDisabled ? t`Wait for the current answer to finish` : undefined}
                       className={cn(
                         action,
                         'disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent',
                       )}
                     >
                       <Lightbulb className="size-4 text-r-muted" aria-hidden />
-                      Explain
+                      <Trans>Explain</Trans>
                     </button>
                   )}
                   <button type="button" data-testid="highlight-popover-copy" onClick={onCopy} className={action}>
                     <Copy className="size-4 text-r-muted" aria-hidden />
-                    Copy
+                    <Trans>Copy</Trans>
                   </button>
                   {onShareImage && !item.pending && (
                     <button
@@ -190,7 +197,7 @@ export function HighlightPopover({
                       className={action}
                     >
                       <ImageDown className="size-4 text-r-muted" aria-hidden />
-                      Share as image
+                      <Trans>Share as image</Trans>
                     </button>
                   )}
                   <button
@@ -200,7 +207,7 @@ export function HighlightPopover({
                     className={cn(action, confirming && 'font-medium text-r-emph')}
                   >
                     <Trash2 className="size-4" aria-hidden />
-                    {confirming ? 'Delete highlight and note?' : 'Delete'}
+                    {confirming ? t`Delete highlight and note?` : t`Delete`}
                   </button>
                 </div>
               </>

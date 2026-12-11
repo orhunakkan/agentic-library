@@ -1,4 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer'
+import { useLingui } from '@lingui/react'
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router'
 import { ArrowLeft, CloudOff, List, Maximize, Minimize, PenLine, Share2 } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
@@ -95,6 +96,7 @@ export function Reader({
 }) {
   const router = useRouter()
   const toast = useToast()
+  const { i18n } = useLingui()
   const desktop = useMediaQuery('(min-width: 900px)')
   const [prefs, update] = useReaderPrefs()
   const scrollMode = prefs.layout === 'scroll'
@@ -923,7 +925,10 @@ export function Reader({
             : () => {
                 setPopover(null)
                 if (popoverItem)
-                  void shareHighlightImage({ id: popoverItem.id, title: view.book.title }, browserShareDeps(toast))
+                  void shareHighlightImage(
+                    { id: popoverItem.id, title: view.book.title },
+                    browserShareDeps(toast, (message) => i18n._(message)),
+                  )
               }
         }
         onDelete={() => {

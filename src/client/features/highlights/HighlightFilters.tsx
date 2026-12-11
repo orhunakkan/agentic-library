@@ -1,11 +1,13 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { NotebookPen, Search } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { cn } from '~/client/lib/cn'
-import { COLOR_NAMES, HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
+import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
 import { HIGHLIGHT_QUERY_MAX, type HighlightFilter, parseHighlightFilter } from '~/shared/highlights/filter'
 import type { TagCount } from '~/shared/highlights/tags'
+import { COLOR_MESSAGES } from './highlight-text'
 
 const ACTION = '/account/highlights'
 
@@ -38,6 +40,7 @@ export function HighlightFilters({
   book?: string
   tags: readonly TagCount[]
 }) {
+  const { t } = useLingui()
   const navigate = useNavigate()
   const router = useRouter()
   const [text, setText] = useState(filter.q ?? '')
@@ -107,15 +110,15 @@ export function HighlightFilters({
             value={text}
             maxLength={HIGHLIGHT_QUERY_MAX}
             onChange={(event) => typed(event.target.value)}
-            placeholder="Words in a passage, note or tag"
-            aria-label="Search highlights"
+            placeholder={t`Words in a passage, note or tag`}
+            aria-label={t`Search highlights`}
             className="h-12 w-full rounded-[14px] border border-line bg-surface pr-24 pl-[46px] text-[15px] text-ink outline-none transition placeholder:text-subtle focus:border-accent focus:ring-4 focus:ring-accent/15 [&::-webkit-search-cancel-button]:hidden"
           />
           <button
             type="submit"
             className="absolute top-1/2 right-1.5 flex h-9 -translate-y-1/2 items-center rounded-[10px] px-3 text-[13px] font-medium text-subtle transition hover:bg-panel hover:text-ink"
           >
-            Search
+            <Trans>Search</Trans>
           </button>
         </div>
         {hidden({ color: filter.color, noted, tag: filter.tag })}
@@ -131,13 +134,13 @@ export function HighlightFilters({
           {hidden({ book, q: filter.q, color: filter.color, noted })}
         </form>
       )}
-      <fieldset aria-label="Filter highlights" className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
+      <fieldset aria-label={t`Filter highlights`} className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
         <Chip
           form={colorForm}
           pressed={!filter.color}
           onClick={(event) => pick(event, { ...filter, color: undefined })}
         >
-          All
+          <Trans>All</Trans>
         </Chip>
         {HIGHLIGHT_COLORS.map((color) => (
           <Chip
@@ -150,7 +153,7 @@ export function HighlightFilters({
             onClick={(event) => pick(event, { ...filter, color })}
           >
             <span aria-hidden className={cn('size-3 rounded-full ring-1 ring-ink/15', SWATCH[color])} />
-            {COLOR_NAMES[color]}
+            {t(COLOR_MESSAGES[color])}
           </Chip>
         ))}
         <Chip
@@ -162,18 +165,18 @@ export function HighlightFilters({
           onClick={(event) => pick(event, { ...filter, noted: filter.noted ? undefined : true })}
         >
           <NotebookPen className="size-3.5" aria-hidden />
-          With a note
+          <Trans>With a note</Trans>
         </Chip>
       </fieldset>
       {tags.length > 0 && (
-        <fieldset aria-label="Filter by tag" className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+        <fieldset aria-label={t`Filter by tag`} className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
           <Chip
             form={tagForm}
             testId="my-highlights-tag"
             pressed={!filter.tag}
             onClick={(event) => pick(event, { ...filter, tag: undefined })}
           >
-            All tags
+            <Trans>All tags</Trans>
           </Chip>
           {tags.map(({ tag, count }) => (
             <Chip
@@ -189,7 +192,10 @@ export function HighlightFilters({
               <span className="truncate">#{tag}</span>{' '}
               <span className="tabular-nums opacity-75">
                 {count}
-                <span className="sr-only"> {count === 1 ? 'highlight' : 'highlights'}</span>
+                <span className="sr-only">
+                  {' '}
+                  <Plural value={count} one="highlight" other="highlights" />
+                </span>
               </span>
             </Chip>
           ))}
