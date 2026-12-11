@@ -61,7 +61,7 @@ async function failuresOf(db: Db, username: string, before: Attempt | undefined,
 async function isKnownNetwork(db: Db, username: string, network: string, now: Date): Promise<boolean> {
   if (!network) return false
   const name = normalize(username)
-  const [row] = await db<{ known: boolean }[]>`
+  const rows = await db<{ known: boolean }[]>`
     select exists (
       select 1 from login_attempts
       where username = ${name} and succeeded and ip <<= ${network}::inet
@@ -70,7 +70,7 @@ async function isKnownNetwork(db: Db, username: string, network: string, now: Da
       select 1 from sessions s join users u on u.id = s.user_id
       where u.username = ${name} and s.ip <<= ${network}::inet and s.expires_at > ${now}::timestamptz
     ) as known`
-  return row?.known ?? false
+  return rows.some((row) => row.known)
 }
 
 type Failure = Awaited<ReturnType<typeof failuresOf>>[number]

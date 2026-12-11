@@ -280,6 +280,7 @@ describe('sign-in limits', () => {
     const until = await signInLockedUntil(db(), 'reader', '192.0.2.1')
     expect((until?.getTime() ?? 0) - Date.now()).toBeGreaterThan(59 * 60_000)
     expect(await usernameLockedUntil(db(), 'reader')).toEqual(until)
+    expect(await signInLockedUntil(db(), 'reader', null)).toEqual(until)
     await raw`update login_attempts set at = at - interval '121 minutes'`
     expect(await signInLockedUntil(db(), 'reader', '192.0.2.1')).toBeNull()
   })
@@ -305,6 +306,12 @@ describe('sign-in limits', () => {
       await recordAttempt(db(), { username: `user${i}`, ip: `2001:db8:7:8::${(i + 1).toString(16)}`, succeeded: false })
     expect(await ipBlockedUntil(db(), '2001:db8:7:8::ffff')).toBeInstanceOf(Date)
     expect(await ipBlockedUntil(db(), '2001:db8:7:9::1')).toBeNull()
+  })
+
+  it('counts the clients behind a NAT64 gateway, IPv4 inside its IPv6 /64, as one address for the IP block', async () => {
+    for (let i = 0; i < 30; i++)
+      await recordAttempt(db(), { username: `user${i}`, ip: `64:ff9b::198.51.100.${i + 1}`, succeeded: false })
+    expect(await ipBlockedUntil(db(), '64:ff9b::192.0.2.1')).toBeInstanceOf(Date)
   })
 
   it('deletes attempts older than 30 days', async () => {

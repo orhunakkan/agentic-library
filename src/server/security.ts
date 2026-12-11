@@ -55,7 +55,7 @@ export function isSameOrigin(headers: Headers, appOrigin: string): boolean {
  * the server's own interface and which Postgres refuses, is dropped.
  */
 export function plainIp(value: string): string | null {
-  const address = value.trim().split('%')[0] ?? ''
+  const address = value.trim().replace(/%.*$/s, '')
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1]
   if (mapped && isIP(mapped) === 4) return mapped
   return isIP(address) ? address : null
