@@ -54,10 +54,29 @@ export async function sweepExpired(db: Pool): Promise<void> {
   if (failed.length > 0) throw new Error(`could not sweep ${failed.join(', ')}`, { cause })
 }
 
+/** A task with what the System page calls it and says it does. */
+export interface ScheduledTask extends Task {
+  title: string
+  about: string
+}
+
 /** Everything Folio does on a schedule. */
-export const TASKS: readonly Task[] = [
-  { name: 'sweeps', everyMs: SWEEP_EVERY_MS, run: sweepExpired },
-  { name: 'feeds', everyMs: POLL_EVERY_MS, run: (db) => pollDueFeeds(db, fetchOptions()) },
+export const TASKS: readonly ScheduledTask[] = [
+  {
+    name: 'sweeps',
+    title: 'Clean-up',
+    about:
+      'Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year.',
+    everyMs: SWEEP_EVERY_MS,
+    run: sweepExpired,
+  },
+  {
+    name: 'feeds',
+    title: 'Feeds',
+    about: 'Checks the feeds readers follow for new posts.',
+    everyMs: POLL_EVERY_MS,
+    run: (db) => pollDueFeeds(db, fetchOptions()),
+  },
 ]
 
 /** Starts the tasks in this process, once: the first request a process serves calls it. */

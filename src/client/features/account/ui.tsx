@@ -38,10 +38,15 @@ const ACCOUNT_TABS = [
   { to: '/account/api-keys', label: 'API keys', exact: false, key: 'api-keys' },
 ] as const
 const USERS_TAB = { to: '/account/users', label: 'Users', exact: false, key: 'users' } as const
+const SYSTEM_TAB = { to: '/account/system', label: 'System', exact: false, key: 'system' } as const
 
 function AccountNav() {
   const { viewer } = useRouteContext({ from: '__root__' })
-  const tabs = viewer && can(viewer.role, 'users.view') ? [...ACCOUNT_TABS, USERS_TAB] : ACCOUNT_TABS
+  const tabs = [
+    ...ACCOUNT_TABS,
+    ...(viewer && can(viewer.role, 'users.view') ? [USERS_TAB] : []),
+    ...(viewer && can(viewer.role, 'system.view') ? [SYSTEM_TAB] : []),
+  ]
   const tabClass =
     'inline-flex h-11 items-center rounded-full px-4 text-[14px] font-semibold text-muted transition hover:bg-panel/60 hover:text-ink'
   return (

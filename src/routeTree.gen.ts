@@ -34,6 +34,7 @@ import { Route as AccountRatingsRouteImport } from './routes/account/ratings'
 import { Route as AccountReadingStatusRouteImport } from './routes/account/reading-status'
 import { Route as AccountRemovedBooksRouteImport } from './routes/account/removed-books'
 import { Route as AccountSyncRouteImport } from './routes/account/sync'
+import { Route as AccountSystemRouteImport } from './routes/account/system'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as CoversFileRouteImport } from './routes/covers/$file'
@@ -288,6 +289,11 @@ const AccountRemovedBooksRoute = AccountRemovedBooksRouteImport.update({
 const AccountSyncRoute = AccountSyncRouteImport.update({
   id: '/account/sync',
   path: '/account/sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountSystemRoute = AccountSystemRouteImport.update({
+  id: '/account/system',
+  path: '/account/system',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
@@ -986,6 +992,7 @@ export interface FileRoutesByFullPath {
   '/account/reading-status': typeof AccountReadingStatusRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
+  '/account/system': typeof AccountSystemRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
@@ -1143,6 +1150,7 @@ export interface FileRoutesByTo {
   '/account/reading-status': typeof AccountReadingStatusRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
+  '/account/system': typeof AccountSystemRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
@@ -1301,6 +1309,7 @@ export interface FileRoutesById {
   '/account/reading-status': typeof AccountReadingStatusRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
+  '/account/system': typeof AccountSystemRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
@@ -1460,6 +1469,7 @@ export interface FileRouteTypes {
     | '/account/reading-status'
     | '/account/removed-books'
     | '/account/sync'
+    | '/account/system'
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
@@ -1617,6 +1627,7 @@ export interface FileRouteTypes {
     | '/account/reading-status'
     | '/account/removed-books'
     | '/account/sync'
+    | '/account/system'
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
@@ -1774,6 +1785,7 @@ export interface FileRouteTypes {
     | '/account/reading-status'
     | '/account/removed-books'
     | '/account/sync'
+    | '/account/system'
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
@@ -1932,6 +1944,7 @@ export interface RootRouteChildren {
   AccountReadingStatusRoute: typeof AccountReadingStatusRoute
   AccountRemovedBooksRoute: typeof AccountRemovedBooksRoute
   AccountSyncRoute: typeof AccountSyncRoute
+  AccountSystemRoute: typeof AccountSystemRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMeRoute: typeof ApiMeRoute
   CoversFileRoute: typeof CoversFileRoute
@@ -2240,6 +2253,13 @@ declare module '@tanstack/react-router' {
       path: '/account/sync'
       fullPath: '/account/sync'
       preLoaderRoute: typeof AccountSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/system': {
+      id: '/account/system'
+      path: '/account/system'
+      fullPath: '/account/system'
+      preLoaderRoute: typeof AccountSystemRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mcp': {
@@ -3180,6 +3200,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountReadingStatusRoute: AccountReadingStatusRoute,
   AccountRemovedBooksRoute: AccountRemovedBooksRoute,
   AccountSyncRoute: AccountSyncRoute,
+  AccountSystemRoute: AccountSystemRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMeRoute: ApiMeRoute,
   CoversFileRoute: CoversFileRoute,

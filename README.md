@@ -366,6 +366,9 @@ NODE_ENV=production pnpm start
   can change none; admins set roles there or with `pnpm db:users set-role`.
 - With `SIGNUP=invite`, the default, an admin invites readers from the Users page of their account
   (`/account/users`).
+- Folio sweeps expired rows every hour and checks followed feeds every 2 minutes, whether or not anyone signs in. The
+  System page (`/account/system`), for admins and auditors, shows each task's last success and failure, with the
+  error, and flags one with no success in three of its intervals.
 - `pnpm db:books find <text> --reason <text>` finds books, audiobooks and articles by title or author across every
   account, and `pnpm db:books remove <book-id> --reason <text>` deletes one, for a copyright notice. Each records its
   reason in the activity log.

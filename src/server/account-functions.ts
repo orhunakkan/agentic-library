@@ -87,6 +87,7 @@ import { type SignupPage, signupPage } from './signup/actions.ts'
 import { keyVoicesState, speechVoicesState } from './speech/actions.ts'
 import { usageLast30Days } from './speech/store.ts'
 import { type ReadingPlaceState, readingPlaceState, syncState } from './sync/read.ts'
+import { systemPage } from './tasks/status.ts'
 import { countedBooks, listArticles, listBooks, listSearchEntries } from './user-books.ts'
 import { findUserById, getAiModel, getSpeechModel } from './users.ts'
 import { bookVocabularyState, vocabularyBooksState } from './vocabulary/page.ts'
@@ -183,6 +184,13 @@ export const getConfirmPage = createServerFn({ method: 'POST' })
 export const getUsersPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session } = await requireSession('/account/users')
   const page = await usersPage(session)
+  if (!page) throw notFound()
+  return page
+})
+
+export const getSystemPage = createServerFn({ method: 'GET' }).handler(async () => {
+  const { session } = await requireSession('/account/system')
+  const page = await systemPage(session)
   if (!page) throw notFound()
   return page
 })

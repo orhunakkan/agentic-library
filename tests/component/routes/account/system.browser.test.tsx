@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
+import { Route } from '~/routes/account/system'
+import type { TaskStatusView } from '~/shared/system/tasks'
+import { expectNoAxeViolations } from '../../../support/client/axe'
+import { mountRoute, type TestRouteContext } from '../../../support/client/router'
+
+/** What getSystemPage sends: each scheduled task, with its last runs. */
+type SystemAnswer = Awaited<ReturnType<typeof import('~/server/account-functions').getSystemPage>>
+
+const server = vi.hoisted(() => ({ getSystemPage: vi.fn<() => Promise<SystemAnswer>>() }))
+vi.mock('~/server/account-functions', () => server)
+
+const HOUR = 60 * 60 * 1000
+
+const SWEEPS: TaskStatusView = {
+  name: 'sweeps',
+  title: 'Clean-up',
+  about: 'Deletes what has expired.',
+  everyMs: HOUR,
+  health: 'late',
+  lastSucceededAt: '2026-12-10T06:00:00.000Z',
+  lastFailedAt: '2026-12-10T11:00:00.000Z',
+  lastError: 'Error: could not sweep sessions\n    at sweepExpired (tasks.ts:52:7)',
+  runs: 6,
+  failures: 2,
+}
+const FEEDS: TaskStatusView = {
+  name: 'feeds',
+  title: 'Feeds',
+  about: 'Checks followed feeds.',
+  everyMs: 2 * 60 * 1000,
+  health: 'ok',
+  lastSucceededAt: '2026-12-10T11:58:00.000Z',
+  lastFailedAt: null,
+  lastError: null,
+  runs: 300,
+  failures: 0,
+}
+const WAITING: TaskStatusView = { ...FEEDS, health: 'waiting', lastSucceededAt: null, runs: 0 }
+
+const AUDITOR: TestRouteContext = { viewer: { username: 'reader', role: 'auditor' } }
+
+function openSystem(tasks: TaskStatusView[], context: TestRouteContext = AUDITOR) {
+  server.getSystemPage.mockResolvedValue({ tasks })
+  return mountRoute(Route, '/account/system', { sourceUrl: null }, { context })
+}
+
+const task = (name: string) => page.getByTestId('system-task').and(page.getByRole('region', { name }))
+
+describe('the System page', () => {
+  it('shows a failing task’s error and flags it as late, beside a task that runs', async () => {
+    await openSystem([SWEEPS, FEEDS])
+    await expect.element(page.getByTestId('system-title')).toHaveTextContent('System')
+    const sweeps = task('Clean-up')
+    await expect.element(sweeps.getByTestId('system-task-health')).toHaveTextContent('No success in 3 hours')
+    await expect.element(sweeps.getByTestId('system-task-error')).toMatchTextContent(/could not sweep sessions/)
+    await expect.element(sweeps.getByText('6 runs, 2 failed')).toBeVisible()
+    const feeds = task('Feeds')
+    await expect.element(feeds.getByTestId('system-task-health')).toHaveTextContent('Running')
+    await expect.element(feeds.getByTestId('system-task-error')).not.toBeInTheDocument()
+    await expect.element(feeds.getByText('Never', { exact: true })).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('says a task hasn’t run yet', async () => {
+    await openSystem([WAITING])
+    await expect.element(task('Feeds').getByTestId('system-task-health')).toHaveTextContent('Not run yet')
+  })
+
+  it.each([
+    ['an auditor', 'auditor', true],
+    ['an admin', 'admin', true],
+    ['a member', 'member', false],
+  ] as const)('is an account tab for %s: %s', async (_who, role, shown) => {
+    await openSystem([FEEDS], { viewer: { username: 'someone', role } })
+    const tabs = page
+      .getByTestId('account-tab')
+      .elements()
+      .map((tab) => tab.getAttribute('data-key'))
+    expect(tabs.includes('system')).toBe(shown)
+  })
+})
