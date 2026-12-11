@@ -5,6 +5,7 @@ import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { PageFrame } from '~/client/components/PageFrame'
 import { cn } from '~/client/lib/cn'
+import { formatDate } from '~/shared/i18n/intl-format'
 import { can } from '~/shared/permissions'
 
 export function AccountPage({
@@ -187,33 +188,40 @@ export function Button({
   )
 }
 
+/** A time as `DateTime` writes it for a page in `locale`: "5 Dec 2026, 14:05", or "14:05" alone. */
+export function dateTimeText(
+  locale: string,
+  iso: string,
+  { timeOnly = false, timeZone }: { timeOnly?: boolean; timeZone?: string } = {},
+): string {
+  return formatDate(
+    locale,
+    iso,
+    timeOnly
+      ? { hour: '2-digit', minute: '2-digit', timeZone }
+      : { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone },
+  )
+}
+
 /**
- * A time in en-GB. Without `timeZone` it is the zone of whoever renders it, so a page the server renders shows the
- * server's until something renders it again; with one, the server and the browser render the same text.
+ * A time in the page's language. Without `timeZone` it is the zone of whoever renders it, so a page the server renders
+ * shows the server's until something renders it again; with one, the server and the browser render the same text.
  */
 export function DateTime({ iso, timeOnly = false, timeZone }: { iso: string; timeOnly?: boolean; timeZone?: string }) {
-  const date = new Date(iso)
+  const { i18n } = useLingui()
   return (
     <time dateTime={iso} suppressHydrationWarning>
-      {timeOnly
-        ? date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone })
-        : date.toLocaleString('en-GB', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            timeZone,
-          })}
+      {dateTimeText(i18n.locale, iso, { timeOnly, timeZone })}
     </time>
   )
 }
 
-/** A date in en-GB, such as 5 Dec 2026, in the zone of whoever renders it. */
+/** A date in the page's language, such as 5 Dec 2026, in the zone of whoever renders it. */
 export function LocalDate({ iso }: { iso: string }) {
+  const { i18n } = useLingui()
   return (
     <time dateTime={iso} suppressHydrationWarning>
-      {new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+      {formatDate(i18n.locale, iso, { day: 'numeric', month: 'short', year: 'numeric' })}
     </time>
   )
 }

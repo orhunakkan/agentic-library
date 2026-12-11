@@ -27,6 +27,22 @@ msgstr "{0, plural, one {# volume} other {# volumes}}"
 msgid "{0, plural, one {Open journal (# entry)} other {Open journal (# entries)}}"
 msgstr "{0, plural, one {Open journal (# entry)} other {Open journal (# entries)}}"
 
+#. placeholder {0}: size(Math.round((bytes / GB) * 10) / 10)
+#: src/client/lib/byte-size.ts
+msgid "{0} GB"
+msgstr "{0} GB"
+
+#. placeholder {0}: size(0)
+#. placeholder {0}: size(kilobytes)
+#: src/client/lib/byte-size.ts
+msgid "{0} KB"
+msgstr "{0} KB"
+
+#. placeholder {0}: size(megabytes)
+#: src/client/lib/byte-size.ts
+msgid "{0} MB"
+msgstr "{0} MB"
+
 #: src/client/features/library/book-page-text.ts
 msgid "{chapterTitle} · p. {page}"
 msgstr "{chapterTitle} · p. {page}"
