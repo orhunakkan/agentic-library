@@ -12,6 +12,11 @@ msgstr ""
 msgid "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
 msgstr "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
 
+#. placeholder {0}: downloads.length
+#: src/client/features/offline/device-downloads.ts
+msgid "{0, plural, one {# download, {size} in all} other {# downloads, {size} in all}}"
+msgstr "{0, plural, one {# download, {size} in all} other {# downloads, {size} in all}}"
+
 #. placeholder {0}: book.entries
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "{0, plural, one {# entry} other {# entries}}"
@@ -547,6 +552,7 @@ msgstr "Audio:"
 #: src/client/components/BookCard.tsx
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/offline/DeviceDownloads.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Audiobook"
 msgstr "Audiobook"
@@ -585,6 +591,10 @@ msgstr "Back to sign in"
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Back to the book"
 msgstr "Back to the book"
+
+#: src/client/features/offline/DeviceDownloads.tsx
+msgid "Book"
+msgstr "Book"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Book {number} of {name}"
@@ -1078,6 +1088,7 @@ msgid "Download for offline · {size}"
 msgstr "Download for offline · {size}"
 
 #: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DeviceDownloads.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Download removed."
 msgstr "Download removed."
@@ -1870,6 +1881,10 @@ msgstr "On “<0>{shelfName}</0>”"
 msgid "On {shelfCount, plural, other {# shelves}}"
 msgstr "On {shelfCount, plural, other {# shelves}}"
 
+#: src/client/features/offline/DeviceDownloads.tsx
+msgid "On this device"
+msgstr "On this device"
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "opds_key."
@@ -2104,10 +2119,12 @@ msgid "Recently read"
 msgstr "Recently read"
 
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/offline/DeviceDownloads.tsx
 msgid "Remove"
 msgstr "Remove"
 
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/offline/DeviceDownloads.tsx
 msgid "Remove {title}"
 msgstr "Remove {title}"
 
@@ -2164,6 +2181,10 @@ msgstr "repo.removed"
 #: src/client/components/AccountMenu.tsx
 msgid "Repositories"
 msgstr "Repositories"
+
+#: src/client/features/offline/DeviceDownloads.tsx
+msgid "Repository"
+msgstr "Repository"
 
 #: src/routes/account/users/index.tsx
 msgid "Reset {username}’s password?"
@@ -2650,6 +2671,10 @@ msgstr "This book isn’t on your shelf any more."
 msgid "This browser has about {free} free."
 msgstr "This browser has about {free} free."
 
+#: src/client/features/offline/device-downloads.ts
+msgid "This browser lets Folio use about {allowed}; {used} is in use."
+msgstr "This browser lets Folio use about {allowed}; {used} is in use."
+
 #: src/client/features/account/sign-in-text.ts
 msgid "This link has expired or was already used."
 msgstr "This link has expired or was already used."
@@ -2890,6 +2915,10 @@ msgstr "What Folio does on its own, and whether it’s working. A task is late w
 #: src/routes/signup.tsx
 msgid "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."
 msgstr "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."
+
+#: src/client/features/offline/DeviceDownloads.tsx
+msgid "What this browser keeps for reading and listening offline. Removing a download here frees its space; the book, repository or audiobook stays in your account."
+msgstr "What this browser keeps for reading and listening offline. Removing a download here frees its space; the book, repository or audiobook stays in your account."
 
 #: src/client/features/book-details/LookupPanel.tsx
 msgid "What to use from a match"

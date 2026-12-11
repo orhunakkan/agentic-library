@@ -14,6 +14,7 @@ import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-stor
 import { catalogueCopy, fileServer } from '../../../../fixtures/offline-books'
 import { REPO_FILES, REPO_FOLDERS, REPO_ID, repoFile, repoView } from '../../../../fixtures/offline-repos'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 import { FakeOpfs } from '../../../../support/client/opfs'
 
 let storage: FakeCacheStorage
@@ -108,15 +109,24 @@ describe('storageUse', () => {
 describe('totalText', () => {
   it('counts the downloads and adds up their sizes', () => {
     const download = (bytes: number) => ({ kind: 'book' as const, id: 'x', title: 'X', bytes, savedAt: 1 })
-    expect(totalText([download(300 * MB)])).toBe('1 download, 300 MB in all')
-    expect(totalText([download(300 * MB), download(900 * MB)])).toBe('2 downloads, 1.2 GB in all')
+    expect(totalText([download(300 * MB)], testI18n('en'))).toBe('1 download, 300 MB in all')
+    expect(totalText([download(300 * MB), download(900 * MB)], testI18n('en'))).toBe('2 downloads, 1.2 GB in all')
   })
 })
 
 describe('allowanceText', () => {
   it('says how much this browser lets Folio use, and how much is in use', () => {
-    expect(allowanceText({ quota: 10 * 1024 * MB, usage: 1536 * MB })).toBe(
+    expect(allowanceText({ quota: 10 * 1024 * MB, usage: 1536 * MB }, testI18n('en'))).toBe(
       'This browser lets Folio use about 10 GB; 1.5 GB is in use.',
     )
+  })
+})
+
+describe('the downloads’ totals in the pseudo-locale', () => {
+  it('leave no English', () => {
+    const pseudo = testI18n('en-XA')
+    const download = { kind: 'book' as const, id: 'x', title: 'X', bytes: 300 * MB, savedAt: 1 }
+    const lines = [totalText([download], pseudo), allowanceText({ quota: 10 * 1024 * MB, usage: MB }, pseudo)]
+    expect(untranslatedWords(lines, ['Folio'])).toEqual([])
   })
 })

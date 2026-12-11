@@ -1,8 +1,11 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { BookOpen, FolderGit2, Headphones, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { mutedText, Section } from '~/client/features/account/ui'
-import { formatBytes } from '~/shared/lib/format-bytes'
+import { byteSize } from '~/client/lib/byte-size'
 import { TEXT_BUTTON } from './DownloadButton'
 import {
   allowanceText,
@@ -15,10 +18,10 @@ import {
   totalText,
 } from './device-downloads'
 
-const KINDS: Record<DeviceDownloadKind, { label: string; icon: LucideIcon }> = {
-  book: { label: 'Book', icon: BookOpen },
-  repository: { label: 'Repository', icon: FolderGit2 },
-  audiobook: { label: 'Audiobook', icon: Headphones },
+const KINDS: Record<DeviceDownloadKind, { label: MessageDescriptor; icon: LucideIcon }> = {
+  book: { label: msg`Book`, icon: BookOpen },
+  repository: { label: msg`Repository`, icon: FolderGit2 },
+  audiobook: { label: msg`Audiobook`, icon: Headphones },
 }
 
 const keyOf = (download: DeviceDownload) => `${download.kind}:${download.id}`
@@ -29,6 +32,7 @@ const keyOf = (download: DeviceDownload) => `${download.kind}:${download.id}`
  * the server's render and the first in the browser are both empty, and hydration matches.
  */
 export function DeviceDownloads() {
+  const { t, i18n } = useLingui()
   const [downloads, setDownloads] = useState<DeviceDownload[]>([])
   const [use, setUse] = useState<StorageUse | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
@@ -60,7 +64,7 @@ export function DeviceDownloads() {
     setRemoving(keyOf(download))
     try {
       await removeDeviceDownload(download)
-      toast('Download removed.')
+      toast(t`Download removed.`)
     } finally {
       focusNext.current = next ? keyOf(next) : null
       setRemoving(null)
@@ -70,43 +74,46 @@ export function DeviceDownloads() {
 
   return (
     <div data-testid="device-downloads">
-      <Section id="device" title="On this device">
+      <Section id="device" title={t`On this device`}>
         <p className={mutedText}>
-          What this browser keeps for reading and listening offline. Removing a download here frees its space; the book,
-          repository or audiobook stays in your account.
+          <Trans>
+            What this browser keeps for reading and listening offline. Removing a download here frees its space; the
+            book, repository or audiobook stays in your account.
+          </Trans>
         </p>
         <ul ref={list} className="mt-5 divide-y divide-line">
           {downloads.map((download, index) => {
             const { label, icon: Icon } = KINDS[download.kind]
             const key = keyOf(download)
+            const { title } = download
             return (
               <li key={key} data-testid="device-download" className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                 <Icon className="size-5 shrink-0 text-subtle" aria-hidden />
                 <div className="min-w-0 flex-1 text-[14.5px]">
-                  <p className="text-[11px] font-bold tracking-[0.08em] text-muted uppercase">{label}</p>
+                  <p className="text-[11px] font-bold tracking-[0.08em] text-muted uppercase">{t(label)}</p>
                   <p className="font-medium break-words text-ink">{download.title}</p>
-                  <p className="text-muted">{formatBytes(download.bytes)}</p>
+                  <p className="text-muted">{byteSize(i18n, download.bytes)}</p>
                 </div>
                 <button
                   type="button"
                   data-key={key}
-                  aria-label={`Remove ${download.title}`}
+                  aria-label={t`Remove ${title}`}
                   disabled={removing !== null}
                   onClick={() => void remove(download, index)}
                   className={`${TEXT_BUTTON} shrink-0 disabled:opacity-50`}
                 >
-                  Remove
+                  <Trans>Remove</Trans>
                 </button>
               </li>
             )
           })}
         </ul>
         <p className="mt-5 text-[14.5px] font-medium text-ink" data-testid="device-downloads-total">
-          {totalText(downloads)}
+          {totalText(downloads, i18n)}
         </p>
         {use && (
           <p className="mt-1 text-[13.5px] text-muted" data-testid="device-downloads-allowance">
-            {allowanceText(use)}
+            {allowanceText(use, i18n)}
           </p>
         )}
       </Section>

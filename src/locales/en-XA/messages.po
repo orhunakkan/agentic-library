@@ -12,6 +12,11 @@ msgstr ""
 msgid "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
 msgstr ""
 
+#. placeholder {0}: downloads.length
+#: src/client/features/offline/device-downloads.ts
+msgid "{0, plural, one {# download, {size} in all} other {# downloads, {size} in all}}"
+msgstr ""
+
 #. placeholder {0}: book.entries
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "{0, plural, one {# entry} other {# entries}}"
@@ -547,6 +552,7 @@ msgstr ""
 #: src/client/components/BookCard.tsx
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/offline/DeviceDownloads.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Audiobook"
 msgstr ""
@@ -584,6 +590,10 @@ msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Back to the book"
+msgstr ""
+
+#: src/client/features/offline/DeviceDownloads.tsx
+msgid "Book"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -1078,6 +1088,7 @@ msgid "Download for offline · {size}"
 msgstr ""
 
 #: src/client/features/offline/AudioDownloadButton.tsx
+#: src/client/features/offline/DeviceDownloads.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Download removed."
 msgstr ""
@@ -1870,6 +1881,10 @@ msgstr ""
 msgid "On {shelfCount, plural, other {# shelves}}"
 msgstr ""
 
+#: src/client/features/offline/DeviceDownloads.tsx
+msgid "On this device"
+msgstr ""
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "opds_key."
@@ -2104,10 +2119,12 @@ msgid "Recently read"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/offline/DeviceDownloads.tsx
 msgid "Remove"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/offline/DeviceDownloads.tsx
 msgid "Remove {title}"
 msgstr ""
 
@@ -2163,6 +2180,10 @@ msgstr ""
 
 #: src/client/components/AccountMenu.tsx
 msgid "Repositories"
+msgstr ""
+
+#: src/client/features/offline/DeviceDownloads.tsx
+msgid "Repository"
 msgstr ""
 
 #: src/routes/account/users/index.tsx
@@ -2650,6 +2671,10 @@ msgstr ""
 msgid "This browser has about {free} free."
 msgstr ""
 
+#: src/client/features/offline/device-downloads.ts
+msgid "This browser lets Folio use about {allowed}; {used} is in use."
+msgstr ""
+
 #: src/client/features/account/sign-in-text.ts
 msgid "This link has expired or was already used."
 msgstr ""
@@ -2889,6 +2914,10 @@ msgstr ""
 
 #: src/routes/signup.tsx
 msgid "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."
+msgstr ""
+
+#: src/client/features/offline/DeviceDownloads.tsx
+msgid "What this browser keeps for reading and listening offline. Removing a download here frees its space; the book, repository or audiobook stays in your account."
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx

@@ -16,6 +16,7 @@ import { encodeSummary, SUMMARY_HEADER } from '~/shared/offline/summary'
 import { REPO_ID } from '../../../../fixtures/offline-repos'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { audioFolderOf, clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 import { shownText } from '../../../../support/client/page-text'
 
@@ -161,5 +162,23 @@ describe('DeviceDownloads’ text', () => {
     await expect.poll(() => rows.all().length).toBe(2)
     await expect.element(page.getByRole('status').last()).toBeVisible()
     expect(shownText()).toMatchSnapshot()
+  })
+})
+
+describe('DeviceDownloads in the pseudo-locale', () => {
+  it('leaves no English, after a removal too', async () => {
+    await keepOneOfEach()
+    mount(
+      <ToastProvider>
+        <DeviceDownloads />
+      </ToastProvider>,
+      { locale: 'en-XA' },
+    )
+    await expect.poll(() => rows.all().length).toBe(3)
+    await expect.element(page.getByTestId('device-downloads-allowance')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
+    await userEvent.click(page.getByRole('button', { name: /Ŵáṽéś/ }))
+    await expect.poll(() => rows.all().length).toBe(2)
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
   })
 })

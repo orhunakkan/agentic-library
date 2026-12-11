@@ -1,4 +1,6 @@
-import { formatBytes } from '~/shared/lib/format-bytes'
+import type { I18n } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { byteSize } from '~/client/lib/byte-size'
 import { listAudioCopies, removeAudioCopy } from './audio-store'
 import { defaultStorageManager } from './download'
 import { listRepoCopies, removeRepoCopy } from './repo-store'
@@ -70,11 +72,20 @@ export async function storageUse(
   }
 }
 
-export function totalText(downloads: readonly DeviceDownload[]): string {
-  const bytes = downloads.reduce((sum, download) => sum + download.bytes, 0)
-  const count = downloads.length === 1 ? '1 download' : `${downloads.length} downloads`
-  return `${count}, ${formatBytes(bytes)} in all`
+/** How many downloads there are and their size in all, in the page's language. */
+export function totalText(downloads: readonly DeviceDownload[], i18n: I18n): string {
+  const size = byteSize(
+    i18n,
+    downloads.reduce((sum, download) => sum + download.bytes, 0),
+  )
+  return i18n._(
+    msg`${plural(downloads.length, { one: `# download, ${size} in all`, other: `# downloads, ${size} in all` })}`,
+  )
 }
 
-export const allowanceText = ({ quota, usage }: StorageUse) =>
-  `This browser lets Folio use about ${formatBytes(quota)}; ${formatBytes(usage)} is in use.`
+/** How much this browser lets Folio keep, and how much it keeps, in the page's language. */
+export function allowanceText({ quota, usage }: StorageUse, i18n: I18n): string {
+  const allowed = byteSize(i18n, quota)
+  const used = byteSize(i18n, usage)
+  return i18n._(msg`This browser lets Folio use about ${allowed}; ${used} is in use.`)
+}
