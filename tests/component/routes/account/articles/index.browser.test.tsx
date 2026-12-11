@@ -9,7 +9,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { QueueState } from '~/shared/listen-queue/contract'
 import type { MailItemView } from '~/shared/mail-in/contract'
-import { pageTitle, type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute } from '../../../../support/client/router'
 
 /** The page's loader, and the listening queue each card's Add to queue button reads. */
@@ -130,6 +130,18 @@ const STATES: [string, string, ArticlesState][] = [
 const textOf = (body: HTMLElement) =>
   visibleText(body).map((text) => text.replace(/^\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}:\d{2}$/, '(the time it was saved)'))
 
+/**
+ * The page's text with each time, and its tooltip, written as its ISO value: Intl writes a time in words of its own,
+ * such as AM, which the pseudo-locale's catalogue doesn't accent.
+ */
+function textWithoutTimes(): string[] {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) {
+    time.textContent = time.dateTime
+    if (time.title) time.title = time.dateTime
+  }
+  return visibleText(document.body)
+}
+
 async function openArticles(query: string, state: ArticlesState, locale: TestLocale = 'en') {
   server.getArticles.mockResolvedValue(state)
   const router = await mountRoute(
@@ -152,5 +164,10 @@ describe('the Articles page’s text', () => {
   it.each(STATES)('reads in English as it did before translation: %s', async (_state, query, state) => {
     const router = await openArticles(query, state)
     expect({ title: pageTitle(router), text: textOf(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, query, state) => {
+    const router = await openArticles(query, state, 'en-XA')
+    expect(untranslatedWords([pageTitle(router), ...textWithoutTimes()], ['Folio'])).toEqual([])
   })
 })

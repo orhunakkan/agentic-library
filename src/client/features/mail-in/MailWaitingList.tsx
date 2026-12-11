@@ -1,3 +1,5 @@
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { articleProblemText } from '~/client/features/articles/article-messages'
@@ -5,7 +7,7 @@ import { loadSaver } from '~/client/features/articles/article-saver'
 import type { ArticleFailure } from '~/client/features/articles/articles-client'
 import { useMounted } from '~/client/lib/use-mounted'
 import type { InstanceLimits } from '~/shared/limits/limits'
-import { type MailItemView, SENDER_NOT_VERIFIED } from '~/shared/mail-in/contract'
+import type { MailItemView } from '~/shared/mail-in/contract'
 import { discardMailItem, openMailItem } from './mail-client'
 import { type MailSaveOutcome, saveMailItems } from './use-mail-saver'
 
@@ -22,7 +24,8 @@ type ItemState =
 const textButton =
   'font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent'
 
-export const savingText = (count: number) => `Saving ${count} newsletter${count === 1 ? '' : 's'} from your email…`
+export const savingText = (count: number) =>
+  msg`Saving ${plural(count, { one: '# newsletter', other: '# newsletters' })} from your email…`
 
 /**
  * The newsletters emailed to the reader, which the Articles page saves as articles once it is hydrated, one at a time,
@@ -39,6 +42,7 @@ export function MailWaitingList({
   imageBytesUsed: number
   limits: InstanceLimits
 }) {
+  const { t, i18n } = useLingui()
   const router = useRouter()
   /** Save and Discard need JavaScript, so a held newsletter shows only once the page is running. */
   const mounted = useMounted()
@@ -95,76 +99,85 @@ export function MailWaitingList({
     <div className="mt-6" data-testid="mail-waiting">
       {saving > 0 && (
         <p className="text-[14.5px] text-muted" aria-live="polite" data-testid="mail-saving">
-          {savingText(saving)}
+          {t(savingText(saving))}
         </p>
       )}
       {shown.length > 0 && (
         <ul className="mt-3 flex flex-col gap-3">
-          {shown.map(({ item, state }) => (
-            <li
-              key={item.id}
-              className="rounded-xl border border-line bg-surface px-4 py-3 text-[14.5px]"
-              data-testid="mail-item"
-              data-key={item.id}
-            >
-              <p className="font-semibold text-ink [overflow-wrap:anywhere]">
-                {item.subject || 'No subject'}
-                <span className="font-normal text-muted"> · from {item.sender.name || item.sender.address}</span>
-              </p>
-              {!item.senderVerified && (
-                <p className="mt-1 font-semibold text-ink" data-testid="mail-unverified">
-                  {SENDER_NOT_VERIFIED}
+          {shown.map(({ item, state }) => {
+            const subject = item.subject || t`No subject`
+            const sender = item.sender.name || item.sender.address
+            return (
+              <li
+                key={item.id}
+                className="rounded-xl border border-line bg-surface px-4 py-3 text-[14.5px]"
+                data-testid="mail-item"
+                data-key={item.id}
+              >
+                <p className="font-semibold text-ink [overflow-wrap:anywhere]">
+                  <Trans>
+                    {subject}
+                    <span className="font-normal text-muted"> · from {sender}</span>
+                  </Trans>
                 </p>
-              )}
-              {state.kind === 'held' && !state.discardFailed ? (
-                <p className="mt-1 text-body">
-                  Folio couldn’t confirm who sent it, so it wasn’t saved. Save it only if you expected it.
-                </p>
-              ) : (
-                <p className="mt-1 text-body" role="alert">
-                  {state.discardFailed
-                    ? 'Couldn’t discard it. Try again.'
-                    : state.kind === 'failed' &&
-                      articleProblemText(state.failure.problem, {
-                        max: state.failure.max,
-                        retryAt: state.failure.retryAt,
-                      })}
-                </p>
-              )}
-              <div className="mt-2 flex gap-5">
-                {state.kind === 'held' ? (
-                  <button
-                    type="button"
-                    className={textButton}
-                    aria-label={`Save ${item.subject || 'No subject'}`}
-                    onClick={() => void save([item.id])}
-                    data-testid="mail-item-save"
-                  >
-                    Save
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={textButton}
-                    aria-label={`Retry ${item.subject || 'No subject'}`}
-                    onClick={() => void save([item.id])}
-                    data-testid="mail-item-retry"
-                  >
-                    Retry
-                  </button>
+                {!item.senderVerified && (
+                  <p className="mt-1 font-semibold text-ink" data-testid="mail-unverified">
+                    {t`Sender not verified`}
+                  </p>
                 )}
-                <button
-                  type="button"
-                  className={textButton}
-                  aria-label={`Discard ${item.subject || 'No subject'}`}
-                  onClick={() => void discard(item.id)}
-                  data-testid="mail-item-discard"
-                >
-                  Discard
-                </button>
-              </div>
-            </li>
-          ))}
+                {state.kind === 'held' && !state.discardFailed ? (
+                  <p className="mt-1 text-body">
+                    {t`Folio couldn’t confirm who sent it, so it wasn’t saved. Save it only if you expected it.`}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-body" role="alert">
+                    {state.discardFailed
+                      ? t`Couldn’t discard it. Try again.`
+                      : state.kind === 'failed' &&
+                        t(
+                          articleProblemText(state.failure.problem, {
+                            max: state.failure.max,
+                            retryAt: state.failure.retryAt,
+                            locale: i18n.locale,
+                          }),
+                        )}
+                  </p>
+                )}
+                <div className="mt-2 flex gap-5">
+                  {state.kind === 'held' ? (
+                    <button
+                      type="button"
+                      className={textButton}
+                      aria-label={t`Save ${subject}`}
+                      onClick={() => void save([item.id])}
+                      data-testid="mail-item-save"
+                    >
+                      {t`Save`}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={textButton}
+                      aria-label={t`Retry ${subject}`}
+                      onClick={() => void save([item.id])}
+                      data-testid="mail-item-retry"
+                    >
+                      {t`Retry`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={textButton}
+                    aria-label={t`Discard ${subject}`}
+                    onClick={() => void discard(item.id)}
+                    data-testid="mail-item-discard"
+                  >
+                    {t`Discard`}
+                  </button>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>

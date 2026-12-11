@@ -8,7 +8,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { SHARE_CACHE, SHARE_SAVED_HEADER, sharedLinkUrl } from '~/shared/share/stash'
 import blogHtml from '../../../../fixtures/articles/blog.html?raw'
 import type { ErrorAnswer } from '../../../../support/client/answers'
-import { type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 const ARTICLE_URL = 'https://blog.example.com/a-long-read'
@@ -365,7 +365,7 @@ const TEXT_STATES: [string, () => void, string, string][] = [
 async function showState(prepare: () => void, url: string, shown: string, locale: TestLocale = 'en') {
   prepare()
   await mountForm({ articles: [SAVED_ARTICLE], locale })
-  if (url) await userEvent.fill(field, url)
+  if (url) await userEvent.fill(page.getByTestId('articles-url'), url)
   await userEvent.click(page.getByTestId('articles-save'))
   await expect.element(page.getByTestId(shown)).toBeVisible()
   if (shown === 'articles-progress') await expect.element(progress).not.toBeEmptyDOMElement()
@@ -375,5 +375,10 @@ describe('SaveArticleForm’s text', () => {
   it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, prepare, url, shown) => {
     await showState(prepare, url, shown)
     expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, prepare, url, shown) => {
+    await showState(prepare, url, shown, 'en-XA')
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
   })
 })

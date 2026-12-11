@@ -1,67 +1,77 @@
-import { articleProblemText } from '~/client/features/articles/article-messages'
-import { agoText } from '~/client/features/github-repos/repo-messages'
-import { timeOfDay } from '~/client/lib/format'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { agoOf, articleProblemText, clockTime } from '~/client/features/articles/article-messages'
 import type { FeedProblem, FeedView } from '~/shared/feeds/contract'
 import type { FollowFailure } from './feed-client'
 
-export const FEED_INTRO =
-  'Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.'
-export const EMPTY_FOLLOWING = 'You don’t follow any feeds yet.'
-export const EMPTY_ITEMS = 'Nothing new.'
-export const FEED_NEEDS_JAVASCRIPT = 'The Feed needs JavaScript.'
+export const FEED_INTRO = msg`Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.`
+export const EMPTY_FOLLOWING = msg`You don’t follow any feeds yet.`
+export const EMPTY_ITEMS = msg`Nothing new.`
+export const FEED_NEEDS_JAVASCRIPT = msg`The Feed needs JavaScript.`
 
 /** What the Feed page's form posts land on. */
-export const FEED_DONE_TEXT = { unfollowed: 'Unfollowed. Its posts are gone from your Feed.' } as const
+export const FEED_DONE_TEXT = { unfollowed: msg`Unfollowed. Its posts are gone from your Feed.` } as const
 export type FeedDone = keyof typeof FEED_DONE_TEXT
 
 export const FEED_NOTICE_TEXT = {
-  missing: 'That feed wasn’t found. You may have unfollowed it already.',
-  invalid: 'That request wasn’t understood. Try again.',
-  unavailable: 'Something went wrong. Try again in a few minutes.',
+  missing: msg`That feed wasn’t found. You may have unfollowed it already.`,
+  invalid: msg`That request wasn’t understood. Try again.`,
+  unavailable: msg`Something went wrong. Try again in a few minutes.`,
 } as const
 export type FeedError = keyof typeof FEED_NOTICE_TEXT
 
-/** Why a follow was refused, worded as the article refusals are where they are the same. */
-export function followProblemText(failure: FollowFailure, timeZone?: string): string {
+/**
+ * Why a follow was refused, worded as the article refusals are where they are the same. `locale` is the page's, which
+ * the time to try again is written in.
+ */
+export function followProblemText(failure: FollowFailure, timeZone?: string, locale?: string): MessageDescriptor {
   const { problem } = failure
-  if (problem === 'no_feed') return 'Folio found no feed at that address.'
-  if (problem === 'exists') return 'You already follow that feed.'
-  if (problem === 'empty') return 'Paste a feed’s or a site’s address.'
-  if (problem === 'signed_out') return 'You’re signed out. Sign in again to follow feeds.'
-  if (problem === 'quota')
-    return failure.max === undefined
-      ? 'You follow as many feeds as Folio keeps. Unfollow one first.'
-      : `You follow ${failure.max} feeds, the most Folio keeps. Unfollow one first.`
+  if (problem === 'no_feed') return msg`Folio found no feed at that address.`
+  if (problem === 'exists') return msg`You already follow that feed.`
+  if (problem === 'empty') return msg`Paste a feed’s or a site’s address.`
+  if (problem === 'signed_out') return msg`You’re signed out. Sign in again to follow feeds.`
+  if (problem === 'quota') {
+    const { max } = failure
+    return max === undefined
+      ? msg`You follow as many feeds as Folio keeps. Unfollow one first.`
+      : msg`You follow ${max} feeds, the most Folio keeps. Unfollow one first.`
+  }
   if (problem === 'limited') {
-    const base = 'You’ve followed a lot of feeds in the last hour.'
-    return failure.retryAt
-      ? `${base} Try again after ${timeOfDay(failure.retryAt, timeZone)}.`
-      : `${base} Try again later.`
+    if (!failure.retryAt) return msg`You’ve followed a lot of feeds in the last hour. Try again later.`
+    const time = clockTime(failure.retryAt, locale, timeZone)
+    return msg`You’ve followed a lot of feeds in the last hour. Try again after ${time}.`
   }
   return articleProblemText(problem)
 }
 
-const LAST_CHECK: Record<FeedProblem, string> = {
-  blocked: 'the feed’s address is on a private network',
-  page_not_found: 'the site has no feed at that address',
-  refused: 'the site didn’t let Folio in',
-  not_html: 'Folio couldn’t read a feed there',
-  not_feed: 'Folio couldn’t read a feed there',
-  unreadable: 'Folio couldn’t read a feed there',
-  too_large: 'the feed is over 5 MB',
-  too_many_redirects: 'the address redirects too many times',
-  unavailable: 'Folio couldn’t reach the site',
+const LAST_CHECK: Record<FeedProblem, MessageDescriptor> = {
+  blocked: msg`The last check failed: the feed’s address is on a private network. It will try again.`,
+  page_not_found: msg`The last check failed: the site has no feed at that address. It will try again.`,
+  refused: msg`The last check failed: the site didn’t let Folio in. It will try again.`,
+  not_html: msg`The last check failed: Folio couldn’t read a feed there. It will try again.`,
+  not_feed: msg`The last check failed: Folio couldn’t read a feed there. It will try again.`,
+  unreadable: msg`The last check failed: Folio couldn’t read a feed there. It will try again.`,
+  too_large: msg`The last check failed: the feed is over 5 MB. It will try again.`,
+  too_many_redirects: msg`The last check failed: the address redirects too many times. It will try again.`,
+  unavailable: msg`The last check failed: Folio couldn’t reach the site. It will try again.`,
 }
 
 /** What is wrong with a feed: why it was stopped, or why its last check failed; null when nothing is. */
-export function feedStatusText(feed: FeedView): string | null {
+export function feedStatusText(feed: FeedView): MessageDescriptor | null {
   if (feed.stopped)
     return feed.problem === 'page_not_found'
-      ? 'Stopped: the site no longer has this feed. Follow it again to try again.'
-      : 'Stopped: this feed hasn’t answered for over a week. Follow it again to try again.'
-  return feed.problem ? `The last check failed: ${LAST_CHECK[feed.problem]}. It will try again.` : null
+      ? msg`Stopped: the site no longer has this feed. Follow it again to try again.`
+      : msg`Stopped: this feed hasn’t answered for over a week. Follow it again to try again.`
+  return feed.problem ? LAST_CHECK[feed.problem] : null
 }
 
 /** When Folio last checked a feed. */
-export const checkedText = (checkedAt: string | null, now = Date.now()) =>
-  checkedAt ? `Checked ${agoText(checkedAt, now)}` : 'Not checked yet'
+export function checkedText(checkedAt: string | null, now = Date.now()): MessageDescriptor {
+  if (!checkedAt) return msg`Not checked yet`
+  const ago = agoOf(checkedAt, now)
+  if (ago.unit === 'now') return msg`Checked just now`
+  const { count } = ago
+  if (ago.unit === 'minute') return msg`Checked ${plural(count, { one: '# minute ago', other: '# minutes ago' })}`
+  if (ago.unit === 'hour') return msg`Checked ${plural(count, { one: '# hour ago', other: '# hours ago' })}`
+  return msg`Checked ${plural(count, { one: '# day ago', other: '# days ago' })}`
+}

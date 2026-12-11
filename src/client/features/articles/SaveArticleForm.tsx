@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -40,6 +41,7 @@ export function SaveArticleForm({
   limits: InstanceLimits
   articles: readonly ArticleView[]
 }) {
+  const { t, i18n } = useLingui()
   const router = useRouter()
   const [url, setUrl] = useState(initialUrl)
   const [state, setState] = useState<State>({ kind: 'idle' })
@@ -99,13 +101,13 @@ export function SaveArticleForm({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <TextField
-          label="Article address"
+          label={t`Article address`}
           name="url"
           type="url"
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
-          placeholder="https://example.com/a-long-read"
+          placeholder={t`https://example.com/a-long-read`}
           className="min-w-0 flex-1"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
@@ -114,36 +116,39 @@ export function SaveArticleForm({
           data-testid="articles-url"
         />
         <Button data-testid="articles-save" disabled={saving} aria-busy={saving || undefined} className="shrink-0">
-          Save
+          {t`Save`}
         </Button>
       </div>
       <p className="mt-3 min-h-[1.5em] text-[14.5px] text-muted" aria-live="polite" data-testid="articles-progress">
-        {state.kind === 'saving' && progressText(state.progress)}
+        {state.kind === 'saving' && t(progressText(state.progress))}
         {state.kind === 'saved' && (
           <>
-            {savedText(state.failed, state.capped)}{' '}
+            {t(savedText(state.failed, state.capped))}{' '}
             <AppLink
               href={readHref(state.id)}
               preload={false}
               className={`${link} text-ink`}
               data-testid="articles-read-new"
             >
-              Read it
+              {t`Read it`}
             </AppLink>
           </>
         )}
       </p>
       {failure && (
         <Notice kind="error" id="articles-error" data-testid="articles-error">
-          {articleProblemText(failure.problem, {
-            max: failure.problem === 'quota' ? (failure.max ?? max) : failure.max,
-            retryAt: failure.retryAt,
-          })}
+          {t(
+            articleProblemText(failure.problem, {
+              max: failure.problem === 'quota' ? (failure.max ?? max) : failure.max,
+              retryAt: failure.retryAt,
+              locale: i18n.locale,
+            }),
+          )}
           {failure.problem === 'not_html' && (
             <>
               {' '}
               <AppLink href="/account/books" className={link} data-testid="articles-my-books">
-                My books
+                {t`My books`}
               </AppLink>
             </>
           )}
@@ -156,7 +161,7 @@ export function SaveArticleForm({
                 className={link}
                 data-testid="articles-open-existing"
               >
-                Read it
+                {t`Read it`}
               </AppLink>
             </>
           )}
@@ -164,7 +169,7 @@ export function SaveArticleForm({
             <>
               {' '}
               <button type="button" className={link} onClick={() => void submit()} data-testid="articles-retry">
-                Retry
+                {t`Retry`}
               </button>
             </>
           )}

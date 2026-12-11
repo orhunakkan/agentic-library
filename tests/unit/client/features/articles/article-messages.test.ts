@@ -1,6 +1,8 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
   type ArticleProblem,
+  agoText,
   articleProblemText,
   canRetry,
   cardLine,
@@ -14,6 +16,15 @@ import {
   savedText,
   viewLabel,
 } from '~/client/features/articles/article-messages'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
+/** A message as an English page shows it. */
+const say = (message: MessageDescriptor) => english._(message)
+/** Each value of a table of messages, as an English page shows it. */
+const sayAll = (messages: Record<string, MessageDescriptor>) =>
+  Object.fromEntries(Object.entries(messages).map(([key, message]) => [key, say(message)]))
 
 describe('articleProblemText', () => {
   const sentences: Record<Exclude<ArticleProblem, 'quota' | 'limited' | 'article_too_large'>, string> = {
@@ -40,52 +51,52 @@ describe('articleProblemText', () => {
     failed: 'Something went wrong. Try again.',
   }
   it.each(Object.entries(sentences))('%s', (code, sentence) =>
-    expect(articleProblemText(code as ArticleProblem)).toBe(sentence),
+    expect(say(articleProblemText(code as ArticleProblem))).toBe(sentence),
   )
   it('says the limit it is given', () => {
-    expect(articleProblemText('quota', { max: 500 })).toBe(
+    expect(say(articleProblemText('quota', { max: 500 }))).toBe(
       'You have 500 saved articles, the most an account can keep. Delete one to save another.',
     )
-    expect(articleProblemText('quota', { max: 3 })).toBe(
+    expect(say(articleProblemText('quota', { max: 3 }))).toBe(
       'You have 3 saved articles, the most an account can keep. Delete one to save another.',
     )
-    expect(articleProblemText('quota')).toBe(
+    expect(say(articleProblemText('quota'))).toBe(
       'You have as many saved articles as an account can keep. Delete one to save another.',
     )
   })
   it('names the article text cap the server refused at', () => {
-    expect(articleProblemText('article_too_large', { max: 1024 ** 2 })).toBe(
+    expect(say(articleProblemText('article_too_large', { max: 1024 ** 2 }))).toBe(
       'This article is over 1 MB of text, the most an article can hold.',
     )
-    expect(articleProblemText('article_too_large', { max: 512 * 1024 })).toBe(
+    expect(say(articleProblemText('article_too_large', { max: 512 * 1024 }))).toBe(
       'This article is over 512 KB of text, the most an article can hold.',
     )
-    expect(articleProblemText('article_too_large')).toBe('This article has more text than an article can hold.')
+    expect(say(articleProblemText('article_too_large'))).toBe('This article has more text than an article can hold.')
   })
-  it('says when to try again', () => {
-    expect(articleProblemText('limited', { retryAt: '2026-11-21T14:05:00Z', timeZone: 'UTC' })).toBe(
+  it('says when to try again, at a time in the page’s locale', () => {
+    expect(say(articleProblemText('limited', { retryAt: '2026-11-21T14:05:00Z', timeZone: 'UTC' }))).toBe(
       'You’ve saved a lot in the last hour. Try again after 14:05.',
     )
-    expect(articleProblemText('limited')).toBe('You’ve saved a lot in the last hour. Try again later.')
+    expect(say(articleProblemText('limited'))).toBe('You’ve saved a lot in the last hour. Try again later.')
   })
 })
 
 describe('the page’s lines', () => {
   it('says archiving keeps an article’s highlights and notes', () => {
-    expect(INTRO).toContain(' Archive an article when you’re done with it; it keeps its highlights and notes. ')
+    expect(say(INTRO)).toContain(' Archive an article when you’re done with it; it keeps its highlights and notes. ')
   })
   it('tells an Android reader about the share menu', () => {
-    expect(INTRO).toMatch(
+    expect(say(INTRO)).toMatch(
       / On Android, you can also share a page to Folio from the share menu once Folio is installed\. /,
     )
   })
   it('says newsletters can be emailed to the reader’s Folio address', () => {
-    expect(INTRO).toMatch(
+    expect(say(INTRO)).toMatch(
       / Newsletters emailed to your Folio address, where this server offers one, are saved here too\. /,
     )
   })
   it('points to the Feed page for following a site', () => {
-    expect(INTRO).toMatch(/ Or follow a site’s feed on the Feed page\.$/)
+    expect(say(INTRO)).toMatch(/ Or follow a site’s feed on the Feed page\.$/)
   })
   it('offers Retry only where it may work', () => {
     expect(canRetry('unavailable')).toBe(true)
@@ -93,42 +104,42 @@ describe('the page’s lines', () => {
     expect(canRetry('blocked')).toBe(false)
   })
   it('counts', () => {
-    expect(countText(4, 20)).toBe('4 of 20 articles')
-    expect(countText(0, 1)).toBe('0 of 1 article')
+    expect(say(countText(4, 20))).toBe('4 of 20 articles')
+    expect(say(countText(0, 1))).toBe('0 of 1 article')
   })
   it('steps through the save', () => {
-    expect(progressText({ stage: 'fetching' })).toBe('Fetching the page…')
-    expect(progressText({ stage: 'reading' })).toBe('Finding the article…')
-    expect(progressText({ stage: 'pictures', done: 3, total: 12 })).toBe('Saving pictures… 3 of 12')
-    expect(progressText({ stage: 'saving' })).toBe('Saving…')
+    expect(say(progressText({ stage: 'fetching' }))).toBe('Fetching the page…')
+    expect(say(progressText({ stage: 'reading' }))).toBe('Finding the article…')
+    expect(say(progressText({ stage: 'pictures', done: 3, total: 12 }))).toBe('Saving pictures… 3 of 12')
+    expect(say(progressText({ stage: 'saving' }))).toBe('Saving…')
   })
   it('says what was left out', () => {
-    expect(savedText(0, 0)).toBe('Saved.')
-    expect(savedText(2, 0)).toBe('Saved, without 2 pictures that couldn’t be fetched.')
-    expect(savedText(1, 0)).toBe('Saved, without 1 picture that couldn’t be fetched.')
-    expect(savedText(0, 3)).toBe('Saved, without 3 pictures past the 40 an article keeps.')
-    expect(savedText(2, 3)).toBe(
+    expect(say(savedText(0, 0))).toBe('Saved.')
+    expect(say(savedText(2, 0))).toBe('Saved, without 2 pictures that couldn’t be fetched.')
+    expect(say(savedText(1, 0))).toBe('Saved, without 1 picture that couldn’t be fetched.')
+    expect(say(savedText(0, 3))).toBe('Saved, without 3 pictures past the 40 an article keeps.')
+    expect(say(savedText(2, 3))).toBe(
       'Saved, without 5 pictures: 2 couldn’t be fetched, and 3 were past the 40 an article keeps.',
     )
   })
-  it('describes a card', () => expect(cardLine('example.com', 1840)).toBe('From example.com · 8 min read'))
+  it('describes a card', () => expect(say(cardLine('example.com', 1840))).toBe('From example.com · 8 min read'))
 })
 
 describe('the inbox and the archive', () => {
   it('labels each tab with its count', () => {
-    expect(viewLabel('inbox', 12)).toBe('Inbox (12)')
-    expect(viewLabel('archive', 40)).toBe('Archive (40)')
-    expect(viewLabel('archive', 0)).toBe('Archive (0)')
+    expect(say(viewLabel('inbox', 12))).toBe('Inbox (12)')
+    expect(say(viewLabel('archive', 40))).toBe('Archive (40)')
+    expect(say(viewLabel('archive', 0))).toBe('Archive (0)')
   })
   it('says what an empty tab holds', () => {
-    expect(EMPTY_INBOX).toBe('Nothing in your inbox. Articles you save land here.')
-    expect(EMPTY_ARCHIVE).toBe('Nothing archived yet. Archive an article when you’re done with it.')
+    expect(say(EMPTY_INBOX)).toBe('Nothing in your inbox. Articles you save land here.')
+    expect(say(EMPTY_ARCHIVE)).toBe('Nothing archived yet. Archive an article when you’re done with it.')
   })
   it('names each read state', () => {
-    expect(READ_STATE_TEXT).toEqual({ unread: 'Unread', started: 'Started', read: 'Read' })
+    expect(sayAll(READ_STATE_TEXT)).toEqual({ unread: 'Unread', started: 'Started', read: 'Read' })
   })
   it('says what each button did', () => {
-    expect(DONE_TEXT).toEqual({
+    expect(sayAll(DONE_TEXT)).toEqual({
       deleted: 'Article deleted.',
       archived: 'Archived.',
       unarchived: 'Moved to your inbox.',
@@ -138,5 +149,90 @@ describe('the inbox and the archive', () => {
       'mail-new': 'Your new address is ready. The old one no longer works.',
       'mail-off': 'Your Folio email address is off. Mail already waiting stays until you save or discard it.',
     })
+  })
+})
+
+describe('agoText', () => {
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const ago = (minutes: number) => say(agoText(new Date(now - minutes * 60_000).toISOString(), now))
+
+  it('says how long ago, in the largest unit that fits', () => {
+    expect([ago(0), ago(1), ago(5), ago(60), ago(180), ago(60 * 24), ago(60 * 72)]).toEqual([
+      'just now',
+      '1 minute ago',
+      '5 minutes ago',
+      '1 hour ago',
+      '3 hours ago',
+      '1 day ago',
+      '3 days ago',
+    ])
+  })
+
+  it('takes now as now when it isn’t given', () => {
+    expect(say(agoText(new Date().toISOString()))).toBe('just now')
+  })
+})
+
+describe('the messages in the pseudo-locale', () => {
+  const problems: ArticleProblem[] = [
+    'empty',
+    'too_long',
+    'not_url',
+    'scheme',
+    'port',
+    'credentials',
+    'private_host',
+    'blocked',
+    'own_site',
+    'page_not_found',
+    'refused',
+    'not_html',
+    'too_large',
+    'too_many_redirects',
+    'no_article',
+    'exists',
+    'expired',
+    'busy',
+    'unavailable',
+    'signed_out',
+    'failed',
+    'quota',
+    'limited',
+    'article_too_large',
+  ]
+  const messages: MessageDescriptor[] = [
+    ...problems.map((problem) => articleProblemText(problem)),
+    articleProblemText('quota', { max: 500 }),
+    articleProblemText('article_too_large', { max: 2048 }),
+    articleProblemText('limited', { retryAt: '2026-11-21T14:05:00Z', locale: 'en-XA' }),
+    INTRO,
+    EMPTY_INBOX,
+    EMPTY_ARCHIVE,
+    countText(1, 1),
+    countText(3, 20),
+    ...(['fetching', 'reading', 'saving'] as const).map((stage) => progressText({ stage })),
+    progressText({ stage: 'pictures', done: 1, total: 2 }),
+    savedText(0, 0),
+    savedText(1, 0),
+    savedText(0, 2),
+    savedText(1, 2),
+    cardLine('ñéŵŝ.éxàmṕłé', 900),
+    viewLabel('inbox', 2),
+    viewLabel('archive', 1),
+    ...[0, 1, 5, 60, 180, 1440, 4320].map((minutes) =>
+      agoText('2026-12-09T12:00:00Z', Date.parse('2026-12-09T12:00:00Z') + minutes * 60_000),
+    ),
+    ...Object.values(READ_STATE_TEXT),
+    ...Object.values(DONE_TEXT),
+  ]
+
+  /** Intl, which has no pseudo-locale, writes its times as English's, with AM or PM. */
+  it('leaves no English, but for the byte unit and the clock Intl writes', () => {
+    expect(
+      untranslatedWords(
+        messages.map((message) => pseudo._(message)),
+        ['Folio', 'KB', 'AM', 'PM'],
+      ),
+    ).toEqual([])
   })
 })

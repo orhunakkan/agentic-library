@@ -1,14 +1,13 @@
 import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { progressText } from '~/client/features/articles/article-messages'
 import type { SaveOutcome } from '~/client/features/articles/article-save'
 import { FeedPage, RELOAD_AFTER_CHECK_MS } from '~/client/features/feeds/FeedPage'
 import { privateBookHref } from '~/shared/content/private-book'
 import type { FeedItemView, FeedState, FeedView } from '~/shared/feeds/contract'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 /** The article saver, which Save runs, and whether the page has hydrated, which a test without JavaScript turns off. */
@@ -163,9 +162,7 @@ describe('FeedPage', () => {
     saver.saveArticle.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
     await mountFeed()
     await page.getByTestId('feed-item-save').click()
-    await expect
-      .element(page.getByTestId('feed-item-status').first())
-      .toHaveTextContent(progressText({ stage: 'fetching' }))
+    await expect.element(page.getByTestId('feed-item-status').first()).toHaveTextContent('Fetching the page…')
     expect(saver.saveArticle.mock.calls[0]?.[0]).toBe(POST.url)
     finish({ ok: true, id: ARTICLE_ID, failed: 0, capped: 0 })
     await expect.element(page.getByTestId('feed-item-read')).toHaveAttribute('href', privateBookHref(ARTICLE_ID))
@@ -423,9 +420,23 @@ async function showState(act: () => Promise<string>, before?: () => void, locale
   await expect.element(page.getByTestId(await act())).toBeVisible()
 }
 
+/**
+ * The page's text with each time written as its ISO value: Intl writes a time in words of its own, such as a month's
+ * name, which the pseudo-locale's catalogue doesn't accent.
+ */
+function textWithoutTimes(): string[] {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+  return visibleText(document.body)
+}
+
 describe('FeedPage’s text', () => {
   it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, act, before) => {
     await showState(act, before)
     expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, act, before) => {
+    await showState(act, before, 'en-XA')
+    expect(untranslatedWords(textWithoutTimes(), ['Folio'])).toEqual([])
   })
 })

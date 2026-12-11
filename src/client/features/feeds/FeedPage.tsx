@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { AccountPage, Notice } from '~/client/features/account/ui'
@@ -32,12 +33,13 @@ const quietButton =
   'inline-flex h-10 items-center justify-center rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel disabled:cursor-not-allowed disabled:opacity-50'
 
 export function FeedPage({ state, notice }: { state: FeedState; notice?: FeedNotice }) {
+  const { t } = useLingui()
   const hydrated = useMounted()
   return (
-    <AccountPage eyebrow="Account" title="Feed" titleTestId="feed-title" lead={FEED_INTRO}>
+    <AccountPage eyebrow={t`Account`} title={t`Feed`} titleTestId="feed-title" lead={t(FEED_INTRO)}>
       {notice && (
         <Notice kind={isDone(notice) ? 'success' : 'error'} data-testid="feed-notice">
-          {isDone(notice) ? FEED_DONE_TEXT[notice] : FEED_NOTICE_TEXT[notice]}
+          {t(isDone(notice) ? FEED_DONE_TEXT[notice] : FEED_NOTICE_TEXT[notice])}
         </Notice>
       )}
       {state.state === 'ready' ? (
@@ -45,8 +47,8 @@ export function FeedPage({ state, notice }: { state: FeedState; notice?: FeedNot
       ) : (
         <Notice kind="error" data-testid="feed-error">
           {state.state === 'signed_out'
-            ? 'You’re signed out. Sign in again to see your Feed.'
-            : 'Something went wrong. Try again in a few minutes.'}
+            ? t`You’re signed out. Sign in again to see your Feed.`
+            : t`Something went wrong. Try again in a few minutes.`}
         </Notice>
       )}
     </AccountPage>
@@ -54,6 +56,7 @@ export function FeedPage({ state, notice }: { state: FeedState; notice?: FeedNot
 }
 
 function ReadyFeed({ state, hydrated }: { state: Extract<FeedState, { state: 'ready' }>; hydrated: boolean }) {
+  const { t } = useLingui()
   const router = useRouter()
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   const [dismissingAll, setDismissingAll] = useState(false)
@@ -86,13 +89,13 @@ function ReadyFeed({ state, hydrated }: { state: Extract<FeedState, { state: 're
         <FollowFeedForm max={state.max} testHosts={state.testHosts} />
       ) : (
         <p className="mt-8 text-[14.5px] font-medium text-ink" data-testid="feed-needs-javascript">
-          {FEED_NEEDS_JAVASCRIPT}
+          {t(FEED_NEEDS_JAVASCRIPT)}
         </p>
       )}
       <section aria-labelledby="feed-new-title" className="mt-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="feed-new-title" className={heading}>
-            New posts
+            {t`New posts`}
           </h2>
           {hydrated && items.length > 0 && (
             <button
@@ -102,13 +105,13 @@ function ReadyFeed({ state, hydrated }: { state: Extract<FeedState, { state: 're
               onClick={() => void dismissAll()}
               data-testid="feed-dismiss-all"
             >
-              Dismiss all
+              {t`Dismiss all`}
             </button>
           )}
         </div>
         {state.checking && (
           <p className="mt-2 text-[14px] text-muted" role="status" data-testid="feed-checking">
-            Checking your feeds for new posts…
+            {t`Checking your feeds for new posts…`}
           </p>
         )}
         {dismissAllFailed && (
@@ -117,12 +120,12 @@ function ReadyFeed({ state, hydrated }: { state: Extract<FeedState, { state: 're
             role="alert"
             data-testid="feed-dismiss-all-error"
           >
-            Couldn’t dismiss them. Try again.
+            {t`Couldn’t dismiss them. Try again.`}
           </p>
         )}
         {items.length === 0 ? (
           <p className="mt-4 text-[15px] text-body" data-testid="feed-empty-items">
-            {EMPTY_ITEMS}
+            {t(EMPTY_ITEMS)}
           </p>
         ) : (
           <ul className="mt-4 flex flex-col gap-4" data-testid="feed-items">
@@ -141,11 +144,11 @@ function ReadyFeed({ state, hydrated }: { state: Extract<FeedState, { state: 're
       </section>
       <section aria-labelledby="feed-list-title" className="mt-12">
         <h2 id="feed-list-title" className={heading}>
-          Following
+          {t`Following`}
         </h2>
         {state.feeds.length === 0 ? (
           <p className="mt-4 text-[15px] text-body" data-testid="feed-empty-list">
-            {EMPTY_FOLLOWING}
+            {t(EMPTY_FOLLOWING)}
           </p>
         ) : (
           <ul
@@ -164,6 +167,7 @@ function ReadyFeed({ state, hydrated }: { state: Extract<FeedState, { state: 're
 
 /** A feed followed, with when it was checked, what is wrong with it, and Unfollow: a plain form post. */
 function FeedRow({ feed }: { feed: FeedView }) {
+  const { t } = useLingui()
   const status = feedStatusText(feed)
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-4" data-testid="feed-row" data-key={feed.id}>
@@ -179,14 +183,14 @@ function FeedRow({ feed }: { feed: FeedView }) {
           </a>
         </p>
         <p className="mt-1 text-[14px] text-muted" suppressHydrationWarning>
-          {checkedText(feed.checkedAt)}
+          {t(checkedText(feed.checkedAt))}
         </p>
         {status && (
           <p
             className={cn('mt-1 text-[14px]', feed.stopped ? 'text-red-700 dark:text-red-300' : 'text-body')}
             data-testid="feed-row-status"
           >
-            {status}
+            {t(status)}
           </p>
         )}
       </div>
@@ -194,7 +198,8 @@ function FeedRow({ feed }: { feed: FeedView }) {
         <input type="hidden" name="intent" value="unfollow" />
         <input type="hidden" name="id" value={feed.id} />
         <button type="submit" className={quietButton} data-testid="feed-unfollow" data-key={feed.id}>
-          Unfollow<span className="sr-only"> {feed.title}</span>
+          {t`Unfollow`}
+          <span className="sr-only"> {feed.title}</span>
         </button>
       </form>
     </li>

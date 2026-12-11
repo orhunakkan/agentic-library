@@ -4,7 +4,7 @@ import type { SaveOutcome, SaveSteps } from '~/client/features/articles/article-
 import { MailWaitingList } from '~/client/features/mail-in/MailWaitingList'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { MailItemView } from '~/shared/mail-in/contract'
-import { type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 /** The article saver and the mail endpoints, which the list drives. */
@@ -239,4 +239,9 @@ describe('MailWaitingList’s text', () => {
       expect(visibleText(document.body)).toMatchSnapshot()
     },
   )
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, prepare, items, act, shown) => {
+    await showState(prepare, items, act, shown, 'en-XA')
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
+  })
 })

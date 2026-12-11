@@ -1,9 +1,11 @@
+import { msg } from '@lingui/core/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { type ArticlesError, ArticlesPage } from '~/client/features/articles/ArticlesPage'
 import { type ArticlesDone, DONE_TEXT } from '~/client/features/articles/article-messages'
 import { getArticles } from '~/server/account-functions'
 import { handleArticlesForm } from '~/server/articles/actions'
 import { MAX_ARTICLE_URL_LENGTH } from '~/shared/articles/contract'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 import { isUuid } from '~/shared/uuid'
 
@@ -33,7 +35,12 @@ export const Route = createFileRoute('/account/articles/')({
   },
   loader: () => getArticles(),
   gcTime: 0,
-  head: () => ({ meta: [{ title: `Articles | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Articles`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleArticlesForm(request) } },
   component: ArticlesScreen,

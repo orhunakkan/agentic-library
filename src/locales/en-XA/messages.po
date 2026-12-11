@@ -175,8 +175,20 @@ msgstr ""
 msgid "{count, plural, one {# chapter} other {# chapters}} · {length}"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "{count, plural, one {# day ago} other {# days ago}}"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "{count, plural, one {# hour ago} other {# hours ago}}"
+msgstr ""
+
 #: src/client/features/book-details/lookup-problems.ts
 msgid "{count, plural, one {# match} other {# matches}}"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "{count, plural, one {# minute ago} other {# minutes ago}}"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -213,6 +225,10 @@ msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{count} behind"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "{count} of {max, plural, one {# article} other {# articles}}"
 msgstr ""
 
 #: src/client/features/reading-stats/LibraryStatsCard.tsx
@@ -281,6 +297,10 @@ msgstr ""
 
 #: src/client/features/daily-review/DailyReviewCard.tsx
 msgid "{left, plural, one {# highlight to look back on} other {# highlights to look back on}}"
+msgstr ""
+
+#: src/client/features/articles/ArticleCard.tsx
+msgid "{line} · saved <0/>"
 msgstr ""
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
@@ -426,6 +446,10 @@ msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
 msgid "{stars} out of 5"
+msgstr ""
+
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "{subject}<0> · from {sender}</0>"
 msgstr ""
 
 #: src/client/features/reading-stats/year-text.ts
@@ -579,6 +603,10 @@ msgstr ""
 msgid "A day already under way keeps its highlights; a new number counts from tomorrow."
 msgstr ""
 
+#: src/client/features/feeds/FollowFeedForm.tsx
+msgid "A feed’s address, or a site’s that links to one."
+msgstr ""
+
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "A few of your highlights each day, from across your books."
 msgstr ""
@@ -621,7 +649,9 @@ msgstr ""
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/client/features/articles/ArticlesPage.tsx
 #: src/client/features/book-journal/JournalPage.tsx
+#: src/client/features/feeds/FeedPage.tsx
 #: src/client/features/flashcards/FlashcardsPage.tsx
 #: src/client/features/reading-stats/StatsPage.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
@@ -897,16 +927,33 @@ msgstr ""
 msgid "Applying…<0> for {matchTitle}</0>"
 msgstr ""
 
+#: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Archive"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Archive ({count})"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "archived"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Archived."
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Article"
+msgstr ""
+
+#: src/client/features/articles/SaveArticleForm.tsx
+msgid "Article address"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Article deleted."
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -915,9 +962,11 @@ msgid "article.saved"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/articles/ArticlesPage.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/library/own-shelves.ts
 #: src/client/features/shelves/smart-form.ts
+#: src/routes/account/articles/index.tsx
 msgid "Articles"
 msgstr ""
 
@@ -1250,6 +1299,26 @@ msgstr ""
 msgid "Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours."
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "Checked {count, plural, one {# day ago} other {# days ago}}"
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "Checked {count, plural, one {# hour ago} other {# hours ago}}"
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "Checked {count, plural, one {# minute ago} other {# minutes ago}}"
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "Checked just now"
+msgstr ""
+
+#: src/client/features/feeds/FeedPage.tsx
+msgid "Checking your feeds for new posts…"
+msgstr ""
+
 #: src/client/features/admin/task-text.ts
 msgid "Checks the feeds readers follow for new posts."
 msgstr ""
@@ -1393,8 +1462,13 @@ msgstr ""
 msgid "Copied"
 msgstr ""
 
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Copied."
+msgstr ""
+
 #: src/client/features/admin/PasswordPanel.tsx
 #: src/client/features/highlights/HighlightPopover.tsx
+#: src/client/features/mail-in/MailAddressSection.tsx
 msgid "Copy"
 msgstr ""
 
@@ -1422,6 +1496,10 @@ msgstr ""
 msgid "Couldn’t check the token with Readwise, try again."
 msgstr ""
 
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Couldn’t copy it. Select the address and copy it yourself."
+msgstr ""
+
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "Couldn’t delete the card. Try again."
 msgstr ""
@@ -1432,6 +1510,18 @@ msgstr ""
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Couldn’t delete the word. Try again."
+msgstr ""
+
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "Couldn’t discard it. Try again."
+msgstr ""
+
+#: src/client/features/feeds/FeedItemCard.tsx
+msgid "Couldn’t dismiss it. Try again."
+msgstr ""
+
+#: src/client/features/feeds/FeedPage.tsx
+msgid "Couldn’t dismiss them. Try again."
 msgstr ""
 
 #: src/client/features/offline/AudioDownloadButton.tsx
@@ -1452,6 +1542,10 @@ msgstr ""
 
 #: src/client/features/account/access-token-text.ts
 msgid "Couldn’t reach Folio. Check your connection and try again."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Couldn’t reach that site. Check the address and try again."
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
@@ -1579,6 +1673,7 @@ msgstr ""
 msgid "Days read and time"
 msgstr ""
 
+#: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/flashcards/CardList.tsx
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/shelves/ShelfActions.tsx
@@ -1671,6 +1766,7 @@ msgstr ""
 msgid "Delete<0> this word</0>"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months."
 msgstr ""
@@ -1742,6 +1838,22 @@ msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
 msgid "Disabled"
+msgstr ""
+
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "Discard"
+msgstr ""
+
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "Discard {subject}"
+msgstr ""
+
+#: src/client/features/feeds/FeedItemCard.tsx
+msgid "Dismiss"
+msgstr ""
+
+#: src/client/features/feeds/FeedPage.tsx
+msgid "Dismiss all"
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
@@ -2108,6 +2220,8 @@ msgid "Fast, about {cost} an hour of listening"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/feeds/FeedPage.tsx
+#: src/routes/account/feed/index.tsx
 msgid "Feed"
 msgstr ""
 
@@ -2128,6 +2242,10 @@ msgstr ""
 
 #: src/client/features/admin/task-text.ts
 msgid "Feeds"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Fetching the page…"
 msgstr ""
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
@@ -2157,6 +2275,10 @@ msgstr ""
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Find cover and details"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Finding the article…"
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -2194,6 +2316,10 @@ msgstr ""
 msgid "Folio can send again after <0/>, with your next highlight or when you send now."
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Folio can’t open addresses on a private network."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "Folio can’t send more mail right now. Try again later."
 msgstr ""
@@ -2202,12 +2328,28 @@ msgstr ""
 msgid "Folio couldn’t check that passkey. Try again."
 msgstr ""
 
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "Folio couldn’t confirm who sent it, so it wasn’t saved. Save it only if you expected it."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Folio couldn’t find an article on that page. It may need a sign-in, or be mostly pictures or video."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it."
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "Folio found no feed at that address."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "Folio is already sending your highlights to Readwise."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Folio is fetching a lot of pages right now. Try again in a minute."
 msgstr ""
 
 #: src/client/features/install/use-install.ts
@@ -2222,6 +2364,10 @@ msgstr ""
 msgid "Folio needs at least one admin. Make someone else an admin first."
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Folio only opens addresses on the usual web ports."
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Folio will try again with your next highlight, or when you send now."
 msgstr ""
@@ -2232,6 +2378,22 @@ msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
 msgid "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches. Your browser then shows the covers it finds from Open Library. Nothing else about you or your books is sent."
+msgstr ""
+
+#: src/client/features/feeds/FollowFeedForm.tsx
+msgid "Follow"
+msgstr ""
+
+#: src/client/features/feeds/FollowFeedForm.tsx
+msgid "Follow a feed"
+msgstr ""
+
+#: src/client/features/feeds/FeedPage.tsx
+msgid "Following"
+msgstr ""
+
+#: src/client/features/feeds/FollowFeedForm.tsx
+msgid "Following {title}."
 msgstr ""
 
 #: src/routes/signup.tsx
@@ -2262,6 +2424,10 @@ msgstr ""
 #: src/client/features/flashcards/CardList.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "From {place}"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "From {site} · {minutes} min read"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -2295,6 +2461,14 @@ msgstr ""
 
 #: src/client/features/book-details/CoverChooser.tsx
 msgid "Generated from the title"
+msgstr ""
+
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Get a private address to send newsletters and book files to Folio."
+msgstr ""
+
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Get an address"
 msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx
@@ -2385,6 +2559,14 @@ msgstr ""
 msgid "How much text the model reads at once. Folio sends the pages nearest yours that fit."
 msgstr ""
 
+#: src/client/features/articles/SaveArticleForm.tsx
+msgid "https://example.com/a-long-read"
+msgstr ""
+
+#: src/client/features/feeds/FollowFeedForm.tsx
+msgid "https://example.com/feed.xml"
+msgstr ""
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "identity."
@@ -2435,6 +2617,10 @@ msgstr ""
 
 #: src/client/features/library/book-page-text.ts
 msgid "In the text · {limit}+ matches"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Inbox ({count})"
 msgstr ""
 
 #: src/client/features/install/InstallButton.tsx
@@ -2494,6 +2680,10 @@ msgstr ""
 #: src/client/features/book-journal/JournalPage.tsx
 #: src/routes/account/journal/index.tsx
 msgid "Journal"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "just now"
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
@@ -2686,6 +2876,10 @@ msgstr ""
 msgid "Longest run"
 msgstr ""
 
+#: src/client/features/feeds/FollowFeedForm.tsx
+msgid "Looking for the feed…"
+msgstr ""
+
 #: src/client/features/book-details/book-facts.ts
 msgid "M4B · {size}"
 msgstr ""
@@ -2734,6 +2928,10 @@ msgstr ""
 msgid "Make a key"
 msgstr ""
 
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Make a new address"
+msgstr ""
+
 #: src/client/features/account/NewAccessToken.tsx
 msgid "Make a token"
 msgstr ""
@@ -2780,6 +2978,22 @@ msgstr ""
 
 #: src/routes/account/users/index.tsx
 msgid "Managing users needs JavaScript."
+msgstr ""
+
+#: src/client/features/articles/ArticleCard.tsx
+msgid "Mark as read"
+msgstr ""
+
+#: src/client/features/articles/ArticleCard.tsx
+msgid "Mark as unread"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Marked as read."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Marked as unread."
 msgstr ""
 
 #: src/client/features/book-details/ChapterMatches.tsx
@@ -2838,6 +3052,7 @@ msgstr ""
 msgid "Move down {title}"
 msgstr ""
 
+#: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Move to inbox"
 msgstr ""
@@ -2850,6 +3065,10 @@ msgstr ""
 msgid "Move up {title}"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Moved to your inbox."
+msgstr ""
+
 #: src/client/features/reading-stats/YearImage.tsx
 msgid "My {year} in reading"
 msgstr ""
@@ -2860,6 +3079,7 @@ msgstr ""
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/client/features/articles/SaveArticleForm.tsx
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "My books"
@@ -2893,6 +3113,10 @@ msgstr ""
 msgid "Never"
 msgstr ""
 
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "New address"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "New Anthropic API key"
 msgstr ""
@@ -2917,6 +3141,10 @@ msgstr ""
 #: src/routes/account/index.tsx
 #: src/routes/reset-password.tsx
 msgid "New password"
+msgstr ""
+
+#: src/client/features/feeds/FeedPage.tsx
+msgid "New posts"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -3074,6 +3302,10 @@ msgstr ""
 msgid "No streak yet. Meet your goal today to start one."
 msgstr ""
 
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "No subject"
+msgstr ""
+
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "No time on a book this year yet."
 msgstr ""
@@ -3094,6 +3326,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Not a valid ISBN."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "Not checked yet"
 msgstr ""
 
 #: src/client/features/reading-stats/FinishedList.tsx
@@ -3142,8 +3378,20 @@ msgctxt "activity event"
 msgid "note.ai_used"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Nothing archived yet. Archive an article when you’re done with it."
+msgstr ""
+
 #: src/client/features/flashcards/dates.ts
 msgid "Nothing due. Next card due on {day}."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Nothing in your inbox. Articles you save land here."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "Nothing new."
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
@@ -3196,6 +3444,10 @@ msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "On track"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Only http and https addresses can be saved."
 msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx
@@ -3359,6 +3611,14 @@ msgctxt "activity event"
 msgid "password.reset_requested"
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "Paste a feed’s or a site’s address."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Paste an article’s address."
+msgstr ""
+
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "Pause"
@@ -3403,6 +3663,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 msgid "Playing"
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -3451,6 +3715,7 @@ msgstr ""
 msgid "Rating"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
 #: src/client/features/book-details/PairedEbook.tsx
 msgid "Read"
 msgstr ""
@@ -3486,6 +3751,11 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Read by {narrator}"
+msgstr ""
+
+#: src/client/features/articles/SaveArticleForm.tsx
+#: src/client/features/feeds/FeedItemCard.tsx
+msgid "Read it"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -3596,6 +3866,10 @@ msgstr ""
 msgid "Remove from library"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Remove the name and password from the address, then try again."
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Remove the saved key"
 msgstr ""
@@ -3690,9 +3964,15 @@ msgstr ""
 msgid "Resume<0> {firstTitle}</0>"
 msgstr ""
 
+#: src/client/features/articles/SaveArticleForm.tsx
 #: src/client/features/flashcards/ReviewSession.tsx
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/mail-in/MailWaitingList.tsx
 msgid "Retry"
+msgstr ""
+
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "Retry {subject}"
 msgstr ""
 
 #: src/client/features/flashcards/ReviewSession.tsx
@@ -3758,14 +4038,25 @@ msgid "Same as this browser"
 msgstr ""
 
 #: src/client/features/account/LanguageSection.tsx
+#: src/client/features/articles/SaveArticleForm.tsx
 #: src/client/features/book-details/ChapterMatches.tsx
 #: src/client/features/daily-review/DailyReviewPage.tsx
+#: src/client/features/feeds/FeedItemCard.tsx
 #: src/client/features/flashcards/CardEditor.tsx
+#: src/client/features/mail-in/MailWaitingList.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
 #: src/routes/account/api-keys.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "Save"
+msgstr ""
+
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "Save {subject}"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page."
 msgstr ""
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
@@ -3842,7 +4133,25 @@ msgid "Saved <0/> · not used yet"
 msgstr ""
 
 #: src/client/features/account/storage-text.ts
+#: src/client/features/articles/ArticlesPage.tsx
 msgid "Saved articles"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Saved, without {capped, plural, one {# picture} other {# pictures}} past the {most} an article keeps."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Saved, without {failed, plural, one {# picture} other {# pictures}} that couldn’t be fetched."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Saved, without {total, plural, one {# picture} other {# pictures}}: {failed} couldn’t be fetched, and {capped} were past the {most} an article keeps."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+#: src/client/features/feeds/FeedItemCard.tsx
+msgid "Saved."
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -3865,10 +4174,23 @@ msgstr ""
 msgid "Saving"
 msgstr ""
 
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "Saving {count, plural, one {# newsletter} other {# newsletters}} from your email…"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Saving articles needs JavaScript."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Saving pictures… {done} of {total}"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Saving the cover…"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
 #: src/client/features/reading-stats/GoalForm.tsx
 #: src/client/features/reading-stats/YearGoalForm.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
@@ -3934,6 +4256,10 @@ msgstr ""
 
 #: src/routes/account/highlights/index.tsx
 msgid "Send your highlights to Readwise"
+msgstr ""
+
+#: src/client/features/mail-in/MailWaitingList.tsx
+msgid "Sender not verified"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -4151,10 +4477,17 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 #: src/client/features/admin/admin-client.ts
+#: src/client/features/articles/ArticlesPage.tsx
 #: src/client/features/book-details/page-notices.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/feeds/feed-messages.ts
+#: src/client/features/feeds/FeedPage.tsx
 #: src/routes/account/journal/index.tsx
 msgid "Something went wrong. Try again in a few minutes."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Something went wrong. Try again."
 msgstr ""
 
 #: src/routes/library/index.tsx
@@ -4186,6 +4519,10 @@ msgstr ""
 msgid "Start review ({dueCount})"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Started"
+msgstr ""
+
 #: src/client/components/AccountMenu.tsx
 msgid "Stats"
 msgstr ""
@@ -4205,8 +4542,20 @@ msgstr ""
 msgid "Stopped at <0>{place}</0>"
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "Stopped: the site no longer has this feed. Follow it again to try again."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "Stopped: this feed hasn’t answered for over a week. Follow it again to try again."
+msgstr ""
+
 #: src/client/features/account/StorageSection.tsx
 msgid "Storage"
+msgstr ""
+
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Subscribe to newsletters with it, or forward them to it. Send an EPUB, PDF, Markdown or ZIP file as an attachment, up to 20 MB. Keep the address to yourself: anyone who has it can send you mail. If it leaks, make a new one."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -4246,8 +4595,24 @@ msgstr ""
 msgid "Text:"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "That address is too long."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "That address isn’t a web page. To read a PDF or EPUB, import it on My books."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "That address redirects somewhere else. Enter the address it redirects to."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "That address redirects too many times."
+msgstr ""
+
+#: src/client/features/articles/ArticlesPage.tsx
+msgid "That article wasn’t found. It may have been deleted already."
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
@@ -4302,6 +4667,10 @@ msgstr ""
 msgid "That ebook is already paired with another audiobook. Unpair it there first."
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "That feed wasn’t found. You may have unfollowed it already."
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "That file couldn’t be read. Choose the EPUB or PDF you imported."
 msgstr ""
@@ -4330,12 +4699,20 @@ msgstr ""
 msgid "That ISBN isn’t valid. Check it, or leave it empty."
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "That isn’t a web address. Paste one like https://example.com/a-long-read."
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "That isn’t an IP address or a range such as 203.0.113.0/24."
 msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
 msgid "That match had nothing new to add."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "That page is too large to save (over 5 MB)."
 msgstr ""
 
 #: src/client/features/passkeys/passkey-problems.ts
@@ -4347,6 +4724,8 @@ msgid "That request wasn’t understood. Reload and try again."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
+#: src/client/features/articles/ArticlesPage.tsx
+#: src/client/features/feeds/feed-messages.ts
 msgid "That request wasn’t understood. Try again."
 msgstr ""
 
@@ -4356,6 +4735,18 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "That single sign-on account is already linked to another Folio account."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "That site didn’t let Folio in. It may need a sign-in, or block apps like Folio."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "That site has no page at that address."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "That took too long. Save it again."
 msgstr ""
 
 #: src/client/features/passkeys/passkey-problems.ts
@@ -4380,6 +4771,10 @@ msgstr ""
 
 #: src/routes/account/review/index.tsx
 msgid "That wasn’t saved. Try again."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "That’s a Folio address. Open it in Folio instead."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -4434,6 +4829,10 @@ msgstr ""
 msgid "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that."
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "The Feed needs JavaScript."
+msgstr ""
+
 #: src/client/features/book-details/page-notices.ts
 msgid "The generated cover is back."
 msgstr ""
@@ -4452,6 +4851,34 @@ msgstr ""
 
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "The last 7 days"
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "The last check failed: Folio couldn’t reach the site. It will try again."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "The last check failed: Folio couldn’t read a feed there. It will try again."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "The last check failed: the address redirects too many times. It will try again."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "The last check failed: the feed is over 5 MB. It will try again."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "The last check failed: the feed’s address is on a private network. It will try again."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "The last check failed: the site didn’t let Folio in. It will try again."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "The last check failed: the site has no feed at that address. It will try again."
 msgstr ""
 
 #: src/client/features/reading-stats/StatsPage.tsx
@@ -4508,6 +4935,14 @@ msgstr ""
 
 #: src/routes/account/users/index.tsx
 msgid "They are signed out everywhere. You’ll see the new password once."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "This article has more text than an article can hold."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "This article is over {size} of text, the most an article can hold."
 msgstr ""
 
 #: src/client/features/offline/AudioDownloadButton.tsx
@@ -4720,8 +5155,20 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Turn off"
+msgstr ""
+
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Type {username} to confirm"
+msgstr ""
+
+#: src/client/features/feeds/FeedPage.tsx
+msgid "Unfollow"
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "Unfollowed. Its posts are gone from your Feed."
 msgstr ""
 
 #: src/routes/account/index.tsx
@@ -4755,6 +5202,10 @@ msgstr ""
 
 #: src/client/features/shelves/smart-form.ts
 msgid "Unrated"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Unread"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
@@ -5017,6 +5468,10 @@ msgstr ""
 msgid "You"
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "You already follow that feed."
+msgstr ""
+
 #: src/client/features/shelves/shelf-list.ts
 msgid "You already have a shelf by that name."
 msgstr ""
@@ -5029,6 +5484,18 @@ msgstr ""
 msgid "You can have up to {MAX_SHELVES_PER_USER, plural, other {# shelves}}."
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "You don’t follow any feeds yet."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "You follow {max} feeds, the most Folio keeps. Unfollow one first."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "You follow as many feeds as Folio keeps. Unfollow one first."
+msgstr ""
+
 #: src/client/features/account/access-token-text.ts
 msgid "You have {max} access tokens, the most an account can have. Revoke one to make another."
 msgstr ""
@@ -5039,6 +5506,14 @@ msgstr ""
 
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "You have {max} passkeys, the most an account can have. Remove one to add another."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "You have {max} saved articles, the most an account can keep. Delete one to save another."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "You have as many saved articles as an account can keep. Delete one to save another."
 msgstr ""
 
 #: src/client/features/account/access-token-text.ts
@@ -5077,8 +5552,24 @@ msgstr ""
 msgid "You’re signed in as <0>{username}</0>. Sign out first to create another account."
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "You’re signed out. Sign in again to follow feeds."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "You’re signed out. Sign in again to save articles."
+msgstr ""
+
+#: src/client/features/feeds/FeedPage.tsx
+msgid "You’re signed out. Sign in again to see your Feed."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "You’re the only admin. Make someone else an admin on the Users page first."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "You’ve already saved this article."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -5110,6 +5601,14 @@ msgstr ""
 msgid "You’ve been signed out. Sign in to keep a queue."
 msgstr ""
 
+#: src/client/features/feeds/feed-messages.ts
+msgid "You’ve followed a lot of feeds in the last hour. Try again after {time}."
+msgstr ""
+
+#: src/client/features/feeds/feed-messages.ts
+msgid "You’ve followed a lot of feeds in the last hour. Try again later."
+msgstr ""
+
 #: src/client/features/book-details/lookup-problems.ts
 msgid "You’ve looked up 30 times in the last hour. Try again later."
 msgstr ""
@@ -5124,6 +5623,14 @@ msgstr ""
 
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "You’ve reached {max} flashcards. Delete some on the Flashcards page to save more."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "You’ve saved a lot in the last hour. Try again after {time}."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "You’ve saved a lot in the last hour. Try again later."
 msgstr ""
 
 #: src/client/features/reading-stats/year-text.ts
@@ -5170,6 +5677,10 @@ msgstr ""
 msgid "Your account isn’t linked to {name}. Link it to sign in with {name} as well as your password and passkeys."
 msgstr ""
 
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Your address"
+msgstr ""
+
 #: src/client/features/book-journal/JournalPage.tsx
 #: src/client/features/flashcards/FlashcardsPage.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
@@ -5187,6 +5698,10 @@ msgstr ""
 
 #: src/routes/account/index.tsx
 msgid "Your current address stays in use until you confirm the new one."
+msgstr ""
+
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Your current address will stop working at once."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -5233,6 +5748,18 @@ msgstr ""
 msgid "Your files"
 msgstr ""
 
+#: src/client/features/mail-in/MailAddressSection.tsx
+msgid "Your Folio email address"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Your Folio email address is off. Mail already waiting stays until you save or discard it."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Your Folio email address is ready."
+msgstr ""
+
 #: src/client/features/book-details/CoverChooser.tsx
 msgid "Your image"
 msgstr ""
@@ -5255,6 +5782,10 @@ msgstr ""
 
 #: src/client/features/account/NewAccessToken.tsx
 msgid "Your new access token"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Your new address is ready. The old one no longer works."
 msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx

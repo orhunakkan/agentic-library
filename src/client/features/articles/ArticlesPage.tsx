@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Notice } from '~/client/features/account/ui'
 import { MailAddressSection } from '~/client/features/mail-in/MailAddressSection'
@@ -25,10 +28,10 @@ export type ArticlesNotice = ArticlesDone | ArticlesError
 
 const isDone = (notice: ArticlesNotice): notice is ArticlesDone => Object.hasOwn(DONE_TEXT, notice)
 
-const NOTICE_TEXT: Record<ArticlesError, string> = {
-  missing: 'That article wasn’t found. It may have been deleted already.',
-  invalid: 'That request wasn’t understood. Try again.',
-  unavailable: 'Something went wrong. Try again in a few minutes.',
+const NOTICE_TEXT: Record<ArticlesError, MessageDescriptor> = {
+  missing: msg`That article wasn’t found. It may have been deleted already.`,
+  invalid: msg`That request wasn’t understood. Try again.`,
+  unavailable: msg`Something went wrong. Try again in a few minutes.`,
 }
 
 const VIEW_HREFS: Record<ArticlesView, string> = {
@@ -44,8 +47,9 @@ function split(articles: readonly ArticleView[]): Record<ArticlesView, ArticleVi
 }
 
 function ViewTabs({ open, counts }: { open: ArticlesView; counts: Record<ArticlesView, number> }) {
+  const { t } = useLingui()
   return (
-    <nav aria-label="Saved articles" className="mt-8 flex w-fit gap-1 rounded-xl bg-inset p-1">
+    <nav aria-label={t`Saved articles`} className="mt-8 flex w-fit gap-1 rounded-xl bg-inset p-1">
       {(['inbox', 'archive'] as const).map((view) => (
         <AppLink
           key={view}
@@ -59,7 +63,7 @@ function ViewTabs({ open, counts }: { open: ArticlesView; counts: Record<Article
             view === open ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
           )}
         >
-          {viewLabel(view, counts[view])}
+          {t(viewLabel(view, counts[view]))}
         </AppLink>
       ))}
     </nav>
@@ -79,24 +83,25 @@ export function ArticlesPage({
   shareId?: string
   notice?: ArticlesNotice
 }) {
+  const { t } = useLingui()
   const hydrated = useMounted()
   return (
-    <AccountPage eyebrow="Account" title="Articles" titleTestId="articles-title" lead={INTRO}>
+    <AccountPage eyebrow={t`Account`} title={t`Articles`} titleTestId="articles-title" lead={t(INTRO)}>
       {notice && isDone(notice) && (
         <Notice kind="success" data-testid="articles-done">
-          {DONE_TEXT[notice]}
+          {t(DONE_TEXT[notice])}
         </Notice>
       )}
       {notice && !isDone(notice) && (
         <Notice kind="error" data-testid="articles-notice">
-          {NOTICE_TEXT[notice]}
+          {t(NOTICE_TEXT[notice])}
         </Notice>
       )}
       {state.state === 'ready' ? (
         <ReadyArticles state={state} view={view} hydrated={hydrated} initialUrl={initialUrl} shareId={shareId} />
       ) : (
         <Notice kind="error" data-testid="articles-error">
-          {articleProblemText(state.state === 'signed_out' ? 'signed_out' : 'failed')}
+          {t(articleProblemText(state.state === 'signed_out' ? 'signed_out' : 'failed'))}
         </Notice>
       )}
     </AccountPage>
@@ -116,6 +121,7 @@ function ReadyArticles({
   initialUrl?: string
   shareId?: string
 }) {
+  const { t } = useLingui()
   const tabs = split(state.articles)
   const shown = tabs[view]
   return (
@@ -139,17 +145,17 @@ function ReadyArticles({
             />
           ) : (
             <p className="mt-8 text-[14.5px] font-medium text-ink" data-testid="articles-needs-javascript">
-              {NEEDS_JAVASCRIPT}
+              {t(NEEDS_JAVASCRIPT)}
             </p>
           )}
         </>
       )}
       <p className="mt-10 text-[14px] font-medium text-muted" data-testid="articles-count">
-        {countText(state.articles.length, state.max)}
+        {t(countText(state.articles.length, state.max))}
       </p>
       {shown.length === 0 ? (
         <p className="mt-4 text-[15px] text-body" data-testid="articles-empty">
-          {view === 'inbox' ? EMPTY_INBOX : EMPTY_ARCHIVE}
+          {t(view === 'inbox' ? EMPTY_INBOX : EMPTY_ARCHIVE)}
         </p>
       ) : (
         <ul className="mt-4 flex flex-col gap-4">
@@ -158,7 +164,7 @@ function ReadyArticles({
           ))}
         </ul>
       )}
-      <p className="mt-5 text-[13.5px] text-muted">{DELETE_NOTE}</p>
+      <p className="mt-5 text-[13.5px] text-muted">{t(DELETE_NOTE)}</p>
     </>
   )
 }

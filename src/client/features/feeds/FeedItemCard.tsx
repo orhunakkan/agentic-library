@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { LocalDate } from '~/client/features/account/ui'
@@ -38,6 +39,7 @@ export function FeedItemCard({
   limits: InstanceLimits
   onDismissed: (id: string) => void
 }) {
+  const { t, i18n } = useLingui()
   const [state, setState] = useState<State>({ kind: 'idle' })
   const [dismissing, setDismissing] = useState(false)
   const [dismissFailed, setDismissFailed] = useState(false)
@@ -117,7 +119,8 @@ export function FeedItemCard({
               onClick={() => item.url && void save(item.url)}
               data-testid="feed-item-save"
             >
-              Save<span className="sr-only"> {item.title}</span>
+              {t`Save`}
+              <span className="sr-only"> {item.title}</span>
             </button>
           )}
           <button
@@ -127,34 +130,41 @@ export function FeedItemCard({
             onClick={() => void dismiss()}
             data-testid="feed-item-dismiss"
           >
-            Dismiss<span className="sr-only"> {item.title}</span>
+            {t`Dismiss`}
+            <span className="sr-only"> {item.title}</span>
           </button>
         </div>
       )}
       <p className="mt-2 text-[14.5px] text-muted empty:hidden" aria-live="polite" data-testid="feed-item-status">
-        {state.kind === 'saving' && progressText(state.progress)}
+        {state.kind === 'saving' && t(progressText(state.progress))}
         {state.kind === 'saved' && (
           <>
-            Saved.{' '}
+            {t`Saved.`}{' '}
             <AppLink
               href={privateBookHref(state.articleId)}
               preload={false}
               className={`${link} text-ink`}
               data-testid="feed-item-read"
             >
-              Read it
+              {t`Read it`}
             </AppLink>
           </>
         )}
       </p>
       {state.kind === 'error' && (
         <p className="mt-2 text-[14.5px] text-red-700 dark:text-red-300" role="alert" data-testid="feed-item-error">
-          {articleProblemText(state.failure.problem, { max: state.failure.max, retryAt: state.failure.retryAt })}
+          {t(
+            articleProblemText(state.failure.problem, {
+              max: state.failure.max,
+              retryAt: state.failure.retryAt,
+              locale: i18n.locale,
+            }),
+          )}
         </p>
       )}
       {dismissFailed && (
         <p className="mt-2 text-[14.5px] text-red-700 dark:text-red-300" role="alert" data-testid="feed-item-error">
-          Couldn’t dismiss it. Try again.
+          {t`Couldn’t dismiss it. Try again.`}
         </p>
       )}
     </li>

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { MailAddressSection } from '~/client/features/mail-in/MailAddressSection'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 const ADDRESS = 'abcdefghijklmnopqrstuvwxyz@in.example.com'
@@ -137,4 +137,9 @@ describe('MailAddressSection’s text', () => {
       expect(visibleText(document.body)).toMatchSnapshot()
     },
   )
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, address, hydrated, act, shown) => {
+    await showState(address, hydrated, act, shown, 'en-XA')
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
+  })
 })

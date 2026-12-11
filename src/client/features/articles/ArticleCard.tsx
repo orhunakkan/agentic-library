@@ -1,20 +1,23 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { AppLink } from '~/client/components/AppLink'
-import { agoText } from '~/client/features/github-repos/repo-messages'
 import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { cn } from '~/client/lib/cn'
 import type { ArticlesView, ArticleView } from '~/shared/articles/contract'
 import { privateBookSlug } from '~/shared/content/book-slug'
-import { cardLine, READ_STATE_TEXT } from './article-messages'
+import { intlLocale } from '~/shared/i18n/intl-locale'
+import { agoText, cardLine, READ_STATE_TEXT } from './article-messages'
 
 function Ago({ iso }: { iso: string }) {
+  const { t, i18n } = useLingui()
   return (
-    <time dateTime={iso} title={new Date(iso).toLocaleString('en-GB')} suppressHydrationWarning>
-      {agoText(iso)}
+    <time dateTime={iso} title={new Date(iso).toLocaleString(intlLocale(i18n.locale))} suppressHydrationWarning>
+      {t(agoText(iso))}
     </time>
   )
 }
 
 function ReadState({ article }: { article: ArticleView }) {
+  const { t } = useLingui()
   return (
     <p
       className={cn(
@@ -27,7 +30,7 @@ function ReadState({ article }: { article: ArticleView }) {
       {article.read === 'unread' && (
         <span className="size-2 rounded-full bg-accent" aria-hidden data-testid="article-unread-dot" />
       )}
-      {READ_STATE_TEXT[article.read]}
+      {t(READ_STATE_TEXT[article.read])}
     </p>
   )
 }
@@ -75,6 +78,8 @@ function CardAction({
 }
 
 export function ArticleCard({ article, view }: { article: ArticleView; view: ArticlesView }) {
+  const { t } = useLingui()
+  const line = t(cardLine(article.site, article.words))
   const archived = article.archivedAt !== null
   return (
     <li
@@ -95,7 +100,9 @@ export function ArticleCard({ article, view }: { article: ArticleView; view: Art
           </AppLink>
         </h2>
         <p className="mt-2 text-[14px] text-muted">
-          {cardLine(article.site, article.words)} · saved <Ago iso={article.savedAt} />
+          <Trans>
+            {line} · saved <Ago iso={article.savedAt} />
+          </Trans>
         </p>
         <ReadState article={article} />
       </div>
@@ -104,18 +111,18 @@ export function ArticleCard({ article, view }: { article: ArticleView; view: Art
         {archived ? (
           <CardAction
             intent="unarchive"
-            label="Move to inbox"
+            label={t`Move to inbox`}
             article={article}
             view={view}
             data-testid="article-unarchive"
           />
         ) : (
-          <CardAction intent="archive" label="Archive" article={article} view={view} data-testid="article-archive" />
+          <CardAction intent="archive" label={t`Archive`} article={article} view={view} data-testid="article-archive" />
         )}
         {article.read === 'read' ? (
           <CardAction
             intent="unread"
-            label="Mark as unread"
+            label={t`Mark as unread`}
             article={article}
             view={view}
             data-testid="article-mark-unread"
@@ -123,13 +130,20 @@ export function ArticleCard({ article, view }: { article: ArticleView; view: Art
         ) : (
           <CardAction
             intent="read"
-            label="Mark as read"
+            label={t`Mark as read`}
             article={article}
             view={view}
             data-testid="article-mark-read"
           />
         )}
-        <CardAction intent="delete" label="Delete" article={article} view={view} danger data-testid="article-delete" />
+        <CardAction
+          intent="delete"
+          label={t`Delete`}
+          article={article}
+          view={view}
+          danger
+          data-testid="article-delete"
+        />
       </div>
     </li>
   )
