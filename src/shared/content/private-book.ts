@@ -462,7 +462,11 @@ export interface AudiobookPair {
 
 const UNPAIRED: AudiobookPair = { ebook: null, choices: [] }
 
-export function fileSize(bytes: number): string {
+/**
+ * A file's size as the server's English facts write it: KB under a megabyte, one decimal under 10 MB, whole MB above.
+ * The page writes the same rule in the reader's language with `fileSizeMessage`.
+ */
+function fileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
   const mb = bytes / (1024 * 1024)
   return `${mb.toFixed(mb < 10 ? 1 : 0).replace(/\.0$/, '')} MB`

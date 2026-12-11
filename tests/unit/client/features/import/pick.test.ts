@@ -56,21 +56,21 @@ const pickRefusal = (...args: Parameters<typeof refusalOf>) => {
 
 describe('pickRefusal', () => {
   it('refuses a book or an audiobook at the book limit it is given, and names it', () => {
-    expect(pickRefusal('audio', 0, 2)).toBeNull()
-    expect(pickRefusal('book', 1, 2)).toBeNull()
-    expect(pickRefusal('book', 2, 2)).toBe('Your library holds up to 2 books. Delete one to import another.')
-    expect(pickRefusal('audio', 2, 2)).toBe('Your library holds up to 2 books. Delete one to import another.')
-    expect(pickRefusal('book', 30, 25)).toBe('Your library holds up to 25 books. Delete one to import another.')
-    expect(pickRefusal('mixed', 30, 2)).toBeNull()
+    expect(pickRefusal('audio', 0, 2, 'en')).toBeNull()
+    expect(pickRefusal('book', 1, 2, 'en')).toBeNull()
+    expect(pickRefusal('book', 2, 2, 'en')).toBe('Your library holds up to 2 books. Delete one to import another.')
+    expect(pickRefusal('audio', 2, 2, 'en')).toBe('Your library holds up to 2 books. Delete one to import another.')
+    expect(pickRefusal('book', 30, 25, 'en')).toBe('Your library holds up to 25 books. Delete one to import another.')
+    expect(pickRefusal('mixed', 30, 2, 'en')).toBeNull()
   })
 
   it('refuses when the library has no room for as many books as the import makes', () => {
-    expect(pickRefusal('book', 0, 2, 2)).toBeNull()
-    expect(pickRefusal('book', 1, 2, 2)).toBe('Your library holds up to 2 books. Delete one to import another.')
+    expect(pickRefusal('book', 0, 2, 'en', 2)).toBeNull()
+    expect(pickRefusal('book', 1, 2, 'en', 2)).toBe('Your library holds up to 2 books. Delete one to import another.')
   })
 
   it('refuses several books only when the library has no room for any', () => {
-    expect(pickRefusal('books', 24, 25)).toBeNull()
-    expect(pickRefusal('books', 25, 25)).toBe('Your library holds up to 25 books. Delete one to import another.')
+    expect(pickRefusal('books', 24, 25, 'en')).toBeNull()
+    expect(pickRefusal('books', 25, 25, 'en')).toBe('Your library holds up to 25 books. Delete one to import another.')
   })
 })

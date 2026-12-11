@@ -1,6 +1,12 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
-import { factLabel, factValue, fileSizeMessage, lengthMessage } from '~/client/features/book-details/book-facts'
+import {
+  factLabel,
+  factValue,
+  fileSizeMessage,
+  lengthMessage,
+  seriesNumberIn,
+} from '~/client/features/book-details/book-facts'
 import type { PrivateBookFact } from '~/shared/content/private-book'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
@@ -55,6 +61,30 @@ describe('a private book’s facts', () => {
       '30 MB',
     ])
     expect(english._(fileSizeMessage(4.5 * 1024 * 1024, 'de'))).toBe('4,5 MB')
+  })
+
+  it('writes a thousand or more without grouping, as the server’s English did', () => {
+    expect(english._(fileSizeMessage(1000 * 1024, 'en-GB'))).toBe('1000 KB')
+    expect(english._(fileSizeMessage(1536 * 1024 * 1024, 'en-GB'))).toBe('1536 MB')
+    const files: PrivateBookFact = {
+      key: 'files',
+      label: 'Files',
+      value: '1200 MP3 files · 1536 MB',
+      files: { type: 'mp3', count: 1200, bytes: 1536 * 1024 * 1024 },
+    }
+    expect(say(factValue(files, 'en-GB', (m) => english._(m)))).toBe(files.value)
+    const series: PrivateBookFact = {
+      key: 'series',
+      label: 'Series',
+      value: 'Discworld, book 1000.25',
+      series: { name: 'Discworld', number: 1000.25 },
+    }
+    expect(say(factValue(series, 'en-GB', (m) => english._(m)))).toBe(series.value)
+  })
+
+  it('writes a book’s number in its series as the server’s English did: two decimals at most, never grouped', () => {
+    expect([1, 1.5, 2.125, 1000].map((n) => seriesNumberIn('en', n))).toEqual(['1', '1.5', '2.13', '1000'])
+    expect(seriesNumberIn('de', 1000.5)).toBe('1000,5')
   })
 
   it('leaves no English in the pseudo-locale but the data', () => {

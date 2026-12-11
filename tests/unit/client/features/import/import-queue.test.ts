@@ -23,7 +23,7 @@ import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
 const en = (message: MessageDescriptor) => english._(message)
-const bookQuotaText = (max: number) => en(bookQuotaMessage(max))
+const bookQuotaText = (max: number) => en(bookQuotaMessage(max, 'en'))
 const SOURCE_TOO_LARGE = en(SOURCE_TOO_LARGE_MESSAGE)
 const IMPORT_PROBLEM_TEXT = {
   invalid: en(IMPORT_PROBLEMS.invalid),
@@ -36,7 +36,7 @@ const inEnglish = (state: QueueState) => ('message' in state ? { ...state, messa
 
 const file = (name: string) => new File(['x'], name)
 const files = (n: number) => Array.from({ length: n }, (_, i) => file(`book ${i + 1}.epub`))
-const ROOM = { bookCount: 0, maxBooks: 25 }
+const ROOM = { bookCount: 0, maxBooks: 25, locale: 'en' }
 
 const draftOf = (title: string): DraftBook => ({
   title,
@@ -130,7 +130,7 @@ describe('queueFiles', () => {
   })
 
   it('refuses the files past the room left in the library, naming the book limit', () => {
-    const items = queueFiles(files(4), { bookCount: 23, maxBooks: 25 })
+    const items = queueFiles(files(4), { bookCount: 23, maxBooks: 25, locale: 'en' })
     expect(items.map((item) => inEnglish(item.state))).toEqual([
       { kind: 'waiting' },
       { kind: 'waiting' },
@@ -142,7 +142,7 @@ describe('queueFiles', () => {
   it('refuses a file it can’t read, or one too large, at once, without taking a place', () => {
     const large = file('large.epub')
     Object.defineProperty(large, 'size', { value: MAX_SOURCE_BYTES + 1 })
-    const items = queueFiles([file('photo.jpg'), large, file('a.epub')], { bookCount: 24, maxBooks: 25 })
+    const items = queueFiles([file('photo.jpg'), large, file('a.epub')], { bookCount: 24, maxBooks: 25, locale: 'en' })
     expect(states(items)).toEqual([
       ['photo.jpg', { kind: 'refused', message: UNKNOWN_FILE_TEXT }],
       ['large.epub', { kind: 'refused', message: SOURCE_TOO_LARGE }],

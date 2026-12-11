@@ -15,7 +15,7 @@ function Ago({ iso }: { iso: string }) {
       title={formatDate(i18n.locale, iso, { dateStyle: 'short', timeStyle: 'medium' })}
       suppressHydrationWarning
     >
-      {t(agoText(iso))}
+      {t(agoText(i18n.locale, iso))}
     </time>
   )
 }

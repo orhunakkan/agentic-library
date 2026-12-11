@@ -52,6 +52,13 @@ describe('storageLines', () => {
     expect(audio?.text).toBe('0 KB of 1 GB of audiobooks')
   })
 
+  it('writes a thousand or more without grouping, as it did before translation', () => {
+    const limits = { ...HOSTED, books: 2000, articles: 1500 }
+    const [books, articles] = storageLines(storage({ bookCount: 1200, articleCount: 1000, limits }))
+    expect(books?.text).toBe('1200 of 2000 books')
+    expect(articles?.text).toBe('1000 of 1500 saved articles')
+  })
+
   it('leaves out the audiobooks when they are off on this server', () => {
     expect(storageLines(storage({ audiobooks: false })).map((line) => line.key)).toEqual([
       'books',

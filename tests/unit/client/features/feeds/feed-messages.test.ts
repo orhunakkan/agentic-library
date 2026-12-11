@@ -87,13 +87,13 @@ describe('feedStatusText', () => {
 describe('checkedText', () => {
   it('says when the feed was last checked', () => {
     const now = Date.parse('2026-12-09T12:00:00Z')
-    expect(say(checkedText('2026-12-09T11:55:00.000Z', now))).toBe('Checked 5 minutes ago')
-    expect(say(checkedText(null, now))).toBe('Not checked yet')
+    expect(say(checkedText('en', '2026-12-09T11:55:00.000Z', now))).toBe('Checked 5 minutes ago')
+    expect(say(checkedText('en', null, now))).toBe('Not checked yet')
   })
 
   it('counts in the largest unit that fits', () => {
     const now = Date.parse('2026-12-09T12:00:00Z')
-    const checked = (minutes: number) => say(checkedText(new Date(now - minutes * 60_000).toISOString(), now))
+    const checked = (minutes: number) => say(checkedText('en', new Date(now - minutes * 60_000).toISOString(), now))
     expect([checked(0), checked(1), checked(60), checked(180), checked(60 * 24), checked(60 * 72)]).toEqual([
       'Checked just now',
       'Checked 1 minute ago',
@@ -104,8 +104,13 @@ describe('checkedText', () => {
     ])
   })
 
+  it('writes a thousand days or more without grouping, as it did before translation', () => {
+    const now = Date.parse('2026-12-09T12:00:00Z')
+    expect(say(checkedText('en', new Date(now - 1200 * 86_400_000).toISOString(), now))).toBe('Checked 1200 days ago')
+  })
+
   it('takes now as now when it isn’t given', () => {
-    expect(say(checkedText(new Date().toISOString()))).toBe('Checked just now')
+    expect(say(checkedText('en', new Date().toISOString()))).toBe('Checked just now')
   })
 })
 
@@ -137,9 +142,9 @@ describe('the messages in the pseudo-locale', () => {
     followProblemText({ problem: 'limited', retryAt: '2026-12-09T11:05:00.000Z' }, 'UTC', 'en-XA'),
     ...problems.map((problem) => feedStatusText({ ...FEED, problem })),
     ...problems.map((problem) => feedStatusText({ ...FEED, problem, stopped: true })),
-    checkedText(null, now),
+    checkedText('en-XA', null, now),
     ...[0, 1, 5, 60, 180, 1440, 4320].map((minutes) =>
-      checkedText(new Date(now - minutes * 60_000).toISOString(), now),
+      checkedText('en-XA', new Date(now - minutes * 60_000).toISOString(), now),
     ),
   ]
 

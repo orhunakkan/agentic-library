@@ -88,8 +88,8 @@ function serverUnreadableText(reason: string): MessageDescriptor {
 /** Writes a number of bytes as the page does, such as 1.5 GB: `byteSize`. */
 export type SizeText = (bytes: number) => string
 
-/** What went wrong, in the reader's language; `size` writes the limits that are sizes. */
-export function problemText(problem: AudiobookProblem, size: SizeText): MessageDescriptor {
+/** What went wrong, in the reader's language; `size` writes the limits that are sizes, and `locale` the counts. */
+export function problemText(problem: AudiobookProblem, size: SizeText, locale: string): MessageDescriptor {
   switch (problem.code) {
     case 'mixed':
       return msg`Pick one M4B file, or the MP3 files of one audiobook.`
@@ -125,7 +125,7 @@ export function problemText(problem: AudiobookProblem, size: SizeText): MessageD
     case 'server-full':
       return msg`The server is short of space for audiobooks right now. Try again later.`
     case 'books':
-      return bookQuotaText(problem.max)
+      return bookQuotaText(problem.max, locale)
     case 'rate':
       return msg`You’ve imported 10 books in the last hour. Try again later.`
     case 'server-unreadable':

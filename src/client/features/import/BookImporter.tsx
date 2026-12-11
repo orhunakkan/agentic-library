@@ -224,7 +224,13 @@ export function BookImporter({
       narration: overlay ? { overlay, check: null, keep: true } : undefined,
     })
     if (!overlay) return
-    const check = await checkNarration(overlay, { audiobooks, audioBytesUsed, bookCount, limits }).catch(() => ({
+    const check = await checkNarration(overlay, {
+      audiobooks,
+      audioBytesUsed,
+      bookCount,
+      limits,
+      locale: i18n.locale,
+    }).catch(() => ({
       kind: 'refused' as const,
       reason: msg`Its audio couldn’t be read.`,
     }))
@@ -405,16 +411,17 @@ export function BookImporter({
   function pick(files: File[]) {
     const route = routePick(files)
     if (!route) return
-    const refused = pickRefusal(route.kind, bookCount, limits.books)
+    const refused = pickRefusal(route.kind, bookCount, limits.books, i18n.locale)
     if (refused) {
       picks.invalidate()
       return backToPicker(refused)
     }
     if (route.kind === 'book') return void read(route.file)
     picks.invalidate()
-    if (route.kind === 'books') return void runFiles(queueFiles(route.files, { bookCount, maxBooks: limits.books }))
-    if (route.kind === 'mixed') return backToPicker(problemText(problem('mixed'), size))
-    if (!audiobooks) return backToPicker(problemText(problem('off'), size))
+    if (route.kind === 'books')
+      return void runFiles(queueFiles(route.files, { bookCount, maxBooks: limits.books, locale: i18n.locale }))
+    if (route.kind === 'mixed') return backToPicker(problemText(problem('mixed'), size, i18n.locale))
+    if (!audiobooks) return backToPicker(problemText(problem('off'), size, i18n.locale))
     setStage({ kind: 'audio', files: route.files })
   }
 
@@ -615,7 +622,7 @@ function Picker({
   audiobooks: boolean
   onFiles: (files: File[]) => void
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const [over, setOver] = useState(false)
   const id = useId()
   const drop = (e: DragEvent) => {
@@ -686,7 +693,7 @@ function Picker({
             <p id={`${id}-audio-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
               {audiobooks
                 ? t`An audiobook is one M4B file, or all the MP3 files of one audiobook: pick them together. An EPUB with its own narration may be larger, up to your audiobook limit, and its narration is uploaded as an audiobook.`
-                : t(problemText(problem('off'), String))}
+                : t(problemText(problem('off'), String, i18n.locale))}
             </p>
           </>
         )}

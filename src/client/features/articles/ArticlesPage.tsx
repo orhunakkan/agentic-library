@@ -121,7 +121,7 @@ function ReadyArticles({
   initialUrl?: string
   shareId?: string
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const tabs = split(state.articles)
   const shown = tabs[view]
   return (
@@ -151,7 +151,7 @@ function ReadyArticles({
         </>
       )}
       <p className="mt-10 text-[14px] font-medium text-muted" data-testid="articles-count">
-        {t(countText(state.articles.length, state.max))}
+        {t(countText(state.articles.length, state.max, i18n.locale))}
       </p>
       {shown.length === 0 ? (
         <p className="mt-4 text-[15px] text-body" data-testid="articles-empty">

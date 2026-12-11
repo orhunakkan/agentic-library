@@ -3,7 +3,6 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import {
   buildPrivateAudiobookPage,
   buildPrivateBookPage,
-  fileSize,
   myArticles,
   myShelf,
   partialChapterBook,
@@ -349,16 +348,6 @@ describe('the ebook page’s paired audiobook', () => {
         (e) => e.pageHref,
       ),
     ).toEqual([null, `/read/${SLUG}/one`, `/read/${SLUG}/one`])
-  })
-})
-
-describe('fileSize', () => {
-  it('says KB under a megabyte, one decimal under 10 MB, and whole MB above', () => {
-    expect(fileSize(200)).toBe('1 KB')
-    expect(fileSize(36_453)).toBe('36 KB')
-    expect(fileSize(4.5 * 1024 * 1024)).toBe('4.5 MB')
-    expect(fileSize(5 * 1024 * 1024)).toBe('5 MB')
-    expect(fileSize(482 * 1024 * 1024 + 7)).toBe('482 MB')
   })
 })
 

@@ -63,14 +63,14 @@ const refused = (message: MessageDescriptor): QueueState => ({ kind: 'refused', 
  */
 export function queueFiles(
   files: readonly File[],
-  { bookCount, maxBooks }: { bookCount: number; maxBooks: number },
+  { bookCount, maxBooks, locale }: { bookCount: number; maxBooks: number; locale: string },
 ): QueueItem[] {
   const room = Math.max(0, maxBooks - bookCount)
   let queued = 0
   const stateOf = (file: File): QueueState => {
     if (!sourceKind(file.name)) return refused(UNKNOWN_FILE)
     if (file.size > MAX_SOURCE_BYTES) return refused(SOURCE_TOO_LARGE)
-    if (queued >= room) return refused(bookQuotaText(maxBooks))
+    if (queued >= room) return refused(bookQuotaText(maxBooks, locale))
     if (queued >= IMPORTS_PER_HOUR) return refused(TOO_MANY_TEXT)
     queued++
     return { kind: 'waiting' }

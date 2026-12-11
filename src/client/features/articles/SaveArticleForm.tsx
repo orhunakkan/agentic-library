@@ -124,7 +124,7 @@ export function SaveArticleForm({
         {state.kind === 'saving' && t(progressText(state.progress))}
         {state.kind === 'saved' && (
           <>
-            {t(savedText(state.failed, state.capped))}{' '}
+            {t(savedText(state.failed, state.capped, i18n.locale))}{' '}
             <AppLink
               href={readHref(state.id)}
               preload={false}

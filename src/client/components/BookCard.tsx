@@ -1,8 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Headphones } from 'lucide-react'
+import { seriesNumberIn } from '~/client/features/book-details/book-facts'
 import { cn } from '~/client/lib/cn'
 import type { ShelfBook } from '~/shared/content/library'
-import { intlLocale } from '~/shared/i18n/intl-locale'
 import { AppLink } from './AppLink'
 import { BookCover } from './BookCover'
 
@@ -39,7 +39,7 @@ export function BookCard({ book, large }: { book: ShelfBook; large?: boolean }) 
         <p className="mt-0.5 truncate text-[13px] text-subtle" data-testid="book-card-series">
           {book.series.number === null
             ? book.series.name
-            : `${book.series.name} · ${book.series.number.toLocaleString(intlLocale(i18n.locale), { maximumFractionDigits: 2 })}`}
+            : `${book.series.name} · ${seriesNumberIn(i18n.locale, book.series.number)}`}
         </p>
       )}
       {book.hasAudio && (

@@ -2,6 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { agoOf, articleProblemText, clockTime } from '~/client/features/articles/article-messages'
 import type { FeedProblem, FeedView } from '~/shared/feeds/contract'
+import { formatCount } from '~/shared/i18n/intl-format'
 import type { FollowFailure } from './feed-client'
 
 export const FEED_INTRO = msg`Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.`
@@ -65,13 +66,15 @@ export function feedStatusText(feed: FeedView): MessageDescriptor | null {
   return feed.problem ? LAST_CHECK[feed.problem] : null
 }
 
-/** When Folio last checked a feed. */
-export function checkedText(checkedAt: string | null, now = Date.now()): MessageDescriptor {
+/** When Folio last checked a feed, written for `locale`. */
+export function checkedText(locale: string, checkedAt: string | null, now = Date.now()): MessageDescriptor {
   if (!checkedAt) return msg`Not checked yet`
   const ago = agoOf(checkedAt, now)
   if (ago.unit === 'now') return msg`Checked just now`
   const { count } = ago
-  if (ago.unit === 'minute') return msg`Checked ${plural(count, { one: '# minute ago', other: '# minutes ago' })}`
-  if (ago.unit === 'hour') return msg`Checked ${plural(count, { one: '# hour ago', other: '# hours ago' })}`
-  return msg`Checked ${plural(count, { one: '# day ago', other: '# days ago' })}`
+  const span = formatCount(locale, count)
+  if (ago.unit === 'minute')
+    return msg`Checked ${plural(count, { one: `${span} minute ago`, other: `${span} minutes ago` })}`
+  if (ago.unit === 'hour') return msg`Checked ${plural(count, { one: `${span} hour ago`, other: `${span} hours ago` })}`
+  return msg`Checked ${plural(count, { one: `${span} day ago`, other: `${span} days ago` })}`
 }

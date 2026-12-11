@@ -40,8 +40,8 @@ import { mount } from '../../../../support/client/mount'
 /** The importer's messages as an English page says them. */
 const english = testI18n('en')
 const en = (message: MessageDescriptor) => english._(message)
-const problemText = (found: AudiobookProblem) => en(problemMessage(found, (bytes) => byteSize(english, bytes)))
-const bookQuotaText = (max: number) => en(bookQuotaMessage(max))
+const problemText = (found: AudiobookProblem) => en(problemMessage(found, (bytes) => byteSize(english, bytes), 'en'))
+const bookQuotaText = (max: number) => en(bookQuotaMessage(max, 'en'))
 const IMPORT_PROBLEM_TEXT = {
   rate: (retryAt?: string) => en(IMPORT_PROBLEMS.rate(retryAt, 'en')),
   'signed-out': en(IMPORT_PROBLEMS['signed-out']),

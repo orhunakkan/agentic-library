@@ -46,9 +46,9 @@ import type { CoverFrom } from './private-book-save'
 /** Why a narration isn't imported: a message, or an audiobook problem, which the page words with its sizes. */
 export type NarrationReason = MessageDescriptor | AudiobookProblem
 
-/** A reason in the page's language; `size` writes a size as the page does. */
-export const narrationReason = (reason: NarrationReason, size: SizeText): MessageDescriptor =>
-  'code' in reason ? problemText(reason, size) : reason
+/** A reason in the page's language; `size` writes a size as the page does, and `locale` a count. */
+export const narrationReason = (reason: NarrationReason, size: SizeText, locale: string): MessageDescriptor =>
+  'code' in reason ? problemText(reason, size, locale) : reason
 
 export type NarrationCheck = { kind: 'ready' } | { kind: 'off' } | { kind: 'refused'; reason: NarrationReason }
 
@@ -57,6 +57,8 @@ export interface NarrationContext {
   audioBytesUsed: number
   bookCount: number
   limits: InstanceLimits
+  /** The page's locale, which a refusal's counts are written for. */
+  locale: string
 }
 
 const COMPRESSED = msg`Its audio files are compressed inside the EPUB.`
@@ -80,7 +82,7 @@ export async function checkNarration(overlay: EpubOverlay, context: NarrationCon
   if (overlay.audio.length > MAX_AUDIO_FILES) return refused(problem('files'))
   if (bytes > limits.audiobookBytes) return refused({ code: 'large', max: limits.audiobookBytes })
   if (audioBytesUsed + bytes > limits.userAudioBytes) return refused({ code: 'room', max: limits.userAudioBytes })
-  const books = pickRefusal('book', context.bookCount, limits.books, 2)
+  const books = pickRefusal('book', context.bookCount, limits.books, context.locale, 2)
   if (books) return refused(books)
   if (overlay.clips.length > MAX_OVERLAY_CLIPS) return refused(TOO_MANY_CLIPS)
   const kinds = new Set<AudioFileType>()
@@ -95,19 +97,20 @@ export async function checkNarration(overlay: EpubOverlay, context: NarrationCon
 
 /**
  * The review's note on a narrated EPUB: how long its narration is (`length`, as the page writes it), and what becomes
- * of it; `translate` and `size` say a refusal's reason in the page's language.
+ * of it; `translate`, `size` and `locale` say a refusal's reason in the page's language.
  */
 export function narrationText(
   length: string,
   check: NarrationCheck,
   translate: (message: MessageDescriptor) => string,
   size: SizeText,
+  locale: string,
 ): MessageDescriptor {
   if (check.kind === 'ready')
     return msg`Narrated: ${length}. The audio is imported as an audiobook paired with this book, and the sentence being read is marked as it plays.`
   if (check.kind === 'off')
     return msg`Narrated: ${length}. Audiobooks aren’t turned on for this server, so the narration will be left out.`
-  const reason = translate(narrationReason(check.reason, size))
+  const reason = translate(narrationReason(check.reason, size, locale))
   return msg`Narrated: ${length}. The narration will be left out: ${reason}`
 }
 

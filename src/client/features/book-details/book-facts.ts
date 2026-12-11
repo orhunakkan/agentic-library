@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import type { PrivateBookFact, PrivateBookFactKey } from '~/shared/content/private-book'
+import { formatCount, formatNumber } from '~/shared/i18n/intl-format'
 
 const FACT_LABELS: Record<Exclude<PrivateBookFactKey, 'files'>, MessageDescriptor> = {
   chapters: msg`Chapters`,
@@ -38,16 +39,25 @@ export function lengthMessage(ms: number): MessageDescriptor {
   return rest ? msg`${hours} h ${rest} min` : msg`${hours} h`
 }
 
-/** A file's size in KB below a megabyte and MB above it, with one decimal below 10 MB, written for `locale`. */
+/**
+ * A file's size in KB below a megabyte and MB above it, with one decimal below 10 MB, written for `locale` and never
+ * grouped, so 1536 MB stays as it was. This is the rule the server's English used for an audiobook's facts and files
+ * (`fileSize` in `private-book.ts`), so the audiobook pages keep their sizes as they were; other pages write sizes as
+ * `byteSize` does.
+ */
 export function fileSizeMessage(bytes: number, locale: string): MessageDescriptor {
   if (bytes < 1024 * 1024) {
-    const kilobytes = Math.max(1, Math.round(bytes / 1024)).toLocaleString(locale)
+    const kilobytes = formatCount(locale, Math.max(1, Math.round(bytes / 1024)))
     return msg`${kilobytes} KB`
   }
   const mb = bytes / (1024 * 1024)
-  const megabytes = mb.toLocaleString(locale, { maximumFractionDigits: mb < 10 ? 1 : 0 })
+  const megabytes = formatNumber(locale, mb, { maximumFractionDigits: mb < 10 ? 1 : 0, useGrouping: false })
   return msg`${megabytes} MB`
 }
+
+/** A book's number in its series, for `locale`: two decimals at most and never grouped, as the server's English was. */
+export const seriesNumberIn = (locale: string, number: number): string =>
+  formatNumber(locale, number, { maximumFractionDigits: 2, useGrouping: false })
 
 /**
  * A fact's value in the page's language, for a fact that isn't a language or a date: a string to show as it is, or a
@@ -62,14 +72,15 @@ export function factValue(
   if (fact.key === 'files' && fact.files) {
     const { type, count, bytes } = fact.files
     const size = translate(fileSizeMessage(bytes, locale))
+    const files = formatCount(locale, count)
     return type === 'mp4'
       ? msg`M4B · ${size}`
-      : msg`${plural(count, { one: '# MP3 file', other: '# MP3 files' })} · ${size}`
+      : msg`${plural(count, { one: `${files} MP3 file`, other: `${files} MP3 files` })} · ${size}`
   }
   if (fact.key === 'series' && fact.series) {
     const { name } = fact.series
     if (fact.series.number === null) return name
-    const number = fact.series.number.toLocaleString(locale, { maximumFractionDigits: 2 })
+    const number = seriesNumberIn(locale, fact.series.number)
     return msg`${name}, book ${number}`
   }
   return fact.value

@@ -47,7 +47,7 @@ describe('SIGNED_OUT_EMPTY', () => {
 })
 
 const heading = (library: Parameters<typeof libraryHeading>[0]) => {
-  const { showsStats, description } = libraryHeading(library)
+  const { showsStats, description } = libraryHeading(library, 'en')
   return { showsStats, description: english._(description) }
 }
 
@@ -66,6 +66,10 @@ describe('libraryHeading', () => {
     })
   })
 
+  it('writes a thousand books or more without grouping, as it did before translation', () => {
+    expect(heading({ stats: { books: 1200 }, removed: [] }).description).toBe('1200 books to read and listen to.')
+  })
+
   it('keeps the counts for a reader who removed every catalogue book', () => {
     expect(heading({ stats: { books: 0 }, removed: [{ slug: 'rumi' }] })).toEqual({
       showsStats: true,
@@ -76,7 +80,9 @@ describe('libraryHeading', () => {
 
 describe('libraryHeading in the pseudo-locale', () => {
   it('leaves no English', () => {
-    const texts = [0, 1, 6].map((books) => pseudo._(libraryHeading({ stats: { books }, removed: [] }).description))
+    const texts = [0, 1, 6].map((books) =>
+      pseudo._(libraryHeading({ stats: { books }, removed: [] }, 'en-XA').description),
+    )
     expect(untranslatedWords(texts)).toEqual([])
   })
 })

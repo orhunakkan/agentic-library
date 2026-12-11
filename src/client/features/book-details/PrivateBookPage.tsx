@@ -9,7 +9,7 @@ import { BackLink } from '~/client/components/BackLink'
 import { BookCover } from '~/client/components/BookCover'
 import { useToast } from '~/client/components/Toast'
 import { Button, LocalDate, Notice } from '~/client/features/account/ui'
-import { factLabel, factValue } from '~/client/features/book-details/book-facts'
+import { factLabel, factValue, seriesNumberIn } from '~/client/features/book-details/book-facts'
 import {
   ChooseFileButton,
   ChooseImageButton,
@@ -96,7 +96,7 @@ function FactName({ fact }: { fact: PrivateBookFact }) {
 
 function seriesMessage(name: string, seriesNumber: number | null, locale: string): MessageDescriptor {
   if (seriesNumber === null) return msg`Part of ${name}`
-  const number = seriesNumber.toLocaleString(locale, { maximumFractionDigits: 2 })
+  const number = seriesNumberIn(locale, seriesNumber)
   return msg`Book ${number} of ${name}`
 }
 

@@ -112,6 +112,17 @@ describe('totalText', () => {
     expect(totalText([download(300 * MB)], testI18n('en'))).toBe('1 download, 300 MB in all')
     expect(totalText([download(300 * MB), download(900 * MB)], testI18n('en'))).toBe('2 downloads, 1.2 GB in all')
   })
+
+  it('writes a thousand downloads or more without grouping, as it did before translation', () => {
+    const many = Array.from({ length: 1200 }, (_, i) => ({
+      kind: 'book' as const,
+      id: `${i}`,
+      title: 'X',
+      bytes: MB,
+      savedAt: 1,
+    }))
+    expect(totalText(many, testI18n('en'))).toMatch(/^1200 downloads, /)
+  })
 })
 
 describe('allowanceText', () => {

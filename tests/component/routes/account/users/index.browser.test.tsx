@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/users/index'
 import type { AdminUserView, InviteView } from '~/shared/admin/users'
+import { formatShortDate } from '~/shared/i18n/intl-format'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
@@ -330,15 +331,24 @@ describe('the Users page’s text', () => {
 
   it('writes an invite’s expiry in the page’s locale', async () => {
     await showUsers({ locale: 'en-XA' }, WIDE)
-    const expiry = new Intl.DateTimeFormat('en-XA', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    })
     await expect
       .element(page.getByTestId('invite').first().getByRole('time'))
-      .toHaveTextContent(expiry.format(new Date(OPEN_INVITE.expiresAt)))
+      .toHaveTextContent(formatShortDate('en-XA', OPEN_INVITE.expiresAt))
+  })
+
+  it('writes a thousand sessions or more without grouping, as it did before translation', async () => {
+    await showUsers({}, PHONE, { users: [user('ādā', { sessions: 1200 })] })
+    expect(
+      page
+        .getByTestId('user')
+        .elements()
+        .map((row) => row.textContent),
+    ).toContainEqual(expect.stringContaining('1200 sessions'))
+  })
+
+  it('writes a September expiry in English as Sep, as it did before translation', async () => {
+    await showUsers({}, WIDE, { invites: [{ ...OPEN_INVITE, expiresAt: '2026-09-05T00:00:00.000Z' }] })
+    await expect.element(page.getByTestId('invite').first().getByRole('time')).toHaveTextContent('5 Sep 2026')
   })
 })
 

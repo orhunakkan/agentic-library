@@ -81,8 +81,10 @@ export function AudiobookImporter({
         if (reading.signal.aborted || isAbort(error)) return
         const problem = error instanceof AudiobookReadError ? error.problem : null
         cancelled.current(
-          problemText(problem ?? { code: 'unreadable', reason: READ_REASONS.unknown }, (bytes) =>
-            byteSize(i18n, bytes),
+          problemText(
+            problem ?? { code: 'unreadable', reason: READ_REASONS.unknown },
+            (bytes) => byteSize(i18n, bytes),
+            i18n.locale,
           ),
         )
       },
@@ -101,7 +103,7 @@ export function AudiobookImporter({
 
   const refused = (draft: AudiobookDraft, id: string | null, problem: AudiobookProblem) => {
     if (id) discardUpload(id)
-    setStage({ kind: 'review', draft, error: problemText(problem, size) })
+    setStage({ kind: 'review', draft, error: problemText(problem, size, i18n.locale) })
   }
 
   async function upload(draft: AudiobookDraft, id: string, received: number[]) {
@@ -256,7 +258,7 @@ function UploadProgress({
     <div className="grid gap-3 rounded-xl border border-line bg-surface p-4">
       {stopped ? (
         <Notice kind="error" data-testid="audiobook-import-stopped">
-          {t(problemText({ code: 'stopped' }, String))}
+          {t(problemText({ code: 'stopped' }, String, i18n.locale))}
         </Notice>
       ) : (
         <StatusLine testId="audiobook-import-uploading">

@@ -1,5 +1,6 @@
+import { shortDate } from '~/shared/lib/site'
 import { intlLocale } from './intl-locale'
-import { PSEUDO_LOCALE } from './locales'
+import { PSEUDO_LOCALE, SOURCE_LOCALE } from './locales'
 
 const PLAIN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 const ACCENTED = [...'ÅƁÇĐÉƑĜĤÎĴĶĹṀÑÖƤǪŔŠŢÛṼŴẊÝŽåƀçđéƒĝĥîĵķĺḿñöƥʠŕšţûṽŵẋýž']
@@ -19,11 +20,23 @@ export const formatDate = (locale: string, when: Date | string | number, options
 export const formatNumber = (locale: string, value: number, options?: Intl.NumberFormatOptions) =>
   inPage(locale, new Intl.NumberFormat(intlLocale(locale), options).format(value))
 
-/** A day such as 5 Dec 2026, in UTC as `shortDate` writes it, for a page in `locale`. A bare date is that day. */
+/**
+ * A count as Folio's messages write it: in the page's digits, without grouping, so English writes 1440 as it always
+ * has rather than 1,440. A plural's `#` groups thousands, so a message shows this instead and uses `plural` only to
+ * choose its form.
+ */
+export const formatCount = (locale: string, count: number) => formatNumber(locale, count, { useGrouping: false })
+
+/**
+ * A day such as 5 Dec 2026, in UTC as `shortDate` writes it, for a page in `locale`. A bare date is that day. English
+ * is `shortDate`'s own text, since ICU's en-GB writes September as “Sept” where Folio has always written “Sep”.
+ */
 export const formatShortDate = (locale: string, when: Date | string) =>
-  formatDate(locale, typeof when === 'string' && when.length === 10 ? `${when}T00:00:00Z` : when, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+  locale === SOURCE_LOCALE
+    ? shortDate(when)
+    : formatDate(locale, typeof when === 'string' && when.length === 10 ? `${when}T00:00:00Z` : when, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })

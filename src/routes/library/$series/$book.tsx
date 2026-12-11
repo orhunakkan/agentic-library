@@ -1,3 +1,4 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
@@ -24,6 +25,7 @@ import { pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { getBookPage } from '~/server/functions'
 import { catalogCoverImage } from '~/shared/content/library'
+import { formatCount } from '~/shared/i18n/intl-format'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { SOURCE_LOCALE } from '~/shared/i18n/locales'
 import { matchesQuery } from '~/shared/lib/search'
@@ -338,12 +340,14 @@ function Contents() {
   )
 }
 
-/** "2 chapters · 1 hr 15 min": the audiobook's chapters and its whole length. */
-const audioSummary = (count: number, length: string) =>
-  msg`${plural(count, { one: '# chapter', other: '# chapters' })} · ${length}`
+/** "2 chapters · 1 hr 15 min": the audiobook's chapters, their count written for `locale`, and its whole length. */
+function audioSummary(count: number, length: string, locale: string): MessageDescriptor {
+  const chapters = formatCount(locale, count)
+  return msg`${plural(count, { one: `${chapters} chapter`, other: `${chapters} chapters` })} · ${length}`
+}
 
 function AudioList() {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const page = Route.useLoaderData()
   const player = usePlayer()
   const audio = page.audio
@@ -356,7 +360,7 @@ function AudioList() {
         </h2>
         <span className="h-px flex-1 bg-line" aria-hidden />
         <span className="text-[13px] text-subtle" data-testid="book-audio-summary">
-          {t(audioSummary(audio.episodes.length, t(durationMessage(audio.totalMs))))}
+          {t(audioSummary(audio.episodes.length, t(durationMessage(audio.totalMs)), i18n.locale))}
         </span>
       </div>
       <ol className="mt-4 space-y-2">

@@ -4,6 +4,7 @@ import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { CircleAlert, CircleCheck, Clock, LoaderCircle } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { Button } from '~/client/features/account/ui'
+import { formatCount } from '~/shared/i18n/intl-format'
 import type { QueueItem, QueueState } from './import-queue'
 import type { SaveProgress } from './private-book-save'
 
@@ -54,11 +55,12 @@ export function ImportQueue({
   onRetry: () => void
   onDone: () => void
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const actions = useRef<HTMLDivElement>(null)
   const total = items.length
+  const books = formatCount(i18n.locale, total)
   const imported = items.filter((item) => item.state.kind === 'imported').length
   const held = items.some((item) => item.state.kind === 'held')
 
@@ -78,7 +80,7 @@ export function ImportQueue({
           tabIndex={-1}
           className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink outline-none"
         >
-          <Plural value={total} one="Importing # book" other="Importing # books" />
+          <Plural value={total} one={`Importing ${books} book`} other={`Importing ${books} books`} />
         </h3>
         <p role="status" className="mt-1 text-[14px] text-muted" data-testid="import-queue-summary">
           <Trans>

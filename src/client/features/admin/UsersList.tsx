@@ -5,6 +5,7 @@ import { ShieldCheck } from 'lucide-react'
 import { DateTime } from '~/client/features/account/ui'
 import { cn } from '~/client/lib/cn'
 import { type AdminUserView, type EmailStatus, type RowAction, rowActions } from '~/shared/admin/users'
+import { formatCount } from '~/shared/i18n/intl-format'
 import { can } from '~/shared/permissions'
 import { ROLE_NAMES } from './role-names'
 import { UserActionsMenu } from './UserActionsMenu'
@@ -73,9 +74,10 @@ function You() {
 
 const COLUMNS = [msg`Role`, msg`Status`, msg`Last active`, msg`Sessions`, msg`API key`, msg`Email`] as const
 
-/** How many sessions an account has open, as its card says it. */
-function sessionsText(sessions: number): MessageDescriptor {
-  return msg`${plural(sessions, { 0: 'No sessions', one: '# session', other: '# sessions' })}`
+/** How many sessions an account has open, as its card says it, its count written for `locale`. */
+function sessionsText(sessions: number, locale: string): MessageDescriptor {
+  const count = formatCount(locale, sessions)
+  return msg`${plural(sessions, { 0: 'No sessions', one: `${count} session`, other: `${count} sessions` })}`
 }
 
 /** When the account was last active, as its card says it. */
@@ -97,7 +99,7 @@ function Actions({ user, busy, onChoose }: { user: AdminUserView } & Omit<ListPr
 }
 
 export function UsersList({ users, busy, onChoose }: ListProps) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   return (
     <>
       <div className="relative hidden overflow-x-auto rounded-[22px] border border-line bg-surface md:block">
@@ -181,7 +183,7 @@ export function UsersList({ users, busy, onChoose }: ListProps) {
                   <span aria-hidden>·</span>
                   <Status user={user} />
                   <span aria-hidden>·</span>
-                  <span>{t(sessionsText(user.sessions))}</span>
+                  <span>{t(sessionsText(user.sessions, i18n.locale))}</span>
                   <span aria-hidden>·</span>
                   <span>{user.hasKey ? t`Key saved` : t`No key`}</span>
                   <span aria-hidden>·</span>

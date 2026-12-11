@@ -40,6 +40,11 @@ describe('formatShortDate', () => {
       expect(formatShortDate('en', when)).toBe(shortDate(when))
   })
 
+  it('writes September in English as Sep, as shortDate does, not ICU’s Sept', () => {
+    expect(formatShortDate('en', '2026-09-05')).toBe('5 Sep 2026')
+    expect(formatShortDate('en', new Date('2026-09-30T23:30:00Z'))).toBe('30 Sep 2026')
+  })
+
   it('writes it in the page’s language', () => {
     expect(formatShortDate('de', '2026-12-05')).toBe('5. Dez. 2026')
   })

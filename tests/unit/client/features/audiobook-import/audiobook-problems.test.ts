@@ -11,7 +11,7 @@ import { SERVER_UNREADABLE } from '~/shared/audiobooks/unreadable'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
-const problemText = (p: AudiobookProblem) => english._(problemMessage(p, (bytes) => byteSize(english, bytes)))
+const problemText = (p: AudiobookProblem) => english._(problemMessage(p, (bytes) => byteSize(english, bytes), 'en'))
 
 describe('problemText', () => {
   it('says each pick-time problem in the plan’s words', () => {
@@ -107,7 +107,7 @@ describe('the audiobook problems in the pseudo-locale', () => {
       ...Object.values(READ_REASONS).map((reason): AudiobookProblem => ({ code: 'unreadable', reason })),
       ...Object.values(SERVER_UNREADABLE).map((reason): AudiobookProblem => ({ code: 'server-unreadable', reason })),
     ]
-    const texts = problems.map((p) => pseudo._(problemMessage(p, size)))
+    const texts = problems.map((p) => pseudo._(problemMessage(p, size, 'en-XA')))
     expect(untranslatedWords(texts, ['Folio', 'FLAC'])).toEqual([])
   })
 })

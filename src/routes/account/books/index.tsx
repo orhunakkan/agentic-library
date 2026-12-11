@@ -19,6 +19,7 @@ import { useMounted } from '~/client/lib/use-mounted'
 import { getMyBooksPage } from '~/server/account-functions'
 import { handleBooksForm } from '~/server/book-actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
+import { formatCount } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
 import { SHARED_TOO_LARGE } from '~/shared/share/stash'
 import { isUuid } from '~/shared/uuid'
@@ -47,8 +48,13 @@ const ERROR_TEXT: Record<NonNullable<BooksSearch['error']>, MessageDescriptor> =
 }
 
 /** Why a free book can't be imported just now: the library is full, or the importer is busy with another book. */
-function freeBookBlocked(importing: boolean, bookCount: number, maxBooks: number): MessageDescriptor | undefined {
-  if (bookCount >= maxBooks) return bookQuotaText(maxBooks)
+function freeBookBlocked(
+  importing: boolean,
+  bookCount: number,
+  maxBooks: number,
+  locale: string,
+): MessageDescriptor | undefined {
+  if (bookCount >= maxBooks) return bookQuotaText(maxBooks, locale)
   return importing ? msg`Finish the import above first, then choose another book.` : undefined
 }
 
@@ -90,7 +96,7 @@ function BooksScreen() {
     mailFiles,
     mailOffer,
   } = Route.useLoaderData()
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const { status, error, shared } = Route.useSearch()
   const navigate = useNavigate({ from: '/account/books/' })
   const router = useRouter()
@@ -126,7 +132,7 @@ function BooksScreen() {
     setOffer({ file, key: `mail:${mailId}:${Date.now()}`, mailId })
     document.getElementById('import')?.scrollIntoView({ block: 'start' })
   }
-  const freeBlocked = freeBookBlocked(importing, bookCount, limits.books)
+  const freeBlocked = freeBookBlocked(importing, bookCount, limits.books, i18n.locale)
   const sharedFile = sharedPick && 'file' in sharedPick ? { file: sharedPick.file, key: 'shared' } : undefined
 
   const imported = async (id: string, cover?: CoverRefusal, source?: File) => {
@@ -270,8 +276,10 @@ type ListedBook = ReturnType<typeof Route.useLoaderData>['books'][number]
 
 /** A book on the list: its cover, title, facts, and the ways to read or listen to it and to delete it. */
 function BookRow({ book }: { book: ListedBook }) {
+  const { i18n } = useLingui()
   const { title, author } = book
   const chapters = book.chapterCount
+  const chapterCount = formatCount(i18n.locale, chapters)
   return (
     <li
       className="flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0"
@@ -297,8 +305,8 @@ function BookRow({ book }: { book: ListedBook }) {
         </AppLink>
         <p className="text-muted">
           <Trans>
-            {author} · <Plural value={chapters} one="# chapter" other="# chapters" /> · imported{' '}
-            <DateTime iso={book.importedAt} />
+            {author} · <Plural value={chapters} one={`${chapterCount} chapter`} other={`${chapterCount} chapters`} /> ·
+            imported <DateTime iso={book.importedAt} />
           </Trans>
         </p>
         {book.audioMs !== null && <AudioLength ms={book.audioMs} />}

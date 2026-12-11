@@ -55,10 +55,10 @@ describe('articleProblemText', () => {
     expect(say(articleProblemText(code as ArticleProblem))).toBe(sentence),
   )
   it('says the limit it is given', () => {
-    expect(say(articleProblemText('quota', { max: 500 }))).toBe(
+    expect(say(articleProblemText('quota', { max: 500, size: String }))).toBe(
       'You have 500 saved articles, the most an account can keep. Delete one to save another.',
     )
-    expect(say(articleProblemText('quota', { max: 3 }))).toBe(
+    expect(say(articleProblemText('quota', { max: 3, size: String }))).toBe(
       'You have 3 saved articles, the most an account can keep. Delete one to save another.',
     )
     expect(say(articleProblemText('quota'))).toBe(
@@ -66,16 +66,16 @@ describe('articleProblemText', () => {
     )
   })
   it('names the article text cap the server refused at', () => {
-    expect(say(articleProblemText('article_too_large', { max: 1024 ** 2 }))).toBe(
-      'This article is over 1 MB of text, the most an article can hold.',
-    )
-    expect(say(articleProblemText('article_too_large', { max: 512 * 1024 }))).toBe(
-      'This article is over 512 KB of text, the most an article can hold.',
-    )
+    expect(
+      say(articleProblemText('article_too_large', { max: 1024 ** 2, size: (bytes) => byteSize(english, bytes) })),
+    ).toBe('This article is over 1 MB of text, the most an article can hold.')
+    expect(
+      say(articleProblemText('article_too_large', { max: 512 * 1024, size: (bytes) => byteSize(english, bytes) })),
+    ).toBe('This article is over 512 KB of text, the most an article can hold.')
     expect(say(articleProblemText('article_too_large'))).toBe('This article has more text than an article can hold.')
   })
   it('says when to try again, at a time in the page’s locale', () => {
-    expect(say(articleProblemText('limited', { retryAt: '2026-11-21T14:05:00Z', timeZone: 'UTC' }))).toBe(
+    expect(say(articleProblemText('limited', { retryAt: '2026-11-21T14:05:00Z', timeZone: 'UTC', size: String }))).toBe(
       'You’ve saved a lot in the last hour. Try again after 14:05.',
     )
     expect(say(articleProblemText('limited'))).toBe('You’ve saved a lot in the last hour. Try again later.')
@@ -105,8 +105,9 @@ describe('the page’s lines', () => {
     expect(canRetry('blocked')).toBe(false)
   })
   it('counts', () => {
-    expect(say(countText(4, 20))).toBe('4 of 20 articles')
-    expect(say(countText(0, 1))).toBe('0 of 1 article')
+    expect(say(countText(4, 20, 'en'))).toBe('4 of 20 articles')
+    expect(say(countText(0, 1, 'en'))).toBe('0 of 1 article')
+    expect(say(countText(1200, 2000, 'en'))).toBe('1200 of 2000 articles')
   })
   it('steps through the save', () => {
     expect(say(progressText({ stage: 'fetching' }))).toBe('Fetching the page…')
@@ -115,12 +116,17 @@ describe('the page’s lines', () => {
     expect(say(progressText({ stage: 'saving' }))).toBe('Saving…')
   })
   it('says what was left out', () => {
-    expect(say(savedText(0, 0))).toBe('Saved.')
-    expect(say(savedText(2, 0))).toBe('Saved, without 2 pictures that couldn’t be fetched.')
-    expect(say(savedText(1, 0))).toBe('Saved, without 1 picture that couldn’t be fetched.')
-    expect(say(savedText(0, 3))).toBe('Saved, without 3 pictures past the 40 an article keeps.')
-    expect(say(savedText(2, 3))).toBe(
+    expect(say(savedText(0, 0, 'en'))).toBe('Saved.')
+    expect(say(savedText(2, 0, 'en'))).toBe('Saved, without 2 pictures that couldn’t be fetched.')
+    expect(say(savedText(1, 0, 'en'))).toBe('Saved, without 1 picture that couldn’t be fetched.')
+    expect(say(savedText(0, 3, 'en'))).toBe('Saved, without 3 pictures past the 40 an article keeps.')
+    expect(say(savedText(2, 3, 'en'))).toBe(
       'Saved, without 5 pictures: 2 couldn’t be fetched, and 3 were past the 40 an article keeps.',
+    )
+    expect(say(savedText(1200, 0, 'en'))).toBe('Saved, without 1200 pictures that couldn’t be fetched.')
+    expect(say(savedText(0, 1200, 'en'))).toBe('Saved, without 1200 pictures past the 40 an article keeps.')
+    expect(say(savedText(1000, 1200, 'en'))).toBe(
+      'Saved, without 2200 pictures: 1000 couldn’t be fetched, and 1200 were past the 40 an article keeps.',
     )
   })
   it('describes a card', () => expect(say(cardLine('example.com', 1840))).toBe('From example.com · 8 min read'))
@@ -155,7 +161,7 @@ describe('the inbox and the archive', () => {
 
 describe('agoText', () => {
   const now = Date.parse('2026-12-09T12:00:00Z')
-  const ago = (minutes: number) => say(agoText(new Date(now - minutes * 60_000).toISOString(), now))
+  const ago = (minutes: number) => say(agoText('en', new Date(now - minutes * 60_000).toISOString(), now))
 
   it('says how long ago, in the largest unit that fits', () => {
     expect([ago(0), ago(1), ago(5), ago(60), ago(180), ago(60 * 24), ago(60 * 72)]).toEqual([
@@ -169,8 +175,12 @@ describe('agoText', () => {
     ])
   })
 
+  it('writes a thousand days or more without grouping, as it did before translation', () => {
+    expect(ago(60 * 24 * 1200)).toBe('1200 days ago')
+  })
+
   it('takes now as now when it isn’t given', () => {
-    expect(say(agoText(new Date().toISOString()))).toBe('just now')
+    expect(say(agoText('en', new Date().toISOString()))).toBe('just now')
   })
 })
 
@@ -203,25 +213,25 @@ describe('the messages in the pseudo-locale', () => {
   ]
   const messages: MessageDescriptor[] = [
     ...problems.map((problem) => articleProblemText(problem)),
-    articleProblemText('quota', { max: 500 }),
+    articleProblemText('quota', { max: 500, size: String }),
     articleProblemText('article_too_large', { max: 2048, size: (bytes) => byteSize(pseudo, bytes) }),
-    articleProblemText('limited', { retryAt: '2026-11-21T14:05:00Z', locale: 'en-XA' }),
+    articleProblemText('limited', { retryAt: '2026-11-21T14:05:00Z', locale: 'en-XA', size: String }),
     INTRO,
     EMPTY_INBOX,
     EMPTY_ARCHIVE,
-    countText(1, 1),
-    countText(3, 20),
+    countText(1, 1, 'en-XA'),
+    countText(3, 20, 'en-XA'),
     ...(['fetching', 'reading', 'saving'] as const).map((stage) => progressText({ stage })),
     progressText({ stage: 'pictures', done: 1, total: 2 }),
-    savedText(0, 0),
-    savedText(1, 0),
-    savedText(0, 2),
-    savedText(1, 2),
+    savedText(0, 0, 'en-XA'),
+    savedText(1, 0, 'en-XA'),
+    savedText(0, 2, 'en-XA'),
+    savedText(1, 2, 'en-XA'),
     cardLine('ñéŵŝ.éxàmṕłé', 900),
     viewLabel('inbox', 2),
     viewLabel('archive', 1),
     ...[0, 1, 5, 60, 180, 1440, 4320].map((minutes) =>
-      agoText('2026-12-09T12:00:00Z', Date.parse('2026-12-09T12:00:00Z') + minutes * 60_000),
+      agoText('en-XA', '2026-12-09T12:00:00Z', Date.parse('2026-12-09T12:00:00Z') + minutes * 60_000),
     ),
     ...Object.values(READ_STATE_TEXT),
     ...Object.values(DONE_TEXT),

@@ -17,7 +17,7 @@ import { mountRoute, type TestRouteContext } from '../../../../support/client/ro
 import { timesAsIso } from '../../../../support/client/text-states'
 
 const english = testI18n('en')
-const bookQuotaText = (max: number) => english._(bookQuotaMessage(max))
+const bookQuotaText = (max: number) => english._(bookQuotaMessage(max, 'en'))
 const SHARED_FILE_GONE = english._(SHARED_FILE_GONE_MESSAGE)
 
 const server = vi.hoisted(() => ({ getMyBooksPage: vi.fn() }))

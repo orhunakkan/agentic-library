@@ -1,6 +1,7 @@
 import type { I18n } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { byteSize } from '~/client/lib/byte-size'
+import { formatCount } from '~/shared/i18n/intl-format'
 import { listAudioCopies, removeAudioCopy } from './audio-store'
 import { defaultStorageManager } from './download'
 import { listRepoCopies, removeRepoCopy } from './repo-store'
@@ -78,8 +79,9 @@ export function totalText(downloads: readonly DeviceDownload[], i18n: I18n): str
     i18n,
     downloads.reduce((sum, download) => sum + download.bytes, 0),
   )
+  const count = formatCount(i18n.locale, downloads.length)
   return i18n._(
-    msg`${plural(downloads.length, { one: `# download, ${size} in all`, other: `# downloads, ${size} in all` })}`,
+    msg`${plural(downloads.length, { one: `${count} download, ${size} in all`, other: `${count} downloads, ${size} in all` })}`,
   )
 }
 

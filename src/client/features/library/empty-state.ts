@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
+import { formatCount } from '~/shared/i18n/intl-format'
 
 export type EmptyState = 'no-results' | 'removed' | 'empty' | 'signed-out'
 
@@ -24,15 +25,20 @@ export const SIGNED_OUT_EMPTY = {
   signIn: { label: msg`Sign in`, href: '/login', next: '/library' },
 } as const
 
-export function libraryHeading({ stats, removed }: { stats: { books: number }; removed: readonly unknown[] }): {
+/** Whether the library's heading shows its counts, and the line under it, its count written for `locale`. */
+export function libraryHeading(
+  { stats, removed }: { stats: { books: number }; removed: readonly unknown[] },
+  locale: string,
+): {
   showsStats: boolean
   description: MessageDescriptor
 } {
   const showsStats = stats.books + removed.length > 0
+  const books = formatCount(locale, stats.books)
   return {
     showsStats,
     description: showsStats
-      ? msg`${plural(stats.books, { one: '# book to read and listen to.', other: '# books to read and listen to.' })}`
+      ? msg`${plural(stats.books, { one: `${books} book to read and listen to.`, other: `${books} books to read and listen to.` })}`
       : msg`Your books, to read and listen to.`,
   }
 }

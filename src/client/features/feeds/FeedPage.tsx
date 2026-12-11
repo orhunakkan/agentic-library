@@ -167,7 +167,7 @@ function ReadyFeed({ state, hydrated }: { state: Extract<FeedState, { state: 're
 
 /** A feed followed, with when it was checked, what is wrong with it, and Unfollow: a plain form post. */
 function FeedRow({ feed }: { feed: FeedView }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const status = feedStatusText(feed)
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-4" data-testid="feed-row" data-key={feed.id}>
@@ -183,7 +183,7 @@ function FeedRow({ feed }: { feed: FeedView }) {
           </a>
         </p>
         <p className="mt-1 text-[14px] text-muted" suppressHydrationWarning>
-          {t(checkedText(feed.checkedAt))}
+          {t(checkedText(i18n.locale, feed.checkedAt))}
         </p>
         {status && (
           <p

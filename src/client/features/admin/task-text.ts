@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
+import { formatCount } from '~/shared/i18n/intl-format'
 import { LATE_AFTER_INTERVALS, type TaskName, type TaskStatusView } from '~/shared/system/tasks'
 
 /**
@@ -23,26 +24,32 @@ const spanOf = (ms: number) =>
     ? { unit: 'hour' as const, count: ms / HOUR }
     : { unit: 'minute' as const, count: Math.round(ms / MINUTE) }
 
-/** How often a task runs: “Runs every hour.”, “Runs every 2 minutes.” */
-export function everyText(everyMs: number): MessageDescriptor {
+/** How often a task runs, for a page in `locale`: “Runs every hour.”, “Runs every 2 minutes.” */
+export function everyText(locale: string, everyMs: number): MessageDescriptor {
   const { unit, count } = spanOf(everyMs)
+  const span = formatCount(locale, count)
   return unit === 'hour'
-    ? msg`${plural(count, { one: 'Runs every hour.', other: 'Runs every # hours.' })}`
-    : msg`${plural(count, { one: 'Runs every minute.', other: 'Runs every # minutes.' })}`
+    ? msg`${plural(count, { one: 'Runs every hour.', other: `Runs every ${span} hours.` })}`
+    : msg`${plural(count, { one: 'Runs every minute.', other: `Runs every ${span} minutes.` })}`
 }
 
-/** How a task is doing, as its badge says it; a late task says for how long it hasn't succeeded. */
-export function healthText(task: Pick<TaskStatusView, 'health' | 'everyMs'>): MessageDescriptor {
+/**
+ * How a task is doing, as its badge says it on a page in `locale`; a late task says for how long it hasn't succeeded.
+ */
+export function healthText(locale: string, task: Pick<TaskStatusView, 'health' | 'everyMs'>): MessageDescriptor {
   if (task.health === 'ok') return msg`Running`
   if (task.health === 'waiting') return msg`Not run yet`
   if (task.health === 'failing') return msg`Failing, no success yet`
   const { unit, count } = spanOf(LATE_AFTER_INTERVALS * task.everyMs)
+  const span = formatCount(locale, count)
   return unit === 'hour'
-    ? msg`${plural(count, { one: 'No success in an hour', other: 'No success in # hours' })}`
-    : msg`${plural(count, { one: 'No success in a minute', other: 'No success in # minutes' })}`
+    ? msg`${plural(count, { one: 'No success in an hour', other: `No success in ${span} hours` })}`
+    : msg`${plural(count, { one: 'No success in a minute', other: `No success in ${span} minutes` })}`
 }
 
-/** How many times a task has run, and how many of those failed: “6 runs, 2 failed”. */
-export function runsText(runs: number, failures: number): MessageDescriptor {
-  return msg`${plural(runs, { one: `# run, ${failures} failed`, other: `# runs, ${failures} failed` })}`
+/** How many times a task has run, and how many of those failed, for a page in `locale`: “6 runs, 2 failed”. */
+export function runsText(locale: string, runs: number, failures: number): MessageDescriptor {
+  const runCount = formatCount(locale, runs)
+  const failed = formatCount(locale, failures)
+  return msg`${plural(runs, { one: `${runCount} run, ${failed} failed`, other: `${runCount} runs, ${failed} failed` })}`
 }

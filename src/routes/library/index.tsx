@@ -1,5 +1,5 @@
 import { msg, plural } from '@lingui/core/macro'
-import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { Headphones, ListFilter, Plus, Search, X } from 'lucide-react'
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
@@ -46,7 +46,7 @@ import { getMyArticles, getMyRatings, getMyShelf, getReadingStatuses, getShelves
 import { getLibrary } from '~/server/functions'
 import type { Shelf } from '~/shared/content/library'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { intlLocale } from '~/shared/i18n/intl-locale'
+import { formatCount } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
 import type { ReadingStatus } from '~/shared/reading-status/status'
 import { isSmartShelf, type ShelfView } from '~/shared/shelves/contract'
@@ -71,7 +71,7 @@ export const Route = createFileRoute('/library/')({
   head: ({ loaderData, match }) => {
     const i18n = pageI18n(match.context)
     const title = `${i18n._(msg`Library`)} | ${SITE_NAME}`
-    const { description } = libraryHeading(loaderData ?? { stats: { books: 0 }, removed: [] })
+    const { description } = libraryHeading(loaderData ?? { stats: { books: 0 }, removed: [] }, i18n.locale)
     return {
       meta: [
         { title },
@@ -166,7 +166,6 @@ function LibraryPage() {
     smart: isSmartShelf(s),
   }))
   const stats = libraryStats(library.stats)
-  const locale = intlLocale(i18n.locale)
 
   return (
     <main id="main" className="page-wrap pt-7 md:pt-8" style={{ paddingBottom: 'var(--player-h)' }}>
@@ -179,7 +178,7 @@ function LibraryPage() {
         >
           <Trans>Library</Trans>
         </h1>
-        {libraryHeading(library).showsStats && (
+        {libraryHeading(library, i18n.locale).showsStats && (
           <aside aria-label={t`Library stats`}>
             <dl className="flex flex-wrap gap-2">
               {stats.map(({ key, label, value }) => (
@@ -190,7 +189,7 @@ function LibraryPage() {
                   className="flex items-baseline gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5"
                 >
                   <dt className="text-[13px] text-subtle">{t(label)}</dt>
-                  <dd className="text-[15px] font-semibold text-ink tabular">{value.toLocaleString(locale)}</dd>
+                  <dd className="text-[15px] font-semibold text-ink tabular">{formatCount(i18n.locale, value)}</dd>
                 </div>
               ))}
             </dl>
@@ -477,7 +476,8 @@ function FilterChips({
   /** Opens the new smart shelf dialog; undefined leaves the button out, as for a visitor who is signed out. */
   onNewSmart: (() => void) | undefined
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
+  const shownCount = formatCount(i18n.locale, shown)
   const chip = (filterChip: FilterChip) => {
     const active = filter === filterChip.value
     return (
@@ -510,7 +510,7 @@ function FilterChips({
       {chips.map(chip)}
       <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 pt-1 sm:ml-auto sm:w-auto sm:pt-0">
         <p className="text-[14px] text-subtle" aria-live="polite" data-testid="library-count">
-          <Plural value={shown} one="Showing # book" other="Showing # books" />
+          {t`${plural(shown, { one: `Showing ${shownCount} book`, other: `Showing ${shownCount} books` })}`}
         </p>
         <label className="flex items-center gap-2 text-[14px] text-subtle">
           <Trans>Sort</Trans>
@@ -594,6 +594,8 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
 }
 
 function ListenCard({ count }: { count: number }) {
+  const { t, i18n } = useLingui()
+  const audiobooks = formatCount(i18n.locale, count)
   return (
     <section
       aria-labelledby="listen-card-title"
@@ -607,7 +609,7 @@ function ListenCard({ count }: { count: number }) {
           className="mt-2 font-display text-[22px] font-bold tracking-[-0.02em] text-ink"
           data-testid="library-audiobook-count"
         >
-          <Plural value={count} one="# audiobook" other="# audiobooks" />
+          {t`${plural(count, { one: `${audiobooks} audiobook`, other: `${audiobooks} audiobooks` })}`}
         </p>
       </div>
       <AppLink
@@ -635,8 +637,9 @@ function ReaderShelfRow({
   searching: boolean
   onDeleted: () => void
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const count = shelf.books.length
+  const books = formatCount(i18n.locale, count)
   const shelfName = readerShelf.name
   return (
     <ShelfActions shelf={readerShelf} titleId={`${shelf.slug}-title`} api={api} onDeleted={onDeleted}>
@@ -646,7 +649,7 @@ function ReaderShelfRow({
           collection={isSmartShelf(readerShelf) ? t`Smart shelf` : t`Your shelf`}
           heading={heading}
           actions={actions}
-          count={t`${plural(count, { one: '# book', other: '# books' })}`}
+          count={t`${plural(count, { one: `${books} book`, other: `${books} books` })}`}
         >
           {notice}
           {isSmartShelf(readerShelf) ? (

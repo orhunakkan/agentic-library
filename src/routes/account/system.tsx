@@ -36,7 +36,7 @@ function When({ iso }: { iso: string | null }) {
 }
 
 function TaskSection({ task }: { task: TaskStatusView }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const titleId = `task-${task.name}-title`
   const text = TASK_TEXT[task.name]
   return (
@@ -57,11 +57,11 @@ function TaskSection({ task }: { task: TaskStatusView }) {
             HEALTH_TONE[task.health],
           )}
         >
-          {t(healthText(task))}
+          {t(healthText(i18n.locale, task))}
         </span>
       </div>
       <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-muted">
-        {t(text.about)} {t(everyText(task.everyMs))}
+        {t(text.about)} {t(everyText(i18n.locale, task.everyMs))}
       </p>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-[15px]">
         <dt className="text-muted">{t`Last success`}</dt>
@@ -73,7 +73,7 @@ function TaskSection({ task }: { task: TaskStatusView }) {
           <When iso={task.lastFailedAt} />
         </dd>
         <dt className="text-muted">{t`Runs`}</dt>
-        <dd className="text-ink">{t(runsText(task.runs, task.failures))}</dd>
+        <dd className="text-ink">{t(runsText(i18n.locale, task.runs, task.failures))}</dd>
       </dl>
       {task.lastError && (
         <>

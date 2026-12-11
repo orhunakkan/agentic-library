@@ -8,8 +8,7 @@ import {
   type WebFetchProblem,
 } from '~/shared/articles/contract'
 import { minutesFor } from '~/shared/articles/read-time'
-import { formatDate } from '~/shared/i18n/intl-format'
-import { formatBytes } from '~/shared/lib/format-bytes'
+import { formatCount, formatDate } from '~/shared/i18n/intl-format'
 
 export type ArticleProblem =
   | ArticleUrlProblem
@@ -61,27 +60,28 @@ export interface ProblemContext {
   /** The page's locale, which the time to try again is written in. */
   locale?: string
   /** Writes the article size limit as the page does: `byteSize`. */
-  size?: (bytes: number) => string
+  size: (bytes: number) => string
 }
 
 /** A moment as a 24-hour clock time such as 14:05, in the page's locale, in `timeZone` or else the device's own. */
 export const clockTime = (at: string, locale = 'en', timeZone?: string) =>
   formatDate(locale, at, { hour: '2-digit', minute: '2-digit', timeZone })
 
-export function articleProblemText(problem: ArticleProblem, context: ProblemContext = {}): MessageDescriptor {
-  const { max, retryAt } = context
+/** Why saving an article failed; without `context`, a limit or a time to try again goes unsaid. */
+export function articleProblemText(problem: ArticleProblem, context?: ProblemContext): MessageDescriptor {
+  const { max, retryAt, locale, timeZone } = context ?? {}
   if (problem === 'quota')
     return max === undefined
       ? msg`You have as many saved articles as an account can keep. Delete one to save another.`
       : msg`You have ${max} saved articles, the most an account can keep. Delete one to save another.`
   if (problem === 'article_too_large') {
-    if (!max) return msg`This article has more text than an article can hold.`
-    const size = (context.size ?? formatBytes)(max)
+    if (!context || !max) return msg`This article has more text than an article can hold.`
+    const size = context.size(max)
     return msg`This article is over ${size} of text, the most an article can hold.`
   }
   if (problem === 'limited') {
     if (!retryAt) return msg`You’ve saved a lot in the last hour. Try again later.`
-    const time = clockTime(retryAt, context.locale, context.timeZone)
+    const time = clockTime(retryAt, locale, timeZone)
     return msg`You’ve saved a lot in the last hour. Try again after ${time}.`
   }
   return SENTENCES[problem]
@@ -89,8 +89,12 @@ export function articleProblemText(problem: ArticleProblem, context: ProblemCont
 
 export const canRetry = (problem: ArticleProblem) => problem === 'unavailable' || problem === 'failed'
 
-export const countText = (count: number, max: number) =>
-  msg`${count} of ${plural(max, { one: '# article', other: '# articles' })}`
+/** How many articles are saved of the most an account keeps, written for `locale`: “4 of 20 articles”. */
+export function countText(count: number, max: number, locale: string): MessageDescriptor {
+  const saved = formatCount(locale, count)
+  const most = formatCount(locale, max)
+  return msg`${plural(max, { one: `${saved} of ${most} article`, other: `${saved} of ${most} articles` })}`
+}
 
 export type SaveStage =
   | { stage: 'fetching' }
@@ -113,16 +117,22 @@ export function progressText(progress: SaveStage): MessageDescriptor {
   }
 }
 
-/** What a save says it left out: the pictures that couldn't be fetched, and those past the most an article keeps. */
-export function savedText(failed: number, capped: number): MessageDescriptor {
-  const most = MAX_ARTICLE_PICTURES
+/**
+ * What a save says it left out, written for `locale`: the pictures that couldn't be fetched, and those past the most an
+ * article keeps.
+ */
+export function savedText(failed: number, capped: number, locale: string): MessageDescriptor {
+  const most = formatCount(locale, MAX_ARTICLE_PICTURES)
   if (!failed && !capped) return msg`Saved.`
+  const unfetched = formatCount(locale, failed)
+  const past = formatCount(locale, capped)
   if (!capped)
-    return msg`Saved, without ${plural(failed, { one: '# picture', other: '# pictures' })} that couldn’t be fetched.`
+    return msg`Saved, without ${plural(failed, { one: `${unfetched} picture`, other: `${unfetched} pictures` })} that couldn’t be fetched.`
   if (!failed)
-    return msg`Saved, without ${plural(capped, { one: '# picture', other: '# pictures' })} past the ${most} an article keeps.`
+    return msg`Saved, without ${plural(capped, { one: `${past} picture`, other: `${past} pictures` })} past the ${most} an article keeps.`
   const total = failed + capped
-  return msg`Saved, without ${plural(total, { one: '# picture', other: '# pictures' })}: ${failed} couldn’t be fetched, and ${capped} were past the ${most} an article keeps.`
+  const left = formatCount(locale, total)
+  return msg`Saved, without ${plural(total, { one: `${left} picture`, other: `${left} pictures` })}: ${unfetched} couldn’t be fetched, and ${past} were past the ${most} an article keeps.`
 }
 
 export const cardLine = (site: string, words: number) => {
@@ -142,14 +152,15 @@ export function agoOf(iso: string, now: number): Ago {
   return { unit: 'day', count: Math.floor(hours / 24) }
 }
 
-/** How long ago a moment was, such as “just now” or “3 days ago”. */
-export function agoText(iso: string, now = Date.now()): MessageDescriptor {
+/** How long ago a moment was, written for `locale`, such as “just now” or “3 days ago”. */
+export function agoText(locale: string, iso: string, now = Date.now()): MessageDescriptor {
   const ago = agoOf(iso, now)
   if (ago.unit === 'now') return msg`just now`
   const { count } = ago
-  if (ago.unit === 'minute') return msg`${plural(count, { one: '# minute ago', other: '# minutes ago' })}`
-  if (ago.unit === 'hour') return msg`${plural(count, { one: '# hour ago', other: '# hours ago' })}`
-  return msg`${plural(count, { one: '# day ago', other: '# days ago' })}`
+  const span = formatCount(locale, count)
+  if (ago.unit === 'minute') return msg`${plural(count, { one: `${span} minute ago`, other: `${span} minutes ago` })}`
+  if (ago.unit === 'hour') return msg`${plural(count, { one: `${span} hour ago`, other: `${span} hours ago` })}`
+  return msg`${plural(count, { one: `${span} day ago`, other: `${span} days ago` })}`
 }
 
 const VIEW_NAMES: Record<ArticlesView, (count: number) => MessageDescriptor> = {

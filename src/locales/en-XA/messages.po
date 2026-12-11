@@ -11,6 +11,16 @@ msgstr ""
 msgid "(default)"
 msgstr ""
 
+#. placeholder {0}: stats.books
+#: src/client/features/library/empty-state.ts
+msgid "{0, plural, one {{books} book to read and listen to.} other {{books} books to read and listen to.}}"
+msgstr ""
+
+#. placeholder {0}: downloads.length
+#: src/client/features/offline/device-downloads.ts
+msgid "{0, plural, one {{count} download, {size} in all} other {{count} downloads, {size} in all}}"
+msgstr ""
+
 #. placeholder {0}: pace.goal
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{0, plural, one {{done} of # book in {year}} other {{done} of # books in {year}}}"
@@ -21,14 +31,14 @@ msgstr ""
 msgid "{0, plural, one {{done} of # hour in {year}} other {{done} of # hours in {year}}}"
 msgstr ""
 
+#. placeholder {0}: books.length
+#: src/routes/library/$series/index.tsx
+msgid "{0, plural, one {{volumes} volume} other {{volumes} volumes}}"
+msgstr ""
+
 #. placeholder {0}: review.finished.length
 #: src/client/features/reading-stats/year-text.ts
 msgid "{0, plural, one {# book finished} other {# books finished}}"
-msgstr ""
-
-#. placeholder {0}: stats.books
-#: src/client/features/library/empty-state.ts
-msgid "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
 msgstr ""
 
 #. placeholder {0}: book.cards
@@ -44,11 +54,6 @@ msgstr ""
 #. placeholder {0}: review.daysRead
 #: src/client/features/reading-stats/year-text.ts
 msgid "{0, plural, one {# day with reading} other {# days with reading}}"
-msgstr ""
-
-#. placeholder {0}: downloads.length
-#: src/client/features/offline/device-downloads.ts
-msgid "{0, plural, one {# download, {size} in all} other {# downloads, {size} in all}}"
 msgstr ""
 
 #. placeholder {0}: book.entries
@@ -74,11 +79,6 @@ msgstr ""
 #. placeholder {0}: book.notes
 #: src/routes/account/highlights/index.tsx
 msgid "{0, plural, one {# note} other {# notes}}"
-msgstr ""
-
-#. placeholder {0}: books.length
-#: src/routes/library/$series/index.tsx
-msgid "{0, plural, one {# volume} other {# volumes}}"
 msgstr ""
 
 #. placeholder {0}: book.words
@@ -127,7 +127,7 @@ msgid "{at} of {total}"
 msgstr ""
 
 #: src/routes/account/books/index.tsx
-msgid "{author} · {chapters, plural, one {# chapter} other {# chapters}} · imported <0/>"
+msgid "{author} · {chapters, plural, one {{chapterCount} chapter} other {{chapterCount} chapters}} · imported <0/>"
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -160,43 +160,43 @@ msgid "{colour} highlight:"
 msgstr ""
 
 #: src/routes/library/index.tsx
-msgid "{count, plural, one {# audiobook} other {# audiobooks}}"
+msgid "{count, plural, one {{audiobooks} audiobook} other {{audiobooks} audiobooks}}"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "{count, plural, one {{books} book} other {{books} books}}"
+msgstr ""
+
+#: src/routes/library/$series/$book.tsx
+msgid "{count, plural, one {{chapters} chapter} other {{chapters} chapters}} · {length}"
+msgstr ""
+
+#: src/client/features/book-details/book-facts.ts
+msgid "{count, plural, one {{files} MP3 file} other {{files} MP3 files}} · {size}"
+msgstr ""
+
+#: src/routes/library/$series/index.tsx
+msgid "{count, plural, one {{removed} book you removed isn’t shown.} other {{removed} books you removed aren’t shown.}}"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "{count, plural, one {{span} day ago} other {{span} days ago}}"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "{count, plural, one {{span} hour ago} other {{span} hours ago}}"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "{count, plural, one {{span} minute ago} other {{span} minutes ago}}"
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{count, plural, one {# book finished this year} other {# books finished this year}}"
 msgstr ""
 
-#: src/routes/library/$series/index.tsx
-msgid "{count, plural, one {# book you removed isn’t shown.} other {# books you removed aren’t shown.}}"
-msgstr ""
-
-#: src/routes/library/index.tsx
-msgid "{count, plural, one {# book} other {# books}}"
-msgstr ""
-
-#: src/routes/library/$series/$book.tsx
-msgid "{count, plural, one {# chapter} other {# chapters}} · {length}"
-msgstr ""
-
-#: src/client/features/articles/article-messages.ts
-msgid "{count, plural, one {# day ago} other {# days ago}}"
-msgstr ""
-
-#: src/client/features/articles/article-messages.ts
-msgid "{count, plural, one {# hour ago} other {# hours ago}}"
-msgstr ""
-
 #: src/client/features/book-details/lookup-problems.ts
 msgid "{count, plural, one {# match} other {# matches}}"
-msgstr ""
-
-#: src/client/features/articles/article-messages.ts
-msgid "{count, plural, one {# minute ago} other {# minutes ago}}"
-msgstr ""
-
-#: src/client/features/book-details/book-facts.ts
-msgid "{count, plural, one {# MP3 file} other {# MP3 files}} · {size}"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -208,19 +208,19 @@ msgid "{count, plural, one {highlight} other {highlights}}"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
-msgid "{count, plural, one {No success in a minute} other {No success in # minutes}}"
+msgid "{count, plural, one {No success in a minute} other {No success in {span} minutes}}"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
-msgid "{count, plural, one {No success in an hour} other {No success in # hours}}"
+msgid "{count, plural, one {No success in an hour} other {No success in {span} hours}}"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
-msgid "{count, plural, one {Runs every hour.} other {Runs every # hours.}}"
+msgid "{count, plural, one {Runs every hour.} other {Runs every {span} hours.}}"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
-msgid "{count, plural, one {Runs every minute.} other {Runs every # minutes.}}"
+msgid "{count, plural, one {Runs every minute.} other {Runs every {span} minutes.}}"
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -241,10 +241,6 @@ msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
 msgid "{count} not in the file"
-msgstr ""
-
-#: src/client/features/articles/article-messages.ts
-msgid "{count} of {max, plural, one {# article} other {# articles}}"
 msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
@@ -366,11 +362,15 @@ msgid "{max, plural, one {(the newest # at most)} other {(the newest # at most)}
 msgstr ""
 
 #: src/client/features/account/storage-text.ts
-msgid "{max, plural, one {{count} of # book} other {{count} of # books}}"
+msgid "{max, plural, one {{count} of {most} book} other {{count} of {most} books}}"
 msgstr ""
 
 #: src/client/features/account/storage-text.ts
-msgid "{max, plural, one {{count} of # saved article} other {{count} of # saved articles}}"
+msgid "{max, plural, one {{count} of {most} saved article} other {{count} of {most} saved articles}}"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "{max, plural, one {{saved} of {most} article} other {{saved} of {most} articles}}"
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts
@@ -468,7 +468,7 @@ msgid "{rest} or {last}"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
-msgid "{runs, plural, one {# run, {failures} failed} other {# runs, {failures} failed}}"
+msgid "{runs, plural, one {{runCount} run, {failed} failed} other {{runCount} runs, {failed} failed}}"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -492,7 +492,7 @@ msgid "{sentSize} of {totalSize}"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
-msgid "{sessions, plural, =0 {No sessions} one {# session} other {# sessions}}"
+msgid "{sessions, plural, =0 {No sessions} one {{count} session} other {{count} sessions}}"
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -500,7 +500,7 @@ msgid "{sessions, plural, one {# session · last read {last}} other {# sessions 
 msgstr ""
 
 #: src/routes/library/index.tsx
-msgid "{shown, plural, one {Showing # book} other {Showing # books}}"
+msgid "{shown, plural, one {Showing {shownCount} book} other {Showing {shownCount} books}}"
 msgstr ""
 
 #: src/client/features/mail-in/MailFiles.tsx
@@ -561,7 +561,7 @@ msgid "{tokens} tokens"
 msgstr ""
 
 #: src/client/features/import/ImportQueue.tsx
-msgid "{total, plural, one {Importing # book} other {Importing # books}}"
+msgid "{total, plural, one {Importing {books} book} other {Importing {books} books}}"
 msgstr ""
 
 #: src/routes/account/highlights/index.tsx
@@ -1500,15 +1500,15 @@ msgid "Check your inbox. If the address can receive mail, a link to finish signi
 msgstr ""
 
 #: src/client/features/feeds/feed-messages.ts
-msgid "Checked {count, plural, one {# day ago} other {# days ago}}"
+msgid "Checked {count, plural, one {{span} day ago} other {{span} days ago}}"
 msgstr ""
 
 #: src/client/features/feeds/feed-messages.ts
-msgid "Checked {count, plural, one {# hour ago} other {# hours ago}}"
+msgid "Checked {count, plural, one {{span} hour ago} other {{span} hours ago}}"
 msgstr ""
 
 #: src/client/features/feeds/feed-messages.ts
-msgid "Checked {count, plural, one {# minute ago} other {# minutes ago}}"
+msgid "Checked {count, plural, one {{span} minute ago} other {{span} minutes ago}}"
 msgstr ""
 
 #: src/client/features/feeds/feed-messages.ts
@@ -4752,15 +4752,15 @@ msgid "Saved articles"
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
-msgid "Saved, without {capped, plural, one {# picture} other {# pictures}} past the {most} an article keeps."
+msgid "Saved, without {capped, plural, one {{past} picture} other {{past} pictures}} past the {most} an article keeps."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
-msgid "Saved, without {failed, plural, one {# picture} other {# pictures}} that couldn’t be fetched."
+msgid "Saved, without {failed, plural, one {{unfetched} picture} other {{unfetched} pictures}} that couldn’t be fetched."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
-msgid "Saved, without {total, plural, one {# picture} other {# pictures}}: {failed} couldn’t be fetched, and {capped} were past the {most} an article keeps."
+msgid "Saved, without {total, plural, one {{left} picture} other {{left} pictures}}: {unfetched} couldn’t be fetched, and {past} were past the {most} an article keeps."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
@@ -6686,7 +6686,7 @@ msgid "Your journal couldn’t be loaded. Try again later."
 msgstr ""
 
 #: src/client/features/import/import-problems.ts
-msgid "Your library holds up to {max, plural, one {# book} other {# books}}. Delete one to import another."
+msgid "Your library holds up to {max, plural, one {{most} book} other {{most} books}}. Delete one to import another."
 msgstr ""
 
 #: src/routes/library/index.tsx

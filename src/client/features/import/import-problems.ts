@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
-import { formatDate, formatNumber } from '~/shared/i18n/intl-format'
+import { formatCount, formatDate, formatNumber } from '~/shared/i18n/intl-format'
 import type { ChapterProblem, ImportFileProblem } from '~/shared/import/draft'
 import { IMPORTS_PER_HOUR, MAX_CHAPTERS, MAX_SOURCE_BYTES, MB } from '~/shared/import/limits'
 import type { ImportProblem, Refusal } from './import-client'
@@ -12,9 +12,11 @@ export const clockTime = (at: string, locale: string) => formatDate(locale, at, 
 /** A count as the page's locale writes it, such as 1,234 on an English page. */
 export const countText = (count: number, locale: string) => formatNumber(locale, count)
 
-/** What a reader at the book limit is told, whether they pick a book or an audiobook. */
-export const bookQuotaText = (max: number): MessageDescriptor =>
-  msg`Your library holds up to ${plural(max, { one: '# book', other: '# books' })}. Delete one to import another.`
+/** What a reader at the book limit is told, whether they pick a book or an audiobook, written for `locale`. */
+export function bookQuotaText(max: number, locale: string): MessageDescriptor {
+  const most = formatCount(locale, max)
+  return msg`Your library holds up to ${plural(max, { one: `${most} book`, other: `${most} books` })}. Delete one to import another.`
+}
 
 const megabytes = MAX_SOURCE_BYTES / MB
 
@@ -90,7 +92,7 @@ function problemText(
   refusal: { max?: number; retryAt?: string },
   locale: string,
 ): MessageDescriptor {
-  if (problem === 'quota') return refusal.max === undefined ? LIBRARY_FULL : bookQuotaText(refusal.max)
+  if (problem === 'quota') return refusal.max === undefined ? LIBRARY_FULL : bookQuotaText(refusal.max, locale)
   if (problem === 'rate') return rateText(refusal.retryAt, locale)
   return IMPORT_PROBLEM_TEXT[problem] ?? SAVE_FAILED
 }

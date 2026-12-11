@@ -34,14 +34,15 @@ const size = (bytes: number) => byteSize(english, bytes)
 /** A check's or a result's reason in English, as an English page says it. */
 function inEnglish<T extends object>(value: T): T | (Omit<T, 'reason'> & { reason: string }) {
   if (!('reason' in value)) return value
-  return { ...value, reason: en(narrationReason(value.reason as NarrationReason, size)) }
+  return { ...value, reason: en(narrationReason(value.reason as NarrationReason, size, 'en')) }
 }
 
 const checkNarration = async (...args: Parameters<typeof checkNarrationOf>) =>
   inEnglish(await checkNarrationOf(...args))
 const importNarration = async (...args: Parameters<typeof importNarrationOf>) =>
   inEnglish(await importNarrationOf(...args))
-const narrationText = (ms: number, check: NarrationCheck) => en(narrationMessage(en(durationText(ms)), check, en, size))
+const narrationText = (ms: number, check: NarrationCheck) =>
+  en(narrationMessage(en(durationText(ms)), check, en, size, 'en'))
 
 const mp3 = new Uint8Array(readFileSync(new URL('../../../../fixtures/audio/chapter-1.mp3', import.meta.url)))
 const m4b = new Uint8Array(readFileSync(new URL('../../../../fixtures/audio/three-chapters.m4b', import.meta.url)))
@@ -74,7 +75,7 @@ function overlay(audio: ZipEntry[] = [entry('OEBPS/audio/one.mp3', mp3), entry('
   } satisfies EpubOverlay
 }
 
-const context = { audiobooks: true, audioBytesUsed: 0, bookCount: 0, limits: DEFAULT_LIMITS }
+const context = { audiobooks: true, audioBytesUsed: 0, bookCount: 0, limits: DEFAULT_LIMITS, locale: 'en' }
 
 describe('checkNarration', () => {
   it('is ready for stored MP3 or MP4 audio within the limits', async () => {
@@ -153,7 +154,7 @@ describe('narrationText', () => {
       { kind: 'off' },
       { kind: 'refused', reason: { code: 'files' } },
     ]
-    const texts = checks.map((check) => xa(narrationMessage(xa(durationText(3_660_000)), check, xa, sized)))
+    const texts = checks.map((check) => xa(narrationMessage(xa(durationText(3_660_000)), check, xa, sized, 'en-XA')))
     expect(untranslatedWords(texts)).toEqual([])
   })
 })

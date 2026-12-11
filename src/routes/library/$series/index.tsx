@@ -1,4 +1,5 @@
-import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute } from '@tanstack/react-router'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
@@ -7,6 +8,7 @@ import { REMOVED_BOOKS_ID } from '~/client/features/removed-books/RemovedBooks'
 import { cn } from '~/client/lib/cn'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { getSeriesPage } from '~/server/functions'
+import { formatCount } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/library/$series/')({
@@ -29,8 +31,9 @@ export const Route = createFileRoute('/library/$series/')({
 })
 
 function SeriesPage() {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const { series, books, collection, hue, removedCount } = Route.useLoaderData()
+  const volumes = formatCount(i18n.locale, books.length)
   const colors = HUE_CLASSES[hue]
   return (
     <main id="main" className="page-wrap pt-7" style={{ paddingBottom: 'var(--player-h)' }}>
@@ -49,7 +52,7 @@ function SeriesPage() {
           data-testid="series-count"
           className="mt-6 inline-flex rounded-full bg-surface/70 px-3.5 py-1.5 text-[14px] font-semibold text-ink"
         >
-          <Plural value={books.length} one="# volume" other="# volumes" />
+          {t`${plural(books.length, { one: `${volumes} volume`, other: `${volumes} volumes` })}`}
         </p>
       </section>
       {removedCount > 0 && <RemovedNote all={books.length === 0} count={removedCount} />}
@@ -67,6 +70,8 @@ function SeriesPage() {
 }
 
 function RemovedNote({ all, count }: { all: boolean; count: number }) {
+  const { t, i18n } = useLingui()
+  const removed = formatCount(i18n.locale, count)
   const link = (
     <AppLink
       href={`/library#${REMOVED_BOOKS_ID}`}
@@ -88,7 +93,8 @@ function RemovedNote({ all, count }: { all: boolean; count: number }) {
   }
   return (
     <p className="mt-6 text-[14.5px] text-muted" data-testid="series-removed-note">
-      <Plural value={count} one="# book you removed isn’t shown." other="# books you removed aren’t shown." /> {link}
+      {t`${plural(count, { one: `${removed} book you removed isn’t shown.`, other: `${removed} books you removed aren’t shown.` })}`}{' '}
+      {link}
     </p>
   )
 }

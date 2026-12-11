@@ -119,4 +119,9 @@ describe('the System page’s text', () => {
     for (const error of document.querySelectorAll('[data-testid="system-task-error"]')) error.textContent = ''
     expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
+  it('writes a thousand runs or more without grouping, as it did before translation', async () => {
+    await openSystem([{ ...FEEDS, runs: 1440, failures: 1200 }])
+    await expect.element(page.getByTestId('system-title')).toBeVisible()
+    expect(visibleText(document.body)).toContain('1440 runs, 1200 failed')
+  })
 })

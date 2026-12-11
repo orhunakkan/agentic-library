@@ -1,7 +1,7 @@
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { byteSize } from '~/client/lib/byte-size'
-import { formatNumber } from '~/shared/i18n/intl-format'
+import { formatCount } from '~/shared/i18n/intl-format'
 import type { AccountStorage } from '~/shared/limits/limits'
 
 export const STORAGE_INTRO = msg`What your account holds, and the most this server lets each account keep.`
@@ -28,11 +28,12 @@ const LABELS: Record<StorageLine['key'], MessageDescriptor> = {
 /** How much of a limit is used, such as "3 of 25 books" or "412 MB of 1 GB of audiobooks". */
 function usedText(i18n: I18n, key: StorageLine['key'], used: number, max: number): string {
   if (key === 'books' || key === 'articles') {
-    const count = formatNumber(i18n.locale, used)
+    const count = formatCount(i18n.locale, used)
+    const most = formatCount(i18n.locale, max)
     return i18n._(
       key === 'books'
-        ? msg`${plural(max, { one: `${count} of # book`, other: `${count} of # books` })}`
-        : msg`${plural(max, { one: `${count} of # saved article`, other: `${count} of # saved articles` })}`,
+        ? msg`${plural(max, { one: `${count} of ${most} book`, other: `${count} of ${most} books` })}`
+        : msg`${plural(max, { one: `${count} of ${most} saved article`, other: `${count} of ${most} saved articles` })}`,
     )
   }
   const size = byteSize(i18n, used)

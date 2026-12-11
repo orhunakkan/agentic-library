@@ -20,7 +20,7 @@ import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
 const en = (message: MessageDescriptor) => english._(message)
-const bookQuotaText = (max: number) => en(bookQuotaMessage(max))
+const bookQuotaText = (max: number) => en(bookQuotaMessage(max, 'en'))
 const importSaveText = (failure: Parameters<typeof importSaveMessage>[0]) => en(importSaveMessage(failure, 'en'))
 const SAVE_FAILED = en(SAVE_FAILED_MESSAGE)
 const PICTURE_FAILED = en(PICTURE_FAILED_MESSAGE)
@@ -37,6 +37,7 @@ describe('the importer’s save problems', () => {
   it('says the book limit it is given, and the hourly limit, with their numbers', () => {
     expect(bookQuotaText(25)).toBe('Your library holds up to 25 books. Delete one to import another.')
     expect(bookQuotaText(1)).toBe('Your library holds up to 1 book. Delete one to import another.')
+    expect(bookQuotaText(1000)).toBe('Your library holds up to 1000 books. Delete one to import another.')
     expect(IMPORT_PROBLEM_TEXT.rate()).toBe('You’ve imported 10 books in the last hour. Try again later.')
   })
 
@@ -150,8 +151,8 @@ describe('the import problems in the pseudo-locale', () => {
     const pseudo = testI18n('en-XA')
     const at = '2026-12-04T14:32:00.000Z'
     const messages = [
-      bookQuotaMessage(1),
-      bookQuotaMessage(25),
+      bookQuotaMessage(1, 'en-XA'),
+      bookQuotaMessage(25, 'en-XA'),
       ...Object.values(plain),
       rate(undefined, 'en-XA'),
       rate(at, 'en-XA'),

@@ -2,7 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Mail } from 'lucide-react'
 import { Button } from '~/client/features/account/ui'
 import type { InviteView } from '~/shared/admin/users'
-import { intlLocale } from '~/shared/i18n/intl-locale'
+import { formatShortDate } from '~/shared/i18n/intl-format'
 import type { SignupMode } from '~/shared/signup/signup'
 
 export function InvitesList({
@@ -17,13 +17,6 @@ export function InvitesList({
   onRevoke: (id: string) => void
 }) {
   const { t, i18n } = useLingui()
-  /** An invite's last day, as the server counts days: in UTC. */
-  const expiry = new Intl.DateTimeFormat(intlLocale(i18n.locale), {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
   return (
     <section id="invites" aria-labelledby="invites-title" className="mt-12">
       <h2 id="invites-title" className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
@@ -62,7 +55,9 @@ export function InvitesList({
               {invites.map((invite) => {
                 const note = invite.note ?? t`No note`
                 const by = invite.by
-                const expires = <time dateTime={invite.expiresAt}>{expiry.format(new Date(invite.expiresAt))}</time>
+                const expires = (
+                  <time dateTime={invite.expiresAt}>{formatShortDate(i18n.locale, invite.expiresAt)}</time>
+                )
                 return (
                   <li
                     key={invite.id}

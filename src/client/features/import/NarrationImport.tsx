@@ -53,7 +53,7 @@ export function NarrationNote({
       </h4>
       {check ? (
         <p className="text-[14px] leading-relaxed text-muted" data-testid="import-overlay">
-          {t(narrationText(length, check, t, size))}
+          {t(narrationText(length, check, t, size, i18n.locale))}
         </p>
       ) : (
         <StatusLine testId="import-overlay-checking">
@@ -131,7 +131,7 @@ function UploadBar({ sent, total, value, max }: { sent: string; total: string; v
 /** The book was saved, but its narration wasn't: why, and the way to the book. */
 export function NarrationFailed({ ebookId, reason }: { ebookId: string; reason: NarrationReason }) {
   const { t, i18n } = useLingui()
-  const why = t(narrationReason(reason, (bytes) => byteSize(i18n, bytes)))
+  const why = t(narrationReason(reason, (bytes) => byteSize(i18n, bytes), i18n.locale))
   return (
     <div className="grid justify-items-start gap-3">
       <Notice kind="error" data-testid="import-narration-failed">
