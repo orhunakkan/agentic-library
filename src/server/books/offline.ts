@@ -30,7 +30,7 @@ async function catalogueFileBytes(meta: BookMeta, pictures: readonly string[]): 
 
 /**
  * A catalogue book whole, built once per slug for everyone. Two processes: safe, as the catalogue's files change only
- * with a deploy, which restarts every process.
+ * with a release, and each process reads them again when it restarts on one.
  */
 export const catalogueOfflineBook = oncePerSlug(buildCatalogueBook)
 

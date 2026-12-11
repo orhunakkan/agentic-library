@@ -540,8 +540,8 @@ function readOptionalFile(path: string): string | null {
 }
 
 /**
- * The configuration, read from the environment once. Two processes: safe, as every process starts with the same
- * environment.
+ * The configuration, read from the environment once. Two processes: safe, as every process reads the same shared
+ * settings; only what is set for one alone, such as its PORT and METRICS_PORT, differs.
  */
 let cached: Config | undefined
 

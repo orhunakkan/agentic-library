@@ -382,8 +382,8 @@ One process serves everything by default, so a restart, for a deploy or after a 
 answering and refuses new ones for a few seconds. To deploy without dropping any, run two processes on different
 ports behind the proxy and restart them one at a time. What two processes have to agree on is in Postgres: the
 limits on frequent requests, what one request hands to the next, and the pacing of Open Library and Project
-Gutenberg. What each process keeps in memory says in its doc comment why that's safe
-(`tests/repo/process-state.test.ts` checks there is one).
+Gutenberg. The state each module in `src/server/` keeps in memory says in its doc comment why that's safe
+(`tests/repo/process-state.test.ts` checks the module-level state it can find).
 
 [selfhost/](selfhost/) has two examples to start from:
 
@@ -391,14 +391,15 @@ Gutenberg. What each process keeps in memory says in its doc comment why that's 
   each instance is named by its port, so `agentic-library@3001` and `agentic-library@3002` listen on 3001 and 3002. Put
   the shared configuration in `/etc/folio/folio.env`, and anything one process needs alone in
   `/etc/folio/folio-<port>.env`.
-- [selfhost/nginx/folio.conf](selfhost/nginx/folio.conf), an nginx `upstream` with both, which sends a request the
-  restarting process can't take to the other one:
+- [selfhost/nginx/folio.conf](selfhost/nginx/folio.conf), an nginx `upstream` with both. It keeps each client on one
+  process, so during a deploy a page and the script and style files it names come from the same release, and sends a
+  request the restarting process can't take to the other one:
 
   ```nginx
   upstream folio {
+      hash $remote_addr consistent;
       server 127.0.0.1:3001 max_fails=1 fail_timeout=5s;
       server 127.0.0.1:3002 max_fails=1 fail_timeout=5s;
-      keepalive 32;
   }
   ```
 
@@ -416,7 +417,8 @@ until curl -fsS http://127.0.0.1:3002/healthz; do sleep 1; done
 On `SIGTERM` a process stops taking connections and finishes the requests it has, for up to `SERVER_SHUTDOWN_TIMEOUT`
 seconds (5 by default; the unit sets 25), and nginx sends new ones to the other process. Don't restart the second until
 the first's `/healthz` answers `ok`. A migration runs while the old release still serves, so it has to work with the
-old code and the new.
+old code and the new. As after any deploy, a page left open from the old release may need a reload to load a part of
+the app it hadn't loaded yet.
 
 - Both processes start the scheduler. Each task runs under a Postgres advisory lock, so only one of them runs it at a
   time, and the System page shows each run whichever process ran it.
@@ -584,8 +586,8 @@ Folio runs on one machine, with one Postgres. systemd restarts a process that cr
 [two processes](#running-two-processes) let a deploy go without dropping requests. If the machine itself is lost, the
 site comes back only by [restoring](#restoring) a backup onto another one. These are the targets that gives:
 
-- **Recovery point: up to 24 hours.** A restore brings back the newest nightly backup (03:30), so changes made since
-  are lost. If the server's disk is lost too, the newest copy is the one the second machine pulled at 06:00: a loss
+- **Recovery point: up to 24 hours, about 26½ at worst.** A restore brings back the newest nightly backup (03:30), so
+  changes made since are lost. If the server's disk is lost too, the newest copy is the one the second machine pulled at 06:00: a loss
   between 03:30 and 06:00 goes back to the night before, up to about 26½ hours.
 - **Recovery time: about 2 hours**, following [Restoring](#restoring) on a server with Postgres, Folio and its unit
   already installed. On a new machine, add the time to install those, and to point the site's DNS at it.

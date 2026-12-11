@@ -8,8 +8,9 @@ import { rebaseAudioUrl } from './audio-base'
 const CONTENT_DIRS = (process.env.CONTENT_DIR ?? 'content').split(delimiter).map((dir) => resolve(dir))
 
 /**
- * The catalogue, its books by slug, and each book's and audiobook's content, read from CONTENT_DIR once. Two processes:
- * safe, as those files change only with a deploy, which restarts every process.
+ * The catalogue, its books by slug, and each book's and audiobook's content, read from CONTENT_DIR once.
+ * Two processes: safe, as those files change only with a release, and each process reads them again when it restarts
+ * on one.
  */
 let catalogPromise: Promise<Catalog> | undefined
 let bookIndexPromise: Promise<ReadonlyMap<string, BookMeta>> | undefined
