@@ -64,6 +64,26 @@ describe('the sweeps task', () => {
     expect((await taskRuns(getDb())).map((r) => [r.name, r.runs, r.failures])).toEqual([['sweeps', 1, 0]])
   })
 
+  it('removes speech counts past 31 days and email links past 7 days, for a reader who never comes back', async () => {
+    const user = await createUser(getDb(), 'gone-quiet', 'hash', 'member')
+    await raw`
+      insert into speech_usage (user_id, minute, characters, other_characters, requests)
+      values (${user.id}, date_trunc('minute', now() - interval '40 days'), 100, 0, 1),
+        (${user.id}, date_trunc('minute', now() - interval '2 days'), 50, 0, 1)`
+    await raw`
+      insert into email_tokens (token_hash, user_id, purpose, email, created_at, expires_at)
+      values (${Buffer.alloc(32, 3)}, ${user.id}, 'verify', 'old@example.com', now() - interval '8 days',
+          now() - interval '7 days'),
+        (${Buffer.alloc(32, 4)}, ${user.id}, 'verify', 'new@example.com', now() - interval '1 hour', now() + interval '1 day')`
+    expect(await run('sweeps')).toBe('succeeded')
+    expect((await raw<{ characters: number }[]>`select characters from speech_usage`).map((r) => r.characters)).toEqual(
+      [50],
+    )
+    expect((await raw<{ email: string }[]>`select email from email_tokens`).map((r) => r.email)).toEqual([
+      'new@example.com',
+    ])
+  })
+
   it('still runs every other sweep when one fails, then fails naming it', async () => {
     await raw`
       insert into audit_events (event, at, detail) values ('logout', now() - interval '400 days', '{}')`

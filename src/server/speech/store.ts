@@ -3,6 +3,14 @@ import type { Db } from '../db.ts'
 
 export const KEEP_DAYS = 31
 
+/**
+ * Deletes every reader's counts older than `KEEP_DAYS`, with the server's other sweeps. Recording a count trims the
+ * reader's own too, but a reader who stops using online voices records none.
+ */
+export async function sweepSpeechUsage(db: Db): Promise<void> {
+  await db`delete from speech_usage where minute < now() - make_interval(days => ${KEEP_DAYS})`
+}
+
 /** Which column a character is counted in: ElevenLabs' own, which its cost line reads, or every other voice's. */
 export type CountedAs = 'elevenlabs' | 'other'
 

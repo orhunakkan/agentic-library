@@ -13,6 +13,14 @@ export type TokenPurpose = 'verify' | 'reset'
 
 const TOKEN_TTL_SECONDS: Record<TokenPurpose, number> = { verify: 24 * 60 * 60, reset: 30 * 60 }
 
+/**
+ * Deletes every emailed link made more than 7 days ago, used or not, with the address it went to. Making a link sweeps
+ * them too, but a quiet site may make none for weeks.
+ */
+export async function sweepEmailTokens(db: Db): Promise<void> {
+  await db`delete from email_tokens where created_at < now() - interval '7 days'`
+}
+
 export interface AddressState {
   confirmed: { email: string; verifiedAt: Date } | null
   bounced: boolean
@@ -62,7 +70,7 @@ export function createToken(
     const now = new Date()
     const recent = await tokenTimes(tx, userId, purpose, new Date(now.getTime() - limit.windowMs))
     if (overLimit(recent, limit, now)) return 'limit' as const
-    await tx`delete from email_tokens where created_at < now() - interval '7 days'`
+    await sweepEmailTokens(tx)
     const token = newSessionToken()
     const [row] = await tx<{ id: string }[]>`
       insert into email_tokens (token_hash, user_id, purpose, email, expires_at)

@@ -3,6 +3,7 @@ import { sweepAccessTokens } from '../access-tokens/store.ts'
 import { fetchOptions } from '../articles/actions.ts'
 import { sweepAuditEvents } from '../audit.ts'
 import { type Db, getDb, type Pool } from '../db.ts'
+import { sweepEmailTokens } from '../email/store.ts'
 import { pollDueFeeds } from '../feeds/poll.ts'
 import { sweepAttempts } from '../login-attempts.ts'
 import { sweepAllMailItems } from '../mail-in/receive.ts'
@@ -13,6 +14,7 @@ import { sweepChallenges } from '../passkeys/store.ts'
 import { logError } from '../redact.ts'
 import { sweepSessions } from '../sessions.ts'
 import { sweepSignupTokens } from '../signup/store.ts'
+import { sweepSpeechUsage } from '../speech/store.ts'
 import { startScheduler, type Task } from './scheduler.ts'
 import { taskRuns } from './store.ts'
 
@@ -33,6 +35,8 @@ const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
   'activity older than a year': sweepAuditEvents,
   'emailed files': (db) => sweepAllMailItems(db),
   'sign-up links': sweepSignupTokens,
+  'emailed links': sweepEmailTokens,
+  'online voice counts': sweepSpeechUsage,
   'passkey challenges': sweepChallenges,
   'single sign-on states': sweepStates,
 }
