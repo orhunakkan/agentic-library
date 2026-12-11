@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { type ErrorComponentProps, Link, useRouter } from '@tanstack/react-router'
 
 /**
@@ -5,21 +6,24 @@ import { type ErrorComponentProps, Link, useRouter } from '@tanstack/react-route
  * owner, who finds the same id on the server's log lines for that page (`server/request-log.ts`).
  */
 export function ErrorPage({ requestId, onRetry }: { requestId: string | undefined; onRetry: () => void }) {
+  const { t } = useLingui()
   return (
     <main
       id="main"
       className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-6 text-center"
       style={{ paddingBottom: 'var(--player-h)' }}
     >
-      <p className="eyebrow text-accent">Error</p>
+      <p className="eyebrow text-accent">{t`Error`}</p>
       <h1 className="mt-3 font-display text-[clamp(34px,4vw,48px)] leading-[1.05] font-bold tracking-[-0.03em] text-balance text-ink">
-        Something went wrong
+        {t`Something went wrong`}
       </h1>
-      <p className="mt-3 text-muted">Try again, or go back to the library.</p>
+      <p className="mt-3 text-muted">{t`Try again, or go back to the library.`}</p>
       {requestId && (
         <p className="mt-3 text-[13.5px] text-muted">
-          If it keeps happening, quote this to the site’s owner.{' '}
-          <span className="font-mono">Reference: {requestId}</span>
+          <Trans>
+            If it keeps happening, quote this to the site’s owner.{' '}
+            <span className="font-mono">Reference: {requestId}</span>
+          </Trans>
         </p>
       )}
       <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -28,13 +32,13 @@ export function ErrorPage({ requestId, onRetry }: { requestId: string | undefine
           onClick={onRetry}
           className="inline-flex h-12 items-center rounded-xl bg-accent-fill px-6 text-[15px] font-semibold text-on-accent transition hover:brightness-105"
         >
-          Try again
+          {t`Try again`}
         </button>
         <Link
           to="/library"
           className="inline-flex h-12 items-center rounded-xl border border-line px-6 text-[15px] font-semibold text-ink transition hover:bg-surface"
         >
-          Back to the library
+          {t`Back to the library`}
         </Link>
       </div>
     </main>

@@ -1,0 +1,64 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the search palette’s text > reads in English as it did before translation: loading the catalogue 1`] = `
+[
+  "Open search",
+  "Search the library",
+  "Esc",
+  "Loading the catalogue…",
+  "Search books, series and chapters",
+  "Search books, series and chapters",
+  "Results",
+]
+`;
+
+exports[`the search palette’s text > reads in English as it did before translation: signed in, before a search 1`] = `
+[
+  "Open search",
+  "Search your books, series and chapters",
+  "Esc",
+  "ÉmmàBook · Ĵàñé Àúşţéñ",
+  "ÉşşàýşBook · Ŕàłƥĥ Ŵàłđó Éméŕşóñ",
+  "ÉméŕşóñSeries · 2 books",
+  "Search your books, series and chapters",
+  "Search your books, series and chapters",
+  "Results",
+]
+`;
+
+exports[`the search palette’s text > reads in English as it did before translation: signed in, with a chapter found 1`] = `
+[
+  "Open search",
+  "Search your books, series and chapters",
+  "Esc",
+  "Ṽółúmé ţĥé ƑìŕşţChapter · Émmà",
+  "Search your books, series and chapters",
+  "Search your books, series and chapters",
+  "Results",
+]
+`;
+
+exports[`the search palette’s text > reads in English as it did before translation: signed in, with nothing found 1`] = `
+[
+  "Open search",
+  "Search your books, series and chapters",
+  "Esc",
+  "No results for “zzz”. Try another word.",
+  "Search your books, series and chapters",
+  "Search your books, series and chapters",
+  "Results",
+]
+`;
+
+exports[`the search palette’s text > reads in English as it did before translation: signed out, before a search 1`] = `
+[
+  "Open search",
+  "Search the library",
+  "Esc",
+  "ÉşşàýşBook · Ŕàłƥĥ Ŵàłđó Éméŕşóñ",
+  "ÉméŕşóñSeries · 2 books",
+  "Search books, series and chapters",
+  "Search books, series and chapters",
+  "Results",
+]
+`;

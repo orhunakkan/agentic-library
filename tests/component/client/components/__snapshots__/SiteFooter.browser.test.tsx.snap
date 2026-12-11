@@ -1,0 +1,17 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`SiteFooter’s text > reads in English as it did before translation: with no code linked 1`] = `
+[
+  "Folio",
+  "Books you upload stay private to your account. A book without its own cover gets a generated one.",
+  "Browse the libraryAbout FolioPrivacyTermsCopyrightCredits",
+]
+`;
+
+exports[`SiteFooter’s text > reads in English as it did before translation: with the code linked 1`] = `
+[
+  "Folio",
+  "Books you upload stay private to your account. A book without its own cover gets a generated one.",
+  "Browse the libraryAbout FolioPrivacyTermsCopyrightCreditsSource code",
+]
+`;

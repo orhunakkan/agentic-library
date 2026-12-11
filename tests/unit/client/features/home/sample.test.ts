@@ -8,6 +8,7 @@ import {
   HIGHLIGHTS,
   label,
   OPENING,
+  OPENING_CHAPTER,
   type Passage,
   type Place,
   READ_ALOUD,
@@ -18,12 +19,17 @@ import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
 import { utterances } from '~/shared/read-aloud/sentences'
 import { speechChapter } from '~/shared/read-aloud/speech-text'
+import { testI18n } from '../../../../support/client/i18n'
 
 const book = JSON.parse(readFileSync('tests/fixtures/content/books/pride-and-prejudice.json', 'utf8')) as ChapterBook
 const catalog = JSON.parse(readFileSync('tests/fixtures/content/catalog/novels.json', 'utf8')) as {
   books: { title: string }[]
 }
 const pages = bookPages(book)
+
+/** A sample page's label as an English page shows it. */
+const english = testI18n('en')
+const labelText = (place: Place) => english._(label(place))
 
 const pageAt = (p: Place) => pages.find((x) => x.chapterIndex === p.chapter - 1 && x.page === p.page)
 
@@ -44,8 +50,8 @@ describe('the home page sample', () => {
   it('quotes every passage word for word from the page its label names', () => {
     for (const passage of passages) {
       const page = pageAt(passage)
-      expect(page, label(passage)).toBeDefined()
-      expect(page?.text, label(passage)).toContain(passage.text)
+      expect(page, labelText(passage)).toBeDefined()
+      expect(page?.text, labelText(passage)).toContain(passage.text)
     }
   })
 
@@ -56,10 +62,14 @@ describe('the home page sample', () => {
 
   it('labels pages as the reader does, and only pages the book has', () => {
     for (const place of [...passages, READER_ASK.scope, FEATURE_ASK.scope]) {
-      expect(pageAt(place)?.label, JSON.stringify(place)).toBe(label(place))
+      expect(pageAt(place)?.label, JSON.stringify(place)).toBe(labelText(place))
     }
-    expect(label({ chapter: 3, page: 2 })).toBe('Ch. 3 · p. 2')
+    expect(labelText({ chapter: 3, page: 2 })).toBe('Ch. 3 · p. 2')
     expect(pageAt({ ...FEATURE_ASK.scope, page: FEATURE_ASK.scope.page + 1 })).toBeUndefined()
+  })
+
+  it('heads the reader preview with the first chapter’s own title', () => {
+    expect(speechChapter(book, 0)?.title).toBe(OPENING_CHAPTER)
   })
 
   it('says the minutes left in the read-aloud chapter as the player works them out', () => {

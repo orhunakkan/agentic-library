@@ -1,12 +1,18 @@
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { SITE_CREDIT, SITE_NAME } from '~/shared/lib/site'
+import { SITE_NAME } from '~/shared/lib/site'
 import { Logo } from './Logo'
+
+/** The line every footer gives about uploads and covers, the home page's included. */
+export const SITE_CREDIT = msg`Books you upload stay private to your account. A book without its own cover gets a generated one.`
 
 const footerLink = 'font-medium whitespace-nowrap text-accent hover:text-accent-strong hover:underline'
 
 /** The footer on every page but the home page and the reader. `sourceUrl` is null when the code isn't linked. */
 export function SiteFooter({ sourceUrl }: { sourceUrl: string | null }) {
   const inReader = useRouterState({ select: (s) => s.location.pathname.startsWith('/read/') })
+  const { t } = useLingui()
   if (inReader) return null
   return (
     <footer
@@ -20,29 +26,29 @@ export function SiteFooter({ sourceUrl }: { sourceUrl: string | null }) {
           <Logo className="size-6" />
           <span className="font-display text-[17px] font-bold">{SITE_NAME}</span>
         </div>
-        <p className="max-w-xl">{SITE_CREDIT}</p>
+        <p className="max-w-xl">{t(SITE_CREDIT)}</p>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <Link to="/library" className={footerLink} data-testid="footer-link" data-key="library">
-            Browse the library
+            {t`Browse the library`}
           </Link>
           <Link to="/" className={footerLink} data-testid="footer-link" data-key="about">
-            About {SITE_NAME}
+            {t`About Folio`}
           </Link>
           <Link to="/privacy" className={footerLink} data-testid="footer-link" data-key="privacy">
-            Privacy
+            {t`Privacy`}
           </Link>
           <Link to="/terms" className={footerLink} data-testid="footer-link" data-key="terms">
-            Terms
+            {t`Terms`}
           </Link>
           <Link to="/copyright" className={footerLink} data-testid="footer-link" data-key="copyright">
-            Copyright
+            {t`Copyright`}
           </Link>
           <Link to="/credits" className={footerLink} data-testid="footer-link" data-key="credits">
-            Credits
+            {t`Credits`}
           </Link>
           {sourceUrl && (
             <a href={sourceUrl} rel="noopener" className={footerLink} data-testid="footer-link" data-key="source">
-              Source code
+              {t`Source code`}
             </a>
           )}
         </div>

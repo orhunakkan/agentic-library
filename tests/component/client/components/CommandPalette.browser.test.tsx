@@ -5,6 +5,7 @@ import { privateBookHref, privateBookSlug } from '~/shared/content/book-slug'
 import { chapterPageHref } from '~/shared/content/navigation'
 import type { SearchEntry } from '~/shared/content/search-index'
 import { expectNoAxeViolations } from '../../../support/client/axe'
+import { untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountAt, type TestRouteContext } from '../../../support/client/router'
 
 /** The catalogue's index, cached for the page, and the reader's own, asked for each time the palette opens. */
@@ -19,7 +20,7 @@ const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
 const SIGNED_OUT: TestRouteContext = { viewer: null }
 
 const CATALOGUE: SearchEntry[] = [
-  { kind: 'series', title: 'Emerson', context: '2 books', href: '/library/emerson' },
+  { kind: 'series', title: 'Emerson', context: '', bookCount: 2, href: '/library/emerson' },
   { kind: 'book', title: 'Essays', context: 'Ralph Waldo Emerson', href: '/library/emerson/essays' },
   { kind: 'chapter', title: 'Self-Reliance', context: 'Essays', href: '/read/essays/self-reliance/1' },
 ]
@@ -154,5 +155,67 @@ describe('the search palette, signed in', () => {
     await openPage(SIGNED_IN)
     await openPalette()
     await expect.poll(titles).toEqual(['Essays', 'Emerson'])
+  })
+})
+
+/**
+ * The indexes with accented titles and lines, as a book's title, its author and a series' line are the library's data,
+ * which stays as it is in every language.
+ */
+const ACCENTED_CATALOGUE: SearchEntry[] = [
+  { kind: 'series', title: 'Éméŕşóñ', context: '', bookCount: 2, href: '/library/emerson' },
+  { kind: 'book', title: 'Éşşàýş', context: 'Ŕàłƥĥ Ŵàłđó Éméŕşóñ', href: '/library/emerson/essays' },
+  { kind: 'chapter', title: 'Şéłƒ-Ŕéłìàñçé', context: 'Éşşàýş', href: '/read/essays/self-reliance/1' },
+]
+const ACCENTED_OWN: SearchEntry[] = [
+  { kind: 'book', title: 'Émmà', context: 'Ĵàñé Àúşţéñ', href: privateBookHref(BOOK_ID) },
+  {
+    kind: 'chapter',
+    title: 'Ṽółúmé ţĥé Ƒìŕşţ',
+    context: 'Émmà',
+    href: chapterPageHref(privateBookSlug(BOOK_ID), 'chapter-1', 1),
+  },
+]
+
+/** Every state of the palette: loading, its first results signed out and in, a search's results, and none found. */
+const PALETTE_STATES: [string, { context: TestRouteContext; loading?: boolean; query?: string }][] = [
+  ['loading the catalogue', { context: SIGNED_OUT, loading: true }],
+  ['signed out, before a search', { context: SIGNED_OUT }],
+  ['signed in, before a search', { context: SIGNED_IN }],
+  ['signed in, with a chapter found', { context: SIGNED_IN, query: 'volume' }],
+  ['signed in, with nothing found', { context: SIGNED_IN, query: 'zzz' }],
+]
+
+async function openPaletteIn(
+  locale: TestRouteContext['locale'],
+  { context, loading, query }: { context: TestRouteContext; loading?: boolean; query?: string },
+) {
+  server.getSearchIndex.mockImplementation(() =>
+    loading ? new Promise<SearchEntry[]>(() => {}) : Promise.resolve(ACCENTED_CATALOGUE),
+  )
+  server.getMySearchIndex.mockResolvedValue(ACCENTED_OWN)
+  await openPage({ ...context, locale })
+  await openPalette()
+  if (loading) {
+    await expect.element(page.getByTestId('search-loading')).toBeVisible()
+    return
+  }
+  await expect.poll(titles).toContain('Éşşàýş')
+  if (query === undefined) return
+  await userEvent.fill(input, query)
+  if (query === 'zzz') await expect.element(page.getByTestId('search-empty')).toBeVisible()
+  else await expect.poll(titles).toEqual(['Ṽółúmé ţĥé Ƒìŕşţ'])
+}
+
+describe('the search palette’s text', () => {
+  it.each(PALETTE_STATES)('reads in English as it did before translation: %s', async (_state, state) => {
+    await openPaletteIn('en', state)
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(PALETTE_STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
+    await openPaletteIn('en-XA', state)
+    /** The opener is the test's own button, and what was typed is the reader's own. */
+    expect(untranslatedWords(visibleText(document.body), ['Open', 'search', 'zzz'])).toEqual([])
   })
 })

@@ -1,5 +1,10 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
+import { pageI18n } from '~/shared/i18n/catalogs'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import {
   BASES,
   ENGINE_SOFTWARE,
@@ -9,16 +14,32 @@ import {
   voiceUrl,
 } from '~/shared/read-aloud/folio-voices'
 
-const DESCRIPTION = 'Who made the Folio voice: each voice’s dataset and licence, and the software it runs on.'
+const DESCRIPTION = msg`Who made the Folio voice: each voice’s dataset and licence, and the software it runs on.`
 
 export const Route = createFileRoute('/credits')({
-  head: () => legalHead('Credits', '/credits', DESCRIPTION),
+  head: ({ match }) => {
+    const i18n = pageI18n(match.context)
+    return legalHead(i18n._(msg`Credits`), '/credits', i18n._(DESCRIPTION))
+  },
   component: CreditsPage,
 })
 
-const languageOf = (lang: string) => {
+/**
+ * What each piece of the voice's software does. `ENGINE_SOFTWARE` says it in English for `pnpm voices:fetch`, which
+ * Node runs without Lingui, so the page says it here.
+ */
+const SOFTWARE_WHAT: Record<(typeof ENGINE_SOFTWARE)[number]['name'], MessageDescriptor> = {
+  'piper-wasm': msg`piper-phonemize and espeak-ng, compiled to WebAssembly by Diffusion Studio`,
+  Piper: msg`the voices’ model format and the way their phonemes become ids, from the Open Home Foundation`,
+  'onnxruntime-web': msg`runs the voice’s model, by Microsoft`,
+}
+
+/** The file that lists the open source packages' licences, named as it is in every language. */
+const LICENCES_FILE = 'third-party-licenses.txt'
+
+const languageOf = (locale: string, lang: string) => {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(lang) ?? lang
+    return new Intl.DisplayNames([intlLocale(locale)], { type: 'language' }).of(lang) ?? lang
   } catch {
     return lang
   }
@@ -26,80 +47,158 @@ const languageOf = (lang: string) => {
 
 function Licence({ id, testId, dataKey }: { id: FolioVoice['licence']; testId: string; dataKey: string }) {
   const licence = LICENCES[id]
+  const { t } = useLingui()
   return licence.url ? (
     <a href={licence.url} className={legalLink} rel="license noreferrer" data-testid={testId} data-key={dataKey}>
       {licence.name}
     </a>
+  ) : id === 'public-domain' ? (
+    t`public domain`
   ) : (
-    licence.name.toLowerCase()
+    licence.name
   )
 }
 
 function VoiceCredit({ voice }: { voice: FolioVoice }) {
+  const { t, i18n } = useLingui()
   const base = voice.base ? BASES[voice.base] : null
+  const name = voice.name
+  const language = languageOf(i18n.locale, voice.lang)
+  const by = voice.dataset.by
+  const datasetLink = (
+    <a
+      href={voice.dataset.url}
+      className={legalLink}
+      rel="noreferrer"
+      data-testid="credits-voice-dataset"
+      data-key={voice.id}
+    >
+      {voice.dataset.name}
+    </a>
+  )
+  const licence = <Licence id={voice.licence} testId="credits-voice-licence" dataKey={voice.id} />
+  const baseName = base?.name
   return (
     <li>
-      <strong>{voice.name}</strong>, {languageOf(voice.lang)}
-      {voice.dataset.by ? `, by ${voice.dataset.by}` : ''}, from the{' '}
-      <a
-        href={voice.dataset.url}
-        className={legalLink}
-        rel="noreferrer"
-        data-testid="credits-voice-dataset"
-        data-key={voice.id}
-      >
-        {voice.dataset.name}
-      </a>{' '}
-      dataset, <Licence id={voice.licence} testId="credits-voice-licence" dataKey={voice.id} />.
+      {by ? (
+        <Trans>
+          <strong>{name}</strong>, {language}, by {by}, from the {datasetLink} dataset, {licence}.
+        </Trans>
+      ) : (
+        <Trans>
+          <strong>{name}</strong>, {language}, from the {datasetLink} dataset, {licence}.
+        </Trans>
+      )}
       {base?.credit && base.url && (
         <>
           {' '}
-          Fine-tuned from Piper’s {base.name} voice, trained on{' '}
-          <a
-            href={base.url}
-            className={legalLink}
-            rel="noreferrer"
-            data-testid="credits-voice-base"
-            data-key={voice.id}
-          >
-            {base.credit}
-          </a>
-          , <Licence id={base.licence} testId="credits-base-licence" dataKey={voice.id} />.
+          <Trans>
+            Fine-tuned from Piper’s {baseName} voice, trained on{' '}
+            <a
+              href={base.url}
+              className={legalLink}
+              rel="noreferrer"
+              data-testid="credits-voice-base"
+              data-key={voice.id}
+            >
+              {base.credit}
+            </a>
+            , <Licence id={base.licence} testId="credits-base-licence" dataKey={voice.id} />.
+          </Trans>
         </>
       )}
-      {base && !base.credit && <> Fine-tuned from Piper’s {base.name} voice (CC0).</>}{' '}
+      {base && !base.credit && (
+        <>
+          {' '}
+          <Trans>Fine-tuned from Piper’s {baseName} voice (CC0).</Trans>
+        </>
+      )}{' '}
       <a
         href={voiceUrl(voice.files.card, voice.id)}
         className={legalLink}
         data-testid="credits-voice-card"
         data-key={voice.id}
       >
-        Model card
+        {t`Model card`}
       </a>
     </li>
   )
 }
 
+function SoftwareCredit({ software }: { software: (typeof ENGINE_SOFTWARE)[number] }) {
+  const { t } = useLingui()
+  const name = software.name
+  const version = software.version ? ` ${software.version}` : ''
+  const what = t(SOFTWARE_WHAT[software.name])
+  const licence = software.licence.name
+  return (
+    <li>
+      <Trans>
+        <strong>{name}</strong>
+        {version}: {what}.{' '}
+        <a
+          href={software.licence.url}
+          className={legalLink}
+          rel="license noreferrer"
+          data-testid="credits-software-licence"
+          data-key={software.name}
+        >
+          {licence}
+        </a>
+        ,{' '}
+        <a
+          href={software.source}
+          className={legalLink}
+          rel="noreferrer"
+          data-testid="credits-software-source"
+          data-key={software.name}
+        >
+          source
+        </a>
+      </Trans>
+      {software.parts.map((part) => (
+        <span key={part.name}>
+          ,{' '}
+          <a
+            href={part.source}
+            className={legalLink}
+            rel="noreferrer"
+            data-testid="credits-software-part"
+            data-key={part.name}
+          >
+            {part.name}
+          </a>
+        </span>
+      ))}
+      .
+    </li>
+  )
+}
+
 function CreditsPage() {
+  const { t } = useLingui()
+  const file = LICENCES_FILE
   return (
     <LegalPage
-      title="Credits"
+      title={t`Credits`}
       titleTestId="credits-title"
       lead={
-        <>
+        <Trans>
           The Folio voice reads books aloud on your device with Piper neural voices. These are the people and projects
           behind it. See also{' '}
           <Link to="/privacy" className={legalLink} data-testid="credits-privacy-link">
             Privacy
           </Link>
           .
-        </>
+        </Trans>
       }
     >
-      <Part id="voices" title="Voices">
+      <Part id="voices" title={t`Voices`}>
         <p>
-          Each voice’s licence allows commercial use along its whole training chain. Our copy of each model card is
-          linked beside it.
+          <Trans>
+            Each voice’s licence allows commercial use along its whole training chain. Our copy of each model card is
+            linked beside it.
+          </Trans>
         </p>
         <ul className="list-disc space-y-2 pl-5">
           {FOLIO_VOICES.map((voice) => (
@@ -108,67 +207,34 @@ function CreditsPage() {
         </ul>
       </Part>
 
-      <Part id="free-books" title="Free books">
+      <Part id="free-books" title={t`Free books`}>
         <p>
-          The free public-domain books you can search for on My books come from{' '}
-          <a href="https://www.gutenberg.org" className={legalLink} rel="noreferrer" data-testid="credits-gutenberg">
-            Project Gutenberg
-          </a>
-          , which has offered free ebooks since 1971. Folio fetches the book you choose from it, and you import it into
-          your own library.
+          <Trans>
+            The free public-domain books you can search for on My books come from{' '}
+            <a href="https://www.gutenberg.org" className={legalLink} rel="noreferrer" data-testid="credits-gutenberg">
+              Project Gutenberg
+            </a>
+            , which has offered free ebooks since 1971. Folio fetches the book you choose from it, and you import it
+            into your own library.
+          </Trans>
         </p>
       </Part>
 
-      <Part id="software" title="Software Folio is built on">
+      <Part id="software" title={t`Software Folio is built on`}>
         <p>
-          Folio’s own code is open source under the MIT licence. The open source packages in the code your browser
-          downloads, with their licences, are listed in{' '}
-          <a href="/third-party-licenses.txt" className={legalLink} data-testid="credits-third-party-licences">
-            third-party-licenses.txt
-          </a>
-          . It includes the GPL-3.0 parts of the Folio voice below, and where their source is.
+          <Trans>
+            Folio’s own code is open source under the MIT licence. The open source packages in the code your browser
+            downloads, with their licences, are listed in{' '}
+            <a href={`/${file}`} className={legalLink} data-testid="credits-third-party-licences">
+              {file}
+            </a>
+            . It includes the GPL-3.0 parts of the Folio voice below, and where their source is.
+          </Trans>
         </p>
-        <p>The Folio voice runs on:</p>
+        <p>{t`The Folio voice runs on:`}</p>
         <ul className="list-disc space-y-2 pl-5">
           {ENGINE_SOFTWARE.map((software) => (
-            <li key={software.name}>
-              <strong>{software.name}</strong>
-              {software.version ? ` ${software.version}` : ''}: {software.what}.{' '}
-              <a
-                href={software.licence.url}
-                className={legalLink}
-                rel="license noreferrer"
-                data-testid="credits-software-licence"
-                data-key={software.name}
-              >
-                {software.licence.name}
-              </a>
-              ,{' '}
-              <a
-                href={software.source}
-                className={legalLink}
-                rel="noreferrer"
-                data-testid="credits-software-source"
-                data-key={software.name}
-              >
-                source
-              </a>
-              {software.parts.map((part) => (
-                <span key={part.name}>
-                  ,{' '}
-                  <a
-                    href={part.source}
-                    className={legalLink}
-                    rel="noreferrer"
-                    data-testid="credits-software-part"
-                    data-key={part.name}
-                  >
-                    {part.name}
-                  </a>
-                </span>
-              ))}
-              .
-            </li>
+            <SoftwareCredit key={software.name} software={software} />
           ))}
         </ul>
       </Part>

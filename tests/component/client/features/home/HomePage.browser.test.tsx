@@ -5,9 +5,12 @@ import { HERO_LINE } from '~/client/features/home/Hero'
 import { HomePage } from '~/client/features/home/HomePage'
 import type { Viewer } from '~/server/auth'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 const SOURCE = 'https://github.com/example/folio'
+/** The hero's line as an English page shows it. */
+const heroLine = testI18n('en')._(HERO_LINE)
 const SIGNED_IN: Viewer = { username: 'reader', role: 'member' }
 
 const features = page.getByRole('region', { name: 'One app for reading, listening and remembering.' })
@@ -41,7 +44,7 @@ describe.each([
   it('names AI in the hero’s pill, and keeps one h1', async () => {
     await mountHome(viewer)
     await expect.element(page.getByText('A reading app with AI that won’t spoil the ending')).toBeVisible()
-    await expect.element(page.getByText(HERO_LINE)).toBeVisible()
+    await expect.element(page.getByText(heroLine)).toBeVisible()
     expect(page.getByRole('heading', { level: 1 }).elements()).toHaveLength(1)
   })
 
@@ -188,6 +191,6 @@ describe.each([
 
 describe('HERO_LINE', () => {
   it('tells a visitor that Folio has an AI that answers from the book', () => {
-    expect(HERO_LINE).toContain('Ask the AI about what you’re reading')
+    expect(heroLine).toContain('Ask the AI about what you’re reading')
   })
 })

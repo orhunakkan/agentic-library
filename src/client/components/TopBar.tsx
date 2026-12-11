@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Menu, Search } from 'lucide-react'
 import { useId, useState } from 'react'
 import { cn } from '~/client/lib/cn'
@@ -16,6 +17,7 @@ export function TopBar({ nav, viewer, alwaysShown }: { nav: NavData; viewer: Vie
   const [menuOpen, setMenuOpen] = useState(false)
   const drawerId = useId()
   const palette = useCommandPalette()
+  const { t } = useLingui()
   return (
     <header
       data-chrome
@@ -31,7 +33,7 @@ export function TopBar({ nav, viewer, alwaysShown }: { nav: NavData; viewer: Vie
           <button
             type="button"
             onClick={() => palette.setOpen(true)}
-            aria-label="Search"
+            aria-label={t`Search`}
             data-testid="search-open"
             className={cn(iconButton, 'lg:hidden')}
           >
@@ -47,7 +49,7 @@ export function TopBar({ nav, viewer, alwaysShown }: { nav: NavData; viewer: Vie
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
+            aria-label={t`Open menu`}
             aria-expanded={menuOpen}
             aria-controls={drawerId}
             data-testid="nav-menu-open"

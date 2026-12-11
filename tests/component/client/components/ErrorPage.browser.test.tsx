@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { ErrorPage } from '~/client/components/ErrorPage'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountAt } from '../../../support/client/router'
 
 describe('ErrorPage', () => {
@@ -22,5 +23,27 @@ describe('ErrorPage', () => {
     await mountAt('/library', <ErrorPage requestId="abc" onRetry={onRetry} />)
     await page.getByRole('button', { name: 'Try again' }).click()
     expect(onRetry).toHaveBeenCalledOnce()
+  })
+})
+
+const ERROR_STATES: [string, string | undefined][] = [
+  ['with a request id', '3f2a9c1e-7b4d-4e8a-9c1f-2d3e4f5a6b7c'],
+  ['with no request id', undefined],
+]
+
+async function openError(locale: TestLocale, requestId: string | undefined) {
+  await mountAt('/library', <ErrorPage requestId={requestId} onRetry={() => {}} />, { locale })
+  await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+}
+
+describe('ErrorPage’s text', () => {
+  it.each(ERROR_STATES)('reads in English as it did before translation: %s', async (_state, requestId) => {
+    await openError('en', requestId)
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(ERROR_STATES)('leaves no English in the pseudo-locale: %s', async (_state, requestId) => {
+    await openError('en-XA', requestId)
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

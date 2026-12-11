@@ -1,18 +1,22 @@
 import '~/client/styles/app.css'
-import { describe, expect, it, vi } from 'vitest'
+import type { AnyRoute } from '@tanstack/react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route as CopyrightRoute } from '~/routes/copyright'
 import { Route as CreditsRoute } from '~/routes/credits'
 import { Route as PrivacyRoute } from '~/routes/privacy'
 import { Route as TermsRoute } from '~/routes/terms'
+import type { SiteContact } from '~/server/config'
+import { BASES, ENGINE_SOFTWARE, FOLIO_VOICES, LICENCES } from '~/shared/read-aloud/folio-voices'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute } from '../../../../support/client/router'
 
 /** The legal pages load the site contact from a server function; here it answers with a fixed address. */
-vi.mock('~/server/functions', () => ({
-  getSearchIndex: vi.fn(),
-  getSiteContact: vi.fn(async () => ({ kind: 'email', value: 'notices@example.org' })),
+const server = vi.hoisted(() => ({
+  getSiteContact: vi.fn(async (): Promise<SiteContact | null> => ({ kind: 'email', value: 'notices@example.org' })),
 }))
+vi.mock('~/server/functions', () => ({ getSearchIndex: vi.fn(), getSiteContact: server.getSiteContact }))
 
 const SOURCE = 'https://github.com/example/folio'
 /** Words left from the paid plan that no legal page may use again. */
@@ -364,5 +368,104 @@ describe('Credits', () => {
     await expect.element(gutenberg).toHaveAccessibleName('Project Gutenberg')
     await expect.element(gutenberg).toHaveAttribute('href', 'https://www.gutenberg.org')
     await expect.element(main.getByText(/The free public-domain books you can search for/)).toBeVisible()
+  })
+})
+
+const EMAIL: SiteContact = { kind: 'email', value: 'notices@example.org' }
+
+/**
+ * Each legal page, with each kind of contact and with and without the code linked. The contact is the site's own
+ * address and the date is Intl's, so neither is the page's text to translate.
+ */
+const LEGAL_STATES: [
+  string,
+  { route: AnyRoute; path: string; contact: SiteContact | null; sourceUrl: string | null },
+][] = [
+  [
+    'Terms, with an email and the code linked',
+    { route: TermsRoute, path: '/terms', contact: EMAIL, sourceUrl: SOURCE },
+  ],
+  [
+    'Terms, with a web page and no code linked',
+    {
+      route: TermsRoute,
+      path: '/terms',
+      contact: { kind: 'url', value: 'https://example.org/contact' },
+      sourceUrl: null,
+    },
+  ],
+  ['Privacy, with an email', { route: PrivacyRoute, path: '/privacy', contact: EMAIL, sourceUrl: SOURCE }],
+  ['Privacy, with no contact', { route: PrivacyRoute, path: '/privacy', contact: null, sourceUrl: SOURCE }],
+  [
+    'Copyright, with an email and the code linked',
+    { route: CopyrightRoute, path: '/copyright', contact: EMAIL, sourceUrl: SOURCE },
+  ],
+  [
+    'Copyright, with no contact and no code linked',
+    { route: CopyrightRoute, path: '/copyright', contact: null, sourceUrl: null },
+  ],
+  ['Credits', { route: CreditsRoute, path: '/credits', contact: null, sourceUrl: SOURCE }],
+]
+
+afterEach(() => {
+  server.getSiteContact.mockImplementation(async () => EMAIL)
+})
+
+async function openLegal(
+  locale: TestLocale,
+  {
+    route,
+    path,
+    contact,
+    sourceUrl,
+  }: { route: AnyRoute; path: string; contact: SiteContact | null; sourceUrl: string | null },
+) {
+  server.getSiteContact.mockImplementation(async () => contact)
+  const router = await mountRoute(route, path, { sourceUrl }, { context: { locale } })
+  await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+  return router
+}
+
+/**
+ * The page's text with every date written as its ISO day. Intl writes a date in the page's locale with words of its
+ * own, such as a month's name, which the pseudo-locale's catalogue doesn't accent.
+ */
+function textWithoutDates(): string[] {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+  return visibleText(document.body)
+}
+
+/**
+ * What the pages show as it is in every language: the site's name (in capitals as the eyebrow) and its owner's, the
+ * contact, and the credits' data (each voice's name, language, dataset and licence, and each piece of software's name
+ * and licence), which are names.
+ */
+const LEGAL_DATA = [
+  'Folio FOLIO Orhun Akkan agenticlibrary app notices example org https contact',
+  'third party licenses txt',
+  ...FOLIO_VOICES.flatMap((voice) => [
+    voice.name,
+    voice.dataset.name,
+    voice.dataset.by ?? '',
+    new Intl.DisplayNames(['en'], { type: 'language' }).of(voice.lang) ?? '',
+  ]),
+  ...Object.values(BASES).flatMap((base) => [base.name, base.credit ?? '']),
+  ...Object.values(LICENCES).map((licence) => licence.name),
+  ...ENGINE_SOFTWARE.flatMap((software) => [
+    software.name,
+    software.licence.name,
+    ...software.parts.map((part) => part.name),
+  ]),
+].flatMap((text) => text.match(/\p{L}+/gu) ?? [])
+
+describe('the legal pages’ text', () => {
+  it.each(LEGAL_STATES)('reads in English as it did before translation: %s', async (_state, state) => {
+    const router = await openLegal('en', state)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(LEGAL_STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
+    const router = await openLegal('en-XA', state)
+    expect(untranslatedWords([pageTitle(router), ...textWithoutDates()], LEGAL_DATA)).toEqual([])
   })
 })

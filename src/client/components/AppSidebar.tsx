@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { useRouterState } from '@tanstack/react-router'
 import {
   ChartNoAxesColumn,
@@ -30,12 +33,13 @@ import { ThemeToggle } from './ThemeToggle'
 export type NavData = Awaited<ReturnType<typeof getNavData>>
 
 export function AppSidebar({ nav, viewer }: { nav: NavData; viewer: Viewer | null }) {
+  const { t } = useLingui()
   return (
     <aside
       data-app-sidebar
       data-chrome
       data-site-chrome
-      aria-label="Site navigation"
+      aria-label={t`Site navigation`}
       className="sticky top-0 hidden h-dvh w-[var(--sidebar-w)] shrink-0 flex-col overflow-y-auto border-r border-line-soft bg-inset px-4 py-6 lg:flex [html[data-hide-top-bar=on]_&]:hidden"
     >
       <SidebarContent nav={nav} viewer={viewer} />
@@ -45,6 +49,7 @@ export function AppSidebar({ nav, viewer }: { nav: NavData; viewer: Viewer | nul
 
 export function SearchButton({ className, onOpen }: { className?: string; onOpen?: () => void }) {
   const palette = useCommandPalette()
+  const { t } = useLingui()
   return (
     <button
       type="button"
@@ -59,22 +64,22 @@ export function SearchButton({ className, onOpen }: { className?: string; onOpen
       )}
     >
       <Search className="size-4 shrink-0" aria-hidden />
-      <span className="flex-1 truncate">Search the library…</span>
-      <kbd className="rounded-md border border-line px-1.5 py-0.5 font-sans text-[11px] text-subtle">Ctrl K</kbd>
+      <span className="flex-1 truncate">{t`Search the library…`}</span>
+      <kbd className="rounded-md border border-line px-1.5 py-0.5 font-sans text-[11px] text-subtle">{t`Ctrl K`}</kbd>
     </button>
   )
 }
 
 const VIEWER_ITEMS = [
-  { href: '/account/books', key: 'my-books', label: 'My books', icon: LibraryBig },
-  { href: '/account/articles', key: 'articles', label: 'Articles', icon: Newspaper },
-  { href: '/account/feed', key: 'feed', label: 'Feed', icon: Rss },
-  { href: '/account/highlights', key: 'highlights', label: 'Highlights', icon: Highlighter },
-  { href: '/account/notes', key: 'notes', label: 'Notes', icon: NotebookPen },
-  { href: '/account/journal', key: 'journal', label: 'Journal', icon: NotebookText },
-  { href: '/account/stats', key: 'stats', label: 'Stats', icon: ChartNoAxesColumn },
-  { href: '/account/repos', key: 'repos', label: 'Repositories', icon: FolderGit2 },
-] as const satisfies readonly { href: string; key: MainItem; label: string; icon: LucideIcon }[]
+  { href: '/account/books', key: 'my-books', label: msg`My books`, icon: LibraryBig },
+  { href: '/account/articles', key: 'articles', label: msg`Articles`, icon: Newspaper },
+  { href: '/account/feed', key: 'feed', label: msg`Feed`, icon: Rss },
+  { href: '/account/highlights', key: 'highlights', label: msg`Highlights`, icon: Highlighter },
+  { href: '/account/notes', key: 'notes', label: msg`Notes`, icon: NotebookPen },
+  { href: '/account/journal', key: 'journal', label: msg`Journal`, icon: NotebookText },
+  { href: '/account/stats', key: 'stats', label: msg`Stats`, icon: ChartNoAxesColumn },
+  { href: '/account/repos', key: 'repos', label: msg`Repositories`, icon: FolderGit2 },
+] as const satisfies readonly { href: string; key: MainItem; label: MessageDescriptor; icon: LucideIcon }[]
 
 const searchFilter = (search: unknown) =>
   isObject(search) && typeof search.filter === 'string' ? search.filter : undefined
@@ -92,6 +97,7 @@ export function SidebarContent({
   const filter = useRouterState({ select: (s) => searchFilter(s.location.search) })
   const main = activeMainItem(pathname, filter)
   const id = useId()
+  const { t } = useLingui()
 
   return (
     <div className="flex min-h-full flex-1 flex-col gap-7">
@@ -100,9 +106,9 @@ export function SidebarContent({
         <SearchButton className="w-full" onOpen={onNavigate} />
       </div>
 
-      <nav aria-label="Main" className="flex flex-col gap-1">
+      <nav aria-label={t`Main`} className="flex flex-col gap-1">
         <NavItem href="/library" navKey="library" active={main === 'library'} onNavigate={onNavigate} icon={Library}>
-          Library
+          {t`Library`}
         </NavItem>
         {nav.stats.audiobooks > 0 && (
           <NavItem
@@ -112,7 +118,7 @@ export function SidebarContent({
             onNavigate={onNavigate}
             icon={Headphones}
           >
-            Listen
+            {t`Listen`}
           </NavItem>
         )}
         {viewer &&
@@ -125,14 +131,14 @@ export function SidebarContent({
               onNavigate={onNavigate}
               icon={item.icon}
             >
-              {item.label}
+              {t(item.label)}
             </NavItem>
           ))}
       </nav>
 
       <section aria-labelledby={`${id}-collections`}>
         <h2 id={`${id}-collections`} className="eyebrow mx-3 mb-2 text-subtle">
-          Collections
+          {t`Collections`}
         </h2>
         <ul className="flex flex-col gap-0.5">
           {nav.collections.map((collection) => {
@@ -157,7 +163,7 @@ export function SidebarContent({
           <li>
             <AppLink href="/library" onClick={onNavigate} className={itemClass(false)} data-testid="nav-all-books">
               <span aria-hidden className="size-2.5 shrink-0 rounded-full border border-faint" />
-              All books
+              {t`All books`}
             </AppLink>
           </li>
         </ul>
@@ -166,10 +172,11 @@ export function SidebarContent({
       {nav.featured.length > 0 && (
         <section aria-labelledby={`${id}-featured`}>
           <h2 id={`${id}-featured`} className="eyebrow mx-3 mb-2 text-subtle">
-            Featured series
+            {t`Featured series`}
           </h2>
           <ul className="flex flex-col gap-0.5">
             {nav.featured.map((series) => {
+              const { volumes, label } = series
               const href = `/library/${series.slug}`
               const active = pathname === href
               return (
@@ -183,7 +190,7 @@ export function SidebarContent({
                     data-key={series.slug}
                   >
                     <span className="block text-[15px] font-medium text-ink">{series.title}</span>
-                    <span className="block text-[13px] text-subtle">{series.subtitle}</span>
+                    <span className="block text-[13px] text-subtle">{t`${volumes} vol. · ${label}`}</span>
                   </AppLink>
                 </li>
               )

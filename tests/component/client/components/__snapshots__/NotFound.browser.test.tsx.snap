@@ -1,0 +1,10 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`NotFound’s text > reads in English as it did before translation 1`] = `
+[
+  "404",
+  "This page isn’t on our shelves",
+  "The link may be old, or the page number may be outside the book.",
+  "Back to the library",
+]
+`;

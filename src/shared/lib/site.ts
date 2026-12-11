@@ -1,7 +1,5 @@
 export const SITE_NAME = 'Folio'
 export const SITE_TAGLINE = 'A quiet place to read and listen.'
-export const SITE_CREDIT =
-  'Books you upload stay private to your account. A book without its own cover gets a generated one.'
 
 export const PRIVACY_UPDATED = '2026-12-10'
 

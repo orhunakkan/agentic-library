@@ -1,0 +1,25 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the share page’s text > reads in English as it did before translation: after a share reached the server 1`] = `
+{
+  "text": [
+    "SHARE",
+    "Share again",
+    "Open Folio once, then share again.",
+    "Open Folio",
+  ],
+  "title": "Share | Folio",
+}
+`;
+
+exports[`the share page’s text > reads in English as it did before translation: with nothing to save 1`] = `
+{
+  "text": [
+    "SHARE",
+    "Nothing to save",
+    "Folio can save a link to a web page, or a book file. What was shared had neither.",
+    "Go to Articles",
+  ],
+  "title": "Share | Folio",
+}
+`;

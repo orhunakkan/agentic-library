@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
+import { SITE_CREDIT } from '~/client/components/SiteFooter'
 import { HomeFooter } from '~/client/features/home/HomeFooter'
-import { SITE_CREDIT } from '~/shared/lib/site'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 const SOURCE = 'https://github.com/example/folio'
@@ -13,7 +14,7 @@ describe('HomeFooter', () => {
   it('says uploads stay private, and links Privacy, Terms, Copyright and Credits', async () => {
     await mountAt('/', <HomeFooter viewer={null} sourceUrl={null} />)
     /** The credit and the copyright line are plain text in the footer landmark, with no role or name to check. */
-    await expect.element(footer.getByText(SITE_CREDIT)).toBeVisible()
+    await expect.element(footer.getByText(testI18n('en')._(SITE_CREDIT))).toBeVisible()
     await expect.element(footer.getByText('© 2026 Orhun Akkan')).toBeVisible()
     await expect.element(footer.getByRole('navigation', { name: 'Footer' })).toBeVisible()
     for (const [name, path] of [

@@ -1,0 +1,40 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`BookCard’s text > reads in English as it did before translation: a book in a series with no number 1`] = `
+[
+  "Ĥìşţóŕý",
+  "ŔÀŁƤĤ ŴÀŁĐÓ ÉMÉŔŞÓÑ",
+  "Ĥìşţóŕý",
+  "Ŕàłƥĥ Ŵàłđó Éméŕşóñ",
+  "Éşşàýş",
+]
+`;
+
+exports[`BookCard’s text > reads in English as it did before translation: a numbered book in a series 1`] = `
+[
+  "Ĥìşţóŕý",
+  "ŔÀŁƤĤ ŴÀŁĐÓ ÉMÉŔŞÓÑ",
+  "Ĥìşţóŕý",
+  "Ŕàłƥĥ Ŵàłđó Éméŕşóñ",
+  "Éşşàýş · 2.5",
+]
+`;
+
+exports[`BookCard’s text > reads in English as it did before translation: a plain book 1`] = `
+[
+  "Ĥìşţóŕý",
+  "ŔÀŁƤĤ ŴÀŁĐÓ ÉMÉŔŞÓÑ",
+  "Ĥìşţóŕý",
+  "Ŕàłƥĥ Ŵàłđó Éméŕşóñ",
+]
+`;
+
+exports[`BookCard’s text > reads in English as it did before translation: an audiobook 1`] = `
+[
+  "Ĥìşţóŕý",
+  "ŔÀŁƤĤ ŴÀŁĐÓ ÉMÉŔŞÓÑ",
+  "Ĥìşţóŕý",
+  "Ŕàłƥĥ Ŵàłđó Éméŕşóñ",
+  "Audiobook",
+]
+`;

@@ -1,6 +1,8 @@
+import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 
 export function NotFound() {
+  const { t } = useLingui()
   return (
     <main
       id="main"
@@ -12,15 +14,15 @@ export function NotFound() {
         className="mt-3 font-display text-[clamp(34px,4vw,48px)] leading-[1.05] font-bold tracking-[-0.03em] text-balance text-ink"
         data-testid="not-found-title"
       >
-        This page isn’t on our shelves
+        {t`This page isn’t on our shelves`}
       </h1>
-      <p className="mt-3 text-muted">The link may be old, or the page number may be outside the book.</p>
+      <p className="mt-3 text-muted">{t`The link may be old, or the page number may be outside the book.`}</p>
       <Link
         to="/library"
         data-testid="not-found-library"
         className="mt-8 inline-flex h-12 items-center rounded-xl bg-accent-fill px-6 text-[15px] font-semibold text-on-accent transition hover:brightness-105"
       >
-        Back to the library
+        {t`Back to the library`}
       </Link>
     </main>
   )

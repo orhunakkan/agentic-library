@@ -1,17 +1,38 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { BookUp, Download, Layers, Minus, Plus } from 'lucide-react'
 import { cn } from '~/client/lib/cn'
-import { DEFAULT_PREFS, FONT_SIZES, LEADING_OPTIONS, THEME_OPTIONS } from '../reader/prefs'
+import {
+  DEFAULT_PREFS,
+  FONT_SIZES,
+  LEADING_OPTIONS,
+  type Leading,
+  type ReaderTheme,
+  THEME_OPTIONS,
+} from '../reader/prefs'
 import { Chip, PreviewCard } from './previews'
 import { BOOK_FILE, CHAPTER_COUNT, FLASHCARD, HIGHLIGHTS, label } from './sample'
 
 const DOT = { yellow: 'bg-r-hl-yellow', pink: 'bg-r-hl-pink' } as const
 
+/** The reader's theme and spacing choices, named as its settings name them. */
+const THEME_NAMES: Record<ReaderTheme, MessageDescriptor> = { light: msg`Light`, sepia: msg`Sepia`, dark: msg`Dark` }
+const LEADING_NAMES: Record<Leading, MessageDescriptor> = {
+  compact: msg`Compact`,
+  normal: msg`Normal`,
+  relaxed: msg`Relaxed`,
+}
+
 export function HighlightsPreview() {
+  const { t } = useLingui()
+  const count = HIGHLIGHTS.count
   return (
     <PreviewCard className="text-[14px]">
       <p className="font-display text-[16px] font-semibold text-ink">
-        Highlights{' '}
-        <span className="ml-1 rounded-full bg-panel px-2 py-0.5 text-[12.5px] text-body">{HIGHLIGHTS.count}</span>
+        <Trans>
+          Highlights <span className="ml-1 rounded-full bg-panel px-2 py-0.5 text-[12.5px] text-body">{count}</span>
+        </Trans>
       </p>
       <ul className="mt-4 flex flex-col gap-4">
         {HIGHLIGHTS.items.map((highlight) => (
@@ -19,9 +40,9 @@ export function HighlightsPreview() {
             <span className={cn('mt-1 w-1 shrink-0 self-stretch rounded-full', DOT[highlight.color])} />
             <div className="min-w-0">
               <p className="line-clamp-3 font-serif text-[14.5px] leading-relaxed text-ink">{highlight.passage.text}</p>
-              {highlight.note && <p className="mt-1.5 text-body">{highlight.note}</p>}
+              {highlight.note && <p className="mt-1.5 text-body">{t(highlight.note)}</p>}
               <p className="mt-2">
-                <Chip accent>{label(highlight.passage)}</Chip>
+                <Chip accent>{t(label(highlight.passage))}</Chip>
               </p>
             </div>
           </li>
@@ -31,42 +52,48 @@ export function HighlightsPreview() {
         <p className="flex items-center justify-between gap-3 text-[12.5px] text-muted">
           <span className="flex items-center gap-1.5 font-semibold">
             <Layers className="size-3.5" />
-            Flashcard
+            {t`Flashcard`}
           </span>
-          Due now
+          {t`Due now`}
         </p>
-        <p className="mt-2 font-medium text-ink">{FLASHCARD.question}</p>
+        <p className="mt-2 font-medium text-ink">{t(FLASHCARD.question)}</p>
         <p className="mt-3 flex flex-wrap items-center gap-2">
-          <Chip>Show answer</Chip>
-          <Chip accent>{label(FLASHCARD.source)}</Chip>
+          <Chip>{t`Show answer`}</Chip>
+          <Chip accent>{t(label(FLASHCARD.source))}</Chip>
         </p>
       </div>
       <div className="mt-5 flex flex-wrap gap-2 border-t border-line-soft pt-4">
         <Chip>
           <Download className="size-3.5" />
-          Export as Markdown
+          {t`Export as Markdown`}
         </Chip>
-        <Chip>All highlights</Chip>
+        <Chip>{t`All highlights`}</Chip>
       </div>
     </PreviewCard>
   )
 }
 
 export function ImportPreview() {
+  const { t } = useLingui()
+  const chapters = CHAPTER_COUNT
   return (
     <PreviewCard className="text-[14px]">
       <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line px-4 py-6 text-center">
         <BookUp className="size-6 text-hue-pink-ink" />
-        <p className="font-semibold text-ink">Drop a book here</p>
-        <p className="text-[13px] text-muted">EPUB, PDF, Markdown, M4B or MP3</p>
+        <p className="font-semibold text-ink">{t`Drop a book here`}</p>
+        <p className="text-[13px] text-muted">{t`EPUB, PDF, Markdown, M4B or MP3`}</p>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-inset px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-ink">{BOOK_FILE}</p>
-          <p className="text-[13px] text-muted">{CHAPTER_COUNT} chapters found · ready to review</p>
+          <p className="text-[13px] text-muted">
+            {t(
+              msg`${plural(chapters, { one: '# chapter found · ready to review', other: '# chapters found · ready to review' })}`,
+            )}
+          </p>
         </div>
         <span className="rounded-full bg-accent-fill px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-on-accent">
-          Save to My shelf
+          {t`Save to My shelf`}
         </span>
       </div>
     </PreviewCard>
@@ -75,6 +102,7 @@ export function ImportPreview() {
 
 export function SettingsPreview() {
   const size = DEFAULT_PREFS.fontSize
+  const { t } = useLingui()
   return (
     <PreviewCard className="flex flex-col gap-5 text-[13px]">
       <div className="grid grid-cols-3 gap-2">
@@ -88,7 +116,7 @@ export function SettingsPreview() {
             )}
           >
             <span className="font-serif text-[20px] leading-none">Aa</span>
-            <span className="text-[12.5px] font-medium">{theme.label}</span>
+            <span className="text-[12.5px] font-medium">{t(THEME_NAMES[theme.value])}</span>
           </span>
         ))}
       </div>
@@ -116,7 +144,7 @@ export function SettingsPreview() {
                 : 'border-line text-body',
             )}
           >
-            {leading.label}
+            {t(LEADING_NAMES[leading.value])}
           </span>
         ))}
       </div>

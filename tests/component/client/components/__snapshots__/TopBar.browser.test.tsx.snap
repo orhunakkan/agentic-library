@@ -1,0 +1,121 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the top bar’s text > reads in English as it did before translation: signed in, phone, with the menu open 1`] = `
+[
+  "Folio",
+  "Menu",
+  "Folio",
+  "Search the library…",
+  "Ctrl K",
+  "Library",
+  "Listen",
+  "My books",
+  "Articles",
+  "Feed",
+  "Highlights",
+  "Notes",
+  "Journal",
+  "Stats",
+  "Repositories",
+  "COLLECTIONS",
+  "Çłàşşìçş óƒ Ŵìşđóm",
+  "4",
+  "All books",
+  "FEATURED SERIES",
+  "Éméŕşóñ",
+  "2 vol. · Éşşàýş",
+  "émïlé",
+  "Search",
+  "Light theme",
+  "Light theme",
+  "Account menu, signed in as émïlé",
+  "Open menu",
+  "Close menu",
+  "Main",
+  "Account menu, signed in as émïlé",
+  "Light theme",
+  "Light theme",
+]
+`;
+
+exports[`the top bar’s text > reads in English as it did before translation: signed in, wide, light 1`] = `
+[
+  "Folio",
+  "Search the library…",
+  "Ctrl K",
+  "émïlé",
+  "Dark theme",
+  "Dark theme",
+  "Account menu, signed in as émïlé",
+  "Open menu",
+]
+`;
+
+exports[`the top bar’s text > reads in English as it did before translation: signed out, phone 1`] = `
+[
+  "Folio",
+  "Sign in",
+  "Search",
+  "Light theme",
+  "Light theme",
+  "Open menu",
+]
+`;
+
+exports[`the top bar’s text > reads in English as it did before translation: signed out, phone, with search open 1`] = `
+[
+  "Folio",
+  "Sign in",
+  "Search the library",
+  "Esc",
+  "Loading the catalogue…",
+  "Search",
+  "Light theme",
+  "Light theme",
+  "Open menu",
+  "Search books, series and chapters",
+  "Search books, series and chapters",
+  "Results",
+]
+`;
+
+exports[`the top bar’s text > reads in English as it did before translation: signed out, phone, with the menu open 1`] = `
+[
+  "Folio",
+  "Sign in",
+  "Menu",
+  "Folio",
+  "Search the library…",
+  "Ctrl K",
+  "Library",
+  "Listen",
+  "COLLECTIONS",
+  "Çłàşşìçş óƒ Ŵìşđóm",
+  "4",
+  "All books",
+  "FEATURED SERIES",
+  "Éméŕşóñ",
+  "2 vol. · Éşşàýş",
+  "Sign in",
+  "Search",
+  "Light theme",
+  "Light theme",
+  "Open menu",
+  "Close menu",
+  "Main",
+  "Light theme",
+  "Light theme",
+]
+`;
+
+exports[`the top bar’s text > reads in English as it did before translation: signed out, wide, dark 1`] = `
+[
+  "Folio",
+  "Search the library…",
+  "Ctrl K",
+  "Sign in",
+  "Light theme",
+  "Light theme",
+  "Open menu",
+]
+`;

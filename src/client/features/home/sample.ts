@@ -1,4 +1,5 @@
-import { pageLabel } from '~/shared/content/navigation'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 
 export interface Place {
   chapter: number
@@ -11,11 +12,17 @@ export interface Passage extends Place {
 
 const at = (chapter: number, page: number, text: string): Passage => ({ chapter, page, text })
 
-export const label = (p: Place) => pageLabel({ chapterIndex: p.chapter - 1, page: p.page })
+/** A page's label as the reader writes it, such as “Ch. 3 · p. 2”. */
+export function label(place: Place): MessageDescriptor {
+  const { chapter, page } = place
+  return msg`Ch. ${chapter} · p. ${page}`
+}
 
 export const BOOK_TITLE = 'Pride and Prejudice'
 export const BOOK_FILE = 'pride-and-prejudice.epub'
 export const CHAPTER_COUNT = 61
+/** The book's own title for its first chapter, which the reader preview shows as its heading. */
+export const OPENING_CHAPTER = 'Chapter 1'
 
 export const OPENING = [
   at(
@@ -38,18 +45,19 @@ export const OPENING = [
 ] as const
 
 export const READER_ASK = {
-  question: 'Why does Mrs. Bennet care who rents Netherfield?',
-  answer: 'Because the new tenant is single and rich, and she has five daughters to marry. As she tells her husband,',
+  question: msg`Why does Mrs. Bennet care who rents Netherfield?`,
+  answer: msg`Because the new tenant is single and rich, and she has five daughters to marry. As she tells her husband,`,
   quote: at(1, 1, 'You must know that I am thinking of his marrying one of them.'),
   scope: { chapter: 1, page: 1 },
 } as const
 
+/** The read-aloud preview's chapter; its title is the book's own. */
 export const READ_ALOUD = { chapter: 3, title: 'Chapter 3', minutesLeft: 11 } as const
 
 export const FEATURE_ASK = {
   scope: { chapter: 4, page: 2 },
-  question: 'Is Mr. Darcy as proud as everyone says?',
-  answer: 'The room thinks so by the end of his first evening: his manners turn the tide of his popularity, and he is',
+  question: msg`Is Mr. Darcy as proud as everyone says?`,
+  answer: msg`The room thinks so by the end of his first evening: his manners turn the tide of his popularity, and he is`,
   quote: at(3, 1, 'discovered to be proud, to be above his company, and above being pleased'),
 } as const
 
@@ -62,7 +70,7 @@ export const HIGHLIGHTS = {
     {
       passage: OPENING[0],
       color: 'yellow',
-      note: 'The whole plot in one sentence, said with a straight face.',
+      note: msg`The whole plot in one sentence, said with a straight face.`,
     },
     {
       passage: TOLERABLE,
@@ -73,6 +81,6 @@ export const HIGHLIGHTS = {
 } as const
 
 export const FLASHCARD = {
-  question: 'Who says Elizabeth is only “tolerable”?',
+  question: msg`Who says Elizabeth is only “tolerable”?`,
   source: TOLERABLE,
 } as const

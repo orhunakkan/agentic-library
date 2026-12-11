@@ -46,10 +46,6 @@ export const getNavData = createServerFn({ method: 'GET' }).handler(async () => 
       kind: collection.kind,
       hue: collection.hue,
       bookCount: collection.bookCount,
-      subtitle:
-        collection.kind === 'paged'
-          ? `${collection.bookCount} books · page-by-page reading`
-          : `${collection.seriesCount} series · ${collection.bookCount} books`,
       href:
         collection.kind === 'paged' && pagedShelf
           ? `/library/${pagedShelf.slug}`
@@ -61,7 +57,9 @@ export const getNavData = createServerFn({ method: 'GET' }).handler(async () => 
       .map((s) => ({
         slug: s.slug,
         title: s.title,
-        subtitle: `${catalog.books.filter((b) => b.seriesSlug === s.slug).length} vol. · ${s.featuredLabel}`,
+        volumes: catalog.books.filter((b) => b.seriesSlug === s.slug).length,
+        /** The catalogue's own words for the series, shown as they are. */
+        label: s.featuredLabel ?? '',
       })),
     sourceUrl: getConfig().sourceUrl,
   }
@@ -152,7 +150,8 @@ export const getSearchIndex = createServerFn({ method: 'GET' }).handler(async ()
     entries.push({
       kind: 'series',
       title: series.title,
-      context: `${count} ${count === 1 ? 'book' : 'books'}`,
+      context: '',
+      bookCount: count,
       href: `/library/${series.slug}`,
     })
   }

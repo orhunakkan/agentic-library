@@ -1,9 +1,11 @@
+import { useLingui } from '@lingui/react/macro'
 import { Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PREFS_KEY } from '~/client/features/reader/prefs'
 import { SITE_THEME_KEY } from '~/client/lib/boot-script'
 
 export function ThemeToggle({ className }: { className?: string }) {
+  const { t } = useLingui()
   const [dark, setDark] = useState(true)
   useEffect(() => {
     const root = document.documentElement
@@ -25,7 +27,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     setDark(next)
   }
 
-  const label = dark ? 'Light theme' : 'Dark theme'
+  const label = dark ? t`Light theme` : t`Dark theme`
   return (
     <button
       type="button"

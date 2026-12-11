@@ -1,4 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouteContext, useRouter } from '@tanstack/react-router'
 import { BookOpen, CornerDownLeft, Layers, Search, TextQuote } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -19,18 +22,26 @@ export const useCommandPalette = () => useContext(PaletteContext)
 
 const KIND_ORDER: Record<Entry['kind'], number> = { book: 0, series: 1, chapter: 2 }
 const KIND_ICON = { book: BookOpen, series: Layers, chapter: TextQuote }
-const KIND_LABEL = { book: 'Book', series: 'Series', chapter: 'Chapter' }
+/** A series' line under its title: its number of books. */
+const seriesBooks = (bookCount: number) => msg`${plural(bookCount, { one: '# book', other: '# books' })}`
+
+const KIND_LABEL: Record<Entry['kind'], MessageDescriptor> = {
+  book: msg`Book`,
+  series: msg`Series`,
+  chapter: msg`Chapter`,
+}
 
 /** What the palette says it searches: the reader's own books too when signed in, the library's alone when not. */
 const wording = (signedIn: boolean) =>
   signedIn
-    ? { title: 'Search your books, series and chapters', label: 'Search your books, series and chapters' }
-    : { title: 'Search the library', label: 'Search books, series and chapters' }
+    ? { title: msg`Search your books, series and chapters`, label: msg`Search your books, series and chapters` }
+    : { title: msg`Search the library`, label: msg`Search books, series and chapters` }
 
 export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const signedIn = useRouteContext({ from: '__root__' }).viewer != null
   const words = wording(signedIn)
+  const { t } = useLingui()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -51,8 +62,8 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-[90] bg-black/55 backdrop-blur-[3px] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
           <Dialog.Popup className="fixed top-[12vh] left-1/2 z-[91] w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_30px_60px_-30px_rgb(0_0_0/0.6)] transition duration-200 data-ending-style:scale-[.98] data-ending-style:opacity-0 data-starting-style:scale-[.98] data-starting-style:opacity-0">
-            <Dialog.Title className="sr-only">{words.title}</Dialog.Title>
-            {open && <PaletteBody signedIn={signedIn} label={words.label} onClose={() => setOpen(false)} />}
+            <Dialog.Title className="sr-only">{t(words.title)}</Dialog.Title>
+            {open && <PaletteBody signedIn={signedIn} label={t(words.label)} onClose={() => setOpen(false)} />}
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
@@ -74,6 +85,7 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
+  const { t } = useLingui()
 
   useEffect(() => {
     indexPromise ??= getSearchIndex()
@@ -105,6 +117,8 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
+
+  const shownQuery = query.trim()
 
   const go = (entry: Entry | undefined) => {
     if (!entry) return
@@ -142,24 +156,24 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
           aria-activedescendant={results[active] ? `palette-${active}` : undefined}
           className="h-14 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-subtle"
         />
-        <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-subtle">Esc</kbd>
+        <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-subtle">{t`Esc`}</kbd>
       </div>
       <div
         ref={listRef}
         id="palette-results"
         role="listbox"
-        aria-label="Results"
+        aria-label={t`Results`}
         data-testid="search-results"
         className="max-h-[52vh] overflow-y-auto p-2"
       >
         {!entries && (
           <p className="px-3 py-6 text-center text-sm text-subtle" data-testid="search-loading">
-            Loading the catalogue…
+            {t`Loading the catalogue…`}
           </p>
         )}
         {entries && results.length === 0 && (
           <p className="px-3 py-6 text-center text-sm text-subtle" data-testid="search-empty">
-            No results for “{query.trim()}”. Try another word.
+            <Trans>No results for “{shownQuery}”. Try another word.</Trans>
           </p>
         )}
         {results.map((entry, i) => {
@@ -188,7 +202,8 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-ink">{entry.title}</span>
                 <span className="block truncate text-[13px] text-subtle">
-                  {KIND_LABEL[entry.kind]} · {entry.context}
+                  {t(KIND_LABEL[entry.kind])} ·{' '}
+                  {entry.bookCount === undefined ? entry.context : t(seriesBooks(entry.bookCount))}
                 </span>
               </span>
               {i === active && <CornerDownLeft className="size-4 text-subtle" aria-hidden />}

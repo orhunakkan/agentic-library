@@ -1,6 +1,8 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import type { SiteContact } from '~/server/config'
-import { SITE_NAME, shortDate } from '~/shared/lib/site'
+import { intlLocale } from '~/shared/i18n/intl-locale'
+import { SITE_NAME } from '~/shared/lib/site'
 import { PageFrame } from './PageFrame'
 
 export const legalLink = 'font-medium text-accent underline-offset-2 hover:underline'
@@ -30,6 +32,7 @@ export function LegalPage({
   updated?: string
   children: ReactNode
 }) {
+  const { i18n } = useLingui()
   return (
     <PageFrame
       eyebrow={SITE_NAME}
@@ -40,8 +43,10 @@ export function LegalPage({
           {lead}
           {updated && (
             <>
-              {' Last updated '}
-              <time dateTime={updated}>{shortDate(updated)}</time>.
+              {' '}
+              <Trans>
+                Last updated <time dateTime={updated}>{updatedDate(i18n.locale, updated)}</time>.
+              </Trans>
             </>
           )}
         </>
@@ -51,6 +56,15 @@ export function LegalPage({
     </PageFrame>
   )
 }
+
+/** The day a legal page last changed, a `YYYY-MM-DD` day, in the page's locale. */
+const updatedDate = (locale: string, day: string) =>
+  new Intl.DateTimeFormat(intlLocale(locale), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`))
 
 export function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -76,5 +90,9 @@ export function Contact({ contact }: { contact: SiteContact | null }) {
         {contact.value}
       </a>
     )
-  return <>ask the site’s owner</>
+  return (
+    <Trans comment="Said in place of the site's contact when it has none, as in “Write to ask the site’s owner with:”">
+      ask the site’s owner
+    </Trans>
+  )
 }

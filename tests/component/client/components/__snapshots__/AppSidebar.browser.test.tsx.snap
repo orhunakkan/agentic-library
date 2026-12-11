@@ -1,0 +1,36 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the sidebar’s text > reads in English as it did before translation: signed in 1`] = `
+[
+  "FolioSearch the library…Ctrl K",
+  "LibraryListenMy booksArticlesFeedHighlightsNotesJournalStatsRepositories",
+  "Collections",
+  "Çłàşşìçş óƒ Ŵìşđóm4",
+  "All books",
+  "Featured series",
+  "Éméŕşóñ2 vol. · Éşşàýş",
+  "émïlé",
+  "Site navigation",
+  "Main",
+  "Account menu, signed in as émïlé",
+  "Dark theme",
+  "Dark theme",
+]
+`;
+
+exports[`the sidebar’s text > reads in English as it did before translation: signed out 1`] = `
+[
+  "FolioSearch the library…Ctrl K",
+  "LibraryListen",
+  "Collections",
+  "Çłàşşìçş óƒ Ŵìşđóm4",
+  "All books",
+  "Featured series",
+  "Éméŕşóñ2 vol. · Éşşàýş",
+  "Sign in",
+  "Site navigation",
+  "Main",
+  "Dark theme",
+  "Dark theme",
+]
+`;

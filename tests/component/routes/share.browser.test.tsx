@@ -7,6 +7,7 @@ import type { ArticlesState } from '~/shared/articles/contract'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { SHARE_CACHE, SHARE_SAVED_HEADER, sharedLinkUrl } from '~/shared/share/stash'
 import { expectNoAxeViolations } from '../../support/client/axe'
+import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../support/client/i18n'
 import { mountRoutes } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({ getArticles: vi.fn<() => Promise<ArticlesState>>() }))
@@ -41,14 +42,14 @@ beforeEach(async () => {
   })
 })
 
-const share = (query: string) =>
+const share = (query: string, locale: TestLocale = 'en') =>
   mountRoutes(
     [
       { route: ShareRoute, path: '/share' },
       { route: ArticlesRoute, path: '/account/articles/' },
     ],
     { sourceUrl: null },
-    { url: `/share${query}`, context: { viewer: { username: 'ada' } } },
+    { url: `/share${query}`, context: { viewer: { username: 'ada' }, locale } },
   )
 
 describe('the share page', () => {
@@ -111,5 +112,25 @@ describe('the share page', () => {
     await expect.element(page.getByRole('link', { name: 'Open Folio' })).toHaveAttribute('href', '/library')
     expect(page.getByTestId('share-no-link').query()).toBeNull()
     expect(page.getByText(/What was shared had neither/).query()).toBeNull()
+  })
+})
+
+/** The share page's two states: what was shared had no link, and a share reached the server. */
+const SHARE_STATES: [string, string][] = [
+  ['with nothing to save', '?title=A+quote&text=It+is+a+truth+universally+acknowledged'],
+  ['after a share reached the server', '?problem=no-worker'],
+]
+
+describe('the share page’s text', () => {
+  it.each(SHARE_STATES)('reads in English as it did before translation: %s', async (_state, query) => {
+    const router = await share(query)
+    await expect.element(page.getByTestId('share-title')).toBeVisible()
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(SHARE_STATES)('leaves no English in the pseudo-locale: %s', async (_state, query) => {
+    const router = await share(query, 'en-XA')
+    await expect.element(page.getByTestId('share-title')).toBeVisible()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })

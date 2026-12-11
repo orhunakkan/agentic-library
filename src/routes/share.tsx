@@ -1,7 +1,10 @@
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage } from '~/client/features/account/ui'
 import { handleSharePost } from '~/server/share'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 import { MAX_SHARED_FIELD, type SharedFields, sharedLink } from '~/shared/share/shared-link'
 import { isUuid } from '~/shared/uuid'
@@ -40,7 +43,12 @@ export const Route = createFileRoute('/share')({
     if (shared)
       throw redirect({ to: '/account/articles', search: { url: shared, shared: search.share }, replace: true })
   },
-  head: () => ({ meta: [{ title: `Share | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Share`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleSharePost(request) } },
   component: SharePage,
@@ -48,31 +56,32 @@ export const Route = createFileRoute('/share')({
 
 function SharePage() {
   const { problem } = Route.useSearch()
+  const { t } = useLingui()
   if (problem === 'no-worker')
     return (
       <AccountPage
-        eyebrow="Share"
-        title="Share again"
+        eyebrow={t`Share`}
+        title={t`Share again`}
         titleTestId="share-title"
-        lead="Open Folio once, then share again."
+        lead={t`Open Folio once, then share again.`}
       >
         <p className="mt-8 text-[15px] text-body">
           <AppLink href="/library" className={link} data-testid="share-open-folio">
-            Open Folio
+            {t`Open Folio`}
           </AppLink>
         </p>
       </AccountPage>
     )
   return (
     <AccountPage
-      eyebrow="Share"
-      title="Nothing to save"
+      eyebrow={t`Share`}
+      title={t`Nothing to save`}
       titleTestId="share-title"
-      lead="Folio can save a link to a web page, or a book file. What was shared had neither."
+      lead={t`Folio can save a link to a web page, or a book file. What was shared had neither.`}
     >
       <p className="mt-8 text-[15px] text-body">
         <AppLink href="/account/articles" className={link} data-testid="share-no-link">
-          Go to Articles
+          {t`Go to Articles`}
         </AppLink>
       </p>
     </AccountPage>
