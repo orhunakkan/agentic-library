@@ -198,10 +198,9 @@ describe('the contributor docs', () => {
 })
 
 describe('the threat model', () => {
+  /** It may have none: every risk it found so far is built (#157–#163). The drift checks below cover the reading. */
   it('links an issue from each open risk', () => {
-    const text = read('docs/threat-model.md')
-    expect(openRisks(text).length).toBeGreaterThan(0)
-    expect(unlinkedRisks(text)).toEqual([])
+    expect(unlinkedRisks(read('docs/threat-model.md'))).toEqual([])
   })
 })
 

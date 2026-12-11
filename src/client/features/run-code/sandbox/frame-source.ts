@@ -21,9 +21,17 @@ export function framePolicy(origin: string): string {
   ].join('; ')
 }
 
+/** The end of the page's MessageChannel the frame takes its runs from. */
+export interface FramePort {
+  onmessage: ((event: { data: unknown }) => void) | null
+}
+
 export interface FrameScope {
   parent: { postMessage(message: unknown, target: string): void }
-  addEventListener(type: 'message', listener: (event: { source: unknown; data: unknown }) => void): void
+  addEventListener(
+    type: 'message',
+    listener: (event: { source: unknown; data: unknown; ports: readonly unknown[] }) => void,
+  ): void
   Worker: new (url: string) => FrameWorker
   Blob: typeof Blob
   URL: { createObjectURL(blob: Blob): string }
@@ -34,13 +42,27 @@ export interface FrameWorker {
   addEventListener(type: string, listener: (event: { data?: unknown; preventDefault(): void }) => void): void
 }
 
+/**
+ * The frame's script. It waits for its parent to hand it a MessagePort (`connect`, sent once, at the frame's first
+ * load), says it is ready, and from then on takes runs only through that port. A run is never posted to the frame's
+ * window, which would reach any page that took the frame's place; the port reaches only this document. Its answers go
+ * to the parent, which never navigates.
+ */
 export function frameMain(workerSource: string, scope: FrameScope): void {
   let worker: FrameWorker | null = null
   let current = ''
+  let port: FramePort | null = null
   const tell = (message: unknown) => scope.parent.postMessage(message, '*')
   scope.addEventListener('message', (event) => {
-    if (event.source !== scope.parent) return
-    const request = event.data as { kind?: unknown; id?: unknown }
+    const given = event.ports[0] as FramePort | undefined
+    if (port || event.source !== scope.parent || (event.data as { kind?: unknown })?.kind !== 'connect' || !given)
+      return
+    port = given
+    port.onmessage = (message) => run(message.data)
+    tell({ kind: 'ready' })
+  })
+  function run(data: unknown) {
+    const request = data as { kind?: unknown; id?: unknown }
     if (request?.kind !== 'run' || typeof request.id !== 'string') return
     current = request.id
     if (!worker) {
@@ -58,8 +80,7 @@ export function frameMain(workerSource: string, scope: FrameScope): void {
       })
     }
     worker.postMessage(request)
-  })
-  tell({ kind: 'ready' })
+  }
 }
 
 function workerSource(): string {

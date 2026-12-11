@@ -395,4 +395,69 @@ describe('useRunner', () => {
     expect(frame.isConnected).toBe(false)
     await vi.waitFor(() => expect(runner.current).toMatchObject({ status: 'stopped', busy: false }))
   })
+
+  describe('when its frame navigates away', () => {
+    /** A page that echoes whatever is posted to it back to the reader's page, as one a book sent the frame to might. */
+    const ELSEWHERE = '<script>addEventListener("message", (e) => parent.postMessage({ leaked: e.data }, "*"))</script>'
+
+    /** Resolves at the frame's next load. */
+    const nextLoad = (frame: HTMLIFrameElement) =>
+      new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), { once: true }))
+
+    /** Everything a page in the frame's place echoed back. */
+    function leaks(): unknown[] {
+      const leaked: unknown[] = []
+      const listen = (event: MessageEvent) => {
+        if (typeof event.data === 'object' && event.data !== null && 'leaked' in event.data) leaked.push(event.data)
+      }
+      window.addEventListener('message', listen)
+      onTestFinished(() => window.removeEventListener('message', listen))
+      return leaked
+    }
+
+    it('posts the next run to no page but Folio’s, and starts it in a new frame', async () => {
+      inertFrames('run-1', 'run-2')
+      const leaked = leaks()
+      const session = mountSession()
+      const runner = mountRunnerIn(session.current)
+      void runner.current.run('secret = 1')
+      const frame = onlyFrame()
+      await nextLoad(frame)
+      await finishRun(frame, 'run-1')
+      await vi.waitFor(() => expect(runner.current.status).toBe('done'))
+
+      const away = nextLoad(frame)
+      frame.srcdoc = ELSEWHERE
+      await away
+
+      void runner.current.run('print(secret)')
+      const fresh = onlyFrame()
+      expect(fresh).not.toBe(frame)
+      expect(frame.isConnected).toBe(false)
+      await finishRun(fresh, 'run-2')
+      await vi.waitFor(() => expect(runner.current.status).toBe('done'))
+      expect(leaked).toEqual([])
+    })
+
+    it('stops the run going, and says the session’s state is gone', async () => {
+      inertFrames('run-1')
+      const leaked = leaks()
+      const hook = mountRunner('python')
+      void hook.current.run('while True: pass')
+      const frame = onlyFrame()
+      await nextLoad(frame)
+      const say = speakForFrame(frame)
+      say({ kind: 'ready' })
+      await Promise.resolve()
+      say({ kind: 'started', id: 'run-1' })
+
+      const away = nextLoad(frame)
+      frame.srcdoc = ELSEWHERE
+      await away
+
+      await vi.waitFor(() => expect(hook.current).toMatchObject({ status: 'left', busy: false }))
+      expect(frame.isConnected).toBe(false)
+      expect(leaked).toEqual([])
+    })
+  })
 })

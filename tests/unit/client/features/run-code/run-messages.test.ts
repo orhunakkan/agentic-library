@@ -58,6 +58,12 @@ describe('statusText', () => {
       'Stopped after 20 seconds. A loop or a timer may never end. Python restarted, so earlier variables are gone.',
     )
     expect(statusText({ ...sql, status: 'stopped' })).toBe('Stopped. SQLite restarted, so earlier tables are gone.')
+    expect(statusText({ ...sql, status: 'left' })).toBe(
+      'Stopped: the code runner loaded another page, so it was closed. SQLite restarted, so earlier tables are gone.',
+    )
+    expect(statusText({ ...js, status: 'left' })).toBe(
+      'Stopped: the code runner loaded another page, so it was closed.',
+    )
     expect(statusText({ ...python, status: 'capped' })).toBe(
       'Stopped: the output reached its limit. Python restarted, so earlier variables are gone.',
     )

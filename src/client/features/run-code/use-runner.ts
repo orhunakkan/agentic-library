@@ -5,13 +5,7 @@ import { PYTHON_IMPORTS } from '~/shared/run-code/python-packages'
 import { hintFor, type RunStatus } from './run-messages'
 import { isSessionLang, keepsFrame } from './run-session'
 import { appendOutput, EMPTY_OUTPUT, type Output } from './sandbox/output'
-import {
-  ENGINE_LOAD_LIMIT,
-  parseFrameMessage,
-  RUN_TIME_LIMIT,
-  type RunError,
-  type RunRequest,
-} from './sandbox/protocol'
+import { ENGINE_LOAD_LIMIT, parseFrameMessage, RUN_TIME_LIMIT, type RunError } from './sandbox/protocol'
 import { transpile } from './transpile'
 import { createRunFrame, type RunFrame, type RunSession } from './use-run-session'
 
@@ -146,22 +140,25 @@ export function useRunner(lang: RunLang, session: RunSession) {
       }
       const own = isSessionLang(lang) ? session.frame(lang) : createRunFrame()
       frame.current = own
+      /** A frame that loaded another page stops the run going, and is let go, so the next run gets a new one. */
+      own.onLeft = () => {
+        if (frame.current !== own) return
+        if (currentRun.current) end('left')
+        else removeFrame()
+      }
       started.timer = setTimeout(() => end(isSessionLang(lang) ? 'engine_failed' : 'failed'), ENGINE_LOAD_LIMIT)
       await own.ready
       if (currentRun.current !== started || frame.current !== own) return
-      own.el.contentWindow?.postMessage(
-        {
-          kind: 'run',
-          id,
-          lang: lang === 'typescript' ? 'javascript' : lang,
-          code: source,
-          engineBase: shared ? engineBase(lang === 'python' ? 'python' : 'sqlite', window.location.origin) : '',
-          imports: lang === 'python' ? { ...PYTHON_IMPORTS } : {},
-        } satisfies RunRequest,
-        '*',
-      )
+      own.send({
+        kind: 'run',
+        id,
+        lang: lang === 'typescript' ? 'javascript' : lang,
+        code: source,
+        engineBase: shared ? engineBase(lang === 'python' ? 'python' : 'sqlite', window.location.origin) : '',
+        imports: lang === 'python' ? { ...PYTHON_IMPORTS } : {},
+      })
     },
-    [lang, session, shared, end],
+    [lang, session, shared, end, removeFrame],
   )
 
   const stop = useCallback(() => {

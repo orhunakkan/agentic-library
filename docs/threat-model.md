@@ -115,12 +115,8 @@ check off for named hosts, and only with a localhost `APP_ORIGIN`.
 | --- | --- | --- |
 | I | A book's code reading the reader's cookies, storage or pages | It runs in `/run-frame` with `sandbox="allow-scripts"`, an opaque origin with no cookies or storage (`src/client/features/run-code/sandbox/frame-source.ts`) |
 | I | The code calling out | The frame's own CSP: `default-src 'none'`, `connect-src` only to the engines' path |
-| T | Another page talking to the frame, or the frame to the page | The frame takes messages only from its parent, and the page only from its own frame (`use-runner.ts`) |
-
-Open risks:
-
-- Code in the frame can navigate the frame away, and the next run is then posted, with target `'*'`, to the new page:
-  [#162](https://github.com/orhunakkan/agentic-library/issues/162).
+| T | Another page talking to the frame, or the frame to the page | The frame takes its port only from its parent, and the page messages only from its own frame (`use-runner.ts`) |
+| I | A frame that navigated away receiving the next example's code | A book's code runs in the frame's worker, which can't navigate the frame. Even so, runs go through a `MessagePort` handed to the frame at its first load, which only that document holds, never posted to the frame's window; any later load closes the port, stops the run going and drops the frame, so the next run starts in a new one (`use-run-session.ts`, `frame-source.ts`) |
 
 ### The MCP endpoint
 

@@ -1,14 +1,27 @@
 import { useEffect, useRef } from 'react'
 import { SESSION_IDLE_LIMIT, type SessionLang, type SessionPlace } from './run-session'
 import { FRAME_SANDBOX, frameHtml, RUN_FRAME_PATH } from './sandbox/frame-source'
+import type { RunRequest } from './sandbox/protocol'
 
 /** A hidden, sandboxed frame that runs code in its worker, and resolves `ready` when it says so. */
 export interface RunFrame {
   el: HTMLIFrameElement
   ready: Promise<void>
   markReady: () => void
+  /** Sends a run through the frame's port, which only the document Folio loaded holds; nothing once it has left. */
+  send: (request: RunRequest) => void
+  /** Whether the frame loaded another page since Folio's, so it can never run anything again. */
+  left: boolean
+  /** Called once if the frame loads another page: the runner using it then stops its run and lets it go. */
+  onLeft: (() => void) | null
 }
 
+/**
+ * Makes a run frame. At its first load the page hands it one end of a MessageChannel and keeps the other, and every
+ * run goes through that: a page that took the frame's place later, whatever sent it there, never receives one, as it
+ * would a message posted to the frame's window with target `'*'` (an opaque origin can be targeted no other way). Any
+ * later load means the frame navigated away: it is marked as left and its port closed.
+ */
 export function createRunFrame(): RunFrame {
   const el = document.createElement('iframe')
   el.setAttribute('sandbox', FRAME_SANDBOX)
@@ -23,8 +36,31 @@ export function createRunFrame(): RunFrame {
   const ready = new Promise<void>((resolve) => {
     markReady = resolve
   })
+  const channel = new MessageChannel()
+  const frame: RunFrame = {
+    el,
+    ready,
+    markReady,
+    send: (request) => {
+      if (!frame.left) channel.port1.postMessage(request)
+    },
+    left: false,
+    onLeft: null,
+  }
+  let loads = 0
+  el.addEventListener('load', () => {
+    loads += 1
+    if (loads === 1) {
+      el.contentWindow?.postMessage({ kind: 'connect' }, '*', [channel.port2])
+      return
+    }
+    if (frame.left) return
+    frame.left = true
+    channel.port1.close()
+    frame.onLeft?.()
+  })
   document.body.append(el)
-  return { el, ready, markReady }
+  return frame
 }
 
 /**
@@ -35,7 +71,7 @@ export interface RunSession {
   /** The book or repository whose examples share it. */
   scope: string
   place: SessionPlace
-  /** The language's frame, made if there is none. Asking for it restarts its idle clock. */
+  /** The language's frame, made if there is none or it left. Asking for it restarts its idle clock. */
   frame(lang: SessionLang): RunFrame
   /** Whether `frame` is still the language's frame. */
   owns(lang: SessionLang, frame: RunFrame): boolean
@@ -77,6 +113,7 @@ function makeSession(scope: string, place: SessionPlace): { session: RunSession;
     scope,
     place,
     frame(lang) {
+      if (held.get(lang)?.frame.left) end(lang)
       const current = held.get(lang)
       if (current) clearTimeout(current.idle)
       const frame = current?.frame ?? createRunFrame()

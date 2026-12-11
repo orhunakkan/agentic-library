@@ -16,6 +16,7 @@ export type RunStatus =
   | 'packages_failed'
   | 'packages_timeout'
   | 'restarted'
+  | 'left'
   | 'failed'
 
 export interface StatusFacts {
@@ -85,6 +86,8 @@ export function statusText({ status, lang, mac, ms = 0, empty = false, line, pac
       return `Couldn’t load ${listText(packages)}. Check your connection and try again.`
     case 'packages_timeout':
       return `Couldn’t load ${listText(packages)} in time. Check your connection and try again.${lostState(lang)}`
+    case 'left':
+      return `Stopped: the code runner loaded another page, so it was closed.${lostState(lang)}`
     case 'failed':
       return 'Something went wrong. Try again.'
   }

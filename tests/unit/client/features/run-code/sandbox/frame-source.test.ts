@@ -55,10 +55,16 @@ describe('the frame’s policy and sandbox', () => {
   })
 })
 
+/** A port the parent hands the frame, which a test speaks through as the parent would. */
+function fakePort() {
+  const port: { onmessage: ((event: { data: unknown }) => void) | null } = { onmessage: null }
+  return { port, send: (data: unknown) => port.onmessage?.({ data }) }
+}
+
 function fakeFrame(WorkerClass?: new (url: string) => FrameWorker) {
   const told: unknown[] = []
   const parent = { postMessage: (message: unknown) => told.push(message) }
-  let listener: ((event: { source: unknown; data: unknown }) => void) | null = null
+  let listener: ((event: { source: unknown; data: unknown; ports: readonly unknown[] }) => void) | null = null
   const workers: { url: string; sent: unknown[]; listeners: Map<string, (event: never) => void> }[] = []
   class FakeWorker implements FrameWorker {
     readonly sent: unknown[] = []
@@ -76,20 +82,30 @@ function fakeFrame(WorkerClass?: new (url: string) => FrameWorker) {
   const scope: FrameScope = {
     parent,
     addEventListener: (_type, fn) => {
-      listener = fn
+      listener = fn as typeof listener
     },
     Worker: WorkerClass ?? FakeWorker,
     Blob,
     URL: { createObjectURL: () => 'blob:null/1' },
   }
-  const send = (data: unknown, source: unknown = parent) => listener?.({ source, data })
-  return { told, workers, scope, send }
+  /** Posts to the frame's window, as its parent or `source` would, handing over `ports`. */
+  const post = (data: unknown, { source = parent as unknown, ports = [] as unknown[] } = {}) =>
+    listener?.({ source, data, ports })
+  /** Hands the frame its port, as the page does at the frame's first load, and gives the test the parent's end. */
+  const connect = () => {
+    const { port, send } = fakePort()
+    post({ kind: 'connect' }, { ports: [port] })
+    return send
+  }
+  return { told, workers, scope, post, connect }
 }
 
 describe('frameMain', () => {
-  it('says ready, starts the worker on the first run and keeps it for the next, relaying both ways', () => {
-    const { told, workers, scope, send } = fakeFrame()
+  it('says ready once its parent hands it a port, starts the worker on the first run and keeps it for the next', () => {
+    const { told, workers, scope, connect } = fakeFrame()
     frameMain('worker source', scope)
+    expect(told).toEqual([])
+    const send = connect()
     expect(told).toEqual([{ kind: 'ready' }])
     const run = { kind: 'run', id: 'r1', lang: 'python', code: 'print(1)', engineBase: '/run-code/' }
     send(run)
@@ -104,18 +120,35 @@ describe('frameMain', () => {
     expect([told.at(-1), prevented]).toEqual([{ kind: 'failed', id: 'r2', reason: 'worker' }, true])
   })
 
-  it('ignores messages from anywhere but its parent, and anything that isn’t a run', () => {
-    const { told, workers, scope, send } = fakeFrame()
+  it('takes runs only through its port, never posted to its window, where any page in its place would get them', () => {
+    const { told, workers, scope, post, connect } = fakeFrame()
     frameMain('', scope)
-    send({ kind: 'run', id: 'r1' }, {})
+    const send = connect()
+    post({ kind: 'run', id: 'r1' })
     send({ kind: 'stop', id: 'r1' })
     send({ kind: 'run', id: 1 })
     send(null)
     expect([told, workers]).toEqual([[{ kind: 'ready' }], []])
   })
 
+  it('takes its port only from its parent, only once, and only with a port', () => {
+    const { told, workers, scope, post, connect } = fakeFrame()
+    frameMain('', scope)
+    const stranger = fakePort()
+    post({ kind: 'connect' }, { source: {}, ports: [stranger.port] })
+    post({ kind: 'connect' })
+    post({ kind: 'other' }, { ports: [stranger.port] })
+    expect(told).toEqual([])
+    connect()
+    const late = fakePort()
+    post({ kind: 'connect' }, { ports: [late.port] })
+    late.send({ kind: 'run', id: 'r1' })
+    stranger.send({ kind: 'run', id: 'r1' })
+    expect([told, workers]).toEqual([[{ kind: 'ready' }], []])
+  })
+
   it('says the worker failed when the browser won’t start one', () => {
-    const { told, scope, send } = fakeFrame(
+    const { told, scope, connect } = fakeFrame(
       class {
         constructor() {
           throw new Error('refused')
@@ -123,7 +156,7 @@ describe('frameMain', () => {
       } as never,
     )
     frameMain('', scope)
-    send({ kind: 'run', id: 'r1' })
+    connect()({ kind: 'run', id: 'r1' })
     expect(told.at(-1)).toEqual({ kind: 'failed', id: 'r1', reason: 'worker' })
   })
 })
@@ -138,7 +171,7 @@ describe('the frame as source', () => {
         told.push(message)
       },
     }
-    const toFrame: { listener?: (event: { source: unknown; data: unknown }) => void } = {}
+    const toFrame: { listener?: (event: { source: unknown; data: unknown; ports: readonly unknown[] }) => void } = {}
     class ContextWorker {
       private readonly listeners = new Map<string, (event: unknown) => void>()
       private readonly inner: Map<string, (event: unknown) => void> = new Map()
@@ -181,6 +214,8 @@ describe('the frame as source', () => {
     })
     runInContext('globalThis.self = globalThis', frame)
     runInContext(script, frame)
+    const { port, send } = fakePort()
+    toFrame.listener?.({ source: parent, data: { kind: 'connect' }, ports: [port] })
     expect(told).toEqual([{ kind: 'ready' }])
     const done = new Promise<void>((resolve) => {
       parent.postMessage = (message: unknown) => {
@@ -188,10 +223,7 @@ describe('the frame as source', () => {
         if ((message as { kind: string }).kind === 'done') resolve()
       }
     })
-    toFrame.listener?.({
-      source: parent,
-      data: { kind: 'run', id: 'r1', lang: 'javascript', code: 'console.log({ n: 10 * 10 }, [1])', engineBase: '' },
-    })
+    send({ kind: 'run', id: 'r1', lang: 'javascript', code: 'console.log({ n: 10 * 10 }, [1])', engineBase: '' })
     await done
     expect(told.slice(1)).toEqual([
       { kind: 'started', id: 'r1' },
