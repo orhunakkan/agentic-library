@@ -30,6 +30,10 @@ describe('negotiateLocale', () => {
     expect(negotiateLocale('de;q=0, *', available)).toBeNull()
   })
 
+  it('reads the quality whatever the case of its name', () => {
+    expect(negotiateLocale('de;Q=0, en', available)).toBe('en')
+  })
+
   it('answers null when nothing matches, or there is no header', () => {
     expect(negotiateLocale('ja, ko', available)).toBeNull()
     expect(negotiateLocale(null, available)).toBeNull()

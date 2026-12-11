@@ -31,7 +31,7 @@ import { isEmbedded } from '~/client/lib/embed'
 import appCss from '~/client/styles/app.css?url'
 import { getRootContext } from '~/server/account-functions'
 import { getNavData } from '~/server/functions'
-import { knownLocale, loadPageMessages, pageI18n } from '~/shared/i18n/catalogs'
+import { loadPageMessages, offlinePage, pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME, SITE_TAGLINE } from '~/shared/lib/site'
 import { APPLE_TOUCH_ICON, MANIFEST_PATH, THEME_COLOR } from '~/shared/pwa/manifest'
 
@@ -54,7 +54,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   /**
    * Who is signed in, and the page's locale with its messages. The server loads the catalogue before rendering, and
    * TanStack sends this context with the page, so the browser hydrates in the same language without asking again.
-   * Offline, the page keeps the language it was last shown in.
+   * Offline, a page keeps the language it was last shown in. (The offline shell is prerendered in English, so a page
+   * opened from it starts in English.)
    */
   beforeLoad: async () => {
     try {
@@ -62,8 +63,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       return { viewer, offline: false, shell: prerendering(), locale, messages: await loadPageMessages(locale) }
     } catch (error) {
       if (!offlineFallback(error)) throw error
-      const locale = knownLocale(typeof document === 'undefined' ? undefined : document.documentElement.lang)
-      return { viewer: null, offline: true, shell: false, locale, messages: await loadPageMessages(locale) }
+      const page = await offlinePage(typeof document === 'undefined' ? undefined : document.documentElement.lang)
+      return { viewer: null, offline: true, shell: false, ...page }
     }
   },
   loader: async () => {

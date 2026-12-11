@@ -6,6 +6,7 @@ import {
   loadMessages,
   loadPageMessages,
   makeI18n,
+  offlinePage,
   pageI18n,
   readerLocales,
 } from '~/shared/i18n/catalogs'
@@ -69,5 +70,19 @@ describe('pageI18n', () => {
     const i18n = pageI18n({})
     expect(i18n.locale).toBe('en')
     expect(i18n.messages).toEqual({})
+  })
+})
+
+describe('offlinePage', () => {
+  it("loads the catalogue of the page's language when it can", async () => {
+    expect(await offlinePage('en-XA')).toEqual({ locale: 'en-XA', messages: await loadPageMessages('en-XA') })
+    expect((await offlinePage('fr')).locale).toBe('en')
+  })
+
+  it("keeps the last page's language and messages when the catalogue can't be fetched", async () => {
+    const shown = { locale: 'en-XA', messages: await loadPageMessages('en-XA') }
+    pageI18n(shown)
+    const unreachable = () => Promise.reject(new TypeError('Failed to fetch'))
+    expect(await offlinePage('en-XA', unreachable)).toEqual(shown)
   })
 })

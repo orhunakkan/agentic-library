@@ -84,3 +84,22 @@ export function pageI18n(context: { locale?: string; messages?: string }): I18n 
     lastPage = { locale, messages, i18n: makeI18n(locale, messages) }
   return lastPage.i18n
 }
+
+/**
+ * The locale and messages for a page opened offline, in `lang`, the language the document was last shown in. The
+ * catalogue is a chunk of its own, which a page that hydrated from the server's messages never fetched, so offline it
+ * may be out of reach: then the page keeps the last page's language and messages rather than failing.
+ */
+export async function offlinePage(
+  lang: string | undefined,
+  load: (locale: string) => Promise<string> = loadPageMessages,
+): Promise<{ locale: string; messages: string }> {
+  const locale = knownLocale(lang)
+  try {
+    return { locale, messages: await load(locale) }
+  } catch {
+    return lastPage
+      ? { locale: lastPage.locale, messages: lastPage.messages }
+      : { locale: SOURCE_LOCALE, messages: '{}' }
+  }
+}

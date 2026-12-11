@@ -24,7 +24,7 @@ function requestedTags(header: string): string[] {
     .map((entry, index) => {
       const [tag = '', ...params] = entry.trim().split(';')
       /** A quality that isn't a number reads as NaN, which drops the entry, as a header that can't be read should. */
-      const quality = params.find((param) => /^\s*q\s*=/.test(param))?.split('=')[1]
+      const quality = params.find((param) => /^\s*q\s*=/i.test(param))?.split('=')[1]
       return { tag: tag.trim(), quality: quality === undefined ? 1 : Number(quality.trim() || Number.NaN), index }
     })
     .filter((entry) => isLocaleTag(entry.tag) && entry.quality > 0)
