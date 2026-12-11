@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useLoaderData } from '@tanstack/react-router'
 import { ArrowDownToLine, CircleCheck } from 'lucide-react'
 import { useEffect, useRef } from 'react'
@@ -17,6 +18,7 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
   const { state, download, cancel, remove } = useDownload(slug, nav)
   const { offer } = useInstall()
   const toast = useToast()
+  const { t } = useLingui()
   const focusNext = useRef<'cancel' | 'remove' | 'download' | null>(null)
   const downloadRef = useRef<HTMLButtonElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -37,44 +39,48 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
     focusNext.current = 'cancel'
     const outcome = await download()
     focusNext.current = outcome.result === 'ok' ? 'remove' : 'download'
-    if (outcome.result === 'ok') toast('Downloaded for offline reading.')
-    else if (outcome.result === 'no_room')
-      toast(`There isn’t room on this device for this book (${formatBytes(outcome.bytes)}).`)
-    else if (outcome.result === 'failed') toast('Couldn’t download this book. Check your connection and try again.')
+    if (outcome.result === 'ok') toast(t`Downloaded for offline reading.`)
+    else if (outcome.result === 'no_room') {
+      const size = formatBytes(outcome.bytes)
+      toast(t`There isn’t room on this device for this book (${size}).`)
+    } else if (outcome.result === 'failed') toast(t`Couldn’t download this book. Check your connection and try again.`)
   }
 
   if (state.kind === 'idle')
     return (
       <button ref={downloadRef} type="button" onClick={start} className={SECONDARY} data-testid="download-offline">
         <ArrowDownToLine className="size-[18px]" aria-hidden />
-        Download for offline
+        <Trans>Download for offline</Trans>
       </button>
     )
 
-  if (state.kind === 'downloading')
+  if (state.kind === 'downloading') {
+    const { percent } = state
     return (
       <div className="inline-flex h-12 items-center gap-3 rounded-xl border border-line bg-surface px-4">
         <span className="text-[14.5px] font-semibold text-ink tabular-nums" data-testid="download-progress">
-          Downloading… {state.percent}%
+          <Trans>Downloading… {percent}%</Trans>
         </span>
         <progress
           value={state.percent}
           max={100}
-          aria-label={`Downloading ${title}`}
+          aria-label={t`Downloading ${title}`}
           className="h-1.5 w-20 overflow-hidden rounded-full accent-accent"
         />
         <button ref={cancelRef} type="button" onClick={cancel} className={TEXT_BUTTON} data-testid="download-cancel">
-          Cancel
+          <Trans>Cancel</Trans>
         </button>
       </div>
     )
+  }
 
+  const size = formatBytes(state.bytes)
   return (
     <>
       <div className="inline-flex h-12 items-center gap-4">
         <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink" data-testid="download-done">
           <CircleCheck className="size-[18px] text-accent" aria-hidden />
-          Downloaded · {formatBytes(state.bytes)}
+          <Trans>Downloaded · {size}</Trans>
         </span>
         <button
           ref={removeRef}
@@ -82,20 +88,26 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
           onClick={async () => {
             focusNext.current = 'download'
             await remove()
-            toast('Download removed.')
+            toast(t`Download removed.`)
           }}
           className={TEXT_BUTTON}
           data-testid="download-remove"
         >
-          Remove download
+          <Trans>Remove download</Trans>
         </button>
       </div>
       {(isPrivateBookSlug(slug) || offer === 'ios') && (
         <div className="basis-full space-y-1 text-[14px] text-muted">
-          {isPrivateBookSlug(slug) && <p data-testid="download-private-note">Removed when you sign out.</p>}
+          {isPrivateBookSlug(slug) && (
+            <p data-testid="download-private-note">
+              <Trans>Removed when you sign out.</Trans>
+            </p>
+          )}
           {offer === 'ios' && (
             <p data-testid="download-safari-note">
-              Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them.
+              <Trans>
+                Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them.
+              </Trans>
             </p>
           )}
         </div>
