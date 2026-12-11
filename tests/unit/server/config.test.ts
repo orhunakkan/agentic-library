@@ -718,7 +718,7 @@ describe('email to Folio settings', () => {
     expect(config.mailIn).toEqual({
       domain: 'in.agenticlibrary.app',
       secret: Buffer.from(MAIL_IN_SECRET),
-      authservId: 'mx.cloudflare.net',
+      authservId: null,
       requireDmarc: false,
     })
   })

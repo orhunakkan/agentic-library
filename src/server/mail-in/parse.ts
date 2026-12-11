@@ -91,34 +91,96 @@ function messageIdOf(value: string | undefined, raw: Uint8Array): string {
   return `sha256:${createHash('sha256').update(raw).digest('hex')}`
 }
 
-/** Text without its RFC 5322 comments, nested ones included. */
-function withoutComments(text: string): string {
-  let rest = text
-  for (let previous = ''; previous !== rest; ) {
-    previous = rest
-    rest = rest.replace(/\([^()]*\)/g, ' ')
+/** Where the quoted string opening at `start` closes, past any escaped character; -1 if it never does. */
+function closingQuote(text: string, start: number): number {
+  for (let i = start + 1; i < text.length; i++) {
+    if (text[i] === '\\') i++
+    else if (text[i] === '"') return i
   }
-  return rest
+  return -1
 }
+
+/**
+ * An Authentication-Results value as its `;`-separated parts, each a list of words and `=` signs. Comments go, nested
+ * ones too; a quoted string stays whole inside its word, so a `;`, `(` or `=` in it splits nothing. Null for an
+ * unclosed quote or comment.
+ */
+function resultParts(value: string): string[][] | null {
+  const parts: string[][] = [[]]
+  let word = ''
+  let depth = 0
+  const flush = () => {
+    if (word) parts[parts.length - 1]?.push(word)
+    word = ''
+  }
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i] ?? ''
+    if (depth > 0) {
+      if (char === '\\') i++
+      else if (char === '(') depth++
+      else if (char === ')') depth--
+    } else if (char === '"') {
+      const end = closingQuote(value, i)
+      if (end < 0) return null
+      word += value.slice(i, end + 1)
+      i = end
+    } else if (char === '(' || char === ';' || char === '=' || /\s/.test(char)) {
+      flush()
+      if (char === '(') depth = 1
+      else if (char === ';') parts.push([])
+      else if (char === '=') parts[parts.length - 1]?.push('=')
+    } else word += char
+  }
+  if (depth > 0) return null
+  flush()
+  return parts
+}
+
+/** A part's `name=value` pairs, in order; null when anything in it isn't one. */
+function pairsOf(words: readonly string[]): [string, string][] | null {
+  const pairs: [string, string][] = []
+  for (let i = 0; i < words.length; i += 3) {
+    const [name, equals, value] = [words[i], words[i + 1], words[i + 2]]
+    if (!name || name === '=' || equals !== '=' || !value || value === '=') return null
+    pairs.push([name.toLowerCase(), value])
+  }
+  return pairs
+}
+
+const METHOD = /^([a-z0-9_-]+)(?:\/\d+)?$/
+/** What may follow a result (RFC 8601): a reason, and properties named `ptype.property`. */
+const AFTER_RESULT = /^(?:reason|[a-z0-9_-]+\.[a-z0-9_.-]+)$/
 
 /**
  * Whether the message's first Authentication-Results header (RFC 8601) comes from `authservId` and says the sender
  * passed DMARC. The receiving server prepends its own, so only the first is its; any below it came with the message
- * and could say anything. Every `dmarc=` result in it must be `pass`, and there must be one.
+ * and could say anything. Each part names its method first, so only a part that starts `dmarc=` is a DMARC result:
+ * every one must be `pass`, there must be one, and one that isn't well formed fails the check.
  */
 function passedDmarc(headers: readonly Header[], authservId: string | null): boolean {
   const first = headers.find((header) => header.key === 'authentication-results')
   if (!first || !authservId) return false
-  const [server = '', ...results] = withoutComments(first.value).replace(/\s+/g, ' ').split(';')
-  if (server.trim().split(' ')[0]?.toLowerCase() !== authservId) return false
-  const dmarc = [...results.join(';').matchAll(/(?:^|[\s;])dmarc\s*=\s*([a-z]+)/gi)].map((match) => match[1])
-  return dmarc.length > 0 && dmarc.every((result) => result?.toLowerCase() === 'pass')
+  const parts = resultParts(first.value)
+  const [server, ...results] = parts ?? []
+  const [name, version, ...rest] = server ?? []
+  if (name?.toLowerCase() !== authservId || rest.length || (version !== undefined && !/^\d+$/.test(version)))
+    return false
+  let passed = false
+  for (const words of results) {
+    const method = METHOD.exec(words[0]?.toLowerCase() ?? '')?.[1]
+    if (method !== 'dmarc') continue
+    const pairs = pairsOf(words)
+    if (!pairs || pairs[0]?.[1].toLowerCase() !== 'pass') return false
+    if (!pairs.slice(1).every(([name]) => AFTER_RESULT.test(name))) return false
+    passed = true
+  }
+  return passed
 }
 
 /**
  * Reads a raw RFC 5322 message sent to a reader's Folio address. A message with a book file keeps only its files, as
- * Send to Kindle does; otherwise its body is kept as a newsletter. Null when it can't be parsed, or has neither. The sender is verified only by `authservId`'s
- * Authentication-Results; with none trusted, never.
+ * Send to Kindle does; otherwise its body is kept as a newsletter. Null when it can't be parsed, or has neither. The
+ * sender is verified only by `authservId`'s Authentication-Results; with none trusted, never.
  */
 export async function readMessage(raw: Uint8Array, authservId: string | null = null): Promise<IncomingMail | null> {
   let email: Awaited<ReturnType<typeof PostalMime.parse>>

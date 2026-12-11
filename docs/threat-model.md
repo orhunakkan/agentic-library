@@ -89,7 +89,7 @@ of it, and the key can be revoked. OPDS doesn't limit failed attempts, as its ke
 | S | Posting to the webhook directly | A bearer secret, compared in constant time (`src/server/mail-in/receive.ts`) |
 | I | Guessing a reader's address | 26 random letters; unknown addresses answer 404 and name no one |
 | D | Filling a reader's list or the disk | 25 MiB a message, 20 MiB a file, 5 files; 25 items or 100 MiB waiting; 100 messages a day per address; swept after 30 days (`src/server/mail-in/receive.ts`, `src/server/mail-in/parse.ts`) |
-| S | Mail under a sender's name from someone else | Cloudflare Email Routing rejects mail that fails the sender domain's DMARC policy, or both SPF and DKIM. Folio reads the first `Authentication-Results` header only from `MAIL_IN_AUTHSERV_ID`, and marks anything short of `dmarc=pass` "Sender not verified": such a newsletter waits for the reader instead of being saved, or with `MAIL_IN_REQUIRE_DMARC=true` the message is refused (`src/server/mail-in/parse.ts`, `src/server/mail-in/receive.ts`) |
+| S | Mail under a sender's name from someone else | Cloudflare Email Routing rejects mail that fails the sender domain's DMARC policy, or both SPF and DKIM. Folio reads only the first `Authentication-Results` header, only from `MAIL_IN_AUTHSERV_ID` or, unset, from `mx.cloudflare.net` on mail the Cloudflare worker delivers, parsed by RFC 8601's grammar, and marks anything short of a DMARC `pass` "Sender not verified": such a newsletter waits for the reader instead of being saved, or with `MAIL_IN_REQUIRE_DMARC=true` the message is refused (`src/server/mail-in/parse.ts`, `src/server/mail-in/receive.ts`) |
 | T | A newsletter carrying script | Its HTML is read in the browser with `DOMParser` and Readability into typed blocks, and saved like any article (`src/client/features/articles/readability.ts`) |
 
 Accepted: by default, unverified mail is kept, marked, so anyone with the address can still leave items for the
@@ -118,6 +118,10 @@ check off for named hosts, and only with a localhost `APP_ORIGIN`.
 | T | Another page talking to the frame, or the frame to the page | The frame takes its port only from its parent, and the page messages only from its own frame (`use-runner.ts`) |
 | I | A frame that navigated away receiving the next example's code | A book's code runs in the frame's worker, which can't navigate the frame. Even so, runs go through a `MessagePort` handed to the frame at its first load, which only that document holds, never posted to the frame's window; any later load closes the port, stops the run going and drops the frame, so the next run starts in a new one (`use-run-session.ts`, `frame-source.ts`) |
 
+Accepted: a page that took the frame's place can post to the reader's page before its load is seen. The page takes
+only well-formed messages from the frame's window, and every one but `ready` must carry the run's random id, which only
+the port carried, so the most it can do is leave a run waiting until its time is up.
+
 ### The MCP endpoint
 
 | | Threat | In place |
@@ -137,7 +141,7 @@ the reader chooses what to give it.
 | --- | --- | --- |
 | S | Forged or replayed callbacks | Authorization code with PKCE (S256), state and nonce; the state is single-use, lasts 10 minutes and is tied to a `__Host-oidc` cookie; `openid-client` checks issuer, audience, expiry, nonce and signature (`src/server/oidc/flow.ts`, `src/server/oidc/store.ts`) |
 | E | Linking someone else's identity to an account | Linking from the account page asks for the password; confirmations need a sign-in in the last 5 minutes with the same identity |
-| E | Taking an admin's or auditor's account with a provider identity that claims their email | `OIDC_LINK_BY_EMAIL` links only members; an account that may do more links from the account page, with its password, and a refused link is recorded as `identity.link_refused` (`src/server/oidc/flow.ts`, `isPrivileged` in `src/shared/permissions.ts`) |
+| E | Taking an admin's or auditor's account with a provider identity that claims their email | `OIDC_LINK_BY_EMAIL` links only members, and a link it made stops working once its account is made an admin or auditor (`user_identities.via`); such accounts link from the account page, with their password, and a refused link is recorded as `identity.link_refused` (`src/server/oidc/flow.ts`, `isPrivileged` in `src/shared/permissions.ts`) |
 | E | Gaining admin through groups | Only `OIDC_ADMIN_GROUPS`, matched exactly, make an admin, and the last admin is never demoted (`src/server/oidc/groups.ts`) |
 | D | Starting many sign-ins | 30 starts per 15 minutes per IP |
 

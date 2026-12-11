@@ -216,7 +216,7 @@ unless both settings are set:
 |---|---|
 | `MAIL_IN_DOMAIN` | The domain the addresses use, such as `in.example.com`: a bare hostname. Unset turns it off, and `/mail/in` answers 404 |
 | `MAIL_IN_SECRET` | At least 32 characters (`openssl rand -hex 32`), which the mail route sends as `authorization: Bearer <secret>`. The `mail_in_secret` credential |
-| `MAIL_IN_AUTHSERV_ID` | The receiving mail server whose `Authentication-Results` header Folio trusts, by the name it gives itself there. Default `mx.cloudflare.net`, Cloudflare Email Routing's |
+| `MAIL_IN_AUTHSERV_ID` | The receiving mail server whose `Authentication-Results` header Folio trusts, by the name it gives itself there. Unset, Folio trusts only Cloudflare Email Routing's (`mx.cloudflare.net`), and only on mail the Cloudflare worker delivers |
 | `MAIL_IN_REQUIRE_DMARC` | `true` refuses a message whose sender didn't pass DMARC, and the sender gets a bounce. `false` (the default) keeps it, marked "Sender not verified" |
 
 Use a subdomain, so the route can't take over any address you already receive mail at. Keep the secret out of logs,
@@ -224,8 +224,8 @@ shell history and command lines: anyone who has it can deliver mail to any reade
 
 **Who sent it.** Anyone who learns a reader's address can send to it, under any name. Folio reads the sender's DMARC
 result from the first `Authentication-Results` header of the message, which the receiving server adds at the top, and
-only when that header names `MAIL_IN_AUTHSERV_ID`. Headers further down came with the message and are ignored. A
-message counts as verified only when it says `dmarc=pass`. One that failed, whose domain publishes no DMARC policy, or
+only when that header names the server Folio trusts (above). Headers further down came with the message and are
+ignored. A message counts as verified only when its DMARC result is `pass`. One that failed, whose domain publishes no DMARC policy, or
 with no result at all, is unverified. An unverified newsletter isn't saved by itself: it waits on Articles, marked
 "Sender not verified", until the reader saves or discards it. An unverified book file is marked the same way on My
 books. With `MAIL_IN_REQUIRE_DMARC=true`, Folio refuses unverified mail with 403 instead. Many small senders publish no
@@ -249,8 +249,8 @@ failure for the sending server to try again.
 Cloudflare filters some mail before the worker sees it. Its
 [postmaster page](https://developers.cloudflare.com/email-service/reference/postmaster/) says Email Routing rejects
 mail that fails the DMARC policy of the sender's domain, and mail that passes neither SPF nor DKIM. What it lets
-through has its `Authentication-Results: mx.cloudflare.net; …` header at the top, which the worker passes on unchanged,
-so the default `MAIL_IN_AUTHSERV_ID` is right. Mail from a domain with no DMARC policy, or one set to `p=none`, still
+through has its `Authentication-Results: mx.cloudflare.net; …` header at the top. The worker passes the message on
+unchanged and says it came through Cloudflare, so leave `MAIL_IN_AUTHSERV_ID` unset. Mail from a domain with no DMARC policy, or one set to `p=none`, still
 reaches Folio, and is unverified.
 
 **Without Cloudflare**: any mail server that can pipe a message to a command can deliver it. Point the subdomain's MX
@@ -260,25 +260,31 @@ only the script's user can read (`authorization: Bearer <secret>` on one line):
 ```sh
 #!/bin/sh
 # /usr/local/bin/folio-mail-in: delivers the message on stdin to Folio; $1 is the envelope recipient.
-code=$(curl --silent --output /dev/null --write-out '%{http_code}' --data-binary @- \
+answer=$(curl --silent --write-out '\n%{http_code}' --data-binary @- \
   -H @/etc/folio/mail-in-headers -H "x-folio-to: $1" -H 'content-type: message/rfc822' \
   https://folio.example.com/mail/in) || exit 75
+code=${answer##*
+}
 case "$code" in
   202) exit 0 ;;
   404) exit 67 ;;
-  403|413|422|429) exit 69 ;;
+  413|422|429) exit 69 ;;
+  403) case "$answer" in *'"unverified"'*) exit 69 ;; *) exit 75 ;; esac ;;
   *) exit 75 ;;
 esac
 ```
 
 With Postfix, that is a `pipe` transport in `master.cf` (`flags=q user=folio argv=/usr/local/bin/folio-mail-in
 ${recipient}`), with the subdomain in `relay_domains` and mapped to the transport in `transport_maps`. The exit codes
-bounce an unknown address (67) or a refused message (69), and defer anything else (75). Folio doesn't listen for SMTP
+bounce an unknown address (67) or a refused message (69), and defer anything else (75), a 403 from anything but Folio's
+DMARC check included. Folio doesn't listen for SMTP
 itself: port 25, TLS and spam filtering stay with your mail server.
 
-For Folio to know who sent a message, the mail server must check DMARC and add its own `Authentication-Results`
-header at the top, as OpenDMARC or rspamd do, and `MAIL_IN_AUTHSERV_ID` must be the name it uses there (its
-`AuthservID`, often the server's hostname). Without one, every message is unverified.
+For Folio to know who sent a message, set `MAIL_IN_AUTHSERV_ID` to the name your mail server uses in its own
+`Authentication-Results` header (OpenDMARC's `AuthservID`, often the server's hostname). The server must check DMARC,
+add that header above every other one, and remove any `Authentication-Results` an incoming message already carries
+under its name (RFC 8601, section 5), as OpenDMARC and rspamd can. Otherwise a sender can write the header themselves
+and pass for verified. Leave `MAIL_IN_AUTHSERV_ID` unset and every message delivered this way is unverified.
 
 ## Limits
 
@@ -746,7 +752,9 @@ or made for anyone else.
   `email_verified: true` and exactly one enabled account has that confirmed address. Turn it on only if your provider
   never lets a user set an address they haven't proved. It never links an admin or an auditor: they link single
   sign-on from their account page, which asks for their password. A sign-in that matches one of them is refused, makes
-  no new account even with `OIDC_NEW_ACCOUNTS=true`, and shows on the Activity page as `identity.link_refused`.
+  no new account even with `OIDC_NEW_ACCOUNTS=true`, and shows on the Activity page as `identity.link_refused`. A
+  member linked by email who is later made an admin or auditor is refused the same way, until they link again from
+  their account page.
 - `OIDC_NEW_ACCOUNTS=true` makes an account for anyone the provider signs in. `SIGNUP` doesn't govern these accounts,
   only password sign-up and invites, so narrow it with `OIDC_ALLOWED_GROUPS`. The accounts have no password. To change
   their email, add a passkey or delete themselves, readers confirm by signing in at the provider again, so they can't

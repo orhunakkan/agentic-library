@@ -37,6 +37,7 @@ describe('the email worker', () => {
     expect(init?.headers).toEqual({
       authorization: `Bearer ${ENV.MAIL_IN_SECRET}`,
       'x-folio-to': 'abcdefghijklmnopqrstuvwxyz@in.folio.example',
+      'x-folio-route': 'cloudflare',
       'content-type': 'message/rfc822',
     })
     expect(new TextDecoder().decode(init?.body as ArrayBuffer)).toBe(RAW)
@@ -51,7 +52,6 @@ describe('the email worker', () => {
   })
 
   it.each([
-    [403, 'Sender not verified'],
     [404, 'No such address'],
     [413, 'Message too large'],
     [422, 'Message could not be read'],
@@ -61,6 +61,19 @@ describe('the email worker', () => {
     const sent = message()
     await worker.email(sent, ENV)
     expect(sent.rejected).toEqual([reason])
+  })
+
+  it('rejects a message Folio refuses as unverified, and retries any other 403, such as a proxy’s', async () => {
+    answering(new Response(JSON.stringify({ error: 'unverified' }), { status: 403 }))
+    const refused = message()
+    await worker.email(refused, ENV)
+    expect(refused.rejected).toEqual(['Sender not verified'])
+    for (const body of ['<html>Forbidden</html>', JSON.stringify({ error: 'forbidden' }), '']) {
+      answering(new Response(body, { status: 403 }))
+      const sent = message()
+      await expect(worker.email(sent, ENV)).rejects.toThrow('403')
+      expect(sent.rejected).toEqual([])
+    }
   })
 
   it.each([401, 500, 502])('throws on %i, so the message isn’t accepted and the sender tries again', async (status) => {

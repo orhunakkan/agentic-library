@@ -42,8 +42,11 @@ export interface Config {
   mailIn: {
     domain: string
     secret: Buffer
-    /** The receiving server whose Authentication-Results Folio trusts: MAIL_IN_AUTHSERV_ID. */
-    authservId: string
+    /**
+     * The receiving server whose Authentication-Results Folio trusts, MAIL_IN_AUTHSERV_ID. Unset, only the Cloudflare
+     * worker's messages are read, by Cloudflare's own name.
+     */
+    authservId: string | null
     /** Whether mail whose sender didn't pass DMARC is refused (MAIL_IN_REQUIRE_DMARC), rather than kept and marked. */
     requireDmarc: boolean
   } | null
@@ -209,7 +212,8 @@ const BARE_HOST = new RegExp(`^${HOST_LABEL}(?:\\.${HOST_LABEL})*$`)
 
 /**
  * Email to Folio, on when MAIL_IN_DOMAIN is set, which then needs a secret of at least 32 characters. The DMARC
- * result is read from MAIL_IN_AUTHSERV_ID's Authentication-Results (Cloudflare Email Routing's by default).
+ * result is read from MAIL_IN_AUTHSERV_ID's Authentication-Results, or with it unset from Cloudflare Email Routing's on
+ * mail the Cloudflare worker delivers.
  */
 function parseMailIn(env: Env, credential: (name: string) => string | null): Config['mailIn'] {
   const domain = env.MAIL_IN_DOMAIN?.trim().toLowerCase()
@@ -225,8 +229,8 @@ function parseMailIn(env: Env, credential: (name: string) => string | null): Con
     throw new ConfigError(
       'MAIL_IN_SECRET must be at least 32 characters, without whitespace (generate one with: openssl rand -hex 32)',
     )
-  const authservId = env.MAIL_IN_AUTHSERV_ID?.trim().toLowerCase() || 'mx.cloudflare.net'
-  if (authservId.length > 200 || !BARE_HOST.test(authservId))
+  const authservId = env.MAIL_IN_AUTHSERV_ID?.trim().toLowerCase() || null
+  if (authservId !== null && (authservId.length > 200 || !BARE_HOST.test(authservId)))
     throw new ConfigError(
       `MAIL_IN_AUTHSERV_ID must be the hostname your mail server names in Authentication-Results, got "${authservId}"`,
     )

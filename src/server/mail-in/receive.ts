@@ -20,6 +20,17 @@ export const MAIL_KEEP_MS = 30 * 24 * 60 * 60_000
 
 const TOKEN = /^[a-z2-7]{26}$/
 
+/** The name Cloudflare Email Routing gives itself in the Authentication-Results header it prepends. */
+export const CLOUDFLARE_AUTHSERV_ID = 'mx.cloudflare.net'
+
+/**
+ * The receiving server whose Authentication-Results to trust for this delivery: the one MAIL_IN_AUTHSERV_ID names, or
+ * with it unset Cloudflare's, but only for the Cloudflare worker (`x-folio-route: cloudflare`). Another route's server
+ * may add no header of its own, and then a header the sender wrote saying `mx.cloudflare.net` would be the first.
+ */
+const trustedServer = (request: Request, configured: string | null) =>
+  configured ?? (request.headers.get('x-folio-route') === 'cloudflare' ? CLOUDFLARE_AUTHSERV_ID : null)
+
 const answer = (status: number, error?: string) => noStoreJson(status, error ? { error } : {})
 
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest()
@@ -127,7 +138,7 @@ export async function handleMailIn(request: Request, now = new Date()): Promise<
     if (!raw) return answer(413, 'too_large')
     const taken = await take(db, userId, 'mail-in', { now })
     if (!taken.ok) return answer(429, 'limited')
-    const mail = await readMessage(raw, mailIn.authservId)
+    const mail = await readMessage(raw, trustedServer(request, mailIn.authservId))
     if (!mail) {
       await taken.settle({ items: 0, bytes: 0 })
       return answer(422, 'unreadable')

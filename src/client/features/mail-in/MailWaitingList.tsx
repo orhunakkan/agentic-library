@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { articleProblemText } from '~/client/features/articles/article-messages'
 import { loadSaver } from '~/client/features/articles/article-saver'
 import type { ArticleFailure } from '~/client/features/articles/articles-client'
+import { useMounted } from '~/client/lib/use-mounted'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { type MailItemView, SENDER_NOT_VERIFIED } from '~/shared/mail-in/contract'
 import { discardMailItem, openMailItem } from './mail-client'
@@ -39,6 +40,8 @@ export function MailWaitingList({
   limits: InstanceLimits
 }) {
   const router = useRouter()
+  /** Save and Discard need JavaScript, so a held newsletter shows only once the page is running. */
+  const mounted = useMounted()
   const [states, setStates] = useState<Record<string, ItemState>>({})
   const started = useRef(false)
 
@@ -84,7 +87,7 @@ export function MailWaitingList({
   const saving = items.filter((item) => states[item.id]?.kind === 'saving').length
   /** The failures, and the unverified newsletters the reader hasn't chosen for yet, in the order they came. */
   const shown = items.flatMap((item) => {
-    const state = states[item.id] ?? (item.senderVerified ? undefined : { kind: 'held' })
+    const state = states[item.id] ?? (item.senderVerified || !mounted ? undefined : { kind: 'held' })
     return state?.kind === 'failed' || state?.kind === 'held' ? [{ item, state }] : []
   })
   if (!saving && !shown.length) return null
@@ -143,6 +146,7 @@ export function MailWaitingList({
                   <button
                     type="button"
                     className={textButton}
+                    aria-label={`Retry ${item.subject || 'No subject'}`}
                     onClick={() => void save([item.id])}
                     data-testid="mail-item-retry"
                   >
@@ -152,6 +156,7 @@ export function MailWaitingList({
                 <button
                   type="button"
                   className={textButton}
+                  aria-label={`Discard ${item.subject || 'No subject'}`}
                   onClick={() => void discard(item.id)}
                   data-testid="mail-item-discard"
                 >

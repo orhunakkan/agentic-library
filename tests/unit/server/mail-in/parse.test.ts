@@ -183,10 +183,32 @@ describe('the sender’s DMARC result', () => {
       ),
     ).toBe(false)
     expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED}; dmarc=pass`), null)).toBe(false)
+    expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED} x; dmarc=pass`))).toBe(false)
+    expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED} 1 2; dmarc=pass`))).toBe(false)
   })
 
-  it('isn’t fooled by a comment or another method’s value that says dmarc=pass', async () => {
-    for (const result of ['spf=fail (dmarc=pass)', 'dkim=fail header.b=dmarc=pass', 'x-dmarc=pass'])
-      expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED}; ${result}`))).toBe(false)
+  it('isn’t fooled by a comment, a quoted value or another method’s value that says dmarc=pass', async () => {
+    for (const result of [
+      'spf=fail (dmarc=pass)',
+      'dkim=fail header.b=dmarc=pass',
+      'x-dmarc=pass',
+      'spf=pass smtp.mailfrom="x dmarc=pass"@evil.example',
+      'spf=pass smtp.mailfrom="x dmarc=pass ("@e.example; dmarc=fail header.from=e.example; iprev=pass smtp.remote-ip="1)"',
+      'spf=pass smtp.mailfrom="x;dmarc=pass"@evil.example',
+      'dmarc=pass (unclosed',
+      'dmarc=pass header.from="unclosed',
+      'dmarc=pass spoofed',
+    ])
+      expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED}; ${result}`)), result).toBe(false)
+  })
+
+  it('reads a DMARC result with a version, a reason, comments and quoted properties', async () => {
+    for (const result of [
+      'dmarc/1=pass header.from=weekly.example',
+      'dmarc=pass reason="aligned (p=reject)" header.from=weekly.example',
+      'dmarc = pass (p=REJECT sp=REJECT dis=NONE) header.from="weekly.example" policy.dmarc=reject',
+      'spf=pass smtp.mailfrom="a;b"@weekly.example; dmarc=pass header.from=weekly.example',
+    ])
+      expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED}; ${result}`)), result).toBe(true)
   })
 })

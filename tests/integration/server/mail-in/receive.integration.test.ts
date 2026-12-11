@@ -27,13 +27,18 @@ const fixture = (name: string) =>
 
 function post(
   body: Uint8Array<ArrayBuffer>,
-  { to = `${TOKEN}@${DOMAIN}`, secret = SECRET }: { to?: string; secret?: string | null } = {},
+  {
+    to = `${TOKEN}@${DOMAIN}`,
+    secret = SECRET,
+    route = 'cloudflare',
+  }: { to?: string; secret?: string | null; route?: string | null } = {},
 ) {
   return new Request('http://localhost/mail/in', {
     method: 'POST',
     headers: {
       'content-type': 'message/rfc822',
       'x-folio-to': to,
+      ...(route === null ? {} : { 'x-folio-route': route }),
       ...(secret === null ? {} : { authorization: `Bearer ${secret}` }),
     },
     body,
@@ -56,7 +61,7 @@ afterAll(async () => {
 })
 const AUTHSERV = 'mx.cloudflare.net'
 beforeEach(() => {
-  config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET), authservId: AUTHSERV, requireDmarc: false }
+  config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET), authservId: null, requireDmarc: false }
 })
 
 /** The newsletter fixture as Cloudflare hands it on, with its DMARC result at the top. */
@@ -117,9 +122,23 @@ describe('handleMailIn', () => {
     }
   })
 
+  it('trusts Cloudflare’s result only from the Cloudflare worker, unless MAIL_IN_AUTHSERV_ID names a server', async () => {
+    const userId = await readerWithAddress()
+    const verified = async (route: string | null) => {
+      await raw`delete from mail_items`
+      expect((await handleMailIn(post(withDmarc('pass'), { route }), NOW)).status).toBe(202)
+      return (await raw<{ v: boolean }[]>`select sender_verified as v from mail_items where user_id = ${userId}`)[0]?.v
+    }
+    expect([await verified('cloudflare'), await verified(null), await verified('pipe')]).toEqual([true, false, false])
+    config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET), authservId: 'mx.example.org', requireDmarc: false }
+    expect(await verified('cloudflare')).toBe(false)
+    config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET), authservId: AUTHSERV, requireDmarc: false }
+    expect(await verified(null)).toBe(true)
+  })
+
   it('refuses a message whose sender didn’t pass DMARC with MAIL_IN_REQUIRE_DMARC, storing nothing', async () => {
     const userId = await readerWithAddress()
-    config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET), authservId: AUTHSERV, requireDmarc: true }
+    config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET), authservId: null, requireDmarc: true }
     for (const body of [withDmarc('fail'), withDmarc('none'), fixture('newsletter-html.eml')]) {
       const response = await handleMailIn(post(body), NOW)
       expect([response.status, await response.json()]).toEqual([403, { error: 'unverified' }])

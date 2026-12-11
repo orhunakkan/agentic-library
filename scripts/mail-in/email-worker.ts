@@ -3,9 +3,10 @@
  * for the subdomain (a catch-all rule), and it posts the raw message to Folio's /mail/in with the shared secret. Deploy
  * it with `npx wrangler deploy scripts/mail-in/email-worker.ts --name folio-mail-in`, with FOLIO_URL as a variable and
  * MAIL_IN_SECRET as a secret (`npx wrangler secret put MAIL_IN_SECRET`). It holds no state and logs nothing of a
- * message. It passes the raw message on unchanged: Folio reads the sender's DMARC result from the
- * Authentication-Results header Email Routing prepends to it (authserv-id `mx.cloudflare.net`). A message Folio can't take for good is rejected, so the sender gets a bounce; anything else throws, so the
- * message isn't accepted and the sending server tries again later.
+ * message. It passes the raw message on unchanged, saying it came this way (`x-folio-route: cloudflare`): Folio
+ * then reads the sender's DMARC result from the Authentication-Results header Email Routing prepends to it. A message
+ * Folio can't take for good is rejected, so the sender gets a bounce; anything else throws, so the message isn't
+ * accepted and the sending server tries again later.
  */
 
 /** The largest message Folio takes, Cloudflare Email Routing's own limit. */
@@ -28,13 +29,23 @@ export interface Env {
 
 /** What the sender is told for each answer that means the message can never be delivered. */
 const REJECTIONS: Record<number, string> = {
-  /** With MAIL_IN_REQUIRE_DMARC, Folio refuses mail whose sender didn't pass DMARC at Cloudflare. */
-  403: 'Sender not verified',
   404: 'No such address',
   413: 'Message too large',
   /** Reading a message gives the same answer every time, so sending it again only spends the reader's daily 100. */
   422: 'Message could not be read',
   429: 'This mailbox is full. Try again tomorrow.',
+}
+
+/**
+ * 'Sender not verified' when Folio refused the message because its sender didn't pass DMARC (with
+ * MAIL_IN_REQUIRE_DMARC). Any other 403, such as a proxy's or a firewall's in front of Folio, is left to retry.
+ */
+async function unverified(response: Response): Promise<string | null> {
+  if (response.status !== 403) return null
+  const body: unknown = await response.json().catch(() => null)
+  return typeof body === 'object' && body !== null && 'error' in body && body.error === 'unverified'
+    ? 'Sender not verified'
+    : null
 }
 
 export default {
@@ -45,12 +56,14 @@ export default {
       headers: {
         authorization: `Bearer ${env.MAIL_IN_SECRET}`,
         'x-folio-to': message.to,
+        /** Tells Folio the first Authentication-Results is Cloudflare's own, so it may read it. */
+        'x-folio-route': 'cloudflare',
         'content-type': 'message/rfc822',
       },
       body: await new Response(message.raw).arrayBuffer(),
     })
     if (response.status === 202) return
-    const rejection = REJECTIONS[response.status]
+    const rejection = REJECTIONS[response.status] ?? (await unverified(response))
     if (rejection) return message.setReject(rejection)
     throw new Error(`Folio answered ${response.status}; the message is left for the sender to retry`)
   },

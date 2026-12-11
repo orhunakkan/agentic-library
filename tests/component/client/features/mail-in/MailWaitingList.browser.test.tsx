@@ -126,6 +126,26 @@ describe('MailWaitingList', () => {
       expect(saver.saveArticle.mock.calls.map((call) => call[0])).toEqual([SPOOFED.id])
     })
 
+    it('stays, with Save, and says so when Discard fails', async () => {
+      client.discardMailItem.mockResolvedValue(false)
+      await mountList([SPOOFED])
+      await page.getByTestId('mail-item-discard').click()
+      await expect.element(page.getByRole('alert')).toHaveTextContent('Couldn’t discard it. Try again.')
+      await expect.element(page.getByTestId('mail-item-save')).toBeVisible()
+      await expect.element(page.getByTestId('mail-unverified')).toBeVisible()
+    })
+
+    it('fails like any newsletter when Save fails, still marked, with Retry', async () => {
+      saver.saveArticle.mockResolvedValue({ ok: false, failure: { problem: 'no_article' } })
+      await mountList([SPOOFED])
+      await page.getByTestId('mail-item-save').click()
+      await expect.element(page.getByTestId('mail-item-retry')).toHaveAccessibleName('Retry You won')
+      await expect.element(page.getByTestId('mail-item-discard')).toHaveAccessibleName('Discard You won')
+      expect(page.getByTestId('mail-item').element().textContent).toContain('Folio couldn’t find an article')
+      await expect.element(page.getByTestId('mail-unverified')).toHaveTextContent('Sender not verified')
+      expect(page.getByTestId('mail-item-save').query()).toBeNull()
+    })
+
     it('is deleted on Discard, unsaved', async () => {
       await mountList([SPOOFED])
       await page.getByTestId('mail-item-discard').click()
