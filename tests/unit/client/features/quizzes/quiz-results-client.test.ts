@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { deleteQuizResults, listQuizResults, saveQuizResult } from '~/client/features/quizzes/quiz-results-client'
 import type { QuizResultToSave } from '~/client/features/quizzes/quiz-saves'
 import type { QuizChapterView } from '~/shared/quizzes/contract'
+import { answer, sent } from '../../../../support/client/answers'
 
 const ID = '00000000-0000-4000-8000-000000000001'
 const AT = '2026-12-08T10:00:00.000Z'
@@ -21,17 +22,6 @@ const CHAPTER: QuizChapterView = {
   attempts: 2,
   latest: { id: ID, correct: 2, total: 5, missed: 3, createdAt: AT, label: 'Ch. 3 · p. 2' },
   canFollowUp: true,
-}
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
-
-const sent = (fetch: ReturnType<typeof answer>) => {
-  const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-  return [path, init.method, JSON.parse(String(init.body))]
 }
 
 describe('the quiz results client', () => {

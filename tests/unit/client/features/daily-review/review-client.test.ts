@@ -1,24 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { reviewHighlight } from '~/client/features/daily-review/review-client'
+import { answer, sent } from '../../../../support/client/answers'
 
 const ID = '6f1c0000-0000-4000-8000-000000000001'
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
 
 describe('reviewHighlight', () => {
   it('posts the action to the highlight’s review and reads back that it is done', async () => {
     const fetch = answer(200, { done: true })
     expect(await reviewHighlight(ID, 'less')).toEqual({ ok: true, value: true })
-    const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect([path, init.method, JSON.parse(String(init.body))]).toEqual([
-      `/account/review/${ID}`,
-      'POST',
-      { action: 'less' },
-    ])
+    expect(sent(fetch)).toEqual([`/account/review/${ID}`, 'POST', { action: 'less' }])
   })
 
   it('reads a refusal as its problem, and an answer without done as failed', async () => {

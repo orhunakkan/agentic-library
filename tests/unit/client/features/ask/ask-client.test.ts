@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { citationMarker } from '~/client/features/ask/answer-format'
 import { historyFor, isStudyAction, readEvents, sendQuestion } from '~/client/features/ask/ask-client'
 import type { ThreadTurn } from '~/shared/ask/thread'
+import { answer, sent } from '../../../../support/client/answers'
 
 function streamOf(chunks: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
@@ -78,12 +79,6 @@ describe('sendQuestion', () => {
     history: [],
     action: 'quiz' as const,
   }
-  const answer = (status: number, body: string) =>
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(body, { status })),
-    )
-
   it('reads a quiz event from the stream', async () => {
     const quiz = { type: 'quiz', span: 'chapter', questions: [] }
     answer(200, `${JSON.stringify(quiz)}\n{"type":"done","stop":"end_turn"}\n`)
@@ -102,23 +97,20 @@ describe('sendQuestion', () => {
   })
 
   it('names a saved prompt that has gone, and sends the prompt’s id', async () => {
-    answer(404, '{"error":"no_prompt"}')
+    const fetch = answer(404, '{"error":"no_prompt"}')
     const id = '6f1c0000-0000-4000-8000-000000000000'
     expect(await sendQuestion('b', { ...request, prompt: id }, new AbortController().signal)).toEqual({
       ok: false,
       problem: 'no_prompt',
     })
-    const [, init] = vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit]
-    expect(JSON.parse(String(init.body)).prompt).toBe(id)
+    expect(sent(fetch)[2]).toMatchObject({ prompt: id })
   })
 
   it('sends spoken: true for a question asked by voice, and nothing for a typed one', async () => {
-    answer(200, '{"type":"done","stop":"end_turn"}\n')
+    const fetch = answer(200, '{"type":"done","stop":"end_turn"}\n')
     await sendQuestion('b', { ...request, spoken: true }, new AbortController().signal)
     await sendQuestion('b', request, new AbortController().signal)
-    const bodies = vi
-      .mocked(fetch)
-      .mock.calls.map((c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)))
+    const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
     expect(bodies[0].spoken).toBe(true)
     expect('spoken' in bodies[1]).toBe(false)
   })

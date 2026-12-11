@@ -1,27 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { problemMessage, readRemovedAnswer, setRemoved } from '~/client/features/removed-books/removed-books-client'
 import type { RemovedBookErrorCode } from '~/shared/removed-books/contract'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { answer, type ErrorAnswer, sent } from '../../../../support/client/answers'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
 
 describe('setRemoved', () => {
   it('posts the book and whether it is removed, and answers its state afterwards', async () => {
     const fetch = answer(200, { book: 'pride-and-prejudice', removed: true })
     expect(await setRemoved('pride-and-prejudice', true)).toEqual({ ok: true, value: true })
-    const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect([path, init.method, JSON.parse(String(init.body))]).toEqual([
-      '/account/removed-books',
-      'POST',
-      { book: 'pride-and-prejudice', removed: true },
-    ])
+    expect(sent(fetch)).toEqual(['/account/removed-books', 'POST', { book: 'pride-and-prejudice', removed: true }])
     answer(200, { book: 'pride-and-prejudice', removed: false })
     expect(await setRemoved('pride-and-prejudice', false)).toEqual({ ok: true, value: false })
   })

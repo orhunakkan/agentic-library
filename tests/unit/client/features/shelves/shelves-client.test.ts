@@ -8,6 +8,7 @@ import {
   setShelfRules,
 } from '~/client/features/shelves/shelves-client'
 import type { ShelfAnswer, ShelfDeletedAnswer, ShelfErrorAnswer, ShelfView } from '~/shared/shelves/contract'
+import { answer, sent } from '../../../../support/client/answers'
 
 const SHELF = {
   id: '6f1c0000-0000-4000-8000-000000000000',
@@ -17,17 +18,6 @@ const SHELF = {
 } satisfies ShelfView
 const SHELF_ANSWER = { shelf: SHELF } satisfies ShelfAnswer
 const DELETED = { deleted: true } satisfies ShelfDeletedAnswer
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
-
-const sent = (fetch: ReturnType<typeof answer>) => {
-  const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-  return [path, init.method, JSON.parse(String(init.body))]
-}
 
 describe('the requests', () => {
   it('post each change to its route', async () => {

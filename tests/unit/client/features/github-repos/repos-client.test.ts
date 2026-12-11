@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { addRepo, readRepoAnswer, refreshRepo, removeRepo } from '~/client/features/github-repos/repos-client'
 import type { RepoErrorCode, RepoView } from '~/shared/github-repos/contract'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { answering, type ErrorAnswer } from '../../../../support/client/answers'
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const refusal = (status: number, body: ErrorAnswer<RepoErrorCode>) => json(status, body)
@@ -18,15 +18,6 @@ const REPO = {
   checkedAt: '2026-11-21T14:05:00Z',
   goneAt: null,
 } satisfies RepoView
-
-function answering(response: Response | Error) {
-  const fetchMock = vi.fn(async () => {
-    if (response instanceof Error) throw response
-    return response
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 describe('the requests', () => {
   it('adds a repository by its address', async () => {

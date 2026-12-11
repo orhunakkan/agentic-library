@@ -1,13 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { saveGoal, saveYearGoal, setFinished } from '~/client/features/reading-stats/stats-client'
 import type { FinishedErrorCode, GoalErrorCode } from '~/shared/reading-stats/contract'
-import type { ErrorAnswer } from '../../../../support/client/answers'
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
+import { answer, type ErrorAnswer } from '../../../../support/client/answers'
 
 /** Makes every request fail before it reaches the server, as `fetch` does with no network. */
 function breakNetwork() {

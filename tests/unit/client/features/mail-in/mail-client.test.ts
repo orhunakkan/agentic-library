@@ -1,18 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { discardMailItem, fetchMailFile, openMailItem } from '~/client/features/mail-in/mail-client'
 import type { MailOpen } from '~/shared/mail-in/contract'
+import { answering } from '../../../../support/client/answers'
 
 const ID = '0b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c'
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
-
-function answering(response: Response | Error) {
-  const fetchMock = vi.fn(async () => {
-    if (response instanceof Error) throw response
-    return response
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 const posted = (path: string, body: unknown) => [
   path,

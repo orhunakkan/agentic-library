@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { deleteWord, makeCard, saveWord } from '~/client/features/vocabulary/vocabulary-client'
 import type { SaveWordRequest, WordView } from '~/shared/vocabulary/contract'
+import { answer } from '../../../../support/client/answers'
 
 const WORD = {
   id: '6f1c0000-0000-4000-8000-000000000001',
@@ -21,12 +22,6 @@ const request: SaveWordRequest = {
   sentence: 'He was proud.',
   language: 'en',
   definition: 'Adjective: Feeling pride.',
-}
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
 }
 
 describe('saveWord', () => {

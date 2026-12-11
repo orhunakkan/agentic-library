@@ -1,17 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createHighlight, deleteHighlight, updateHighlight } from '~/client/features/highlights/highlights-client'
+import { answer } from '../../../../support/client/answers'
 
 const HIGHLIGHT = { id: 'a', color: 'yellow' }
 
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
-
 const sent = (fetch: ReturnType<typeof answer>) => {
-  const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-  return [path, JSON.parse(String(init.body))]
+  const [path, init] = fetch.mock.calls[0] ?? []
+  return [path, JSON.parse(String(init?.body))]
 }
 
 describe('the highlight requests', () => {

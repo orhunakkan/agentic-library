@@ -82,7 +82,7 @@ function fakeFrame(WorkerClass?: new (url: string) => FrameWorker) {
   const scope: FrameScope = {
     parent,
     addEventListener: (_type, fn) => {
-      listener = fn as typeof listener
+      listener = fn
     },
     Worker: WorkerClass ?? FakeWorker,
     Blob,

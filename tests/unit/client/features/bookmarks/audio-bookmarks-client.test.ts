@@ -4,6 +4,7 @@ import {
   createAudioBookmark,
   deleteAudioBookmark,
 } from '~/client/features/bookmarks/audio-bookmarks-client'
+import { answer } from '../../../../support/client/answers'
 
 const BOOKMARK = {
   kind: 'episode',
@@ -20,12 +21,6 @@ const voice: AudioBookmarkRequest = {
   offset: 120,
 }
 const episode: AudioBookmarkRequest = { book: 'the-prophet', kind: 'episode', episode: 'ep_1', positionMs: 15_000 }
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
 
 describe('createAudioBookmark', () => {
   it('posts only the place: the page and offset, or the episode and time', async () => {

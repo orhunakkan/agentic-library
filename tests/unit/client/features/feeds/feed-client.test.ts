@@ -1,24 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { dismissAllItems, followFeed, setFeedItem } from '~/client/features/feeds/feed-client'
 import type { FeedView } from '~/shared/feeds/contract'
+import { answering } from '../../../../support/client/answers'
 
 const ID = '0b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c'
 const ARTICLE = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
 const LISTED = '2026-12-09T12:00:00.000Z'
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 
-function answering(response: Response | Error) {
-  const fetchMock = vi.fn(async () => {
-    if (response instanceof Error) throw response
-    return response
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
 const sent = (fetchMock: ReturnType<typeof answering>) => {
-  const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-  return { path, body: JSON.parse(String(init.body)) as unknown }
+  const [path, init] = fetchMock.mock.calls[0] ?? []
+  return { path, body: JSON.parse(String(init?.body)) }
 }
 
 const FEED: FeedView = {

@@ -2,18 +2,13 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { linkFile, sendLink, unlinkFile } from '~/client/features/koreader/koreader-client'
 import { nameMd5, partialMd5 } from '~/shared/koreader/digest'
+import { answer, sent } from '../../../../support/client/answers'
 
 const pdf = vi.hoisted(() => ({ pdfPageCount: vi.fn(async (_bytes: Uint8Array) => 12) }))
 vi.mock('~/client/features/import/pdf-open', () => pdf)
 
 const BOOK = '6f1c0000-0000-4000-8000-000000000001'
 const body = { partialMd5: 'a'.repeat(32), nameMd5: 'b'.repeat(32), format: 'pdf' as const, pdfPages: 3 }
-
-function answer(status: number, reply: unknown) {
-  const fetch = vi.fn(async () => new Response(JSON.stringify(reply), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
 
 describe('sendLink', () => {
   it('posts the link and answers when it was linked', async () => {
@@ -48,8 +43,7 @@ describe('linkFile', () => {
     const bytes = fixture('field-notes.epub')
     const file = new File([bytes], 'Field Notes.epub')
     expect(await linkFile(BOOK, file)).toEqual({ ok: true, at: '2026-12-08T10:00:00.000Z' })
-    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect(JSON.parse(String(init.body))).toEqual({
+    expect(sent(fetch)[2]).toEqual({
       partialMd5: partialMd5(bytes),
       nameMd5: nameMd5('Field Notes.epub'),
       format: 'epub',
@@ -62,8 +56,7 @@ describe('linkFile', () => {
     const fetch = answer(200, { linked: true, at: '2026-12-08T10:00:00.000Z' })
     const bytes = new Uint8Array([37, 80, 68, 70, 45, 49])
     expect(await linkFile(BOOK, new File([bytes], 'paper.pdf'))).toMatchObject({ ok: true })
-    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect(JSON.parse(String(init.body))).toEqual({
+    expect(sent(fetch)[2]).toEqual({
       partialMd5: partialMd5(bytes),
       nameMd5: nameMd5('paper.pdf'),
       format: 'pdf',

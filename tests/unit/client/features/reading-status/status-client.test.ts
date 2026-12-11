@@ -1,17 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { readAgain, readStatusAnswer, setStatus } from '~/client/features/reading-status/status-client'
 import type { StatusView } from '~/shared/reading-status/status'
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
-
-const sentOf = (fetch: ReturnType<typeof answer>) => {
-  const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-  return [path, init.method, JSON.parse(String(init.body))]
-}
+import { answer, sent } from '../../../../support/client/answers'
 
 const FINISHED: StatusView = { status: 'finished', reads: 2, finishedAt: '2026-12-03T10:00:00.000Z', stopped: null }
 const STOPPED: StatusView = {
@@ -25,7 +15,7 @@ describe('setStatus', () => {
   it('posts the book and its status, and answers the status afterwards', async () => {
     const fetch = answer(200, FINISHED)
     expect(await setStatus('emma', 'finished')).toEqual({ ok: true, value: FINISHED })
-    expect(sentOf(fetch)).toEqual(['/account/reading-status', 'POST', { book: 'emma', status: 'finished' }])
+    expect(sent(fetch)).toEqual(['/account/reading-status', 'POST', { book: 'emma', status: 'finished' }])
   })
 
   it('posts null to take the status off', async () => {
@@ -34,7 +24,7 @@ describe('setStatus', () => {
       ok: true,
       value: { status: null, reads: 0, finishedAt: null, stopped: null },
     })
-    expect(sentOf(fetch)[2]).toEqual({ book: 'emma', status: null })
+    expect(sent(fetch)[2]).toEqual({ book: 'emma', status: null })
   })
 
   it('is offline when the request never reaches the server', async () => {
@@ -53,7 +43,7 @@ describe('readAgain', () => {
   it('posts the intent to read the book again', async () => {
     const fetch = answer(200, { ...FINISHED, status: 'reading' })
     expect(await readAgain('emma')).toEqual({ ok: true, value: { ...FINISHED, status: 'reading' } })
-    expect(sentOf(fetch)).toEqual(['/account/reading-status', 'POST', { book: 'emma', intent: 'read_again' }])
+    expect(sent(fetch)).toEqual(['/account/reading-status', 'POST', { book: 'emma', intent: 'read_again' }])
   })
 })
 

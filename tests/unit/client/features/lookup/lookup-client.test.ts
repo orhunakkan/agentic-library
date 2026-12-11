@@ -8,7 +8,7 @@ import type {
   WordAnswer,
   WordErrorCode,
 } from '~/shared/lookup/contract'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { answer, type ErrorAnswer } from '../../../../support/client/answers'
 
 const WORD = { book: 'pride-and-prejudice', term: 'chaise', source: 'dictionary' } as const
 const TEXT = { book: 'pride-and-prejudice', text: 'chaise', context: 'In a chaise and four.', to: 'tr' } as const
@@ -31,12 +31,6 @@ const SUMMARY = {
   extract: 'A chaise is a carriage.',
   url: 'https://en.wikipedia.org/wiki/Chaise',
 } satisfies WikipediaSummary
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
 
 describe('lookUpWord', () => {
   it('posts the book, the term and the source as JSON', async () => {

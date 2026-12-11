@@ -17,6 +17,7 @@ import {
   type InviteView,
   type RowAction,
 } from '~/shared/admin/users'
+import { answer } from '../../../../support/client/answers'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const USER: AdminUserView = {
@@ -32,15 +33,9 @@ const USER: AdminUserView = {
   you: false,
 }
 
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
-
 const sent = (fetch: ReturnType<typeof answer>) => {
-  const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-  return [path, init.method, (init.headers as Record<string, string>)['content-type'], JSON.parse(String(init.body))]
+  const [path, init] = fetch.mock.calls[0] ?? []
+  return [path, init?.method, new Headers(init?.headers).get('content-type'), JSON.parse(String(init?.body))]
 }
 
 describe('the requests', () => {

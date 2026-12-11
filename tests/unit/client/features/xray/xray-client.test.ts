@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildCurrentXray, buildXray, deleteXray, loadXray, xrayMentions } from '~/client/features/xray/xray-client'
 import type { XrayState } from '~/shared/xray/contract'
+import { answer } from '../../../../support/client/answers'
 
 const position = { chapter: 'chapter-3', page: 2 }
 const STATE: XrayState = {
@@ -28,15 +29,6 @@ const STATE: XrayState = {
   stopped: null,
 }
 const MENTION = { href: '/read/pride/chapter-1', label: 'Ch. 1, p. 1', snippet: [{ text: 'Darcy', hit: true }] }
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(
-    async (_url: string, _init?: RequestInit) =>
-      new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }),
-  )
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
 
 describe('the X-Ray calls', () => {
   it('post the action and the reader’s page to the book’s X-Ray, and read the state', async () => {

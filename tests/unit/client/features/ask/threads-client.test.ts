@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { threadsApi } from '~/client/features/ask/threads-client'
 import type { Thread } from '~/shared/ask/thread'
+import { answer, sent } from '../../../../support/client/answers'
 
 const ID = '0b7f4c1e-5d3a-4f1b-9c2d-8e6a7b5c4d3e'
 const AT = '2026-12-08T10:00:00.000Z'
@@ -11,17 +12,6 @@ const THREAD: Thread = {
     { role: 'user', text: 'Who speaks?', citations: [], at: 1 },
     { role: 'assistant', text: 'Almustafa.', citations: [], at: 2 },
   ],
-}
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
-
-const sent = (fetch: ReturnType<typeof answer>) => {
-  const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-  return [path, init.method, JSON.parse(String(init.body))]
 }
 
 describe('the threads client', () => {

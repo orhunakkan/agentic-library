@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   createPrompt,
   deletePrompt,
@@ -6,23 +6,15 @@ import {
   movePrompt,
   readPromptAnswer,
 } from '~/client/features/ask-prompts/ask-prompts-client'
+import { answering } from '../../../../support/client/answers'
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const PROMPT = { id: 'p1', name: 'Who', appliesTo: 'pages', instruction: 'List them.' }
 const FIELDS = { name: 'Who', appliesTo: 'pages', instruction: 'List them.' }
 
-function answering(response: Response | Error) {
-  const fetchMock = vi.fn(async () => {
-    if (response instanceof Error) throw response
-    return response
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
 const sentTo = (fetchMock: ReturnType<typeof answering>) => {
-  const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-  return [path, JSON.parse(String(init.body))]
+  const [path, init] = fetchMock.mock.calls[0] ?? []
+  return [path, JSON.parse(String(init?.body))]
 }
 
 describe('the requests', () => {

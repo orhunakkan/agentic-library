@@ -1,14 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { changeQueue } from '~/client/features/listen-queue/queue-client'
 import type { QueueItem } from '~/shared/listen-queue/contract'
+import { answer } from '../../../../support/client/answers'
 
 const EMMA: QueueItem = { book: 'emma', title: 'Emma', author: 'Jane Austen', kind: 'book', href: '/library/a/emma' }
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
 
 describe('changeQueue', () => {
   it('posts the change and answers the queue as it now is', async () => {

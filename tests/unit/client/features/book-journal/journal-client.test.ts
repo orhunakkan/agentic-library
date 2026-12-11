@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { addJournalEntry, changeJournalEntry } from '~/client/features/book-journal/journal-client'
+import { answer, sent } from '../../../../support/client/answers'
 
 const ENTRY = {
   id: 'e1',
@@ -10,17 +11,6 @@ const ENTRY = {
   question: 'Who speaks?',
   createdAt: '2026-12-07T12:00:00.000Z',
   updatedAt: '2026-12-07T12:00:00.000Z',
-}
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
-
-const sent = (fetch: ReturnType<typeof answer>) => {
-  const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-  return [path, init.method, JSON.parse(String(init.body))]
 }
 
 describe('addJournalEntry', () => {

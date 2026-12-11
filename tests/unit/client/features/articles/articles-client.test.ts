@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   fetchArticle,
   fetchArticlePicture,
@@ -7,18 +7,9 @@ import {
 } from '~/client/features/articles/articles-client'
 import type { ArticleErrorCode, ArticleFetch } from '~/shared/articles/contract'
 import { NO_DETAILS } from '~/shared/import/details'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { answering, type ErrorAnswer } from '../../../../support/client/answers'
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
-
-function answering(response: Response | Error) {
-  const fetchMock = vi.fn(async () => {
-    if (response instanceof Error) throw response
-    return response
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 const PAGE = { fetch: 'f1', finalUrl: 'https://a.test/x', html: '<p>' } satisfies ArticleFetch
 

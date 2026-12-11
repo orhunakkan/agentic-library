@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { call } from '~/client/lib/call'
 import { endpoint } from '~/shared/lib/endpoint'
+import { answer } from '../../../support/client/answers'
 
 type Refusal = { error: 'not_found' } | { error: 'quota'; max: number }
 
@@ -8,12 +9,6 @@ const NOTE = endpoint<{ text: string }, { note: string }, Refusal>()({
   path: '/account/notes/new',
   parse: (value) => value,
 })
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
 
 describe('call', () => {
   it('posts the body as JSON to the endpoint’s path and gives back its answer', async () => {

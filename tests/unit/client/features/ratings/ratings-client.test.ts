@@ -1,29 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { readRatingAnswer, setRating } from '~/client/features/ratings/ratings-client'
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
+import { answer, sent } from '../../../../support/client/answers'
 
 describe('setRating', () => {
   it('posts the book and its stars, and answers the rating afterwards', async () => {
     const fetch = answer(200, { book: 'the-prophet', stars: 4 })
     expect(await setRating('the-prophet', 4)).toEqual({ ok: true, value: 4 })
-    const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect([path, init.method, JSON.parse(String(init.body))]).toEqual([
-      '/account/ratings',
-      'POST',
-      { book: 'the-prophet', stars: 4 },
-    ])
+    expect(sent(fetch)).toEqual(['/account/ratings', 'POST', { book: 'the-prophet', stars: 4 }])
   })
 
   it('posts null to clear, and answers an unrated book', async () => {
     const fetch = answer(200, { book: 'the-prophet', stars: null })
     expect(await setRating('the-prophet', null)).toEqual({ ok: true, value: null })
-    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect(JSON.parse(String(init.body))).toEqual({ book: 'the-prophet', stars: null })
+    expect(sent(fetch)[2]).toEqual({ book: 'the-prophet', stars: null })
   })
 
   it('is offline when the request never reaches the server', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { deleteCard, editCard, reviewCard, saveCard } from '~/client/features/flashcards/flashcards-client'
 import type { FlashcardView } from '~/shared/flashcards/contract'
+import { answer } from '../../../../support/client/answers'
 
 const CARD = {
   id: '6f1c0000-0000-4000-8000-000000000001',
@@ -16,12 +17,6 @@ const request = {
   back: 'Him.',
   position: { chapter: 'chapter-3', page: 2 },
   origin: 'flashcards' as const,
-}
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
 }
 
 describe('saveCard', () => {

@@ -1,14 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createBookmark, deleteBookmark } from '~/client/features/bookmarks/bookmarks-client'
+import { answer } from '../../../../support/client/answers'
 
 const BOOKMARK = { id: 'b1', status: 'ok', opening: 'It is a truth', place: null, createdAt: '2026-11-05T10:00:00Z' }
 const request = { book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 } }
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
 
 describe('createBookmark', () => {
   it('posts only the book and the position', async () => {

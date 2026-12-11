@@ -25,6 +25,7 @@ import { NO_DETAILS } from '~/shared/import/details'
 import type { EpubOverlay } from '~/shared/import/epub'
 import type { ZipEntry } from '~/shared/import/zip'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { answer, sent } from '../../../../support/client/answers'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
@@ -408,37 +409,30 @@ describe('the overlay client', () => {
     vi.unstubAllGlobals()
   })
 
-  const answering = (status: number, body: unknown) => {
-    const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status }))
-    vi.stubGlobal('fetch', fetch)
-    return fetch
-  }
-
   it('posts a batch of clips, and reads ok, quota and anything else as failed', async () => {
-    const fetch = answering(200, { stored: 3 })
+    const fetch = answer(200, { stored: 3 })
     const clips = [{ text: 'One.', file: 1, beginMs: 0, endMs: 1 }]
     expect(await sendClips('a b', 2, clips)).toBe('ok')
     expect(fetch).toHaveBeenCalledWith('/account/books/a%20b/overlay', expect.objectContaining({ method: 'POST' }))
-    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect(JSON.parse(String(init.body))).toEqual({
+    expect(sent(fetch)[2]).toEqual({
       intent: 'clips',
       from: 2,
       clips,
     })
-    answering(409, { error: 'quota', max: MAX_OVERLAY_CLIPS })
+    answer(409, { error: 'quota', max: MAX_OVERLAY_CLIPS })
     expect(await sendClips('a', 0, clips)).toBe('quota')
-    answering(400, { error: 'invalid' })
+    answer(400, { error: 'invalid' })
     expect(await sendClips('a', 0, clips)).toBe('failed')
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await sendClips('a', 0, clips)).toBe('failed')
   })
 
   it('asks for a match, and reads the counts or null', async () => {
-    answering(200, { matched: 7, total: 9 })
+    answer(200, { matched: 7, total: 9 })
     expect(await matchNarration('a', 'e')).toEqual({ matched: 7, total: 9 })
-    answering(200, { matched: 'seven' })
+    answer(200, { matched: 'seven' })
     expect(await matchNarration('a', 'e')).toBeNull()
-    answering(404, { error: 'not_found' })
+    answer(404, { error: 'not_found' })
     expect(await matchNarration('a', 'e')).toBeNull()
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await matchNarration('a', 'e')).toBeNull()

@@ -5,6 +5,7 @@ import {
   updateRepoHighlight,
 } from '~/client/features/github-repos/repo-highlights-client'
 import type { RepoHighlightView } from '~/shared/github-repos/highlights'
+import { answer } from '../../../../support/client/answers'
 
 const REPO = '7d4c1e2a-3b5f-4a6d-8e9f-0a1b2c3d4e5f'
 const ID = '6f1c0000-0000-4000-8000-000000000001'
@@ -24,12 +25,6 @@ const HIGHLIGHT: RepoHighlightView = {
   note: null,
   createdAt: '2026-12-03T10:00:00.000Z',
   updatedAt: '2026-12-03T10:00:00.000Z',
-}
-
-function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
-  return fetch
 }
 
 const posted = (path: string, body: unknown) => [
