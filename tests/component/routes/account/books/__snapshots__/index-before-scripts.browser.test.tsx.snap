@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`My books’ text before the importer runs > reads in English as it did before translation: while the importer loads 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "My books",
+    "Import your own EPUB, PDF, Markdown, text, HTML, Word and FictionBook books, and M4B and MP3 audiobooks, and read or listen to them here.",
+    "Account",
+    "My books",
+    "Highlights",
+    "Flashcards",
+    "Words",
+    "Prompts",
+    "API keys",
+    "Import a book",
+    "Import only books you have the right to read. Imported books are private to your account.",
+    "Loading the importer…",
+    "Free public-domain books",
+    "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+    "Title or author",
+    "Search",
+    "Your books",
+    "No books yet. Imported books appear here and on your shelf in the Library. Or find a free public-domain book.",
+    "Deleted books are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Account",
+  ],
+  "title": "My books | Folio",
+}
+`;
+
+exports[`My books’ text before the importer runs > reads in English as it did before translation: without JavaScript 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "My books",
+    "Import your own EPUB, PDF, Markdown, text, HTML, Word and FictionBook books, and M4B and MP3 audiobooks, and read or listen to them here.",
+    "Account",
+    "My books",
+    "Highlights",
+    "Flashcards",
+    "Words",
+    "Prompts",
+    "API keys",
+    "Import a book",
+    "Import only books you have the right to read. Imported books are private to your account.",
+    "Importing needs JavaScript.",
+    "Free public-domain books",
+    "Searching needs JavaScript.",
+    "Your books",
+    "No books yet. Imported books appear here and on your shelf in the Library. Or find a free public-domain book.",
+    "Deleted books are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Account",
+  ],
+  "title": "My books | Folio",
+}
+`;

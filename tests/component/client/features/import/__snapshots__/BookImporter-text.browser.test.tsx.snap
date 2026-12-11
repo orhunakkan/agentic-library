@@ -560,6 +560,62 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 ]
 `;
 
+exports[`BookImporter’s text > reads in English as it did before translation: checking a narration’s audio 1`] = `
+[
+  "Review before saving",
+  "Check the details and chapters. Nothing is saved until you choose Save to my shelf.",
+  "Book details",
+  "Title",
+  "Author",
+  "Language",
+  "A tag such as en or pt-BR",
+  "Cover and details",
+  "Ţĥé Ŝàḿṕłé",
+  "ÀÐÀ ĿÓVÉŁÀĆÉ",
+  "Generated from the title",
+  "Choose an image…",
+  "Description",
+  "0 of 4,000",
+  "ISBN",
+  "Publisher",
+  "Year",
+  "Series",
+  "Number in series",
+  "Narration",
+  "Narrated: 1 min. Checking its audio…",
+  "Chapters (3)",
+  "1",
+  "Chapter 1 title",
+  "120 words",
+  "Preview",
+  "chapter 1",
+  "Merge",
+  "chapter 1 into the one before",
+  "Drop",
+  "chapter 1",
+  "2",
+  "Chapter 2 title",
+  "120 words",
+  "Preview",
+  "chapter 2",
+  "Merge",
+  "chapter 2 into the one before",
+  "Drop",
+  "chapter 2",
+  "3",
+  "Chapter 3 title",
+  "120 words",
+  "Preview",
+  "chapter 3",
+  "Merge",
+  "chapter 3 into the one before",
+  "Drop",
+  "chapter 3",
+  "Save to my shelf",
+  "Choose another file",
+]
+`;
+
 exports[`BookImporter’s text > reads in English as it did before translation: every chapter dropped 1`] = `
 [
   "Review before saving",
@@ -585,6 +641,12 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
   "Every chapter has been dropped.",
   "Save to my shelf",
   "Choose another file",
+]
+`;
+
+exports[`BookImporter’s text > reads in English as it did before translation: loading the audiobook importer 1`] = `
+[
+  "Loading the audiobook importer…",
 ]
 `;
 

@@ -21,6 +21,20 @@ import { mount } from '../../../../support/client/mount'
  */
 const realFetch = globalThis.fetch.bind(globalThis)
 
+/** Whether a narrated EPUB's audio check is held, so the review stays where it says it is checking. */
+const narration = vi.hoisted(() => ({ held: false }))
+vi.mock('~/client/features/import/overlay-import', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/client/features/import/overlay-import')>()
+  return {
+    ...actual,
+    checkNarration: (...args: Parameters<typeof actual.checkNarration>) =>
+      narration.held ? new Promise<never>(() => {}) : actual.checkNarration(...args),
+  }
+})
+
+/** The audiobook importer's chunk never loads here, so the importer stays where it says it is loading it. */
+vi.mock('~/client/features/audiobook-import/AudiobookImporter', () => new Promise(() => {}))
+
 type Answer = (path: string, init?: RequestInit) => Response | Promise<Response>
 
 const json = (status: number, body: unknown) =>
@@ -57,6 +71,7 @@ const pathOf = (input: RequestInfo | URL) =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
 
 beforeEach(() => {
+  narration.held = false
   answer = acceptEverything()
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = pathOf(input)
@@ -420,6 +435,22 @@ const STATES: [string, () => Promise<string>][] = [
       importer()
       drop(await numbered('óńé.epub'), await numbered('ţŵó.epub'), await numbered('ţĥŕéé.epub'))
       return 'import-queue-retry'
+    },
+  ],
+  [
+    'checking a narration’s audio',
+    async () => {
+      narration.held = true
+      await review(await readAlong(), { audiobooks: true })
+      return 'import-overlay-checking'
+    },
+  ],
+  [
+    'loading the audiobook importer',
+    async () => {
+      importer({ audiobooks: true })
+      drop(new File(['audio'], 'ŝţóŕý.m4b', { type: 'audio/mp4' }))
+      return 'audiobook-import-loading'
     },
   ],
   [
