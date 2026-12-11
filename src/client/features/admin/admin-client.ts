@@ -6,9 +6,12 @@ import {
   type AdminUserView,
   type InviteView,
   type MadeInvite,
+  type RoleAction,
   type RowAction,
+  roleOfAction,
   type UserChange,
 } from '~/shared/admin/users'
+import { ROLE_IN_SENTENCE } from '~/shared/permissions'
 import { INVITE_MAX } from '~/shared/signup/signup'
 
 export type AdminResult<T> = ChangeResult<T, AdminProblem>
@@ -105,14 +108,9 @@ export const ACTION_LABELS: Record<RowAction, string> = {
 }
 
 export function changeFor(action: Exclude<RowAction, 'delete'>): UserChange {
-  switch (action) {
-    case 'make-admin':
-      return { intent: 'role', role: 'admin' }
-    case 'make-member':
-      return { intent: 'role', role: 'member' }
-    default:
-      return { intent: action }
-  }
+  const role = roleOfAction(action)
+  if (role) return { intent: 'role', role }
+  return { intent: action as Exclude<RowAction, 'delete' | RoleAction> }
 }
 
 export function doneText(action: RowAction | 'add', username: string): string {
@@ -122,9 +120,8 @@ export function doneText(action: RowAction | 'add', username: string): string {
     case 'reset-password':
       return `${username}’s password was reset.`
     case 'make-admin':
-      return `${username} is now an admin.`
     case 'make-member':
-      return `${username} is now a member.`
+      return `${username} is now ${ROLE_IN_SENTENCE[roleOfAction(action) ?? 'member']}.`
     case 'unlock':
       return `${username} was unlocked.`
     case 'sign-out':

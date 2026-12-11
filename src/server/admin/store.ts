@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { type EmailStatus, emailStatus } from '../../shared/admin/users.ts'
+import { can, rolesWith } from '../../shared/permissions.ts'
 import { endedDetail, endUserAccess } from '../access-tokens/store.ts'
 import { forgetUserAudio } from '../audiobooks/files.ts'
 import { recordEvent } from '../audit.ts'
@@ -14,13 +15,17 @@ interface Target {
   role: Role
 }
 
+/**
+ * Locks the account about to change and every enabled account that can manage users, and says whether the account is
+ * the only one of those: Folio must keep someone who can.
+ */
 async function lockForChange(tx: Db, userId: number): Promise<{ target: Target; onlyAdmin: boolean } | null> {
   const admins = await tx<{ id: string }[]>`
-    select id from users where role = 'admin' and disabled_at is null order by id for update`
+    select id from users where role = any(${rolesWith('users.manage')}) and disabled_at is null order by id for update`
   const [row] = await tx<{ id: string; username: string; role: Role; disabled_at: Date | null }[]>`
     select id, username, role, disabled_at from users where id = ${userId} for update`
   if (!row) return null
-  const enabledAdmin = row.role === 'admin' && row.disabled_at === null
+  const enabledAdmin = can(row.role, 'users.manage') && row.disabled_at === null
   const others = admins.filter((a) => Number(a.id) !== userId).length
   return {
     target: { id: Number(row.id), username: row.username, role: row.role },
@@ -59,7 +64,7 @@ export function setRole(pool: Pool, userId: number, role: Role): Promise<RoleRes
   return pool.begin(async (tx): Promise<RoleResult> => {
     const locked = await lockForChange(tx, userId)
     if (!locked) return 'missing'
-    if (role !== 'admin' && locked.onlyAdmin) return 'last_admin'
+    if (!can(role, 'users.manage') && locked.onlyAdmin) return 'last_admin'
     if (locked.target.role !== role) await tx`update users set role = ${role} where id = ${userId}`
     return { from: locked.target.role, to: role }
   })

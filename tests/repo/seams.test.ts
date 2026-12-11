@@ -264,6 +264,13 @@ const SEAMS: Seam[] = [
         'tests the migrations themselves, and leaves a fresh schema behind',
     },
   },
+  {
+    name: 'what a role may do is asked of can() in src/shared/permissions.ts, never by comparing it with admin (#147)',
+    pattern: /\brole\s*[!=]==?\s*['"`]admin['"`]|['"`]admin['"`]\s*[!=]==?\s*[\w?.]*\brole\b/,
+    under: ['src', 'scripts'],
+    tests: true,
+    allowed: {},
+  },
 ]
 
 /**

@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { AdminUserView, UserChange } from '~/shared/admin/users'
+import { can } from '~/shared/permissions'
 import { endedDetail, endUserAccess } from '../access-tokens/store.ts'
 import { type AuditEvent, recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp } from '../auth.ts'
@@ -9,7 +10,7 @@ import { removePasskeysForReset } from '../passkeys/store.ts'
 import { generatePassword, hashPassword } from '../passwords.ts'
 import type { SessionUser } from '../sessions.ts'
 import { findUserByUsername, isValidUsername, setPasswordHash, type User } from '../users.ts'
-import { adminOnly, admins, fail } from './caller.ts'
+import { admins, fail, requires } from './caller.ts'
 import { parseNewUser, parseUserChange } from './input.ts'
 import { addUser, deleteAccount, listForAdmin, setDisabledGuarded, setRole } from './store.ts'
 import { toAdminUserView, toAdminUserViews } from './view.ts'
@@ -20,14 +21,14 @@ async function rowOf(admin: SessionUser, username: string, extra: { password?: s
 }
 
 export async function usersForAdmin(session: SessionUser): Promise<AdminUserView[] | null> {
-  if (session.role !== 'admin') return null
+  if (!can(session.role, 'users.view')) return null
   return toAdminUserViews(await listForAdmin(getDb(), session.userId))
 }
 
 export const handleNewUser = (request: Request) =>
   admins.post(
     request,
-    { log: 'users page add', before: adminOnly, parse: parseNewUser },
+    { log: 'users page add', before: requires('users.manage'), parse: parseNewUser },
     async ({ session, db, input }) => {
       const password = generatePassword()
       const user = await addUser(db, input.username, await hashPassword(password), input.role)
@@ -46,7 +47,8 @@ export const handleUserChange = (request: Request, username: string) =>
     request,
     {
       log: 'users page change',
-      before: (gate) => adminOnly(gate) ?? (isValidUsername(username) ? undefined : fail(404, 'not_found')),
+      before: (gate) =>
+        requires('users.manage')(gate) ?? (isValidUsername(username) ? undefined : fail(404, 'not_found')),
       parse: parseUserChange,
     },
     async ({ session, db, input: change }) => {

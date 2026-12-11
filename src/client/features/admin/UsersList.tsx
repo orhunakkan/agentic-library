@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react'
 import { DateTime } from '~/client/features/account/ui'
 import { cn } from '~/client/lib/cn'
 import { type AdminUserView, type EmailStatus, type RowAction, rowActions } from '~/shared/admin/users'
+import { can, ROLE_NAMES } from '~/shared/permissions'
 import { UserActionsMenu } from './UserActionsMenu'
 
 interface ListProps {
@@ -18,11 +19,11 @@ const EMAIL_CARD_TEXT: Record<EmailStatus, string> = {
 }
 
 function Role({ user }: { user: AdminUserView }) {
-  if (user.role !== 'admin') return <>Member</>
+  if (!can(user.role, 'users.manage')) return <>{ROLE_NAMES[user.role]}</>
   return (
     <span className="inline-flex items-center gap-1.5">
       <ShieldCheck className="size-4 text-accent" aria-hidden />
-      Admin
+      {ROLE_NAMES[user.role]}
     </span>
   )
 }

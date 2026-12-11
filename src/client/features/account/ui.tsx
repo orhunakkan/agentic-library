@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { PageFrame } from '~/client/components/PageFrame'
 import { cn } from '~/client/lib/cn'
+import { can } from '~/shared/permissions'
 
 export function AccountPage({
   eyebrow,
@@ -40,7 +41,7 @@ const USERS_TAB = { to: '/account/users', label: 'Users', exact: false, key: 'us
 
 function AccountNav() {
   const { viewer } = useRouteContext({ from: '__root__' })
-  const tabs = viewer?.role === 'admin' ? [...ACCOUNT_TABS, USERS_TAB] : ACCOUNT_TABS
+  const tabs = viewer && can(viewer.role, 'users.view') ? [...ACCOUNT_TABS, USERS_TAB] : ACCOUNT_TABS
   const tabClass =
     'inline-flex h-11 items-center rounded-full px-4 text-[14px] font-semibold text-muted transition hover:bg-panel/60 hover:text-ink'
   return (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type AdminUserView, emailStatus, rowActions, sortUsers } from '~/shared/admin/users'
+import { type AdminUserView, emailStatus, roleOfAction, rowActions, sortUsers } from '~/shared/admin/users'
 
 const view = (over: Partial<AdminUserView> = {}): AdminUserView => ({
   username: 'ada',
@@ -41,6 +41,14 @@ describe('rowActions', () => {
 
   it('offers nothing on your own row', () => {
     expect(rowActions(view({ you: true, role: 'admin', sessions: 1 }))).toEqual([])
+  })
+})
+
+describe('roleOfAction', () => {
+  it('names the role a Make action gives, and null for any other action', () => {
+    expect(roleOfAction('make-admin')).toBe('admin')
+    expect(roleOfAction('make-member')).toBe('member')
+    expect(roleOfAction('reset-password')).toBeNull()
   })
 })
 

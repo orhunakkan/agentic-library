@@ -17,6 +17,7 @@ import {
   setPasswordHash,
 } from '../../src/server/users.ts'
 import { isOneOf } from '../../src/shared/lib/json-shape.ts'
+import { ROLE_IN_SENTENCE } from '../../src/shared/permissions.ts'
 
 const USAGE = `usage: node scripts/db/users.ts <command>
   create <username> --role admin|member   create an account and print its generated password once
@@ -120,7 +121,7 @@ async function run(argv: string[]): Promise<void> {
       const result = await setRole(db, user.id, role)
       if (result === 'missing') throw new Error(`no user named "${user.username}"`)
       if (result === 'last_admin') throw new Error(`${user.username} is the only enabled admin`)
-      const described = role === 'admin' ? 'an admin' : 'a member'
+      const described = ROLE_IN_SENTENCE[role]
       if (result.from === result.to) {
         console.log(`${user.username} is already ${described}`)
         return

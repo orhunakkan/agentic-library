@@ -8,7 +8,7 @@ vi.mock('~/server/db', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
 
-import { adminOnly } from '~/server/admin/caller'
+import { requires } from '~/server/admin/caller'
 import { handleInviteChange, handleNewInvite, invitesForAdmin } from '~/server/admin/invites'
 import { deleteAccount } from '~/server/admin/store'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -230,7 +230,7 @@ describe('the admin gate', () => {
   it('lets an admin through and answers anyone else 404 not_found', async () => {
     const gate = (role: Role) => {
       const session: SessionUser = { userId: 1, username: 'orhun', role, expiresAt: new Date() }
-      return adminOnly({ session, db: getDb(), via: 'cookie', tokenId: null, scope: null })
+      return requires('invites.manage')({ session, db: getDb(), via: 'cookie', tokenId: null, scope: null })
     }
     expect(gate('admin')).toBeUndefined()
     const refused = gate('member')

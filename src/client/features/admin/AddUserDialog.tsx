@@ -1,8 +1,12 @@
 import { type FormEvent, useState } from 'react'
 import { Button, TextField } from '~/client/features/account/ui'
 import type { AdminRole } from '~/shared/admin/users'
+import { ROLE_NAMES } from '~/shared/permissions'
 import { DialogError, DialogTitle } from './ConfirmDialog'
 import type { Message } from './use-users'
+
+/** The roles a new account can be given, the default first. */
+const NEW_USER_ROLES: readonly AdminRole[] = ['member', 'admin']
 
 export function AddUserDialog({
   titleId,
@@ -47,7 +51,7 @@ export function AddUserDialog({
       <fieldset className="mt-5">
         <legend className="text-[14px] font-medium text-ink">Role</legend>
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
-          {(['member', 'admin'] as const).map((value) => (
+          {NEW_USER_ROLES.map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
               <input
                 type="radio"
@@ -59,7 +63,7 @@ export function AddUserDialog({
                 onChange={() => setRole(value)}
                 className="size-4 accent-[var(--color-accent)]"
               />
-              {value === 'admin' ? 'Admin' : 'Member'}
+              {ROLE_NAMES[value]}
             </label>
           ))}
         </div>

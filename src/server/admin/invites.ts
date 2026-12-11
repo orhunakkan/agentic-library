@@ -9,12 +9,12 @@ import { signupHref } from '../signup/actions.ts'
 import { parseInviteChange, parseNewInvite } from '../signup/input.ts'
 import { createInvite, pendingInvites, revokeInvite } from '../signup/store.ts'
 import { toInviteView } from '../signup/view.ts'
-import { adminOnly, admins, fail } from './caller.ts'
+import { admins, fail, requires } from './caller.ts'
 
 export const handleNewInvite = (request: Request) =>
   admins.post(
     request,
-    { log: 'users page invite', before: adminOnly, parse: parseNewInvite },
+    { log: 'users page invite', before: requires('invites.manage'), parse: parseNewInvite },
     async ({ session, db, input }) => {
       if (getConfig().signup === 'off') return fail(409, 'closed')
       const made = await createInvite(db, { by: session.userId, note: input.note })
@@ -33,7 +33,7 @@ export const handleInviteChange = (request: Request, id: string) =>
     request,
     {
       log: 'users page revoke invite',
-      before: (gate) => adminOnly(gate) ?? (isUuid(id) ? undefined : fail(404, 'not_found')),
+      before: (gate) => requires('invites.manage')(gate) ?? (isUuid(id) ? undefined : fail(404, 'not_found')),
       parse: parseInviteChange,
     },
     async ({ session, db }) => {

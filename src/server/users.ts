@@ -2,12 +2,12 @@ import '@tanstack/react-start/server-only'
 import { type EmailStatus, emailStatus } from '../shared/admin/users.ts'
 import { type AiChoice, resolveAiChoice } from '../shared/lib/ai-models.ts'
 import { resolveSpeechModel, type SpeechModelId } from '../shared/lib/speech-models.ts'
+import type { Role } from '../shared/permissions.ts'
 import { USERNAME_PATTERN } from '../shared/signup/signup.ts'
 import type { Db } from './db.ts'
 import { SESSION_IDLE } from './sessions.ts'
 
-export type Role = 'admin' | 'member'
-export const ROLES: readonly Role[] = ['admin', 'member']
+export { ROLES, type Role } from '../shared/permissions.ts'
 
 export interface User {
   id: number

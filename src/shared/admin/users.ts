@@ -1,6 +1,7 @@
 import { compareCodeUnits } from '../lib/natural-order.ts'
+import { ROLES, type Role } from '../permissions.ts'
 
-export type AdminRole = 'admin' | 'member'
+export type AdminRole = Role
 
 export type EmailStatus = 'confirmed' | 'bounced' | 'none'
 
@@ -45,19 +46,18 @@ export interface NewUser {
   role: AdminRole
 }
 
-export type RowAction =
-  | 'reset-password'
-  | 'make-admin'
-  | 'make-member'
-  | 'unlock'
-  | 'sign-out'
-  | 'disable'
-  | 'enable'
-  | 'delete'
+/** Gives an account a role: one for each role, offered for every role but the account's own. */
+export type RoleAction = `make-${Role}`
+
+export type RowAction = 'reset-password' | RoleAction | 'unlock' | 'sign-out' | 'disable' | 'enable' | 'delete'
+
+/** The role a row action gives, or null for an action that isn't a role change. */
+export const roleOfAction = (action: RowAction): Role | null => ROLES.find((role) => `make-${role}` === action) ?? null
 
 export function rowActions(view: AdminUserView): RowAction[] {
   if (view.you) return []
-  const actions: RowAction[] = ['reset-password', view.role === 'admin' ? 'make-member' : 'make-admin']
+  const roleActions = ROLES.filter((role) => role !== view.role).map((role): RoleAction => `make-${role}`)
+  const actions: RowAction[] = ['reset-password', ...roleActions]
   if (view.lockedUntil !== null) actions.push('unlock')
   if (view.sessions > 0) actions.push('sign-out')
   actions.push(view.status === 'disabled' ? 'enable' : 'disable', 'delete')
