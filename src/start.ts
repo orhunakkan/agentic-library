@@ -8,20 +8,21 @@ import {
   withPagePolicy,
 } from './server/security-headers'
 
-/** Whether this module has asked for the feed poller; the poller itself starts once a process. */
-let feedPollerAsked = false
+/** Whether this module has asked for the scheduled tasks; the scheduler itself starts once a process. */
+let tasksAsked = false
 
 /**
- * Starts the feed poller with the first request a process serves, in `pnpm dev`, `pnpm start` and the Docker image
- * alike. Imported here, on the server only, so none of its server modules reach the browser's bundle.
+ * Starts the scheduled tasks (the sweeps and the feed poller) with the first request a process serves, in `pnpm dev`,
+ * `pnpm start` and the Docker image alike. Imported here, on the server only, so none of their server modules reach
+ * the browser's bundle.
  */
-function startFeedPoller() {
-  if (feedPollerAsked) return
-  feedPollerAsked = true
-  import('./server/feeds/poller')
-    .then((poller) => poller.startFeedPoller())
+function startTasks() {
+  if (tasksAsked) return
+  tasksAsked = true
+  import('./server/tasks/tasks')
+    .then((tasks) => tasks.startTasks())
     .catch((error: unknown) =>
-      import('./server/redact').then(({ logError }) => logError('feed poller could not start', error)),
+      import('./server/redact').then(({ logError }) => logError('scheduled tasks could not start', error)),
     )
 }
 
@@ -72,8 +73,8 @@ function loadRequestLog() {
  * `request` line records it, without the query string. It runs first, so its line has the final status.
  */
 const withRequestId = createMiddleware().server(async ({ request, next }) => {
-  /** Before the request's context is entered, so the poller's timer carries no request's id. */
-  startFeedPoller()
+  /** Before the request's context is entered, so the scheduler's timers carry no request's id. */
+  startTasks()
   const { logRequest, currentRequestId } = await loadRequestLog()
   /**
    * The prerendered offline shell gets no id: it is one file for every reader, and its id would be the reference on

@@ -1,0 +1,64 @@
+import '@tanstack/react-start/server-only'
+import { sweepAccessTokens } from '../access-tokens/store.ts'
+import { fetchOptions } from '../articles/actions.ts'
+import { sweepAuditEvents } from '../audit.ts'
+import type { Db, Pool } from '../db.ts'
+import { pollDueFeeds } from '../feeds/poll.ts'
+import { sweepAttempts } from '../login-attempts.ts'
+import { sweepAllMailItems } from '../mail-in/receive.ts'
+import { sweepStates } from '../oidc/store.ts'
+import { sweepOpdsKeys } from '../opds/keys.ts'
+import { sweepChallenges } from '../passkeys/store.ts'
+import { logError } from '../redact.ts'
+import { sweepSessions } from '../sessions.ts'
+import { sweepSignupTokens } from '../signup/store.ts'
+import { startScheduler, type Task } from './scheduler.ts'
+
+export const SWEEP_EVERY_MS = 60 * 60 * 1000
+
+/** How often the due feeds are checked. */
+export const POLL_EVERY_MS = 2 * 60 * 1000
+
+/**
+ * What the sweeps delete once it has expired or outlived the privacy page's retention, by what the System page and a
+ * failure call it.
+ */
+const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
+  'sign-in attempts': sweepAttempts,
+  sessions: sweepSessions,
+  'access tokens': sweepAccessTokens,
+  'e-reader keys': sweepOpdsKeys,
+  'activity older than a year': sweepAuditEvents,
+  'emailed files': (db) => sweepAllMailItems(db),
+  'sign-up links': sweepSignupTokens,
+  'passkey challenges': sweepChallenges,
+  'single sign-on states': sweepStates,
+}
+
+/**
+ * Runs every sweep, each on its own, so one that fails doesn't keep the rest from running; then fails, naming the ones
+ * that failed, with the first one's error as the cause.
+ */
+export async function sweepExpired(db: Pool): Promise<void> {
+  const failed: string[] = []
+  let cause: unknown
+  for (const [what, sweep] of Object.entries(SWEEPS)) {
+    try {
+      await sweep(db)
+    } catch (error) {
+      logError(`sweep ${what}`, error)
+      failed.push(what)
+      cause ??= error
+    }
+  }
+  if (failed.length > 0) throw new Error(`could not sweep ${failed.join(', ')}`, { cause })
+}
+
+/** Everything Folio does on a schedule. */
+export const TASKS: readonly Task[] = [
+  { name: 'sweeps', everyMs: SWEEP_EVERY_MS, run: sweepExpired },
+  { name: 'feeds', everyMs: POLL_EVERY_MS, run: (db) => pollDueFeeds(db, fetchOptions()) },
+]
+
+/** Starts the tasks in this process, once: the first request a process serves calls it. */
+export const startTasks = (): boolean => startScheduler(TASKS)

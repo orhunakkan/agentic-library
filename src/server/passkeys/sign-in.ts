@@ -2,19 +2,15 @@ import '@tanstack/react-start/server-only'
 import { safeNext } from '../../shared/lib/safe-next.ts'
 import type { SignInError } from '../../shared/passkeys/passkeys.ts'
 import { startSession } from '../account-actions.ts'
-import { recordEvent, sweepAuditEvents } from '../audit.ts'
+import { recordEvent } from '../audit.ts'
 import { forbidden, NO_STORE, noStoreJson, requestIp } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
 import { PROBLEM_STATUS, readCapped, readJsonBody } from '../json-body.ts'
-import { beginAttempt, discardAttempt, ipBlockedUntil, markSucceeded, sweepAttempts } from '../login-attempts.ts'
-import { sweepAllMailItems } from '../mail-in/receive.ts'
-import { sweepStates } from '../oidc/store.ts'
+import { beginAttempt, discardAttempt, ipBlockedUntil, markSucceeded } from '../login-attempts.ts'
 import { overLimit, PASSKEY_CHALLENGE_LIMIT } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
 import { isSameOrigin } from '../security.ts'
-import { sweepSessions } from '../sessions.ts'
-import { sweepSignupTokens } from '../signup/store.ts'
 import { signInOptions, verifyAuthentication } from './ceremony.ts'
 import { challengeOf, parseSignIn } from './input.ts'
 import { rpFor } from './relying-party.ts'
@@ -24,7 +20,6 @@ import {
   makeChallenge,
   recordUse,
   signInChallengeTimes,
-  sweepChallenges,
   takeChallenge,
 } from './store.ts'
 
@@ -101,15 +96,6 @@ export async function handleSignIn(request: Request): Promise<Response> {
     const cookie = await startSession(db, request, passkey.userId)
     await markSucceeded(db, attempt)
     await recordEvent(db, 'login.succeeded', { userId: passkey.userId, ip, detail: { via: 'passkey' } })
-    void Promise.all([
-      sweepAttempts(db),
-      sweepSessions(db),
-      sweepAuditEvents(db),
-      sweepAllMailItems(db),
-      sweepSignupTokens(db),
-      sweepChallenges(db),
-      sweepStates(db),
-    ]).catch((error) => logError('sweep', error))
     return new Response(JSON.stringify({ next: safeNext(input.next) }), {
       status: 200,
       headers: { 'content-type': 'application/json', 'cache-control': NO_STORE, 'set-cookie': cookie },

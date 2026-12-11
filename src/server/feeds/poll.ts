@@ -117,9 +117,6 @@ export async function pollDueFeeds(db: Pool, options: WebFetchOptions): Promise<
   return rows.length
 }
 
-/** Every due feed's check, as the poller runs it. */
-export const pollAllDue = () => pollDueFeeds(getDb(), fetchOptions())
-
 /**
  * Checks, in the background, the reader's feeds not checked in the last 15 minutes, due or not, but a failing feed
  * only once its backoff is over, so reloading the page can't stop a feed early. It uses the same

@@ -8,13 +8,13 @@ import { readAccount } from '~/server/account-data/store'
 import { handleUserChange } from '~/server/admin/actions'
 import { getConfig } from '~/server/config'
 import { checkCurrentPassword } from '~/server/current-password'
-import { closeDb, getDb } from '~/server/db'
+import { closeDb, getDb, isDatabaseConfigured } from '~/server/db'
 import { databaseUrl } from '../../../support/server/db'
 import { it, raw } from '../../../support/server/db-test'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
-  return { ...actual, getDb: vi.fn(actual.getDb) }
+  return { ...actual, getDb: vi.fn(actual.getDb), isDatabaseConfigured: vi.fn(actual.isDatabaseConfigured) }
 })
 
 import { handleResetPassword } from '~/server/email/actions'
@@ -364,6 +364,15 @@ const assertion = async (
 const failures = async () => (await events('login.failed')).map((d) => d.reason)
 
 describe('signing in with a passkey', () => {
+  it('answers 503 unavailable to the challenge and the sign-in on a server with no database', async () => {
+    const { authenticator } = await withPasskey()
+    const credential = await assertion(authenticator)
+    vi.mocked(isDatabaseConfigured).mockReturnValueOnce(false).mockReturnValueOnce(false)
+    for (const response of [await challengeRequest(), await signIn(credential)])
+      expect([response.status, await response.json()]).toEqual([503, { error: 'unavailable' }])
+    expect(isDatabaseConfigured()).toBe(true)
+  })
+
   it('signs in, records the use and goes to a same-site next', async () => {
     const { user, authenticator } = await withPasskey()
     const response = await signIn(await assertion(authenticator), { next: '/account' }, { 'x-real-ip': IP })
@@ -676,21 +685,12 @@ describe('what runs after the answer', () => {
     expect(await listPasskeys(getDb(), user.id)).toHaveLength(1)
   })
 
-  it('logs a sweep that failed after a sign-in, which still signs in', async () => {
+  it('leaves old activity to the scheduled sweeps, which run with or without a sign-in (#148)', async () => {
     const { authenticator } = await withPasskey()
     const credential = await assertion(authenticator)
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const real = getDb()
-    const sweepsFail = new Proxy(real, {
-      apply(target, self, args: unknown[]) {
-        const strings = args[0]
-        if (Array.isArray(strings) && /^\s*delete from/.test(strings[0]) && strings.join('').includes('interval'))
-          return Promise.reject(new Error('sweep failed'))
-        return Reflect.apply(target, self, args)
-      },
-    })
-    vi.mocked(getDb).mockReturnValueOnce(sweepsFail)
+    await raw`insert into audit_events (event, at, detail) values ('logout', now() - interval '366 days', '{}')`
     expect((await signIn(credential)).status).toBe(200)
-    await vi.waitFor(() => expect(errors.mock.calls.map((call) => String(call[0])).join('\n')).toContain('sweep'))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect((await raw`select 1 from audit_events where event = 'logout'`).count).toBe(1)
   })
 })

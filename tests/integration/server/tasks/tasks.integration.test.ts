@@ -1,0 +1,73 @@
+import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
+import { closeDb, getDb } from '~/server/db'
+import { runTask } from '~/server/tasks/scheduler'
+import { postgresTaskStore, taskRuns } from '~/server/tasks/store'
+import { POLL_EVERY_MS, SWEEP_EVERY_MS, TASKS } from '~/server/tasks/tasks'
+import { createUser } from '~/server/users'
+import { it, raw } from '../../../support/server/db-test'
+
+afterAll(async () => {
+  await closeDb()
+})
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+const taskNamed = (name: string) => {
+  const task = TASKS.find((t) => t.name === name)
+  if (!task) throw new Error(`no task named ${name}`)
+  return task
+}
+const run = (name: string) => runTask(taskNamed(name), postgresTaskStore(getDb()), getDb())
+
+describe('the tasks', () => {
+  it('sweep every hour and check due feeds every 2 minutes', () => {
+    expect(TASKS.map((task) => [task.name, task.everyMs])).toEqual([
+      ['sweeps', SWEEP_EVERY_MS],
+      ['feeds', POLL_EVERY_MS],
+    ])
+    expect([SWEEP_EVERY_MS, POLL_EVERY_MS]).toEqual([60 * 60 * 1000, 2 * 60 * 1000])
+  })
+})
+
+describe('the sweeps task', () => {
+  it('removes an expired session and a 400-day-old audit event with no sign-in, and keeps the live ones', async () => {
+    const user = await createUser(getDb(), 'reader', 'hash', 'member')
+    await raw`
+      insert into sessions (token_hash, user_id, expires_at, last_seen_at)
+      values (${Buffer.alloc(32, 1)}, ${user.id}, now() - interval '1 day', now() - interval '2 days'),
+        (${Buffer.alloc(32, 2)}, ${user.id}, now() + interval '1 day', now())`
+    await raw`
+      insert into audit_events (event, at, detail)
+      values ('logout', now() - interval '400 days', '{"age": "old"}'), ('logout', now() - interval '10 days', '{"age": "kept"}')`
+    expect(await run('sweeps')).toBe('succeeded')
+    expect((await raw`select 1 from sessions`).count).toBe(1)
+    expect((await raw<{ age: string }[]>`select detail->>'age' as age from audit_events`).map((r) => r.age)).toEqual([
+      'kept',
+    ])
+    expect((await taskRuns(getDb())).map((r) => [r.name, r.runs, r.failures])).toEqual([['sweeps', 1, 0]])
+  })
+
+  it('still runs every other sweep when one fails, then fails naming it', async () => {
+    await raw`
+      insert into audit_events (event, at, detail) values ('logout', now() - interval '400 days', '{}')`
+    await raw`alter table signup_tokens rename to signup_tokens_away`
+    try {
+      expect(await run('sweeps')).toBe('failed')
+    } finally {
+      await raw`alter table signup_tokens_away rename to signup_tokens`
+    }
+    expect((await raw`select 1 from audit_events where event = 'logout'`).count).toBe(0)
+    const [sweeps] = await taskRuns(getDb())
+    expect(sweeps?.failures).toBe(1)
+    expect(sweeps?.lastError).toContain('could not sweep sign-up links')
+    expect(sweeps?.lastError).toContain('signup_tokens')
+  })
+})
+
+describe('the feeds task', () => {
+  it('checks the due feeds, and records the run when there are none', async () => {
+    expect(await run('feeds')).toBe('succeeded')
+    expect((await taskRuns(getDb())).map((r) => [r.name, r.runs])).toEqual([['feeds', 1]])
+  })
+})

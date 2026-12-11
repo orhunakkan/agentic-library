@@ -1,6 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { sweepAccessTokens } from './access-tokens/store.ts'
-import { recordEvent, sweepAuditEvents } from './audit.ts'
+import { recordEvent } from './audit.ts'
 import type { Db } from './db.ts'
 import {
   type Attempt,
@@ -8,16 +7,9 @@ import {
   discardAttempt,
   ipBlockedUntil,
   markSucceeded,
-  sweepAttempts,
   usernameLockedUntil,
 } from './login-attempts.ts'
-import { sweepAllMailItems } from './mail-in/receive.ts'
-import { sweepStates } from './oidc/store.ts'
-import { sweepOpdsKeys } from './opds/keys.ts'
 import { dummyHash, hashPassword, needsRehash, verifyPassword } from './passwords.ts'
-import { logError } from './redact.ts'
-import { sweepSessions } from './sessions.ts'
-import { sweepSignupTokens } from './signup/store.ts'
 import { findUserByUsername, isValidUsername, setPasswordHash, type User } from './users.ts'
 
 const MAX_PASSWORD_FIELD = 1024
@@ -83,18 +75,4 @@ export async function finishSignIn(
 ): Promise<void> {
   await markSucceeded(db, attempt)
   await recordEvent(db, 'login.succeeded', { userId, ip, ...(via === undefined ? {} : { detail: { via } }) })
-  sweepAfterSignIn(db)
-}
-
-function sweepAfterSignIn(db: Db): void {
-  void Promise.all([
-    sweepAttempts(db),
-    sweepSessions(db),
-    sweepAccessTokens(db),
-    sweepOpdsKeys(db),
-    sweepAuditEvents(db),
-    sweepAllMailItems(db),
-    sweepSignupTokens(db),
-    sweepStates(db),
-  ]).catch((error) => logError('sweep', error))
 }

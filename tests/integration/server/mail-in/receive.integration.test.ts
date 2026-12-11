@@ -185,7 +185,7 @@ describe('handleMailIn', () => {
     expect(await items(other)).toEqual([])
   })
 
-  it('sweeps every reader’s items past 30 days, as the server does after each sign-in', async () => {
+  it('sweeps every reader’s items past 30 days, as the hourly sweeps do', async () => {
     const ada = await readerWithAddress()
     const bob = await readerWithAddress('bob', 'bcdefghijklmnopqrstuvwxyza')
     const old = new Date(Date.now() - 31 * 24 * 60 * 60_000)

@@ -217,19 +217,13 @@ describe('handleLogin', () => {
     expect((await handleLogin(request)).headers.get('location')).toBe('/login?error=invalid')
   })
 
-  it('sweeps activity older than a year after a sign-in, and keeps the rest', async () => {
+  it('leaves old activity to the scheduled sweeps, which run with or without a sign-in (#148)', async () => {
     await newUser()
     await raw`
-      insert into audit_events (event, at, detail)
-      values ('logout', now() - interval '366 days', '{"age": "old"}'), ('logout', now() - interval '364 days', '{"age": "kept"}')`
+      insert into audit_events (event, at, detail) values ('logout', now() - interval '366 days', '{"age": "old"}')`
     expect((await login({ username: 'reader', password: PASSWORD })).status).toBe(303)
-    await vi.waitFor(async () =>
-      expect(
-        (await raw<{ age: string }[]>`select detail->>'age' as age from audit_events where event = 'logout'`).map(
-          (r) => r.age,
-        ),
-      ).toEqual(['kept']),
-    )
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect((await raw`select 1 from audit_events where event = 'logout'`).count).toBe(1)
   })
 })
 
@@ -265,21 +259,6 @@ describe('a database failure', () => {
       ])
     } finally {
       await raw`alter table sessions_away rename to sessions`
-      error.mockRestore()
-    }
-  })
-})
-
-describe('the sweeps after a sign-in', () => {
-  it('log a failed sweep without failing the sign-in', async () => {
-    await newUser()
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await raw`alter table signup_tokens rename to signup_tokens_away`
-    try {
-      expect((await login({ username: 'reader', password: PASSWORD })).status).toBe(303)
-      await vi.waitFor(() => expect(String(error.mock.calls[0]?.[0])).toMatch(/^\[sweep\] /))
-    } finally {
-      await raw`alter table signup_tokens_away rename to signup_tokens`
       error.mockRestore()
     }
   })
