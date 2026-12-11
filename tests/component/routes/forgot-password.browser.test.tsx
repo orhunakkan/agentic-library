@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/forgot-password'
 import type { SignupMode } from '~/shared/signup/signup'
 import { expectNoAxeViolations } from '../../support/client/axe'
+import { pageTitle, visibleText } from '../../support/client/i18n'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -13,13 +14,13 @@ vi.mock('~/server/account-functions', () => server)
 /** The route file also serves the page's POST; that handler is server code, which never runs in the browser. */
 vi.mock('~/server/email/actions', () => ({ handleForgotPassword: vi.fn() }))
 
-function openForgot(query = '', mail = true) {
+function openForgot(query = '', mail = true, locale: 'en' | 'en-XA' = 'en') {
   server.getSignInAvailable.mockResolvedValue({ signIn: true, mail, signup: 'open' })
   return mountRoute(
     Route,
     '/forgot-password',
     { sourceUrl: null },
-    { url: `/forgot-password${query}`, context: { viewer: null } },
+    { url: `/forgot-password${query}`, context: { viewer: null, locale } },
   )
 }
 
@@ -75,5 +76,25 @@ describe('the forgot-password page', () => {
       )
     expect(field.query()).toBeNull()
     await expect.element(back).toBeVisible()
+  })
+})
+
+/** Every state the page shows, for its text in English and in the pseudo-locale. */
+const STATES: [string, string, boolean][] = [
+  ['asking for an account', '', true],
+  ['without mail', '', false],
+  ['after the link was sent', '?status=sent', true],
+  ...['invalid', 'limited', 'unavailable'].map((error): [string, string, boolean] => [
+    `after the error ${error}`,
+    `?error=${error}`,
+    true,
+  ]),
+]
+
+describe('the forgot-password page’s text', () => {
+  it.each(STATES)('reads in English as it did before translation: %s', async (_state, query, mail) => {
+    const router = await openForgot(query, mail)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

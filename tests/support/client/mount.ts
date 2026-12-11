@@ -1,7 +1,9 @@
+import { I18nProvider } from '@lingui/react'
 import { createElement, type ReactNode, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { onTestFinished } from 'vitest'
+import { type TestLocale, testI18n } from './i18n'
 
 /** A mounted tree, which a test may take off the page early to check what an unmount cleans up. */
 export interface Mounted {
@@ -10,13 +12,14 @@ export interface Mounted {
 
 /**
  * Renders `ui` into the real page of a browser-mode test with React's own `createRoot`, and removes it when the
- * test finishes. Query what it rendered through `page` from `vitest/browser`, by role and visible text.
+ * test finishes. Query what it rendered through `page` from `vitest/browser`, by role and visible text. It renders in
+ * `locale`, English unless a test asks for the pseudo-locale, with the real catalogue, as the app's root does.
  */
-export function mount(ui: ReactNode): Mounted {
+export function mount(ui: ReactNode, { locale = 'en' }: { locale?: TestLocale } = {}): Mounted {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  flushSync(() => root.render(ui))
+  flushSync(() => root.render(createElement(I18nProvider, { i18n: testI18n(locale) }, ui)))
   let mounted = true
   const unmount = () => {
     if (!mounted) return

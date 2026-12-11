@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { AccountMenu } from '~/client/components/AccountMenu'
 import '~/client/styles/app.css'
+import { type TestLocale, visibleText } from '../../../support/client/i18n'
 import { mountAt } from '../../../support/client/router'
 
 const VIEWER = { username: 'ada', role: 'member' as const }
@@ -43,5 +44,21 @@ describe('AccountMenu’s links', () => {
     const feed = links.find((link) => link.dataset.key === 'feed')
     expect(feed?.getAttribute('href')).toBe('/account/feed')
     expect(feed?.textContent).toBe('Feed')
+  })
+})
+
+/** A reader's name stays as it is in every language, so it's accented here. */
+const ACCENTED = { username: 'émïlé', role: 'member' as const }
+
+async function openMenu(locale: TestLocale) {
+  await mountAt('/library', <AccountMenu viewer={ACCENTED} placement="down" />, { viewer: ACCENTED, locale })
+  await userEvent.click(page.getByTestId('account-menu'))
+  await expect.element(page.getByTestId('account-sign-out')).toBeVisible()
+}
+
+describe('AccountMenu’s text', () => {
+  it('reads in English as it did before translation', async () => {
+    await openMenu('en')
+    expect(visibleText(document.body)).toMatchSnapshot()
   })
 })

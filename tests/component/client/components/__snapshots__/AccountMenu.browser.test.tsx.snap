@@ -1,0 +1,21 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AccountMenu’s text > reads in English as it did before translation 1`] = `
+[
+  "émïlé",
+  "Signed in as émïlé",
+  "Account",
+  "My books",
+  "Articles",
+  "Feed",
+  "Highlights",
+  "Stats",
+  "Repositories",
+  "Flashcards",
+  "Words",
+  "Prompts",
+  "API keys",
+  "Sign out",
+  "Account menu, signed in as émïlé",
+]
+`;

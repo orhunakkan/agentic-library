@@ -5,6 +5,7 @@ import { Route } from '~/routes/signup'
 import type { SignupPage } from '~/server/signup/actions'
 import type { SignupMode } from '~/shared/signup/signup'
 import { expectNoAxeViolations } from '../../support/client/axe'
+import { pageTitle, visibleText } from '../../support/client/i18n'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -15,10 +16,15 @@ vi.mock('~/server/account-functions', () => server)
 /** The route file also serves the page's POST; that handler is server code, which never runs in the browser. */
 vi.mock('~/server/signup/actions', () => ({ handleSignup: vi.fn() }))
 
-function openSignup(state: SignupPage, query = '', signup: SignupMode = 'open') {
+function openSignup(state: SignupPage, query = '', signup: SignupMode = 'open', locale: 'en' | 'en-XA' = 'en') {
   server.getSignupPage.mockResolvedValue(state)
   server.getSignInAvailable.mockResolvedValue({ signIn: true, mail: true, signup })
-  return mountRoute(Route, '/signup', { sourceUrl: null }, { url: `/signup${query}`, context: { viewer: null } })
+  return mountRoute(
+    Route,
+    '/signup',
+    { sourceUrl: null },
+    { url: `/signup${query}`, context: { viewer: null, locale } },
+  )
 }
 
 const heading = page.getByRole('heading', { level: 1, name: 'Create an account' })
@@ -199,5 +205,49 @@ describe('the sign-up page, finishing', () => {
     await openSignup({ state: 'ready', kind: 'invite', email: null }, '?token=t1&error=limited')
     await expect.element(usernameField).toBeVisible()
     expect(alert.query()).toBeNull()
+  })
+})
+
+/** A reader's own address and name stay as they are in every language, so they're accented here. */
+const READY: SignupPage = { state: 'ready', kind: 'email', email: 'émïlé@éxàmplé.org' }
+
+/** Every state the page shows, for its text in English and in the pseudo-locale. */
+const STATES: [string, SignupPage, string, SignupMode][] = [
+  ['signed in', { state: 'signed-in', username: 'émïlé' }, '', 'open'],
+  ['sign-up off', { state: 'off' }, '', 'off'],
+  ['by invitation only', { state: 'invite-only' }, '', 'invite'],
+  ['asking for a link', { state: 'request' }, '', 'open'],
+  ['after the link was sent', { state: 'request' }, '?status=sent', 'open'],
+  ...['invalid', 'limited', 'busy', 'unavailable'].map((error): [string, SignupPage, string, SignupMode] => [
+    `asking for a link after the error ${error}`,
+    { state: 'request' },
+    `?error=${error}`,
+    'open',
+  ]),
+  ['closed', { state: 'closed' }, '', 'invite'],
+  ['unavailable', { state: 'unavailable' }, '', 'open'],
+  ['with a dead link, sign-up open', { state: 'invalid' }, '', 'open'],
+  ['with a dead link, by invitation', { state: 'invalid' }, '', 'invite'],
+  ['finishing from an email', READY, '', 'open'],
+  ['finishing from an invite', { state: 'ready', kind: 'invite', email: null }, '', 'invite'],
+  ...['username', 'taken', 'mismatch', 'unavailable'].map((error): [string, SignupPage, string, SignupMode] => [
+    `finishing after the error ${error}`,
+    READY,
+    `?error=${error}`,
+    'open',
+  ]),
+  ...['', 'short', 'long', 'username'].map((reason): [string, SignupPage, string, SignupMode] => [
+    `finishing after a refused password ${reason}`,
+    READY,
+    `?error=policy&reason=${reason}`,
+    'open',
+  ]),
+]
+
+describe('the sign-up page’s text', () => {
+  it.each(STATES)('reads in English as it did before translation: %s', async (_state, state, query, mode) => {
+    const router = await openSignup(state, query, mode)
+    await expect.element(heading).toBeVisible()
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

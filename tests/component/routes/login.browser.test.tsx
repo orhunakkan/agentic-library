@@ -11,6 +11,7 @@ import { SHARE_CACHE, sharedFileUrl } from '~/shared/share/stash'
 import type { SignupMode } from '~/shared/signup/signup'
 import { BOOK_ID } from '../../fixtures/private-books'
 import { expectNoAxeViolations } from '../../support/client/axe'
+import { pageTitle, visibleText } from '../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../support/client/router'
 
 /** What getSignInAvailable sends: whether sign-in, mail and sign-up are set up on this server. */
@@ -210,5 +211,33 @@ describe('the sign-in page’s notices', () => {
     await openLogin('?status=password-reset')
     await expect.element(page.getByRole('status')).toBeVisible()
     expect(localStorage.getItem(episodeKey(slug, '1'))).not.toBeNull()
+  })
+})
+
+/**
+ * Every state the page shows, for its text in English and in the pseudo-locale. The provider's name is accented, as
+ * data a reader typed or a server named stays as it is in every language.
+ */
+const STATES: [string, string, SignInAvailable][] = [
+  ['asking to sign in', '', OPEN],
+  ['with single sign-on', '', { ...OPEN, sso: { name: 'Ķéýçłóåķ' } }],
+  ['by invitation, with mail', '', { ...OPEN, signup: 'invite' }],
+  ['by invitation, without mail', '', { ...OPEN, mail: false, signup: 'invite' }],
+  ['with no sign-up, with mail', '', { ...OPEN, signup: 'off' }],
+  ['with no sign-up, without mail', '', { ...OPEN, mail: false, signup: 'off' }],
+  ['without a database', '', { ...OPEN, signIn: false }],
+  ...['invalid', 'unavailable', 'sso-unlinked', 'sso-failed', 'sso-not-allowed', 'sso-taken'].map(
+    (error): [string, string, SignInAvailable] => [`after the error ${error}`, `?error=${error}`, OPEN],
+  ),
+  ['after deleting the account', '?status=account-deleted', OPEN],
+  ['after a password reset', '?status=password-reset', OPEN],
+]
+
+describe('the sign-in page’s text', () => {
+  it.each(STATES)('reads in English as it did before translation: %s', async (_state, query, available) => {
+    const router = await openLogin(query, available)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    if (available.signIn) await expect.element(page.getByTestId('passkey-sign-in')).toBeVisible()
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

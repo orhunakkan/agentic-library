@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/reset-password'
 import type { ResetPage } from '~/server/email/actions'
 import { expectNoAxeViolations } from '../../support/client/axe'
+import { pageTitle, visibleText } from '../../support/client/i18n'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -13,13 +14,13 @@ vi.mock('~/server/account-functions', () => server)
 /** The route file also serves the page's POST; that handler is server code, which never runs in the browser. */
 vi.mock('~/server/email/actions', () => ({ handleResetPassword: vi.fn() }))
 
-function openReset(state: ResetPage, query = '?token=t1') {
+function openReset(state: ResetPage, query = '?token=t1', locale: 'en' | 'en-XA' = 'en') {
   server.getResetPage.mockResolvedValue(state)
   return mountRoute(
     Route,
     '/reset-password',
     { sourceUrl: null },
-    { url: `/reset-password${query}`, context: { viewer: null } },
+    { url: `/reset-password${query}`, context: { viewer: null, locale } },
   )
 }
 
@@ -96,5 +97,31 @@ describe('the reset-password page', () => {
     await expect
       .element(page.getByRole('link', { name: 'Ask for a new one' }))
       .toHaveAttribute('href', '/forgot-password')
+  })
+})
+
+/** A reader's name stays as it is in every language, so it's accented here. */
+const ACCENTED: ResetPage = { state: 'ready', username: 'émïlé' }
+
+/** Every state the page shows, for its text in English and in the pseudo-locale. */
+const STATES: [string, ResetPage, string][] = [
+  ['without mail', { state: 'off' }, ''],
+  ['unavailable', { state: 'unavailable' }, ''],
+  ['with a dead link', { state: 'invalid' }, ''],
+  ['asking for a new password', ACCENTED, '?token=t1'],
+  ['after the passwords differed', ACCENTED, '?token=t1&error=mismatch'],
+  ['after the reset failed', ACCENTED, '?token=t1&error=unavailable'],
+  ...['', 'short', 'long', 'username'].map((reason): [string, ResetPage, string] => [
+    `after a refused password ${reason}`,
+    ACCENTED,
+    `?token=t1&error=policy&reason=${reason}`,
+  ]),
+]
+
+describe('the reset-password page’s text', () => {
+  it.each(STATES)('reads in English as it did before translation: %s', async (_state, state, query) => {
+    const router = await openReset(state, query)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

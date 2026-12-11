@@ -1,0 +1,358 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the sign-up page’s text > reads in English as it did before translation: after the link was sent 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours.",
+    "Use a different address",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: asking for a link 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "Email address",
+    "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",
+    "Send sign-up link",
+    "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. Privacy has the details. Making an account means you agree to the Terms.",
+    "Already have an account? Sign in",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: asking for a link after the error busy 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "Sign-up is busy today. Try again tomorrow.",
+    "Email address",
+    "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",
+    "Send sign-up link",
+    "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. Privacy has the details. Making an account means you agree to the Terms.",
+    "Already have an account? Sign in",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: asking for a link after the error invalid 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "Enter an email address, like name@example.com.",
+    "Email address",
+    "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",
+    "Send sign-up link",
+    "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. Privacy has the details. Making an account means you agree to the Terms.",
+    "Already have an account? Sign in",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: asking for a link after the error limited 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "Too many sign-up requests from this network. Try again in an hour.",
+    "Email address",
+    "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",
+    "Send sign-up link",
+    "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. Privacy has the details. Making an account means you agree to the Terms.",
+    "Already have an account? Sign in",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: asking for a link after the error unavailable 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "Sign-up isn’t working right now. Try again in a few minutes.",
+    "Email address",
+    "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",
+    "Send sign-up link",
+    "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. Privacy has the details. Making an account means you agree to the Terms.",
+    "Already have an account? Sign in",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: by invitation only 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Accounts on Folio are by invitation. If the site’s owner sent you an invite link, open it to create your account.",
+    "Sign in",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: closed 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Sign-up is closed on this server. Accounts are created by the site’s owner.",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing after a refused password  1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "For émïlé@éxàmplé.org.",
+    "Choose a different password.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing after a refused password long 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "For émïlé@éxàmplé.org.",
+    "Use at most 256 characters.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing after a refused password short 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "For émïlé@éxàmplé.org.",
+    "Use at least 15 characters.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing after a refused password username 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "For émïlé@éxàmplé.org.",
+    "Don’t use your username.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing after the error mismatch 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "For émïlé@éxàmplé.org.",
+    "The new passwords don’t match.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing after the error taken 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "For émïlé@éxàmplé.org.",
+    "That username isn’t available. Try another.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing after the error unavailable 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "For émïlé@éxàmplé.org.",
+    "Sign-up isn’t working right now. Try again in a few minutes.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing after the error username 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "For émïlé@éxàmplé.org.",
+    "Usernames are 3 to 32 characters: lowercase letters, digits, - and _, starting with a letter or digit.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing from an email 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "For émïlé@éxàmplé.org.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: finishing from an invite 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "You’ve been invited to Folio.",
+    "Username",
+    "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later.",
+    "Password",
+    "15 to 256 characters.",
+    "Confirm password",
+    "Create account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: sign-up off 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Sign-up is closed on this server. Accounts are created by the site’s owner.",
+    "Sign in",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: signed in 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "You’re signed in as émïlé. Sign out first to create another account.",
+    "Your account",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: unavailable 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "Sign-up isn’t working right now. Try again in a few minutes.",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: with a dead link, by invitation 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "This link has expired or was already used.",
+    "Ask the site’s owner for a new invite.",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
+
+exports[`the sign-up page’s text > reads in English as it did before translation: with a dead link, sign-up open 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Create an account",
+    "This link has expired or was already used.",
+    "Ask for a new one",
+  ],
+  "title": "Create an account | Folio",
+}
+`;
