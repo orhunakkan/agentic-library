@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import type { ReviewResult } from '~/shared/flashcards/schedule'
 
@@ -13,8 +15,11 @@ export const currentCard = (queue: ReviewQueue): FlashcardView | null => queue.c
 
 export const isFinished = (queue: ReviewQueue) => queue.at >= queue.cards.length
 
-export const progress = (queue: ReviewQueue) =>
-  `Card ${Math.min(queue.at + 1, queue.cards.length)} of ${queue.cards.length}`
+export function progress(queue: ReviewQueue): MessageDescriptor {
+  const at = Math.min(queue.at + 1, queue.cards.length)
+  const total = queue.cards.length
+  return msg`Card ${at} of ${total}`
+}
 
 export function grade(queue: ReviewQueue, result: ReviewResult, updated: FlashcardView): ReviewQueue {
   const card = currentCard(queue)

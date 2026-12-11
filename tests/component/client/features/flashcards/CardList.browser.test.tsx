@@ -6,7 +6,10 @@ import type { FlashcardErrorCode } from '~/server/flashcards/actions'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import { isObject } from '~/shared/lib/json-shape'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+
+const english = testI18n('en')
 
 const WHO = {
   id: '6f1c0000-0000-4000-8000-000000000001',
@@ -131,7 +134,7 @@ describe('CardList', () => {
     await who.getByRole('button', { name: 'Delete this card' }).click()
     const confirm = who.getByRole('button', { name: 'Delete', exact: true })
     await confirm.click()
-    await expect.element(who.getByRole('alert')).toHaveTextContent(DELETE_PROBLEM)
+    await expect.element(who.getByRole('alert')).toHaveTextContent(english._(DELETE_PROBLEM))
     expect(onDeleted).not.toHaveBeenCalled()
     await confirm.click()
     await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledExactlyOnceWith(WHO.id))

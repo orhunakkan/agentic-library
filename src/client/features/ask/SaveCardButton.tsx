@@ -1,6 +1,7 @@
+import { useLingui } from '@lingui/react'
 import { Check, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { saveProblemText } from '~/client/features/flashcards/flashcard-problems'
+import { saveProblemMessage } from '~/client/features/flashcards/flashcard-problems'
 import { type FlashcardProblem, type NewCardRequest, saveCard } from '~/client/features/flashcards/flashcards-client'
 
 export type SaveState =
@@ -48,6 +49,7 @@ const LABEL: Record<Exclude<SaveState['state'], 'idle' | 'failed'>, string> = {
 }
 
 export function SaveCardButton({ state, label, onSave }: { state: SaveState; label: string; onSave: () => void }) {
+  const { i18n } = useLingui()
   const done = isSaved(state)
   const text = state.state === 'idle' || state.state === 'failed' ? label : LABEL[state.state]
   return (
@@ -64,7 +66,7 @@ export function SaveCardButton({ state, label, onSave }: { state: SaveState; lab
       </button>
       {state.state === 'failed' && (
         <p role="alert" className="text-[12.5px] text-r-ink" data-testid="ask-save-card-error">
-          {saveProblemText(state.problem)}
+          {i18n._(saveProblemMessage(state.problem, i18n.locale))}
         </p>
       )}
     </div>

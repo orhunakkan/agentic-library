@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/flashcards/index'
 import type { BookFlashcards, FlashcardBookSummary, FlashcardView } from '~/shared/flashcards/contract'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { pageText } from '../../../../support/client/page-text'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
@@ -171,5 +172,54 @@ describe('the flashcards page’s text', () => {
     await page.getByTestId('card-editor-save').click()
     await expect.element(page.getByTestId('card-editor-problem')).toBeVisible()
     expect(page.getByTestId('card-editor-problem').element().textContent).toMatchSnapshot()
+  })
+})
+
+const PSEUDO: TestRouteContext = { viewer: { username: 'ádá' }, locale: 'en-XA' }
+const shownWords = (router: Awaited<ReturnType<typeof open>>) =>
+  untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio', 'Anki'])
+
+describe('the flashcards page in the pseudo-locale', () => {
+  it.each([
+    ['no cards', [], undefined],
+    ['books with cards', [WÁĻĐÉŃ, ÉŚŚÁÝŚ, ĜÓŃÉ], undefined],
+    ...(['deleted-book', 'missing', 'invalid', 'unavailable'] as const).map(
+      (status) => [`notice ${status}`, [WÁĻĐÉŃ], status] as const,
+    ),
+  ] as const)('leaves no English: %s', async (_state, books, status) => {
+    server.getFlashcardBooks.mockResolvedValue({ kind: 'books', books: [...books] })
+    const router = await open(status ? `?status=${status}` : '', PSEUDO)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(shownWords(router)).toEqual([])
+  })
+
+  it.each(Object.keys(BOOK_STEPS))('leaves no English: a book, %s', async (step) => {
+    server.getBookFlashcards.mockResolvedValue(BOOK)
+    const router = await open('?book=walden', PSEUDO)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await BOOK_STEPS[step]?.()
+    expect(shownWords(router)).toEqual([])
+  })
+
+  it.each([
+    ['no cards', { ...BOOK, cards: [], due: [] }],
+    ['nothing due', { ...BOOK, cards: [LATER], due: [] }],
+  ])('leaves no English: a book with %s', async (_state, answer) => {
+    server.getBookFlashcards.mockResolvedValue(answer)
+    const router = await open('?book=walden', PSEUDO)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(shownWords(router)).toEqual([])
+  })
+
+  it.each(SAVE_REFUSALS)('leaves no English in a save problem: %s', async (_problem, status, body) => {
+    fetchSpy.mockResolvedValue(json(status, body))
+    server.getBookFlashcards.mockResolvedValue(BOOK)
+    await open('?book=walden', PSEUDO)
+    await page.getByTestId('flashcards-new').click()
+    await page.getByTestId('card-editor-front').fill('Ƒŕóñţ')
+    await page.getByTestId('card-editor-back').fill('Ɓáçķ')
+    await page.getByTestId('card-editor-save').click()
+    await expect.element(page.getByTestId('card-editor-problem')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), ['Folio', 'Anki'])).toEqual([])
   })
 })

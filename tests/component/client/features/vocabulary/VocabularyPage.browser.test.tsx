@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import { saveProblemText } from '~/client/features/flashcards/flashcard-problems'
+import { saveProblemMessage } from '~/client/features/flashcards/flashcard-problems'
+import type { FlashcardProblem } from '~/client/features/flashcards/flashcards-client'
 import { BookVocabularyPage, VocabularyBooksPage } from '~/client/features/vocabulary/VocabularyPage'
 import type { BookVocabulary, WordBookSummary, WordView } from '~/shared/vocabulary/contract'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+
+const english = testI18n('en')
+const saveProblemText = (problem: FlashcardProblem) => english._(saveProblemMessage(problem, 'en'))
 
 const WALDEN = { slug: 'walden', title: 'Walden', removed: false, words: 3, activeAt: '2026-11-20T10:00:00Z' }
 const ESSAYS = { slug: 'essays', title: 'Essays', removed: false, words: 1, activeAt: '2026-11-10T10:00:00Z' }

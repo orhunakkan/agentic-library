@@ -1,7 +1,9 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
+import { formatNumber } from '~/shared/i18n/intl-format'
 import { codePointCount } from '~/shared/lib/code-point-count'
-import { saveProblemText } from './flashcard-problems'
+import { saveProblemMessage } from './flashcard-problems'
 import type { FlashcardProblem } from './flashcards-client'
 
 export interface CardText {
@@ -42,7 +44,7 @@ const LOOKS = {
 export function CardEditor({
   initial,
   look,
-  saveLabel = 'Save',
+  saveLabel,
   onSave,
   onCancel,
 }: {
@@ -52,6 +54,7 @@ export function CardEditor({
   onSave: (text: CardText) => Promise<FlashcardProblem | null>
   onCancel: () => void
 }) {
+  const { t, i18n } = useLingui()
   const id = useId()
   const front = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState(initial)
@@ -91,10 +94,10 @@ export function CardEditor({
     <div className="space-y-1">
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={`${id}-${side}`} className={classes.label}>
-          {side === 'front' ? 'Front' : 'Back'}
+          {side === 'front' ? t`Front` : t`Back`}
         </label>
         <p id={`${id}-${side}-count`} className={count > max ? classes.over : classes.count}>
-          {count.toLocaleString('en-GB')} / {max.toLocaleString('en-GB')}
+          {formatNumber(i18n.locale, count)} / {formatNumber(i18n.locale, max)}
         </p>
       </div>
       <textarea
@@ -118,7 +121,7 @@ export function CardEditor({
       {field('back', BACK_MAX, backCount, 4)}
       {problem && (
         <p role="alert" data-testid="card-editor-problem" className={classes.problem}>
-          {saveProblemText(problem)}
+          {t(saveProblemMessage(problem, i18n.locale))}
         </p>
       )}
       <div className="flex items-center gap-2">
@@ -129,7 +132,7 @@ export function CardEditor({
           disabled={saving || !ready}
           className={`inline-flex min-h-9 items-center rounded-full px-4 text-[13px] font-semibold transition disabled:opacity-50 ${classes.save}`}
         >
-          {saveLabel}
+          {saveLabel ?? t`Save`}
         </button>
         <button
           type="button"
@@ -137,7 +140,7 @@ export function CardEditor({
           onClick={onCancel}
           className={`inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition ${classes.cancel}`}
         >
-          Cancel
+          <Trans>Cancel</Trans>
         </button>
       </div>
     </div>

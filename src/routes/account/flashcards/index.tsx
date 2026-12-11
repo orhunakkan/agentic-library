@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import {
   BookFlashcardsPage,
@@ -6,6 +7,7 @@ import {
 } from '~/client/features/flashcards/FlashcardsPage'
 import { getBookFlashcards, getFlashcardBooks } from '~/server/account-functions'
 import { handleFlashcardsForm } from '~/server/flashcards/actions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 
 interface FlashcardsSearch {
@@ -26,7 +28,12 @@ export const Route = createFileRoute('/account/flashcards/')({
   },
   loaderDeps: ({ search }) => ({ book: search.book }),
   loader: ({ deps }) => (deps.book ? getBookFlashcards({ data: { book: deps.book } }) : getFlashcardBooks()),
-  head: () => ({ meta: [{ title: `Flashcards | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Flashcards`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleFlashcardsForm(request) } },
   component: FlashcardsScreen,

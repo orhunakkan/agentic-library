@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { DELETE_PROBLEM, REVIEW_PROBLEM, saveProblemText } from '~/client/features/flashcards/flashcard-problems'
+import { DELETE_PROBLEM, REVIEW_PROBLEM, saveProblemMessage } from '~/client/features/flashcards/flashcard-problems'
+import type { FlashcardProblem } from '~/client/features/flashcards/flashcards-client'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
-describe('saveProblemText', () => {
+const english = testI18n('en')
+const saveProblemText = (problem: FlashcardProblem) => english._(saveProblemMessage(problem, 'en'))
+
+describe('saveProblemMessage', () => {
   it('says each reason a card wasn’t saved', () => {
     expect(saveProblemText('quota-book')).toBe(
       'You’ve reached 1,000 flashcards for this book. Delete some on the Flashcards page to save more.',
@@ -16,7 +21,13 @@ describe('saveProblemText', () => {
   })
 
   it('has fixed text for a failed grade and a failed delete', () => {
-    expect(REVIEW_PROBLEM).toBe('Couldn’t save that. Try again.')
-    expect(DELETE_PROBLEM).toBe('Couldn’t delete the card. Try again.')
+    expect(english._(REVIEW_PROBLEM)).toBe('Couldn’t save that. Try again.')
+    expect(english._(DELETE_PROBLEM)).toBe('Couldn’t delete the card. Try again.')
+  })
+
+  it('leaves no English in the pseudo-locale', () => {
+    const pseudo = testI18n('en-XA')
+    const problems: FlashcardProblem[] = ['quota-book', 'quota-user', 'signed_out', 'exists', 'failed']
+    expect(untranslatedWords(problems.map((problem) => pseudo._(saveProblemMessage(problem, 'en-XA'))))).toEqual([])
   })
 })

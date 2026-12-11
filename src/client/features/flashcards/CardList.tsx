@@ -1,5 +1,7 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
+import { placeLabel } from '~/client/features/highlights/highlight-text'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import { CardEditor } from './CardEditor'
 import { dueLabel } from './dates'
@@ -18,7 +20,7 @@ export function CardList({
   if (!cards.length)
     return (
       <p className="text-[14.5px] text-muted" data-testid="flashcards-cards-empty">
-        No cards left in this book.
+        <Trans>No cards left in this book.</Trans>
       </p>
     )
   return (
@@ -43,6 +45,7 @@ function CardItem({
   onDeleted: () => void
   onEdited: (card: FlashcardView) => void
 }) {
+  const { t, i18n } = useLingui()
   const [confirming, setConfirming] = useState(false)
   const [editing, setEditing] = useState(false)
   const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
@@ -66,6 +69,7 @@ function CardItem({
     if (result.ok || result.problem === 'not_found') onDeleted()
     else setState('failed')
   }
+  const place = card.source ? placeLabel(i18n, card.source.label) : ''
   if (editing)
     return (
       <li className="py-4 text-[14.5px] first:pt-0 last:pb-0" data-testid="flashcards-card" data-key={card.id}>
@@ -96,11 +100,11 @@ function CardItem({
             data-key={card.id}
             className="text-accent underline-offset-2 hover:underline"
           >
-            From {card.source.label}
+            {t`From ${place}`}
           </AppLink>
         )}
         <span suppressHydrationWarning data-testid="flashcards-card-due" data-key={card.id}>
-          {dueLabel(card.dueAt, new Date())}
+          {t(dueLabel(card.dueAt, new Date(), i18n.locale))}
         </span>
         <button
           ref={editButton}
@@ -114,11 +118,15 @@ function CardItem({
           data-testid="flashcards-card-edit"
           data-key={card.id}
         >
-          Edit<span className="sr-only"> this card</span>
+          <Trans>
+            Edit<span className="sr-only"> this card</span>
+          </Trans>
         </button>
         {confirming ? (
           <span className="inline-flex flex-wrap items-center gap-2">
-            <span className="text-ink">Delete this card?</span>
+            <span className="text-ink">
+              <Trans>Delete this card?</Trans>
+            </span>
             <button
               type="button"
               onClick={() => void remove()}
@@ -127,7 +135,7 @@ function CardItem({
               data-testid="flashcards-card-delete-confirm"
               data-key={card.id}
             >
-              Delete
+              <Trans>Delete</Trans>
             </button>
             <button
               type="button"
@@ -139,7 +147,7 @@ function CardItem({
               data-testid="flashcards-card-delete-cancel"
               data-key={card.id}
             >
-              Cancel
+              <Trans>Cancel</Trans>
             </button>
           </span>
         ) : (
@@ -150,7 +158,9 @@ function CardItem({
             data-testid="flashcards-card-delete"
             data-key={card.id}
           >
-            Delete<span className="sr-only"> this card</span>
+            <Trans>
+              Delete<span className="sr-only"> this card</span>
+            </Trans>
           </button>
         )}
       </div>
@@ -161,7 +171,7 @@ function CardItem({
           data-testid="flashcards-card-delete-error"
           data-key={card.id}
         >
-          {DELETE_PROBLEM}
+          {t(DELETE_PROBLEM)}
         </p>
       )}
     </li>

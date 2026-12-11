@@ -1,9 +1,13 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
 import { useMounted } from '~/client/lib/use-mounted'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import type { ReviewResult } from '~/shared/flashcards/schedule'
+import { formatNumber } from '~/shared/i18n/intl-format'
 import { nextDueLine } from './dates'
 import { REVIEW_PROBLEM } from './flashcard-problems'
 import { reviewCard } from './flashcards-client'
@@ -17,16 +21,16 @@ const gradeButton =
 const plain = 'border-line text-ink hover:bg-panel/60'
 
 /** The four grades, in Anki's words and order, each on its number key. */
-const GRADES: readonly { grade: ReviewResult; label: string; key: string; look: string }[] = [
-  { grade: 'again', label: 'Again', key: '1', look: plain },
-  { grade: 'hard', label: 'Hard', key: '2', look: plain },
+const GRADES: readonly { grade: ReviewResult; label: MessageDescriptor; key: string; look: string }[] = [
+  { grade: 'again', label: msg`Again`, key: '1', look: plain },
+  { grade: 'hard', label: msg`Hard`, key: '2', look: plain },
   {
     grade: 'good',
-    label: 'Good',
+    label: msg`Good`,
     key: '3',
     look: 'border-transparent bg-accent-fill text-on-accent hover:brightness-105',
   },
-  { grade: 'easy', label: 'Easy', key: '4', look: 'border-accent-line text-accent hover:bg-accent/10' },
+  { grade: 'easy', label: msg`Easy`, key: '4', look: 'border-accent-line text-accent hover:bg-accent/10' },
 ]
 
 export function ReviewSession({
@@ -40,6 +44,7 @@ export function ReviewSession({
   deleted: string[]
   onGraded: (card: FlashcardView) => void
 }) {
+  const { t, i18n } = useLingui()
   const hydrated = useMounted()
   const [queue, setQueue] = useState<ReviewQueue | null>(null)
   const [shown, setShown] = useState(false)
@@ -54,6 +59,7 @@ export function ReviewSession({
   }, [deleted])
 
   const live = due.filter((c) => !deleted.includes(c.id))
+  const dueCount = formatNumber(i18n.locale, live.length)
   const card = queue ? currentCard(queue) : null
   const finished = queue !== null && isFinished(queue)
 
@@ -98,7 +104,7 @@ export function ReviewSession({
   if (!hydrated)
     body = (
       <p className="text-[14.5px] text-muted" data-testid="review-needs-js">
-        Reviewing needs JavaScript.
+        <Trans>Reviewing needs JavaScript.</Trans>
       </p>
     )
   else if (finished) {
@@ -111,14 +117,14 @@ export function ReviewSession({
           suppressHydrationWarning
           data-testid="review-finished"
         >
-          {nextDueLine(soonest(cards), new Date(), true)}
+          {t(nextDueLine(soonest(cards), new Date(), true, i18n.locale))}
         </p>
         <Link
           to="/account/flashcards"
           data-testid="review-back"
           className="font-medium text-accent underline-offset-2 hover:underline"
         >
-          Back to all books
+          <Trans>Back to all books</Trans>
         </Link>
       </div>
     )
@@ -132,18 +138,18 @@ export function ReviewSession({
           setShown(false)
         }}
       >
-        Start review ({live.length.toLocaleString('en-GB')})
+        {t`Start review (${dueCount})`}
       </Button>
     ) : (
       <p className="text-[14.5px] text-muted" suppressHydrationWarning data-testid="review-next-due">
-        {nextDueLine(soonest(cards), new Date(), false)}
+        {t(nextDueLine(soonest(cards), new Date(), false, i18n.locale))}
       </p>
     )
   } else {
     body = (
       <div className="space-y-4">
         <p className="text-[13px] font-medium text-muted" aria-live="polite" data-testid="review-progress">
-          {progress(queue)}
+          {t(progress(queue))}
         </p>
         <p
           ref={front}
@@ -161,7 +167,7 @@ export function ReviewSession({
               data-testid="review-answer"
               className="border-t border-line pt-4 text-[15.5px] leading-relaxed whitespace-pre-line text-ink outline-none [overflow-wrap:anywhere]"
             >
-              <span className="sr-only">Answer: </span>
+              <span className="sr-only">{t`Answer:`} </span>
               {card.back}
             </p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -174,7 +180,7 @@ export function ReviewSession({
                   data-testid={`review-${grade}`}
                   className={`${gradeButton} ${look}`}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -184,25 +190,25 @@ export function ReviewSession({
                 data-testid="review-error"
                 className="flex flex-wrap items-center gap-3 text-[14px] text-ink"
               >
-                <p>{REVIEW_PROBLEM}</p>
+                <p>{t(REVIEW_PROBLEM)}</p>
                 <button
                   type="button"
                   onClick={() => void send(failed)}
                   data-testid="review-retry"
                   className="inline-flex h-10 items-center rounded-full border border-line px-4 text-[13.5px] font-medium hover:bg-panel/60"
                 >
-                  Retry
+                  <Trans>Retry</Trans>
                 </button>
               </div>
             )}
           </>
         ) : (
           <Button type="button" onClick={() => setShown(true)} data-testid="review-show-answer">
-            Show answer
+            <Trans>Show answer</Trans>
           </Button>
         )}
         <p className="hidden text-[12.5px] text-muted min-[900px]:block">
-          Space shows the answer · 1 Again · 2 Hard · 3 Good · 4 Easy
+          <Trans>Space shows the answer · 1 Again · 2 Hard · 3 Good · 4 Easy</Trans>
         </p>
       </div>
     )
@@ -215,7 +221,7 @@ export function ReviewSession({
       className="mt-8 rounded-[22px] border border-line bg-surface p-5 md:p-6"
     >
       <h2 id="review-title" className="mb-4 font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
-        Review
+        <Trans>Review</Trans>
       </h2>
       {body}
     </section>

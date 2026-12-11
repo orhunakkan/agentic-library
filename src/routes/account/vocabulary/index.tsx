@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import {
   BookVocabularyPage,
@@ -8,6 +9,7 @@ import {
 } from '~/client/features/vocabulary/VocabularyPage'
 import { getBookVocabulary, getVocabularyBooks } from '~/server/account-functions'
 import { handleVocabularyForm } from '~/server/vocabulary/actions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 
 interface VocabularySearch {
@@ -38,7 +40,12 @@ export const Route = createFileRoute('/account/vocabulary/')({
   },
   loaderDeps: ({ search }) => ({ book: search.book }),
   loader: ({ deps }) => (deps.book ? getBookVocabulary({ data: { book: deps.book } }) : getVocabularyBooks()),
-  head: () => ({ meta: [{ title: `Words | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Words`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleVocabularyForm(request) } },
   component: VocabularyScreen,

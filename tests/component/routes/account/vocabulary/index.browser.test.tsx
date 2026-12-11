@@ -1,12 +1,17 @@
 import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import { saveProblemText } from '~/client/features/flashcards/flashcard-problems'
+import { saveProblemMessage } from '~/client/features/flashcards/flashcard-problems'
+import type { FlashcardProblem } from '~/client/features/flashcards/flashcards-client'
 import { Route } from '~/routes/account/vocabulary/index'
 import type { BookVocabularyState, VocabularyBooksState } from '~/server/vocabulary/page'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { pageText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
+
+const english = testI18n('en')
+const saveProblemText = (problem: FlashcardProblem) => english._(saveProblemMessage(problem, 'en'))
 
 type Books = Extract<VocabularyBooksState, { kind: 'all' }>
 type Book = Extract<BookVocabularyState, { kind: 'book' }>
@@ -174,5 +179,38 @@ describe('the words page’s text', () => {
     await page.getByTestId('vocabulary-word-make-card').first().click()
     await expect.element(page.getByTestId('vocabulary-word-card-error').first()).toBeVisible()
     expect(pageText(router)).toMatchSnapshot()
+  })
+})
+
+describe('the words page in the pseudo-locale', () => {
+  const openPseudo = (query: string) =>
+    mountRoute(
+      Route,
+      '/account/vocabulary/',
+      { sourceUrl: null },
+      { url: `/account/vocabulary${query}`, context: { viewer: { username: 'ádá' }, locale: 'en-XA' } },
+    )
+
+  it.each(TEXT_STATES)('leaves no English: %s', async (state, query) => {
+    server.getVocabularyBooks.mockResolvedValue(
+      state === 'no books' ? { ...BOOKS, saveWords: false, books: [] } : BOOKS,
+    )
+    server.getBookVocabulary.mockResolvedValue(query.endsWith('&empty') ? { ...ŴÁĻĐÉŃ, words: [] } : ŴÁĻĐÉŃ)
+    const router = await openPseudo(query.replace('&empty', ''))
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
+  })
+
+  it('leaves no English: deleting a word, and errors', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 500 }))
+    server.getBookVocabulary.mockResolvedValue(ŴÁĻĐÉŃ)
+    await openPseudo('?book=walden')
+    await page.getByTestId('vocabulary-word-delete').first().click()
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
+    await page.getByTestId('vocabulary-word-delete-confirm').click()
+    await expect.element(page.getByTestId('vocabulary-word-delete-error')).toBeVisible()
+    await page.getByTestId('vocabulary-word-make-card').first().click()
+    await expect.element(page.getByTestId('vocabulary-word-card-error').first()).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
   })
 })

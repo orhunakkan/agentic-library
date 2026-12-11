@@ -7,7 +7,10 @@ import type { FlashcardErrorCode } from '~/server/flashcards/actions'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import { isObject } from '~/shared/lib/json-shape'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+
+const english = testI18n('en')
 
 const card = (id: number, front: string, back: string, dueAt: string) =>
   ({
@@ -300,7 +303,7 @@ describe('ReviewSession', () => {
     await start.click()
     await showAnswer.click()
     await good.click()
-    await expect.element(problem.getByText(REVIEW_PROBLEM)).toBeVisible()
+    await expect.element(problem.getByText(english._(REVIEW_PROBLEM))).toBeVisible()
     await expect.element(words('Card 1 of 2')).toBeVisible()
     expect(onGraded).not.toHaveBeenCalled()
   })
@@ -311,7 +314,7 @@ describe('ReviewSession', () => {
     await start.click()
     await showAnswer.click()
     await again.click()
-    await expect.element(problem.getByText(REVIEW_PROBLEM)).toBeVisible()
+    await expect.element(problem.getByText(english._(REVIEW_PROBLEM))).toBeVisible()
     await problem.getByRole('button', { name: 'Retry' }).click()
     await expect.element(words('Card 2 of 3')).toBeVisible()
     await expect.element(problem).not.toBeInTheDocument()

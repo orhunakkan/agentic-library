@@ -16,6 +16,16 @@ msgstr ""
 msgid "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
 msgstr ""
 
+#. placeholder {0}: book.cards
+#: src/client/features/flashcards/dates.ts
+msgid "{0, plural, one {# card · {due} due} other {# cards · {due} due}}"
+msgstr ""
+
+#. placeholder {0}: book.cards
+#: src/client/features/flashcards/dates.ts
+msgid "{0, plural, one {# card · next due {day}} other {# cards · next due {day}}}"
+msgstr ""
+
 #. placeholder {0}: downloads.length
 #: src/client/features/offline/device-downloads.ts
 msgid "{0, plural, one {# download, {size} in all} other {# downloads, {size} in all}}"
@@ -44,6 +54,16 @@ msgstr ""
 #. placeholder {0}: books.length
 #: src/routes/library/$series/index.tsx
 msgid "{0, plural, one {# volume} other {# volumes}}"
+msgstr ""
+
+#. placeholder {0}: book.words
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "{0, plural, one {# word} other {# words}}"
+msgstr ""
+
+#. placeholder {0}: word.lookups
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "{0, plural, one {Looked up once} other {Looked up # times}}"
 msgstr ""
 
 #. placeholder {0}: journal.total
@@ -171,6 +191,14 @@ msgstr ""
 
 #: src/client/features/daily-review/DailyReviewCard.tsx
 msgid "{left, plural, one {# highlight to look back on} other {# highlights to look back on}}"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "{made, plural, one {Made # flashcard first.} other {Made # flashcards first.}}"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "{made, plural, one {Made # flashcard. Review it on the Flashcards page.} other {Made # flashcards. Review them on the Flashcards page.}}"
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -334,6 +362,11 @@ msgstr ""
 msgid "{written} of {max}"
 msgstr ""
 
+#: src/client/features/flashcards/FlashcardsPage.tsx
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "← All books"
+msgstr ""
+
 #: src/client/features/account/StorageSection.tsx
 msgid "<0>{label}:</0> {text}"
 msgstr ""
@@ -371,6 +404,10 @@ msgstr ""
 msgid "5 stars"
 msgstr ""
 
+#: src/client/features/flashcards/flashcard-problems.ts
+msgid "A card with that front already exists in this book."
+msgstr ""
+
 #: src/client/features/account/OpdsSection.tsx
 msgid "A key ends when you revoke it, after 180 days unused, or when you change your password or sign out everywhere."
 msgstr ""
@@ -406,6 +443,8 @@ msgstr ""
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 #: src/client/features/book-journal/JournalPage.tsx
+#: src/client/features/flashcards/FlashcardsPage.tsx
+#: src/client/features/vocabulary/VocabularyPage.tsx
 #: src/routes/account/activity.tsx
 #: src/routes/account/api-keys.tsx
 #: src/routes/account/highlights/index.tsx
@@ -541,6 +580,10 @@ msgstr ""
 msgid "Admin"
 msgstr ""
 
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Again"
+msgstr ""
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "ai_endpoint."
@@ -576,6 +619,10 @@ msgstr ""
 msgid "All books"
 msgstr ""
 
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "All cards ({count})"
+msgstr ""
+
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "All tags"
 msgstr ""
@@ -602,6 +649,10 @@ msgstr ""
 
 #: src/routes/account/api-keys.tsx
 msgid "An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to pages."
+msgstr ""
+
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Answer:"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -756,8 +807,16 @@ msgstr ""
 msgid "Automatic, from the language"
 msgstr ""
 
+#: src/client/features/flashcards/CardEditor.tsx
+msgid "Back"
+msgstr ""
+
 #: src/client/features/removed-books/RemoveFromLibrary.tsx
 msgid "Back in your library."
+msgstr ""
+
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Back to all books"
 msgstr ""
 
 #: src/routes/forgot-password.tsx
@@ -905,13 +964,28 @@ msgstr ""
 #: src/client/features/admin/DeleteUserDialog.tsx
 #: src/client/features/admin/InviteDialog.tsx
 #: src/client/features/book-details/ChapterMatches.tsx
+#: src/client/features/flashcards/CardEditor.tsx
+#: src/client/features/flashcards/CardList.tsx
 #: src/client/features/listen-queue/UpNext.tsx
 #: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
+#: src/client/features/vocabulary/VocabularyPage.tsx
 #: src/routes/account/index.tsx
 msgid "Cancel"
+msgstr ""
+
+#: src/client/features/flashcards/review-queue.ts
+msgid "Card {at} of {total}"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Card made<0> for {term}</0>"
+msgstr ""
+
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "Cards you saved from Ask, made from your highlights and words, or wrote yourself, by book. Review the ones that are due."
 msgstr ""
 
 #: src/client/features/highlights/highlight-text.ts
@@ -1135,8 +1209,16 @@ msgstr ""
 msgid "Couldn’t check the token with Readwise, try again."
 msgstr ""
 
+#: src/client/features/flashcards/flashcard-problems.ts
+msgid "Couldn’t delete the card. Try again."
+msgstr ""
+
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Couldn’t delete the shelf. Try again."
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Couldn’t delete the word. Try again."
 msgstr ""
 
 #: src/client/features/offline/AudioDownloadButton.tsx
@@ -1159,9 +1241,14 @@ msgstr ""
 msgid "Couldn’t reach Folio. Check your connection and try again."
 msgstr ""
 
+#: src/client/features/flashcards/flashcard-problems.ts
 #: src/client/features/removed-books/removed-books-client.ts
 #: src/client/features/shelves/shelf-list.ts
 msgid "Couldn’t save that. Try again."
+msgstr ""
+
+#: src/client/features/flashcards/flashcard-problems.ts
+msgid "Couldn’t save the card. Try again."
 msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
@@ -1248,8 +1335,10 @@ msgstr ""
 msgid "Day"
 msgstr ""
 
+#: src/client/features/flashcards/CardList.tsx
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/shelves/ShelfActions.tsx
+#: src/client/features/vocabulary/VocabularyPage.tsx
 #: src/routes/account/api-keys.tsx
 msgid "Delete"
 msgstr ""
@@ -1274,6 +1363,14 @@ msgstr ""
 msgid "Delete all highlights in this book"
 msgstr ""
 
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "Delete all<0> cards for {title}</0>"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Delete all<0> words for {title}</0>"
+msgstr ""
+
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Delete highlight and note?"
 msgstr ""
@@ -1294,6 +1391,14 @@ msgstr ""
 msgid "Delete this book"
 msgstr ""
 
+#: src/client/features/flashcards/CardList.tsx
+msgid "Delete this card?"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Delete this word?"
+msgstr ""
+
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Delete user"
 msgstr ""
@@ -1310,8 +1415,16 @@ msgstr ""
 msgid "Delete<0> the</0> entry<1> of {day}</1>"
 msgstr ""
 
+#: src/client/features/flashcards/CardList.tsx
+msgid "Delete<0> this card</0>"
+msgstr ""
+
 #: src/routes/account/highlights/index.tsx
 msgid "Delete<0> this highlight</0>"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Delete<0> this word</0>"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -1326,8 +1439,16 @@ msgstr ""
 msgid "Deleted books are removed at once. Nightly backups keep a copy for up to eight months."
 msgstr ""
 
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "Deleted every card in that book."
+msgstr ""
+
 #: src/routes/account/highlights/index.tsx
 msgid "Deleted every highlight in this book."
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Deleted every word in that book."
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -1385,6 +1506,14 @@ msgstr ""
 
 #: src/client/features/admin/PasswordPanel.tsx
 msgid "Done"
+msgstr ""
+
+#: src/client/features/flashcards/dates.ts
+msgid "Done for now. Next card due on {day}."
+msgstr ""
+
+#: src/client/features/flashcards/dates.ts
+msgid "Done for now. You’ve reviewed every card."
 msgstr ""
 
 #: src/client/features/offline/AudioDownloadButton.tsx
@@ -1448,6 +1577,10 @@ msgstr ""
 msgid "Draw a note"
 msgstr ""
 
+#: src/client/features/flashcards/dates.ts
+msgid "Due now"
+msgstr ""
+
 #: src/client/features/account/OpdsSection.tsx
 msgid "E-reader"
 msgstr ""
@@ -1462,6 +1595,10 @@ msgstr ""
 
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "e.g. To read"
+msgstr ""
+
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Easy"
 msgstr ""
 
 #: src/client/features/book-details/PairedEbook.tsx
@@ -1494,6 +1631,10 @@ msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Edit<0> the entry of {day}</0>"
+msgstr ""
+
+#: src/client/features/flashcards/CardList.tsx
+msgid "Edit<0> this card</0>"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -1645,6 +1786,10 @@ msgstr ""
 msgid "Every other session has been signed out."
 msgstr ""
 
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Every word already has a card."
+msgstr ""
+
 #: src/routes/account/users/index.tsx
 msgid "Everyone who can sign in to Folio. Only admins and auditors see this page."
 msgstr ""
@@ -1679,6 +1824,10 @@ msgstr ""
 
 #: src/routes/account/highlights/index.tsx
 msgid "Export all highlights"
+msgstr ""
+
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "Export for Anki"
 msgstr ""
 
 #: src/routes/account/highlights/index.tsx
@@ -1771,6 +1920,8 @@ msgstr ""
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/client/features/flashcards/FlashcardsPage.tsx
+#: src/routes/account/flashcards/index.tsx
 msgid "Flashcards"
 msgstr ""
 
@@ -1839,6 +1990,11 @@ msgstr ""
 msgid "From"
 msgstr ""
 
+#: src/client/features/flashcards/CardList.tsx
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "From {place}"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "From {site} · saved <0/> · {minutes} min read"
 msgstr ""
@@ -1860,6 +2016,10 @@ msgstr ""
 msgid "From the book’s file"
 msgstr ""
 
+#: src/client/features/flashcards/CardEditor.tsx
+msgid "Front"
+msgstr ""
+
 #: src/client/features/book-details/CoverChooser.tsx
 msgid "Generated from the title"
 msgstr ""
@@ -1872,12 +2032,20 @@ msgstr ""
 msgid "Give the shelf a name."
 msgstr ""
 
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Good"
+msgstr ""
+
 #: src/client/features/highlights/highlight-text.ts
 msgid "Green"
 msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "Groups"
+msgstr ""
+
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Hard"
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -2247,6 +2415,14 @@ msgstr ""
 msgid "Make card"
 msgstr ""
 
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Make card<0> for {term}</0>"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Make cards for all ({withoutCount})"
+msgstr ""
+
 #: src/client/features/account/OpdsSection.tsx
 msgid "Make key"
 msgstr ""
@@ -2358,6 +2534,10 @@ msgstr ""
 msgid "New Anthropic API key"
 msgstr ""
 
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "New card"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "New ElevenLabs API key"
 msgstr ""
@@ -2393,6 +2573,10 @@ msgstr ""
 msgid "New to Folio?"
 msgstr ""
 
+#: src/client/features/flashcards/dates.ts
+msgid "Next review {day}"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "No {name} key saved yet."
 msgstr ""
@@ -2411,6 +2595,15 @@ msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "No books on “{shelfName}” yet. Open a book and choose Add to shelf."
+msgstr ""
+
+#: src/client/features/flashcards/dates.ts
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "No cards in this book yet."
+msgstr ""
+
+#: src/client/features/flashcards/CardList.tsx
+msgid "No cards left in this book."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -2440,6 +2633,10 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "No events yet."
+msgstr ""
+
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "No flashcards yet. In a book, open Ask and press Make flashcards, or save a quiz question as a card. In the reader’s Highlights tab, make a card from a highlight or write one of your own. You can also make cards from the words you look up, on the Words page."
 msgstr ""
 
 #: src/client/features/account/sign-in-text.ts
@@ -2502,6 +2699,14 @@ msgstr ""
 msgid "No status"
 msgstr ""
 
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "No words left in this book."
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "No words yet. Select a word in a book and look it up in the dictionary."
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 #: src/client/features/highlights/ExportForm.tsx
 msgid "None"
@@ -2546,6 +2751,10 @@ msgstr ""
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "note.ai_used"
+msgstr ""
+
+#: src/client/features/flashcards/dates.ts
+msgid "Nothing due. Next card due on {day}."
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
@@ -3043,8 +3252,21 @@ msgstr ""
 msgid "Resume<0> {firstTitle}</0>"
 msgstr ""
 
+#: src/client/features/flashcards/ReviewSession.tsx
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Retry"
+msgstr ""
+
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Review"
+msgstr ""
+
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "Review {due}<0> cards in {title}</0>"
+msgstr ""
+
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Reviewing needs JavaScript."
 msgstr ""
 
 #: src/client/features/account/AccessTokensSection.tsx
@@ -3099,11 +3321,16 @@ msgstr ""
 
 #: src/client/features/account/LanguageSection.tsx
 #: src/client/features/book-details/ChapterMatches.tsx
+#: src/client/features/flashcards/CardEditor.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
 #: src/routes/account/api-keys.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "Save"
+msgstr ""
+
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "Save card"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -3138,6 +3365,10 @@ msgstr ""
 msgid "Save voice model"
 msgstr ""
 
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Save words I look up"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Save your endpoint above first."
 msgstr ""
@@ -3165,6 +3396,10 @@ msgstr ""
 
 #: src/client/features/account/storage-text.ts
 msgid "Saved articles"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Saving"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -3282,6 +3517,10 @@ msgstr ""
 msgid "Shelf order"
 msgstr ""
 
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Show answer"
+msgstr ""
+
 #: src/routes/account/highlights/index.tsx
 msgid "Showing {shown} of {all}"
 msgstr ""
@@ -3302,6 +3541,10 @@ msgstr ""
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
 msgid "Sign in"
+msgstr ""
+
+#: src/client/features/flashcards/flashcard-problems.ts
+msgid "Sign in again to save cards."
 msgstr ""
 
 #: src/routes/confirm-email.tsx
@@ -3429,6 +3672,10 @@ msgstr ""
 msgid "Sort"
 msgstr ""
 
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Space shows the answer · 1 Again · 2 Hard · 3 Good · 4 Easy"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Speech model"
 msgstr ""
@@ -3444,6 +3691,10 @@ msgstr ""
 
 #: src/client/features/library/StartOrContinue.tsx
 msgid "Start reading"
+msgstr ""
+
+#: src/client/features/flashcards/ReviewSession.tsx
+msgid "Start review ({dueCount})"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -3810,8 +4061,16 @@ msgstr ""
 msgid "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio."
 msgstr ""
 
+#: src/client/features/flashcards/FlashcardsPage.tsx
+msgid "Those cards weren’t found. They may have been deleted already."
+msgstr ""
+
 #: src/client/features/book-details/page-notices.ts
 msgid "Those details couldn’t be saved. Check the title and author, then try again."
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Those words weren’t found. They may have been deleted already."
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -4137,11 +4396,33 @@ msgstr ""
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/client/features/vocabulary/VocabularyPage.tsx
+#: src/routes/account/vocabulary/index.tsx
 msgid "Words"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Words ({wordCount})"
 msgstr ""
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "Words in a passage, note or tag"
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Words you look up are no longer saved."
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Words you look up are saved here again."
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Words you look up in the dictionary are kept here with their sentence and page. Turning this off keeps the words already saved."
+msgstr ""
+
+#: src/client/features/vocabulary/VocabularyPage.tsx
+msgid "Words you looked up in the dictionary, by book, with the sentence you met them in."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -4257,6 +4538,14 @@ msgstr ""
 msgid "You’ve made a lot of images. Try again in a few minutes."
 msgstr ""
 
+#: src/client/features/flashcards/flashcard-problems.ts
+msgid "You’ve reached {max} flashcards for this book. Delete some on the Flashcards page to save more."
+msgstr ""
+
+#: src/client/features/flashcards/flashcard-problems.ts
+msgid "You’ve reached {max} flashcards. Delete some on the Flashcards page to save more."
+msgstr ""
+
 #: src/client/features/account/AccessTokensSection.tsx
 msgid "Your access tokens"
 msgstr ""
@@ -4294,6 +4583,8 @@ msgid "Your account isn’t linked to {name}. Link it to sign in with {name} as 
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
+#: src/client/features/flashcards/FlashcardsPage.tsx
+#: src/client/features/vocabulary/VocabularyPage.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "Your books"
 msgstr ""
