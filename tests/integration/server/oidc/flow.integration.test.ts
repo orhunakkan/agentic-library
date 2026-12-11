@@ -130,7 +130,7 @@ const sessions = async () => (await raw<{ n: string }[]>`select count(*) as n fr
 
 async function linked(username = 'ann', subject = 'sub-1') {
   const user = await createUser(getDb(), username, 'hash', 'member')
-  await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject, email: null })
+  await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject, email: null, via: 'account' })
   return user
 }
 
@@ -393,7 +393,7 @@ describe('linking', () => {
 
   it('refuses a second identity from the same provider', async () => {
     const { user, cookie } = await signedIn()
-    await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject: 'older', email: null })
+    await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject: 'older', email: null, via: 'account' })
     const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
     const response = await callback(trip.query, both(cookie, trip.stateCookie))
     expect(response.headers.get('location')).toBe('/account?error=sso-failed#sso')
@@ -497,7 +497,13 @@ describe('a first sign-in that no account is linked to', () => {
     it('links neither, even when one of two sharing the address already has an identity here', async () => {
       const ada = await withEmail('ada', 'ada@example.org')
       await withEmail('bea', 'ada@example.org')
-      await linkIdentity(getDb(), { userId: ada.id, issuer: STUB_ISSUER, subject: 'ada-sub', email: null })
+      await linkIdentity(getDb(), {
+        userId: ada.id,
+        issuer: STUB_ISSUER,
+        subject: 'ada-sub',
+        email: null,
+        via: 'account',
+      })
       expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
       expect(await raw`select 1 from user_identities`).toHaveLength(1)
     })
@@ -532,9 +538,49 @@ describe('a first sign-in that no account is linked to', () => {
       expect((await signInAs(verified)).headers.get('location')).toBe('/library/1')
     })
 
+    it('refuses a link made by email once its account may do more than a member, until linked with the password', async () => {
+      const ada = await createUser(getDb(), 'ada', passwordHash, 'member')
+      await raw`update users set email = 'ada@example.org', email_verified_at = now() where id = ${ada.id}`
+      expect((await signInAs(verified)).headers.get('location')).toBe('/library/1')
+      await raw`update users set role = 'admin' where id = ${ada.id}`
+      await raw`delete from oidc_states`
+      await raw`delete from audit_events`
+
+      expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
+      expect(await events('identity.link_refused')).toEqual([
+        { userId: ada.id, detail: { issuer: STUB_ISSUER, email: 'Ada@Example.org', reason: 'role' } },
+      ])
+      expect(await events('login.succeeded')).toEqual([])
+
+      const token = newSessionToken()
+      await createSession(getDb(), { tokenHash: hashToken(token), userId: ada.id, ip: null, userAgent: 'test' })
+      const cookie = `${sessionName}=${token}`
+      await raw`delete from oidc_states`
+      const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
+      expect((await callback(trip.query, both(cookie, trip.stateCookie))).headers.get('location')).toBe(
+        '/account?status=sso-linked#sso',
+      )
+      await raw`delete from oidc_states`
+      expect((await signInAs(verified)).headers.get('location')).toBe('/library/1')
+    })
+
+    it('keeps signing in an account single sign-on made, once it is made an admin', async () => {
+      config.oidc = { ...OIDC, linkByEmail: true, newAccounts: true }
+      expect((await signInAs(verified)).headers.get('location')).toBe('/account?status=welcome')
+      await raw`update users set role = 'admin'`
+      await raw`delete from oidc_states`
+      expect((await signInAs(verified)).headers.get('location')).toBe('/library/1')
+    })
+
     it('doesn’t link an account that already has another identity from this provider', async () => {
       const ada = await withEmail('ada', 'ada@example.org')
-      await linkIdentity(getDb(), { userId: ada.id, issuer: STUB_ISSUER, subject: 'ada-sub', email: null })
+      await linkIdentity(getDb(), {
+        userId: ada.id,
+        issuer: STUB_ISSUER,
+        subject: 'ada-sub',
+        email: null,
+        via: 'account',
+      })
       expect((await signInAs(verified)).headers.get('location')).toBe('/login?error=sso-unlinked&next=%2Flibrary%2F1')
     })
 
@@ -613,7 +659,7 @@ describe('confirming with single sign-on', () => {
   /** An account single sign-on made: no password, linked to `subject`, signed in. */
   async function passwordless(username = 'ann', subject = 'sub-1') {
     const user = await createUser(getDb(), username, null, 'member')
-    await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject, email: null })
+    await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject, email: null, via: 'account' })
     const token = newSessionToken()
     const tokenHash = hashToken(token)
     await createSession(getDb(), { tokenHash, userId: user.id, ip: null, userAgent: 'test' })
@@ -731,7 +777,7 @@ describe('confirming with single sign-on', () => {
 
   it('still asks an account with a password for it', async () => {
     const { user, cookie } = await signedIn()
-    await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null })
+    await linkIdentity(getDb(), { userId: user.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null, via: 'account' })
     await confirm(cookie)
     const tokenHash = hashToken(cookie.split('=')[1] ?? '')
     expect(await confirmedAt(tokenHash)).toBeInstanceOf(Date)
@@ -817,7 +863,7 @@ describe('groups', () => {
   it('never demote the last enabled admin, and log that it was kept', async () => {
     config.oidc = { ...OIDC, adminGroups: ['admins'] }
     const ann = await createUser(getDb(), 'ann', 'hash', 'admin')
-    await linkIdentity(getDb(), { userId: ann.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null })
+    await linkIdentity(getDb(), { userId: ann.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null, via: 'account' })
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     oidcStubState.claims = { sub: 'sub-1', groups: [] }
     expect((await signIn()).headers.get('location')).toBe('/library')
@@ -828,7 +874,7 @@ describe('groups', () => {
 
   it('leave roles alone without admin groups, and change them only at sign-in', async () => {
     const boss = await createUser(getDb(), 'boss', 'hash', 'admin')
-    await linkIdentity(getDb(), { userId: boss.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null })
+    await linkIdentity(getDb(), { userId: boss.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null, via: 'account' })
     await createUser(getDb(), 'other', 'hash', 'admin')
     oidcStubState.claims = { sub: 'sub-1', groups: [] }
     await signIn()

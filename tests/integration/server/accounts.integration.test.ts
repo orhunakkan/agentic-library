@@ -1019,7 +1019,13 @@ describe('unlinking single sign-on', () => {
 
   it('removes the account’s identity from the provider, and records it', async () => {
     const { user, cookie } = await signedIn()
-    await linkIdentity(db(), { userId: user.id, issuer: `${ISSUER}/`, subject: 'sub', email: 'r@id.example.org' })
+    await linkIdentity(db(), {
+      userId: user.id,
+      issuer: `${ISSUER}/`,
+      subject: 'sub',
+      email: 'r@id.example.org',
+      via: 'account',
+    })
     const response = await unlink(cookie)
     expect([response.status, response.headers.get('location')]).toEqual([303, '/account?status=sso-unlinked#sso'])
     expect(await identitiesOf(db(), user.id)).toEqual([])
@@ -1031,7 +1037,7 @@ describe('unlinking single sign-on', () => {
   it('leaves another account’s identity, and records nothing when there was none', async () => {
     const { cookie } = await signedIn()
     const other = await newUser('other')
-    await linkIdentity(db(), { userId: other.id, issuer: ISSUER, subject: 'sub', email: null })
+    await linkIdentity(db(), { userId: other.id, issuer: ISSUER, subject: 'sub', email: null, via: 'account' })
     expect((await unlink(cookie)).headers.get('location')).toBe('/account?status=sso-unlinked#sso')
     expect(await identitiesOf(db(), other.id)).toHaveLength(1)
     expect(await raw`select 1 from audit_events where event = 'identity.unlinked'`).toHaveLength(0)
@@ -1042,7 +1048,7 @@ describe('unlinking single sign-on', () => {
     const token = newSessionToken()
     await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
     const cookie = `${cookieName}=${token}`
-    await linkIdentity(db(), { userId: user.id, issuer: ISSUER, subject: 'sub', email: null })
+    await linkIdentity(db(), { userId: user.id, issuer: ISSUER, subject: 'sub', email: null, via: 'account' })
     expect((await unlink(cookie)).headers.get('location')).toBe('/account?error=sso-last-way-in#sso')
     expect(await identitiesOf(db(), user.id)).toHaveLength(1)
 
@@ -1056,7 +1062,7 @@ describe('unlinking single sign-on', () => {
   it('is not understood while single sign-on is off', async () => {
     config.oidc = null
     const { user, cookie } = await signedIn()
-    await linkIdentity(db(), { userId: user.id, issuer: ISSUER, subject: 'sub', email: null })
+    await linkIdentity(db(), { userId: user.id, issuer: ISSUER, subject: 'sub', email: null, via: 'account' })
     expect((await unlink(cookie)).headers.get('location')).toBe('/account?error=invalid')
     expect(await identitiesOf(db(), user.id)).toHaveLength(1)
   })

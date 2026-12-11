@@ -118,7 +118,13 @@ describe('identities', () => {
     const ann = await user('ann')
     expect(await findIdentity(getDb(), ISSUER, 'sub-ann')).toBeNull()
     expect(
-      await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'sub-ann', email: 'ann@idp.test' }),
+      await linkIdentity(getDb(), {
+        userId: ann.id,
+        issuer: ISSUER,
+        subject: 'sub-ann',
+        email: 'ann@idp.test',
+        via: 'account',
+      }),
     ).toBe('linked')
     expect(await findIdentity(getDb(), ISSUER, 'sub-ann')).toMatchObject({
       userId: ann.id,
@@ -138,28 +144,48 @@ describe('identities', () => {
   it('belong to one account: linking one another account holds is refused', async () => {
     const ann = await user('ann')
     const bob = await user('bob')
-    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'sub-ann', email: null })
-    expect(await linkIdentity(getDb(), { userId: bob.id, issuer: ISSUER, subject: 'sub-ann', email: null })).toBe(
-      'taken',
-    )
-    expect(await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'sub-ann', email: null })).toBe(
-      'linked',
-    )
+    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'sub-ann', email: null, via: 'account' })
+    expect(
+      await linkIdentity(getDb(), { userId: bob.id, issuer: ISSUER, subject: 'sub-ann', email: null, via: 'account' }),
+    ).toBe('taken')
+    expect(
+      await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'sub-ann', email: null, via: 'account' }),
+    ).toBe('linked')
   })
 
   it('are one per account per provider', async () => {
     const ann = await user('ann')
-    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: null })
-    expect(await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'two', email: null })).toBe('already')
+    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: null, via: 'account' })
     expect(
-      await linkIdentity(getDb(), { userId: ann.id, issuer: 'https://other.test', subject: 'two', email: null }),
+      await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'two', email: null, via: 'account' }),
+    ).toBe('already')
+    expect(
+      await linkIdentity(getDb(), {
+        userId: ann.id,
+        issuer: 'https://other.test',
+        subject: 'two',
+        email: null,
+        via: 'account',
+      }),
     ).toBe('linked')
   })
 
   it('list an account’s identities, oldest first, and record their use', async () => {
     const ann = await user('ann')
-    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: 'ann@idp.test' })
-    await linkIdentity(getDb(), { userId: ann.id, issuer: 'https://other.test', subject: 'two', email: null })
+    await linkIdentity(getDb(), {
+      userId: ann.id,
+      issuer: ISSUER,
+      subject: 'one',
+      email: 'ann@idp.test',
+      via: 'account',
+    })
+    await linkIdentity(getDb(), {
+      userId: ann.id,
+      issuer: 'https://other.test',
+      subject: 'two',
+      email: null,
+      via: 'account',
+    })
     await raw`update user_identities set created_at = now() - interval '1 day' where subject = 'one'`
     const found = await findIdentity(getDb(), ISSUER, 'one')
     await touchIdentity(getDb(), found?.id ?? '')
@@ -176,15 +202,32 @@ describe('identities', () => {
   it('unlink only the account’s own', async () => {
     const ann = await user('ann')
     const bob = await user('bob')
-    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: null })
+    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: null, via: 'account' })
     expect(await unlinkIdentity(getDb(), bob.id, ISSUER)).toBe(false)
     expect(await unlinkIdentity(getDb(), ann.id, ISSUER)).toBe(true)
     expect(await identitiesOf(getDb(), ann.id)).toEqual([])
   })
 
+  it('say how they were linked, and become linked with the password when linked again from the account page', async () => {
+    const ann = await user('ann')
+    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: null, via: 'email' })
+    expect(await findIdentity(getDb(), ISSUER, 'one')).toMatchObject({ via: 'email' })
+    expect(
+      await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: null, via: 'email' }),
+    ).toBe('linked')
+    expect(await findIdentity(getDb(), ISSUER, 'one')).toMatchObject({ via: 'email' })
+    const bob = await user('bob')
+    expect(
+      await linkIdentity(getDb(), { userId: bob.id, issuer: ISSUER, subject: 'one', email: null, via: 'account' }),
+    ).toBe('taken')
+    expect(await findIdentity(getDb(), ISSUER, 'one')).toMatchObject({ userId: ann.id, via: 'email' })
+    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: null, via: 'account' })
+    expect(await findIdentity(getDb(), ISSUER, 'one')).toMatchObject({ via: 'account' })
+  })
+
   it('go with their user', async () => {
     const ann = await user('ann')
-    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: null })
+    await linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 'one', email: null, via: 'account' })
     await raw`delete from users where id = ${ann.id}`
     expect(await raw`select 1 from user_identities`).toHaveLength(0)
   })
@@ -192,10 +235,10 @@ describe('identities', () => {
   it('keep the issuer, subject and email to the table’s lengths', async () => {
     const ann = await user('ann')
     await expect(
-      linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 's'.repeat(256), email: null }),
+      linkIdentity(getDb(), { userId: ann.id, issuer: ISSUER, subject: 's'.repeat(256), email: null, via: 'account' }),
     ).rejects.toThrow(/user_identities_subject_check/)
-    await expect(linkIdentity(getDb(), { userId: ann.id, issuer: '', subject: 's', email: null })).rejects.toThrow(
-      /user_identities_issuer_check/,
-    )
+    await expect(
+      linkIdentity(getDb(), { userId: ann.id, issuer: '', subject: 's', email: null, via: 'account' }),
+    ).rejects.toThrow(/user_identities_issuer_check/)
   })
 })

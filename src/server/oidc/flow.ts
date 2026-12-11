@@ -268,6 +268,18 @@ async function signInBack({ db, request, ip, taken, clear, finish }: Trip, oidc:
   const first = linked ? null : await firstSignIn(db, oidc, exchanged, ip)
   const identity = first ? await findIdentity(db, issuer, claims.subject) : linked
   if (!identity) return refuse('unlinked', 'sso-unlinked')
+  /**
+   * A link made by email serves only a member: an account made an admin or auditor since then signs in with single
+   * sign-on again only once it links from the account page, with its password.
+   */
+  if (identity.via === 'email' && isPrivileged(identity.role)) {
+    await recordEvent(db, 'identity.link_refused', {
+      userId: identity.userId,
+      ip,
+      detail: { issuer, email: claims.email, reason: 'role' },
+    })
+    return refuse('privileged', 'sso-unlinked', identity)
+  }
   if (identity.disabled) return refuse('disabled', 'sso-failed', identity)
   await followGroups(db, identity, roleFromGroups(oidc.adminGroups, claims.groups, identity.role), ip)
   const cookie = await startSession(db, request, identity.userId)
@@ -323,7 +335,14 @@ async function firstSignIn(
       return null
     }
     const linked =
-      match && (await linkIdentity(db, { userId: match.userId, issuer, subject: claims.subject, email: claims.email }))
+      match &&
+      (await linkIdentity(db, {
+        userId: match.userId,
+        issuer,
+        subject: claims.subject,
+        email: claims.email,
+        via: 'email',
+      }))
     if (match && linked === 'linked') {
       await recordEvent(db, 'identity.linked', {
         userId: match.userId,
@@ -362,6 +381,7 @@ async function linkBack({ db, ip, clear, finish }: Trip, session: SessionUser, o
     issuer,
     subject: claims.subject,
     email: claims.email,
+    via: 'account',
   })
   if (linked === 'taken') return back('sso-taken')
   if (linked === 'already') return back('sso-failed')

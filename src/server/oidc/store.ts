@@ -114,40 +114,56 @@ const toIdentity = (row: IdentityRow): Identity => ({
   lastUsedAt: row.last_used_at,
 })
 
+/** How an identity was linked: from the account page with its password, by a verified email, or making the account. */
+export type LinkedVia = 'account' | 'email' | 'created'
+
 export interface IdentityOwner extends Identity {
   username: string
   role: Role
   disabled: boolean
+  via: LinkedVia
 }
 
 /** The account the provider's `subject` is linked to, with its standing, or null when it isn't linked. */
 export async function findIdentity(db: Db, issuer: string, subject: string): Promise<IdentityOwner | null> {
-  const [row] = await db<(IdentityRow & { username: string; role: Role; disabled: boolean })[]>`
-    select i.id, i.user_id, i.issuer, i.subject, i.email, i.created_at, i.last_used_at,
+  const [row] = await db<(IdentityRow & { username: string; role: Role; disabled: boolean; via: LinkedVia })[]>`
+    select i.id, i.user_id, i.issuer, i.subject, i.email, i.created_at, i.last_used_at, i.via,
       u.username, u.role, u.disabled_at is not null as disabled
     from user_identities i join users u on u.id = i.user_id
     where i.issuer = ${issuer} and i.subject = ${subject}`
-  return row ? { ...toIdentity(row), username: row.username, role: row.role, disabled: row.disabled } : null
+  return row
+    ? { ...toIdentity(row), username: row.username, role: row.role, disabled: row.disabled, via: row.via }
+    : null
 }
 
 /**
- * Links an identity to an account. `taken` when another account holds it, and `already` when the account has another
- * identity from this provider. Linking the same identity to the same account again is `linked`.
+ * Links an identity to an account, recording how (`via`). `taken` when another account holds it, and `already` when
+ * the account has another identity from this provider. Linking the same identity to the same account again is
+ * `linked`; from the account page, that makes it a link the password confirmed.
  */
 export async function linkIdentity(
   db: Db,
-  { userId, issuer, subject, email }: { userId: number; issuer: string; subject: string; email: string | null },
+  {
+    userId,
+    issuer,
+    subject,
+    email,
+    via,
+  }: { userId: number; issuer: string; subject: string; email: string | null; via: LinkedVia },
 ): Promise<'linked' | 'taken' | 'already'> {
   const inserted = await db`
-    insert into user_identities (user_id, issuer, subject, email)
-    values (${userId}, ${issuer}, ${subject}, ${email})
+    insert into user_identities (user_id, issuer, subject, email, via)
+    values (${userId}, ${issuer}, ${subject}, ${email}, ${via})
     on conflict do nothing
     returning id`
   if (inserted.length > 0) return 'linked'
   const [holder] = await db<{ user_id: string }[]>`
     select user_id from user_identities where issuer = ${issuer} and subject = ${subject}`
-  if (holder) return Number(holder.user_id) === userId ? 'linked' : 'taken'
-  return 'already'
+  if (!holder) return 'already'
+  if (Number(holder.user_id) !== userId) return 'taken'
+  if (via === 'account')
+    await db`update user_identities set via = 'account' where issuer = ${issuer} and subject = ${subject}`
+  return 'linked'
 }
 
 export async function unlinkIdentity(db: Db, userId: number, issuer: string): Promise<boolean> {
@@ -221,7 +237,7 @@ export async function createSsoAccount(
         returning id`
       if (!user) return 'username-taken' as const
       const userId = Number(user.id)
-      if ((await linkIdentity(tx, { userId, issuer, subject, email: shownEmail })) !== 'linked')
+      if ((await linkIdentity(tx, { userId, issuer, subject, email: shownEmail, via: 'created' })) !== 'linked')
         throw new IdentityTaken()
       await recordEvent(tx, 'user.created', { userId, ip, detail: { via: 'oidc', role: 'member', issuer } })
       return { userId }
