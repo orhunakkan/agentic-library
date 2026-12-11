@@ -1,6 +1,6 @@
 export const SPEECH_MODELS = [
-  { id: 'eleven_v4_turbo', name: 'Eleven v4 Turbo', blurb: 'fast', usdPer1kChars: 0.04 },
-  { id: 'eleven_v4', name: 'Eleven v4', blurb: 'the most natural', usdPer1kChars: 0.08 },
+  { id: 'eleven_v4_turbo', name: 'Eleven v4 Turbo', usdPer1kChars: 0.04 },
+  { id: 'eleven_v4', name: 'Eleven v4', usdPer1kChars: 0.08 },
 ] as const
 
 export type SpeechModelId = (typeof SPEECH_MODELS)[number]['id']
@@ -35,9 +35,4 @@ export const hourlyUsd = (model: SpeechModelId): string =>
 
 export function hourlyCost(model: SpeechModelId): string {
   return `about ${hourlyUsd(model)}`
-}
-
-export function speechModelDescription(model: SpeechModelId): string {
-  const blurb = modelOf(model).blurb
-  return `${blurb.charAt(0).toUpperCase()}${blurb.slice(1)}, ${hourlyCost(model)} an hour of listening`
 }

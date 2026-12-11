@@ -8,7 +8,6 @@ import {
   isSpeechModel,
   resolveSpeechModel,
   SPEECH_MODELS,
-  speechModelDescription,
   speechModelName,
   usd,
 } from '~/shared/lib/speech-models'
@@ -34,8 +33,6 @@ describe('speech models', () => {
     expect(hourlyCost('eleven_v4_turbo')).toBe('about $2.20')
     expect(hourlyCost('eleven_v4')).toBe('about $4.30')
     expect(hourlyUsd('eleven_v4_turbo')).toBe('$2.20')
-    expect(speechModelDescription('eleven_v4_turbo')).toBe('Fast, about $2.20 an hour of listening')
-    expect(speechModelDescription('eleven_v4')).toBe('The most natural, about $4.30 an hour of listening')
   })
 
   it('costs characters to the cent', () => {
