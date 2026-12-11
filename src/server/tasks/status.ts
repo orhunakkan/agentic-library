@@ -22,8 +22,6 @@ export async function systemPage(session: SessionUser, now = new Date()): Promis
       const lastFailedAt = isoOf(run?.lastFailedAt ?? null)
       return {
         name: task.name,
-        title: task.title,
-        about: task.about,
         everyMs: task.everyMs,
         health: taskHealth(task.everyMs, run ? { lastSucceededAt, lastFailedAt, runs: run.runs } : null, now),
         lastSucceededAt,

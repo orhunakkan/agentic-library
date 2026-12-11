@@ -7,6 +7,22 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: src/client/features/admin/task-text.ts
+msgid "{count, plural, one {No success in a minute} other {No success in # minutes}}"
+msgstr "{count, plural, one {No success in a minute} other {No success in # minutes}}"
+
+#: src/client/features/admin/task-text.ts
+msgid "{count, plural, one {No success in an hour} other {No success in # hours}}"
+msgstr "{count, plural, one {No success in an hour} other {No success in # hours}}"
+
+#: src/client/features/admin/task-text.ts
+msgid "{count, plural, one {Runs every hour.} other {Runs every # hours.}}"
+msgstr "{count, plural, one {Runs every hour.} other {Runs every # hours.}}"
+
+#: src/client/features/admin/task-text.ts
+msgid "{count, plural, one {Runs every minute.} other {Runs every # minutes.}}"
+msgstr "{count, plural, one {Runs every minute.} other {Runs every # minutes.}}"
+
 #: src/routes/account/activity.tsx
 msgid "{max, plural, one {(the newest # at most)} other {(the newest # at most)}}"
 msgstr "{max, plural, one {(the newest # at most)} other {(the newest # at most)}}"
@@ -14,6 +30,10 @@ msgstr "{max, plural, one {(the newest # at most)} other {(the newest # at most)
 #: src/client/features/admin/admin-client.ts
 msgid "{max, plural, one {There is already # open invite. Revoke it first.} other {There are already # open invites. Revoke one first.}}"
 msgstr "{max, plural, one {There is already # open invite. Revoke it first.} other {There are already # open invites. Revoke one first.}}"
+
+#: src/client/features/admin/task-text.ts
+msgid "{runs, plural, one {# run, {failures} failed} other {# runs, {failures} failed}}"
+msgstr "{runs, plural, one {# run, {failures} failed} other {# runs, {failures} failed}}"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "{sessions, plural, =0 {No sessions} one {# session} other {# sessions}}"
@@ -79,6 +99,7 @@ msgstr "3–32 characters: a–z, 0–9, _ and -, starting with a letter or digi
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 #: src/routes/account/activity.tsx
+#: src/routes/account/system.tsx
 #: src/routes/account/users/index.tsx
 #: src/routes/forgot-password.tsx
 #: src/routes/login.tsx
@@ -327,6 +348,10 @@ msgstr "Change your own account on the Account page."
 msgid "Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours."
 msgstr "Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours."
 
+#: src/client/features/admin/task-text.ts
+msgid "Checks the feeds readers follow for new posts."
+msgstr "Checks the feeds readers follow for new posts."
+
 #: src/client/features/account/password-text.ts
 msgid "Choose a different password."
 msgstr "Choose a different password."
@@ -334,6 +359,10 @@ msgstr "Choose a different password."
 #: src/routes/reset-password.tsx
 msgid "Choose a new password"
 msgstr "Choose a new password"
+
+#: src/client/features/admin/task-text.ts
+msgid "Clean-up"
+msgstr "Clean-up"
 
 #: src/routes/account/activity.tsx
 msgid "Clear filters"
@@ -387,6 +416,10 @@ msgstr "Delete user"
 #: src/client/features/admin/admin-client.ts
 msgid "Delete…"
 msgstr "Delete…"
+
+#: src/client/features/admin/task-text.ts
+msgid "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
+msgstr "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
 
 #: src/routes/account/activity.tsx
 msgid "Detail"
@@ -494,6 +527,10 @@ msgstr "Everyone who can sign in to Folio. Only admins and auditors see this pag
 msgid "Everyone who can sign in to Folio. You can look at every account here, but not change one."
 msgstr "Everyone who can sign in to Folio. You can look at every account here, but not change one."
 
+#: src/client/features/admin/task-text.ts
+msgid "Failing, no success yet"
+msgstr "Failing, no success yet"
+
 #: src/client/components/AccountMenu.tsx
 msgid "Feed"
 msgstr "Feed"
@@ -512,6 +549,10 @@ msgstr "feed.followed"
 msgctxt "activity event"
 msgid "feed.unfollowed"
 msgstr "feed.unfollowed"
+
+#: src/client/features/admin/task-text.ts
+msgid "Feeds"
+msgstr "Feeds"
 
 #: src/routes/account/activity.tsx
 msgid "Filter"
@@ -627,6 +668,18 @@ msgstr "Last active"
 msgid "Last active {when}"
 msgstr "Last active {when}"
 
+#: src/routes/account/system.tsx
+msgid "Last error"
+msgstr "Last error"
+
+#: src/routes/account/system.tsx
+msgid "Last failure"
+msgstr "Last failure"
+
+#: src/routes/account/system.tsx
+msgid "Last success"
+msgstr "Last success"
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Locked until {until}"
 msgstr "Locked until {until}"
@@ -709,6 +762,10 @@ msgstr "Member"
 msgid "My books"
 msgstr "My books"
 
+#: src/routes/account/system.tsx
+msgid "Never"
+msgstr "Never"
+
 #: src/routes/reset-password.tsx
 msgid "New password"
 msgstr "New password"
@@ -752,6 +809,10 @@ msgstr "No open invites."
 #: src/client/features/admin/UsersList.tsx
 msgid "None"
 msgstr "None"
+
+#: src/client/features/admin/task-text.ts
+msgid "Not run yet"
+msgstr "Not run yet"
 
 #: src/client/features/admin/InviteDialog.tsx
 msgid "Note (optional)"
@@ -905,6 +966,14 @@ msgstr "Revoke this invite?"
 msgid "Role"
 msgstr "Role"
 
+#: src/client/features/admin/task-text.ts
+msgid "Running"
+msgstr "Running"
+
+#: src/routes/account/system.tsx
+msgid "Runs"
+msgstr "Runs"
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Saved"
 msgstr "Saved"
@@ -1019,6 +1088,7 @@ msgid "Status"
 msgstr "Status"
 
 #: src/client/features/account/ui.tsx
+#: src/routes/account/system.tsx
 msgid "System"
 msgstr "System"
 
@@ -1219,6 +1289,10 @@ msgstr "What each account has done, from sign-ins to imports, is on the <0>Activ
 #: src/routes/account/activity.tsx
 msgid "What every account has done: sign-ins, changes to accounts and keys, imports and AI use, kept for a year. Times are in {timeZone}."
 msgstr "What every account has done: sign-ins, changes to accounts and keys, imports and AI use, kept for a year. Times are in {timeZone}."
+
+#: src/routes/account/system.tsx
+msgid "What Folio does on its own, and whether it’s working. A task is late when it hasn’t succeeded in three of its intervals."
+msgstr "What Folio does on its own, and whether it’s working. A task is late when it hasn’t succeeded in three of its intervals."
 
 #: src/routes/signup.tsx
 msgid "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."

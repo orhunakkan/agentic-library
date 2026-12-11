@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import type { TaskName } from '../../shared/system/tasks.ts'
 import { sweepAccessTokens } from '../access-tokens/store.ts'
 import { fetchOptions } from '../articles/actions.ts'
 import { sweepAuditEvents } from '../audit.ts'
@@ -64,26 +65,20 @@ export async function sweepExpired(db: Pool): Promise<void> {
   if (failed.length > 0) throw new Error(`could not sweep ${failed.join(', ')}`, { cause })
 }
 
-/** A task with what the System page calls it and says it does. */
+/** A task Folio runs on a schedule, under one of the names the System page has text for. */
 export interface ScheduledTask extends Task {
-  title: string
-  about: string
+  name: TaskName
 }
 
 /** Everything Folio does on a schedule. */
 export const TASKS: readonly ScheduledTask[] = [
   {
     name: 'sweeps',
-    title: 'Clean-up',
-    about:
-      'Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year.',
     everyMs: SWEEP_EVERY_MS,
     run: sweepExpired,
   },
   {
     name: 'feeds',
-    title: 'Feeds',
-    about: 'Checks the feeds readers follow for new posts.',
     everyMs: POLL_EVERY_MS,
     run: (db) => pollDueFeeds(db, fetchOptions()),
   },

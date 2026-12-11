@@ -31,8 +31,6 @@ describe('systemPage', () => {
       ])
       const [sweeps, feeds] = page?.tasks ?? []
       expect(sweeps).toMatchObject({
-        title: expect.any(String),
-        about: expect.any(String),
         everyMs: 60 * 60 * 1000,
         lastError: 'Error: could not sweep sessions',
       })

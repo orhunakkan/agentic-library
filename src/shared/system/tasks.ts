@@ -1,3 +1,7 @@
+/** Every task Folio runs on a schedule, by the name it is stored under in `task_runs`. */
+export const TASK_NAMES = ['sweeps', 'feeds'] as const
+export type TaskName = (typeof TASK_NAMES)[number]
+
 /** A task is late once this many of its intervals pass with no success. */
 export const LATE_AFTER_INTERVALS = 3
 
@@ -7,11 +11,12 @@ export const LATE_AFTER_INTERVALS = 3
  */
 export type TaskHealth = 'ok' | 'late' | 'failing' | 'waiting'
 
-/** A scheduled task as the System page shows it. Times are ISO strings, or null for never. */
+/**
+ * A scheduled task as the System page shows it. Times are ISO strings, or null for never. The page says what the task
+ * is called and what it does from its name, in the reader's language.
+ */
 export interface TaskStatusView {
-  name: string
-  title: string
-  about: string
+  name: TaskName
   everyMs: number
   health: TaskHealth
   lastSucceededAt: string | null

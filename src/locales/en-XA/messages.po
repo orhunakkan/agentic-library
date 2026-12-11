@@ -7,12 +7,32 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-XA\n"
 
+#: src/client/features/admin/task-text.ts
+msgid "{count, plural, one {No success in a minute} other {No success in # minutes}}"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "{count, plural, one {No success in an hour} other {No success in # hours}}"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "{count, plural, one {Runs every hour.} other {Runs every # hours.}}"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "{count, plural, one {Runs every minute.} other {Runs every # minutes.}}"
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "{max, plural, one {(the newest # at most)} other {(the newest # at most)}}"
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "{max, plural, one {There is already # open invite. Revoke it first.} other {There are already # open invites. Revoke one first.}}"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "{runs, plural, one {# run, {failures} failed} other {# runs, {failures} failed}}"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -79,6 +99,7 @@ msgstr ""
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 #: src/routes/account/activity.tsx
+#: src/routes/account/system.tsx
 #: src/routes/account/users/index.tsx
 #: src/routes/forgot-password.tsx
 #: src/routes/login.tsx
@@ -327,12 +348,20 @@ msgstr ""
 msgid "Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours."
 msgstr ""
 
+#: src/client/features/admin/task-text.ts
+msgid "Checks the feeds readers follow for new posts."
+msgstr ""
+
 #: src/client/features/account/password-text.ts
 msgid "Choose a different password."
 msgstr ""
 
 #: src/routes/reset-password.tsx
 msgid "Choose a new password"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "Clean-up"
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -386,6 +415,10 @@ msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "Delete…"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -494,6 +527,10 @@ msgstr ""
 msgid "Everyone who can sign in to Folio. You can look at every account here, but not change one."
 msgstr ""
 
+#: src/client/features/admin/task-text.ts
+msgid "Failing, no success yet"
+msgstr ""
+
 #: src/client/components/AccountMenu.tsx
 msgid "Feed"
 msgstr ""
@@ -511,6 +548,10 @@ msgstr ""
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "feed.unfollowed"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "Feeds"
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -627,6 +668,18 @@ msgstr ""
 msgid "Last active {when}"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Last error"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Last failure"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Last success"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Locked until {until}"
 msgstr ""
@@ -709,6 +762,10 @@ msgstr ""
 msgid "My books"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Never"
+msgstr ""
+
 #: src/routes/reset-password.tsx
 msgid "New password"
 msgstr ""
@@ -751,6 +808,10 @@ msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
 msgid "None"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "Not run yet"
 msgstr ""
 
 #: src/client/features/admin/InviteDialog.tsx
@@ -905,6 +966,14 @@ msgstr ""
 msgid "Role"
 msgstr ""
 
+#: src/client/features/admin/task-text.ts
+msgid "Running"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Runs"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Saved"
 msgstr ""
@@ -1019,6 +1088,7 @@ msgid "Status"
 msgstr ""
 
 #: src/client/features/account/ui.tsx
+#: src/routes/account/system.tsx
 msgid "System"
 msgstr ""
 
@@ -1218,6 +1288,10 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "What every account has done: sign-ins, changes to accounts and keys, imports and AI use, kept for a year. Times are in {timeZone}."
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "What Folio does on its own, and whether it’s working. A task is late when it hasn’t succeeded in three of its intervals."
 msgstr ""
 
 #: src/routes/signup.tsx

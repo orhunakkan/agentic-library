@@ -1,27 +1,27 @@
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { AccountPage, DateTime } from '~/client/features/account/ui'
+import { everyText, healthText, runsText, TASK_TEXT } from '~/client/features/admin/task-text'
 import { cn } from '~/client/lib/cn'
 import { getSystemPage } from '~/server/account-functions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
-import { LATE_AFTER_INTERVALS, type TaskHealth, type TaskStatusView } from '~/shared/system/tasks'
+import type { TaskHealth, TaskStatusView } from '~/shared/system/tasks'
 
 export const Route = createFileRoute('/account/system')({
   beforeLoad: ({ context }) => {
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account/system' } })
   },
   loader: () => getSystemPage(),
-  head: () => ({ meta: [{ title: `System | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`System`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   component: SystemScreen,
 })
-
-const MINUTE = 60 * 1000
-const HOUR = 60 * MINUTE
-
-/** A span of time in words, in hours when it is whole hours, else in minutes: “3 hours”, “6 minutes”. */
-function spanText(ms: number): string {
-  const [count, unit] = ms % HOUR === 0 ? [ms / HOUR, 'hour'] : [Math.round(ms / MINUTE), 'minute']
-  return count === 1 ? `${unit}` : `${count} ${unit}s`
-}
 
 const HEALTH_TONE: Record<TaskHealth, string> = {
   ok: 'bg-hue-lime/15 text-hue-lime-ink',
@@ -30,21 +30,15 @@ const HEALTH_TONE: Record<TaskHealth, string> = {
   waiting: 'bg-panel text-muted',
 }
 
-function healthText(task: TaskStatusView): string {
-  if (task.health === 'ok') return 'Running'
-  if (task.health === 'waiting') return 'Not run yet'
-  if (task.health === 'failing') return 'Failing, no success yet'
-  return `No success in ${spanText(LATE_AFTER_INTERVALS * task.everyMs)}`
-}
-
-const countText = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-
 function When({ iso }: { iso: string | null }) {
-  return iso ? <DateTime iso={iso} /> : <>Never</>
+  const { t } = useLingui()
+  return iso ? <DateTime iso={iso} /> : t`Never`
 }
 
 function TaskSection({ task }: { task: TaskStatusView }) {
+  const { t } = useLingui()
   const titleId = `task-${task.name}-title`
+  const text = TASK_TEXT[task.name]
   return (
     <section
       aria-labelledby={titleId}
@@ -54,7 +48,7 @@ function TaskSection({ task }: { task: TaskStatusView }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={titleId} className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
-          {task.title}
+          {t(text.title)}
         </h2>
         <span
           data-testid="system-task-health"
@@ -63,29 +57,27 @@ function TaskSection({ task }: { task: TaskStatusView }) {
             HEALTH_TONE[task.health],
           )}
         >
-          {healthText(task)}
+          {t(healthText(task))}
         </span>
       </div>
       <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-muted">
-        {task.about} Runs every {spanText(task.everyMs)}.
+        {t(text.about)} {t(everyText(task.everyMs))}
       </p>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-[15px]">
-        <dt className="text-muted">Last success</dt>
+        <dt className="text-muted">{t`Last success`}</dt>
         <dd className="text-ink">
           <When iso={task.lastSucceededAt} />
         </dd>
-        <dt className="text-muted">Last failure</dt>
+        <dt className="text-muted">{t`Last failure`}</dt>
         <dd className="text-ink">
           <When iso={task.lastFailedAt} />
         </dd>
-        <dt className="text-muted">Runs</dt>
-        <dd className="text-ink">
-          {countText(task.runs, 'run', 'runs')}, {task.failures} failed
-        </dd>
+        <dt className="text-muted">{t`Runs`}</dt>
+        <dd className="text-ink">{t(runsText(task.runs, task.failures))}</dd>
       </dl>
       {task.lastError && (
         <>
-          <p className="mt-4 text-[14px] font-medium text-ink">Last error</p>
+          <p className="mt-4 text-[14px] font-medium text-ink">{t`Last error`}</p>
           <pre
             data-testid="system-task-error"
             className="mt-2 rounded-[12px] bg-panel p-3 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-ink"
@@ -100,12 +92,13 @@ function TaskSection({ task }: { task: TaskStatusView }) {
 
 function SystemScreen() {
   const { tasks } = Route.useLoaderData()
+  const { t } = useLingui()
   return (
     <AccountPage
-      eyebrow="Account"
-      title="System"
+      eyebrow={t`Account`}
+      title={t`System`}
       titleTestId="system-title"
-      lead="What Folio does on its own, and whether it’s working. A task is late when it hasn’t succeeded in three of its intervals."
+      lead={t`What Folio does on its own, and whether it’s working. A task is late when it hasn’t succeeded in three of its intervals.`}
       nav
     >
       {tasks.map((task) => (

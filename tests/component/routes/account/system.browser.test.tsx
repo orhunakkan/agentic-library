@@ -4,7 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/system'
 import type { TaskStatusView } from '~/shared/system/tasks'
 import { expectNoAxeViolations } from '../../../support/client/axe'
-import { pageTitle, visibleText } from '../../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 /** What getSystemPage sends: each scheduled task, with its last runs. */
@@ -17,8 +17,6 @@ const HOUR = 60 * 60 * 1000
 
 const SWEEPS: TaskStatusView = {
   name: 'sweeps',
-  title: 'Clean-up',
-  about: 'Deletes what has expired.',
   everyMs: HOUR,
   health: 'late',
   lastSucceededAt: '2026-12-10T06:00:00.000Z',
@@ -29,8 +27,6 @@ const SWEEPS: TaskStatusView = {
 }
 const FEEDS: TaskStatusView = {
   name: 'feeds',
-  title: 'Feeds',
-  about: 'Checks followed feeds.',
   everyMs: 2 * 60 * 1000,
   health: 'ok',
   lastSucceededAt: '2026-12-10T11:58:00.000Z',
@@ -91,19 +87,11 @@ describe('the System page', () => {
   })
 })
 
-/** The tasks as Folio registers them, with what the System page calls them and says they do. */
-const REAL_SWEEPS: TaskStatusView = {
-  ...SWEEPS,
-  about:
-    'Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year.',
-}
-const REAL_FEEDS: TaskStatusView = { ...FEEDS, about: 'Checks the feeds readers follow for new posts.' }
-
 /** Every state a task can be in, with one run and with many. */
 const SYSTEM_STATES: [string, TaskStatusView[]][] = [
-  ['late, with an error, beside one running', [REAL_SWEEPS, REAL_FEEDS]],
-  ['failing, after one run', [{ ...REAL_SWEEPS, health: 'failing', lastSucceededAt: null, runs: 1, failures: 1 }]],
-  ['not run yet', [{ ...REAL_FEEDS, health: 'waiting', lastSucceededAt: null, runs: 0 }]],
+  ['late, with an error, beside one running', [SWEEPS, FEEDS]],
+  ['failing, after one run', [{ ...SWEEPS, health: 'failing', lastSucceededAt: null, runs: 1, failures: 1 }]],
+  ['not run yet', [{ ...FEEDS, health: 'waiting', lastSucceededAt: null, runs: 0 }]],
 ]
 
 /**
@@ -121,5 +109,14 @@ describe('the System page’s text', () => {
     const router = await openSystem(tasks)
     await expect.element(page.getByTestId('system-title')).toBeVisible()
     expect({ title: pageTitle(router), text: systemText() }).toMatchSnapshot()
+  })
+
+  it.each(SYSTEM_STATES)('leaves no English in the pseudo-locale: %s', async (_state, tasks) => {
+    const router = await openSystem(tasks, { ...AUDITOR, locale: 'en-XA' })
+    await expect.element(page.getByTestId('system-title')).toBeVisible()
+    for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+    /** A task's last error is what the task threw, kept as it was, in English or not. */
+    for (const error of document.querySelectorAll('[data-testid="system-task-error"]')) error.textContent = ''
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })
