@@ -25,7 +25,7 @@ import { pad2 } from '~/client/lib/format'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { getBookPage } from '~/server/functions'
 import { catalogCoverImage } from '~/shared/content/library'
-import { formatCount } from '~/shared/i18n/intl-format'
+import { formatCount, inPage } from '~/shared/i18n/intl-format'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { SOURCE_LOCALE } from '~/shared/i18n/locales'
 import { matchesQuery } from '~/shared/lib/search'
@@ -161,11 +161,14 @@ function BookHero({ onListen }: { onListen: () => void }) {
   )
 }
 
-/** A language's name: from Folio's own list in English, as before, and from `Intl` in any other language. */
+/**
+ * A language's name: from Folio's own list in English, as before, and from `Intl` in any other language, accented in
+ * the pseudo-locale as its messages are.
+ */
 function bookLanguage(tag: string, locale: string): string {
   if (locale === SOURCE_LOCALE) return englishName(tag)
   try {
-    return new Intl.DisplayNames([intlLocale(locale)], { type: 'language' }).of(tag) ?? tag
+    return inPage(locale, new Intl.DisplayNames([intlLocale(locale)], { type: 'language' }).of(tag) ?? tag)
   } catch {
     return tag
   }

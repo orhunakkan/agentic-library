@@ -4,7 +4,6 @@ import { type ReactNode, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { SignInAgain } from '~/client/components/SignInAgain'
 import { forgetFinished } from '~/client/features/reading-stats/finish'
-import { intlLocale } from '~/shared/i18n/intl-locale'
 import {
   type BookStatusState,
   READING_STATUSES,
@@ -44,7 +43,6 @@ type Change = { status: ReadingStatus | null } | 'read_again'
 
 function StatusLine({ view }: { view: StatusView }) {
   const { t, i18n } = useLingui()
-  const locale = intlLocale(i18n.locale)
   const line = (children: ReactNode) => (
     <p className="mt-1 text-[14px] text-muted" data-testid="book-status-line">
       {children}
@@ -53,7 +51,7 @@ function StatusLine({ view }: { view: StatusView }) {
   if (view.status === 'finished')
     return line(
       <time dateTime={view.finishedAt ?? undefined} suppressHydrationWarning>
-        {t(finishedLine(view.finishedAt, view.reads, locale))}
+        {t(finishedLine(view.finishedAt, view.reads, i18n.locale))}
       </time>,
     )
   if (view.status === 'did_not_finish') return line(view.stopped ? <StoppedAt stopped={view.stopped} /> : t(STOPPED))

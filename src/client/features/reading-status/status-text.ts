@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
+import { formatDate } from '~/shared/i18n/intl-format'
 import type { ReadingStatus } from '~/shared/reading-status/status'
 import type { StatusProblem } from './status-client'
 
@@ -23,9 +24,7 @@ export const STATUS_NAMES: Record<ReadingStatus, MessageDescriptor> = {
  * once.
  */
 export function finishedLine(finishedAt: string | null, reads: number, locale: string): MessageDescriptor {
-  const date = finishedAt
-    ? new Date(finishedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
-    : null
+  const date = finishedAt ? formatDate(locale, finishedAt, { day: 'numeric', month: 'short', year: 'numeric' }) : null
   if (reads > 1)
     return date
       ? msg`Finished ${date} · ${plural(reads, { one: 'read # time', other: 'read # times' })}`

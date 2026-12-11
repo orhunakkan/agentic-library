@@ -10,10 +10,7 @@ const ACUTE = String.fromCodePoint(0x301)
 export const accented = (text: string): string =>
   text.replace(/[A-Za-z]/g, (letter) => `${letter}${ACUTE}`).normalize('NFC')
 
-/**
- * The words that `Intl` writes for `locale`, such as a month or a language's name, which the pseudo-locale has no
- * catalogue of its own to accent: a test allows them as it allows data.
- */
+/** The words in `texts`, such as a shelf's name, for a pseudo-locale check to allow as it allows data. */
 export const intlWords = (...texts: readonly string[]): string[] =>
   texts.flatMap((text) => text.match(/\p{L}+/gu) ?? [])
 
@@ -28,23 +25,10 @@ export async function settleCovers(): Promise<void> {
 }
 
 /**
- * Writes each `<time>` on the page as its ISO value, as a pseudo-locale check reads the page: `Intl` writes month names
- * in plain letters that no catalogue accents. Where a `<time>` holds a message around its date, as the reading status's
- * "Finished 3 Dec 2026" does, a check keeps its text and allows the date's words with `intlWords` instead.
+ * Writes each `<time>` on the page as its ISO value, as a pseudo-locale check reads the page: a time the account pages'
+ * `DateTime` writes is in the zone of whoever renders it, which differs between machines.
  */
 export function timesAsIso(): void {
   for (const time of document.querySelectorAll<HTMLTimeElement>('time'))
     if (time.dateTime) time.textContent = time.dateTime
-}
-
-/**
- * Every month's and weekday's name, long and short, as `Intl` writes them in `locale`: a check allows them where a
- * date sits inside a message, as `timesAsIso` can't take the date out without the message around it.
- */
-export function intlDateWords(locale: string): string[] {
-  const days = Array.from({ length: 12 }, (_, month) => new Date(Date.UTC(2026, month, month + 1)))
-  const formats = [{ month: 'long' }, { month: 'short' }, { weekday: 'long' }, { weekday: 'short' }] as const
-  return intlWords(
-    ...formats.flatMap((format) => days.map((day) => day.toLocaleDateString(locale, { ...format, timeZone: 'UTC' }))),
-  )
 }

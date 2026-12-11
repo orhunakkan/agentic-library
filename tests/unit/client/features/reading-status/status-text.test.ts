@@ -76,6 +76,7 @@ describe('status text', () => {
       ...READING_STATUSES.map((status) => STATUS_NAMES[status]),
       ...(['signed_out', 'not_found', 'invalid', 'failed'] as const).map(problemMessage),
       finishedLine(null, 2, 'en-XA'),
+      finishedLine('2026-12-03T12:00:00Z', 2, 'en-XA'),
       placeLabel('Ch. 3 · p. 2') ?? NO_STATUS,
       placeLabel('p. 4') ?? NO_STATUS,
     ].map((message) => pseudo._(message))

@@ -246,7 +246,6 @@ function EntryText({
 /** The entries, newest day first, under a heading for each day. */
 function Entries({ slug, entries, latest }: { slug: string; entries: JournalEntryView[]; latest: string }) {
   const { t, i18n } = useLingui()
-  const locale = intlLocale(i18n.locale)
   const days: { day: string; entries: JournalEntryView[] }[] = []
   for (const entry of entries) {
     const last = days.at(-1)
@@ -264,7 +263,7 @@ function Entries({ slug, entries, latest }: { slug: string; entries: JournalEntr
           {days.map(({ day, entries: onDay }) => (
             <section key={day} aria-labelledby={`day-${day}`}>
               <h3 id={`day-${day}`} className="text-[14px] font-semibold text-muted">
-                {dayLabel(day, locale)}
+                {dayLabel(day, i18n.locale)}
               </h3>
               <ul className="mt-2 divide-y divide-line">
                 {onDay.map((entry) => (
@@ -282,7 +281,7 @@ function Entries({ slug, entries, latest }: { slug: string; entries: JournalEntr
 function Entry({ slug, entry, latest }: { slug: string; entry: JournalEntryView; latest: string }) {
   const { i18n } = useLingui()
   /** Each entry's controls name its day, so a screen reader's list of buttons tells them apart. */
-  const day = dayLabel(entry.day, intlLocale(i18n.locale))
+  const day = dayLabel(entry.day, i18n.locale)
   const { question } = entry
   return (
     <li className="py-4 first:pt-2 last:pb-0" data-testid="journal-entry" data-key={entry.id}>

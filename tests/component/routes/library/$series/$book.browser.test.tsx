@@ -15,7 +15,7 @@ import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
-import { accented, intlDateWords, intlWords, settleCovers } from '../../../../support/client/text-states'
+import { accented, settleCovers } from '../../../../support/client/text-states'
 
 /** The loader and the in-book search are server functions; read aloud's chapter text is one too, unused here. */
 const server = vi.hoisted(() => ({
@@ -567,17 +567,6 @@ describe('a catalogue book’s page’s text', () => {
 
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
     const router = await openState(state, accented, 'en-XA')
-    /**
-     * The site's name; what `Intl` writes, a language's and a date's names; and the units of the offline buttons'
-     * sizes, which that feature's own conversion writes.
-     */
-    const allowed = [
-      'Folio',
-      'KB',
-      'MB',
-      ...intlDateWords('en-XA'),
-      ...intlWords(new Intl.DisplayNames(['en-XA'], { type: 'language' }).of('en') ?? ''),
-    ]
-    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], allowed)).toEqual([])
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })

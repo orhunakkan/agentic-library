@@ -4,7 +4,6 @@ import { useId } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import { ENTRY_MAX } from '~/shared/book-journal/limits'
-import { intlLocale } from '~/shared/i18n/intl-locale'
 import { dayLabel } from './day-label'
 
 const PAGE = '/account/journal'
@@ -26,7 +25,6 @@ export function BookJournal({
   className?: string
 }) {
   const { t, i18n } = useLingui()
-  const locale = intlLocale(i18n.locale)
   const id = useId()
   const fromAsk = (question: string | null) => (question ? t`From Ask: ${question}` : t`From Ask`)
   if (journal.state === 'hidden') return null
@@ -63,7 +61,7 @@ export function BookJournal({
             <ul className="divide-y divide-line-soft">
               {journal.entries.map((entry) => (
                 <li key={entry.id} className="py-3 first:pt-0" data-testid="book-journal-entry" data-key={entry.id}>
-                  <p className="text-[13px] font-semibold text-muted">{dayLabel(entry.day, locale)}</p>
+                  <p className="text-[13px] font-semibold text-muted">{dayLabel(entry.day, i18n.locale)}</p>
                   {entry.source === 'ask' && (
                     <p className="mt-1 text-[13.5px] text-muted [overflow-wrap:anywhere]">{fromAsk(entry.question)}</p>
                   )}

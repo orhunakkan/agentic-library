@@ -8,7 +8,6 @@ import { isObject } from '~/shared/lib/json-shape'
 import type { BookStatusState, StatusView } from '~/shared/reading-status/status'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
-import { intlWords } from '../../../../support/client/text-states'
 
 /** The reader's note of a finish this visit, which a book leaving Finished must forget so its end finishes it again. */
 const finish = vi.hoisted(() => ({ forgetFinished: vi.fn<(book: string) => void>() }))
@@ -219,8 +218,7 @@ describe('the reading status in the pseudo-locale', () => {
     })
     await userEvent.click(readAgain)
     await expect.element(page.getByTestId('book-status-sign-in')).toBeVisible()
-    const date = new Date(THIRD).toLocaleDateString('en-XA', { day: 'numeric', month: 'short', year: 'numeric' })
-    expect(untranslatedWords(visibleText(document.body), intlWords(date))).toEqual([])
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 
   it.each([

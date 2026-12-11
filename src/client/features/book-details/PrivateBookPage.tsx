@@ -54,6 +54,7 @@ import {
   type PrivateBookFact,
   privateBookHref,
 } from '~/shared/content/private-book'
+import { inPage } from '~/shared/i18n/intl-format'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, PUBLISHER_MAX } from '~/shared/import/limits'
@@ -80,7 +81,7 @@ export const languageName = (tag: string, locale: string) => {
 function FactValue({ fact }: { fact: PrivateBookFact }) {
   const { t, i18n } = useLingui()
   const locale = intlLocale(i18n.locale)
-  if (fact.format === 'language') return <>{languageName(fact.value, locale)}</>
+  if (fact.format === 'language') return <>{inPage(i18n.locale, languageName(fact.value, locale))}</>
   if (fact.format === 'date') return <LocalDate iso={fact.value} />
   const value = factValue(fact, locale, t)
   return <>{typeof value === 'string' ? value : t(value)}</>

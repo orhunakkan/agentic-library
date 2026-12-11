@@ -24,7 +24,7 @@ import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
-import { accented, intlDateWords, intlWords, settleCovers } from '../../../../support/client/text-states'
+import { accented, settleCovers } from '../../../../support/client/text-states'
 
 /** The page's loader and the shelf picker's list are server functions; the page's POST is server code too. */
 const server = vi.hoisted(() => ({
@@ -1059,22 +1059,8 @@ describe('the private book page’s text', () => {
 
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
     const router = await openState(state, accented, 'en-XA')
-    /**
-     * The site's and KOReader's names; an article's site and a search, which the test typed; what `Intl` writes, a language's and a date's names; and the units of the offline buttons'
-     * sizes, which that feature's own conversion writes.
-     */
-    const allowed = [
-      'Folio',
-      'KOReader',
-      'KOREADER',
-      'example',
-      'com',
-      'zz',
-      'KB',
-      'MB',
-      ...intlDateWords('en-XA'),
-      ...intlWords(new Intl.DisplayNames(['en-XA'], { type: 'language' }).of('en') ?? ''),
-    ]
+    /** The site's and KOReader's names; an article's site and a search, which the test typed. */
+    const allowed = ['Folio', 'KOReader', 'KOREADER', 'example', 'com', 'zz']
     expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], allowed)).toEqual([])
   })
 })
