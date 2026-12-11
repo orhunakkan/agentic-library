@@ -174,20 +174,39 @@ describe('openApiDocument', () => {
     )
   })
 
-  it('describes each answer by its schema, open to fields added later', () => {
+  it('describes each answer by its schema, open to fields added later, and the request bodies closed', () => {
     const answer = at(operation('/api/v1/books/{book}', 'get'), 'responses', '200', 'content', 'application/json')
     expect(at(answer, 'schema', '$ref')).toBe('#/components/schemas/ApiBookDetail')
     expect(at(doc, 'components', 'schemas', 'ApiBookDetail', 'required')).toContain('chapters')
-    expect(closedObjects(doc)).toEqual([])
+    const schemas = at(doc, 'components', 'schemas')
+    const { ApiTokenCreateBody, ApiTokenRevokeBody, ...answers } = isRecord(schemas) ? schemas : {}
+    expect(closedObjects(answers)).toEqual([])
+    expect(at(ApiTokenCreateBody, 'additionalProperties')).toBe(false)
+    expect(at(ApiTokenRevokeBody, 'additionalProperties')).toBe(false)
+  })
+
+  it('names only the refusals each endpoint gives', () => {
+    expect(at(operation('/api/v1/books', 'get'), 'responses', '503')).toBeUndefined()
+    expect(at(operation('/api/tokens', 'get'), 'responses', '503')).toBeUndefined()
+    expect(at(operation('/api/tokens', 'post'), 'responses', '503')).toBeDefined()
+    for (const path of ['/api/tokens', '/api/tokens/{id}']) {
+      const responses = at(operation(path, 'post'), 'responses')
+      expect(Object.keys(isRecord(responses) ? responses : {}), path).toEqual(
+        expect.arrayContaining(['403', '413', '415']),
+      )
+    }
+    const forbidden = at(doc, 'components', 'responses', 'InsufficientScope', 'content')
+    expect(Object.keys(isRecord(forbidden) ? forbidden : {})).toEqual(['application/json', 'text/plain'])
   })
 })
 
 describe('handleOpenApi', () => {
-  it('serves the document as public, cacheable JSON', async () => {
+  it('serves the document as public, cacheable JSON, which a viewer on another site may load', async () => {
     const response = handleOpenApi()
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('application/json')
     expect(response.headers.get('cache-control')).toBe('public, max-age=3600')
+    expect(response.headers.get('access-control-allow-origin')).toBe('*')
     expect(await response.json()).toEqual(doc)
   })
 })

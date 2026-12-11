@@ -22,8 +22,9 @@ import {
 } from './store.ts'
 import { toAccessTokenView } from './view.ts'
 
-const MAX_CREATE_BYTES = 8 * 1024
-const MAX_REVOKE_BYTES = 1024
+/** The largest bodies the token endpoints read. */
+export const MAX_CREATE_BYTES = 8 * 1024
+export const MAX_REVOKE_BYTES = 1024
 
 /** The token endpoints' refusals, as the public API's schema names them. */
 export type TokenProblem = ApiTokenError

@@ -25,6 +25,7 @@ import {
   apiTokenSchema,
   apiTokenScopeSchema,
 } from '../../../shared/api/v1.ts'
+import { MAX_CREATE_BYTES, MAX_REVOKE_BYTES } from '../../access-tokens/actions.ts'
 import {
   DEFAULT_TOKEN_NAME,
   MAX_TOKEN_DAYS,
@@ -54,7 +55,9 @@ const tokenCreateBodySchema = z.strictObject({
     .min(1)
     .max(TOKEN_NAME_MAX)
     .optional()
-    .describe(`What the token is for, shown on the account page. "${DEFAULT_TOKEN_NAME}" when left out.`),
+    .describe(
+      `What the token is for, shown on the account page. Spaces around it are trimmed, and it may hold no control characters. "${DEFAULT_TOKEN_NAME}" when left out.`,
+    ),
   expiresInDays: z
     .int()
     .min(1)
@@ -99,8 +102,11 @@ export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
   ApiTokenQuota: apiTokenQuotaSchema,
 }
 
+/** The bodies the endpoints read, which refuse a field they don't name, so the document keeps them closed. */
+const REQUEST_BODIES: ReadonlySet<object> = new Set([tokenCreateBodySchema, tokenRevokeBodySchema])
+
 /**
- * The schemas as JSON Schema, each referring to the others by `$ref`. Objects are left open: the schemas are strict so
+ * The schemas as JSON Schema, each referring to the others by `$ref`. Answers are left open: the schemas are strict so
  * the tests catch an answer outgrowing them, but a client should keep working when a field is added. A `format` stands
  * for the pattern Zod also writes, which only repeats it, and a whole number's bounds are left out when they are only
  * JavaScript's safe integers.
@@ -110,8 +116,9 @@ function componentSchemas(): Json {
   for (const [id, schema] of Object.entries(OPENAPI_SCHEMAS)) registry.add(schema, { id })
   const { schemas } = z.toJSONSchema(registry, {
     uri: (id) => `#/components/schemas/${id}`,
-    override: ({ jsonSchema }) => {
-      if (jsonSchema.additionalProperties === false) delete jsonSchema.additionalProperties
+    override: ({ zodSchema, jsonSchema }) => {
+      if (jsonSchema.additionalProperties === false && !REQUEST_BODIES.has(zodSchema))
+        delete jsonSchema.additionalProperties
       if (typeof jsonSchema.format === 'string') delete jsonSchema.pattern
       if (jsonSchema.maximum === Number.MAX_SAFE_INTEGER) delete jsonSchema.maximum
       if (jsonSchema.minimum === Number.MIN_SAFE_INTEGER) delete jsonSchema.minimum
@@ -131,6 +138,8 @@ const CHALLENGE = {
   schema: { type: 'string' },
 }
 
+const PLAIN_FORBIDDEN = { schema: { type: 'string', const: 'Forbidden' } }
+
 const RESPONSES = {
   Invalid: answer(
     'A query parameter the endpoint doesn’t take, a parameter given twice, or a bad value: `invalid`.',
@@ -141,7 +150,9 @@ const RESPONSES = {
     headers: { 'WWW-Authenticate': CHALLENGE },
   },
   InsufficientScope: {
-    ...answer('A token whose scope doesn’t cover the endpoint: `insufficient_scope`.', 'ApiErrorBody'),
+    description:
+      'A token whose scope doesn’t cover the endpoint: `insufficient_scope`, as JSON. Or a request from another site’s page (an `Origin` other than Folio’s): `Forbidden`, as plain text.',
+    content: { ...json('ApiErrorBody'), 'text/plain': PLAIN_FORBIDDEN },
     headers: {
       'WWW-Authenticate': {
         description: '`Bearer error="insufficient_scope", scope="<the scope needed>"`.',
@@ -163,7 +174,6 @@ const RESPONSES = {
     },
   },
   Failed: answer('The server failed: `failed`.', 'ApiErrorBody'),
-  Unavailable: answer('The server has no database: `unavailable`.', 'ApiErrorBody'),
 }
 
 /** Every read takes a token of `read` scope or more, or the session cookie. */
@@ -208,12 +218,17 @@ function read(
       ...(extra.notFound ? { 404: ref('responses', 'NotFound') } : {}),
       429: ref('responses', 'Limited'),
       500: ref('responses', 'Failed'),
-      503: ref('responses', 'Unavailable'),
     },
   }
 }
 
 const tokenRefusal = (description: string) => answer(description, 'ApiTokenErrorBody')
+
+/** A body over `max`, or one that isn't JSON. */
+const bodyRefusals = (max: string) => ({
+  413: tokenRefusal(`A body over ${max}: \`invalid\`.`),
+  415: tokenRefusal('A body that isn’t `application/json`: `invalid`.'),
+})
 
 function paths(): Json {
   return {
@@ -305,7 +320,6 @@ function paths(): Json {
           200: answer('The tokens.', 'ApiTokenList'),
           401: ref('responses', 'SignedOut'),
           500: ref('responses', 'Failed'),
-          503: ref('responses', 'Unavailable'),
         },
       },
       post: {
@@ -317,7 +331,13 @@ function paths(): Json {
           201: answer('The new token.', 'ApiTokenCreated'),
           400: tokenRefusal('A body that isn’t the fields above: `invalid`.'),
           401: tokenRefusal('A wrong username or password: `invalid_credentials`.'),
+          403: {
+            description:
+              'A request from another site’s page (an `Origin` other than Folio’s): `Forbidden`, as plain text.',
+            content: { 'text/plain': PLAIN_FORBIDDEN },
+          },
           409: answer(`The account already has ${MAX_ACCESS_TOKENS} tokens: \`quota\`.`, 'ApiTokenQuota'),
+          ...bodyRefusals(`${MAX_CREATE_BYTES / 1024} KB`),
           429: tokenRefusal('Too many failed sign-ins from this address: `limited`.'),
           500: tokenRefusal('The server failed: `failed`.'),
           503: tokenRefusal('The server has no database: `unavailable`.'),
@@ -338,8 +358,8 @@ function paths(): Json {
           401: ref('responses', 'SignedOut'),
           403: ref('responses', 'InsufficientScope'),
           404: tokenRefusal('Not one of the account’s tokens: `not_found`.'),
+          ...bodyRefusals(`${MAX_REVOKE_BYTES / 1024} KB`),
           500: ref('responses', 'Failed'),
-          503: ref('responses', 'Unavailable'),
         },
       },
     },
@@ -381,7 +401,12 @@ export function openApiDocument(): Json {
   }
 }
 
-/** The document, public and cacheable: it describes the API and holds no one’s data. */
+/**
+ * The document, public and cacheable: it describes the API and holds no one’s data. Any site may read it, so an
+ * OpenAPI viewer in the browser can load it by its address.
+ */
 export function handleOpenApi(): Response {
-  return Response.json(openApiDocument(), { headers: { 'cache-control': 'public, max-age=3600' } })
+  return Response.json(openApiDocument(), {
+    headers: { 'cache-control': 'public, max-age=3600', 'access-control-allow-origin': '*' },
+  })
 }
