@@ -11,6 +11,7 @@ import { offlineBookUrl } from '~/shared/offline/book'
 import { encodeSummary, SUMMARY_HEADER } from '~/shared/offline/summary'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { BOOK_ID } from '../../../../fixtures/private-books'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 /**
@@ -193,5 +194,46 @@ describe('DownloadButton', () => {
       )
       .toBeVisible()
     expect(page.getByText('Removed when you sign out.').query()).toBeNull()
+  })
+})
+
+/** Opens the button for the catalogue book on a page in `locale`. */
+const mountIn = (locale: TestLocale) =>
+  mountAt(`/library/emerson/${SLUG}`, withToasts(<DownloadButton slug={SLUG} title={TITLE} />), {
+    viewer: { username: 'ada' },
+    locale,
+  })
+
+/** The button's states that say a size: a book on this device, and a download with no room for it. */
+const DOWNLOAD_STATES: [string, (locale: TestLocale) => Promise<void>][] = [
+  [
+    'downloaded',
+    async (locale) => {
+      await keepDownloaded(SLUG, 1_610_612_736)
+      await mountIn(locale)
+      await expect.element(page.getByTestId('download-done')).toBeVisible()
+    },
+  ],
+  [
+    'no room',
+    async (locale) => {
+      const held = heldDownload()
+      await mountIn(locale)
+      await userEvent.click(page.getByTestId('download-offline'))
+      held.finish({ result: 'no_room', bytes: 3_145_728 })
+      await expect.element(toast).not.toBeEmptyDOMElement()
+    },
+  ],
+]
+
+describe('DownloadButton’s text', () => {
+  it.each(DOWNLOAD_STATES)('reads in English: %s', async (_state, show) => {
+    await show('en')
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(DOWNLOAD_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    await show('en-XA')
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

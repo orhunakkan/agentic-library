@@ -8,6 +8,7 @@ import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import { AUDIO_CACHE, offlineAudioUrl } from '~/shared/offline/audio'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { audioFolderOf, clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 /** As in DownloadButton's test: whether the browser offers an install is the platform's to say. */
@@ -164,5 +165,66 @@ describe('AudioDownloadButton', () => {
     } finally {
       delete document.documentElement.dataset.embed
     }
+  })
+})
+
+/** Opens the button for `book` on a page in `locale`. */
+const mountIn = (locale: TestLocale, book = audiobook()) =>
+  mountAt(`/account/books/${BOOK_ID}`, withToasts(<AudioDownloadButton page={book} />), {
+    viewer: { username: 'ada' },
+    locale,
+  })
+
+/**
+ * The button's states that say a size: offered, on this device, with no room for it, and the question asked before
+ * a large download, with the room the browser has.
+ */
+const AUDIO_DOWNLOAD_STATES: [string, (locale: TestLocale) => Promise<void>][] = [
+  [
+    'offered',
+    async (locale) => {
+      await mountIn(locale)
+      await expect.element(downloadButton).toBeVisible()
+    },
+  ],
+  [
+    'downloaded',
+    async (locale) => {
+      await keepAudioCopy(audiobook())
+      await mountIn(locale)
+      await expect.element(page.getByTestId('audio-download-done')).toBeVisible()
+    },
+  ],
+  [
+    'no room',
+    async (locale) => {
+      fakeServer()
+      vi.spyOn(navigator.storage, 'estimate').mockResolvedValue({ quota: 3000, usage: 0 })
+      await mountIn(locale)
+      await userEvent.click(downloadButton)
+      await expect.element(toast).not.toBeEmptyDOMElement()
+    },
+  ],
+  [
+    'asking before a large download',
+    async (locale) => {
+      fakeServer({ status: 503 })
+      vi.spyOn(navigator.storage, 'estimate').mockResolvedValue({ quota: 10 * GB, usage: 2 * GB })
+      await mountIn(locale, audiobook(1.2 * GB))
+      await userEvent.click(downloadButton)
+      await expect.element(page.getByTestId('audio-download-room')).toBeVisible()
+    },
+  ],
+]
+
+describe('AudioDownloadButton’s text', () => {
+  it.each(AUDIO_DOWNLOAD_STATES)('reads in English: %s', async (_state, show) => {
+    await show('en')
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(AUDIO_DOWNLOAD_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    await show('en-XA')
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

@@ -1,0 +1,14 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`DownloadButton’s text > reads in English: downloaded 1`] = `
+[
+  "Downloaded · 1.5 GBRemove download",
+]
+`;
+
+exports[`DownloadButton’s text > reads in English: no room 1`] = `
+[
+  "Download for offline",
+  "There isn’t room on this device for this book (3 MB).",
+]
+`;

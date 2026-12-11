@@ -4,8 +4,8 @@ import { ArrowDownToLine, CircleCheck } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { useInstall } from '~/client/features/install/use-install'
+import { byteSize } from '~/client/lib/byte-size'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
-import { formatBytes } from '~/shared/lib/format-bytes'
 import { useDownload } from './use-download'
 
 export const SECONDARY =
@@ -18,7 +18,7 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
   const { state, download, cancel, remove } = useDownload(slug, nav)
   const { offer } = useInstall()
   const toast = useToast()
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const focusNext = useRef<'cancel' | 'remove' | 'download' | null>(null)
   const downloadRef = useRef<HTMLButtonElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -41,7 +41,7 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
     focusNext.current = outcome.result === 'ok' ? 'remove' : 'download'
     if (outcome.result === 'ok') toast(t`Downloaded for offline reading.`)
     else if (outcome.result === 'no_room') {
-      const size = formatBytes(outcome.bytes)
+      const size = byteSize(i18n, outcome.bytes)
       toast(t`There isn’t room on this device for this book (${size}).`)
     } else if (outcome.result === 'failed') toast(t`Couldn’t download this book. Check your connection and try again.`)
   }
@@ -74,7 +74,7 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
     )
   }
 
-  const size = formatBytes(state.bytes)
+  const size = byteSize(i18n, state.bytes)
   return (
     <>
       <div className="inline-flex h-12 items-center gap-4">

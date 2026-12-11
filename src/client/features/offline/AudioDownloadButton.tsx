@@ -4,8 +4,8 @@ import { ArrowDownToLine, CircleCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { useInstall } from '~/client/features/install/use-install'
+import { byteSize } from '~/client/lib/byte-size'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
-import { formatBytes } from '~/shared/lib/format-bytes'
 import { LARGE_AUDIO_BYTES } from './audio-download'
 import { SECONDARY, TEXT_BUTTON } from './DownloadButton'
 import { storageUse } from './device-downloads'
@@ -28,7 +28,7 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
   const { state, download, cancel, remove } = useAudioDownload(page, nav)
   const { offer } = useInstall()
   const toast = useToast()
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const [confirming, setConfirming] = useState(false)
   const [room, setRoom] = useState<number | null>(null)
   const focusNext = useRef<Focus | null>(null)
@@ -51,8 +51,8 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
   if (offline) return <Downloaded bytes={page.audioBytes} />
   if (state.kind === 'unavailable') return null
 
-  const size = formatBytes(page.audioBytes)
-  const free = room === null ? '' : formatBytes(room)
+  const size = byteSize(i18n, page.audioBytes)
+  const free = room === null ? '' : byteSize(i18n, room)
 
   const start = async () => {
     setConfirming(false)
@@ -61,7 +61,7 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
     focusNext.current = outcome?.result === 'ok' ? 'remove' : 'download'
     if (outcome?.result === 'ok') toast(t`Downloaded for offline listening.`)
     else if (outcome?.result === 'no_room') {
-      const needed = formatBytes(outcome.bytes)
+      const needed = byteSize(i18n, outcome.bytes)
       toast(t`There isn’t room on this device for this audiobook (${needed}).`)
     } else if (outcome?.result === 'failed')
       toast(t`Couldn’t download this audiobook. Check your connection and try again.`)
@@ -187,7 +187,8 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
 }
 
 function Downloaded({ bytes }: { bytes: number }) {
-  const size = formatBytes(bytes)
+  const { i18n } = useLingui()
+  const size = byteSize(i18n, bytes)
   return (
     <span
       className="inline-flex h-12 items-center gap-2 text-[15px] font-semibold text-ink"

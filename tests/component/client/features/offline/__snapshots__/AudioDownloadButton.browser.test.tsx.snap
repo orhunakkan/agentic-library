@@ -1,0 +1,29 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AudioDownloadButton’s text > reads in English: asking before a large download 1`] = `
+[
+  "This audiobook is 1.2 GB. Download it to this device?",
+  "This browser has about 8 GB free.",
+  "DownloadCancel",
+]
+`;
+
+exports[`AudioDownloadButton’s text > reads in English: downloaded 1`] = `
+[
+  "Downloaded · 3 KBRemove download",
+  "Removed when you sign out.",
+]
+`;
+
+exports[`AudioDownloadButton’s text > reads in English: no room 1`] = `
+[
+  "Download for offline · 3 KB",
+  "There isn’t room on this device for this audiobook (3 KB).",
+]
+`;
+
+exports[`AudioDownloadButton’s text > reads in English: offered 1`] = `
+[
+  "Download for offline · 3 KB",
+]
+`;
