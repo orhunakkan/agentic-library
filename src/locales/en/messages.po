@@ -384,6 +384,7 @@ msgstr "Access tokens let a script, an app or an AI agent read your library thro
 #: src/routes/account/index.tsx
 #: src/routes/account/system.tsx
 #: src/routes/account/users/index.tsx
+#: src/routes/confirm-email.tsx
 #: src/routes/forgot-password.tsx
 #: src/routes/login.tsx
 #: src/routes/reset-password.tsx
@@ -994,6 +995,10 @@ msgstr "Clear rating"
 msgid "Close"
 msgstr "Close"
 
+#: src/routes/confirm-email.tsx
+msgid "Confirm address"
+msgstr "Confirm address"
+
 #: src/routes/reset-password.tsx
 msgid "Confirm new password"
 msgstr "Confirm new password"
@@ -1006,10 +1011,18 @@ msgstr "Confirm password"
 msgid "Confirm with {name}"
 msgstr "Confirm with {name}"
 
+#: src/routes/confirm-email.tsx
+msgid "Confirm your email address"
+msgstr "Confirm your email address"
+
 #: src/client/features/admin/UsersList.tsx
 #: src/routes/account/index.tsx
 msgid "Confirmed"
 msgstr "Confirmed"
+
+#: src/routes/confirm-email.tsx
+msgid "Confirming isn’t working right now. Try again in a few minutes."
+msgstr "Confirming isn’t working right now. Try again in a few minutes."
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/routes/library/$series/$book.tsx
@@ -1411,6 +1424,10 @@ msgstr "Email confirmed"
 #: src/routes/account/index.tsx
 msgid "Email isn’t set up on this server, so Folio can’t send you anything yet. If you forget your password, the site’s owner can reset it."
 msgstr "Email isn’t set up on this server, so Folio can’t send you anything yet. If you forget your password, the site’s owner can reset it."
+
+#: src/routes/confirm-email.tsx
+msgid "Email isn’t set up on this server, so there is nothing to confirm."
+msgstr "Email isn’t set up on this server, so there is nothing to confirm."
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -2990,6 +3007,10 @@ msgstr "Searching…"
 msgid "See removed books"
 msgstr "See removed books"
 
+#: src/routes/confirm-email.tsx
+msgid "Send a new one from your account"
+msgstr "Send a new one from your account"
+
 #: src/routes/account/index.tsx
 msgid "Send confirmation link"
 msgstr "Send confirmation link"
@@ -3064,10 +3085,15 @@ msgstr "Shown only this once. Send it to them privately; they can change it on t
 #: src/client/components/SignInAgain.tsx
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/client/features/library/empty-state.ts
+#: src/routes/confirm-email.tsx
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
 msgid "Sign in"
 msgstr "Sign in"
+
+#: src/routes/confirm-email.tsx
+msgid "Sign in to confirm this address. The link only works for the account that asked for it."
+msgstr "Sign in to confirm this address. The link only works for the account that asked for it."
 
 #: src/routes/login.tsx
 msgid "Sign in with {ssoName}"
@@ -3527,6 +3553,10 @@ msgstr "This key was rejected."
 msgid "This link has expired or was already used."
 msgstr "This link has expired or was already used."
 
+#: src/routes/confirm-email.tsx
+msgid "This link is for a different account. Sign out, then open it again."
+msgstr "This link is for a different account. Sign out, then open it again."
+
 #: src/routes/account/books/$id/index.tsx
 msgid "This page needs a connection, unless it’s an audiobook downloaded on this device."
 msgstr "This page needs a connection, unless it’s an audiobook downloaded on this device."
@@ -3664,6 +3694,10 @@ msgstr "Unrated"
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Up next"
 msgstr "Up next"
+
+#: src/routes/confirm-email.tsx
+msgid "Use <0>{email}</0> as your account’s email address?"
+msgstr "Use <0>{email}</0> as your account’s email address?"
 
 #: src/client/features/account/account-messages.ts
 #: src/routes/signup.tsx

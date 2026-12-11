@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/confirm-email'
 import type { ConfirmPage } from '~/server/email/actions'
 import { expectNoAxeViolations } from '../../support/client/axe'
+import { pageTitle, untranslatedWords, visibleText } from '../../support/client/i18n'
 import { pageText } from '../../support/client/page-text'
 import { mountRoute } from '../../support/client/router'
 
@@ -99,5 +100,19 @@ describe('the confirm-email page’s text', () => {
     const router = await openConfirm(answer)
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     expect(pageText(router)).toMatchSnapshot()
+  })
+})
+
+describe('the confirm-email page in the pseudo-locale', () => {
+  it.each(CONFIRM_STATES)('leaves no English: %s', async (_state, answer) => {
+    server.getConfirmPage.mockResolvedValue(answer)
+    const router = await mountRoute(
+      Route,
+      '/confirm-email',
+      { sourceUrl: null },
+      { url: '/confirm-email?token=t1', context: { viewer: null, locale: 'en-XA' } },
+    )
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })

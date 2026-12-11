@@ -384,6 +384,7 @@ msgstr ""
 #: src/routes/account/index.tsx
 #: src/routes/account/system.tsx
 #: src/routes/account/users/index.tsx
+#: src/routes/confirm-email.tsx
 #: src/routes/forgot-password.tsx
 #: src/routes/login.tsx
 #: src/routes/reset-password.tsx
@@ -994,6 +995,10 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
+#: src/routes/confirm-email.tsx
+msgid "Confirm address"
+msgstr ""
+
 #: src/routes/reset-password.tsx
 msgid "Confirm new password"
 msgstr ""
@@ -1006,9 +1011,17 @@ msgstr ""
 msgid "Confirm with {name}"
 msgstr ""
 
+#: src/routes/confirm-email.tsx
+msgid "Confirm your email address"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 #: src/routes/account/index.tsx
 msgid "Confirmed"
+msgstr ""
+
+#: src/routes/confirm-email.tsx
+msgid "Confirming isn’t working right now. Try again in a few minutes."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -1410,6 +1423,10 @@ msgstr ""
 
 #: src/routes/account/index.tsx
 msgid "Email isn’t set up on this server, so Folio can’t send you anything yet. If you forget your password, the site’s owner can reset it."
+msgstr ""
+
+#: src/routes/confirm-email.tsx
+msgid "Email isn’t set up on this server, so there is nothing to confirm."
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -2990,6 +3007,10 @@ msgstr ""
 msgid "See removed books"
 msgstr ""
 
+#: src/routes/confirm-email.tsx
+msgid "Send a new one from your account"
+msgstr ""
+
 #: src/routes/account/index.tsx
 msgid "Send confirmation link"
 msgstr ""
@@ -3064,9 +3085,14 @@ msgstr ""
 #: src/client/components/SignInAgain.tsx
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/client/features/library/empty-state.ts
+#: src/routes/confirm-email.tsx
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
 msgid "Sign in"
+msgstr ""
+
+#: src/routes/confirm-email.tsx
+msgid "Sign in to confirm this address. The link only works for the account that asked for it."
 msgstr ""
 
 #: src/routes/login.tsx
@@ -3527,6 +3553,10 @@ msgstr ""
 msgid "This link has expired or was already used."
 msgstr ""
 
+#: src/routes/confirm-email.tsx
+msgid "This link is for a different account. Sign out, then open it again."
+msgstr ""
+
 #: src/routes/account/books/$id/index.tsx
 msgid "This page needs a connection, unless it’s an audiobook downloaded on this device."
 msgstr ""
@@ -3663,6 +3693,10 @@ msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Up next"
+msgstr ""
+
+#: src/routes/confirm-email.tsx
+msgid "Use <0>{email}</0> as your account’s email address?"
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
