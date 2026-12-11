@@ -206,3 +206,25 @@ export const apiTokenCreatedSchema = z.strictObject({
 })
 
 export const apiTokenRevokedSchema = z.strictObject({ revoked: z.literal(true) })
+
+/** The refusals of the token endpoints, which also refuse a wrong password and an account at its most tokens. */
+export const apiTokenErrorSchema = z.enum([
+  'invalid',
+  'invalid_credentials',
+  'limited',
+  'quota',
+  'signed_out',
+  'not_found',
+  'unavailable',
+  'failed',
+])
+
+export type ApiTokenError = z.infer<typeof apiTokenErrorSchema>
+
+export const apiTokenErrorBodySchema = z.strictObject({ error: apiTokenErrorSchema })
+
+/** The refusal of a new token when the account already has its most. */
+export const apiTokenQuotaSchema = z.strictObject({
+  error: z.literal('quota'),
+  max: z.int().min(1).describe('The most tokens an account may have.'),
+})

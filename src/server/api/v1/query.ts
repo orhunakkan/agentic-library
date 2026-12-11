@@ -3,8 +3,9 @@ import { isBookSlug } from '../../../shared/content/book-slug.ts'
 import type { PageCursor } from '../../db.ts'
 import { decodeCursor } from '../cursor.ts'
 
-const DEFAULT_LIMIT = 100
-const MAX_LIMIT = 200
+/** How many a page holds when `limit` is left out, and the most it may ask for. */
+export const DEFAULT_LIMIT = 100
+export const MAX_LIMIT = 200
 const LIMIT = /^[1-9]\d{0,2}$/
 /** An ISO 8601 time with its offset, as a client sends `updatedAfter`. */
 const ISO_TIME = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/

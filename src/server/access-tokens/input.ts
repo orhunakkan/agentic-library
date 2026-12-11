@@ -2,11 +2,11 @@ import { isInt, isObject, only } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { isWellFormedAccessToken } from '../security.ts'
 
-const TOKEN_NAME_MAX = 60
-const DEFAULT_TOKEN_NAME = 'Access token'
-const MAX_TOKEN_DAYS = 30
-const USERNAME_FIELD_MAX = 64
-const PASSWORD_FIELD_MAX = 1024
+export const TOKEN_NAME_MAX = 60
+export const DEFAULT_TOKEN_NAME = 'Access token'
+export const MAX_TOKEN_DAYS = 30
+export const USERNAME_FIELD_MAX = 64
+export const PASSWORD_FIELD_MAX = 1024
 
 /** What a token may do: `read` reaches the read endpoints, `write` those and the writes too. */
 export type TokenScope = 'read' | 'write'

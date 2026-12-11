@@ -69,4 +69,11 @@ describe('privateHeaders', () => {
   it('does not give the strict referrer to a page below a mailed link’s page', () => {
     expect(privateHeaders('/signup/extra', null)).toEqual(NO_STORE)
   })
+
+  it('leaves the API’s OpenAPI document cacheable, for anyone, as it holds no one’s data', () => {
+    expect(privateHeaders('/api/v1/openapi.json', null)).toBeNull()
+    expect(privateHeaders('/api/v1/openapi.json', 'session=abc')).toBeNull()
+    expect(privateHeaders('/api/v1/openapi.jsonx', null)).toEqual(NO_STORE)
+    expect(privateHeaders('/api/v1/openapi.json/x', null)).toEqual(NO_STORE)
+  })
 })

@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import type { ApiTokenError } from '../../shared/api/v1.ts'
 import { recordEvent } from '../audit.ts'
 import { forbidden, noStoreJson, requestIp } from '../auth.ts'
 import { getConfig } from '../config.ts'
@@ -24,15 +25,8 @@ import { toAccessTokenView } from './view.ts'
 const MAX_CREATE_BYTES = 8 * 1024
 const MAX_REVOKE_BYTES = 1024
 
-export type TokenProblem =
-  | 'invalid'
-  | 'invalid_credentials'
-  | 'limited'
-  | 'quota'
-  | 'signed_out'
-  | 'not_found'
-  | 'unavailable'
-  | 'failed'
+/** The token endpoints' refusals, as the public API's schema names them. */
+export type TokenProblem = ApiTokenError
 
 /** Deletes ended tokens after the answer, logging a failure rather than failing the request. */
 function sweepSoon(db: Db): void {

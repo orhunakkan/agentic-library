@@ -110,6 +110,7 @@ import { Route as ApiTokensIndexRouteImport } from './routes/api/tokens/index'
 import { Route as ApiTokensIdRouteImport } from './routes/api/tokens/$id'
 import { Route as ApiV1CardsRouteImport } from './routes/api/v1/cards'
 import { Route as ApiV1HighlightsRouteImport } from './routes/api/v1/highlights'
+import { Route as ApiV1OpenapiDotjsonRouteImport } from './routes/api/v1/openapi[.]json'
 import { Route as ApiV1ProgressRouteImport } from './routes/api/v1/progress'
 import { Route as ImagesSlugFileRouteImport } from './routes/images/$slug/$file'
 import { Route as KoreaderUsersAuthRouteImport } from './routes/koreader/users/auth'
@@ -674,6 +675,11 @@ const ApiV1HighlightsRoute = ApiV1HighlightsRouteImport.update({
   path: '/api/v1/highlights',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1OpenapiDotjsonRoute = ApiV1OpenapiDotjsonRouteImport.update({
+  id: '/api/v1/openapi.json',
+  path: '/api/v1/openapi.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1ProgressRoute = ApiV1ProgressRouteImport.update({
   id: '/api/v1/progress',
   path: '/api/v1/progress',
@@ -1067,6 +1073,7 @@ export interface FileRoutesByFullPath {
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/api/v1/cards': typeof ApiV1CardsRoute
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
+  '/api/v1/openapi.json': typeof ApiV1OpenapiDotjsonRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/koreader/users/auth': typeof KoreaderUsersAuthRoute
@@ -1227,6 +1234,7 @@ export interface FileRoutesByTo {
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/api/v1/cards': typeof ApiV1CardsRoute
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
+  '/api/v1/openapi.json': typeof ApiV1OpenapiDotjsonRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/koreader/users/auth': typeof KoreaderUsersAuthRoute
@@ -1388,6 +1396,7 @@ export interface FileRoutesById {
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/api/v1/cards': typeof ApiV1CardsRoute
   '/api/v1/highlights': typeof ApiV1HighlightsRoute
+  '/api/v1/openapi.json': typeof ApiV1OpenapiDotjsonRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
   '/koreader/users/auth': typeof KoreaderUsersAuthRoute
@@ -1550,6 +1559,7 @@ export interface FileRouteTypes {
     | '/api/tokens/$id'
     | '/api/v1/cards'
     | '/api/v1/highlights'
+    | '/api/v1/openapi.json'
     | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/koreader/users/auth'
@@ -1710,6 +1720,7 @@ export interface FileRouteTypes {
     | '/api/tokens/$id'
     | '/api/v1/cards'
     | '/api/v1/highlights'
+    | '/api/v1/openapi.json'
     | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/koreader/users/auth'
@@ -1870,6 +1881,7 @@ export interface FileRouteTypes {
     | '/api/tokens/$id'
     | '/api/v1/cards'
     | '/api/v1/highlights'
+    | '/api/v1/openapi.json'
     | '/api/v1/progress'
     | '/images/$slug/$file'
     | '/koreader/users/auth'
@@ -2031,6 +2043,7 @@ export interface RootRouteChildren {
   ApiTokensIdRoute: typeof ApiTokensIdRoute
   ApiV1CardsRoute: typeof ApiV1CardsRoute
   ApiV1HighlightsRoute: typeof ApiV1HighlightsRoute
+  ApiV1OpenapiDotjsonRoute: typeof ApiV1OpenapiDotjsonRoute
   ApiV1ProgressRoute: typeof ApiV1ProgressRoute
   ImagesSlugFileRoute: typeof ImagesSlugFileRoute
   KoreaderUsersAuthRoute: typeof KoreaderUsersAuthRoute
@@ -2813,6 +2826,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1HighlightsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/openapi.json': {
+      id: '/api/v1/openapi.json'
+      path: '/api/v1/openapi.json'
+      fullPath: '/api/v1/openapi.json'
+      preLoaderRoute: typeof ApiV1OpenapiDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/progress': {
       id: '/api/v1/progress'
       path: '/api/v1/progress'
@@ -3303,6 +3323,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTokensIdRoute: ApiTokensIdRoute,
   ApiV1CardsRoute: ApiV1CardsRoute,
   ApiV1HighlightsRoute: ApiV1HighlightsRoute,
+  ApiV1OpenapiDotjsonRoute: ApiV1OpenapiDotjsonRoute,
   ApiV1ProgressRoute: ApiV1ProgressRoute,
   ImagesSlugFileRoute: ImagesSlugFileRoute,
   KoreaderUsersAuthRoute: KoreaderUsersAuthRoute,
