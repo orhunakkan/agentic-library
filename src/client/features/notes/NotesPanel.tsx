@@ -1,10 +1,13 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useId } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { cn } from '~/client/lib/cn'
+import { pageLabelText } from '~/client/lib/page-label'
 import type { HighlightColor } from '~/shared/highlights/colors'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { NoteLinkView } from '~/shared/notes/contract'
 import { resolvePageColor } from '~/shared/notes/palette'
 import { linkOfSearch, type NewNoteSearch } from './link-search'
@@ -45,11 +48,12 @@ function NoteLabel({
   link: NoteLinkView
   highlightColor?: (highlightId: string) => HighlightColor | undefined
 }) {
+  const { i18n } = useLingui()
   const color = link.highlightId === null ? undefined : highlightColor?.(link.highlightId)
   return (
     <span className="flex min-w-0 flex-col">
       <span className="truncate text-[14.5px] font-medium">
-        {noteName({ title: link.title, createdAt: link.createdAt })}
+        {noteName({ title: link.title, createdAt: link.createdAt }, intlLocale(i18n.locale))}
       </span>
       {link.kind === 'passage' && (
         <span
@@ -113,6 +117,7 @@ export function NotesPanel({
   view?: PanelView
   onView?: (view: PanelView) => void
 }) {
+  const { t, i18n } = useLingui()
   const pageColor = resolvePageColor('auto', useSiteDark())
   if (view.kind !== 'list') {
     return (
@@ -147,25 +152,27 @@ export function NotesPanel({
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
         {notes.state === 'loading' && (
           <p className="mt-5 px-2 text-[14px] text-r-muted" data-testid="notes-panel-loading">
-            Loading your notes…
+            <Trans>Loading your notes…</Trans>
           </p>
         )}
         {notes.state === 'failed' && (
           <div className="mt-5 px-2 text-[14px] text-r-muted" data-testid="notes-panel-failed">
-            <p>Your notes couldn’t be loaded.</p>
+            <p>
+              <Trans>Your notes couldn’t be loaded.</Trans>
+            </p>
             <button
               type="button"
               onClick={notes.reload}
               className="mt-2 inline-flex min-h-11 items-center font-medium text-r-accent underline-offset-2 hover:underline"
               data-testid="notes-panel-retry"
             >
-              Try again
+              {t`Try again`}
             </button>
           </div>
         )}
         {notes.state === 'ready' && (
           <>
-            <Section title="On this page">
+            <Section title={t`On this page`}>
               {here.map((link) => (
                 <li key={link.noteId}>
                   <Link
@@ -187,7 +194,7 @@ export function NotesPanel({
             </Section>
             {here.length === 0 && (
               <p className="px-2 text-[14px] text-r-muted" data-testid="notes-panel-none-here">
-                No notes on this page yet.
+                <Trans>No notes on this page yet.</Trans>
               </p>
             )}
             <Link
@@ -198,10 +205,10 @@ export function NotesPanel({
               data-testid="reader-new-note"
             >
               <Plus className="size-4" aria-hidden />
-              New note on this page
+              {t`New note on this page`}
             </Link>
             {elsewhere.length > 0 && (
-              <Section title="Elsewhere in this book">
+              <Section title={t`Elsewhere in this book`}>
                 {elsewhere.map((link) => (
                   <li key={link.noteId}>
                     <AppLink
@@ -212,14 +219,16 @@ export function NotesPanel({
                       data-testid="notes-panel-elsewhere"
                     >
                       <NoteLabel link={link} highlightColor={highlightColor} />
-                      <span className="shrink-0 text-[12.5px] text-r-muted">{link.place?.label}</span>
+                      <span className="shrink-0 text-[12.5px] text-r-muted">
+                        {link.place && pageLabelText(i18n, link.place.label)}
+                      </span>
                     </AppLink>
                   </li>
                 ))}
               </Section>
             )}
             {missing.length > 0 && (
-              <Section title="Not found in this book">
+              <Section title={t`Not found in this book`}>
                 {missing.map((link) => (
                   <li key={link.noteId}>
                     <Link

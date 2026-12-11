@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Check, Pencil, X } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Notice } from '~/client/features/account/ui'
@@ -22,6 +23,7 @@ export function NoteTitle({
   /** Saves a title (null to clear it), answering whether it went through. */
   onRename: (title: string | null) => Promise<boolean>
 }) {
+  const { t } = useLingui()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [failed, setFailed] = useState(false)
@@ -54,7 +56,7 @@ export function NoteTitle({
         >
           {name}
         </h1>
-        <button type="button" aria-label="Rename note" title="Rename note" className={iconButton} onClick={start}>
+        <button type="button" aria-label={t`Rename note`} title={t`Rename note`} className={iconButton} onClick={start}>
           <Pencil className="size-4" aria-hidden />
         </button>
       </div>
@@ -64,7 +66,7 @@ export function NoteTitle({
     <form className="min-w-0 flex-1" onSubmit={save}>
       <div className="flex items-center gap-1">
         <input
-          aria-label="Title"
+          aria-label={t`Title`}
           value={draft}
           maxLength={NOTE_TITLE_MAX}
           placeholder={name}
@@ -77,13 +79,19 @@ export function NoteTitle({
           // biome-ignore lint/a11y/noAutofocus: the reader just pressed Rename, so the field they asked for takes the focus
           autoFocus
         />
-        <button type="submit" aria-label="Save title" title="Save title" className={iconButton} disabled={sending}>
+        <button
+          type="submit"
+          aria-label={t`Save title`}
+          title={t`Save title`}
+          className={iconButton}
+          disabled={sending}
+        >
           <Check className="size-4" aria-hidden />
         </button>
         <button
           type="button"
-          aria-label="Cancel renaming"
-          title="Cancel renaming"
+          aria-label={t`Cancel renaming`}
+          title={t`Cancel renaming`}
           className={iconButton}
           onClick={() => setEditing(false)}
         >
@@ -92,8 +100,10 @@ export function NoteTitle({
       </div>
       {failed && (
         <Notice kind="error" data-testid="note-title-error">
-          The note couldn’t be renamed. A title can be up to {NOTE_TITLE_MAX} characters; check your connection and try
-          again.
+          <Trans>
+            The note couldn’t be renamed. A title can be up to {NOTE_TITLE_MAX} characters; check your connection and
+            try again.
+          </Trans>
         </Notice>
       )}
     </form>

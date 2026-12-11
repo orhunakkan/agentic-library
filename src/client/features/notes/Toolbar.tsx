@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Eraser, Highlighter, Lasso, PenLine, Redo2, Undo2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '~/client/lib/cn'
@@ -14,25 +17,25 @@ import {
 import { chooseColor, chooseTool, chooseWidth, type ToolName, type ToolState } from './tools'
 
 /** Each palette id's name, as a swatch is called. */
-export const COLOR_NAMES: Record<Ink['color'], string> = {
-  ink: 'Ink',
-  red: 'Red',
-  blue: 'Blue',
-  green: 'Green',
-  yellow: 'Yellow',
-  pink: 'Pink',
+export const COLOR_NAMES: Record<Ink['color'], MessageDescriptor> = {
+  ink: msg`Ink`,
+  red: msg`Red`,
+  blue: msg`Blue`,
+  green: msg`Green`,
+  yellow: msg`Yellow`,
+  pink: msg`Pink`,
 }
 
-const WIDTH_NAMES: Record<StrokeWidth, string> = { fine: 'Fine', medium: 'Medium', bold: 'Bold' }
+const WIDTH_NAMES: Record<StrokeWidth, MessageDescriptor> = { fine: msg`Fine`, medium: msg`Medium`, bold: msg`Bold` }
 
 /** The dot that shows each width, in CSS pixels. */
 const WIDTH_DOTS: Record<StrokeWidth, number> = { fine: 4, medium: 7, bold: 11 }
 
-const TOOL_BUTTONS: { tool: ToolName; label: string; icon: ReactNode }[] = [
-  { tool: 'pen', label: 'Pen', icon: <PenLine className="size-[18px]" aria-hidden /> },
-  { tool: 'highlighter', label: 'Highlighter', icon: <Highlighter className="size-[18px]" aria-hidden /> },
-  { tool: 'eraser', label: 'Eraser', icon: <Eraser className="size-[18px]" aria-hidden /> },
-  { tool: 'select', label: 'Select', icon: <Lasso className="size-[18px]" aria-hidden /> },
+const TOOL_BUTTONS: { tool: ToolName; label: MessageDescriptor; icon: ReactNode }[] = [
+  { tool: 'pen', label: msg`Pen`, icon: <PenLine className="size-[18px]" aria-hidden /> },
+  { tool: 'highlighter', label: msg`Highlighter`, icon: <Highlighter className="size-[18px]" aria-hidden /> },
+  { tool: 'eraser', label: msg`Eraser`, icon: <Eraser className="size-[18px]" aria-hidden /> },
+  { tool: 'select', label: msg`Select`, icon: <Lasso className="size-[18px]" aria-hidden /> },
 ]
 
 /** One toolbar button: a 44 px target, marked pressed while its choice is the one in use. */
@@ -102,17 +105,18 @@ export function Toolbar({
   /** More controls after undo and redo, such as the page colour. */
   children?: ReactNode
 }) {
+  const { t } = useLingui()
   const swatches = swatchesOf(tools)
   const current = tools.tool === 'pen' ? tools.pen.color : tools.highlighter.color
   return (
     <fieldset
-      aria-label="Drawing tools"
+      aria-label={t`Drawing tools`}
       className="m-0 flex min-w-0 flex-wrap items-center gap-0.5 rounded-[22px] border border-line bg-surface px-2 py-1"
     >
       {TOOL_BUTTONS.map(({ tool, label, icon }) => (
         <ToolButton
           key={tool}
-          label={label}
+          label={t(label)}
           pressed={tools.tool === tool}
           onClick={() => onTools(chooseTool(tools, tool))}
           testId="note-tool"
@@ -124,7 +128,7 @@ export function Toolbar({
       {swatches.map((swatch) => (
         <ToolButton
           key={swatch.color}
-          label={COLOR_NAMES[swatch.color]}
+          label={t(COLOR_NAMES[swatch.color])}
           pressed={current === swatch.color}
           onClick={() => onTools(chooseColor(tools, swatch.color))}
           testId="note-color"
@@ -142,7 +146,7 @@ export function Toolbar({
           {STROKE_WIDTHS.map((width) => (
             <ToolButton
               key={width}
-              label={WIDTH_NAMES[width]}
+              label={t(WIDTH_NAMES[width])}
               pressed={tools.pen.width === width}
               onClick={() => onTools(chooseWidth(tools, width))}
               testId="note-width"
@@ -157,10 +161,10 @@ export function Toolbar({
         </>
       )}
       <Divider />
-      <ToolButton label="Undo" disabled={!history.canUndo} onClick={history.onUndo} testId="note-undo">
+      <ToolButton label={t`Undo`} disabled={!history.canUndo} onClick={history.onUndo} testId="note-undo">
         <Undo2 className="size-[18px]" aria-hidden />
       </ToolButton>
-      <ToolButton label="Redo" disabled={!history.canRedo} onClick={history.onRedo} testId="note-redo">
+      <ToolButton label={t`Redo`} disabled={!history.canRedo} onClick={history.onRedo} testId="note-redo">
         <Redo2 className="size-[18px]" aria-hidden />
       </ToolButton>
       {children}
@@ -168,7 +172,11 @@ export function Toolbar({
   )
 }
 
-const PAGE_COLOR_NAMES: Record<PageColorChoice, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' }
+const PAGE_COLOR_NAMES: Record<PageColorChoice, MessageDescriptor> = {
+  auto: msg`Auto`,
+  light: msg`Light`,
+  dark: msg`Dark`,
+}
 
 /** The page colour: Auto follows the site theme, or Light or Dark whatever the theme. */
 export function PageColorPicker({
@@ -178,8 +186,9 @@ export function PageColorPicker({
   choice: PageColorChoice
   onChoose: (choice: PageColorChoice) => void
 }) {
+  const { t } = useLingui()
   return (
-    <fieldset aria-label="Page colour" className="m-0 flex min-w-0 items-center gap-0.5 border-0 p-0">
+    <fieldset aria-label={t`Page colour`} className="m-0 flex min-w-0 items-center gap-0.5 border-0 p-0">
       {PAGE_COLOR_CHOICES.map((option) => (
         <button
           key={option}
@@ -192,7 +201,7 @@ export function PageColorPicker({
             choice === option && 'bg-panel text-ink ring-2 ring-accent/60',
           )}
         >
-          {PAGE_COLOR_NAMES[option]}
+          {t(PAGE_COLOR_NAMES[option])}
         </button>
       ))}
     </fieldset>

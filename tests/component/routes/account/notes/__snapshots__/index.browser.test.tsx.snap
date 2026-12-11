@@ -1,0 +1,126 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the notes page’s text > reads in English as it did before translation: after a delete that failed 1`] = `
+{
+  "text": [
+    "Notes",
+    "Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as you go. Start one from a page of a book you’re reading, or from a highlight, and it stays attached there. A note’s handwriting can be read by your own AI model, from the note’s page, so you can search it here.",
+    "New note",
+    "Search",
+    "Ŧĥé Ŵàŕ",
+    "On Ŵàŕ àńđ Ƥéàçé",
+    "Edited 2 days ago · 3 pages",
+    "Delete this note?",
+    "“Ŧĥé Ŵàŕ” will be deleted for good, with everything on its page. This can’t be undone.",
+    "The note couldn’t be deleted. Check your connection and try again.",
+    "Delete",
+    "Cancel",
+    "Search notes",
+    "Search titles and handwriting read by AI",
+    "Your notes",
+    "Delete Ŧĥé Ŵàŕ",
+    "Delete Ŧĥé Ŵàŕ",
+  ],
+  "title": "Notes | Folio",
+}
+`;
+
+exports[`the notes page’s text > reads in English as it did before translation: asking before a delete 1`] = `
+{
+  "text": [
+    "Notes",
+    "Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as you go. Start one from a page of a book you’re reading, or from a highlight, and it stays attached there. A note’s handwriting can be read by your own AI model, from the note’s page, so you can search it here.",
+    "New note",
+    "Search",
+    "Ŧĥé Ŵàŕ",
+    "On Ŵàŕ àńđ Ƥéàçé",
+    "Edited 2 days ago · 3 pages",
+    "Delete this note?",
+    "“Ŧĥé Ŵàŕ” will be deleted for good, with everything on its page. This can’t be undone.",
+    "Delete",
+    "Cancel",
+    "Search notes",
+    "Search titles and handwriting read by AI",
+    "Your notes",
+    "Delete Ŧĥé Ŵàŕ",
+    "Delete Ŧĥé Ŵàŕ",
+  ],
+  "title": "Notes | Folio",
+}
+`;
+
+exports[`the notes page’s text > reads in English as it did before translation: searching 1`] = `
+{
+  "text": [
+    "Notes",
+    "Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as you go. Start one from a page of a book you’re reading, or from a highlight, and it stays attached there. A note’s handwriting can be read by your own AI model, from the note’s page, so you can search it here.",
+    "New note",
+    "Search",
+    "Showing 1 of 3",
+    "Ŧĥé Ŵàŕ",
+    "On Ŵàŕ àńđ Ƥéàçé",
+    "Edited 2 days ago · 3 pages",
+    "Search notes",
+    "Search titles and handwriting read by AI",
+    "Your notes",
+    "Delete Ŧĥé Ŵàŕ",
+    "Delete Ŧĥé Ŵàŕ",
+  ],
+  "title": "Notes | Folio",
+}
+`;
+
+exports[`the notes page’s text > reads in English as it did before translation: searching with no match 1`] = `
+{
+  "text": [
+    "Notes",
+    "Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as you go. Start one from a page of a book you’re reading, or from a highlight, and it stays attached there. A note’s handwriting can be read by your own AI model, from the note’s page, so you can search it here.",
+    "New note",
+    "Search",
+    "No notes match. Clear",
+    "Search notes",
+    "Search titles and handwriting read by AI",
+  ],
+  "title": "Notes | Folio",
+}
+`;
+
+exports[`the notes page’s text > reads in English as it did before translation: with no notes 1`] = `
+{
+  "text": [
+    "Notes",
+    "Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as you go. Start one from a page of a book you’re reading, or from a highlight, and it stays attached there. A note’s handwriting can be read by your own AI model, from the note’s page, so you can search it here.",
+    "New note",
+    "No notes yet. Start one with New note: write or draw on its first page, and it saves itself.",
+  ],
+  "title": "Notes | Folio",
+}
+`;
+
+exports[`the notes page’s text > reads in English as it did before translation: with notes 1`] = `
+{
+  "text": [
+    "Notes",
+    "Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as you go. Start one from a page of a book you’re reading, or from a highlight, and it stays attached there. A note’s handwriting can be read by your own AI model, from the note’s page, so you can search it here.",
+    "New note",
+    "Search",
+    "Ŧĥé Ŵàŕ",
+    "On Ŵàŕ àńđ Ƥéàçé",
+    "Edited 2 days ago · 3 pages",
+    "Ŝķéţçĥéš",
+    "Edited just now",
+    "Ƣłđ ńóţéš",
+    "Edited on 1 August",
+    "Search notes",
+    "Search titles and handwriting read by AI",
+    "Your notes",
+    "Delete Ŧĥé Ŵàŕ",
+    "Delete Ŧĥé Ŵàŕ",
+    "Delete Ŝķéţçĥéš",
+    "Delete Ŝķéţçĥéš",
+    "Delete Ƣłđ ńóţéš",
+    "Delete Ƣłđ ńóţéš",
+  ],
+  "title": "Notes | Folio",
+}
+`;

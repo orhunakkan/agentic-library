@@ -1,7 +1,9 @@
+import { msg } from '@lingui/core/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { NotesPage } from '~/client/features/notes/NotesPage'
 import { getNotesList } from '~/server/account-functions'
 import { handleNoteCreate } from '~/server/notes/actions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 import { parseNotesSearch } from '~/shared/notes/search'
 
@@ -16,7 +18,12 @@ export const Route = createFileRoute('/account/notes/')({
    */
   loaderDeps: ({ search }) => ({ q: parseNotesSearch(search).q ?? null }),
   loader: ({ deps }) => getNotesList({ data: { q: deps.q } }),
-  head: () => ({ meta: [{ title: `Notes | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Notes`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleNoteCreate(request) } },
   component: NotesScreen,

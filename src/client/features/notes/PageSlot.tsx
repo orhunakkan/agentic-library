@@ -1,14 +1,14 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ZoomIn, ZoomOut } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Notice } from '~/client/features/account/ui'
 import { cn } from '~/client/lib/cn'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { MAX_POINTS_PER_PAGE, MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import { type Camera, FIT, MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, zoomAround } from './canvas/camera'
 import { MAX_PAGE_WIDTH, PageCanvas } from './PageCanvas'
 import { isFull } from './room'
-
-const count = (n: number) => n.toLocaleString('en-GB')
 
 /** The stand-in's size is the page's: inline, as the canvas's own size is, since the scroll position depends on it. */
 const PLACEHOLDER_SIZE = { aspectRatio: `${PAGE_WIDTH} / ${PAGE_HEIGHT}`, maxWidth: MAX_PAGE_WIDTH }
@@ -34,20 +34,23 @@ function ZoomGroup({
   /** Whether the group takes a line of its own under the caption, as in the narrow panel beside the reader. */
   ownLine: boolean
 }) {
-  const level = `${Math.round(camera.zoom * 100)}%`
+  const { t, i18n } = useLingui()
+  const level = new Intl.NumberFormat(intlLocale(i18n.locale), { style: 'percent' }).format(
+    Math.round(camera.zoom * 100) / 100,
+  )
   const zoom = (factor: number) => onCamera(zoomAround(camera, factor, [0.5, 0.5]))
   const atLeast = camera.zoom <= MIN_ZOOM
   const atMost = camera.zoom >= MAX_ZOOM
   return (
     <fieldset
-      aria-label={`Zoom page ${number}`}
+      aria-label={t`Zoom page ${number}`}
       className={cn('m-0 flex min-w-0 items-center gap-1 border-0 p-0', ownLine && 'order-last w-full justify-end')}
       data-testid="note-zoom"
     >
       <button
         type="button"
-        aria-label={`Zoom out of page ${number}`}
-        title="Zoom out"
+        aria-label={t`Zoom out of page ${number}`}
+        title={t`Zoom out`}
         className={ZOOM_BUTTON}
         aria-disabled={atLeast}
         onClick={() => {
@@ -59,8 +62,8 @@ function ZoomGroup({
       </button>
       <button
         type="button"
-        aria-label={`${level}, fit page ${number}`}
-        title="Fit the page"
+        aria-label={t`${level}, fit page ${number}`}
+        title={t`Fit the page`}
         className="h-9 min-w-14 rounded-full px-2 text-[13.5px] font-medium tabular-nums text-muted transition hover:bg-panel hover:text-ink"
         onClick={() => onCamera(FIT)}
         data-testid="note-zoom-level"
@@ -69,8 +72,8 @@ function ZoomGroup({
       </button>
       <button
         type="button"
-        aria-label={`Zoom in on page ${number}`}
-        title="Zoom in"
+        aria-label={t`Zoom in on page ${number}`}
+        title={t`Zoom in`}
         className={ZOOM_BUTTON}
         aria-disabled={atMost}
         onClick={() => {
@@ -81,7 +84,9 @@ function ZoomGroup({
         <ZoomIn className="size-[18px]" aria-hidden />
       </button>
       <span role="status" className="sr-only" data-testid="note-zoom-status">
-        Page {number} at {level}
+        <Trans>
+          Page {number} at {level}
+        </Trans>
       </span>
     </fieldset>
   )
@@ -122,6 +127,7 @@ export function PageSlot({
   text?: ReactNode
   canvas: Omit<ComponentProps<typeof PageCanvas>, 'label' | 'camera' | 'onCamera'>
 }) {
+  const { t, i18n } = useLingui()
   const slotRef = useRef<HTMLElement>(null)
   const [near, setNear] = useState(nearAtFirst)
   const [camera, setCamera] = useState(FIT)
@@ -137,25 +143,28 @@ export function PageSlot({
     return () => observer.disconnect()
   }, [])
 
-  const label = `Page ${number} of ${total}`
+  const label = t`Page ${number} of ${total}`
+  const count = (n: number) => n.toLocaleString(intlLocale(i18n.locale))
+  const strokes = count(MAX_STROKES_PER_PAGE)
+  const points = count(MAX_POINTS_PER_PAGE)
   const full = canvas.room !== undefined && isFull(canvas.room)
   return (
-    <section ref={slotRef} aria-label={`Page ${number}`} data-page-id={id} tabIndex={-1} className="outline-none">
+    <section ref={slotRef} aria-label={t`Page ${number}`} data-page-id={id} tabIndex={-1} className="outline-none">
       <div className="mx-auto mb-2 flex max-w-[900px] flex-wrap items-center gap-x-3 gap-y-1">
         <p className="mr-auto text-[13.5px] font-medium text-muted" data-testid="note-page-caption">
-          Page {number}
+          <Trans>Page {number}</Trans>
         </p>
         {text && (
           <button
             type="button"
             aria-expanded={textShown}
             aria-controls={textId}
-            aria-label={`Text of page ${number}`}
+            aria-label={t`Text of page ${number}`}
             onClick={() => setTextShown((shown) => !shown)}
             className="h-9 rounded-full px-3 text-[13.5px] font-medium text-muted transition hover:bg-panel hover:text-ink aria-expanded:text-ink"
             data-testid="note-page-text-toggle"
           >
-            Text
+            {t`Text`}
           </button>
         )}
         <ZoomGroup number={number} camera={camera} onCamera={setCamera} ownLine={layout === 'panel'} />
@@ -163,8 +172,10 @@ export function PageSlot({
       </div>
       {full && (
         <Notice kind="warning" data-testid="note-full">
-          Page {number} is full: a page holds up to {count(MAX_STROKES_PER_PAGE)} strokes and{' '}
-          {count(MAX_POINTS_PER_PAGE)} points. Erase something, or add a page to keep writing.
+          <Trans>
+            Page {number} is full: a page holds up to {strokes} strokes and {points} points. Erase something, or add a
+            page to keep writing.
+          </Trans>
         </Notice>
       )}
       {notice}

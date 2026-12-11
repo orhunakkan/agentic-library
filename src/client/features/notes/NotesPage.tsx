@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { Plus, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -19,6 +20,7 @@ const typedQuery = (value: string) => parseNotesSearch({ q: value }).q
  * page reloads filtered; with JavaScript, typing updates the URL `TYPING_DELAY_MS` after the last key.
  */
 function NotesSearch({ q }: { q: string | null }) {
+  const { t } = useLingui()
   const navigate = useNavigate()
   const router = useRouter()
   const [text, setText] = useState(q ?? '')
@@ -73,15 +75,15 @@ function NotesSearch({ q }: { q: string | null }) {
             value={text}
             maxLength={NOTES_QUERY_MAX}
             onChange={(event) => typed(event.target.value)}
-            placeholder="Search titles and handwriting read by AI"
-            aria-label="Search notes"
+            placeholder={t`Search titles and handwriting read by AI`}
+            aria-label={t`Search notes`}
             className="h-12 w-full rounded-[14px] border border-line bg-surface pr-24 pl-[46px] text-[15px] text-ink outline-none transition placeholder:text-subtle focus:border-accent focus:ring-4 focus:ring-accent/15 [&::-webkit-search-cancel-button]:hidden"
           />
           <button
             type="submit"
             className="absolute top-1/2 right-1.5 flex h-9 -translate-y-1/2 items-center rounded-[10px] px-3 text-[13px] font-medium text-subtle transition hover:bg-panel hover:text-ink"
           >
-            Search
+            {t`Search`}
           </button>
         </div>
       </form>
@@ -110,6 +112,9 @@ export function NotesPage({
   const searching = q !== null
   const color = resolvePageColor(pageColor, useSiteDark())
   const now = Date.now()
+  const { t } = useLingui()
+  const shown = notes.length
+  const all = total - deleted.size
   return (
     <main
       id="main"
@@ -122,12 +127,14 @@ export function NotesPage({
             className="font-display text-[clamp(34px,4vw,48px)] leading-[1.05] font-bold tracking-[-0.03em] text-ink"
             data-testid="notes-title"
           >
-            Notes
+            {t`Notes`}
           </h1>
           <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-muted" data-testid="notes-intro">
-            Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as
-            you go. Start one from a page of a book you’re reading, or from a highlight, and it stays attached there. A
-            note’s handwriting can be read by your own AI model, from the note’s page, so you can search it here.
+            <Trans>
+              Notes you write and draw by hand, with a pen or a mouse, on up to 50 pages each. Each one saves itself as
+              you go. Start one from a page of a book you’re reading, or from a highlight, and it stays attached there.
+              A note’s handwriting can be read by your own AI model, from the note’s page, so you can search it here.
+            </Trans>
           </p>
         </div>
         <Link
@@ -136,33 +143,37 @@ export function NotesPage({
           data-testid="notes-new"
         >
           <Plus className="size-[18px]" aria-hidden />
-          New note
+          {t`New note`}
         </Link>
       </div>
       {(searching || total > 0) && <NotesSearch q={q} />}
       {searching && notes.length > 0 && (
         <p role="status" className="mt-4 text-[14px] text-muted" data-testid="notes-search-count">
-          Showing {notes.length} of {total - deleted.size}
+          <Trans>
+            Showing {shown} of {all}
+          </Trans>
         </p>
       )}
       {searching && notes.length === 0 ? (
         <p role="status" className="mt-8 text-[14.5px] text-muted" data-testid="notes-search-none">
-          No notes match.{' '}
-          <Link
-            to={ACTION}
-            className="font-medium text-accent underline underline-offset-2"
-            data-testid="notes-search-clear"
-          >
-            Clear
-          </Link>
+          <Trans>
+            No notes match.{' '}
+            <Link
+              to={ACTION}
+              className="font-medium text-accent underline underline-offset-2"
+              data-testid="notes-search-clear"
+            >
+              Clear
+            </Link>
+          </Trans>
         </p>
       ) : notes.length === 0 ? (
         <p className="mt-10 text-[14.5px] text-muted" data-testid="notes-empty">
-          No notes yet. Start one with New note: write or draw on its first page, and it saves itself.
+          <Trans>No notes yet. Start one with New note: write or draw on its first page, and it saves itself.</Trans>
         </p>
       ) : (
         <ul
-          aria-label="Your notes"
+          aria-label={t`Your notes`}
           className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-3 gap-y-5"
         >
           {notes.map((note) => (

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import {
   type CSSProperties,
   type ReactNode,
@@ -188,7 +189,7 @@ function pointsOf(event: PointerEvent): PointerEvent[] {
  * outside its image.
  */
 export function PageCanvas({
-  label = 'Note page',
+  label,
   strokes,
   pageColor,
   mode,
@@ -203,7 +204,7 @@ export function PageCanvas({
   onResize,
   overlay,
 }: {
-  /** The page's accessible name, such as "Page 2 of 5". */
+  /** The page's accessible name, such as "Page 2 of 5"; "Note page" without one. */
   label?: string
   strokes: readonly Stroke[]
   pageColor: PageColor
@@ -230,6 +231,7 @@ export function PageCanvas({
   /** What to draw over the frame, given its size and camera. */
   overlay?: (view: FrameView) => ReactNode
 }) {
+  const { t } = useLingui()
   const boxRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const baseRef = useRef<HTMLCanvasElement>(null)
@@ -602,7 +604,7 @@ export function PageCanvas({
         <div
           ref={frameRef}
           role="img"
-          aria-label={label}
+          aria-label={label ?? t`Note page`}
           data-testid="note-page"
           data-strokes={strokes.length}
           className="relative overflow-hidden rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.18)]"

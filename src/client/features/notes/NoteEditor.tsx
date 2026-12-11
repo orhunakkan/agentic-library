@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ClipboardPaste, Plus, Trash2 } from 'lucide-react'
 import {
@@ -13,6 +16,7 @@ import {
 import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
 import { cn } from '~/client/lib/cn'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { AiProvider } from '~/shared/lib/ai-models'
 import type { EditorNote, NoteLinkRequest } from '~/shared/notes/contract'
 import { pointCount, type Stroke } from '~/shared/notes/format'
@@ -69,44 +73,45 @@ const NO_INK: readonly Stroke[] = []
 /** How far Duplicate puts the copies right and down from the strokes, in page units (5 mm). */
 const DUPLICATE_OFFSET = 50
 
-const strokeCount = (n: number) => `${n} ${n === 1 ? 'stroke' : 'strokes'}`
-
-const STATUS_TEXT: Record<SaveStatus, string> = {
-  idle: '',
-  saving: 'Saving…',
-  saved: 'Saved',
-  retrying: 'Couldn’t save, retrying',
-  conflict: 'Not saved',
-  stopped: 'Not saved',
+const STATUS_TEXT: Record<SaveStatus, MessageDescriptor | null> = {
+  idle: null,
+  saving: msg`Saving…`,
+  saved: msg`Saved`,
+  retrying: msg`Couldn’t save, retrying`,
+  conflict: msg`Not saved`,
+  stopped: msg`Not saved`,
 }
 
-const count = (n: number) => n.toLocaleString('en-GB')
-
-/** Why saving stopped, for a refusal a retry can't fix. A conflict has its own notice, with its reload offer. */
-const STOPPED_TEXT: Record<Exclude<NoteProblem, 'conflict'>, string> = {
-  quota: `You already have ${count(MAX_NOTES_PER_USER)} notes, the most one account can keep, so this one wasn’t saved. Delete a note you no longer need, then start this one again.`,
-  page_quota: `Your notes already hold ${count(MAX_NOTE_PAGES_PER_USER)} pages, the most one account can keep, so this change wasn’t saved. Delete pages or notes you no longer need to make room.`,
-  too_large: 'This note is larger than a note may be, so its latest changes weren’t saved.',
-  invalid: 'This note couldn’t be saved: the page wasn’t understood. Reload it to go on from its last saved version.',
-  not_found: 'This note was deleted, perhaps in another tab, so it can’t be saved.',
-  signed_out: 'You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one.',
-  linked: 'This highlight already has a note, so this one wasn’t saved.',
-  limited: 'This note can’t be saved right now. Try again in a minute.',
-  offline: 'This note can’t be saved without a connection.',
-  failed: 'This note couldn’t be saved. Try again in a few minutes.',
+/**
+ * Why saving stopped, for a refusal a retry can't fix, with the account's limits written for `locale`. A conflict has
+ * its own notice, with its reload offer.
+ */
+export function stoppedText(problem: Exclude<NoteProblem, 'conflict'>, locale: string): MessageDescriptor {
+  const notes = MAX_NOTES_PER_USER.toLocaleString(locale)
+  const pages = MAX_NOTE_PAGES_PER_USER.toLocaleString(locale)
+  const texts: Record<Exclude<NoteProblem, 'conflict'>, MessageDescriptor> = {
+    quota: msg`You already have ${notes} notes, the most one account can keep, so this one wasn’t saved. Delete a note you no longer need, then start this one again.`,
+    page_quota: msg`Your notes already hold ${pages} pages, the most one account can keep, so this change wasn’t saved. Delete pages or notes you no longer need to make room.`,
+    too_large: msg`This note is larger than a note may be, so its latest changes weren’t saved.`,
+    invalid: msg`This note couldn’t be saved: the page wasn’t understood. Reload it to go on from its last saved version.`,
+    not_found: msg`This note was deleted, perhaps in another tab, so it can’t be saved.`,
+    signed_out: msg`You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one.`,
+    linked: msg`This highlight already has a note, so this one wasn’t saved.`,
+    limited: msg`This note can’t be saved right now. Try again in a minute.`,
+    offline: msg`This note can’t be saved without a connection.`,
+    failed: msg`This note couldn’t be saved. Try again in a few minutes.`,
+  }
+  return texts[problem]
 }
 
 /** A new note's create refused as not found: the book or the highlight it was to be attached to is gone. */
-const PLACE_NOT_FOUND =
-  'The place in the book this note was for can’t be found, so the note wasn’t saved. Start it again from the book.'
+const PLACE_NOT_FOUND = msg`The place in the book this note was for can’t be found, so the note wasn’t saved. Start it again from the book.`
 
 /** Where a new note is to be attached, sent with its create, and the book's title to name until then. */
 export interface NoteAttachment {
   link: NoteLinkRequest
   bookTitle: string
 }
-
-const LEAVE_QUESTION = 'This note has changes that aren’t saved yet. Leave anyway?'
 
 /**
  * The strokes selected on one page, by stroke object as `hidden` keeps the erased ones, and a count of selections made,
@@ -224,6 +229,8 @@ export function NoteEditor({
   /** After the note is detached from its book. */
   onDetached?: () => void
 }) {
+  const { t, i18n } = useLingui()
+  const locale = intlLocale(i18n.locale)
   const [history, setHistory] = useState<History>(() => startHistory(openingPages(note)))
   const [tools, setTools] = useState<ToolState>(INITIAL_TOOLS)
   const [status, setStatus] = useState<SaveStatus>('idle')
@@ -405,7 +412,8 @@ export function NoteEditor({
    */
   const panel = layout === 'panel'
   useBlocker({
-    shouldBlockFn: () => !panel && unsaved() && !window.confirm(LEAVE_QUESTION),
+    shouldBlockFn: () =>
+      !panel && unsaved() && !window.confirm(t`This note has changes that aren’t saved yet. Leave anyway?`),
     enableBeforeUnload: unsaved,
   })
 
@@ -528,7 +536,8 @@ export function NoteEditor({
     if (!selection) return
     const { strokes } = selected(selection)
     copyInk(strokes)
-    setCopied(`${strokeCount(strokes.length)} copied`)
+    const count = strokes.length
+    setCopied(t`${plural(count, { one: '# stroke copied', other: '# strokes copied' })}`)
   }
 
   /** Pastes the copied ink onto a page, where it was copied from. */
@@ -664,9 +673,10 @@ export function NoteEditor({
     void setNotesPageColor(choice)
   }
 
-  const name = title ?? (createdAt === null ? 'New note' : noteName({ title: null, createdAt }))
+  const name = title ?? (createdAt === null ? t`New note` : noteName({ title: null, createdAt }, locale))
 
   const total = history.pages.length
+  const statusText = STATUS_TEXT[status]
   const Frame = panel ? PanelFrame : PageFrame
   const selecting = tools.tool === 'select'
   return (
@@ -678,7 +688,7 @@ export function NoteEditor({
           data-testid="note-back"
         >
           <ArrowLeft className="size-4" aria-hidden />
-          Notes
+          {t`Notes`}
         </Link>
       )}
       <div
@@ -686,8 +696,13 @@ export function NoteEditor({
       >
         {!panel && <NoteTitle name={name} title={title} onRename={rename} />}
         <div className="flex shrink-0 items-center gap-2">
-          <p role="status" aria-label="Save status" className="text-[13.5px] text-muted" data-testid="note-save-status">
-            {STATUS_TEXT[status]}
+          <p
+            role="status"
+            aria-label={t`Save status`}
+            className="text-[13.5px] text-muted"
+            data-testid="note-save-status"
+          >
+            {statusText && t(statusText)}
           </p>
           <p role="status" className="sr-only" data-testid="note-copied">
             {copied}
@@ -708,7 +723,7 @@ export function NoteEditor({
             <DeleteNote
               id={noteId}
               name={name}
-              label="Delete note"
+              label={t`Delete note`}
               className="inline-flex size-10 items-center justify-center rounded-full text-muted transition hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-300"
               onDeleted={deleted}
             >
@@ -724,15 +739,17 @@ export function NoteEditor({
       )}
       {status === 'conflict' && (
         <Notice kind="error" data-testid="note-conflict">
-          This note was changed in another tab or on another device, so the changes here weren’t saved over it.{' '}
+          <Trans>
+            This note was changed in another tab or on another device, so the changes here weren’t saved over it.
+          </Trans>{' '}
           <Button type="button" variant="secondary" className="mt-2 h-10" onClick={reload} data-testid="note-reload">
-            Reload the note
+            {t`Reload the note`}
           </Button>
         </Notice>
       )}
       {status === 'stopped' && stopped !== null && stopped !== 'conflict' && (
         <Notice kind="error" data-testid="note-not-saved">
-          {stopped === 'not_found' && noteId === null && attach ? PLACE_NOT_FOUND : STOPPED_TEXT[stopped]}
+          {t(stopped === 'not_found' && noteId === null && attach ? PLACE_NOT_FOUND : stoppedText(stopped, locale))}
           {stopped === 'linked' && linkedTo !== null && (
             <>
               {' '}
@@ -742,7 +759,7 @@ export function NoteEditor({
                 className="font-medium underline underline-offset-2"
                 data-testid="note-linked-open"
               >
-                Open that note
+                {t`Open that note`}
               </Link>
             </>
           )}
@@ -803,7 +820,9 @@ export function NoteEditor({
               notice={
                 noRoom === page.id && (
                   <Notice kind="warning" data-testid="note-paste-full">
-                    Page {number} hasn’t room for these strokes. Erase something, or paste onto another page.
+                    <Trans>
+                      Page {number} hasn’t room for these strokes. Erase something, or paste onto another page.
+                    </Trans>
                   </Notice>
                 )
               }
@@ -814,12 +833,12 @@ export function NoteEditor({
                       type="button"
                       variant="secondary"
                       className="h-9 px-3 text-[13.5px]"
-                      aria-label={`Paste on page ${number}`}
+                      aria-label={t`Paste on page ${number}`}
                       onClick={() => paste(page.id)}
                       data-testid="note-page-paste"
                     >
                       <ClipboardPaste className="size-4" aria-hidden />
-                      Paste
+                      {t`Paste`}
                     </Button>
                   )}
                   {selecting && (
@@ -827,12 +846,12 @@ export function NoteEditor({
                       type="button"
                       variant="secondary"
                       className="h-9 px-3 text-[13.5px]"
-                      aria-label={`Select all on page ${number}`}
+                      aria-label={t`Select all on page ${number}`}
                       disabled={page.strokes.length === 0}
                       onClick={() => select(page.id, page.strokes)}
                       data-testid="note-select-all"
                     >
-                      Select all
+                      {t`Select all`}
                     </Button>
                   )}
                   <PageMenu
@@ -888,11 +907,11 @@ export function NoteEditor({
           data-testid="note-add-page"
         >
           <Plus className="size-[18px]" aria-hidden />
-          Add page
+          {t`Add page`}
         </Button>
         {atPageLimit && (
           <p id={limitId} className="text-[13.5px] text-muted" data-testid="note-page-limit">
-            A note holds up to {MAX_PAGES_PER_NOTE} pages. Start a new note to keep writing.
+            <Trans>A note holds up to {MAX_PAGES_PER_NOTE} pages. Start a new note to keep writing.</Trans>
           </p>
         )}
       </div>

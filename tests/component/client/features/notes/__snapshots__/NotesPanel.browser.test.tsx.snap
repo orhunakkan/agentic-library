@@ -1,0 +1,163 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`NotesPanel’s text > reads in English as it did before translation: after a note couldn’t be opened 1`] = `
+[
+  "Note",
+  "Open full page",
+  "This note couldn’t be opened here. Check your connection and try again.",
+  "Back to notes",
+  "Close handwritten notes",
+]
+`;
+
+exports[`NotesPanel’s text > reads in English as it did before translation: after the notes couldn’t be loaded 1`] = `
+[
+  "Ĥàńđŵŕîţţéń ńóţéš",
+  "Your notes couldn’t be loaded.",
+  "Try again",
+  "Close handwritten notes",
+]
+`;
+
+exports[`NotesPanel’s text > reads in English as it did before translation: listing notes here, elsewhere and gone 1`] = `
+[
+  "Ĥàńđŵŕîţţéń ńóţéš",
+  "On this page",
+  "Ðàŕçý",
+  "ƤàššàĝéŴéłł, ƥŕîńçé",
+  "New note on this page",
+  "Elsewhere in this book",
+  "ÉłšéŵĥéŕéÇĥ. 1 · ƥ. 1",
+  "Not found in this book",
+  "Ĝóńé",
+  "Close handwritten notes",
+]
+`;
+
+exports[`NotesPanel’s text > reads in English as it did before translation: loading 1`] = `
+[
+  "Ĥàńđŵŕîţţéń ńóţéš",
+  "Loading your notes…",
+  "Close handwritten notes",
+]
+`;
+
+exports[`NotesPanel’s text > reads in English as it did before translation: opening a note 1`] = `
+[
+  "Note",
+  "Open full page",
+  "Opening the note…",
+  "Back to notes",
+  "Close handwritten notes",
+]
+`;
+
+exports[`NotesPanel’s text > reads in English as it did before translation: with a new note open 1`] = `
+[
+  "New note",
+  "New note on Ŵàŕ àńđ Ƥéàçé",
+  "Page 1",
+  "100%Page 1 at 100%",
+  "Add page",
+  "Back to notes",
+  "Close handwritten notes",
+  "Save status",
+  "Drawing tools",
+  "Pen",
+  "Pen",
+  "Highlighter",
+  "Highlighter",
+  "Eraser",
+  "Eraser",
+  "Select",
+  "Select",
+  "Ink",
+  "Ink",
+  "Red",
+  "Red",
+  "Blue",
+  "Blue",
+  "Green",
+  "Green",
+  "Fine",
+  "Fine",
+  "Medium",
+  "Medium",
+  "Bold",
+  "Bold",
+  "Undo",
+  "Undo",
+  "Redo",
+  "Redo",
+  "Page 1",
+  "Zoom page 1",
+  "Zoom out of page 1",
+  "Zoom out",
+  "100%, fit page 1",
+  "Fit the page",
+  "Zoom in on page 1",
+  "Zoom in",
+  "Page 1 of 1",
+]
+`;
+
+exports[`NotesPanel’s text > reads in English as it did before translation: with a note open 1`] = `
+[
+  "Ðàŕçý",
+  "Open full page",
+  "Page 1",
+  "100%Page 1 at 100%",
+  "Add page",
+  "Back to notes",
+  "Close handwritten notes",
+  "Save status",
+  "Delete note",
+  "Delete note",
+  "Drawing tools",
+  "Pen",
+  "Pen",
+  "Highlighter",
+  "Highlighter",
+  "Eraser",
+  "Eraser",
+  "Select",
+  "Select",
+  "Ink",
+  "Ink",
+  "Red",
+  "Red",
+  "Blue",
+  "Blue",
+  "Green",
+  "Green",
+  "Fine",
+  "Fine",
+  "Medium",
+  "Medium",
+  "Bold",
+  "Bold",
+  "Undo",
+  "Undo",
+  "Redo",
+  "Redo",
+  "Page 1",
+  "Zoom page 1",
+  "Zoom out of page 1",
+  "Zoom out",
+  "100%, fit page 1",
+  "Fit the page",
+  "Zoom in on page 1",
+  "Zoom in",
+  "Page 1 of 1",
+]
+`;
+
+exports[`NotesPanel’s text > reads in English as it did before translation: with no notes on this page 1`] = `
+[
+  "Ĥàńđŵŕîţţéń ńóţéš",
+  "On this page",
+  "No notes on this page yet.",
+  "New note on this page",
+  "Close handwritten notes",
+]
+`;

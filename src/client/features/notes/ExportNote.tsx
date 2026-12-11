@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Download } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
@@ -12,11 +15,11 @@ import { pageSvg } from '~/shared/notes/svg'
 import { renderPage } from './canvas/render'
 import type { EditorPage } from './history'
 
-/** The formats the dialog offers, in its order, each with what it holds. */
-const FORMATS: { format: ExportFormat; name: string; holds: string }[] = [
-  { format: 'pdf', name: 'PDF', holds: 'Every page, for printing or sharing' },
-  { format: 'png', name: 'PNG', holds: 'One page, as an image' },
-  { format: 'svg', name: 'SVG', holds: 'One page, as a vector drawing' },
+/** The formats the dialog offers, in its order, each by the name of its file type, with what it holds. */
+const FORMATS: { format: ExportFormat; name: string; holds: MessageDescriptor }[] = [
+  { format: 'pdf', name: 'PDF', holds: msg`Every page, for printing or sharing` },
+  { format: 'png', name: 'PNG', holds: msg`One page, as an image` },
+  { format: 'svg', name: 'SVG', holds: msg`One page, as a vector drawing` },
 ]
 
 const SELECT =
@@ -52,6 +55,7 @@ export function ExportNote({
   /** The note's name, its title or the day it was made, which the file is named for. */
   name: string
 }) {
+  const { t } = useLingui()
   const titleId = useId()
   const pageId = useId()
   const [open, setOpen] = useState(false)
@@ -112,8 +116,8 @@ export function ExportNote({
     <>
       <button
         type="button"
-        aria-label="Export note"
-        title="Export note"
+        aria-label={t`Export note`}
+        title={t`Export note`}
         className="inline-flex size-10 items-center justify-center rounded-full text-muted transition hover:bg-panel hover:text-ink"
         onClick={show}
         data-testid="note-export"
@@ -121,9 +125,9 @@ export function ExportNote({
         <Download className="size-[18px]" aria-hidden />
       </button>
       <Modal open={open} labelledBy={titleId} onClose={close}>
-        <DialogTitle id={titleId}>Export note</DialogTitle>
+        <DialogTitle id={titleId}>{t`Export note`}</DialogTitle>
         <fieldset className="mt-4">
-          <legend className="text-[14px] font-medium text-ink">Format</legend>
+          <legend className="text-[14px] font-medium text-ink">{t`Format`}</legend>
           <div className="mt-1 flex flex-col">
             {FORMATS.map((option) => (
               <label key={option.format} className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
@@ -138,7 +142,7 @@ export function ExportNote({
                 />
                 <span>
                   <span className="font-medium">{option.name}</span>
-                  <span className="text-muted"> · {option.holds}</span>
+                  <span className="text-muted"> · {t(option.holds)}</span>
                 </span>
               </label>
             ))}
@@ -147,7 +151,7 @@ export function ExportNote({
         {format !== 'pdf' && pages.length > 1 && (
           <div className="mt-3">
             <label htmlFor={pageId} className="block text-[14px] font-medium text-ink">
-              Page
+              {t`Page`}
             </label>
             <select
               id={pageId}
@@ -156,22 +160,27 @@ export function ExportNote({
               className={SELECT}
               data-testid="note-export-page"
             >
-              {pages.map((_, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a page's place is what the option names
-                <option key={index} value={index}>
-                  Page {index + 1}
-                </option>
-              ))}
+              {pages.map((_, index) => {
+                const number = index + 1
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a page's place is what the option names
+                  <option key={index} value={index}>
+                    {t`Page ${number}`}
+                  </option>
+                )
+              })}
             </select>
           </div>
         )}
         <p className="mt-4 text-[14px] leading-relaxed text-muted">
-          Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is sent
-          to Folio.
+          <Trans>
+            Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is
+            sent to Folio.
+          </Trans>
         </p>
         {failed && (
           <Notice kind="error" data-testid="note-export-error">
-            The file couldn’t be made. Try again, or export one page as SVG.
+            <Trans>The file couldn’t be made. Try again, or export one page as SVG.</Trans>
           </Notice>
         )}
         <div className="mt-6 flex flex-wrap gap-3">
@@ -183,10 +192,10 @@ export function ExportNote({
             data-testid="note-export-download"
           >
             <Download className="size-[18px]" aria-hidden />
-            Download
+            {t`Download`}
           </Button>
           <Button type="button" variant="secondary" onClick={close} data-testid="note-export-cancel">
-            Cancel
+            {t`Cancel`}
           </Button>
         </div>
       </Modal>

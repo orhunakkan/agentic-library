@@ -1,14 +1,17 @@
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { cn } from '~/client/lib/cn'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { NoteListRow } from '~/shared/notes/contract'
 import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import type { PageColor } from '~/shared/notes/palette'
 import { renderPage } from './canvas/render'
 import { DeleteNote } from './DeleteNote'
-import { editedLine, noteName } from './note-dates'
+import { editedWhen, noteName } from './note-dates'
 import { thumbnailPage } from './thumbnails'
 
 /** Draws `page` on a thumbnail canvas at its shown size, sharp on a high-density screen. */
@@ -63,6 +66,26 @@ export function NoteThumbnail({
   )
 }
 
+/** When a note was last edited, the time in a `time` element, and how many pages it holds when that is more than one. */
+function EditedLine({ updatedAt, now, pageCount }: { updatedAt: string; now: number; pageCount: number }) {
+  const { t, i18n } = useLingui()
+  const when = editedWhen(updatedAt, now, intlLocale(i18n.locale))
+  const pages = t`${plural(pageCount, { one: '# page', other: '# pages' })}`
+  const time = when.kind === 'now' ? null : <time dateTime={updatedAt}>{when.text}</time>
+  return (
+    <>
+      {when.kind === 'now' ? (
+        <Trans>Edited just now</Trans>
+      ) : when.kind === 'ago' ? (
+        <Trans>Edited {time}</Trans>
+      ) : (
+        <Trans>Edited on {time}</Trans>
+      )}
+      {pageCount > 1 && ` · ${pages}`}
+    </>
+  )
+}
+
 /**
  * One note in the list: its thumbnail (its first page), its title (or the day it was made), when it was last edited,
  * and how many pages it holds when that is more than one.
@@ -78,7 +101,9 @@ export function NoteCard({
   now: number
   onDeleted: () => void
 }) {
-  const name = noteName(note)
+  const { t, i18n } = useLingui()
+  const name = noteName(note, intlLocale(i18n.locale))
+  const bookTitle = note.book?.title
   return (
     <li className="relative" data-testid="note-card" data-key={note.id}>
       <Link
@@ -94,20 +119,19 @@ export function NoteCard({
         >
           {name}
         </span>
-        {note.book && (
+        {bookTitle !== undefined && (
           <span className="block truncate text-[13px] text-muted" data-testid="note-card-book">
-            On {note.book.title}
+            <Trans>On {bookTitle}</Trans>
           </span>
         )}
         <span className="block text-[13px] text-muted" suppressHydrationWarning>
-          {editedLine(note.updatedAt, now)}
-          {note.pageCount > 1 && ` · ${note.pageCount} pages`}
+          <EditedLine updatedAt={note.updatedAt} now={now} pageCount={note.pageCount} />
         </span>
       </Link>
       <DeleteNote
         id={note.id}
         name={name}
-        label={`Delete ${name}`}
+        label={t`Delete ${name}`}
         className="absolute top-3 right-3 inline-flex size-9 items-center justify-center rounded-full border border-line bg-surface text-muted opacity-90 transition hover:text-red-700 dark:hover:text-red-300"
         onDeleted={onDeleted}
       >

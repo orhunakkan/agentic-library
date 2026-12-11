@@ -1,6 +1,8 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { type AiProvider, aiModelName, isAiModel } from '~/shared/lib/ai-models'
 import type { PageText } from '~/shared/notes/ai-contract'
 import type { EditorNote } from '~/shared/notes/contract'
@@ -88,8 +90,9 @@ export function usePageTexts({
 
 const modelName = (model: string) => (isAiModel(model) ? aiModelName(model) : model)
 
-const readDay = (readAt: string) =>
-  new Date(readAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+/** The day a page was read, written for `locale`. */
+const readDay = (readAt: string, locale: string) =>
+  new Date(readAt).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
 /**
  * The text a model read from a page, under the page: as written, with its line breaks, then who read it and when, and
@@ -112,15 +115,20 @@ export function PageTextPanel({
   provider: AiProvider
   onReadAgain: () => void
 }) {
+  const { t, i18n } = useLingui()
+  const model = modelName(text.model)
+  const day = <time dateTime={text.readAt}>{readDay(text.readAt, intlLocale(i18n.locale))}</time>
   return (
     <section
-      aria-label={`Text of page ${number}`}
+      aria-label={t`Text of page ${number}`}
       className="mx-auto mt-3 max-w-[900px] rounded-xl border border-line bg-surface px-4 py-3"
       data-testid="note-page-text"
     >
       {stale && (
         <div className="mb-2 flex flex-wrap items-center gap-2" data-testid="note-page-text-stale">
-          <p className="text-[13.5px] font-medium">This page changed after it was read.</p>
+          <p className="text-[13.5px] font-medium">
+            <Trans>This page changed after it was read.</Trans>
+          </p>
           <Button
             type="button"
             variant="secondary"
@@ -131,7 +139,7 @@ export function PageTextPanel({
             data-testid="note-page-text-read-again"
           >
             <RefreshCw className="size-4" aria-hidden />
-            {reading ? 'Reading…' : 'Read again'}
+            {reading ? t`Reading…` : t`Read again`}
           </Button>
         </div>
       )}
@@ -148,7 +156,9 @@ export function PageTextPanel({
       </p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] text-muted" data-testid="note-page-text-by">
-          Read by {modelName(text.model)} on {readDay(text.readAt)}
+          <Trans>
+            Read by {model} on {day}
+          </Trans>
         </p>
         <CopyButton text={text.text} testId="note-page-text-copy" statusTestId="note-page-text-copied" />
       </div>

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
@@ -27,6 +28,7 @@ export function PageMenu({
   onMove: (by: -1 | 1) => void
   onDelete: () => void
 }) {
+  const { t } = useLingui()
   const titleId = useId()
   const [asking, setAsking] = useState(false)
   if (total === 1) return null
@@ -40,15 +42,15 @@ export function PageMenu({
   return (
     <>
       <fieldset
-        aria-label={`Page ${number}`}
+        aria-label={t`Page ${number}`}
         className="m-0 flex min-w-0 items-center gap-1 border-0 p-0"
         data-testid="note-page-menu"
       >
         {number > 1 && (
           <button
             type="button"
-            aria-label={`Move page ${number} up`}
-            title="Move up"
+            aria-label={t`Move page ${number} up`}
+            title={t`Move up`}
             className={ICON_BUTTON}
             onClick={() => onMove(-1)}
             data-move="up"
@@ -60,8 +62,8 @@ export function PageMenu({
         {number < total && (
           <button
             type="button"
-            aria-label={`Move page ${number} down`}
-            title="Move down"
+            aria-label={t`Move page ${number} down`}
+            title={t`Move down`}
             className={ICON_BUTTON}
             onClick={() => onMove(1)}
             data-move="down"
@@ -72,8 +74,8 @@ export function PageMenu({
         )}
         <button
           type="button"
-          aria-label={`Delete page ${number}`}
-          title="Delete page"
+          aria-label={t`Delete page ${number}`}
+          title={t`Delete page`}
           className={`${ICON_BUTTON} hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-300`}
           onClick={remove}
           data-testid="note-page-delete"
@@ -82,14 +84,14 @@ export function PageMenu({
         </button>
       </fieldset>
       <Modal open={asking} labelledBy={titleId} onClose={() => setAsking(false)}>
-        <DialogTitle id={titleId}>Delete page {number}?</DialogTitle>
+        <DialogTitle id={titleId}>{t`Delete page ${number}?`}</DialogTitle>
         <p className="mt-3 text-[15px] leading-relaxed text-muted">
-          Everything on it goes with it. You can undo this until you leave the note.
+          <Trans>Everything on it goes with it. You can undo this until you leave the note.</Trans>
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Button type="button" variant="danger" onClick={confirm} data-testid="note-page-delete-confirm">
             <Trash2 className="size-[18px]" aria-hidden />
-            Delete page
+            {t`Delete page`}
           </Button>
           <Button
             type="button"
@@ -97,7 +99,7 @@ export function PageMenu({
             onClick={() => setAsking(false)}
             data-testid="note-page-delete-cancel"
           >
-            Cancel
+            {t`Cancel`}
           </Button>
         </div>
       </Modal>

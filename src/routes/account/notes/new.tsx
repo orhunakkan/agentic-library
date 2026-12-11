@@ -1,8 +1,10 @@
+import { msg } from '@lingui/core/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { openNoteAfresh, showNoteAddress } from '~/client/features/notes/address'
 import { linkOfSearch, parseNewNoteSearch } from '~/client/features/notes/link-search'
 import { NoteEditor } from '~/client/features/notes/NoteEditor'
 import { getNewNote } from '~/server/account-functions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/account/notes/new')({
@@ -16,7 +18,12 @@ export const Route = createFileRoute('/account/notes/new')({
    */
   loaderDeps: ({ search }) => ({ book: parseNewNoteSearch(search).book ?? null }),
   loader: ({ deps }) => getNewNote({ data: { book: deps.book } }),
-  head: () => ({ meta: [{ title: `New note | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`New note`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: NewNoteScreen,
 })

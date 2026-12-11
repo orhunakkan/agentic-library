@@ -1,10 +1,12 @@
 import '~/client/styles/app.css'
+import type { AnyRouter } from '@tanstack/react-router'
 import { notFound } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/notes/$id/index'
-import type { NoteEditorState } from '~/shared/notes/contract'
+import type { EditorNote, NoteEditorState, NoteLinkView } from '~/shared/notes/contract'
 import { expectNoAxeViolations } from '../../../../../support/client/axe'
+import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../../support/client/i18n'
 import { mountRoute } from '../../../../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -110,5 +112,93 @@ describe('the note page', () => {
     })
     await router.navigate({ to: '/account/notes/$id', params: { id: ID } })
     expect(document.querySelector('[aria-label="Page 1 of 1"]')?.getAttribute('data-strokes')).toBe('2')
+  })
+})
+
+/** A note's place in its book, as the server labels it; the label is the server's, so it is accented here as data. */
+const PLACE = {
+  chapterIndex: 5,
+  chapterTitle: 'Çĥàƥţéŕ 6',
+  chapter: 'chapter-6',
+  page: 2,
+  pageHref: '/read/war/chapter-6/2',
+  label: 'Çĥ. 6 · ƥ. 2',
+  position: 40,
+}
+
+const LINK: NoteLinkView = {
+  noteId: ID,
+  title: 'Ŧĥé Ŵàŕ',
+  revision: 2,
+  createdAt: '2026-11-20T10:00:00.000Z',
+  updatedAt: '2026-11-29T10:00:00.000Z',
+  book: { slug: 'war', title: 'Ŵàŕ àńđ Ƥéàçé' },
+  kind: 'page',
+  highlightId: null,
+  passage: 'Ŵéłł, ƥŕîńçé',
+  status: 'ok',
+  place: PLACE,
+}
+
+const TEXT_NOTE: EditorNote = {
+  id: ID,
+  title: 'Ŧĥé Ŵàŕ',
+  pages: [
+    {
+      id: PAGE_ID,
+      page: { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] }] },
+    },
+    { id: '6f1c0000-0000-4000-8000-0000000000cc', page: { version: 1, strokes: [] } },
+  ],
+  revision: 2,
+  createdAt: '2026-11-20T10:00:00.000Z',
+  updatedAt: '2026-11-29T10:00:00.000Z',
+  link: LINK,
+  texts: [],
+}
+
+/** Each kind of note the page opens, for its text. */
+const NOTE_STATES: [string, Partial<EditorNote>][] = [
+  ['on a page of a book', {}],
+  ['on a highlight', { link: { ...LINK, kind: 'passage', highlightId: PAGE_ID } }],
+  ['whose page is gone from its book', { link: { ...LINK, status: 'missing', place: null } }],
+  ['with no title or book', { title: null, link: null }],
+]
+
+async function openText(locale: TestLocale, over: Partial<EditorNote>): Promise<AnyRouter> {
+  server.getNoteEditor.mockResolvedValue({
+    kind: 'note',
+    pageColor: 'light',
+    aiProvider: 'anthropic',
+    note: { ...TEXT_NOTE, ...over },
+  })
+  const router = await mountRoute(
+    Route,
+    '/account/notes/$id/',
+    { sourceUrl: null },
+    { url: `/account/notes/${ID}`, context: { viewer: { username: 'ŵŕîţéŕ' }, locale } },
+  )
+  await expect.element(page.getByRole('img', { name: /1/ }).first()).toHaveAttribute('data-strokes', '1')
+  return router
+}
+
+/** A day written out, which Intl words in the page's locale and the device's zone: kept out of the snapshots. */
+const DAY = /\b(\d{1,2} \p{L}+ \d{4}|\p{L}+ \d{1,2}, \d{4})\b/gu
+const withoutDays = (texts: string[]) => texts.map((text) => text.replace(DAY, '‹day›'))
+
+describe('the note page’s text', () => {
+  it.each(NOTE_STATES)('reads in English as it did before translation: %s', async (_state, over) => {
+    const router = await openText('en', over)
+    expect({ title: pageTitle(router), text: withoutDays(visibleText(document.body)) }).toMatchSnapshot()
+  })
+
+  it.each(NOTE_STATES)('leaves no English in the pseudo-locale: %s', async (_state, over) => {
+    const router = await openText('en-XA', over)
+    expect(
+      untranslatedWords(
+        [pageTitle(router), ...visibleText(document.body).map((text) => text.replace(DAY, ''))],
+        ['Folio', 'AI'],
+      ),
+    ).toEqual([])
   })
 })

@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/notes/new'
 import type { NewNoteState } from '~/shared/notes/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute } from '../../../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -119,5 +120,34 @@ describe('the new note page', () => {
     await expect.element(page.getByRole('heading', { level: 1, name: 'New note' })).toBeVisible()
     await expect.element(page.getByTestId('note-link')).toBeVisible()
     await expectNoAxeViolations()
+  })
+})
+
+/** A new note, loose or for a book, opened in `locale`. The book's title is accented, as data stays as it is. */
+async function openText(locale: TestLocale, forBook: boolean) {
+  const book = forBook ? { slug: 'war', title: 'Ŵàŕ àńđ Ƥéàçé' } : null
+  server.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book, aiProvider: 'anthropic' })
+  const url = forBook ? '/account/notes/new?book=war&chapter=chapter-6&page=2' : '/account/notes/new'
+  const context = { viewer: { username: 'ŵŕîţéŕ' }, locale }
+  const router = await mountRoute(Route, '/account/notes/new', { sourceUrl: null }, { url, context })
+  await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+  if (forBook) await expect.element(page.getByTestId('note-link')).toBeVisible()
+  return router
+}
+
+const NEW_STATES: [string, boolean][] = [
+  ['loose', false],
+  ['for a book', true],
+]
+
+describe('the new note page’s text', () => {
+  it.each(NEW_STATES)('reads in English as it did before translation: %s', async (_state, forBook) => {
+    const router = await openText('en', forBook)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(NEW_STATES)('leaves no English in the pseudo-locale: %s', async (_state, forBook) => {
+    const router = await openText('en-XA', forBook)
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })

@@ -84,7 +84,7 @@ describe('NotesPage', () => {
       .element(links.nth(1))
       .toHaveAccessibleName(
         new RegExp(
-          `^${new Date('2026-11-20T10:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`,
+          `^${new Date('2026-11-20T10:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`,
         ),
       )
     await expect.element(notes.getByText('Edited 3 hours ago')).toBeVisible()

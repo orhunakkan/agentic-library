@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Trash2 } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
@@ -25,6 +26,7 @@ export function DeleteNote({
   children: ReactNode
   onDeleted: () => void
 }) {
+  const { t } = useLingui()
   const titleId = useId()
   const [open, setOpen] = useState(false)
   const [sending, setSending] = useState(false)
@@ -60,13 +62,13 @@ export function DeleteNote({
         {children}
       </button>
       <Modal open={open} labelledBy={titleId} onClose={close}>
-        <DialogTitle id={titleId}>Delete this note?</DialogTitle>
+        <DialogTitle id={titleId}>{t`Delete this note?`}</DialogTitle>
         <p className="mt-3 text-[15px] leading-relaxed text-muted">
-          “{name}” will be deleted for good, with everything on its page. This can’t be undone.
+          <Trans>“{name}” will be deleted for good, with everything on its page. This can’t be undone.</Trans>
         </p>
         {failed && (
           <Notice kind="error" data-testid="note-delete-error">
-            The note couldn’t be deleted. Check your connection and try again.
+            <Trans>The note couldn’t be deleted. Check your connection and try again.</Trans>
           </Notice>
         )}
         <div className="mt-6 flex flex-wrap gap-3">
@@ -79,10 +81,10 @@ export function DeleteNote({
             data-testid="note-delete-confirm"
           >
             <Trash2 className="size-[18px]" aria-hidden />
-            Delete
+            {t`Delete`}
           </Button>
           <Button type="button" variant="secondary" onClick={close} data-testid="note-delete-cancel">
-            Cancel
+            {t`Cancel`}
           </Button>
         </div>
       </Modal>

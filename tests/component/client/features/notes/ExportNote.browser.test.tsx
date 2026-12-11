@@ -6,6 +6,7 @@ import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import { inkShade, type PageColor, pageShades } from '~/shared/notes/palette'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { catchDownloads, firstBytes } from '../../../../support/client/downloads'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 /**
@@ -226,5 +227,52 @@ describe('ExportNote', () => {
     await expect.element(dialog).toBeVisible()
     await expect.element(download).toBeEnabled()
     expect(downloads).toEqual([])
+  })
+})
+
+describe('ExportNote’s text', () => {
+  /** Opens the dialog in `locale` for a note of `count` pages, named in the reader's own accented words. */
+  async function openText(locale: TestLocale, count: number) {
+    mount(
+      <ExportNote pages={Array.from({ length: count }, () => ({ strokes: [pen] }))} pageColor="light" name="Ŀéçţûŕé" />,
+      {
+        locale,
+      },
+    )
+    await page.getByTestId('note-export').click()
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+  }
+
+  const EXPORT_STATES: [string, (locale: TestLocale) => Promise<void>][] = [
+    ['for a PDF', (locale) => openText(locale, 1)],
+    [
+      'for one page of several as a PNG',
+      async (locale) => {
+        await openText(locale, 3)
+        await page.getByTestId('note-export-format').nth(1).click()
+        await expect.element(pageSelect).toBeVisible()
+      },
+    ],
+    [
+      'after a file that couldn’t be made',
+      async (locale) => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => callback(null))
+        await openText(locale, 1)
+        await page.getByTestId('note-export-format').nth(1).click()
+        await download.click()
+        await expect.element(page.getByTestId('note-export-error')).toBeVisible()
+      },
+    ],
+  ]
+
+  it.each(EXPORT_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
+    await show('en')
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(EXPORT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    await show('en-XA')
+    /** The formats are named by their file types, which every language calls so. */
+    expect(untranslatedWords(visibleText(document.body), ['Folio', 'PDF', 'PNG', 'SVG'])).toEqual([])
   })
 })

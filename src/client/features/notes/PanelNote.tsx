@@ -1,7 +1,9 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getNewNote, getNoteEditor } from '~/server/account-functions'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { EditorNote, NoteLinkRequest } from '~/shared/notes/contract'
 import type { PageColorChoice } from '~/shared/notes/palette'
 import { NoteEditor } from './NoteEditor'
@@ -19,11 +21,12 @@ const HEADER_BUTTON = 'grid size-11 shrink-0 place-items-center rounded-full tra
 
 /** Closes the reader's handwritten notes panel, from its list or from a note in it. */
 export function ClosePanelButton({ onClose }: { onClose: () => void }) {
+  const { t } = useLingui()
   return (
     <button
       type="button"
       onClick={onClose}
-      aria-label="Close handwritten notes"
+      aria-label={t`Close handwritten notes`}
       className={HEADER_BUTTON}
       data-testid="notes-panel-close"
     >
@@ -54,6 +57,8 @@ export function PanelNote({
   /** A new note was made: the panel's view becomes that note, so it opens again as itself. */
   onCreated: (id: string) => void
 }) {
+  const { t, i18n } = useLingui()
+  const locale = intlLocale(i18n.locale)
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })
   /** The note's id: a stored note's, or a new note's once it is made. */
   const [noteId, setNoteId] = useState(view.kind === 'note' ? view.id : null)
@@ -88,12 +93,12 @@ export function PanelNote({
 
   const stored = loaded.state === 'ready' ? loaded.note : null
   const name = stored
-    ? noteName(stored)
+    ? noteName(stored, locale)
     : createdAt !== null
-      ? noteName({ title: null, createdAt })
+      ? noteName({ title: null, createdAt }, locale)
       : view.kind === 'new'
-        ? 'New note'
-        : 'Note'
+        ? t`New note`
+        : t`Note`
 
   return (
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink" data-testid="notes-panel" data-panel-note>
@@ -101,7 +106,7 @@ export function PanelNote({
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back to notes"
+          aria-label={t`Back to notes`}
           className={HEADER_BUTTON}
           data-testid="notes-panel-back"
         >
@@ -115,7 +120,7 @@ export function PanelNote({
             className="inline-flex min-h-11 shrink-0 items-center px-2 text-[13px] font-medium text-r-muted underline-offset-2 hover:text-r-ink hover:underline"
             data-testid="notes-panel-full-page"
           >
-            Open full page
+            {t`Open full page`}
           </Link>
         )}
         <ClosePanelButton onClose={onClose} />
@@ -123,12 +128,12 @@ export function PanelNote({
       <div className="min-h-0 flex-1">
         {loaded.state === 'loading' && (
           <p className="mt-5 px-5 text-[14px] text-r-muted" data-testid="notes-panel-note-loading">
-            Opening the note…
+            <Trans>Opening the note…</Trans>
           </p>
         )}
         {loaded.state === 'failed' && (
           <p className="mt-5 px-5 text-[14px] text-r-muted" data-testid="notes-panel-note-failed">
-            This note couldn’t be opened here. Check your connection and try again.
+            <Trans>This note couldn’t be opened here. Check your connection and try again.</Trans>
           </p>
         )}
         {loaded.state === 'ready' && (

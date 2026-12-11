@@ -5,6 +5,7 @@ import { NotesPanel, type PanelView } from '~/client/features/notes/NotesPanel'
 import { splitNoteLinks } from '~/client/features/notes/note-links'
 import { forgetThumbnails } from '~/client/features/notes/thumbnails'
 import type { NewNoteState, NoteEditorState, NoteLinkView } from '~/shared/notes/contract'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -110,7 +111,7 @@ describe('NotesPanel', () => {
     const items = here.getByRole('link')
     await expect.element(items.nth(0)).toHaveAccessibleName('Darcy')
     await expect.element(items.nth(0)).toHaveAttribute('href', `/account/notes/${idOf(1)}`)
-    const made = new Date('2026-11-20T10:00:00Z').toLocaleDateString(undefined, {
+    const made = new Date('2026-11-20T10:00:00Z').toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
@@ -383,5 +384,146 @@ describe('NotesPanel beside the reader', () => {
     await expect
       .element(panel.getByRole('link', { name: 'Open full page' }))
       .toHaveAttribute('href', `/account/notes/${NOTE_ID}`)
+  })
+})
+
+describe('NotesPanel’s text', () => {
+  /** The notes' titles, passages and places are data, accented as such: the places are the server's labels. */
+  const BOOK = { slug: 'war', title: 'Ŵàŕ àńđ Ƥéàçé' }
+  const placed = (label: string, pageHref: string) => ({
+    chapterIndex: 0,
+    chapterTitle: 'Çĥàƥţéŕ 1',
+    chapter: 'chapter-1',
+    page: 1,
+    pageHref,
+    label,
+    position: 0,
+  })
+  const LINKS: NoteLinkView[] = [
+    link(1, { title: 'Ðàŕçý', book: BOOK, place: placed('Çĥ. 6 · ƥ. 2', HERE) }),
+    link(2, {
+      title: 'Ƥàššàĝé',
+      book: BOOK,
+      kind: 'passage',
+      highlightId: idOf(9),
+      passage: 'Ŵéłł, ƥŕîńçé',
+      place: placed('Çĥ. 6 · ƥ. 2', HERE),
+    }),
+    link(3, { title: 'Éłšéŵĥéŕé', book: BOOK, place: placed('Çĥ. 1 · ƥ. 1', '/read/war/chapter-1/1') }),
+    link(4, { title: 'Ĝóńé', book: BOOK, status: 'missing', place: null }),
+  ]
+  const STORED_NOTE = {
+    id: idOf(1),
+    title: 'Ðàŕçý',
+    pages: [{ id: idOf(50), page: { version: 1 as const, strokes: [] } }],
+    revision: 4,
+    createdAt: '2026-11-20T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    link: null,
+    texts: [],
+  }
+
+  /** The panel in `locale`, listing `links` or loading them, with the view it starts on. */
+  function openText(
+    locale: TestLocale,
+    links: NoteLinkView[] | 'loading' | 'failed',
+    view: PanelView = { kind: 'list' },
+  ) {
+    const notes =
+      typeof links === 'string'
+        ? { state: links, split: splitNoteLinks([], HERE), reload: () => {} }
+        : { state: 'ready' as const, split: splitNoteLinks(links, HERE), reload: () => {} }
+    return mountAt(
+      HERE,
+      <NotesPanel
+        notes={notes}
+        newNote={NEW_NOTE}
+        bookTitle={BOOK.title}
+        heading={<h2>Ĥàńđŵŕîţţéń ńóţéš</h2>}
+        onClose={() => {}}
+        view={view}
+        onView={() => {}}
+      />,
+      { viewer: { username: 'ŵŕîţéŕ' }, locale },
+    )
+  }
+
+  const PANEL_STATES: [string, (locale: TestLocale) => Promise<void>][] = [
+    [
+      'listing notes here, elsewhere and gone',
+      async (locale) => {
+        await openText(locale, LINKS)
+        await expect.element(panel.getByTestId('notes-panel-missing')).toBeVisible()
+      },
+    ],
+    [
+      'with no notes on this page',
+      async (locale) => {
+        await openText(locale, [])
+        await expect.element(panel.getByTestId('notes-panel-none-here')).toBeVisible()
+      },
+    ],
+    [
+      'loading',
+      async (locale) => {
+        await openText(locale, 'loading')
+        await expect.element(panel.getByTestId('notes-panel-loading')).toBeVisible()
+      },
+    ],
+    [
+      'after the notes couldn’t be loaded',
+      async (locale) => {
+        await openText(locale, 'failed')
+        await expect.element(panel.getByTestId('notes-panel-failed')).toBeVisible()
+      },
+    ],
+    [
+      'opening a note',
+      async (locale) => {
+        server.getNoteEditor.mockImplementation(() => new Promise(() => {}))
+        await openText(locale, LINKS, { kind: 'note', id: idOf(1), session: 1 })
+        await expect.element(panel.getByTestId('notes-panel-note-loading')).toBeVisible()
+      },
+    ],
+    [
+      'after a note couldn’t be opened',
+      async (locale) => {
+        server.getNoteEditor.mockRejectedValue(new Error('offline'))
+        await openText(locale, LINKS, { kind: 'note', id: idOf(1), session: 1 })
+        await expect.element(panel.getByTestId('notes-panel-note-failed')).toBeVisible()
+      },
+    ],
+    [
+      'with a note open',
+      async (locale) => {
+        server.getNoteEditor.mockResolvedValue({
+          kind: 'note',
+          pageColor: 'light',
+          aiProvider: 'anthropic',
+          note: STORED_NOTE,
+        })
+        await openText(locale, LINKS, { kind: 'note', id: idOf(1), session: 1 })
+        await expect.element(panel.getByTestId('note-page')).toBeVisible()
+      },
+    ],
+    [
+      'with a new note open',
+      async (locale) => {
+        server.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'light', book: BOOK, aiProvider: 'anthropic' })
+        const newLink = { book: 'war', position: { chapter: 'chapter-6', page: 2 } }
+        await openText(locale, LINKS, { kind: 'new', link: newLink, session: 1 })
+        await expect.element(panel.getByTestId('note-page')).toBeVisible()
+      },
+    ],
+  ]
+
+  it.each(PANEL_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
+    await show('en')
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(PANEL_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    await show('en-XA')
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

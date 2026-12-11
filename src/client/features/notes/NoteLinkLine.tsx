@@ -1,8 +1,10 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { BookOpen, Unlink } from 'lucide-react'
 import { useId, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
+import { pageLabelText } from '~/client/lib/page-label'
 import type { NoteLinkView } from '~/shared/notes/contract'
 import { unlinkNote } from './notes-client'
 
@@ -23,10 +25,10 @@ const BookTitle = ({ title }: { title: string }) => <cite className="font-medium
  * The note's own page shows its place once it is opened again.
  */
 export function NewNoteLinkLine({ bookTitle, made }: { bookTitle: string; made: boolean }) {
+  const book = <BookTitle title={bookTitle} />
   return (
     <p className="-mt-2 mb-4 text-[14px] text-muted" data-testid="note-link">
-      {made ? 'On ' : 'New note on '}
-      <BookTitle title={bookTitle} />
+      {made ? <Trans>On {book}</Trans> : <Trans>New note on {book}</Trans>}
     </p>
   )
 }
@@ -36,11 +38,14 @@ export function NewNoteLinkLine({ bookTitle, made }: { bookTitle: string; made: 
  * book at that page, unless the page can't be found any more, and detaches the note after asking.
  */
 export function NoteLinkLine({ link, onDetached }: { link: NoteLinkView; onDetached: () => void }) {
+  const { t, i18n } = useLingui()
   const titleId = useId()
   const [asking, setAsking] = useState(false)
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
   const { place } = link
+  const book = <BookTitle title={link.book.title} />
+  const pageLabel = place && pageLabelText(i18n, place.label)
 
   const close = () => {
     setAsking(false)
@@ -62,10 +67,19 @@ export function NoteLinkLine({ link, onDetached }: { link: NoteLinkView; onDetac
   return (
     <div className="-mt-2 mb-4 text-[14px] leading-relaxed text-muted" data-testid="note-link">
       <p data-testid="note-link-text">
-        {link.kind === 'passage' ? 'On a highlight in ' : 'On '}
-        <BookTitle title={link.book.title} />
-        {place && link.kind === 'page' && `, ${place.label}`}
-        {!place && '. Its page can’t be found in the book any more.'}
+        {!place ? (
+          link.kind === 'passage' ? (
+            <Trans>On a highlight in {book}. Its page can’t be found in the book any more.</Trans>
+          ) : (
+            <Trans>On {book}. Its page can’t be found in the book any more.</Trans>
+          )
+        ) : link.kind === 'passage' ? (
+          <Trans>On a highlight in {book}</Trans>
+        ) : (
+          <Trans>
+            On {book}, {pageLabel}
+          </Trans>
+        )}
       </p>
       {link.kind === 'passage' && (
         <p className="mt-1 border-l-2 border-line pl-2.5 italic" data-testid="note-link-passage">
@@ -76,23 +90,24 @@ export function NoteLinkLine({ link, onDetached }: { link: NoteLinkView; onDetac
         {place && (
           <AppLink href={place.pageHref} preload={false} className={ACTION} data-testid="note-link-open">
             <BookOpen className="size-4" aria-hidden />
-            Open in the book
+            {t`Open in the book`}
           </AppLink>
         )}
         <button type="button" className={ACTION} onClick={() => setAsking(true)} data-testid="note-link-detach">
           <Unlink className="size-4" aria-hidden />
-          Detach
+          {t`Detach`}
         </button>
       </p>
       <Modal open={asking} labelledBy={titleId} onClose={close}>
-        <DialogTitle id={titleId}>Detach this note?</DialogTitle>
+        <DialogTitle id={titleId}>{t`Detach this note?`}</DialogTitle>
         <p className="mt-3 text-[15px] leading-relaxed text-muted">
-          The note stays in your notes, with everything on its pages, but it won’t be listed in{' '}
-          <BookTitle title={link.book.title} /> any more.
+          <Trans>
+            The note stays in your notes, with everything on its pages, but it won’t be listed in {book} any more.
+          </Trans>
         </p>
         {failed && (
           <Notice kind="error" data-testid="note-detach-error">
-            The note couldn’t be detached. Check your connection and try again.
+            <Trans>The note couldn’t be detached. Check your connection and try again.</Trans>
           </Notice>
         )}
         <div className="mt-6 flex flex-wrap gap-3">
@@ -103,10 +118,10 @@ export function NoteLinkLine({ link, onDetached }: { link: NoteLinkView; onDetac
             aria-busy={sending || undefined}
             data-testid="note-detach-confirm"
           >
-            Detach
+            {t`Detach`}
           </Button>
           <Button type="button" variant="secondary" onClick={close} data-testid="note-detach-cancel">
-            Cancel
+            {t`Cancel`}
           </Button>
         </div>
       </Modal>

@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { NOTE_TEXT } from '~/client/features/notes/NoteAi'
 import { NoteEditor } from '~/client/features/notes/NoteEditor'
 import type { AiProvider } from '~/shared/lib/ai-models'
 import type { PageText } from '~/shared/notes/ai-contract'
 import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage } from '~/shared/notes/format'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 const NOTE_ID = '6f1c0000-0000-4000-8000-0000000000aa'
@@ -299,3 +301,216 @@ describe('Read with AI', () => {
     expect(server.sent).toEqual([])
   })
 })
+
+/** Names that stay as they are in every language. */
+const BRANDS = ['Folio', 'Anthropic', 'OpenAI', 'AI']
+/** A saved card's button says Saved in SaveCardButton's own words, which belong to Ask's translation, not the notes'. */
+const SAVE_CARD_WORD = 'Saved'
+
+describe('Read with AI’s text', () => {
+  const dialog = page.getByRole('dialog')
+  /** The book's title and the read text are accented, as data stays as it is in every language. */
+  const BOOK = { slug: 'war', title: 'Ŵàŕ àńđ Ƥéàçé' }
+  const LINKED = { ...LINK, title: 'Ŀéçţûŕé', book: BOOK }
+  const read = (body: Body) => json(200, { action: 'read', text: textOf(body.pageId ?? '', 'Ŝûƥƥłý') })
+  const never = () => new Promise<Response>(() => {})
+
+  async function openText(locale: TestLocale, note: EditorNote, provider: AiProvider = 'anthropic') {
+    await mountAt(
+      `/account/notes/${note.id}`,
+      <NoteEditor note={note} pageColor="light" aiProvider={provider} onCreated={vi.fn()} onReload={vi.fn()} />,
+      { viewer: { username: 'ŵŕîţéŕ' }, locale },
+    )
+    await expect.element(page.getByTestId('note-page').first()).toBeVisible()
+    await openDialog()
+  }
+
+  /** Presses `button` in the dialog once `answer` serves its requests, and waits for `testId`. */
+  async function press(button: string, answer: (body: Body) => Promise<Response> | Response, testId: string) {
+    serve(answer)
+    await page.getByTestId(button).click()
+    await expect.element(page.getByTestId(testId)).toBeVisible()
+  }
+
+  /** The dialog stopped on the server's `error`, after the first page's read. */
+  const stoppedOn = (status: number, body: unknown) => async (locale: TestLocale) => {
+    await openText(locale, noteOf([INKED]))
+    await press('note-ai-read', () => json(status, body), 'note-ai-problem')
+  }
+
+  const AI_STATES: [string, (locale: TestLocale) => Promise<void>][] = [
+    ['for Anthropic, on a loose note', (locale) => openText(locale, noteOf([INKED]))],
+    ['for OpenAI', (locale) => openText(locale, noteOf([INKED]), 'openai')],
+    ['for your own endpoint', (locale) => openText(locale, noteOf([INKED]), 'compatible')],
+    ['on a note attached to a book', (locale) => openText(locale, noteOf([INKED], [], LINKED))],
+    [
+      'reading a page',
+      async (locale) => {
+        await openText(locale, noteOf([INKED, INKED]))
+        await press('note-ai-read', never, 'note-ai-progress')
+      },
+    ],
+    [
+      'writing a summary',
+      async (locale) => {
+        await openText(locale, noteOf([INKED], [textOf(pageId(1))]))
+        await press('note-ai-summary', never, 'note-ai-progress')
+      },
+    ],
+    [
+      'making flashcards',
+      async (locale) => {
+        await openText(locale, noteOf([INKED], [textOf(pageId(1))], LINKED))
+        await press('note-ai-cards', never, 'note-ai-progress')
+      },
+    ],
+    [
+      'done reading',
+      async (locale) => {
+        await openText(locale, noteOf([INKED]))
+        await press('note-ai-read', read, 'note-ai-done')
+      },
+    ],
+    [
+      'with a summary, copied',
+      async (locale) => {
+        await openText(locale, noteOf([INKED], [textOf(pageId(1))]))
+        await press(
+          'note-ai-summary',
+          () => json(200, { action: 'summary', summary: 'Ŝûɱɱàŕý', model: 'm' }),
+          'note-ai-copy',
+        )
+        vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+        await page.getByTestId('note-ai-copy').click()
+        await expect.poll(() => page.getByTestId('note-ai-copied').element().textContent).not.toBe('')
+      },
+    ],
+    [
+      'with a summary that couldn’t be copied',
+      async (locale) => {
+        await openText(locale, noteOf([INKED], [textOf(pageId(1))]))
+        await press(
+          'note-ai-summary',
+          () => json(200, { action: 'summary', summary: 'Ŝûɱɱàŕý', model: 'm' }),
+          'note-ai-copy',
+        )
+        vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'))
+        await page.getByTestId('note-ai-copy').click()
+        await expect.poll(() => page.getByTestId('note-ai-copied').element().textContent).not.toBe('')
+      },
+    ],
+    [
+      'with flashcards, all saved',
+      async (locale) => {
+        await openText(locale, noteOf([INKED], [textOf(pageId(1))], LINKED))
+        const cards = [{ front: 'Ŵĥàţ?', back: 'Ŧĥîš.' }]
+        const position = { chapter: 'chapter-1', page: 1 }
+        await press(
+          'note-ai-cards',
+          () => json(200, { action: 'cards', cards, book: BOOK, position, model: 'm' }),
+          'cards-save-all',
+        )
+        await page.getByTestId('cards-save-all').click()
+        await expect.element(page.getByTestId('cards-saved')).toBeVisible()
+      },
+    ],
+    ['stopped with no key', stoppedOn(409, { error: 'no_key' })],
+    ['stopped at the hour’s limit', stoppedOn(429, { error: 'rate', retryAt: '2026-12-08T11:30:00.000Z' })],
+    ['stopped when the model can’t read images', stoppedOn(502, { error: 'no_vision' })],
+    ['stopped on a page changed while read', stoppedOn(409, { error: 'unread', pageIds: [pageId(1)] })],
+    ['stopped with no handwriting', stoppedOn(422, { error: 'empty' })],
+    ['stopped with no book', stoppedOn(422, { error: 'no_book' })],
+    ['stopped on a note that’s gone', stoppedOn(404, { error: 'not_found' })],
+    ['stopped when signed out', stoppedOn(401, { error: 'signed_out' })],
+    ['stopped on a note too long', stoppedOn(422, { error: 'too_long' })],
+    [
+      'stopped offline',
+      async (locale) => {
+        await openText(locale, noteOf([INKED]))
+        fetchSpy.mockRejectedValue(new TypeError('offline'))
+        await page.getByTestId('note-ai-read').click()
+        await expect.element(page.getByTestId('note-ai-problem')).toBeVisible()
+      },
+    ],
+    [
+      'saving the note first',
+      async (locale) => {
+        await openText(locale, noteOf([INKED]))
+        await page.getByTestId('note-ai-close').click()
+        fetchSpy.mockImplementation(never)
+        drawLine()
+        await openDialog()
+        await page.getByTestId('note-ai-read').click()
+        await expect.element(page.getByTestId('note-ai-progress')).toBeVisible()
+      },
+    ],
+    [
+      'stopped as the note couldn’t be saved',
+      async (locale) => {
+        await openText(locale, noteOf([INKED]))
+        await page.getByTestId('note-ai-close').click()
+        fetchSpy.mockImplementation(async () => json(400, { error: 'invalid' }))
+        drawLine()
+        await openDialog()
+        await page.getByTestId('note-ai-read').click()
+        await expect.element(page.getByTestId('note-ai-problem')).toBeVisible()
+      },
+    ],
+  ]
+
+  it.each(AI_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
+    await show('en')
+    expect(withoutClock(visibleText(dialog.element() as HTMLElement))).toMatchSnapshot()
+  })
+
+  it.each(AI_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    await show('en-XA')
+    expect(untranslatedWords(visibleText(dialog.element() as HTMLElement), [...BRANDS, SAVE_CARD_WORD])).toEqual([])
+  })
+
+  it('says each of the note’s own problems in the pseudo-locale, a stopped request too', () => {
+    const pseudo = testI18n('en-XA')
+    expect(
+      untranslatedWords(
+        Object.values(NOTE_TEXT).map((text) => pseudo._(text)),
+        ['Folio'],
+      ),
+    ).toEqual([])
+  })
+
+  it('writes the time to try again at in the page’s locale', async () => {
+    await stoppedOn(429, { error: 'rate', retryAt: '2026-12-08T11:30:00.000Z' })('en-XA')
+    const time = new Date('2026-12-08T11:30:00.000Z').toLocaleTimeString('en-XA', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+    expect(page.getByTestId('note-ai-problem').element().textContent).toContain(time)
+  })
+})
+
+/** Draws a short pen stroke on the first page, as a change the note must save before its pages are read. */
+function drawLine() {
+  const target = page.getByTestId('note-page').first().element()
+  const rect = target.getBoundingClientRect()
+  for (const [type, across] of [
+    ['pointerdown', 0.2],
+    ['pointermove', 0.3],
+    ['pointerup', 0.4],
+  ] as const)
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        pointerId: 7,
+        pointerType: 'pen',
+        isPrimary: true,
+        button: type === 'pointermove' ? -1 : 0,
+        pressure: 0.6,
+        clientX: rect.left + rect.width * across,
+        clientY: rect.top + rect.height * 0.5,
+      }),
+    )
+}
+
+/** A time of day, which depends on the device's zone: kept out of the snapshots. */
+const withoutClock = (texts: string[]) => texts.map((text) => text.replace(/\b\d{2}:\d{2}\b/g, '‹time›'))

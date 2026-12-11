@@ -1,0 +1,42 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ExportNote’s text > reads in English as it did before translation: after a file that couldn’t be made 1`] = `
+[
+  "Export note",
+  "Format",
+  "PDF · Every page, for printing or sharingPNG · One page, as an imageSVG · One page, as a vector drawing",
+  "Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is sent to Folio.",
+  "The file couldn’t be made. Try again, or export one page as SVG.",
+  "DownloadCancel",
+  "Export note",
+  "Export note",
+]
+`;
+
+exports[`ExportNote’s text > reads in English as it did before translation: for a PDF 1`] = `
+[
+  "Export note",
+  "Format",
+  "PDF · Every page, for printing or sharingPNG · One page, as an imageSVG · One page, as a vector drawing",
+  "Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is sent to Folio.",
+  "DownloadCancel",
+  "Export note",
+  "Export note",
+]
+`;
+
+exports[`ExportNote’s text > reads in English as it did before translation: for one page of several as a PNG 1`] = `
+[
+  "Export note",
+  "Format",
+  "PDF · Every page, for printing or sharingPNG · One page, as an imageSVG · One page, as a vector drawing",
+  "Page",
+  "Page 1",
+  "Page 2",
+  "Page 3",
+  "Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is sent to Folio.",
+  "DownloadCancel",
+  "Export note",
+  "Export note",
+]
+`;

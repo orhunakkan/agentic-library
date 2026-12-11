@@ -1,3 +1,5 @@
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Copy, CopyPlus, Trash2 } from 'lucide-react'
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { Stroke } from '~/shared/notes/format'
@@ -13,10 +15,6 @@ export const SHIFT_NUDGE = 100
 
 /** How much `+` grows the selection about its centre; `-` shrinks it by the same, so one undoes the other. */
 export const KEY_SCALE = 1.1
-
-/** What the keyboard does to the selection, given as the box's description, as nothing on screen says it. */
-const KEYS_HINT =
-  'Arrow keys move the strokes, Shift with an arrow key moves them further, plus and minus resize them, Delete deletes them, and Escape clears the selection.'
 
 /** The resize handle is drawn this many CSS pixels square, inside a target this large. */
 const HANDLE = 12
@@ -107,6 +105,7 @@ export function SelectionBox({
   focused: { current: number }
   actions: SelectionActions
 }) {
+  const { t } = useLingui()
   const { onDelete, onClear, onMove, onScale, onRecolour, onCopy, onDuplicate } = actions
   const groupRef = useRef<HTMLDivElement>(null)
   const hintId = useId()
@@ -163,8 +162,12 @@ export function SelectionBox({
   const inColour = (ink: Ink) => strokes.every((stroke) => stroke.tool !== ink.tool || stroke.color === ink.color)
   return (
     <div style={LAYER} data-selection-layer>
+      {/** What the keyboard does to the selection, given as the box's description, as nothing on screen says it. */}
       <span id={hintId} hidden>
-        {KEYS_HINT}
+        <Trans>
+          Arrow keys move the strokes, Shift with an arrow key moves them further, plus and minus resize them, Delete
+          deletes them, and Escape clears the selection.
+        </Trans>
       </span>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset can't be a focusable box over the canvas */}
       <div
@@ -172,7 +175,7 @@ export function SelectionBox({
         role="group"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard moves and deletes the selection from its box
         tabIndex={0}
-        aria-label={`${count} ${count === 1 ? 'stroke' : 'strokes'} selected`}
+        aria-label={t`${plural(count, { one: '# stroke selected', other: '# strokes selected' })}`}
         aria-describedby={hintId}
         data-testid="note-selection"
         className="rounded-[3px] border-[1.5px] border-dashed border-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
@@ -203,7 +206,7 @@ export function SelectionBox({
       <div
         ref={barRef}
         role="toolbar"
-        aria-label="Selection"
+        aria-label={t`Selection`}
         data-testid="note-selection-bar"
         data-selection-bar
         className="flex items-center gap-0.5 rounded-full border border-line bg-surface p-1 shadow-[0_1px_4px_rgb(0_0_0/0.18)]"
@@ -220,13 +223,13 @@ export function SelectionBox({
           />
         ))}
         {swatches.length > 0 && <Divider />}
-        <ToolButton label="Copy selection" onClick={onCopy} testId="note-selection-copy">
+        <ToolButton label={t`Copy selection`} onClick={onCopy} testId="note-selection-copy">
           <Copy className="size-[18px]" aria-hidden />
         </ToolButton>
-        <ToolButton label="Duplicate selection" onClick={onDuplicate} testId="note-selection-duplicate">
+        <ToolButton label={t`Duplicate selection`} onClick={onDuplicate} testId="note-selection-duplicate">
           <CopyPlus className="size-[18px]" aria-hidden />
         </ToolButton>
-        <ToolButton label="Delete selection" onClick={onDelete} testId="note-selection-delete">
+        <ToolButton label={t`Delete selection`} onClick={onDelete} testId="note-selection-delete">
           <Trash2 className="size-[18px]" aria-hidden />
         </ToolButton>
       </div>
@@ -246,7 +249,9 @@ function SwatchButton({
   pressed: boolean
   onClick: () => void
 }) {
-  const label = `${COLOR_NAMES[ink.color]} ${ink.tool}`
+  const { t } = useLingui()
+  const color = t(COLOR_NAMES[ink.color])
+  const label = ink.tool === 'pen' ? t`${color} pen` : t`${color} highlighter`
   return (
     <button
       type="button"

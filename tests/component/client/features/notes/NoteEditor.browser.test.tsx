@@ -1,8 +1,9 @@
 import { Activity, useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { type NoteAttachment, NoteEditor } from '~/client/features/notes/NoteEditor'
+import { type NoteAttachment, NoteEditor, stoppedText } from '~/client/features/notes/NoteEditor'
 import { noteName } from '~/client/features/notes/note-dates'
+import type { NoteProblem } from '~/client/features/notes/notes-client'
 import type { PageText } from '~/shared/notes/ai-contract'
 import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
@@ -10,6 +11,7 @@ import { MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
 import { inkShade, pageShades } from '~/shared/notes/palette'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { catchDownloads } from '../../../../support/client/downloads'
+import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 const notePage = page.getByRole('img', { name: 'Page 1 of 1' })
@@ -485,7 +487,7 @@ describe('NoteEditor', () => {
     await page.getByRole('button', { name: 'Rename note' }).click()
     await page.getByRole('textbox', { name: 'Title' }).fill('')
     await userEvent.keyboard('{Enter}')
-    const day = new Date(STORED.createdAt).toLocaleDateString(undefined, {
+    const day = new Date(STORED.createdAt).toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
@@ -1216,7 +1218,7 @@ describe('exporting a note', () => {
   it('names the file for the day the note was made when it has no title', async () => {
     await openEditor({ ...STORED, title: null })
     const { name } = await exportSvg()
-    expect(name).toBe(`${noteName({ title: null, createdAt: STORED.createdAt })} - page 1.svg`)
+    expect(name).toBe(`${noteName({ title: null, createdAt: STORED.createdAt }, 'en-GB')} - page 1.svg`)
   })
 })
 
@@ -1925,7 +1927,7 @@ describe('the text read from a page', () => {
     expect(panel.element().querySelector('[data-testid="note-page-text-body"]')?.textContent).toBe(
       'Supply and demand\n- price rises',
     )
-    const day = new Date('2026-12-08T10:00:00.000Z').toLocaleDateString(undefined, {
+    const day = new Date('2026-12-08T10:00:00.000Z').toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
@@ -2019,3 +2021,370 @@ describe('the text read from a page', () => {
     expect(panel.query()).toBeNull()
   })
 })
+
+describe('the note editor’s text', () => {
+  /** The first page, whatever the locale calls it. */
+  const firstPage = page.getByTestId('note-page').first()
+  const ink: Stroke = { tool: 'pen', color: 'ink', width: 'bold', points: [300, 300, 50, 900, 300, 50] }
+  /** The reader's own words are accented, as data stays as it is in every language. */
+  const BOOK = { slug: 'war', title: 'Ŵàŕ àńđ Ƥéàçé' }
+  const TITLED: EditorNote = {
+    ...STORED,
+    title: 'Ŧĥé Ŵàŕ',
+    pages: [{ id: PAGE_ID, page: { version: 1, strokes: [ink] } }],
+  }
+  const LINKED: EditorNote = {
+    ...TITLED,
+    link: {
+      noteId: NOTE_ID,
+      title: 'Ŧĥé Ŵàŕ',
+      revision: 3,
+      createdAt: STORED.createdAt,
+      updatedAt: STORED.updatedAt,
+      book: BOOK,
+      kind: 'page',
+      highlightId: null,
+      passage: 'Ŵéłł, ƥŕîńçé',
+      status: 'ok',
+      place: {
+        chapterIndex: 5,
+        chapterTitle: 'Çĥàƥţéŕ 6',
+        chapter: 'chapter-6',
+        page: 2,
+        pageHref: '/read/war/chapter-6/2',
+        label: 'Çĥ. 6 · ƥ. 2',
+        position: 40,
+      },
+    },
+  }
+  const READ: EditorNote = {
+    ...TITLED,
+    texts: [
+      {
+        pageId: PAGE_ID,
+        text: 'Ŝûƥƥłý àńđ đéɱàńđ',
+        model: 'claude-haiku-5-5',
+        readAt: '2026-12-08T10:00:00.000Z',
+        current: true,
+      },
+    ],
+  }
+  const ATTACH: NoteAttachment = {
+    link: { book: 'war', position: { chapter: 'chapter-6', page: 2 } },
+    bookTitle: BOOK.title,
+  }
+
+  async function openText(locale: TestLocale, note: EditorNote | null, attach: NoteAttachment | null = null) {
+    const router = await mountAt(
+      note ? `/account/notes/${note.id}` : '/account/notes/new',
+      <NoteEditor
+        note={note}
+        attach={attach}
+        pageColor="auto"
+        aiProvider="anthropic"
+        onCreated={() => {}}
+        onReload={() => {}}
+      />,
+      { viewer: { username: 'ŵŕîţéŕ' }, locale },
+    )
+    await expect.element(firstPage).toBeVisible()
+    return router
+  }
+
+  /** Presses Rename, the button beside the title, whatever the locale calls it. */
+  const startRenaming = () => (page.getByTestId('note-title').element().nextElementSibling as HTMLElement).click()
+
+  /** Draws a stroke on the first page, then waits for `testId` to show what the save came to. */
+  async function drawUntil(testId: string) {
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5], firstPage)
+    await expect.element(page.getByTestId(testId), { timeout: 4000 }).toBeVisible()
+  }
+
+  /** A save refused with `body`, for good. */
+  const refused = (status: number, body: unknown) => async (locale: TestLocale) => {
+    await openText(locale, TITLED)
+    fetchSpy.mockImplementation(async () => json(status, body))
+    await drawUntil('note-not-saved')
+  }
+
+  /** A new note's create refused with `body`, for good. */
+  const createRefused =
+    (status: number, body: unknown, attach: NoteAttachment | null) => async (locale: TestLocale) => {
+      await openText(locale, null, attach)
+      fetchSpy.mockImplementation(async () => json(status, body))
+      await drawUntil('note-not-saved')
+    }
+
+  const EDITOR_STATES: [string, (locale: TestLocale) => Promise<void>][] = [
+    [
+      'a new note',
+      async (locale) => {
+        await openText(locale, null)
+      },
+    ],
+    [
+      'a new note for a book',
+      async (locale) => {
+        await openText(locale, null, ATTACH)
+      },
+    ],
+    [
+      'renaming',
+      async (locale) => {
+        await openText(locale, TITLED)
+        startRenaming()
+        await expect.element(page.getByTestId('note-title-input')).toBeVisible()
+      },
+    ],
+    [
+      'a rename refused',
+      async (locale) => {
+        await openText(locale, TITLED)
+        fetchSpy.mockImplementation(async () => json(500, { error: 'failed' }))
+        startRenaming()
+        await expect.element(page.getByTestId('note-title-input')).toBeVisible()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByTestId('note-title-error')).toBeVisible()
+      },
+    ],
+    [
+      'asking before a delete',
+      async (locale) => {
+        await openText(locale, TITLED)
+        await page.getByTestId('note-delete').click()
+        await expect.element(page.getByRole('dialog')).toBeVisible()
+      },
+    ],
+    [
+      'asking before a detach',
+      async (locale) => {
+        await openText(locale, LINKED)
+        await page.getByTestId('note-link-detach').click()
+        await expect.element(page.getByRole('dialog')).toBeVisible()
+      },
+    ],
+    [
+      'a detach refused',
+      async (locale) => {
+        await openText(locale, LINKED)
+        fetchSpy.mockImplementation(async () => json(500, { error: 'failed' }))
+        await page.getByTestId('note-link-detach').click()
+        await page.getByTestId('note-detach-confirm').click()
+        await expect.element(page.getByTestId('note-detach-error')).toBeVisible()
+      },
+    ],
+    [
+      'asking before deleting a page with ink',
+      async (locale) => {
+        await openText(locale, noteOfPages(2, [ink]))
+        await page.getByTestId('note-page-delete').first().click()
+        await expect.element(page.getByRole('dialog')).toBeVisible()
+      },
+    ],
+    [
+      'with ink selected and copied',
+      async (locale) => {
+        await openText(locale, TITLED)
+        await page.getByTestId('note-tool').nth(3).click()
+        await page.getByTestId('note-select-all').click()
+        await page.getByTestId('note-selection-copy').click()
+        await expect.element(page.getByTestId('note-page-paste')).toBeVisible()
+      },
+    ],
+    [
+      'with a highlighter stroke selected',
+      async (locale) => {
+        await openText(locale, {
+          ...TITLED,
+          pages: [{ id: PAGE_ID, page: { version: 1, strokes: [{ ...ink, tool: 'highlighter', color: 'yellow' }] } }],
+        })
+        await page.getByTestId('note-tool').nth(3).click()
+        await page.getByTestId('note-select-all').click()
+        await expect.element(page.getByTestId('note-selection')).toBeVisible()
+      },
+    ],
+    [
+      'with the highlighter in hand',
+      async (locale) => {
+        await openText(locale, TITLED)
+        await page.getByTestId('note-tool').nth(1).click()
+        await expect.element(page.getByTestId('note-tool').nth(1)).toHaveAttribute('aria-pressed', 'true')
+      },
+    ],
+    [
+      'a paste refused for want of room',
+      async (locale) => {
+        const tiny = (i: number): Stroke => ({ tool: 'pen', color: 'ink', width: 'fine', points: [i % 2000, 2900, 50] })
+        const crowded = Array.from({ length: MAX_STROKES_PER_PAGE - 1 }, (_, i) => tiny(i))
+        const second = noteOfPages(2).pages[1]?.id ?? ''
+        await openText(locale, {
+          ...TITLED,
+          pages: [
+            { id: PAGE_ID, page: { version: 1, strokes: [ink, ink] } },
+            { id: second, page: { version: 1, strokes: crowded } },
+          ],
+        })
+        await page.getByTestId('note-tool').nth(3).click()
+        await page.getByTestId('note-select-all').first().click()
+        await page.getByTestId('note-selection-copy').click()
+        await page.getByTestId('note-page-paste').nth(1).click()
+        await expect.element(page.getByTestId('note-paste-full')).toBeVisible()
+      },
+    ],
+    [
+      'with a full page',
+      async (locale) => {
+        await openText(locale, { ...TITLED, pages: [{ id: PAGE_ID, page: FULL_PAGE }] })
+        await expect.element(page.getByTestId('note-full')).toBeVisible()
+      },
+    ],
+    [
+      'at the page limit',
+      async (locale) => {
+        await openText(locale, noteOfPages(50))
+        await expect.element(page.getByTestId('note-page-limit')).toBeVisible()
+      },
+    ],
+    [
+      'saving',
+      async (locale) => {
+        await openText(locale, TITLED)
+        fetchSpy.mockImplementation(() => new Promise(() => {}))
+        drawLine('pen', [0.2, 0.5], [0.4, 0.5], firstPage)
+        await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+      },
+    ],
+    [
+      'saved',
+      async (locale) => {
+        await openText(locale, TITLED)
+        fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+        drawLine('pen', [0.2, 0.5], [0.4, 0.5], firstPage)
+        await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+        await expect.poll(() => page.getByTestId('note-save-status').element().textContent).not.toMatch(/…/)
+      },
+    ],
+    [
+      'retrying a save',
+      async (locale) => {
+        await openText(locale, TITLED)
+        fetchSpy.mockResolvedValueOnce(json(500, { error: 'failed' })).mockImplementation(() => new Promise(() => {}))
+        drawLine('pen', [0.2, 0.5], [0.4, 0.5], firstPage)
+        await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(1)
+        await expect.poll(() => page.getByTestId('note-save-status').element().textContent).toMatch(/,/)
+      },
+    ],
+    [
+      'after a conflict',
+      async (locale) => {
+        await openText(locale, TITLED)
+        fetchSpy.mockImplementation(async () => json(409, { error: 'conflict' }))
+        await drawUntil('note-conflict')
+      },
+    ],
+    ['refused past the notes an account keeps', createRefused(409, { error: 'quota', scope: 'notes' }, null)],
+    ['refused past the pages an account keeps', refused(409, { error: 'quota', scope: 'pages' })],
+    ['refused as too large', refused(413, { error: 'too_large' })],
+    ['refused as not understood', refused(400, { error: 'invalid' })],
+    ['refused as deleted', refused(404, { error: 'not_found' })],
+    ['refused as signed out', refused(401, { error: 'signed_out' })],
+    [
+      'refused as the highlight has a note',
+      createRefused(409, { error: 'linked', noteId: '6f1c0000-0000-4000-8000-0000000000cc' }, ATTACH),
+    ],
+    ['refused as its place is gone', createRefused(404, { error: 'not_found' }, ATTACH)],
+    [
+      'with the text read from a page',
+      async (locale) => {
+        await openText(locale, READ)
+        await expect.element(page.getByTestId('note-page-text')).toBeVisible()
+      },
+    ],
+    [
+      'with a page changed since it was read, read again in vain',
+      async (locale) => {
+        await openText(locale, READ)
+        fetchSpy.mockImplementation(async (input) =>
+          String(input).endsWith('/ai') ? json(422, { error: 'empty' }) : json(200, { revision: 4 }),
+        )
+        drawLine('pen', [0.2, 0.6], [0.4, 0.6], firstPage)
+        await expect.element(page.getByTestId('note-page-text-stale')).toBeVisible()
+        await page.getByTestId('note-page-text-read-again').click()
+        await expect.element(page.getByTestId('note-page-text-problem')).toBeVisible()
+      },
+    ],
+  ]
+
+  it.each(EDITOR_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
+    await show('en')
+    expect(withoutDays(visibleText(document.body))).toMatchSnapshot()
+  })
+
+  it.each(EDITOR_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    await show('en-XA')
+    /** The model's name, and the title of the notes of several pages, Ideas, which is the reader's own. */
+    expect(untranslatedWords(textWithoutDays(), ['Claude', 'Haiku', 'Ideas'])).toEqual([])
+  })
+
+  it('says why saving stopped in the pseudo-locale, for every refusal, with its limits in the page’s locale', () => {
+    const pseudo = testI18n('en-XA')
+    const texts = NOTE_PROBLEMS.map((problem) => pseudo._(stoppedText(problem, 'en-XA')))
+    expect(untranslatedWords(texts)).toEqual([])
+    expect(testI18n('en')._(stoppedText('quota', 'de'))).toMatch(/^You already have 1\.000 notes/)
+  })
+
+  it('names an untitled note by the day it was made, in the page’s locale', async () => {
+    await openText('en-XA', { ...TITLED, title: null })
+    const day = new Date(TITLED.createdAt).toLocaleDateString('en-XA', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+    await expect.element(page.getByTestId('note-title')).toHaveTextContent(day)
+  })
+
+  it('asks in the pseudo-locale before leaving with a change not yet saved', async () => {
+    const router = await openText('en-XA', TITLED)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5], firstPage)
+    void router.navigate({ to: '/library' })
+    await expect.poll(() => confirm.mock.calls.length).toBe(1)
+    expect(untranslatedWords([String(confirm.mock.calls[0]?.[0])])).toEqual([])
+  })
+
+  it('asks in English, as it did before translation, before leaving with a change not yet saved', async () => {
+    const { router } = await openEditor(STORED)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    drawLine('pen', [0.2, 0.5], [0.4, 0.5])
+    void router.navigate({ to: '/library' })
+    await expect.poll(() => confirm.mock.calls.length).toBe(1)
+    expect(confirm.mock.calls[0]?.[0]).toBe('This note has changes that aren’t saved yet. Leave anyway?')
+  })
+})
+
+/** Every refusal that stops saving for good, as the editor says it; a conflict has its own notice. */
+const NOTE_PROBLEMS: Exclude<NoteProblem, 'conflict'>[] = [
+  'signed_out',
+  'not_found',
+  'invalid',
+  'too_large',
+  'quota',
+  'page_quota',
+  'limited',
+  'linked',
+  'offline',
+  'failed',
+]
+
+/** A day written out, which Intl words in the page's locale and the device's zone: kept out of the snapshots. */
+const DAY = /\b(\d{1,2} \p{L}+ \d{4}|\p{L}+ \d{1,2}, \d{4})\b/gu
+const withoutDays = (texts: string[]) => texts.map((text) => text.replace(DAY, '‹day›'))
+
+/**
+ * The page's text with each time written as its ISO timestamp: Intl writes a date with words of its own, such as a
+ * month's name, which the pseudo-locale's catalogue doesn't accent.
+ */
+function textWithoutDays(): string[] {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+  return visibleText(document.body)
+}
