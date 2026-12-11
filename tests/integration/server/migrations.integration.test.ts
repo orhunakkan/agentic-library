@@ -95,6 +95,7 @@ describe('migrations', () => {
       'shelves',
       'signup_tokens',
       'speech_usage',
+      'task_runs',
       'user_book_audio_chapters',
       'user_book_audio_files',
       'user_book_chapters',
@@ -145,6 +146,27 @@ describe('migrations', () => {
     await key('openai')
     await key('readwise')
     await expect(key('gemini')).rejects.toThrow(/api_keys_provider_check/)
+  })
+
+  it('take an auditor beside admins and members, and no other role (#147)', async () => {
+    await migrate({ url: databaseUrl })
+    const user = (username: string, role: string) =>
+      sql`insert into users (username, password_hash, role) values (${username}, 'x', ${role})`
+    await user('boss', 'admin')
+    await user('reader', 'auditor')
+    await user('ada', 'member')
+    await expect(user('eve', 'owner')).rejects.toThrow(/users_role_check/)
+  })
+
+  it('keep one row of runs per task, with no negative counts and a short error (#148)', async () => {
+    await migrate({ url: databaseUrl })
+    await sql`insert into task_runs (name) values ('sweeps')`
+    await expect(sql`insert into task_runs (name) values ('sweeps')`).rejects.toThrow(/task_runs_pkey/)
+    await expect(sql`insert into task_runs (name) values ('')`).rejects.toThrow(/task_runs_name_check/)
+    await expect(sql`update task_runs set runs = -1`).rejects.toThrow(/task_runs_runs_check/)
+    await expect(sql`update task_runs set last_error = ${'x'.repeat(4001)}`).rejects.toThrow(
+      /task_runs_last_error_check/,
+    )
   })
 
   it('let an episode bookmark and place belong to a private audiobook, once each', async () => {
