@@ -49,6 +49,24 @@ export function isSameOrigin(headers: Headers, appOrigin: string): boolean {
   return headers.get('sec-fetch-site') === 'same-origin'
 }
 
+/**
+ * The network an address counts as for a limit: an IPv4 address itself, or an IPv6 address's /64, which one home or
+ * server usually holds whole, so walking through its addresses doesn't get round the limit. Empty when there is none.
+ */
+export function networkOf(ip: string | null): string {
+  const address = ip?.split('%')[0] ?? ''
+  if (isIP(address) === 4) return address
+  if (isIP(address) !== 6) return ''
+  const [head = '', tail] = address.split('::')
+  const groups = (part: string | undefined) => (part ? part.split(':') : [])
+  const counted = (parts: string[]) => parts.reduce((n, part) => n + (part.includes('.') ? 2 : 1), 0)
+  const before = groups(head)
+  const after = groups(tail)
+  const zeros = tail === undefined ? [] : Array(8 - counted(before) - counted(after)).fill('0')
+  const first = [...before, ...zeros, ...after].slice(0, 4).map((group) => parseInt(group, 16).toString(16))
+  return `${first.join(':')}::/64`
+}
+
 export function clientIp(headers: Headers, socketIp?: string | null): string | null {
   const real = headers.get('x-real-ip')?.trim()
   if (real && isIP(real)) return real

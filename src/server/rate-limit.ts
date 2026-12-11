@@ -34,6 +34,12 @@ export const API_READ_LIMIT: Limit = { max: 600, windowMs: 60 * MINUTE, blockMs:
 export const KOSYNC_LIMIT: Limit = { max: 600, windowMs: 60 * MINUTE, blockMs: 0 }
 /** KOReader's progress sync: failed sign-ins by one address and username in 10 minutes before a wrong key gets 429. */
 export const KOSYNC_SIGN_IN_LIMIT: Limit = { max: 30, windowMs: 10 * MINUTE, blockMs: 0 }
+/**
+ * KOReader's progress sync: failed sign-ins from one network (an IPv4 address, or an IPv6 /64) in 10 minutes, whatever
+ * usernames it sends, before a wrong key gets 429. Each failure is a row in Postgres, so this bounds what anyone can
+ * make the database write.
+ */
+export const KOSYNC_SIGN_IN_ADDRESS_LIMIT: Limit = { max: 120, windowMs: 10 * MINUTE, blockMs: 0 }
 
 /** Quote card images (/account/highlights/image/), per reader: each takes a few tens of milliseconds of CPU. */
 export const QUOTE_CARD_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }

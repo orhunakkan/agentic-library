@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { afterAll, beforeEach, describe, expect } from 'vitest'
+import { afterAll, describe, expect } from 'vitest'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { linkFile } from '~/server/koreader/files'
@@ -11,7 +11,7 @@ import {
   handleKoreaderRegister,
 } from '~/server/koreader/sync'
 import { createOpdsKey } from '~/server/opds/keys'
-import { KOSYNC_LIMIT, KOSYNC_SIGN_IN_LIMIT } from '~/server/rate-limit'
+import { KOSYNC_LIMIT, KOSYNC_SIGN_IN_ADDRESS_LIMIT, KOSYNC_SIGN_IN_LIMIT } from '~/server/rate-limit'
 import { hashToken, newOpdsKey, newSessionToken, syncKeyHash } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { it, raw } from '../../../support/server/db-test'
@@ -21,8 +21,6 @@ import { testUser } from '../../../support/server/users'
 afterAll(async () => {
   await closeDb()
 })
-
-beforeEach(() => {})
 
 const origin = getConfig().appOrigin
 const md5 = (text: string) => createHash('md5').update(text).digest('hex')
@@ -326,6 +324,23 @@ describe('the KOReader sync server', () => {
     expect((await auth(ada.headers, '198.51.100.9')).status).toBe(200)
     expect((await auth({ ...bea.headers, 'x-auth-key': md5('guess') }, '198.51.100.9')).status).toBe(401)
     expect((await auth(bea.headers, '198.51.100.9')).status).toBe(200)
+  })
+
+  it('caps the failures one address can make, whatever usernames it sends, so it can’t fill the database', async () => {
+    const ada = await reader('ada')
+    const guess = (username: string, ip: string) => auth({ 'x-auth-user': username, 'x-auth-key': md5('guess') }, ip)
+    for (let i = 0; i < KOSYNC_SIGN_IN_ADDRESS_LIMIT.max; i++)
+      expect((await guess(`name${i}`, '2001:db8:7:7::1')).status).toBe(401)
+    /** Another address in the same /64 is the same network, and past the cap a new username gets 429 too. */
+    const blocked = await guess('fresh', '2001:db8:7:7::2')
+    expect(blocked.status).toBe(429)
+    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0)
+    for (let i = 0; i < 20; i++) await guess(`more${i}`, '2001:db8:7:7::3')
+    const [{ count }] = await raw<[{ count: number }]>`select count(*)::int as count from pace_events`
+    expect(count).toBe(2 * KOSYNC_SIGN_IN_ADDRESS_LIMIT.max)
+    /** The right key still signs in from there, and another network isn't held back. */
+    expect((await auth(ada.headers, '2001:db8:7:7::1')).status).toBe(200)
+    expect((await guess('fresh', '2001:db8:7:8::1')).status).toBe(401)
   })
 
   it('doesn’t let one reader’s failures hold back another when the address isn’t known', async () => {

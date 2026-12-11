@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clientIp, hashToken, isSameOrigin, isWellFormedToken, newSessionToken } from '~/server/security'
+import { clientIp, hashToken, isSameOrigin, isWellFormedToken, networkOf, newSessionToken } from '~/server/security'
 import { DEFAULT_AFTER_SIGN_IN, safeNext } from '~/shared/lib/safe-next'
 
 describe('session tokens', () => {
@@ -83,5 +83,25 @@ describe('clientIp', () => {
     expect(clientIp(new Headers(), '::ffff:127.0.0.1')).toBe('127.0.0.1')
     expect(clientIp(new Headers({ 'x-real-ip': 'not an ip' }), '::1')).toBe('::1')
     expect(clientIp(new Headers())).toBeNull()
+  })
+})
+
+describe('networkOf', () => {
+  it('keeps an IPv4 address whole', () => {
+    expect(networkOf('203.0.113.7')).toBe('203.0.113.7')
+  })
+
+  it('takes an IPv6 address’s /64, however it is written', () => {
+    expect(networkOf('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64')
+    expect(networkOf('2001:0DB8:0001:0002::9')).toBe('2001:db8:1:2::/64')
+    expect(networkOf('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(networkOf('::1')).toBe('0:0:0:0::/64')
+    expect(networkOf('::ffff:192.0.2.1')).toBe('0:0:0:0::/64')
+    expect(networkOf('fe80::1%eth0')).toBe('fe80:0:0:0::/64')
+  })
+
+  it('answers an empty key when the address isn’t known', () => {
+    expect(networkOf(null)).toBe('')
+    expect(networkOf('not an address')).toBe('')
   })
 })

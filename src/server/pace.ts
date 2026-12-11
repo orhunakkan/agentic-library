@@ -7,10 +7,10 @@ import {
   GUTENBERG_FILE_LIMIT,
   GUTENBERG_SEARCH_LIMIT,
   KOSYNC_LIMIT,
+  KOSYNC_SIGN_IN_ADDRESS_LIMIT,
   KOSYNC_SIGN_IN_LIMIT,
   type Limit,
   NOTE_SAVE_LIMIT,
-  nextAllowedAt,
   QUOTE_CARD_LIMIT,
   REPO_VIEW_LIMIT,
 } from './rate-limit.ts'
@@ -29,6 +29,8 @@ export const PACERS = {
   kosync: KOSYNC_LIMIT,
   /** Failed KOReader sign-ins, by address and username together. */
   'kosync-sign-in': KOSYNC_SIGN_IN_LIMIT,
+  /** Failed KOReader sign-ins, by network alone, so new usernames can't make rows without end. */
+  'kosync-sign-in-address': KOSYNC_SIGN_IN_ADDRESS_LIMIT,
   /** Project Gutenberg searches, by reader. */
   'gutenberg-search': GUTENBERG_SEARCH_LIMIT,
   /** Project Gutenberg downloads, by reader. */
@@ -45,23 +47,20 @@ export const PACERS = {
 
 export type Pacer = keyof typeof PACERS
 
-/** How long events are kept: a day, longer than any pacer's window. */
-const KEEP_MS = 24 * 60 * 60_000
-
 /** The first half of the advisory lock taken per pacer and key: "pace" in ASCII, apart from the scheduler's locks. */
 const LOCK_CLASS = 0x70616365
 
-/** When `key` may next be counted by `pacer`, from the events still in its window; null when it may be now. */
+/**
+ * When `key` may next be counted by `pacer`, or null when it may be now: with `max` events in the window, when the
+ * oldest of the newest `max` leaves it. One row is read, however many the window holds.
+ */
 async function retryAt(db: Db, pacer: Pacer, key: string, now: Date): Promise<Date | null> {
-  const limit = PACERS[pacer]
-  const rows = await db<{ at: Date }[]>`
+  const { max, windowMs } = PACERS[pacer]
+  const [row] = await db<{ at: Date }[]>`
     select at from pace_events
-    where pacer = ${pacer} and key = ${key} and at > ${new Date(now.getTime() - limit.windowMs)}`
-  return nextAllowedAt(
-    rows.map((row) => row.at),
-    limit,
-    now,
-  )
+    where pacer = ${pacer} and key = ${key} and at > ${new Date(now.getTime() - windowMs)}
+    order by at desc offset ${max - 1} limit 1`
+  return row ? new Date(row.at.getTime() + windowMs) : null
 }
 
 /**
@@ -79,7 +78,8 @@ export function takePace(pool: Pool, pacer: Pacer, key: string, now = new Date()
   }) as Promise<Date | null>
 }
 
-/** Deletes events over a day old, which no pacer's window reaches. */
+/** Deletes each pacer's events once they are out of its window, so the table holds at most a window of each. */
 export async function sweepPaceEvents(db: Db, now = new Date()): Promise<void> {
-  await db`delete from pace_events where at < ${new Date(now.getTime() - KEEP_MS)}`
+  for (const [pacer, { windowMs }] of Object.entries(PACERS))
+    await db`delete from pace_events where pacer = ${pacer} and at <= ${new Date(now.getTime() - windowMs)}`
 }

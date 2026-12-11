@@ -95,7 +95,7 @@ function uncoveredState(file: string, text: string): string[] {
   const mutated = mutatedNames(root)
   const body = Array.isArray(root.body) ? (root.body as AstNode[]) : []
   const problems: string[] = []
-  let previous: { end: number; covered: boolean } | null = null
+  let previous = null as { end: number; covered: boolean } | null
   for (const statement of body) {
     const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement
     if (!isNode(declaration) || declaration.type !== 'VariableDeclaration' || !holdsState(text, declaration, mutated)) {
@@ -106,7 +106,7 @@ function uncoveredState(file: string, text: string): string[] {
     const own = doc !== undefined && text.slice(doc.start, doc.end).startsWith('/**')
     const covered: boolean = own
       ? text.slice(doc.start, doc.end).includes(MARK)
-      : previous !== null && previous.covered && /^[ \t]*\n[ \t]*$/.test(text.slice(previous.end, statement.start))
+      : previous?.covered === true && /^[ \t]*\n[ \t]*$/.test(text.slice(previous.end, statement.start))
     if (!covered) problems.push(`${file}:${text.slice(0, statement.start).split('\n').length}`)
     previous = { end: statement.end, covered }
   }

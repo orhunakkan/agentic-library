@@ -73,7 +73,7 @@ Open risks:
 | S | Guessing or reusing a token or key | 32 random bytes with a prefix (`folio_at_`, `folio_ek_`), stored as SHA-256 and looked up by hash; tokens end after 30 days or 7 idle, keys after 180 days idle, both when the password changes (`src/server/access-tokens/store.ts`, `src/server/opds/keys.ts`) |
 | T | A read token changing data | Scope `read` or `write`, checked by the gate in `src/server/signed-in.ts`; OPDS keys only read the catalogue |
 | I | A token used from another site's page | A bearer request with a foreign `Origin` is refused (`src/server/auth.ts`); the cookie never works on OPDS or KOReader |
-| D | Flooding the API | 600 API reads an hour per account; KOReader failures limited per IP and username, requests per key; all counted in Postgres, so they hold across restarts and processes (`src/server/pace.ts`); KOReader pushes capped at 8 KB |
+| D | Flooding the API | 600 API reads an hour per account; KOReader failures limited per IP and username, and per network (an IPv6 /64) so new usernames can't make rows without end, requests per key; all counted in Postgres, so they hold across restarts and processes (`src/server/pace.ts`); KOReader pushes capped at 8 KB |
 | E | Making a token without the account's password | Creating a token or key asks for the password, through the sign-in limits (`src/server/access-tokens/actions.ts`) |
 
 Accepted: KOReader's protocol sends the same MD5 of the key on every request, like a password; Folio stores only a hash

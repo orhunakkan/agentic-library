@@ -9,6 +9,7 @@ import { readJsonBody } from '../json-body.ts'
 import { findSyncKey, type SyncKeyOwner } from '../opds/keys.ts'
 import { takePace } from '../pace.ts'
 import { logError } from '../redact.ts'
+import { networkOf } from '../security.ts'
 import { readingFor, saveBatch } from '../sync/store.ts'
 import { type BookOutline, loadOutlines } from '../user-books.ts'
 import { findByDigest, type KoreaderFile, saveKoPlace } from './files.ts'
@@ -67,9 +68,14 @@ async function signedIn(request: Request, log: string, work: (ctx: SyncContext) 
   const failures = `${requestIp(request) ?? ''} ${username.trim().toLowerCase().slice(0, USERNAME_HEADER_MAX)}`
   if (!isDatabaseConfigured()) return json(503, { code: 2000, message: 'Unavailable. Try again later.' })
   const db = getDb()
-  /** Counts the failure, unless the address and username are already at the limit: then 429, and it isn't counted. */
+  /**
+   * Counts the failure, first for the network and then for the address and username; at either limit it is 429, and
+   * isn't counted past it, so one network can make at most its limit of rows however many usernames it tries.
+   */
   const failed = async () => {
-    const blockedUntil = await takePace(db, 'kosync-sign-in', failures)
+    const blockedUntil =
+      (await takePace(db, 'kosync-sign-in-address', networkOf(requestIp(request)))) ??
+      (await takePace(db, 'kosync-sign-in', failures))
     return blockedUntil ? limited(blockedUntil) : unauthorized()
   }
   try {

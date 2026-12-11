@@ -182,8 +182,6 @@ const SEAMS: Seam[] = [
       'src/server/rate-limit.ts': 'the arithmetic itself',
       'src/server/quota.ts': 'take, and the import check under its lock',
       'src/server/speech/store.ts': 'defines usageSince over the speech usage table',
-      'src/server/pace.ts':
-        'counts frequent requests in pace_events, shared by every process: an audit row for each would be too heavy (#154)',
       'src/server/csp-report.ts':
         'in-memory pacing of the log lines CSP reports make, per address, not per user (#145)',
     },

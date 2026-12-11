@@ -60,13 +60,18 @@ describe('takeView', () => {
 })
 
 describe('sweepPaceEvents', () => {
-  it('deletes events over a day old, which no limit’s window reaches', async () => {
-    await fillPace('api-read', '7', 2, new Date(NOW.getTime() - minutes(24 * 60 + 1)))
-    await fillPace('api-read', '7', 3, new Date(NOW.getTime() - minutes(60)))
+  it('deletes each pacer’s events once they are out of its window, which nothing reads', async () => {
+    await fillPace('api-read', '7', 2, new Date(NOW.getTime() - minutes(61)))
+    await fillPace('api-read', '7', 3, new Date(NOW.getTime() - minutes(59)))
+    await fillPace('note-save', '7', 4, new Date(NOW.getTime() - minutes(2)))
+    await fillPace('note-save', '7', 1, NOW)
     await sweepPaceEvents(getDb(), NOW)
-    const [{ count }] = await raw<[{ count: number }]>`select count(*)::int as count from pace_events`
-    expect(count).toBe(3)
-    expect(Math.max(...Object.values(PACERS).map((limit) => limit.windowMs))).toBeLessThan(minutes(24 * 60))
+    const rows = await raw<{ pacer: string; count: number }[]>`
+      select pacer, count(*)::int as count from pace_events group by pacer order by pacer`
+    expect(rows).toEqual([
+      { pacer: 'api-read', count: 3 },
+      { pacer: 'note-save', count: 1 },
+    ])
   })
 })
 
