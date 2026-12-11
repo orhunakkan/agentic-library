@@ -179,7 +179,11 @@ describe('useDownload', () => {
     await expect.poll(() => hook.current.state.kind).toBe('downloaded')
     await hook.current.remove()
     await expect.poll(() => hook.current.state).toEqual({ kind: 'idle' })
-    expect(await caches.has(BOOKS_CACHE)).toBe(false)
+    /**
+     * The copy itself is gone. Not the whole cache: test files run side by side in one origin, and the books cache
+     * stays while another file keeps a download in it.
+     */
+    expect(await caches.match(offlineBookUrl('essays'), { cacheName: BOOKS_CACHE })).toBeUndefined()
   })
 
   it('ignores the list for the previous book when it answers after the book changed', async () => {
