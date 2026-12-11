@@ -1,119 +1,208 @@
-import type { HighlightColor } from '../highlights/colors.ts'
-import type { NotePage } from '../notes/format.ts'
+import { z } from 'zod'
+import { privateBookSlug } from '../content/book-slug.ts'
+import { HIGHLIGHT_COLORS } from '../highlights/colors.ts'
+import { STROKE_WIDTHS } from '../notes/format.ts'
+import { MAX_PRESSURE } from '../notes/limits.ts'
+import { HIGHLIGHTER_COLORS, PEN_COLORS } from '../notes/palette.ts'
 
 /**
- * The shapes the public API answers under /api/v1/. They are a contract with outside clients: a field may be added,
- * but none is renamed, removed or changed in meaning. A breaking change goes under /api/v2/.
+ * The shapes the public API answers under /api/v1/, and the token endpoints under /api/tokens/, as Zod schemas: the
+ * OpenAPI document (`src/server/api/v1/openapi.ts`) is generated from them, and the integration tests parse every
+ * answer with them. They are a contract with outside clients: a field may be added, but none is renamed, removed or
+ * changed in meaning. A breaking change goes under /api/v2/.
+ *
+ * Each object is strict, so a test parsing an answer fails on a field the schema doesn't name: the document can't fall
+ * behind the code. The published document drops that strictness, so a client keeps working when a field is added.
  */
 
+const time = () => z.iso.datetime().describe('An ISO 8601 time in UTC.')
+const link = () => z.url().describe('An absolute link.')
+const count = () => z.int().min(0)
+
 /** A list, and the cursor for the next page of it, or null when this is the last. */
-export interface ApiPage<T> {
-  items: T[]
-  next: string | null
-}
+export const apiPage = <T extends z.ZodType>(item: T) =>
+  z.strictObject({
+    items: z.array(item),
+    next: z.string().nullable().describe('The cursor for the next page, or null on the last.'),
+  })
+
+export type ApiPage<T> = { items: T[]; next: string | null }
 
 /** Where the reader is in a book: the page they see, and when and on which device they were there. */
-export interface ApiPlace {
-  label: string
-  chapterTitle: string
-  /** Absolute link to that page in the reader. */
-  url: string
-  at: string
-  device: string
-}
+export const apiPlaceSchema = z.strictObject({
+  label: z.string().describe('The page label the reader sees.'),
+  chapterTitle: z.string(),
+  url: link().describe('Absolute link to that page in the reader.'),
+  at: time(),
+  device: z.string(),
+})
 
-export interface ApiBook {
-  /** The book slug: `u-<uuid>` for the reader's own, the catalogue slug otherwise. */
-  book: string
-  source: 'mine' | 'catalogue'
-  kind: 'book' | 'audiobook' | 'article'
-  title: string
-  author: string
-  language: string
-  /** Null for catalogue books. */
-  addedAt: string | null
-  /** Absolute link to the book in Folio. */
-  url: string
-  articleUrl: string | null
-  /** Where the reader is, from their reading places. */
-  place: ApiPlace | null
-  /** When the reader last finished the book (the newest finish, after a re-read), or null. */
-  finishedAt: string | null
-  highlights: number
-  cards: number
-}
+export type ApiPlace = z.infer<typeof apiPlaceSchema>
 
-export interface ApiChapter {
-  title: string
-  /** Absolute link to the chapter's first page in the reader. */
-  url: string
-}
+export const apiBookSchema = z.strictObject({
+  book: z
+    .string()
+    .describe(`The book slug: \`${privateBookSlug('<uuid>')}\` for the reader’s own, the catalogue slug otherwise.`),
+  source: z.enum(['mine', 'catalogue']),
+  kind: z.enum(['book', 'audiobook', 'article']),
+  title: z.string(),
+  author: z.string(),
+  language: z.string(),
+  addedAt: time().nullable().describe('Null for catalogue books.'),
+  url: link().describe('Absolute link to the book in Folio.'),
+  articleUrl: link().nullable(),
+  place: apiPlaceSchema.nullable().describe('Where the reader is, from their reading places.'),
+  finishedAt: time()
+    .nullable()
+    .describe('When the reader last finished the book (the newest finish, after a re-read), or null.'),
+  highlights: count(),
+  cards: count(),
+})
+
+export type ApiBook = z.infer<typeof apiBookSchema>
+
+export const apiChapterSchema = z.strictObject({
+  title: z.string(),
+  url: link().describe('Absolute link to the chapter’s first page in the reader.'),
+})
+
+export type ApiChapter = z.infer<typeof apiChapterSchema>
 
 /** One book, with its chapters in order (none for an audiobook). */
-export interface ApiBookDetail extends ApiBook {
-  chapters: ApiChapter[]
-}
+export const apiBookDetailSchema = apiBookSchema.extend({ chapters: z.array(apiChapterSchema) })
 
-export type ApiError =
-  | 'signed_out'
-  | 'insufficient_scope'
-  | 'not_found'
-  | 'invalid'
-  | 'limited'
-  | 'unavailable'
-  | 'failed'
+export type ApiBookDetail = z.infer<typeof apiBookDetailSchema>
 
-export interface ApiHighlight {
-  id: string
-  book: string
-  bookTitle: string
-  text: string
-  note: string | null
-  /** Its tags, lower case, in the order the reader gave them. */
-  tags: string[]
-  color: HighlightColor
-  chapterTitle: string | null
-  /** The page label the reader sees, null when the passage can't be found. */
-  label: string | null
-  /** Absolute link to the highlight in the reader, null when the passage can't be found. */
-  url: string | null
-  createdAt: string
-  updatedAt: string
-}
+export const apiErrorSchema = z.enum([
+  'signed_out',
+  'insufficient_scope',
+  'not_found',
+  'invalid',
+  'limited',
+  'unavailable',
+  'failed',
+])
+
+export type ApiError = z.infer<typeof apiErrorSchema>
+
+/** A refusal: every error answer has this body. */
+export const apiErrorBodySchema = z.strictObject({ error: apiErrorSchema })
+
+/** The refusal of a caller over the pacing limit, saying when to try again. */
+export const apiLimitedSchema = z.strictObject({
+  error: z.literal('limited'),
+  retryAt: time().describe('When the next request is allowed, as the Retry-After header says in seconds.'),
+})
+
+export const apiHighlightSchema = z.strictObject({
+  id: z.uuid(),
+  book: z.string(),
+  bookTitle: z.string(),
+  text: z.string(),
+  note: z.string().nullable(),
+  tags: z.array(z.string()).describe('Its tags, lower case, in the order the reader gave them.'),
+  color: z.enum(HIGHLIGHT_COLORS),
+  chapterTitle: z.string().nullable(),
+  label: z.string().nullable().describe('The page label the reader sees, null when the passage can’t be found.'),
+  url: link()
+    .nullable()
+    .describe('Absolute link to the highlight in the reader, null when the passage can’t be found.'),
+  createdAt: time(),
+  updatedAt: time(),
+})
+
+export type ApiHighlight = z.infer<typeof apiHighlightSchema>
 
 /** Where the reader is in one book. */
-export type ApiProgress = { book: string; bookTitle: string } & ApiPlace
+export const apiProgressSchema = apiPlaceSchema.extend({ book: z.string(), bookTitle: z.string() })
 
-export interface ApiCard {
-  id: string
-  book: string
-  bookTitle: string
-  front: string
-  back: string
-  /**
-   * The Leitner box, 0 to 5, the card was in before Folio scheduled cards with FSRS (#48). No longer changed by a
-   * review, and 0 for every card made since; kept so v1 readers don't break. Use `dueAt` for the schedule.
-   */
-  box: number
-  dueAt: string
-  reviewedAt: string | null
-  createdAt: string
-  /** Absolute link to the page the card came from, null when it can't be found. */
-  url: string | null
-}
+export type ApiProgress = z.infer<typeof apiProgressSchema>
 
-export interface ApiNote {
-  id: string
-  title: string | null
-  revision: number
-  pageCount: number
-  createdAt: string
-  updatedAt: string
-  /** Absolute link to the note in Folio. */
-  url: string
-}
+export const apiCardSchema = z.strictObject({
+  id: z.uuid(),
+  book: z.string(),
+  bookTitle: z.string(),
+  front: z.string(),
+  back: z.string(),
+  box: z
+    .int()
+    .min(0)
+    .max(5)
+    .describe(
+      'The Leitner box the card was in before Folio scheduled cards with FSRS. No longer changed by a review, and 0 for every card made since; kept so v1 readers don’t break. Use `dueAt` for the schedule.',
+    ),
+  dueAt: time(),
+  reviewedAt: time().nullable(),
+  createdAt: time(),
+  url: link().nullable().describe('Absolute link to the page the card came from, null when it can’t be found.'),
+})
+
+export type ApiCard = z.infer<typeof apiCardSchema>
+
+export const apiNoteSchema = z.strictObject({
+  id: z.uuid(),
+  title: z.string().nullable(),
+  revision: z.int().min(1),
+  pageCount: count(),
+  createdAt: time(),
+  updatedAt: time(),
+  url: link().describe('Absolute link to the note in Folio.'),
+})
+
+export type ApiNote = z.infer<typeof apiNoteSchema>
+
+const points = z
+  .array(z.int().min(0))
+  .describe(
+    `Flat [x, y, pressure, x, y, pressure, …]: x and y are integers in page units, pressure an integer 0–${MAX_PRESSURE}.`,
+  )
+
+/** A stroke: a pen in one of its colours, or a highlighter in one of its own. */
+export const apiStrokeSchema = z.discriminatedUnion('tool', [
+  z.strictObject({ tool: z.literal('pen'), color: z.enum(PEN_COLORS), width: z.enum(STROKE_WIDTHS), points }),
+  z.strictObject({
+    tool: z.literal('highlighter'),
+    color: z.enum(HIGHLIGHTER_COLORS),
+    width: z.enum(STROKE_WIDTHS),
+    points,
+  }),
+])
+
+/** One page of a handwritten note. */
+export const apiNotePageSchema = z.strictObject({ version: z.literal(1), strokes: z.array(apiStrokeSchema) })
 
 /** One note with every page, in order. */
-export interface ApiNoteDetail extends ApiNote {
-  pages: NotePage[]
-}
+export const apiNoteDetailSchema = apiNoteSchema.extend({ pages: z.array(apiNotePageSchema) })
+
+export type ApiNoteDetail = z.infer<typeof apiNoteDetailSchema>
+
+export const apiTokenScopeSchema = z
+  .enum(['read', 'write'])
+  .describe('`read` reaches the read endpoints; `write` those and the writes too.')
+
+/** An access token as the list shows it: never the token itself. */
+export const apiTokenSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  createdAt: time(),
+  lastUsedAt: time().nullable(),
+  expiresAt: time(),
+  scope: apiTokenScopeSchema,
+  current: z.boolean().describe('Whether this is the token the request was made with.'),
+})
+
+export type ApiToken = z.infer<typeof apiTokenSchema>
+
+export const apiTokenListSchema = z.strictObject({ tokens: z.array(apiTokenSchema) })
+
+/** A token just made: the only answer that holds the token. */
+export const apiTokenCreatedSchema = z.strictObject({
+  token: z.string().describe('The token, `folio_at_…`. Shown once.'),
+  tokenType: z.literal('Bearer'),
+  expiresAt: time(),
+  id: z.uuid(),
+  name: z.string(),
+  scope: apiTokenScopeSchema,
+})
+
+export const apiTokenRevokedSchema = z.strictObject({ revoked: z.literal(true) })

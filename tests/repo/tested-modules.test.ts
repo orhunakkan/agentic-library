@@ -15,7 +15,6 @@ const ALLOWLIST: Record<string, string> = {
   'src/client/lib/hue-classes.ts': 'a constant class map, there so Tailwind sees each class; nothing to run',
   'src/shared/flashcards/contract.ts': 'types only: the answers of the flashcards routes and reads; nothing to run',
   'src/shared/vocabulary/contract.ts': 'types only: the body and answers of the vocabulary routes; nothing to run',
-  'src/shared/api/v1.ts': 'types only: the public API’s answers under /api/v1/; nothing to run',
   'src/shared/mail-in/contract.ts': 'types only: the waiting mail’s views and the open answer; nothing to run',
   'src/shared/removed-books/contract.ts':
     'types only: the body and answers of the removed books route and its read; nothing to run',

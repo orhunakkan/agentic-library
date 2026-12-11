@@ -1,16 +1,9 @@
 import '@tanstack/react-start/server-only'
-import type { TokenScope } from './input.ts'
+import type { ApiToken } from '../../shared/api/v1.ts'
 import type { AccessTokenRow } from './store.ts'
 
-export interface AccessTokenView {
-  id: string
-  name: string
-  createdAt: string
-  lastUsedAt: string | null
-  expiresAt: string
-  scope: TokenScope
-  current: boolean
-}
+/** A token as the account page and `GET /api/tokens` show it: the public API's token schema. */
+export type AccessTokenView = ApiToken
 
 export function toAccessTokenView(row: AccessTokenRow, currentId: string | null = null): AccessTokenView {
   return {
