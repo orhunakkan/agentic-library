@@ -14,7 +14,7 @@ export interface KnownText {
  * change since, even one undone to equal strokes, counts until the page is read again.
  */
 export const isCurrentText = (known: KnownText | undefined, strokes: readonly Stroke[]): boolean =>
-  known !== undefined && known.text.current && known.strokes === strokes
+  known?.text.current === true && known.strokes === strokes
 
 /**
  * The pages to read, in order: those with ink and no current text, and those the server said are unread whatever the
