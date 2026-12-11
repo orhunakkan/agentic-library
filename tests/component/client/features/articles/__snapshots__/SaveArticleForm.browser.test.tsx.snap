@@ -1,0 +1,100 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: after saving too much 1`] = `
+[
+  "Article address",
+  "Save",
+  "You’ve saved a lot in the last hour. Try again later.",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: fetching the page 1`] = `
+[
+  "Article address",
+  "Save",
+  "Fetching the page…",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: saved, without the pictures it couldn’t fetch 1`] = `
+[
+  "Article address",
+  "Save",
+  "Saved, without 2 pictures that couldn’t be fetched. Read it",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: when the network fails 1`] = `
+[
+  "Article address",
+  "Save",
+  "Something went wrong. Try again. Retry",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: with a file’s address 1`] = `
+[
+  "Article address",
+  "Save",
+  "That address isn’t a web page. To read a PDF or EPUB, import it on My books. My books",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: with a page that isn’t there 1`] = `
+[
+  "Article address",
+  "Save",
+  "That site has no page at that address.",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: with a site it couldn’t reach 1`] = `
+[
+  "Article address",
+  "Save",
+  "Couldn’t reach that site. Check the address and try again. Retry",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: with an address that isn’t http or https 1`] = `
+[
+  "Article address",
+  "Save",
+  "Only http and https addresses can be saved.",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: with an article already saved 1`] = `
+[
+  "Article address",
+  "Save",
+  "You’ve already saved this article. Read it",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: with no address 1`] = `
+[
+  "Article address",
+  "Save",
+  "Paste an article’s address.",
+  "https://example.com/a-long-read",
+]
+`;
+
+exports[`SaveArticleForm’s text > reads in English as it did before translation: with no room 1`] = `
+[
+  "Article address",
+  "Save",
+  "You have 300 saved articles, the most an account can keep. Delete one to save another.",
+  "https://example.com/a-long-read",
+]
+`;

@@ -4,6 +4,7 @@ import type { SaveOutcome, SaveSteps } from '~/client/features/articles/article-
 import { MailWaitingList } from '~/client/features/mail-in/MailWaitingList'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { MailItemView } from '~/shared/mail-in/contract'
+import { type TestLocale, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 /** The article saver and the mail endpoints, which the list drives. */
@@ -32,8 +33,10 @@ const item = (id: string, subject: string): MailItemView => ({
 const FIRST = item('0b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c', 'Issue 42')
 const SECOND = item('1b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c', 'Issue 43')
 
-const mountList = (items: MailItemView[]) =>
-  mountAt('/account/articles', <MailWaitingList items={items} imageBytesUsed={0} limits={DEFAULT_LIMITS} />)
+const mountList = (items: MailItemView[], locale: TestLocale = 'en') =>
+  mountAt('/account/articles', <MailWaitingList items={items} imageBytesUsed={0} limits={DEFAULT_LIMITS} />, {
+    locale,
+  })
 
 beforeEach(() => {
   saver.saveArticle.mockReset()
@@ -154,4 +157,86 @@ describe('MailWaitingList', () => {
       expect(saver.saveArticle).not.toHaveBeenCalled()
     })
   })
+})
+
+/**
+ * Newsletters for the list's text, `n` making their ids unique, as a save still running holds its newsletters for the
+ * rest of the run. Their subjects and senders are accented, as they are data.
+ */
+const accented = (n: number): MailItemView[] => [
+  {
+    ...item(`${n}a9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c`, 'Ìŝŝúé ƒóŕţý-ţŵó'),
+    sender: { name: 'Ţĥé Ŵééķłý', address: 'éðíţóŕ@ŵééķłý.éxàmṕłé' },
+  },
+  {
+    ...item(`${n}b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c`, 'Ìŝŝúé ƒóŕţý-ţĥŕéé'),
+    sender: { name: '', address: 'éðíţóŕ@ŵééķłý.éxàmṕłé' },
+  },
+]
+const unverified = (n: number): MailItemView[] => [{ ...(accented(n)[0] as MailItemView), senderVerified: false }]
+
+/**
+ * Each state the list shows, for its text: what the saver and Discard answer, the newsletters, what is done once the
+ * list is open, and the test id that shows once the state is reached.
+ */
+const TEXT_STATES: [string, () => void, (n: number) => MailItemView[], () => Promise<void>, string][] = [
+  [
+    'saving two',
+    () => saver.saveArticle.mockImplementation(() => new Promise(() => {})),
+    accented,
+    async () => {},
+    'mail-saving',
+  ],
+  [
+    'saving one',
+    () => saver.saveArticle.mockImplementation(() => new Promise(() => {})),
+    (n) => accented(n).slice(0, 1),
+    async () => {},
+    'mail-saving',
+  ],
+  [
+    'with failures',
+    () => saver.saveArticle.mockResolvedValue({ ok: false, failure: { problem: 'quota', max: 500 } }),
+    accented,
+    async () => {},
+    'mail-item-retry',
+  ],
+  ['holding an unverified newsletter', () => {}, unverified, async () => {}, 'mail-item-save'],
+  [
+    'when Discard failed',
+    () => client.discardMailItem.mockResolvedValue(false),
+    unverified,
+    async () => {
+      await page.getByTestId('mail-item-discard').click()
+      await expect.element(page.getByRole('alert')).toBeVisible()
+    },
+    'mail-item-save',
+  ],
+]
+
+/** Counts the states shown, so each opens with newsletters of its own. */
+let shownStates = 0
+
+async function showState(
+  prepare: () => void,
+  items: (n: number) => MailItemView[],
+  act: () => Promise<void>,
+  shown: string,
+  locale: TestLocale = 'en',
+) {
+  prepare()
+  shownStates += 1
+  await mountList(items(shownStates), locale)
+  await act()
+  await expect.element(page.getByTestId(shown).first()).toBeVisible()
+}
+
+describe('MailWaitingList’s text', () => {
+  it.each(TEXT_STATES)(
+    'reads in English as it did before translation: %s',
+    async (_state, prepare, items, act, shown) => {
+      await showState(prepare, items, act, shown)
+      expect(visibleText(document.body)).toMatchSnapshot()
+    },
+  )
 })

@@ -1,0 +1,50 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`MailWaitingList’s text > reads in English as it did before translation: holding an unverified newsletter 1`] = `
+[
+  "Ìŝŝúé ƒóŕţý-ţŵó · from Ţĥé Ŵééķłý",
+  "Sender not verified",
+  "Folio couldn’t confirm who sent it, so it wasn’t saved. Save it only if you expected it.",
+  "SaveDiscard",
+  "Save Ìŝŝúé ƒóŕţý-ţŵó",
+  "Discard Ìŝŝúé ƒóŕţý-ţŵó",
+]
+`;
+
+exports[`MailWaitingList’s text > reads in English as it did before translation: saving one 1`] = `
+[
+  "Saving 1 newsletter from your email…",
+]
+`;
+
+exports[`MailWaitingList’s text > reads in English as it did before translation: saving two 1`] = `
+[
+  "Saving 2 newsletters from your email…",
+]
+`;
+
+exports[`MailWaitingList’s text > reads in English as it did before translation: when Discard failed 1`] = `
+[
+  "Ìŝŝúé ƒóŕţý-ţŵó · from Ţĥé Ŵééķłý",
+  "Sender not verified",
+  "Couldn’t discard it. Try again.",
+  "SaveDiscard",
+  "Save Ìŝŝúé ƒóŕţý-ţŵó",
+  "Discard Ìŝŝúé ƒóŕţý-ţŵó",
+]
+`;
+
+exports[`MailWaitingList’s text > reads in English as it did before translation: with failures 1`] = `
+[
+  "Ìŝŝúé ƒóŕţý-ţŵó · from Ţĥé Ŵééķłý",
+  "You have 500 saved articles, the most an account can keep. Delete one to save another.",
+  "RetryDiscard",
+  "Ìŝŝúé ƒóŕţý-ţĥŕéé · from éðíţóŕ@ŵééķłý.éxàmṕłé",
+  "You have 500 saved articles, the most an account can keep. Delete one to save another.",
+  "RetryDiscard",
+  "Retry Ìŝŝúé ƒóŕţý-ţŵó",
+  "Discard Ìŝŝúé ƒóŕţý-ţŵó",
+  "Retry Ìŝŝúé ƒóŕţý-ţĥŕéé",
+  "Discard Ìŝŝúé ƒóŕţý-ţĥŕéé",
+]
+`;

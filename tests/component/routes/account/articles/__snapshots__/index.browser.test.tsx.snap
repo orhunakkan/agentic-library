@@ -1,0 +1,492 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Articles page’s text > reads in English as it did before translation: after archived 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Archived.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after deleted 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Article deleted.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after mail-new 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Your new address is ready. The old one no longer works.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after mail-off 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Your Folio email address is off. Mail already waiting stays until you save or discard it.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after mail-on 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Your Folio email address is ready.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after read 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Marked as read.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after the error invalid 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "That request wasn’t understood. Try again.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after the error missing 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "That article wasn’t found. It may have been deleted already.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after the error unavailable 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Something went wrong. Try again in a few minutes.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after unarchived 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Moved to your inbox.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after unread 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Marked as unread.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: an empty archive 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Inbox (0)",
+    "Archive (0)",
+    "0 of 500 articles",
+    "Nothing archived yet. Archive an article when you’re done with it.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: an empty inbox, with no email address on this server 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: one article allowed 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "0 of 1 article",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: signed out 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "You’re signed out. Sign in again to save articles.",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: the archive 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Inbox (3)",
+    "Archive (2)",
+    "5 of 500 articles",
+    "Ŕéàđíñĝ ŝłóŵłý 5",
+    "From ñéŵŝ.éxàmṕłé · 4 min read · saved 2 minutes ago",
+    "Unread",
+    "Add to queue Ŕéàđíñĝ ŝłóŵłý 5",
+    "Move to inbox",
+    "Ŕéàđíñĝ ŝłóŵłý 5",
+    "Mark as read",
+    "Ŕéàđíñĝ ŝłóŵłý 5",
+    "Delete",
+    "Ŕéàđíñĝ ŝłóŵłý 5",
+    "Ŕéàđíñĝ ŝłóŵłý 4",
+    "From ñéŵŝ.éxàmṕłé · 4 min read · saved 1 day ago",
+    "Read",
+    "Add to queue Ŕéàđíñĝ ŝłóŵłý 4",
+    "Move to inbox",
+    "Ŕéàđíñĝ ŝłóŵłý 4",
+    "Mark as unread",
+    "Ŕéàđíñĝ ŝłóŵłý 4",
+    "Delete",
+    "Ŕéàđíñĝ ŝłóŵłý 4",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "(the time it was saved)",
+    "Add to queue",
+    "(the time it was saved)",
+    "Add to queue",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: the inbox, with an address and newsletters waiting 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Inbox (3)",
+    "Archive (2)",
+    "Your Folio email address",
+    "Your address",
+    "Copy",
+    "Subscribe to newsletters with it, or forward them to it. Send an EPUB, PDF, Markdown or ZIP file as an attachment, up to 20 MB. Keep the address to yourself: anyone who has it can send you mail. If it leaks, make a new one.",
+    "New address",
+    "Turn off",
+    "Ìŝŝúé ƒóŕţý-ţŵó · from Ţĥé Ŵééķłý",
+    "Folio couldn’t find an article on that page. It may need a sign-in, or be mostly pictures or video.",
+    "Retry",
+    "Discard",
+    "Ìŝŝúé ƒóŕţý-ţŵó · from éðíţóŕ@ŵééķłý.éxàmṕłé",
+    "Sender not verified",
+    "Folio couldn’t confirm who sent it, so it wasn’t saved. Save it only if you expected it.",
+    "Save",
+    "Discard",
+    "No subject · from éðíţóŕ@ŵééķłý.éxàmṕłé",
+    "Sender not verified",
+    "Folio couldn’t confirm who sent it, so it wasn’t saved. Save it only if you expected it.",
+    "Save",
+    "Discard",
+    "Article address",
+    "Save",
+    "5 of 500 articles",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "From ñéŵŝ.éxàmṕłé · 4 min read · saved just now",
+    "Started",
+    "Add to queue Ŕéàđíñĝ ŝłóŵłý 1",
+    "Archive",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Mark as read",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Delete",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Ŕéàđíñĝ ŝłóŵłý 2",
+    "From ñéŵŝ.éxàmṕłé · 4 min read · saved 1 hour ago",
+    "Unread",
+    "Add to queue Ŕéàđíñĝ ŝłóŵłý 2",
+    "Archive",
+    "Ŕéàđíñĝ ŝłóŵłý 2",
+    "Mark as read",
+    "Ŕéàđíñĝ ŝłóŵłý 2",
+    "Delete",
+    "Ŕéàđíñĝ ŝłóŵłý 2",
+    "Ŕéàđíñĝ ŝłóŵłý 3",
+    "From ñéŵŝ.éxàmṕłé · 4 min read · saved 2 days ago",
+    "Read",
+    "Add to queue Ŕéàđíñĝ ŝłóŵłý 3",
+    "Archive",
+    "Ŕéàđíñĝ ŝłóŵłý 3",
+    "Mark as unread",
+    "Ŕéàđíñĝ ŝłóŵłý 3",
+    "Delete",
+    "Ŕéàđíñĝ ŝłóŵłý 3",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "Retry Ìŝŝúé ƒóŕţý-ţŵó",
+    "Discard Ìŝŝúé ƒóŕţý-ţŵó",
+    "Save Ìŝŝúé ƒóŕţý-ţŵó",
+    "Discard Ìŝŝúé ƒóŕţý-ţŵó",
+    "Save No subject",
+    "Discard No subject",
+    "https://example.com/a-long-read",
+    "(the time it was saved)",
+    "Add to queue",
+    "(the time it was saved)",
+    "Add to queue",
+    "(the time it was saved)",
+    "Add to queue",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: the inbox, with an email address to offer 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Inbox (3)",
+    "Archive (2)",
+    "Your Folio email address",
+    "Get a private address to send newsletters and book files to Folio.",
+    "Get an address",
+    "Article address",
+    "Save",
+    "5 of 500 articles",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "From ñéŵŝ.éxàmṕłé · 4 min read · saved just now",
+    "Started",
+    "Add to queue Ŕéàđíñĝ ŝłóŵłý 1",
+    "Archive",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Mark as read",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Delete",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Ŕéàđíñĝ ŝłóŵłý 2",
+    "From ñéŵŝ.éxàmṕłé · 4 min read · saved 1 hour ago",
+    "Unread",
+    "Add to queue Ŕéàđíñĝ ŝłóŵłý 2",
+    "Archive",
+    "Ŕéàđíñĝ ŝłóŵłý 2",
+    "Mark as read",
+    "Ŕéàđíñĝ ŝłóŵłý 2",
+    "Delete",
+    "Ŕéàđíñĝ ŝłóŵłý 2",
+    "Ŕéàđíñĝ ŝłóŵłý 3",
+    "From ñéŵŝ.éxàmṕłé · 4 min read · saved 2 days ago",
+    "Read",
+    "Add to queue Ŕéàđíñĝ ŝłóŵłý 3",
+    "Archive",
+    "Ŕéàđíñĝ ŝłóŵłý 3",
+    "Mark as unread",
+    "Ŕéàđíñĝ ŝłóŵłý 3",
+    "Delete",
+    "Ŕéàđíñĝ ŝłóŵłý 3",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+    "(the time it was saved)",
+    "Add to queue",
+    "(the time it was saved)",
+    "Add to queue",
+    "(the time it was saved)",
+    "Add to queue",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: unavailable 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Something went wrong. Try again.",
+  ],
+  "title": "Articles | Folio",
+}
+`;

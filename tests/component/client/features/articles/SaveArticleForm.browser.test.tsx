@@ -8,6 +8,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { SHARE_CACHE, SHARE_SAVED_HEADER, sharedLinkUrl } from '~/shared/share/stash'
 import blogHtml from '../../../../fixtures/articles/blog.html?raw'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type TestLocale, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 const ARTICLE_URL = 'https://blog.example.com/a-long-read'
@@ -61,7 +62,14 @@ beforeEach(() => {
 })
 
 function mountForm(
-  props: { articles?: ArticleView[]; initialUrl?: string; max?: number; shareId?: string; at?: string } = {},
+  props: {
+    articles?: ArticleView[]
+    initialUrl?: string
+    max?: number
+    shareId?: string
+    at?: string
+    locale?: TestLocale
+  } = {},
 ) {
   return mountAt(
     props.at ?? '/account/articles',
@@ -74,7 +82,7 @@ function mountForm(
       limits={DEFAULT_LIMITS}
       articles={props.articles ?? []}
     />,
-    { viewer: { username: 'ada' } },
+    { viewer: { username: 'ada' }, locale: props.locale },
     /** Strict mode runs effects twice, as development builds can, so a save started on mount must still start once. */
     { strict: true },
   )
@@ -303,5 +311,69 @@ describe('SaveArticleForm’s refusals', () => {
     await mountForm()
     await saveUrl()
     await expect.element(alert).toHaveTextContent('Something went wrong. Try again. Retry')
+  })
+})
+
+/**
+ * Each state the form shows after Save, for its text: how the server answers, the address typed (none for an empty
+ * field), and what shows once the state is reached.
+ */
+const TEXT_STATES: [string, () => void, string, string][] = [
+  ['fetching the page', () => serverSaves(() => new Promise<Response>(() => {})), ARTICLE_URL, 'articles-progress'],
+  ['saved, without the pictures it couldn’t fetch', () => serverSaves(), ARTICLE_URL, 'articles-read-new'],
+  ['with no address', () => {}, '', 'articles-error'],
+  ['with an address that isn’t http or https', () => {}, 'ftp://example.com/a-long-read', 'articles-error'],
+  [
+    'with a page that isn’t there',
+    () => serverSaves(() => refusal(422, { error: 'page_not_found' })),
+    ARTICLE_URL,
+    'articles-error',
+  ],
+  [
+    'with a site it couldn’t reach',
+    () => serverSaves(() => refusal(502, { error: 'unavailable' })),
+    ARTICLE_URL,
+    'articles-retry',
+  ],
+  [
+    'with an article already saved',
+    () => serverSaves(() => refusal(409, { error: 'exists', id: SAVED_ID })),
+    ARTICLE_URL,
+    'articles-open-existing',
+  ],
+  [
+    'with a file’s address',
+    () => serverSaves(() => refusal(422, { error: 'not_html' })),
+    ARTICLE_URL,
+    'articles-my-books',
+  ],
+  [
+    'with no room',
+    () => serverSaves(() => refusal(409, { error: 'quota', scope: 'articles', max: 300 })),
+    ARTICLE_URL,
+    'articles-error',
+  ],
+  [
+    'after saving too much',
+    () => serverSaves(() => refusal(429, { error: 'limited', retryAt: null })),
+    ARTICLE_URL,
+    'articles-error',
+  ],
+  ['when the network fails', () => {}, ARTICLE_URL, 'articles-retry'],
+]
+
+async function showState(prepare: () => void, url: string, shown: string, locale: TestLocale = 'en') {
+  prepare()
+  await mountForm({ articles: [SAVED_ARTICLE], locale })
+  if (url) await userEvent.fill(field, url)
+  await userEvent.click(page.getByTestId('articles-save'))
+  await expect.element(page.getByTestId(shown)).toBeVisible()
+  if (shown === 'articles-progress') await expect.element(progress).not.toBeEmptyDOMElement()
+}
+
+describe('SaveArticleForm’s text', () => {
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, prepare, url, shown) => {
+    await showState(prepare, url, shown)
+    expect(visibleText(document.body)).toMatchSnapshot()
   })
 })

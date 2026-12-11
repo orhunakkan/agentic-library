@@ -1,0 +1,67 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`MailAddressSection’s text > reads in English as it did before translation: asking before a new address 1`] = `
+[
+  "Your Folio email address",
+  "Your address",
+  "Copy",
+  "Subscribe to newsletters with it, or forward them to it. Send an EPUB, PDF, Markdown or ZIP file as an attachment, up to 20 MB. Keep the address to yourself: anyone who has it can send you mail. If it leaks, make a new one.",
+  "New address",
+  "Your current address will stop working at once.",
+  "Make a new address",
+  "Turn off",
+]
+`;
+
+exports[`MailAddressSection’s text > reads in English as it did before translation: having copied it 1`] = `
+[
+  "Your Folio email address",
+  "Your address",
+  "Copy",
+  "Copied.",
+  "Subscribe to newsletters with it, or forward them to it. Send an EPUB, PDF, Markdown or ZIP file as an attachment, up to 20 MB. Keep the address to yourself: anyone who has it can send you mail. If it leaks, make a new one.",
+  "New address",
+  "Turn off",
+]
+`;
+
+exports[`MailAddressSection’s text > reads in English as it did before translation: offering an address 1`] = `
+[
+  "Your Folio email address",
+  "Get a private address to send newsletters and book files to Folio.",
+  "Get an address",
+]
+`;
+
+exports[`MailAddressSection’s text > reads in English as it did before translation: showing the address 1`] = `
+[
+  "Your Folio email address",
+  "Your address",
+  "Copy",
+  "Subscribe to newsletters with it, or forward them to it. Send an EPUB, PDF, Markdown or ZIP file as an attachment, up to 20 MB. Keep the address to yourself: anyone who has it can send you mail. If it leaks, make a new one.",
+  "New address",
+  "Turn off",
+]
+`;
+
+exports[`MailAddressSection’s text > reads in English as it did before translation: when copying failed 1`] = `
+[
+  "Your Folio email address",
+  "Your address",
+  "Copy",
+  "Couldn’t copy it. Select the address and copy it yourself.",
+  "Subscribe to newsletters with it, or forward them to it. Send an EPUB, PDF, Markdown or ZIP file as an attachment, up to 20 MB. Keep the address to yourself: anyone who has it can send you mail. If it leaks, make a new one.",
+  "New address",
+  "Turn off",
+]
+`;
+
+exports[`MailAddressSection’s text > reads in English as it did before translation: without JavaScript 1`] = `
+[
+  "Your Folio email address",
+  "Your address",
+  "Subscribe to newsletters with it, or forward them to it. Send an EPUB, PDF, Markdown or ZIP file as an attachment, up to 20 MB. Keep the address to yourself: anyone who has it can send you mail. If it leaks, make a new one.",
+  "New address",
+  "Turn off",
+]
+`;

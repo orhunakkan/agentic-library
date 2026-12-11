@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { MailAddressSection } from '~/client/features/mail-in/MailAddressSection'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { type TestLocale, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 const ADDRESS = 'abcdefghijklmnopqrstuvwxyz@in.example.com'
@@ -70,4 +71,70 @@ describe('MailAddressSection', () => {
     })
     await expectNoAxeViolations(document.body)
   })
+})
+
+/** The address for the section's text, accented, as it is data. */
+const ACCENTED_ADDRESS = 'àƀçðéƒĝĥíĵķłḿñóṕ@íñ.éxàmṕłé'
+
+/**
+ * Each state the section shows, for its text: the address, whether the page is hydrated, what is done once it is
+ * open, and the test id that shows once the state is reached.
+ */
+const TEXT_STATES: [string, string | null, boolean, () => Promise<void>, string][] = [
+  ['offering an address', null, true, async () => {}, 'mail-address-on'],
+  ['showing the address', ACCENTED_ADDRESS, true, async () => {}, 'mail-address-copy'],
+  ['without JavaScript', ACCENTED_ADDRESS, false, async () => {}, 'mail-address'],
+  [
+    'having copied it',
+    ACCENTED_ADDRESS,
+    true,
+    async () => {
+      vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+      await page.getByTestId('mail-address-copy').click()
+      await expect.element(page.getByTestId('mail-address-copied')).not.toBeEmptyDOMElement()
+    },
+    'mail-address-copied',
+  ],
+  [
+    'when copying failed',
+    ACCENTED_ADDRESS,
+    true,
+    async () => {
+      vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('denied', 'NotAllowedError'))
+      await page.getByTestId('mail-address-copy').click()
+      await expect.element(page.getByTestId('mail-address-copied')).not.toBeEmptyDOMElement()
+    },
+    'mail-address-copied',
+  ],
+  [
+    'asking before a new address',
+    ACCENTED_ADDRESS,
+    true,
+    async () => {
+      await page.getByTestId('mail-address-new').click()
+    },
+    'mail-address-new-confirm',
+  ],
+]
+
+async function showState(
+  address: string | null,
+  hydrated: boolean,
+  act: () => Promise<void>,
+  shown: string,
+  locale: TestLocale = 'en',
+) {
+  mount(<MailAddressSection address={address} hydrated={hydrated} />, { locale })
+  await act()
+  await expect.element(page.getByTestId(shown)).toBeVisible()
+}
+
+describe('MailAddressSection’s text', () => {
+  it.each(TEXT_STATES)(
+    'reads in English as it did before translation: %s',
+    async (_state, address, hydrated, act, shown) => {
+      await showState(address, hydrated, act, shown)
+      expect(visibleText(document.body)).toMatchSnapshot()
+    },
+  )
 })

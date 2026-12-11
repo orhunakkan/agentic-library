@@ -1,0 +1,270 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Feed page’s text > reads in English as it did before translation: after the error invalid 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Feed",
+    "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.",
+    "That request wasn’t understood. Try again.",
+    "Follow a feed",
+    "A feed’s address, or a site’s that links to one.",
+    "Follow",
+    "New posts",
+    "Nothing new.",
+    "Following",
+    "You don’t follow any feeds yet.",
+    "Follow a feed",
+    "https://example.com/feed.xml",
+  ],
+  "title": "Feed | Folio",
+}
+`;
+
+exports[`the Feed page’s text > reads in English as it did before translation: after the error missing 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Feed",
+    "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.",
+    "That feed wasn’t found. You may have unfollowed it already.",
+    "Follow a feed",
+    "A feed’s address, or a site’s that links to one.",
+    "Follow",
+    "New posts",
+    "Nothing new.",
+    "Following",
+    "You don’t follow any feeds yet.",
+    "Follow a feed",
+    "https://example.com/feed.xml",
+  ],
+  "title": "Feed | Folio",
+}
+`;
+
+exports[`the Feed page’s text > reads in English as it did before translation: after the error unavailable 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Feed",
+    "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.",
+    "Something went wrong. Try again in a few minutes.",
+    "Follow a feed",
+    "A feed’s address, or a site’s that links to one.",
+    "Follow",
+    "New posts",
+    "Nothing new.",
+    "Following",
+    "You don’t follow any feeds yet.",
+    "Follow a feed",
+    "https://example.com/feed.xml",
+  ],
+  "title": "Feed | Folio",
+}
+`;
+
+exports[`the Feed page’s text > reads in English as it did before translation: after unfollowing 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Feed",
+    "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.",
+    "Unfollowed. Its posts are gone from your Feed.",
+    "Follow a feed",
+    "A feed’s address, or a site’s that links to one.",
+    "Follow",
+    "New posts",
+    "Nothing new.",
+    "Following",
+    "You don’t follow any feeds yet.",
+    "Follow a feed",
+    "https://example.com/feed.xml",
+  ],
+  "title": "Feed | Folio",
+}
+`;
+
+exports[`the Feed page’s text > reads in English as it did before translation: following nothing 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Feed",
+    "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.",
+    "Follow a feed",
+    "A feed’s address, or a site’s that links to one.",
+    "Follow",
+    "New posts",
+    "Nothing new.",
+    "Following",
+    "You don’t follow any feeds yet.",
+    "Follow a feed",
+    "https://example.com/feed.xml",
+  ],
+  "title": "Feed | Folio",
+}
+`;
+
+exports[`the Feed page’s text > reads in English as it did before translation: signed out 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Feed",
+    "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.",
+    "You’re signed out. Sign in again to see your Feed.",
+  ],
+  "title": "Feed | Folio",
+}
+`;
+
+exports[`the Feed page’s text > reads in English as it did before translation: unavailable 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Feed",
+    "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.",
+    "Something went wrong. Try again in a few minutes.",
+  ],
+  "title": "Feed | Folio",
+}
+`;
+
+exports[`the Feed page’s text > reads in English as it did before translation: while checking the feeds 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Feed",
+    "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.",
+    "Follow a feed",
+    "A feed’s address, or a site’s that links to one.",
+    "Follow",
+    "New posts",
+    "Checking your feeds for new posts…",
+    "Nothing new.",
+    "Following",
+    "Ŝłóŵ Ŕéàðŝ 1",
+    "Not checked yet",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 1",
+    "Follow a feed",
+    "https://example.com/feed.xml",
+  ],
+  "title": "Feed | Folio",
+}
+`;
+
+exports[`the Feed page’s text > reads in English as it did before translation: with feeds and new posts 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Feed",
+    "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour.",
+    "Follow a feed",
+    "A feed’s address, or a site’s that links to one.",
+    "Follow",
+    "New posts",
+    "Dismiss all",
+    "Óñ ŝłóŵ ŕéàðíñĝ 1",
+    "Ŝłóŵ Ŕéàðŝ 1 · Àññ Łéé · 7 Dec 2026",
+    "Ŕéàð à ṕàĝé à ðàý, àñð ķééṕ íţ.",
+    "Save",
+    "Óñ ŝłóŵ ŕéàðíñĝ 1",
+    "Dismiss",
+    "Óñ ŝłóŵ ŕéàðíñĝ 1",
+    "Óñ ŝłóŵ ŕéàðíñĝ 2",
+    "Ŝłóŵ Ŕéàðŝ 1",
+    "Dismiss",
+    "Óñ ŝłóŵ ŕéàðíñĝ 2",
+    "Following",
+    "Ŝłóŵ Ŕéàðŝ 1",
+    "Checked just now",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 1",
+    "Ŝłóŵ Ŕéàðŝ 2",
+    "Checked 1 minute ago",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 2",
+    "Ŝłóŵ Ŕéàðŝ 3",
+    "Checked 5 minutes ago",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 3",
+    "Ŝłóŵ Ŕéàðŝ 4",
+    "Checked 1 hour ago",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 4",
+    "Ŝłóŵ Ŕéàðŝ 5",
+    "Checked 3 hours ago",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 5",
+    "Ŝłóŵ Ŕéàðŝ 6",
+    "Checked 1 day ago",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 6",
+    "Ŝłóŵ Ŕéàðŝ 7",
+    "Checked 3 days ago",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 7",
+    "Ŝłóŵ Ŕéàðŝ 8",
+    "Not checked yet",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 8",
+    "Ŝłóŵ Ŕéàðŝ 10",
+    "Checked 30 minutes ago",
+    "The last check failed: the feed’s address is on a private network. It will try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 10",
+    "Ŝłóŵ Ŕéàðŝ 11",
+    "Checked 30 minutes ago",
+    "The last check failed: the site has no feed at that address. It will try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 11",
+    "Ŝłóŵ Ŕéàðŝ 12",
+    "Checked 30 minutes ago",
+    "The last check failed: the site didn’t let Folio in. It will try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 12",
+    "Ŝłóŵ Ŕéàðŝ 13",
+    "Checked 30 minutes ago",
+    "The last check failed: Folio couldn’t read a feed there. It will try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 13",
+    "Ŝłóŵ Ŕéàðŝ 14",
+    "Checked 30 minutes ago",
+    "The last check failed: Folio couldn’t read a feed there. It will try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 14",
+    "Ŝłóŵ Ŕéàðŝ 15",
+    "Checked 30 minutes ago",
+    "The last check failed: Folio couldn’t read a feed there. It will try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 15",
+    "Ŝłóŵ Ŕéàðŝ 16",
+    "Checked 30 minutes ago",
+    "The last check failed: the feed is over 5 MB. It will try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 16",
+    "Ŝłóŵ Ŕéàðŝ 17",
+    "Checked 30 minutes ago",
+    "The last check failed: the address redirects too many times. It will try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 17",
+    "Ŝłóŵ Ŕéàðŝ 18",
+    "Checked 30 minutes ago",
+    "The last check failed: Folio couldn’t reach the site. It will try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 18",
+    "Ŝłóŵ Ŕéàðŝ 30",
+    "Checked 30 minutes ago",
+    "Stopped: the site no longer has this feed. Follow it again to try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 30",
+    "Ŝłóŵ Ŕéàðŝ 31",
+    "Checked 30 minutes ago",
+    "Stopped: this feed hasn’t answered for over a week. Follow it again to try again.",
+    "Unfollow",
+    "Ŝłóŵ Ŕéàðŝ 31",
+    "Follow a feed",
+    "https://example.com/feed.xml",
+  ],
+  "title": "Feed | Folio",
+}
+`;

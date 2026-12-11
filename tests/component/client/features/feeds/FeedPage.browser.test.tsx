@@ -8,6 +8,7 @@ import { privateBookHref } from '~/shared/content/private-book'
 import type { FeedItemView, FeedState, FeedView } from '~/shared/feeds/contract'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { type TestLocale, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 /** The article saver, which Save runs, and whether the page has hydrated, which a test without JavaScript turns off. */
@@ -74,8 +75,11 @@ function server(...answers: Response[]) {
   return calls
 }
 
-const mountFeed = (state: FeedState = ready(), notice?: Parameters<typeof FeedPage>[0]['notice']) =>
-  mountAt('/account/feed', <FeedPage state={state} notice={notice} />, { viewer: { username: 'ada' } })
+const mountFeed = (
+  state: FeedState = ready(),
+  notice?: Parameters<typeof FeedPage>[0]['notice'],
+  locale: TestLocale = 'en',
+) => mountAt('/account/feed', <FeedPage state={state} notice={notice} />, { viewer: { username: 'ada' }, locale })
 
 beforeEach(() => {
   mounted.value = true
@@ -301,5 +305,127 @@ describe('FeedPage', () => {
     await userEvent.click(page.getByTestId('feed-follow-url'))
     await userEvent.keyboard('{Tab}')
     expect(document.activeElement?.getAttribute('data-testid')).toBe('feed-follow-submit')
+  })
+})
+
+/** The page for its text: the feed's name and the post's title, author and summary are accented, as they are data. */
+const ACCENTED = ready({
+  feeds: [{ ...FEED, title: 'Ŝłóŵ Ŕéàðŝ' }],
+  items: [
+    {
+      ...POST,
+      feedTitle: 'Ŝłóŵ Ŕéàðŝ',
+      title: 'Óñ ŝłóŵ ŕéàðíñĝ',
+      author: 'Àññ Łéé',
+      summary: 'Ŕéàð à ṕàĝé à ðàý.',
+      publishedAt: '2026-12-07T12:00:00.000Z',
+    },
+  ],
+})
+
+const follow = async (url: string) => {
+  if (url) await page.getByTestId('feed-follow-url').fill(url)
+  await page.getByTestId('feed-follow-submit').click()
+}
+const refusedWith = (answer: Response) => async () => {
+  server(answer)
+  await follow('https://slow.example.com/')
+  return 'feed-follow-error'
+}
+
+/**
+ * Each state the page shows after the reader does something, for its text: what is done once the page is open,
+ * answering the test id that shows once the state is reached, and what is set up before it opens.
+ */
+const TEXT_STATES: [string, () => Promise<string>, (() => void)?][] = [
+  ['without JavaScript', async () => 'feed-needs-javascript', () => (mounted.value = false)],
+  [
+    'looking for a feed',
+    async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise(() => {})),
+      )
+      await follow('https://slow.example.com/')
+      return 'feed-follow-progress'
+    },
+  ],
+  [
+    'having followed a feed',
+    async () => {
+      server(json(201, { feed: { ...FEED, title: 'Àţóḿ & Éṽé' } }))
+      await follow('https://slow.example.com/')
+      await expect.element(page.getByTestId('feed-follow-progress')).not.toBeEmptyDOMElement()
+      return 'feed-follow-progress'
+    },
+  ],
+  [
+    'with no address',
+    async () => {
+      server()
+      await follow('')
+      return 'feed-follow-error'
+    },
+  ],
+  ['with no feed found', refusedWith(json(422, { error: 'no_feed' }))],
+  ['with a feed already followed', refusedWith(json(409, { error: 'exists', id: FEED_ID }))],
+  ['with no room', refusedWith(json(409, { error: 'quota', max: 50 }))],
+  ['after following too much', refusedWith(json(429, { error: 'limited', retryAt: null }))],
+  ['when the follow fails', refusedWith(json(500, {}))],
+  [
+    'saving a post',
+    async () => {
+      saver.saveArticle.mockImplementation(() => new Promise(() => {}))
+      await page.getByTestId('feed-item-save').click()
+      await expect.element(page.getByTestId('feed-item-status')).not.toBeEmptyDOMElement()
+      return 'feed-item-status'
+    },
+  ],
+  [
+    'having saved a post',
+    async () => {
+      server(json(200, { ok: true }))
+      saver.saveArticle.mockResolvedValue({ ok: true, id: ARTICLE_ID, failed: 0, capped: 0 })
+      await page.getByTestId('feed-item-save').click()
+      return 'feed-item-read'
+    },
+  ],
+  [
+    'when saving a post failed',
+    async () => {
+      server()
+      saver.saveArticle.mockResolvedValue({ ok: false, failure: { problem: 'no_article' } })
+      await page.getByTestId('feed-item-save').click()
+      return 'feed-item-error'
+    },
+  ],
+  [
+    'when dismissing a post failed',
+    async () => {
+      server(json(404, { error: 'not_found' }))
+      await page.getByTestId('feed-item-dismiss').click()
+      return 'feed-item-error'
+    },
+  ],
+  [
+    'when dismissing every post failed',
+    async () => {
+      server(json(500, {}))
+      await page.getByTestId('feed-dismiss-all').click()
+      return 'feed-dismiss-all-error'
+    },
+  ],
+]
+
+async function showState(act: () => Promise<string>, before?: () => void, locale: TestLocale = 'en') {
+  before?.()
+  await mountFeed(ACCENTED, undefined, locale)
+  await expect.element(page.getByTestId(await act())).toBeVisible()
+}
+
+describe('FeedPage’s text', () => {
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, act, before) => {
+    await showState(act, before)
+    expect(visibleText(document.body)).toMatchSnapshot()
   })
 })
