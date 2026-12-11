@@ -1,7 +1,8 @@
 import OpenAI from 'openai'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { COMPATIBLE_TIMEOUT_MS, compatibleClient, compatibleErrorCode } from '~/server/ai-endpoint/client'
 import { BlockedAddress } from '~/server/ai-endpoint/guarded-fetch'
+import { metricsText, resetMetrics } from '~/server/metrics'
 
 const BASE = 'http://localhost:11434/v1'
 
@@ -82,5 +83,18 @@ describe('compatibleErrorCode', () => {
     expect(compatibleErrorCode(apiError(503))).toBe('busy')
     expect(compatibleErrorCode(new OpenAI.APIUserAbortError())).toBeNull()
     expect(compatibleErrorCode(new Error('odd'))).toBe('failed')
+  })
+})
+
+describe('compatibleClient’s metrics', () => {
+  beforeEach(() => {
+    resetMetrics()
+  })
+
+  it('counts a call the endpoint fails in folio_ai_requests_total as an error, under endpoint', async () => {
+    const { doFetch } = answering(() => new Response('{}', { status: 500 }))
+    const client = compatibleClient({ endpoint: { baseUrl: BASE }, apiKey: null, fetch: doFetch })
+    await expect(client.models.list()).rejects.toThrow()
+    expect(await metricsText()).toContain('folio_ai_requests_total{provider="endpoint",outcome="error"} 1')
   })
 })

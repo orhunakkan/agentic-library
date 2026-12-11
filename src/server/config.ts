@@ -55,6 +55,8 @@ export interface Config {
   logFormat: LogFormat
   /** Where `error-reporting.ts` sends server errors, a Sentry-compatible DSN such as GlitchTip's; null turns it off. */
   errorReportingDsn: string | null
+  /** Where `scripts/serve.ts` serves Prometheus metrics, apart from the site; null when METRICS_PORT is unset. */
+  metrics: { port: number; host: string } | null
 }
 
 export interface OidcConfig {
@@ -391,6 +393,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     oidc: parseOidc(env, credential, production),
     logFormat: checkedLogFormat(env),
     errorReportingDsn: parseDsn(env.ERROR_REPORTING_DSN),
+    metrics: parseMetrics(env),
   }
 }
 
@@ -500,6 +503,24 @@ function parseDsn(value: string | undefined): string | null {
   if (!url || !/^https?:$/.test(url.protocol) || !url.username || !/^\/[^/]+$/.test(url.pathname.replace(/\/$/, '')))
     throw new ConfigError('ERROR_REPORTING_DSN must be a DSN such as https://<key>@<host>/<project>')
   return text
+}
+
+const PORT_TEXT = /^\d{1,5}$/
+
+/**
+ * The metrics listener: METRICS_PORT, a port of its own, and METRICS_HOST, 127.0.0.1 unless set, so only this machine
+ * scrapes it. Null when METRICS_PORT is unset. The site's own port (PORT, 3000 unless set) is refused, so metrics never
+ * share the port readers reach.
+ */
+function parseMetrics(env: Env): { port: number; host: string } | null {
+  const text = env.METRICS_PORT?.trim()
+  if (!text) return null
+  const port = Number(text)
+  if (!PORT_TEXT.test(text) || port < 1 || port > 65_535)
+    throw new ConfigError(`METRICS_PORT must be a port from 1 to 65535, got "${text}"`)
+  if (port === Number(env.PORT?.trim() || 3000))
+    throw new ConfigError('METRICS_PORT must differ from PORT, which serves the site')
+  return { port, host: env.METRICS_HOST?.trim() || '127.0.0.1' }
 }
 
 function checkedLogFormat(env: Env): LogFormat {

@@ -1,5 +1,6 @@
 import OpenAI from 'openai'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { metricsText, resetMetrics } from '~/server/metrics'
 import { checkOpenAiKey, isOpenAiKeyShape, OpenAiResponseError, openAiClient, openAiErrorCode } from '~/server/openai'
 
 const KEY = 'sk-proj-example-key-0123456789abcdef'
@@ -117,5 +118,17 @@ describe('openAiErrorCode', () => {
     expect(openAiErrorCode(new OpenAI.APIUserAbortError())).toBeNull()
     expect(openAiErrorCode(new OpenAI.APIConnectionError({ message: 'socket hang up' }))).toBe('failed')
     expect(openAiErrorCode(new TypeError('boom'))).toBe('failed')
+  })
+})
+
+describe('openAiClient’s metrics', () => {
+  beforeEach(() => {
+    resetMetrics()
+  })
+
+  it('counts a call refused for its key in folio_ai_requests_total as auth', async () => {
+    const client = openAiClient({ apiKey: KEY, apiBase: 'https://api.example', timeoutMs: 1000, fetch: respond(401) })
+    await expect(client.models.list({ maxRetries: 0 })).rejects.toThrow()
+    expect(await metricsText()).toContain('folio_ai_requests_total{provider="openai",outcome="auth"} 1')
   })
 })

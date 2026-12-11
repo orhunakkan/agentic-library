@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { closeDb, getDb } from '~/server/db'
-import { runTask } from '~/server/tasks/scheduler'
+import { metricsText, resetMetrics } from '~/server/metrics'
+import { runTask, stopScheduler } from '~/server/tasks/scheduler'
 import { postgresTaskStore, taskRuns } from '~/server/tasks/store'
-import { POLL_EVERY_MS, SWEEP_EVERY_MS, TASKS } from '~/server/tasks/tasks'
+import { POLL_EVERY_MS, SWEEP_EVERY_MS, startTasks, TASKS } from '~/server/tasks/tasks'
 import { createUser } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
 
@@ -27,6 +28,21 @@ describe('the tasks', () => {
       ['feeds', POLL_EVERY_MS],
     ])
     expect([SWEEP_EVERY_MS, POLL_EVERY_MS]).toEqual([60 * 60 * 1000, 2 * 60 * 1000])
+  })
+
+  it('export their intervals, and their last successes as task_runs records them, once they start', async () => {
+    resetMetrics()
+    await raw`insert into task_runs (name, last_succeeded_at, runs) values ('sweeps', '2026-12-10T10:00:00Z', 1)`
+    try {
+      expect(startTasks()).toBe(true)
+      const text = await metricsText()
+      expect(text).toContain('folio_task_interval_seconds{task="sweeps"} 3600')
+      expect(text).toContain('folio_task_interval_seconds{task="feeds"} 120')
+      expect(text).toContain('folio_task_last_success_timestamp_seconds{task="sweeps"} 1796896800')
+      expect(text).not.toContain('folio_task_last_success_timestamp_seconds{task="feeds"}')
+    } finally {
+      stopScheduler()
+    }
   })
 })
 

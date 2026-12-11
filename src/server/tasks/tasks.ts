@@ -2,10 +2,11 @@ import '@tanstack/react-start/server-only'
 import { sweepAccessTokens } from '../access-tokens/store.ts'
 import { fetchOptions } from '../articles/actions.ts'
 import { sweepAuditEvents } from '../audit.ts'
-import type { Db, Pool } from '../db.ts'
+import { type Db, getDb, type Pool } from '../db.ts'
 import { pollDueFeeds } from '../feeds/poll.ts'
 import { sweepAttempts } from '../login-attempts.ts'
 import { sweepAllMailItems } from '../mail-in/receive.ts'
+import { watchTasks } from '../metrics.ts'
 import { sweepStates } from '../oidc/store.ts'
 import { sweepOpdsKeys } from '../opds/keys.ts'
 import { sweepChallenges } from '../passkeys/store.ts'
@@ -13,6 +14,7 @@ import { logError } from '../redact.ts'
 import { sweepSessions } from '../sessions.ts'
 import { sweepSignupTokens } from '../signup/store.ts'
 import { startScheduler, type Task } from './scheduler.ts'
+import { taskRuns } from './store.ts'
 
 export const SWEEP_EVERY_MS = 60 * 60 * 1000
 
@@ -79,5 +81,12 @@ export const TASKS: readonly ScheduledTask[] = [
   },
 ]
 
-/** Starts the tasks in this process, once: the first request a process serves calls it. */
-export const startTasks = (): boolean => startScheduler(TASKS)
+/**
+ * Starts the tasks in this process, once: the first request a process serves calls it. From then on the metrics give
+ * each task's interval and its last success, read from `task_runs` at each scrape.
+ */
+export function startTasks(): boolean {
+  const started = startScheduler(TASKS)
+  if (started) watchTasks(TASKS, () => taskRuns(getDb()))
+  return started
+}

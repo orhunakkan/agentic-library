@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { ANTHROPIC_VERSION, checkAnthropicKey, isAnthropicKeyShape } from '~/server/anthropic'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { ANTHROPIC_VERSION, anthropicClient, checkAnthropicKey, isAnthropicKeyShape } from '~/server/anthropic'
+import { metricsText, resetMetrics } from '~/server/metrics'
 
 const KEY = 'sk-ant-api03-example-key-0123456789'
 const respond = (status: number) => async () => new Response('{}', { status })
@@ -36,5 +37,21 @@ describe('checkAnthropicKey', () => {
       throw new TypeError('fetch failed')
     }) as unknown as typeof fetch
     expect(await checkAnthropicKey(KEY, 'x', failing)).toEqual({ result: 'unavailable' })
+  })
+})
+
+describe('anthropicClient', () => {
+  beforeEach(() => {
+    resetMetrics()
+  })
+
+  it('counts a call the provider turns away in folio_ai_requests_total, by its outcome', async () => {
+    const client = anthropicClient({ apiKey: KEY, apiBase: 'https://api.example', fetch: respond(429) })
+    const asking = client.messages.create(
+      { model: 'claude-x', max_tokens: 10, messages: [{ role: 'user', content: 'hi' }] },
+      { maxRetries: 0 },
+    )
+    await expect(asking).rejects.toThrow()
+    expect(await metricsText()).toContain('folio_ai_requests_total{provider="anthropic",outcome="rate_limited"} 1')
   })
 })

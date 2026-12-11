@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { countedFetch } from './metrics.ts'
 
 export const ANTHROPIC_VERSION = '2026-10-21'
 export const FALLBACK_BETA = 'server-side-fallback-2026-07-01'
@@ -32,7 +33,7 @@ export function isAnthropicKeyShape(key: string): boolean {
   return key.startsWith('sk-ant-') && key.length >= 20 && key.length <= 300 && !/\s/.test(key)
 }
 
-/** A client that sends the key only to the configured API base and never logs. */
+/** A client that sends the key only to the configured API base and never logs; each call counts in the metrics. */
 export function anthropicClient({
   apiKey,
   apiBase,
@@ -48,6 +49,6 @@ export function anthropicClient({
     defaultHeaders: { 'anthropic-version': ANTHROPIC_VERSION },
     logLevel: 'off',
     openTelemetry: false,
-    ...(doFetch ? { fetch: doFetch } : {}),
+    fetch: countedFetch('anthropic', doFetch),
   })
 }

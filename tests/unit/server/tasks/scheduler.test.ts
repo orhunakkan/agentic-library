@@ -6,7 +6,15 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { isDatabaseConfigured, type Pool } from '~/server/db'
-import { FIRST_RUN_AFTER_MS, startScheduler, stopScheduler, type Task, type TaskStore } from '~/server/tasks/scheduler'
+import { metricsText, resetMetrics } from '~/server/metrics'
+import {
+  FIRST_RUN_AFTER_MS,
+  runTask,
+  startScheduler,
+  stopScheduler,
+  type Task,
+  type TaskStore,
+} from '~/server/tasks/scheduler'
 
 /** Where the scheduler keeps each task's next timer, so a dev server's reloaded module finds the one running. */
 const HOLDER = Symbol.for('folio.task-scheduler')
@@ -173,5 +181,36 @@ describe('startScheduler', () => {
   it('doesn’t start without a database', () => {
     vi.mocked(isDatabaseConfigured).mockReturnValueOnce(false)
     expect(startScheduler([task(vi.fn())])).toBe(false)
+  })
+})
+
+describe('runTask’s metrics', () => {
+  it('count each run by its outcome: succeeded, failed, or busy in another process', async () => {
+    resetMetrics()
+    const { store, held } = memoryStore()
+    await runTask(
+      task(async () => {}),
+      store,
+      DB,
+    )
+    await runTask(
+      task(async () => {
+        throw new Error('no table')
+      }),
+      store,
+      DB,
+    )
+    held.add('sweeps')
+    await runTask(
+      task(async () => {}),
+      store,
+      DB,
+    )
+    const counted = (await metricsText()).split('\n').filter((line) => line.startsWith('folio_task_runs_total'))
+    expect(counted).toEqual([
+      'folio_task_runs_total{task="sweeps",outcome="succeeded"} 1',
+      'folio_task_runs_total{task="sweeps",outcome="failed"} 1',
+      'folio_task_runs_total{task="sweeps",outcome="busy"} 1',
+    ])
   })
 })

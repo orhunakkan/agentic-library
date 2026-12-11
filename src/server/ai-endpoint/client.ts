@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import OpenAI from 'openai'
 import type { AskErrorCode } from '../../shared/ask/events.ts'
+import { countedFetch } from '../metrics.ts'
 import { openAiErrorCode } from '../openai.ts'
 import { BlockedAddress } from './guarded-fetch.ts'
 
@@ -29,7 +30,8 @@ function withoutAuthorization(doFetch: typeof fetch): typeof fetch {
 
 /**
  * A client for a reader's OpenAI-compatible endpoint, at the base URL they saved. Like openAiClient it reads nothing
- * from the environment and never logs, and it doesn't retry: a reader's own server answers once.
+ * from the environment and never logs, and it doesn't retry: a reader's own server answers once. Each call counts in
+ * the metrics, under `endpoint`.
  */
 export function compatibleClient({
   endpoint,
@@ -46,7 +48,7 @@ export function compatibleClient({
     timeout: timeoutMs,
     maxRetries: 0,
     logLevel: 'off',
-    fetch: apiKey ? doFetch : withoutAuthorization(doFetch),
+    fetch: countedFetch('endpoint', apiKey ? doFetch : withoutAuthorization(doFetch)),
   })
 }
 

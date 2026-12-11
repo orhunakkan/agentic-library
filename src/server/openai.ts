@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import OpenAI from 'openai'
 import type { AskErrorCode } from '../shared/ask/events.ts'
 import { checkKeyAt } from './anthropic.ts'
+import { countedFetch } from './metrics.ts'
 
 export function checkOpenAiKey(key: string, apiBase: string, fetchFn: typeof fetch = fetch) {
   return checkKeyAt(`${apiBase}/v1/models`, { authorization: `Bearer ${key}` }, fetchFn)
@@ -18,7 +19,10 @@ export interface OpenAiClientOptions {
   fetch?: typeof fetch
 }
 
-/** A client that sends the key only to the configured API base, reads nothing from the environment, and never logs. */
+/**
+ * A client that sends the key only to the configured API base, reads nothing from the environment, and never logs; each
+ * call counts in the metrics.
+ */
 export function openAiClient({ apiKey, apiBase, timeoutMs, fetch: doFetch }: OpenAiClientOptions): OpenAI {
   return new OpenAI({
     apiKey,
@@ -28,7 +32,7 @@ export function openAiClient({ apiKey, apiBase, timeoutMs, fetch: doFetch }: Ope
     webhookSecret: null,
     timeout: timeoutMs,
     logLevel: 'off',
-    ...(doFetch ? { fetch: doFetch } : {}),
+    fetch: countedFetch('openai', doFetch),
   })
 }
 

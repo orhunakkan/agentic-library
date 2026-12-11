@@ -790,3 +790,33 @@ describe('ERROR_REPORTING_DSN', () => {
       )
   })
 })
+
+describe('METRICS_PORT and METRICS_HOST', () => {
+  it('serve no metrics unless METRICS_PORT is set', () => {
+    expect(parseConfig(PROD, noFiles).metrics).toBeNull()
+    expect(parseConfig({ ...PROD, METRICS_HOST: '0.0.0.0' }, noFiles).metrics).toBeNull()
+  })
+
+  it('serve them on 127.0.0.1 unless METRICS_HOST says otherwise', () => {
+    expect(parseConfig({ ...PROD, METRICS_PORT: ' 9464 ' }, noFiles).metrics).toEqual({ port: 9464, host: '127.0.0.1' })
+    expect(parseConfig({ ...PROD, METRICS_PORT: '9464', METRICS_HOST: ' 10.0.0.5 ' }, noFiles).metrics).toEqual({
+      port: 9464,
+      host: '10.0.0.5',
+    })
+  })
+
+  it.each(['0', '65536', '94.64', 'metrics', '-1'])('refuse the port %j', (port) => {
+    expect(() => parseConfig({ ...PROD, METRICS_PORT: port }, noFiles)).toThrow(
+      new ConfigError(`METRICS_PORT must be a port from 1 to 65535, got "${port}"`),
+    )
+  })
+
+  it('refuse the app’s own port, which readers reach', () => {
+    expect(() => parseConfig({ ...PROD, PORT: '3000', METRICS_PORT: '3000' }, noFiles)).toThrow(
+      new ConfigError('METRICS_PORT must differ from PORT, which serves the site'),
+    )
+    expect(() => parseConfig({ ...PROD, METRICS_PORT: '3000' }, noFiles)).toThrow(
+      new ConfigError('METRICS_PORT must differ from PORT, which serves the site'),
+    )
+  })
+})

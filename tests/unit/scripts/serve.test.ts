@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../../../scripts/serve.ts'
 
 /**
@@ -59,5 +60,44 @@ describe('the production server’s security headers', () => {
 
   it('serves the static file itself, not the app', async () => {
     expect(await (await fetch(`${base}/assets/app-1234.js`)).text()).toBe('console.log("hello")')
+  })
+})
+
+/** A port nothing listens on now, found by listening on port 0 and letting it go. */
+async function freePort(): Promise<number> {
+  const probe = createServer()
+  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve))
+  const address = probe.address()
+  await new Promise((resolve) => probe.close(resolve))
+  if (!address || typeof address === 'string') throw new Error('no port')
+  return address.port
+}
+
+describe('the production server’s metrics', () => {
+  it('are never on the site’s port: /metrics there is 404, whatever the app would answer', async () => {
+    const response = await fetch(`${base}/metrics`)
+    expect(response.status).toBe(404)
+    expect(await response.text()).not.toContain('Library')
+  })
+
+  it('have no listener while METRICS_PORT is unset', () => {
+    expect(server.metrics).toBeNull()
+  })
+
+  it('are served on METRICS_HOST:METRICS_PORT when METRICS_PORT is set', async () => {
+    const port = await freePort()
+    vi.stubEnv('METRICS_PORT', String(port))
+    const withMetrics = await startServer({ port: 0, clientDir, entry: { fetch: () => new Response('app') } })
+    try {
+      await withMetrics.ready()
+      await withMetrics.metrics?.ready()
+      const response = await fetch(`http://127.0.0.1:${port}/metrics`)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain('# TYPE http_requests_total counter')
+      expect(new URL(withMetrics.metrics?.url ?? '').hostname).toBe('127.0.0.1')
+    } finally {
+      await withMetrics.close(true)
+    }
+    await expect(fetch(`http://127.0.0.1:${port}/metrics`)).rejects.toThrow()
   })
 })

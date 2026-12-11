@@ -4,6 +4,7 @@ import { staticMiddleware } from 'srvx/static'
 import { type Config, ConfigError, parseConfig } from '../src/server/config.ts'
 import { startErrorReporting } from '../src/server/error-reporting.ts'
 import { log } from '../src/server/log.ts'
+import { startMetricsServer } from '../src/server/metrics-server.ts'
 import { requestIdFrom } from '../src/server/request-log.ts'
 import { securityHeaders, withHeaders } from '../src/server/security-headers.ts'
 import { cacheControlFor, headersFor } from '../src/server/static-cache.ts'
@@ -36,6 +37,10 @@ const voices =
   (request, next) =>
     new URL(request.url).pathname.startsWith(VOICES_PREFIX) ? voiceResponse(request, dir) : next()
 
+/** The metrics are served only on their own listener (METRICS_PORT), never here on the site's port. */
+const noMetricsHere: ServerMiddleware = (request, next) =>
+  new URL(request.url).pathname === '/metrics' ? new Response('Not found', { status: 404 }) : next()
+
 export interface ServerOptions {
   /** The app's handler; the built one in `dist/server` unless given. */
   entry?: App
@@ -65,6 +70,7 @@ export async function startServer(options: ServerOptions = {}) {
     hostname: process.env.HOST ?? '127.0.0.1',
     middleware: [
       responseHeaders(config),
+      noMetricsHere,
       voices(config.voicesDir),
       staticMiddleware({ dir: options.clientDir ?? `${root}dist/client` }),
     ],
@@ -74,7 +80,15 @@ export async function startServer(options: ServerOptions = {}) {
     () => log.info('listening', { url: server.url }),
     () => {},
   )
-  return server
+  /** Prometheus metrics on a listener of their own when METRICS_PORT is set, closed with the site's. */
+  const metrics = config.metrics ? startMetricsServer(config.metrics) : null
+  const closeSite = server.close.bind(server)
+  return Object.assign(server, {
+    metrics,
+    close: async (closeActiveConnections?: boolean) => {
+      await Promise.all([closeSite(closeActiveConnections), metrics?.close(closeActiveConnections)])
+    },
+  })
 }
 
 if (import.meta.main) await startServer()

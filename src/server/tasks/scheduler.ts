@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
+import { countTaskRun } from '../metrics.ts'
 import { describeError, logError } from '../redact.ts'
 import { requestContext } from '../request-context.ts'
 import { postgresTaskStore } from './store.ts'
@@ -41,9 +42,15 @@ export type RunOutcome = 'succeeded' | 'failed' | 'busy'
 
 /**
  * Runs `task` once, if no other process is running it: records the start, then the success or the redacted failure,
- * and gives the lock back whatever happened. A failed task is logged too.
+ * and gives the lock back whatever happened. A failed task is logged too, and every outcome counts in the metrics.
  */
 export async function runTask(task: Task, store: TaskStore, db: Pool): Promise<RunOutcome> {
+  const outcome = await attempt(task, store, db)
+  countTaskRun(task.name, outcome)
+  return outcome
+}
+
+async function attempt(task: Task, store: TaskStore, db: Pool): Promise<RunOutcome> {
   const release = await store.claim(task.name)
   if (!release) return 'busy'
   try {

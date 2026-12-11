@@ -86,6 +86,22 @@ const withRequestId = createMiddleware().server(async ({ request, next }) => {
   )
 })
 
+/** The request metrics, imported on the first request so prom-client stays off the client. */
+let requestMetrics: Promise<typeof import('./server/request-metrics')> | undefined
+function loadRequestMetrics() {
+  requestMetrics ??= import('./server/request-metrics')
+  return requestMetrics
+}
+
+/**
+ * Counts and times each request the app answers (`server/metrics.ts`), labelled with its method, the id of the route
+ * it matched, and its status. `scripts/serve.ts` serves them on a port of their own when METRICS_PORT is set.
+ */
+const withMetrics = createMiddleware().server(async ({ request, pathname, next }) => {
+  const { measureAppRequest } = await loadRequestMetrics()
+  return measureAppRequest(request.method, pathname, () => Promise.resolve(next()))
+})
+
 /**
  * Sends the page's request id, which the root route writes in a `request-id` meta tag, with each server function
  * call, so the lines those calls log carry the id an error page shows. Nothing outside the browser.
@@ -99,6 +115,6 @@ const sendRequestId = createMiddleware({ type: 'function' }).client(({ next }) =
 })
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [withRequestId, withSecurityHeaders, noStoreForAccounts],
+  requestMiddleware: [withRequestId, withMetrics, withSecurityHeaders, noStoreForAccounts],
   functionMiddleware: [sendRequestId],
 }))
