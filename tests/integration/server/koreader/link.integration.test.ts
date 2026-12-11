@@ -1,4 +1,5 @@
 import { afterAll, describe, expect } from 'vitest'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { fileFor, findByDigest } from '~/server/koreader/files'
@@ -15,7 +16,7 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 const PARTIAL = '0123456789abcdef0123456789abcdef'
 const NAME = 'fedcba9876543210fedcba9876543210'
 const TITLES = ['One', 'Two', 'Three']

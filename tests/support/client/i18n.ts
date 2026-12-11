@@ -11,9 +11,6 @@ await Promise.all([loadMessages('en'), loadMessages('en-XA')])
 /** The i18n instance a page in `locale` has, with its real catalogue. */
 export const testI18n = (locale: TestLocale): I18n => pageI18n({ locale })
 
-/** The root route's context for a page in `locale`, as `__root.tsx` sets it. */
-export const localeContext = (locale: TestLocale) => ({ locale })
-
 /** Attributes whose text a reader meets: read out, or shown in a field or a tooltip. */
 const TEXT_ATTRIBUTES = ['aria-label', 'placeholder', 'title', 'alt'] as const
 

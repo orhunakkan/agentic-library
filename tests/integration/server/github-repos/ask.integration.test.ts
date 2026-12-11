@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect } from 'vitest'
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleRepoAsk } from '~/server/github-repos/ask'
@@ -35,7 +36,7 @@ beforeEach(() => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 const anthropicKey = `sk-ant-test-valid-${'x'.repeat(16)}0000`
 
 /** A fetch for the AI providers that keeps each body sent, so a test can read what went out. */

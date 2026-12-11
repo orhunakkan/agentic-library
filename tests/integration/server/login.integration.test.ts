@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { handleAccount, handleLogin, handleLogout } from '~/server/account-actions'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { checkCurrentPassword } from '~/server/current-password'
 import { closeDb, getDb } from '~/server/db'
@@ -16,7 +17,7 @@ import { fromAddress, viaProxy } from '../../support/server/requests'
 const db = () => getDb()
 const origin = getConfig().appOrigin
 const secure = getConfig().cookieSecure
-const cookieName = secure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName(secure)
 const PASSWORD = 'a long enough passphrase for tests'
 const IP = '198.51.100.7'
 const CHEAP = { memory: 1024, passes: 1, parallelism: 1 }

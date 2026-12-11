@@ -7,6 +7,7 @@ vi.mock('~/shared/import/blocks.ts', async (importOriginal) => {
 })
 
 import { recordEvent } from '~/server/audit'
+import { sessionCookieName } from '~/server/auth'
 import { handleBooksForm, handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
 import { imageBytesUsed, newImage, storeImage } from '~/server/book-images/store'
 import { getConfig } from '~/server/config'
@@ -534,7 +535,7 @@ describe('deleting', () => {
 
 describe('the upload endpoints', () => {
   const origin = getConfig().appOrigin
-  const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+  const cookieName = sessionCookieName()
 
   async function signedIn(username: string) {
     const user = await newUser(username)

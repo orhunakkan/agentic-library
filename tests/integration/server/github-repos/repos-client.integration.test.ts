@@ -8,6 +8,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { addRepo, refreshRepo, removeRepo } from '~/client/features/github-repos/repos-client'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleRepoAction, handleRepoAdd, reposState } from '~/server/github-repos/actions'
@@ -26,7 +27,7 @@ import { spend } from '../../../support/server/quota'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 const SAMPLE = 'https://github.com/folio-test/sample'
 const MOVING = 'https://github.com/folio-test/moving'

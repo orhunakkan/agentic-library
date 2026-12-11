@@ -1,5 +1,6 @@
 import type { TokenScope } from '~/server/access-tokens/input'
 import { createAccessToken } from '~/server/access-tokens/store'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { getDb } from '~/server/db'
 import { hashToken, newAccessToken, newSessionToken } from '~/server/security'
@@ -11,7 +12,7 @@ import { testUser } from './users'
 /** The public API's tests' shared setup: a reader with a token and a session, and GET requests made as them. */
 
 export const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 
 export interface ApiReader {
   user: User

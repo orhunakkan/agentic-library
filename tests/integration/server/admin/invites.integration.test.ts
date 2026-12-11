@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { it, raw } from '../../../support/server/db-test'
@@ -20,7 +21,7 @@ import { viaProxy } from '../../../support/server/requests'
 
 const config = getConfig()
 const origin = config.appOrigin
-const cookieName = config.cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 const HASH = '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA'
 const IP = '198.51.100.20'
 

@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-router'
 import { type ReactNode, StrictMode } from 'react'
 import type { Role } from '~/shared/permissions'
-import { localeContext, type TestLocale } from './i18n'
+import type { TestLocale } from './i18n'
 import { hookElement, type Mounted, type MountedHook, mount } from './mount'
 
 /** How to mount: `strict` puts the whole tree in React's strict mode, which runs every effect twice on mount. */
@@ -30,8 +30,6 @@ export interface TestRouteContext {
   shell?: boolean
   /** The page's locale, English unless a test asks for the pseudo-locale; its messages come with it, as in the app. */
   locale?: TestLocale
-  /** Set from `locale`, as `__root.tsx` sends a page's compiled messages. */
-  messages?: string
 }
 
 /**
@@ -70,7 +68,7 @@ async function mountRouter(
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [url] }),
-    context: { ...context, ...localeContext(locale) },
+    context: { ...context, locale },
   })
   await router.load()
   const app = <RouterProvider router={router} />

@@ -13,7 +13,7 @@ import { handleLogin } from '~/server/account-actions'
 import { USER_TABLES } from '~/server/account-data/export'
 import { handleNewUser, handleUserChange, usersPage } from '~/server/admin/actions'
 import { type DeleteResult, deleteAccount, listForAdmin, setDisabledGuarded, setRole } from '~/server/admin/store'
-import { sessionForRequest } from '~/server/auth'
+import { sessionCookieName, sessionForRequest } from '~/server/auth'
 import { recordAttempt } from '~/server/login-attempts'
 import { hashPassword } from '~/server/passwords'
 import { USERNAME_CEILING } from '~/server/rate-limit'
@@ -273,7 +273,7 @@ describe('listForAdmin', () => {
 
 describe('the Users page handlers', () => {
   const origin = getConfig().appOrigin
-  const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+  const cookieName = sessionCookieName()
   const PASSWORD = 'a long enough password for tests'
 
   async function signedIn(username: string, role: Role = 'admin') {
