@@ -10,6 +10,7 @@ vi.mock('~/client/lib/share-file', () => ({
 
 import { Route } from '~/routes/account/stats/year/$year/index'
 import type { YearBook, YearReview, YearReviewState } from '~/shared/reading-stats/year-review'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../../../support/client/i18n'
 import { pageText } from '../../../../../../support/client/page-text'
 import { mountRoute } from '../../../../../../support/client/router'
 
@@ -108,5 +109,31 @@ describe('the year in review’s text', () => {
     await page.getByTestId('year-review-share').click()
     await expect.element(page.getByTestId('year-review-share-error')).toBeVisible()
     expect(pageText(router)).toMatchSnapshot()
+  })
+})
+
+describe('the year in review in the pseudo-locale', () => {
+  const openPseudo = (year: number) =>
+    mountRoute(
+      Route,
+      '/account/stats/year/$year/',
+      { sourceUrl: null },
+      { url: `/account/stats/year/${year}`, context: { viewer: { username: 'ádá' }, locale: 'en-XA' } },
+    )
+
+  it.each(TEXT_STATES)('leaves no English: %s', async (_state, answer) => {
+    server.getYearReview.mockResolvedValue(answer)
+    const router = await openPseudo(answer.state === 'ready' ? answer.review.year : 2025)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
+  })
+
+  it('leaves no English: without covers, after a share that failed', async () => {
+    server.getYearReview.mockResolvedValue({ state: 'ready', review: FULL, years: [2025] })
+    await openPseudo(2025)
+    await page.getByTestId('year-review-titles').click()
+    await page.getByTestId('year-review-share').click()
+    await expect.element(page.getByTestId('year-review-share-error')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
   })
 })

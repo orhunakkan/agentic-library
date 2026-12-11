@@ -11,6 +11,21 @@ msgstr ""
 msgid "(default)"
 msgstr ""
 
+#. placeholder {0}: pace.goal
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{0, plural, one {{done} of # book in {year}} other {{done} of # books in {year}}}"
+msgstr ""
+
+#. placeholder {0}: pace.goal
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{0, plural, one {{done} of # hour in {year}} other {{done} of # hours in {year}}}"
+msgstr ""
+
+#. placeholder {0}: review.finished.length
+#: src/client/features/reading-stats/year-text.ts
+msgid "{0, plural, one {# book finished} other {# books finished}}"
+msgstr ""
+
 #. placeholder {0}: stats.books
 #: src/client/features/library/empty-state.ts
 msgid "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
@@ -24,6 +39,11 @@ msgstr ""
 #. placeholder {0}: book.cards
 #: src/client/features/flashcards/dates.ts
 msgid "{0, plural, one {# card · next due {day}} other {# cards · next due {day}}}"
+msgstr ""
+
+#. placeholder {0}: review.daysRead
+#: src/client/features/reading-stats/year-text.ts
+msgid "{0, plural, one {# day with reading} other {# days with reading}}"
 msgstr ""
 
 #. placeholder {0}: downloads.length
@@ -46,6 +66,11 @@ msgstr ""
 msgid "{0, plural, one {# highlight} other {# highlights}}"
 msgstr ""
 
+#. placeholder {0}: Math.floor(seconds / 60)
+#: src/client/features/reading-stats/year-text.ts
+msgid "{0, plural, one {# minute} other {# minutes}}"
+msgstr ""
+
 #. placeholder {0}: book.notes
 #: src/routes/account/highlights/index.tsx
 msgid "{0, plural, one {# note} other {# notes}}"
@@ -59,6 +84,11 @@ msgstr ""
 #. placeholder {0}: book.words
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "{0, plural, one {# word} other {# words}}"
+msgstr ""
+
+#. placeholder {0}: speed.wordsPerMinute
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{0, plural, one {About # word a minute, over the last {days} days} other {About # words a minute, over the last {days} days}}"
 msgstr ""
 
 #. placeholder {0}: word.lookups
@@ -96,6 +126,18 @@ msgstr ""
 msgid "{at} of {total}"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{best, plural, one {Best: # day} other {Best: # days}}"
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "{books, plural, one {# book {again}} other {# books {again}}}"
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "{books, plural, one {# book} other {# books}}"
+msgstr ""
+
 #: src/routes/account/index.tsx
 msgid "{browser} on {os}"
 msgstr ""
@@ -115,6 +157,10 @@ msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "{count, plural, one {# audiobook} other {# audiobooks}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{count, plural, one {# book finished this year} other {# books finished this year}}"
 msgstr ""
 
 #: src/routes/library/$series/index.tsx
@@ -161,8 +207,32 @@ msgstr ""
 msgid "{count, plural, one {Runs every minute.} other {Runs every # minutes.}}"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{count} ahead"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{count} behind"
+msgstr ""
+
 #: src/client/features/reading-stats/LibraryStatsCard.tsx
 msgid "{current, plural, one {#-day streak} other {#-day streak}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{date}: no reading"
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "{days, plural, one {# day in a row} other {# days in a row}}"
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "{days, plural, one {# day} other {# days}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{days}-day streak"
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
@@ -174,11 +244,22 @@ msgstr ""
 msgid "{done} of {0, plural, one {# book this year} other {# books this year}}"
 msgstr ""
 
+#: src/client/features/reading-stats/year-text.ts
+msgid "{highlights, plural, one {# highlight} other {# highlights}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+#: src/client/features/reading-stats/year-text.ts
+msgid "{hours, plural, one {# hour} other {# hours}}"
+msgstr ""
+
 #: src/client/features/book-details/book-facts.ts
+#: src/client/features/reading-stats/stats-copy.ts
 msgid "{hours} h"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
+#: src/client/features/reading-stats/stats-copy.ts
 msgid "{hours} h {rest} min"
 msgstr ""
 
@@ -188,6 +269,10 @@ msgstr ""
 
 #: src/client/features/library/book-page-text.ts
 msgid "{hours} hr {minutes} min"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{hoursText} {restText}"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -226,17 +311,69 @@ msgstr ""
 msgid "{megabytes} MB"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{minutes, plural, one {{date}: # minute, goal met} other {{date}: # minutes, goal met}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{minutes, plural, one {{date}: # minute, goal not met} other {{date}: # minutes, goal not met}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{minutes, plural, one {# minute today · goal met} other {# minutes today · goal met}}"
+msgstr ""
+
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/library/book-page-text.ts
 msgid "{minutes} min"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{minutes} of {goalMinutes} minutes today"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
 msgid "{model} at <0>{baseUrl}</0>"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{n, plural, one {# book} other {# books}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{n, plural, one {# hour} other {# hours}}"
+msgstr ""
+
 #: src/client/features/book-details/book-facts.ts
 msgid "{name}, book {number}"
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "{numbers} Most highlighted: {book}."
+msgstr ""
+
+#: src/client/features/reading-stats/calendar.ts
+msgid "{read, plural, one {# day, {time}} other {# days, {time}}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{reads, plural, one {Read # time} other {Read # times}}"
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "{rereads, plural, one {(# re-read)} other {(# re-reads)}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{rest, plural, one {# minute} other {# minutes}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{rest} min"
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -263,6 +400,10 @@ msgstr ""
 msgid "{sessions, plural, =0 {No sessions} one {# session} other {# sessions}}"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{sessions, plural, one {# session · last read {last}} other {# sessions · last read {last}}}"
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "{shown, plural, one {Showing # book} other {Showing # books}}"
 msgstr ""
@@ -287,12 +428,25 @@ msgstr ""
 msgid "{stars} out of 5"
 msgstr ""
 
+#: src/client/features/reading-stats/year-text.ts
+msgid "{time} reading and listening"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{title} is no longer marked finished."
+msgstr ""
+
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "{title} moved to {place} of {count}"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "{title} removed"
+msgstr ""
+
+#. placeholder {0}: lines.join(', ')
+#: src/client/features/reading-stats/year-text.ts
+msgid "{title}: {0}."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -359,6 +513,10 @@ msgstr ""
 msgid "{waiting, plural, one {# highlight is waiting to be sent.} other {# highlights are waiting to be sent.}}"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{wordsPerMinute, plural, one {# word a minute} other {# words a minute}}"
+msgstr ""
+
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "{written} / {max} characters"
 msgstr ""
@@ -407,6 +565,10 @@ msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
 msgid "5 stars"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "A book"
 msgstr ""
 
 #: src/client/features/flashcards/flashcard-problems.ts
@@ -461,6 +623,7 @@ msgstr ""
 #: src/client/features/account/ui.tsx
 #: src/client/features/book-journal/JournalPage.tsx
 #: src/client/features/flashcards/FlashcardsPage.tsx
+#: src/client/features/reading-stats/StatsPage.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
 #: src/routes/account/activity.tsx
 #: src/routes/account/api-keys.tsx
@@ -640,8 +803,16 @@ msgstr ""
 msgid "All cards ({count})"
 msgstr ""
 
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "All reading stats"
+msgstr ""
+
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "All tags"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "All time"
 msgstr ""
 
 #: src/routes/signup.tsx
@@ -942,12 +1113,29 @@ msgstr ""
 msgid "Books and articles"
 msgstr ""
 
+#: src/client/features/reading-stats/StatsPage.tsx
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Books finished"
+msgstr ""
+
+#: src/client/features/reading-stats/YearGoalForm.tsx
+msgid "Books finished in {year} against your goal"
+msgstr ""
+
 #: src/client/features/shelves/rules-text.ts
 msgid "books only"
 msgstr ""
 
+#: src/client/features/reading-stats/YearGoalForm.tsx
+msgid "Books to finish in {year}"
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "Books to read and listen to, free and in your browser. Search the shelves, or add your own."
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Books you finished"
 msgstr ""
 
 #: src/client/features/library/own-shelves.ts
@@ -968,6 +1156,10 @@ msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "Browse audiobooks"
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Busiest month"
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -1214,6 +1406,10 @@ msgstr ""
 msgid "Copy your token from <0>readwise.io/access_token</0> while signed in to Readwise."
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Couldn’t change that. Try again."
+msgstr ""
+
 #: src/client/features/listen-queue/queue-store.ts
 msgid "Couldn’t change your queue. Try again."
 msgstr ""
@@ -1269,12 +1465,24 @@ msgstr ""
 msgid "Couldn’t save the card. Try again."
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Couldn’t save your goal. Try again."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Couldn’t save your goals. Try again."
+msgstr ""
+
 #: src/client/features/ratings/rating-text.ts
 msgid "Couldn’t save your rating. Try again."
 msgstr ""
 
 #: src/client/features/reading-status/status-text.ts
 msgid "Couldn’t save your reading status. Try again."
+msgstr ""
+
+#: src/client/features/reading-stats/YearImage.tsx
+msgid "Couldn’t share the image. Download it instead."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -1344,6 +1552,10 @@ msgstr ""
 msgid "Current password"
 msgstr ""
 
+#: src/client/features/reading-stats/GoalForm.tsx
+msgid "Daily goal"
+msgstr ""
+
 #: src/client/features/daily-review/DailyReviewCard.tsx
 #: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/routes/account/highlights/index.tsx
@@ -1357,6 +1569,14 @@ msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Day"
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Days read"
+msgstr ""
+
+#: src/client/features/reading-stats/YearCalendar.tsx
+msgid "Days read and time"
 msgstr ""
 
 #: src/client/features/flashcards/CardList.tsx
@@ -1564,6 +1784,10 @@ msgstr ""
 msgid "Download for offline · {size}"
 msgstr ""
 
+#: src/client/features/reading-stats/YearImage.tsx
+msgid "Download image"
+msgstr ""
+
 #: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DeviceDownloads.tsx
 #: src/client/features/offline/DownloadButton.tsx
@@ -1623,6 +1847,10 @@ msgstr ""
 
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "e.g. To read"
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "Earlier years"
 msgstr ""
 
 #: src/client/features/flashcards/ReviewSession.tsx
@@ -1768,6 +1996,10 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Enter whole numbers: up to {books} books and {hours} hours."
 msgstr ""
 
 #: src/client/features/account/sign-in-text.ts
@@ -1946,6 +2178,10 @@ msgstr ""
 msgid "Finished {date} · {reads, plural, one {read # time} other {read # times}}"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Finished {day}"
+msgstr ""
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 #: src/client/features/flashcards/FlashcardsPage.tsx
@@ -2064,6 +2300,14 @@ msgstr ""
 msgid "Give the shelf a name."
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Goal met"
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "Goals"
+msgstr ""
+
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Good"
 msgstr ""
@@ -2118,6 +2362,18 @@ msgstr ""
 
 #: src/routes/account/index.tsx
 msgid "Highlights and notes are also on the <0>Highlights</0> page as Markdown."
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Highlights made"
+msgstr ""
+
+#: src/client/features/reading-stats/YearGoalForm.tsx
+msgid "Hours read and listened in {year} against your goal"
+msgstr ""
+
+#: src/client/features/reading-stats/YearGoalForm.tsx
+msgid "Hours to read and listen in {year}"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -2278,6 +2534,10 @@ msgstr ""
 msgid "Language saved."
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Last 7 days"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Last active"
 msgstr ""
@@ -2310,6 +2570,10 @@ msgstr ""
 msgid "Lasts (days)"
 msgstr ""
 
+#: src/client/features/reading-stats/YearGoalForm.tsx
+msgid "Leave a box blank for no goal."
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Leave it empty for a server that needs none, such as Ollama."
 msgstr ""
@@ -2320,6 +2584,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Left to right"
+msgstr ""
+
+#: src/client/features/reading-stats/YearCalendar.tsx
+msgid "Less"
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
@@ -2360,6 +2628,10 @@ msgstr ""
 msgid "Listen"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Listening"
+msgstr ""
+
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Loading your queue…"
 msgstr ""
@@ -2395,6 +2667,10 @@ msgstr ""
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "logout"
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Longest run"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -2521,8 +2797,24 @@ msgstr ""
 msgid "Model saved."
 msgstr ""
 
+#: src/client/features/reading-stats/YearCalendar.tsx
+msgid "Month"
+msgstr ""
+
+#: src/client/features/reading-stats/YearCalendar.tsx
+msgid "More"
+msgstr ""
+
 #: src/routes/library/$series/$book.tsx
 msgid "More from this series"
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Most highlighted"
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "Most in {name}"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
@@ -2543,6 +2835,10 @@ msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Move up {title}"
+msgstr ""
+
+#: src/client/features/reading-stats/YearImage.tsx
+msgid "My {year} in reading"
 msgstr ""
 
 #: src/routes/account/books/$id/index.tsx
@@ -2637,6 +2933,14 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "No account"
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "No books finished in {year}."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "No books finished this year yet."
 msgstr ""
 
 #: src/routes/library/index.tsx
@@ -2753,6 +3057,14 @@ msgstr ""
 msgid "No status"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "No streak yet. Meet your goal today to start one."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "No time on a book this year yet."
+msgstr ""
+
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "No words left in this book."
 msgstr ""
@@ -2763,11 +3075,20 @@ msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
 #: src/client/features/highlights/ExportForm.tsx
+#: src/client/features/reading-stats/YearReviewPage.tsx
 msgid "None"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Not a valid ISBN."
+msgstr ""
+
+#: src/client/features/reading-stats/FinishedList.tsx
+msgid "Not finished"
+msgstr ""
+
+#: src/client/features/reading-stats/FinishedList.tsx
+msgid "Not finished: {title}"
 msgstr ""
 
 #: src/client/features/book-details/ChapterMatches.tsx
@@ -2816,6 +3137,14 @@ msgstr ""
 msgid "Nothing queued. Add books and articles with Add to queue."
 msgstr ""
 
+#: src/client/features/reading-stats/year-text.ts
+msgid "Nothing read in {year} yet. Time you spend reading while signed in shows here."
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "Nothing read in {year}."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "Nothing was waiting to go to Readwise."
 msgstr ""
@@ -2850,6 +3179,10 @@ msgstr ""
 
 #: src/client/features/offline/DeviceDownloads.tsx
 msgid "On this device"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "On track"
 msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx
@@ -2905,6 +3238,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Original article"
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Other years"
 msgstr ""
 
 #: src/client/features/account/storage-text.ts
@@ -3109,6 +3446,11 @@ msgstr ""
 msgid "Read {title}"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Read a few pages to see your speed."
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
 #: src/client/features/reading-status/status-text.ts
 msgid "Read again"
 msgstr ""
@@ -3145,8 +3487,17 @@ msgstr ""
 msgid "reading"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
 #: src/client/features/reading-status/status-text.ts
 msgid "Reading"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Reading {reading}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Reading {reading} · Listening {listening}"
 msgstr ""
 
 #: src/client/features/reading-status/status-text.ts
@@ -3159,6 +3510,16 @@ msgstr ""
 
 #: src/routes/login.tsx
 msgid "Reading and listening need no account. Signing in opens your account settings and API keys."
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "Reading speed"
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+#: src/client/features/reading-stats/YearReviewPage.tsx
+#: src/routes/account/stats/index.tsx
+msgid "Reading stats"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -3183,6 +3544,10 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "Readwise refused your token. Save a new one."
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "Recent sessions"
 msgstr ""
 
 #: src/client/features/library/sort.ts
@@ -3398,6 +3763,10 @@ msgstr ""
 msgid "Save details"
 msgstr ""
 
+#: src/client/features/reading-stats/GoalForm.tsx
+msgid "Save goal"
+msgstr ""
+
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Save it empty to delete it."
 msgstr ""
@@ -3430,6 +3799,10 @@ msgstr ""
 msgid "Save words I look up"
 msgstr ""
 
+#: src/client/features/reading-stats/YearGoalForm.tsx
+msgid "Save yearly goals"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Save your endpoint above first."
 msgstr ""
@@ -3459,6 +3832,22 @@ msgstr ""
 msgid "Saved articles"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Saved. You have no yearly goal for {year}."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Saved. Your {year} goal is {first}."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Saved. Your {year} goals are {first} and {second}."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Saved. Your goal is {goal} a day from today."
+msgstr ""
+
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Saving"
 msgstr ""
@@ -3467,6 +3856,8 @@ msgstr ""
 msgid "Saving the cover…"
 msgstr ""
 
+#: src/client/features/reading-stats/GoalForm.tsx
+#: src/client/features/reading-stats/YearGoalForm.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Saving…"
 msgstr ""
@@ -3494,6 +3885,10 @@ msgstr ""
 
 #: src/routes/library/$series/index.tsx
 msgid "See removed books"
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "See your {current} in reading"
 msgstr ""
 
 #: src/routes/confirm-email.tsx
@@ -3570,6 +3965,10 @@ msgstr ""
 msgid "Share as image<0> of this highlight</0>"
 msgstr ""
 
+#: src/client/features/reading-stats/YearImage.tsx
+msgid "Share image"
+msgstr ""
+
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Shelf name"
 msgstr ""
@@ -3580,6 +3979,10 @@ msgstr ""
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Show answer"
+msgstr ""
+
+#: src/client/features/reading-stats/YearImage.tsx
+msgid "Show book covers and titles"
 msgstr ""
 
 #: src/routes/account/highlights/index.tsx
@@ -3602,6 +4005,18 @@ msgstr ""
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
 msgid "Sign in"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Sign in again to change that."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Sign in again to change your goal."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Sign in again to change your goals."
 msgstr ""
 
 #: src/client/features/flashcards/flashcard-problems.ts
@@ -3826,6 +4241,10 @@ msgstr ""
 msgid "That book isn’t finished any more. Reload the page to see its status."
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "That book isn’t in your library any more."
+msgstr ""
+
 #: src/routes/account/journal/index.tsx
 msgid "That book or entry wasn’t found. It may have been deleted already."
 msgstr ""
@@ -3868,6 +4287,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "That file couldn’t be read. Choose the EPUB or PDF you imported."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "That goal isn’t one of the choices."
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
@@ -4006,6 +4429,18 @@ msgstr ""
 msgid "The language of Folio’s menus and pages. Books keep their own."
 msgstr ""
 
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "The last 7 days"
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "The last year"
+msgstr ""
+
+#: src/client/features/reading-stats/YearCalendar.tsx
+msgid "The last year, day by day"
+msgstr ""
+
 #: src/routes/account/users/index.tsx
 msgid "The link stops working."
 msgstr ""
@@ -4024,6 +4459,10 @@ msgstr ""
 
 #: src/client/features/account/password-text.ts
 msgid "The new passwords don’t match."
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "The year in numbers"
 msgstr ""
 
 #: src/client/features/admin/DeleteUserDialog.tsx
@@ -4114,6 +4553,10 @@ msgstr ""
 msgid "This link is for a different account. Sign out, then open it again."
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "This month"
+msgstr ""
+
 #: src/routes/account/books/$id/index.tsx
 msgid "This page needs a connection, unless it’s an audiobook downloaded on this device."
 msgstr ""
@@ -4134,6 +4577,10 @@ msgstr ""
 msgid "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio."
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "This year"
+msgstr ""
+
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "Those cards weren’t found. They may have been deleted already."
 msgstr ""
@@ -4148,6 +4595,22 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "Time"
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "Time by book"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Time from before {date} isn’t split by book."
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Time reading and listening"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Time you spend reading and listening while signed in, on every device, by your local day and by book."
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
@@ -4172,12 +4635,21 @@ msgstr ""
 msgid "To read"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "Today"
+msgstr ""
+
 #: src/client/features/reading-stats/LibraryStatsCard.tsx
 msgid "Today: {minutes} min · goal met"
 msgstr ""
 
 #: src/client/features/reading-stats/LibraryStatsCard.tsx
 msgid "Today: {minutes} of {goalMinutes} min"
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "Today’s minutes against your goal"
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewCard.tsx
@@ -4217,6 +4689,10 @@ msgstr ""
 
 #: src/client/features/account/access-token-text.ts
 msgid "Too many wrong passwords. Try again in 15 minutes."
+msgstr ""
+
+#: src/client/features/reading-stats/StatsPage.tsx
+msgid "Totals"
 msgstr ""
 
 #: src/client/features/offline/OfflineMissingPage.tsx
@@ -4502,6 +4978,16 @@ msgstr ""
 msgid "Year"
 msgstr ""
 
+#: src/client/features/reading-stats/StatsPage.tsx
+#: src/client/features/reading-stats/YearReviewPage.tsx
+#: src/routes/account/stats/year/$year/index.tsx
+msgid "Year in review"
+msgstr ""
+
+#: src/client/features/reading-stats/YearGoalForm.tsx
+msgid "Yearly goals"
+msgstr ""
+
 #: src/client/features/highlights/highlight-text.ts
 msgid "Yellow"
 msgstr ""
@@ -4617,6 +5103,14 @@ msgstr ""
 
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "You’ve reached {max} flashcards. Delete some on the Flashcards page to save more."
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "Your {year} in reading"
+msgstr ""
+
+#: src/client/features/reading-stats/year-text.ts
+msgid "Your {year} so far"
 msgstr ""
 
 #: src/client/features/account/AccessTokensSection.tsx
@@ -4794,8 +5288,16 @@ msgstr ""
 msgid "Your reading"
 msgstr ""
 
+#: src/client/features/reading-stats/YearCalendar.tsx
+msgid "Your reading by month, the last year"
+msgstr ""
+
 #: src/client/features/reading-status/status-text.ts
 msgid "Your reading status can’t be loaded right now."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Your reading time shows here once you read or listen to a book while signed in."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -4811,6 +5313,10 @@ msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "Your session has ended. Sign in again."
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Your sessions show here from the next time you read or listen."
 msgstr ""
 
 #: src/routes/library/index.tsx
@@ -4833,6 +5339,14 @@ msgstr ""
 msgid "Your single sign-on account isn’t in a group allowed to use Folio."
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Your stats can’t be loaded right now. Try again in a moment."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "Your waiting highlights were sent to Readwise."
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgid "Your year in review can’t be loaded right now. Try again in a moment."
 msgstr ""

@@ -1,6 +1,7 @@
+import { useLingui } from '@lingui/react/macro'
 import { AppLink } from '~/client/components/AppLink'
 import type { BookTime, ReadingStatsState } from '~/shared/reading-stats/contract'
-import { BOOK_TIME_EMPTY, bookTimeLine, formatDuration, unsplitLine } from './stats-copy'
+import { BOOK_TIME_EMPTY, bookTimeText, durationText, unsplitText } from './stats-copy'
 
 type Ready = Extract<ReadingStatsState, { state: 'ready' }>
 
@@ -8,12 +9,13 @@ const totalOf = (book: BookTime) => book.readingSeconds + book.listeningSeconds
 
 /** This year's time by book, each with a bar against the first book's, and from when time is split by book. */
 export function BookTimeList({ books, unsplitBefore }: Pick<Ready, 'books' | 'unsplitBefore'>) {
+  const { t, i18n } = useLingui()
   const most = Math.max(...books.map(totalOf), 1)
   return (
     <>
       {books.length === 0 ? (
         <p className="text-[15px] text-muted" data-testid="stats-book-time-empty">
-          {BOOK_TIME_EMPTY}
+          {t(BOOK_TIME_EMPTY)}
         </p>
       ) : (
         <ul className="divide-y divide-line">
@@ -38,7 +40,7 @@ export function BookTimeList({ books, unsplitBefore }: Pick<Ready, 'books' | 'un
                 )}
               </span>
               <span className="text-[15px] font-semibold text-ink tabular" data-testid="stats-book-time-total">
-                {formatDuration(totalOf(book))}
+                {durationText(i18n, totalOf(book))}
               </span>
               <div aria-hidden className="col-span-2 h-2 rounded-full bg-inset">
                 <div
@@ -48,7 +50,7 @@ export function BookTimeList({ books, unsplitBefore }: Pick<Ready, 'books' | 'un
                 />
               </div>
               <p className="col-span-2 text-[13px] text-muted" data-testid="stats-book-time-line">
-                {bookTimeLine(book.sessions, book.lastDay)}
+                {bookTimeText(i18n, book.sessions, book.lastDay)}
               </p>
             </li>
           ))}
@@ -56,7 +58,7 @@ export function BookTimeList({ books, unsplitBefore }: Pick<Ready, 'books' | 'un
       )}
       {unsplitBefore && (
         <p className="mt-4 text-[13.5px] text-muted" data-testid="stats-book-time-note">
-          {unsplitLine(unsplitBefore)}
+          {unsplitText(i18n, unsplitBefore)}
         </p>
       )}
     </>

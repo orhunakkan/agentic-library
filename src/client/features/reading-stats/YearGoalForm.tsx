@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useState } from 'react'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
@@ -5,13 +8,13 @@ import { deviceZone } from '~/client/features/sync/outbox'
 import { type ReadingStatsState, YEAR_GOAL_LIMITS } from '~/shared/reading-stats/contract'
 import type { YearPace } from '~/shared/reading-stats/year-goal'
 import { type GoalProblem, type SavedYearGoal, saveYearGoal } from './stats-client'
-import { paceLine, YEAR_GOAL_ERRORS, type YearGoalKind, yearGoalLine, yearGoalSavedLine } from './stats-copy'
+import { paceText, type YearGoalKind, yearGoalErrorText, yearGoalSavedText, yearGoalText } from './stats-copy'
 
 type YearGoal = Extract<ReadingStatsState, { state: 'ready' }>['yearGoal']
 
-const METER_LABELS: Record<YearGoalKind, (year: number) => string> = {
-  books: (year) => `Books finished in ${year} against your goal`,
-  hours: (year) => `Hours read and listened in ${year} against your goal`,
+const METER_LABELS: Record<YearGoalKind, (year: number) => MessageDescriptor> = {
+  books: (year) => msg`Books finished in ${year} against your goal`,
+  hours: (year) => msg`Hours read and listened in ${year} against your goal`,
 }
 
 const HINT_ID = 'stats-year-hint'
@@ -20,15 +23,16 @@ const HINT_ID = 'stats-year-hint'
 const countFromBox = (text: string): number | null => (text.trim() === '' ? null : Number(text))
 
 function Progress({ kind, pace, year }: { kind: YearGoalKind; pace: YearPace; year: number }) {
+  const { t, i18n } = useLingui()
   return (
     <li>
       <p className="text-[15px] text-body" data-testid={`stats-year-${kind}-progress`}>
-        <span className="font-semibold text-ink">{yearGoalLine(pace, kind, year)}</span>
-        <span className="text-muted"> · {paceLine(pace, kind)}</span>
+        <span className="font-semibold text-ink">{yearGoalText(i18n, pace, kind, year)}</span>
+        <span className="text-muted"> · {paceText(i18n, pace, kind)}</span>
       </p>
       <meter
         className="mt-2 h-3 w-full"
-        aria-label={METER_LABELS[kind](year)}
+        aria-label={t(METER_LABELS[kind](year))}
         min={0}
         max={pace.goal}
         value={Math.min(pace.done, pace.goal)}
@@ -38,6 +42,7 @@ function Progress({ kind, pace, year }: { kind: YearGoalKind; pace: YearPace; ye
 }
 
 export function YearGoalForm({ yearGoal }: { yearGoal: YearGoal }) {
+  const { t, i18n } = useLingui()
   const router = useRouter()
   const { year } = yearGoal
   const [books, setBooks] = useState(String(yearGoal.books?.goal ?? ''))
@@ -69,7 +74,9 @@ export function YearGoalForm({ yearGoal }: { yearGoal: YearGoal }) {
   return (
     <form onSubmit={onSubmit} className="mt-8 border-t border-line pt-6">
       <fieldset>
-        <legend className="text-[14px] font-medium text-ink">Yearly goals</legend>
+        <legend className="text-[14px] font-medium text-ink">
+          <Trans>Yearly goals</Trans>
+        </legend>
         {paces.length > 0 && (
           <ul className="mt-3 space-y-4">
             {paces.map(({ kind, pace }) => (
@@ -79,7 +86,7 @@ export function YearGoalForm({ yearGoal }: { yearGoal: YearGoal }) {
         )}
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <TextField
-            label={`Books to finish in ${year}`}
+            label={t`Books to finish in ${year}`}
             name="year-books"
             id="stats-year-books"
             data-testid="stats-year-books"
@@ -93,7 +100,7 @@ export function YearGoalForm({ yearGoal }: { yearGoal: YearGoal }) {
             onChange={(e) => setBooks(e.target.value)}
           />
           <TextField
-            label={`Hours to read and listen in ${year}`}
+            label={t`Hours to read and listen in ${year}`}
             name="year-hours"
             id="stats-year-hours"
             data-testid="stats-year-hours"
@@ -108,20 +115,20 @@ export function YearGoalForm({ yearGoal }: { yearGoal: YearGoal }) {
           />
         </div>
         <p id={HINT_ID} className="mt-2 text-[13px] text-muted">
-          Leave a box blank for no goal.
+          <Trans>Leave a box blank for no goal.</Trans>
         </p>
       </fieldset>
       <Button data-testid="stats-year-goal-save" disabled={saving} className="mt-4">
-        {saving ? 'Saving…' : 'Save yearly goals'}
+        {saving ? t`Saving…` : t`Save yearly goals`}
       </Button>
       {saved && (
         <Notice kind="success" data-testid="stats-year-goal-saved">
-          {yearGoalSavedLine(saved)}
+          {yearGoalSavedText(i18n, saved)}
         </Notice>
       )}
       {problem && (
         <Notice kind="error" data-testid="stats-year-goal-error">
-          {YEAR_GOAL_ERRORS[problem]}
+          {yearGoalErrorText(i18n, problem)}
         </Notice>
       )}
     </form>

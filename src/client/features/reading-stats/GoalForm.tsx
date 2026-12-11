@@ -1,12 +1,14 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { deviceZone } from '~/client/features/sync/outbox'
 import { GOAL_CHOICES } from '~/shared/reading-stats/goals'
 import { type GoalProblem, saveGoal } from './stats-client'
-import { GOAL_ERRORS, goalChoiceLabel, goalSavedLine } from './stats-copy'
+import { GOAL_ERRORS, goalChoiceText, goalSavedText } from './stats-copy'
 
 export function GoalForm({ goalMinutes }: { goalMinutes: number }) {
+  const { t, i18n } = useLingui()
   const router = useRouter()
   const [minutes, setMinutes] = useState(goalMinutes)
   const [saving, setSaving] = useState(false)
@@ -31,7 +33,7 @@ export function GoalForm({ goalMinutes }: { goalMinutes: number }) {
   return (
     <form onSubmit={onSubmit}>
       <label htmlFor="stats-goal" className="block text-[14px] font-medium text-ink">
-        Daily goal
+        <Trans>Daily goal</Trans>
       </label>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <select
@@ -43,22 +45,22 @@ export function GoalForm({ goalMinutes }: { goalMinutes: number }) {
         >
           {GOAL_CHOICES.map((choice) => (
             <option key={choice} value={choice}>
-              {goalChoiceLabel(choice)}
+              {goalChoiceText(i18n, choice)}
             </option>
           ))}
         </select>
         <Button data-testid="stats-goal-save" disabled={saving}>
-          {saving ? 'Saving…' : 'Save goal'}
+          {saving ? t`Saving…` : t`Save goal`}
         </Button>
       </div>
       {saved !== null && (
         <Notice kind="success" data-testid="stats-goal-saved">
-          {goalSavedLine(saved)}
+          {goalSavedText(i18n, saved)}
         </Notice>
       )}
       {problem && (
         <Notice kind="error" data-testid="stats-goal-error">
-          {GOAL_ERRORS[problem]}
+          {t(GOAL_ERRORS[problem])}
         </Notice>
       )}
     </form>

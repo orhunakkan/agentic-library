@@ -7,6 +7,7 @@ vi.mock('~/client/features/reading-stats/reading-time', () => ({ flushReadingTim
 import { Route } from '~/routes/account/stats/index'
 import type { ReadingStatsState } from '~/shared/reading-stats/contract'
 import { addDays } from '~/shared/reading-stats/days'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { pageText, shownText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
 
@@ -222,7 +223,7 @@ describe('the reading stats page’s text', () => {
   })
 
   it.each(SAVES)('says what saving did in English as before: %s', async (_state, form, response) => {
-    fetchSpy.mockResolvedValue(response)
+    fetchSpy.mockResolvedValue(response.clone())
     server.getReadingStats.mockResolvedValue(FULL)
     await open()
     await page.getByTestId(form === 'goal' ? 'stats-goal-save' : 'stats-year-goal-save').click()
@@ -233,7 +234,7 @@ describe('the reading stats page’s text', () => {
   it.each(UNFINISHES)(
     'says what marking a book not finished did in English as before: %s',
     async (_state, response) => {
-      fetchSpy.mockResolvedValue(response)
+      fetchSpy.mockResolvedValue(response.clone())
       server.getReadingStats.mockResolvedValue(FULL)
       await open()
       await page.getByTestId('stats-unfinish').first().click()
@@ -241,4 +242,39 @@ describe('the reading stats page’s text', () => {
       expect(noticeText()).toMatchSnapshot()
     },
   )
+})
+
+describe('the reading stats page in the pseudo-locale', () => {
+  const openPseudo = () =>
+    mountRoute(
+      Route,
+      '/account/stats/',
+      { sourceUrl: null },
+      { url: '/account/stats', context: { viewer: { username: 'ádá' }, locale: 'en-XA' } },
+    )
+
+  it.each(TEXT_STATES)('leaves no English: %s', async (_state, answer) => {
+    server.getReadingStats.mockResolvedValue(answer)
+    const router = await openPseudo()
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
+  })
+
+  it.each(SAVES)('leaves no English in what saving did: %s', async (_state, form, response) => {
+    fetchSpy.mockResolvedValue(response.clone())
+    server.getReadingStats.mockResolvedValue(FULL)
+    await openPseudo()
+    await page.getByTestId(form === 'goal' ? 'stats-goal-save' : 'stats-year-goal-save').click()
+    await expect.poll(noticeText).not.toEqual([])
+    expect(untranslatedWords(noticeText())).toEqual([])
+  })
+
+  it.each(UNFINISHES)('leaves no English in what marking a book not finished did: %s', async (_state, response) => {
+    fetchSpy.mockResolvedValue(response.clone())
+    server.getReadingStats.mockResolvedValue(FULL)
+    await openPseudo()
+    await page.getByTestId('stats-unfinish').first().click()
+    await expect.poll(noticeText).not.toEqual([])
+    expect(untranslatedWords(noticeText())).toEqual([])
+  })
 })

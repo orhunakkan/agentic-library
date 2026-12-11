@@ -1,32 +1,38 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { BookCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Notice, Section } from '~/client/features/account/ui'
-import {
-  busiestMonthLine,
-  highlightsLine,
-  rereadsNote,
-  runLine,
-  yearEmptyLine,
-  yearReviewHref,
-  yearTitle,
-} from '~/shared/reading-stats/year-copy'
+import { formatNumber } from '~/shared/i18n/intl-format'
+import { yearReviewHref } from '~/shared/reading-stats/year-copy'
 import type { YearReview, YearReviewState } from '~/shared/reading-stats/year-review'
-import { finishedDateLine, formatDuration, totalsLine } from './stats-copy'
+import { durationText, finishedDateText, totalsText } from './stats-copy'
 import { YearImage } from './YearImage'
+import {
+  booksFinishedText,
+  busiestMonthText,
+  daysText,
+  highlightsText,
+  noBooksFinishedText,
+  runText,
+  yearEmptyText,
+  yearTitleText,
+} from './year-text'
 
 type Shown = Exclude<YearReviewState, { state: 'signed_out' } | { state: 'not_found' }>
 
-export const YEAR_REVIEW_UNAVAILABLE = 'Your year in review can’t be loaded right now. Try again in a moment.'
+export const YEAR_REVIEW_UNAVAILABLE = msg`Your year in review can’t be loaded right now. Try again in a moment.`
 
 const linkClass = 'font-medium text-ink transition [overflow-wrap:anywhere] hover:text-accent'
 
 export function YearReviewPage({ data }: { data: Shown }) {
+  const { t, i18n } = useLingui()
   if (data.state === 'unavailable') {
     return (
-      <AccountPage eyebrow="Reading stats" title="Year in review" titleTestId="year-review-title">
+      <AccountPage eyebrow={t`Reading stats`} title={t`Year in review`} titleTestId="year-review-title">
         <Notice kind="error" data-testid="year-review-unavailable">
-          {YEAR_REVIEW_UNAVAILABLE}
+          {t(YEAR_REVIEW_UNAVAILABLE)}
         </Notice>
       </AccountPage>
     )
@@ -36,21 +42,21 @@ export function YearReviewPage({ data }: { data: Shown }) {
     review.readingSeconds + review.listeningSeconds === 0 && review.finished.length === 0 && review.highlights === 0
   return (
     <AccountPage
-      eyebrow="Reading stats"
-      title={yearTitle(review.year, review.complete)}
+      eyebrow={t`Reading stats`}
+      title={yearTitleText(i18n, review.year, review.complete)}
       titleTestId="year-review-title"
     >
       {empty ? (
         <p className="mt-10 text-[15px] leading-relaxed text-muted" data-testid="year-review-empty">
-          {yearEmptyLine(review.year, review.complete)}
+          {yearEmptyText(i18n, review.year, review.complete)}
         </p>
       ) : (
         <>
           <YearImage review={review} />
-          <Section id="numbers" title="The year in numbers">
+          <Section id="numbers" title={t`The year in numbers`}>
             <YearNumbers review={review} />
           </Section>
-          <Section id="books" title="Books you finished">
+          <Section id="books" title={t`Books you finished`}>
             <YearBooks review={review} />
           </Section>
         </>
@@ -77,37 +83,35 @@ const value = 'block text-[16px] font-semibold text-ink tabular'
 const detail = 'block text-[13px] text-muted'
 
 function YearNumbers({ review }: { review: YearReview }) {
-  const rereads = rereadsNote(review.finished.filter((b) => b.reread).length)
-  const books = review.finished.length
+  const { t, i18n } = useLingui()
+  const rereads = review.finished.filter((b) => b.reread).length
   const most = review.mostHighlighted
   return (
     <dl className="divide-y divide-line">
-      <Stat id="time" label="Time reading and listening">
-        <span className={value}>{formatDuration(review.readingSeconds + review.listeningSeconds)}</span>
+      <Stat id="time" label={t`Time reading and listening`}>
+        <span className={value}>{durationText(i18n, review.readingSeconds + review.listeningSeconds)}</span>
         <span className={detail}>
-          {totalsLine({ reading: review.readingSeconds, listening: review.listeningSeconds })}
+          {totalsText(i18n, { reading: review.readingSeconds, listening: review.listeningSeconds })}
         </span>
       </Stat>
-      <Stat id="days" label="Days read">
-        <span
-          className={value}
-        >{`${review.daysRead.toLocaleString('en-GB')} ${review.daysRead === 1 ? 'day' : 'days'}`}</span>
+      <Stat id="days" label={t`Days read`}>
+        <span className={value}>{daysText(i18n, review.daysRead)}</span>
       </Stat>
-      <Stat id="run" label="Longest run">
-        <span className={value}>{runLine(review.longestRun)}</span>
+      <Stat id="run" label={t`Longest run`}>
+        <span className={value}>{runText(i18n, review.longestRun)}</span>
       </Stat>
-      <Stat id="month" label="Busiest month">
-        <span className={value}>{review.busiestMonth ? busiestMonthLine(review.busiestMonth.month) : 'None'}</span>
-      </Stat>
-      <Stat id="finished" label="Books finished">
+      <Stat id="month" label={t`Busiest month`}>
         <span className={value}>
-          {`${books.toLocaleString('en-GB')} ${books === 1 ? 'book' : 'books'}${rereads ? ` ${rereads}` : ''}`}
+          {review.busiestMonth ? busiestMonthText(i18n, review.busiestMonth.month) : t`None`}
         </span>
       </Stat>
-      <Stat id="highlights" label="Highlights made">
-        <span className={value}>{review.highlights.toLocaleString('en-GB')}</span>
+      <Stat id="finished" label={t`Books finished`}>
+        <span className={value}>{booksFinishedText(i18n, review.finished.length, rereads)}</span>
       </Stat>
-      <Stat id="most" label="Most highlighted">
+      <Stat id="highlights" label={t`Highlights made`}>
+        <span className={value}>{formatNumber(i18n.locale, review.highlights)}</span>
+      </Stat>
+      <Stat id="most" label={t`Most highlighted`}>
         {most ? (
           <>
             <span className={value}>
@@ -119,10 +123,10 @@ function YearNumbers({ review }: { review: YearReview }) {
                 most.title
               )}
             </span>
-            <span className={detail}>{highlightsLine(most.count)}</span>
+            <span className={detail}>{highlightsText(i18n, most.count)}</span>
           </>
         ) : (
-          <span className={value}>None</span>
+          <span className={value}>{t`None`}</span>
         )}
       </Stat>
     </dl>
@@ -130,8 +134,9 @@ function YearNumbers({ review }: { review: YearReview }) {
 }
 
 function YearBooks({ review }: { review: YearReview }) {
+  const { i18n } = useLingui()
   if (review.finished.length === 0) {
-    return <p className="text-[15px] text-muted">{`No books finished in ${review.year}.`}</p>
+    return <p className="text-[15px] text-muted">{noBooksFinishedText(i18n, review.year)}</p>
   }
   /** Mid-year, so a finish date in the review's own year reads without its year. */
   const inYear = new Date(review.year, 6, 1)
@@ -156,10 +161,14 @@ function YearBooks({ review }: { review: YearReview }) {
             {book.author && <p className="text-muted">{book.author}</p>}
             <p className="text-muted">
               <time dateTime={book.finishedAt} suppressHydrationWarning>
-                {finishedDateLine(book.finishedAt, inYear)}
+                {finishedDateText(i18n, book.finishedAt, inYear)}
               </time>
             </p>
-            {book.reread && <p className="text-muted">Read again</p>}
+            {book.reread && (
+              <p className="text-muted">
+                <Trans>Read again</Trans>
+              </p>
+            )}
           </div>
         </li>
       ))}
@@ -168,15 +177,16 @@ function YearBooks({ review }: { review: YearReview }) {
 }
 
 function OtherYears({ year, years }: { year: number; years: number[] }) {
+  const { t } = useLingui()
   const others = years.filter((y) => y !== year)
   return (
-    <nav aria-label="Other years" className="mt-10 flex flex-wrap items-center gap-2">
+    <nav aria-label={t`Other years`} className="mt-10 flex flex-wrap items-center gap-2">
       <AppLink
         href="/account/stats"
         data-testid="year-review-stats"
         className="mr-2 text-[14.5px] font-medium text-muted underline underline-offset-4 transition hover:text-ink"
       >
-        All reading stats
+        <Trans>All reading stats</Trans>
       </AppLink>
       {others.map((other) => (
         <AppLink

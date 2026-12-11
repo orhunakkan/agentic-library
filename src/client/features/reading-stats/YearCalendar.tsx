@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { CalendarDay } from '~/shared/reading-stats/contract'
@@ -25,18 +26,19 @@ const cellClass = (level: CalendarLevel) => cn('rounded-[2px]', LEVEL_CLASSES[le
  * The sizes and the scrolling are inline styles, as they hold however the stylesheet loads.
  */
 export function YearCalendar({ calendar }: { calendar: CalendarDay[] }) {
+  const { t, i18n } = useLingui()
   const scroller = useRef<HTMLElement>(null)
   useEffect(() => {
     const box = scroller.current
     if (box) box.scrollLeft = box.scrollWidth
   }, [])
-  const weeks = calendarWeeks(calendar)
+  const weeks = calendarWeeks(calendar, i18n.locale)
   return (
     <div data-testid="stats-calendar">
       {/** A box that scrolls is in the tab order, so it is a named region a keyboard can scroll, around the hidden grid. */}
       <section
         ref={scroller}
-        aria-label="The last year, day by day"
+        aria-label={t`The last year, day by day`}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling box needs focus for a keyboard to scroll it.
         tabIndex={0}
         className="rounded-md pb-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent forced-colors:forced-color-adjust-none"
@@ -59,7 +61,9 @@ export function YearCalendar({ calendar }: { calendar: CalendarDay[] }) {
         </div>
       </section>
       <div aria-hidden className="mt-2 flex items-center justify-end gap-1 text-[12px] text-muted">
-        <span className="mr-1">Less</span>
+        <span className="mr-1">
+          <Trans>Less</Trans>
+        </span>
         {([0, 1, 2, 3, 4] as const).map((level) => (
           <span
             key={level}
@@ -67,18 +71,26 @@ export function YearCalendar({ calendar }: { calendar: CalendarDay[] }) {
             style={{ width: CELL_PX, height: CELL_PX }}
           />
         ))}
-        <span className="ml-1">More</span>
+        <span className="ml-1">
+          <Trans>More</Trans>
+        </span>
       </div>
       <table className="sr-only">
-        <caption>Your reading by month, the last year</caption>
+        <caption>
+          <Trans>Your reading by month, the last year</Trans>
+        </caption>
         <thead>
           <tr>
-            <th scope="col">Month</th>
-            <th scope="col">Days read and time</th>
+            <th scope="col">
+              <Trans>Month</Trans>
+            </th>
+            <th scope="col">
+              <Trans>Days read and time</Trans>
+            </th>
           </tr>
         </thead>
         <tbody>
-          {monthRows(calendar).map((row) => (
+          {monthRows(calendar, i18n).map((row) => (
             <tr key={row.month} data-testid="stats-calendar-month">
               <th scope="row">{row.label}</th>
               <td>{row.line}</td>

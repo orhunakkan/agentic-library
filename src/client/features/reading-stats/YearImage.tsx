@@ -1,17 +1,22 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Download, Share2 } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { Notice } from '~/client/features/account/ui'
 import { canShareImage, shareImage } from '~/client/lib/share-file'
-import { yearImageAlt, yearReviewHref } from '~/shared/reading-stats/year-copy'
+import { yearReviewHref } from '~/shared/reading-stats/year-copy'
 import type { YearReview } from '~/shared/reading-stats/year-review'
+import { yearImageAltText } from './year-text'
 
-export const SHARE_FAILED = 'Couldn’t share the image. Download it instead.'
+export const SHARE_FAILED = msg`Couldn’t share the image. Download it instead.`
 
 const action =
   'inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-[14px] font-semibold text-ink transition hover:bg-panel disabled:opacity-50'
 
 /** The year's card as the server draws it, with a choice to hide covers and titles, and ways to save or share it. */
 export function YearImage({ review }: { review: YearReview }) {
+  const { t, i18n } = useLingui()
+  const { year } = review
   const [titles, setTitles] = useState(true)
   const [canShare, setCanShare] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -26,7 +31,7 @@ export function YearImage({ review }: { review: YearReview }) {
   const share = async () => {
     setSharing(true)
     setFailed(false)
-    const result = await shareImage(src, fileName, `My ${review.year} in reading`)
+    const result = await shareImage(src, fileName, t`My ${year} in reading`)
     setSharing(false)
     if (result === 'failed' || result === 'unsupported') setFailed(true)
   }
@@ -35,7 +40,7 @@ export function YearImage({ review }: { review: YearReview }) {
     <figure className="mt-8">
       <img
         src={src}
-        alt={yearImageAlt(review, titles)}
+        alt={yearImageAltText(i18n, review, titles)}
         width={1080}
         height={1350}
         data-testid="year-review-image"
@@ -51,11 +56,11 @@ export function YearImage({ review }: { review: YearReview }) {
             data-testid="year-review-titles"
             className="size-4 accent-accent"
           />
-          Show book covers and titles
+          <Trans>Show book covers and titles</Trans>
         </label>
         <a href={src} download={fileName} data-testid="year-review-download" className={action}>
           <Download className="size-4" aria-hidden />
-          Download image
+          <Trans>Download image</Trans>
         </a>
         {canShare && (
           <button
@@ -66,13 +71,13 @@ export function YearImage({ review }: { review: YearReview }) {
             className={action}
           >
             <Share2 className="size-4" aria-hidden />
-            Share image
+            <Trans>Share image</Trans>
           </button>
         )}
       </figcaption>
       {failed && (
         <Notice kind="error" data-testid="year-review-share-error">
-          {SHARE_FAILED}
+          {t(SHARE_FAILED)}
         </Notice>
       )}
     </figure>

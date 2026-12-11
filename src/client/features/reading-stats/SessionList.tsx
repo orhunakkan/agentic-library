@@ -1,21 +1,23 @@
+import { useLingui } from '@lingui/react/macro'
 import { AppLink } from '~/client/components/AppLink'
 import { DateTime } from '~/client/features/account/ui'
 import type { SessionStats } from '~/shared/reading-stats/contract'
-import { formatDuration, SESSION_KINDS, SESSIONS_EMPTY, sessionBookTitle, sessionSpeedLine } from './stats-copy'
+import { durationText, SESSION_KINDS, SESSIONS_EMPTY, sessionBookTitle, sessionSpeedText } from './stats-copy'
 
 /** The newest sessions: when each started, in the reader's zone, its book, its kind and time, and its speed. */
 export function SessionList({ sessions, zone }: { sessions: SessionStats[]; zone: string }) {
+  const { t, i18n } = useLingui()
   if (sessions.length === 0) {
     return (
       <p className="text-[15px] text-muted" data-testid="stats-sessions-empty">
-        {SESSIONS_EMPTY}
+        {t(SESSIONS_EMPTY)}
       </p>
     )
   }
   return (
     <ul className="divide-y divide-line">
       {sessions.map((session) => {
-        const title = sessionBookTitle(session.title)
+        const title = sessionBookTitle(i18n, session.title)
         return (
           <li
             key={session.id}
@@ -42,11 +44,11 @@ export function SessionList({ sessions, zone }: { sessions: SessionStats[]; zone
             </div>
             <div className="text-right text-[13.5px]">
               <p className="font-medium text-ink tabular" data-testid="stats-session-kind">
-                {`${SESSION_KINDS[session.kind]} · ${formatDuration(session.seconds)}`}
+                {`${t(SESSION_KINDS[session.kind])} · ${durationText(i18n, session.seconds)}`}
               </p>
               {session.wordsPerMinute !== null && (
                 <p className="text-muted" data-testid="stats-session-speed">
-                  {sessionSpeedLine(session.wordsPerMinute)}
+                  {sessionSpeedText(i18n, session.wordsPerMinute)}
                 </p>
               )}
             </div>

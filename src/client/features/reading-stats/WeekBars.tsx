@@ -1,8 +1,10 @@
+import { useLingui } from '@lingui/react'
 import { cn } from '~/client/lib/cn'
 import type { DayStats } from '~/shared/reading-stats/contract'
 import { dayLabel, dayName } from './stats-copy'
 
 export function WeekBars({ week, today, goalMinutes }: { week: DayStats[]; today: string; goalMinutes: number }) {
+  const { i18n } = useLingui()
   const totalOf = (d: DayStats) => d.readingSeconds + d.listeningSeconds
   const goalSeconds = goalMinutes * 60
   const scale = Math.max(goalSeconds, ...week.map(totalOf), 1)
@@ -13,7 +15,7 @@ export function WeekBars({ week, today, goalMinutes }: { week: DayStats[]; today
         const seconds = totalOf(dayStats)
         return (
           <li key={dayStats.day} data-testid="stats-day" data-key={dayStats.day} className="min-w-0">
-            <span className="sr-only">{dayName(dayStats.day, seconds, dayStats.met)}</span>
+            <span className="sr-only">{dayName(i18n, dayStats.day, seconds, dayStats.met)}</span>
             <div aria-hidden className="flex flex-col items-center gap-2">
               <div className="relative h-32 w-full max-w-10 rounded-lg bg-inset">
                 <div
@@ -30,7 +32,7 @@ export function WeekBars({ week, today, goalMinutes }: { week: DayStats[]; today
                 />
               </div>
               <span className={cn('text-[12.5px]', dayStats.day === today ? 'font-semibold text-ink' : 'text-muted')}>
-                {dayLabel(dayStats.day, today)}
+                {dayLabel(i18n, dayStats.day, today)}
               </span>
               <span className="text-[13px] font-medium text-ink tabular">{Math.floor(seconds / 60)}</span>
             </div>
