@@ -1,0 +1,197 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`FreeBooks’ text > reads in English as it did before translation: before a search 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: fetching a book 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Ṕŕíðé àńð Ṕŕéĵúðíćé",
+  "Ĵàńé Àúŝţéń",
+  "Fetching…",
+  "Ṕŕíðé àńð Ṕŕéĵúðíćé",
+  "Ḿéḿóíŕ",
+  "Import",
+  "Ḿéḿóíŕ",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: searching 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Searching…",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: when a search fails: busy 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Project Gutenberg is busy. Try again in a minute.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: when a search fails: failed 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Something went wrong. Try again in a few minutes.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: when a search fails: not_found 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Project Gutenberg doesn’t have that book any more.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: when a search fails: offline 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "You’re offline. Check your connection and try again.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: when a search fails: signed_out 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "You’re signed out. Sign in again to search.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: when a search fails: too_large 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "That book’s file is larger than 50 MB.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: when a search fails: unavailable 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Project Gutenberg can’t be reached just now. Try again later.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: when searches are limited for 1 minutes 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "You’ve searched or fetched many free books this hour. Try again in 1 minute.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: when searches are limited for 5 minutes 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "You’ve searched or fetched many free books this hour. Try again in 5 minutes.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: with a book handed to the importer 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Ṕŕíðé àńð Ṕŕéĵúðíćé is open for review under Import a book.",
+  "Ṕŕíðé àńð Ṕŕéĵúðíćé",
+  "Ĵàńé Àúŝţéń",
+  "Import",
+  "Ṕŕíðé àńð Ṕŕéĵúðíćé",
+  "Ḿéḿóíŕ",
+  "Import",
+  "Ḿéḿóíŕ",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: with a search too short 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Search for 2 to 200 characters.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: with import blocked 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Ŵàíţ",
+  "Ṕŕíðé àńð Ṕŕéĵúðíćé",
+  "Ĵàńé Àúŝţéń",
+  "Import",
+  "Ṕŕíðé àńð Ṕŕéĵúðíćé",
+  "Ḿéḿóíŕ",
+  "Import",
+  "Ḿéḿóíŕ",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: with nothing found 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "No books found.",
+]
+`;
+
+exports[`FreeBooks’ text > reads in English as it did before translation: with results and more to come 1`] = `
+[
+  "Free public-domain books",
+  "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account.",
+  "Title or author",
+  "Search",
+  "Ṕŕíðé àńð Ṕŕéĵúðíćé",
+  "Ĵàńé Àúŝţéń",
+  "Import",
+  "Ṕŕíðé àńð Ṕŕéĵúðíćé",
+  "Ḿéḿóíŕ",
+  "Import",
+  "Ḿéḿóíŕ",
+  "More results",
+]
+`;

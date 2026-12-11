@@ -9,6 +9,7 @@ import { SHARE_CACHE, SHARE_NAME_HEADER, SHARE_SAVED_HEADER, sharedFileUrl } fro
 import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, type TestLocale, visibleText } from '../../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
 const server = vi.hoisted(() => ({ getMyBooksPage: vi.fn() }))
@@ -364,5 +365,131 @@ describe('My books’ files from your email', () => {
     await expect.element(page.getByRole('button', { name: 'Choose book files' })).toBeVisible()
     expect(page.getByTestId('mail-offer').query()).toBeNull()
     expect(page.getByTestId('mail-file').query()).toBeNull()
+  })
+})
+
+/** A book or audiobook on the list, its title and author accented, as data stays as it is in every language. */
+const listed = (id: string, title: string, audioMs: number | null, chapterCount = 3) => ({
+  id,
+  title,
+  author: 'Àðà Ŀóvéłàćé',
+  chapterCount,
+  importedAt: '2026-12-04T10:00:00.000Z',
+  href: `/account/books/${id}`,
+  readHref: `/account/books/${id}/read`,
+  htmlBytes: 100,
+  cover: privateCover(title),
+  image: null,
+  audioMs,
+})
+
+/** A file emailed to the reader, from a sender named or not, verified or not. */
+const mailed = (
+  id: string,
+  sender: { name: string; address: string },
+  senderVerified: boolean,
+  fileName: string | null,
+) => ({
+  id,
+  kind: 'file',
+  subject: 'Ƒŵð: à ƀóóķ',
+  sender,
+  senderVerified,
+  receivedAt: '2026-12-09T09:00:00.000Z',
+  bytes: 1_500_000,
+  fileName,
+})
+
+const MAIL_FILES = [
+  mailed('7a8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b', { name: 'Ğŕàćé', address: 'ğŕàćé@éxàḿṕłé.óŕğ' }, true, 'fíéłð.epub'),
+  mailed('8a8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b', { name: '', address: 'ĥóṕṕéŕ@éxàḿṕłé.óŕğ' }, false, null),
+  mailed('9a8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b', { name: '', address: '' }, false, 'ńóţéŝ.epub'),
+]
+
+/** What the page's loader answers with, on top of the empty page every test starts with. */
+type PageData = Record<string, unknown>
+
+/** Each state of the page: its address, what the loader answers, and what to do once it shows. */
+const TEXT_STATES: [string, string, PageData, (() => Promise<string>)?][] = [
+  ['empty, with free books', '', {}],
+  ['empty, without free books', '', { freeBooks: false }],
+  [
+    'with books and an audiobook',
+    '',
+    {
+      books: [
+        listed('book-1', 'Ğàŕðéń Ðíàŕý', null),
+        listed('book-2', 'Óńé Ćĥàṕţéŕ', null, 1),
+        listed('book-3', 'Ƒíéłð Ńóţéŝ', 3_660_000),
+      ],
+      bookCount: 3,
+      audiobooks: true,
+    },
+  ],
+  ['after importing a book', '?status=imported', {}],
+  ['after deleting a book', '?status=deleted', {}],
+  ['after a book that wasn’t found', '?error=missing', {}],
+  ['after a request that wasn’t understood', '?error=invalid', {}],
+  ['after something went wrong', '?error=unavailable', {}],
+  ['offering the Folio address', '', { mailOffer: true }],
+  ['with files from email', '', { mailFiles: MAIL_FILES }],
+  [
+    'with an emailed file that can’t be fetched',
+    '',
+    { mailFiles: MAIL_FILES.slice(0, 1) },
+    async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}, { status: 404 }))
+      await page.getByTestId('mail-file-import').click()
+      return 'mail-file-error'
+    },
+  ],
+  [
+    'with an emailed file that can’t be discarded',
+    '',
+    { mailFiles: MAIL_FILES.slice(0, 1) },
+    async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}, { status: 500 }))
+      await page.getByTestId('mail-file-discard').click()
+      return 'mail-file-error'
+    },
+  ],
+  [
+    'with a full library and free books found',
+    '',
+    { bookCount: DEFAULT_LIMITS.books },
+    async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+        Response.json({ books: [{ id: 1342, title: 'Ṕŕíðé', author: 'Àúŝţéń' }], next: false }),
+      )
+      await userEvent.fill(page.getByTestId('free-books-query'), 'àúŝţéń')
+      await page.getByTestId('free-books-submit').click()
+      return 'free-books-blocked'
+    },
+  ],
+  ['with a shared file that is gone', `?shared=${SHARE_ID}`, {}, async () => 'import-pick-error'],
+  ['with a shared file too large to keep', '?shared=too-large', {}, async () => 'import-pick-error'],
+]
+
+/**
+ * The page's text with each time written as its ISO value: a time is shown in the device's time zone, which a test
+ * machine may set to anything, and Intl writes it in words of its own, such as a month's name.
+ */
+function textWithoutTimes(): string[] {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+  return visibleText(document.body)
+}
+
+async function openState(query: string, data: PageData, act: (() => Promise<string>) | undefined, locale: TestLocale) {
+  server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), ...data })
+  const router = await open(query, { ...SIGNED_IN, viewer: { username: 'àðà' }, locale })
+  await expect.element(page.getByTestId('import-file').or(page.getByTestId('import-pick-error'))).toBeVisible()
+  if (act) await expect.element(page.getByTestId(await act()).first()).toBeVisible()
+  return router
+}
+
+describe('My books’ text', () => {
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, query, data, act) => {
+    const router = await openState(query, data, act, 'en')
+    expect({ title: pageTitle(router), text: textWithoutTimes() }).toMatchSnapshot()
   })
 })

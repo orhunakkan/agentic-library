@@ -1,9 +1,11 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { FreeBooks } from '~/client/features/gutenberg/FreeBooks'
 import type { GutenbergProblem } from '~/client/features/gutenberg/gutenberg-client'
 import type { GutenbergSearchAnswer } from '~/shared/gutenberg/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { type TestLocale, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 type Searched = { ok: true; value: GutenbergSearchAnswer } | { ok: false; problem: GutenbergProblem }
@@ -175,5 +177,116 @@ describe('FreeBooks', () => {
       .toHaveAccessibleDescription('Finish the import above first, then choose another book.')
     expect(client.fetchGutenbergFile).not.toHaveBeenCalled()
     expect(onFile).not.toHaveBeenCalled()
+  })
+})
+
+/** Books whose titles and authors are accented, as data stays as it is in every language. */
+const ACCENTED = [
+  { id: 1342, title: 'Ṕŕíðé àńð Ṕŕéĵúðíćé', author: 'Ĵàńé Àúŝţéń' },
+  { id: 17797, title: 'Ḿéḿóíŕ', author: null },
+]
+
+/** Searches with the search field and button found by test id, as their names change with the language. */
+async function searchFor(query: string) {
+  await userEvent.fill(page.getByTestId('free-books-query'), query)
+  await page.getByTestId('free-books-submit').click()
+}
+
+const found = (next: boolean): Searched => ({ ok: true, value: { books: ACCENTED, next } })
+
+/** Each state, with what puts the search in it; each resolves to the test id of what shows it. */
+const TEXT_STATES: [string, () => Promise<string>, string?][] = [
+  ['before a search', async () => 'free-books-query'],
+  [
+    'searching',
+    async () => {
+      client.searchGutenberg.mockReturnValue(new Promise(() => {}))
+      await searchFor('àúŝţéń')
+      return 'free-books-status'
+    },
+  ],
+  [
+    'with results and more to come',
+    async () => {
+      client.searchGutenberg.mockResolvedValue(found(true))
+      await searchFor('àúŝţéń')
+      return 'free-books-more'
+    },
+  ],
+  [
+    'with nothing found',
+    async () => {
+      client.searchGutenberg.mockResolvedValue({ ok: true, value: { books: [], next: false } })
+      await searchFor('xqzzyv')
+      return 'free-books-none'
+    },
+  ],
+  [
+    'with import blocked',
+    async () => {
+      client.searchGutenberg.mockResolvedValue(found(false))
+      await searchFor('àúŝţéń')
+      return 'free-books-blocked'
+    },
+    'Ŵàíţ',
+  ],
+  [
+    'fetching a book',
+    async () => {
+      client.searchGutenberg.mockResolvedValue(found(false))
+      client.fetchGutenbergFile.mockReturnValue(new Promise(() => {}))
+      await searchFor('àúŝţéń')
+      await page.getByTestId('free-books-import').first().click()
+      return 'free-books-import'
+    },
+  ],
+  [
+    'with a book handed to the importer',
+    async () => {
+      client.searchGutenberg.mockResolvedValue(found(false))
+      client.fetchGutenbergFile.mockResolvedValue(new File(['PK'], 'ṕğ1342.epub'))
+      await searchFor('àúŝţéń')
+      await page.getByTestId('free-books-import').first().click()
+      await expect.element(page.getByTestId('free-books-status')).toMatchTextContent(/\S/)
+      return 'free-books-status'
+    },
+  ],
+  [
+    'with a search too short',
+    async () => {
+      await searchFor('à')
+      return 'free-books-error'
+    },
+  ],
+  ...(['busy', 'unavailable', 'not_found', 'too_large', 'signed_out', 'offline', 'failed'] as const).map(
+    (code): [string, () => Promise<string>] => [
+      `when a search fails: ${code}`,
+      async () => {
+        client.searchGutenberg.mockResolvedValue({ ok: false, problem: { code } })
+        await searchFor('àúŝţéń')
+        return 'free-books-error'
+      },
+    ],
+  ),
+  ...([1, 5] as const).map((minutes): [string, () => Promise<string>] => [
+    `when searches are limited for ${minutes} minutes`,
+    async () => {
+      const retryAt = new Date(Date.now() + (minutes - 0.5) * 60_000).toISOString()
+      client.searchGutenberg.mockResolvedValue({ ok: false, problem: { code: 'limited', retryAt } })
+      await searchFor('àúŝţéń')
+      return 'free-books-error'
+    },
+  ]),
+]
+
+async function showText(act: () => Promise<string>, locale: TestLocale, importBlocked?: string) {
+  mount(<FreeBooks onFile={() => {}} importBlocked={importBlocked} />, { locale })
+  await expect.element(page.getByTestId(await act()).first()).toBeVisible()
+}
+
+describe('FreeBooks’ text', () => {
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, act, importBlocked) => {
+    await showText(act, 'en', importBlocked)
+    expect(visibleText(document.body)).toMatchSnapshot()
   })
 })

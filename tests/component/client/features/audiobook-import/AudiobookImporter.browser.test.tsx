@@ -1,0 +1,196 @@
+import '~/client/styles/app.css'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { AudiobookImporter } from '~/client/features/audiobook-import/AudiobookImporter'
+import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import chapter1Url from '../../../../fixtures/audio/chapter-1.mp3?url'
+import chapter2Url from '../../../../fixtures/audio/chapter-2.mp3?url'
+import chapter3Url from '../../../../fixtures/audio/chapter-3.mp3?url'
+import threeChaptersUrl from '../../../../fixtures/audio/three-chapters.m4b?url'
+import { type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { mount } from '../../../../support/client/mount'
+
+const realFetch = globalThis.fetch.bind(globalThis)
+
+type Answer = (path: string, init?: RequestInit) => Response | Promise<Response>
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+const AUDIO_ID = 'audio-1'
+
+/** The server taking the audiobook, every chunk of its audio, and its finish. */
+const acceptEverything: Answer = (path, init) => {
+  if (path === '/account/books/new-audiobook') return json(201, { id: AUDIO_ID })
+  const chunk = /\/audio\/\d+\?offset=(\d+)$/.exec(path)
+  if (chunk) return json(200, { received: Number(chunk[1]) + ((init?.body as Blob | undefined)?.size ?? 0) })
+  if (path.endsWith('/audio/finish')) return json(200, { ok: true })
+  return new Response(null, { status: 303 })
+}
+
+let answer: Answer
+
+const pathOf = (input: RequestInfo | URL) =>
+  typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+
+beforeEach(() => {
+  answer = acceptEverything
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const path = pathOf(input)
+    return path.startsWith('/account/') ? answer(path, init) : realFetch(input, init)
+  })
+})
+
+/** Answers the request to `at` with `reply`, and accepts the rest. */
+function refuse(at: (path: string) => boolean, reply: () => Response | Promise<Response>) {
+  answer = (path, init) => (at(path) ? reply() : acceptEverything(path, init))
+}
+
+/** Never answers the request to `at`; resolves once it is asked. */
+function hold(at: (path: string) => boolean): Promise<void> {
+  const asked = Promise.withResolvers<void>()
+  refuse(at, () => {
+    asked.resolve()
+    return new Promise<Response>(() => {})
+  })
+  return asked.promise
+}
+
+async function fixture(url: string, name: string, type: string) {
+  return new File([await (await realFetch(url)).arrayBuffer()], name, { type })
+}
+
+const mp3s = () =>
+  Promise.all(
+    [chapter1Url, chapter2Url, chapter3Url].map((url, i) => fixture(url, `ćĥàṕţéŕ-${i + 1}.mp3`, 'audio/mpeg')),
+  )
+const m4b = async () => [await fixture(threeChaptersUrl, 'ţĥŕéé-ćĥàṕţéŕŝ.m4b', 'audio/mp4')]
+
+function importer(files: File[], locale: TestLocale) {
+  mount(
+    <AudiobookImporter
+      files={files}
+      audioBytesUsed={0}
+      limits={DEFAULT_LIMITS}
+      onImported={async () => {}}
+      onCancel={() => {}}
+    />,
+    { locale },
+  )
+}
+
+/** Opens the review, with the title, author and narrator accented, as the files' own tags are data in English. */
+async function review(files: File[], locale: TestLocale) {
+  importer(files, locale)
+  await expect.element(page.getByTestId('audiobook-import-title')).toBeVisible()
+  await userEvent.fill(page.getByTestId('audiobook-import-title'), 'Ţĥé Ŝàḿṕłé')
+  await userEvent.fill(page.getByTestId('audiobook-import-author'), 'Àðà Ŀóvéłàćé')
+  await userEvent.fill(page.getByTestId('audiobook-import-narrator'), 'Ŕéx Ŕéàðéŕ')
+  for (const [i, title] of page.getByTestId('audiobook-import-chapter-title').elements().entries())
+    await userEvent.fill(title, `Ćĥàṕţéŕ ${i + 1}`)
+}
+
+const submit = () => page.getByTestId('audiobook-import-submit').click()
+
+/** Each state, with what puts the importer in it; each resolves to the test id of what shows it. */
+const STATES: [string, (locale: TestLocale) => Promise<string>][] = [
+  [
+    'reading the files',
+    async (locale) => {
+      const files = await mp3s()
+      for (const file of files) vi.spyOn(file, 'slice').mockReturnValue(new Blob([new Uint8Array(0)]))
+      vi.spyOn(files[0] as File, 'arrayBuffer').mockReturnValue(new Promise(() => {}))
+      importer(files, locale)
+      return 'audiobook-import-reading'
+    },
+  ],
+  [
+    'reviewing MP3 files',
+    async (locale) => {
+      await review(await mp3s(), locale)
+      return 'audiobook-import-submit'
+    },
+  ],
+  [
+    'reviewing an M4B file',
+    async (locale) => {
+      await review(await m4b(), locale)
+      return 'audiobook-import-submit'
+    },
+  ],
+  ...(
+    [
+      ['the library is full', json(409, { error: 'quota', max: 25 })],
+      ['the audiobooks are over their room', json(409, { error: 'quota', scope: 'audio', max: 5 * 1024 ** 3 })],
+      ['the server is short of space', json(409, { error: 'quota', scope: 'server' })],
+      ['too many imports this hour', json(409, { error: 'quota', scope: 'rate' })],
+      ['the audio is copy-protected', json(415, { error: 'drm' })],
+      ['the server can’t read it', json(422, { error: 'unreadable', reason: 'Ńó àúðíó ŝţŕéàḿ' })],
+      ['the server can’t read it, with no reason', json(422, { error: 'unreadable' })],
+      ['the reader was signed out', json(401, { error: 'signed_out' })],
+      ['the upload was lost', json(404, { error: 'incomplete' })],
+      ['the audiobook isn’t valid', json(400, { error: 'invalid' })],
+      ['the server failed', json(500, { error: 'failed' })],
+    ] as const
+  ).map(([refusal, reply]): [string, (locale: TestLocale) => Promise<string>] => [
+    `refused: ${refusal}`,
+    async (locale) => {
+      refuse(
+        (path) => path === '/account/books/new-audiobook',
+        () => reply.clone(),
+      )
+      await review(await mp3s(), locale)
+      await submit()
+      return 'audiobook-import-error'
+    },
+  ]),
+  [
+    'uploading',
+    async (locale) => {
+      const sending = hold((path) => /\/audio\/\d+\?offset=/.test(path))
+      await review(await mp3s(), locale)
+      await submit()
+      await sending
+      return 'audiobook-import-uploading'
+    },
+  ],
+  [
+    'stopped uploading',
+    async (locale) => {
+      refuse(
+        (path) => /\/audio\/1\?offset=/.test(path),
+        () => json(503, {}),
+      )
+      await review(await m4b(), locale)
+      await submit()
+      await expect.element(page.getByTestId('audiobook-import-stopped'), { timeout: 20_000 }).toBeVisible()
+      return 'audiobook-import-resume'
+    },
+  ],
+  [
+    'checking the audiobook',
+    async (locale) => {
+      const finishing = hold((path) => path.endsWith('/audio/finish'))
+      await review(await mp3s(), locale)
+      await submit()
+      await finishing
+      return 'audiobook-import-checking'
+    },
+  ],
+]
+
+async function show(act: (locale: TestLocale) => Promise<string>, locale: TestLocale) {
+  const shown = await act(locale)
+  await expect.element(page.getByTestId(shown).first()).toBeVisible()
+}
+
+describe('AudiobookImporter’s text', () => {
+  it.each(STATES)(
+    'reads in English as it did before translation: %s',
+    async (_state, act) => {
+      await show(act, 'en')
+      expect(visibleText(document.body)).toMatchSnapshot()
+    },
+    30_000,
+  )
+})
