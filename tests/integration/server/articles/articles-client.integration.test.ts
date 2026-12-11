@@ -13,7 +13,6 @@ import { fetchArticle, fetchArticlePicture, startArticle } from '~/client/featur
 import { articlesState, handleArticleFetch, handleArticlePicture } from '~/server/articles/actions'
 import type { ResolvedAddress } from '~/server/articles/address-guard'
 import { enter, IN_FLIGHT_MAX, resetPacing } from '~/server/articles/pacing'
-import { resetPending } from '~/server/articles/pending'
 import type { WebFetchOptions } from '~/server/articles/web-fetch'
 import { handleNewBook } from '~/server/book-actions'
 import { getConfig } from '~/server/config'
@@ -64,7 +63,6 @@ afterAll(async () => {
 })
 beforeEach(() => {
   resetPacing()
-  resetPending()
   routes.clear()
   routes.set('/article', (_request, response) =>
     response.writeHead(200, { 'content-type': 'text/html' }).end(ARTICLE_HTML),

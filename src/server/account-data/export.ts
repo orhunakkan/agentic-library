@@ -64,6 +64,8 @@ export const USER_TABLES: Record<string, string | null> = {
   /** Feeds followed, each with the posts Folio found in it. */
   feeds: 'feeds',
   feed_items: 'feeds',
+  /** What one request hands to the reader's next, for an hour at most: short-lived, so not exported. */
+  handoffs: null,
 }
 
 export const EXPORT_FORMAT = 'folio-account'

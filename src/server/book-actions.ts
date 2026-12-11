@@ -66,7 +66,7 @@ export const handleNewBook = (request: Request) =>
   imports.post(request, { log: 'book import start', parse: parseStart }, async ({ session, db, input }) => {
     const { book, article } = input
     const { userId } = session
-    const pending = article ? take(userId, article) : null
+    const pending = article ? await take(db, userId, article) : null
     if (article && !pending) return noStoreJson(409, { error: 'expired' })
     const start = pending ? { url: pending.url } : undefined
     const result = await startImport(db, userId, book, new Date(), getConfig().limits, start)

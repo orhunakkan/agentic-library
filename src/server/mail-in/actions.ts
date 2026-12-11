@@ -74,7 +74,7 @@ export const handleMailOpen = (request: Request) =>
     const saved = await findArticle(db, userId, finalUrl)
     if (saved) return fail(409, 'exists', { id: saved })
     const answer: MailOpen = {
-      fetch: hold(userId, finalUrl, pictureAddresses(item.html, finalUrl)),
+      fetch: await hold(db, userId, finalUrl, pictureAddresses(item.html, finalUrl)),
       finalUrl,
       html: item.html,
       subject: item.subject,

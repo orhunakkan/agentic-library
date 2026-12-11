@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect } from 'vitest'
 import { articlesState } from '~/server/articles/actions'
-import { pictureAllowed, resetPending } from '~/server/articles/pending'
+import { pictureAllowed } from '~/server/articles/pending'
 import { handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
@@ -63,7 +63,6 @@ afterAll(async () => {
   await closeDb()
 })
 beforeEach(() => {
-  resetPending()
   config.mailIn = { domain: 'in.folio.test', secret: Buffer.from('a-mail-route-secret-of-at-least-32-characters') }
 })
 
@@ -81,8 +80,8 @@ describe('POST /account/mail/open', () => {
       sender: { name: 'The Weekly Read', address: 'editor@weekly.example' },
     })
     const fetchId = String(body.fetch)
-    expect(pictureAllowed(userId, fetchId, 'https://weekly.example/p.png')).toBe(true)
-    expect(pictureAllowed(userId, fetchId, 'cid:logo@weekly')).toBe(false)
+    expect(await pictureAllowed(getDb(), userId, fetchId, 'https://weekly.example/p.png')).toBe(true)
+    expect(await pictureAllowed(getDb(), userId, fetchId, 'cid:logo@weekly')).toBe(false)
   })
 
   it('answers 404 for another reader’s item, a file, or an id that isn’t one', async () => {

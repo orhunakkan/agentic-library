@@ -90,7 +90,7 @@ export function handleArticleFetch(request: Request, extra: WebFetchOptions = {}
     const again = await findArticle(db, userId, canonical)
     if (again) return fail(409, 'exists', { id: again })
     const html = decodePage(page.body, page.contentType)
-    const id = hold(userId, canonical, pictureAddresses(html, page.finalUrl))
+    const id = await hold(db, userId, canonical, pictureAddresses(html, page.finalUrl))
     return noStoreJson(200, { fetch: id, finalUrl: page.finalUrl, html })
   })
 }
@@ -103,7 +103,7 @@ export const handleArticlePicture = (request: Request, extra: WebFetchOptions = 
     { log: 'article picture', parse: (value) => stringFields(value, ['fetch', 'url']) },
     async ({ session, db, input }) => {
       const { userId } = session
-      if (!pictureAllowed(userId, input.fetch, input.url)) return pictureNotFound()
+      if (!(await pictureAllowed(db, userId, input.fetch, input.url))) return pictureNotFound()
       const retryAt = await takePace(db, 'article-picture', String(userId))
       if (retryAt) return limited(retryAt)
       const release = enter('picture')

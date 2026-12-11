@@ -8,7 +8,8 @@ import { parsePairForm } from '../audiobooks/pair-input.ts'
 import { pairAudiobook, rematch, saveChapterMap, unpairAudiobook } from '../audiobooks/pairing.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther, sessionForRequest } from '../auth.ts'
-import { getDb, isDatabaseConfigured } from '../db.ts'
+import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
+import { handOff, pickUp } from '../handoffs.ts'
 import { readBytesBody } from '../json-body.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
@@ -159,25 +160,30 @@ export function handleBookForm(request: Request, id: string): Promise<Response> 
   })
 }
 
-const recentSearches = new Map<number, { at: number; isbn: string | null; years: Map<string, number | null> }>()
-const RECENT_MS = 60 * 60_000
-const RECENT_MAX = 1000
-
-/** Forgets every reader's recent search, as a restart does. */
-export function resetRecentSearches(): void {
-  recentSearches.clear()
+/**
+ * Keeps the reader's newest search, for an hour, so Apply can save the ISBN searched by and the year Open Library gave
+ * the chosen work: Apply sends only the work. Kept in Postgres (`handoffs.ts`), so Apply finds it whichever app process
+ * it reaches.
+ */
+async function rememberSearch(db: Db, userId: number, isbn: string | null, matches: readonly OpenLibraryMatch[]) {
+  await handOff(db, userId, 'book-search', { isbn, years: matches.map((m) => [m.work, m.year]) })
 }
 
-function rememberSearch(userId: number, isbn: string | null, matches: readonly OpenLibraryMatch[]): void {
-  recentSearches.delete(userId)
-  recentSearches.set(userId, { at: Date.now(), isbn, years: new Map(matches.map((m) => [m.work, m.year])) })
-  while (recentSearches.size > RECENT_MAX) recentSearches.delete(recentSearches.keys().next().value as number)
-}
-
-function recentFacts(userId: number, work: string): { isbn: string | null; year: number | null } {
-  const recent = recentSearches.get(userId)
-  if (!recent || Date.now() - recent.at > RECENT_MS || !recent.years.has(work)) return { isbn: null, year: null }
-  return { isbn: recent.isbn, year: recent.years.get(work) ?? null }
+/** The ISBN and year the reader's newest search gave `work`, or nulls when it didn't find it or has run out. */
+async function recentFacts(
+  db: Db,
+  userId: number,
+  work: string,
+): Promise<{ isbn: string | null; year: number | null }> {
+  const recent = await pickUp(db, userId, 'book-search', null)
+  if (!isObject(recent) || !Array.isArray(recent.years)) return { isbn: null, year: null }
+  const found = recent.years.find((pair): pair is unknown[] => Array.isArray(pair) && pair[0] === work)
+  if (!found) return { isbn: null, year: null }
+  const [, year] = found
+  return {
+    isbn: typeof recent.isbn === 'string' ? recent.isbn : null,
+    year: typeof year === 'number' && Number.isInteger(year) ? year : null,
+  }
 }
 
 const openLibraryFailure = (problem: OpenLibraryProblem) =>
@@ -204,7 +210,7 @@ export const handleLookup = (request: Request, options: OpenLibraryOptions = {})
     const found = await search(query, options)
     await taken.settle(found.ok ? { matches: found.value.length } : { problem: found.problem })
     if (!found.ok) return openLibraryFailure(found.problem)
-    rememberSearch(userId, query.by === 'isbn' ? query.isbn : null, found.value)
+    await rememberSearch(db, userId, query.by === 'isbn' ? query.isbn : null, found.value)
     return noStoreJson(200, {
       matches: found.value.map((m) => ({ ...m, thumb: m.coverId ? thumbUrl(m.coverId) : null })),
     })
@@ -261,7 +267,7 @@ export const handleApply = (request: Request, id: string, options: OpenLibraryOp
         await taken.settle({ problem: workProblem })
         return openLibraryFailure(workProblem)
       }
-      const facts = recentFacts(userId, input.work)
+      const facts = await recentFacts(db, userId, input.work)
       const applied = await applyMatch(db, userId, id, {
         work: input.work,
         description,

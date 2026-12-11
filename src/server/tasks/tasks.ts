@@ -5,6 +5,7 @@ import { sweepAuditEvents } from '../audit.ts'
 import { type Db, getDb, type Pool } from '../db.ts'
 import { sweepEmailTokens } from '../email/store.ts'
 import { pollDueFeeds } from '../feeds/poll.ts'
+import { sweepHandoffs } from '../handoffs.ts'
 import { sweepAttempts } from '../login-attempts.ts'
 import { sweepAllMailItems } from '../mail-in/receive.ts'
 import { watchTasks } from '../metrics.ts'
@@ -41,6 +42,7 @@ const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
   'passkey challenges': sweepChallenges,
   'single sign-on states': sweepStates,
   'request counts': (db) => sweepPaceEvents(db),
+  'hand-offs between requests': (db) => sweepHandoffs(db),
 }
 
 /**

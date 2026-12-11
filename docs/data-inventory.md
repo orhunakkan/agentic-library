@@ -105,6 +105,7 @@ How to read the columns:
 | `mail_items` | Mail waiting to be saved: a newsletter's HTML, or an attached book file and its name, with subject and sender | Yes | Until saved or discarded, at most 30 days (sweep) | Removed | What waits, without the HTML or file (`mailWaiting`) |
 | `feeds` | Feeds followed: address, title, when checked, problems | Yes | Until unfollowed | Removed | Yes |
 | `feed_items` | Posts found in a feed: title, link, author, summary, dates, saved or dismissed | Yes | Until unfollowed; the 200 newest of each feed | Removed | Yes, with the feeds |
+| `handoffs` | What one request hands to the reader's next: an article fetched for its preview, waiting to be saved (its address and the pictures it may load), and an Open Library search's ISBN and years, waiting for Apply | Yes | 30 minutes (an article) or an hour (a search), the reader's newest only; swept within two hours | Removed | No: lasts an hour |
 | `speech_usage` | Characters an online voice spoke each minute, never the text | Yes | 31 days (sweep) | Removed | Yes |
 | `readwise_sync` | How many highlights went to Readwise and when, and the sync's state | Yes | Until the Readwise token is removed | Removed | Yes |
 

@@ -13,7 +13,6 @@ import {
   handleCoverGet,
   handleCoverUpload,
   handleLookup,
-  resetRecentSearches,
 } from '~/server/book-details/actions'
 import { resetOpenLibrary, search } from '~/server/book-details/open-library'
 import { applyMatch, newCover, readCover, removeCover, saveDetails, setCover } from '~/server/book-details/store'
@@ -543,7 +542,6 @@ interface Match {
 describe('looking up a book', () => {
   beforeEach(() => {
     resetOpenLibrary()
-    resetRecentSearches()
     sent.length = 0
   })
 
@@ -641,7 +639,6 @@ describe('looking up a book', () => {
 describe('applying a match', () => {
   beforeEach(() => {
     resetOpenLibrary()
-    resetRecentSearches()
     sent.length = 0
   })
 

@@ -237,6 +237,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     values (${feed?.id as string}, ${userId}, 'post-1', ${`https://${mark}.example.com/1`}, ${`${mark} post`}, 'Ada',
       'A short summary', '2026-12-08T09:00:00Z', '2026-12-09T11:00:00Z', 'saved', ${bookId})`
   await raw`
+    insert into handoffs (user_id, kind, value)
+    values (${userId}, 'article-fetch', ${raw.json({ url: `https://${mark}.example.com/1`, pictures: [] })})`
+  await raw`
     insert into passkeys (user_id, credential_id, public_key, transports, backed_up, name)
     values (${userId}, ${Buffer.from(`${username}-credential`)}, ${Buffer.from('public-key')}, '{internal}', true,
       ${`${mark} passkey`})`
@@ -319,4 +322,5 @@ export const ROWS_PER_USER = {
   mail_items: 1,
   feeds: 1,
   feed_items: 1,
+  handoffs: 1,
 } as const

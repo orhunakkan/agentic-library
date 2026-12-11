@@ -149,7 +149,8 @@ describe('LIMIT_ARTICLES', () => {
   it('reaches the article start, which refuses past the configured count with it, and the Articles page', async () => {
     configured.limits = { ...DEFAULT_LIMITS, articles: 1 }
     const { user, cookie } = await signedIn()
-    const save = (url: string) => handleNewBook(post(cookie, { ...BODY, article: hold(user.id, url, []) }))
+    const save = async (url: string) =>
+      handleNewBook(post(cookie, { ...BODY, article: await hold(getDb(), user.id, url, []) }))
     expect((await save('https://a.test/one')).status).toBe(201)
     expect(await answer(await save('https://a.test/two'))).toEqual([409, { error: 'quota', scope: 'articles', max: 1 }])
     const state = await articlesState(new Request(`${origin}/account/articles`, { headers: { cookie } }))

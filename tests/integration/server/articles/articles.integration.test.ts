@@ -20,7 +20,7 @@ import {
 } from '~/server/articles/actions'
 import type { ResolvedAddress } from '~/server/articles/address-guard'
 import { enter, IN_FLIGHT_MAX, resetPacing } from '~/server/articles/pacing'
-import { find, hold, PENDING_TTL_MS, resetPending } from '~/server/articles/pending'
+import { find, hold, PENDING_TTL_MS } from '~/server/articles/pending'
 import type { WebFetchOptions } from '~/server/articles/web-fetch'
 import { handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
 import { getConfig } from '~/server/config'
@@ -77,7 +77,6 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   resetPacing()
-  resetPending()
   routes.clear()
   routes.set('/article', (_req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(ARTICLE_HTML))
   routes.set('/p.png', (_req, res) => res.writeHead(200, { 'content-type': 'image/png' }).end(PNG))
@@ -168,7 +167,7 @@ describe('POST /account/articles/fetch', () => {
     const body = await fetched(cookie, 'http://news.test/go')
     expect(body.finalUrl).toBe('http://news.test/article?utm_source=x#top')
     expect(body.html).toContain('Words of the article.')
-    const pending = find(user.id, body.fetch)
+    const pending = await find(getDb(), user.id, body.fetch)
     expect(pending?.url).toBe('http://news.test/article')
     expect([...(pending?.pictures ?? [])]).toEqual([
       'http://news.test/p.png',
@@ -299,7 +298,13 @@ describe('POST /account/articles/picture', () => {
     expect(await answer(await fetchPicture(cookie, fetch, 'http://news.test/other.png'))).toEqual([404, 'not_found'])
     const other = await signedIn()
     expect(await answer(await fetchPicture(other.cookie, fetch, 'http://news.test/p.png'))).toEqual([404, 'not_found'])
-    const old = hold(user.id, 'http://news.test/article', ['http://news.test/p.png'], Date.now() - PENDING_TTL_MS)
+    const old = await hold(
+      getDb(),
+      user.id,
+      'http://news.test/article',
+      ['http://news.test/p.png'],
+      new Date(Date.now() - PENDING_TTL_MS),
+    )
     expect(await answer(await fetchPicture(cookie, old, 'http://news.test/p.png'))).toEqual([404, 'not_found'])
     routes.set('/lazy.png', (_req, res) => res.writeHead(200, { 'content-type': 'image/png' }).end('<svg></svg>'))
     expect(await answer(await fetchPicture(cookie, fetch, 'http://news.test/lazy.png'))).toEqual([404, 'not_found'])
