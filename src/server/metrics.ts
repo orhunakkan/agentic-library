@@ -56,7 +56,7 @@ function createMetrics(): Metrics {
     }),
     aiRequests: new Counter({
       name: 'folio_ai_requests_total',
-      help: 'Calls to an AI provider, each attempt once, by provider and outcome.',
+      help: 'Calls to an AI provider, each attempt once, by provider and outcome; cancelled includes timeouts.',
       labelNames: ['provider', 'outcome'],
       registers,
     }),
@@ -172,6 +172,7 @@ export function countedFetch(provider: AiProvider, doFetch?: typeof fetch): type
       aiRequests.inc({ provider, outcome: aiOutcomeOf(response.status) })
       return response
     } catch (error) {
+      /** The SDKs stop a call that timed out the way a reader stops one, so `cancelled` counts both. */
       const stopped = error instanceof Error && error.name === 'AbortError'
       aiRequests.inc({ provider, outcome: stopped ? 'cancelled' : 'error' })
       throw error

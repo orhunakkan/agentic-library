@@ -537,15 +537,17 @@ Prometheus setup that alerts when the site or one of its jobs fails. All of it i
 
 ### The metrics
 
-Set `METRICS_PORT` (such as `9464`) and the server answers `GET /metrics` on that port, on `METRICS_HOST`
+Set `METRICS_PORT` (such as `9464`) and `pnpm start` or the Docker image answers `GET /metrics` on that port, on `METRICS_HOST`
 (`127.0.0.1` unless set), so only the machine itself can scrape it. With `METRICS_PORT` unset nothing listens, and the
 site's own port always answers `/metrics` with 404. The metrics are:
 
 - `http_requests_total{method,route,status}` and `http_request_duration_seconds{method,route}`: each request the app
   answers. `route` is the route the request matched, such as `/read/$book/$part/{-$n}`, never the path, and
   `unmatched` when none did.
-- `folio_ai_requests_total{provider,outcome}`: each call to Anthropic, OpenAI or a reader's own endpoint, with
-  `ok`, `rate_limited`, `auth`, `error` or `cancelled`.
+- `folio_ai_requests_total{provider,outcome}`: each request Folio's AI features send to Anthropic, OpenAI or a
+  reader's own endpoint, retries included, with `ok`, `rate_limited`, `auth`, `error` or `cancelled`. `cancelled`
+  counts a request the reader stopped and one that timed out, which the providers' libraries stop the same way. The
+  check made when a reader saves a key isn't counted.
 - `folio_task_runs_total{task,outcome}`, `folio_task_interval_seconds{task}` and
   `folio_task_last_success_timestamp_seconds{task}`: the scheduled tasks the System page lists.
 - The Node process's memory, CPU, event-loop lag and garbage collection.
@@ -554,13 +556,14 @@ No label holds an account, a book, a path or a key.
 
 ### Alerts
 
-[alerts.yml](selfhost/monitoring/alerts.yml) raises four alerts:
+[alerts.yml](selfhost/monitoring/alerts.yml) raises five alerts:
 
 | Alert | When |
 |---|---|
 | `FolioDown` | Prometheus can't reach Folio's metrics for 2 minutes |
-| `FolioServerErrors` | More than 5% of requests answer 5xx over 10 minutes |
+| `FolioServerErrors` | More than 5% of requests answer 5xx over 10 minutes, with at least 30 requests, for 5 minutes |
 | `FolioTaskLate` | A scheduled task hasn't succeeded for 3 of its intervals |
+| `FolioTaskNeverSucceeded` | A scheduled task has run for 3 hours without one success |
 | `FolioBackupLate` | No backup has succeeded for 26 hours |
 
 [prometheus.yml](selfhost/monitoring/prometheus.yml) scrapes Folio on `127.0.0.1:9464` and node_exporter on
@@ -579,10 +582,11 @@ sudo systemctl restart prometheus prometheus-alertmanager
 
 Set `METRICS_PORT=9464` in Folio's environment and restart it. The backup's state directory is closed to other users,
 since it holds the dumps, so copy its two `.prom` files to node_exporter's textfile directory with a root cron entry
-in `/etc/cron.d/folio-backup-metrics`:
+in `/etc/cron.d/folio-backup-metrics`. Each is copied under another name and then renamed, so node_exporter never
+reads half a file:
 
 ```sh
-*/5 * * * * root cp /var/lib/folio-backup/*.prom /var/lib/prometheus/node-exporter/
+*/5 * * * * root cd /var/lib/prometheus/node-exporter && for f in /var/lib/folio-backup/*.prom; do cp "$f" .folio.tmp && mv .folio.tmp "$(basename "$f")"; done
 ```
 
 ### With Docker

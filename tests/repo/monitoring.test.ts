@@ -83,12 +83,13 @@ describe('metricNames', () => {
 })
 
 describe('the alert rules', () => {
-  it('raise the four alerts, each with a severity and a summary', () => {
+  it('raise the five alerts, each with a severity and a summary', () => {
     const rules = alertRules()
     expect(rules.map((rule) => rule.alert)).toEqual([
       'FolioDown',
       'FolioServerErrors',
       'FolioTaskLate',
+      'FolioTaskNeverSucceeded',
       'FolioBackupLate',
     ])
     for (const rule of rules) {
@@ -125,6 +126,10 @@ describe('the alert rules', () => {
     expect(metricNames(exprs.FolioTaskLate ?? '')).toEqual([
       'folio_task_last_success_timestamp_seconds',
       'folio_task_interval_seconds',
+    ])
+    expect(metricNames(exprs.FolioTaskNeverSucceeded ?? '')).toEqual([
+      'folio_task_interval_seconds',
+      'folio_task_last_success_timestamp_seconds',
     ])
     expect(metricNames(exprs.FolioBackupLate ?? '')).toEqual(['folio_backup_last_success_timestamp_seconds'])
   })

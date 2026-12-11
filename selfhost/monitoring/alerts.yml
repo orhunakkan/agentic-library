@@ -12,10 +12,16 @@ groups:
           summary: Folio has not answered Prometheus for 2 minutes.
           description: The metrics listener on {{ $labels.instance }} is down, so the site most likely is too.
 
+      # Only with at least 30 requests in the 10 minutes (0.05 a second), so one failure on a quiet site doesn't page
+      # anyone, and only once it has lasted 5 minutes.
       - alert: FolioServerErrors
         expr: >-
-          sum by (job, instance) (rate(http_requests_total{job="folio", status=~"5.."}[10m]))
-          / sum by (job, instance) (rate(http_requests_total{job="folio"}[10m])) > 0.05
+          (
+            sum by (job, instance) (rate(http_requests_total{job="folio", status=~"5.."}[10m]))
+            / sum by (job, instance) (rate(http_requests_total{job="folio"}[10m])) > 0.05
+          )
+          and sum by (job, instance) (rate(http_requests_total{job="folio"}[10m])) > 0.05
+        for: 5m
         labels:
           severity: warning
         annotations:
@@ -28,6 +34,17 @@ groups:
           severity: warning
         annotations:
           summary: The scheduled task {{ $labels.task }} has not succeeded in 3 of its intervals.
+          description: The System page (/account/system) shows its last error.
+
+      # A task with no success at all, such as one that has failed since it was added: FolioTaskLate can't see it,
+      # having no last success to compare. 3 hours is 3 of the longest interval, the hourly clean-up.
+      - alert: FolioTaskNeverSucceeded
+        expr: folio_task_interval_seconds unless on (job, instance, task) folio_task_last_success_timestamp_seconds
+        for: 3h
+        labels:
+          severity: warning
+        annotations:
+          summary: The scheduled task {{ $labels.task }} has run for 3 hours without ever succeeding.
           description: The System page (/account/system) shows its last error.
 
       - alert: FolioBackupLate
