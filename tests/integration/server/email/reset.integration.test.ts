@@ -14,7 +14,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 import { recordEvent } from '~/server/audit'
 import { handleForgotPassword, handleResetPassword, resetPage, resetWorkSettled } from '~/server/email/actions'
 import { createToken } from '~/server/email/store'
-import { recordAttempt, usernameLockedUntil } from '~/server/login-attempts'
+import { recordAttempt, signInLockedUntil } from '~/server/login-attempts'
 import type { CapturedMail } from '~/server/mail/capture'
 import { hashPassword, verifyPassword } from '~/server/passwords'
 import { RESET_ACCOUNT_LIMIT } from '~/server/rate-limit'
@@ -273,7 +273,7 @@ describe('the reset link', () => {
     const after = await findUserById(getDb(), ann.id)
     expect(await verifyPassword(NEW_PASSWORD, after?.passwordHash ?? '')).toBe(true)
     expect(await findSession(getDb(), hashToken(session))).toBeNull()
-    expect(await usernameLockedUntil(getDb(), 'ann')).toBeNull()
+    expect(await signInLockedUntil(getDb(), 'ann', null)).toBeNull()
     const [row] = await raw<{ used_at: Date | null }[]>`select used_at from email_tokens where purpose = 'reset'`
     expect(row?.used_at).toBeInstanceOf(Date)
     const [event] = await raw<{ detail: unknown; ip: string }[]>`

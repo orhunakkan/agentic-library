@@ -35,44 +35,54 @@ export async function recordAttempt(
   await db`insert into login_attempts (username, ip, succeeded) values (${normalize(username)}, ${ip}, ${succeeded})`
 }
 
-/** How long the networks that signed in to an account stay known to it, past the ceiling: as long as the attempts are kept. */
-const KNOWN_NETWORK_DAYS = 30
+/** How long sign-in attempts are kept, and so how long a network a password sign-in came from stays known. */
+export const ATTEMPT_DAYS = 30
 
-interface Failures {
-  /** Each failure since the username's last success, newest within the longest lookback, with its network. */
-  failures: { at: Date; network: string }[]
-  /** The networks that signed in to the username in the last 30 days. */
-  known: Set<string>
-}
-
-async function failuresOf(db: Db, username: string, before: Attempt | undefined, now: Date): Promise<Failures> {
+/** The username's failures within the lock's lookback since its last success, each with its network. */
+async function failuresOf(db: Db, username: string, before: Attempt | undefined, now: Date) {
   const name = normalize(username)
   const beforeId = before?.id ?? null
   const since = new Date(Math.min(sinceFor(USERNAME_LIMIT, now).getTime(), sinceFor(USERNAME_CEILING, now).getTime()))
-  const rows = await db<{ at: Date; ip: string | null; succeeded: boolean }[]>`
-    select at, host(ip) as ip, succeeded from login_attempts
-    where username = ${name} and (${beforeId}::bigint is null or id < ${beforeId}::bigint)
-      and (at > ${since}::timestamptz
-        or succeeded and at > ${now}::timestamptz - make_interval(days => ${KNOWN_NETWORK_DAYS}))`
-  const lastSuccess = Math.max(-Infinity, ...rows.filter((row) => row.succeeded).map((row) => row.at.getTime()))
-  return {
-    failures: rows
-      .filter((row) => !row.succeeded && row.at.getTime() > lastSuccess && row.at > since)
-      .map((row) => ({ at: row.at, network: networkOf(row.ip) })),
-    known: new Set(rows.filter((row) => row.succeeded && row.ip).map((row) => networkOf(row.ip))),
-  }
+  const rows = await db<{ at: Date; ip: string | null }[]>`
+    select at, host(ip) as ip from login_attempts
+    where username = ${name} and not succeeded and at > ${since}::timestamptz
+      and (${beforeId}::bigint is null or id < ${beforeId}::bigint)
+      and at > coalesce(
+        (select max(at) from login_attempts
+          where username = ${name} and succeeded and (${beforeId}::bigint is null or id < ${beforeId}::bigint)),
+        '-infinity'::timestamptz)`
+  return rows.map((row) => ({ at: row.at, network: networkOf(row.ip) }))
 }
 
-const later = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : (a ?? b))
+/**
+ * Whether `network` is one the account uses: a password sign-in or check from it in the last 30 days, or a session
+ * from it, however that session signed in (password, passkey or single sign-on).
+ */
+async function isKnownNetwork(db: Db, username: string, network: string, now: Date): Promise<boolean> {
+  if (!network) return false
+  const name = normalize(username)
+  const [row] = await db<{ known: boolean }[]>`
+    select exists (
+      select 1 from login_attempts
+      where username = ${name} and succeeded and ip <<= ${network}::inet
+        and at > ${now}::timestamptz - make_interval(days => ${ATTEMPT_DAYS})
+    ) or exists (
+      select 1 from sessions s join users u on u.id = s.user_id
+      where u.username = ${name} and s.ip <<= ${network}::inet and s.expires_at > ${now}::timestamptz
+    ) as known`
+  return row?.known ?? false
+}
 
-const lockAt = (failures: Failures['failures'], network: string, now: Date) =>
+type Failure = Awaited<ReturnType<typeof failuresOf>>[number]
+
+const networkLock = (failures: Failure[], network: string, now: Date) =>
   blockedUntil(
     failures.filter((failure) => failure.network === network).map((failure) => failure.at),
     USERNAME_LIMIT,
     now,
   )
 
-const ceilingLock = (failures: Failures['failures'], now: Date) =>
+const ceilingLock = (failures: Failure[], now: Date) =>
   blockedUntil(
     failures.map((failure) => failure.at),
     USERNAME_CEILING,
@@ -81,9 +91,9 @@ const ceilingLock = (failures: Failures['failures'], now: Date) =>
 
 /**
  * Until when a sign-in to `username` from `ip` is refused, whatever the password: 5 failures from its network lock it
- * there, and 50 from anywhere lock it everywhere but the networks that signed in to it in the last 30 days. So nobody
- * can lock a reader out of a network they use by failing on purpose, while guessing from many addresses is still
- * stopped. Counts only the attempts recorded before `before`, so a parallel burst checks at most the limit.
+ * there, and 50 from anywhere lock it everywhere but the networks the account uses (`isKnownNetwork`). So nobody can
+ * lock a reader out of a network they use by failing on purpose, while guessing from many addresses is still stopped.
+ * Counts only the attempts recorded before `before`, so a parallel burst checks at most the limit.
  */
 export async function signInLockedUntil(
   db: Db,
@@ -92,38 +102,43 @@ export async function signInLockedUntil(
   before?: Attempt,
   now = new Date(),
 ): Promise<Date | null> {
-  const found = await failuresOf(db, username, before, now)
+  const failures = await failuresOf(db, username, before, now)
   const network = networkOf(ip)
-  const ceiling = network && found.known.has(network) ? null : ceilingLock(found.failures, now)
-  return later(lockAt(found.failures, network, now), ceiling)
+  const there = networkLock(failures, network, now)
+  if (there) return there
+  const everywhere = ceilingLock(failures, now)
+  return everywhere && !(await isKnownNetwork(db, username, network, now)) ? everywhere : null
 }
 
-/** The latest lock on `username` from anywhere, for the Users page: the ceiling's, or one network's. */
+/**
+ * Until when `username` is locked everywhere but its known networks, after 50 failures from anywhere, for the Users
+ * page. A lock at one network isn't shown: the reader can still sign in from their own.
+ */
 export async function usernameLockedUntil(
   db: Db,
   username: string,
   before?: Attempt,
   now = new Date(),
 ): Promise<Date | null> {
-  const found = await failuresOf(db, username, before, now)
-  const networks = new Set(found.failures.map((failure) => failure.network))
-  return [...networks].reduce(
-    (latest, network) => later(latest, lockAt(found.failures, network, now)),
-    ceilingLock(found.failures, now),
-  )
+  return ceilingLock(await failuresOf(db, username, before, now), now)
 }
 
+/**
+ * Until when sign-ins from `ip` are refused: 30 failures from its network (the address, or an IPv6 /64, so walking
+ * through a /64's addresses doesn't get round it) in 15 minutes, whatever the usernames.
+ */
 export async function ipBlockedUntil(
   db: Db,
   ip: string | null,
   before?: Attempt,
   now = new Date(),
 ): Promise<Date | null> {
-  if (!ip) return null
+  const network = networkOf(ip)
+  if (!network) return null
   const beforeId = before?.id ?? null
   const rows = await db<{ at: Date }[]>`
     select at from login_attempts
-    where ip = ${ip}::inet and not succeeded and at > ${sinceFor(IP_LIMIT, now)}::timestamptz
+    where ip <<= ${network}::inet and not succeeded and at > ${sinceFor(IP_LIMIT, now)}::timestamptz
       and (${beforeId}::bigint is null or id < ${beforeId}::bigint)`
   return blockedUntil(
     rows.map((r) => r.at),
@@ -138,5 +153,5 @@ export async function clearFailures(db: Db, username: string): Promise<number> {
 }
 
 export async function sweepAttempts(db: Db): Promise<void> {
-  await db`delete from login_attempts where at < now() - interval '30 days'`
+  await db`delete from login_attempts where at < now() - make_interval(days => ${ATTEMPT_DAYS})`
 }

@@ -18,6 +18,10 @@ export type SignInRefusal = 'ip blocked' | 'username locked' | 'invalid'
 
 export type SignInCheck = { ok: true; user: User; attempt: Attempt } | { ok: false; refusal: SignInRefusal }
 
+/**
+ * Why a sign-in is refused before its password is checked, if it is. A malformed username has no lock of its own: it is
+ * refused as malformed anyway, and passkey and single sign-on attempts are kept under the empty one.
+ */
 async function lockReason(
   db: Db,
   username: string,
@@ -25,7 +29,7 @@ async function lockReason(
   attempt: Attempt,
 ): Promise<'ip blocked' | 'username locked' | null> {
   if (await ipBlockedUntil(db, ip, attempt)) return 'ip blocked'
-  if (await signInLockedUntil(db, username, ip, attempt)) return 'username locked'
+  if (isValidUsername(username) && (await signInLockedUntil(db, username, ip, attempt))) return 'username locked'
   return null
 }
 
@@ -44,7 +48,7 @@ export async function checkSignIn(
 
   const fail = async (userId: number | null, reason: string): Promise<SignInCheck> => {
     await recordEvent(db, 'login.failed', { userId, ip, detail: { username, reason, ...tag } })
-    if (await signInLockedUntil(db, username, ip))
+    if (isValidUsername(username) && (await signInLockedUntil(db, username, ip)))
       await recordEvent(db, 'login.locked', { userId, ip, detail: { username, reason: 'lock started', ...tag } })
     return { ok: false, refusal: 'invalid' }
   }

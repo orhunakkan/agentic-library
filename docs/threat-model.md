@@ -25,13 +25,15 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 - **Passwords.** argon2id (64 MiB, t=3), at least 15 characters, rehashed when the parameters change; a dummy hash for
   unknown usernames, so timing doesn't tell them apart. `src/server/passwords.ts`, `src/server/sign-in.ts`.
 - **Sign-in limits.** 5 failures for a username from one network (an IPv4 address or an IPv6 /64) in 15 minutes lock it
-  there for 15 minutes; 30 failures from one IP in 15 minutes block that IP for 15 minutes; 50 failures for a username
-  from anywhere in an hour lock it for an hour, except from a network that signed in to it in the last 30 days. So
+  there for 15 minutes; 30 failures from one network in 15 minutes block it for 15 minutes; 50 failures for a username
+  from anywhere in an hour lock it for an hour, except from a network the account uses: a password sign-in from it in
+  the last 30 days, or a live session from it, however that signed in. So
   failing on purpose can't lock a reader out of the networks they use, and guessing from many addresses is still
   stopped. Kept in Postgres. `src/server/rate-limit.ts`, `src/server/login-attempts.ts`.
 - **Client addresses.** `X-Real-IP` counts only from a proxy in `TRUSTED_PROXIES` (127.0.0.1 and ::1 by default);
   any other request is known by its socket's address, so a client reaching Folio directly can't pick the IP the limits
-  and the activity log see. `clientIp` in `src/server/security.ts`.
+  and the activity log see. IPv4 written as IPv6 (`::ffff:…`) is read as IPv4, so each IPv4 reader is a network of
+  their own. `clientIp` in `src/server/security.ts`.
 - **Permissions.** One role table, deny by default: `can()` in `src/shared/permissions.ts`, enforced by `requires()` on
   the server; a repo test refuses `role === 'admin'`.
 - **Cross-site requests.** Every write checks `Origin` (or `Sec-Fetch-Site`) against the app's origin
@@ -64,7 +66,7 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 | E | A member reaching admin pages or another reader's data | `requires(permission)` on admin routes; every query is scoped to the session's account (`ownedBook` in `src/server/books/book.ts`) |
 
 Accepted: someone failing 50 times an hour for a username, from many addresses, keeps its password sign-in shut on
-networks it hasn't signed in from in 30 days. The reader still gets in from a known network, with a passkey or single
+networks the account doesn't use (no password sign-in from them in 30 days, and no live session). The reader still gets in from a known network, with a passkey or single
 sign-on, or after a password reset, which clears the failures.
 
 ### API tokens, and OPDS and KOReader keys

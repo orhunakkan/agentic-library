@@ -7,7 +7,7 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { confirmPage, emailSection, handleConfirmEmail } from '~/server/email/actions'
 import { createToken, markBounced, pendingAddress } from '~/server/email/store'
-import { recordAttempt, usernameLockedUntil } from '~/server/login-attempts'
+import { recordAttempt, signInLockedUntil } from '~/server/login-attempts'
 import type { CapturedMail } from '~/server/mail/capture'
 import { hashPassword } from '~/server/passwords'
 import { EMAIL_VERIFY_LIMIT } from '~/server/rate-limit'
@@ -134,7 +134,7 @@ describe('adding an address', () => {
       '/account?error=email-current#email',
     ])
     for (let i = 0; i < 4; i++) await add(cookie, 'ann@example.com', 'wrong password')
-    expect(await usernameLockedUntil(getDb(), 'ann')).toBeInstanceOf(Date)
+    expect(await signInLockedUntil(getDb(), 'ann', null)).toBeInstanceOf(Date)
     expect(where(await add(cookie, 'ann@example.com'))).toEqual([303, '/account?error=email-current#email'])
     expect(await events('login.locked')).toEqual([{ username: 'ann', reason: 'username locked', via: 'email' }])
     expect(readdirSync(dir)).toEqual([])
@@ -403,5 +403,5 @@ it('keeps the recorded failures under the lock limit when the password is right'
   const { cookie } = await signedIn()
   await recordAttempt(getDb(), { username: 'ann', ip: null, succeeded: false })
   expect(where(await add(cookie, 'ann@example.com'))).toEqual([303, '/account?status=email-sent#email'])
-  expect(await usernameLockedUntil(getDb(), 'ann')).toBeNull()
+  expect(await signInLockedUntil(getDb(), 'ann', null)).toBeNull()
 })

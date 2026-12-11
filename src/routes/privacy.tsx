@@ -176,8 +176,9 @@ function PrivacyPage() {
             everywhere;
           </li>
           <li>
-            sign-in attempts, with the IP address, for 30 days, to stop password guessing and to recognise the networks
-            you have signed in from, which can still sign in while guessing from elsewhere has your username locked;
+            sign-in attempts, with the IP address, for 30 days, to stop password guessing. The networks your password
+            sign-ins in that time and your signed-in sessions came from can still sign in while guessing from elsewhere
+            has your username locked;
           </li>
           <li>
             the times of frequent requests, such as reads through the API, note saves and KOReader syncs, for under two

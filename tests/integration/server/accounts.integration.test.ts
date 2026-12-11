@@ -198,20 +198,20 @@ describe('sign-in limits', () => {
   it('locks a username at one address after 5 failures from it in 15 minutes, ignoring failures before a success', async () => {
     for (let i = 0; i < 4; i++) await recordAttempt(db(), { username: 'Reader', ip: '198.51.100.1', succeeded: false })
     await recordAttempt(db(), { username: 'reader', ip: '198.51.100.2', succeeded: false })
-    expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
+    expect(await signInLockedUntil(db(), 'reader', '198.51.100.1')).toBeNull()
     await recordAttempt(db(), { username: 'reader', ip: '198.51.100.1', succeeded: false })
-    const until = await usernameLockedUntil(db(), 'reader')
+    const until = await signInLockedUntil(db(), 'reader', '198.51.100.1')
     expect((until?.getTime() ?? 0) - Date.now()).toBeGreaterThan(14 * 60_000)
-    expect(await signInLockedUntil(db(), 'reader', '198.51.100.1')).toEqual(until)
     expect(await signInLockedUntil(db(), 'reader', '198.51.100.2')).toBeNull()
+    expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
 
     await clearFailures(db(), 'reader')
-    expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
+    expect(await signInLockedUntil(db(), 'reader', '198.51.100.1')).toBeNull()
 
     for (let i = 0; i < 4; i++) await recordAttempt(db(), { username: 'reader', ip: null, succeeded: false })
     await recordAttempt(db(), { username: 'reader', ip: null, succeeded: true })
     await recordAttempt(db(), { username: 'reader', ip: null, succeeded: false })
-    expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
+    expect(await signInLockedUntil(db(), 'reader', null)).toBeNull()
   })
 
   it('counts only the attempts recorded before this one, so a parallel burst checks at most 5 passwords', async () => {
@@ -219,21 +219,57 @@ describe('sign-in limits', () => {
     for (let i = 0; i < 10; i++) burst.push(await beginAttempt(db(), { username: 'reader', ip: '198.51.100.3' }))
     const allowed = []
     for (const attempt of burst) {
-      if (await usernameLockedUntil(db(), 'reader', attempt)) await discardAttempt(db(), attempt)
+      if (await signInLockedUntil(db(), 'reader', '198.51.100.3', attempt)) await discardAttempt(db(), attempt)
       else allowed.push(attempt)
     }
     expect(allowed).toEqual(burst.slice(0, 5))
     expect((await raw`select 1 from login_attempts`).count).toBe(5)
+    expect(await signInLockedUntil(db(), 'reader', '198.51.100.3')).toBeInstanceOf(Date)
+  })
+
+  it('lets a parallel burst from many addresses check at most 50 passwords', async () => {
+    const burst = []
+    for (let i = 0; i < 60; i++) {
+      const ip = `198.51.100.${i + 1}`
+      burst.push({ ip, attempt: await beginAttempt(db(), { username: 'reader', ip }) })
+    }
+    const allowed = []
+    for (const { ip, attempt } of burst) {
+      if (await signInLockedUntil(db(), 'reader', ip, attempt)) await discardAttempt(db(), attempt)
+      else allowed.push(attempt)
+    }
+    expect(allowed).toEqual(burst.slice(0, 50).map((tried) => tried.attempt))
     expect(await usernameLockedUntil(db(), 'reader')).toBeInstanceOf(Date)
+  })
+
+  it('still stops a known network at 5 failures', async () => {
+    await recordAttempt(db(), { username: 'reader', ip: '198.51.100.50', succeeded: true })
+    for (let i = 0; i < 49; i++)
+      await recordAttempt(db(), { username: 'reader', ip: `203.0.113.${i + 1}`, succeeded: false })
+    const burst = []
+    for (let i = 0; i < 10; i++) burst.push(await beginAttempt(db(), { username: 'reader', ip: '198.51.100.50' }))
+    const allowed = []
+    for (const attempt of burst) {
+      if (await signInLockedUntil(db(), 'reader', '198.51.100.50', attempt)) await discardAttempt(db(), attempt)
+      else allowed.push(attempt)
+    }
+    expect(allowed).toEqual(burst.slice(0, 5))
+  })
+
+  it('a success from one address clears the failures from every other', async () => {
+    for (let i = 0; i < 4; i++) await recordAttempt(db(), { username: 'reader', ip: '198.51.100.1', succeeded: false })
+    await recordAttempt(db(), { username: 'reader', ip: '198.51.100.2', succeeded: true })
+    await recordAttempt(db(), { username: 'reader', ip: '198.51.100.1', succeeded: false })
+    expect(await signInLockedUntil(db(), 'reader', '198.51.100.1')).toBeNull()
   })
 
   it('a successful attempt clears the earlier failures', async () => {
     for (let i = 0; i < 4; i++) await recordAttempt(db(), { username: 'reader', ip: null, succeeded: false })
     const ok = await beginAttempt(db(), { username: 'reader', ip: null })
-    expect(await usernameLockedUntil(db(), 'reader', ok)).toBeNull()
+    expect(await signInLockedUntil(db(), 'reader', null, ok)).toBeNull()
     await markSucceeded(db(), ok)
     await recordAttempt(db(), { username: 'reader', ip: null, succeeded: false })
-    expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
+    expect(await signInLockedUntil(db(), 'reader', null)).toBeNull()
   })
 
   it('locks a username everywhere for an hour after 50 failures in an hour, from any addresses', async () => {
@@ -251,7 +287,7 @@ describe('sign-in limits', () => {
   it('stops counting failures once the lock has passed', async () => {
     for (let i = 0; i < 5; i++) await recordAttempt(db(), { username: 'reader', ip: null, succeeded: false })
     await raw`update login_attempts set at = at - interval '16 minutes'`
-    expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
+    expect(await signInLockedUntil(db(), 'reader', null)).toBeNull()
   })
 
   it('blocks an IP after 30 failures in 15 minutes', async () => {
@@ -262,6 +298,13 @@ describe('sign-in limits', () => {
     expect(await ipBlockedUntil(db(), '198.51.100.7')).toBeInstanceOf(Date)
     expect(await ipBlockedUntil(db(), '198.51.100.8')).toBeNull()
     expect(await ipBlockedUntil(db(), null)).toBeNull()
+  })
+
+  it('counts an IPv6 /64 as one address for the IP block, so walking its addresses doesn’t get round it', async () => {
+    for (let i = 0; i < 30; i++)
+      await recordAttempt(db(), { username: `user${i}`, ip: `2001:db8:7:8::${(i + 1).toString(16)}`, succeeded: false })
+    expect(await ipBlockedUntil(db(), '2001:db8:7:8::ffff')).toBeInstanceOf(Date)
+    expect(await ipBlockedUntil(db(), '2001:db8:7:9::1')).toBeNull()
   })
 
   it('deletes attempts older than 30 days', async () => {
@@ -901,7 +944,7 @@ describe('deleting your own account', () => {
     expect([wrong.status, wrong.headers.get('location')]).toEqual([303, '/account?error=delete-current#delete'])
     expect(await findUserByUsername(db(), 'leaver')).not.toBeNull()
     for (let i = 0; i < 4; i++) await post(cookie, 'not the password at all')
-    expect(await usernameLockedUntil(db(), 'leaver')).toBeInstanceOf(Date)
+    expect(await signInLockedUntil(db(), 'leaver', '127.0.0.1')).toBeInstanceOf(Date)
   })
 
   it('refuses a locked username even with the right password, and audits it', async () => {

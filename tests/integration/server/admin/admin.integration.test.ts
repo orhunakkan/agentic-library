@@ -16,6 +16,7 @@ import { type DeleteResult, deleteAccount, listForAdmin, setDisabledGuarded, set
 import { sessionForRequest } from '~/server/auth'
 import { recordAttempt } from '~/server/login-attempts'
 import { hashPassword } from '~/server/passwords'
+import { USERNAME_CEILING } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession } from '~/server/sessions'
 import { createUser, findUserByUsername, type Role } from '~/server/users'
@@ -25,6 +26,12 @@ import { databaseUrl } from '../../../support/server/db'
 import { ROWS_PER_USER, userWithEveryRow } from '../../../support/server/user-rows'
 
 const db = () => getDb()
+
+/** Fails sign-ins for `username` from enough addresses to lock it everywhere, which the Users page shows. */
+async function lockEverywhere(username: string) {
+  for (let i = 0; i < USERNAME_CEILING.max; i++)
+    await recordAttempt(db(), { username, ip: `203.0.113.${i + 1}`, succeeded: false })
+}
 
 afterAll(async () => {
   await closeDb()
@@ -244,7 +251,7 @@ describe('listForAdmin', () => {
     const viewer = await newUser('zed', 'admin')
     await userWithEveryRow(raw, 'ada')
     const locked = await newUser('locked')
-    for (let i = 0; i < 5; i++) await recordAttempt(db(), { username: 'locked', ip: null, succeeded: false })
+    await lockEverywhere('locked')
     const ended = await newSession(locked.id)
     await raw`update sessions set expires_at = now() - interval '1 minute' where token_hash = ${ended}`
 
@@ -385,7 +392,7 @@ describe('the Users page handlers', () => {
   it('resets a password: old sessions end, the lock clears, and the new password signs in', async () => {
     const admin = await signedIn('boss')
     const ada = await signedIn('ada', 'member')
-    for (let i = 0; i < 5; i++) await recordAttempt(db(), { username: 'ada', ip: null, succeeded: false })
+    await lockEverywhere('ada')
     const response = await change(admin.cookie, 'ada', { intent: 'reset-password' })
     const { user, password } = (await response.json()) as { user: AdminUserView; password: string }
     expect(user).toMatchObject({ username: 'ada', status: 'active', sessions: 0 })
@@ -396,7 +403,7 @@ describe('the Users page handlers', () => {
       via: 'users page',
       by: admin.user.id,
       sessionsEnded: 1,
-      failuresCleared: 5,
+      failuresCleared: USERNAME_CEILING.max,
     })
   })
 
@@ -411,7 +418,7 @@ describe('the Users page handlers', () => {
     expect(await findSession(db(), ada.tokenHash)).toBeNull()
     expect((await row(await change(admin.cookie, 'ada', { intent: 'enable' }))).status).toBe('active')
 
-    for (let i = 0; i < 5; i++) await recordAttempt(db(), { username: 'ada', ip: null, succeeded: false })
+    await lockEverywhere('ada')
     expect((await listForAdmin(db(), admin.user.id, 'ada'))[0]?.lockedUntil).toBeInstanceOf(Date)
     expect(await row(await change(admin.cookie, 'ada', { intent: 'unlock' }))).toMatchObject({
       status: 'active',
@@ -425,7 +432,7 @@ describe('the Users page handlers', () => {
     const by = { via: 'users page', by: admin.user.id }
     expect((await audited('user.disabled'))[0]?.detail).toEqual({ ...by, sessionsEnded: 1 })
     expect((await audited('user.enabled'))[0]?.detail).toEqual({ ...by, sessionsEnded: 0 })
-    expect((await audited('user.unlocked'))[0]?.detail).toEqual({ ...by, failuresCleared: 5 })
+    expect((await audited('user.unlocked'))[0]?.detail).toEqual({ ...by, failuresCleared: USERNAME_CEILING.max })
     expect((await audited('sessions.revoked'))[0]?.detail).toEqual({ ...by, sessionsEnded: 2 })
   })
 
@@ -493,7 +500,7 @@ describe('usersPage', () => {
   it('is null for a member, and marks the admin’s own row and a locked user', async () => {
     const admin = await newUser('boss', 'admin')
     const member = await newUser('ada')
-    for (let i = 0; i < 5; i++) await recordAttempt(db(), { username: 'ada', ip: null, succeeded: false })
+    await lockEverywhere('ada')
     const session = (user: { id: number; username: string; role: Role }) => ({
       userId: user.id,
       username: user.username,

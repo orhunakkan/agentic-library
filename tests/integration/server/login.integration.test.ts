@@ -181,6 +181,24 @@ describe('handleLogin', () => {
     expect(tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '2001:db8:1:3::1' }))).toBeDefined()
   })
 
+  it('checks the current password at the address it comes from, like a sign-in (#159)', async () => {
+    const user = await newUser()
+    for (let i = 0; i < USERNAME_LIMIT.max; i++)
+      await recordAttempt(db(), { username: 'reader', ip: '203.0.113.1', succeeded: false })
+    const session = { userId: user.id, username: 'reader', role: 'member' as const, expiresAt: new Date() }
+    expect(await checkCurrentPassword(db(), session, PASSWORD, '203.0.113.1', 'delete account')).toBe(false)
+    expect(await checkCurrentPassword(db(), session, PASSWORD, '198.51.100.40', 'delete account')).toBe(true)
+  })
+
+  it('never takes passkey and single sign-on attempts, kept under no username, as failures of an empty one', async () => {
+    for (let i = 0; i < USERNAME_CEILING.max; i++)
+      await recordAttempt(db(), { username: '', ip: `203.0.113.${i + 1}`, succeeded: false })
+    await login({ username: '', password: 'anything at all here' })
+    const events = await raw<{ event: string; reason: string }[]>`
+      select event, detail->>'reason' as reason from audit_events order by id`
+    expect(events).toEqual([{ event: 'login.failed', reason: 'malformed' }])
+  })
+
   it('does not lock after one failure fewer than the limit', async () => {
     await newUser()
     for (let i = 0; i < USERNAME_LIMIT.max - 1; i++) await login({ username: 'reader', password: `wrong ${i} xxxxxxx` })
@@ -217,6 +235,32 @@ describe('handleLogin', () => {
       expect(
         tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '2001:db8:5:6::77' })),
       ).toBeDefined()
+    })
+
+    it('still lets the reader in from a network one of their sessions came from, however it signed in', async () => {
+      const user = await newUser()
+      await createSession(db(), {
+        tokenHash: hashToken(newSessionToken()),
+        userId: user.id,
+        ip: '198.51.100.60',
+        userAgent: 'passkey',
+      })
+      await fromMany(USERNAME_CEILING.max)
+      expect(tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '198.51.100.60' }))).toBeDefined()
+    })
+
+    it('checks the current password from a known network past the ceiling too', async () => {
+      const user = await newUser()
+      await createSession(db(), {
+        tokenHash: hashToken(newSessionToken()),
+        userId: user.id,
+        ip: '198.51.100.60',
+        userAgent: 'test',
+      })
+      await fromMany(USERNAME_CEILING.max)
+      const session = { userId: user.id, username: 'reader', role: 'member' as const, expiresAt: new Date() }
+      expect(await checkCurrentPassword(db(), session, PASSWORD, '192.0.2.70', 'delete account')).toBe(false)
+      expect(await checkCurrentPassword(db(), session, PASSWORD, '198.51.100.60', 'delete account')).toBe(true)
     })
 
     it('forgets a network that signed in more than 30 days ago', async () => {

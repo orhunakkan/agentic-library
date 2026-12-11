@@ -19,7 +19,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { handleResetPassword } from '~/server/email/actions'
 import { createToken } from '~/server/email/store'
-import { recordAttempt, usernameLockedUntil } from '~/server/login-attempts'
+import { recordAttempt, signInLockedUntil } from '~/server/login-attempts'
 import type { CapturedMail } from '~/server/mail/capture'
 import { handleAddOptions, handleNewPasskey, passkeyMailSettled, passkeyName } from '~/server/passkeys/actions'
 import { handleSignIn, handleSignInChallenge } from '~/server/passkeys/sign-in'
@@ -149,7 +149,7 @@ describe('asking to add a passkey', () => {
     const { cookie } = await signedIn()
     expect(await answer(await askOptions(cookie, 'wrong'))).toEqual([400, { error: 'password' }])
     for (let i = 0; i < 4; i++) await askOptions(cookie, 'wrong')
-    expect(await usernameLockedUntil(getDb(), 'ann')).not.toBeNull()
+    expect(await signInLockedUntil(getDb(), 'ann', '127.0.0.1')).not.toBeNull()
     expect(await answer(await askOptions(cookie))).toEqual([400, { error: 'password' }])
     expect(await events('login.locked')).toEqual([{ username: 'ann', reason: 'username locked', via: 'passkey' }])
   })
@@ -464,7 +464,7 @@ describe('signing in with a passkey', () => {
   it('works while the username is locked by wrong passwords', async () => {
     const { authenticator } = await withPasskey()
     for (let i = 0; i < 5; i++) await recordAttempt(getDb(), { username: 'ann', ip: IP, succeeded: false })
-    expect(await usernameLockedUntil(getDb(), 'ann')).not.toBeNull()
+    expect(await signInLockedUntil(getDb(), 'ann', IP)).not.toBeNull()
     expect((await signIn(await assertion(authenticator), {}, { 'x-real-ip': IP })).status).toBe(200)
   })
 
