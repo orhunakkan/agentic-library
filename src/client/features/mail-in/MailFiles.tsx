@@ -1,12 +1,15 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button, DateTime, Notice, Section } from '~/client/features/account/ui'
-import { formatBytes } from '~/shared/lib/format-bytes'
-import { type MailItemView, SENDER_NOT_VERIFIED } from '~/shared/mail-in/contract'
+import { byteSize } from '~/client/lib/byte-size'
+import type { MailItemView } from '~/shared/mail-in/contract'
 import { discardMailItem, fetchMailFile } from './mail-client'
 
-export const FILE_GONE = 'That file couldn’t be fetched. It may have been imported or discarded already.'
-const DISCARD_FAILED = 'That file couldn’t be discarded. Try again.'
+export const FILE_GONE = msg`That file couldn’t be fetched. It may have been imported or discarded already.`
+const DISCARD_FAILED = msg`That file couldn’t be discarded. Try again.`
 
 /**
  * The book files emailed to the reader's Folio address, on My books above the importer. Import fetches one and hands
@@ -23,10 +26,11 @@ export function MailFiles({
   importBlocked?: string
   onFile: (file: File, id: string) => void
 }) {
+  const { t, i18n } = useLingui()
   const router = useRouter()
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set())
   const [working, setWorking] = useState<string | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<MessageDescriptor | null>(null)
   const shown = items.filter((item) => !gone.has(item.id))
   if (!shown.length) return null
 
@@ -50,10 +54,12 @@ export function MailFiles({
   }
 
   return (
-    <Section id="mail-files" title="From your email">
+    <Section id="mail-files" title={t`From your email`}>
       <ul className="divide-y divide-line">
         {shown.map((item) => {
-          const name = item.fileName ?? 'Book file'
+          const name = item.fileName ?? t`Book file`
+          const size = byteSize(i18n, item.bytes)
+          const sender = item.sender.name || item.sender.address
           return (
             <li
               key={item.id}
@@ -64,12 +70,19 @@ export function MailFiles({
               <div className="min-w-0">
                 <p className="font-semibold text-ink [overflow-wrap:anywhere]">{name}</p>
                 <p className="mt-0.5 text-[13.5px] text-muted">
-                  {formatBytes(item.bytes)} · from {item.sender.name || item.sender.address || 'an unknown sender'} ·{' '}
-                  <DateTime iso={item.receivedAt} />
+                  {sender ? (
+                    <Trans>
+                      {size} · from {sender} · <DateTime iso={item.receivedAt} />
+                    </Trans>
+                  ) : (
+                    <Trans>
+                      {size} · from an unknown sender · <DateTime iso={item.receivedAt} />
+                    </Trans>
+                  )}
                 </p>
                 {!item.senderVerified && (
                   <p className="mt-0.5 font-semibold text-[13.5px] text-ink" data-testid="mail-unverified">
-                    {SENDER_NOT_VERIFIED}
+                    <Trans>Sender not verified</Trans>
                   </p>
                 )}
               </div>
@@ -79,21 +92,21 @@ export function MailFiles({
                   variant="secondary"
                   disabled={working !== null || importBlocked !== undefined}
                   title={importBlocked}
-                  aria-label={`Import ${name}`}
+                  aria-label={t`Import ${name}`}
                   onClick={() => void take(item.id)}
                   data-testid="mail-file-import"
                 >
-                  Import
+                  <Trans>Import</Trans>
                 </Button>
                 <Button
                   type="button"
                   variant="danger"
                   disabled={working !== null}
-                  aria-label={`Discard ${name}`}
+                  aria-label={t`Discard ${name}`}
                   onClick={() => void discard(item.id)}
                   data-testid="mail-file-discard"
                 >
-                  Discard
+                  <Trans>Discard</Trans>
                 </Button>
               </div>
             </li>
@@ -102,7 +115,7 @@ export function MailFiles({
       </ul>
       {problem && (
         <Notice kind="error" data-testid="mail-file-error">
-          {problem}
+          {t(problem)}
         </Notice>
       )}
     </Section>

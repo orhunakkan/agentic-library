@@ -432,6 +432,14 @@ msgstr ""
 msgid "{shown, plural, one {Showing # book} other {Showing # books}}"
 msgstr ""
 
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "{size} · from {sender} · <0/>"
+msgstr ""
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "{size} · from an unknown sender · <0/>"
+msgstr ""
+
 #: src/client/features/account/storage-text.ts
 msgid "{size} of {limit} of audiobooks"
 msgstr ""
@@ -1082,6 +1090,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Book {number} of {name}"
+msgstr ""
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "Book file"
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
@@ -1844,8 +1856,13 @@ msgstr ""
 msgid "Disabled"
 msgstr ""
 
+#: src/client/features/mail-in/MailFiles.tsx
 #: src/client/features/mail-in/MailWaitingList.tsx
 msgid "Discard"
+msgstr ""
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "Discard {name}"
 msgstr ""
 
 #: src/client/features/mail-in/MailWaitingList.tsx
@@ -2467,6 +2484,10 @@ msgstr ""
 msgid "From the book’s file"
 msgstr ""
 
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "From your email"
+msgstr ""
+
 #: src/client/features/flashcards/CardEditor.tsx
 msgid "Front"
 msgstr ""
@@ -2605,6 +2626,14 @@ msgstr ""
 
 #: src/client/features/highlights/share-image.ts
 msgid "Image saved"
+msgstr ""
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "Import"
+msgstr ""
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "Import {name}"
 msgstr ""
 
 #: src/client/features/gutenberg/FreeBooks.tsx
@@ -4304,6 +4333,7 @@ msgstr ""
 msgid "Send your highlights to Readwise"
 msgstr ""
 
+#: src/client/features/mail-in/MailFiles.tsx
 #: src/client/features/mail-in/MailWaitingList.tsx
 msgid "Sender not verified"
 msgstr ""
@@ -4720,6 +4750,14 @@ msgstr ""
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "That feed wasn’t found. You may have unfollowed it already."
+msgstr ""
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "That file couldn’t be discarded. Try again."
+msgstr ""
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "That file couldn’t be fetched. It may have been imported or discarded already."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx

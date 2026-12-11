@@ -432,6 +432,14 @@ msgstr "{sessions, plural, one {# session · last read {last}} other {# sessions
 msgid "{shown, plural, one {Showing # book} other {Showing # books}}"
 msgstr "{shown, plural, one {Showing # book} other {Showing # books}}"
 
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "{size} · from {sender} · <0/>"
+msgstr "{size} · from {sender} · <0/>"
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "{size} · from an unknown sender · <0/>"
+msgstr "{size} · from an unknown sender · <0/>"
+
 #: src/client/features/account/storage-text.ts
 msgid "{size} of {limit} of audiobooks"
 msgstr "{size} of {limit} of audiobooks"
@@ -1083,6 +1091,10 @@ msgstr "Book"
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Book {number} of {name}"
 msgstr "Book {number} of {name}"
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "Book file"
+msgstr "Book file"
 
 #: src/client/features/book-details/page-notices.ts
 msgid "Book imported. It’s on your shelf."
@@ -1844,9 +1856,14 @@ msgstr "Disable {username}?"
 msgid "Disabled"
 msgstr "Disabled"
 
+#: src/client/features/mail-in/MailFiles.tsx
 #: src/client/features/mail-in/MailWaitingList.tsx
 msgid "Discard"
 msgstr "Discard"
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "Discard {name}"
+msgstr "Discard {name}"
 
 #: src/client/features/mail-in/MailWaitingList.tsx
 msgid "Discard {subject}"
@@ -2467,6 +2484,10 @@ msgstr "From Ask: {question}"
 msgid "From the book’s file"
 msgstr "From the book’s file"
 
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "From your email"
+msgstr "From your email"
+
 #: src/client/features/flashcards/CardEditor.tsx
 msgid "Front"
 msgstr "Front"
@@ -2606,6 +2627,14 @@ msgstr "If that account has a confirmed email address, a link is on its way. It 
 #: src/client/features/highlights/share-image.ts
 msgid "Image saved"
 msgstr "Image saved"
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "Import"
+msgstr "Import"
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "Import {name}"
+msgstr "Import {name}"
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Import<0> {title}</0>"
@@ -4304,6 +4333,7 @@ msgstr "Send sign-up link"
 msgid "Send your highlights to Readwise"
 msgstr "Send your highlights to Readwise"
 
+#: src/client/features/mail-in/MailFiles.tsx
 #: src/client/features/mail-in/MailWaitingList.tsx
 msgid "Sender not verified"
 msgstr "Sender not verified"
@@ -4721,6 +4751,14 @@ msgstr "That ebook is already paired with another audiobook. Unpair it there fir
 #: src/client/features/feeds/feed-messages.ts
 msgid "That feed wasn’t found. You may have unfollowed it already."
 msgstr "That feed wasn’t found. You may have unfollowed it already."
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "That file couldn’t be discarded. Try again."
+msgstr "That file couldn’t be discarded. Try again."
+
+#: src/client/features/mail-in/MailFiles.tsx
+msgid "That file couldn’t be fetched. It may have been imported or discarded already."
+msgstr "That file couldn’t be fetched. It may have been imported or discarded already."
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "That file couldn’t be read. Choose the EPUB or PDF you imported."
