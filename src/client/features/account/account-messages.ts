@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import type { Provider } from '~/server/api-keys'
 import { isOneOf } from '~/shared/lib/json-shape'
 import { type SpeechModelId, speechModelName, usd } from '~/shared/lib/speech-models'
@@ -64,6 +65,13 @@ export const ACCOUNT_STATUS_TEXT: Record<
 /** Said in both places a link can end: the sign-in page and the account page. */
 export const SSO_TAKEN_TEXT = 'That single sign-on account is already linked to another Folio account.'
 export const SSO_NOT_ALLOWED_TEXT = 'Your single sign-on account isn’t in a group allowed to use Folio.'
+
+/**
+ * The two sentences above, for the sign-in page, which is translated. The account page isn't yet, so it keeps the
+ * English strings; converting it removes them.
+ */
+export const SSO_TAKEN_MESSAGE = msg`That single sign-on account is already linked to another Folio account.`
+export const SSO_NOT_ALLOWED_MESSAGE = msg`Your single sign-on account isn’t in a group allowed to use Folio.`
 
 export const SSO_ERRORS: Record<SsoError, string> = {
   'sso-taken': SSO_TAKEN_TEXT,

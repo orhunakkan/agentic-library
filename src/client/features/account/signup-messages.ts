@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { isOneOf } from '~/shared/lib/json-shape'
 import {
   SIGNUP_ERRORS,
@@ -6,36 +8,35 @@ import {
   type SignupFinishError,
   type SignupRequestError,
 } from '~/shared/signup/signup'
-import { newPasswordText, type PasswordReason, parseReason } from './password-text'
-import { LINK_INVALID_TEXT, tokenOf } from './sign-in-text'
+import { newPasswordMessage, type PasswordReason, parseReason } from './password-text'
+import { LINK_INVALID_MESSAGE, tokenOf } from './sign-in-text'
 
-export const SIGNUP_SENT_TEXT =
-  'Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours.'
+export const SIGNUP_SENT_MESSAGE = msg`Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours.`
 
-export const SIGNUP_CLOSED_TEXT = 'Sign-up is closed on this server. Accounts are created by the site’s owner.'
-export const SIGNUP_UNAVAILABLE_TEXT = 'Sign-up isn’t working right now. Try again in a few minutes.'
-export const SIGNUP_LINK_INVALID_TEXT = LINK_INVALID_TEXT
+export const SIGNUP_CLOSED_MESSAGE = msg`Sign-up is closed on this server. Accounts are created by the site’s owner.`
+export const SIGNUP_UNAVAILABLE_MESSAGE = msg`Sign-up isn’t working right now. Try again in a few minutes.`
+export const SIGNUP_LINK_INVALID_MESSAGE = LINK_INVALID_MESSAGE
 
-const REQUEST_ERRORS: Record<SignupRequestError, string> = {
-  invalid: 'Enter an email address, like name@example.com.',
-  limited: 'Too many sign-up requests from this network. Try again in an hour.',
-  busy: 'Sign-up is busy today. Try again tomorrow.',
-  unavailable: SIGNUP_UNAVAILABLE_TEXT,
+const REQUEST_ERRORS: Record<SignupRequestError, MessageDescriptor> = {
+  invalid: msg`Enter an email address, like name@example.com.`,
+  limited: msg`Too many sign-up requests from this network. Try again in an hour.`,
+  busy: msg`Sign-up is busy today. Try again tomorrow.`,
+  unavailable: SIGNUP_UNAVAILABLE_MESSAGE,
 }
 
-export const requestErrorText = (error: SignupRequestError): string => REQUEST_ERRORS[error]
+export const requestErrorMessage = (error: SignupRequestError): MessageDescriptor => REQUEST_ERRORS[error]
 
-export function finishErrorText(error: SignupFinishError, reason: PasswordReason | undefined): string {
+export function finishErrorMessage(error: SignupFinishError, reason: PasswordReason | undefined): MessageDescriptor {
   switch (error) {
     case 'username':
-      return 'Usernames are 3 to 32 characters: lowercase letters, digits, - and _, starting with a letter or digit.'
+      return msg`Usernames are 3 to 32 characters: lowercase letters, digits, - and _, starting with a letter or digit.`
     case 'taken':
-      return 'That username isn’t available. Try another.'
+      return msg`That username isn’t available. Try another.`
     case 'policy':
     case 'mismatch':
-      return newPasswordText(error, reason)
+      return newPasswordMessage(error, reason)
     case 'unavailable':
-      return SIGNUP_UNAVAILABLE_TEXT
+      return SIGNUP_UNAVAILABLE_MESSAGE
   }
 }
 

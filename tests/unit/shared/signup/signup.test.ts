@@ -4,34 +4,8 @@ import {
   RESERVED_SIGNUP_NAMES,
   SIGNUP_ERRORS,
   SIGNUP_MODES,
-  signInFooter,
   USERNAME_PATTERN,
 } from '~/shared/signup/signup'
-
-describe('signInFooter', () => {
-  it('says how accounts are made in each mode, with and without mail', () => {
-    expect(signInFooter('off', true)).toEqual({
-      text: 'Accounts are created by the site’s owner. There is no sign-up.',
-    })
-    expect(signInFooter('off', false)).toEqual({
-      text: 'Accounts are created by the site’s owner. There is no sign-up, and the owner resets forgotten passwords.',
-    })
-    expect(signInFooter('invite', true)).toEqual({
-      text: 'Accounts are by invitation: the site’s owner sends you a link to create one.',
-    })
-    expect(signInFooter('invite', false)).toEqual({
-      text: 'Accounts are by invitation: the site’s owner sends you a link to create one. The owner also resets forgotten passwords.',
-    })
-  })
-
-  it('links to /signup when sign-up is open, whatever mail says', () => {
-    for (const mail of [true, false])
-      expect(signInFooter('open', mail)).toEqual({
-        text: 'New to Folio?',
-        link: { label: 'Create an account', href: '/signup' },
-      })
-  })
-})
 
 describe('the reserved names', () => {
   it('are lowercase usernames, each once', () => {

@@ -2,8 +2,18 @@
 export const ROLES = ['admin', 'auditor', 'member'] as const
 export type Role = (typeof ROLES)[number]
 
-/** What a role can allow, from looking at accounts to running Folio. */
-export const PERMISSIONS = ['users.view', 'users.manage', 'invites.manage', 'activity.view', 'system.view'] as const
+/**
+ * What a role can allow, from looking at accounts to running Folio. `locales.preview` offers the pseudo-locale, for
+ * checking that every text on a page is translated.
+ */
+export const PERMISSIONS = [
+  'users.view',
+  'users.manage',
+  'invites.manage',
+  'activity.view',
+  'system.view',
+  'locales.preview',
+] as const
 export type Permission = (typeof PERMISSIONS)[number]
 
 /** What each role may do. The only place that says what a role means. */

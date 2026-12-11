@@ -4,7 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/forgot-password'
 import type { SignupMode } from '~/shared/signup/signup'
 import { expectNoAxeViolations } from '../../support/client/axe'
-import { pageTitle, visibleText } from '../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../support/client/i18n'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -96,5 +96,11 @@ describe('the forgot-password page’s text', () => {
     const router = await openForgot(query, mail)
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, query, mail) => {
+    const router = await openForgot(query, mail, 'en-XA')
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })

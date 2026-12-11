@@ -70,6 +70,7 @@ integration tests run eight files at once, each against its own `agentic_w<n>_te
 | `pnpm coverage:changed` | Check that tests run 80% of the lines your change adds or edits, after the three suites |
 | `pnpm lint:fix` | Apply Biome’s fixes and formatting |
 | `pnpm db:migrate` | Apply the migrations in `db/migrations/` |
+| `pnpm i18n:extract` | Update the message catalogues in `src/locales/` from the text marked for translation |
 | `docker compose down -v` | Stop the local Postgres and delete both databases, to start again from nothing |
 | `docker build -t folio:local .` | Build the production image, to check a change to the `Dockerfile` |
 
@@ -190,6 +191,32 @@ Coverage-exception: PasskeySignIn redirects with window.location.assign, which w
 The trailer turns the failure into a warning that quotes it. A pull request lands on main as one squash commit, whose
 message is its commits' messages one after another, so put the trailer at the end of the last commit's message: there
 it ends the squash commit's message too, and stays a trailer.
+
+## Translations
+
+Folio's own text is being moved into [Lingui](https://lingui.dev) message catalogues, one area at a time. The sign-in,
+sign-up and password pages and the account menu are done. In an area that's done, mark every piece of text a reader
+meets, aria-labels and page titles included:
+
+- in a component, `const { t } = useLingui()` from `@lingui/react/macro`, then ``t`Save` `` for a prop or a string, and
+  `<Trans>` around text that holds elements, such as a link inside a sentence;
+- outside a component, ``msg`Save` `` from `@lingui/core/macro`, translated where it's shown with `t(message)`;
+- in a route's `head`, ``pageI18n(match.context)._(msg`…`)``.
+
+Never import a macro in a module Node runs without Vite (`scripts/` and what it imports, such as
+`src/server/config.ts`): `tests/repo/node-imports.test.ts` checks this. After changing text, run
+`pnpm i18n:extract` and commit `src/locales/`; `tests/repo/i18n-catalogue.test.ts` fails when the catalogues are out of
+date.
+
+To check an area, choose **English (Pseudo-Accents)** under Language on your account page, which `pnpm dev` offers to
+everyone and a deployed Folio to admins. It shows every translated letter accented and each message bracketed and
+longer, `[~Śĩĝń ĩń~]`, so plain English is text that was missed and a missing `]` is text cut off. A component test can
+render in it with `mount(ui, { locale: 'en-XA' })`, or `locale: 'en-XA'` in a route test's context, and check with
+`untranslatedWords` from `tests/support/client/i18n.ts`.
+
+To add a language, add its locale to `locales` in `lingui.config.ts`, run `pnpm i18n:extract`, and fill in the `msgstr`
+lines of `src/locales/<locale>/messages.po`, with any tool that edits PO files. The account page offers it once its
+catalogue exists.
 
 ## Migrations
 

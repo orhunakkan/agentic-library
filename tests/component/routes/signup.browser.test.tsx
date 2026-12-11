@@ -5,7 +5,7 @@ import { Route } from '~/routes/signup'
 import type { SignupPage } from '~/server/signup/actions'
 import type { SignupMode } from '~/shared/signup/signup'
 import { expectNoAxeViolations } from '../../support/client/axe'
-import { pageTitle, visibleText } from '../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../support/client/i18n'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -249,5 +249,12 @@ describe('the sign-up page’s text', () => {
     const router = await openSignup(state, query, mode)
     await expect.element(heading).toBeVisible()
     expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state, query, mode) => {
+    const router = await openSignup(state, query, mode, 'en-XA')
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    /** `org` ends the reader's own address, which is data, not text to translate. */
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio', 'org'])).toEqual([])
   })
 })

@@ -1,5 +1,6 @@
+import { useLingui } from '@lingui/react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { confirmSignInHref, LINK_INVALID_TEXT, tokenOf } from '~/client/features/account/sign-in-text'
+import { confirmSignInHref, LINK_INVALID_MESSAGE, tokenOf } from '~/client/features/account/sign-in-text'
 import { AccountPage, Button, Notice } from '~/client/features/account/ui'
 import { getConfirmPage } from '~/server/account-functions'
 import { handleConfirmEmail } from '~/server/email/actions'
@@ -23,6 +24,8 @@ export const Route = createFileRoute('/confirm-email')({
 const linkClass = 'font-medium text-accent underline-offset-2 hover:underline'
 
 function ConfirmEmailPage() {
+  /** Only the dead-link sentence, which the sign-up and reset pages share, is translated here so far. */
+  const { i18n } = useLingui()
   const page = Route.useLoaderData()
   const { token } = Route.useSearch()
   return (
@@ -40,7 +43,7 @@ function ConfirmEmailPage() {
       {page.state === 'invalid' && (
         <>
           <Notice kind="error" data-testid="confirm-email-invalid">
-            {LINK_INVALID_TEXT}
+            {i18n._(LINK_INVALID_MESSAGE)}
           </Notice>
           <p className="mt-6 text-[15px]">
             <Link to="/account" hash="email" className={linkClass} data-testid="confirm-email-account-link">

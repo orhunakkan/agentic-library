@@ -27,9 +27,14 @@ import {
   readwiseSentText,
   readwiseWaitingText,
   SSO_ERROR_CODES,
+  SSO_NOT_ALLOWED_MESSAGE,
+  SSO_NOT_ALLOWED_TEXT,
+  SSO_TAKEN_MESSAGE,
+  SSO_TAKEN_TEXT,
   savedNoticeFor,
   speechUsageText,
 } from '~/client/features/account/account-messages'
+import { testI18n } from '../../../../support/client/i18n'
 
 describe('/account messages', () => {
   it('has a sentence for every status but welcome, which has its own notice', () => {
@@ -379,5 +384,13 @@ describe('the Readwise status line', () => {
     )
     expect(readwiseProblemText({ ...STATUS, lastError: 'busy' })).toBe('Readwise is busy.')
     expect(readwiseProblemText({ ...STATUS, lastError: 'unavailable' })).toBe('Readwise didn’t answer.')
+  })
+})
+
+describe('the single sign-on sentences', () => {
+  it('say in English just what the account page says, until it is translated', () => {
+    const english = testI18n('en')
+    expect(english._(SSO_TAKEN_MESSAGE)).toBe(SSO_TAKEN_TEXT)
+    expect(english._(SSO_NOT_ALLOWED_MESSAGE)).toBe(SSO_NOT_ALLOWED_TEXT)
   })
 })

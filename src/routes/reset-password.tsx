@@ -1,24 +1,27 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { newPasswordText } from '~/client/features/account/password-text'
+import { newPasswordMessage } from '~/client/features/account/password-text'
 import {
-  LINK_INVALID_TEXT,
-  RESET_OFF_TEXT,
-  RESET_UNAVAILABLE_TEXT,
+  LINK_INVALID_MESSAGE,
+  RESET_OFF_MESSAGE,
+  RESET_UNAVAILABLE_MESSAGE,
   resetFieldError,
   resetSearch,
 } from '~/client/features/account/sign-in-text'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { getResetPage } from '~/server/account-functions'
 import { handleResetPassword } from '~/server/email/actions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/reset-password')({
   validateSearch: resetSearch,
   loaderDeps: ({ search }) => ({ token: search.token }),
   loader: ({ deps }) => getResetPage({ data: { token: deps.token } }),
-  head: () => ({
+  head: ({ match }) => ({
     meta: [
-      { title: `Choose a new password | ${SITE_NAME}` },
+      { title: `${pageI18n(match.context)._(msg`Choose a new password`)} | ${SITE_NAME}` },
       { name: 'robots', content: 'noindex' },
       { name: 'referrer', content: 'strict-origin' },
     ],
@@ -28,25 +31,27 @@ export const Route = createFileRoute('/reset-password')({
 })
 
 function ResetPasswordPage() {
+  const { t } = useLingui()
   const page = Route.useLoaderData()
+  const username = page.state === 'ready' ? page.username : null
   const { token, error, reason } = Route.useSearch()
   const fieldError = resetFieldError(error)
   return (
-    <AccountPage eyebrow="Account" title="Choose a new password" titleTestId="reset-password-title">
+    <AccountPage eyebrow={t`Account`} title={t`Choose a new password`} titleTestId="reset-password-title">
       {page.state === 'off' && (
         <Notice kind="error" data-testid="reset-password-off">
-          {RESET_OFF_TEXT}
+          {t(RESET_OFF_MESSAGE)}
         </Notice>
       )}
       {(page.state === 'unavailable' || error === 'unavailable') && (
         <Notice kind="error" data-testid="reset-password-unavailable">
-          {RESET_UNAVAILABLE_TEXT}
+          {t(RESET_UNAVAILABLE_MESSAGE)}
         </Notice>
       )}
       {page.state === 'invalid' && (
         <>
           <Notice kind="error" data-testid="reset-password-invalid">
-            {LINK_INVALID_TEXT}
+            {t(LINK_INVALID_MESSAGE)}
           </Notice>
           <p className="mt-6 text-[15px]">
             <Link
@@ -54,7 +59,7 @@ function ResetPasswordPage() {
               data-testid="reset-password-new-link"
               className="font-medium text-accent underline-offset-2 hover:underline"
             >
-              Ask for a new one
+              <Trans>Ask for a new one</Trans>
             </Link>
           </p>
         </>
@@ -62,24 +67,26 @@ function ResetPasswordPage() {
       {page.state === 'ready' && (
         <>
           <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-muted">
-            For the account <strong className="font-semibold text-ink">{page.username}</strong>. Changing it signs you
-            out everywhere.
+            <Trans>
+              For the account <strong className="font-semibold text-ink">{username}</strong>. Changing it signs you out
+              everywhere.
+            </Trans>
           </p>
           {fieldError && (
             <Notice kind="error" id="reset-error" data-testid="reset-password-error">
-              {newPasswordText(fieldError, reason)}
+              {t(newPasswordMessage(fieldError, reason))}
             </Notice>
           )}
           <form method="post" action="/reset-password" className="mt-8 max-w-[420px] space-y-5">
             <input type="hidden" name="token" value={token ?? ''} />
             <input type="hidden" name="username" autoComplete="username" value={page.username} />
             <TextField
-              label="New password"
+              label={t`New password`}
               name="password"
               type="password"
               data-testid="reset-password-new"
               autoComplete="new-password"
-              hint="15 to 256 characters."
+              hint={t`15 to 256 characters.`}
               required
               minLength={15}
               maxLength={256}
@@ -87,7 +94,7 @@ function ResetPasswordPage() {
               aria-describedby={fieldError ? 'reset-error' : undefined}
             />
             <TextField
-              label="Confirm new password"
+              label={t`Confirm new password`}
               name="confirm"
               data-testid="reset-password-confirm"
               type="password"
@@ -96,7 +103,9 @@ function ResetPasswordPage() {
               aria-invalid={fieldError === 'mismatch' || undefined}
               aria-describedby={fieldError ? 'reset-error' : undefined}
             />
-            <Button data-testid="reset-password-change">Change password</Button>
+            <Button data-testid="reset-password-change">
+              <Trans>Change password</Trans>
+            </Button>
           </form>
         </>
       )}

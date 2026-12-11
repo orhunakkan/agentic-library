@@ -1,8 +1,8 @@
-import { afterAll, describe, expect } from 'vitest'
+import { afterAll, describe, expect, vi } from 'vitest'
 import { handleAccount } from '~/server/account-actions'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { rootContextFor } from '~/server/i18n/locale'
+import { choosableLocales, rootContextFor } from '~/server/i18n/locale'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { getUserLocale, type Role, setUserLocale } from '~/server/users'
@@ -56,6 +56,28 @@ describe('rootContextFor', () => {
     await raw`update users set locale = 'en-XA' where id = ${user.id}`
     expect((await rootContextFor(page({ cookie }))).locale).toBe('en')
   })
+
+  it('shows the pseudo-locale to an admin who chose it', async () => {
+    const { user, cookie } = await signedIn('admin')
+    await setUserLocale(getDb(), user.id, 'en-XA')
+    expect((await rootContextFor(page({ cookie }))).locale).toBe('en-XA')
+  })
+})
+
+describe('choosableLocales', () => {
+  it('offers the pseudo-locale to admins only, outside the dev server', () => {
+    vi.stubEnv('MODE', 'production')
+    expect(choosableLocales('admin')).toEqual(['en', 'en-XA'])
+    expect(choosableLocales('auditor')).toEqual(['en'])
+    expect(choosableLocales('member')).toEqual(['en'])
+    expect(choosableLocales(null)).toEqual(['en'])
+  })
+
+  it('offers it to everyone on the dev server', () => {
+    vi.stubEnv('MODE', 'development')
+    expect(choosableLocales('member')).toEqual(['en', 'en-XA'])
+    expect(choosableLocales(null)).toEqual(['en', 'en-XA'])
+  })
 })
 
 describe('users.locale', () => {
@@ -93,6 +115,12 @@ describe('the account page’s language choice', () => {
     await setUserLocale(getDb(), user.id, 'en')
     await post(cookie, '')
     expect(await getUserLocale(getDb(), user.id)).toBeNull()
+  })
+
+  it('lets an admin choose the pseudo-locale', async () => {
+    const { user, cookie } = await signedIn('admin')
+    await post(cookie, 'en-XA')
+    expect(await getUserLocale(getDb(), user.id)).toBe('en-XA')
   })
 
   it('refuses a locale with no catalogue, or one this reader may not choose', async () => {

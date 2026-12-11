@@ -11,7 +11,7 @@ import { SHARE_CACHE, sharedFileUrl } from '~/shared/share/stash'
 import type { SignupMode } from '~/shared/signup/signup'
 import { BOOK_ID } from '../../fixtures/private-books'
 import { expectNoAxeViolations } from '../../support/client/axe'
-import { pageTitle, visibleText } from '../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../support/client/router'
 
 /** What getSignInAvailable sends: whether sign-in, mail and sign-up are set up on this server. */
@@ -239,5 +239,12 @@ describe('the sign-in page’s text', () => {
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     if (available.signIn) await expect.element(page.getByTestId('passkey-sign-in')).toBeVisible()
     expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, query, available) => {
+    const router = await openLogin(query, available, { viewer: null, locale: 'en-XA' })
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    if (available.signIn) await expect.element(page.getByTestId('passkey-sign-in')).toBeVisible()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })

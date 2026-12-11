@@ -9,7 +9,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { MotionConfig } from 'motion/react'
-import { type ReactNode, useEffect, useMemo } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { AppSidebar, type NavData } from '~/client/components/AppSidebar'
 import { CommandPaletteProvider } from '~/client/components/CommandPalette'
 import { RouteError } from '~/client/components/ErrorPage'
@@ -31,7 +31,7 @@ import { isEmbedded } from '~/client/lib/embed'
 import appCss from '~/client/styles/app.css?url'
 import { getRootContext } from '~/server/account-functions'
 import { getNavData } from '~/server/functions'
-import { knownLocale, loadPageMessages, makeI18n } from '~/shared/i18n/catalogs'
+import { knownLocale, loadPageMessages, pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME, SITE_TAGLINE } from '~/shared/lib/site'
 import { APPLE_TOUCH_ICON, MANIFEST_PATH, THEME_COLOR } from '~/shared/pwa/manifest'
 
@@ -169,15 +169,13 @@ function RootDocument({ children }: { children: ReactNode }) {
   const { options } = useRouter()
   /** Missing only when the root route itself failed, and its error page shows in English. */
   const context = useRouterState({ select: (s) => s.matches[0]?.context })
-  const locale = context && 'locale' in context ? context.locale : 'en'
-  const messages = context && 'messages' in context ? context.messages : '{}'
-  const i18n = useMemo(() => makeI18n(locale, messages), [locale, messages])
+  const i18n = pageI18n(context ?? {})
   /** The response's CSP nonce on the server; the browser hides it once read, so the hydration check skips it. */
   const nonce = options.ssr?.nonce
   /** Written for `src/router.tsx` to read back in the browser, and for server function calls to send. */
   const requestId = options.context.requestId
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={i18n.locale} suppressHydrationWarning>
       <head>
         {requestId && <meta name="request-id" content={requestId} />}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static pre-paint script built from constants. */}

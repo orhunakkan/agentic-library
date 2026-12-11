@@ -68,3 +68,19 @@ function parsePageMessages(text: string): Messages {
  */
 export const makeI18n = (locale: string, pageMessages: string): I18n =>
   setupI18n({ locale, messages: { [locale]: parsePageMessages(pageMessages) } })
+
+/** The last page's i18n instance and what it was made from; a page's locale and messages rarely change. */
+let lastPage: { locale: string; messages: string; i18n: I18n } | undefined
+
+/**
+ * The i18n instance for a page, from the locale and messages the root route put in its context, made once and kept
+ * while they stay the same. Route `head` functions, which render outside React, translate titles with it. Without
+ * them, as when the root route itself failed, it's English with no messages.
+ */
+export function pageI18n(context: { locale?: string; messages?: string }): I18n {
+  const locale = context.locale ?? SOURCE_LOCALE
+  const messages = context.messages ?? '{}'
+  if (lastPage?.locale !== locale || lastPage.messages !== messages)
+    lastPage = { locale, messages, i18n: makeI18n(locale, messages) }
+  return lastPage.i18n
+}

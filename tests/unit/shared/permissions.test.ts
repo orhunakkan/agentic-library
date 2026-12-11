@@ -43,6 +43,7 @@ describe('can', () => {
     ['invites.manage', true, false, false],
     ['activity.view', true, true, false],
     ['system.view', true, true, false],
+    ['locales.preview', true, false, false],
   ] as const)('answers %s: admin %s, auditor %s, member %s', (permission, admin, auditor, member) => {
     expect([can('admin', permission), can('auditor', permission), can('member', permission)]).toEqual([
       admin,
@@ -52,7 +53,14 @@ describe('can', () => {
   })
 
   it('covers every permission in the table above', () => {
-    expect(PERMISSIONS).toEqual(['users.view', 'users.manage', 'invites.manage', 'activity.view', 'system.view'])
+    expect(PERMISSIONS).toEqual([
+      'users.view',
+      'users.manage',
+      'invites.manage',
+      'activity.view',
+      'system.view',
+      'locales.preview',
+    ])
   })
 
   it('refuses a permission no role knows', () => {

@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useRouterState } from '@tanstack/react-router'
 import {
   BookA,
@@ -32,23 +34,23 @@ export function SignInLink({ className, onClick }: { className?: string; onClick
       className={cn('flex h-11 items-center justify-center gap-1.5 text-[15px] font-semibold transition', className)}
     >
       <LogIn className="size-4" aria-hidden />
-      Sign in
+      <Trans>Sign in</Trans>
     </Link>
   )
 }
 
 const MENU_LINKS = [
-  { to: '/account', label: 'Account', icon: UserRound, key: 'account' },
-  { to: '/account/books', label: 'My books', icon: BookMarked, key: 'books' },
-  { to: '/account/articles', label: 'Articles', icon: Newspaper, key: 'articles' },
-  { to: '/account/feed', label: 'Feed', icon: Rss, key: 'feed' },
-  { to: '/account/highlights', label: 'Highlights', icon: Highlighter, key: 'highlights' },
-  { to: '/account/stats', label: 'Stats', icon: ChartNoAxesColumn, key: 'stats' },
-  { to: '/account/repos', label: 'Repositories', icon: FolderGit2, key: 'repos' },
-  { to: '/account/flashcards', label: 'Flashcards', icon: Layers, key: 'flashcards' },
-  { to: '/account/vocabulary', label: 'Words', icon: BookA, key: 'vocabulary' },
-  { to: '/account/prompts', label: 'Prompts', icon: Sparkles, key: 'prompts' },
-  { to: '/account/api-keys', label: 'API keys', icon: KeyRound, key: 'api-keys' },
+  { to: '/account', label: msg`Account`, icon: UserRound, key: 'account' },
+  { to: '/account/books', label: msg`My books`, icon: BookMarked, key: 'books' },
+  { to: '/account/articles', label: msg`Articles`, icon: Newspaper, key: 'articles' },
+  { to: '/account/feed', label: msg`Feed`, icon: Rss, key: 'feed' },
+  { to: '/account/highlights', label: msg`Highlights`, icon: Highlighter, key: 'highlights' },
+  { to: '/account/stats', label: msg`Stats`, icon: ChartNoAxesColumn, key: 'stats' },
+  { to: '/account/repos', label: msg`Repositories`, icon: FolderGit2, key: 'repos' },
+  { to: '/account/flashcards', label: msg`Flashcards`, icon: Layers, key: 'flashcards' },
+  { to: '/account/vocabulary', label: msg`Words`, icon: BookA, key: 'vocabulary' },
+  { to: '/account/prompts', label: msg`Prompts`, icon: Sparkles, key: 'prompts' },
+  { to: '/account/api-keys', label: msg`API keys`, icon: KeyRound, key: 'api-keys' },
 ] as const
 
 export function AccountMenu({
@@ -60,6 +62,8 @@ export function AccountMenu({
   placement: 'up' | 'down'
   className?: string
 }) {
+  const { t } = useLingui()
+  const { username } = viewer
   const ref = useRef<HTMLDetailsElement>(null)
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const [open, setOpen] = useState(false)
@@ -91,7 +95,7 @@ export function AccountMenu({
   return (
     <details ref={ref} className={cn('relative', className)} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary
-        aria-label={`Account menu, signed in as ${viewer.username}`}
+        aria-label={t`Account menu, signed in as ${username}`}
         data-testid="account-menu"
         className={cn(
           'flex h-11 cursor-pointer list-none items-center gap-2 text-[15px] font-medium text-body transition hover:bg-panel hover:text-ink [&::-webkit-details-marker]:hidden',
@@ -99,9 +103,7 @@ export function AccountMenu({
         )}
       >
         <UserRound className="size-[18px] shrink-0" aria-hidden />
-        <span className={cn('truncate', up ? 'flex-1 text-left' : 'hidden max-w-[12ch] md:inline')}>
-          {viewer.username}
-        </span>
+        <span className={cn('truncate', up ? 'flex-1 text-left' : 'hidden max-w-[12ch] md:inline')}>{username}</span>
         <ChevronDown className={cn('size-4 shrink-0 transition-transform', open !== up && 'rotate-180')} aria-hidden />
       </summary>
       <div
@@ -113,18 +115,20 @@ export function AccountMenu({
         )}
       >
         <p className="px-3 pt-1 pb-2 text-[13px] text-subtle">
-          Signed in as <span className="font-medium text-ink">{viewer.username}</span>
+          <Trans>
+            Signed in as <span className="font-medium text-ink">{username}</span>
+          </Trans>
         </p>
         {MENU_LINKS.map(({ to, label, icon: Icon, key }) => (
           <Link key={to} to={to} className={itemClass} data-testid="account-menu-link" data-key={key}>
             <Icon className="size-4" aria-hidden />
-            {label}
+            {t(label)}
           </Link>
         ))}
         <form method="post" action="/logout" className="mt-1 border-t border-line pt-1" onSubmit={signOutSubmit}>
           <button type="submit" className={itemClass} data-testid="account-sign-out">
             <LogOut className="size-4" aria-hidden />
-            Sign out
+            <Trans>Sign out</Trans>
           </button>
         </form>
       </div>

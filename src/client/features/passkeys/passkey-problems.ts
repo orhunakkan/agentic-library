@@ -1,11 +1,11 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
 import { EMAIL_ERRORS } from '../account/account-messages'
 import type { AddProblem, Problem, SignInProblem } from './passkeys-client'
 
 export const NETWORK_TEXT = 'Couldn’t reach Folio. Check your connection and try again.'
 export const QUOTA_TEXT = `You have ${MAX_PASSKEYS} passkeys, the most an account can have. Remove one to add another.`
-
-export const UNAVAILABLE_TEXT = 'Signing in isn’t working right now. Try again in a few minutes.'
 
 const cancelled = (name: string) => name === 'NotAllowedError' || name === 'AbortError'
 
@@ -28,16 +28,23 @@ export function addProblemText(problem: Problem<AddProblem>): string | null {
   return ADD_TEXT.refused
 }
 
-const SIGN_IN_TEXT: Record<SignInProblem, string> = {
-  refused: 'That passkey didn’t work. Try again, or sign in with your password.',
-  invalid: 'That passkey didn’t work. Try again, or sign in with your password.',
-  limited: 'Too many sign-in attempts from this network. Try again in 15 minutes.',
-  unavailable: UNAVAILABLE_TEXT,
-  network: NETWORK_TEXT,
+/** What the sign-in page says when signing in isn't working; the page's own errors say it too. */
+export const UNAVAILABLE_MESSAGE = msg`Signing in isn’t working right now. Try again in a few minutes.`
+
+/**
+ * What the sign-in page, which is translated, says when a passkey sign-in fails. Adding a passkey is on the account
+ * page, which isn't translated yet, so its sentences above are still English strings, `NETWORK_TEXT` among them.
+ */
+const SIGN_IN_MESSAGES: Record<SignInProblem, MessageDescriptor> = {
+  refused: msg`That passkey didn’t work. Try again, or sign in with your password.`,
+  invalid: msg`That passkey didn’t work. Try again, or sign in with your password.`,
+  limited: msg`Too many sign-in attempts from this network. Try again in 15 minutes.`,
+  unavailable: UNAVAILABLE_MESSAGE,
+  network: msg`Couldn’t reach Folio. Check your connection and try again.`,
 }
 
-export function signInProblemText(problem: Problem<SignInProblem>): string | null {
-  if (problem.kind === 'server') return SIGN_IN_TEXT[problem.code]
+export function signInProblemMessage(problem: Problem<SignInProblem>): MessageDescriptor | null {
+  if (problem.kind === 'server') return SIGN_IN_MESSAGES[problem.code]
   if (cancelled(problem.name)) return null
-  return SIGN_IN_TEXT.refused
+  return SIGN_IN_MESSAGES.refused
 }

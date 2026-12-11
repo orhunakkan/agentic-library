@@ -1,10 +1,17 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
   addProblemText,
   NETWORK_TEXT,
-  signInProblemText,
-  UNAVAILABLE_TEXT,
+  signInProblemMessage,
+  UNAVAILABLE_MESSAGE,
 } from '~/client/features/passkeys/passkey-problems'
+import type { Problem, SignInProblem } from '~/client/features/passkeys/passkeys-client'
+import { testI18n } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const say = (message: MessageDescriptor | null) => message && english._(message)
+const signInProblemText = (problem: Problem<SignInProblem>) => say(signInProblemMessage(problem))
 
 const server = <P extends string>(code: P) => ({ kind: 'server' as const, code })
 const browser = (name: string) => ({ kind: 'browser' as const, name })
@@ -43,8 +50,9 @@ describe('signing in with a passkey', () => {
     expect(signInProblemText(server('limited'))).toBe(
       'Too many sign-in attempts from this network. Try again in 15 minutes.',
     )
-    expect(signInProblemText(server('unavailable'))).toBe(UNAVAILABLE_TEXT)
-    expect(UNAVAILABLE_TEXT).toBe('Signing in isn’t working right now. Try again in a few minutes.')
+    expect(signInProblemText(server('unavailable'))).toBe(say(UNAVAILABLE_MESSAGE))
+    expect(say(UNAVAILABLE_MESSAGE)).toBe('Signing in isn’t working right now. Try again in a few minutes.')
+    /** The same sentence the account page's passkey section says, in English until it is translated. */
     expect(signInProblemText(server('network'))).toBe(NETWORK_TEXT)
   })
 

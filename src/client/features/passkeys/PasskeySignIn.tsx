@@ -1,14 +1,17 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { KeyRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button, Notice } from '../account/ui'
-import { signInProblemText } from './passkey-problems'
+import { signInProblemMessage } from './passkey-problems'
 import { signInWithPasskey } from './passkeys-client'
 import { canUsePasskeys } from './support'
 
 export function PasskeySignIn({ next }: { next?: string }) {
+  const { t } = useLingui()
   const [supported, setSupported] = useState(false)
   const [waiting, setWaiting] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<MessageDescriptor | null>(null)
   useEffect(() => setSupported(canUsePasskeys()), [])
   if (!supported) return null
 
@@ -21,19 +24,19 @@ export function PasskeySignIn({ next }: { next?: string }) {
       return
     }
     setWaiting(false)
-    setProblem(signInProblemText(result.problem))
+    setProblem(signInProblemMessage(result.problem))
   }
 
   return (
     <div className="mt-6 max-w-[420px]">
       <div className="flex items-center gap-3 text-[13px] text-muted">
         <span className="h-px flex-1 bg-line" />
-        or
+        <Trans>or</Trans>
         <span className="h-px flex-1 bg-line" />
       </div>
       {problem && (
         <Notice kind="error" id="passkey-error" data-testid="passkey-sign-in-error">
-          {problem}
+          {t(problem)}
         </Notice>
       )}
       <Button
@@ -46,7 +49,7 @@ export function PasskeySignIn({ next }: { next?: string }) {
         onClick={signIn}
       >
         <KeyRound className="size-4" aria-hidden />
-        {waiting ? 'Waiting for your passkey…' : 'Sign in with a passkey'}
+        {waiting ? t`Waiting for your passkey…` : t`Sign in with a passkey`}
       </Button>
     </div>
   )

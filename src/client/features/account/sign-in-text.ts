@@ -1,6 +1,9 @@
-import { UNAVAILABLE_TEXT } from '~/client/features/passkeys/passkey-problems'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { UNAVAILABLE_MESSAGE } from '~/client/features/passkeys/passkey-problems'
 import { DEFAULT_AFTER_SIGN_IN } from '~/shared/lib/safe-next'
-import { SSO_NOT_ALLOWED_TEXT, SSO_TAKEN_TEXT } from './account-messages'
+import type { SignupMode } from '~/shared/signup/signup'
+import { SSO_NOT_ALLOWED_MESSAGE, SSO_TAKEN_MESSAGE } from './account-messages'
 import { type PasswordReason, parseReason } from './password-text'
 
 /** A link's token from the query, when it's text of a length a token can have. */
@@ -8,14 +11,38 @@ export const tokenOf = (search: Record<string, unknown>): string | undefined =>
   typeof search.token === 'string' && search.token.length <= 100 ? search.token : undefined
 
 /** What the sign-up, reset-password and confirm-email pages say about a link that no longer works. */
-export const LINK_INVALID_TEXT = 'This link has expired or was already used.'
+export const LINK_INVALID_MESSAGE = msg`This link has expired or was already used.`
 
 /** What the forgot- and reset-password pages say when this server can't send mail. */
-export const RESET_OFF_TEXT =
-  'Password reset by email isn’t set up on this server. Ask the site’s owner to reset your password.'
+export const RESET_OFF_MESSAGE = msg`Password reset by email isn’t set up on this server. Ask the site’s owner to reset your password.`
 
 /** What the forgot- and reset-password pages say when asking for a link, or using one, fails. */
-export const RESET_UNAVAILABLE_TEXT = 'Password reset isn’t working right now. Try again in a few minutes.'
+export const RESET_UNAVAILABLE_MESSAGE = msg`Password reset isn’t working right now. Try again in a few minutes.`
+
+/** What the sign-in page says below the form about getting an account, for the server's sign-up `mode`. */
+export interface SignInFooter {
+  text: MessageDescriptor
+  link?: { label: MessageDescriptor; href: '/signup' }
+}
+
+export function signInFooter(mode: SignupMode, mail: boolean): SignInFooter {
+  switch (mode) {
+    case 'open':
+      return { text: msg`New to Folio?`, link: { label: msg`Create an account`, href: '/signup' } }
+    case 'invite':
+      return {
+        text: mail
+          ? msg`Accounts are by invitation: the site’s owner sends you a link to create one.`
+          : msg`Accounts are by invitation: the site’s owner sends you a link to create one. The owner also resets forgotten passwords.`,
+      }
+    case 'off':
+      return {
+        text: mail
+          ? msg`Accounts are created by the site’s owner. There is no sign-up.`
+          : msg`Accounts are created by the site’s owner. There is no sign-up, and the owner resets forgotten passwords.`,
+      }
+  }
+}
 
 const LOGIN_STATUSES = ['account-deleted', 'password-reset'] as const
 const LOGIN_ERRORS = ['invalid', 'unavailable', 'sso-unlinked', 'sso-failed', 'sso-not-allowed', 'sso-taken'] as const
@@ -34,14 +61,13 @@ export const loginSearch = (search: Record<string, unknown>): LoginSearch => ({
   status: LOGIN_STATUSES.find((s) => s === search.status),
 })
 
-export const LOGIN_ERROR_TEXT: Record<NonNullable<LoginSearch['error']>, string> = {
-  invalid: 'Username or password is incorrect.',
-  unavailable: UNAVAILABLE_TEXT,
-  'sso-unlinked':
-    'No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page.',
-  'sso-failed': 'Single sign-on didn’t work. Try again, or sign in another way.',
-  'sso-not-allowed': SSO_NOT_ALLOWED_TEXT,
-  'sso-taken': SSO_TAKEN_TEXT,
+export const LOGIN_ERROR_MESSAGES: Record<NonNullable<LoginSearch['error']>, MessageDescriptor> = {
+  invalid: msg`Username or password is incorrect.`,
+  unavailable: UNAVAILABLE_MESSAGE,
+  'sso-unlinked': msg`No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page.`,
+  'sso-failed': msg`Single sign-on didn’t work. Try again, or sign in another way.`,
+  'sso-not-allowed': SSO_NOT_ALLOWED_MESSAGE,
+  'sso-taken': SSO_TAKEN_MESSAGE,
 }
 
 const FORGOT_ERRORS = ['invalid', 'limited', 'unavailable'] as const
@@ -57,10 +83,10 @@ export const forgotSearch = (search: Record<string, unknown>): ForgotSearch => (
   error: FORGOT_ERRORS.find((e) => e === search.error),
 })
 
-export const FORGOT_ERROR_TEXT: Record<NonNullable<ForgotSearch['error']>, string> = {
-  invalid: 'Enter your username or email address.',
-  limited: 'Too many reset requests from this network. Try again in an hour.',
-  unavailable: RESET_UNAVAILABLE_TEXT,
+export const FORGOT_ERROR_MESSAGES: Record<NonNullable<ForgotSearch['error']>, MessageDescriptor> = {
+  invalid: msg`Enter your username or email address.`,
+  limited: msg`Too many reset requests from this network. Try again in an hour.`,
+  unavailable: RESET_UNAVAILABLE_MESSAGE,
 }
 
 const RESET_ERRORS = ['mismatch', 'policy', 'unavailable'] as const

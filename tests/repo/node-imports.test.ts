@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 /**
  * Node runs the scripts folder's .ts files itself, with type stripping and no bundler: the `~/` alias and
  * extensionless relative paths resolve only under Vite and Vitest, so they fail at run time.
- * Every module a script reaches must import with a relative path that names its `.ts` file.
+ * Every module a script reaches must import with a relative path that names its `.ts` file. Lingui's macros are
+ * compiled away by its Vite plugin, and throw if Node runs them, so those modules can't import them either.
  */
 
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -20,6 +21,7 @@ function runtimeImports(source: string): string[] {
 function problemWith(specifier: string): string | null {
   if (specifier.startsWith('~/')) return 'uses the ~/ alias'
   if (specifier.startsWith('.') && !/\.(ts|tsx|json)$/.test(specifier)) return 'has no .ts extension'
+  if (/^@lingui\/[\w-]+\/macro$/.test(specifier)) return 'imports a Lingui macro, which only Vite compiles'
   return null
 }
 
@@ -78,6 +80,12 @@ describe('problemWith', () => {
     expect(problemWith('../shared/x.ts')).toBeNull()
     expect(problemWith('node:fs')).toBeNull()
     expect(problemWith('@anthropic-ai/sdk')).toBeNull()
+  })
+
+  it('names a Lingui macro, and passes Lingui itself', () => {
+    expect(problemWith('@lingui/core/macro')).toBe('imports a Lingui macro, which only Vite compiles')
+    expect(problemWith('@lingui/react/macro')).toBe('imports a Lingui macro, which only Vite compiles')
+    expect(problemWith('@lingui/core')).toBeNull()
   })
 })
 

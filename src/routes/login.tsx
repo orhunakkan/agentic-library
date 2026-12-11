@@ -1,7 +1,9 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { LogIn } from 'lucide-react'
 import { useEffect } from 'react'
-import { LOGIN_ERROR_TEXT, loginSearch } from '~/client/features/account/sign-in-text'
+import { LOGIN_ERROR_MESSAGES, loginSearch, signInFooter } from '~/client/features/account/sign-in-text'
 import { clearBrowserAccountData } from '~/client/features/account/sign-out'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { forgetAccountFiles } from '~/client/features/offline/store'
@@ -9,9 +11,9 @@ import { PasskeySignIn } from '~/client/features/passkeys/PasskeySignIn'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { handleLogin } from '~/server/account-actions'
 import { getSignInAvailable } from '~/server/account-functions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { safeNext } from '~/shared/lib/safe-next'
 import { SITE_NAME } from '~/shared/lib/site'
-import { signInFooter } from '~/shared/signup/signup'
 
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearch,
@@ -19,14 +21,21 @@ export const Route = createFileRoute('/login')({
     if (context.viewer) throw redirect({ href: safeNext(search.next) })
   },
   loader: () => getSignInAvailable(),
-  head: () => ({ meta: [{ title: `Sign in | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Sign in`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   server: { handlers: { POST: ({ request }) => handleLogin(request) } },
   component: LoginPage,
 })
 
 function LoginPage() {
+  const { t } = useLingui()
   const { signIn: available, mail, signup, sso } = Route.useLoaderData()
   const footer = signInFooter(signup, mail)
+  const ssoName = sso?.name
   const { next, error, status } = Route.useSearch()
   const errorId = error ? 'login-error' : undefined
   const deleted = status === 'account-deleted'
@@ -37,35 +46,35 @@ function LoginPage() {
   }, [deleted])
   return (
     <AccountPage
-      eyebrow="Account"
-      title="Sign in"
+      eyebrow={t`Account`}
+      title={t`Sign in`}
       titleTestId="sign-in-title"
-      lead="Reading and listening need no account. Signing in opens your account settings and API keys."
+      lead={t`Reading and listening need no account. Signing in opens your account settings and API keys.`}
     >
       {!available && (
         <Notice kind="error" data-testid="sign-in-unavailable">
-          The database isn’t configured on this server, so signing in isn’t available.
+          <Trans>The database isn’t configured on this server, so signing in isn’t available.</Trans>
         </Notice>
       )}
       {deleted && (
         <Notice kind="success" data-testid="sign-in-account-deleted">
-          Your account and everything in it have been deleted.
+          <Trans>Your account and everything in it have been deleted.</Trans>
         </Notice>
       )}
       {status === 'password-reset' && (
         <Notice kind="success" data-testid="sign-in-password-reset">
-          Your password has been changed and every session signed out. Sign in with the new one.
+          <Trans>Your password has been changed and every session signed out. Sign in with the new one.</Trans>
         </Notice>
       )}
       {error && (
         <Notice kind="error" id={errorId} data-testid="sign-in-error">
-          {LOGIN_ERROR_TEXT[error]}
+          {t(LOGIN_ERROR_MESSAGES[error])}
         </Notice>
       )}
       <form method="post" action="/login" className="mt-8 max-w-[420px] space-y-5">
         <input type="hidden" name="next" value={next ?? ''} />
         <TextField
-          label="Username"
+          label={t`Username`}
           name="username"
           autoComplete="username"
           autoCapitalize="none"
@@ -77,7 +86,7 @@ function LoginPage() {
           aria-describedby={errorId}
         />
         <TextField
-          label="Password"
+          label={t`Password`}
           name="password"
           type="password"
           data-testid="password"
@@ -94,11 +103,13 @@ function LoginPage() {
               data-testid="sign-in-forgot-password"
               className="font-medium text-accent underline-offset-2 hover:underline"
             >
-              Forgot your password?
+              <Trans>Forgot your password?</Trans>
             </Link>
           </p>
         )}
-        <Button data-testid="sign-in">Sign in</Button>
+        <Button data-testid="sign-in">
+          <Trans>Sign in</Trans>
+        </Button>
       </form>
       {available && <PasskeySignIn next={next} />}
       {available && sso && (
@@ -107,12 +118,12 @@ function LoginPage() {
           <input type="hidden" name="next" value={next ?? ''} />
           <Button variant="secondary" data-testid="sign-in-sso" className="w-full sm:w-auto">
             <LogIn className="size-4" aria-hidden />
-            Sign in with {sso.name}
+            <Trans>Sign in with {ssoName}</Trans>
           </Button>
         </form>
       )}
       <p className="mt-8 text-[14px] text-muted">
-        {footer.text}
+        {t(footer.text)}
         {footer.link && (
           <>
             {' '}
@@ -121,7 +132,7 @@ function LoginPage() {
               data-testid="sign-in-sign-up-link"
               className="font-semibold text-accent underline-offset-2 hover:underline"
             >
-              {footer.link.label}
+              {t(footer.link.label)}
             </Link>
           </>
         )}

@@ -23,31 +23,6 @@ export const RESERVED_SIGNUP_NAMES: readonly string[] = [
 
 export const isReservedSignupName = (username: string) => RESERVED_SIGNUP_NAMES.includes(username)
 
-export interface SignInFooter {
-  text: string
-  link?: { label: string; href: '/signup' }
-}
-
-export function signInFooter(mode: SignupMode, mail: boolean): SignInFooter {
-  switch (mode) {
-    case 'open':
-      return { text: 'New to Folio?', link: { label: 'Create an account', href: '/signup' } }
-    case 'invite':
-      return {
-        text: mail
-          ? 'Accounts are by invitation: the site’s owner sends you a link to create one.'
-          : 'Accounts are by invitation: the site’s owner sends you a link to create one. The owner also resets ' +
-            'forgotten passwords.',
-      }
-    case 'off':
-      return {
-        text: mail
-          ? 'Accounts are created by the site’s owner. There is no sign-up.'
-          : 'Accounts are created by the site’s owner. There is no sign-up, and the owner resets forgotten passwords.',
-      }
-  }
-}
-
 export const SIGNUP_REQUEST_ERRORS = ['invalid', 'limited', 'busy', 'unavailable'] as const
 export type SignupRequestError = (typeof SIGNUP_REQUEST_ERRORS)[number]
 

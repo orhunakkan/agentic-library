@@ -364,6 +364,9 @@ NODE_ENV=production pnpm start
   `revoke-sessions`, `set-role`, `delete` and `list`. Run it with no command to see what each one takes.
 - An account is an `admin`, an `auditor` or a `member`. An auditor sees the Users page and every account on it, and
   can change none; admins set roles there or with `pnpm db:users set-role`.
+- Each reader picks the language of Folio's own pages under Language on the account page; until they do, it follows
+  the browser's. English is the only language so far (CONTRIBUTING's "Translations" says how to add one). Admins can
+  also pick a pseudo-locale that shows which text isn't translated yet.
 - With `SIGNUP=invite`, the default, an admin invites readers from the Users page of their account
   (`/account/users`).
 - Folio sweeps expired rows every hour and checks followed feeds every 2 minutes, whether or not anyone signs in. The

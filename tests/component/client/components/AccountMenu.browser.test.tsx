@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { AccountMenu } from '~/client/components/AccountMenu'
+import { AccountMenu, SignInLink } from '~/client/components/AccountMenu'
 import '~/client/styles/app.css'
-import { type TestLocale, visibleText } from '../../../support/client/i18n'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountAt } from '../../../support/client/router'
 
 const VIEWER = { username: 'ada', role: 'member' as const }
@@ -60,5 +60,18 @@ describe('AccountMenu’s text', () => {
   it('reads in English as it did before translation', async () => {
     await openMenu('en')
     expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it('leaves no English in the pseudo-locale', async () => {
+    await openMenu('en-XA')
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
+  })
+})
+
+describe('SignInLink’s text', () => {
+  it.each(['en', 'en-XA'] as const)('says Sign in, in the page’s locale: %s', async (locale) => {
+    await mountAt('/library', <SignInLink />, { viewer: null, locale })
+    const text = visibleText(document.body)
+    expect(locale === 'en' ? text : untranslatedWords(text)).toEqual(locale === 'en' ? ['Sign in'] : [])
   })
 })
