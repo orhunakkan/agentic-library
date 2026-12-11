@@ -1753,6 +1753,7 @@ msgid "Don’t use your username."
 msgstr ""
 
 #: src/client/features/admin/PasswordPanel.tsx
+#: src/client/features/install/InstallButton.tsx
 msgid "Done"
 msgstr ""
 
@@ -2209,6 +2210,10 @@ msgstr ""
 msgid "Folio is already sending your highlights to Readwise."
 msgstr ""
 
+#: src/client/features/install/use-install.ts
+msgid "Folio is installed."
+msgstr ""
+
 #: src/routes/signup.tsx
 msgid "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account."
 msgstr ""
@@ -2430,6 +2435,14 @@ msgstr ""
 
 #: src/client/features/library/book-page-text.ts
 msgid "In the text · {limit}+ matches"
+msgstr ""
+
+#: src/client/features/install/InstallButton.tsx
+msgid "Install app"
+msgstr ""
+
+#: src/client/features/install/InstallButton.tsx
+msgid "Install Folio"
 msgstr ""
 
 #: src/client/features/admin/InviteLinkPanel.tsx
@@ -4217,6 +4230,10 @@ msgstr ""
 msgid "Tags saved."
 msgstr ""
 
+#: src/client/features/install/InstallButton.tsx
+msgid "Tap the Share button<0/>, then <1>Add to Home Screen</1>. Folio then opens from your Home Screen in its own window."
+msgstr ""
+
 #: src/routes/library/$series/$book.tsx
 msgid "Text"
 msgstr ""
@@ -4419,6 +4436,10 @@ msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
 msgid "The generated cover is back."
+msgstr ""
+
+#: src/client/features/install/InstallButton.tsx
+msgid "The Home Screen app keeps its own sign-in and settings, so sign in there once more."
 msgstr ""
 
 #: src/client/features/admin/users-store.ts

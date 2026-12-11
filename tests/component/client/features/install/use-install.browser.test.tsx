@@ -1,9 +1,11 @@
+import { I18nProvider } from '@lingui/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import type { BeforeInstallPromptEvent, InstallStore } from '~/client/features/install/install-offer'
 import { useInstall } from '~/client/features/install/use-install'
+import { testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountHook } from '../../../../support/client/mount'
 
 /**
@@ -83,6 +85,14 @@ describe('useInstall', () => {
     window.dispatchEvent(new Event('appinstalled'))
     await expect.element(page.getByRole('status')).toHaveTextContent('Folio is installed.')
     expect(hook.current.offer).toBe(null)
+  })
+
+  it('says Folio is installed in the page’s language', async () => {
+    const pseudo = (children: ReactNode) => <I18nProvider i18n={testI18n('en-XA')}>{withToasts(children)}</I18nProvider>
+    mountHook(useInstall, undefined, pseudo)
+    window.dispatchEvent(new Event('appinstalled'))
+    await expect.element(page.getByRole('status')).not.toBeEmptyDOMElement()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 
   it('stops listening to the store when it unmounts', () => {

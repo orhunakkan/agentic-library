@@ -7,6 +7,7 @@ const install = vi.hoisted(() => ({ offer: 'ios' as InstallOffer, promptInstall:
 vi.mock('~/client/features/install/use-install', () => ({ useInstall: () => install }))
 
 import { InstallButton } from '~/client/features/install/InstallButton'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 import { shownText } from '../../../../support/client/page-text'
 
@@ -46,5 +47,15 @@ describe('InstallButton’s text', () => {
     if (open) await page.getByRole('button', { name: 'Install app' }).click()
     await expect.element(page.getByTestId(open ? 'install-app-steps' : 'install-app')).toBeVisible()
     expect(shownText()).toMatchSnapshot()
+  })
+})
+
+describe('InstallButton in the pseudo-locale', () => {
+  it.each([false, true])('leaves no English, with the steps open: %s', async (open) => {
+    install.offer = 'ios'
+    mount(<InstallButton />, { locale: 'en-XA' })
+    if (open) await page.getByTestId('install-app').click()
+    await expect.element(page.getByTestId(open ? 'install-app-steps' : 'install-app')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })
