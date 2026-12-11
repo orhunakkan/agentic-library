@@ -52,7 +52,7 @@ export function clearSessionCookie(): string {
 }
 
 export function requestIp(request: Request): string | null {
-  return clientIp(request.headers, (request as Request & { ip?: string }).ip)
+  return clientIp(request.headers, (request as Request & { ip?: string }).ip, getConfig().trustedProxies)
 }
 
 /**

@@ -11,6 +11,7 @@ import { createSession, findSession } from '~/server/sessions'
 import { createUser, findUserByUsername } from '~/server/users'
 import { DEFAULT_AFTER_SIGN_IN } from '~/shared/lib/safe-next'
 import { it, raw } from '../../support/server/db-test'
+import { fromAddress, viaProxy } from '../../support/server/requests'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
@@ -33,17 +34,19 @@ function formPost(
   body: Record<string, string>,
   { cookie, ip = IP, from = origin }: { cookie?: string; ip?: string; from?: string } = {},
 ): Request {
-  return new Request(`${origin}${path}`, {
-    method: 'POST',
-    headers: {
-      origin: from,
-      'content-type': 'application/x-www-form-urlencoded',
-      'x-real-ip': ip,
-      'user-agent': 'login.integration.test',
-      ...(cookie ? { cookie } : {}),
-    },
-    body: new URLSearchParams(body),
-  })
+  return viaProxy(
+    new Request(`${origin}${path}`, {
+      method: 'POST',
+      headers: {
+        origin: from,
+        'content-type': 'application/x-www-form-urlencoded',
+        'x-real-ip': ip,
+        'user-agent': 'login.integration.test',
+        ...(cookie ? { cookie } : {}),
+      },
+      body: new URLSearchParams(body),
+    }),
+  )
 }
 
 const login = (body: Record<string, string>, options?: Parameters<typeof formPost>[2]) =>
@@ -180,6 +183,29 @@ describe('handleLogin', () => {
       select detail->>'reason' as reason from audit_events where event = 'login.locked'`
     expect(event?.reason).toBe('ip blocked')
     expect(tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '192.0.2.50' }))).toBeDefined()
+  })
+
+  it('knows a client that reaches Folio directly by its socket, whatever X-Real-IP it sends (#157)', async () => {
+    await newUser()
+    const direct = (username: string, password: string, claimed: string) =>
+      handleLogin(
+        fromAddress(
+          new Request(`${origin}/login`, {
+            method: 'POST',
+            headers: { origin, 'content-type': 'application/x-www-form-urlencoded', 'x-real-ip': claimed },
+            body: new URLSearchParams({ username, password }),
+          }),
+          '192.0.2.9',
+        ),
+      )
+    for (let i = 0; i < IP_LIMIT.max; i++) await direct(`someone-${i}`, `wrong password ${i}`, `203.0.113.${i + 1}`)
+    const blocked = await direct('reader', PASSWORD, '203.0.113.200')
+    expect(blocked.headers.get('set-cookie')).toBeNull()
+    const ips = await raw<{ ip: string }[]>`select distinct host(ip) as ip from login_attempts`
+    expect(ips.map((row) => row.ip)).toEqual(['192.0.2.9'])
+    const [event] = await raw<{ reason: string; ip: string }[]>`
+      select detail->>'reason' as reason, host(ip) as ip from audit_events where event = 'login.locked'`
+    expect(event).toEqual({ reason: 'ip blocked', ip: '192.0.2.9' })
   })
 
   it('follows a same-site next, and sends anything else to the library', async () => {

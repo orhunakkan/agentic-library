@@ -26,6 +26,9 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
   unknown usernames, so timing doesn't tell them apart. `src/server/passwords.ts`, `src/server/sign-in.ts`.
 - **Sign-in limits.** 5 failures per username or 30 per IP in 15 minutes block for 15 minutes, kept in Postgres.
   `src/server/rate-limit.ts`, `src/server/login-attempts.ts`.
+- **Client addresses.** `X-Real-IP` counts only from a proxy in `TRUSTED_PROXIES` (127.0.0.1 and ::1 by default);
+  any other request is known by its socket's address, so a client reaching Folio directly can't pick the IP the limits
+  and the activity log see. `clientIp` in `src/server/security.ts`.
 - **Permissions.** One role table, deny by default: `can()` in `src/shared/permissions.ts`, enforced by `requires()` on
   the server; a repo test refuses `role === 'admin'`.
 - **Cross-site requests.** Every write checks `Origin` (or `Sec-Fetch-Site`) against the app's origin
@@ -59,8 +62,6 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 
 Open risks:
 
-- The client's IP comes from `X-Real-IP` from any sender, so without a proxy that overwrites it, the IP limits and the
-  logged IPs can be faked: [#157](https://github.com/orhunakkan/agentic-library/issues/157).
 - The forms read before sign-in (sign-in, sign-up, password reset, single sign-on) take a body of any size:
   [#158](https://github.com/orhunakkan/agentic-library/issues/158).
 - Anyone who knows a username can lock its password sign-in by failing 5 times every 15 minutes:

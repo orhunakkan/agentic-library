@@ -28,6 +28,7 @@ import {
 } from '../../../stubs/oidc-stub'
 import { brokenPool } from '../../../support/server/broken-db'
 import { it, raw } from '../../../support/server/db-test'
+import { viaProxy } from '../../../support/server/requests'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -74,25 +75,29 @@ const options = { fetch: oidcStubFetch }
 
 const start = (form: Record<string, string>, cookie: string | null = null, headers: Record<string, string> = {}) =>
   handleOidcStart(
-    new Request(`${origin}/oidc/start`, {
-      method: 'POST',
-      headers: {
-        origin,
-        'content-type': 'application/x-www-form-urlencoded',
-        'x-real-ip': IP,
-        ...(cookie ? { cookie } : {}),
-        ...headers,
-      },
-      body: new URLSearchParams(form),
-    }),
+    viaProxy(
+      new Request(`${origin}/oidc/start`, {
+        method: 'POST',
+        headers: {
+          origin,
+          'content-type': 'application/x-www-form-urlencoded',
+          'x-real-ip': IP,
+          ...(cookie ? { cookie } : {}),
+          ...headers,
+        },
+        body: new URLSearchParams(form),
+      }),
+    ),
     options,
   )
 
 const callback = (query: string, cookie: string | null, headers: Record<string, string> = {}) =>
   handleOidcCallback(
-    new Request(`${origin}/oidc/callback?${query}`, {
-      headers: { 'x-real-ip': IP, ...(cookie ? { cookie } : {}), ...headers },
-    }),
+    viaProxy(
+      new Request(`${origin}/oidc/callback?${query}`, {
+        headers: { 'x-real-ip': IP, ...(cookie ? { cookie } : {}), ...headers },
+      }),
+    ),
     options,
   )
 
@@ -328,7 +333,11 @@ describe('refusing a callback that doesn’t check out', () => {
       return oidcStubFetch(input, init)
     }) as typeof fetch
     const response = await handleOidcCallback(
-      new Request(`${origin}/oidc/callback?${trip.query}`, { headers: { cookie: trip.stateCookie, 'x-real-ip': IP } }),
+      viaProxy(
+        new Request(`${origin}/oidc/callback?${trip.query}`, {
+          headers: { cookie: trip.stateCookie, 'x-real-ip': IP },
+        }),
+      ),
       { fetch: tokenDown },
     )
     expect(response.headers.get('location')).toBe('/login?error=unavailable')

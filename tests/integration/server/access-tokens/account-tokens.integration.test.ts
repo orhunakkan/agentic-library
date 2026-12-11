@@ -11,6 +11,7 @@ import { hashToken, newAccessToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { createUser } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
+import { viaProxy } from '../../../support/server/requests'
 
 const origin = getConfig().appOrigin
 const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
@@ -46,7 +47,7 @@ function create(
   if (cookie) headers.cookie = cookie
   if (bearer) headers.authorization = `Bearer ${bearer}`
   return handleTokenCreateSignedIn(
-    new Request(`${origin}/account/tokens/new`, { method: 'POST', headers, body: JSON.stringify(body) }),
+    viaProxy(new Request(`${origin}/account/tokens/new`, { method: 'POST', headers, body: JSON.stringify(body) })),
   )
 }
 

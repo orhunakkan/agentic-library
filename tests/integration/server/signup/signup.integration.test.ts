@@ -22,6 +22,7 @@ import { createSession, findSession } from '~/server/sessions'
 import { handleSignup, signupPage, signupWorkSettled } from '~/server/signup/actions'
 import { createAccountFromToken, createInvite, createSignupToken } from '~/server/signup/store'
 import { createUser, findUserByUsername, type User } from '~/server/users'
+import { viaProxy } from '../../../support/server/requests'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -58,11 +59,13 @@ function mailTo(to: string): CapturedMail[] {
 const tokenIn = (text: string) => /\/signup\?token=([A-Za-z0-9_-]{43})/.exec(text)?.[1] ?? ''
 
 const post = (body: Record<string, string>, headers: Record<string, string> = {}) =>
-  new Request(`${origin}/signup`, {
-    method: 'POST',
-    headers: { origin, 'content-type': 'application/x-www-form-urlencoded', 'x-real-ip': IP, ...headers },
-    body: new URLSearchParams(body),
-  })
+  viaProxy(
+    new Request(`${origin}/signup`, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/x-www-form-urlencoded', 'x-real-ip': IP, ...headers },
+      body: new URLSearchParams(body),
+    }),
+  )
 
 const ask = (email: string, headers: Record<string, string> = {}, extra: Record<string, string> = {}) =>
   handleSignup(post({ email, website: '', ...extra }, headers))

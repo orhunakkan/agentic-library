@@ -311,7 +311,8 @@ Folio answers at http://localhost:3000, on this machine only.
   Folio sends its own security headers (see [Running from source](#running-from-source)), so don't add them in the
   proxy.
   Folio listens on `127.0.0.1`, for a proxy on the same machine. Set `FOLIO_BIND` (to `0.0.0.0`, say) only if the proxy
-  is on another host, and `FOLIO_PORT` if port 3000 is taken.
+  is on another host, and `FOLIO_PORT` if port 3000 is taken. The proxy must set `X-Real-IP` to the client's address:
+  see [the client's address](#the-clients-address).
 - **Plain HTTP.** The sign-in cookie needs HTTPS. Browsers count `http://localhost` as secure, so signing in works
   there. From another machine over plain `http://`, signing in needs `COOKIE_SECURE=false` in `.env`. Use that only to
   try Folio out.
@@ -347,7 +348,7 @@ NODE_ENV=production pnpm start
   hash fails the build. Readers then get them from your server, never from the CDN.
 - `pnpm voices:fetch` downloads the Folio voice’s files to `VOICES_DIR`.
 - `pnpm start` listens on `HOST` and `PORT` (`127.0.0.1:3000` by default). Put a reverse proxy that terminates TLS in
-  front of it.
+  front of it, and have it set `X-Real-IP`: see [the client's address](#the-clients-address).
 - Folio sends its own security headers on every response: `Strict-Transport-Security` (when `APP_ORIGIN` is
   `https://`), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and
   `Cross-Origin-Opener-Policy`. If your proxy adds any of these too, remove them there, or browsers get each one twice.
@@ -761,6 +762,25 @@ Then:
 - `SIGNUP=open` needs mail (`MAIL_TRANSPORT`), and in production `SITE_CONTACT` too.
 - `/third-party-licenses.txt` lists the licences of the code sent to browsers. `pnpm build` writes it, and names your
   source in it when `SOURCE_URL` is set for the build as well.
+
+### The client's address
+
+The sign-in limits, the activity log and each session's IP use the client's address. Folio takes it from the
+`X-Real-IP` header only when the request comes from a proxy listed in `TRUSTED_PROXIES` (`127.0.0.1,::1` unless set;
+the Docker compose file adds `172.16.0.0/12`, where Docker's bridge gateway is). From anywhere else, `X-Real-IP` is
+ignored and the connection's own address counts. So:
+
+- The proxy must **set** `X-Real-IP` to the address it saw, replacing any the client sent. In nginx that is
+  `proxy_set_header X-Real-IP $remote_addr;`, as in [selfhost/nginx/folio.conf](selfhost/nginx/folio.conf). A proxy
+  that passes the client's header on lets anyone pick their address.
+- **Behind Cloudflare**, nginx's `$remote_addr` is Cloudflare's address. Have nginx take the client's from
+  `CF-Connecting-IP`, but only from Cloudflare: `real_ip_header CF-Connecting-IP;` with a `set_real_ip_from` line for
+  each of [Cloudflare's ranges](https://www.cloudflare.com/ips/). Then `$remote_addr` is the reader's address.
+- **A proxy on another machine**: set `TRUSTED_PROXIES` to its address, as Folio sees it. With Docker and
+  `FOLIO_BIND`, that is the proxy's own address, so set `TRUSTED_PROXIES=<its address>` in `.env`, and the default
+  bridge range is no longer trusted.
+- To check, sign in as an admin and open `/account/activity`: your `login.succeeded` should show your own address,
+  not the proxy's.
 
 ## API
 

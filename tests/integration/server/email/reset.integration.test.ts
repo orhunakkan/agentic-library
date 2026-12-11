@@ -21,6 +21,7 @@ import { RESET_ACCOUNT_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession } from '~/server/sessions'
 import { createUser, findUserById, type User } from '~/server/users'
+import { viaProxy } from '../../../support/server/requests'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -60,11 +61,13 @@ async function reader(username: string, email: string | null = `${username}@exam
 }
 
 const post = (path: string, body: Record<string, string>, headers: Record<string, string> = {}) =>
-  new Request(`${origin}${path}`, {
-    method: 'POST',
-    headers: { origin, 'content-type': 'application/x-www-form-urlencoded', 'x-real-ip': IP, ...headers },
-    body: new URLSearchParams(body),
-  })
+  viaProxy(
+    new Request(`${origin}${path}`, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/x-www-form-urlencoded', 'x-real-ip': IP, ...headers },
+      body: new URLSearchParams(body),
+    }),
+  )
 
 const forgot = (identifier: string, headers: Record<string, string> = {}) =>
   handleForgotPassword(post('/forgot-password', { identifier }, headers))

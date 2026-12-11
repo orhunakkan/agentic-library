@@ -1,8 +1,8 @@
 import '@tanstack/react-start/server-only'
+import { requestIp } from './auth.ts'
 import { readCapped } from './json-body.ts'
 import { log } from './log.ts'
 import { CSP_REPORT_LIMIT, nextAllowedAt } from './rate-limit.ts'
-import { clientIp } from './security.ts'
 
 /**
  * `POST /csp-report`: where browsers send what the page's Content-Security-Policy found (`security-headers.ts`), in
@@ -121,7 +121,7 @@ export async function handleCspReport(request: Request, now = Date.now()): Promi
   } catch {
     return new Response(null, { status: 400 })
   }
-  const address = clientIp(request.headers, (request as Request & { ip?: string }).ip) ?? 'unknown'
+  const address = requestIp(request) ?? 'unknown'
   const violations = violationsIn(body).slice(0, MAX_PER_REPORT)
   /** Each line logged counts against the address's limit, so a batch can't write more lines than single reports. */
   let logged = 0

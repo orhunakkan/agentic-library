@@ -25,6 +25,7 @@ import { createUser, type Role } from '~/server/users'
 import { brokenPool } from '../../../support/server/broken-db'
 import { databaseUrl } from '../../../support/server/db'
 import { it, raw } from '../../../support/server/db-test'
+import { viaProxy } from '../../../support/server/requests'
 
 vi.mock('~/server/db.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db.ts')>()
@@ -63,15 +64,17 @@ function req(path: string, o: Options = {}): Request {
   const method = o.method ?? 'POST'
   if (o.form) {
     headers['content-type'] = 'application/x-www-form-urlencoded'
-    return new Request(`${origin}${path}`, { method, headers, body: new URLSearchParams(o.form) })
+    return viaProxy(new Request(`${origin}${path}`, { method, headers, body: new URLSearchParams(o.form) }))
   }
-  if (method === 'GET') return new Request(`${origin}${path}`, { method, headers })
+  if (method === 'GET') return viaProxy(new Request(`${origin}${path}`, { method, headers }))
   headers['content-type'] = o.contentType ?? 'application/json'
-  return new Request(`${origin}${path}`, {
-    method,
-    headers,
-    body: typeof o.body === 'string' ? o.body : JSON.stringify(o.body ?? {}),
-  })
+  return viaProxy(
+    new Request(`${origin}${path}`, {
+      method,
+      headers,
+      body: typeof o.body === 'string' ? o.body : JSON.stringify(o.body ?? {}),
+    }),
+  )
 }
 
 async function newUser(username = 'ann', role: Role = 'member') {

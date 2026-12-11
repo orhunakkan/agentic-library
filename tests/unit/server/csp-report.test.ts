@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleCspReport, resetCspReportPacing } from '~/server/csp-report'
+import { fromAddress } from '../../support/server/requests'
 
 const ORIGIN = 'https://books.example'
 
 function report(body: string, type = 'application/csp-report', ip = '203.0.113.7'): Request {
-  return new Request(`${ORIGIN}/csp-report`, {
-    method: 'POST',
-    headers: { 'content-type': type, 'x-real-ip': ip },
-    body,
-  })
+  return fromAddress(
+    new Request(`${ORIGIN}/csp-report`, { method: 'POST', headers: { 'content-type': type }, body }),
+    ip,
+  )
 }
 
 const LEGACY = JSON.stringify({

@@ -46,6 +46,7 @@ import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../stubs/openai-stub
 import { readwiseKey, readwiseStub, STUB_READWISE_KEYS } from '../../stubs/readwise-stub'
 import { it, raw } from '../../support/server/db-test'
 import { spend } from '../../support/server/quota'
+import { viaProxy } from '../../support/server/requests'
 import { PASSWORD_HASH } from '../../support/server/user-rows'
 import { testUser } from '../../support/server/users'
 
@@ -384,16 +385,18 @@ describe('the model for agent features', () => {
   describe('the form post', () => {
     const post = (cookie: string | null, body: Record<string, string>, headers: Record<string, string> = {}) =>
       handleApiKeys(
-        new Request(`${origin}/account/api-keys`, {
-          method: 'POST',
-          headers: {
-            origin,
-            'content-type': 'application/x-www-form-urlencoded',
-            ...(cookie ? { cookie } : {}),
-            ...headers,
-          },
-          body: new URLSearchParams(body),
-        }),
+        viaProxy(
+          new Request(`${origin}/account/api-keys`, {
+            method: 'POST',
+            headers: {
+              origin,
+              'content-type': 'application/x-www-form-urlencoded',
+              ...(cookie ? { cookie } : {}),
+              ...headers,
+            },
+            body: new URLSearchParams(body),
+          }),
+        ),
       )
 
     it('saves the model and audits a change, but not a save that changes nothing', async () => {
@@ -867,11 +870,13 @@ describe('deleting your own account', () => {
 
   const post = (cookie: string, current: string, headers: Record<string, string> = {}) =>
     handleAccount(
-      new Request(`${origin}/account`, {
-        method: 'POST',
-        headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded', ...headers },
-        body: new URLSearchParams({ intent: 'delete-account', username: 'ignored', current }),
-      }),
+      viaProxy(
+        new Request(`${origin}/account`, {
+          method: 'POST',
+          headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded', ...headers },
+          body: new URLSearchParams({ intent: 'delete-account', username: 'ignored', current }),
+        }),
+      ),
     )
 
   it('refuses a wrong password, and counts it towards the username’s lock', async () => {

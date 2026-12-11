@@ -16,6 +16,7 @@ import { hashToken, newOpdsKey, newSessionToken, syncKeyHash } from '~/server/se
 import { createSession } from '~/server/sessions'
 import { it, raw } from '../../../support/server/db-test'
 import { fillPace } from '../../../support/server/pace'
+import { viaProxy } from '../../../support/server/requests'
 import { testUser } from '../../../support/server/users'
 
 afterAll(async () => {
@@ -85,26 +86,32 @@ const KOREADER_HEADERS = { accept: 'application/vnd.koreader.v1+json', 'content-
 
 function push(headers: Record<string, string>, body: unknown, ip = '203.0.113.7') {
   return handleKoreaderPush(
-    new Request(`${origin}/koreader/syncs/progress`, {
-      method: 'PUT',
-      headers: { ...KOREADER_HEADERS, ...headers, 'x-real-ip': ip },
-      body: typeof body === 'string' ? body : JSON.stringify(body),
-    }),
+    viaProxy(
+      new Request(`${origin}/koreader/syncs/progress`, {
+        method: 'PUT',
+        headers: { ...KOREADER_HEADERS, ...headers, 'x-real-ip': ip },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      }),
+    ),
   )
 }
 
 function pull(headers: Record<string, string>, document: string) {
   return handleKoreaderPull(
-    new Request(`${origin}/koreader/syncs/progress/${document}`, {
-      headers: { ...KOREADER_HEADERS, ...headers, 'x-real-ip': '203.0.113.7' },
-    }),
+    viaProxy(
+      new Request(`${origin}/koreader/syncs/progress/${document}`, {
+        headers: { ...KOREADER_HEADERS, ...headers, 'x-real-ip': '203.0.113.7' },
+      }),
+    ),
     document,
   )
 }
 
 function auth(headers: Record<string, string>, ip = '203.0.113.7') {
   return handleKoreaderAuth(
-    new Request(`${origin}/koreader/users/auth`, { headers: { ...KOREADER_HEADERS, ...headers, 'x-real-ip': ip } }),
+    viaProxy(
+      new Request(`${origin}/koreader/users/auth`, { headers: { ...KOREADER_HEADERS, ...headers, 'x-real-ip': ip } }),
+    ),
   )
 }
 
@@ -347,7 +354,9 @@ describe('the KOReader sync server', () => {
     const ada = await reader('ada')
     const bea = await reader('bea')
     const noAddress = (headers: Record<string, string>) =>
-      handleKoreaderAuth(new Request(`${origin}/koreader/users/auth`, { headers: { ...KOREADER_HEADERS, ...headers } }))
+      handleKoreaderAuth(
+        viaProxy(new Request(`${origin}/koreader/users/auth`, { headers: { ...KOREADER_HEADERS, ...headers } })),
+      )
     for (let i = 0; i < KOSYNC_SIGN_IN_LIMIT.max; i++)
       expect((await noAddress({ ...ada.headers, 'x-auth-key': md5('guess') })).status).toBe(401)
     expect((await noAddress({ ...ada.headers, 'x-auth-key': md5('guess') })).status).toBe(429)

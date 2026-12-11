@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { isIP } from 'node:net'
+import { BlockList, isIP } from 'node:net'
 
 export function newSessionToken(): string {
   return randomBytes(32).toString('base64url')
@@ -67,9 +67,49 @@ export function networkOf(ip: string | null): string {
   return `${first.join(':')}::/64`
 }
 
-export function clientIp(headers: Headers, socketIp?: string | null): string | null {
-  const real = headers.get('x-real-ip')?.trim()
-  if (real && isIP(real)) return real
+const PREFIX_TEXT = /^\d{1,3}$/
+
+/** An address, or a range such as 172.16.0.0/12, as TRUSTED_PROXIES lists them; no zone, as a socket gives none. */
+export function isProxyEntry(entry: string): boolean {
+  const [address = '', prefix, ...rest] = entry.split('/')
+  const family = address.includes('%') ? 0 : isIP(address)
+  if (!family || rest.length) return false
+  if (prefix === undefined) return true
+  return PREFIX_TEXT.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128)
+}
+
+/** Each list of trusted proxies as a BlockList, built once. Two processes: safe, a cache of what the settings say. */
+const proxyLists = new WeakMap<readonly string[], BlockList>()
+
+function proxyList(proxies: readonly string[]): BlockList {
+  let list = proxyLists.get(proxies)
+  if (!list) {
+    list = new BlockList()
+    for (const entry of proxies) {
+      const [address = '', prefix] = entry.split('/')
+      const family = isIP(address) === 4 ? 'ipv4' : 'ipv6'
+      if (prefix === undefined) list.addAddress(address, family)
+      else list.addSubnet(address, Number(prefix), family)
+    }
+    proxyLists.set(proxies, list)
+  }
+  return list
+}
+
+/**
+ * The client's address: the socket's, or the `X-Real-IP` a trusted proxy (`proxies`, from TRUSTED_PROXIES) set when the
+ * connection comes from one. Anyone else's `X-Real-IP` is ignored, so a client reaching Folio directly can't pick its
+ * own address for the sign-in limits and the activity log. Null when the socket's address is unknown.
+ */
+export function clientIp(
+  headers: Headers,
+  socketIp: string | null | undefined,
+  proxies: readonly string[],
+): string | null {
   const socket = socketIp?.replace(/^::ffff:/, '')
-  return socket && isIP(socket) ? socket : null
+  const family = socket ? isIP(socket) : 0
+  if (!socket || !family) return null
+  if (!proxyList(proxies).check(socket, family === 4 ? 'ipv4' : 'ipv6')) return socket
+  const real = headers.get('x-real-ip')?.trim()
+  return real && isIP(real) ? real : socket
 }

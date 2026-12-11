@@ -820,3 +820,21 @@ describe('METRICS_PORT and METRICS_HOST', () => {
     )
   })
 })
+
+describe('TRUSTED_PROXIES', () => {
+  it('trusts a proxy on this machine unless set', () => {
+    expect(parseConfig(PROD, noFiles).trustedProxies).toEqual(['127.0.0.1', '::1'])
+    expect(parseConfig({ ...PROD, TRUSTED_PROXIES: ' ' }, noFiles).trustedProxies).toEqual(['127.0.0.1', '::1'])
+  })
+
+  it('takes addresses and ranges, separated by commas', () => {
+    const config = parseConfig({ ...PROD, TRUSTED_PROXIES: ' 127.0.0.1, 172.16.0.0/12 ,, 2001:db8::/32 ' }, noFiles)
+    expect(config.trustedProxies).toEqual(['127.0.0.1', '172.16.0.0/12', '2001:db8::/32'])
+  })
+
+  it.each(['localhost', '10.0.0.0/33', '127.0.0.1;10.0.0.1'])('refuses %j', (entry) => {
+    expect(() => parseConfig({ ...PROD, TRUSTED_PROXIES: `::1,${entry}` }, noFiles)).toThrow(
+      new ConfigError(`TRUSTED_PROXIES must list IP addresses or ranges such as 172.16.0.0/12, got "${entry}"`),
+    )
+  })
+})

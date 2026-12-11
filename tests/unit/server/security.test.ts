@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { clientIp, hashToken, isSameOrigin, isWellFormedToken, networkOf, newSessionToken } from '~/server/security'
+import {
+  clientIp,
+  hashToken,
+  isProxyEntry,
+  isSameOrigin,
+  isWellFormedToken,
+  networkOf,
+  newSessionToken,
+} from '~/server/security'
 import { DEFAULT_AFTER_SIGN_IN, safeNext } from '~/shared/lib/safe-next'
 
 describe('session tokens', () => {
@@ -77,13 +85,47 @@ describe('isSameOrigin', () => {
 })
 
 describe('clientIp', () => {
-  it('takes X-Real-IP from nginx, then the socket address', () => {
-    expect(clientIp(new Headers({ 'x-real-ip': '203.0.113.7' }), '127.0.0.1')).toBe('203.0.113.7')
-    expect(clientIp(new Headers({ 'x-real-ip': '2001:db8::1' }))).toBe('2001:db8::1')
-    expect(clientIp(new Headers(), '::ffff:127.0.0.1')).toBe('127.0.0.1')
-    expect(clientIp(new Headers({ 'x-real-ip': 'not an ip' }), '::1')).toBe('::1')
-    expect(clientIp(new Headers())).toBeNull()
+  const LOCAL = ['127.0.0.1', '::1']
+
+  it('takes X-Real-IP when the connection comes from a trusted proxy', () => {
+    expect(clientIp(new Headers({ 'x-real-ip': '203.0.113.7' }), '127.0.0.1', LOCAL)).toBe('203.0.113.7')
+    expect(clientIp(new Headers({ 'x-real-ip': ' 2001:db8::1 ' }), '::1', LOCAL)).toBe('2001:db8::1')
+    expect(clientIp(new Headers({ 'x-real-ip': '203.0.113.7' }), '::ffff:127.0.0.1', LOCAL)).toBe('203.0.113.7')
   })
+
+  it('trusts a proxy anywhere in a listed range', () => {
+    const docker = ['127.0.0.1', '172.16.0.0/12']
+    expect(clientIp(new Headers({ 'x-real-ip': '203.0.113.7' }), '172.18.0.1', docker)).toBe('203.0.113.7')
+    expect(clientIp(new Headers({ 'x-real-ip': '203.0.113.7' }), '172.32.0.1', docker)).toBe('172.32.0.1')
+  })
+
+  it('ignores X-Real-IP from any other sender, and takes the socket address', () => {
+    expect(clientIp(new Headers({ 'x-real-ip': '203.0.113.7' }), '198.51.100.9', LOCAL)).toBe('198.51.100.9')
+    expect(clientIp(new Headers({ 'x-real-ip': '203.0.113.7' }), '127.0.0.1', [])).toBe('127.0.0.1')
+  })
+
+  it('ignores X-Real-IP when the socket address is unknown', () => {
+    expect(clientIp(new Headers({ 'x-real-ip': '203.0.113.7' }), undefined, LOCAL)).toBeNull()
+    expect(clientIp(new Headers(), null, LOCAL)).toBeNull()
+  })
+
+  it('takes the socket address when the proxy’s X-Real-IP is missing or not an address', () => {
+    expect(clientIp(new Headers(), '::ffff:127.0.0.1', LOCAL)).toBe('127.0.0.1')
+    expect(clientIp(new Headers({ 'x-real-ip': 'not an ip' }), '::1', LOCAL)).toBe('::1')
+  })
+})
+
+describe('isProxyEntry', () => {
+  it.each(['127.0.0.1', '::1', '172.16.0.0/12', '2001:db8::/32', '10.0.0.0/8'])('takes %j', (entry) => {
+    expect(isProxyEntry(entry)).toBe(true)
+  })
+
+  it.each(['', 'localhost', '127.0.0.1/33', '::1/129', '10.0.0.0/', '10.0.0.0/8/8', '10.0.0.0/x', 'fe80::1%eth0'])(
+    'refuses %j',
+    (entry) => {
+      expect(isProxyEntry(entry)).toBe(false)
+    },
+  )
 })
 
 describe('networkOf', () => {

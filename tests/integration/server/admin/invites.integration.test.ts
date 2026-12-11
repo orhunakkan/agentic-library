@@ -16,6 +16,7 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, type SessionUser } from '~/server/sessions'
 import { signupPage } from '~/server/signup/actions'
 import { createUser, type Role } from '~/server/users'
+import { viaProxy } from '../../../support/server/requests'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -39,17 +40,19 @@ async function signedIn(username: string, role: Role = 'admin') {
 }
 
 const request = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>
-  new Request(`${origin}${path}`, {
-    method: 'POST',
-    headers: {
-      origin,
-      'content-type': 'application/json',
-      'x-real-ip': IP,
-      ...(cookie ? { cookie } : {}),
-      ...headers,
-    },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
-  })
+  viaProxy(
+    new Request(`${origin}${path}`, {
+      method: 'POST',
+      headers: {
+        origin,
+        'content-type': 'application/json',
+        'x-real-ip': IP,
+        ...(cookie ? { cookie } : {}),
+        ...headers,
+      },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }),
+  )
 
 const make = (cookie: string | null, body: unknown = {}, headers?: Record<string, string>) =>
   handleNewInvite(request('/account/users/invites/new', cookie, body, headers))

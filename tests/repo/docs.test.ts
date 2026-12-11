@@ -200,7 +200,7 @@ describe('the contributor docs', () => {
 describe('the threat model', () => {
   it('links an issue from each open risk', () => {
     const text = read('docs/threat-model.md')
-    expect(openRisks(text).length).toBeGreaterThan(5)
+    expect(openRisks(text).length).toBeGreaterThan(0)
     expect(unlinkedRisks(text)).toEqual([])
   })
 })

@@ -7,6 +7,7 @@ import { DEFAULT_LIMITS, type InstanceLimits } from '../shared/limits/limits.ts'
 import { SIGNUP_MODES, type SignupMode } from '../shared/signup/signup.ts'
 import { parseEmail } from './email/input.ts'
 import { type LogFormat, parseLogFormat } from './log.ts'
+import { isProxyEntry } from './security.ts'
 
 export interface Kek {
   key: Buffer
@@ -57,6 +58,11 @@ export interface Config {
   errorReportingDsn: string | null
   /** Where `scripts/serve.ts` serves Prometheus metrics, apart from the site; null when METRICS_PORT is unset. */
   metrics: { port: number; host: string } | null
+  /**
+   * The reverse proxies whose `X-Real-IP` gives the client's address, each an address or a range: TRUSTED_PROXIES,
+   * 127.0.0.1 and ::1 unless set. A request from anywhere else is known by its socket's address.
+   */
+  trustedProxies: readonly string[]
 }
 
 export interface OidcConfig {
@@ -394,6 +400,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     logFormat: checkedLogFormat(env),
     errorReportingDsn: parseDsn(env.ERROR_REPORTING_DSN),
     metrics: parseMetrics(env),
+    trustedProxies: parseTrustedProxies(env.TRUSTED_PROXIES),
   }
 }
 
@@ -521,6 +528,20 @@ function parseMetrics(env: Env): { port: number; host: string } | null {
   if (port === Number(env.PORT?.trim() || 3000))
     throw new ConfigError('METRICS_PORT must differ from PORT, which serves the site')
   return { port, host: env.METRICS_HOST?.trim() || '127.0.0.1' }
+}
+
+const DEFAULT_TRUSTED_PROXIES = ['127.0.0.1', '::1']
+
+function parseTrustedProxies(value: string | undefined): readonly string[] {
+  const entries = (value ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+  if (!entries.length) return DEFAULT_TRUSTED_PROXIES
+  const wrong = entries.find((entry) => !isProxyEntry(entry))
+  if (wrong !== undefined)
+    throw new ConfigError(`TRUSTED_PROXIES must list IP addresses or ranges such as 172.16.0.0/12, got "${wrong}"`)
+  return entries
 }
 
 function checkedLogFormat(env: Env): LogFormat {

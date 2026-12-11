@@ -46,6 +46,7 @@ import {
 } from '~/shared/passkeys/passkeys'
 import { SoftAuthenticator, strayKey } from '../../../support/server/authenticator'
 import { brokenPool } from '../../../support/server/broken-db'
+import { viaProxy } from '../../../support/server/requests'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -85,17 +86,19 @@ async function signedIn(username = 'ann', role: Role = 'member'): Promise<{ user
 }
 
 const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>
-  new Request(`${origin}${path}`, {
-    method: 'POST',
-    headers: {
-      origin,
-      'content-type': 'application/json',
-      'user-agent': CHROME_MAC,
-      ...(cookie ? { cookie } : {}),
-      ...headers,
-    },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
-  })
+  viaProxy(
+    new Request(`${origin}${path}`, {
+      method: 'POST',
+      headers: {
+        origin,
+        'content-type': 'application/json',
+        'user-agent': CHROME_MAC,
+        ...(cookie ? { cookie } : {}),
+        ...headers,
+      },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }),
+  )
 
 const answer = async (response: Response) => [response.status, await response.json()]
 
@@ -337,7 +340,7 @@ const IP = '203.0.113.5'
 
 const challengeRequest = (headers: Record<string, string> = {}, body?: string) =>
   handleSignInChallenge(
-    new Request(`${origin}/passkeys/challenge`, { method: 'POST', headers: { origin, ...headers }, body }),
+    viaProxy(new Request(`${origin}/passkeys/challenge`, { method: 'POST', headers: { origin, ...headers }, body })),
   )
 
 async function serverSignInOptions(headers: Record<string, string> = {}): Promise<RequestOptionsJSON> {
