@@ -7,7 +7,7 @@ import { byteSize } from '~/client/lib/byte-size'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { EpubOverlay } from '~/shared/import/epub'
 import { countText } from './import-problems'
-import { durationText } from './length-text'
+import { narrationLengthMessage } from './length-text'
 import {
   type NarrationCheck,
   type NarrationProgress,
@@ -44,7 +44,7 @@ export function NarrationNote({
 }) {
   const { t, i18n } = useLingui()
   const { overlay, check, keep } = narration
-  const length = t(durationText(overlay.durationMs))
+  const length = t(narrationLengthMessage(overlay.durationMs))
   const size = (bytes: number) => byteSize(i18n, bytes)
   return (
     <section aria-labelledby="import-overlay-title" className="grid gap-2 rounded-xl border border-line p-4">

@@ -3,7 +3,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AudiobookDraft } from '~/client/features/audiobook-import/read-audiobook'
 import { AudiobookReadError } from '~/client/features/audiobook-import/read-audiobook'
-import { durationText } from '~/client/features/import/length-text'
+import { narrationLengthMessage } from '~/client/features/import/length-text'
 import {
   audioFiles,
   checkNarration as checkNarrationOf,
@@ -42,7 +42,7 @@ const checkNarration = async (...args: Parameters<typeof checkNarrationOf>) =>
 const importNarration = async (...args: Parameters<typeof importNarrationOf>) =>
   inEnglish(await importNarrationOf(...args))
 const narrationText = (ms: number, check: NarrationCheck) =>
-  en(narrationMessage(en(durationText(ms)), check, en, size, 'en'))
+  en(narrationMessage(en(narrationLengthMessage(ms)), check, en, size, 'en'))
 
 const mp3 = new Uint8Array(readFileSync(new URL('../../../../fixtures/audio/chapter-1.mp3', import.meta.url)))
 const m4b = new Uint8Array(readFileSync(new URL('../../../../fixtures/audio/three-chapters.m4b', import.meta.url)))
@@ -154,7 +154,9 @@ describe('narrationText', () => {
       { kind: 'off' },
       { kind: 'refused', reason: { code: 'files' } },
     ]
-    const texts = checks.map((check) => xa(narrationMessage(xa(durationText(3_660_000)), check, xa, sized, 'en-XA')))
+    const texts = checks.map((check) =>
+      xa(narrationMessage(xa(narrationLengthMessage(3_660_000)), check, xa, sized, 'en-XA')),
+    )
     expect(untranslatedWords(texts)).toEqual([])
   })
 })
