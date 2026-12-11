@@ -1,6 +1,7 @@
 import { type Server, serve } from 'srvx'
 import { log } from './log.ts'
 import { metricsContentType, metricsText } from './metrics.ts'
+import { describeError } from './redact.ts'
 
 /**
  * Serves the metrics at `GET /metrics` on `host:port`, a listener of its own apart from the site's, so readers can't
@@ -20,9 +21,11 @@ export function startMetricsServer({ port, host }: { port: number; host: string 
       })
     },
   })
+  /** srvx stays quiet about a listen error once `ready()` is asked, so a port in use is logged here. */
   server.ready().then(
     () => log.info('metrics listening', { url: server.url }),
-    () => {},
+    (error: unknown) =>
+      log.error('metrics could not listen', { address: `${host}:${port}`, error: describeError(error) }),
   )
   return server
 }
