@@ -116,7 +116,8 @@ jobs:
   component:
     name: Component tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The translated pages' text tests render each state in English and the pseudo-locale, which took the suite past 10 minutes.
+    timeout-minutes: 20
     # Playwright's image already holds Chromium and its system libraries, so nothing is downloaded or apt-installed.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f # v1.64.1-noble, bumped with the playwright package
