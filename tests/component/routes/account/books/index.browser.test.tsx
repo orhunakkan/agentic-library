@@ -87,6 +87,7 @@ describe('My books', () => {
           kind: 'file',
           subject: 'Fwd: a book',
           sender: { name: 'Grace', address: 'grace@example.org' },
+          senderVerified: false,
           receivedAt: '2026-12-09T09:00:00.000Z',
           bytes: 1_500_000,
           fileName: 'field-notes.epub',
@@ -243,6 +244,7 @@ describe('My books’ files from your email', () => {
     kind: 'file',
     subject: 'Fwd: a book',
     sender: { name: 'Grace', address: 'grace@example.org' },
+    senderVerified: true,
     receivedAt: '2026-12-09T09:00:00.000Z',
     bytes: 1_500_000,
     fileName: 'field-notes.epub',
@@ -261,6 +263,17 @@ describe('My books’ files from your email', () => {
     await expect.element(page.getByTestId('mail-file-discard')).toHaveAccessibleName('Discard field-notes.epub')
     const order = [...document.querySelectorAll('section')].map((section) => section.id)
     expect(order.indexOf('mail-files')).toBe(order.indexOf('import') - 1)
+  })
+
+  it('marks a file whose sender wasn’t verified, and only that one', async () => {
+    const unverified = { ...emailed, id: '8a8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b', senderVerified: false }
+    server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), mailFiles: [emailed, unverified] })
+    await open('')
+    await expect.element(page.getByTestId('mail-file').nth(1)).toBeVisible()
+    const marks = [...document.querySelectorAll('[data-testid="mail-file"]')].map(
+      (item) => item.querySelector('[data-testid="mail-unverified"]')?.textContent ?? null,
+    )
+    expect(marks).toEqual([null, 'Sender not verified'])
   })
 
   it('hands the file to the importer on Import, and discards it once it is imported', async () => {

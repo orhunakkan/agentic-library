@@ -51,6 +51,7 @@ describe('the email worker', () => {
   })
 
   it.each([
+    [403, 'Sender not verified'],
     [404, 'No such address'],
     [413, 'Message too large'],
     [422, 'Message could not be read'],

@@ -89,12 +89,11 @@ of it, and the key can be revoked. OPDS doesn't limit failed attempts, as its ke
 | S | Posting to the webhook directly | A bearer secret, compared in constant time (`src/server/mail-in/receive.ts`) |
 | I | Guessing a reader's address | 26 random letters; unknown addresses answer 404 and name no one |
 | D | Filling a reader's list or the disk | 25 MiB a message, 20 MiB a file, 5 files; 25 items or 100 MiB waiting; 100 messages a day per address; swept after 30 days (`src/server/mail-in/receive.ts`, `src/server/mail-in/parse.ts`) |
+| S | Mail under a sender's name from someone else | Cloudflare Email Routing rejects mail that fails the sender domain's DMARC policy, or both SPF and DKIM. Folio reads the first `Authentication-Results` header only from `MAIL_IN_AUTHSERV_ID`, and marks anything short of `dmarc=pass` "Sender not verified": such a newsletter waits for the reader instead of being saved, or with `MAIL_IN_REQUIRE_DMARC=true` the message is refused (`src/server/mail-in/parse.ts`, `src/server/mail-in/receive.ts`) |
 | T | A newsletter carrying script | Its HTML is read in the browser with `DOMParser` and Readability into typed blocks, and saved like any article (`src/client/features/articles/readability.ts`) |
 
-Open risks:
-
-- Folio doesn't check who sent a message (SPF, DKIM, DMARC), so anyone with the address can drop items under any name:
-  [#161](https://github.com/orhunakkan/agentic-library/issues/161).
+Accepted: by default, unverified mail is kept, marked, so anyone with the address can still leave items for the
+reader to look at, within the limits above. A file is parsed in the reader's browser like any import.
 
 ### Fetching feeds and articles
 

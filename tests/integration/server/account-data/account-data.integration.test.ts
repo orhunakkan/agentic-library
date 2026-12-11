@@ -354,6 +354,7 @@ describe('GET /account/export', () => {
         kind: 'file',
         subject: 'ada-mark book',
         sender: { name: 'Ada', address: 'ada@example.com' },
+        senderVerified: false,
         fileName: 'book.epub',
         size: 29,
         receivedAt: '2026-12-09T10:00:00.000Z',

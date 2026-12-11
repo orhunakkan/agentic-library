@@ -96,10 +96,11 @@ function keep(pool: Pool, userId: number, mail: IncomingMail, now: Date): Promis
       return { ok: false }
     for (const item of fresh)
       await tx`
-        insert into mail_items (user_id, message_id, kind, subject, sender_name, sender_address, html, file_name,
-          file, bytes, received_at)
+        insert into mail_items (user_id, message_id, kind, subject, sender_name, sender_address, sender_verified, html,
+          file_name, file, bytes, received_at)
         values (${userId}, ${mail.messageId}, ${item.kind}, ${mail.subject}, ${mail.sender.name},
-          ${mail.sender.address}, ${item.html}, ${item.fileName}, ${item.file}, ${item.bytes}, ${now})
+          ${mail.sender.address}, ${mail.senderVerified}, ${item.html}, ${item.fileName}, ${item.file}, ${item.bytes},
+          ${now})
         on conflict do nothing`
     return { ok: true, items: fresh.length, bytes }
   })
@@ -107,8 +108,9 @@ function keep(pool: Pool, userId: number, mail: IncomingMail, now: Date): Promis
 
 /**
  * Takes a message from the mail route (the Cloudflare Email Worker, or a mail server's pipe) for the reader whose
- * address is its envelope recipient, `x-folio-to`. The route authenticates with the secret as a bearer token. Answers
- * name nothing about the reader, and the audit keeps only how many items and bytes were kept.
+ * address is its envelope recipient, `x-folio-to`. The route authenticates with the secret as a bearer token. A message
+ * whose sender didn't pass DMARC is kept, marked, or with MAIL_IN_REQUIRE_DMARC refused with 403. Answers name nothing
+ * about the reader, and the audit keeps only how many items and bytes were kept.
  */
 export async function handleMailIn(request: Request, now = new Date()): Promise<Response> {
   const mailIn = getConfig().mailIn
@@ -125,10 +127,14 @@ export async function handleMailIn(request: Request, now = new Date()): Promise<
     if (!raw) return answer(413, 'too_large')
     const taken = await take(db, userId, 'mail-in', { now })
     if (!taken.ok) return answer(429, 'limited')
-    const mail = await readMessage(raw)
+    const mail = await readMessage(raw, mailIn.authservId)
     if (!mail) {
       await taken.settle({ items: 0, bytes: 0 })
       return answer(422, 'unreadable')
+    }
+    if (mailIn.requireDmarc && !mail.senderVerified) {
+      await taken.settle({ items: 0, bytes: 0 })
+      return answer(403, 'unverified')
     }
     if (mail.html && mail.html.length > MAX_NEWSLETTER_CHARACTERS) {
       await taken.settle({ items: 0, bytes: 0 })

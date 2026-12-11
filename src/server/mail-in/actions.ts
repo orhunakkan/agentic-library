@@ -32,6 +32,7 @@ interface ItemRow {
   subject: string
   sender_name: string
   sender_address: string
+  sender_verified: boolean
   received_at: Date
   bytes: number
   file_name: string | null
@@ -42,6 +43,7 @@ const viewOf = (row: ItemRow): MailItemView => ({
   kind: row.kind,
   subject: row.subject,
   sender: { name: row.sender_name, address: row.sender_address },
+  senderVerified: row.sender_verified,
   receivedAt: row.received_at.toISOString(),
   bytes: row.bytes,
   fileName: row.file_name,
@@ -51,7 +53,8 @@ const viewOf = (row: ItemRow): MailItemView => ({
 export async function listMailItems(db: Db, userId: number, kind: MailItemView['kind']): Promise<MailItemView[]> {
   await sweepMailItems(db, userId)
   const rows = await db<ItemRow[]>`
-    select id, kind, subject, sender_name, sender_address, received_at, bytes, file_name from mail_items
+    select id, kind, subject, sender_name, sender_address, sender_verified, received_at, bytes, file_name
+    from mail_items
     where user_id = ${userId} and kind = ${kind}
     order by received_at, id`
   return rows.map(viewOf)

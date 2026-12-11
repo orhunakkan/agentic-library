@@ -537,12 +537,13 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         subject: string
         sender_name: string
         sender_address: string
+        sender_verified: boolean
         file_name: string | null
         bytes: number
         received_at: Date
       }[]
     >`
-      select kind, subject, sender_name, sender_address, file_name, bytes, received_at from mail_items
+      select kind, subject, sender_name, sender_address, sender_verified, file_name, bytes, received_at from mail_items
       where user_id = ${userId} order by received_at, id`,
     db<
       {
@@ -902,6 +903,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       kind: item.kind,
       subject: item.subject,
       sender: { name: item.sender_name, address: item.sender_address },
+      senderVerified: item.sender_verified,
       fileName: item.file_name,
       size: item.bytes,
       receivedAt: item.received_at,

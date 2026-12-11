@@ -40,13 +40,18 @@ const CHAPTER = { title: 'Issue 42', blocks: [{ type: 'paragraph', runs: [{ text
 
 async function waiting(
   userId: number,
-  item: { messageId?: string; kind?: 'newsletter' | 'file'; receivedAt?: string } = {},
+  item: { messageId?: string; kind?: 'newsletter' | 'file'; receivedAt?: string; verified?: boolean } = {},
 ): Promise<string> {
-  const { messageId = 'issue-42@weekly.example', kind = 'newsletter', receivedAt = '2026-12-09T09:00:00Z' } = item
+  const {
+    messageId = 'issue-42@weekly.example',
+    kind = 'newsletter',
+    receivedAt = '2026-12-09T09:00:00Z',
+    verified = false,
+  } = item
   const [row] = await raw<[{ id: string }]>`
-    insert into mail_items (user_id, message_id, kind, subject, sender_name, sender_address, html, file_name, file,
-      bytes, received_at)
-    values (${userId}, ${messageId}, ${kind}, 'Issue 42', 'The Weekly Read', 'editor@weekly.example',
+    insert into mail_items (user_id, message_id, kind, subject, sender_name, sender_address, sender_verified, html,
+      file_name, file, bytes, received_at)
+    values (${userId}, ${messageId}, ${kind}, 'Issue 42', 'The Weekly Read', 'editor@weekly.example', ${verified},
       ${kind === 'newsletter' ? NEWSLETTER : null}, ${kind === 'file' ? 'book.epub' : null},
       ${kind === 'file' ? Buffer.from('PK book') : null}, 7, ${receivedAt})
     returning id`
@@ -63,7 +68,12 @@ afterAll(async () => {
   await closeDb()
 })
 beforeEach(() => {
-  config.mailIn = { domain: 'in.folio.test', secret: Buffer.from('a-mail-route-secret-of-at-least-32-characters') }
+  config.mailIn = {
+    domain: 'in.folio.test',
+    secret: Buffer.from('a-mail-route-secret-of-at-least-32-characters'),
+    authservId: 'mx.cloudflare.net',
+    requireDmarc: false,
+  }
 })
 
 describe('POST /account/mail/open', () => {
@@ -182,7 +192,11 @@ describe('POST /account/mail/discard', () => {
 describe('the Articles page’s waiting newsletters', () => {
   it('lists the newsletters oldest first, without files, after sweeping those past 30 days', async () => {
     const { userId, cookie } = await signedIn()
-    const later = await waiting(userId, { messageId: 'b@x', receivedAt: new Date(Date.now() - 60_000).toISOString() })
+    const later = await waiting(userId, {
+      messageId: 'b@x',
+      receivedAt: new Date(Date.now() - 60_000).toISOString(),
+      verified: true,
+    })
     const earlier = await waiting(userId, {
       messageId: 'a@x',
       receivedAt: new Date(Date.now() - 120_000).toISOString(),
@@ -197,10 +211,12 @@ describe('the Articles page’s waiting newsletters', () => {
       kind: 'newsletter',
       subject: 'Issue 42',
       sender: { name: 'The Weekly Read', address: 'editor@weekly.example' },
+      senderVerified: false,
       receivedAt: expect.any(String),
       bytes: 7,
       fileName: null,
     })
+    expect(state.mailWaiting[1]?.senderVerified).toBe(true)
     expect(await itemIds(userId)).toHaveLength(3)
   })
 })

@@ -24,6 +24,7 @@ const item = (id: string, subject: string): MailItemView => ({
   kind: 'newsletter',
   subject,
   sender: { name: 'The Weekly Read', address: 'editor@weekly.example' },
+  senderVerified: true,
   receivedAt: '2026-12-09T09:00:00.000Z',
   bytes: 1200,
   fileName: null,
@@ -100,5 +101,37 @@ describe('MailWaitingList', () => {
     await vi.waitFor(() =>
       expect(page.getByTestId('mail-item').element().textContent).toContain('Couldn’t discard it. Try again.'),
     )
+  })
+
+  describe('a newsletter whose sender wasn’t verified', () => {
+    const SPOOFED = { ...item('2b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c', 'You won'), senderVerified: false }
+
+    it('isn’t saved by itself: it waits, marked, with Save and Discard', async () => {
+      saver.saveArticle.mockResolvedValue({ ok: true, id: 'b1', failed: 0, capped: 0 })
+      await mountList([FIRST, SPOOFED])
+      const waiting = page.getByTestId('mail-item')
+      await expect.element(waiting).toBeVisible()
+      expect(waiting.element().textContent).toContain('You won · from The Weekly Read')
+      await expect.element(page.getByTestId('mail-unverified')).toHaveTextContent('Sender not verified')
+      await expect.element(page.getByTestId('mail-saving')).not.toBeInTheDocument()
+      expect(saver.saveArticle.mock.calls.map((call) => call[0])).toEqual([FIRST.id])
+      await expect.element(page.getByTestId('mail-item-save')).toHaveAccessibleName('Save You won')
+    })
+
+    it('is saved on Save, and leaves the list', async () => {
+      saver.saveArticle.mockResolvedValue({ ok: true, id: 'b1', failed: 0, capped: 0 })
+      await mountList([SPOOFED])
+      await page.getByTestId('mail-item-save').click()
+      await expect.element(page.getByTestId('mail-item')).not.toBeInTheDocument()
+      expect(saver.saveArticle.mock.calls.map((call) => call[0])).toEqual([SPOOFED.id])
+    })
+
+    it('is deleted on Discard, unsaved', async () => {
+      await mountList([SPOOFED])
+      await page.getByTestId('mail-item-discard').click()
+      await expect.element(page.getByTestId('mail-item')).not.toBeInTheDocument()
+      expect(client.discardMailItem).toHaveBeenCalledWith(SPOOFED.id)
+      expect(saver.saveArticle).not.toHaveBeenCalled()
+    })
   })
 })

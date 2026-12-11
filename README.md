@@ -216,9 +216,20 @@ unless both settings are set:
 |---|---|
 | `MAIL_IN_DOMAIN` | The domain the addresses use, such as `in.example.com`: a bare hostname. Unset turns it off, and `/mail/in` answers 404 |
 | `MAIL_IN_SECRET` | At least 32 characters (`openssl rand -hex 32`), which the mail route sends as `authorization: Bearer <secret>`. The `mail_in_secret` credential |
+| `MAIL_IN_AUTHSERV_ID` | The receiving mail server whose `Authentication-Results` header Folio trusts, by the name it gives itself there. Default `mx.cloudflare.net`, Cloudflare Email Routing's |
+| `MAIL_IN_REQUIRE_DMARC` | `true` refuses a message whose sender didn't pass DMARC, and the sender gets a bounce. `false` (the default) keeps it, marked "Sender not verified" |
 
 Use a subdomain, so the route can't take over any address you already receive mail at. Keep the secret out of logs,
 shell history and command lines: anyone who has it can deliver mail to any reader.
+
+**Who sent it.** Anyone who learns a reader's address can send to it, under any name. Folio reads the sender's DMARC
+result from the first `Authentication-Results` header of the message, which the receiving server adds at the top, and
+only when that header names `MAIL_IN_AUTHSERV_ID`. Headers further down came with the message and are ignored. A
+message counts as verified only when it says `dmarc=pass`. One that failed, whose domain publishes no DMARC policy, or
+with no result at all, is unverified. An unverified newsletter isn't saved by itself: it waits on Articles, marked
+"Sender not verified", until the reader saves or discards it. An unverified book file is marked the same way on My
+books. With `MAIL_IN_REQUIRE_DMARC=true`, Folio refuses unverified mail with 403 instead. Many small senders publish no
+DMARC policy, so expect to refuse some genuine mail.
 
 **With Cloudflare** (the domain's DNS on Cloudflare): in Email Routing, add the subdomain, which adds its MX and TXT
 records. Deploy the worker in [scripts/mail-in/email-worker.ts](scripts/mail-in/email-worker.ts) and give it Folio's
@@ -232,7 +243,15 @@ npx wrangler secret put MAIL_IN_SECRET --name folio-mail-in
 
 Then add a catch-all routing rule for the subdomain that sends to the worker. Email Routing and Workers' free plan
 cover this. The worker refuses a message over 25 MB, bounces one Folio refuses for good (an unknown address, too
-large, unreadable, or a full mailbox), and leaves any other failure for the sending server to try again.
+large, unreadable, a full mailbox, or an unverified sender with `MAIL_IN_REQUIRE_DMARC=true`), and leaves any other
+failure for the sending server to try again.
+
+Cloudflare filters some mail before the worker sees it. Its
+[postmaster page](https://developers.cloudflare.com/email-service/reference/postmaster/) says Email Routing rejects
+mail that fails the DMARC policy of the sender's domain, and mail that passes neither SPF nor DKIM. What it lets
+through has its `Authentication-Results: mx.cloudflare.net; …` header at the top, which the worker passes on unchanged,
+so the default `MAIL_IN_AUTHSERV_ID` is right. Mail from a domain with no DMARC policy, or one set to `p=none`, still
+reaches Folio, and is unverified.
 
 **Without Cloudflare**: any mail server that can pipe a message to a command can deliver it. Point the subdomain's MX
 record at it, and have it pipe each message for the subdomain to a script such as this one, with the secret in a file
@@ -247,7 +266,7 @@ code=$(curl --silent --output /dev/null --write-out '%{http_code}' --data-binary
 case "$code" in
   202) exit 0 ;;
   404) exit 67 ;;
-  413|422|429) exit 69 ;;
+  403|413|422|429) exit 69 ;;
   *) exit 75 ;;
 esac
 ```
@@ -256,6 +275,10 @@ With Postfix, that is a `pipe` transport in `master.cf` (`flags=q user=folio arg
 ${recipient}`), with the subdomain in `relay_domains` and mapped to the transport in `transport_maps`. The exit codes
 bounce an unknown address (67) or a refused message (69), and defer anything else (75). Folio doesn't listen for SMTP
 itself: port 25, TLS and spam filtering stay with your mail server.
+
+For Folio to know who sent a message, the mail server must check DMARC and add its own `Authentication-Results`
+header at the top, as OpenDMARC or rspamd do, and `MAIL_IN_AUTHSERV_ID` must be the name it uses there (its
+`AuthservID`, often the server's hostname). Without one, every message is unverified.
 
 ## Limits
 

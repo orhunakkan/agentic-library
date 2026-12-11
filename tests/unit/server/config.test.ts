@@ -715,7 +715,12 @@ describe('email to Folio settings', () => {
 
   it('read the domain, lower-cased, and the secret', () => {
     const config = parseConfig({ ...PROD, MAIL_IN_DOMAIN: ' In.AgenticLibrary.app ', MAIL_IN_SECRET }, noFiles)
-    expect(config.mailIn).toEqual({ domain: 'in.agenticlibrary.app', secret: Buffer.from(MAIL_IN_SECRET) })
+    expect(config.mailIn).toEqual({
+      domain: 'in.agenticlibrary.app',
+      secret: Buffer.from(MAIL_IN_SECRET),
+      authservId: 'mx.cloudflare.net',
+      requireDmarc: false,
+    })
   })
 
   it('read the secret from the mail_in_secret credential first', () => {
@@ -750,6 +755,19 @@ describe('email to Folio settings', () => {
       `${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.${'d'.repeat(20)}.com`,
     ])
       expect(() => parseConfig({ ...PROD, MAIL_IN_DOMAIN: bad, MAIL_IN_SECRET }, noFiles)).toThrow(/MAIL_IN_DOMAIN/)
+  })
+
+  it('trust the DMARC result of the server MAIL_IN_AUTHSERV_ID names, and refuse unverified mail if told to', () => {
+    const on = { ...PROD, MAIL_IN_DOMAIN: 'in.example.com', MAIL_IN_SECRET }
+    const config = parseConfig(
+      { ...on, MAIL_IN_AUTHSERV_ID: ' MX.Example.org ', MAIL_IN_REQUIRE_DMARC: ' TRUE ' },
+      noFiles,
+    )
+    expect(config.mailIn).toMatchObject({ authservId: 'mx.example.org', requireDmarc: true })
+    expect(parseConfig({ ...on, MAIL_IN_REQUIRE_DMARC: 'false' }, noFiles).mailIn?.requireDmarc).toBe(false)
+    expect(() => parseConfig({ ...on, MAIL_IN_REQUIRE_DMARC: 'yes' }, noFiles)).toThrow(/MAIL_IN_REQUIRE_DMARC/)
+    for (const bad of ['mx.example.org; dmarc=pass', 'mx example', 'https://mx.example.org'])
+      expect(() => parseConfig({ ...on, MAIL_IN_AUTHSERV_ID: bad }, noFiles)).toThrow(/MAIL_IN_AUTHSERV_ID/)
   })
 })
 

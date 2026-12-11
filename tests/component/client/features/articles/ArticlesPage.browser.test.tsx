@@ -264,6 +264,7 @@ describe('ArticlesPage', () => {
       kind: 'newsletter',
       subject: 'Issue 42',
       sender: { name: 'The Weekly Read', address: 'editor@weekly.example' },
+      senderVerified: true,
       receivedAt: '2026-12-09T09:00:00.000Z',
       bytes: 40,
       fileName: null,

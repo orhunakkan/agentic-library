@@ -357,6 +357,8 @@ export interface AccountRows {
     kind: string
     subject: string
     sender: { name: string; address: string }
+    /** Whether the sender's domain passed DMARC when the message arrived. */
+    senderVerified: boolean
     fileName: string | null
     size: number
     receivedAt: Date
@@ -743,6 +745,7 @@ export function toAccountExport(
       kind: item.kind,
       subject: item.subject,
       sender: { name: item.sender.name, address: item.sender.address },
+      senderVerified: item.senderVerified,
       fileName: item.fileName,
       size: item.size,
       receivedAt: iso(item.receivedAt),

@@ -3,7 +3,8 @@
  * for the subdomain (a catch-all rule), and it posts the raw message to Folio's /mail/in with the shared secret. Deploy
  * it with `npx wrangler deploy scripts/mail-in/email-worker.ts --name folio-mail-in`, with FOLIO_URL as a variable and
  * MAIL_IN_SECRET as a secret (`npx wrangler secret put MAIL_IN_SECRET`). It holds no state and logs nothing of a
- * message. A message Folio can't take for good is rejected, so the sender gets a bounce; anything else throws, so the
+ * message. It passes the raw message on unchanged: Folio reads the sender's DMARC result from the
+ * Authentication-Results header Email Routing prepends to it (authserv-id `mx.cloudflare.net`). A message Folio can't take for good is rejected, so the sender gets a bounce; anything else throws, so the
  * message isn't accepted and the sending server tries again later.
  */
 
@@ -27,6 +28,8 @@ export interface Env {
 
 /** What the sender is told for each answer that means the message can never be delivered. */
 const REJECTIONS: Record<number, string> = {
+  /** With MAIL_IN_REQUIRE_DMARC, Folio refuses mail whose sender didn't pass DMARC at Cloudflare. */
+  403: 'Sender not verified',
   404: 'No such address',
   413: 'Message too large',
   /** Reading a message gives the same answer every time, so sending it again only spends the reader's daily 100. */

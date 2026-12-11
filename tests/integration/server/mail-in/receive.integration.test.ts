@@ -54,9 +54,17 @@ afterAll(async () => {
   config.mailIn = null
   await closeDb()
 })
+const AUTHSERV = 'mx.cloudflare.net'
 beforeEach(() => {
-  config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET) }
+  config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET), authservId: AUTHSERV, requireDmarc: false }
 })
+
+/** The newsletter fixture as Cloudflare hands it on, with its DMARC result at the top. */
+const withDmarc = (result: string) =>
+  new Uint8Array([
+    ...new TextEncoder().encode(`Authentication-Results: ${AUTHSERV}; spf=pass; dkim=pass; dmarc=${result}\r\n`),
+    ...fixture('newsletter-html.eml'),
+  ])
 
 describe('handleMailIn', () => {
   it('answers 404 when email to Folio is off', async () => {
@@ -94,6 +102,31 @@ describe('handleMailIn', () => {
     const [event] = await raw<{ detail: unknown }[]>`
       select detail from audit_events where user_id = ${userId} and event = 'mail.received'`
     expect(event?.detail).toEqual({ items: 1, bytes: item?.bytes })
+  })
+
+  it('marks a message whose sender didn’t pass DMARC, or had no result, and keeps it', async () => {
+    const userId = await readerWithAddress()
+    const verified = () =>
+      raw<{ sender_verified: boolean }[]>`select sender_verified from mail_items where user_id = ${userId}`
+    expect((await handleMailIn(post(withDmarc('pass')), NOW)).status).toBe(202)
+    expect(await verified()).toEqual([{ sender_verified: true }])
+    for (const body of [withDmarc('fail'), fixture('newsletter-html.eml')]) {
+      await raw`delete from mail_items`
+      expect((await handleMailIn(post(body), NOW)).status).toBe(202)
+      expect(await verified()).toEqual([{ sender_verified: false }])
+    }
+  })
+
+  it('refuses a message whose sender didn’t pass DMARC with MAIL_IN_REQUIRE_DMARC, storing nothing', async () => {
+    const userId = await readerWithAddress()
+    config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET), authservId: AUTHSERV, requireDmarc: true }
+    for (const body of [withDmarc('fail'), withDmarc('none'), fixture('newsletter-html.eml')]) {
+      const response = await handleMailIn(post(body), NOW)
+      expect([response.status, await response.json()]).toEqual([403, { error: 'unverified' }])
+    }
+    expect(await items(userId)).toEqual([])
+    expect((await handleMailIn(post(withDmarc('pass')), NOW)).status).toBe(202)
+    expect(await items(userId)).toHaveLength(1)
   })
 
   it('stores each book file of a message, and no newsletter', async () => {

@@ -39,7 +39,14 @@ export interface Config {
   mail: MailConfig | null
   mailWebhookKey: Buffer | null
   /** Email to Folio: the domain readers' addresses use and the secret its mail route posts with; null turns it off. */
-  mailIn: { domain: string; secret: Buffer } | null
+  mailIn: {
+    domain: string
+    secret: Buffer
+    /** The receiving server whose Authentication-Results Folio trusts: MAIL_IN_AUTHSERV_ID. */
+    authservId: string
+    /** Whether mail whose sender didn't pass DMARC is refused (MAIL_IN_REQUIRE_DMARC), rather than kept and marked. */
+    requireDmarc: boolean
+  } | null
   signup: SignupMode
   siteContact: SiteContact | null
   /** Where the code is published, linked from the footers. Null hides the link. */
@@ -200,7 +207,10 @@ function parseWebhookSecret(value: string | null | undefined): Buffer | null {
 const HOST_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 const BARE_HOST = new RegExp(`^${HOST_LABEL}(?:\\.${HOST_LABEL})*$`)
 
-/** Email to Folio, on when MAIL_IN_DOMAIN is set, which then needs a secret of at least 32 characters. */
+/**
+ * Email to Folio, on when MAIL_IN_DOMAIN is set, which then needs a secret of at least 32 characters. The DMARC
+ * result is read from MAIL_IN_AUTHSERV_ID's Authentication-Results (Cloudflare Email Routing's by default).
+ */
 function parseMailIn(env: Env, credential: (name: string) => string | null): Config['mailIn'] {
   const domain = env.MAIL_IN_DOMAIN?.trim().toLowerCase()
   if (!domain) return null
@@ -215,7 +225,13 @@ function parseMailIn(env: Env, credential: (name: string) => string | null): Con
     throw new ConfigError(
       'MAIL_IN_SECRET must be at least 32 characters, without whitespace (generate one with: openssl rand -hex 32)',
     )
-  return { domain, secret: Buffer.from(secret) }
+  const authservId = env.MAIL_IN_AUTHSERV_ID?.trim().toLowerCase() || 'mx.cloudflare.net'
+  if (authservId.length > 200 || !BARE_HOST.test(authservId))
+    throw new ConfigError(
+      `MAIL_IN_AUTHSERV_ID must be the hostname your mail server names in Authentication-Results, got "${authservId}"`,
+    )
+  const requireDmarc = parseSwitch(env.MAIL_IN_REQUIRE_DMARC, 'MAIL_IN_REQUIRE_DMARC') ?? false
+  return { domain, secret: Buffer.from(secret), authservId, requireDmarc }
 }
 
 function parseMail(env: Env, credential: (name: string) => string | null, appOrigin: string): MailConfig | null {

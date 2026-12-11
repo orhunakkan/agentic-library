@@ -51,7 +51,7 @@ afterAll(async () => {
   await closeDb()
 })
 beforeEach(() => {
-  config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET) }
+  config.mailIn = { domain: DOMAIN, secret: Buffer.from(SECRET), authservId: 'mx.cloudflare.net', requireDmarc: false }
 })
 
 describe('the reader’s Folio email address', () => {

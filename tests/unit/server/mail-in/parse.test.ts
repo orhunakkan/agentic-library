@@ -133,3 +133,60 @@ describe('readMessage', () => {
     expect(await readMessage(new Uint8Array([0, 1, 2, 255]))).toBeNull()
   })
 })
+
+describe('the sender’s DMARC result', () => {
+  const TRUSTED = 'mx.cloudflare.net'
+  /** The newsletter fixture with these header lines put at its top, as the receiving server prepends them. */
+  const withHeaders = (...lines: string[]) =>
+    new Uint8Array([
+      ...new TextEncoder().encode(lines.map((line) => `${line}\r\n`).join('')),
+      ...fixture('newsletter-html.eml'),
+    ])
+  const verified = async (raw: Uint8Array, trusted: string | null = TRUSTED) =>
+    (await readMessage(raw, trusted))?.senderVerified
+
+  it('is verified when the first Authentication-Results, from the trusted server, says dmarc=pass', async () => {
+    expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED}; spf=pass; dkim=pass; dmarc=pass`))).toBe(
+      true,
+    )
+    expect(
+      await verified(
+        withHeaders(
+          'Authentication-Results: MX.Cloudflare.NET 1;',
+          '  spf=pass smtp.mailfrom=weekly.example; dkim=pass header.d=weekly.example;',
+          '  DMARC=Pass (p=REJECT) header.from=weekly.example',
+        ),
+      ),
+    ).toBe(true)
+  })
+
+  it('isn’t verified when DMARC failed, had no policy, or is missing, or with no message at all', async () => {
+    for (const result of ['dmarc=fail', 'dmarc=none', 'dmarc=temperror', 'spf=pass; dkim=pass', 'dmarc=passed'])
+      expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED}; ${result}`))).toBe(false)
+    expect(await verified(fixture('newsletter-html.eml'))).toBe(false)
+  })
+
+  it('trusts only the first Authentication-Results, and only from the server Folio is told to trust', async () => {
+    expect(await verified(withHeaders('Authentication-Results: mx.attacker.example; dmarc=pass'))).toBe(false)
+    expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED}.attacker.example; dmarc=pass`))).toBe(false)
+    expect(
+      await verified(
+        withHeaders(`Authentication-Results: ${TRUSTED}; dmarc=fail`, `Authentication-Results: ${TRUSTED}; dmarc=pass`),
+      ),
+    ).toBe(false)
+    expect(
+      await verified(
+        withHeaders(
+          'Received: from relay.example',
+          `Authentication-Results: ${TRUSTED}; dmarc=pass (spoofed) dmarc=fail`,
+        ),
+      ),
+    ).toBe(false)
+    expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED}; dmarc=pass`), null)).toBe(false)
+  })
+
+  it('isn’t fooled by a comment or another method’s value that says dmarc=pass', async () => {
+    for (const result of ['spf=fail (dmarc=pass)', 'dkim=fail header.b=dmarc=pass', 'x-dmarc=pass'])
+      expect(await verified(withHeaders(`Authentication-Results: ${TRUSTED}; ${result}`))).toBe(false)
+  })
+})

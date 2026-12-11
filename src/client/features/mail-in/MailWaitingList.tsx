@@ -4,12 +4,16 @@ import { articleProblemText } from '~/client/features/articles/article-messages'
 import { loadSaver } from '~/client/features/articles/article-saver'
 import type { ArticleFailure } from '~/client/features/articles/articles-client'
 import type { InstanceLimits } from '~/shared/limits/limits'
-import type { MailItemView } from '~/shared/mail-in/contract'
+import { type MailItemView, SENDER_NOT_VERIFIED } from '~/shared/mail-in/contract'
 import { discardMailItem, openMailItem } from './mail-client'
 import { type MailSaveOutcome, saveMailItems } from './use-mail-saver'
 
-/** Where each waiting newsletter is: being saved, failed (and why), or gone from the list. */
+/**
+ * Where each waiting newsletter is: held for the reader to choose (one whose sender wasn't verified, until Save), being
+ * saved, failed (and why), or gone from the list.
+ */
 type ItemState =
+  | { kind: 'held'; discardFailed?: boolean }
   | { kind: 'saving' }
   | { kind: 'failed'; failure: ArticleFailure; discardFailed?: boolean }
   | { kind: 'gone' }
@@ -22,7 +26,8 @@ export const savingText = (count: number) => `Saving ${count} newsletter${count 
 /**
  * The newsletters emailed to the reader, which the Articles page saves as articles once it is hydrated, one at a time,
  * through the same article saver as a web page. It shows how many are left while it works, then each that failed, with
- * Retry and Discard. A saved one refreshes the page's list, where it appears as an article.
+ * Retry and Discard. A saved one refreshes the page's list, where it appears as an article. A newsletter whose sender
+ * wasn't verified may come from anyone, so it isn't saved by itself: it waits, marked, with Save and Discard.
  */
 export function MailWaitingList({
   items,
@@ -58,9 +63,10 @@ export function MailWaitingList({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the newsletters waiting when the page opens are saved once; a refreshed list adds none.
   useEffect(() => {
-    if (started.current || items.length === 0) return
+    const verified = items.filter((item) => item.senderVerified)
+    if (started.current || verified.length === 0) return
     started.current = true
-    void save(items.map((item) => item.id))
+    void save(verified.map((item) => item.id))
   }, [])
 
   const discard = async (id: string) => {
@@ -68,16 +74,20 @@ export function MailWaitingList({
     else
       setStates((now) => {
         const state = now[id]
-        return state?.kind === 'failed' ? { ...now, [id]: { ...state, discardFailed: true } } : now
+        if (state?.kind === 'failed') return { ...now, [id]: { ...state, discardFailed: true } }
+        return state === undefined || state.kind === 'held'
+          ? { ...now, [id]: { kind: 'held', discardFailed: true } }
+          : now
       })
   }
 
   const saving = items.filter((item) => states[item.id]?.kind === 'saving').length
-  const failed = items.flatMap((item) => {
-    const state = states[item.id]
-    return state?.kind === 'failed' ? [{ item, state }] : []
+  /** The failures, and the unverified newsletters the reader hasn't chosen for yet, in the order they came. */
+  const shown = items.flatMap((item) => {
+    const state = states[item.id] ?? (item.senderVerified ? undefined : { kind: 'held' })
+    return state?.kind === 'failed' || state?.kind === 'held' ? [{ item, state }] : []
   })
-  if (!saving && !failed.length) return null
+  if (!saving && !shown.length) return null
   return (
     <div className="mt-6" data-testid="mail-waiting">
       {saving > 0 && (
@@ -85,9 +95,9 @@ export function MailWaitingList({
           {savingText(saving)}
         </p>
       )}
-      {failed.length > 0 && (
+      {shown.length > 0 && (
         <ul className="mt-3 flex flex-col gap-3">
-          {failed.map(({ item, state }) => (
+          {shown.map(({ item, state }) => (
             <li
               key={item.id}
               className="rounded-xl border border-line bg-surface px-4 py-3 text-[14.5px]"
@@ -98,23 +108,47 @@ export function MailWaitingList({
                 {item.subject || 'No subject'}
                 <span className="font-normal text-muted"> · from {item.sender.name || item.sender.address}</span>
               </p>
-              <p className="mt-1 text-body" role="alert">
-                {state.discardFailed
-                  ? 'Couldn’t discard it. Try again.'
-                  : articleProblemText(state.failure.problem, {
-                      max: state.failure.max,
-                      retryAt: state.failure.retryAt,
-                    })}
-              </p>
+              {!item.senderVerified && (
+                <p className="mt-1 font-semibold text-ink" data-testid="mail-unverified">
+                  {SENDER_NOT_VERIFIED}
+                </p>
+              )}
+              {state.kind === 'held' && !state.discardFailed ? (
+                <p className="mt-1 text-body">
+                  Folio couldn’t confirm who sent it, so it wasn’t saved. Save it only if you expected it.
+                </p>
+              ) : (
+                <p className="mt-1 text-body" role="alert">
+                  {state.discardFailed
+                    ? 'Couldn’t discard it. Try again.'
+                    : state.kind === 'failed' &&
+                      articleProblemText(state.failure.problem, {
+                        max: state.failure.max,
+                        retryAt: state.failure.retryAt,
+                      })}
+                </p>
+              )}
               <div className="mt-2 flex gap-5">
-                <button
-                  type="button"
-                  className={textButton}
-                  onClick={() => void save([item.id])}
-                  data-testid="mail-item-retry"
-                >
-                  Retry
-                </button>
+                {state.kind === 'held' ? (
+                  <button
+                    type="button"
+                    className={textButton}
+                    aria-label={`Save ${item.subject || 'No subject'}`}
+                    onClick={() => void save([item.id])}
+                    data-testid="mail-item-save"
+                  >
+                    Save
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={textButton}
+                    onClick={() => void save([item.id])}
+                    data-testid="mail-item-retry"
+                  >
+                    Retry
+                  </button>
+                )}
                 <button
                   type="button"
                   className={textButton}

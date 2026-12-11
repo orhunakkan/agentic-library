@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button, DateTime, Notice, Section } from '~/client/features/account/ui'
 import { formatBytes } from '~/shared/lib/format-bytes'
-import type { MailItemView } from '~/shared/mail-in/contract'
+import { type MailItemView, SENDER_NOT_VERIFIED } from '~/shared/mail-in/contract'
 import { discardMailItem, fetchMailFile } from './mail-client'
 
 export const FILE_GONE = 'That file couldn’t be fetched. It may have been imported or discarded already.'
@@ -10,7 +10,8 @@ const DISCARD_FAILED = 'That file couldn’t be discarded. Try again.'
 
 /**
  * The book files emailed to the reader's Folio address, on My books above the importer. Import fetches one and hands
- * it to the importer as a picked file; Discard deletes it. Both wait while the importer is busy with another book.
+ * it to the importer as a picked file; Discard deletes it. Both wait while the importer is busy with another book. A
+ * file whose sender wasn't verified is marked, as anyone may have sent it.
  */
 export function MailFiles({
   items,
@@ -66,6 +67,11 @@ export function MailFiles({
                   {formatBytes(item.bytes)} · from {item.sender.name || item.sender.address || 'an unknown sender'} ·{' '}
                   <DateTime iso={item.receivedAt} />
                 </p>
+                {!item.senderVerified && (
+                  <p className="mt-0.5 font-semibold text-[13.5px] text-ink" data-testid="mail-unverified">
+                    {SENDER_NOT_VERIFIED}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 gap-2">
                 <Button
