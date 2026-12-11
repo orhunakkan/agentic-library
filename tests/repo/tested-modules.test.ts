@@ -10,6 +10,7 @@ const ALLOWLIST: Record<string, string> = {
   'src/server/books/catalogue.ts':
     'inside the books module: tested through openBook in books.integration.test.ts (#88)',
   'src/server/books/private.ts': 'inside the books module: tested through openBook in books.integration.test.ts (#88)',
+  'src/shared/activity/contract.ts': 'types only: what the Activity page shows; nothing to run',
   'src/shared/lookup/contract.ts': 'types only: the bodies and answers of the lookup routes; nothing to run',
   'src/client/lib/hue-classes.ts': 'a constant class map, there so Tailwind sees each class; nothing to run',
   'src/shared/flashcards/contract.ts': 'types only: the answers of the flashcards routes and reads; nothing to run',

@@ -97,6 +97,14 @@ describe('the Users page', () => {
     await expectNoAxeViolations()
   })
 
+  it('links to the Activity page, which links back to each account’s row', async () => {
+    await openUsers({ manage: { users: false, invites: false } }, { viewer: { username: 'reader', role: 'auditor' } })
+    await expect
+      .element(page.getByTestId('users-activity').getByRole('link', { name: 'Activity page' }))
+      .toHaveAttribute('href', '/account/activity')
+    expect(rows().map((row) => row.id)).toEqual(['user-ada', 'user-boss', 'user-reader'])
+  })
+
   it('has no Users tab for a member', async () => {
     await openUsers({}, { viewer: { username: 'ada', role: 'member' } })
     expect(tabs()).not.toContain('users')

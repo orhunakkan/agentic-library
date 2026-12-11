@@ -107,7 +107,13 @@ export function UsersList({ users, busy, onChoose }: ListProps) {
           </thead>
           <tbody className="divide-y divide-line">
             {users.map((user) => (
-              <tr key={user.username} data-testid="user" data-key={user.username}>
+              <tr
+                key={user.username}
+                id={`user-${user.username}`}
+                data-testid="user"
+                data-key={user.username}
+                className="scroll-mt-[calc(var(--site-nav-h)+24px)] target:bg-accent-soft"
+              >
                 <th scope="row" className="px-5 py-2.5 font-medium whitespace-nowrap text-ink">
                   {user.username}
                   {user.you && <You />}

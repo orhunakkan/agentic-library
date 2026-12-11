@@ -38,6 +38,7 @@ const ACCOUNT_TABS = [
   { to: '/account/api-keys', label: 'API keys', exact: false, key: 'api-keys' },
 ] as const
 const USERS_TAB = { to: '/account/users', label: 'Users', exact: false, key: 'users' } as const
+const ACTIVITY_TAB = { to: '/account/activity', label: 'Activity', exact: false, key: 'activity' } as const
 const SYSTEM_TAB = { to: '/account/system', label: 'System', exact: false, key: 'system' } as const
 
 function AccountNav() {
@@ -45,6 +46,7 @@ function AccountNav() {
   const tabs = [
     ...ACCOUNT_TABS,
     ...(viewer && can(viewer.role, 'users.view') ? [USERS_TAB] : []),
+    ...(viewer && can(viewer.role, 'activity.view') ? [ACTIVITY_TAB] : []),
     ...(viewer && can(viewer.role, 'system.view') ? [SYSTEM_TAB] : []),
   ]
   const tabClass =

@@ -1,0 +1,116 @@
+import { describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
+import { Route } from '~/routes/account/activity'
+import type { ActivityEventView, ActivityPageView } from '~/shared/activity/contract'
+import { expectNoAxeViolations } from '../../../support/client/axe'
+import { mountRoute, type TestRouteContext } from '../../../support/client/router'
+
+const server = vi.hoisted(() => ({ getActivityPage: vi.fn<(input: { data: unknown }) => Promise<ActivityPageView>>() }))
+vi.mock('~/server/account-functions', () => server)
+
+const SIGN_IN: ActivityEventView = {
+  id: '2',
+  at: '2026-12-10T09:30:00.000Z',
+  username: 'ada',
+  event: 'login.succeeded',
+  ip: '203.0.113.7',
+  detail: [
+    ['via', 'password'],
+    ['device', 'Firefox on Linux'],
+  ],
+}
+const SIGN_UP: ActivityEventView = {
+  id: '1',
+  at: '2026-12-09T22:15:00.000Z',
+  username: null,
+  event: 'signup.requested',
+  ip: null,
+  detail: [],
+}
+
+const AUDITOR: TestRouteContext = { viewer: { username: 'reader', role: 'auditor' } }
+
+const view = (fields: Partial<ActivityPageView> = {}): ActivityPageView => ({
+  filter: {},
+  timeZone: 'Europe/Istanbul',
+  events: [SIGN_IN, SIGN_UP],
+  next: null,
+  problem: null,
+  ...fields,
+})
+
+function openActivity(answer: ActivityPageView, url = '/account/activity', context = AUDITOR) {
+  server.getActivityPage.mockResolvedValue(answer)
+  return mountRoute(Route, '/account/activity', { sourceUrl: null }, { url, context })
+}
+
+/** The table row of the event named `event`. */
+const row = (event: string) => page.getByTestId('activity-event').filter({ hasText: event })
+
+describe('the Activity page', () => {
+  it('lists each event with its time in the viewer’s zone, account, IP and detail', async () => {
+    await openActivity(view())
+    await expect.element(page.getByTestId('activity-title')).toHaveTextContent('Activity')
+    const signIn = row('login.succeeded')
+    await expect.element(signIn.getByRole('cell').first()).toHaveTextContent('10 Dec 2026, 12:30')
+    await expect.element(signIn.getByRole('link', { name: 'ada' })).toHaveAttribute('href', '/account/users#user-ada')
+    await expect.element(signIn.getByText('login.succeeded')).toBeVisible()
+    await expect.element(signIn.getByText('203.0.113.7')).toBeVisible()
+    await expect.element(signIn.getByText('Firefox on Linux')).toBeVisible()
+    await expect.element(row('signup.requested').getByText('No account')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('asks for the filter in the URL, and fills the form from it', async () => {
+    const filter = { user: 'ada', event: 'login.', ip: '203.0.113.0/24', from: '2026-12-01', to: '2026-12-10' }
+    await openActivity(
+      view({ filter }),
+      '/account/activity?user=ada&event=login.&ip=203.0.113.0%2F24&from=2026-12-01&to=2026-12-10',
+    )
+    expect(server.getActivityPage).toHaveBeenCalledWith({ data: filter })
+    await expect.element(page.getByRole('textbox', { name: 'Account' })).toHaveValue('ada')
+    await expect.element(page.getByLabelText('Event')).toHaveValue('login.')
+    await expect.element(page.getByLabelText('IP address or range')).toHaveValue('203.0.113.0/24')
+    await expect.element(page.getByLabelText('From')).toHaveValue('2026-12-01')
+    await expect.element(page.getByLabelText('To')).toHaveValue('2026-12-10')
+    await expect.element(page.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/account/activity')
+  })
+
+  it('is a plain GET form, so it filters without JavaScript', async () => {
+    await openActivity(view())
+    const element = page.getByTestId('activity-filter').element().closest('form')
+    expect(element?.getAttribute('method')).toBe('get')
+    expect(element?.getAttribute('action')).toBe('/account/activity')
+  })
+
+  it('links to the older events with the same filter', async () => {
+    await openActivity(view({ filter: { event: 'login.' }, next: 'b2xkZXI' }), '/account/activity?event=login.')
+    await expect
+      .element(page.getByRole('link', { name: 'Older events' }))
+      .toHaveAttribute('href', '/account/activity?event=login.&after=b2xkZXI')
+  })
+
+  it('says when nothing matches', async () => {
+    await openActivity(view({ events: [], filter: { user: 'nobody' } }), '/account/activity?user=nobody')
+    await expect.element(page.getByTestId('activity-empty')).toHaveTextContent('No events match these filters.')
+  })
+
+  it('says when the IP isn’t one, at the field', async () => {
+    await openActivity(view({ events: [], filter: { ip: 'nope' }, problem: 'ip' }), '/account/activity?ip=nope')
+    await expect.element(page.getByTestId('activity-ip-problem')).toBeVisible()
+    await expect.element(page.getByLabelText('IP address or range')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it.each([
+    ['an auditor', 'auditor', true],
+    ['an admin', 'admin', true],
+    ['a member', 'member', false],
+  ] as const)('is an account tab for %s: %s', async (_who, role, shown) => {
+    await openActivity(view(), '/account/activity', { viewer: { username: 'someone', role } })
+    const tabs = page
+      .getByTestId('account-tab')
+      .elements()
+      .map((tab) => tab.getAttribute('data-key'))
+    expect(tabs.includes('activity')).toBe(shown)
+  })
+})

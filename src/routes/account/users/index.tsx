@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useRouteContext } from '@tanstack/react-router'
 import { UserPlus } from 'lucide-react'
 import { useId } from 'react'
 import { AccountPage, Button, Notice } from '~/client/features/account/ui'
@@ -13,6 +13,7 @@ import { UsersList } from '~/client/features/admin/UsersList'
 import { type UsersDialog, useUsers } from '~/client/features/admin/use-users'
 import { getUsersPage } from '~/server/account-functions'
 import { SITE_NAME } from '~/shared/lib/site'
+import { can } from '~/shared/permissions'
 
 export const Route = createFileRoute('/account/users/')({
   beforeLoad: ({ context }) => {
@@ -40,6 +41,7 @@ function UsersScreen() {
   const page = Route.useLoaderData()
   const users = useUsers(page.users, page.invites)
   const titleId = useId()
+  const { viewer } = useRouteContext({ from: '__root__' })
   return (
     <AccountPage
       eyebrow="Account"
@@ -70,6 +72,15 @@ function UsersScreen() {
       <div className={page.manage.users ? 'mt-4' : 'mt-8'}>
         <UsersList users={users.users} busy={users.busy} onChoose={page.manage.users ? users.choose : undefined} />
       </div>
+      {viewer && can(viewer.role, 'activity.view') && (
+        <p className="mt-6 text-[15px] text-muted" data-testid="users-activity">
+          What each account has done, from sign-ins to imports, is on the{' '}
+          <Link to="/account/activity" className="font-medium text-accent underline-offset-4 hover:underline">
+            Activity page
+          </Link>
+          .
+        </p>
+      )}
       {page.manage.invites && (
         <InvitesList
           invites={users.invites}

@@ -26,6 +26,7 @@ import { Route as ShareRouteImport } from './routes/share'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountIndexRouteImport } from './routes/account/index'
+import { Route as AccountActivityRouteImport } from './routes/account/activity'
 import { Route as AccountApiKeysRouteImport } from './routes/account/api-keys'
 import { Route as AccountAskHistoryRouteImport } from './routes/account/ask-history'
 import { Route as AccountExportRouteImport } from './routes/account/export'
@@ -249,6 +250,11 @@ const TermsRoute = TermsRouteImport.update({
 const AccountIndexRoute = AccountIndexRouteImport.update({
   id: '/account/',
   path: '/account/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountActivityRoute = AccountActivityRouteImport.update({
+  id: '/account/activity',
+  path: '/account/activity',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountApiKeysRoute = AccountApiKeysRouteImport.update({
@@ -984,6 +990,7 @@ export interface FileRoutesByFullPath {
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/account/activity': typeof AccountActivityRoute
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
@@ -1142,6 +1149,7 @@ export interface FileRoutesByTo {
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/account/activity': typeof AccountActivityRoute
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
@@ -1301,6 +1309,7 @@ export interface FileRoutesById {
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/account/activity': typeof AccountActivityRoute
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
@@ -1461,6 +1470,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/signup'
     | '/terms'
+    | '/account/activity'
     | '/account/api-keys'
     | '/account/ask-history'
     | '/account/export'
@@ -1619,6 +1629,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/signup'
     | '/terms'
+    | '/account/activity'
     | '/account/api-keys'
     | '/account/ask-history'
     | '/account/export'
@@ -1777,6 +1788,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/signup'
     | '/terms'
+    | '/account/activity'
     | '/account/api-keys'
     | '/account/ask-history'
     | '/account/export'
@@ -1936,6 +1948,7 @@ export interface RootRouteChildren {
   ShareRoute: typeof ShareRoute
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
+  AccountActivityRoute: typeof AccountActivityRoute
   AccountApiKeysRoute: typeof AccountApiKeysRoute
   AccountAskHistoryRoute: typeof AccountAskHistoryRoute
   AccountExportRoute: typeof AccountExportRoute
@@ -2197,6 +2210,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account/'
       preLoaderRoute: typeof AccountIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/activity': {
+      id: '/account/activity'
+      path: '/account/activity'
+      fullPath: '/account/activity'
+      preLoaderRoute: typeof AccountActivityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/api-keys': {
@@ -3192,6 +3212,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShareRoute: ShareRoute,
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
+  AccountActivityRoute: AccountActivityRoute,
   AccountApiKeysRoute: AccountApiKeysRoute,
   AccountAskHistoryRoute: AccountAskHistoryRoute,
   AccountExportRoute: AccountExportRoute,

@@ -1,6 +1,7 @@
 import { notFound, redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
+import { parseActivityFilter } from '~/shared/activity/filter'
 import type { ArticlesState } from '~/shared/articles/contract'
 import type { AskPromptsState } from '~/shared/ask-prompts/prompts'
 import type { OverlayState } from '~/shared/audiobooks/overlay'
@@ -21,6 +22,7 @@ import type { FeedState } from '~/shared/feeds/contract'
 import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github-repos/contract'
 import { parseHighlightFilter } from '~/shared/highlights/filter'
 import type { KoreaderState } from '~/shared/koreader/source'
+import { isObject } from '~/shared/lib/json-shape'
 import { costOf } from '~/shared/lib/speech-models'
 import type { QueueState } from '~/shared/listen-queue/contract'
 import { notesListInput } from '~/shared/notes/search'
@@ -36,6 +38,7 @@ import { isUuid } from '../shared/uuid.ts'
 import { listAccessTokens } from './access-tokens/store.ts'
 import { toAccessTokenView } from './access-tokens/view.ts'
 import { accountStorage } from './account-storage.ts'
+import { activityPage } from './activity/page.ts'
 import { usersPage } from './admin/actions.ts'
 import { getEndpoint } from './ai-endpoint/store.ts'
 import { getKeyStatuses, PROVIDERS } from './api-keys.ts'
@@ -187,6 +190,15 @@ export const getUsersPage = createServerFn({ method: 'GET' }).handler(async () =
   if (!page) throw notFound()
   return page
 })
+
+export const getActivityPage = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => parseActivityFilter(isObject(data) ? data : {}))
+  .handler(async ({ data }) => {
+    const { session } = await requireSession('/account/activity')
+    const page = await activityPage(session, data)
+    if (!page) throw notFound()
+    return page
+  })
 
 export const getSystemPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session } = await requireSession('/account/system')

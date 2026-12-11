@@ -178,7 +178,9 @@ function PrivacyPage() {
           <li>
             an activity log of events such as signing in, changing your password or address, importing a book or asking
             a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s
-            contents or a password. The one exception is a book removed after a legal notice, described below;
+            contents or a password. The one exception is a book removed after a legal notice, described below. The
+            site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity
+            page;
           </li>
           <li>
             if you read aloud with an online voice (ElevenLabs, OpenAI or your own endpoint), how many characters it
