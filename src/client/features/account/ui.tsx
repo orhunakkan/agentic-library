@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Link, useRouteContext } from '@tanstack/react-router'
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
@@ -29,19 +31,20 @@ export function AccountPage({
 }
 
 const ACCOUNT_TABS = [
-  { to: '/account', label: 'Account', exact: true, key: 'account' },
-  { to: '/account/books', label: 'My books', exact: false, key: 'books' },
-  { to: '/account/highlights', label: 'Highlights', exact: false, key: 'highlights' },
-  { to: '/account/flashcards', label: 'Flashcards', exact: false, key: 'flashcards' },
-  { to: '/account/vocabulary', label: 'Words', exact: false, key: 'vocabulary' },
-  { to: '/account/prompts', label: 'Prompts', exact: false, key: 'prompts' },
-  { to: '/account/api-keys', label: 'API keys', exact: false, key: 'api-keys' },
+  { to: '/account', label: msg`Account`, exact: true, key: 'account' },
+  { to: '/account/books', label: msg`My books`, exact: false, key: 'books' },
+  { to: '/account/highlights', label: msg`Highlights`, exact: false, key: 'highlights' },
+  { to: '/account/flashcards', label: msg`Flashcards`, exact: false, key: 'flashcards' },
+  { to: '/account/vocabulary', label: msg`Words`, exact: false, key: 'vocabulary' },
+  { to: '/account/prompts', label: msg`Prompts`, exact: false, key: 'prompts' },
+  { to: '/account/api-keys', label: msg`API keys`, exact: false, key: 'api-keys' },
 ] as const
-const USERS_TAB = { to: '/account/users', label: 'Users', exact: false, key: 'users' } as const
-const ACTIVITY_TAB = { to: '/account/activity', label: 'Activity', exact: false, key: 'activity' } as const
-const SYSTEM_TAB = { to: '/account/system', label: 'System', exact: false, key: 'system' } as const
+const USERS_TAB = { to: '/account/users', label: msg`Users`, exact: false, key: 'users' } as const
+const ACTIVITY_TAB = { to: '/account/activity', label: msg`Activity`, exact: false, key: 'activity' } as const
+const SYSTEM_TAB = { to: '/account/system', label: msg`System`, exact: false, key: 'system' } as const
 
 function AccountNav() {
+  const { t } = useLingui()
   const { viewer } = useRouteContext({ from: '__root__' })
   const tabs = [
     ...ACCOUNT_TABS,
@@ -52,7 +55,7 @@ function AccountNav() {
   const tabClass =
     'inline-flex h-11 items-center rounded-full px-4 text-[14px] font-semibold text-muted transition hover:bg-panel/60 hover:text-ink'
   return (
-    <nav aria-label="Account" className="mt-6 flex flex-wrap gap-1 border-b border-line pb-3">
+    <nav aria-label={t`Account`} className="mt-6 flex flex-wrap gap-1 border-b border-line pb-3">
       {tabs.map((accountTab) => (
         <Link
           key={accountTab.to}
@@ -63,7 +66,7 @@ function AccountNav() {
           data-testid="account-tab"
           data-key={accountTab.key}
         >
-          {accountTab.label}
+          {t(accountTab.label)}
         </Link>
       ))}
     </nav>

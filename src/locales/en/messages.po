@@ -17,6 +17,7 @@ msgid "3 to 32 characters: lowercase letters, digits, - and _. It can’t be cha
 msgstr "3 to 32 characters: lowercase letters, digits, - and _. It can’t be changed later."
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/account/ui.tsx
 #: src/routes/forgot-password.tsx
 #: src/routes/login.tsx
 #: src/routes/reset-password.tsx
@@ -48,6 +49,10 @@ msgstr "Accounts are created by the site’s owner. There is no sign-up."
 msgid "Accounts on Folio are by invitation. If the site’s owner sent you an invite link, open it to create your account."
 msgstr "Accounts on Folio are by invitation. If the site’s owner sent you an invite link, open it to create your account."
 
+#: src/client/features/account/ui.tsx
+msgid "Activity"
+msgstr "Activity"
+
 #: src/client/features/admin/role-names.ts
 msgid "Admin"
 msgstr "Admin"
@@ -57,6 +62,7 @@ msgid "Already have an account? <0>Sign in</0>"
 msgstr "Already have an account? <0>Sign in</0>"
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/account/ui.tsx
 msgid "API keys"
 msgstr "API keys"
 
@@ -155,6 +161,7 @@ msgid "Feed"
 msgstr "Feed"
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/account/ui.tsx
 msgid "Flashcards"
 msgstr "Flashcards"
 
@@ -175,6 +182,7 @@ msgid "Forgot your password?"
 msgstr "Forgot your password?"
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/account/ui.tsx
 msgid "Highlights"
 msgstr "Highlights"
 
@@ -187,6 +195,7 @@ msgid "Member"
 msgstr "Member"
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/account/ui.tsx
 msgid "My books"
 msgstr "My books"
 
@@ -220,6 +229,7 @@ msgid "Password reset isn’t working right now. Try again in a few minutes."
 msgstr "Password reset isn’t working right now. Try again in a few minutes."
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/account/ui.tsx
 msgid "Prompts"
 msgstr "Prompts"
 
@@ -293,6 +303,10 @@ msgstr "Single sign-on didn’t work. Try again, or sign in another way."
 msgid "Stats"
 msgstr "Stats"
 
+#: src/client/features/account/ui.tsx
+msgid "System"
+msgstr "System"
+
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "That passkey didn’t work. Try again, or sign in with your password."
 msgstr "That passkey didn’t work. Try again, or sign in with your password."
@@ -358,6 +372,10 @@ msgstr "Username or password is incorrect."
 msgid "Usernames are 3 to 32 characters: lowercase letters, digits, - and _, starting with a letter or digit."
 msgstr "Usernames are 3 to 32 characters: lowercase letters, digits, - and _, starting with a letter or digit."
 
+#: src/client/features/account/ui.tsx
+msgid "Users"
+msgstr "Users"
+
 #: src/client/features/passkeys/PasskeySignIn.tsx
 msgid "Waiting for your passkey…"
 msgstr "Waiting for your passkey…"
@@ -367,6 +385,7 @@ msgid "What Folio keeps: your username, a hash of your password, your email addr
 msgstr "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/account/ui.tsx
 msgid "Words"
 msgstr "Words"
 
