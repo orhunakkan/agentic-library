@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import { type CallFailure, call } from '~/client/lib/call'
 import { post } from '~/client/lib/post'
 import {
@@ -66,19 +68,22 @@ export async function fetchGutenbergFile(id: number): Promise<File | GutenbergPr
   }
 }
 
-const TEXT: Record<Exclude<GutenbergProblem['code'], 'limited'>, string> = {
-  busy: 'Project Gutenberg is busy. Try again in a minute.',
-  unavailable: 'Project Gutenberg can’t be reached just now. Try again later.',
-  not_found: 'Project Gutenberg doesn’t have that book any more.',
-  too_large: 'That book’s file is larger than 50 MB.',
-  invalid: `Search for ${GUTENBERG_QUERY_MIN} to ${GUTENBERG_QUERY_MAX} characters.`,
-  signed_out: 'You’re signed out. Sign in again to search.',
-  offline: 'You’re offline. Check your connection and try again.',
-  failed: 'Something went wrong. Try again in a few minutes.',
+const shortest = GUTENBERG_QUERY_MIN
+const longest = GUTENBERG_QUERY_MAX
+
+const TEXT: Record<Exclude<GutenbergProblem['code'], 'limited'>, MessageDescriptor> = {
+  busy: msg`Project Gutenberg is busy. Try again in a minute.`,
+  unavailable: msg`Project Gutenberg can’t be reached just now. Try again later.`,
+  not_found: msg`Project Gutenberg doesn’t have that book any more.`,
+  too_large: msg`That book’s file is larger than 50 MB.`,
+  invalid: msg`Search for ${shortest} to ${longest} characters.`,
+  signed_out: msg`You’re signed out. Sign in again to search.`,
+  offline: msg`You’re offline. Check your connection and try again.`,
+  failed: msg`Something went wrong. Try again in a few minutes.`,
 }
 
-export function gutenbergProblemText(problem: GutenbergProblem, now = Date.now()): string {
+export function gutenbergProblemText(problem: GutenbergProblem, now = Date.now()): MessageDescriptor {
   if (problem.code !== 'limited') return TEXT[problem.code]
   const minutes = Math.max(1, Math.ceil((Date.parse(problem.retryAt) - now) / 60_000))
-  return `You’ve searched or fetched many free books this hour. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`
+  return msg`You’ve searched or fetched many free books this hour. Try again in ${plural(minutes, { one: '# minute', other: '# minutes' })}.`
 }

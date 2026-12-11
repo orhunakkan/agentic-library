@@ -5,7 +5,7 @@ import { FreeBooks } from '~/client/features/gutenberg/FreeBooks'
 import type { GutenbergProblem } from '~/client/features/gutenberg/gutenberg-client'
 import type { GutenbergSearchAnswer } from '~/shared/gutenberg/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 type Searched = { ok: true; value: GutenbergSearchAnswer } | { ok: false; problem: GutenbergProblem }
@@ -288,5 +288,10 @@ describe('FreeBooks’ text', () => {
   it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, act, importBlocked) => {
     await showText(act, 'en', importBlocked)
     expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, act, importBlocked) => {
+    await showText(act, 'en-XA', importBlocked)
+    expect(untranslatedWords(visibleText(document.body), ['Project', 'Gutenberg'])).toEqual([])
   })
 })

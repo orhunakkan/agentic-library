@@ -260,6 +260,10 @@ msgstr ""
 msgid "{done} of {0, plural, one {# book this year} other {# books this year}}"
 msgstr ""
 
+#: src/client/features/gutenberg/FreeBooks.tsx
+msgid "{handed} is open for review under Import a book."
+msgstr ""
+
 #: src/client/features/reading-stats/year-text.ts
 msgid "{highlights, plural, one {# highlight} other {# highlights}}"
 msgstr ""
@@ -2248,6 +2252,10 @@ msgstr ""
 msgid "Fetching the page…"
 msgstr ""
 
+#: src/client/features/gutenberg/FreeBooks.tsx
+msgid "Fetching…<0> {title}</0>"
+msgstr ""
+
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 msgid "File {n} · M4B · {size}"
 msgstr ""
@@ -2415,6 +2423,10 @@ msgstr ""
 #: src/client/features/highlights/ExportForm.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Format"
+msgstr ""
+
+#: src/client/features/gutenberg/FreeBooks.tsx
+msgid "Free public-domain books"
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -2593,6 +2605,10 @@ msgstr ""
 
 #: src/client/features/highlights/share-image.ts
 msgid "Image saved"
+msgstr ""
+
+#: src/client/features/gutenberg/FreeBooks.tsx
+msgid "Import<0> {title}</0>"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -3036,6 +3052,10 @@ msgstr ""
 msgid "More from this series"
 msgstr ""
 
+#: src/client/features/gutenberg/FreeBooks.tsx
+msgid "More results"
+msgstr ""
+
 #: src/client/features/reading-stats/YearReviewPage.tsx
 msgid "Most highlighted"
 msgstr ""
@@ -3182,6 +3202,10 @@ msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "No books finished this year yet."
+msgstr ""
+
+#: src/client/features/gutenberg/FreeBooks.tsx
+msgid "No books found."
 msgstr ""
 
 #: src/routes/library/index.tsx
@@ -3679,6 +3703,18 @@ msgstr ""
 
 #: src/routes/account/index.tsx
 msgid "Profile"
+msgstr ""
+
+#: src/client/features/gutenberg/gutenberg-client.ts
+msgid "Project Gutenberg can’t be reached just now. Try again later."
+msgstr ""
+
+#: src/client/features/gutenberg/gutenberg-client.ts
+msgid "Project Gutenberg doesn’t have that book any more."
+msgstr ""
+
+#: src/client/features/gutenberg/gutenberg-client.ts
+msgid "Project Gutenberg is busy. Try again in a minute."
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -4198,12 +4234,17 @@ msgid "Saving…"
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
+#: src/client/features/gutenberg/FreeBooks.tsx
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "Search"
 msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "Search books"
+msgstr ""
+
+#: src/client/features/gutenberg/gutenberg-client.ts
+msgid "Search for {shortest} to {longest} characters."
 msgstr ""
 
 #: src/client/features/highlights/HighlightFilters.tsx
@@ -4214,7 +4255,12 @@ msgstr ""
 msgid "Search in book"
 msgstr ""
 
+#: src/client/features/gutenberg/FreeBooks.tsx
+msgid "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account."
+msgstr ""
+
 #: src/client/features/book-details/LookupPanel.tsx
+#: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Searching…"
 msgstr ""
 
@@ -4482,6 +4528,7 @@ msgstr ""
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/feeds/feed-messages.ts
 #: src/client/features/feeds/FeedPage.tsx
+#: src/client/features/gutenberg/gutenberg-client.ts
 #: src/routes/account/journal/index.tsx
 msgid "Something went wrong. Try again in a few minutes."
 msgstr ""
@@ -4633,6 +4680,10 @@ msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
 msgid "That book wasn’t found. It may have been deleted already."
+msgstr ""
+
+#: src/client/features/gutenberg/gutenberg-client.ts
+msgid "That book’s file is larger than 50 MB."
 msgstr ""
 
 #: src/client/features/listen-queue/queue-store.ts
@@ -5073,6 +5124,10 @@ msgstr ""
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/library/sort.ts
 msgid "Title"
+msgstr ""
+
+#: src/client/features/gutenberg/FreeBooks.tsx
+msgid "Title or author"
 msgstr ""
 
 #: src/routes/library/index.tsx
@@ -5544,6 +5599,10 @@ msgstr ""
 msgid "You’re offline"
 msgstr ""
 
+#: src/client/features/gutenberg/gutenberg-client.ts
+msgid "You’re offline. Check your connection and try again."
+msgstr ""
+
 #: src/client/features/listen-queue/queue-store.ts
 msgid "You’re offline. Try again when you’re back online."
 msgstr ""
@@ -5558,6 +5617,10 @@ msgstr ""
 
 #: src/client/features/articles/article-messages.ts
 msgid "You’re signed out. Sign in again to save articles."
+msgstr ""
+
+#: src/client/features/gutenberg/gutenberg-client.ts
+msgid "You’re signed out. Sign in again to search."
 msgstr ""
 
 #: src/client/features/feeds/FeedPage.tsx
@@ -5631,6 +5694,10 @@ msgstr ""
 
 #: src/client/features/articles/article-messages.ts
 msgid "You’ve saved a lot in the last hour. Try again later."
+msgstr ""
+
+#: src/client/features/gutenberg/gutenberg-client.ts
+msgid "You’ve searched or fetched many free books this hour. Try again in {minutes, plural, one {# minute} other {# minutes}}."
 msgstr ""
 
 #: src/client/features/reading-stats/year-text.ts

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { LoaderCircle, Search } from 'lucide-react'
 import { type FormEvent, useId, useRef, useState } from 'react'
 import { Button, mutedText, Notice, Section } from '~/client/features/account/ui'
@@ -30,6 +31,7 @@ export function FreeBooks({
   /** Why no book can be imported just now, such as a save under way or a full library; Import is off while set. */
   importBlocked?: string
 }) {
+  const { t } = useLingui()
   const fieldId = useId()
   const blockedId = useId()
   const [handed, setHanded] = useState<string | null>(null)
@@ -69,16 +71,18 @@ export function FreeBooks({
   }
 
   return (
-    <Section id="free-books" title="Free public-domain books">
+    <Section id="free-books" title={t`Free public-domain books`}>
       <p className={mutedText}>
-        Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import,
-        it’s private to your account.
+        <Trans>
+          Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you
+          import, it’s private to your account.
+        </Trans>
       </p>
       <search className="mt-5 block">
         <form className="flex flex-wrap items-end gap-3" data-testid="free-books-search" onSubmit={submit}>
           <div className="min-w-0 flex-[1_1_240px]">
             <label htmlFor={fieldId} className="block text-[14px] font-medium text-ink">
-              Title or author
+              <Trans>Title or author</Trans>
             </label>
             <input
               id={fieldId}
@@ -92,18 +96,18 @@ export function FreeBooks({
           </div>
           <Button variant="secondary" disabled={searching} data-testid="free-books-submit">
             <Search className="size-4" aria-hidden />
-            Search
+            <Trans>Search</Trans>
           </Button>
         </form>
       </search>
 
       <p role="status" className="mt-3 min-h-5 text-[14px] text-muted" data-testid="free-books-status">
-        {searching ? 'Searching…' : handed ? `${handed} is open for review under Import a book.` : ''}
+        {searching ? t`Searching…` : handed ? t`${handed} is open for review under Import a book.` : ''}
       </p>
 
       {problem && (
         <Notice kind="error" data-testid="free-books-error">
-          {gutenbergProblemText(problem)}
+          {t(gutenbergProblemText(problem))}
         </Notice>
       )}
 
@@ -115,7 +119,7 @@ export function FreeBooks({
 
       {found && found.books.length === 0 && (
         <p className="mt-4 text-[14.5px] text-muted" data-testid="free-books-none">
-          No books found.
+          <Trans>No books found.</Trans>
         </p>
       )}
 
@@ -141,16 +145,7 @@ export function FreeBooks({
                 data-testid="free-books-import"
                 data-key={book.id}
               >
-                {fetching === book.id ? (
-                  <>
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden />
-                    Fetching…<span className="sr-only"> {book.title}</span>
-                  </>
-                ) : (
-                  <>
-                    Import<span className="sr-only"> {book.title}</span>
-                  </>
-                )}
+                <ImportLabel title={book.title} fetching={fetching === book.id} />
               </Button>
             </li>
           ))}
@@ -166,7 +161,7 @@ export function FreeBooks({
           onClick={() => void load(found.query, found.page + 1, found)}
           data-testid="free-books-more"
         >
-          More results
+          <Trans>More results</Trans>
         </Button>
       )}
     </Section>
@@ -178,4 +173,22 @@ function more(before: Found | null, query: string, page: number, answer: Gutenbe
   const earlier = before && page > 1 ? before.books : []
   const seen = new Set(earlier.map((b) => b.id))
   return { query, page, books: [...earlier, ...answer.books.filter((b) => !seen.has(b.id))], next: answer.next }
+}
+
+/** A result's Import button's words, with the book's title for assistive tech, or what it says while fetching. */
+function ImportLabel({ title, fetching }: { title: string; fetching: boolean }) {
+  if (!fetching)
+    return (
+      <Trans>
+        Import<span className="sr-only"> {title}</span>
+      </Trans>
+    )
+  return (
+    <>
+      <LoaderCircle className="size-4 animate-spin" aria-hidden />
+      <Trans>
+        Fetching…<span className="sr-only"> {title}</span>
+      </Trans>
+    </>
+  )
 }

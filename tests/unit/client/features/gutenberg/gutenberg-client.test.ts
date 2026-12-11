@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchGutenbergFile, gutenbergProblemText, searchGutenberg } from '~/client/features/gutenberg/gutenberg-client'
+import {
+  fetchGutenbergFile,
+  type GutenbergProblem,
+  gutenbergProblemText as problemMessage,
+  searchGutenberg,
+} from '~/client/features/gutenberg/gutenberg-client'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const gutenbergProblemText = (problem: GutenbergProblem, now?: number) => english._(problemMessage(problem, now))
 
 const BOOKS = [{ id: 1342, title: 'Pride and Prejudice', author: 'Jane Austen' }]
 
@@ -127,5 +136,26 @@ describe('gutenbergProblemText', () => {
     expect(gutenbergProblemText({ code: 'signed_out' })).toBe('You’re signed out. Sign in again to search.')
     expect(gutenbergProblemText({ code: 'offline' })).toBe('You’re offline. Check your connection and try again.')
     expect(gutenbergProblemText({ code: 'failed' })).toBe('Something went wrong. Try again in a few minutes.')
+  })
+})
+
+describe('the free-book problems in the pseudo-locale', () => {
+  it('leave no English, but for Project Gutenberg’s name', () => {
+    const pseudo = testI18n('en-XA')
+    const codes = [
+      'busy',
+      'unavailable',
+      'not_found',
+      'too_large',
+      'invalid',
+      'signed_out',
+      'offline',
+      'failed',
+    ] as const
+    const texts = [
+      ...codes.map((code) => pseudo._(problemMessage({ code }))),
+      pseudo._(problemMessage({ code: 'limited', retryAt: new Date(Date.now() + 60_000).toISOString() })),
+    ]
+    expect(untranslatedWords(texts, ['Project', 'Gutenberg'])).toEqual([])
   })
 })
