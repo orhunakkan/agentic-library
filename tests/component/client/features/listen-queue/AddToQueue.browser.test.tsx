@@ -8,8 +8,9 @@ import { QueueShelf } from '~/client/features/listen-queue/QueueShelf'
 import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { isObject } from '~/shared/lib/json-shape'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
-import { pageTitle, visibleText } from '../../../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+import { accented } from '../../../../support/client/text-states'
 
 /** The reader's queue, which the button's store loads through this server function. */
 const server = vi.hoisted(() => ({ getListenQueue: vi.fn<() => Promise<QueueState>>() }))
@@ -184,5 +185,10 @@ describe('the queue buttons’ text', () => {
   it.each(STATES)('records the English: %s', async (_state, state) => {
     const router = await openState(state, (text) => text)
     expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
+    await openState(state, accented, 'en-XA')
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

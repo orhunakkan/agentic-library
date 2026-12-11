@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ArrowDown, ArrowUp, Play, X } from 'lucide-react'
 import { type RefObject, useId, useRef, useState } from 'react'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
@@ -29,6 +30,7 @@ export function UpNext() {
 }
 
 function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueue>; titleId: string }) {
+  const { t } = useLingui()
   const { readAloud } = usePlayer()
   const list = useRef<HTMLOListElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -36,6 +38,7 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
   const [confirming, setConfirming] = useState(false)
   const [moved, setMoved] = useState('')
   const { items, store } = queue
+  const count = items.length
 
   /** Moves a book one place, then keeps focus on its button, or its other one where this one is now off. */
   function move(book: string, by: -1 | 1) {
@@ -47,7 +50,10 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
     order.splice(from, 1)
     order.splice(to, 0, book)
     void store.order(order)
-    setMoved(`${moving.title} moved to ${to + 1} of ${items.length}`)
+    const title = moving.title
+    const place = to + 1
+    const count = items.length
+    setMoved(t`${title} moved to ${place} of ${count}`)
     const atEdge = by === -1 ? to === 0 : to === items.length - 1
     const same = by === -1 ? 'up' : 'down'
     const other = by === -1 ? 'down' : 'up'
@@ -72,7 +78,8 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
     const at = items.findIndex((i) => i.book === item.book)
     const next = items[at + 1] ?? items[at - 1]
     void store.remove(item.book)
-    setMoved(`${item.title} removed`)
+    const title = item.title
+    setMoved(t`${title} removed`)
     focusRow(next?.book, 'remove')
   }
 
@@ -102,7 +109,7 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
           tabIndex={-1}
           className="font-display text-[16px] font-semibold text-ink outline-none"
         >
-          Up next
+          <Trans>Up next</Trans>
         </h2>
         {items.length > 0 && !confirming && (
           <button
@@ -112,7 +119,7 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
             data-testid="up-next-clear"
             className="h-11 rounded-full px-3 text-[14px] font-semibold text-muted transition hover:bg-panel hover:text-ink"
           >
-            Clear
+            <Trans>Clear</Trans>
           </button>
         )}
       </div>
@@ -127,18 +134,20 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
           }}
           className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3"
         >
-          <legend className="float-left mr-1 text-[14.5px] text-body">Clear all {items.length} from your queue?</legend>
+          <legend className="float-left mr-1 text-[14.5px] text-body">
+            <Trans>Clear all {count} from your queue?</Trans>
+          </legend>
           <button
             type="button"
             onClick={clear}
             data-testid="up-next-clear-confirm"
             className={cn(textButton, 'border-red-300 text-red-700 dark:border-red-800 dark:text-red-300')}
           >
-            Clear queue
+            <Trans>Clear queue</Trans>
           </button>
           {/** biome-ignore lint/a11y/noAutofocus: the confirmation replaces the Clear button that had focus */}
           <button type="button" autoFocus onClick={cancelClear} className={textButton}>
-            Cancel
+            <Trans>Cancel</Trans>
           </button>
         </fieldset>
       )}
@@ -161,7 +170,7 @@ function AutoplaySwitch() {
   return (
     <div className="mt-3 flex items-center justify-between gap-3">
       <span id={`${id}-label`} className="text-[14.5px] text-body">
-        Play the next one when a book ends
+        <Trans>Play the next one when a book ends</Trans>
       </span>
       <button
         type="button"
@@ -201,80 +210,91 @@ function QueueList({
   onPlay: (item: QueueItem) => void
   onRemove: (item: QueueItem) => void
 }) {
+  const { t } = useLingui()
   const { state, items, store } = queue
-  if (state === 'loading' && items.length === 0) return <p className={MESSAGE}>Loading your queue…</p>
+  if (state === 'loading' && items.length === 0)
+    return (
+      <p className={MESSAGE}>
+        <Trans>Loading your queue…</Trans>
+      </p>
+    )
   if (state === 'unavailable')
     return (
       <div className="mt-3 flex flex-wrap items-center gap-3 text-[14.5px]">
-        <p className="text-body">Your queue couldn’t be loaded.</p>
+        <p className="text-body">
+          <Trans>Your queue couldn’t be loaded.</Trans>
+        </p>
         <button type="button" onClick={() => void store.load()} className={textButton}>
-          Retry
+          <Trans>Retry</Trans>
         </button>
       </div>
     )
   if (items.length === 0)
     return (
       <p className={MESSAGE} data-testid="up-next-empty">
-        Nothing queued. Add books and articles with Add to queue.
+        <Trans>Nothing queued. Add books and articles with Add to queue.</Trans>
       </p>
     )
   return (
     <ol ref={listRef} className="mt-3 space-y-2">
-      {items.map((item, i) => (
-        <li
-          key={item.book}
-          className="flex items-center gap-1 rounded-2xl border border-line bg-surface py-1.5 pr-1 pl-1.5"
-          data-testid="up-next-item"
-          data-key={item.book}
-        >
-          <button
-            type="button"
-            onClick={() => onPlay(item)}
-            aria-label={`Play ${item.title} now`}
-            title="Play now"
-            data-testid="up-next-play"
-            className={iconButton}
+      {items.map((item, i) => {
+        const { title } = item
+        return (
+          <li
+            key={item.book}
+            className="flex items-center gap-1 rounded-2xl border border-line bg-surface py-1.5 pr-1 pl-1.5"
+            data-testid="up-next-item"
+            data-key={item.book}
           >
-            <Play className="size-4" aria-hidden />
-          </button>
-          <div className="min-w-0 flex-1 px-1 py-1">
-            <span className="block truncate text-[14.5px] font-semibold text-ink">{item.title}</span>
-            {item.author && <span className="block truncate text-[13px] text-muted">{item.author}</span>}
-          </div>
-          <button
-            type="button"
-            onClick={() => onMove(item.book, -1)}
-            disabled={i === 0}
-            aria-label={`Move up ${item.title}`}
-            title="Move up"
-            data-testid="up-next-up"
-            className={iconButton}
-          >
-            <ArrowUp className="size-4" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => onMove(item.book, 1)}
-            disabled={i === items.length - 1}
-            aria-label={`Move down ${item.title}`}
-            title="Move down"
-            data-testid="up-next-down"
-            className={iconButton}
-          >
-            <ArrowDown className="size-4" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => onRemove(item)}
-            aria-label={`Remove ${item.title}`}
-            title="Remove"
-            data-testid="up-next-remove"
-            className={iconButton}
-          >
-            <X className="size-4" aria-hidden />
-          </button>
-        </li>
-      ))}
+            <button
+              type="button"
+              onClick={() => onPlay(item)}
+              aria-label={t`Play ${title} now`}
+              title={t`Play now`}
+              data-testid="up-next-play"
+              className={iconButton}
+            >
+              <Play className="size-4" aria-hidden />
+            </button>
+            <div className="min-w-0 flex-1 px-1 py-1">
+              <span className="block truncate text-[14.5px] font-semibold text-ink">{item.title}</span>
+              {item.author && <span className="block truncate text-[13px] text-muted">{item.author}</span>}
+            </div>
+            <button
+              type="button"
+              onClick={() => onMove(item.book, -1)}
+              disabled={i === 0}
+              aria-label={t`Move up ${title}`}
+              title={t`Move up`}
+              data-testid="up-next-up"
+              className={iconButton}
+            >
+              <ArrowUp className="size-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => onMove(item.book, 1)}
+              disabled={i === items.length - 1}
+              aria-label={t`Move down ${title}`}
+              title={t`Move down`}
+              data-testid="up-next-down"
+              className={iconButton}
+            >
+              <ArrowDown className="size-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => onRemove(item)}
+              aria-label={t`Remove ${title}`}
+              title={t`Remove`}
+              data-testid="up-next-remove"
+              className={iconButton}
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          </li>
+        )
+      })}
     </ol>
   )
 }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { findByName, problemText, shelfButton, sortShelves, withBook } from '~/client/features/shelves/shelf-list'
+import { findByName, problemMessage, shelfButton, sortShelves, withBook } from '~/client/features/shelves/shelf-list'
 import type { ShelfView } from '~/shared/shelves/contract'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const problemText = (...args: Parameters<typeof problemMessage>) => english._(problemMessage(...args))
 
 const shelf = (id: string, name: string, books: string[] = []): ShelfView => ({ id, name, books, rules: null })
 const names = (shelves: readonly ShelfView[]) => shelves.map((s) => s.name)
@@ -48,7 +52,7 @@ describe('shelfButton', () => {
   })
 })
 
-describe('problemText', () => {
+describe('problemMessage', () => {
   it('has the copy for each problem', () => {
     expect(problemText('duplicate', { name: 'To read' })).toBe('You already have a shelf called “To read”.')
     expect(problemText('duplicate')).toBe('You already have a shelf by that name.')
@@ -60,5 +64,16 @@ describe('problemText', () => {
     for (const problem of ['failed', 'offline', 'invalid'] as const) {
       expect(problemText(problem)).toBe('Couldn’t save that. Try again.')
     }
+  })
+
+  it('leaves no English in the pseudo-locale', () => {
+    const pseudo = testI18n('en-XA')
+    const problems = ['duplicate', 'limit_shelves', 'limit_books', 'not_found', 'signed_out', 'failed'] as const
+    const texts = [
+      ...problems.map((problem) => pseudo._(problemMessage(problem))),
+      pseudo._(problemMessage('duplicate', { name: 'Ĺáţéŕ' })),
+      pseudo._(problemMessage('not_found', { book: true })),
+    ]
+    expect(untranslatedWords(texts)).toEqual([])
   })
 })

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react'
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { Headphones, ListFilter, Plus, Search, X } from 'lucide-react'
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
@@ -31,6 +32,7 @@ import { LIBRARY_SORTS, type LibrarySort, SORT_LABELS, sortShelfBooks } from '~/
 import { readRecent } from '~/client/features/reader/continue-reading'
 import { LibraryStatsCard } from '~/client/features/reading-stats/LibraryStatsCard'
 import { RemovedBooks } from '~/client/features/removed-books/RemovedBooks'
+import { describeRules } from '~/client/features/shelves/rules-text'
 import { ShelfActions } from '~/client/features/shelves/ShelfActions'
 import { SmartShelfDialog } from '~/client/features/shelves/SmartShelfDialog'
 import type { ShelfItem } from '~/client/features/shelves/shelf-store'
@@ -45,7 +47,7 @@ import { SITE_NAME } from '~/shared/lib/site'
 import type { ReadingStatus } from '~/shared/reading-status/status'
 import { isSmartShelf, type ShelfView } from '~/shared/shelves/contract'
 import { shelfFilter, shelfIdOf } from '~/shared/shelves/shelves'
-import { describeRules, hasRule, type SmartRules } from '~/shared/shelves/smart-rules'
+import { hasRule, type SmartRules } from '~/shared/shelves/smart-rules'
 
 export const Route = createFileRoute('/library/')({
   validateSearch: librarySearch,
@@ -632,6 +634,7 @@ function ReaderShelfRow({
 
 /** Under a smart shelf's name: its rules, and what to do when nothing meets them or they can't be read. */
 function SmartShelfLines({ rules, empty }: { rules: SmartRules; empty: boolean }) {
+  const { i18n } = useLingui()
   if (!hasRule(rules))
     return (
       <p className="mt-3 text-[15px] text-muted" data-testid="smart-shelf-empty">
@@ -641,7 +644,7 @@ function SmartShelfLines({ rules, empty }: { rules: SmartRules; empty: boolean }
   return (
     <>
       <p className="mt-2 max-w-[72ch] text-[14.5px] leading-relaxed text-muted" data-testid="smart-shelf-rules">
-        {describeRules(rules)}
+        {describeRules(rules, i18n)}
       </p>
       {empty && (
         <p className="mt-3 text-[15px] text-muted" data-testid="smart-shelf-empty">

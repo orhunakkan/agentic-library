@@ -9,9 +9,10 @@ import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider } from '~/client/features/player/PlayerProvider'
 import { isObject } from '~/shared/lib/json-shape'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
-import { pageTitle, visibleText } from '../../../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { deviceVoice, type FakeSpeech, fakeSpeech, readAloudDock } from '../../../../support/client/read-aloud'
 import { mountAt, type TestRouteContext } from '../../../../support/client/router'
+import { accented } from '../../../../support/client/text-states'
 
 /** Real speech can't run in a test, so the module handing the player the browser's speakers is faked. */
 const speech = vi.hoisted(() => ({ current: null as FakeSpeech | null }))
@@ -199,14 +200,20 @@ describe('Up next’s text', () => {
   /** What shows once the state is on the page: an element by its test id, or a locator. */
   type Ready = string | Locator
 
-  const STATES: [string, { load: (data: Data) => Promise<QueueState>; act?: () => Promise<void>; ready: Ready }][] = [
+  const STATES: [
+    string,
+    { load: (data: Data) => Promise<QueueState>; act?: (data: Data) => Promise<void>; ready: Ready },
+  ][] = [
     ['a queue', { load: async (data) => ({ state: 'ready', items: queue(data) }), ready: 'up-next-item' }],
     [
       'a book moved',
       {
         load: async (data) => ({ state: 'ready', items: queue(data) }),
-        act: async () => {
-          fetchSpy.mockImplementation(async () => answer(200, { items: [WALDEN, EMMA, ESSAYS] }))
+        act: async (data) => {
+          const [emma, walden, essays] = queue(data)
+          fetchSpy.mockImplementation(async () =>
+            answer(200, { items: [walden, emma, essays].filter((i) => i !== undefined) }),
+          )
           await userEvent.click(page.getByTestId('up-next-down').first())
         },
         ready: 'up-next-item',
@@ -223,7 +230,7 @@ describe('Up next’s text', () => {
     ['an empty queue', { load: async () => ({ state: 'ready', items: [] }), ready: 'up-next-empty' }],
     [
       'a queue that can’t be read',
-      { load: async () => ({ state: 'unavailable' }), ready: section.getByRole('button') },
+      { load: async () => ({ state: 'unavailable' }), ready: page.getByTestId('up-next').getByRole('button') },
     ],
   ]
 
@@ -239,7 +246,7 @@ describe('Up next’s text', () => {
       </ToastProvider>,
       { viewer: { username: 'reader' }, ...(locale && { locale }) },
     )
-    await act?.()
+    await act?.(data)
     await expect.element((typeof ready === 'string' ? page.getByTestId(ready) : ready).first()).toBeVisible()
     return router
   }
@@ -247,5 +254,10 @@ describe('Up next’s text', () => {
   it.each(STATES)('records the English: %s', async (_state, state) => {
     const router = await openState(state, (text) => text)
     expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
+    await openState(state, accented, 'en-XA')
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

@@ -5,7 +5,9 @@ import { SmartShelfDialog } from '~/client/features/shelves/SmartShelfDialog'
 import type { ShelfProblem } from '~/client/features/shelves/shelves-client'
 import type { ShelfView } from '~/shared/shelves/contract'
 import type { SmartRules } from '~/shared/shelves/smart-rules'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+import { intlWords } from '../../../../support/client/text-states'
 
 const DONE: ShelfView = {
   id: '6f1c0000-0000-4000-8000-000000000001',
@@ -38,8 +40,8 @@ function Opener({ save, initial = {}, editing = null }: { save: Save; initial?: 
   )
 }
 
-async function open(props: Parameters<typeof Opener>[0]) {
-  await mountAt('/library', <Opener {...props} />, { viewer: { username: 'ada' } })
+async function open(props: Parameters<typeof Opener>[0], locale?: 'en-XA') {
+  await mountAt('/library', <Opener {...props} />, { viewer: { username: 'ada' }, ...(locale && { locale }) })
   await userEvent.click(page.getByRole('button', { name: 'Open' }))
   await expect.element(dialog).toBeVisible()
 }
@@ -196,5 +198,32 @@ describe('SmartShelfDialog', () => {
     await expect.element(dialog).not.toBeInTheDocument()
     await expect.element(opener).toHaveFocus()
     expect(saved).not.toHaveBeenCalled()
+  })
+})
+
+describe('SmartShelfDialog in the pseudo-locale', () => {
+  /** The shelves' names, and the button that opens the dialog, are the test's own. */
+  const allowed = [...intlWords(DONE.name, TO_READ.name), 'Open']
+
+  it('leaves no English in a new shelf’s fields and each thing that stops it', async () => {
+    await open({ save: async () => 'signed_out' }, 'en-XA')
+    await save.click()
+    await expect.element(error).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
+    await nameField.fill('Done')
+    await save.click()
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
+    await nameField.fill('Ńéŵ')
+    await save.click()
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
+    await page.getByTestId('smart-shelf-status').first().click()
+    await save.click()
+    await expect.element(page.getByTestId('smart-shelf-sign-in')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
+  })
+
+  it('leaves no English when editing a shelf’s rules', async () => {
+    await open({ save: async () => null, initial: DONE.rules ?? {}, editing: DONE.name }, 'en-XA')
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
   })
 })

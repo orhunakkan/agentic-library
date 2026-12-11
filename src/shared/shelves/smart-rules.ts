@@ -4,7 +4,7 @@ import { codePointCount } from '../lib/code-point-count.ts'
 import { isObject, isOneOf, only } from '../lib/json-shape.ts'
 import { matchesQuery } from '../lib/search.ts'
 import { isStars, type Stars } from '../ratings/ratings.ts'
-import { READING_STATUSES, type ReadingStatus, STATUS_LABELS } from '../reading-status/status.ts'
+import { READING_STATUSES, type ReadingStatus } from '../reading-status/status.ts'
 
 export type SmartStatus = ReadingStatus | 'none'
 
@@ -96,32 +96,4 @@ export function matchesRules(book: ShelfBook, rules: SmartRules, marks: BookMark
     if (rules.rating === 'unrated' ? stars !== null : stars === null || stars < rules.rating) return false
   }
   return !rules.audio || book.hasAudio
-}
-
-const statusName = (status: SmartStatus) => (status === 'none' ? 'no status' : STATUS_LABELS[status].toLowerCase())
-
-function either(names: readonly string[]): string {
-  if (names.length < 2) return names.join('')
-  return `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
-}
-
-/** A rating rule's stars, such as "4 stars or more"; no rating is above 5, so that is "5 stars". */
-export const starsOrMore = (stars: Stars) =>
-  stars === 5 ? '5 stars' : `${stars} ${stars === 1 ? 'star' : 'stars'} or more`
-
-function ratingText(rating: 'unrated' | Stars): string {
-  if (rating === 'unrated') return 'unrated'
-  return `rated ${starsOrMore(rating)}`
-}
-
-/** The line under a smart shelf's name, such as "Finished or did not finish · by Austen · has audiobook". */
-export function describeRules(rules: SmartRules): string {
-  const parts: string[] = []
-  if (rules.statuses) parts.push(either(SMART_STATUSES.filter((s) => rules.statuses?.includes(s)).map(statusName)))
-  if (rules.author !== undefined) parts.push(`by ${rules.author}`)
-  if (rules.rating !== undefined) parts.push(ratingText(rules.rating))
-  if (rules.audio) parts.push('has audiobook')
-  if (rules.kind) parts.push(rules.kind === 'article' ? 'articles only' : 'books only')
-  const line = parts.join(' · ')
-  return line.charAt(0).toUpperCase() + line.slice(1)
 }

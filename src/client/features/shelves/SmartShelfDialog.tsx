@@ -1,10 +1,11 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { SignInAgain } from '~/client/components/SignInAgain'
 import { Button } from '~/client/features/account/ui'
 import type { ShelfView } from '~/shared/shelves/contract'
 import { cleanShelfName, SHELF_NAME_MAX } from '~/shared/shelves/shelves'
 import { SMART_AUTHOR_MAX, type SmartRules } from '~/shared/shelves/smart-rules'
-import { findByName, problemText } from './shelf-list'
+import { findByName, problemMessage } from './shelf-list'
 import type { ShelfProblem } from './shelves-client'
 import { formOf, KIND_OPTIONS, RATING_OPTIONS, rulesOf, type SmartForm, STATUS_OPTIONS } from './smart-form'
 
@@ -31,6 +32,7 @@ export function SmartShelfDialog({
   onSave: (name: string | null, rules: SmartRules) => Promise<ShelfProblem | null>
   onClose: () => void
 }) {
+  const { t } = useLingui()
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState('')
@@ -55,18 +57,18 @@ export function SmartShelfDialog({
     if (saving) return
     const cleaned = editing === null ? cleanShelfName(name) : null
     if (editing === null) {
-      if (!cleaned) return say('Give the shelf a name.', { aboutName: true })
+      if (!cleaned) return say(t`Give the shelf a name.`, { aboutName: true })
       const clash = findByName(shelves, cleaned)
-      if (clash) return say(problemText('duplicate', { name: clash.name }), { aboutName: true })
+      if (clash) return say(t(problemMessage('duplicate', { name: clash.name })), { aboutName: true })
     }
     const rules = rulesOf(form)
-    if (!rules) return say('Choose at least one rule.')
+    if (!rules) return say(t`Choose at least one rule.`)
     setProblem(null)
     setSaving(true)
     const refused = await onSave(cleaned, rules)
     setSaving(false)
     if (!refused) return onClose()
-    say(problemText(refused, { name: cleaned ?? editing ?? undefined }), {
+    say(t(problemMessage(refused, { name: cleaned ?? editing ?? undefined })), {
       signIn: refused === 'signed_out',
       aboutName: refused === 'duplicate' && editing === null,
     })
@@ -86,16 +88,16 @@ export function SmartShelfDialog({
       className="m-auto w-[min(460px,calc(100vw-32px))] rounded-[22px] border border-line bg-surface p-6 text-ink backdrop:bg-black/40"
     >
       <h2 id={`${id}-title`} className="font-display text-[20px] font-bold">
-        {editing === null ? 'New smart shelf' : `Edit rules for “${editing}”`}
+        {editing === null ? t`New smart shelf` : t`Edit rules for “${editing}”`}
       </h2>
       <p id={`${id}-about`} className="mt-1 text-[14px] text-muted">
-        It lists every book that meets all the rules you choose.
+        <Trans>It lists every book that meets all the rules you choose.</Trans>
       </p>
       <form onSubmit={submit} className="mt-4 flex flex-col gap-4" noValidate>
         {editing === null && (
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${id}-name`} className={LABEL}>
-              Name
+              <Trans>Name</Trans>
             </label>
             <input
               id={`${id}-name`}
@@ -111,7 +113,9 @@ export function SmartShelfDialog({
           </div>
         )}
         <fieldset className="min-w-0">
-          <legend className={LABEL}>Status</legend>
+          <legend className={LABEL}>
+            <Trans>Status</Trans>
+          </legend>
           <div className="mt-1 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
             {STATUS_OPTIONS.map((option) => (
               <label key={option.value} className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
@@ -129,7 +133,7 @@ export function SmartShelfDialog({
                   }
                   className={CHECK}
                 />
-                {option.label}
+                {t(option.label)}
               </label>
             ))}
           </div>
@@ -137,7 +141,7 @@ export function SmartShelfDialog({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${id}-kind`} className={LABEL}>
-              Kind
+              <Trans>Kind</Trans>
             </label>
             <select
               id={`${id}-kind`}
@@ -148,14 +152,14 @@ export function SmartShelfDialog({
             >
               {KIND_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${id}-rating`} className={LABEL}>
-              Rating
+              <Trans>Rating</Trans>
             </label>
             <select
               id={`${id}-rating`}
@@ -166,7 +170,7 @@ export function SmartShelfDialog({
             >
               {RATING_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
@@ -174,7 +178,7 @@ export function SmartShelfDialog({
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${id}-author`} className={LABEL}>
-            Author
+            <Trans>Author</Trans>
           </label>
           <input
             id={`${id}-author`}
@@ -194,7 +198,7 @@ export function SmartShelfDialog({
             onChange={(e) => set({ audio: e.target.checked })}
             className={CHECK}
           />
-          Has audiobook
+          <Trans>Has audiobook</Trans>
         </label>
         {problem && (
           <p
@@ -209,7 +213,7 @@ export function SmartShelfDialog({
         )}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={saving} data-testid="smart-shelf-save">
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? t`Saving…` : t`Save`}
           </Button>
           <Button
             type="button"
@@ -218,7 +222,7 @@ export function SmartShelfDialog({
             onClick={onClose}
             data-testid="smart-shelf-cancel"
           >
-            Cancel
+            <Trans>Cancel</Trans>
           </Button>
         </div>
       </form>

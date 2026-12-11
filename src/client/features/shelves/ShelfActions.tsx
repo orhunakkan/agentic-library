@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ListFilter, Pencil, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
@@ -5,7 +6,7 @@ import { QueueShelf } from '~/client/features/listen-queue/QueueShelf'
 import { isSmartShelf } from '~/shared/shelves/contract'
 import { cleanShelfName, SHELF_NAME_MAX } from '~/shared/shelves/shelves'
 import { SmartShelfDialog } from './SmartShelfDialog'
-import { findByName, problemText } from './shelf-list'
+import { findByName, problemMessage } from './shelf-list'
 import type { ShelfItem } from './shelf-store'
 import type { ShelvesApi } from './use-shelves'
 
@@ -31,6 +32,7 @@ export function ShelfActions({
   onDeleted: () => void
   children: (parts: ShelfActionsParts) => ReactNode
 }) {
+  const { t } = useLingui()
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
   const [renameError, setRenameError] = useState<string | null>(null)
@@ -83,7 +85,7 @@ export function ShelfActions({
     if (cleaned === shelf.name) return closeRename()
     const clash = findByName(api.shelves, cleaned)
     if (clash && clash.id !== shelf.id) {
-      setRenameError(problemText('duplicate', { name: clash.name }))
+      setRenameError(t(problemMessage('duplicate', { name: clash.name })))
       return
     }
     const attempted = draft ?? cleaned
@@ -91,7 +93,7 @@ export function ShelfActions({
     const problem = await api.rename(shelf.key, cleaned)
     if (problem && problem !== 'not_found') {
       setDraft(attempted)
-      setRenameError(problemText(problem, { name: cleaned }))
+      setRenameError(t(problemMessage(problem, { name: cleaned })))
     }
   }
 
@@ -106,7 +108,7 @@ export function ShelfActions({
     setDeleting(false)
     setConfirming(false)
     if (problem) {
-      setDeleteError('Couldn’t delete the shelf. Try again.')
+      setDeleteError(t`Couldn’t delete the shelf. Try again.`)
       deleteButton.current?.focus()
       return
     }
@@ -116,7 +118,7 @@ export function ShelfActions({
   const heading = renaming ? (
     <form onSubmit={save} className="flex min-w-0 flex-wrap items-center gap-2">
       <label htmlFor={titleId} className="sr-only">
-        Shelf name
+        <Trans>Shelf name</Trans>
       </label>
       <input
         ref={input}
@@ -144,7 +146,7 @@ export function ShelfActions({
         data-testid="shelf-rename-save"
         className="h-11 px-4 text-[14px] disabled:opacity-50"
       >
-        Save
+        <Trans>Save</Trans>
       </Button>
       <Button
         type="button"
@@ -153,7 +155,7 @@ export function ShelfActions({
         data-testid="shelf-rename-cancel"
         className="h-11 px-4 text-[14px]"
       >
-        Cancel
+        <Trans>Cancel</Trans>
       </Button>
       {renameError && (
         <p
@@ -176,6 +178,7 @@ export function ShelfActions({
     </h2>
   )
 
+  const shelfName = shelf.name
   const actions = (
     <span className="flex flex-wrap items-center gap-1 sm:ml-auto">
       {isSmartShelf(shelf) && (
@@ -189,7 +192,7 @@ export function ShelfActions({
           className={textButton}
         >
           <ListFilter className="size-3.5" aria-hidden />
-          Edit rules
+          <Trans>Edit rules</Trans>
         </button>
       )}
       {editingRules && isSmartShelf(shelf) && (
@@ -215,7 +218,7 @@ export function ShelfActions({
           className={textButton}
         >
           <Pencil className="size-3.5" aria-hidden />
-          Rename
+          <Trans>Rename</Trans>
         </button>
       )}
       <button
@@ -229,7 +232,7 @@ export function ShelfActions({
         className={textButton}
       >
         <Trash2 className="size-3.5" aria-hidden />
-        Delete
+        <Trans>Delete</Trans>
       </button>
       <dialog
         ref={dialog}
@@ -242,10 +245,10 @@ export function ShelfActions({
         className="m-auto max-w-[min(420px,calc(100vw-32px))] rounded-[22px] border border-line bg-surface p-6 text-ink backdrop:bg-black/40"
       >
         <h2 id={`${id}-delete-title`} className="font-display text-[20px] font-bold">
-          Delete “{shelf.name}”?
+          <Trans>Delete “{shelfName}”?</Trans>
         </h2>
         <p id={`${id}-delete-text`} className="mt-2 text-[15px] leading-relaxed text-body">
-          The books stay in your library.
+          <Trans>The books stay in your library.</Trans>
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Button
@@ -255,7 +258,7 @@ export function ShelfActions({
             onClick={confirmDelete}
             data-testid="shelf-delete-confirm"
           >
-            Delete shelf
+            <Trans>Delete shelf</Trans>
           </Button>
           <Button
             data-cancel
@@ -264,7 +267,7 @@ export function ShelfActions({
             onClick={cancelDelete}
             data-testid="shelf-delete-cancel"
           >
-            Cancel
+            <Trans>Cancel</Trans>
           </Button>
         </div>
       </dialog>

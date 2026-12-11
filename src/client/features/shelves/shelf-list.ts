@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import { isSmartShelf, type ShelfView } from '~/shared/shelves/contract'
 import { byShelfName, MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER, shelfNameKey } from '~/shared/shelves/shelves'
 import type { ShelfProblem } from './shelves-client'
@@ -25,21 +27,23 @@ export function shelfButton(shelves: readonly ShelfView[] | null, slug: string):
   return { kind: 'many', count: on.length }
 }
 
-export function problemText(problem: ShelfProblem, context: { name?: string; book?: boolean } = {}): string {
+export function problemMessage(
+  problem: ShelfProblem,
+  context: { name?: string; book?: boolean } = {},
+): MessageDescriptor {
+  const { name } = context
   switch (problem) {
     case 'duplicate':
-      return context.name
-        ? `You already have a shelf called “${context.name}”.`
-        : 'You already have a shelf by that name.'
+      return name ? msg`You already have a shelf called “${name}”.` : msg`You already have a shelf by that name.`
     case 'limit_shelves':
-      return `You can have up to ${MAX_SHELVES_PER_USER} shelves.`
+      return msg`You can have up to ${plural(MAX_SHELVES_PER_USER, { other: '# shelves' })}.`
     case 'limit_books':
-      return `Your shelves can hold up to ${MAX_SHELF_BOOKS_PER_USER.toLocaleString('en-GB')} books in all.`
+      return msg`Your shelves can hold up to ${plural(MAX_SHELF_BOOKS_PER_USER, { other: '# books' })} in all.`
     case 'not_found':
-      return context.book ? 'This book is no longer available.' : 'That shelf was deleted on another device.'
+      return context.book ? msg`This book is no longer available.` : msg`That shelf was deleted on another device.`
     case 'signed_out':
-      return 'Your session ended.'
+      return msg`Your session ended.`
     default:
-      return 'Couldn’t save that. Try again.'
+      return msg`Couldn’t save that. Try again.`
   }
 }

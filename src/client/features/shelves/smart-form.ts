@@ -1,12 +1,9 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { NO_STATUS, STATUS_NAMES } from '~/client/features/reading-status/status-text'
 import { STAR_VALUES } from '~/shared/ratings/ratings'
-import { STATUS_LABELS } from '~/shared/reading-status/status'
-import {
-  parseSmartRules,
-  SMART_STATUSES,
-  type SmartRules,
-  type SmartStatus,
-  starsOrMore,
-} from '~/shared/shelves/smart-rules'
+import { parseSmartRules, SMART_STATUSES, type SmartRules, type SmartStatus } from '~/shared/shelves/smart-rules'
+import { starsOrMore } from './rules-text'
 
 type RatingChoice = '' | 'unrated' | `${(typeof STAR_VALUES)[number]}`
 
@@ -21,20 +18,19 @@ export interface SmartForm {
 
 export const EMPTY_FORM: SmartForm = { statuses: [], kind: '', author: '', rating: '', audio: false }
 
-export const STATUS_OPTIONS: readonly { value: SmartStatus; label: string }[] = SMART_STATUSES.map((value) => ({
-  value,
-  label: value === 'none' ? 'No status' : STATUS_LABELS[value],
-}))
+export const STATUS_OPTIONS: readonly { value: SmartStatus; label: MessageDescriptor }[] = SMART_STATUSES.map(
+  (value) => ({ value, label: value === 'none' ? NO_STATUS : STATUS_NAMES[value] }),
+)
 
-export const KIND_OPTIONS: readonly { value: SmartForm['kind']; label: string }[] = [
-  { value: '', label: 'Books and articles' },
-  { value: 'book', label: 'Books' },
-  { value: 'article', label: 'Articles' },
+export const KIND_OPTIONS: readonly { value: SmartForm['kind']; label: MessageDescriptor }[] = [
+  { value: '', label: msg`Books and articles` },
+  { value: 'book', label: msg`Books` },
+  { value: 'article', label: msg`Articles` },
 ]
 
-export const RATING_OPTIONS: readonly { value: RatingChoice; label: string }[] = [
-  { value: '', label: 'Any' },
-  { value: 'unrated', label: 'Unrated' },
+export const RATING_OPTIONS: readonly { value: RatingChoice; label: MessageDescriptor }[] = [
+  { value: '', label: msg`Any` },
+  { value: 'unrated', label: msg`Unrated` },
   ...STAR_VALUES.map((stars) => ({ value: `${stars}` as const, label: starsOrMore(stars) })),
 ]
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ShelfBook } from '~/shared/content/library'
 import type { Stars } from '~/shared/ratings/ratings'
 import type { ReadingStatus } from '~/shared/reading-status/status'
-import { type BookMarks, describeRules, matchesRules, parseSmartRules } from '~/shared/shelves/smart-rules'
+import { type BookMarks, matchesRules, parseSmartRules } from '~/shared/shelves/smart-rules'
 
 const book = (slug: string, author: string, hasAudio = false): ShelfBook => ({
   slug,
@@ -134,36 +134,5 @@ describe('matchesRules', () => {
 
   it('matches nothing with no rules, as stored rules that can no longer be read become', () => {
     expect(matchesRules(emma, {}, marks())).toBe(false)
-  })
-})
-
-describe('describeRules', () => {
-  it('joins the rules into the line under the shelf’s name', () => {
-    expect(
-      describeRules({
-        statuses: ['finished', 'did_not_finish'],
-        author: 'Austen',
-        rating: 4,
-        audio: true,
-        kind: 'article',
-      }),
-    ).toBe('Finished or did not finish · by Austen · rated 4 stars or more · has audiobook · articles only')
-  })
-
-  it('names each status, with no status for none, and capitalises whichever rule comes first', () => {
-    expect(describeRules({ statuses: ['none', 'to_read', 'reading'] })).toBe('No status, to read or reading')
-    expect(describeRules({ statuses: ['to_read', 'none'] })).toBe('No status or to read')
-    expect(describeRules({ author: 'Austen', kind: 'book' })).toBe('By Austen · books only')
-  })
-
-  it('says unrated, one star, and five stars', () => {
-    expect(describeRules({ rating: 'unrated' })).toBe('Unrated')
-    expect(describeRules({ rating: 1 })).toBe('Rated 1 star or more')
-    expect(describeRules({ rating: 5 })).toBe('Rated 5 stars')
-    expect(describeRules({ audio: true })).toBe('Has audiobook')
-  })
-
-  it('says nothing for no rules', () => {
-    expect(describeRules({})).toBe('')
   })
 })

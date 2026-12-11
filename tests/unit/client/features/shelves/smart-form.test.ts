@@ -7,10 +7,13 @@ import {
   rulesOf,
   STATUS_OPTIONS,
 } from '~/client/features/shelves/smart-form'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
 
 describe('the smart shelf form', () => {
   it('offers each status, kind and rating with the words the dialog shows', () => {
-    expect(STATUS_OPTIONS.map((o) => o.label)).toEqual([
+    expect(STATUS_OPTIONS.map((o) => english._(o.label))).toEqual([
       'No status',
       'To read',
       'Reading',
@@ -18,8 +21,8 @@ describe('the smart shelf form', () => {
       'Did not finish',
     ])
     expect(STATUS_OPTIONS.map((o) => o.value)).toEqual(['none', 'to_read', 'reading', 'finished', 'did_not_finish'])
-    expect(KIND_OPTIONS.map((o) => o.label)).toEqual(['Books and articles', 'Books', 'Articles'])
-    expect(RATING_OPTIONS.map((o) => o.label)).toEqual([
+    expect(KIND_OPTIONS.map((o) => english._(o.label))).toEqual(['Books and articles', 'Books', 'Articles'])
+    expect(RATING_OPTIONS.map((o) => english._(o.label))).toEqual([
       'Any',
       'Unrated',
       '1 star or more',
@@ -28,6 +31,12 @@ describe('the smart shelf form', () => {
       '4 stars or more',
       '5 stars',
     ])
+  })
+
+  it('leaves no English in the pseudo-locale', () => {
+    const pseudo = testI18n('en-XA')
+    const labels = [...STATUS_OPTIONS, ...KIND_OPTIONS, ...RATING_OPTIONS].map((o) => pseudo._(o.label))
+    expect(untranslatedWords(labels)).toEqual([])
   })
 
   it('turns each field into its rule, leaving out what is left at any', () => {

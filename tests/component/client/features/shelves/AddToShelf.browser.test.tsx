@@ -3,7 +3,9 @@ import { page, userEvent } from 'vitest/browser'
 import { AddToShelf } from '~/client/features/shelves/AddToShelf'
 import { isObject } from '~/shared/lib/json-shape'
 import type { ShelfAnswer, ShelfErrorAnswer, ShelfView, ShelvesState } from '~/shared/shelves/contract'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+import { intlWords } from '../../../../support/client/text-states'
 
 /** The reader's shelves, which the picker loads itself through this server function; each test says what it gives. */
 const server = vi.hoisted(() => ({ getShelves: vi.fn<() => Promise<ShelvesState>>() }))
@@ -329,5 +331,53 @@ describe('AddToShelf', () => {
     await expect.element(library).toHaveFocus()
     await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
     await expect.element(addButton).toHaveFocus()
+  })
+})
+
+describe('AddToShelf in the pseudo-locale', () => {
+  /** The shelves' names are data, and the other button is the test's own. */
+  const allowed = [...intlWords(TO_READ.name, FAVOURITES.name, DONE.name), 'Elsewhere']
+  const mountPseudo = () =>
+    mountAt(BOOK_PAGE, <AddToShelf slug={BOOK} />, { viewer: { username: 'reader' }, locale: 'en-XA' })
+
+  it('leaves no English in the picker, its new shelf form and a refusal with its Sign in link', async () => {
+    await mountPseudo()
+    await page.getByTestId('book-add-to-shelf').click()
+    await expect.element(page.getByTestId('shelf-picker-shelf').first()).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
+    fetchSpy.mockResolvedValue(answer(401, { error: 'signed_out' }))
+    await page.getByTestId('shelf-picker-name').fill('Ńéŵ')
+    await page.getByTestId('shelf-picker-add').click()
+    await expect.element(page.getByTestId('shelf-picker-sign-in')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
+    await page.getByTestId('shelf-picker-name').fill(FAVOURITES.name)
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
+  })
+
+  it.each([
+    ['on one shelf', [{ ...TO_READ, books: [BOOK] }, FAVOURITES]],
+    [
+      'on two shelves',
+      [
+        { ...TO_READ, books: [BOOK] },
+        { ...FAVOURITES, books: [BOOK] },
+      ],
+    ],
+    ['with no shelves', []],
+  ] satisfies [string, ShelfView[]][])('leaves no English %s', async (_state, shelves) => {
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves })
+    await mountPseudo()
+    await page.getByTestId('book-add-to-shelf').click()
+    await expect.element(page.getByTestId('shelf-picker')).toBeVisible()
+    await expect.element(page.getByTestId('shelf-picker-loading')).not.toBeInTheDocument()
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
+  })
+
+  it('leaves no English when the shelves can’t be loaded', async () => {
+    server.getShelves.mockResolvedValue({ state: 'unavailable' })
+    await mountPseudo()
+    await page.getByTestId('book-add-to-shelf').click()
+    await expect.element(page.getByTestId('shelf-picker-unavailable')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), allowed)).toEqual([])
   })
 })

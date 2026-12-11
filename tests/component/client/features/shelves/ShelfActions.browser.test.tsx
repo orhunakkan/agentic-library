@@ -7,7 +7,9 @@ import { useShelves } from '~/client/features/shelves/use-shelves'
 import { isObject } from '~/shared/lib/json-shape'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
 import type { ShelfAnswer, ShelfDeletedAnswer, ShelfErrorAnswer, ShelfView } from '~/shared/shelves/contract'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+import { intlWords } from '../../../../support/client/text-states'
 
 /**
  * The hook loads the shelves itself only when the page has none; these tests always give it the page's list. The
@@ -83,14 +85,14 @@ function Shelves({ onDeleted }: { onDeleted: (name: string) => void }) {
 /** What the page is told when a shelf is deleted: the name of the shelf. */
 let onDeleted: Mock<(name: string) => void>
 
-const mountShelves = async () => {
+const mountShelves = async (locale?: 'en-XA') => {
   onDeleted = vi.fn<(name: string) => void>()
   await mountAt(
     '/library',
     <ToastProvider>
       <Shelves onDeleted={onDeleted} />
     </ToastProvider>,
-    { viewer: { username: 'reader' } },
+    { viewer: { username: 'reader' }, ...(locale && { locale }) },
   )
 }
 
@@ -368,5 +370,33 @@ describe('ShelfActions: deleting', () => {
 
     await deleteButton.click()
     await expect.element(notice).not.toBeInTheDocument()
+  })
+})
+
+describe('ShelfActions in the pseudo-locale', () => {
+  /** The shelves' names are data, which the page shows as they are. */
+  const names = intlWords(...SHELVES.map((shelf) => shelf.name))
+  const actions = page.getByTestId('shelf-rename').first()
+
+  it('leaves no English in the actions, the rename form and a refused name', async () => {
+    fetchSpy.mockResolvedValue(answer(500, { error: 'failed' }))
+    await mountShelves('en-XA')
+    await actions.click()
+    await page.getByTestId('shelf-rename-input').fill('Up next')
+    await page.getByTestId('shelf-rename-save').click()
+    await expect.element(page.getByTestId('shelf-rename-error')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), [...names, 'Up', 'next'])).toEqual([])
+  })
+
+  it('leaves no English in the delete question and a failed delete', async () => {
+    fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'))
+    await mountShelves('en-XA')
+    await page.getByTestId('shelf-delete').first().click()
+    const confirmDelete = page.getByRole('dialog').getByTestId('shelf-delete-confirm')
+    await expect.element(confirmDelete).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), names)).toEqual([])
+    await confirmDelete.click()
+    await expect.element(page.getByTestId('shelf-delete-error')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), names)).toEqual([])
   })
 })

@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { QueueResult } from '~/client/features/listen-queue/queue-client'
 import { ListenQueueStore, type QueueDeps } from '~/client/features/listen-queue/queue-store'
 import type { QueueChange, QueueItem, QueueState } from '~/shared/listen-queue/contract'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
 
 const item = (book: string, kind: QueueItem['kind'] = 'book'): QueueItem => ({
   book,
@@ -53,8 +56,14 @@ function fakeServer(start: QueueItem[] = []) {
 
 function setup(start: QueueItem[] = [], deps: Partial<QueueDeps> = {}) {
   const server = fakeServer(start)
-  const toast = vi.fn()
-  const store = new ListenQueueStore({ load: server.load, change: server.change, toast, ...deps })
+  /** What each toast says, in English. */
+  const toast = vi.fn<(text: string) => void>()
+  const store = new ListenQueueStore({
+    load: server.load,
+    change: server.change,
+    toast: (message) => toast(english._(message)),
+    ...deps,
+  })
   return { server, toast, store, books: () => store.getSnapshot().items.map((i) => i.book) }
 }
 
@@ -194,7 +203,7 @@ describe('changes', () => {
     for (const problem of ['signed_out', 'not_found', 'invalid', 'offline'] as const) {
       server.refuseWith({ ok: false, problem })
       await store.add('emma')
-      said[problem] = toast.mock.lastCall?.[0]
+      said[problem] = toast.mock.lastCall?.[0] ?? ''
     }
     expect(said).toEqual({
       signed_out: 'You’ve been signed out. Sign in to keep a queue.',
@@ -202,6 +211,21 @@ describe('changes', () => {
       invalid: 'Couldn’t change your queue. Try again.',
       offline: 'You’re offline. Try again when you’re back online.',
     })
+  })
+
+  it('says each refusal in the pseudo-locale', async () => {
+    const pseudo = testI18n('en-XA')
+    const said: string[] = []
+    const { store, server } = setup([], { toast: (message) => said.push(pseudo._(message)) })
+    await store.start(true)
+    for (const problem of ['signed_out', 'not_found', 'invalid', 'offline', 'full'] as const) {
+      server.refuseWith({ ok: false, problem })
+      await store.add('emma')
+    }
+    server.refuseWith(null)
+    await store.addShelf('6f1c0000-0000-4000-8000-000000000001')
+    expect(said).toHaveLength(6)
+    expect(untranslatedWords(said)).toEqual([])
   })
 
   it('changes nothing while signed out', async () => {

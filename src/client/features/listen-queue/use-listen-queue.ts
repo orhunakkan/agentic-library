@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { useLingui } from '@lingui/react'
 import { useRouteContext } from '@tanstack/react-router'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
@@ -5,7 +7,7 @@ import { reloadOnReturn } from '~/client/lib/optimistic-collection'
 import { changeQueue } from './queue-client'
 import { ListenQueueStore } from './queue-store'
 
-let toastNow: (text: string) => void = () => {}
+let toastNow: (message: MessageDescriptor) => void = () => {}
 
 /**
  * The tab's one listening queue. It loads through a dynamic import, so the many component trees that reach the player
@@ -14,17 +16,19 @@ let toastNow: (text: string) => void = () => {}
 export const listenQueue = new ListenQueueStore({
   load: async () => (await import('~/server/account-functions')).getListenQueue(),
   change: changeQueue,
-  toast: (text) => toastNow(text),
+  toast: (message) => toastNow(message),
 })
 
 /** The reader's queue, loaded once they are signed in and read again when they come back to the tab. */
 export function useListenQueue() {
   const toast = useToast()
+  const { i18n } = useLingui()
   const signedIn = useRouteContext({ from: '__root__', select: (context) => context.viewer !== null })
-  const toastRef = useRef(toast)
-  toastRef.current = toast
+  /** The store's toasts are said in the language of the page that shows them. */
+  const toastRef = useRef((message: MessageDescriptor) => toast(i18n._(message)))
+  toastRef.current = (message) => toast(i18n._(message))
   useEffect(() => {
-    toastNow = (text) => toastRef.current(text)
+    toastNow = (message) => toastRef.current(message)
   })
   const snapshot = useSyncExternalStore(listenQueue.subscribe, listenQueue.getSnapshot, listenQueue.getSnapshot)
 

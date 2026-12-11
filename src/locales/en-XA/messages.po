@@ -31,6 +31,10 @@ msgstr ""
 msgid "{max, plural, one {There is already # open invite. Revoke it first.} other {There are already # open invites. Revoke one first.}}"
 msgstr ""
 
+#: src/client/features/shelves/rules-text.ts
+msgid "{rest} or {last}"
+msgstr ""
+
 #: src/client/features/admin/task-text.ts
 msgid "{runs, plural, one {# run, {failures} failed} other {# runs, {failures} failed}}"
 msgstr ""
@@ -39,12 +43,24 @@ msgstr ""
 msgid "{sessions, plural, =0 {No sessions} one {# session} other {# sessions}}"
 msgstr ""
 
+#: src/client/features/shelves/rules-text.ts
+msgid "{stars, plural, one {# star or more} other {# stars or more}}"
+msgstr ""
+
 #: src/client/features/ratings/rating-text.ts
 msgid "{stars, plural, one {# star} other {# stars}}"
 msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
 msgid "{stars} out of 5"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "{title} moved to {place} of {count}"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "{title} removed"
 msgstr ""
 
 #: src/client/features/admin/role-names.ts
@@ -102,6 +118,10 @@ msgstr ""
 
 #: src/client/features/admin/AddUserDialog.tsx
 msgid "3–32 characters: a–z, 0–9, _ and -, starting with a letter or digit."
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "5 stars"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -167,9 +187,33 @@ msgctxt "activity event"
 msgid "activity.exported"
 msgstr ""
 
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "Add"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "Add to “{addsToName}”"
+msgstr ""
+
+#: src/client/features/listen-queue/AddToQueue.tsx
+msgid "Add to queue"
+msgstr ""
+
+#: src/client/features/listen-queue/AddToQueue.tsx
+msgid "Add to queue {name}"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "Add to shelf"
+msgstr ""
+
 #: src/client/features/admin/AddUserDialog.tsx
 #: src/routes/account/users/index.tsx
 msgid "Add user"
+msgstr ""
+
+#: src/client/features/listen-queue/queue-store.ts
+msgid "Added {added, plural, one {# book} other {# books}} to your queue"
 msgstr ""
 
 #: src/client/features/admin/role-names.ts
@@ -207,6 +251,10 @@ msgstr ""
 
 #: src/client/features/admin/InvitesList.tsx
 msgid "An invite link lets one person create a member account. It works once, for 7 days."
+msgstr ""
+
+#: src/client/features/shelves/smart-form.ts
+msgid "Any"
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -248,7 +296,12 @@ msgid "article.saved"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/shelves/smart-form.ts
 msgid "Articles"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "articles only"
 msgstr ""
 
 #: src/routes/reset-password.tsx
@@ -267,6 +320,10 @@ msgstr ""
 
 #: src/client/features/admin/role-names.ts
 msgid "Auditor"
+msgstr ""
+
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Author"
 msgstr ""
 
 #: src/routes/forgot-password.tsx
@@ -333,14 +390,33 @@ msgctxt "activity event"
 msgid "book.xray_built"
 msgstr ""
 
+#: src/client/features/shelves/smart-form.ts
+msgid "Books"
+msgstr ""
+
+#: src/client/features/shelves/smart-form.ts
+msgid "Books and articles"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "books only"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Bounced"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "by {author}"
 msgstr ""
 
 #: src/client/features/admin/AddUserDialog.tsx
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/client/features/admin/DeleteUserDialog.tsx
 #: src/client/features/admin/InviteDialog.tsx
+#: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/shelves/ShelfActions.tsx
+#: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Cancel"
 msgstr ""
 
@@ -372,16 +448,36 @@ msgstr ""
 msgid "Choose a new password"
 msgstr ""
 
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Choose at least one rule."
+msgstr ""
+
 #: src/client/features/admin/task-text.ts
 msgid "Clean-up"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Clear"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Clear all {count} from your queue?"
 msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "Clear filters"
 msgstr ""
 
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Clear queue"
+msgstr ""
+
 #: src/client/features/ratings/rating-text.ts
 msgid "Clear rating"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "Close"
 msgstr ""
 
 #: src/routes/reset-password.tsx
@@ -404,8 +500,20 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
+#: src/client/features/listen-queue/queue-store.ts
+msgid "Couldn’t change your queue. Try again."
+msgstr ""
+
+#: src/client/features/shelves/ShelfActions.tsx
+msgid "Couldn’t delete the shelf. Try again."
+msgstr ""
+
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "Couldn’t reach Folio. Check your connection and try again."
+msgstr ""
+
+#: src/client/features/shelves/shelf-list.ts
+msgid "Couldn’t save that. Try again."
 msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
@@ -429,8 +537,20 @@ msgstr ""
 msgid "Create link"
 msgstr ""
 
+#: src/client/features/shelves/ShelfActions.tsx
+msgid "Delete"
+msgstr ""
+
+#: src/client/features/shelves/ShelfActions.tsx
+msgid "Delete “{shelfName}”?"
+msgstr ""
+
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Delete {username}?"
+msgstr ""
+
+#: src/client/features/shelves/ShelfActions.tsx
+msgid "Delete shelf"
 msgstr ""
 
 #: src/client/features/admin/DeleteUserDialog.tsx
@@ -447,6 +567,10 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "Detail"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "did not finish"
 msgstr ""
 
 #: src/client/features/reading-status/status-text.ts
@@ -476,6 +600,18 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "Download as CSV"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "e.g. To read"
+msgstr ""
+
+#: src/client/features/shelves/ShelfActions.tsx
+msgid "Edit rules"
+msgstr ""
+
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Edit rules for “{editing}”"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -555,6 +691,10 @@ msgstr ""
 msgid "Everyone who can sign in to Folio. You can look at every account here, but not change one."
 msgstr ""
 
+#: src/client/features/listen-queue/queue-store.ts
+msgid "Everything on this shelf is already in your queue"
+msgstr ""
+
 #: src/client/features/admin/task-text.ts
 msgid "Failing, no success yet"
 msgstr ""
@@ -584,6 +724,10 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "Filter"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "finished"
 msgstr ""
 
 #: src/client/features/reading-status/status-text.ts
@@ -631,8 +775,20 @@ msgstr ""
 msgid "From"
 msgstr ""
 
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Give the shelf a name."
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "Groups"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "has audiobook"
+msgstr ""
+
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Has audiobook"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -662,6 +818,14 @@ msgstr ""
 
 #: src/routes/forgot-password.tsx
 msgid "If that account has a confirmed email address, a link is on its way. It works once, for 30 minutes. Check your spam folder if it doesn’t arrive."
+msgstr ""
+
+#: src/client/features/listen-queue/AddToQueue.tsx
+msgid "In queue"
+msgstr ""
+
+#: src/client/features/listen-queue/AddToQueue.tsx
+msgid "In queue {name}"
 msgstr ""
 
 #: src/client/features/admin/InviteLinkPanel.tsx
@@ -700,8 +864,16 @@ msgstr ""
 msgid "IP address or range"
 msgstr ""
 
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "It lists every book that meets all the rules you choose."
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Key saved"
+msgstr ""
+
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Kind"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -722,6 +894,14 @@ msgstr ""
 
 #: src/routes/account/system.tsx
 msgid "Last success"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Loading your queue…"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "Loading your shelves…"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -801,9 +981,29 @@ msgstr ""
 msgid "Member"
 msgstr ""
 
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Move down"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Move down {title}"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Move up"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Move up {title}"
+msgstr ""
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 msgid "My books"
+msgstr ""
+
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Name"
 msgstr ""
 
 #: src/routes/account/system.tsx
@@ -812,6 +1012,14 @@ msgstr ""
 
 #: src/routes/reset-password.tsx
 msgid "New password"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "New shelf"
+msgstr ""
+
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "New smart shelf"
 msgstr ""
 
 #: src/client/features/account/sign-in-text.ts
@@ -850,6 +1058,10 @@ msgstr ""
 msgid "No open invites."
 msgstr ""
 
+#: src/client/features/shelves/rules-text.ts
+msgid "no status"
+msgstr ""
+
 #: src/client/features/reading-status/status-text.ts
 msgid "No status"
 msgstr ""
@@ -875,8 +1087,24 @@ msgctxt "activity event"
 msgid "note.ai_used"
 msgstr ""
 
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Nothing queued. Add books and articles with Add to queue."
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "Older events"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "On “{shelfName}”"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "On “<0>{shelfName}</0>”"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "On {shelfCount, plural, other {# shelves}}"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -954,13 +1182,41 @@ msgctxt "activity event"
 msgid "password.reset_requested"
 msgstr ""
 
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Play {title} now"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Play now"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Play the next one when a book ends"
+msgstr ""
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 msgid "Prompts"
 msgstr ""
 
+#: src/client/features/listen-queue/QueueShelf.tsx
+msgid "Queue this shelf"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "rated {stars}"
+msgstr ""
+
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Rating"
+msgstr ""
+
 #: src/client/features/reading-status/status-text.ts
 msgid "Read again"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "reading"
 msgstr ""
 
 #: src/client/features/reading-status/status-text.ts
@@ -977,6 +1233,22 @@ msgstr ""
 
 #: src/routes/login.tsx
 msgid "Reading and listening need no account. Signing in opens your account settings and API keys."
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Remove"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Remove {title}"
+msgstr ""
+
+#: src/client/features/shelves/ShelfActions.tsx
+msgid "Rename"
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "Rename or delete shelves in the <0>Library</0>"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -1016,6 +1288,10 @@ msgstr ""
 msgid "Reset your password"
 msgstr ""
 
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Retry"
+msgstr ""
+
 #: src/client/features/admin/InvitesList.tsx
 #: src/routes/account/users/index.tsx
 msgid "Revoke"
@@ -1042,8 +1318,17 @@ msgstr ""
 msgid "Runs"
 msgstr ""
 
+#: src/client/features/shelves/ShelfActions.tsx
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Save"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Saved"
+msgstr ""
+
+#: src/client/features/shelves/SmartShelfDialog.tsx
+msgid "Saving…"
 msgstr ""
 
 #: src/client/features/admin/InviteLinkPanel.tsx
@@ -1065,6 +1350,10 @@ msgstr ""
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "sessions.revoked"
+msgstr ""
+
+#: src/client/features/shelves/ShelfActions.tsx
+msgid "Shelf name"
 msgstr ""
 
 #: src/client/features/admin/PasswordPanel.tsx
@@ -1154,6 +1443,7 @@ msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
 #: src/client/features/reading-status/status-text.ts
+#: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Status"
 msgstr ""
 
@@ -1174,6 +1464,10 @@ msgstr ""
 msgid "That book isn’t finished any more. Reload the page to see its status."
 msgstr ""
 
+#: src/client/features/listen-queue/queue-store.ts
+msgid "That can’t be queued: it may have been removed, or be an audiobook."
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "That isn’t an IP address or a range such as 203.0.113.0/24."
 msgstr ""
@@ -1184,6 +1478,10 @@ msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "That request wasn’t understood. Reload and try again."
+msgstr ""
+
+#: src/client/features/shelves/shelf-list.ts
+msgid "That shelf was deleted on another device."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -1200,6 +1498,10 @@ msgstr ""
 
 #: src/client/features/account/signup-messages.ts
 msgid "That username isn’t available. Try another."
+msgstr ""
+
+#: src/client/features/shelves/ShelfActions.tsx
+msgid "The books stay in your library."
 msgstr ""
 
 #: src/routes/login.tsx
@@ -1232,6 +1534,7 @@ msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
 #: src/client/features/reading-status/status-text.ts
+#: src/client/features/shelves/shelf-list.ts
 msgid "This book is no longer available."
 msgstr ""
 
@@ -1245,6 +1548,10 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "To"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "to read"
 msgstr ""
 
 #: src/client/features/reading-status/status-text.ts
@@ -1284,6 +1591,18 @@ msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "Unlock"
+msgstr ""
+
+#: src/client/features/shelves/rules-text.ts
+msgid "unrated"
+msgstr ""
+
+#: src/client/features/shelves/smart-form.ts
+msgid "Unrated"
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Up next"
 msgstr ""
 
 #: src/routes/signup.tsx
@@ -1417,12 +1736,36 @@ msgstr ""
 msgid "You"
 msgstr ""
 
+#: src/client/features/shelves/shelf-list.ts
+msgid "You already have a shelf by that name."
+msgstr ""
+
+#: src/client/features/shelves/shelf-list.ts
+msgid "You already have a shelf called “{name}”."
+msgstr ""
+
+#: src/client/features/shelves/shelf-list.ts
+msgid "You can have up to {MAX_SHELVES_PER_USER, plural, other {# shelves}}."
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "You have no shelves yet. Name one below."
+msgstr ""
+
+#: src/client/features/listen-queue/queue-store.ts
+msgid "You’re offline. Try again when you’re back online."
+msgstr ""
+
 #: src/routes/signup.tsx
 msgid "You’re signed in as <0>{username}</0>. Sign out first to create another account."
 msgstr ""
 
 #: src/routes/signup.tsx
 msgid "You’ve been invited to Folio."
+msgstr ""
+
+#: src/client/features/listen-queue/queue-store.ts
+msgid "You’ve been signed out. Sign in to keep a queue."
 msgstr ""
 
 #: src/routes/signup.tsx
@@ -1435,6 +1778,14 @@ msgstr ""
 
 #: src/routes/login.tsx
 msgid "Your password has been changed and every session signed out. Sign in with the new one."
+msgstr ""
+
+#: src/client/features/listen-queue/UpNext.tsx
+msgid "Your queue couldn’t be loaded."
+msgstr ""
+
+#: src/client/features/listen-queue/queue-store.ts
+msgid "Your queue is full ({max})"
 msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
@@ -1451,11 +1802,20 @@ msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
 #: src/client/features/reading-status/status-text.ts
+#: src/client/features/shelves/shelf-list.ts
 msgid "Your session ended."
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "Your session has ended. Sign in again."
+msgstr ""
+
+#: src/client/features/shelves/shelf-list.ts
+msgid "Your shelves can hold up to {MAX_SHELF_BOOKS_PER_USER, plural, other {# books}} in all."
+msgstr ""
+
+#: src/client/features/shelves/AddToShelf.tsx
+msgid "Your shelves couldn’t be loaded."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts

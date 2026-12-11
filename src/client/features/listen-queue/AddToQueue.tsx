@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { ListCheck, ListEnd } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '~/client/lib/cn'
@@ -32,12 +33,13 @@ export function useQueueButton() {
  * articles, which read aloud can play. `compact` is an icon button, named with `name` for a screen reader.
  */
 export function AddToQueue({ book, compact = false, name }: { book: string; compact?: boolean; name?: string }) {
+  const { t } = useLingui()
   const button = useQueueButton()
   if (!button) return null
   const { queue, waiting, press } = button
 
   const queued = queue.items.some((item) => item.book === book)
-  const label = queued ? 'In queue' : 'Add to queue'
+  const label = queued ? t`In queue` : t`Add to queue`
   const Icon = queued ? ListCheck : ListEnd
 
   return (
@@ -59,9 +61,7 @@ export function AddToQueue({ book, compact = false, name }: { book: string; comp
     >
       <Icon className="size-[18px]" aria-hidden />
       {compact ? (
-        <span className="sr-only">
-          {label} {name}
-        </span>
+        <span className="sr-only">{name ? (queued ? t`In queue ${name}` : t`Add to queue ${name}`) : label}</span>
       ) : (
         label
       )}

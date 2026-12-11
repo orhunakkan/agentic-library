@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { ListEnd } from 'lucide-react'
 import { useQueueButton } from './AddToQueue'
 
@@ -19,7 +20,7 @@ export function QueueShelf({ shelf, className }: { shelf: string; className: str
       className={className}
     >
       <ListEnd className="size-3.5" aria-hidden />
-      Queue this shelf
+      <Trans>Queue this shelf</Trans>
     </button>
   )
 }

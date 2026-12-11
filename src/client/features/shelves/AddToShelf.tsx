@@ -1,10 +1,12 @@
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useRouteContext } from '@tanstack/react-router'
 import { Check, LibraryBig, ListPlus, X } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { SignInAgain } from '~/client/components/SignInAgain'
 import { isSmartShelf } from '~/shared/shelves/contract'
 import { cleanShelfName, SHELF_NAME_MAX } from '~/shared/shelves/shelves'
-import { findByName, problemText, shelfButton } from './shelf-list'
+import { findByName, problemMessage, shelfButton } from './shelf-list'
 import type { ShelfProblem } from './shelves-client'
 import { useShelves } from './use-shelves'
 
@@ -16,6 +18,7 @@ export function AddToShelf({ slug }: { slug: string }) {
 }
 
 function ShelfPicker({ slug }: { slug: string }) {
+  const { t } = useLingui()
   const id = useId()
   const api = useShelves()
   const [open, setOpen] = useState(false)
@@ -28,12 +31,15 @@ function ShelfPicker({ slug }: { slug: string }) {
   const nameInput = useRef<HTMLInputElement>(null)
 
   const label = shelfButton(api.shelves, slug)
+  const shelfName = label.kind === 'one' ? label.name : ''
+  const shelfCount = label.kind === 'many' ? label.count : 0
   /** A book is put on manual shelves only: a smart shelf lists books by its rules. */
   const manual = api.shelves.filter((s) => !isSmartShelf(s))
   const cleaned = cleanShelfName(name)
   /** Names are shared by both kinds of shelf, so a smart shelf's name is found too, and is taken. */
   const existing = cleaned ? findByName(api.shelves, cleaned) : undefined
   const addsTo = existing && !isSmartShelf(existing) ? existing : undefined
+  const addsToName = addsTo?.name
 
   const close = () => {
     setOpen(false)
@@ -65,7 +71,7 @@ function ShelfPicker({ slug }: { slug: string }) {
   }, [open])
 
   const show = (found: ShelfProblem, context: { name?: string; book?: boolean } = {}) =>
-    setProblem({ text: problemText(found, context), signIn: found === 'signed_out' })
+    setProblem({ text: t(problemMessage(found, context)), signIn: found === 'signed_out' })
 
   async function toggle(key: string, on: boolean) {
     setProblem(null)
@@ -118,7 +124,7 @@ function ShelfPicker({ slug }: { slug: string }) {
         aria-haspopup="dialog"
         data-testid="book-add-to-shelf"
         aria-expanded={open}
-        title={label.kind === 'one' ? `On “${label.name}”` : undefined}
+        title={label.kind === 'one' ? t`On “${shelfName}”` : undefined}
         onClick={() => (open ? close() : setOpen(true))}
         className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5 hover:bg-panel active:scale-[.98]"
       >
@@ -127,13 +133,15 @@ function ShelfPicker({ slug }: { slug: string }) {
         ) : (
           <LibraryBig className="size-[18px]" aria-hidden />
         )}
-        {label.kind === 'none' && 'Add to shelf'}
+        {label.kind === 'none' && t`Add to shelf`}
         {label.kind === 'one' && (
           <span className="flex min-w-0 items-center">
-            On “<span className="max-w-[180px] truncate">{label.name}</span>”
+            <Trans>
+              On “<span className="max-w-[180px] truncate">{shelfName}</span>”
+            </Trans>
           </span>
         )}
-        {label.kind === 'many' && `On ${label.count} shelves`}
+        {label.kind === 'many' && t`On ${plural(shelfCount, { other: '# shelves' })}`}
       </button>
       {open && (
         <div
@@ -147,12 +155,12 @@ function ShelfPicker({ slug }: { slug: string }) {
         >
           <div className="flex items-center justify-between gap-2">
             <h2 id={`${id}-title`} className="font-display text-[17px] font-bold">
-              Add to shelf
+              <Trans>Add to shelf</Trans>
             </h2>
             <button
               type="button"
               onClick={close}
-              aria-label="Close"
+              aria-label={t`Close`}
               data-testid="shelf-picker-close"
               className="inline-flex size-9 items-center justify-center rounded-lg text-subtle transition hover:bg-panel hover:text-ink"
             >
@@ -162,17 +170,17 @@ function ShelfPicker({ slug }: { slug: string }) {
 
           {api.status === 'loading' && (
             <p className="mt-2 text-[14px] text-muted" data-testid="shelf-picker-loading">
-              Loading your shelves…
+              <Trans>Loading your shelves…</Trans>
             </p>
           )}
           {api.status === 'unavailable' && api.shelves.length === 0 && (
             <p className="mt-2 text-[14px] text-muted" data-testid="shelf-picker-unavailable">
-              Your shelves couldn’t be loaded.
+              <Trans>Your shelves couldn’t be loaded.</Trans>
             </p>
           )}
           {api.status === 'ready' && manual.length === 0 && (
             <p className="mt-2 text-[14px] text-muted" data-testid="shelf-picker-empty">
-              You have no shelves yet. Name one below.
+              <Trans>You have no shelves yet. Name one below.</Trans>
             </p>
           )}
           {manual.length > 0 && (
@@ -218,7 +226,7 @@ function ShelfPicker({ slug }: { slug: string }) {
 
           <form onSubmit={submit} className="mt-3 border-t border-line pt-3">
             <label htmlFor={`${id}-name`} className="text-[13.5px] font-semibold text-body">
-              New shelf
+              <Trans>New shelf</Trans>
             </label>
             <div className="mt-1.5 flex gap-2">
               <input
@@ -227,7 +235,7 @@ function ShelfPicker({ slug }: { slug: string }) {
                 data-testid="shelf-picker-name"
                 value={name}
                 maxLength={SHELF_NAME_MAX}
-                placeholder="e.g. To read"
+                placeholder={t`e.g. To read`}
                 autoComplete="off"
                 onChange={(e) => setName(e.target.value)}
                 className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-[15px] text-ink outline-none placeholder:text-subtle focus:border-accent focus:ring-4 focus:ring-accent/15"
@@ -238,20 +246,22 @@ function ShelfPicker({ slug }: { slug: string }) {
                 data-testid="shelf-picker-add"
                 className="inline-flex h-11 max-w-[55%] shrink-0 items-center rounded-xl bg-accent-fill px-4 text-[14.5px] font-semibold text-on-accent transition hover:brightness-105 disabled:opacity-50"
               >
-                <span className="truncate">{addsTo ? `Add to “${addsTo.name}”` : 'Add'}</span>
+                <span className="truncate">{addsTo ? t`Add to “${addsToName}”` : t`Add`}</span>
               </button>
             </div>
           </form>
 
           <p className="mt-3 text-[13px] text-muted">
-            Rename or delete shelves in the{' '}
-            <Link
-              to="/library"
-              className="font-semibold text-ink underline underline-offset-4"
-              data-testid="shelf-picker-library"
-            >
-              Library
-            </Link>
+            <Trans>
+              Rename or delete shelves in the{' '}
+              <Link
+                to="/library"
+                className="font-semibold text-ink underline underline-offset-4"
+                data-testid="shelf-picker-library"
+              >
+                Library
+              </Link>
+            </Trans>
           </p>
         </div>
       )}

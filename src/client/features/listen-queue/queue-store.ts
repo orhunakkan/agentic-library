@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import type { QueueAt, QueueChange, QueueItem, QueueState } from '~/shared/listen-queue/contract'
 import { MAX_QUEUE } from '~/shared/listen-queue/limits'
 import type { QueueProblem, QueueResult } from './queue-client'
@@ -5,7 +7,8 @@ import type { QueueProblem, QueueResult } from './queue-client'
 export interface QueueDeps {
   load: () => Promise<QueueState>
   change: (change: QueueChange) => Promise<QueueResult>
-  toast: (text: string) => void
+  /** Says something to the reader, in the page's language. */
+  toast: (message: MessageDescriptor) => void
 }
 
 export type QueueStoreState = 'loading' | 'ready' | 'signed_out' | 'unavailable'
@@ -15,16 +18,16 @@ export interface QueueSnapshot {
   items: QueueItem[]
 }
 
-export const QUEUE_PROBLEM_TEXT: Record<QueueProblem, string> = {
-  full: `Your queue is full (${MAX_QUEUE})`,
-  signed_out: 'You’ve been signed out. Sign in to keep a queue.',
-  not_found: 'That can’t be queued: it may have been removed, or be an audiobook.',
-  invalid: 'Couldn’t change your queue. Try again.',
-  failed: 'Couldn’t change your queue. Try again.',
-  offline: 'You’re offline. Try again when you’re back online.',
-}
+const max = MAX_QUEUE
 
-const booksText = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`
+export const QUEUE_PROBLEMS: Record<QueueProblem, MessageDescriptor> = {
+  full: msg`Your queue is full (${max})`,
+  signed_out: msg`You’ve been signed out. Sign in to keep a queue.`,
+  not_found: msg`That can’t be queued: it may have been removed, or be an audiobook.`,
+  invalid: msg`Couldn’t change your queue. Try again.`,
+  failed: msg`Couldn’t change your queue. Try again.`,
+  offline: msg`You’re offline. Try again when you’re back online.`,
+}
 
 /** A change on its way to the server, and how it changes the queue shown until the server answers. */
 interface Pending {
@@ -155,7 +158,7 @@ export class ListenQueueStore {
       if (result.ok) this.confirmed = result.value
       this.show()
       if (result.ok) return result.value
-      if (!quiet) this.deps.toast(QUEUE_PROBLEM_TEXT[result.problem])
+      if (!quiet) this.deps.toast(QUEUE_PROBLEMS[result.problem])
       return null
     })
     this.turn = sent.catch(() => null)
@@ -174,7 +177,9 @@ export class ListenQueueStore {
     if (items === null) return false
     const added = items.filter((item) => !before.has(item.book)).length
     this.deps.toast(
-      added === 0 ? 'Everything on this shelf is already in your queue' : `Added ${booksText(added)} to your queue`,
+      added === 0
+        ? msg`Everything on this shelf is already in your queue`
+        : msg`Added ${plural(added, { one: '# book', other: '# books' })} to your queue`,
     )
     return true
   }
