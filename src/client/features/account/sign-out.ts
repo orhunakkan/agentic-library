@@ -9,6 +9,7 @@ import { clearPrivateReading } from '~/client/features/reader/continue-reading'
 import { readingTime } from '~/client/features/reading-stats/reading-time'
 import { ACCOUNT_KEY } from '~/client/features/sync/local'
 import { type Outbox, syncOutbox } from '~/client/features/sync/outbox'
+import { forgetPageLocale } from '~/client/lib/page-locale'
 import { browserStorage, readItem } from '~/client/lib/storage-keys'
 
 export const SIGN_OUT_WAIT_MS = 1500
@@ -36,6 +37,7 @@ export function clearBrowserAccountData(storage: Storage | null): void {
   clearPrivateRecapDismissals(storage)
   clearPrivatePositions(storage)
   forgetPrivateEpisodes(storage)
+  forgetPageLocale(storage)
 }
 
 export async function beforeSignOut(

@@ -145,7 +145,13 @@ describe('handleLogin', () => {
 
   it('never takes a password as current for an account with none', async () => {
     const user = await createUser(db(), 'ssoonly', null, 'member')
-    const session = { userId: user.id, username: 'ssoonly', role: 'member' as const, expiresAt: new Date() }
+    const session = {
+      userId: user.id,
+      username: 'ssoonly',
+      role: 'member' as const,
+      expiresAt: new Date(),
+      locale: null,
+    }
     expect(await checkCurrentPassword(db(), session, '', null, 'delete account')).toBe(false)
     expect(await checkCurrentPassword(db(), session, PASSWORD, null, 'delete account')).toBe(false)
   })
@@ -185,7 +191,13 @@ describe('handleLogin', () => {
     const user = await newUser()
     for (let i = 0; i < USERNAME_LIMIT.max; i++)
       await recordAttempt(db(), { username: 'reader', ip: '203.0.113.1', succeeded: false })
-    const session = { userId: user.id, username: 'reader', role: 'member' as const, expiresAt: new Date() }
+    const session = {
+      userId: user.id,
+      username: 'reader',
+      role: 'member' as const,
+      expiresAt: new Date(),
+      locale: null,
+    }
     expect(await checkCurrentPassword(db(), session, PASSWORD, '203.0.113.1', 'delete account')).toBe(false)
     expect(await checkCurrentPassword(db(), session, PASSWORD, '198.51.100.40', 'delete account')).toBe(true)
   })
@@ -258,7 +270,13 @@ describe('handleLogin', () => {
         userAgent: 'test',
       })
       await fromMany(USERNAME_CEILING.max)
-      const session = { userId: user.id, username: 'reader', role: 'member' as const, expiresAt: new Date() }
+      const session = {
+        userId: user.id,
+        username: 'reader',
+        role: 'member' as const,
+        expiresAt: new Date(),
+        locale: null,
+      }
       expect(await checkCurrentPassword(db(), session, PASSWORD, '192.0.2.70', 'delete account')).toBe(false)
       expect(await checkCurrentPassword(db(), session, PASSWORD, '198.51.100.60', 'delete account')).toBe(true)
     })

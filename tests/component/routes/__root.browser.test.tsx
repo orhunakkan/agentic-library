@@ -5,9 +5,11 @@ import { page } from 'vitest/browser'
 import { APP_CACHE_PREFIX, BOOKS_CACHE, saveNav } from '~/client/features/offline/store'
 import { Route as RootRoute } from '~/routes/__root'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import type { SyncState } from '~/shared/sync/sync'
 import { BOOK_ID } from '../../fixtures/private-books'
 import { expectNoAxeViolations } from '../../support/client/axe'
+import { type TestLocale, untranslatedWords } from '../../support/client/i18n'
 import { mount } from '../../support/client/mount'
 
 /** What getNavData sends, as the shell's sidebar, top bar and footer read it. */
@@ -41,7 +43,6 @@ const NAV: NavData = {
       kind: 'chapter',
       hue: 'violet',
       bookCount: 4,
-      subtitle: '3 series · 4 books',
       href: '/library?filter=classics',
     },
   ],
@@ -68,14 +69,14 @@ const brokenPage = createRoute({
 })
 const routeTree = RootRoute.addChildren([anyPage, brokenPage])
 
-async function openAt(url: string, requestId?: string): Promise<AnyRouter> {
+async function openAt(url: string, requestId?: string, locale: TestLocale = 'en'): Promise<AnyRouter> {
   const router = createRouter({
     routeTree,
     context: { requestId },
     history: createMemoryHistory({ initialEntries: [url] }),
   })
   await router.load()
-  mount(<RouterProvider router={router} />)
+  mount(<RouterProvider router={router} />, { locale })
   return router
 }
 
@@ -122,13 +123,43 @@ describe('the app shell', () => {
     expect(rootContext(router)).toMatchObject({ viewer: { username: 'ada' }, offline: false })
   })
 
-  it('takes the locale the server chose into the context, with its messages', async () => {
+  it('takes the locale the server chose into the context, and loads its catalogue, which the page never carries', async () => {
     server.getRootContext.mockResolvedValue({ viewer: null, locale: 'en-XA' })
     const router = await openAt('/library')
     await expect.element(body).toBeVisible()
-    const { locale, messages } = rootContext(router)
-    expect(locale).toBe('en-XA')
-    expect(JSON.parse(String(messages))).toEqual((await import('~/locales/en-XA/messages.po')).messages)
+    const context = rootContext(router)
+    expect(context.locale).toBe('en-XA')
+    expect(context).not.toHaveProperty('messages')
+    expect(pageI18n({ locale: 'en-XA' }).messages).toEqual((await import('~/locales/en-XA/messages.po')).messages)
+  })
+
+  it("writes the page's description and og:locale in its locale", async () => {
+    server.getRootContext.mockResolvedValue({ viewer: null, locale: 'en-XA' })
+    const tags = metaOf(await openAt('/library'))
+    const description = tags.find((tag) => tag?.name === 'description')?.content
+    expect(untranslatedWords([String(description)])).toEqual([])
+    expect(tags).toContainEqual({ property: 'og:locale', content: 'en_XA' })
+    server.getRootContext.mockResolvedValue({ viewer: null, locale: 'en' })
+    expect(metaOf(await openAt('/library'))).toContainEqual({ property: 'og:locale', content: 'en_US' })
+  })
+
+  it('translates the skip link', async () => {
+    server.getRootContext.mockResolvedValue({ viewer: null, locale: 'en-XA' })
+    await openAt('/library', undefined, 'en-XA')
+    await expect.element(body).toBeVisible()
+    const link = page.getByTestId('skip-link').element()
+    expect(untranslatedWords([link.textContent ?? ''])).toEqual([])
+  })
+
+  it("remembers an online page's locale, and opens a page from the offline shell in it", async () => {
+    server.getRootContext.mockResolvedValue({ viewer: null, locale: 'en-XA' })
+    await openAt('/library')
+    await expect.element(body).toBeVisible()
+    await vi.waitFor(() => expect(localStorage.getItem('page-locale')).toBe('en-XA'))
+    server.getRootContext.mockImplementation(NO_NETWORK)
+    server.getNavData.mockImplementation(NO_NETWORK)
+    expect(document.documentElement.lang).toBe('en')
+    expect(rootContext(await openAt('/library'))).toMatchObject({ offline: true, locale: 'en-XA' })
   })
 
   it('gives the home page the whole window, with no top bar or footer', async () => {

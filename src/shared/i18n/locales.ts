@@ -78,3 +78,9 @@ export function localeName(locale: string): string {
   const name = new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale
   return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
 }
+
+/**
+ * A page's locale as Open Graph's `og:locale` spells it, language and region joined by `_`. Folio's English has always
+ * said `en_US` there.
+ */
+export const ogLocale = (locale: string): string => (locale === SOURCE_LOCALE ? 'en_US' : locale.replaceAll('-', '_'))

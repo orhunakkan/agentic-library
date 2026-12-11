@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { privateHeaders } from '~/server/private-pages'
+import { privateHeaders, varyByLanguage } from '~/server/private-pages'
 import { privateBookSlug } from '~/shared/content/book-slug'
 
 const PRIVATE_0B6C = privateBookSlug('0b6c0000-0000-4000-8000-000000000000')
@@ -75,5 +75,39 @@ describe('privateHeaders', () => {
     expect(privateHeaders('/api/v1/openapi.json', 'session=abc')).toBeNull()
     expect(privateHeaders('/api/v1/openapi.jsonx', null)).toEqual(NO_STORE)
     expect(privateHeaders('/api/v1/openapi.json/x', null)).toEqual(NO_STORE)
+  })
+})
+
+describe('varyByLanguage', () => {
+  const page = (headers: Record<string, string>) => new Response('<!DOCTYPE html>', { headers })
+
+  it("marks a page as following the request's Accept-Language, for shared caches", () => {
+    const answered = varyByLanguage(page({ 'content-type': 'text/html; charset=utf-8' }))
+    expect(answered.headers.get('vary')).toBe('Accept-Language')
+  })
+
+  it('keeps what a page already varies by, naming Accept-Language once', () => {
+    const html = 'text/html'
+    expect(varyByLanguage(page({ 'content-type': html, vary: 'Origin' })).headers.get('vary')).toBe(
+      'Origin, Accept-Language',
+    )
+    expect(varyByLanguage(page({ 'content-type': html, vary: 'accept-language' })).headers.get('vary')).toBe(
+      'accept-language',
+    )
+  })
+
+  it('leaves answers that are not pages as they are', () => {
+    const json = new Response('{}', { headers: { 'content-type': 'application/json' } })
+    expect(varyByLanguage(json)).toBe(json)
+  })
+
+  it('adds the header to a response whose headers are immutable, as a fetched one is', () => {
+    const fetched = page({ 'content-type': 'text/html' })
+    Object.defineProperty(fetched.headers, 'set', {
+      value: () => {
+        throw new TypeError('immutable')
+      },
+    })
+    expect(varyByLanguage(fetched).headers.get('vary')).toBe('Accept-Language')
   })
 })

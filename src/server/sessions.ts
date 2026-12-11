@@ -11,6 +11,8 @@ export interface SessionUser {
   username: string
   role: Role
   expiresAt: Date
+  /** The language the account chose for its pages, or null to follow the browser's. */
+  locale: string | null
   /** The session's own token hash, when the reader came by the session cookie rather than an access token. */
   sessionTokenHash?: Buffer
 }
@@ -33,9 +35,17 @@ export async function createSession(
 
 export async function findSession(db: Db, tokenHash: Buffer): Promise<SessionUser | null> {
   const [row] = await db<
-    { user_id: string; username: string; role: Role; expires_at: Date; ended: boolean; stale: boolean }[]
+    {
+      user_id: string
+      username: string
+      role: Role
+      locale: string | null
+      expires_at: Date
+      ended: boolean
+      stale: boolean
+    }[]
   >`
-    select s.user_id, u.username, u.role, s.expires_at,
+    select s.user_id, u.username, u.role, u.locale, s.expires_at,
       (s.expires_at <= now() or s.last_seen_at <= now() - ${SESSION_IDLE}::interval or u.disabled_at is not null)
         as ended,
       s.last_seen_at <= now() - ${TOUCH_EVERY}::interval as stale
@@ -51,6 +61,7 @@ export async function findSession(db: Db, tokenHash: Buffer): Promise<SessionUse
     userId: Number(row.user_id),
     username: row.username,
     role: row.role,
+    locale: row.locale,
     expiresAt: row.expires_at,
     sessionTokenHash: tokenHash,
   }

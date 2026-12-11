@@ -226,7 +226,7 @@ describe('the Invites list', () => {
     const auditor = await signedIn('reader', 'auditor')
     await make(admin.cookie, { note: 'open' })
     const page = (user: { id: number; username: string; role: Role }) =>
-      usersPage({ userId: user.id, username: user.username, role: user.role, expiresAt: new Date() })
+      usersPage({ userId: user.id, username: user.username, role: user.role, expiresAt: new Date(), locale: null })
     expect((await page(admin.user))?.invites.map((i) => i.note)).toEqual(['open'])
     expect((await page(auditor.user))?.invites).toEqual([])
     const [open] = await invitesForAdmin()
@@ -247,7 +247,7 @@ describe('the Invites list', () => {
 describe('the admin gate', () => {
   it('lets an admin through and answers anyone else 404 not_found', async () => {
     const gate = (role: Role) => {
-      const session: SessionUser = { userId: 1, username: 'orhun', role, expiresAt: new Date() }
+      const session: SessionUser = { userId: 1, username: 'orhun', role, expiresAt: new Date(), locale: null }
       return requires('invites.manage')({ session, db: getDb(), via: 'cookie', tokenId: null, scope: null })
     }
     expect(gate('admin')).toBeUndefined()

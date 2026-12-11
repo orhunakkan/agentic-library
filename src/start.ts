@@ -1,5 +1,5 @@
 import { createMiddleware, createStart } from '@tanstack/react-start'
-import { privateHeaders } from './server/private-pages'
+import { privateHeaders, varyByLanguage } from './server/private-pages'
 import {
   contentSecurityPolicy,
   newNonce,
@@ -30,6 +30,15 @@ const noStoreForAccounts = createMiddleware().server(async ({ request, pathname,
   const result = await next()
   const headers = privateHeaders(pathname, request.headers.get('cookie'))
   return headers ? { ...result, response: withHeaders(result.response, headers, true) } : result
+})
+
+/**
+ * A page's language follows the request's Accept-Language when no one is signed in, so every server-rendered page says
+ * it varies by it, for shared caches.
+ */
+const varyPagesByLanguage = createMiddleware().server(async ({ next }) => {
+  const result = await next()
+  return { ...result, response: varyByLanguage(result.response) }
 })
 
 /** What the security headers need from the config, read once. The config is imported here so it stays off the client. */
@@ -115,6 +124,6 @@ const sendRequestId = createMiddleware({ type: 'function' }).client(({ next }) =
 })
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [withRequestId, withMetrics, withSecurityHeaders, noStoreForAccounts],
+  requestMiddleware: [withRequestId, withMetrics, withSecurityHeaders, noStoreForAccounts, varyPagesByLanguage],
   functionMiddleware: [sendRequestId],
 }))

@@ -14,7 +14,7 @@ afterAll(async () => {
 async function viewer(role: Role, timeZone: string | null = null): Promise<SessionUser> {
   const user = await testUser(raw, `viewer-${role}`, null, role)
   await raw`update users set time_zone = ${timeZone} where id = ${user.id}`
-  return { userId: user.id, username: user.username, role, expiresAt: new Date() }
+  return { userId: user.id, username: user.username, role, expiresAt: new Date(), locale: null }
 }
 
 async function event(name: string, at: string, { userId = null as number | null, ip = null as string | null } = {}) {

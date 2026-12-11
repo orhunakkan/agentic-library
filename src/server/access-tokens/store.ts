@@ -97,13 +97,14 @@ export async function findAccessToken(db: Db, tokenHash: Buffer): Promise<TokenU
       user_id: string
       username: string
       role: Role
+      locale: string | null
       expires_at: Date
       scope: TokenScope
       ended: boolean
       stale: boolean
     }[]
   >`
-    select t.id, t.user_id, u.username, u.role, t.expires_at, t.scope,
+    select t.id, t.user_id, u.username, u.role, u.locale, t.expires_at, t.scope,
       (t.expires_at <= now() or coalesce(t.last_used_at, t.created_at) <= now() - ${SESSION_IDLE}::interval
         or u.disabled_at is not null) as ended,
       (t.last_used_at is null or t.last_used_at <= now() - ${TOUCH_EVERY}::interval) as stale
@@ -120,6 +121,7 @@ export async function findAccessToken(db: Db, tokenHash: Buffer): Promise<TokenU
     userId: Number(row.user_id),
     username: row.username,
     role: row.role,
+    locale: row.locale,
     expiresAt: row.expires_at,
     scope: row.scope,
   }

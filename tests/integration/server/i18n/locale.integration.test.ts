@@ -10,6 +10,12 @@ import { it, raw } from '../../../support/server/db-test'
 import { PASSWORD_HASH } from '../../../support/server/user-rows'
 import { testUser } from '../../../support/server/users'
 
+/** The real queries, with `getUserLocale` watched, to show a page never asks for the account's locale apart. */
+vi.mock('~/server/users', async (importOriginal) => {
+  const users = await importOriginal<typeof import('~/server/users')>()
+  return { ...users, getUserLocale: vi.fn(users.getUserLocale) }
+})
+
 const origin = getConfig().appOrigin
 const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
@@ -55,6 +61,13 @@ describe('rootContextFor', () => {
     const { user, cookie } = await signedIn()
     await raw`update users set locale = 'en-XA' where id = ${user.id}`
     expect((await rootContextFor(page({ cookie }))).locale).toBe('en')
+  })
+
+  it("reads the account's language with the session, in the same query", async () => {
+    const { user, cookie } = await signedIn('admin')
+    await setUserLocale(getDb(), user.id, 'en-XA')
+    expect((await rootContextFor(page({ cookie }))).locale).toBe('en-XA')
+    expect(getUserLocale).not.toHaveBeenCalled()
   })
 
   it('shows the pseudo-locale to an admin who chose it', async () => {

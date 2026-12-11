@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isLocaleTag, localeName, negotiateLocale, pickLocale } from '~/shared/i18n/locales'
+import { isLocaleTag, localeName, negotiateLocale, ogLocale, pickLocale } from '~/shared/i18n/locales'
 
 describe('negotiateLocale', () => {
   const available = ['en', 'de', 'pt-BR']
@@ -88,5 +88,13 @@ describe('localeName', () => {
 
   it('starts the name with a capital, as it stands alone in a list', () => {
     expect(localeName('fr')).toBe('Français')
+  })
+})
+
+describe('ogLocale', () => {
+  it("writes a page's locale as Open Graph spells it, keeping Folio's English as en_US", () => {
+    expect(ogLocale('en')).toBe('en_US')
+    expect(ogLocale('en-XA')).toBe('en_XA')
+    expect(ogLocale('pt-BR')).toBe('pt_BR')
   })
 })

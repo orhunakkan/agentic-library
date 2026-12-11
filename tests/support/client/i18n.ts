@@ -1,18 +1,18 @@
 import type { I18n } from '@lingui/core'
 import type { AnyRouter } from '@tanstack/react-router'
-import { messages as english } from '~/locales/en/messages.po'
-import { messages as pseudo } from '~/locales/en-XA/messages.po'
-import { makeI18n } from '~/shared/i18n/catalogs'
+import { loadMessages, pageI18n } from '~/shared/i18n/catalogs'
 
-/** The compiled catalogues as the root route sends them with a page, for the locales tests render in. */
-export const PAGE_MESSAGES = { en: JSON.stringify(english), 'en-XA': JSON.stringify(pseudo) }
-export type TestLocale = keyof typeof PAGE_MESSAGES
+/** The locales tests render in. */
+export type TestLocale = 'en' | 'en-XA'
 
-/** An i18n instance for `locale` with its real catalogue, as a page in the app has. */
-export const testI18n = (locale: TestLocale): I18n => makeI18n(locale, PAGE_MESSAGES[locale])
+/** Both catalogues, loaded as the client entry loads a page's before hydrating, so a test can render in either. */
+await Promise.all([loadMessages('en'), loadMessages('en-XA')])
+
+/** The i18n instance a page in `locale` has, with its real catalogue. */
+export const testI18n = (locale: TestLocale): I18n => pageI18n({ locale })
 
 /** The root route's context for a page in `locale`, as `__root.tsx` sets it. */
-export const localeContext = (locale: TestLocale) => ({ locale, messages: PAGE_MESSAGES[locale] })
+export const localeContext = (locale: TestLocale) => ({ locale })
 
 /** Attributes whose text a reader meets: read out, or shown in a field or a tooltip. */
 const TEXT_ATTRIBUTES = ['aria-label', 'placeholder', 'title', 'alt'] as const

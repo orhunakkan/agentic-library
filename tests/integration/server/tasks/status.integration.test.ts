@@ -9,7 +9,13 @@ afterAll(async () => {
   await closeDb()
 })
 
-const session = (role: Role): SessionUser => ({ userId: 1, username: 'orhun', role, expiresAt: new Date() })
+const session = (role: Role): SessionUser => ({
+  userId: 1,
+  username: 'orhun',
+  role,
+  expiresAt: new Date(),
+  locale: null,
+})
 
 describe('systemPage', () => {
   it('is null for a member, who may not see it', async () => {

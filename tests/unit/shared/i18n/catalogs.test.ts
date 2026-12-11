@@ -4,8 +4,6 @@ import {
   CATALOG_LOCALES,
   knownLocale,
   loadMessages,
-  loadPageMessages,
-  makeI18n,
   offlinePage,
   pageI18n,
   readerLocales,
@@ -34,55 +32,50 @@ describe('knownLocale', () => {
   })
 })
 
-describe('loadMessages, loadPageMessages and makeI18n', () => {
-  it("make an i18n instance that's active in the locale it was given, with its messages", async () => {
-    const i18n = makeI18n('en-XA', await loadPageMessages('en-XA'))
-    expect(i18n.locale).toBe('en-XA')
-    expect(i18n.messages).toEqual(await loadMessages('en-XA'))
-  })
-
-  it('read text that is not compiled messages as none, keeping the messages that are', () => {
-    expect(makeI18n('en', 'not json').messages).toEqual({})
-    expect(makeI18n('en', '["a"]').messages).toEqual({})
-    expect(makeI18n('en', '{"a":"A","b":["B",["name"]],"c":3,"d":null}').messages).toEqual({
-      a: 'A',
-      b: ['B', ['name']],
-    })
-  })
-
-  it('load English for a locale with no catalogue', async () => {
+describe('loadMessages', () => {
+  it('loads English for a locale with no catalogue', async () => {
     expect(await loadMessages('fr')).toEqual(await loadMessages('en'))
+  })
+
+  it('fetches a catalogue once, however often it is asked for', async () => {
+    expect(await loadMessages('en-XA')).toBe(await loadMessages('en-XA'))
   })
 })
 
 describe('pageI18n', () => {
-  it("makes the i18n instance for a page's context once, and again when the locale changes", async () => {
-    const english = { locale: 'en', messages: await loadPageMessages('en') }
-    const first = pageI18n(english)
-    expect(first.locale).toBe('en')
-    expect(pageI18n({ ...english })).toBe(first)
-    const pseudo = pageI18n({ locale: 'en-XA', messages: await loadPageMessages('en-XA') })
-    expect(pseudo.locale).toBe('en-XA')
-    expect(pseudo).not.toBe(first)
+  it("is active in the page's locale, with that locale's loaded messages", async () => {
+    const messages = await loadMessages('en-XA')
+    const i18n = pageI18n({ locale: 'en-XA' })
+    expect(i18n.locale).toBe('en-XA')
+    expect(i18n.messages).toEqual(messages)
   })
 
-  it('answers English with no messages for a context without them, as when the root route failed', () => {
+  it('makes one instance per locale, kept for every page in it', async () => {
+    await loadMessages('en')
+    await loadMessages('en-XA')
+    expect(pageI18n({ locale: 'en' })).toBe(pageI18n({ locale: 'en' }))
+    expect(pageI18n({ locale: 'en-XA' })).not.toBe(pageI18n({ locale: 'en' }))
+  })
+
+  it('answers English for a context without a locale, as when the root route failed', async () => {
+    const english = await loadMessages('en')
     const i18n = pageI18n({})
     expect(i18n.locale).toBe('en')
-    expect(i18n.messages).toEqual({})
+    expect(i18n.messages).toEqual(english)
   })
 })
 
 describe('offlinePage', () => {
-  it("loads the catalogue of the page's language when it can", async () => {
-    expect(await offlinePage('en-XA')).toEqual({ locale: 'en-XA', messages: await loadPageMessages('en-XA') })
-    expect((await offlinePage('fr')).locale).toBe('en')
+  it('loads the catalogue of the language asked for when it can, and answers that locale', async () => {
+    expect(await offlinePage('en-XA')).toBe('en-XA')
+    expect(pageI18n({ locale: 'en-XA' }).messages).toEqual(await loadMessages('en-XA'))
+    expect(await offlinePage('fr')).toBe('en')
   })
 
-  it("keeps the last page's language and messages when the catalogue can't be fetched", async () => {
-    const shown = { locale: 'en-XA', messages: await loadPageMessages('en-XA') }
-    pageI18n(shown)
+  it("keeps the last page's language when the catalogue can't be fetched", async () => {
+    await loadMessages('en-XA')
+    pageI18n({ locale: 'en-XA' })
     const unreachable = () => Promise.reject(new TypeError('Failed to fetch'))
-    expect(await offlinePage('en-XA', unreachable)).toEqual(shown)
+    expect(await offlinePage('en', unreachable)).toBe('en-XA')
   })
 })

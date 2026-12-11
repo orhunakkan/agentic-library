@@ -203,6 +203,11 @@ meets, aria-labels and page titles included:
 - outside a component, ``msg`Save` `` from `@lingui/core/macro`, translated where it's shown with `t(message)`;
 - in a route's `head`, ``pageI18n(match.context)._(msg`…`)``.
 
+A page carries only its locale, never its messages. The server loads the locale's catalogue before rendering, the
+client entry (`src/client-entry.tsx`) loads it before hydrating, and the root route loads another locale's before a
+navigation shows it (`loadMessages` and `pageI18n` in `src/shared/i18n/catalogs.ts`). Each catalogue is a chunk of
+its own that the browser fetches once.
+
 Never import a macro in a module Node runs without Vite (`scripts/` and what it imports, such as
 `src/server/config.ts`): `tests/repo/node-imports.test.ts` checks this. After changing text, run
 `pnpm i18n:extract` and commit `src/locales/`; `tests/repo/i18n-catalogue.test.ts` fails when the catalogues are out of

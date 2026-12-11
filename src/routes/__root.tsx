@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
+import { msg } from '@lingui/core/macro'
 import { I18nProvider } from '@lingui/react'
+import { useLingui } from '@lingui/react/macro'
 import {
   createRootRouteWithContext,
   HeadContent,
@@ -28,11 +30,14 @@ import { useReadingTime } from '~/client/features/reading-stats/reading-time'
 import { useSync } from '~/client/features/sync/use-sync'
 import { BOOT_SCRIPT } from '~/client/lib/boot-script'
 import { isEmbedded } from '~/client/lib/embed'
+import { rememberedPageLocale, rememberPageLocale } from '~/client/lib/page-locale'
+import { browserStorage } from '~/client/lib/storage-keys'
 import appCss from '~/client/styles/app.css?url'
 import { getRootContext } from '~/server/account-functions'
 import { getNavData } from '~/server/functions'
-import { loadPageMessages, offlinePage, pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME, SITE_TAGLINE } from '~/shared/lib/site'
+import { loadMessages, offlinePage, pageI18n } from '~/shared/i18n/catalogs'
+import { ogLocale } from '~/shared/i18n/locales'
+import { SITE_NAME } from '~/shared/lib/site'
 import { APPLE_TOUCH_ICON, MANIFEST_PATH, THEME_COLOR } from '~/shared/pwa/manifest'
 
 const EMPTY_NAV: NavData = {
@@ -52,19 +57,21 @@ export interface RouterContext {
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   /**
-   * Who is signed in, and the page's locale with its messages. The server loads the catalogue before rendering, and
-   * TanStack sends this context with the page, so the browser hydrates in the same language without asking again.
-   * Offline, a page keeps the language it was last shown in. (The offline shell is prerendered in English, so a page
-   * opened from it starts in English.)
+   * Who is signed in, and the page's locale. TanStack sends this context with the page, so it carries the locale only:
+   * the server loads the catalogue before rendering, the client entry before hydrating, and a navigation that changes
+   * the locale here. Offline, a page keeps the language the reader last saw, which a page opened from the offline shell
+   * (prerendered in English) reads from what the last page remembered.
    */
   beforeLoad: async () => {
     try {
       const { viewer, locale } = await getRootContext()
-      return { viewer, offline: false, shell: prerendering(), locale, messages: await loadPageMessages(locale) }
+      await loadMessages(locale)
+      return { viewer, offline: false, shell: prerendering(), locale }
     } catch (error) {
       if (!offlineFallback(error)) throw error
-      const page = await offlinePage(typeof document === 'undefined' ? undefined : document.documentElement.lang)
-      return { viewer: null, offline: true, shell: false, ...page }
+      const shown = typeof document === 'undefined' ? undefined : document.documentElement.lang
+      const locale = await offlinePage(rememberedPageLocale() ?? shown)
+      return { viewer: null, offline: true, shell: false, locale }
     }
   },
   loader: async () => {
@@ -76,29 +83,33 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     }
   },
   staleTime: Number.POSITIVE_INFINITY,
-  head: ({ matches }) => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-      { title: SITE_NAME },
-      { name: 'description', content: SITE_TAGLINE },
-      { name: 'theme-color', content: THEME_COLOR },
-      { name: 'apple-mobile-web-app-title', content: SITE_NAME },
-      ...(matches.some((m) => isPrivateBookPath(m.pathname))
-        ? []
-        : [
-            { property: 'og:site_name', content: SITE_NAME },
-            { property: 'og:locale', content: 'en_US' },
-            { name: 'twitter:card', content: 'summary_large_image' },
-          ]),
-    ],
-    links: [
-      { rel: 'stylesheet', href: appCss },
-      { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
-      { rel: 'manifest', href: MANIFEST_PATH, crossOrigin: 'use-credentials' },
-      { rel: 'apple-touch-icon', href: APPLE_TOUCH_ICON.src },
-    ],
-  }),
+  head: ({ matches }) => {
+    const { locale } = matches[0]?.context ?? {}
+    const i18n = pageI18n({ locale })
+    return {
+      meta: [
+        { charSet: 'utf-8' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { title: SITE_NAME },
+        { name: 'description', content: i18n._(msg`A quiet place to read and listen.`) },
+        { name: 'theme-color', content: THEME_COLOR },
+        { name: 'apple-mobile-web-app-title', content: SITE_NAME },
+        ...(matches.some((m) => isPrivateBookPath(m.pathname))
+          ? []
+          : [
+              { property: 'og:site_name', content: SITE_NAME },
+              { property: 'og:locale', content: ogLocale(i18n.locale) },
+              { name: 'twitter:card', content: 'summary_large_image' },
+            ]),
+      ],
+      links: [
+        { rel: 'stylesheet', href: appCss },
+        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+        { rel: 'manifest', href: MANIFEST_PATH, crossOrigin: 'use-credentials' },
+        { rel: 'apple-touch-icon', href: APPLE_TOUCH_ICON.src },
+      ],
+    }
+  },
   shellComponent: RootDocument,
   component: RootComponent,
   errorComponent: RouteError,
@@ -106,7 +117,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootComponent() {
   const nav = Route.useLoaderData()
-  const { viewer, offline, shell: fromShell } = Route.useRouteContext()
+  const { viewer, offline, shell: fromShell, locale } = Route.useRouteContext()
+  const { t } = useLingui()
   const username = viewer?.username ?? null
   useSync(username)
   useReadingTime(username)
@@ -119,6 +131,9 @@ function RootComponent() {
       embedded: isEmbedded(),
     })
   }, [])
+  useEffect(() => {
+    if (!offline && !fromShell) rememberPageLocale(browserStorage(), locale)
+  }, [offline, fromShell, locale])
   useEffect(() => {
     if (!offline && !fromShell) void reconcileDownloads(username === null ? null : { username })
   }, [username, offline, fromShell])
@@ -134,7 +149,7 @@ function RootComponent() {
                 data-testid="skip-link"
                 className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-accent-fill focus:px-4 focus:py-2.5 focus:text-[15px] focus:font-semibold focus:text-on-accent"
               >
-                Skip to content
+                {t`Skip to content`}
               </a>
             )}
             {shell === 'home' ? (

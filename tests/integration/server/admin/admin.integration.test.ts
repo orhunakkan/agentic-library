@@ -506,6 +506,7 @@ describe('usersPage', () => {
       username: user.username,
       role: user.role,
       expiresAt: new Date(),
+      locale: null,
     })
     expect(await usersPage(session(member))).toBeNull()
     const users = (await usersPage(session(admin)))?.users
@@ -526,6 +527,7 @@ describe('usersPage', () => {
       username: user.username,
       role: user.role,
       expiresAt: new Date(),
+      locale: null,
     })
     const seen = await usersPage(session(auditor))
     expect(seen?.users.map((u) => [u.username, u.role, u.you])).toEqual([

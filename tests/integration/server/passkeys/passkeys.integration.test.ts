@@ -641,6 +641,7 @@ describe('checkCurrentPassword', () => {
       username: 'ann',
       role: 'member' as const,
       expiresAt: new Date(),
+      locale: null,
     }
     expect(await checkCurrentPassword(getDb(), session, 'x'.repeat(1025), null, 'passkey')).toBe(false)
     expect(await checkCurrentPassword(getDb(), session, PASSWORD, null, 'passkey')).toBe(true)

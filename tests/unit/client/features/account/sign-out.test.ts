@@ -44,6 +44,7 @@ const browser = () =>
     [`recap-dismissed:${PRIVATE_1234}`]: '1',
     'recap-dismissed:emma': '1',
     'recap-offers': 'off',
+    'page-locale': 'en-XA',
   })
 const keys = (storage: Storage) => [...Array(storage.length)].map((_, i) => storage.key(i)).sort()
 

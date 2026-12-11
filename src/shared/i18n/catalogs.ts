@@ -1,5 +1,4 @@
 import { type I18n, type Messages, setupI18n } from '@lingui/core'
-import { isObject } from '../lib/json-shape'
 import { PSEUDO_LOCALE, SOURCE_LOCALE } from './locales'
 
 /**
@@ -29,77 +28,60 @@ export const readerLocales = ({ pseudo }: { pseudo: boolean }): string[] =>
 export const knownLocale = (locale: string | undefined): string =>
   locale !== undefined && CATALOG_LOCALES.includes(locale) ? locale : SOURCE_LOCALE
 
-/** A locale's compiled messages; English's for a locale with no catalogue. */
+/** Each catalogue loaded so far, by locale, and the i18n instance made from it. */
+const loaded = new Map<string, { messages: Messages; i18n: I18n }>()
+
+/**
+ * Loads a locale's compiled messages, English's for a locale with no catalogue, and keeps them for `pageI18n`. Each
+ * catalogue is fetched once. A page carries only its locale: the server loads the catalogue before rendering, the
+ * client entry (`src/client.tsx`) before hydrating, and the root route before a navigation shows another locale.
+ */
 export async function loadMessages(locale: string): Promise<Messages> {
-  const load = CATALOGS[knownLocale(locale)] ?? CATALOGS[SOURCE_LOCALE]
+  const known = knownLocale(locale)
+  const kept = loaded.get(known)
+  if (kept) return kept.messages
+  const load = CATALOGS[known] ?? CATALOGS[SOURCE_LOCALE]
   if (!load) throw new Error('src/locales/en/messages.po is missing')
-  return (await load()).messages
+  const { messages } = await load()
+  /**
+   * One instance per locale, shared by every page in it: nothing changes an instance once it's made (Lingui's global
+   * instance, which `activate` changes, is never used), so a server rendering several pages at once can share it.
+   */
+  if (!loaded.has(known))
+    loaded.set(known, { messages, i18n: setupI18n({ locale: known, messages: { [known]: messages } }) })
+  return messages
 }
 
-/**
- * A locale's compiled messages as JSON text, for the root route to send with the page: TanStack won't send Lingui's
- * own type, which leaves a token's format `unknown`.
- */
-export const loadPageMessages = async (locale: string): Promise<string> => JSON.stringify(await loadMessages(locale))
+/** The locale the last page was shown in, for a page opened offline when its own catalogue is out of reach. */
+let lastLocale: string | undefined
 
 /**
- * Messages read back from `loadPageMessages`'s text: an object of compiled messages, each a string or an array of
- * tokens. Anything else reads as no messages, and the page shows message ids rather than failing.
+ * The i18n instance for a page, from the locale the root route put in its context, once `loadMessages` has loaded
+ * it. Route `head` functions, which render outside React, translate titles with it. Without a locale, as when the root
+ * route itself failed, or before its catalogue is loaded, it's English.
  */
-function parsePageMessages(text: string): Messages {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch {
-    return {}
+export function pageI18n(context: { locale?: string }): I18n {
+  const page = loaded.get(knownLocale(context.locale))
+  if (page) {
+    lastLocale = page.i18n.locale
+    return page.i18n
   }
-  if (!isObject(parsed)) return {}
-  return Object.fromEntries(
-    Object.entries(parsed).filter((entry): entry is [string, Messages[string]] => {
-      const compiled = entry[1]
-      return typeof compiled === 'string' || Array.isArray(compiled)
-    }),
-  )
+  return loaded.get(SOURCE_LOCALE)?.i18n ?? setupI18n({ locale: SOURCE_LOCALE, messages: { [SOURCE_LOCALE]: {} } })
 }
 
 /**
- * An i18n instance for one page, active in `locale`, from `loadPageMessages`'s text. Each page makes its own, so a
- * server rendering several readers' pages at once never shares Lingui's global instance between them.
- */
-export const makeI18n = (locale: string, pageMessages: string): I18n =>
-  setupI18n({ locale, messages: { [locale]: parsePageMessages(pageMessages) } })
-
-/** The last page's i18n instance and what it was made from; a page's locale and messages rarely change. */
-let lastPage: { locale: string; messages: string; i18n: I18n } | undefined
-
-/**
- * The i18n instance for a page, from the locale and messages the root route put in its context, made once and kept
- * while they stay the same. Route `head` functions, which render outside React, translate titles with it. Without
- * them, as when the root route itself failed, it's English with no messages.
- */
-export function pageI18n(context: { locale?: string; messages?: string }): I18n {
-  const locale = context.locale ?? SOURCE_LOCALE
-  const messages = context.messages ?? '{}'
-  if (lastPage?.locale !== locale || lastPage.messages !== messages)
-    lastPage = { locale, messages, i18n: makeI18n(locale, messages) }
-  return lastPage.i18n
-}
-
-/**
- * The locale and messages for a page opened offline, in `lang`, the language the document was last shown in. The
- * catalogue is a chunk of its own, which a page that hydrated from the server's messages never fetched, so offline it
- * may be out of reach: then the page keeps the last page's language and messages rather than failing.
+ * The locale for a page opened offline, in `lang`, the language the reader last saw, with its catalogue loaded. The
+ * catalogue is a chunk of its own, which may be out of reach offline: then the page keeps the last page's language.
  */
 export async function offlinePage(
   lang: string | undefined,
-  load: (locale: string) => Promise<string> = loadPageMessages,
-): Promise<{ locale: string; messages: string }> {
+  load: (locale: string) => Promise<Messages> = loadMessages,
+): Promise<string> {
   const locale = knownLocale(lang)
   try {
-    return { locale, messages: await load(locale) }
+    await load(locale)
+    return locale
   } catch {
-    return lastPage
-      ? { locale: lastPage.locale, messages: lastPage.messages }
-      : { locale: SOURCE_LOCALE, messages: '{}' }
+    return lastLocale ?? SOURCE_LOCALE
   }
 }

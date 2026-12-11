@@ -41,6 +41,8 @@ export default defineConfig(({ command }) => {
       /** Lingui's macros, transformed natively before React's plugin, and `.po` catalogues compiled when imported. */
       lingui({ macroTransform: true }),
       tanstackStart({
+        /** Loads the page's catalogue before hydrating; `src/client` is a folder, so the entry is named. */
+        client: { entry: 'client-entry.tsx' },
         spa: { enabled: true, maskPath: '/', prerender: { outputPath: '/_shell', crawlLinks: false } },
         prerender: { autoStaticPathsDiscovery: false },
       }),

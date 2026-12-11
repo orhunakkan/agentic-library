@@ -3,8 +3,7 @@ import { readerLocales } from '../../shared/i18n/catalogs.ts'
 import { pickLocale } from '../../shared/i18n/locales.ts'
 import { can } from '../../shared/permissions.ts'
 import { sessionForRequest, type Viewer } from '../auth.ts'
-import { getDb } from '../db.ts'
-import { getUserLocale, type Role } from '../users.ts'
+import type { Role } from '../users.ts'
 
 /**
  * The locales `role` may see and choose: those with a catalogue, with the pseudo-locale only for a role that may
@@ -20,12 +19,12 @@ export const choosableLocales = (role: Role | null): string[] =>
  * then the request's Accept-Language, then English. The root route asks for it on the server and on each navigation.
  */
 export async function rootContextFor(request: Request): Promise<{ viewer: Viewer | null; locale: string }> {
+  /** The session's lookup reads the account's language too, so a page asks the database once. */
   const session = await sessionForRequest(request)
-  const account = session ? await getUserLocale(getDb(), session.userId) : null
   return {
     viewer: session && { username: session.username, role: session.role },
     locale: pickLocale({
-      account,
+      account: session?.locale ?? null,
       acceptLanguage: request.headers.get('accept-language'),
       available: choosableLocales(session?.role ?? null),
     }),

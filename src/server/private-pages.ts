@@ -1,4 +1,5 @@
 import { hasPrivateSlugPrefix } from '../shared/content/book-slug.ts'
+import { withHeaders } from './security-headers.ts'
 
 const PRIVATE_PATH = /^\/(login|logout|account|passkeys|api|confirm-email|forgot-password|reset-password|signup)(\/|$)/
 const BOOK_PATH = /^\/(?:read|offline)\/([^/]+)/
@@ -16,4 +17,15 @@ export function privateHeaders(pathname: string, cookie: string | null): Record<
     'cache-control': 'private, no-store',
     ...(TOKEN_PATH.test(pathname) ? { 'referrer-policy': 'strict-origin' } : {}),
   }
+}
+
+/**
+ * Marks a server-rendered page as following the request's Accept-Language, which picks a signed-out page's language,
+ * so a shared cache never serves one reader's language to another. Answers that aren't pages are left as they are.
+ */
+export function varyByLanguage(response: Response): Response {
+  if (!response.headers.get('content-type')?.startsWith('text/html')) return response
+  const vary = response.headers.get('vary')
+  if (vary?.split(',').some((name) => name.trim().toLowerCase() === 'accept-language')) return response
+  return withHeaders(response, { vary: vary ? `${vary}, Accept-Language` : 'Accept-Language' }, true)
 }
