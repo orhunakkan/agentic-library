@@ -76,6 +76,15 @@ describe('the Activity page', () => {
     await expect.element(page.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/account/activity')
   })
 
+  it('with JavaScript, puts the filled-in fields in the URL and loads the page again, leaving out the empty ones', async () => {
+    const router = await openActivity(view())
+    await page.getByRole('textbox', { name: 'Account' }).fill('Ada')
+    await page.getByLabelText('Event').selectOptions('login.')
+    await page.getByTestId('activity-filter').click()
+    await expect.poll(() => router.state.location.search).toEqual({ user: 'ada', event: 'login.' })
+    expect(server.getActivityPage).toHaveBeenLastCalledWith({ data: { user: 'ada', event: 'login.' } })
+  })
+
   it('is a plain GET form, so it filters without JavaScript', async () => {
     await openActivity(view())
     const element = page.getByTestId('activity-filter').element().closest('form')
