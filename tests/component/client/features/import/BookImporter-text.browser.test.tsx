@@ -523,9 +523,24 @@ async function show(act: () => Promise<string>, shownIn: TestLocale) {
     sample.textContent = ''
 }
 
+/**
+ * The states whose English snapshots were recorded after the conversion, when their checks were added: each was
+ * checked word for word against the code before it, rather than recorded from it.
+ */
+const RECORDED_AFTER = new Set(['checking a narration’s audio', 'loading the audiobook importer'])
+
 describe('BookImporter’s text', () => {
-  it.each(STATES)(
+  it.each(STATES.filter(([state]) => !RECORDED_AFTER.has(state)))(
     'reads in English as it did before translation: %s',
+    async (_state, act) => {
+      await show(act, 'en')
+      expect(visibleText(document.body)).toMatchSnapshot()
+    },
+    30_000,
+  )
+
+  it.each(STATES.filter(([state]) => RECORDED_AFTER.has(state)))(
+    'reads in English: %s (recorded after translation, checked against the earlier code)',
     async (_state, act) => {
       await show(act, 'en')
       expect(visibleText(document.body)).toMatchSnapshot()

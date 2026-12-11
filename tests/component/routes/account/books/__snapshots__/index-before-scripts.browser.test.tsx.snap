@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`My books’ text before the importer runs > reads in English as it did before translation: while the importer loads 1`] = `
+exports[`My books’ text before the importer runs > reads in English: while the importer loads (recorded after translation, checked against the earlier code) 1`] = `
 {
   "text": [
     "ACCOUNT",
@@ -29,7 +29,7 @@ exports[`My books’ text before the importer runs > reads in English as it did 
 }
 `;
 
-exports[`My books’ text before the importer runs > reads in English as it did before translation: without JavaScript 1`] = `
+exports[`My books’ text before the importer runs > reads in English: without JavaScript (recorded after translation, checked against the earlier code) 1`] = `
 {
   "text": [
     "ACCOUNT",

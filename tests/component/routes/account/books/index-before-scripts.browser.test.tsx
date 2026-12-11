@@ -64,10 +64,13 @@ async function open(running: boolean, shown: string, locale: TestLocale) {
 }
 
 describe('My books’ text before the importer runs', () => {
-  it.each(STATES)('reads in English as it did before translation: %s', async (_state, running, shown) => {
-    const router = await open(running, shown, 'en')
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
-  })
+  it.each(STATES)(
+    'reads in English: %s (recorded after translation, checked against the earlier code)',
+    async (_state, running, shown) => {
+      const router = await open(running, shown, 'en')
+      expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    },
+  )
 
   /** Folio's name stays as it is. */
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, running, shown) => {

@@ -13,6 +13,7 @@ import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { pageText } from '../../../../support/client/page-text'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 import { timesAsIso } from '../../../../support/client/text-states'
 
@@ -478,7 +479,10 @@ const TEXT_STATES: [string, string, PageData, (() => Promise<string>)?][] = [
   ['with a shared file too large to keep', '?shared=too-large', {}, async () => 'import-pick-error'],
 ]
 
-/** The page's text with each time written as its ISO value, as the device's time zone and Intl decide its words. */
+/**
+ * The page's text with each time written as its ISO value, for the pseudo-locale check: the device's time zone decides
+ * a time's day.
+ */
 function textWithoutTimes(): string[] {
   timesAsIso()
   return visibleText(document.body)
@@ -495,7 +499,7 @@ async function openState(query: string, data: PageData, act: (() => Promise<stri
 describe('My books’ text', () => {
   it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, query, data, act) => {
     const router = await openState(query, data, act, 'en')
-    expect({ title: pageTitle(router), text: textWithoutTimes() }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   /** Brand names stay as they are, and so do the emailed files' extensions, which are data. */
