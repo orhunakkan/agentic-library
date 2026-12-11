@@ -666,6 +666,10 @@ service:
 - [src/routes/copyright.tsx](src/routes/copyright.tsx);
 - the © line in [src/client/features/home/HomeFooter.tsx](src/client/features/home/HomeFooter.tsx).
 
+[docs/data-inventory.md](docs/data-inventory.md) lists what Folio keeps, table by table and outside the database, for how
+long, and what deleting an account and the data download cover, to check your privacy page against and to answer a
+reader's request.
+
 Then:
 
 - Set `SITE_CONTACT` to where readers can reach you, and `SOURCE_URL` to your copy of the code, which the footers link.

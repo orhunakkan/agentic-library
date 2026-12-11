@@ -1,0 +1,139 @@
+# Data inventory
+
+What Folio keeps, where, for how long, and whether deleting an account and the account's data download cover it. The
+[privacy page](../src/routes/privacy.tsx) promises readers what this page lists; when one changes, change the other.
+
+[tests/repo/data-inventory.test.ts](../tests/repo/data-inventory.test.ts) fails when a table created in
+`db/migrations/` has no row here, or a row names a table that no longer exists. An integration test in
+[tests/integration/server/admin/admin.integration.test.ts](../tests/integration/server/admin/admin.integration.test.ts)
+deletes an account with a row in every table that has a `user_id` column, and checks that none of them keeps one.
+
+How to read the columns:
+
+- **Personal**: whether a row says something about a person: who they are, what they read or wrote, or where they
+  connect from.
+- **Kept**: how long a row lasts, and what removes it. "Until removed" means until the reader deletes it, or the thing
+  it belongs to, or the account. The hourly Clean-up task (`sweeps` in
+  [src/server/tasks/tasks.ts](../src/server/tasks/tasks.ts)) runs the sweeps named here.
+- **Deleting the account**: what `deleteAccount` in [src/server/admin/store.ts](../src/server/admin/store.ts) does to
+  the account's rows. It deletes the `users` row, and foreign keys cascade to the rest unless a row says otherwise. It
+  is the same function for the account page, the Users page and `pnpm db:users`.
+- **In the download**: whether the account's data download (`/account/export`, built by
+  [src/server/account-data/](../src/server/account-data/)) includes it. `USER_TABLES` in
+  [export.ts](../src/server/account-data/export.ts) maps each table to its key in the download.
+
+## The database
+
+### Accounts and signing in
+
+| Table | What it holds | Personal | Kept | Deleting the account | In the download |
+| --- | --- | --- | --- | --- | --- |
+| `users` | Username, password hash, role, email and when it was confirmed or bounced, AI and voice models chosen, time zone, settings such as the notes page colour and whether to save looked-up words | Yes | Until the account is deleted | Removed | Yes (`account`), without the password hash |
+| `sessions` | A hash of each session's token, its device (user agent), IP address, when it started and was last seen | Yes | Until it ends: 30 days at most, 7 days idle; the sweep removes ended ones | Removed | Yes, without the token hash |
+| `login_attempts` | Each sign-in attempt's username, IP address, outcome and time | Yes | 30 days (sweep) | Removed, by username | No |
+| `passkeys` | Each passkey's public key, credential id, name, sign count, transports, whether it's synced, when added and last used | Yes | Until removed, or a password reset removes all | Removed | Yes, without the key |
+| `passkey_challenges` | A hash of a one-time passkey challenge, its kind, the account when known, the IP address | Yes (IP) | 1 hour (sweep) | Removed | No: lasts minutes |
+| `oidc_states` | A hash of a single sign-on attempt's state, its PKCE verifier and nonce, where to go after, the account when linking, the IP address | Yes (IP) | 1 hour (sweep) | Removed | No: lasts minutes |
+| `user_identities` | A linked single sign-on account: the provider's address, the id it gives the account, the email it shared, when linked and last used | Yes | Until unlinked | Removed | Yes (`identities`) |
+| `email_tokens` | A hash of an emailed link (confirm an address, reset a password), its purpose, the address it went to, when it was used or bounced | Yes | 7 days from creation (sweep) | Removed | No: lasts days |
+| `signup_tokens` | A hash of a sign-up link or invite, the address it was sent to, an admin's note, who made it and who used it | Yes | An emailed sign-up link 7 days from creation; an invite 30 days after it expires, is used or is revoked (sweep) | Invites the account made are removed. The link it signed up with stays, without the account, until the sweep removes it | No |
+| `access_tokens` | A hash of each access token, its name, scope, the device and IP address that made it, when last used | Yes | Until it ends: 30 days at most, 7 days unused (sweep), or revoked | Removed | Yes, without the hash |
+| `opds_keys` | A hash of each e-reader key, its name, when made and last used, a hash for KOReader's sync login | Yes | Until revoked, or 180 days unused (sweep) | Removed | Yes, name and dates only |
+| `api_keys` | Each AI or voice provider key, encrypted with the KEK, its last four characters, when added, used and checked | Yes | Until removed | Removed | Yes: provider, last four and dates, never the key |
+| `ai_endpoints` | The reader's own AI endpoint: its address, model, context size, speech model and voices | Yes | Until removed | Removed | Yes (`aiEndpoint`) |
+| `audit_events` | The activity log: an event (sign-in, password change, import, question asked…), the account, the IP address, and counts and outcomes in `detail`, never text a reader wrote. A book removed after a legal notice records its title and owner's username | Yes | 365 days (sweep) | Kept, with the account taken off, until 365 days old; deleting adds a `user.deleted` event that names the username | Yes (`activity`) |
+
+### Books and reading
+
+| Table | What it holds | Personal | Kept | Deleting the account | In the download |
+| --- | --- | --- | --- | --- | --- |
+| `user_books` | Each private book, article and audiobook: title, author, details, series, an article's address, sizes, when imported and archived | Yes | Until removed | Removed | Yes (`privateBooks`), details only. The books themselves download as EPUB from each book's page |
+| `user_book_chapters` | A private book's text, page by page, with each chapter's title and word counts | Yes | With its book | Removed with the books | Chapter titles only |
+| `user_book_covers` | A private book's cover image | Yes | With its book | Removed with the books | Its size and source only |
+| `user_book_images` | A private book's pictures | Yes | With its book | Removed with the books | How many only |
+| `user_book_audio_files` | An audiobook's files: their type, size, length and upload progress. The audio is on disk, below | Yes | With its book | Removed with the books | Yes, with the audiobook |
+| `user_book_audio_chapters` | An audiobook's chapters: title, file, start and length | Yes | With its book | Removed with the books | Yes, with the audiobook |
+| `user_book_overlay_clips` | A narrated EPUB's read-along timing: each sentence's text, its time in the audio and its place in the ebook | Yes | With its book | Removed with the books | No: rebuilt by matching the book again |
+| `removed_books` | Catalogue books the reader removed from their library | Yes | Until added back | Removed | Yes |
+| `book_ratings` | The stars given to a book | Yes | Until changed or the book is removed | Removed | Yes |
+| `book_notes` | A note on a whole book | Yes | Until removed | Removed | Yes |
+| `journal_entries` | A book's dated journal entries, and a saved Ask answer's question | Yes | Until removed | Removed | Yes (`journal`) |
+| `book_status` | Each book's reading status, and the page a reader stopped at | Yes | Until changed | Removed | Yes (`readingStatus`) |
+| `book_reads` | Each time a book was finished | Yes | Until removed | Removed | Yes (`finishedBooks`) |
+| `finished_books` | Finished books, from before `book_reads`; no longer written | Yes | Until a migration drops it | Removed | No: superseded by `book_reads` |
+| `reading_places` | The last page read in each book, with the device | Yes | Replaced as the reader reads | Removed | Yes |
+| `listening_places` | The last place listened to in each book, with the device | Yes | Replaced as the reader listens | Removed | Yes |
+| `listen_queue` | The books and articles queued to listen to, in order | Yes | Until cleared | Removed | Yes |
+| `reader_settings` | Theme, font and layout, with the device that set them | Yes | Replaced when changed | Removed | Yes |
+| `reading_time` | Seconds spent reading or listening in each stretch: day, book, start, words read | Yes | Until the account is deleted; a deleted book's rows stay, without the book | Removed | Yes |
+| `reading_goals` | Daily reading goal in minutes, from a day | Yes | Until changed | Removed | Yes |
+| `reading_year_goals` | Yearly goal in books or hours | Yes | Until changed | Removed | Yes |
+| `bookmarks` | Bookmarks: the page and a short passage around it | Yes | Until removed | Removed | Yes |
+| `audio_bookmarks` | Bookmarks in an audiobook or narrated book | Yes | Until removed | Removed | Yes |
+| `koreader_files` | For each imported EPUB or PDF, a fingerprint of the file (KOReader's partial MD5) and of its name, and the last place KOReader synced, with its device id | Yes | Until unlinked or the book is removed | Removed | Yes |
+| `shelves` | Shelves: name, and a smart shelf's rules | Yes | Until removed | Removed | Yes |
+| `shelf_books` | Which books are on which shelf | Yes | Until removed | Removed | Yes, with the shelves |
+
+### Highlights, notes and study
+
+| Table | What it holds | Personal | Kept | Deleting the account | In the download |
+| --- | --- | --- | --- | --- | --- |
+| `highlights` | Highlights: the passage, a little text either side, colour, note and tags | Yes | Until removed | Removed | Yes |
+| `highlight_reviews` | The daily review's schedule for each highlight it has shown: when shown, when due, whether retired | Yes | Until the highlight is removed | Removed | Yes, with the highlights |
+| `daily_review_picks` | Which highlights today's daily review picked, and which are done | Yes | Replaced each day | Removed | No: today's picks only |
+| `repo_highlights` | Highlights in a GitHub repository's files: path, commit, passage, colour, note | Yes | Until removed, or the repository is | Removed | Yes |
+| `github_repos` | GitHub repositories added: owner, name, branch or tag, commit shown, dates | Yes | Until removed | Removed | Yes |
+| `flashcards` | Flashcards: front, back, the page they came from, their schedule | Yes | Until removed | Removed | Yes |
+| `flashcard_reviews` | Each flashcard review: when, and the grade | Yes | Until the card is removed | Removed | Yes |
+| `vocabulary_words` | Words looked up: the word, its sentence and page, the definition, how often | Yes | Until removed, unless saving words is off | Removed | Yes (`vocabulary`) |
+| `xray_chapters` | A book's X-Ray, by chapter: people, places and terms, the model, a hash of the chapter's text, token counts | Yes | Until removed, or the book is | Removed | Yes |
+| `ask_threads` | Saved Ask conversations: each question and answer, with the pages they cite, when keeping them is on | Yes | Until removed, or keeping is turned off | Removed | Yes |
+| `ask_prompts` | Saved Ask prompts: name and text | Yes | Until removed | Removed | Yes |
+| `quiz_results` | Quiz results: each question, the answer picked, the chapter | Yes | Until removed, or the book is | Removed | Yes |
+| `notes` | Notes: title, and when made and changed | Yes | Until removed | Removed | Yes |
+| `note_pages` | A note's pages: the pen strokes, never an image | Yes | Until removed, or the note is | Removed with the notes | Yes, with the notes |
+| `note_page_texts` | The text an AI model read from a note page, the model, when, and a hash of the page | Yes | Until the page changes or is removed | Removed with the notes | Yes, with the notes |
+| `note_links` | Where a note is attached in a book: the page and a short passage, or a highlight | Yes | Until removed | Removed | Yes, with the notes |
+
+### Mail, feeds, voices and outside services
+
+| Table | What it holds | Personal | Kept | Deleting the account | In the download |
+| --- | --- | --- | --- | --- | --- |
+| `mail_addresses` | The account's Folio email address (its token) | Yes | Until turned off or replaced | Removed | Yes (`mailAddress`) |
+| `mail_items` | Mail waiting to be saved: a newsletter's HTML, or an attached book file and its name, with subject and sender | Yes | Until saved or discarded, at most 30 days (sweep) | Removed | What waits, without the HTML or file (`mailWaiting`) |
+| `feeds` | Feeds followed: address, title, when checked, problems | Yes | Until unfollowed | Removed | Yes |
+| `feed_items` | Posts found in a feed: title, link, author, summary, dates, saved or dismissed | Yes | Until unfollowed; the 200 newest of each feed | Removed | Yes, with the feeds |
+| `speech_usage` | Characters an online voice spoke each minute, never the text | Yes | 31 days, trimmed at the account's next use of an online voice | Removed | Yes |
+| `readwise_sync` | How many highlights went to Readwise and when, and the sync's state | Yes | Until the Readwise token is removed | Removed | Yes |
+
+### The server's own
+
+| Table | What it holds | Personal | Kept | Deleting the account | In the download |
+| --- | --- | --- | --- | --- | --- |
+| `task_runs` | Each scheduled task's last start, success and failure, with the last error, redacted | No | One row per task, replaced at each run | Not linked to accounts | No |
+| `schema_migrations` | Which migrations ran, with their checksums. Made by `scripts/db/migrate.ts`, not by a migration | No | For good | Not linked to accounts | No |
+| `paddle_events`, `subscriptions` | Billing, dropped by `0029_drop_billing.sql` | — | Gone | — | — |
+
+## Outside the database
+
+| Where | What it holds | Personal | Kept | Deleting the account | In the download |
+| --- | --- | --- | --- | --- | --- |
+| `AUDIOBOOKS_DIR` on disk | The audio of audiobooks and narrated EPUBs, by account and book | Yes | Until the audiobook or account is removed | Removed at once, after the database rows (`forgetUserAudio`) | No: the reader's own files |
+| `VOICES_DIR` on disk | The Folio voice's model files, the same for everyone | No | Until replaced by `pnpm voices:fetch` | Not linked to accounts | No |
+| `CONTENT_DIR` and the built app | The built-in catalogue's books, their pictures, Python's packages | No | Shipped with the app | Not linked to accounts | No |
+| `MAIL_CAPTURE_DIR` (`.mail`) | Mail written to disk instead of sent, with `MAIL_TRANSPORT=capture`, for development | Yes | Until deleted by hand | Not removed | No |
+| Folio's log (journald, or `docker logs`) | One JSON line a request: the path without its query, status, time, request id and account number; errors with keys and tokens redacted; never request bodies or a reader's text | Yes | 14 days, set by journald's `MaxRetentionSec` or Docker's log options on the server | Not removed: ages out | No |
+| The reverse proxy's access log | IP address and the path asked for | Yes | 14 days on agenticlibrary.app, set on the server | Not removed: ages out | No |
+| The error tracker (`ERROR_REPORTING_DSN`, optional) | An error, where in the code it happened, the request id and the page; never what was sent with the request | Yes | As the tracker its operator runs keeps them | Not removed: ages out | No |
+| Backups (restic, [scripts/backup/](../scripts/backup/)) | The database, `AUDIOBOOKS_DIR` and the KEK, encrypted | Yes | 7 daily, 4 weekly and 6 monthly copies on the server; the pull machine keeps its copies 2 months more (`MONTHS=2`) | **Not removed.** What a reader deletes stays in the backups for up to eight months | No |
+| The reader's browser | Downloaded books, audiobooks and repositories, offline highlights waiting to sync, reading speed, settings and places before sign-in, the Folio voice and Python's files | Yes | Until removed, sign-out, or 30 days offline, as the privacy page says for each | Private downloads are removed the next time Folio opens in that browser signed out, as it is after the deletion | No: they're on the reader's device |
+
+## Answering a reader's request
+
+- **A copy of their data**: the download on their account page. Their books download as EPUB from each book's page,
+  audiobooks from the files they uploaded.
+- **Delete it**: deleting the account removes every row in the tables above, except that the activity log keeps the
+  account's events, without the account, until they're a year old, and the sign-up link it used until the sweep. The
+  logs age out in 14 days, and the backups in up to eight months.
+- **Who else got it**: the privacy page's "Who else sees it" lists every outside service, and when each is sent
+  anything.
