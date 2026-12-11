@@ -73,13 +73,8 @@ Open risks:
 | S | Guessing or reusing a token or key | 32 random bytes with a prefix (`folio_at_`, `folio_ek_`), stored as SHA-256 and looked up by hash; tokens end after 30 days or 7 idle, keys after 180 days idle, both when the password changes (`src/server/access-tokens/store.ts`, `src/server/opds/keys.ts`) |
 | T | A read token changing data | Scope `read` or `write`, checked by the gate in `src/server/signed-in.ts`; OPDS keys only read the catalogue |
 | I | A token used from another site's page | A bearer request with a foreign `Origin` is refused (`src/server/auth.ts`); the cookie never works on OPDS or KOReader |
-| D | Flooding the API | 600 API reads an hour per account (`src/server/api/pacing.ts`); KOReader failures limited per IP and username, requests per key (`src/server/koreader/`); KOReader pushes capped at 8 KB |
+| D | Flooding the API | 600 API reads an hour per account; KOReader failures limited per IP and username, requests per key; all counted in Postgres, so they hold across restarts and processes (`src/server/pace.ts`); KOReader pushes capped at 8 KB |
 | E | Making a token without the account's password | Creating a token or key asks for the password, through the sign-in limits (`src/server/access-tokens/actions.ts`) |
-
-Open risks:
-
-- The API, KOReader, GitHub and quote-card limits live in memory, so a restart or a second process resets them:
-  [#163](https://github.com/orhunakkan/agentic-library/issues/163).
 
 Accepted: KOReader's protocol sends the same MD5 of the key on every request, like a password; Folio stores only a hash
 of it, and the key can be revoked. OPDS doesn't limit failed attempts, as its keys are 256 bits.
@@ -159,5 +154,6 @@ Open risks:
   Scripts still need the nonce.
 - **The KEK can be an environment variable.** `.env.example` describes the systemd credential, which keeps it out of the
   environment; `KEK` is for Docker and development.
-- **One server.** Folio runs as one process on one machine, so its availability is that machine's. Recovery is from
-  backups ([README "Backups"](../README.md#backups)); see #154 for two processes.
+- **One server.** Folio runs on one machine, as one process or two ([README "Running two
+  processes"](../README.md#running-two-processes)), so its availability is that machine's. Recovery is from backups,
+  with the targets in [README "Availability and recovery"](../README.md#availability-and-recovery).
