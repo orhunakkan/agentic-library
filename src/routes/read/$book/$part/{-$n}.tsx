@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { createFileRoute, type ErrorComponentProps } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { RouteError } from '~/client/components/ErrorPage'
@@ -11,6 +13,7 @@ import { readCopy } from '~/client/features/offline/store'
 import { Reader } from '~/client/features/reader/Reader'
 import { getReaderPage } from '~/server/functions'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
+import { pageI18n } from '~/shared/i18n/catalogs'
 
 const compared = new Set<string>()
 
@@ -34,15 +37,17 @@ export const Route = createFileRoute('/read/$book/$part/{-$n}')({
       return readerPageFromCopy(params.book, params.part, params.n)
     }
   },
-  head: ({ loaderData }) => {
+  head: ({ loaderData, match }) => {
     if (!loaderData) return {}
     const { view } = loaderData
     if (isPrivateBookSlug(view.book.slug))
       return { meta: [{ title: view.documentTitle }, { name: 'robots', content: 'noindex' }] }
+    const { title, author } = view.book
+    const { chapterTitle } = view
     return {
       meta: [
         { title: view.documentTitle },
-        { name: 'description', content: `${view.book.title} by ${view.book.author}: ${view.chapterTitle}` },
+        { name: 'description', content: pageI18n(match.context)._(msg`${title} by ${author}: ${chapterTitle}`) },
         { property: 'og:title', content: `${view.book.title} · ${view.chapterTitle}` },
         { property: 'og:type', content: 'book' },
         { property: 'og:image', content: `/og/book/${view.book.slug}.png` },
@@ -81,12 +86,13 @@ function ReaderNotFound() {
 }
 
 function ReaderError(props: ErrorComponentProps) {
+  const { t } = useLingui()
   if (!isOfflineMissing(props.error)) return <RouteError {...props} />
   return (
     <OfflineMissingPage
-      title="You’re offline"
-      text="This book isn’t downloaded on this device."
-      downloadsLabel="Downloaded books"
+      title={t`You’re offline`}
+      text={t`This book isn’t downloaded on this device.`}
+      downloadsLabel={t`Downloaded books`}
       testId="reader-offline"
     />
   )

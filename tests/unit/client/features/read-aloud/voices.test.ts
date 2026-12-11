@@ -1,3 +1,4 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it, vi } from 'vitest'
 import { rememberVoice, voiceChoiceKey } from '~/client/features/read-aloud/position-store'
 import {
@@ -24,6 +25,12 @@ import {
 import type { KeyVoicesState } from '~/shared/read-aloud/cloud'
 import { type FolioVoice, folioVoice } from '~/shared/read-aloud/folio-voices'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
+const said = (message: MessageDescriptor) => english._(message)
+const saidOrNull = (message: MessageDescriptor | null) => message && english._(message)
 
 const v = (name: string, lang: string, extra: Partial<VoiceLike> = {}): VoiceLike => ({
   name,
@@ -99,8 +106,8 @@ describe('vendorOf and onlineNote', () => {
     expect(vendorOf(v('Siri Voice 2', 'en-US'))).toBe('Apple')
     expect(vendorOf({ name: 'Ava', voiceURI: 'com.apple.voice.premium.en-US.Ava' })).toBe('Apple')
     expect(vendorOf(v('Mystery', 'en-US'))).toBeNull()
-    expect(onlineNote(google)).toBe('Online: the text is sent to Google to be spoken')
-    expect(onlineNote(v('Mystery', 'en', { localService: false }))).toBe(
+    expect(saidOrNull(onlineNote(google))).toBe('Online: the text is sent to Google to be spoken')
+    expect(saidOrNull(onlineNote(v('Mystery', 'en', { localService: false })))).toBe(
       'Online: the text is sent to its maker to be spoken',
     )
     expect(onlineNote(david)).toBeNull()
@@ -108,7 +115,7 @@ describe('vendorOf and onlineNote', () => {
 })
 
 describe('names', () => {
-  it('gives the region and language in English, and a voice name without the repeated language', () => {
+  it('gives the region and language in English or the locale given, and a voice name without the repeated language', () => {
     expect(regionName('en-GB')).toBe('United Kingdom')
     expect(regionName('en_US')).toBe('United States')
     expect(regionName('en')).toBeNull()
@@ -116,6 +123,8 @@ describe('names', () => {
     expect(languageName('en')).toBe('English')
     expect(languageName('x!')).toBe('x!')
     expect(regionName('en-001')).toBe('world')
+    expect(regionName('en-GB', 'de')).toBe('Vereinigtes Königreich')
+    expect(languageName('tr-TR', 'fr')).toBe('turc')
     expect(voiceName(aria)).toBe('Microsoft Aria Online (Natural)')
     expect(voiceName(google)).toBe('Google US English')
   })
@@ -205,9 +214,9 @@ describe('ElevenLabs voices', () => {
   })
 
   it('say where the text goes and what an hour costs at the chosen model', () => {
-    expect(cloudNote('eleven_v4_turbo')).toBe('Online: sent to ElevenLabs on your key · about $2.20 an hour')
-    expect(cloudNote('eleven_v4')).toBe('Online: sent to ElevenLabs on your key · about $4.30 an hour')
-    expect(cloudNote(null)).toBe('Online: sent to ElevenLabs on your key · about $2.20 an hour')
+    expect(said(cloudNote('eleven_v4_turbo'))).toBe('Online: sent to ElevenLabs on your key · about $2.20 an hour')
+    expect(said(cloudNote('eleven_v4'))).toBe('Online: sent to ElevenLabs on your key · about $4.30 an hour')
+    expect(said(cloudNote(null))).toBe('Online: sent to ElevenLabs on your key · about $2.20 an hour')
   })
 })
 
@@ -217,7 +226,7 @@ describe('Folio voices', () => {
   const thorsten = folioVoice('de_DE-thorsten-medium')
   if (!cori || !lj || !thorsten) throw new Error('in the catalogue')
 
-  it('are on-device menu entries with their region and gender', () => {
+  it('are on-device menu entries with their gender, which the menu names with their region', () => {
     expect(folioVoiceLike(cori)).toEqual({
       name: 'Cori',
       lang: 'en-GB',
@@ -225,9 +234,9 @@ describe('Folio voices', () => {
       localService: true,
       default: false,
       engine: 'local',
-      labels: 'United Kingdom · female',
+      gender: 'female',
     })
-    expect(folioVoiceLike(thorsten).labels).toBe('Germany')
+    expect(folioVoiceLike(thorsten).gender).toBeNull()
     expect(isLocalVoice(folioVoiceLike(cori))).toBe(true)
     expect(isLocalVoice({ engine: 'cloud' })).toBe(false)
     expect(isLocalVoice(null)).toBe(false)
@@ -345,11 +354,27 @@ describe('OpenAI and endpoint voices', () => {
 
   it('name the engine that speaks: the device, Folio, ElevenLabs, OpenAI or the reader’s endpoint', () => {
     const like = (voiceURI: string, engine: 'device' | 'cloud' | 'local') => ({ voiceURI, engine })
-    expect(engineName(null)).toBe('Device voice')
-    expect(engineName(like('Daniel', 'device'))).toBe('Device voice')
-    expect(engineName(like('folio:en_GB-cori-medium', 'local'))).toBe('Folio voice')
-    expect(engineName(like('elevenlabs:Aria01', 'cloud'))).toBe('ElevenLabs')
-    expect(engineName(like('openai:marin', 'cloud'))).toBe('OpenAI')
-    expect(engineName(like('endpoint:af_heart', 'cloud'))).toBe('Your endpoint')
+    expect(said(engineName(null))).toBe('Device voice')
+    expect(said(engineName(like('Daniel', 'device')))).toBe('Device voice')
+    expect(said(engineName(like('folio:en_GB-cori-medium', 'local')))).toBe('Folio voice')
+    expect(said(engineName(like('elevenlabs:Aria01', 'cloud')))).toBe('ElevenLabs')
+    expect(said(engineName(like('openai:marin', 'cloud')))).toBe('OpenAI')
+    expect(said(engineName(like('endpoint:af_heart', 'cloud')))).toBe('Your endpoint')
+  })
+})
+
+describe('the voices’ words in the pseudo-locale', () => {
+  it('leave no English but names', () => {
+    const like = (voiceURI: string, engine: 'device' | 'cloud' | 'local') => ({ voiceURI, engine })
+    const texts = [
+      onlineNote(google),
+      onlineNote(v('Mystery', 'en', { localService: false })),
+      cloudNote('eleven_v4_turbo'),
+      engineName(null),
+      engineName(like('folio:en_GB-cori-medium', 'local')),
+      engineName(like('endpoint:af_heart', 'cloud')),
+    ].flatMap((message) => (message ? [pseudo._(message)] : []))
+    /** "about" is in the price of an hour, which the API keys page shares and translates. */
+    expect(untranslatedWords(texts, ['Google', 'ElevenLabs', 'Folio', 'about'])).toEqual([])
   })
 })

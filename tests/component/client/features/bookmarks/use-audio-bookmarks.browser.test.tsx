@@ -12,7 +12,10 @@ import { useAudioBookmarks } from '~/client/features/bookmarks/use-audio-bookmar
 import type { BookmarkErrorCode } from '~/server/bookmarks/actions'
 import { type AudioBookmarkView, type EpisodeRef, MAX_AUDIO_BOOKMARKS_PER_USER } from '~/shared/bookmarks/audio'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountHookAt } from '../../../../support/client/router'
+
+const english = testI18n('en')
 
 /** The book's audio bookmarks, as the server function loads them; each test says what it answers. */
 const server = vi.hoisted(() => ({ getAudioBookmarks: vi.fn() }))
@@ -190,7 +193,7 @@ describe('useAudioBookmarks', () => {
 
     answer.resolve(audioBookmarkJson(409, { error: 'quota', scope: 'user', max: MAX_AUDIO_BOOKMARKS_PER_USER }))
     await vi.waitFor(() => expect(hook.current.items).toEqual([]))
-    await expect.element(page.getByRole('status')).toHaveTextContent(AUDIO_PROBLEM_TEXT['quota-user'])
+    await expect.element(page.getByRole('status')).toHaveTextContent(english._(AUDIO_PROBLEM_TEXT['quota-user']))
   })
 
   it('puts a removed bookmark back and says why when the server refuses', async () => {
@@ -208,7 +211,7 @@ describe('useAudioBookmarks', () => {
     expect(sent()).toEqual([{ path: '/account/bookmarks/audio/a1', method: 'POST', body: { intent: 'delete' } }])
     answer.resolve(audioBookmarkJson(500, { error: 'failed' }))
     await vi.waitFor(() => expect(ids(hook.current.items)).toEqual(['a1']))
-    await expect.element(page.getByRole('status')).toHaveTextContent(AUDIO_PROBLEM_TEXT.failed)
+    await expect.element(page.getByRole('status')).toHaveTextContent(english._(AUDIO_PROBLEM_TEXT.failed))
   })
 
   it('reloads when the page comes back after a minute away, until it unmounts', async () => {

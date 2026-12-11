@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { DEFAULT_PREFS, FONT_SIZES, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { SettingsPopover } from '~/client/features/reader/SettingsPopover'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 function Harness({
@@ -48,11 +49,13 @@ async function openSettings({
   showPanel = true,
   syncs = false,
   offersRecap = false,
+  locale,
 }: {
   prefs?: Partial<ReaderPrefs>
   showPanel?: boolean
   syncs?: boolean
   offersRecap?: boolean
+  locale?: TestLocale
 } = {}) {
   const update = vi.fn<(patch: Partial<ReaderPrefs>) => void>()
   mount(
@@ -63,9 +66,10 @@ async function openSettings({
       syncs={syncs}
       offersRecap={offersRecap}
     />,
+    { locale },
   )
   await trigger.click()
-  await expect.element(dialog).toBeVisible()
+  await expect.element(page.getByTestId('reader-settings-popover')).toBeVisible()
   return update
 }
 
@@ -312,5 +316,36 @@ describe('SettingsPopover at phone and desktop widths', () => {
     expect(popup.right).toBeLessThanOrEqual(window.innerWidth - SCREEN_EDGE)
     expect(popup.top).toBeGreaterThanOrEqual(SCREEN_EDGE)
     expect(popup.bottom).toBeLessThanOrEqual(window.innerHeight - SCREEN_EDGE)
+  })
+})
+
+/** Each way the settings show: with every part a signed-in reader with the panel gets, and with none of them. */
+const SETTINGS_STATES: [string, Parameters<typeof openSettings>[0]][] = [
+  ['signed in, beside the panel, with it shown', { showPanel: true, syncs: true, offersRecap: true }],
+  [
+    'signed in, beside the panel, with it hidden',
+    { showPanel: true, syncs: true, offersRecap: true, prefs: { sidebarHidden: true } },
+  ],
+  ['signed out, with no panel', { showPanel: false, syncs: false, offersRecap: false }],
+]
+
+const popover = page.getByTestId('reader-settings-popover')
+
+describe('the reading settings’ text', () => {
+  beforeEach(() => localStorage.removeItem('recap-offers'))
+
+  it.each(SETTINGS_STATES)('reads in English as it did before translation: %s', async (_state, options) => {
+    await openSettings(options)
+    expect(visibleText(popover.element() as HTMLElement)).toMatchSnapshot()
+  })
+
+  it.each(SETTINGS_STATES)('leaves no English in the pseudo-locale: %s', async (_state, options) => {
+    await openSettings({ ...options, locale: 'en-XA' })
+    /**
+     * The fonts' names, the same in every language. Without the stylesheet the font tiles run together, so the names
+     * are joined where one tile ends and the next begins.
+     */
+    const fonts = ['LiterataSource', 'SerifGeistAtkinson', 'HyperlegibleOpenDyslexic']
+    expect(untranslatedWords(visibleText(popover.element() as HTMLElement), fonts)).toEqual([])
   })
 })

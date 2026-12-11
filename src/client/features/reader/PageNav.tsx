@@ -1,3 +1,6 @@
+import type { I18n } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronLeft, ChevronRight, Share2 } from 'lucide-react'
 import { useId } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
@@ -40,11 +43,11 @@ function dotsTier(count: number, mode: ProgressMode): DotsTier | null {
   return DOTS_TIERS[mode === 'time' ? 'time' : 'short'].find(([most]) => count <= most) ?? null
 }
 
-function navLabel(target: NavTarget, direction: Direction): string {
-  if (target.kind === 'start') return 'Start of book'
-  if (target.kind === 'end') return 'End of book'
+function navLabel(i18n: I18n, target: NavTarget, direction: Direction): string {
+  if (target.kind === 'start') return i18n._(msg`Start of book`)
+  if (target.kind === 'end') return i18n._(msg`End of book`)
   if (target.kind === 'chapter') return target.title
-  return direction === 'prev' ? 'Previous page' : 'Next page'
+  return direction === 'prev' ? i18n._(msg`Previous page`) : i18n._(msg`Next page`)
 }
 
 export function BottomBar({
@@ -63,11 +66,12 @@ export function BottomBar({
   wordsPerMinute: number | null
   onProgressMode: (mode: ProgressMode) => void
 }) {
+  const { t, i18n } = useLingui()
   const { prev, next, progress, dots } = view.nav
   /** The way the book's pages go: in a right-to-left book next is on the left, page 1's dot on the right. */
   const progression = view.book.direction
   const ratio = progress.position / progress.total
-  const label = progressLabel(view, progressMode, wordsPerMinute)
+  const label = progressLabel(i18n, view, progressMode, wordsPerMinute)
   const tier = dotsTier(dots.length, progressMode)
   /** Tailwind's `sm` width. Measured here rather than in CSS: the book's time only exists after mount anyway. */
   const wide = useMediaQuery('(min-width: 640px)')
@@ -75,7 +79,8 @@ export function BottomBar({
 
   return (
     <nav
-      aria-label="Page navigation"
+      aria-label={t`Page navigation`}
+      data-testid="reader-page-nav"
       data-chrome
       className="fixed right-0 left-0 z-40 h-[60px] border-t border-r-line bg-r-page/92 backdrop-blur-[14px] min-[900px]:rail-shown:left-[288px] min-[900px]:ask-open:right-[380px]"
       style={{ bottom: 'var(--player-h)' }}
@@ -83,7 +88,7 @@ export function BottomBar({
       <div
         role="progressbar"
         data-testid="reader-progress"
-        aria-label="Progress in book"
+        aria-label={t`Progress in book`}
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.position}
@@ -121,33 +126,36 @@ export function BottomBar({
             </button>
           </p>
           <span id={hintId} hidden>
-            Changes what progress shows: the page, the percentage or the time left
+            <Trans>Changes what progress shows: the page, the percentage or the time left</Trans>
           </span>
           {dots.length > 1 && tier && (
             <ol
               dir={progression}
               data-testid="reader-page-dots"
               className={cn('hidden items-center', tier[1])}
-              aria-label="Pages in this chapter"
+              aria-label={t`Pages in this chapter`}
             >
-              {dots.map((dot, i) => (
-                <li key={dot.href}>
-                  <AppLink
-                    href={dot.href}
-                    data-testid="reader-page-dot"
-                    data-key={dot.href}
-                    preload={false}
-                    aria-label={`Page ${i + 1}`}
-                    aria-current={dot.current ? 'page' : undefined}
-                    className={cn(
-                      'box-content block h-1.5 rounded-full bg-clip-content py-[9px] transition-all forced-colors:forced-color-adjust-none',
-                      dot.current
-                        ? 'w-[18px] px-[3px] bg-r-accent forced-colors:bg-[Highlight]'
-                        : 'w-1.5 px-[9px] bg-r-line hover:bg-r-muted forced-colors:bg-[CanvasText]',
-                    )}
-                  />
-                </li>
-              ))}
+              {dots.map((dot, i) => {
+                const number = i + 1
+                return (
+                  <li key={dot.href}>
+                    <AppLink
+                      href={dot.href}
+                      data-testid="reader-page-dot"
+                      data-key={dot.href}
+                      preload={false}
+                      aria-label={t`Page ${number}`}
+                      aria-current={dot.current ? 'page' : undefined}
+                      className={cn(
+                        'box-content block h-1.5 rounded-full bg-clip-content py-[9px] transition-all forced-colors:forced-color-adjust-none',
+                        dot.current
+                          ? 'w-[18px] px-[3px] bg-r-accent forced-colors:bg-[Highlight]'
+                          : 'w-1.5 px-[9px] bg-r-line hover:bg-r-muted forced-colors:bg-[CanvasText]',
+                      )}
+                    />
+                  </li>
+                )
+              })}
             </ol>
           )}
           <button
@@ -157,7 +165,7 @@ export function BottomBar({
             className="hidden items-center gap-1.5 rounded-full px-2 py-1.5 text-[13px] text-r-muted transition hover:text-r-ink min-[900px]:inline-flex"
           >
             <Share2 className="size-4" aria-hidden />
-            Share
+            {t`Share`}
           </button>
         </div>
         <PageLink target={next} direction="next" goTo={goTo} progression={progression} />
@@ -183,10 +191,11 @@ function PageLink({
   goTo: (t: NavTarget, d: Turn) => void
   progression: TextDirection
 }) {
+  const { i18n } = useLingui()
   const content = (
     <>
       {direction === 'prev' && <Chevron direction={direction} progression={progression} />}
-      <span className="sr-only truncate sm:not-sr-only">{navLabel(target, direction)}</span>
+      <span className="sr-only truncate sm:not-sr-only">{navLabel(i18n, target, direction)}</span>
       {direction === 'next' && <Chevron direction={direction} progression={progression} />}
     </>
   )
@@ -224,6 +233,7 @@ function PageLink({
 export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (direction: Direction) => void }) {
   const cls =
     'fixed top-1/2 z-30 hidden size-14 -translate-y-1/2 place-items-center rounded-full border border-r-line bg-r-paper/70 text-r-ink shadow-sm backdrop-blur-md transition hover:border-r-accent/50 hover:bg-r-paper disabled:pointer-events-none disabled:opacity-0 min-[1280px]:grid min-[1000px]:rail-hidden:grid min-[1000px]:fullscreen:grid min-[900px]:ask-open:hidden! scroll-mode:hidden!'
+  const { i18n } = useLingui()
   const { prev, next } = view.nav
   /** The left arrow clears the Contents rail beside the page; in a right-to-left book it is the next one. */
   const leftSide = 'left-[calc(288px+20px)] rail-hidden:left-5 fullscreen:left-5'
@@ -233,7 +243,7 @@ export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (di
       <button
         type="button"
         data-testid="reader-previous-arrow"
-        aria-label={navLabel(prev, 'prev')}
+        aria-label={navLabel(i18n, prev, 'prev')}
         disabled={prev.kind === 'start'}
         onClick={() => turnPage('prev')}
         className={cn(cls, rtl ? 'right-5' : leftSide)}
@@ -243,7 +253,7 @@ export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (di
       <button
         type="button"
         data-testid="reader-next-arrow"
-        aria-label={navLabel(next, 'next')}
+        aria-label={navLabel(i18n, next, 'next')}
         disabled={next.kind === 'end'}
         onClick={() => turnPage('next')}
         className={cn(cls, rtl ? leftSide : 'right-5')}

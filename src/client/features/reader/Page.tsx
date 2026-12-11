@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useCallback, useRef } from 'react'
 import { RunButtons } from '~/client/features/run-code/RunButtons'
@@ -80,6 +81,16 @@ export function Page({
   )
 }
 
+/** A printed page's number below it, which a screen reader reads as "Page 7". */
+function PageNumber({ number }: { number: number }) {
+  return (
+    <Trans>
+      <span className="sr-only">Page </span>
+      {number}
+    </Trans>
+  )
+}
+
 export function PageBody({
   view,
   onFootnote,
@@ -91,7 +102,9 @@ export function PageBody({
   onRoot: OnRoot
   corner?: React.ReactNode
 }) {
+  const { t } = useLingui()
   const path = view.canonicalPath
+  const chapterNumber = view.chapterIndex + 1
   const rootRef = useCallback(
     (el: HTMLDivElement | null) => {
       if (!el) return
@@ -106,7 +119,7 @@ export function PageBody({
       {corner}
       {view.isChapterStart && (
         <header className="mb-10 font-sans">
-          <p className="eyebrow text-r-accent">Chapter {view.chapterIndex + 1}</p>
+          <p className="eyebrow text-r-accent">{t`Chapter ${chapterNumber}`}</p>
           <h1
             data-testid="reader-chapter-title"
             className="mt-3 font-reader text-[clamp(28px,1.6em,40px)] leading-[1.15] font-medium tracking-[-0.015em] text-balance text-r-ink"
@@ -125,8 +138,7 @@ export function PageBody({
             highlightRoot={rootRef}
           />
           <p data-testid="reader-page-number" className="mt-12 text-center font-sans text-[13px] text-r-muted tabular">
-            <span className="sr-only">Page </span>
-            {view.page.pageNumber}
+            <PageNumber number={view.page.pageNumber} />
           </p>
         </>
       ) : (

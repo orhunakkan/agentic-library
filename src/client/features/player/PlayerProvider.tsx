@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { startedByHand, upNextFrom } from '~/client/features/listen-queue/up-next'
@@ -19,11 +22,14 @@ export { type ReadAloudApi, usePlayer, usePlayerIfAny } from './player-context'
 export const PLAYER_HEIGHT = 74
 
 export function PlayerProvider({ children, signedIn = false }: { children: ReactNode; signedIn?: boolean }) {
+  const { t, i18n } = useLingui()
   const toast = useToast()
   const audioRef = useRef<HTMLAudioElement>(null)
   const speechRef = useRef<HTMLAudioElement>(null)
-  const latest = useRef({ signedIn, toast })
-  latest.current = { signedIn, toast }
+  const latest = useRef({ signedIn, toast, i18n })
+  latest.current = { signedIn, toast, i18n }
+  /** Says `message` in a toast, in the page's language at the time. */
+  const say = (message: MessageDescriptor) => latest.current.toast(latest.current.i18n._(message))
   const [expanded, setExpanded] = useState(false)
   const [focusBookmarks, setFocusBookmarks] = useState(false)
 
@@ -33,12 +39,12 @@ export function PlayerProvider({ children, signedIn = false }: { children: React
       queue: (item) => syncOutbox.add(item),
       signedIn,
       onBookFinished: (book) => void noteFinished(book.slug, book.title, latest.current),
-      onSleepEnded: () => latest.current.toast('Sleep timer ended'),
-      onNotice: (notice) => latest.current.toast(noticeMessage(notice)),
+      onSleepEnded: () => say(msg`Sleep timer ended`),
+      onNotice: (notice) => say(noticeMessage(notice)),
       lockScreen: (actions) => createLockScreen(navigator, actions),
       sourceOf: audioSource,
       upNext: (ended) => upNextFrom(listenQueue, browserStorage(), ended),
-      onUpNext: (title) => latest.current.toast(`Up next: ${title}`),
+      onUpNext: (title) => say(msg`Up next: ${title}`),
     }),
   )
   /** Loads the reader's listening queue for the whole app, so read aloud can play on into it. */
@@ -82,8 +88,8 @@ export function PlayerProvider({ children, signedIn = false }: { children: React
   useEffect(() => startedByHand(listenQueue, readingBook), [readingBook, queueState])
 
   useEffect(() => {
-    if (!reading.book && reading.problem) toast(problemMessage(reading.problem))
-  }, [reading.book, reading.problem, toast])
+    if (!reading.book && reading.problem) toast(t(problemMessage(reading.problem, i18n.locale)))
+  }, [reading.book, reading.problem, toast, t, i18n.locale])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--player-h', now.source ? `${PLAYER_HEIGHT}px` : '0px')

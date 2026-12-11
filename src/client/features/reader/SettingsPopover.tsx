@@ -1,5 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import { Switch } from '@base-ui/react/switch'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { BookOpen, Minus, Plus, ScrollText } from 'lucide-react'
 import { useId, useState } from 'react'
 import { recapOffersOn, setRecapOffers } from '~/client/features/ask/recap-offer'
@@ -11,12 +12,17 @@ import {
   FONT_FAMILIES,
   FONT_SIZES,
   FONT_OPTIONS as FONTS,
+  LAYOUT_NAMES,
   LAYOUT_OPTIONS as LAYOUTS,
+  LEADING_NAMES,
   LEADING_OPTIONS as LEADINGS,
+  MEASURE_NAMES,
   MEASURE_OPTIONS as MEASURES,
+  PROGRESS_NAMES,
   PROGRESS_OPTIONS,
   type ReaderPrefs,
   stepFontSize,
+  THEME_NAMES,
   THEME_OPTIONS as THEMES,
 } from './prefs'
 
@@ -46,7 +52,9 @@ export function SettingsPopover({
   onClosed,
   trigger,
 }: Props) {
+  const { t } = useLingui()
   const sizeIndex = FONT_SIZES.indexOf(prefs.fontSize as never)
+  const { fontSize } = prefs
   return (
     <Popover.Root
       open={open}
@@ -64,10 +72,10 @@ export function SettingsPopover({
             aria-modal="true"
             className="max-h-[var(--available-height)] w-[min(328px,calc(100vw-24px))] origin-[var(--transform-origin)] overflow-y-auto overscroll-contain rounded-2xl border border-r-line bg-r-paper p-5 font-sans text-r-ink shadow-[0_30px_70px_-24px_rgba(9,13,27,.45)] transition duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
           >
-            <Popover.Title className="sr-only">Reading settings</Popover.Title>
+            <Popover.Title className="sr-only">{t`Reading settings`}</Popover.Title>
 
             <RadioGroup
-              label="Theme"
+              label={t`Theme`}
               name="reader-theme"
               testId="reader-settings-theme"
               options={THEMES}
@@ -83,15 +91,15 @@ export function SettingsPopover({
                     )}
                     aria-hidden
                   >
-                    Aa
+                    {t({ message: 'Aa', comment: 'A sample of a theme’s text: a capital and a small letter' })}
                   </span>
-                  <span className="text-[12.5px]">{theme.label}</span>
+                  <span className="text-[12.5px]">{t(THEME_NAMES[theme.value])}</span>
                 </>
               )}
             </RadioGroup>
 
             <RadioGroup
-              label="Font"
+              label={t`Font`}
               name="reader-font"
               testId="reader-settings-font"
               options={FONTS}
@@ -106,17 +114,22 @@ export function SettingsPopover({
               )}
             </RadioGroup>
 
-            <Group label="Font size">
+            <Group label={t`Font size`}>
               {() => (
                 <div className="flex items-center gap-3">
                   <StepButton
-                    label="Decrease font size"
+                    label={t`Decrease font size`}
                     testId="reader-settings-font-smaller"
                     disabled={sizeIndex <= 0}
                     onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, -1) })}
                   >
                     <Minus className="size-4" />
-                    <span className="font-serif text-[13px]">A</span>
+                    <span className="font-serif text-[13px]">
+                      {t({
+                        message: 'A',
+                        comment: 'A capital letter, small, on the button that makes the text smaller',
+                      })}
+                    </span>
                   </StepButton>
                   <div className="flex flex-1 items-center gap-1" aria-hidden>
                     {FONT_SIZES.map((size, i) => (
@@ -130,45 +143,50 @@ export function SettingsPopover({
                     ))}
                   </div>
                   <StepButton
-                    label="Increase font size"
+                    label={t`Increase font size`}
                     testId="reader-settings-font-larger"
                     disabled={sizeIndex >= FONT_SIZES.length - 1}
                     onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, 1) })}
                   >
-                    <span className="font-serif text-[17px]">A</span>
+                    <span className="font-serif text-[17px]">
+                      {t({
+                        message: 'A',
+                        comment: 'A capital letter, large, on the button that makes the text larger',
+                      })}
+                    </span>
                     <Plus className="size-4" />
                   </StepButton>
                   <span className="sr-only" aria-live="polite" data-testid="reader-settings-font-size">
-                    Font size {prefs.fontSize} pixels
+                    {t`Font size ${fontSize} pixels`}
                   </span>
                 </div>
               )}
             </Group>
 
             <RadioGroup
-              label="Line spacing"
+              label={t`Line spacing`}
               name="reader-leading"
               testId="reader-settings-line-spacing"
               options={LEADINGS}
               value={prefs.leading}
               onChange={(leading) => update({ leading })}
             >
-              {(l) => <span className="text-[13px]">{l.label}</span>}
+              {(l) => <span className="text-[13px]">{t(LEADING_NAMES[l.value])}</span>}
             </RadioGroup>
 
             <RadioGroup
-              label="Page width"
+              label={t`Page width`}
               name="reader-measure"
               testId="reader-settings-page-width"
               options={MEASURES}
               value={prefs.measure}
               onChange={(measure) => update({ measure })}
             >
-              {(m) => <span className="text-[13px]">{m.label}</span>}
+              {(m) => <span className="text-[13px]">{t(MEASURE_NAMES[m.value])}</span>}
             </RadioGroup>
 
             <RadioGroup
-              label="Reading mode"
+              label={t`Reading mode`}
               name="reader-layout"
               testId="reader-settings-mode"
               options={LAYOUTS}
@@ -183,13 +201,13 @@ export function SettingsPopover({
                   ) : (
                     <ScrollText className="size-5" aria-hidden />
                   )}
-                  <span className="text-[13px]">{layout.label}</span>
+                  <span className="text-[13px]">{t(LAYOUT_NAMES[layout.value])}</span>
                 </>
               )}
             </RadioGroup>
 
             <RadioGroup
-              label="Progress"
+              label={t`Progress`}
               name="reader-progress"
               testId="reader-settings-progress"
               options={PROGRESS_OPTIONS}
@@ -198,11 +216,11 @@ export function SettingsPopover({
               columns={3}
               last={!showPanel && !offersRecap}
             >
-              {(option) => <span className="text-[13px]">{option.label}</span>}
+              {(option) => <span className="text-[13px]">{t(PROGRESS_NAMES[option.value])}</span>}
             </RadioGroup>
 
             {showPanel && (
-              <Group label="Panel" last={!offersRecap}>
+              <Group label={t`Panel`} last={!offersRecap}>
                 {() => (
                   <button
                     type="button"
@@ -211,14 +229,14 @@ export function SettingsPopover({
                     onClick={() => update({ sidebarHidden: !prefs.sidebarHidden })}
                     className="flex w-full items-center justify-between rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px] transition hover:border-r-accent/50"
                   >
-                    Contents panel
+                    {t`Contents panel`}
                     <span
                       className={cn(
                         'rounded-full px-2.5 py-0.5 text-[12px] font-semibold',
                         prefs.sidebarHidden ? 'bg-r-line text-r-muted' : 'bg-r-accent text-r-paper',
                       )}
                     >
-                      {prefs.sidebarHidden ? 'Off' : 'On'}
+                      {prefs.sidebarHidden ? t`Off` : t`On`}
                     </span>
                   </button>
                 )}
@@ -226,14 +244,14 @@ export function SettingsPopover({
             )}
 
             {offersRecap && (
-              <Group label="Ask" last>
+              <Group label={t({ message: 'Ask', comment: 'The settings for Ask this book' })} last>
                 {() => <RecapSwitch />}
               </Group>
             )}
 
             {syncs && (
               <p className="mt-5 border-t border-r-line pt-3 text-[13px] leading-snug text-r-muted">
-                Theme, font, line spacing and page width follow you to your other devices.
+                <Trans>Theme, font, line spacing and page width follow you to your other devices.</Trans>
               </p>
             )}
           </Popover.Popup>
@@ -245,8 +263,9 @@ export function SettingsPopover({
 
 /** The recap offer's on/off switch, kept in this browser like the Ask panel's place. */
 function RecapSwitch() {
+  const { t } = useLingui()
   const [on, setOn] = useState(() => recapOffersOn(browserStorage()))
-  const label = 'Offer a recap after a week away'
+  const label = t`Offer a recap after a week away`
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: Switch.Root renders the switch button this label wraps
     <label className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]">

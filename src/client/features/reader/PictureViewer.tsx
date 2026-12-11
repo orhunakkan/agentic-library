@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { X } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { isPlainClick } from '~/client/components/AppLink'
@@ -34,6 +35,7 @@ export function usePictureLinks(area: RefObject<HTMLElement | null>) {
 }
 
 export function PictureViewer({ picture, onClose }: { picture: OpenPicture | null; onClose: () => void }) {
+  const { t } = useLingui()
   const dialog = useRef<HTMLDialogElement>(null)
   const image = useRef<HTMLImageElement>(null)
   const [actual, setActual] = useState(false)
@@ -62,7 +64,7 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
     return () => window.removeEventListener('resize', measure)
   }, [picture, measure])
 
-  const label = picture?.caption || picture?.alt || 'Picture'
+  const label = picture?.caption || picture?.alt || t`Picture`
   return (
     <dialog
       ref={dialog}
@@ -119,7 +121,7 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
       <button
         type="button"
         data-testid="reader-picture-close"
-        aria-label="Close picture"
+        aria-label={t`Close picture`}
         onClick={onClose}
         className="fixed top-3 right-3 grid size-11 place-items-center rounded-full bg-black/60 text-white transition hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white"
       >

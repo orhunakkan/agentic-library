@@ -1,5 +1,6 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { Tabs } from '@base-ui/react/tabs'
+import { useLingui } from '@lingui/react/macro'
 import { ArrowLeft, Bookmark, BookUser, ChevronsLeft, Highlighter, List, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -20,6 +21,7 @@ export function ContentsDrawer({
   open: boolean
   onOpenChange: (open: boolean) => void
 } & TabProps) {
+  const { t } = useLingui()
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="left">
       <Drawer.Portal>
@@ -31,7 +33,7 @@ export function ContentsDrawer({
             initialFocus={() => document.querySelector<HTMLElement>('[data-note-editor] textarea') ?? true}
             className="pointer-events-auto flex h-full w-[86%] max-w-[330px] flex-col bg-r-page text-r-ink shadow-2xl outline-none [transform:translateX(var(--drawer-swipe-movement-x))] transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)] data-ending-style:[transform:translateX(-100%)] data-starting-style:[transform:translateX(-100%)]"
           >
-            <Drawer.Title className="sr-only">Contents</Drawer.Title>
+            <Drawer.Title className="sr-only">{t`Contents`}</Drawer.Title>
             <TocPanel view={view} onClose={() => onOpenChange(false)} {...tabs} />
           </Drawer.Popup>
         </Drawer.Viewport>
@@ -58,7 +60,17 @@ const tabClass =
 /** The Highlights, X-Ray and Bookmarks tabs' panels, each a list that scrolls on its own. */
 const panelClass = 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 outline-none'
 
-function Segment({ icon: Icon, label, count = 0 }: { icon: typeof List; label: string; count?: number }) {
+function Segment({
+  icon: Icon,
+  label,
+  tab,
+  count = 0,
+}: {
+  icon: typeof List
+  label: string
+  tab: TocTab
+  count?: number
+}) {
   return (
     <>
       <Icon className="size-[18px]" aria-hidden />
@@ -66,7 +78,7 @@ function Segment({ icon: Icon, label, count = 0 }: { icon: typeof List; label: s
       {count > 0 && (
         <span
           data-testid="contents-tab-count"
-          data-key={label.toLowerCase()}
+          data-key={tab}
           className="absolute top-1.5 left-[calc(50%+3px)] min-w-[18px] rounded-full bg-r-accent px-1 text-center text-[10.5px] leading-4 font-semibold text-r-paper tabular"
         >
           {count}
@@ -89,6 +101,7 @@ export function TocPanel({
   xray,
   offline,
 }: { view: ReaderView; onCollapse?: () => void; onClose?: () => void } & TabProps) {
+  const { t } = useLingui()
   const listRef = useRef<HTMLElement>(null)
   const tab = highlights === null || (chosen === 'xray' && xray === null) ? 'contents' : chosen
 
@@ -120,8 +133,8 @@ export function TocPanel({
             type="button"
             data-testid="contents-hide"
             onClick={onCollapse}
-            aria-label="Hide contents panel"
-            title="Hide contents panel"
+            aria-label={t`Hide contents panel`}
+            title={t`Hide contents panel`}
             className="grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
           >
             <ChevronsLeft className="size-4" />
@@ -132,7 +145,7 @@ export function TocPanel({
             type="button"
             data-testid="contents-close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t`Close`}
             className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60"
           >
             <X className="size-5" />
@@ -141,21 +154,21 @@ export function TocPanel({
       </div>
       <Tabs.Root value={tab} onValueChange={(value) => onTab(value as TocTab)} className="flex min-h-0 flex-1 flex-col">
         {highlights === null ? (
-          <p className="eyebrow px-5 pt-5 pb-2 text-r-muted">Contents</p>
+          <p className="eyebrow px-5 pt-5 pb-2 text-r-muted">{t`Contents`}</p>
         ) : (
           <Tabs.List className={cn('mb-2 grid border-b border-r-line', xray === null ? 'grid-cols-3' : 'grid-cols-4')}>
             <Tabs.Tab value="contents" data-testid="contents-tab" data-key="contents" className={tabClass}>
-              <Segment icon={List} label="Contents" />
+              <Segment icon={List} label={t`Contents`} tab="contents" />
             </Tabs.Tab>
             <Tabs.Tab value="highlights" data-testid="contents-tab" data-key="highlights" className={tabClass}>
-              <Segment icon={Highlighter} label="Highlights" count={highlightCount} />
+              <Segment icon={Highlighter} label={t`Highlights`} tab="highlights" count={highlightCount} />
             </Tabs.Tab>
             <Tabs.Tab value="bookmarks" data-testid="contents-tab" data-key="bookmarks" className={tabClass}>
-              <Segment icon={Bookmark} label="Bookmarks" count={bookmarkCount} />
+              <Segment icon={Bookmark} label={t`Bookmarks`} tab="bookmarks" count={bookmarkCount} />
             </Tabs.Tab>
             {xray !== null && (
               <Tabs.Tab value="xray" data-testid="contents-tab" data-key="xray" className={tabClass}>
-                <Segment icon={BookUser} label="X-Ray" />
+                <Segment icon={BookUser} label={t`X-Ray`} tab="xray" />
               </Tabs.Tab>
             )}
           </Tabs.List>
@@ -164,7 +177,7 @@ export function TocPanel({
           <ReaderSearch slug={view.book.slug} paged={view.page.kind === 'paged'} offline={offline} onNavigate={onClose}>
             <nav
               ref={listRef}
-              aria-label="Contents"
+              aria-label={t`Contents`}
               className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6"
             >
               <ol>

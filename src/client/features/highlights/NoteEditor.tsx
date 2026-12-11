@@ -1,5 +1,7 @@
+import { useLingui } from '@lingui/react/macro'
 import { useEffect, useId, useRef, useState } from 'react'
 import { MAX_NOTE, NOTE_COUNT_FROM } from '~/shared/highlights/limits'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { codePointCount } from '~/shared/lib/code-point-count'
 
 export function NoteEditor({
@@ -13,12 +15,16 @@ export function NoteEditor({
   onSave: (note: string) => Promise<boolean>
   onCancel: () => void
 }) {
+  const { t, i18n } = useLingui()
   const id = useId()
   const box = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState(initial)
   const [saving, setSaving] = useState(false)
   const count = codePointCount(text)
   const over = count > MAX_NOTE
+  const numbers = new Intl.NumberFormat(intlLocale(i18n.locale))
+  const typed = numbers.format(count)
+  const limit = numbers.format(MAX_NOTE)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: focus once, when it opens
   useEffect(() => {
@@ -50,7 +56,7 @@ export function NoteEditor({
   return (
     <div data-note-editor className="mt-2 space-y-2">
       <label htmlFor={id} className="sr-only">
-        Note
+        {t`Note`}
       </label>
       <textarea
         ref={box}
@@ -80,7 +86,7 @@ export function NoteEditor({
           disabled={saving || over}
           className="inline-flex h-9 items-center rounded-full bg-r-accent px-4 text-[13px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-50"
         >
-          Save
+          {t`Save`}
         </button>
         <button
           type="button"
@@ -88,7 +94,7 @@ export function NoteEditor({
           onClick={onCancel}
           className="inline-flex h-9 items-center rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
         >
-          Cancel
+          {t`Cancel`}
         </button>
         {count >= NOTE_COUNT_FROM && (
           <p
@@ -96,7 +102,7 @@ export function NoteEditor({
             data-testid="note-count"
             className={over ? 'ml-auto text-[12px] text-r-emph' : 'ml-auto text-[12px] text-r-muted'}
           >
-            {count.toLocaleString('en-US')} / {MAX_NOTE.toLocaleString('en-US')}
+            {t`${typed} / ${limit}`}
           </p>
         )}
       </div>

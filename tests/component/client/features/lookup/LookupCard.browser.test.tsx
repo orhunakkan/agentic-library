@@ -7,6 +7,7 @@ import {
   noEntryText,
   SIGNED_OUT_TEXT,
   translatedByText,
+  translateOptionsIn,
   translatePrivacyText,
   wordNotice,
 } from '~/client/features/lookup/lookup-messages'
@@ -23,12 +24,16 @@ import type {
 } from '~/shared/lookup/contract'
 import type { WordView } from '~/shared/vocabulary/contract'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 /** Which model and key the reader has, as the server function reports it. The card asks for it when it first opens. */
 const setupMock = vi.hoisted(() => ({ getAskSetup: vi.fn<() => Promise<Setup>>() }))
 
 vi.mock('~/server/account-functions', () => ({ getAskSetup: setupMock.getAskSetup }))
+
+/** The card's English messages, for the lines the tests find by their text. */
+const english = testI18n('en')
 
 const BOOK = 'essays'
 const HREF = '/read/essays/history/2'
@@ -227,11 +232,13 @@ async function openCard({
   signedIn = true,
   desktop = true,
   explainDisabled = false,
+  locale = 'en',
 }: {
   target?: Omit<LookupTarget, 'rect'>
   signedIn?: boolean
   desktop?: boolean
   explainDisabled?: boolean
+  locale?: TestLocale
 } = {}) {
   const onExplain = vi.fn<(term: string, quote: string) => void>()
   await mountAt(
@@ -243,7 +250,7 @@ async function openCard({
       explainDisabled={explainDisabled}
       onExplain={onExplain}
     />,
-    { viewer: signedIn ? { username: 'reader' } : null },
+    { viewer: signedIn ? { username: 'reader' } : null, locale },
   )
   await page.getByRole('button', { name: 'Look up' }).click()
   return onExplain
@@ -341,12 +348,12 @@ describe('LookupCard', () => {
     await expect.element(language).toHaveValue('')
     /** The prompt and privacy note are plain text in the panel. */
     await expect.element(panel.getByText('Choose a language to translate into.')).toBeVisible()
-    await expect.element(panel.getByText(translatePrivacyText('anthropic'))).toBeVisible()
+    await expect.element(panel.getByText(english._(translatePrivacyText('anthropic')))).toBeVisible()
     expect(sentTo(TRANSLATE_URL)).toEqual([])
 
     await language.selectOptions('fr')
     await expect.element(panel.getByText('sérendipité')).toBeVisible()
-    await expect.element(panel.getByText(translatedByText('Claude Opus 5.5', 'anthropic'))).toBeVisible()
+    await expect.element(panel.getByText(english._(translatedByText('Claude Opus 5.5', 'anthropic')))).toBeVisible()
     expect(sentTo(TRANSLATE_URL)).toEqual([{ book: BOOK, text: 'serendipity', context: CONTEXT, to: 'fr' }])
     expect(localStorage.getItem(LOOKUP_PREFS_KEY)).toBe(JSON.stringify({ to: 'fr' }))
     await expect.element(language.getByRole('option', { name: 'Choose a language' })).not.toBeInTheDocument()
@@ -382,8 +389,8 @@ describe('LookupCard', () => {
     replies.word = () => wordJson(200, { state: 'not-found' })
     await openCard()
     /** The not-found lines are plain text in the panel. */
-    await expect.element(panel.getByText(noEntryText('serendipity'))).toBeVisible()
-    await expect.element(panel.getByText(NO_ENTRY_HINT)).toBeVisible()
+    await expect.element(panel.getByText(english._(noEntryText('serendipity')))).toBeVisible()
+    await expect.element(panel.getByText(english._(NO_ENTRY_HINT))).toBeVisible()
   })
 
   it('offers a Wikipedia search when there is no article', async () => {
@@ -411,7 +418,7 @@ describe('LookupCard', () => {
     it('says the dictionary is busy, and Retry looks the word up again', async () => {
       replies.word = () => wordJson(503, { error: 'busy' })
       await openCard()
-      await expectNotice(wordNotice('dictionary', 'busy').text)
+      await expectNotice(english._(wordNotice('dictionary', 'busy').text))
       replies.word = wordReply
       await retry.click()
       await expect.element(panel.getByRole('heading', { name: 'Noun' })).toBeVisible()
@@ -429,7 +436,7 @@ describe('LookupCard', () => {
       const retryAt = '2026-11-26T15:30:00.000Z'
       replies.word = () => wordJson(429, { error: 'rate', retryAt })
       await openCard()
-      await expectNotice(wordNotice('dictionary', 'rate', new Date(retryAt)).text)
+      await expectNotice(english._(wordNotice('dictionary', 'rate', new Date(retryAt)).text))
       await expect.element(retry).not.toBeInTheDocument()
     })
 
@@ -554,7 +561,7 @@ describe('LookupCard', () => {
     await openCard({ signedIn: false })
     for (const name of ['Dictionary', 'Wikipedia', 'Translate']) {
       await tab(name).click()
-      await expect.element(panel.getByText(SIGNED_OUT_TEXT)).toBeVisible()
+      await expect.element(panel.getByText(english._(SIGNED_OUT_TEXT))).toBeVisible()
       await expect
         .element(panel.getByRole('link', { name: 'Sign in' }))
         .toHaveAttribute('href', `/login?next=${encodeURIComponent(HREF)}`)
@@ -722,7 +729,7 @@ describe('LookupCard', () => {
       const device = engines.getByRole('radio', { name: 'This device' })
       await expect.element(key).toBeChecked()
       await expect.element(passageCard.getByText('Es gibt einen Geist.')).toBeVisible()
-      await expect.element(passageCard.getByText(translatePrivacyText('anthropic'))).toBeVisible()
+      await expect.element(passageCard.getByText(english._(translatePrivacyText('anthropic')))).toBeVisible()
 
       await device.click()
       await expect.element(device).toBeChecked()
@@ -783,7 +790,7 @@ describe('LookupCard', () => {
       await expect.element(passageCard.getByText('Translating uses your own Anthropic key.')).toBeVisible()
       await expect.element(passageCard.getByText('Or translate on this device, without a key.')).not.toBeInTheDocument()
       await expect.element(engines).not.toBeInTheDocument()
-      await expect.element(passageCard.getByText(translatePrivacyText('anthropic'))).toBeVisible()
+      await expect.element(passageCard.getByText(english._(translatePrivacyText('anthropic')))).toBeVisible()
       expect(sentTo(TRANSLATE_URL)).toEqual([])
     })
 
@@ -813,7 +820,7 @@ describe('LookupCard', () => {
     it('still asks a signed-out reader to sign in, and asks nothing of the device', async () => {
       const translator = deviceTranslator('available')
       await openCard({ target: PASSAGE, signedIn: false })
-      await expect.element(passageCard.getByText(SIGNED_OUT_TEXT)).toBeVisible()
+      await expect.element(passageCard.getByText(english._(SIGNED_OUT_TEXT))).toBeVisible()
       expect(translator.availability).not.toHaveBeenCalled()
     })
   })
@@ -872,5 +879,376 @@ describe('LookupCard', () => {
       await expect.element(wordCard).not.toBeInTheDocument()
       await expect.element(readerPage).toHaveFocus()
     })
+  })
+})
+
+/**
+ * The card's own text in each state, in English and in the pseudo-locale. What the reader looked up, and what the
+ * dictionary, Wikipedia, the translator and the book answered, is accented, as data stays as it is in every language.
+ */
+const ACCENTED = 'śéŕéńđĩṕĩţý'
+const ACCENTED_CONTEXT = 'Ĩţ ŵàś ṕúŕé śéŕéńđĩṕĩţý.'
+const ACCENTED_TERM: Omit<LookupTarget, 'rect'> = {
+  kind: 'term',
+  text: ACCENTED,
+  term: ACCENTED,
+  context: ACCENTED_CONTEXT,
+  path: HREF,
+}
+const ACCENTED_PASSAGE: Omit<LookupTarget, 'rect'> = {
+  kind: 'passage',
+  text: 'Ţĥéŕé ĩś óńé ḿĩńđ çóḿḿóń ţó àłł.',
+  term: null,
+  context: null,
+  path: HREF,
+}
+const ACCENTED_PARAGRAPHS: Omit<LookupTarget, 'rect'> = {
+  ...ACCENTED_PASSAGE,
+  text: 'Ţĥéŕé ĩś óńé ḿĩńđ.\n\nÉŵéŕý ḿàń ĩś àń ĩńłéţ.',
+}
+const ACCENTED_DICTIONARY: DictionaryEntry = {
+  ...DICTIONARY,
+  term: ACCENTED,
+  senses: [
+    {
+      partOfSpeech: 'Ńóúń',
+      definitions: [{ text: 'À ĥàṕṕý àççĩđéńţ.' }, { text: 'Śĩḿṕłé ṕàśţ óƒ ŕúń.', lemma: 'ŕúń' }],
+    },
+  ],
+}
+const ACCENTED_WIKIPEDIA: WikipediaSummary = {
+  ...WIKIPEDIA,
+  title: 'Śéŕéńđĩṕĩţý',
+  description: 'Úńṕłàńńéđ ƒóŕţúńàţé đĩśçóŕéŕý',
+  extract: 'Śéŕéńđĩṕĩţý ĩś àń úńṕłàńńéđ đĩśçóŕéŕý.',
+}
+const accentedWord: Reply = (request) =>
+  wordJson(200, request.source === 'wikipedia' ? ACCENTED_WIKIPEDIA : ACCENTED_DICTIONARY)
+const accentedTranslation: Reply = () => translateJson(200, { translation: 'Ŝéŕéńđĩṕĩţé.', model: 'claude-opus-5-5' })
+const ENDPOINT: Setup = {
+  ...CLAUDE,
+  keys: { anthropic: false, openai: false, compatible: true },
+  model: 'compatible',
+  endpointModel: 'łłàḿà-4',
+  provider: 'compatible',
+}
+const OPENAI_NO_KEY: Setup = { ...NO_KEY, model: 'gpt-6-luna', provider: 'openai' }
+
+interface TextState {
+  setup?: Setup
+  /** The language and engine the reader chose before, as stored. */
+  prefs?: Record<string, string>
+  device?: 'available' | 'downloadable' | 'unavailable'
+  /** How the device's translator behaves past its availability: a download in progress, or a failure. */
+  onDevice?: (translator: ReturnType<typeof deviceTranslator>) => void
+  word?: Reply
+  translate?: Reply
+  target?: Omit<LookupTarget, 'rect'>
+  signedIn?: boolean
+  desktop?: boolean
+  explainDisabled?: boolean
+  /** What to do once the card is open, ending when the state is on show; waits by test id, in either locale. */
+  show?: () => Promise<void>
+}
+
+const showing = (testId: string) => expect.element(page.getByTestId(testId).first()).toBeVisible()
+/** Opens a tab by its key, which reads the same in every locale. */
+async function tabTo(key: string) {
+  await showing('lookup-tab')
+  const found = document.querySelector(`[data-testid="lookup-tab"][data-key="${key}"]`)
+  if (!found) throw new Error(`No ${key} tab`)
+  await page.elementLocator(found).click()
+}
+const translateError = (code: TranslateErrorCode, status: number) => () => translateJson(status, { error: code })
+const wordError = (code: WordErrorCode, status: number) => () => wordJson(status, { error: code })
+const showingNotice = () => showing('lookup-notice')
+
+const TEXT_STATES: [string, TextState][] = [
+  ['a word’s entry, saved, with a lemma', { show: () => showing('lookup-word-saved') }],
+  [
+    'a word’s entry removed from the reader’s words',
+    {
+      show: async () => {
+        await showing('lookup-word-remove')
+        await page.getByTestId('lookup-word-remove').click()
+        await expect.element(page.getByTestId('lookup-word-remove')).not.toBeInTheDocument()
+      },
+    },
+  ],
+  ['a word being looked up', { word: () => new Promise<Response>(() => {}), show: () => showing('lookup-loading') }],
+  [
+    'an entry in another language',
+    {
+      word: () =>
+        wordJson(200, { ...ACCENTED_DICTIONARY, otherLanguage: true, language: 'fr', languageName: 'Ƒŕéńçĥ' }),
+      show: () => showing('lookup-word-saved'),
+    },
+  ],
+  [
+    'no dictionary entry',
+    { word: () => wordJson(200, { state: 'not-found' }), show: () => showing('lookup-not-found') },
+  ],
+  [
+    'Wikipedia’s summary',
+    {
+      show: async () => {
+        await tabTo('wikipedia')
+        await showing('lookup-open-wikipedia')
+      },
+    },
+  ],
+  [
+    'no Wikipedia article',
+    {
+      word: () => wordJson(200, { state: 'not-found', searchUrl: 'https://en.wikipedia.org/w/index.php?search=x' }),
+      show: async () => {
+        await tabTo('wikipedia')
+        await showing('lookup-search-wikipedia')
+      },
+    },
+  ],
+  [
+    'an ambiguous Wikipedia title',
+    {
+      word: () => wordJson(200, { state: 'ambiguous', title: 'Ŕúń', url: 'https://en.wikipedia.org/wiki/Run' }),
+      show: async () => {
+        await tabTo('wikipedia')
+        await showing('lookup-wikipedia-choices')
+      },
+    },
+  ],
+  ['the dictionary busy', { word: wordError('busy', 503), show: () => showing('lookup-retry') }],
+  ['the dictionary out of reach', { word: wordError('unavailable', 502), show: () => showing('lookup-retry') }],
+  ['the hourly lookup limit', { word: wordError('rate', 429), show: showingNotice }],
+  ['a removed book', { word: wordError('not_found', 404), show: showingNotice }],
+  ['signed out', { signedIn: false, show: () => showing('lookup-sign-in') }],
+  ['Explain in context turned off', { explainDisabled: true, show: () => showing('lookup-word-saved') }],
+  ['on a phone', { desktop: false, show: () => showing('lookup-word-saved') }],
+  [
+    'Translate with no language chosen',
+    {
+      show: async () => {
+        await tabTo('translate')
+        await showing('lookup-choose-language')
+      },
+    },
+  ],
+  [
+    'Translate, translating',
+    {
+      prefs: { to: 'de' },
+      translate: () => new Promise<Response>(() => {}),
+      show: async () => {
+        await tabTo('translate')
+        await showing('lookup-loading')
+      },
+    },
+  ],
+  [
+    'Translate, translated with a key',
+    {
+      prefs: { to: 'de' },
+      show: async () => {
+        await tabTo('translate')
+        await showing('lookup-translated-by')
+      },
+    },
+  ],
+  [
+    'Translate, translated on an endpoint',
+    {
+      setup: ENDPOINT,
+      prefs: { to: 'de' },
+      show: async () => {
+        await tabTo('translate')
+        await showing('lookup-translated-by')
+      },
+    },
+  ],
+  [
+    'Translate without a key',
+    {
+      setup: OPENAI_NO_KEY,
+      show: async () => {
+        await tabTo('translate')
+        await showing('lookup-add-key')
+      },
+    },
+  ],
+  [
+    'Translate without an endpoint',
+    {
+      setup: { ...ENDPOINT, hasKey: false },
+      show: async () => {
+        await tabTo('translate')
+        await showing('lookup-add-key')
+      },
+    },
+  ],
+  ...(
+    [
+      ['key_rejected', 401, CLAUDE],
+      ['key_rejected', 401, ENDPOINT],
+      ['refused', 422, CLAUDE],
+      ['refused', 422, ENDPOINT],
+      ['billing', 402, CLAUDE],
+      ['billing', 402, ENDPOINT],
+      ['busy', 503, CLAUDE],
+      ['busy', 503, ENDPOINT],
+      ['unreachable', 502, ENDPOINT],
+      ['rate', 429, CLAUDE],
+      ['not_found', 404, CLAUDE],
+      ['failed', 500, CLAUDE],
+    ] as const
+  ).map(([code, status, setup]): [string, TextState] => [
+    `a translation failing with ${code} on ${setup.provider}`,
+    {
+      setup,
+      prefs: { to: 'de' },
+      translate: translateError(code, status),
+      show: async () => {
+        await tabTo('translate')
+        await showingNotice()
+      },
+    },
+  ]),
+  ['a passage, folded', { target: ACCENTED_PASSAGE, prefs: { to: 'de' }, show: () => showing('lookup-translated-by') }],
+  [
+    'a passage, unfolded',
+    {
+      target: ACCENTED_PASSAGE,
+      prefs: { to: 'de' },
+      show: async () => {
+        await showing('lookup-translated-by')
+        await page.getByTestId('lookup-show-more').click()
+      },
+    },
+  ],
+  [
+    'a passage in paragraphs',
+    {
+      target: ACCENTED_PARAGRAPHS,
+      prefs: { to: 'de' },
+      translate: () => translateJson(200, { translation: 'Ĕś ĝĩƀţ.\n\nĴéđéŕ.', model: 'claude-opus-5-5' }),
+      show: () => showing('lookup-translation-pair'),
+    },
+  ],
+  ['a passage signed out', { target: ACCENTED_PASSAGE, signedIn: false, show: () => showing('lookup-sign-in') }],
+  [
+    'a passage translated on the device',
+    {
+      target: ACCENTED_PASSAGE,
+      setup: NO_KEY,
+      prefs: { to: 'de' },
+      device: 'available',
+      show: () => showing('lookup-translated-by'),
+    },
+  ],
+  [
+    'a passage waiting for the device’s model',
+    {
+      target: ACCENTED_PASSAGE,
+      setup: NO_KEY,
+      prefs: { to: 'de' },
+      device: 'downloadable',
+      show: () => showing('lookup-device-download'),
+    },
+  ],
+  [
+    'a passage whose device model is downloading',
+    {
+      target: ACCENTED_PASSAGE,
+      setup: NO_KEY,
+      prefs: { to: 'de' },
+      device: 'downloadable',
+      show: async () => {
+        await showing('lookup-device-download')
+        await page.getByTestId('lookup-device-download').click()
+        await showing('lookup-device-progress')
+      },
+    },
+  ],
+  [
+    'a passage the device failed to translate',
+    {
+      target: ACCENTED_PASSAGE,
+      setup: NO_KEY,
+      prefs: { to: 'de' },
+      device: 'available',
+      onDevice: (translator) => translator.create.mockRejectedValue(new DOMException('No model', 'NotSupportedError')),
+      show: () => showing('lookup-retry'),
+    },
+  ],
+  [
+    'a passage the device can’t translate',
+    {
+      target: ACCENTED_PASSAGE,
+      prefs: { to: 'de', engine: 'device' },
+      device: 'unavailable',
+      show: showingNotice,
+    },
+  ],
+  [
+    'a choice of key or device',
+    { target: ACCENTED_PASSAGE, prefs: { to: 'de' }, device: 'available', show: () => showing('lookup-engine') },
+  ],
+  [
+    'a choice of endpoint or device',
+    {
+      target: ACCENTED_PASSAGE,
+      setup: ENDPOINT,
+      prefs: { to: 'de', engine: 'device' },
+      device: 'available',
+      show: () => showing('lookup-translated-by'),
+    },
+  ],
+]
+
+async function showState(state: TextState, locale: TestLocale) {
+  setupMock.getAskSetup.mockResolvedValue(state.setup ?? CLAUDE)
+  if (state.prefs) localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify(state.prefs))
+  if (state.device) {
+    const download = state.device === 'downloadable' ? { progress: [0.4], downloaded: new Promise<void>(() => {}) } : {}
+    const translator = deviceTranslator(state.device, download)
+    state.onDevice?.(translator)
+  }
+  replies.word = state.word ?? accentedWord
+  replies.translate = state.translate ?? accentedTranslation
+  if (state.desktop === false) await page.viewport(390, 844)
+  await openCard({
+    target: state.target ?? ACCENTED_TERM,
+    signedIn: state.signedIn,
+    desktop: state.desktop,
+    explainDisabled: state.explainDisabled,
+    locale,
+  })
+  await showing('lookup-title')
+  await state.show?.()
+  return visibleText(page.getByTestId('lookup-card').element() as HTMLElement)
+}
+
+/**
+ * Words that stay as they are in the pseudo-locale: the sources' and providers' names, the model's, the language the
+ * stand-in device translator marks its answers with, and languages' names, which the browser gives in the page's
+ * locale and has none for the pseudo-locale.
+ */
+const KEPT = [
+  'Wiktionary',
+  'Wikipedia',
+  'Anthropic',
+  'OpenAI',
+  'Claude',
+  'Opus',
+  'de',
+  ...translateOptionsIn('en-XA').flatMap((option) => option.label.match(/\p{L}+/gu) ?? []),
+]
+
+describe('the lookup card’s text', () => {
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_name, state) => {
+    expect(await showState(state, 'en')).toMatchSnapshot()
+  })
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_name, state) => {
+    expect(untranslatedWords(await showState(state, 'en-XA'), KEPT)).toEqual([])
   })
 })

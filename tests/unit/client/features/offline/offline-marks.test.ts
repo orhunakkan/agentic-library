@@ -10,7 +10,7 @@ import {
   withPendingBookmarks,
   withPendingHighlights,
 } from '~/client/features/offline/offline-marks'
-import { createPendingChanges, PENDING_KEY, QUEUE_FULL_TEXT } from '~/client/features/offline/pending-changes'
+import { createPendingChanges, PENDING_KEY, QUEUE_FULL } from '~/client/features/offline/pending-changes'
 import { type OfflineEnv, saveBook } from '~/client/features/offline/store'
 import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import type { ChapterBook } from '~/shared/content/schema'
@@ -254,7 +254,7 @@ describe('offlineHighlightDeps', () => {
     expect(await highlights.create(request)).toEqual({ ok: false, problem: 'failed' })
     highlights.toast('Couldn’t save that. Try again.')
     highlights.toast('Highlight deleted')
-    expect(toast.mock.calls).toEqual([[QUEUE_FULL_TEXT], ['Highlight deleted']])
+    expect(toast.mock.calls).toEqual([[QUEUE_FULL], ['Highlight deleted']])
     expect(await highlights.update('a', { color: 'pink' })).toEqual({ ok: false, problem: 'failed' })
     expect(await highlights.remove('a')).toEqual({ ok: false, problem: 'failed' })
   })
@@ -302,7 +302,7 @@ describe('offlineBookmarkDeps', () => {
     const bookmarks = offlineBookmarkDeps(BOOK, 'ada', toast, full)
     expect(await bookmarks.remove('b1')).toEqual({ ok: false, problem: 'failed' })
     bookmarks.toast('Couldn’t save that. Try again.')
-    expect(toast).toHaveBeenCalledExactlyOnceWith(QUEUE_FULL_TEXT)
+    expect(toast).toHaveBeenCalledExactlyOnceWith(QUEUE_FULL)
     expect(await bookmarks.create({ book: BOOK, position: { chapter: 'history', page: 1 } })).toEqual({
       ok: false,
       problem: 'failed',

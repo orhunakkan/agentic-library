@@ -1,3 +1,4 @@
+import type { MessageDescriptor } from '@lingui/core'
 import type { Deps as BookmarkDeps } from '~/client/features/bookmarks/bookmark-list'
 import type { HighlightDeps } from '~/client/features/highlights/highlight-list'
 import type { HighlightChange, NewHighlightRequest } from '~/client/features/highlights/highlights-client'
@@ -13,7 +14,7 @@ import {
   type PendingMarks,
   type PendingQueue,
   pendingChanges,
-  QUEUE_FULL_TEXT,
+  QUEUE_FULL,
 } from './pending-changes'
 import { type OfflineEnv, offlineEnv, readCopy } from './store'
 
@@ -136,7 +137,7 @@ const defaultContext = (): OfflineMarksContext => ({
  * Queues changes for one book and account, and remembers a refusal because the queue is full, so the list's toast
  * says that in place of its own words.
  */
-function offlineBook(book: string, account: string, toast: (text: string) => void, context: OfflineMarksContext) {
+function offlineBook(book: string, account: string, toast: Say, context: OfflineMarksContext) {
   const { env, queue } = context
   let full = false
   let pages: Promise<BookPage[] | null> | null = null
@@ -157,11 +158,14 @@ function offlineBook(book: string, account: string, toast: (text: string) => voi
       return answer
     },
     toast: (text: string) => {
-      toast(full ? QUEUE_FULL_TEXT : text)
+      toast(full ? QUEUE_FULL : text)
       full = false
     },
   }
 }
+
+/** A toast that takes the list's own words, or the queue's message, which the caller translates. */
+export type Say = (text: string | MessageDescriptor) => void
 
 const refused = <P extends string>(problem: P) => ({ ok: false, problem }) as const
 
@@ -172,7 +176,7 @@ const refused = <P extends string>(problem: P) => ({ ok: false, problem }) as co
 export function offlineHighlightDeps(
   book: string,
   account: string,
-  toast: (text: string) => void,
+  toast: Say,
   context: OfflineMarksContext = defaultContext(),
 ): HighlightDeps {
   const marks = offlineBook(book, account, toast, context)
@@ -218,7 +222,7 @@ export function offlineHighlightDeps(
 export function offlineBookmarkDeps(
   book: string,
   account: string,
-  toast: (text: string) => void,
+  toast: Say,
   context: OfflineMarksContext = defaultContext(),
 ): BookmarkDeps {
   const marks = offlineBook(book, account, toast, context)

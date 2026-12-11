@@ -1,0 +1,27 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the selection toolbar’s text > reads in English as it did before translation: a passage too long to highlight 1`] = `
+[
+  "HighlightNoteAsk about thisExplainTranslateRead aloud from here",
+  "Select less than about a page to highlight it",
+  "Select less than about a page to highlight it",
+  "Explain",
+  "Read aloud from here",
+]
+`;
+
+exports[`the selection toolbar’s text > reads in English as it did before translation: a sentence on a narrated page, while an answer is under way 1`] = `
+[
+  "HighlightNoteAsk about thisExplainTranslateListen from here",
+  "Wait for the current answer to finish",
+  "Listen from here",
+]
+`;
+
+exports[`the selection toolbar’s text > reads in English as it did before translation: a word 1`] = `
+[
+  "HighlightNoteAsk about thisExplainLook upRead aloud from here",
+  "Explain",
+  "Read aloud from here",
+]
+`;

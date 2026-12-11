@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { NoteEditor } from '~/client/features/highlights/NoteEditor'
 import { MAX_NOTE, NOTE_COUNT_FROM } from '~/shared/highlights/limits'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 function renderEditor({
@@ -147,5 +148,26 @@ describe('NoteEditor', () => {
     await box.fill('Will not save')
     await save.click()
     await expect.element(box).toHaveFocus()
+  })
+})
+
+/** Every state the editor shows, for its text in English and in the pseudo-locale: a note with an accented word. */
+const EDITOR_STATES: [string, string][] = [
+  ['a short note', 'Á ńóţé.'],
+  ['a note long enough to count', 'á'.repeat(NOTE_COUNT_FROM + 100)],
+  ['a note over the limit', 'á'.repeat(MAX_NOTE + 100)],
+]
+
+describe('the note editor’s text', () => {
+  it.each(EDITOR_STATES)('reads in English as it did before translation: %s', async (_name, initial) => {
+    mount(<NoteEditor initial={initial} autoFocus={false} onSave={vi.fn()} onCancel={vi.fn()} />)
+    await expect.element(page.getByTestId('note-input')).toBeVisible()
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(EDITOR_STATES)('leaves no English in the pseudo-locale: %s', async (_name, initial) => {
+    mount(<NoteEditor initial={initial} autoFocus={false} onSave={vi.fn()} onCancel={vi.fn()} />, { locale: 'en-XA' })
+    await expect.element(page.getByTestId('note-input')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

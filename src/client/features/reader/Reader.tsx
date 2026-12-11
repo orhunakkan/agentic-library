@@ -1,5 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer'
-import { useLingui } from '@lingui/react'
+import { useLingui } from '@lingui/react/macro'
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router'
 import { ArrowLeft, CloudOff, List, Maximize, Minimize, PenLine, Share2 } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
@@ -94,6 +94,7 @@ export function Reader({
    */
   offlineAccount?: string | null
 }) {
+  const { t } = useLingui()
   const router = useRouter()
   const toast = useToast()
   const { i18n } = useLingui()
@@ -301,7 +302,7 @@ export function Reader({
   const notesButton = (where: 'toolbar' | 'floating') =>
     notesEnabled && (
       <IconButton
-        label={notesHere ? 'Handwritten notes, some on this page' : 'Handwritten notes'}
+        label={notesHere ? t`Handwritten notes, some on this page` : t`Handwritten notes`}
         data-testid="reader-notes"
         onClick={toggleNotes}
         expanded={where === 'toolbar' ? notesSheetOpen : notesOpen}
@@ -403,7 +404,7 @@ export function Reader({
     const key = highlights.create(newHighlight(page, passage))
     if (withNote) openHighlights({ key, focus: true })
     else {
-      toast('Highlighted')
+      toast(t`Highlighted`)
       document.getElementById('reader-content')?.focus({ preventScroll: true })
     }
   }
@@ -460,7 +461,7 @@ export function Reader({
       if (!page) return
       const root = document.documentElement
       /** Fullscreen hides the page bar, which then has no box: the window is free to its bottom. */
-      const bar = document.querySelector('nav[aria-label="Page navigation"]')?.getBoundingClientRect()
+      const bar = document.querySelector('[data-testid="reader-page-nav"]')?.getBoundingClientRect()
       const barTop = bar && bar.height > 0 ? bar.top : Number.POSITIVE_INFINITY
       const move = screenStep(direction, {
         pageTop: page.top,
@@ -583,7 +584,7 @@ export function Reader({
     }
     try {
       await navigator.clipboard.writeText(url)
-      toast('Link copied')
+      toast(t`Link copied`)
     } catch {
       toast(url)
     }
@@ -603,9 +604,12 @@ export function Reader({
       className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] text-r-ink shadow-sm backdrop-blur transition hover:border-r-accent/50"
     >
       <span className="font-serif text-[16px]" aria-hidden>
-        Aa
+        {t({
+          message: 'Aa',
+          comment: 'A sample of the book’s text on the reading settings button: a capital and a small letter',
+        })}
       </span>
-      <span className="max-sm:sr-only">Settings</span>
+      <span className="max-sm:sr-only">{t`Settings`}</span>
     </button>
   )
   const settingsPopover = (where: 'toolbar' | 'floating') => (
@@ -680,7 +684,7 @@ export function Reader({
         data-testid="reader-skip-link"
         className="sr-only z-[80] rounded-full bg-r-accent px-4 py-2 text-sm font-medium text-r-paper focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
-        Skip to content
+        {t`Skip to content`}
       </a>
       <LoadingBar shows={intent.showsLoadingBar} />
 
@@ -688,7 +692,7 @@ export function Reader({
         data-chrome
         className="sticky top-[var(--site-nav-h)] z-30 flex h-12 items-center gap-1 border-b border-r-line bg-r-page/92 px-2 backdrop-blur-md min-[900px]:hidden"
       >
-        <IconButton label="Contents" data-testid="reader-contents" onClick={openContents} expanded={tocOpen}>
+        <IconButton label={t`Contents`} data-testid="reader-contents" onClick={openContents} expanded={tocOpen}>
           <List className="size-5" />
         </IconButton>
         <AppLink
@@ -699,7 +703,7 @@ export function Reader({
           <ArrowLeft className="size-4 shrink-0" aria-hidden />
           <span className="truncate">{view.book.title}</span>
         </AppLink>
-        <IconButton label="Share" data-testid="reader-share" onClick={share}>
+        <IconButton label={t`Share`} data-testid="reader-share" onClick={share}>
           <Share2 className="size-[18px]" />
         </IconButton>
         {canListen && <ListenButton listening={listeningHere} onClick={listenHere} compact />}
@@ -707,14 +711,14 @@ export function Reader({
         {offline ? <OfflineChip /> : <AskButton onClick={toggleAsk} expanded={askSheetOpen} compact />}
         {notesButton('toolbar')}
         {settingsPopover('toolbar')}
-        <IconButton label="Read fullscreen" data-testid="reader-fullscreen" onClick={toggleFullscreen}>
+        <IconButton label={t`Read fullscreen`} data-testid="reader-fullscreen" onClick={toggleFullscreen}>
           <Maximize className="size-[18px]" />
         </IconButton>
       </div>
 
       <div className="flex">
         <aside
-          aria-label="Book contents panel"
+          aria-label={t`Book contents panel`}
           data-chrome
           className="sticky top-[var(--site-nav-h)] flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[288px] shrink-0 flex-col border-r border-r-line bg-r-page max-[899px]:hidden rail-hidden:hidden"
         >
@@ -733,7 +737,7 @@ export function Reader({
             className="fixed top-[calc(var(--site-nav-h)+16px)] left-4 z-20 hidden h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 min-[900px]:rail-hidden:inline-flex"
           >
             <List className="size-4" aria-hidden />
-            Contents
+            {t`Contents`}
           </button>
           <div
             data-chrome
@@ -745,8 +749,8 @@ export function Reader({
             {notesButton('floating')}
             {settingsPopover('floating')}
             <IconButton
-              label="Read fullscreen"
-              title="Read fullscreen — hide menus"
+              label={t`Read fullscreen`}
+              title={t`Read fullscreen — hide menus`}
               data-testid="reader-fullscreen"
               onClick={toggleFullscreen}
               bordered
@@ -763,7 +767,7 @@ export function Reader({
               className="fixed top-4 right-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50"
             >
               <Minimize className="size-4" aria-hidden />
-              Exit fullscreen
+              {t`Exit fullscreen`}
             </button>
           )}
 
@@ -838,13 +842,13 @@ export function Reader({
 
         {!offline && (
           <aside
-            aria-label="Ask this book"
+            aria-label={t`Ask this book`}
             data-chrome
             className="sticky top-[var(--site-nav-h)] hidden h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[380px] shrink-0 flex-col border-l border-r-line bg-r-page min-[900px]:ask-open:flex embed:hidden!"
           >
             <AskPanel
               {...askPanelProps}
-              heading={<h2 className="font-display text-[16px] font-semibold">Ask this book</h2>}
+              heading={<h2 className="font-display text-[16px] font-semibold">{t`Ask this book`}</h2>}
               onClose={toggleAsk}
               textareaRef={askBox}
             />
@@ -852,7 +856,7 @@ export function Reader({
         )}
         {notesPanelOpen && (
           <aside
-            aria-label="Handwritten notes"
+            aria-label={t`Handwritten notes`}
             data-chrome
             data-testid="reader-notes-panel"
             className={cn(
@@ -862,7 +866,7 @@ export function Reader({
           >
             <NotesPanel
               {...notesPanelProps}
-              heading={<h2 className="font-display text-[16px] font-semibold">Handwritten notes</h2>}
+              heading={<h2 className="font-display text-[16px] font-semibold">{t`Handwritten notes`}</h2>}
               onClose={closeNotes}
               view={notesView}
               onView={setNotesView}
@@ -914,9 +918,9 @@ export function Reader({
           setPopover(null)
           try {
             await navigator.clipboard.writeText(text)
-            toast('Copied')
+            toast(t`Copied`)
           } catch {
-            toast('Couldn’t copy the passage')
+            toast(t`Couldn’t copy the passage`)
           }
         }}
         onShareImage={
@@ -946,14 +950,14 @@ export function Reader({
         explainDisabled={ask.busy}
         onExplain={(term, quote) => {
           lookup.dispatch({ type: 'close' })
-          askAction('define', quote, `What does “${term}” mean here?`)
+          askAction('define', quote, t`What does “${term}” mean here?`)
         }}
       />
       <FootnoteSheet tone={view.book.tone} note={openNote} onClose={() => setFootnoteAt(null)} />
       <AskSheet open={sheetOpen && !offline} onOpenChange={setAskSheetOpen} tone={view.book.tone}>
         <AskPanel
           {...askPanelProps}
-          heading={<Drawer.Title className="font-display text-[16px] font-semibold">Ask this book</Drawer.Title>}
+          heading={<Drawer.Title className="font-display text-[16px] font-semibold">{t`Ask this book`}</Drawer.Title>}
           onClose={() => setAskSheetOpen(false)}
           onNavigate={() => setAskSheetOpen(false)}
         />
@@ -965,7 +969,9 @@ export function Reader({
       >
         <NotesPanel
           {...notesPanelProps}
-          heading={<Drawer.Title className="font-display text-[16px] font-semibold">Handwritten notes</Drawer.Title>}
+          heading={
+            <Drawer.Title className="font-display text-[16px] font-semibold">{t`Handwritten notes`}</Drawer.Title>
+          }
           onClose={() => setNotesSheetOpen(false)}
           onNavigate={() => setNotesSheetOpen(false)}
         />
@@ -978,6 +984,7 @@ export function Reader({
 const TAP_KEEPS = 'a, button, input, textarea, select, summary, label, [role="button"], [data-run-layer]'
 
 function OfflineChip() {
+  const { t } = useLingui()
   return (
     <span
       data-chrome
@@ -985,7 +992,7 @@ function OfflineChip() {
       className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-r-line bg-r-paper/90 px-3 text-[13px] font-medium text-r-muted"
     >
       <CloudOff className="size-4" aria-hidden />
-      Offline
+      {t`Offline`}
     </span>
   )
 }
@@ -1487,6 +1494,7 @@ function useNavigationIntent() {
 type NavigationIntent = ReturnType<typeof useNavigationIntent>
 
 function LoadingBar({ shows }: { shows: () => boolean }) {
+  const { t } = useLingui()
   const loading = useRouterState({ select: (s) => s.status === 'pending' })
   const [show, setShow] = useState(false)
   useEffect(() => {
@@ -1503,7 +1511,7 @@ function LoadingBar({ shows }: { shows: () => boolean }) {
       className="fixed inset-x-0 top-0 z-[100] h-[2px] overflow-hidden bg-r-accent/15"
       role="progressbar"
       data-testid="reader-loading"
-      aria-label="Loading page"
+      aria-label={t`Loading page`}
     >
       <div className="h-full w-2/5 animate-[indeterminate_1s_ease-in-out_infinite] bg-r-accent" />
     </div>

@@ -1,5 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it, vi } from 'vitest'
-import { type HighlightDeps, HighlightList, PROBLEM_TEXT } from '~/client/features/highlights/highlight-list'
+import { type HighlightDeps, HighlightList, PROBLEM_MESSAGES } from '~/client/features/highlights/highlight-list'
 import {
   ALREADY_HIGHLIGHTED,
   hasList,
@@ -11,6 +12,10 @@ import {
   subscribeLists,
 } from '~/client/features/highlights/live-lists'
 import type { HighlightView } from '~/shared/highlights/group'
+import { testI18n } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const inEnglish = english._.bind(english)
 
 const ID = '6f1c0000-0000-4000-8000-000000000001'
 
@@ -58,16 +63,16 @@ async function readerList(book: string, highlights: HighlightView[] = []) {
     remove: vi.fn(),
     toast: vi.fn(),
   }
-  const list = new HighlightList(book, deps, 'loading')
+  const list = new HighlightList(book, deps, 'loading', inEnglish)
   await list.load()
   return { list, deps }
 }
 
 /** A direct post that answers `answer`, with a fixed id. */
 function direct(answer: Awaited<ReturnType<SentenceDeps['create']>> = { ok: true, value: saved('x') }) {
-  const toasts: string[] = []
+  const toasts: MessageDescriptor[] = []
   const deps: SentenceDeps = { create: vi.fn(async () => answer), newId: () => ID }
-  return { deps, toasts, toast: (text: string) => void toasts.push(text) }
+  return { deps, toasts, toast: (message: MessageDescriptor) => void toasts.push(message) }
 }
 
 describe('highlightSentence with the reader’s list open', () => {
@@ -152,6 +157,7 @@ describe('highlightSentence across the reader and the player', () => {
       'experience',
       { load: () => new Promise(() => {}), create: vi.fn(), update: vi.fn(), remove: vi.fn(), toast: vi.fn() },
       'loading',
+      inEnglish,
     )
     const unregister = registerList('experience', loading)
     expect(highlightSentence(sentence('experience'), post.toast, post.deps)).toBe('duplicate')
@@ -208,7 +214,7 @@ describe('highlightSentence without the reader', () => {
   it('says why a refused post was refused, and lets the sentence be pressed again', async () => {
     const post = direct({ ok: false, problem: 'quota-book' })
     expect(highlightSentence(sentence('prudence'), post.toast, post.deps)).toBe('sent')
-    await vi.waitFor(() => expect(post.toasts).toEqual([PROBLEM_TEXT['quota-book']]))
+    await vi.waitFor(() => expect(post.toasts).toEqual([PROBLEM_MESSAGES['quota-book']]))
     expect(highlightSentence(sentence('prudence'), post.toast, post.deps)).toBe('sent')
   })
 
@@ -222,22 +228,25 @@ describe('highlightSentence without the reader', () => {
 })
 
 describe('what the button says', () => {
+  /** The toast naming the sentence kept, as an English page shows it. */
+  const said = (text: string) => english._(highlightedText(text))
+
   it('names the sentence kept, on one line, cut after 50 characters', () => {
-    expect(highlightedText('Trust thyself.')).toBe('Highlighted: “Trust thyself.”')
-    expect(highlightedText(' Every  heart\nvibrates to that iron string. ')).toBe(
+    expect(said('Trust thyself.')).toBe('Highlighted: “Trust thyself.”')
+    expect(said(' Every  heart\nvibrates to that iron string. ')).toBe(
       'Highlighted: “Every heart vibrates to that iron string.”',
     )
     const long = 'Whoso would be a man, must be a nonconformist. He who would gather immortal palms'
-    expect(highlightedText(long)).toBe('Highlighted: “Whoso would be a man, must be a nonconformist. He…”')
-    expect(highlightedText(`${'😀'.repeat(50)}!`)).toBe(`Highlighted: “${'😀'.repeat(50)}…”`)
+    expect(said(long)).toBe('Highlighted: “Whoso would be a man, must be a nonconformist. He…”')
+    expect(said(`${'😀'.repeat(50)}!`)).toBe(`Highlighted: “${'😀'.repeat(50)}…”`)
   })
 
   it('never cuts a flag or a joined emoji in two', () => {
-    expect(highlightedText(`${'a'.repeat(49)}🇬🇧 and more`)).toBe(`Highlighted: “${'a'.repeat(49)}🇬🇧…”`)
-    expect(highlightedText(`${'a'.repeat(49)}👩‍👩‍👧 and more`)).toBe(`Highlighted: “${'a'.repeat(49)}👩‍👩‍👧…”`)
+    expect(said(`${'a'.repeat(49)}🇬🇧 and more`)).toBe(`Highlighted: “${'a'.repeat(49)}🇬🇧…”`)
+    expect(said(`${'a'.repeat(49)}👩‍👩‍👧 and more`)).toBe(`Highlighted: “${'a'.repeat(49)}👩‍👩‍👧…”`)
   })
 
   it('says a second press found the sentence already highlighted', () => {
-    expect(ALREADY_HIGHLIGHTED).toBe('This sentence is already highlighted.')
+    expect(english._(ALREADY_HIGHLIGHTED)).toBe('This sentence is already highlighted.')
   })
 })

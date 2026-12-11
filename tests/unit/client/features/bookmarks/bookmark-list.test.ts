@@ -4,10 +4,24 @@ import {
   type Deps,
   type LoadAnswer,
   type NewBookmark,
-  PROBLEM_TEXT,
+  PROBLEM_MESSAGES,
 } from '~/client/features/bookmarks/bookmark-list'
 import type { BookmarkProblem } from '~/client/features/bookmarks/bookmarks-client'
-import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
+import { type BookmarkView, MAX_BOOKMARKS_PER_BOOK, MAX_BOOKMARKS_PER_USER } from '~/shared/bookmarks/bookmarks'
+import { testI18n } from '../../../../support/client/i18n'
+
+/** Each refusal as the list said it in English before translation, which the messages must still say. */
+const PROBLEM_TEXT: Record<BookmarkProblem, string> = {
+  'quota-book': `You’ve reached ${MAX_BOOKMARKS_PER_BOOK.toLocaleString('en-GB')} bookmarks in this book.`,
+  'quota-user': `You’ve reached ${MAX_BOOKMARKS_PER_USER.toLocaleString('en-GB')} bookmarks.`,
+  signed_out: 'You’ve been signed out. Sign in to keep bookmarks.',
+  not_found: 'That bookmark was already removed.',
+  invalid: 'Couldn’t bookmark that page.',
+  failed: 'Couldn’t save that. Try again.',
+}
+
+const english = testI18n('en')
+const inEnglish = english._.bind(english)
 
 const ID = (n: number) => `6f1c0000-0000-4000-8000-00000000000${n}`
 
@@ -42,7 +56,7 @@ function setup(answer: LoadAnswer = { state: 'ready', bookmarks: [] }, over: Par
     toast: (text) => toasts.push(text),
     ...over,
   }
-  const list = new BookmarkList('pride-and-prejudice', deps, 'loading')
+  const list = new BookmarkList('pride-and-prejudice', deps, 'loading', inEnglish)
   const changes = vi.fn()
   list.subscribe(changes)
   return { list, deps, toasts, changes, snap: () => list.getSnapshot() }
@@ -228,5 +242,13 @@ describe('BookmarkList, refusals', () => {
     expect(snap().items.map((b) => b.key)).toEqual([ID(1), 'new-1'])
     answer.resolve({ ok: true, value: { bookmark: saved(9, 2), created: true } })
     await creating
+  })
+})
+
+describe('PROBLEM_MESSAGES', () => {
+  it('says each refusal in English as the English PROBLEM_TEXT does, with the limits written in full', () => {
+    const problems = Object.keys(PROBLEM_TEXT) as BookmarkProblem[]
+    expect(Object.fromEntries(problems.map((p) => [p, inEnglish(PROBLEM_MESSAGES[p])]))).toEqual(PROBLEM_TEXT)
+    expect(inEnglish(PROBLEM_MESSAGES['quota-book'])).toBe('You’ve reached 1,000 bookmarks in this book.')
   })
 })

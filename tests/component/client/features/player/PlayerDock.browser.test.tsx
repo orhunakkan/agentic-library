@@ -7,12 +7,15 @@ import { PlayerProvider, usePlayer } from '~/client/features/player/PlayerProvid
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { type TestLocale, untranslatedWords } from '../../../../support/client/i18n'
 import { playAtOnce } from '../../../../support/client/player'
-import { mountAt } from '../../../../support/client/router'
+import { playerText } from '../../../../support/client/read-aloud'
+import { mountAt, type TestRouteContext } from '../../../../support/client/router'
 
-/** The expanded player lists the book's listening bookmarks; this one has none. */
+/** The expanded player lists the book's listening bookmarks: none, unless a test gives the server another answer. */
+const bookmarks = vi.hoisted(() => ({ answer: { state: 'ready', bookmarks: [] } as unknown }))
 vi.mock('~/server/account-functions', () => ({
-  getAudioBookmarks: vi.fn(async () => ({ state: 'ready', bookmarks: [] })),
+  getAudioBookmarks: vi.fn(async () => bookmarks.answer),
 }))
 /** Read aloud, which the player provider holds, fetches a chapter's text through this one; nothing here reads aloud. */
 vi.mock('~/server/functions', () => ({ getSpeechChapter: vi.fn() }))
@@ -73,6 +76,7 @@ const readChapter = page.getByRole('button', { name: 'Read this chapter' })
 beforeEach(() => {
   localStorage.clear()
   playAtOnce()
+  bookmarks.answer = { state: 'ready', bookmarks: [] }
 })
 
 describe('the expanded player’s read button', () => {
@@ -137,5 +141,195 @@ describe('the expanded player’s speed menu', () => {
     await userEvent.click(page.getByRole('button', { name: 'Speed 2.5x' }))
     await expect.element(menu.getByRole('menuitemradio', { name: '2.5×' })).toHaveAttribute('aria-checked', 'true')
     await expect.element(menu.getByRole('menuitemradio', { name: '1×' })).toHaveAttribute('aria-checked', 'false')
+  })
+})
+
+/**
+ * The fixture audiobook with its title, author and chapters accented, as data stays as it is in every language. The
+ * page keeps one list of bookmarks a book, loaded once, so a test that gives the server other bookmarks gives `id`, a
+ * book of its own.
+ */
+const accented = (pageHref?: string, id?: string): AudiobookPlayer => {
+  const { player } = privateAudiobook({
+    ...(id && { id }),
+    title: 'Ŧĥé Ŵàvéş',
+    author: 'Vĩŕĝĩńĩà Ŵőőĺƒ',
+    chapters: [
+      { position: 1, title: 'Đéƥàŕţũŕé', fileN: 1, startMs: 0, durationMs: 600_000 },
+      { position: 2, title: 'Àţ Śéà', fileN: 1, startMs: 600_000, durationMs: 4_500_000 },
+    ],
+  })
+  return pageHref ? { ...player, episodes: player.episodes.map((e) => ({ ...e, pageHref })) } : player
+}
+
+/** Listening bookmarks as the server answers: one at a moment of the first chapter, one whose chapter is gone. */
+const SOME_BOOKMARKS = {
+  state: 'ready',
+  bookmarks: [
+    {
+      kind: 'episode',
+      id: 'b1',
+      status: 'ok',
+      positionMs: 65_000,
+      episode: { id: '1', number: 1, title: 'Đéƥàŕţũŕé', durationMs: 600_000 },
+      createdAt: '2026-12-01T10:00:00.000Z',
+    },
+    {
+      kind: 'episode',
+      id: 'b2',
+      status: 'missing',
+      positionMs: 0,
+      episode: null,
+      createdAt: '2026-12-01T11:00:00.000Z',
+    },
+  ],
+}
+
+const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
+
+/** Opens one of the sheet's menus by its button's test id, and waits for it. */
+async function openMenu(testId: string) {
+  await page.getByTestId(testId).click()
+  await expect.element(page.getByRole('menu')).toBeVisible()
+}
+
+/** Opens the sheet from the dock, and waits for the dock to go. */
+async function expand() {
+  await page.getByTestId('player-open').click()
+  await expect.element(page.getByTestId('player-sheet')).toBeVisible()
+  await expect.element(page.getByTestId('player-dock')).not.toBeInTheDocument()
+}
+
+/**
+ * Every state the audiobook player shows, for its text in English and in the pseudo-locale: the audiobook, the root
+ * context, the server's bookmarks, and how to reach the state once the dock shows it playing.
+ */
+const TEXT_STATES: [string, () => AudiobookPlayer, TestRouteContext, unknown, () => Promise<void>][] = [
+  ['the dock', () => accented(), SIGNED_IN, undefined, async () => {}],
+  [
+    'the dock, with the sleep timer on',
+    () => accented(),
+    SIGNED_IN,
+    undefined,
+    async () => {
+      await expand()
+      await openMenu('player-sleep')
+      /** The choices run Off, 15 min, 30 min…: the last is the end of the episode. */
+      await page.getByTestId('player-sleep-choice').last().click()
+      await page.getByTestId('player-minimize').click()
+      await expect.element(page.getByTestId('player-sleep-badge')).toBeVisible()
+      await expect.element(page.getByTestId('player-sheet')).not.toBeInTheDocument()
+    },
+  ],
+  [
+    'the sheet, with no bookmarks',
+    () => accented(),
+    SIGNED_IN,
+    undefined,
+    async () => {
+      await expand()
+      await expect.element(page.getByTestId('player-bookmarks-empty')).toBeVisible()
+    },
+  ],
+  [
+    'the sheet, with a page in the paired ebook',
+    () => accented(`/read/${EBOOK}/one`),
+    SIGNED_IN,
+    undefined,
+    async () => {
+      await expand()
+      await expect.element(page.getByTestId('player-go-to-page')).toBeVisible()
+    },
+  ],
+  [
+    'the sheet, with bookmarks, one no longer found',
+    () => accented(undefined, 'b0000000-0000-4000-8000-000000000001'),
+    SIGNED_IN,
+    SOME_BOOKMARKS,
+    async () => {
+      await expand()
+      await expect.element(page.getByTestId('player-bookmark-missing')).toBeVisible()
+    },
+  ],
+  [
+    'the sheet, when the bookmarks can’t load',
+    () => accented(undefined, 'b0000000-0000-4000-8000-000000000002'),
+    SIGNED_IN,
+    { state: 'unavailable' },
+    async () => {
+      await expand()
+      await expect.element(page.getByTestId('player-bookmarks-retry')).toBeVisible()
+    },
+  ],
+  [
+    'the sheet, signed out',
+    () => accented(),
+    { viewer: null },
+    undefined,
+    async () => {
+      await expand()
+      await expect.element(page.getByTestId('player-bookmarks-sign-in')).toBeVisible()
+    },
+  ],
+  [
+    'the sheet, with the chapters menu open',
+    () => accented(),
+    SIGNED_IN,
+    undefined,
+    async () => {
+      await expand()
+      await openMenu('player-chapters')
+    },
+  ],
+  [
+    'the sheet, with the sleep timer’s menu open',
+    () => accented(),
+    SIGNED_IN,
+    undefined,
+    async () => {
+      await expand()
+      await openMenu('player-sleep')
+    },
+  ],
+  [
+    'the sheet, with the speed menu open',
+    () => accented(),
+    SIGNED_IN,
+    undefined,
+    async () => {
+      await expand()
+      await openMenu('player-speed')
+    },
+  ],
+]
+
+describe('the audiobook player’s text', () => {
+  async function reach(locale: TestLocale, [, audio, context, answer, then]: (typeof TEXT_STATES)[number]) {
+    if (answer) bookmarks.answer = answer
+    const audiobook = audio()
+    await mountAt(
+      '/account/books/x',
+      <ToastProvider>
+        <PlayerProvider>
+          <Start audio={audiobook} episode="1" />
+          <PlayerDock />
+        </PlayerProvider>
+      </ToastProvider>,
+      { ...context, locale },
+    )
+    await userEvent.click(page.getByRole('button', { name: 'Start' }))
+    await expect.element(page.getByTestId('player-dock')).toBeVisible()
+    await then()
+  }
+
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (...state) => {
+    await reach('en', state)
+    expect(playerText()).toMatchSnapshot()
+  })
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (...state) => {
+    await reach('en-XA', state)
+    /** "min" and "hr" are in a chapter's length, which the app's shared duration format writes. */
+    expect(untranslatedWords(playerText())).toEqual([])
   })
 })

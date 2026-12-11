@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ExportForm } from '~/client/features/highlights/ExportForm'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 const formOf = () => {
@@ -68,5 +69,31 @@ describe('ExportForm', () => {
     render()
     await expect.element(page.getByLabelText('Format')).toBeVisible()
     await expectNoAxeViolations()
+  })
+})
+
+/** The form's text and the options of its two lists, which `visibleText` can't see while they are closed. */
+function formText() {
+  const options = [...document.querySelectorAll('option')].map((option) => option.textContent ?? '')
+  return { text: visibleText(document.body), options }
+}
+
+/** Format and citation names that stay as they are in every language. */
+const NAMES = ['Markdown', 'CSV', 'JSON', 'APA', 'MLA', 'Chicago']
+
+describe('the export form’s text', () => {
+  it('reads in English as it did before translation', async () => {
+    mount(<ExportForm action="/account/highlights/export" label="Ŝómé ĥíĝĥļíĝĥţš" data-testid="export" />)
+    await expect.element(page.getByTestId('highlights-export-submit')).toBeVisible()
+    expect(formText()).toMatchSnapshot()
+  })
+
+  it('leaves no English in the pseudo-locale', async () => {
+    mount(<ExportForm action="/account/highlights/export" label="Ŝómé ĥíĝĥļíĝĥţš" data-testid="export" />, {
+      locale: 'en-XA',
+    })
+    await expect.element(page.getByTestId('highlights-export-submit')).toBeVisible()
+    const { text, options } = formText()
+    expect(untranslatedWords([...text, ...options], NAMES)).toEqual([])
   })
 })

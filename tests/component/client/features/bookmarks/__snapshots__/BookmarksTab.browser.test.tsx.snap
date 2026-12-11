@@ -1,0 +1,74 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Bookmarks tab’s text > reads in English as it did before translation: loading 1`] = `
+[
+  "Loading your bookmarks…",
+]
+`;
+
+exports[`the Bookmarks tab’s text > reads in English as it did before translation: offline with no bookmarks, with changes saved later 1`] = `
+[
+  "Offline. Changes are saved when you’re back online.",
+  "No bookmarks yet. Press the ribbon at the top of a page to bookmark it, or Bookmark in the player to mark a moment while listening.",
+]
+`;
+
+exports[`the Bookmarks tab’s text > reads in English as it did before translation: offline, with changes saved later 1`] = `
+[
+  "Offline. Changes are saved when you’re back online.",
+  "1. ĤíšţóŕýĆĥ. 1 · ṕ. 2This pageŢĥéŕé íš óńé ḿíńð…",
+  "Remove bookmark, Ćĥ. 1 · ṕ. 2",
+  "Remove bookmark",
+]
+`;
+
+exports[`the Bookmarks tab’s text > reads in English as it did before translation: offline, with nothing kept 1`] = `
+[
+  "Bookmarks show here when you’re back online.",
+]
+`;
+
+exports[`the Bookmarks tab’s text > reads in English as it did before translation: signed out 1`] = `
+[
+  "Sign in to bookmark pages in this book.",
+  "Sign in",
+]
+`;
+
+exports[`the Bookmarks tab’s text > reads in English as it did before translation: unavailable 1`] = `
+[
+  "Your bookmarks couldn’t be loaded.",
+  "Retry",
+]
+`;
+
+exports[`the Bookmarks tab’s text > reads in English as it did before translation: with no bookmarks 1`] = `
+[
+  "No bookmarks yet. Press the ribbon at the top of a page to bookmark it, or Bookmark in the player to mark a moment while listening.",
+]
+`;
+
+exports[`the Bookmarks tab’s text > reads in English as it did before translation: with page and listening bookmarks, some no longer found 1`] = `
+[
+  "1. ĤíšţóŕýĆĥ. 1 · ṕ. 2This pageŢĥéŕé íš óńé ḿíńð…",
+  "1. ĤíšţóŕýĆĥ. 1 · ṕ. 2Ţĥéŕé íš óńé ḿíńð…",
+  "1. ĤíšţóŕýĆĥ. 1 · ṕ. 2ListeningÓƒ ţĥé ţéхţ…",
+  "Pages no longer found",
+  "Ţĥéŕé íš óńé ḿíńð…",
+  "This page changed or moved, so the bookmark can’t open it.",
+  "Óƒ ţĥé ţéхţ…",
+  "This page changed or moved, so the bookmark can’t open it.",
+  "Remove bookmark, Ćĥ. 1 · ṕ. 2",
+  "Remove bookmark",
+  "Remove bookmark, Ćĥ. 1 · ṕ. 2",
+  "Remove bookmark",
+  "Play from here, Ćĥ. 1 · ṕ. 2",
+  "Play from here",
+  "Remove bookmark, Ćĥ. 1 · ṕ. 2",
+  "Remove bookmark",
+  "Remove bookmark",
+  "Remove bookmark",
+  "Remove bookmark",
+  "Remove bookmark",
+]
+`;

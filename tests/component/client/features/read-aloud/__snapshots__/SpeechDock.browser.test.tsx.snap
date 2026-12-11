@@ -1,0 +1,120 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`SpeechDock’s text > reads in English as it did before translation: reading, away from the book’s page 1`] = `
+[
+  "Open player:",
+  "Éşşàýş",
+  "ŔÀĹƤĤ ŴÀĹĐŐ ÉḾÉŔŚŐŃ",
+  "ÉşşàýşCh. 1 · p. 1 · Device voice",
+  "Follow the voice",
+  "Previous sentence",
+  "Pause",
+  "Next sentence",
+  "Bookmark this moment",
+  "Bookmark this moment",
+  "Highlight this sentence",
+  "Nothing to highlight yet",
+  "Close player",
+]
+`;
+
+exports[`SpeechDock’s text > reads in English as it did before translation: signed in and offline 1`] = `
+[
+  "Open player:",
+  "Éşşàýş",
+  "ŔÀĹƤĤ ŴÀĹĐŐ ÉḾÉŔŚŐŃ",
+  "ÉşşàýşCh. 1 · p. 1 · Device voice",
+  "Follow the voice",
+  "Previous sentence",
+  "Pause",
+  "Next sentence",
+  "Bookmark this moment",
+  "Bookmark this moment",
+  "Highlight this sentence",
+  "Open the book in the reader to highlight offline",
+  "Close player",
+]
+`;
+
+exports[`SpeechDock’s text > reads in English as it did before translation: signed in, while the chapter’s title is said 1`] = `
+[
+  "Open player:",
+  "Éşşàýş",
+  "ŔÀĹƤĤ ŴÀĹĐŐ ÉḾÉŔŚŐŃ",
+  "ÉşşàýşCh. 1 · p. 1 · Device voice",
+  "Follow the voice",
+  "Previous sentence",
+  "Pause",
+  "Next sentence",
+  "Bookmark this moment",
+  "Bookmark this moment",
+  "Highlight this sentence",
+  "Nothing to highlight yet",
+  "Close player",
+]
+`;
+
+exports[`SpeechDock’s text > reads in English as it did before translation: when the next part can’t be loaded 1`] = `
+[
+  "Open player:",
+  "Éşşàýş",
+  "ŔÀĹƤĤ ŴÀĹĐŐ ÉḾÉŔŚŐŃ",
+  "ÉşşàýşCouldn’t load the next part of the book.",
+  "Couldn’t load the next part of the book.",
+  "Follow the voice",
+  "Retry",
+  "Previous sentence",
+  "Play",
+  "Next sentence",
+  "Bookmark this moment",
+  "Bookmark this moment",
+  "Highlight this sentence",
+  "Nothing to highlight yet",
+  "Close player",
+]
+`;
+
+exports[`SpeechDock’s text > reads in English as it did before translation: when the reader’s endpoint can’t be reached 1`] = `
+[
+  "Open player:",
+  "Éşşàýş",
+  "ŔÀĹƤĤ ŴÀĹĐŐ ÉḾÉŔŚŐŃ",
+  "ÉşşàýşFolio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
+  "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
+  "Use device voice",
+  "Follow the voice",
+  "API keys page",
+  "Previous sentence",
+  "Play",
+  "Next sentence",
+  "Bookmark this moment",
+  "Bookmark this moment",
+  "Highlight this sentence",
+  "Nothing to highlight yet",
+  "Close player",
+]
+`;
+
+exports[`SpeechDock’s text > reads in English as it did before translation: with no voice in the book’s language 1`] = `
+[
+  "This device has no English voice. You can add one in your system’s speech settings.",
+]
+`;
+
+exports[`SpeechDock’s text > reads in English as it did before translation: with the sleep timer on 1`] = `
+[
+  "Open player:",
+  "Éşşàýş",
+  "ŔÀĹƤĤ ŴÀĹĐŐ ÉḾÉŔŚŐŃ",
+  "ÉşşàýşCh. 1 · p. 1 · Device voice",
+  "Follow the voiceSleep · 15 min",
+  "Previous sentence",
+  "Pause",
+  "Next sentence",
+  "Bookmark this moment",
+  "Bookmark this moment",
+  "Highlight this sentence",
+  "Nothing to highlight yet",
+  "Close player",
+]
+`;

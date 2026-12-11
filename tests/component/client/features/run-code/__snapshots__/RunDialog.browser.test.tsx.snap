@@ -1,0 +1,244 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`RunDialog’s text > reads in English as it did before translation: JavaScript, before a run 1`] = `
+[
+  "JavaScript example",
+  "Code",
+  "RunCtrl+EnterReset",
+  "Output appears here.",
+  "Press Run, or Ctrl+Enter.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: Python in a book, getting ready 1`] = `
+[
+  "Python example",
+  "Code",
+  "StopResetRestart",
+  "Getting Python ready. The first time downloads about 12 MB.",
+  "Variables carry over between the Python examples you run in this book.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: Python, loading packages 1`] = `
+[
+  "Python example",
+  "Code",
+  "StopResetRestart",
+  "Loading ńũḿƥý and ƥàńđàś. The first time downloads them once.",
+  "Variables carry over between the Python examples you run in this repository.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: SQL in a repository, running 1`] = `
+[
+  "SQL example",
+  "Code",
+  "StopResetRestart",
+  "Running…",
+  "Tables carry over between the SQL examples you run in this repository.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: TypeScript, before a run 1`] = `
+[
+  "TypeScript example",
+  "Code",
+  "RunCtrl+EnterReset",
+  "Types aren’t checked here. They’re removed, and the code runs as JavaScript.",
+  "Output appears here.",
+  "Press Run, or Ctrl+Enter.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: after SQLite restarted 1`] = `
+[
+  "SQL example",
+  "Code",
+  "RunCtrl+EnterResetRestart",
+  "SQLite restarted. Tables from earlier examples are gone.",
+  "Tables carry over between the SQL examples you run in this book.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: after something went wrong 1`] = `
+[
+  "JavaScript example",
+  "Code",
+  "RunCtrl+EnterReset",
+  "Something went wrong. Try again.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: after the runner left its page 1`] = `
+[
+  "Python example",
+  "Code",
+  "RunCtrl+EnterResetRestart",
+  "Stopped: the code runner loaded another page, so it was closed. Python restarted, so earlier variables are gone.",
+  "Variables carry over between the Python examples you run in this book.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: finished, with no output 1`] = `
+[
+  "JavaScript example",
+  "Code",
+  "RunCtrl+EnterReset",
+  "Finished in 12 ms, with no output.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: finished, with output 1`] = `
+[
+  "JavaScript example",
+  "Code",
+  "RunCtrl+EnterReset",
+  "ĥéĺĺő",
+  "Warning: ćàŕéƒũĺ",
+  "Error: ƀőőḿ",
+  "ĩđ	ńàḿé",
+  "1	àđà",
+  "Only the first 200 rows are shown. Only the first 50 columns are shown.",
+  "Finished in 1.2 s.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: signed out 1`] = `
+[
+  "JavaScript example",
+  "Sign in to run code.",
+  "Sign in",
+  "ƥŕĩńţ(1)",
+  "Close",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: stopped 1`] = `
+[
+  "SQL example",
+  "Code",
+  "RunCtrl+EnterResetRestart",
+  "Stopped. SQLite restarted, so earlier tables are gone.",
+  "Tables carry over between the SQL examples you run in this book.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: stopped at the output’s limit 1`] = `
+[
+  "JavaScript example",
+  "Code",
+  "RunCtrl+EnterReset",
+  "Stopped: the output reached its limit.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: stopped by a Python name error, with a hint 1`] = `
+[
+  "Python example",
+  "Code",
+  "RunCtrl+EnterResetRestart",
+  "Stopped by an error.",
+  "Examples in this repository share their variables once run. Run the example that defines this name first.",
+  "Variables carry over between the Python examples you run in this repository.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: stopped by an error, with a hint 1`] = `
+[
+  "JavaScript example",
+  "Code",
+  "RunCtrl+EnterReset",
+  "ĥéĺĺő",
+  "Warning: ćàŕéƒũĺ",
+  "Error: ƀőőḿ",
+  "ĩđ	ńàḿé",
+  "1	àđà",
+  "Only the first 200 rows are shown. Only the first 50 columns are shown.",
+  "Stopped by an error on line 3.",
+  "This example is written for Node.js. Folio runs JavaScript as a browser does, without Node’s modules.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: the Run button on an example 1`] = `
+[
+  "Run",
+  "Run Python example",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: timed out in Python 1`] = `
+[
+  "Python example",
+  "Code",
+  "RunCtrl+EnterResetRestart",
+  "Stopped after 20 seconds. A loop or a timer may never end. Python restarted, so earlier variables are gone.",
+  "Variables carry over between the Python examples you run in this book.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: when Python couldn’t load 1`] = `
+[
+  "Python example",
+  "Code",
+  "RunCtrl+EnterResetRestart",
+  "Couldn’t get Python ready. Check your connection and try again.",
+  "Variables carry over between the Python examples you run in this book.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: when packages couldn’t load 1`] = `
+[
+  "Python example",
+  "Code",
+  "RunCtrl+EnterResetRestart",
+  "Couldn’t load ńũḿƥý. Check your connection and try again.",
+  "Variables carry over between the Python examples you run in this book.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: when packages took too long 1`] = `
+[
+  "Python example",
+  "Code",
+  "RunCtrl+EnterResetRestart",
+  "Couldn’t load ńũḿƥý, ƥàńđàś and śýḿƥý in time. Check your connection and try again. Python restarted, so earlier variables are gone.",
+  "Variables carry over between the Python examples you run in this book.",
+  "Close",
+  "Output",
+]
+`;

@@ -1,6 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PROBLEM_TEXT as BOOKMARK_TEXT } from '~/client/features/bookmarks/bookmark-list'
-import { PROBLEM_TEXT as HIGHLIGHT_TEXT } from '~/client/features/highlights/highlight-list'
 import {
   createPendingChanges,
   type DrainAnswer,
@@ -17,6 +15,14 @@ import {
 import { ACCOUNT_KEY } from '~/client/features/sync/local'
 import { RETRY_MS } from '~/client/features/sync/outbox'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+/** The toast's line for `refused`, in English, as the page shows it. */
+const said = (refused: readonly Refusal[], locale?: string) =>
+  refusalText(refused, locale)
+    .map((sentence) => english._(sentence))
+    .join(' ')
 
 /** The lists a drain loads again for a downloaded book; none is downloaded here, so neither is called. */
 vi.mock('~/server/account-functions', () => ({ getBookHighlights: vi.fn(), getBookBookmarks: vi.fn() }))
@@ -145,18 +151,58 @@ const refusal = (kind: PendingChange['kind'], problem: Refusal['problem']): Refu
 }
 
 describe('refusalText', () => {
+  const KINDS = [
+    'highlight-create',
+    'highlight-update',
+    'highlight-delete',
+    'bookmark-create',
+    'bookmark-delete',
+  ] as const
+  const PROBLEMS = ['not_found', 'quota-book', 'quota-user', 'invalid'] as const
+
+  it('has a sentence for every kind of change and reason, one or more of them', () => {
+    const one = KINDS.flatMap((kind) => PROBLEMS.map((problem) => said([refusal(kind, problem)])))
+    expect(one).toContain('1 bookmark change made offline couldn’t be saved: the page is no longer in the book.')
+    expect(one).toContain('1 highlight change made offline couldn’t be saved: you’ve reached 10,000 highlights.')
+    expect(one).toContain(
+      '1 bookmark change made offline couldn’t be saved: you’ve reached 1,000 bookmarks in this book.',
+    )
+    expect(said([refusal('bookmark-delete', 'quota-user'), refusal('bookmark-delete', 'quota-user')])).toBe(
+      '2 bookmark changes made offline couldn’t be saved: you’ve reached 10,000 bookmarks.',
+    )
+    expect(new Set(one).size).toBe(16)
+    for (const sentence of one) expect(sentence).toMatch(/^1 (highlight|bookmark)( change)? made offline .*\.$/)
+  })
+
+  it('writes the limit as the page’s locale writes numbers', () => {
+    expect(said([refusal('highlight-create', 'quota-user')], 'de')).toBe(
+      '1 highlight made offline couldn’t be saved: you’ve reached 10.000 highlights.',
+    )
+  })
+
+  it('is translated in the pseudo-locale', () => {
+    const pseudo = testI18n('en-XA')
+    const texts = KINDS.flatMap((kind) =>
+      PROBLEMS.flatMap((problem) => [
+        ...refusalText([refusal(kind, problem)], 'en-XA'),
+        ...refusalText([refusal(kind, problem), refusal(kind, problem)], 'en-XA'),
+      ]),
+    )
+    expect(untranslatedWords(texts.map((sentence) => pseudo._(sentence)))).toEqual([])
+  })
+
   it('says how many highlights couldn’t be saved and why, in one line', () => {
-    expect(refusalText([refusal('highlight-create', 'stale')])).toBe(
+    expect(said([refusal('highlight-create', 'stale')])).toBe(
       '1 highlight made offline couldn’t be saved: the page has changed since it was downloaded.',
     )
-    expect(refusalText([refusal('highlight-create', 'quota-book'), refusal('highlight-create', 'quota-book')])).toBe(
-      `2 highlights made offline couldn’t be saved: ${HIGHLIGHT_TEXT['quota-book'].replace(/^Y/, 'y')}`,
+    expect(said([refusal('highlight-create', 'quota-book'), refusal('highlight-create', 'quota-book')])).toBe(
+      '2 highlights made offline couldn’t be saved: you’ve reached 1,000 highlights in this book.',
     )
   })
 
   it('gives each reason its own sentence, bookmarks with the bookmark texts', () => {
     expect(
-      refusalText([
+      said([
         refusal('highlight-create', 'quota-user'),
         refusal('bookmark-create', 'quota-book'),
         refusal('bookmark-create', 'invalid'),
@@ -165,8 +211,8 @@ describe('refusalText', () => {
       ]),
     ).toBe(
       [
-        `1 highlight made offline couldn’t be saved: ${HIGHLIGHT_TEXT['quota-user'].replace(/^Y/, 'y')}`,
-        `1 bookmark made offline couldn’t be saved: ${BOOKMARK_TEXT['quota-book'].replace(/^Y/, 'y')}`,
+        '1 highlight made offline couldn’t be saved: you’ve reached 10,000 highlights.',
+        '1 bookmark made offline couldn’t be saved: you’ve reached 1,000 bookmarks in this book.',
         '1 bookmark made offline couldn’t be saved: the page is no longer in the book.',
         '1 highlight change made offline couldn’t be saved: the page has changed since it was downloaded.',
         '1 highlight made offline couldn’t be saved: the book is no longer available.',
@@ -175,7 +221,7 @@ describe('refusalText', () => {
   })
 
   it('says nothing when nothing was refused', () => {
-    expect(refusalText([])).toBeNull()
+    expect(refusalText([])).toEqual([])
   })
 })
 
@@ -194,7 +240,7 @@ describe('afterDrain', () => {
     const finish = afterDrain({
       refresh: async (book, account) => void order.push(`refresh ${book} ${account}`),
       announce: () => void order.push('announce'),
-      toast: (text) => void order.push(`toast ${text}`),
+      toast: (refused) => void order.push(`toast ${said(refused)}`),
     })
     await finish('ada', answer({ refused: [refusal('highlight-create', 'stale')] }))
     expect(order).toEqual([
@@ -238,9 +284,9 @@ describe('browserPendingSender', () => {
       fetchSpy.mockResolvedValue(Response.json({ error: 'invalid' }, { status: 400 }))
       await vi.advanceTimersByTimeAsync(RETRY_MS[0])
       await vi.waitFor(() =>
-        expect(toast).toHaveBeenCalledExactlyOnceWith(
-          '1 highlight change made offline couldn’t be saved: the page has changed since it was downloaded.',
-        ),
+        expect(toast).toHaveBeenCalledExactlyOnceWith([
+          { change: expect.objectContaining({ kind: 'highlight-update', id: 'h1' }), problem: 'invalid' },
+        ]),
       )
       expect(fetchSpy).toHaveBeenCalledTimes(2)
       fetchSpy.mockResolvedValue(Response.json({ error: 'failed' }, { status: 500 }))

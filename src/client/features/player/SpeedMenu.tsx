@@ -1,4 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
+import { useLingui } from '@lingui/react/macro'
 import { Check } from 'lucide-react'
 import { useId } from 'react'
 import { pill } from './PlayerFrames'
@@ -18,8 +19,10 @@ export function SpeedMenu({
   onChange: (speed: number) => void
   note?: string | null
 }) {
+  const { t } = useLingui()
   const noteId = useId()
-  const text = `Speed ${speedText(speed)}x`
+  const shown = speedText(speed)
+  const text = t`Speed ${shown}x`
   return (
     <Menu.Root>
       <Menu.Trigger className={pill} aria-label={text} data-testid="player-speed">
@@ -27,7 +30,7 @@ export function SpeedMenu({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="top" align="start" sideOffset={8} collisionPadding={12} className="z-[100]">
-          <Menu.Popup aria-label="Speed" aria-describedby={note ? noteId : undefined} className={menuPopup}>
+          <Menu.Popup aria-label={t`Speed`} aria-describedby={note ? noteId : undefined} className={menuPopup}>
             <Menu.RadioGroup value={speed} onValueChange={(value: number) => onChange(value)}>
               {SPEEDS.map((choice) => (
                 <Menu.RadioItem

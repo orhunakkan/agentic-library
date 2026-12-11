@@ -1,12 +1,14 @@
 import { Menu } from '@base-ui/react/menu'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { AudioLines, Check, Download, RotateCw, Trash2 } from 'lucide-react'
 import { pill } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { menuItem, menuPopup } from '~/client/features/player/SleepMenu'
 import { useOnline } from '~/client/lib/use-online'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { ENDPOINT_VOICE_PREFIX, OPENAI_VOICE_PREFIX } from './cloud-speaker'
-import { LOCAL_NOTE, localVoiceDetail, removeLabel, SLOW_NOTE } from './messages'
+import { GENDER_TEXT, LOCAL_NOTE, localVoiceDetail, removeLabel, SLOW_NOTE } from './messages'
 import { cloudNote, onlineNote, regionName, type VoiceLike, voiceName } from './voices'
 
 const groupLabel = 'px-3 pt-2 pb-1 text-[12px] font-semibold tracking-[0.08em] text-muted uppercase'
@@ -40,16 +42,21 @@ function VoiceItem({ voice, details }: { voice: VoiceLike; details: (string | nu
 }
 
 function FolioGroup({ value, pick }: { value: string | null; pick: (uri: string) => void }) {
+  const { t, i18n } = useLingui()
   const { readAloud } = usePlayer()
   const online = useOnline()
   const { voices, removable, slow } = readAloud.local
   if (voices.length === 0) return null
   return (
     <Menu.Group className="mb-1 border-b border-line pb-1">
-      <Menu.GroupLabel className={groupLabel}>Folio voice</Menu.GroupLabel>
+      <Menu.GroupLabel className={groupLabel}>{t`Folio voice`}</Menu.GroupLabel>
       <Menu.RadioGroup value={value} onValueChange={pick}>
         {voices.map((localVoice) => {
-          const detail = localVoiceDetail({ ...localVoice, labels: localVoice.voice.labels ?? null }, online)
+          const { lang, gender } = localVoice.voice
+          const labels = [regionName(lang, intlLocale(i18n.locale)), gender ? t(GENDER_TEXT[gender]) : null]
+          const detail = t(
+            localVoiceDetail({ ...localVoice, labels: labels.filter(Boolean).join(' · ') || null }, online),
+          )
           if (localVoice.state === 'ready')
             return <VoiceItem key={localVoice.id} voice={localVoice.voice} details={[detail]} />
           return (
@@ -75,19 +82,19 @@ function FolioGroup({ value, pick }: { value: string | null; pick: (uri: string)
         })}
       </Menu.RadioGroup>
       <p className={note}>
-        {LOCAL_NOTE}{' '}
+        {t(LOCAL_NOTE)}{' '}
         <Menu.LinkItem
           closeOnClick
           render={<Link to="/credits" />}
           data-testid="voice-credits"
           className="font-medium text-accent underline underline-offset-2 outline-none data-highlighted:bg-panel"
         >
-          Credits
+          {t`Credits`}
         </Menu.LinkItem>
       </p>
       {slow && (
         <p className="px-3 pt-1 pb-2 text-[12.5px] leading-snug text-muted" data-testid="voice-folio-slow">
-          {SLOW_NOTE}
+          {t(SLOW_NOTE)}
         </p>
       )}
       {removable > 0 && (
@@ -98,7 +105,7 @@ function FolioGroup({ value, pick }: { value: string | null; pick: (uri: string)
           data-testid="voice-folio-remove"
         >
           <Trash2 className="size-4 shrink-0 text-muted" aria-hidden />
-          {removeLabel(removable)}
+          {t(removeLabel(removable))}
         </Menu.Item>
       )}
     </Menu.Group>
@@ -136,18 +143,26 @@ function KeyGroup({
 }
 
 export function VoiceMenu() {
+  const { t, i18n } = useLingui()
   const { readAloud } = usePlayer()
   const current = readAloud.voice
   const cloud = readAloud.cloudVoices
   const openai = readAloud.keyVoices.filter((v) => v.voiceURI.startsWith(OPENAI_VOICE_PREFIX))
   const endpoint = readAloud.keyVoices.filter((v) => v.voiceURI.startsWith(ENDPOINT_VOICE_PREFIX))
+  const host = endpoint[0]?.labels
   const value = current?.voiceURI ?? null
   const pick = (uri: string) => readAloud.setVoice(uri)
+  /** A device voice's region, named in the page's language, and whether its text goes online. */
+  const deviceVoiceDetail = (voice: VoiceLike) => {
+    const online = onlineNote(voice)
+    const details = [regionName(voice.lang, intlLocale(i18n.locale)), online && t(online)]
+    return details.filter(Boolean).join(' · ') || null
+  }
   return (
     <Menu.Root>
       <Menu.Trigger className={pill} data-testid="voice-menu">
         <AudioLines className="size-4" aria-hidden />
-        Voice
+        {t`Voice`}
         {current && (
           <span className="max-w-[16ch] truncate font-normal text-muted" data-testid="voice-current">
             {voiceName(current)}
@@ -156,36 +171,34 @@ export function VoiceMenu() {
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="top" align="start" sideOffset={8} collisionPadding={12} className="z-[100]">
-          <Menu.Popup aria-label="Voice" className={menuPopup}>
+          <Menu.Popup aria-label={t`Voice`} className={menuPopup}>
             <FolioGroup value={value} pick={pick} />
             <Menu.Group>
-              <Menu.GroupLabel className={groupLabel}>On this device</Menu.GroupLabel>
+              <Menu.GroupLabel className={groupLabel}>{t`On this device`}</Menu.GroupLabel>
               {readAloud.voices.length > 0 ? (
                 <Menu.RadioGroup value={value} onValueChange={pick}>
                   {readAloud.voices.map((voice) => (
-                    <VoiceItem
-                      key={voice.voiceURI}
-                      voice={voice}
-                      details={[[regionName(voice.lang), onlineNote(voice)].filter(Boolean).join(' · ') || null]}
-                    />
+                    <VoiceItem key={voice.voiceURI} voice={voice} details={[deviceVoiceDetail(voice)]} />
                   ))}
                 </Menu.RadioGroup>
               ) : (
-                <p className="px-3 py-2 text-[14px] text-body">The browser’s default voice</p>
+                <p className="px-3 py-2 text-[14px] text-body">{t`The browser’s default voice`}</p>
               )}
-              <p className={note}>Voices come from your device. Add more in your system’s speech settings.</p>
+              <p className={note}>{t`Voices come from your device. Add more in your system’s speech settings.`}</p>
               {cloud === 'no-key' && (
                 <p className="px-3 pt-1 pb-2 text-[12.5px] leading-snug text-muted">
-                  Use an ElevenLabs voice:{' '}
-                  <Menu.LinkItem
-                    closeOnClick
-                    render={<Link to="/account/api-keys" hash="elevenlabs" />}
-                    data-testid="voice-add-key"
-                    className="font-medium text-accent underline underline-offset-2 outline-none data-highlighted:bg-panel"
-                  >
-                    add your key on the API keys page
-                  </Menu.LinkItem>
-                  .
+                  <Trans>
+                    Use an ElevenLabs voice:{' '}
+                    <Menu.LinkItem
+                      closeOnClick
+                      render={<Link to="/account/api-keys" hash="elevenlabs" />}
+                      data-testid="voice-add-key"
+                      className="font-medium text-accent underline underline-offset-2 outline-none data-highlighted:bg-panel"
+                    >
+                      add your key on the API keys page
+                    </Menu.LinkItem>
+                    .
+                  </Trans>
                 </p>
               )}
             </Menu.Group>
@@ -194,7 +207,7 @@ export function VoiceMenu() {
                 <Menu.GroupLabel className={groupLabel}>ElevenLabs</Menu.GroupLabel>
                 {cloud === 'loading' && (
                   <p className="px-3 py-2 text-[14px] text-body" data-testid="voice-cloud-loading">
-                    Loading your ElevenLabs voices…
+                    {t`Loading your ElevenLabs voices…`}
                   </p>
                 )}
                 {cloud === 'failed' && (
@@ -202,7 +215,7 @@ export function VoiceMenu() {
                     className="flex flex-wrap items-center gap-x-3 px-3 py-2 text-[14px] text-body"
                     data-testid="voice-cloud-error"
                   >
-                    Couldn’t load your ElevenLabs voices.
+                    {t`Couldn’t load your ElevenLabs voices.`}
                     <Menu.Item
                       closeOnClick={false}
                       onClick={readAloud.retryCloudVoices}
@@ -210,13 +223,13 @@ export function VoiceMenu() {
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1.5 font-semibold text-accent outline-none data-highlighted:bg-panel"
                     >
                       <RotateCw className="size-4" aria-hidden />
-                      Retry
+                      {t`Retry`}
                     </Menu.Item>
                   </div>
                 )}
                 {cloud === 'permission' && (
                   <p className="px-3 py-2 text-[14px] text-body" data-testid="voice-cloud-permission">
-                    This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech.
+                    {t`This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech.`}
                   </p>
                 )}
                 {Array.isArray(cloud) &&
@@ -226,13 +239,13 @@ export function VoiceMenu() {
                         <VoiceItem
                           key={voice.voiceURI}
                           voice={voice}
-                          details={[voice.labels ?? null, cloudNote(readAloud.cloudModel)]}
+                          details={[voice.labels ?? null, t(cloudNote(readAloud.cloudModel))]}
                         />
                       ))}
                     </Menu.RadioGroup>
                   ) : (
                     <p className="px-3 py-2 text-[14px] text-body" data-testid="voice-cloud-empty">
-                      Your ElevenLabs account has no voices yet.
+                      {t`Your ElevenLabs account has no voices yet.`}
                     </p>
                   ))}
               </Menu.Group>
@@ -241,15 +254,15 @@ export function VoiceMenu() {
               label="OpenAI"
               testId="voice-group-openai"
               voices={openai}
-              note="Online: sent to OpenAI on your key, and billed by OpenAI"
+              note={t`Online: sent to OpenAI on your key, and billed by OpenAI`}
               value={value}
               pick={pick}
             />
             <KeyGroup
-              label="Your endpoint"
+              label={t`Your endpoint`}
               testId="voice-group-endpoint"
               voices={endpoint}
-              note={`Online: sent to ${endpoint[0]?.labels ?? 'your endpoint'}`}
+              note={host ? t`Online: sent to ${host}` : t`Online: sent to your endpoint`}
               value={value}
               pick={pick}
             />

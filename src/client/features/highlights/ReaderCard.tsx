@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 import { CardEditor, type CardText } from '~/client/features/flashcards/CardEditor'
 import { type FlashcardProblem, saveCard } from '~/client/features/flashcards/flashcards-client'
@@ -21,6 +22,7 @@ export async function saveReaderCard(
 
 /** New card, at the top of the Highlights tab: a card the reader writes, saved at the page being read. */
 export function NewReaderCard({ book, position }: { book: string; position: PagePosition }) {
+  const { t } = useLingui()
   const [writing, setWriting] = useState(false)
   const [saved, setSaved] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
@@ -44,7 +46,7 @@ export function NewReaderCard({ book, position }: { book: string; position: Page
         <CardEditor
           initial={{ front: '', back: '' }}
           look="reader"
-          saveLabel="Save card"
+          saveLabel={t`Save card`}
           onCancel={close}
           onSave={async (text) => {
             const problem = await saveReaderCard(book, position, 'manual', text)
@@ -68,10 +70,10 @@ export function NewReaderCard({ book, position }: { book: string; position: Page
         }}
         className="inline-flex min-h-9 items-center rounded-full border border-r-line px-3 text-[13px] font-medium text-r-ink transition hover:bg-r-line/60"
       >
-        New card
+        {t`New card`}
       </button>
       <p role="status" className="text-[12.5px] text-r-muted">
-        {saved ? 'Card saved' : ''}
+        {saved ? t`Card saved` : ''}
       </p>
     </div>
   )

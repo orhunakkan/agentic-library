@@ -1,10 +1,12 @@
-import { hourlyCost, resolveSpeechModel } from '~/shared/lib/speech-models'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { hourlyUsd, resolveSpeechModel } from '~/shared/lib/speech-models'
 import {
   type CloudVoice,
   type KeyVoicesState,
   primarySubtag,
   rankCloudVoices as rankCloud,
-  SPEECH_PROVIDER_NAMES,
+  type SpeechProvider,
 } from '~/shared/read-aloud/cloud'
 import { type FolioVoice, folioVoicesFor } from '~/shared/read-aloud/folio-voices'
 import { CLOUD_VOICE_PREFIX, ENDPOINT_VOICE_PREFIX, OPENAI_VOICE_PREFIX, providerOf } from './cloud-speaker'
@@ -19,6 +21,8 @@ export interface VoiceLike {
   default: boolean
   engine?: 'device' | 'cloud' | 'local'
   labels?: string | null
+  /** A Folio voice's voice, which the voice menu names in the page's language. */
+  gender?: 'female' | 'male' | null
 }
 
 export interface VoiceSource {
@@ -98,19 +102,26 @@ export function vendorOf(voice: Pick<VoiceLike, 'name' | 'voiceURI'>): 'Google' 
   return null
 }
 
-export function onlineNote(voice: VoiceLike): string | null {
-  return voice.localService ? null : `Online: the text is sent to ${vendorOf(voice) ?? 'its maker'} to be spoken`
+/** For a device voice that isn't on the device: who its text goes to, by name where the voice says. */
+export function onlineNote(voice: VoiceLike): MessageDescriptor | null {
+  if (voice.localService) return null
+  const vendor = vendorOf(voice)
+  return vendor
+    ? msg`Online: the text is sent to ${vendor} to be spoken`
+    : msg`Online: the text is sent to its maker to be spoken`
 }
 
-export function regionName(lang: string): string | null {
+/** The region of a voice's language tag, named in `locale`, or null when the tag names none. */
+export function regionName(lang: string, locale = 'en'): string | null {
   const { region } = tagParts(lang)
-  return region ? (new Intl.DisplayNames(['en'], { type: 'region' }).of(region.toUpperCase()) ?? null) : null
+  return region ? (new Intl.DisplayNames([locale], { type: 'region' }).of(region.toUpperCase()) ?? null) : null
 }
 
-export function languageName(lang: string): string {
+/** The language of a tag, named in `locale`, or the tag itself where it names none. */
+export function languageName(lang: string, locale = 'en'): string {
   const { base } = tagParts(lang)
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(base) ?? lang
+    return new Intl.DisplayNames([locale], { type: 'language' }).of(base) ?? lang
   } catch {
     return lang
   }
@@ -132,7 +143,7 @@ export function folioVoiceLike(voice: FolioVoice): VoiceLike {
     localService: true,
     default: false,
     engine: 'local',
-    labels: [regionName(voice.lang), voice.gender].filter(Boolean).join(' · ') || null,
+    gender: voice.gender,
   }
 }
 
@@ -186,8 +197,10 @@ export function rankCloudVoices(voices: readonly CloudVoice[], lang: string): Vo
   }))
 }
 
-export function cloudNote(model: string | null): string {
-  return `Online: sent to ElevenLabs on your key · ${hourlyCost(resolveSpeechModel(model))} an hour`
+/** Under an ElevenLabs voice: where its text goes, and about what an hour of it costs with `model`. */
+export function cloudNote(model: string | null): MessageDescriptor {
+  const cost = hourlyUsd(resolveSpeechModel(model))
+  return msg`Online: sent to ElevenLabs on your key · about ${cost} an hour`
 }
 
 /**
@@ -212,9 +225,16 @@ export function keyVoiceLikes(state: KeyVoicesState, lang: string): VoiceLike[] 
   ]
 }
 
+/** Each online voice's provider, as the player's subtitle names what speaks. */
+const PROVIDER_VOICE: Record<SpeechProvider, MessageDescriptor> = {
+  elevenlabs: msg`ElevenLabs`,
+  openai: msg`OpenAI`,
+  compatible: msg`Your endpoint`,
+}
+
 /** What speaks the voice, as the player's subtitle names it. */
-export function engineName(voice: Pick<VoiceLike, 'voiceURI' | 'engine'> | null): string {
-  if (voice?.engine === 'local') return 'Folio voice'
+export function engineName(voice: Pick<VoiceLike, 'voiceURI' | 'engine'> | null): MessageDescriptor {
+  if (voice?.engine === 'local') return msg`Folio voice`
   const provider = voice?.engine === 'cloud' ? providerOf(voice.voiceURI)?.provider : undefined
-  return provider ? SPEECH_PROVIDER_NAMES[provider] : 'Device voice'
+  return provider ? PROVIDER_VOICE[provider] : msg`Device voice`
 }

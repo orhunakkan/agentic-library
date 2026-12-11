@@ -1,10 +1,11 @@
+import { useLingui } from '@lingui/react/macro'
 import { Link, useRouter, useRouterState } from '@tanstack/react-router'
 import { KeyRound, LocateFixed, RotateCw, Smartphone, StepBack, StepForward, X } from 'lucide-react'
 import { BookmarkMomentButton } from '~/client/features/player/BookmarkMomentButton'
 import { HighlightSentenceButton } from '~/client/features/player/HighlightSentenceButton'
 import { DockFrame, DockSummary, dockButton, PlayButton, SleepBadge } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
-import { label } from '~/client/features/player/sleep'
+import { pageLabelText } from '~/client/lib/page-label'
 import { isMemorySpeechKey } from './memory-speech'
 import { keysSection, offersDeviceVoice, problemMessage } from './messages'
 import { engineName } from './voices'
@@ -13,6 +14,7 @@ const wideButton =
   'inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-2.5 text-[14px] font-medium text-body transition hover:bg-panel hover:text-ink sm:border sm:border-line sm:px-3.5'
 
 export function SpeechDock() {
+  const { t, i18n } = useLingui()
   const player = usePlayer()
   const ra = player.readAloud
   const router = useRouter()
@@ -26,15 +28,17 @@ export function SpeechDock() {
     const column = inBook && document.documentElement.getAttribute('data-reader-layout') === 'scroll'
     if (page) void router.navigate({ href: page.href, resetScroll: !column })
   }
-  const message = ra.problem ? problemMessage(ra.problem) : null
+  const message = ra.problem ? t(problemMessage(ra.problem, i18n.locale)) : null
   const section = keysSection(ra.problem)
   return (
-    <DockFrame label="Read aloud" ratio={ra.fraction}>
+    <DockFrame label={t`Read aloud`} ratio={ra.fraction}>
       <DockSummary
         onOpen={() => player.setExpanded(true)}
         cover={book}
         title={book.title}
-        subtitle={message ?? [page?.label, engineName(ra.voice)].filter(Boolean).join(' · ')}
+        subtitle={
+          message ?? [page && pageLabelText(i18n, page.label), t(engineName(ra.voice))].filter(Boolean).join(' · ')
+        }
       />
       <p role="status" className="sr-only" data-testid="speech-problem">
         {message}
@@ -44,7 +48,7 @@ export function SpeechDock() {
           to="/account/api-keys"
           hash={section}
           className={dockButton}
-          aria-label="API keys page"
+          aria-label={t`API keys page`}
           data-testid="speech-api-keys"
         >
           <KeyRound className="size-5" aria-hidden />
@@ -53,11 +57,17 @@ export function SpeechDock() {
       {offersDeviceVoice(ra.problem) && (
         <button type="button" onClick={ra.useDeviceVoice} className={wideButton} data-testid="speech-use-device-voice">
           <Smartphone className="size-5 sm:size-4" aria-hidden />
-          <span className="max-sm:sr-only">Use device voice</span>
+          <span className="max-sm:sr-only">{t`Use device voice`}</span>
         </button>
       )}
       {ra.problem?.kind === 'load-failed' && (
-        <button type="button" onClick={ra.retry} className={dockButton} aria-label="Retry" data-testid="speech-retry">
+        <button
+          type="button"
+          onClick={ra.retry}
+          className={dockButton}
+          aria-label={t`Retry`}
+          data-testid="speech-retry"
+        >
           <RotateCw className="size-5" aria-hidden />
         </button>
       )}
@@ -65,7 +75,7 @@ export function SpeechDock() {
         <button
           type="button"
           onClick={ra.prevSentence}
-          aria-label="Previous sentence"
+          aria-label={t`Previous sentence`}
           className={dockButton}
           data-testid="speech-previous-sentence"
         >
@@ -75,7 +85,7 @@ export function SpeechDock() {
         <button
           type="button"
           onClick={ra.nextSentence}
-          aria-label="Next sentence"
+          aria-label={t`Next sentence`}
           className={dockButton}
           data-testid="speech-next-sentence"
         >
@@ -92,14 +102,14 @@ export function SpeechDock() {
       {showFollow && (
         <button type="button" onClick={follow} className={wideButton} data-testid="speech-follow">
           <LocateFixed className="size-5 sm:size-4" aria-hidden />
-          <span className="max-sm:sr-only">Follow the voice</span>
+          <span className="max-sm:sr-only">{t`Follow the voice`}</span>
         </button>
       )}
-      <SleepBadge text={label(player.sleep, 'chapter')} />
+      <SleepBadge sleep={player.sleep} part="chapter" />
       <button
         type="button"
         onClick={ra.close}
-        aria-label="Close player"
+        aria-label={t`Close player`}
         className={dockButton}
         data-testid="player-close"
       >

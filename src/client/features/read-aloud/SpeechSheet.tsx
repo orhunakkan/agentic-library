@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Link, useRouter } from '@tanstack/react-router'
 import { RotateCw, SkipBack, SkipForward, StepBack, StepForward } from 'lucide-react'
 import { useState } from 'react'
@@ -17,12 +18,14 @@ import {
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { SleepMenu } from '~/client/features/player/SleepMenu'
 import { SpeedMenu } from '~/client/features/player/SpeedMenu'
+import { pageLabelText } from '~/client/lib/page-label'
 import { FolioOffer } from './FolioOffer'
 import { isMemorySpeechKey } from './memory-speech'
 import { DEVICE_SPEED_NOTE, keysSection, offersDeviceVoice, problemMessage, timeLeft } from './messages'
 import { VoiceMenu } from './VoiceMenu'
 
 export function SpeechSheet() {
+  const { t, i18n } = useLingui()
   const { readAloud: ra, setExpanded } = usePlayer()
   const router = useRouter()
   const [dragging, setDragging] = useState<number | null>(null)
@@ -34,26 +37,27 @@ export function SpeechSheet() {
     ra.setFollowing(true)
     if (page) void router.navigate({ href: page.href })
   }
-  const message = ra.problem ? problemMessage(ra.problem) : null
+  const message = ra.problem ? t(problemMessage(ra.problem, i18n.locale)) : null
   const section = keysSection(ra.problem)
   /** A repository file or a daily review read aloud keeps no listening bookmarks: the server has no place for one. */
   const bookmarkable = !isMemorySpeechKey(book.slug)
+  const chapterNumber = chapter.index + 1
 
   return (
     <SheetFrame cover={book} onClose={ra.close} onToggle={ra.toggle}>
       <p className="eyebrow text-accent" data-testid="speech-chapter-number">
-        Chapter {chapter.index + 1}
+        {t`Chapter ${chapterNumber}`}
       </p>
       <SheetTitle onClick={goToPage}>{chapter.title}</SheetTitle>
       <p className="mt-3 text-[15px] text-muted" data-testid="speech-time-left">
-        {timeLeft(ra.minutesLeft)}
+        {t(timeLeft(ra.minutesLeft))}
       </p>
 
       <ProgressSlider
         value={percent}
         max={100}
         step={1}
-        valueText={`${percent}% of the chapter`}
+        valueText={t`${percent}% of the chapter`}
         onChange={setDragging}
         onCommit={(value) => {
           setDragging(null)
@@ -61,7 +65,7 @@ export function SpeechSheet() {
         }}
       />
       <div className="mt-2 flex justify-between text-[13px] text-muted tabular">
-        <span data-testid="speech-page-label">{page?.label}</span>
+        <span data-testid="speech-page-label">{page && pageLabelText(i18n, page.label)}</span>
         <span data-testid="speech-percent">{percent}%</span>
       </div>
 
@@ -74,7 +78,7 @@ export function SpeechSheet() {
             className="ml-3 font-semibold text-accent"
             data-testid="speech-api-keys"
           >
-            API keys
+            {t`API keys`}
           </Link>
         )}
         {offersDeviceVoice(ra.problem) && (
@@ -84,7 +88,7 @@ export function SpeechSheet() {
             className="ml-3 font-semibold text-accent"
             data-testid="speech-use-device-voice"
           >
-            Use device voice
+            {t`Use device voice`}
           </button>
         )}
         {ra.problem?.kind === 'load-failed' && (
@@ -95,7 +99,7 @@ export function SpeechSheet() {
             className="ml-3 inline-flex items-center gap-1.5 font-semibold text-accent"
           >
             <RotateCw className="size-4" aria-hidden />
-            Retry
+            {t`Retry`}
           </button>
         )}
       </div>
@@ -105,7 +109,7 @@ export function SpeechSheet() {
           type="button"
           onClick={ra.prevChapter}
           disabled={chapter.index === 0}
-          aria-label="Previous chapter"
+          aria-label={t`Previous chapter`}
           className={roundButton}
           data-testid="speech-previous-chapter"
         >
@@ -114,7 +118,7 @@ export function SpeechSheet() {
         <button
           type="button"
           onClick={ra.prevSentence}
-          aria-label="Previous sentence"
+          aria-label={t`Previous sentence`}
           className={roundButton}
           data-testid="speech-previous-sentence"
         >
@@ -124,7 +128,7 @@ export function SpeechSheet() {
         <button
           type="button"
           onClick={ra.nextSentence}
-          aria-label="Next sentence"
+          aria-label={t`Next sentence`}
           className={roundButton}
           data-testid="speech-next-sentence"
         >
@@ -134,7 +138,7 @@ export function SpeechSheet() {
           type="button"
           onClick={ra.nextChapter}
           disabled={chapter.index + 1 >= chapter.chapterCount}
-          aria-label="Next chapter"
+          aria-label={t`Next chapter`}
           className={roundButton}
           data-testid="speech-next-chapter"
         >
@@ -145,7 +149,7 @@ export function SpeechSheet() {
       <FolioOffer />
       <SheetSettings onGoToPage={goToPage}>
         <ChaptersMenu />
-        <SpeedMenu speed={ra.rate} onChange={ra.setRate} note={ra.engine === 'device' ? DEVICE_SPEED_NOTE : null} />
+        <SpeedMenu speed={ra.rate} onChange={ra.setRate} note={ra.engine === 'device' ? t(DEVICE_SPEED_NOTE) : null} />
         <VoiceMenu />
         <SleepMenu part="chapter" />
         {bookmarkable && (

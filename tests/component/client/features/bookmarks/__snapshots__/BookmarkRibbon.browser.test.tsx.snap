@@ -1,0 +1,29 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the bookmark ribbon’s text > reads in English as it did before translation: on a bookmarked page 1`] = `
+[
+  "Bookmark this page",
+  "Remove bookmark",
+]
+`;
+
+exports[`the bookmark ribbon’s text > reads in English as it did before translation: on a page with no bookmark 1`] = `
+[
+  "Bookmark this page",
+  "Bookmark this page",
+]
+`;
+
+exports[`the bookmark ribbon’s text > reads in English as it did before translation: when bookmarks couldn’t load 1`] = `
+[
+  "Bookmark this page",
+  "Your bookmarks couldn’t be loaded",
+]
+`;
+
+exports[`the bookmark ribbon’s text > reads in English as it did before translation: while bookmarks load 1`] = `
+[
+  "Bookmark this page",
+  "Loading your bookmarks…",
+]
+`;

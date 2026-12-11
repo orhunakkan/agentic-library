@@ -1,5 +1,7 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { DEFAULT_COLOR } from '~/shared/highlights/colors'
-import { type HighlightList, type NewHighlight, PROBLEM_TEXT } from './highlight-list'
+import { type HighlightList, type NewHighlight, PROBLEM_MESSAGES } from './highlight-list'
 import * as client from './highlights-client'
 
 /**
@@ -24,7 +26,7 @@ const browserDeps: SentenceDeps = {
   newId: () => crypto.randomUUID(),
 }
 
-export const ALREADY_HIGHLIGHTED = 'This sentence is already highlighted.'
+export const ALREADY_HIGHLIGHTED = msg`This sentence is already highlighted.`
 
 const TOAST_CHARACTERS = 50
 
@@ -70,7 +72,7 @@ export function subscribeLists(listener: () => void): () => void {
  */
 export function highlightSentence(
   sentence: Sentence,
-  toast: (text: string) => void,
+  toast: (message: MessageDescriptor) => void,
   deps: SentenceDeps = browserDeps,
 ): SentenceOutcome {
   const { book, position, start, end, text, place } = sentence
@@ -94,7 +96,7 @@ export function highlightSentence(
   void deps.create({ id: deps.newId(), book, position, start, end, text, color: DEFAULT_COLOR }).then((result) => {
     if (result.ok) return
     sent.delete(key)
-    toast(PROBLEM_TEXT[result.problem])
+    toast(PROBLEM_MESSAGES[result.problem])
   })
   return 'sent'
 }
@@ -102,8 +104,9 @@ export function highlightSentence(
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 /** What the player says when it kept `text`: its first words, on one line, never cutting a flag or emoji in two. */
-export function highlightedText(text: string): string {
+export function highlightedText(text: string): MessageDescriptor {
   const characters = Array.from(graphemes.segment(text.replace(/\s+/g, ' ').trim()), (part) => part.segment)
-  const shown = characters.slice(0, TOAST_CHARACTERS).join('').trimEnd()
-  return `Highlighted: “${shown}${characters.length > TOAST_CHARACTERS ? '…' : ''}”`
+  const start = characters.slice(0, TOAST_CHARACTERS).join('').trimEnd()
+  const shown = characters.length > TOAST_CHARACTERS ? `${start}…` : start
+  return msg`Highlighted: “${shown}”`
 }

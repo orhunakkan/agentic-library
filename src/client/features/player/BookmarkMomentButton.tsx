@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { BookmarkPlus } from 'lucide-react'
 import { useAudioBookmarks, useSignedIn } from '~/client/features/bookmarks/use-audio-bookmarks'
 import { cn } from '~/client/lib/cn'
@@ -15,6 +16,7 @@ export function BookmarkMomentButton({
   book: string
   className?: string
 }) {
+  const { t } = useLingui()
   const player = usePlayer()
   const signedIn = useSignedIn()
   const bookmarks = useAudioBookmarks(book)
@@ -32,8 +34,8 @@ export function BookmarkMomentButton({
       <button
         type="button"
         onClick={press}
-        aria-label="Bookmark this moment"
-        title="Bookmark this moment"
+        aria-label={t`Bookmark this moment`}
+        title={t`Bookmark this moment`}
         className={cn(dockButton, className)}
         data-testid="player-bookmark-moment"
       >
@@ -45,12 +47,12 @@ export function BookmarkMomentButton({
     <button
       type="button"
       onClick={press}
-      aria-label="Bookmark this moment"
+      aria-label={t`Bookmark this moment`}
       className={cn(pill, className)}
       data-testid="player-bookmark-moment"
     >
       <BookmarkPlus className="size-4" aria-hidden />
-      Bookmark
+      {t`Bookmark`}
     </button>
   )
 }

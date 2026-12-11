@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { CircleAlert, type LucideIcon, Play, RefreshCw, RotateCcw, Square, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -55,12 +58,14 @@ function ReadOnlyCode({ code }: { code: string }) {
   )
 }
 
-const MARKED_LEVELS: Partial<Record<OutputLevel, { Icon: LucideIcon; tone: string; label: string }>> = {
-  error: { Icon: CircleAlert, tone: 'text-red-700 dark:text-red-300', label: 'Error: ' },
-  warn: { Icon: TriangleAlert, tone: 'text-hue-amber-ink', label: 'Warning: ' },
+/** The output levels marked with an icon, and the word a screen reader hears before such a line in place of it. */
+const MARKED_LEVELS: Partial<Record<OutputLevel, { Icon: LucideIcon; tone: string; label: MessageDescriptor }>> = {
+  error: { Icon: CircleAlert, tone: 'text-red-700 dark:text-red-300', label: msg`Error:` },
+  warn: { Icon: TriangleAlert, tone: 'text-hue-amber-ink', label: msg`Warning:` },
 }
 
 function Entry({ entry }: { entry: ShownEntry }) {
+  const { t } = useLingui()
   if (entry.t === 'table')
     return (
       <div className="my-1 max-w-full overflow-x-auto">
@@ -92,8 +97,8 @@ function Entry({ entry }: { entry: ShownEntry }) {
         {(entry.hiddenRows > 0 || entry.hiddenColumns > 0) && (
           <p className="mt-1 text-muted">
             {[
-              entry.hiddenRows > 0 && ROWS_CUT(MAX_TABLE_ROWS),
-              entry.hiddenColumns > 0 && COLUMNS_CUT(MAX_TABLE_COLUMNS),
+              entry.hiddenRows > 0 && t(ROWS_CUT(MAX_TABLE_ROWS)),
+              entry.hiddenColumns > 0 && t(COLUMNS_CUT(MAX_TABLE_COLUMNS)),
             ]
               .filter(Boolean)
               .join(' ')}
@@ -110,7 +115,7 @@ function Entry({ entry }: { entry: ShownEntry }) {
     >
       {level && <level.Icon className="mt-[3px] size-3.5 shrink-0" aria-hidden />}
       <span className="min-w-0">
-        {level && <span className="sr-only">{level.label}</span>}
+        {level && <span className="sr-only">{t(level.label)} </span>}
         {entry.text}
       </span>
     </div>
@@ -122,6 +127,7 @@ const secondaryButton =
   'inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel'
 
 function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdits; session: RunSession }) {
+  const { t, i18n } = useLingui()
   const { lang, code: original, key } = target
   const [code, setCode] = useState(() => edits.get(key) ?? original)
   const runner = useRunner(lang, session)
@@ -140,7 +146,7 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <label htmlFor="run-editor" className="text-[13px] font-semibold text-muted">
-        Code
+        {t`Code`}
       </label>
       <textarea
         id="run-editor"
@@ -168,7 +174,7 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
         {busy ? (
           <button type="button" data-testid="run-stop" onClick={runner.stop} className={secondaryButton}>
             <Square className="size-4" aria-hidden />
-            Stop
+            {t`Stop`}
           </button>
         ) : (
           <button
@@ -179,7 +185,7 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent-fill px-4 text-[14.5px] font-semibold text-on-accent transition hover:brightness-105"
           >
             <Play className="size-4" aria-hidden />
-            Run
+            {t`Run`}
             <kbd className="ml-1 rounded border border-current/25 px-1.5 font-sans text-[12px] font-medium opacity-80">
               {shortcutText(mac)}
             </kbd>
@@ -196,7 +202,7 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
           className={`${secondaryButton} disabled:cursor-not-allowed disabled:opacity-50`}
         >
           <RotateCcw className="size-4" aria-hidden />
-          Reset
+          {t`Reset`}
         </button>
         {isSessionLang(lang) && (
           <button
@@ -209,24 +215,24 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
             className={secondaryButton}
           >
             <RefreshCw className="size-4" aria-hidden />
-            Restart
+            {t`Restart`}
           </button>
         )}
       </div>
       {lang === 'typescript' && (
         <p className="text-[13.5px] text-muted" data-testid="run-note">
-          {TYPESCRIPT_NOTE}
+          {t(TYPESCRIPT_NOTE)}
         </p>
       )}
       <section
-        aria-label="Output"
+        aria-label={t`Output`}
         data-testid="run-output"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls must be reachable by keyboard.
         tabIndex={0}
         className="min-h-[calc(6lh+1.5rem)] flex-1 overflow-auto rounded-lg border border-line bg-surface p-3 font-mono text-[13px] leading-snug text-ink"
       >
         {output.shown.length === 0 && status === 'idle' ? (
-          <p className="font-sans text-muted">{OUTPUT_EMPTY}</p>
+          <p className="font-sans text-muted">{t(OUTPUT_EMPTY)}</p>
         ) : (
           output.shown.map((entry, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: output only grows during a run, and starts again with the next.
@@ -236,16 +242,18 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
       </section>
       <div className="space-y-1">
         <p role="status" data-testid="run-status" className="text-[14px] text-body">
-          {statusText({ status, lang, mac, ms, empty: output.count === 0, line: error?.line, packages })}
+          {statusText({ status, lang, mac, ms, empty: output.count === 0, line: error?.line, packages }, i18n.locale)
+            .map((sentence) => t(sentence))
+            .join(' ')}
         </p>
         {hint && (
           <p data-testid="run-hint" className="text-[14px] text-muted">
-            {hint}
+            {t(hint)}
           </p>
         )}
         {isSessionLang(lang) && (
           <p data-testid="run-shared" className="text-[14px] text-muted">
-            {sharedText(lang, session.place)}
+            {t(sharedText(lang, session.place))}
           </p>
         )}
       </div>
@@ -266,6 +274,7 @@ export function RunDialog({
   session: RunSession
   onClose: () => void
 }) {
+  const { t } = useLingui()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const el = dialog.current
@@ -303,12 +312,12 @@ export function RunDialog({
               data-testid="run-title"
               className="font-display text-[20px] leading-tight font-bold tracking-[-0.01em]"
             >
-              {titleText(target.lang)}
+              {t(titleText(target.lang))}
             </h2>
             <button
               type="button"
               data-testid="run-close"
-              aria-label="Close"
+              aria-label={t`Close`}
               onClick={onClose}
               className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-inset hover:text-ink"
             >
@@ -320,14 +329,14 @@ export function RunDialog({
           ) : (
             <div className="min-h-0 overflow-auto">
               <div className="rounded-xl border border-line bg-inset p-4 text-[14.5px] leading-relaxed">
-                <p data-testid="run-signed-out">{SIGNED_OUT_TEXT}</p>
+                <p data-testid="run-signed-out">{t(SIGNED_OUT_TEXT)}</p>
                 <Link
                   to="/login"
                   search={{ next: here }}
                   data-testid="run-sign-in"
                   className="mt-3 inline-flex h-11 items-center rounded-xl bg-accent-fill px-5 font-semibold text-on-accent transition hover:brightness-105"
                 >
-                  Sign in
+                  {t`Sign in`}
                 </Link>
               </div>
               <ReadOnlyCode code={target.code} />

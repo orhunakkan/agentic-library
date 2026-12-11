@@ -1,4 +1,5 @@
 import { Slider } from '@base-ui/react/slider'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronDown, FileText, Moon, Pause, Play } from 'lucide-react'
 import { motion } from 'motion/react'
 import { type ReactNode, useEffect, useRef } from 'react'
@@ -7,6 +8,7 @@ import { cn } from '~/client/lib/cn'
 import type { CoverImage } from '~/shared/content/library'
 import type { CoverStyle } from '~/shared/content/schema'
 import { PLAYER_HEIGHT, usePlayer } from './PlayerProvider'
+import { type Part, type Sleep, sleepLeft } from './sleep'
 
 type FrameCover = { title: string; author: string; cover: CoverStyle; image?: CoverImage | null }
 
@@ -40,6 +42,7 @@ export function DockSummary({
   title: string
   subtitle: ReactNode
 }) {
+  const { t } = useLingui()
   return (
     <button
       type="button"
@@ -47,7 +50,7 @@ export function DockSummary({
       data-testid="player-open"
       className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left transition hover:bg-panel"
     >
-      <span className="sr-only">Open player: </span>
+      <span className="sr-only">{t`Open player:`} </span>
       <BookCover
         title={cover.title}
         author={cover.author}
@@ -67,16 +70,22 @@ export function DockSummary({
   )
 }
 
-export function SleepBadge({ text }: { text: string | null }) {
-  if (!text) return null
+/** The sleep timer in the dock: what is left of it, said as the sleep timer's on phones, where "Sleep ·" is hidden. */
+export function SleepBadge({ sleep, part }: { sleep: Sleep; part: Part }) {
+  const { t } = useLingui()
+  const left = sleepLeft(sleep, part)
+  if (!left) return null
+  const remaining = t(left)
   return (
     <span
       className="inline-flex shrink-0 items-center gap-1 text-[13px] whitespace-nowrap text-subtle tabular"
       data-testid="player-sleep-badge"
     >
       <Moon className="size-3.5" aria-hidden />
-      <span className="max-sm:sr-only">{text.replace(/ · .*$/, ' · ')}</span>
-      {text.replace(/^Sleep · /, '')}
+      <Trans>
+        <span className="max-sm:sr-only">Sleep · </span>
+        {remaining}
+      </Trans>
     </span>
   )
 }
@@ -96,12 +105,13 @@ function ProgressLine({ ratio }: { ratio: number }) {
 }
 
 export function PlayButton({ size, playing, onClick }: { size: 'sm' | 'lg'; playing: boolean; onClick: () => void }) {
+  const { t } = useLingui()
   const Icon = playing ? Pause : Play
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={playing ? 'Pause' : 'Play'}
+      aria-label={playing ? t`Pause` : t`Play`}
       data-testid="player-play"
       className={cn(
         'grid shrink-0 place-items-center rounded-full bg-ink text-page transition hover:scale-[1.04] active:scale-95',
@@ -124,6 +134,7 @@ export function SheetFrame({
   onToggle: () => void
   children: ReactNode
 }) {
+  const { t } = useLingui()
   const { setExpanded } = usePlayer()
   const minimizeRef = useRef<HTMLButtonElement>(null)
   const toggleRef = useRef(onToggle)
@@ -154,7 +165,7 @@ export function SheetFrame({
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-label="Now playing"
+      aria-label={t`Now playing`}
       data-testid="player-sheet"
       initial={{ y: '100%' }}
       animate={{ y: 0 }}
@@ -172,20 +183,20 @@ export function SheetFrame({
         <header className="grid grid-cols-[1fr_auto_1fr] items-start">
           <span />
           <div className="text-center">
-            <p className="eyebrow text-accent">Now playing</p>
+            <p className="eyebrow text-accent">{t`Now playing`}</p>
             <p className="mt-1 text-[14px] text-body" data-testid="player-sheet-book">
               {cover.title}
             </p>
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className={pill} data-testid="player-close">
-              Close
+              {t`Close`}
             </button>
             <button
               ref={minimizeRef}
               type="button"
               onClick={() => setExpanded(false)}
-              aria-label="Minimize"
+              aria-label={t`Minimize`}
               data-testid="player-minimize"
               className="grid size-11 place-items-center rounded-full bg-panel text-ink transition hover:bg-panel/70"
             >
@@ -226,24 +237,25 @@ export function SheetTitle({ onClick, children }: { onClick: () => void; childre
 
 export function SheetSettings({
   onGoToPage,
-  goToLabel = 'Go to page',
+  goToLabel,
   children,
 }: {
   onGoToPage?: () => void
-  /** "Read this chapter" when the page is in another book, such as a paired ebook. */
+  /** "Read this chapter" when the page is in another book, such as a paired ebook; "Go to page" when not given. */
   goToLabel?: string
   children: ReactNode
 }) {
+  const { t } = useLingui()
   return (
     <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-6">
       {children}
       {onGoToPage && (
         <button type="button" onClick={onGoToPage} className={pill} data-testid="player-go-to-page">
           <FileText className="size-4" aria-hidden />
-          {goToLabel}
+          {goToLabel ?? t`Go to page`}
         </button>
       )}
-      <span className="ml-auto hidden text-[13px] text-subtle md:block">Esc to minimize</span>
+      <span className="ml-auto hidden text-[13px] text-subtle md:block">{t`Esc to minimize`}</span>
     </div>
   )
 }
@@ -263,6 +275,7 @@ export function ProgressSlider({
   onChange?: (value: number) => void
   onCommit?: (value: number) => void
 }) {
+  const { t } = useLingui()
   const one = (v: number | readonly number[]) => (Array.isArray(v) ? (v[0] ?? 0) : v)
   return (
     <Slider.Root
@@ -278,7 +291,7 @@ export function ProgressSlider({
         <Slider.Track className="h-1 w-full rounded-full bg-line">
           <Slider.Indicator className="rounded-full bg-accent-fill" />
           <Slider.Thumb
-            aria-label="Progress"
+            aria-label={t`Progress`}
             getAriaValueText={() => valueText}
             data-testid="player-progress"
             className="size-4 rounded-full bg-accent-fill shadow-[0_0_0_6px_rgb(var(--c-accent-fill)/0.18)] outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page"

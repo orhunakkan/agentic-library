@@ -67,18 +67,3 @@ export function defaultTarget(navigatorLanguages: readonly string[], bookLang: s
 const englishNames = new Intl.DisplayNames(['en'], { type: 'language' })
 
 export const englishName = (code: string) => englishNames.of(code) ?? code
-
-export function languageLabel(code: TranslateLanguage): string {
-  const english = englishName(code)
-  let own = english
-  try {
-    own = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? english
-  } catch {}
-  return own.toLowerCase() === english.toLowerCase() ? english : `${english} · ${own}`
-}
-
-export function translateOptions(): { code: TranslateLanguage; label: string }[] {
-  return TRANSLATE_LANGUAGES.map((code) => ({ code, label: languageLabel(code) })).sort((a, b) =>
-    a.label.localeCompare(b.label, 'en'),
-  )
-}

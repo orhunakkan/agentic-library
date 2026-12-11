@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Play } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { cn } from '~/client/lib/cn'
@@ -24,12 +25,13 @@ export function RunOpenButton({
   tone: 'reader' | 'site'
   style?: React.CSSProperties
 }) {
+  const { t } = useLingui()
   return (
     <button
       type="button"
       data-testid="run-open"
       data-key={listingNumber}
-      aria-label={openLabel(lang)}
+      aria-label={t(openLabel(lang))}
       onClick={(e) => onOpen(e.currentTarget)}
       style={style}
       className={cn(
@@ -40,7 +42,7 @@ export function RunOpenButton({
       )}
     >
       <Play className="size-3" aria-hidden />
-      Run
+      {t`Run`}
     </button>
   )
 }

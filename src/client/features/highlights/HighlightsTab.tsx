@@ -1,15 +1,17 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { CardEditor } from '~/client/features/flashcards/CardEditor'
 import { SavedLaterNote, TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
 import { cn } from '~/client/lib/cn'
+import { pageLabelText } from '~/client/lib/page-label'
 import { fromStored } from '~/shared/content/position'
 import { positionOf, type ReaderView } from '~/shared/content/reader-view'
 import { cardBackFromHighlight } from '~/shared/flashcards/card-from-highlight'
-import { COLOR_NAMES } from '~/shared/highlights/colors'
 import { groupByChapter, inReadingOrder } from '~/shared/highlights/group'
 import { countTags } from '~/shared/highlights/tags'
+import { HIGHLIGHT_OF } from './color-names'
 import { SWATCH } from './HighlightPopover'
 import { NoteEditor } from './NoteEditor'
 import { NewReaderCard, saveReaderCard } from './ReaderCard'
@@ -46,6 +48,7 @@ export function HighlightsTab({
   /** Offline with the list kept on this device: changes wait to be sent, and the tab says so. */
   savedLater?: boolean
 }) {
+  const { t } = useLingui()
   const id = useId()
   if (offline || api.state !== 'ready')
     return (
@@ -53,7 +56,7 @@ export function HighlightsTab({
         name="highlights"
         state={api.state}
         offline={offline}
-        signInText="Sign in to highlight passages and keep notes on this book."
+        signInText={t`Sign in to highlight passages and keep notes on this book.`}
         next={view.canonicalPath}
         onRetry={api.retry}
       />
@@ -86,13 +89,13 @@ export function HighlightsTab({
       )}
       {highlights.length === 0 && (
         <p data-testid="highlights-empty" className={TAB_MESSAGE}>
-          Select text on the page to highlight it or add a note.
+          <Trans>Select text on the page to highlight it or add a note.</Trans>
         </p>
       )}
       {here.length > 0 && (
         <section aria-labelledby={`${id}-here`}>
           <h3 id={`${id}-here`} className="eyebrow mb-2 px-1 text-r-muted">
-            On this page
+            <Trans>On this page</Trans>
           </h3>
           <ul className="space-y-2">{here.map(renderEntry)}</ul>
         </section>
@@ -109,7 +112,7 @@ export function HighlightsTab({
       {missing.length > 0 && (
         <section aria-labelledby={`${id}-missing`}>
           <h3 id={`${id}-missing`} className="mb-2 px-1 text-[13px] font-semibold text-r-ink">
-            Passages no longer found
+            <Trans>Passages no longer found</Trans>
           </h3>
           <ul className="space-y-2">{missing.map(renderEntry)}</ul>
         </section>
@@ -121,7 +124,7 @@ export function HighlightsTab({
           data-testid="highlights-export"
           className="font-medium text-r-accent underline-offset-2 hover:underline"
         >
-          Export as Markdown
+          <Trans>Export as Markdown</Trans>
         </a>
         <Link
           to="/account/highlights"
@@ -129,7 +132,7 @@ export function HighlightsTab({
           search={{ book: view.book.slug }}
           className="font-medium text-r-accent underline-offset-2 hover:underline"
         >
-          All highlights
+          <Trans>All highlights</Trans>
         </Link>
       </div>
     </div>
@@ -157,6 +160,7 @@ function Entry({
   setEditing: (editing: Editing | null) => void
   onNavigate?: () => void
 }) {
+  const { t, i18n } = useLingui()
   const [expanded, setExpanded] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [cardSaved, setCardSaved] = useState(false)
@@ -202,7 +206,7 @@ function Entry({
     >
       <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[item.color])} />
       <div className="min-w-0 flex-1">
-        <span className="sr-only">{COLOR_NAMES[item.color]} highlight: </span>
+        <span className="sr-only">{t(HIGHLIGHT_OF[item.color])} </span>
         <p
           dir="auto"
           className={cn(
@@ -220,12 +224,12 @@ function Entry({
             onClick={() => setExpanded((e) => !e)}
             className={cn(small, '-ml-2.5')}
           >
-            {expanded ? 'Show less' : 'Show more'}
+            {expanded ? t`Show less` : t`Show more`}
           </button>
         )}
         {item.status === 'missing' && (
           <p className="mt-1.5 text-[12.5px] text-r-muted">
-            This passage changed or moved, so it can’t be shown on the page.
+            <Trans>This passage changed or moved, so it can’t be shown on the page.</Trans>
           </p>
         )}
         {makingCard && place && (
@@ -233,7 +237,7 @@ function Entry({
             <CardEditor
               initial={{ front: '', back: cardBackFromHighlight(item.text, item.note) }}
               look="reader"
-              saveLabel="Save card"
+              saveLabel={t`Save card`}
               onCancel={closeCard}
               onSave={async (text) => {
                 const problem = await saveReaderCard(book, fromStored(place.chapter, place.page), 'highlight', text)
@@ -260,7 +264,7 @@ function Entry({
           item.note &&
           !makingCard && (
             <p className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-r-muted [overflow-wrap:anywhere]">
-              <span className="sr-only">Note: </span>
+              <span className="sr-only">{t`Note:`} </span>
               {item.note}
             </p>
           )
@@ -280,7 +284,7 @@ function Entry({
         ) : (
           item.tags.length > 0 &&
           !makingCard && (
-            <ul aria-label="Tags" className="mt-1.5 flex flex-wrap gap-1">
+            <ul aria-label={t`Tags`} className="mt-1.5 flex flex-wrap gap-1">
               {item.tags.map((tag) => (
                 <li
                   key={tag}
@@ -304,7 +308,7 @@ function Entry({
               onClick={onNavigate}
               className="mr-1 inline-flex min-h-9 items-center rounded-full bg-r-accent/12 px-2.5 text-[12px] font-medium text-r-accent transition hover:bg-r-accent/20"
             >
-              {item.place.label}
+              {pageLabelText(i18n, item.place.label)}
             </AppLink>
           )}
           {item.status !== 'missing' && !editing && (
@@ -315,7 +319,7 @@ function Entry({
               onClick={() => setEditing({ key: item.key, focus: true })}
               className={small}
             >
-              {item.note ? 'Edit note' : 'Add note'}
+              {item.note ? t`Edit note` : t`Add note`}
             </button>
           )}
           {item.status !== 'missing' && !editing && (
@@ -327,7 +331,7 @@ function Entry({
               onClick={() => setEditing({ key: item.key, focus: true, tags: true })}
               className={small}
             >
-              Tags
+              {t`Tags`}
             </button>
           )}
           {cards && place && !editing && (
@@ -339,7 +343,7 @@ function Entry({
               onClick={() => setEditing({ key: item.key, focus: true, card: true })}
               className={small}
             >
-              {cardSaved ? 'Card saved' : 'Make card'}
+              {cardSaved ? t`Card saved` : t`Make card`}
             </button>
           )}
           <button
@@ -350,7 +354,7 @@ function Entry({
             onBlur={() => setConfirming(false)}
             className={cn(small, confirming && 'font-medium text-r-emph')}
           >
-            {confirming ? 'Delete highlight and note?' : 'Delete'}
+            {confirming ? t`Delete highlight and note?` : t`Delete`}
           </button>
         </div>
       </div>

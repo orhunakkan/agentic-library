@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { UP_NEXT_DELAY_MS } from '~/client/features/player/player'
 import type { QueueItem, QueueState } from '~/shared/listen-queue/contract'
+import { type TestLocale, untranslatedWords } from '../../../../support/client/i18n'
 import {
   deviceVoice,
   readAloudDock as dock,
@@ -10,8 +11,11 @@ import {
   fakeSpeech,
   mountReadAloud,
   openSheet,
+  openSheetIn,
+  playerText,
   readAloudSheet as sheet,
 } from '../../../../support/client/read-aloud'
+import type { TestRouteContext } from '../../../../support/client/router'
 
 /**
  * Real speech can't run in a test: audio, the Folio voice's Piper WASM and the browser's `speechSynthesis`. This is
@@ -299,5 +303,102 @@ describe('SpeechSheet: up next', () => {
       expect(posted(fetchSpy)).toEqual([['/account/listen-queue', { intent: 'remove', book: 'essays' }]]),
     )
     await expect.element(upNext.getByText('Essays', { exact: true })).not.toBeInTheDocument()
+  })
+})
+
+/** The device's voice, accented as data is, so that only the player's own words can be plain English. */
+const ACCENTED_VOICE = deviceVoice('Śàḿàńţĥà')
+
+/**
+ * "Ch" in the page's label is the reader's, translated where it's written; Folio is a name; and af_heart is the
+ * endpoint's voice, as the endpoint names it.
+ */
+const NOT_THE_SHEETS = ['Ch', 'Folio', 'af', 'heart']
+
+/** Opens one of the sheet's menus by its button's test id, and waits for it. */
+async function openMenu(testId: string) {
+  await page.getByTestId(testId).click()
+  await expect.element(page.getByRole('menu')).toBeVisible()
+}
+
+/**
+ * Every state the sheet shows, its menus included, for its text in English and in the pseudo-locale: the root context
+ * to mount with, how to set up speech, and how to reach the state once the sheet is open.
+ */
+const TEXT_STATES: [string, TestRouteContext, () => void, () => Promise<void>][] = [
+  ['reading, signed out', {}, () => {}, async () => {}],
+  [
+    'reading, signed in',
+    { viewer: { username: 'ada' } },
+    () => {},
+    async () => {
+      await expect.element(page.getByTestId('player-bookmarks-empty')).toBeVisible()
+    },
+  ],
+  ['with the speed menu open', {}, () => {}, () => openMenu('player-speed')],
+  ['with the sleep timer’s menu open', {}, () => {}, () => openMenu('player-sleep')],
+  ['with the chapters menu open', {}, () => {}, () => openMenu('player-chapters')],
+  [
+    'with the sleep timer on',
+    {},
+    () => {},
+    async () => {
+      await openMenu('player-sleep')
+      /** The choices run Off, 15 min, 30 min…: the last is the end of the chapter. */
+      await page.getByTestId('player-sleep-choice').last().click()
+      await expect.element(page.getByRole('menu')).not.toBeInTheDocument()
+    },
+  ],
+  [
+    'when the next part can’t be loaded',
+    {},
+    () => {
+      const fake = fakeSpeech({ voices: [ACCENTED_VOICE], accented: true })
+      const fetchChapter = fake.parts.controller.fetchChapter
+      fake.parts.controller.fetchChapter = async (book, index) =>
+        index === 1 ? { ok: false, reason: 'failed' } : fetchChapter(book, index)
+      speech.current = fake
+    },
+    async () => {
+      await page.getByTestId('speech-next-chapter').click()
+      await expect.element(page.getByTestId('speech-retry')).toBeVisible()
+    },
+  ],
+  [
+    'when the reader’s endpoint can’t be reached',
+    {},
+    () => {
+      localStorage.setItem('read-aloud-voice', JSON.stringify({ en: 'endpoint:af_heart' }))
+      speech.current = fakeSpeech({
+        voices: [ACCENTED_VOICE],
+        keys: { state: 'ready', openai: null, endpoint: { host: 'ķőķőŕő.éxàḿƥĺé', voices: ['af_heart'] } },
+        accented: true,
+      })
+    },
+    async () => {
+      speech.current?.fail({ kind: 'cloud', code: 'unreachable', provider: 'compatible' })
+      await expect.element(page.getByTestId('speech-api-keys')).toBeVisible()
+    },
+  ],
+]
+
+describe('SpeechSheet’s text', () => {
+  async function reach(locale: TestLocale, [, context, setUp, then]: (typeof TEXT_STATES)[number]) {
+    speech.current = fakeSpeech({ voices: [ACCENTED_VOICE], accented: true })
+    setUp()
+    const fake = speech.current
+    await mountReadAloud('/library/emerson/essays', { ...context, locale })
+    await openSheetIn(fake)
+    await then()
+  }
+
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (...state) => {
+    await reach('en', state)
+    expect(playerText()).toMatchSnapshot()
+  })
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (...state) => {
+    await reach('en-XA', state)
+    expect(untranslatedWords(playerText(), NOT_THE_SHEETS)).toEqual([])
   })
 })

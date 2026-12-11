@@ -1,7 +1,11 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
+import type { Problem } from '~/client/features/read-aloud/controller'
 import {
+  DEVICE_SPEED_NOTE,
   DOWNLOADING_LABEL,
   downloadingText,
+  GENDER_TEXT,
   keysSection,
   LOCAL_NOTE,
   localVoiceDetail,
@@ -13,20 +17,25 @@ import {
   SLOW_NOTE,
   timeLeft,
 } from '~/client/features/read-aloud/messages'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
+const said = (message: MessageDescriptor) => english._(message)
 
 describe('problemMessage', () => {
   it('says why reading stopped, in plain words', () => {
-    expect(problemMessage({ kind: 'no-voice', language: 'Turkish' })).toBe(
+    expect(said(problemMessage({ kind: 'no-voice', language: 'tr' }, 'en'))).toBe(
       'This device has no Turkish voice. You can add one in your system’s speech settings.',
     )
-    expect(problemMessage({ kind: 'unavailable' })).toBe('This book isn’t available.')
-    expect(problemMessage({ kind: 'load-failed' })).toBe('Couldn’t load the next part of the book.')
-    expect(problemMessage({ kind: 'voice-failed' })).toBe('The voice stopped working. Try another voice.')
-    expect(problemMessage({ kind: 'end-of-book' })).toBe('End of the book')
+    expect(said(problemMessage({ kind: 'unavailable' }, 'en'))).toBe('This book isn’t available.')
+    expect(said(problemMessage({ kind: 'load-failed' }, 'en'))).toBe('Couldn’t load the next part of the book.')
+    expect(said(problemMessage({ kind: 'voice-failed' }, 'en'))).toBe('The voice stopped working. Try another voice.')
+    expect(said(problemMessage({ kind: 'end-of-book' }, 'en'))).toBe('End of the book')
   })
 
   it('asks for a press when the browser blocked playback, whichever voice was speaking', () => {
-    expect(problemMessage({ kind: 'blocked' })).toBe('Press play to start.')
+    expect(said(problemMessage({ kind: 'blocked' }, 'en'))).toBe('Press play to start.')
     expect(keysSection({ kind: 'blocked' })).toBeNull()
     expect(offersDeviceVoice({ kind: 'blocked' })).toBe(false)
   })
@@ -34,7 +43,8 @@ describe('problemMessage', () => {
 
 describe('ElevenLabs problems', () => {
   it('say what to do, each in its own words', () => {
-    const say = (code: string) => problemMessage({ kind: 'cloud', code: code as never, provider: 'elevenlabs' })
+    const say = (code: string) =>
+      said(problemMessage({ kind: 'cloud', code: code as never, provider: 'elevenlabs' }, 'en'))
     expect(say('key_rejected')).toBe('ElevenLabs rejected your key. Check it on the API keys page.')
     expect(say('no_credits')).toBe('Your ElevenLabs account is out of credits.')
     expect(say('permission')).toBe(
@@ -49,13 +59,13 @@ describe('ElevenLabs problems', () => {
 
   it('say when the hourly limit allows more, in the reader’s time', () => {
     const retryAt = Date.UTC(2026, 10, 7, 14, 5)
-    expect(problemMessage({ kind: 'cloud', code: 'rate', provider: 'elevenlabs', retryAt }, 'UTC')).toBe(
+    expect(said(problemMessage({ kind: 'cloud', code: 'rate', provider: 'elevenlabs', retryAt }, 'en', 'UTC'))).toBe(
       'You’ve used ElevenLabs for a lot of reading this hour. Try again at 14:05.',
     )
     expect(
-      problemMessage({ kind: 'cloud', code: 'rate', provider: 'elevenlabs', retryAt }, 'Europe/Istanbul'),
+      said(problemMessage({ kind: 'cloud', code: 'rate', provider: 'elevenlabs', retryAt }, 'en', 'Europe/Istanbul')),
     ).toContain('at 17:05.')
-    expect(problemMessage({ kind: 'cloud', code: 'rate', provider: 'elevenlabs' })).toBe(
+    expect(said(problemMessage({ kind: 'cloud', code: 'rate', provider: 'elevenlabs' }, 'en'))).toBe(
       'You’ve used ElevenLabs for a lot of reading this hour. Try again later.',
     )
   })
@@ -75,8 +85,10 @@ describe('ElevenLabs problems', () => {
 })
 
 describe('OpenAI and endpoint problems', () => {
-  const openai = (code: string) => problemMessage({ kind: 'cloud', code: code as never, provider: 'openai' })
-  const own = (code: string) => problemMessage({ kind: 'cloud', code: code as never, provider: 'compatible' })
+  const openai = (code: string) =>
+    said(problemMessage({ kind: 'cloud', code: code as never, provider: 'openai' }, 'en'))
+  const own = (code: string) =>
+    said(problemMessage({ kind: 'cloud', code: code as never, provider: 'compatible' }, 'en'))
 
   it('name OpenAI and say what to do', () => {
     expect(openai('key_rejected')).toBe('OpenAI rejected your key. Check it on the API keys page.')
@@ -105,10 +117,10 @@ describe('OpenAI and endpoint problems', () => {
   it('say the hourly limit counts every online voice', () => {
     const retryAt = Date.UTC(2026, 10, 7, 14, 5)
     for (const provider of ['openai', 'compatible'] as const) {
-      expect(problemMessage({ kind: 'cloud', code: 'rate', provider, retryAt }, 'UTC')).toBe(
+      expect(said(problemMessage({ kind: 'cloud', code: 'rate', provider, retryAt }, 'en', 'UTC'))).toBe(
         'You’ve read a lot aloud with online voices this hour. Try again at 14:05.',
       )
-      expect(problemMessage({ kind: 'cloud', code: 'rate', provider })).toBe(
+      expect(said(problemMessage({ kind: 'cloud', code: 'rate', provider }, 'en'))).toBe(
         'You’ve read a lot aloud with online voices this hour. Try again later.',
       )
     }
@@ -135,17 +147,17 @@ describe('OpenAI and endpoint problems', () => {
 
 describe('timeLeft', () => {
   it('estimates the minutes left in the chapter', () => {
-    expect(timeLeft(14)).toBe('About 14 min left in this chapter')
-    expect(timeLeft(0)).toBe('Less than a minute left in this chapter')
+    expect(said(timeLeft(14))).toBe('About 14 min left in this chapter')
+    expect(said(timeLeft(0))).toBe('Less than a minute left in this chapter')
   })
 })
 
 describe('the Folio voice', () => {
   it('says its problems and offers the device voice for both', () => {
-    expect(problemMessage({ kind: 'local', code: 'local_missing' })).toBe(
+    expect(said(problemMessage({ kind: 'local', code: 'local_missing' }, 'en'))).toBe(
       'The Folio voice is no longer on this device. Download it again from Voice.',
     )
-    expect(problemMessage({ kind: 'local', code: 'local_failed' })).toBe(
+    expect(said(problemMessage({ kind: 'local', code: 'local_failed' }, 'en'))).toBe(
       'The Folio voice couldn’t start on this device.',
     )
     expect(offersDeviceVoice({ kind: 'local', code: 'local_missing' })).toBe(true)
@@ -154,37 +166,104 @@ describe('the Folio voice', () => {
   })
 
   it('offers itself with the first download’s size', () => {
-    expect(offerText(96_789_939)).toEqual({
+    const offer = offerText(96_789_939)
+    expect({ title: said(offer.title), body: said(offer.body) }).toEqual({
       title: 'Try the Folio voice',
       body: 'A natural voice that sounds the same on every device and works offline. About 92 MB, downloaded once.',
     })
   })
 
   it('counts a download in the sheet and the menu', () => {
-    expect(downloadingText(45)).toBe('Downloading the Folio voice… 45%')
-    expect(downloadingText(45, true)).toBe('Downloading… 45%')
-    expect(DOWNLOADING_LABEL).toBe('Downloading the Folio voice')
+    expect(said(downloadingText(45))).toBe('Downloading the Folio voice… 45%')
+    expect(said(downloadingText(45, true))).toBe('Downloading… 45%')
+    expect(said(DOWNLOADING_LABEL)).toBe('Downloading the Folio voice')
   })
 
   it('describes each voice in the menu', () => {
     const voice = { state: 'ready' as const, percent: 0, bytes: 63_228_626, labels: 'United Kingdom · female' }
-    expect(localVoiceDetail(voice, true)).toBe('United Kingdom · female · On this device')
-    expect(localVoiceDetail({ ...voice, labels: null }, false)).toBe('On this device')
-    expect(localVoiceDetail({ ...voice, state: 'absent' }, true)).toBe('Download · About 60 MB')
-    expect(localVoiceDetail({ ...voice, state: 'absent' }, false)).toBe('Connect to the internet to download it.')
-    expect(localVoiceDetail({ ...voice, state: 'downloading', percent: 12 }, true)).toBe('Downloading… 12%')
-    expect(LOCAL_NOTE).toBe('Plays on this device. The book’s text isn’t sent anywhere.')
-    expect(SLOW_NOTE).toMatch(/^This device makes the Folio voice more slowly than it reads/)
-    expect(removeLabel(63_228_626)).toBe('Remove Folio voices from this device (60 MB)')
+    expect(said(localVoiceDetail(voice, true))).toBe('United Kingdom · female · On this device')
+    expect(said(localVoiceDetail({ ...voice, labels: null }, false))).toBe('On this device')
+    expect(said(localVoiceDetail({ ...voice, state: 'absent' }, true))).toBe('Download · About 60 MB')
+    expect(said(localVoiceDetail({ ...voice, state: 'absent' }, false))).toBe('Connect to the internet to download it.')
+    expect(said(localVoiceDetail({ ...voice, state: 'downloading', percent: 12 }, true))).toBe('Downloading… 12%')
+    expect(said(LOCAL_NOTE)).toBe('Plays on this device. The book’s text isn’t sent anywhere.')
+    expect(said(SLOW_NOTE)).toMatch(/^This device makes the Folio voice more slowly than it reads/)
+    expect(said(removeLabel(63_228_626))).toBe('Remove Folio voices from this device (60 MB)')
   })
 
   it('ends a download with a toast', () => {
-    expect(noticeMessage({ kind: 'ready' })).toBe('The Folio voice is ready.')
-    expect(noticeMessage({ kind: 'failed' })).toBe(
+    expect(said(noticeMessage({ kind: 'ready' }))).toBe('The Folio voice is ready.')
+    expect(said(noticeMessage({ kind: 'failed' }))).toBe(
       'Couldn’t download the Folio voice. Check your connection and try again.',
     )
-    expect(noticeMessage({ kind: 'no_room', bytes: 96_789_939 })).toBe(
+    expect(said(noticeMessage({ kind: 'no_room', bytes: 96_789_939 }))).toBe(
       'There isn’t room on this device for the Folio voice (92 MB).',
     )
+  })
+})
+
+describe('in the pseudo-locale', () => {
+  const PROVIDERS = ['elevenlabs', 'openai', 'compatible'] as const
+  const CODES = [
+    'key_rejected',
+    'no_credits',
+    'permission',
+    'voice_gone',
+    'busy',
+    'no_key',
+    'signed_out',
+    'unreachable',
+    'rate',
+  ] as const
+  const problems: Problem[] = [
+    { kind: 'no-voice', language: 'tr' },
+    { kind: 'unavailable' },
+    { kind: 'load-failed' },
+    { kind: 'voice-failed' },
+    { kind: 'end-of-book' },
+    { kind: 'blocked' },
+    { kind: 'local', code: 'local_missing' },
+    { kind: 'local', code: 'local_failed' },
+    ...PROVIDERS.flatMap((provider) =>
+      CODES.flatMap((code) => [
+        { kind: 'cloud', code, provider } as const,
+        { kind: 'cloud', code, provider, retryAt: Date.UTC(2026, 10, 7, 14, 5) } as const,
+      ]),
+    ),
+  ]
+
+  it('leaves no English in any problem, the time and the language included', () => {
+    const texts = problems.map((problem) => pseudo._(problemMessage(problem, 'en-XA', 'UTC')))
+    /** Intl has no data for the pseudo-locale, so it names the language and writes the time in English. */
+    const intl = ['Turkish', 'AM', 'PM']
+    expect(untranslatedWords(texts, ['Folio', 'ElevenLabs', 'OpenAI', 'API', ...intl])).toEqual([])
+  })
+
+  it('leaves no English in the Folio voice’s offer, menu and notices', () => {
+    const voice = { state: 'ready' as const, percent: 0, bytes: 63_228_626, labels: 'Ũńĩţéđ Ķĩńĝđőḿ' }
+    const offer = offerText(96_789_939)
+    const texts = [
+      offer.title,
+      offer.body,
+      DOWNLOADING_LABEL,
+      downloadingText(45),
+      downloadingText(45, true),
+      localVoiceDetail(voice, true),
+      localVoiceDetail({ ...voice, labels: null }, true),
+      localVoiceDetail({ ...voice, state: 'absent' }, true),
+      localVoiceDetail({ ...voice, state: 'absent' }, false),
+      GENDER_TEXT.female,
+      GENDER_TEXT.male,
+      DEVICE_SPEED_NOTE,
+      LOCAL_NOTE,
+      SLOW_NOTE,
+      removeLabel(63_228_626),
+      noticeMessage({ kind: 'ready' }),
+      noticeMessage({ kind: 'failed' }),
+      noticeMessage({ kind: 'no_room', bytes: 96_789_939 }),
+      timeLeft(14),
+      timeLeft(0),
+    ].map((message) => pseudo._(message))
+    expect(untranslatedWords(texts, ['Folio', 'MB'])).toEqual([])
   })
 })

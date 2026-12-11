@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { useLingui } from '@lingui/react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { engineBase } from '~/shared/run-code/engines'
 import type { RunLang } from '~/shared/run-code/langs'
@@ -13,7 +15,7 @@ export interface RunnerState {
   status: RunStatus
   output: Output
   error: RunError | null
-  hint: string | null
+  hint: MessageDescriptor | null
   ms: number
   /** The Python packages being loaded, or that failed to load. */
   packages: string[]
@@ -41,6 +43,9 @@ function takeRun(currentRun: RefObject<CurrentRun | null>): CurrentRun | null {
  */
 export function useRunner(lang: RunLang, session: RunSession) {
   const [state, setState] = useState<RunnerState>(IDLE)
+  /** The page's locale, which a hint listing Python's packages lists them in. */
+  const locale = useRef('')
+  locale.current = useLingui().i18n.locale
   const frame = useRef<RunFrame | null>(null)
   const currentRun = useRef<CurrentRun | null>(null)
   /** The frame whose leaving this runner listens for, and its listener, so it listens to one frame once. */
@@ -99,7 +104,7 @@ export function useRunner(lang: RunLang, session: RunSession) {
           return
         case 'done': {
           const error = message.error ?? null
-          const hint = error ? hintFor(lang, error.message, session.place) : null
+          const hint = error ? hintFor(lang, error.message, session.place, locale.current) : null
           end(error ? 'error' : 'done', { error, hint, ms: message.ms })
           return
         }

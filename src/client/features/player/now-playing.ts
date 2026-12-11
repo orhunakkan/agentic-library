@@ -109,7 +109,10 @@ export function sentenceOf(now: NowPlaying): (NewHighlight & { book: string }) |
   }
 }
 
-export function partsOf(now: NowPlaying): { items: { value: string; label: string }[]; current: string | null } {
+export function partsOf(
+  now: NowPlaying,
+  length: (ms: number) => string = formatDuration,
+): { items: { value: string; label: string }[]; current: string | null } {
   if (now.source === 'read-aloud')
     return {
       items: now.book.chapterTitles.map((title, i) => ({ value: String(i), label: `${i + 1}. ${title}` })),
@@ -119,7 +122,7 @@ export function partsOf(now: NowPlaying): { items: { value: string; label: strin
     return {
       items: now.episodes.map((e) => ({
         value: e.id,
-        label: `${e.number}. ${e.title} · ${formatDuration(e.durationMs)}`,
+        label: `${e.number}. ${e.title} · ${length(e.durationMs)}`,
       })),
       current: now.episode.id,
     }

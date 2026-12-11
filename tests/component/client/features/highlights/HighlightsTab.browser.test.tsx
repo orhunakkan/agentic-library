@@ -8,6 +8,7 @@ import type { FlashcardView } from '~/shared/flashcards/contract'
 import { isObject } from '~/shared/lib/json-shape'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 const builtView = buildReaderView({ meta: metaFor('essays'), catalog: fixtureCatalog }, chapterFixture, 'history', '2')
@@ -56,9 +57,21 @@ function highlights(items: HighlightItem[] = []): HighlightsApi {
 }
 
 /** The tab with its editing state kept as the Reader keeps it. */
-function Tab({ api, savedLater, editing }: { api: HighlightsApi; savedLater: boolean; editing: Editing | null }) {
+function Tab({
+  api,
+  savedLater,
+  editing,
+  offline = false,
+}: {
+  api: HighlightsApi
+  savedLater: boolean
+  editing: Editing | null
+  offline?: boolean
+}) {
   const [now, setNow] = useState<Editing | null>(editing)
-  return <HighlightsTab api={api} view={VIEW} editing={now} setEditing={setNow} savedLater={savedLater} />
+  return (
+    <HighlightsTab api={api} view={VIEW} editing={now} setEditing={setNow} savedLater={savedLater} offline={offline} />
+  )
 }
 
 async function mountTab({
@@ -307,5 +320,135 @@ describe('HighlightsTab, tags', () => {
     await mountTab({ items: [highlight({ status: 'missing', place: null, tags: ['kept'] })] })
     await expect.element(page.getByTestId('highlight-tag')).toHaveTextContent('#kept')
     expect(page.getByTestId('highlight-edit-tags').query()).toBeNull()
+  })
+})
+
+/** A highlight whose words, chapter, place and tags are accented, as data a reader meets stays as it is in every language. */
+const accented = (over: Partial<HighlightItem> = {}): HighlightItem =>
+  highlight({
+    text: 'Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.',
+    place: {
+      ...(highlight().place as NonNullable<HighlightItem['place']>),
+      chapterTitle: 'Óń Ḿéḿóŕý',
+      label: 'Ćĥ. 3 · ṕ. 4',
+    },
+    ...over,
+  })
+
+/** A highlight on the page being read, with a note and tags, in green. */
+const HERE = accented({
+  key: 'h-here',
+  color: 'green',
+  note: 'Á ńóţé óń ţĥé ṕáĝé.',
+  tags: ['ţĥéḿé', 'ŕéŕéáð'],
+  place: {
+    ...(highlight().place as NonNullable<HighlightItem['place']>),
+    chapterIndex: 0,
+    chapterTitle: 'Ĥíšţóŕý',
+    pageHref: VIEW.canonicalPath,
+    href: `${VIEW.canonicalPath}#h-here`,
+    label: 'Ćĥ. 1 · ṕ. 2',
+  },
+})
+
+/** A highlight too long to show whole, and one whose passage is no longer found. */
+const LONG = accented({ key: 'h-long', text: Array.from({ length: 6 }, () => 'Á ļóńĝ ļíńé óƒ ţéхţ.').join('\n') })
+const MISSING = accented({ key: 'h-missing', color: 'pink', status: 'missing', place: null, note: 'Ķéṕţ ńóţé.' })
+const ALL = [HERE, LONG, MISSING]
+
+type TabState = [
+  string,
+  {
+    items?: HighlightItem[]
+    state?: HighlightsApi['state']
+    offline?: boolean
+    savedLater?: boolean
+    editing?: Editing | null
+    act?: () => Promise<void>
+  },
+]
+
+/** Every state the tab shows, for its text in English and in the pseudo-locale. */
+const TAB_STATES: TabState[] = [
+  ['with no highlights', {}],
+  ['with highlights here, in a chapter and no longer found', { items: ALL }],
+  ['with a long passage shown whole', { items: [LONG], act: () => page.getByTestId('highlight-show-more').click() }],
+  [
+    'asking to confirm deleting a highlight with a note',
+    { items: [HERE], act: () => page.getByTestId('highlight-delete').click() },
+  ],
+  ['editing a note', { items: [HERE], editing: { key: HERE.key, focus: false } }],
+  ['editing tags', { items: [HERE], editing: { key: HERE.key, focus: false, tags: true } }],
+  [
+    'refusing a bad tag',
+    {
+      items: [HERE],
+      editing: { key: HERE.key, focus: false, tags: true },
+      act: async () => {
+        await page.getByTestId('tags-input').fill('not!a tag')
+        await page.getByTestId('tags-save').click()
+        await expect.element(page.getByTestId('tags-error')).toBeVisible()
+      },
+    },
+  ],
+  ['offline, with changes saved later', { items: [HERE], savedLater: true }],
+  ['signed out', { state: 'signed_out' }],
+  ['loading', { state: 'loading' }],
+  ['unavailable', { state: 'unavailable' }],
+  ['offline, with nothing kept', { offline: true }],
+]
+
+async function mountTextState(
+  { items = [], state = 'ready', offline = false, savedLater = false, editing = null, act }: TabState[1],
+  locale: 'en' | 'en-XA',
+) {
+  const api = { ...highlights(items), state }
+  const router = await mountAt(
+    VIEW.canonicalPath,
+    <Tab api={api} savedLater={savedLater} editing={editing} offline={offline} />,
+    { locale },
+  )
+  await act?.()
+  return router
+}
+
+describe('the Highlights tab’s text', () => {
+  it.each(TAB_STATES)('reads in English as it did before translation: %s', async (_name, state) => {
+    await mountTextState(state, 'en')
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(TAB_STATES)('leaves no English in the pseudo-locale: %s', async (_name, state) => {
+    await mountTextState(state, 'en-XA')
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
+  })
+
+  it.each([
+    ['writing a new card', () => page.getByTestId('highlights-new-card').click()],
+    ['making a card from a highlight', () => page.getByTestId('highlight-make-card').click()],
+  ])('reads in English as it did before translation: %s', async (_name, act) => {
+    await mountTextState({ items: [HERE], act }, 'en')
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it('reads in English as it did before translation: after saving a new card', async () => {
+    fetchSpy.mockResolvedValueOnce(json(201, { card: CARD, existed: false }))
+    await mountTextState({ items: [HERE] }, 'en')
+    await page.getByTestId('highlights-new-card').click()
+    await page.getByRole('textbox', { name: 'Front' }).fill(CARD.front)
+    await page.getByRole('textbox', { name: 'Back' }).fill(CARD.back)
+    await page.getByRole('button', { name: 'Save card' }).click()
+    await expect.element(page.getByRole('status')).toHaveTextContent('Card saved')
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+})
+
+describe('the Highlights tab’s text, with the flashcard editor open', () => {
+  it.each([
+    ['writing a new card', () => page.getByTestId('highlights-new-card').click()],
+    ['making a card from a highlight', () => page.getByTestId('highlight-make-card').click()],
+  ])('leaves no English in the pseudo-locale: %s', async (_name, act) => {
+    await mountTextState({ items: [HERE], act }, 'en-XA')
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

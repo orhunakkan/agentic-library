@@ -8,8 +8,9 @@ import type { VoiceStore } from '~/client/features/read-aloud/piper/voice-store'
 import type { Speaker, SpeakHandlers, SpeakProblem } from '~/client/features/read-aloud/speaker'
 import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import type { ChapterBook } from '~/shared/content/schema'
-import type { KeyVoicesState } from '~/shared/read-aloud/cloud'
+import type { KeyVoicesState, SpeechVoicesState } from '~/shared/read-aloud/cloud'
 import { type SpeechBook, speechChapter } from '~/shared/read-aloud/speech-text'
+import { visibleText } from './i18n'
 import { mountAt, type TestRouteContext } from './router'
 import { type FakeDownload, fakeVoiceStore } from './voice-store'
 
@@ -43,6 +44,26 @@ const ESSAYS_BOOK: SpeechBook = {
   image: null,
   language: 'en',
   chapterTitles: ['History', 'Self-Reliance'],
+}
+
+/**
+ * `ESSAYS` with every word a reader sees accented, for tests of the player's text in the pseudo-locale: the titles and
+ * the text are data, which stays as it is in every language, so any plain English left is the player's own.
+ */
+export const ACCENTED_ESSAYS: ChapterBook = {
+  kind: 'chapter',
+  slug: 'essays',
+  chapters: [
+    { id: 'c1', slug: 'history', title: 'Ĥĩśţőŕý', pages: ['<p>Őńé ḿĩńđ. Ŧŵő ḿĩńđś.</p>', '<p>Ŧĥŕéé.</p>'] },
+    { id: 'c2', slug: 'self-reliance', title: 'Śéĺƒ-Ŕéĺĩàńćé', pages: ['<p>Ŧŕũśţ ţĥýśéĺƒ.</p>'] },
+  ],
+}
+
+const ACCENTED_BOOK: SpeechBook = {
+  ...ESSAYS_BOOK,
+  title: 'Éşşàýş',
+  author: 'Ŕàĺƥĥ Ŵàĺđő Éḿéŕśőń',
+  chapterTitles: ['Ĥĩśţőŕý', 'Śéĺƒ-Ŕéĺĩàńćé'],
 }
 
 /** The speech parts the player is handed in place of the browser's, and what they were asked to do. */
@@ -96,11 +117,17 @@ export function fakeSpeech({
   folio = false,
   downloaded = [],
   keys,
+  cloud,
+  accented = false,
 }: {
   voices?: VoiceLike[]
   folio?: boolean
   downloaded?: string[]
   keys?: KeyVoicesState
+  /** The reader's ElevenLabs voices as the server answers, or `'loading'` for an answer that never comes. */
+  cloud?: SpeechVoicesState | 'loading'
+  /** Reads `ACCENTED_ESSAYS` in place of `ESSAYS`. */
+  accented?: boolean
 } = {}): FakeSpeech {
   const said: string[] = []
   const speaking: Speaking = { handlers: null, voice: null, rate: null }
@@ -114,12 +141,20 @@ export function fakeSpeech({
       speaker,
       loadVoices,
       fetchChapter: async (_book, index) => {
-        const chapter = speechChapter(ESSAYS, index)
-        return chapter ? { ok: true, data: { book: ESSAYS_BOOK, chapter } } : { ok: false, reason: 'not-found' }
+        const chapter = speechChapter(accented ? ACCENTED_ESSAYS : ESSAYS, index)
+        const book = accented ? ACCENTED_BOOK : ESSAYS_BOOK
+        return chapter ? { ok: true, data: { book, chapter } } : { ok: false, reason: 'not-found' }
       },
       locale: 'en-US',
       ...(folio ? { localSpeaker, voiceStore } : {}),
       ...(keys ? { cloudSpeaker, loadKeyVoices: async () => keys } : {}),
+      ...(cloud
+        ? {
+            cloudSpeaker,
+            loadCloudVoices: () =>
+              cloud === 'loading' ? new Promise<SpeechVoicesState>(() => {}) : Promise.resolve(cloud),
+          }
+        : {}),
     },
     aside: {
       speaker,
@@ -192,4 +227,37 @@ export async function openSheet() {
   await startReading()
   await readAloudDock.getByRole('button', { name: /^Open player: / }).click()
   await expect.element(readAloudSheet).toBeVisible()
+}
+
+/**
+ * Starts reading the book aloud in any locale, finding the player by test id rather than by its words, and waits for
+ * the voice to begin.
+ */
+export async function startReadingIn(speech: FakeSpeech) {
+  await page.getByRole('button', { name: 'Read aloud', exact: true }).click()
+  await expect.element(page.getByTestId('player-dock')).toBeVisible()
+  await expect.poll(() => speech.said.length).toBeGreaterThan(0)
+}
+
+/** Starts reading aloud in any locale and opens the sheet from the dock's summary of the book. */
+export async function openSheetIn(speech: FakeSpeech) {
+  await startReadingIn(speech)
+  await page.getByTestId('player-open').click()
+  await expect.element(page.getByTestId('player-sheet')).toBeVisible()
+  await expect.element(page.getByTestId('player-dock')).not.toBeInTheDocument()
+}
+
+/**
+ * The text a reader meets in the player: its dock or sheet, any menu open from it and the toast, leaving out the
+ * test's own Read aloud button and the sheet's listening queue, whose text is the queue's own.
+ */
+export function playerText(): string[] {
+  const queue = document.querySelector<HTMLElement>('[data-testid="up-next"]')
+  if (queue) queue.hidden = true
+  const parts = document.querySelectorAll<HTMLElement>(
+    '[data-testid="player-dock"], [data-testid="player-sheet"], [role="menu"], [data-testid="toast"]',
+  )
+  const text = [...parts].flatMap((part) => visibleText(part))
+  if (queue) queue.hidden = false
+  return text
 }

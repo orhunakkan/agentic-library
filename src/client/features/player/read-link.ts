@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { placeFor, type RecentReading } from '~/client/features/reader/continue-reading'
 import { readerParams } from '~/shared/content/position'
 
@@ -5,9 +7,9 @@ import { readerParams } from '~/shared/content/position'
  * What the expanded player's read button says for an episode's page: "Read this chapter" for a page in another book,
  * such as a paired ebook's chapter, and "Go to page" for a page of the audiobook's own book.
  */
-export function readLabel(pageHref: string, bookSlug: string): 'Read this chapter' | 'Go to page' {
+export function readLabel(pageHref: string, bookSlug: string): MessageDescriptor {
   const book = readerParams(pageHref)?.book
-  return book !== undefined && book !== bookSlug ? 'Read this chapter' : 'Go to page'
+  return book !== undefined && book !== bookSlug ? msg`Read this chapter` : msg`Go to page`
 }
 
 /**

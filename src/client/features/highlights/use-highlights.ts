@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { useLingui } from '@lingui/react'
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { offlineHighlightDeps } from '~/client/features/offline/offline-marks'
@@ -26,11 +28,15 @@ export function useHighlights(
   const toast = useToast()
   const toastRef = useRef(toast)
   toastRef.current = toast
+  const { i18n } = useLingui()
+  const i18nRef = useRef(i18n)
+  i18nRef.current = i18n
   const account = offline?.account ?? null
   const signedIn = online || account !== null
   // biome-ignore lint/correctness/useExhaustiveDependencies: one list per book and offline account; signedIn and embedded only pick its first state, and the effect below follows their changes
   const list = useMemo(() => {
-    const say = (text: string) => toastRef.current(text)
+    const say = (text: string | MessageDescriptor) =>
+      toastRef.current(typeof text === 'string' ? text : i18nRef.current._(text))
     const deps = account
       ? offlineHighlightDeps(book, account, say)
       : {
@@ -40,7 +46,9 @@ export function useHighlights(
           remove: client.deleteHighlight,
           toast: say,
         }
-    return new HighlightList(book, deps, embedded ? 'off' : signedIn ? 'loading' : 'signed_out')
+    return new HighlightList(book, deps, embedded ? 'off' : signedIn ? 'loading' : 'signed_out', (message) =>
+      i18nRef.current._(message),
+    )
   }, [book, account])
   const { state, items, color } = useSyncExternalStore(list.subscribe, list.getSnapshot, list.getSnapshot)
 

@@ -1,0 +1,28 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the export form’s text > reads in English as it did before translation 1`] = `
+{
+  "options": [
+    "Markdown",
+    "CSV",
+    "JSON",
+    "None",
+    "APA",
+    "MLA",
+    "Chicago",
+  ],
+  "text": [
+    "Format",
+    "Markdown",
+    "CSV",
+    "JSON",
+    "Citation",
+    "None",
+    "APA",
+    "MLA",
+    "Chicago",
+    "Export",
+    "Ŝómé ĥíĝĥļíĝĥţš",
+  ],
+}
+`;

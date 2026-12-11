@@ -55,7 +55,6 @@ import {
   isCloudVoice,
   isLocalVoice,
   keyVoiceLikes,
-  languageName,
   pickVoice,
   rankCloudVoices,
   resolveVoice,
@@ -65,6 +64,7 @@ import {
 export type FetchResult = { ok: true; data: SpeechChapterData } | { ok: false; reason: 'not-found' | 'failed' }
 
 export type Problem =
+  /** `language` is the book's language tag, which the message names in the page's language. */
   | { kind: 'no-voice'; language: string }
   | { kind: 'unavailable' }
   | { kind: 'load-failed' }
@@ -660,7 +660,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
         storage: deps.storage,
       })
       if (voices.length > 0 && resolved.device.length === 0 && resolved.folio.length === 0) {
-        close({ kind: 'no-voice', language: languageName(language) })
+        close({ kind: 'no-voice', language })
         return
       }
       const { cloudChoice } = resolved

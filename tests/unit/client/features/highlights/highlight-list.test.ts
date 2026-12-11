@@ -4,11 +4,27 @@ import {
   HighlightList,
   type HighlightLoadAnswer,
   type NewHighlight,
-  PROBLEM_TEXT,
+  PROBLEM_MESSAGES,
 } from '~/client/features/highlights/highlight-list'
 import type { HighlightProblem } from '~/client/features/highlights/highlights-client'
 import * as client from '~/client/features/highlights/highlights-client'
 import type { HighlightView } from '~/shared/highlights/group'
+import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
+import { testI18n } from '../../../../support/client/i18n'
+
+/** Each refusal as the list said it in English before translation, which the messages must still say. */
+const PROBLEM_TEXT: Record<HighlightProblem, string> = {
+  'quota-book': `You’ve reached ${MAX_HIGHLIGHTS_PER_BOOK.toLocaleString('en-GB')} highlights in this book.`,
+  'quota-user': `You’ve reached ${MAX_HIGHLIGHTS_PER_USER.toLocaleString('en-GB')} highlights.`,
+  stale: 'This page changed since it loaded. Reload it to highlight.',
+  signed_out: 'You’ve been signed out. Sign in to keep highlights.',
+  not_found: 'That highlight was already deleted.',
+  invalid: 'Couldn’t highlight that passage.',
+  failed: 'Couldn’t save that. Try again.',
+}
+
+const english = testI18n('en')
+const inEnglish = english._.bind(english)
 
 const ID = (n: number) => `6f1c0000-0000-4000-8000-00000000000${n}`
 
@@ -59,7 +75,7 @@ function setup(answer: HighlightLoadAnswer = { state: 'ready', highlights: [] },
     toast: (text) => toasts.push(text),
     ...over,
   }
-  const list = new HighlightList('pride-and-prejudice', deps, 'loading')
+  const list = new HighlightList('pride-and-prejudice', deps, 'loading', inEnglish)
   const changes = vi.fn()
   list.subscribe(changes)
   return { list, deps, toasts, changes, snap: () => list.getSnapshot() }
@@ -251,6 +267,7 @@ describe('HighlightList, over the network', () => {
         toast: (text) => toasts.push(text),
       },
       'loading',
+      inEnglish,
     )
     await list.load()
     const key = list.create(passageOn(2))
@@ -262,5 +279,14 @@ describe('HighlightList, over the network', () => {
     expect(sent).toEqual(['/account/highlights/new', `/account/highlights/${ID(9)}`, `/account/highlights/${ID(9)}`])
     expect(list.getSnapshot().items).toEqual([])
     expect(toasts).toEqual(['Highlight deleted', PROBLEM_TEXT.not_found])
+  })
+})
+
+describe('PROBLEM_MESSAGES', () => {
+  it('says each refusal in English as the English PROBLEM_TEXT does, with the limits written in full', () => {
+    const problems = Object.keys(PROBLEM_TEXT) as HighlightProblem[]
+    expect(Object.fromEntries(problems.map((p) => [p, inEnglish(PROBLEM_MESSAGES[p])]))).toEqual(PROBLEM_TEXT)
+    expect(inEnglish(PROBLEM_MESSAGES['quota-book'])).toBe('You’ve reached 1,000 highlights in this book.')
+    expect(inEnglish(PROBLEM_MESSAGES['quota-user'])).toBe('You’ve reached 10,000 highlights.')
   })
 })

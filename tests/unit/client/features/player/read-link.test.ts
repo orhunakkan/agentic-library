@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { readHref, readLabel } from '~/client/features/player/read-link'
 import type { RecentReading } from '~/client/features/reader/continue-reading'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
 
 const place = (href: string): RecentReading => ({
   bookSlug: 'my-ebook',
@@ -12,15 +15,21 @@ const place = (href: string): RecentReading => ({
 
 describe('readLabel', () => {
   it('reads "Go to page" for a page of the audiobook’s own book', () => {
-    expect(readLabel('/read/moby-dick/loomings', 'moby-dick')).toBe('Go to page')
+    expect(english._(readLabel('/read/moby-dick/loomings', 'moby-dick'))).toBe('Go to page')
   })
 
   it('reads "Read this chapter" for a chapter of another book', () => {
-    expect(readLabel('/read/my-ebook/one', 'my-audiobook')).toBe('Read this chapter')
+    expect(english._(readLabel('/read/my-ebook/one', 'my-audiobook'))).toBe('Read this chapter')
   })
 
   it('reads "Go to page" for an address that isn’t the reader’s', () => {
-    expect(readLabel('/library/x', 'my-audiobook')).toBe('Go to page')
+    expect(english._(readLabel('/library/x', 'my-audiobook'))).toBe('Go to page')
+  })
+
+  it('is translated in the pseudo-locale', () => {
+    const pseudo = testI18n('en-XA')
+    const texts = [readLabel('/read/moby-dick/loomings', 'moby-dick'), readLabel('/read/my-ebook/one', 'my-audiobook')]
+    expect(untranslatedWords(texts.map((message) => pseudo._(message)))).toEqual([])
   })
 })
 

@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { langLabel, type RunLang } from '~/shared/run-code/langs'
 import { PYTHON_PACKAGES } from '~/shared/run-code/python-packages'
 import { isSessionLang, type SessionPlace } from './run-session'
@@ -30,66 +33,110 @@ export interface StatusFacts {
   packages?: readonly string[]
 }
 
-/** Names in a sentence: "numpy", "numpy and pandas", "numpy, pandas and sympy". */
-export function listText(names: readonly string[]): string {
-  if (names.length < 2) return names.join('')
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+/** Names in a sentence, joined as `locale` joins a list: "numpy", "numpy and pandas", "numpy, pandas and sympy". */
+export function listText(names: readonly string[], locale = 'en'): string {
+  return new Intl.ListFormat(intlLocale(locale), { type: 'conjunction' }).format(names)
 }
 
 export const shortcutText = (mac: boolean): string => (mac ? '⌘+Enter' : 'Ctrl+Enter')
 
-export function durationText(ms: number): string {
-  if (ms < 1000) return `${Math.max(0, Math.round(ms))} ms`
-  return `${(ms / 1000).toFixed(1)} s`
+/** A run's length: whole milliseconds under a second, else seconds to one decimal, written as `locale` writes them. */
+function finishedText(ms: number, empty: boolean, locale: string): MessageDescriptor {
+  if (ms < 1000) {
+    const shown = Math.max(0, Math.round(ms))
+    return empty ? msg`Finished in ${shown} ms, with no output.` : msg`Finished in ${shown} ms.`
+  }
+  const seconds = new Intl.NumberFormat(intlLocale(locale), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(ms / 1000)
+  return empty ? msg`Finished in ${seconds} s, with no output.` : msg`Finished in ${seconds} s.`
 }
 
 const engineName = (lang: RunLang) => (lang === 'sql' ? 'SQLite' : langLabel(lang))
 
-/** What a Python or SQL session keeps between examples. */
-const stateName = (lang: RunLang) => (lang === 'sql' ? 'tables' : 'variables')
-
-/** Added when a cut-off run takes a session's frame, and its state, with it. */
-const lostState = (lang: RunLang) =>
-  isSessionLang(lang) ? ` ${engineName(lang)} restarted, so earlier ${stateName(lang)} are gone.` : ''
+/** The sentence added when a cut-off run takes a session's frame, and its state, with it. */
+function lostState(lang: RunLang): MessageDescriptor[] {
+  if (!isSessionLang(lang)) return []
+  return [
+    lang === 'sql'
+      ? msg`SQLite restarted, so earlier tables are gone.`
+      : msg`Python restarted, so earlier variables are gone.`,
+  ]
+}
 
 /** The line under a Python or SQL example's status: what carries over to the next example. */
-export const sharedText = (lang: 'python' | 'sql', place: SessionPlace): string =>
-  `${lang === 'sql' ? 'Tables' : 'Variables'} carry over between the ${langLabel(lang)} examples you run in this ${place}.`
+export function sharedText(lang: 'python' | 'sql', place: SessionPlace): MessageDescriptor {
+  if (lang === 'sql')
+    return place === 'book'
+      ? msg`Tables carry over between the SQL examples you run in this book.`
+      : msg`Tables carry over between the SQL examples you run in this repository.`
+  return place === 'book'
+    ? msg`Variables carry over between the Python examples you run in this book.`
+    : msg`Variables carry over between the Python examples you run in this repository.`
+}
 
-export function statusText({ status, lang, mac, ms = 0, empty = false, line, packages = [] }: StatusFacts): string {
+/** The run's status, as one or two sentences, for a page in `locale`. */
+export function statusText(
+  { status, lang, mac, ms = 0, empty = false, line, packages = [] }: StatusFacts,
+  locale = 'en',
+): MessageDescriptor[] {
+  const engine = engineName(lang)
+  const list = listText(packages, locale)
   switch (status) {
-    case 'idle':
-      return `Press Run, or ${shortcutText(mac)}.`
+    case 'idle': {
+      const shortcut = shortcutText(mac)
+      return [msg`Press Run, or ${shortcut}.`]
+    }
     case 'loading':
       if (packages.length)
-        return `Loading ${listText(packages)}. The first time downloads ${packages.length === 1 ? 'it' : 'them'} once.`
-      return lang === 'python'
-        ? 'Getting Python ready. The first time downloads about 12 MB.'
-        : `Getting ${engineName(lang)} ready.`
+        return [
+          msg`${plural(packages.length, {
+            one: `Loading ${list}. The first time downloads it once.`,
+            other: `Loading ${list}. The first time downloads them once.`,
+          })}`,
+        ]
+      return [
+        lang === 'python'
+          ? msg`Getting Python ready. The first time downloads about 12 MB.`
+          : msg`Getting ${engine} ready.`,
+      ]
     case 'running':
-      return 'Running…'
+      return [msg`Running…`]
     case 'done':
-      return empty ? `Finished in ${durationText(ms)}, with no output.` : `Finished in ${durationText(ms)}.`
+      return [finishedText(ms, empty, locale)]
     case 'error':
-      return line ? `Stopped by an error on line ${line}.` : 'Stopped by an error.'
-    case 'timeout':
-      return `Stopped after ${RUN_TIME_LIMIT[lang] / 1000} seconds. A loop or a timer may never end.${lostState(lang)}`
+      return [line ? msg`Stopped by an error on line ${line}.` : msg`Stopped by an error.`]
+    case 'timeout': {
+      const seconds = RUN_TIME_LIMIT[lang] / 1000
+      return [
+        msg`${plural(seconds, {
+          one: 'Stopped after # second. A loop or a timer may never end.',
+          other: 'Stopped after # seconds. A loop or a timer may never end.',
+        })}`,
+        ...lostState(lang),
+      ]
+    }
     case 'stopped':
-      return `Stopped.${lostState(lang)}`
+      return [msg`Stopped.`, ...lostState(lang)]
     case 'capped':
-      return `Stopped: the output reached its limit.${lostState(lang)}`
+      return [msg`Stopped: the output reached its limit.`, ...lostState(lang)]
     case 'restarted':
-      return `${engineName(lang)} restarted. ${lang === 'sql' ? 'Tables' : 'Variables'} from earlier examples are gone.`
+      return [
+        lang === 'sql'
+          ? msg`SQLite restarted. Tables from earlier examples are gone.`
+          : msg`${engine} restarted. Variables from earlier examples are gone.`,
+      ]
     case 'engine_failed':
-      return `Couldn’t get ${engineName(lang)} ready. Check your connection and try again.`
+      return [msg`Couldn’t get ${engine} ready. Check your connection and try again.`]
     case 'packages_failed':
-      return `Couldn’t load ${listText(packages)}. Check your connection and try again.`
+      return [msg`Couldn’t load ${list}. Check your connection and try again.`]
     case 'packages_timeout':
-      return `Couldn’t load ${listText(packages)} in time. Check your connection and try again.${lostState(lang)}`
+      return [msg`Couldn’t load ${list} in time. Check your connection and try again.`, ...lostState(lang)]
     case 'left':
-      return `Stopped: the code runner loaded another page, so it was closed.${lostState(lang)}`
+      return [msg`Stopped: the code runner loaded another page, so it was closed.`, ...lostState(lang)]
     case 'failed':
-      return 'Something went wrong. Try again.'
+      return [msg`Something went wrong. Try again.`]
   }
 }
 
@@ -101,23 +148,38 @@ const NO_NETWORK =
   /Failed to fetch|NetworkError|Failed to parse URL|is not a valid URL|Load failed|Content Security Policy|violates the following/i
 
 export const HINTS = {
-  node: 'This example is written for Node.js. Folio runs JavaScript as a browser does, without Node’s modules.',
-  page: 'This example works with a web page. Code here runs without one, so it can only print.',
-  module: 'Code here can’t load other files or packages. Only this example’s own code runs.',
-  network: 'Code here has no network access.',
-  python: `Folio runs Python with its standard library, ${listText(PYTHON_PACKAGES)}. This module isn’t one of them.`,
-  input: 'input() can’t ask for text here. Put the value in the code instead.',
-} as const
+  node: msg`This example is written for Node.js. Folio runs JavaScript as a browser does, without Node’s modules.`,
+  page: msg`This example works with a web page. Code here runs without one, so it can only print.`,
+  module: msg`Code here can’t load other files or packages. Only this example’s own code runs.`,
+  network: msg`Code here has no network access.`,
+  input: msg`input() can’t ask for text here. Put the value in the code instead.`,
+} as const satisfies Record<string, MessageDescriptor>
+
+/** For a module Python doesn't have: the packages it does, listed as `locale` lists them. */
+export function pythonHint(locale = 'en'): MessageDescriptor {
+  const packages = listText(PYTHON_PACKAGES, locale)
+  return msg`Folio runs Python with its standard library, ${packages}. This module isn’t one of them.`
+}
 
 /** For a name an earlier example would have defined. */
-export const nameHint = (place: SessionPlace) =>
-  `Examples in this ${place} share their variables once run. Run the example that defines this name first.`
+export const nameHint = (place: SessionPlace): MessageDescriptor =>
+  place === 'book'
+    ? msg`Examples in this book share their variables once run. Run the example that defines this name first.`
+    : msg`Examples in this repository share their variables once run. Run the example that defines this name first.`
 
 /** For a table an earlier example would have created. */
-export const tableHint = (place: SessionPlace) =>
-  `Run the example that creates this table first. Tables stay until you restart SQLite or leave the ${place}.`
+export const tableHint = (place: SessionPlace): MessageDescriptor =>
+  place === 'book'
+    ? msg`Run the example that creates this table first. Tables stay until you restart SQLite or leave the book.`
+    : msg`Run the example that creates this table first. Tables stay until you restart SQLite or leave the repository.`
 
-export function hintFor(lang: RunLang, message: string, place: SessionPlace = 'book'): string | null {
+/** What may help with a run that stopped on `message`, in the examples of a `place`, for a page in `locale`. */
+export function hintFor(
+  lang: RunLang,
+  message: string,
+  place: SessionPlace = 'book',
+  locale = 'en',
+): MessageDescriptor | null {
   if (lang === 'javascript' || lang === 'typescript') {
     if (NODE_ONLY.test(message)) return HINTS.node
     if (NO_PAGE.test(message)) return HINTS.page
@@ -126,7 +188,7 @@ export function hintFor(lang: RunLang, message: string, place: SessionPlace = 'b
     return null
   }
   if (lang === 'python') {
-    if (/^ModuleNotFoundError\b/.test(message)) return HINTS.python
+    if (/^ModuleNotFoundError\b/.test(message)) return pythonHint(locale)
     if (/^NameError\b/.test(message)) return nameHint(place)
     if (/input\(\) isn[’']t available/.test(message)) return HINTS.input
     if (NO_NETWORK.test(message)) return HINTS.network
@@ -135,12 +197,26 @@ export function hintFor(lang: RunLang, message: string, place: SessionPlace = 'b
   return /no such table/.test(message) ? tableHint(place) : null
 }
 
-export const titleText = (lang: RunLang): string => `${langLabel(lang)} example`
+/** The run dialog's title. */
+export function titleText(lang: RunLang): MessageDescriptor {
+  const language = langLabel(lang)
+  return msg`${language} example`
+}
 
-export const openLabel = (lang: RunLang): string => `Run ${titleText(lang)}`
+/** The name of an example's Run button, which opens the dialog. */
+export function openLabel(lang: RunLang): MessageDescriptor {
+  const language = langLabel(lang)
+  return msg`Run ${language} example`
+}
 
-export const TYPESCRIPT_NOTE = 'Types aren’t checked here. They’re removed, and the code runs as JavaScript.'
-export const OUTPUT_EMPTY = 'Output appears here.'
-export const SIGNED_OUT_TEXT = 'Sign in to run code.'
-export const ROWS_CUT = (rows: number) => `Only the first ${rows} rows are shown.`
-export const COLUMNS_CUT = (columns: number) => `Only the first ${columns} columns are shown.`
+export const TYPESCRIPT_NOTE: MessageDescriptor = msg`Types aren’t checked here. They’re removed, and the code runs as JavaScript.`
+export const OUTPUT_EMPTY: MessageDescriptor = msg`Output appears here.`
+export const SIGNED_OUT_TEXT: MessageDescriptor = msg`Sign in to run code.`
+
+/** Under a table cut to its first `rows`. */
+export const ROWS_CUT = (rows: number): MessageDescriptor =>
+  msg`${plural(rows, { one: 'Only the first row is shown.', other: 'Only the first # rows are shown.' })}`
+
+/** Under a table cut to its first `columns`. */
+export const COLUMNS_CUT = (columns: number): MessageDescriptor =>
+  msg`${plural(columns, { one: 'Only the first column is shown.', other: 'Only the first # columns are shown.' })}`

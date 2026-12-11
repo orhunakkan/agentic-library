@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { RunOpenButton } from '~/client/features/run-code/RunButtons'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
-import { OUTPUT_EMPTY, sharedText, statusText, titleText } from '~/client/features/run-code/run-messages'
+import { hintFor, OUTPUT_EMPTY, sharedText, statusText, titleText } from '~/client/features/run-code/run-messages'
 import type { SessionPlace } from '~/client/features/run-code/run-session'
 import type { RunSession } from '~/client/features/run-code/use-run-session'
 import type { useRunner } from '~/client/features/run-code/use-runner'
 import type { RunLang } from '~/shared/run-code/langs'
+import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
+import { mountAt } from '../../../../support/client/router'
 
 /** The sandbox is stubbed where the dialog meets it, so no iframe, engine or Pyodide ever loads. */
 type Runner = ReturnType<typeof useRunner>
@@ -77,8 +80,11 @@ function Harness({
   )
 }
 
+/** The dialog's own words in English, as these tests find its parts by them. */
+const english = testI18n('en')
+
 const opener = page.getByRole('button', { name: 'Run this example' })
-const dialog = page.getByRole('dialog', { name: titleText('javascript') })
+const dialog = page.getByRole('dialog', { name: english._(titleText('javascript')) })
 const editor = dialog.getByRole('textbox', { name: 'Code' })
 const output = dialog.getByRole('region', { name: 'Output' })
 
@@ -104,7 +110,7 @@ describe('RunDialog', () => {
   it('opens as a modal dialog titled with the language', async () => {
     await openDialog()
     expect(dialog.element().matches(':modal')).toBe(true)
-    await expect.element(dialog).toHaveAccessibleName(titleText('javascript'))
+    await expect.element(dialog).toHaveAccessibleName(english._(titleText('javascript')))
     await expect.element(dialog.getByRole('button', { name: 'Close' })).toHaveAccessibleName('Close')
     await expect.element(editor).toHaveAccessibleName('Code')
     await expect.element(output).toHaveRole('region')
@@ -170,7 +176,7 @@ describe('RunDialog', () => {
 
   it('says where output will appear before anything has run', async () => {
     await openDialog()
-    await expect.element(output).toHaveTextContent(OUTPUT_EMPTY)
+    await expect.element(output).toHaveTextContent(english._(OUTPUT_EMPTY))
     await expect.element(dialog.getByRole('status')).toHaveTextContent('Press Run, or Ctrl+Enter.')
   })
 
@@ -192,7 +198,7 @@ describe('RunDialog', () => {
     /** Output lines are plain text in the Output region, with no role or name of their own to check. */
     await expect.element(output.getByText('hello')).toBeVisible()
     await expect.element(output.getByText('Error: boom')).toBeVisible()
-    await expect.element(output.getByText(OUTPUT_EMPTY)).not.toBeInTheDocument()
+    await expect.element(output.getByText(english._(OUTPUT_EMPTY))).not.toBeInTheDocument()
     await expect.element(dialog.getByRole('status')).toHaveTextContent('Finished in 12 ms.')
   })
 
@@ -255,8 +261,8 @@ describe('RunDialog', () => {
     const stub = stubRunner()
     mount(<Harness onClose={vi.fn()} lang="python" />)
     await opener.click()
-    const python = page.getByRole('dialog', { name: titleText('python') })
-    await expect.element(python.getByTestId('run-shared')).toHaveTextContent(sharedText('python', 'book'))
+    const python = page.getByRole('dialog', { name: english._(titleText('python')) })
+    await expect.element(python.getByTestId('run-shared')).toHaveTextContent(english._(sharedText('python', 'book')))
     await python.getByRole('button', { name: 'Restart' }).click()
     expect(stub.restart).toHaveBeenCalledOnce()
     await expect.element(python.getByRole('textbox', { name: 'Code' })).toHaveFocus()
@@ -266,11 +272,13 @@ describe('RunDialog', () => {
     stubRunner({ status: 'restarted' })
     mount(<Harness onClose={vi.fn()} lang="sql" place="repository" />)
     await opener.click()
-    const sql = page.getByRole('dialog', { name: titleText('sql') })
-    await expect.element(sql.getByTestId('run-shared')).toHaveTextContent(sharedText('sql', 'repository'))
-    await expect
-      .element(sql.getByRole('status'))
-      .toHaveTextContent(statusText({ status: 'restarted', lang: 'sql', mac: false }))
+    const sql = page.getByRole('dialog', { name: english._(titleText('sql')) })
+    await expect.element(sql.getByTestId('run-shared')).toHaveTextContent(english._(sharedText('sql', 'repository')))
+    await expect.element(sql.getByRole('status')).toHaveTextContent(
+      statusText({ status: 'restarted', lang: 'sql', mac: false })
+        .map((sentence) => english._(sentence))
+        .join(' '),
+    )
     await expect.element(sql.getByRole('button', { name: 'Restart' })).toBeVisible()
   })
 
@@ -279,5 +287,124 @@ describe('RunDialog', () => {
     await expect.element(dialog.getByRole('button', { name: 'Reset' })).toBeVisible()
     await expect.element(dialog.getByRole('button', { name: 'Restart' })).not.toBeInTheDocument()
     await expect.element(dialog.getByTestId('run-shared')).not.toBeInTheDocument()
+  })
+})
+
+/** Output with an accented line of each marked level and a table cut to its limits, as a run would print it. */
+const MARKED_OUTPUT: Runner['output'] = {
+  shown: [
+    { t: 'line', level: 'log', text: 'ĥéĺĺő', indent: 0 },
+    { t: 'line', level: 'warn', text: 'ćàŕéƒũĺ', indent: 1 },
+    { t: 'line', level: 'error', text: 'ƀőőḿ', indent: 0 },
+    { t: 'table', columns: ['ĩđ', 'ńàḿé'], rows: [['1', 'àđà']], hiddenRows: 3, hiddenColumns: 2 },
+  ],
+  count: 4,
+  chars: 20,
+  capped: false,
+}
+
+/**
+ * Every state the dialog shows, for its text in English and in the pseudo-locale: the example's language, where it
+ * runs, whether the reader is signed in, and what the runner reports.
+ */
+const TEXT_STATES: [string, RunLang, SessionPlace, 'signed_in' | 'signed_out', Partial<Runner>][] = [
+  ['signed out', 'javascript', 'book', 'signed_out', {}],
+  ['JavaScript, before a run', 'javascript', 'book', 'signed_in', {}],
+  ['TypeScript, before a run', 'typescript', 'book', 'signed_in', {}],
+  ['Python in a book, getting ready', 'python', 'book', 'signed_in', { status: 'loading', busy: true }],
+  [
+    'Python, loading packages',
+    'python',
+    'repository',
+    'signed_in',
+    { status: 'loading', busy: true, packages: ['ńũḿƥý', 'ƥàńđàś'] },
+  ],
+  ['SQL in a repository, running', 'sql', 'repository', 'signed_in', { status: 'running', busy: true }],
+  ['finished, with output', 'javascript', 'book', 'signed_in', { status: 'done', ms: 1234, output: MARKED_OUTPUT }],
+  ['finished, with no output', 'javascript', 'book', 'signed_in', { status: 'done', ms: 12 }],
+  [
+    'stopped by an error, with a hint',
+    'javascript',
+    'book',
+    'signed_in',
+    {
+      status: 'error',
+      error: { message: 'ReferenceError: require is not defined', line: 3 },
+      hint: hintFor('javascript', 'ReferenceError: require is not defined'),
+      output: MARKED_OUTPUT,
+    },
+  ],
+  [
+    'stopped by a Python name error, with a hint',
+    'python',
+    'repository',
+    'signed_in',
+    { status: 'error', hint: hintFor('python', 'NameError: name ʼxʼ is not defined', 'repository') },
+  ],
+  ['timed out in Python', 'python', 'book', 'signed_in', { status: 'timeout' }],
+  ['after SQLite restarted', 'sql', 'book', 'signed_in', { status: 'restarted' }],
+  ['when Python couldn’t load', 'python', 'book', 'signed_in', { status: 'engine_failed' }],
+  ['when packages couldn’t load', 'python', 'book', 'signed_in', { status: 'packages_failed', packages: ['ńũḿƥý'] }],
+  [
+    'when packages took too long',
+    'python',
+    'book',
+    'signed_in',
+    { status: 'packages_timeout', packages: ['ńũḿƥý', 'ƥàńđàś', 'śýḿƥý'] },
+  ],
+  ['stopped', 'sql', 'book', 'signed_in', { status: 'stopped' }],
+  ['stopped at the output’s limit', 'javascript', 'book', 'signed_in', { status: 'capped' }],
+  ['after the runner left its page', 'python', 'book', 'signed_in', { status: 'left' }],
+  ['after something went wrong', 'javascript', 'book', 'signed_in', { status: 'failed' }],
+]
+
+/**
+ * The languages' and engines' names, and the keys of the run shortcut, which stay as they are in every language; and
+ * "and", which joins a list of packages as Intl does, in English for the pseudo-locale, which it has no data for.
+ */
+const NAMES = ['JavaScript', 'TypeScript', 'Python', 'SQL', 'SQLite', 'Ctrl', 'Enter', 'Folio', 'Node', 'js', 'and']
+
+/** The dialog open on `target` from the start, as signed in or out as `access` says. */
+function OpenDialog({
+  target,
+  access,
+  place,
+}: {
+  target: RunTarget
+  access: 'signed_in' | 'signed_out'
+  place: SessionPlace
+}) {
+  const edits = useRunEdits('book')
+  const [session] = useState(() => sessionIn(place))
+  return <RunDialog target={target} access={access} edits={edits} session={session} onClose={() => {}} />
+}
+
+describe('RunDialog’s text', () => {
+  async function show(locale: TestLocale, [, lang, place, access, state]: (typeof TEXT_STATES)[number]) {
+    stubRunner(state)
+    /** The example's code is data, accented so only the dialog's own words can be plain English. */
+    const target: RunTarget = { lang, code: 'ƥŕĩńţ(1)', key: 'block-1', opener: null }
+    await mountAt('/read/essays/one', <OpenDialog target={target} access={access} place={place} />, { locale })
+    await expect.element(page.getByTestId('run-dialog')).toBeVisible()
+  }
+
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (...state) => {
+    await show('en', state)
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (...state) => {
+    await show('en-XA', state)
+    expect(untranslatedWords(visibleText(document.body), NAMES)).toEqual([])
+  })
+
+  it('reads in English as it did before translation: the Run button on an example', async () => {
+    mount(<RunOpenButton lang="python" onOpen={() => {}} listingNumber={1} tone="site" />)
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it('leaves no English in the pseudo-locale: the Run button on an example', async () => {
+    mount(<RunOpenButton lang="python" onOpen={() => {}} listingNumber={1} tone="site" />, { locale: 'en-XA' })
+    expect(untranslatedWords(visibleText(document.body), NAMES)).toEqual([])
   })
 })

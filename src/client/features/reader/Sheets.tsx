@@ -1,4 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer'
+import { useLingui } from '@lingui/react/macro'
 import { X } from 'lucide-react'
 import { cn } from '~/client/lib/cn'
 import type { Footnote, Tone } from '~/shared/content/schema'
@@ -53,6 +54,7 @@ export function BottomSheet({
 export type OpenNote = { kind: 'paged'; footnote: Footnote } | { kind: 'html'; html: string }
 
 export function FootnoteSheet({ tone, note, onClose }: { tone: Tone; note?: OpenNote; onClose: () => void }) {
+  const { t } = useLingui()
   return (
     <BottomSheet
       open={note !== undefined}
@@ -63,10 +65,10 @@ export function FootnoteSheet({ tone, note, onClose }: { tone: Tone; note?: Open
     >
       <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-r-line" aria-hidden />
       <div className="mb-2 flex items-center justify-between">
-        <Drawer.Title className="eyebrow text-r-muted">{note?.kind === 'html' ? 'Note' : 'Footnote'}</Drawer.Title>
+        <Drawer.Title className="eyebrow text-r-muted">{note?.kind === 'html' ? t`Note` : t`Footnote`}</Drawer.Title>
         <Drawer.Close
           data-testid="reader-footnote-close"
-          aria-label="Close"
+          aria-label={t`Close`}
           className="grid size-11 place-items-center rounded-full transition hover:bg-r-line"
         >
           <X className="size-5" />

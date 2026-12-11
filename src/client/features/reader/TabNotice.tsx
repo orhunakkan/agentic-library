@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import type { CollectionState } from '~/client/lib/optimistic-collection'
 
@@ -7,7 +8,7 @@ export const TAB_MESSAGE = 'px-2 py-4 text-[14px] leading-relaxed text-r-muted'
 export function SavedLaterNote({ name }: { name: 'bookmarks' | 'highlights' }) {
   return (
     <p data-testid={`${name}-saved-later`} className="px-1 text-[13px] leading-relaxed text-r-muted">
-      Offline. Changes are saved when you’re back online.
+      <Trans>Offline. Changes are saved when you’re back online.</Trans>
     </p>
   )
 }
@@ -27,10 +28,12 @@ export function TabNotice({
   next: string
   onRetry: () => void
 }) {
+  const { t } = useLingui()
+  const bookmarks = name === 'bookmarks'
   if (offline)
     return (
       <p data-testid={`${name}-offline`} className={TAB_MESSAGE}>
-        {name === 'bookmarks' ? 'Bookmarks' : 'Highlights'} show here when you’re back online.
+        {bookmarks ? t`Bookmarks show here when you’re back online.` : t`Highlights show here when you’re back online.`}
       </p>
     )
   if (state === 'signed_out') {
@@ -43,7 +46,7 @@ export function TabNotice({
           search={{ next }}
           className="inline-flex h-11 items-center rounded-xl bg-r-accent px-5 text-[14.5px] font-semibold text-r-paper transition hover:brightness-105"
         >
-          Sign in
+          {t`Sign in`}
         </Link>
       </div>
     )
@@ -51,20 +54,22 @@ export function TabNotice({
   if (state === 'loading')
     return (
       <p data-testid={`${name}-loading`} className={TAB_MESSAGE}>
-        Loading your {name}…
+        {bookmarks ? t`Loading your bookmarks…` : t`Loading your highlights…`}
       </p>
     )
   if (state === 'unavailable') {
     return (
       <div className="space-y-3 px-2 py-4 text-[14px]">
-        <p data-testid={`${name}-error`}>Your {name} couldn’t be loaded.</p>
+        <p data-testid={`${name}-error`}>
+          {bookmarks ? t`Your bookmarks couldn’t be loaded.` : t`Your highlights couldn’t be loaded.`}
+        </p>
         <button
           type="button"
           data-testid={`${name}-retry`}
           onClick={onRetry}
           className="inline-flex h-10 items-center rounded-full border border-r-line px-4 text-[13.5px] font-medium transition hover:border-r-accent/60"
         >
-          Retry
+          {t`Retry`}
         </button>
       </div>
     )

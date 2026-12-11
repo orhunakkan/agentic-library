@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { AudioLines, Headphones, type LucideIcon, MessagesSquare, Pause } from 'lucide-react'
 import { cn } from '~/client/lib/cn'
 
@@ -20,6 +21,7 @@ export function AskButton({
   compact?: boolean
   ref?: React.Ref<HTMLButtonElement>
 }) {
+  const { t } = useLingui()
   return (
     <button
       ref={ref}
@@ -27,12 +29,12 @@ export function AskButton({
       data-testid="reader-ask"
       onClick={onClick}
       aria-expanded={expanded}
-      aria-label={compact ? 'Ask this book' : undefined}
-      title="Ask this book"
+      aria-label={compact ? t`Ask this book` : undefined}
+      title={t`Ask this book`}
       className={cn(pillClass(compact), !compact && 'aria-expanded:border-r-accent/60')}
     >
       <MessagesSquare className="size-[18px]" aria-hidden />
-      {!compact && <span>Ask</span>}
+      {!compact && <span>{t`Ask`}</span>}
     </button>
   )
 }
@@ -44,10 +46,11 @@ interface PlayProps {
 }
 
 export function ReadAloudButton({ reading, ...play }: PlayProps & { reading: boolean }) {
+  const { t } = useLingui()
   return (
     <PlayPill
       testId="reader-read-aloud"
-      label={reading ? 'Pause reading' : 'Read aloud'}
+      label={reading ? t`Pause reading` : t`Read aloud`}
       icon={reading ? Pause : AudioLines}
       {...play}
     />
@@ -56,10 +59,11 @@ export function ReadAloudButton({ reading, ...play }: PlayProps & { reading: boo
 
 /** Plays the recording of the chapter on the page: the book's own, or a paired audiobook's. */
 export function ListenButton({ listening, ...play }: PlayProps & { listening: boolean }) {
+  const { t } = useLingui()
   return (
     <PlayPill
       testId="reader-listen"
-      label={listening ? 'Pause listening' : 'Listen'}
+      label={listening ? t`Pause listening` : t`Listen`}
       icon={listening ? Pause : Headphones}
       {...play}
     />

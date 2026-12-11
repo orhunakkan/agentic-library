@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
-import { type HighlightLoadAnswer, PROBLEM_TEXT } from '~/client/features/highlights/highlight-list'
+import { type HighlightLoadAnswer, PROBLEM_MESSAGES } from '~/client/features/highlights/highlight-list'
 import { hasList } from '~/client/features/highlights/live-lists'
 import { useHighlights } from '~/client/features/highlights/use-highlights'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
@@ -15,7 +15,10 @@ import type { HighlightView } from '~/shared/highlights/group'
 import { offlineBookUrl } from '~/shared/offline/book'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountHook } from '../../../../support/client/mount'
+
+const english = testI18n('en')
 
 /** The book's highlights, as the server function loads them; each test says what it answers. */
 const server = vi.hoisted(() => ({ getBookHighlights: vi.fn() }))
@@ -204,7 +207,7 @@ describe('useHighlights', () => {
     answer.resolve(highlightJson(500, { error: 'failed' }))
 
     await vi.waitFor(() => expect(hook.current.items[0]?.color).toBe('yellow'))
-    await expect.element(page.getByRole('status')).toHaveTextContent(PROBLEM_TEXT.failed)
+    await expect.element(page.getByRole('status')).toHaveTextContent(english._(PROBLEM_MESSAGES.failed))
   })
 
   it('says so when a note is saved', async () => {

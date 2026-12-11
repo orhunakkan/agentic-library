@@ -1,4 +1,4 @@
-import { useLingui } from '@lingui/react'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Search, X } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -49,7 +49,7 @@ export function ReaderSearch({
   onNavigate?: () => void
   children: ReactNode
 }) {
-  const { i18n } = useLingui()
+  const { t, i18n } = useLingui()
   const [query, setQuery] = useState('')
   const noCopy = useNoCopyOffline(slug, offline)
   const trimmed = noCopy ? '' : query.trim()
@@ -60,7 +60,7 @@ export function ReaderSearch({
     <>
       {noCopy ? (
         <p className="mx-3 mb-2 px-2 py-2 text-[13px] text-r-muted" data-testid="reader-search-offline">
-          Search needs a connection for this book.
+          <Trans>Search needs a connection for this book.</Trans>
         </p>
       ) : (
         <div className="relative mx-3 mb-2">
@@ -73,8 +73,8 @@ export function ReaderSearch({
             data-testid="reader-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search in book"
-            aria-label="Search in book"
+            placeholder={t`Search in book`}
+            aria-label={t`Search in book`}
             className="h-11 w-full rounded-xl border border-r-line bg-r-paper pr-11 pl-9 text-[14px] text-r-ink outline-none transition placeholder:text-r-muted focus:border-r-accent focus:ring-2 focus:ring-r-accent/25 [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
@@ -82,7 +82,7 @@ export function ReaderSearch({
               type="button"
               onClick={() => setQuery('')}
               data-testid="reader-search-clear"
-              aria-label="Clear search"
+              aria-label={t`Clear search`}
               className="absolute top-1/2 right-0.5 grid size-10 -translate-y-1/2 place-items-center rounded-[10px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
             >
               <X className="size-3.5" />
@@ -96,7 +96,7 @@ export function ReaderSearch({
       {searching && (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6" aria-live="polite">
           {hits === null ? (
-            <p className="px-2 py-2 text-[13px] text-r-muted">Searching…</p>
+            <p className="px-2 py-2 text-[13px] text-r-muted">{t`Searching…`}</p>
           ) : (
             <>
               <p className="eyebrow px-2 pt-1 pb-2 text-r-muted" data-testid="reader-search-count">

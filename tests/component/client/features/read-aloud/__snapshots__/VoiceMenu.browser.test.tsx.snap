@@ -1,0 +1,139 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: loading the ElevenLabs voices 1`] = `
+[
+  "VoiceŚàḿàńţĥà",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Voices come from your device. Add more in your system’s speech settings.",
+  "ElevenLabs",
+  "Loading your ElevenLabs voices…",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: offering the Folio voices offline 1`] = `
+[
+  "VoiceŚàḿàńţĥà",
+  "Folio voice",
+  "LJSpeechConnect to the internet to download it.",
+  "MikeConnect to the internet to download it.",
+  "CoriConnect to the internet to download it.",
+  "AlbaConnect to the internet to download it.",
+  "Plays on this device. The book’s text isn’t sent anywhere. Credits",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Voices come from your device. Add more in your system’s speech settings.",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: offering the Folio voices, OpenAI’s and the endpoint’s 1`] = `
+[
+  "VoiceŚàḿàńţĥà",
+  "Folio voice",
+  "LJSpeechDownload · About 93 MB",
+  "MikeDownload · About 92 MB",
+  "CoriDownload · About 92 MB",
+  "AlbaDownload · About 92 MB",
+  "Plays on this device. The book’s text isn’t sent anywhere. Credits",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Voices come from your device. Add more in your system’s speech settings.",
+  "OpenAI",
+  "Ḿàŕĩń",
+  "Online: sent to OpenAI on your key, and billed by OpenAI",
+  "Your endpoint",
+  "àƒ_ĥéàŕţ",
+  "Online: sent to ķőķőŕő.éxàḿƥĺé",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: when the ElevenLabs key can’t read voices 1`] = `
+[
+  "VoiceŚàḿàńţĥà",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Voices come from your device. Add more in your system’s speech settings.",
+  "ElevenLabs",
+  "This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech.",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: when the ElevenLabs voices can’t load 1`] = `
+[
+  "VoiceŚàḿàńţĥà",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Voices come from your device. Add more in your system’s speech settings.",
+  "ElevenLabs",
+  "Couldn’t load your ElevenLabs voices.",
+  "Retry",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: with a Folio voice downloaded 1`] = `
+[
+  "VoiceCori",
+  "Folio voice",
+  "LJSpeechDownload · About 61 MB",
+  "MikeDownload · About 60 MB",
+  "CoriUnited Kingdom · female · On this device",
+  "AlbaDownload · About 60 MB",
+  "Plays on this device. The book’s text isn’t sent anywhere. Credits",
+  "Remove Folio voices from this device (60 MB)",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Voices come from your device. Add more in your system’s speech settings.",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: with no ElevenLabs key 1`] = `
+[
+  "VoiceŚàḿàńţĥà",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Voices come from your device. Add more in your system’s speech settings.",
+  "Use an ElevenLabs voice: add your key on the API keys page.",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: with no ElevenLabs voices 1`] = `
+[
+  "VoiceŚàḿàńţĥà",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Voices come from your device. Add more in your system’s speech settings.",
+  "ElevenLabs",
+  "Your ElevenLabs account has no voices yet.",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: with no voice listed 1`] = `
+[
+  "Voice",
+  "On this device",
+  "The browser’s default voice",
+  "Voices come from your device. Add more in your system’s speech settings.",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: with the ElevenLabs voices 1`] = `
+[
+  "VoiceŚàḿàńţĥà",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Voices come from your device. Add more in your system’s speech settings.",
+  "ElevenLabs",
+  "ŔàćĥéĺÀḿéŕĩćàń · ƒéḿàĺéOnline: sent to ElevenLabs on your key · about $2.20 an hour",
+]
+`;
+
+exports[`VoiceMenu’s text > reads in English as it did before translation: with the device’s voices, one of them online 1`] = `
+[
+  "VoiceŚàḿàńţĥà",
+  "On this device",
+  "ŚàḿàńţĥàUnited States",
+  "Ḿĩćŕőśőƒţ ÀŕĩàUnited States · Online: the text is sent to Microsoft to be spoken",
+  "ĐàńĩéĺUnited Kingdom",
+  "Voices come from your device. Add more in your system’s speech settings.",
+]
+`;

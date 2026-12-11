@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
@@ -7,15 +10,20 @@ import {
   useAudioBookmarks,
 } from '~/client/features/bookmarks/use-audio-bookmarks'
 import { formatClock } from '~/client/lib/format'
+import { pageLabelText } from '~/client/lib/page-label'
 import { bookmarkKind } from './now-playing'
 import { usePlayer } from './PlayerProvider'
 
 const SECTION_MARGIN = 24
 const SLIDE_MS = 450
 
-function momentLabel(item: AudioBookmarkItem): string | null {
+/** Where a bookmark is: its page's label for read aloud, or its chapter and time in an audiobook. */
+function momentLabel(item: AudioBookmarkItem): MessageDescriptor | string | null {
   if (item.kind === 'voice') return item.place?.label ?? null
-  return item.episode ? `Chapter ${item.episode.number} · ${formatClock(item.positionMs)}` : null
+  if (!item.episode) return null
+  const { number } = item.episode
+  const time = formatClock(item.positionMs)
+  return msg`Chapter ${number} · ${time}`
 }
 
 const isFound = (item: AudioBookmarkItem) => (item.kind === 'voice' ? item.place : item.episode) != null
@@ -27,6 +35,7 @@ export function ListeningBookmarks({ book }: { book: string }) {
   const section = useRef<HTMLElement>(null)
   const pathname = useRouterState({ select: (s) => s.location.pathname })
 
+  const { t } = useLingui()
   const { focusBookmarks, setFocusBookmarks } = player
   const reveals = useRef<number[]>([])
   useEffect(
@@ -58,7 +67,7 @@ export function ListeningBookmarks({ book }: { book: string }) {
       data-testid="player-bookmarks"
     >
       <h2 id={`${id}-title`} className="font-display text-[16px] font-semibold text-ink">
-        Bookmarks in this book
+        {t`Bookmarks in this book`}
       </h2>
       <BookmarksBody api={api} mine={mine} pathname={pathname} onSignIn={() => player.setExpanded(false)} />
     </section>
@@ -78,11 +87,12 @@ function BookmarksBody({
   pathname: string
   onSignIn: () => void
 }) {
+  const { t } = useLingui()
   if (api.state === 'signed_out')
     return (
       <div className="mt-3 space-y-3 text-[14.5px]">
         <p className="text-body" data-testid="player-bookmarks-signed-out">
-          Sign in to bookmark moments.
+          {t`Sign in to bookmark moments.`}
         </p>
         <Link
           to="/login"
@@ -91,21 +101,21 @@ function BookmarksBody({
           data-testid="player-bookmarks-sign-in"
           className="inline-flex h-11 items-center rounded-full bg-accent-fill px-5 text-[14.5px] font-semibold text-on-accent transition hover:brightness-105"
         >
-          Sign in
+          {t`Sign in`}
         </Link>
       </div>
     )
   if (api.state === 'loading' && mine.length === 0)
     return (
       <p className={MESSAGE} data-testid="player-bookmarks-loading">
-        Loading your bookmarks…
+        {t`Loading your bookmarks…`}
       </p>
     )
   if (api.state === 'unavailable' && mine.length === 0)
     return (
       <div className="mt-3 flex flex-wrap items-center gap-3 text-[14.5px]">
         <p className="text-body" data-testid="player-bookmarks-error">
-          Your bookmarks couldn’t be loaded.
+          {t`Your bookmarks couldn’t be loaded.`}
         </p>
         <button
           type="button"
@@ -113,14 +123,14 @@ function BookmarksBody({
           data-testid="player-bookmarks-retry"
           className="inline-flex h-11 items-center rounded-full border border-line px-4 font-medium text-ink transition hover:bg-panel"
         >
-          Retry
+          {t`Retry`}
         </button>
       </div>
     )
   if (mine.length === 0)
     return (
       <p className={MESSAGE} data-testid="player-bookmarks-empty">
-        No bookmarks yet. Press Bookmark to mark a moment.
+        {t`No bookmarks yet. Press Bookmark to mark a moment.`}
       </p>
     )
 
@@ -137,7 +147,7 @@ function BookmarksBody({
       )}
       {missing.length > 0 && (
         <div className="mt-5">
-          <h3 className="mb-2 text-[13.5px] font-semibold text-ink">No longer found</h3>
+          <h3 className="mb-2 text-[13.5px] font-semibold text-ink">{t`No longer found`}</h3>
           <ul className="space-y-2">
             {missing.map((item) => (
               <Row key={item.key} item={item} api={api} />
@@ -150,8 +160,10 @@ function BookmarksBody({
 }
 
 function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi }) {
+  const { t, i18n } = useLingui()
   const player = usePlayer()
-  const label = momentLabel(item)
+  const moment = momentLabel(item)
+  const label = moment === null ? null : typeof moment === 'string' ? pageLabelText(i18n, moment) : t(moment)
   const play = () => player.playBookmark(item)
   const second =
     item.kind === 'voice'
@@ -180,18 +192,18 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
       ) : (
         <div className="min-w-0 flex-1 px-2 py-1">
           <span className="block line-clamp-2 text-[14px] leading-snug text-body">
-            {item.kind === 'voice' ? `${item.opening}…` : 'Episode removed'}
+            {item.kind === 'voice' ? `${item.opening}…` : t`Episode removed`}
           </span>
           <p className="mt-1 text-[13px] text-muted" data-testid="player-bookmark-missing" data-key={item.key}>
-            This part of the book changed, so the bookmark can’t play it.
+            {t`This part of the book changed, so the bookmark can’t play it.`}
           </p>
         </div>
       )}
       <button
         type="button"
         onClick={() => api.remove(item.key)}
-        aria-label={label ? `Remove bookmark, ${label}` : 'Remove bookmark'}
-        title="Remove bookmark"
+        aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
+        title={t`Remove bookmark`}
         data-testid="player-bookmark-remove"
         data-key={item.key}
         className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-panel hover:text-ink"

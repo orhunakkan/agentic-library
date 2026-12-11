@@ -1,8 +1,10 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Headphones, Play, X } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { SavedLaterNote, TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
+import { pageLabelText } from '~/client/lib/page-label'
 import { type TabEntry, tabOrder } from '~/shared/bookmarks/audio'
 import type { BookmarkPlace } from '~/shared/bookmarks/bookmarks'
 import { fromStored } from '~/shared/content/position'
@@ -33,6 +35,7 @@ export function BookmarksTab({
   /** Offline with the list kept on this device: changes wait to be sent, and the tab says so. */
   savedLater?: boolean
 }) {
+  const { t } = useLingui()
   const id = useId()
   if (offline || api.state !== 'ready')
     return (
@@ -40,7 +43,7 @@ export function BookmarksTab({
         name="bookmarks"
         state={api.state}
         offline={offline}
-        signInText="Sign in to bookmark pages in this book."
+        signInText={t`Sign in to bookmark pages in this book.`}
         next={view.canonicalPath}
         onRetry={api.retry}
       />
@@ -55,8 +58,10 @@ export function BookmarksTab({
       <>
         {note && <div className="px-2 pt-2">{note}</div>}
         <p data-testid="bookmarks-empty" className={TAB_MESSAGE}>
-          No bookmarks yet. Press the ribbon at the top of a page to bookmark it, or Bookmark in the player to mark a
-          moment while listening.
+          <Trans>
+            No bookmarks yet. Press the ribbon at the top of a page to bookmark it, or Bookmark in the player to mark a
+            moment while listening.
+          </Trans>
         </p>
       </>
     )
@@ -86,7 +91,7 @@ export function BookmarksTab({
       {missing.length > 0 && (
         <section aria-labelledby={`${id}-missing`}>
           <h3 id={`${id}-missing`} className="mb-2 px-1 text-[13px] font-semibold text-r-ink">
-            Pages no longer found
+            <Trans>Pages no longer found</Trans>
           </h3>
           <ul className="space-y-2">{missing.map((e) => renderEntry(e))}</ul>
         </section>
@@ -119,7 +124,9 @@ function PageLink({
     return (
       <div className="min-w-0 flex-1 px-1.5 py-1">
         {words}
-        <p className="mt-1.5 text-[12.5px] text-r-muted">This page changed or moved, so the bookmark can’t open it.</p>
+        <p className="mt-1.5 text-[12.5px] text-r-muted">
+          <Trans>This page changed or moved, so the bookmark can’t open it.</Trans>
+        </p>
       </div>
     )
   }
@@ -142,7 +149,11 @@ function PageLink({
           {place.label}
         </span>
         {tag}
-        {here && <span className="text-[12px] font-medium text-r-muted">This page</span>}
+        {here && (
+          <span className="text-[12px] font-medium text-r-muted">
+            <Trans>This page</Trans>
+          </span>
+        )}
       </span>
       {words}
     </AppLink>
@@ -160,7 +171,9 @@ function Entry({
   current: string
   onNavigate?: () => void
 }) {
+  const { t, i18n } = useLingui()
   const place = item.place
+  const label = place && pageLabelText(i18n, place.label)
   return (
     <li
       data-testid="bookmark-item"
@@ -173,8 +186,8 @@ function Entry({
         data-testid="bookmark-remove"
         data-key={item.key}
         onClick={() => api.remove(item.key)}
-        aria-label={place ? `Remove bookmark, ${place.label}` : 'Remove bookmark'}
-        title="Remove bookmark"
+        aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
+        title={t`Remove bookmark`}
         className="grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
       >
         <X className="size-4" aria-hidden />
@@ -198,8 +211,10 @@ function VoiceEntry({
   current: string
   onNavigate?: () => void
 }) {
+  const { t } = useLingui()
   const { readAloud } = usePlayer()
   const place = item.place
+  const label = place?.label
   const play = () => {
     if (!place) return
     readAloud.start(book, {
@@ -225,7 +240,7 @@ function VoiceEntry({
         tag={
           <span className="inline-flex items-center gap-1 text-[12px] font-medium text-r-muted">
             <Headphones className="size-3" aria-hidden />
-            Listening
+            <Trans>Listening</Trans>
           </span>
         }
         onNavigate={onNavigate}
@@ -237,8 +252,8 @@ function VoiceEntry({
           data-key={item.key}
           onClick={play}
           disabled={item.pending}
-          aria-label={`Play from here, ${place.label}`}
-          title="Play from here"
+          aria-label={t`Play from here, ${label}`}
+          title={t`Play from here`}
           className={iconButton}
         >
           <Play className="size-4" aria-hidden />
@@ -249,8 +264,8 @@ function VoiceEntry({
         data-testid="bookmark-remove"
         data-key={item.key}
         onClick={() => audio?.remove(item.key)}
-        aria-label={place ? `Remove bookmark, ${place.label}` : 'Remove bookmark'}
-        title="Remove bookmark"
+        aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
+        title={t`Remove bookmark`}
         className={iconButton}
       >
         <X className="size-4" aria-hidden />

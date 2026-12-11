@@ -12,6 +12,7 @@ import { encodeSummary, SUMMARY_HEADER } from '~/shared/offline/summary'
 import { chapterFixture, metaFor } from '../../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../../fixtures/catalog'
 import { catalogueCopy, privateCopy } from '../../../../../fixtures/offline-books'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../../support/client/i18n'
 import { withPlayer } from '../../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../../support/client/router'
 
@@ -206,5 +207,51 @@ describe('the reader route’s downloaded copy', () => {
     await expect.element(chapterHeading('History')).toBeVisible()
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(fetchSpy.mock.calls.map(([input]) => String(input))).not.toContain(offlineBookUrl('meditations'))
+  })
+})
+
+/** The page's description, as the route's head gives it to search engines and link previews. */
+function pageDescription(router: Awaited<ReturnType<typeof openReader>>): string {
+  const tags = router.state.matches.flatMap((match) => match.meta ?? [])
+  const tag = tags.find((meta) => meta !== undefined && 'name' in meta && meta.name === 'description')
+  return tag && 'content' in tag ? String(tag.content) : ''
+}
+
+/**
+ * The route's own text: the title and description it gives a page, and the page it shows offline for a book this device
+ * hasn't kept. The book's title, author and chapter are data, the same in every language.
+ */
+const ROUTE_STATES: [string, (context: TestRouteContext) => Promise<unknown>][] = [
+  [
+    'a page from the server',
+    async (context) => {
+      const router = await openReader('/read/essays/history', context)
+      await expect.element(chapterHeading('History')).toBeVisible()
+      return { title: pageTitle(router), description: pageDescription(router) }
+    },
+  ],
+  [
+    'offline, with no copy of the book',
+    async (context) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      server.getReaderPage.mockImplementation(NO_NETWORK)
+      const router = await openReader('/read/essays/history', context)
+      await expect.element(page.getByTestId('reader-offline-title')).toBeVisible()
+      return { title: pageTitle(router), text: visibleText(document.body) }
+    },
+  ],
+]
+
+describe('the reader route’s text', () => {
+  it.each(ROUTE_STATES)('reads in English as it did before translation: %s', async (_state, open) => {
+    expect(await open(SIGNED_OUT)).toMatchSnapshot()
+  })
+
+  it.each(ROUTE_STATES)('leaves no English in the pseudo-locale: %s', async (_state, open) => {
+    const shown = await open({ ...SIGNED_OUT, locale: 'en-XA' })
+    const texts = Object.values(shown as Record<string, string | string[]>).flat()
+    /** The fixture's title, author and chapter, and the site's name. */
+    const data = ['Essays', 'Author', 'History', 'Folio']
+    expect(untranslatedWords(texts, data)).toEqual([])
   })
 })

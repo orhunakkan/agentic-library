@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { useLingui } from '@lingui/react'
 import { useRouteContext } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
@@ -8,13 +10,13 @@ import * as client from './audio-bookmarks-client'
 
 export type { AudioBookmarkItem } from './audio-bookmark-list'
 
-let toastNow: (text: string) => void = () => {}
+let toastNow: (message: MessageDescriptor) => void = () => {}
 
 const registry = new AudioBookmarkRegistry({
   load: (slug) => getAudioBookmarks({ data: { book: slug } }),
   create: client.createAudioBookmark,
   remove: client.deleteAudioBookmark,
-  toast: (text) => toastNow(text),
+  toast: (message) => toastNow(message),
 })
 
 export function useSignedIn(): boolean {
@@ -23,11 +25,12 @@ export function useSignedIn(): boolean {
 
 export function useAudioBookmarks(book: string) {
   const toast = useToast()
+  const { i18n } = useLingui()
   const signedIn = useSignedIn()
   const toastRef = useRef(toast)
   toastRef.current = toast
   useEffect(() => {
-    toastNow = (text) => toastRef.current(text)
+    toastNow = (message) => toastRef.current(i18n._(message))
   })
   const list = registry.listFor(book, signedIn)
   const snapshot = useSyncExternalStore(list.subscribe, list.getSnapshot, list.getSnapshot)

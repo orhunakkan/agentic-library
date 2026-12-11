@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatDuration, pad2, relativeTime } from '~/client/lib/format'
+import { formatClock, formatDuration, lengthText, pad2, relativeTime } from '~/client/lib/format'
+import { testI18n, untranslatedWords } from '../../../support/client/i18n'
 
 describe('formatDuration', () => {
   it('shows hours and minutes', () => {
@@ -71,5 +72,15 @@ describe('relativeTime', () => {
   it('gives the date from 30 days, with the year when it was another year', () => {
     expect(relativeTime(new Date(2026, 9, 3, 12).getTime(), now)).toBe('on 3 October')
     expect(relativeTime(new Date(2025, 11, 24, 12).getTime(), now)).toBe('on 24 December 2025')
+  })
+})
+
+describe('lengthText', () => {
+  it('says a length as formatDuration does in English, and translates it in another locale', () => {
+    const english = testI18n('en')
+    for (const ms of [0, 45 * 60_000, 2 * 3_600_000, 3_660_000 + 5 * 60_000])
+      expect(lengthText(english, ms)).toBe(formatDuration(ms))
+    const pseudo = testI18n('en-XA')
+    expect(untranslatedWords([lengthText(pseudo, 45 * 60_000), lengthText(pseudo, 3_900_000)])).toEqual([])
   })
 })

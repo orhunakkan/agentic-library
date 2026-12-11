@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import {
   type CollectionSnapshot,
   type Entry,
@@ -16,14 +18,25 @@ export type HighlightsState = CollectionSnapshot<HighlightView>['state']
 
 export type HighlightItem = Entry<HighlightView>
 
-export const PROBLEM_TEXT: Record<HighlightProblem, string> = {
-  'quota-book': `You’ve reached ${MAX_HIGHLIGHTS_PER_BOOK.toLocaleString('en-GB')} highlights in this book.`,
-  'quota-user': `You’ve reached ${MAX_HIGHLIGHTS_PER_USER.toLocaleString('en-GB')} highlights.`,
-  stale: 'This page changed since it loaded. Reload it to highlight.',
-  signed_out: 'You’ve been signed out. Sign in to keep highlights.',
-  not_found: 'That highlight was already deleted.',
-  invalid: 'Couldn’t highlight that passage.',
-  failed: 'Couldn’t save that. Try again.',
+/** The limits, by names a translator reads in the messages. */
+const bookLimit = MAX_HIGHLIGHTS_PER_BOOK
+const accountLimit = MAX_HIGHLIGHTS_PER_USER
+
+/** Why a highlight wasn't kept, as the list's toast says it. */
+export const PROBLEM_MESSAGES: Record<HighlightProblem, MessageDescriptor> = {
+  'quota-book': msg`${plural(bookLimit, {
+    one: 'You’ve reached # highlight in this book.',
+    other: 'You’ve reached # highlights in this book.',
+  })}`,
+  'quota-user': msg`${plural(accountLimit, {
+    one: 'You’ve reached # highlight.',
+    other: 'You’ve reached # highlights.',
+  })}`,
+  stale: msg`This page changed since it loaded. Reload it to highlight.`,
+  signed_out: msg`You’ve been signed out. Sign in to keep highlights.`,
+  not_found: msg`That highlight was already deleted.`,
+  invalid: msg`Couldn’t highlight that passage.`,
+  failed: msg`Couldn’t save that. Try again.`,
 }
 
 export interface NewHighlight {
@@ -41,6 +54,7 @@ export interface HighlightDeps {
   create: (request: NewHighlightRequest) => Promise<ChangeResult<HighlightView, HighlightProblem>>
   update: (id: string, change: HighlightChange) => Promise<ChangeResult<HighlightView, HighlightProblem>>
   remove: (id: string) => Promise<ChangeResult<true, HighlightProblem>>
+  /** Shows a toast, already translated: the list translates with the `translate` it is made with. */
   toast: (text: string) => void
 }
 
@@ -55,6 +69,8 @@ export class HighlightList extends OptimisticCollection<
     book: string,
     private readonly deps: HighlightDeps,
     state: HighlightsState,
+    /** Turns a message into the page's language, for the toasts the list shows. */
+    private readonly translate: (message: MessageDescriptor) => string,
   ) {
     super(
       {
@@ -62,7 +78,7 @@ export class HighlightList extends OptimisticCollection<
         create: ({ position, start, end, text, color }) => deps.create({ book, position, start, end, text, color }),
         update: deps.update,
         remove: deps.remove,
-        removed: () => deps.toast('Highlight deleted'),
+        removed: () => deps.toast(translate(msg`Highlight deleted`)),
         draft: (input, key) => {
           const now = new Date().toISOString()
           return {
@@ -77,7 +93,7 @@ export class HighlightList extends OptimisticCollection<
             updatedAt: now,
           }
         },
-        refused: (problem) => deps.toast(PROBLEM_TEXT[problem]),
+        refused: (problem) => deps.toast(translate(PROBLEM_MESSAGES[problem])),
         settle: (shown, saved) => ({ ...saved, color: shown.color, note: shown.note, tags: shown.tags }),
       },
       state,
@@ -103,14 +119,14 @@ export class HighlightList extends OptimisticCollection<
   async saveNote(key: string, note: string): Promise<boolean> {
     const text = note.trim()
     const ok = await this.update(key, { note: text || null })
-    if (ok) this.deps.toast('Note saved')
+    if (ok) this.deps.toast(this.translate(msg`Note saved`))
     return ok
   }
 
   /** Shows `tags` at once and sends the whole list, which replaces the highlight's tags. */
   async saveTags(key: string, tags: string[]): Promise<boolean> {
     const ok = await this.update(key, { tags })
-    if (ok) this.deps.toast('Tags saved')
+    if (ok) this.deps.toast(this.translate(msg`Tags saved`))
     return ok
   }
 }

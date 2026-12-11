@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import type { InstallOffer, InstallStore } from '~/client/features/install/install-offer'
@@ -80,13 +80,20 @@ function heldDownload() {
   }
 }
 
-beforeEach(async () => {
-  downloads.downloadBook.mockReset()
-  install.offer = null
+/** Forgets every download, before each test and after it, so no other file finds a book these left downloaded. */
+async function forgetDownloads() {
   for (const name of await caches.keys())
     if (name === BOOKS_CACHE || name.startsWith(APP_CACHE_PREFIX)) await caches.delete(name)
   localStorage.removeItem(CHECKED_KEY)
+}
+
+beforeEach(async () => {
+  downloads.downloadBook.mockReset()
+  install.offer = null
+  await forgetDownloads()
 })
+
+afterEach(forgetDownloads)
 
 const withToasts = (children: ReactNode) => <ToastProvider>{children}</ToastProvider>
 

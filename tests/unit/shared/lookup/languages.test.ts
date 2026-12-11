@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  defaultTarget,
-  englishName,
-  isTranslateLanguage,
-  languageLabel,
-  primaryLanguage,
-  TRANSLATE_LANGUAGES,
-  translateOptions,
-} from '~/shared/lookup/languages'
+import { defaultTarget, englishName, isTranslateLanguage, primaryLanguage } from '~/shared/lookup/languages'
 
 describe('primaryLanguage', () => {
   it('is the primary subtag in lower case, or en for anything that isn’t a language', () => {
@@ -56,18 +48,7 @@ describe('the list', () => {
     expect(isTranslateLanguage(1)).toBe(false)
   })
 
-  it('labels each with its English name and its own', () => {
-    expect(languageLabel('tr')).toBe('Turkish · Türkçe')
-    expect(languageLabel('en')).toBe('English')
-    expect(languageLabel('zh-Hans')).toBe('Simplified Chinese · 简体中文')
+  it('knows each language by its English name', () => {
     expect(englishName('fr')).toBe('French')
-  })
-
-  it('sorts the options by English name', () => {
-    const options = translateOptions()
-    expect(options).toHaveLength(TRANSLATE_LANGUAGES.length)
-    expect(options[0]?.label).toMatch(/^Arabic/)
-    const names = options.map((o) => o.label)
-    expect([...names].sort((a, b) => a.localeCompare(b, 'en'))).toEqual(names)
   })
 })

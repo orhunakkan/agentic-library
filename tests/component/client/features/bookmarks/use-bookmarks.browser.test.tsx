@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
-import { type LoadAnswer, PROBLEM_TEXT } from '~/client/features/bookmarks/bookmark-list'
+import { type LoadAnswer, PROBLEM_MESSAGES } from '~/client/features/bookmarks/bookmark-list'
 import { useBookmarks } from '~/client/features/bookmarks/use-bookmarks'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
 import { announcePendingSent, PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
@@ -15,7 +15,10 @@ import type { HighlightView } from '~/shared/highlights/group'
 import { offlineBookUrl } from '~/shared/offline/book'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountHook } from '../../../../support/client/mount'
+
+const english = testI18n('en')
 
 /** The book's bookmarks, as the server function loads them; each test says what it answers. */
 const server = vi.hoisted(() => ({ getBookBookmarks: vi.fn() }))
@@ -237,7 +240,7 @@ describe('useBookmarks', () => {
 
     answer.resolve(bookmarkJson(409, { error: 'quota', scope: 'book', max: MAX_BOOKMARKS_PER_BOOK }))
     await vi.waitFor(() => expect(hook.current.items).toEqual([]))
-    await expect.element(page.getByRole('status')).toHaveTextContent(PROBLEM_TEXT['quota-book'])
+    await expect.element(page.getByRole('status')).toHaveTextContent(english._(PROBLEM_MESSAGES['quota-book']))
   })
 
   it('takes away the bookmark on the page when the page is toggled again', async () => {

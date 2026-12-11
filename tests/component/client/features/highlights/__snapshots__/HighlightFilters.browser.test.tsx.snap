@@ -1,0 +1,23 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the highlight filters’ text > reads in English as it did before translation: filtered by colour, note, tag and words, with tags 1`] = `
+[
+  "Search",
+  "AllYellowGreenBluePinkWith a note",
+  "All tags#ţĥéḿé 3 highlights#ŕéŕéáð 1 highlight",
+  "Search highlights",
+  "Words in a passage, note or tag",
+  "Filter highlights",
+  "Filter by tag",
+]
+`;
+
+exports[`the highlight filters’ text > reads in English as it did before translation: with no filter and no tags 1`] = `
+[
+  "Search",
+  "AllYellowGreenBluePinkWith a note",
+  "Search highlights",
+  "Words in a passage, note or tag",
+  "Filter highlights",
+]
+`;

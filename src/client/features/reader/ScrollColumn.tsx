@@ -1,3 +1,6 @@
+import type { I18n } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
@@ -36,10 +39,13 @@ export interface ColumnHandle {
   pageAtLine: () => string | null
 }
 
-function pageName(view: ReaderView): string {
-  return view.page.kind === 'paged'
-    ? `Page ${view.page.pageNumber}`
-    : `Page ${view.nav.status.page} of ${view.nav.status.pageCount}`
+function pageName(i18n: I18n, view: ReaderView): string {
+  if (view.page.kind === 'paged') {
+    const { pageNumber } = view.page
+    return i18n._(msg`Page ${pageNumber}`)
+  }
+  const { page, pageCount } = view.nav.status
+  return i18n._(msg`Page ${page} of ${pageCount}`)
 }
 
 function useLoadPage() {
@@ -85,6 +91,7 @@ export function ScrollColumn({
   intent: ColumnIntent
   handle: React.RefObject<ColumnHandle | null>
 }) {
+  const { t, i18n } = useLingui()
   const reduce = useReducedMotion()
   const toast = useToast()
   const router = useRouter()
@@ -127,7 +134,7 @@ export function ScrollColumn({
           return false
         if (!page) {
           setColumn({ ...latest, loading: null, failed: end })
-          if (end === 'prev') toast('Couldn’t load the earlier page')
+          if (end === 'prev') toast(t`Couldn’t load the earlier page`)
           return false
         }
         if (end === 'prev') {
@@ -144,7 +151,7 @@ export function ScrollColumn({
       })
       return promise
     },
-    [loadPage, setColumn, toast],
+    [loadPage, setColumn, toast, t],
   )
 
   const endSelfScroll = useCallback(() => {
@@ -339,7 +346,7 @@ export function ScrollColumn({
               className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper px-4 font-sans text-[13.5px] text-r-ink shadow-sm transition hover:border-r-accent/50 disabled:opacity-60"
             >
               <ChevronUp className="size-4" aria-hidden />
-              {column.loading === 'prev' ? 'Loading the earlier page…' : 'Show earlier pages'}
+              {column.loading === 'prev' ? t`Loading the earlier page…` : t`Show earlier pages`}
             </button>
           </div>
         )}
@@ -350,7 +357,7 @@ export function ScrollColumn({
                 aria-hidden
                 className="border-t border-r-line py-2 text-center font-sans text-[12px] text-r-muted tabular md:hidden"
               >
-                {pageName(page.view)}
+                {pageName(i18n, page.view)}
               </p>
             )}
             <article
@@ -364,7 +371,7 @@ export function ScrollColumn({
               data-page-href={page.href}
               data-testid="reader-page"
               data-key={page.href}
-              aria-label={pageName(page.view)}
+              aria-label={pageName(i18n, page.view)}
               className={cn(ARTICLE_CLASS, i === 0 ? 'md:mt-12 fullscreen:md:mt-6' : 'md:mt-6')}
             >
               <PageBody
@@ -384,17 +391,17 @@ export function ScrollColumn({
             className="flex flex-wrap items-center justify-center gap-3 py-6 font-sans text-[13.5px] text-r-muted"
           >
             {column.loading === 'next' ? (
-              'Loading the next page…'
+              t`Loading the next page…`
             ) : (
               <>
-                Couldn’t load the next page.
+                {t`Couldn’t load the next page.`}
                 <button
                   type="button"
                   data-testid="reader-load-next-retry"
                   onClick={() => void load('next')}
                   className="inline-flex h-11 items-center rounded-full border border-r-line bg-r-paper px-4 text-r-ink transition hover:border-r-accent/50"
                 >
-                  Retry
+                  {t`Retry`}
                 </button>
               </>
             )}
@@ -415,6 +422,7 @@ function EndCard({
   next: Extract<NavTarget, { kind: 'chapter' } | { kind: 'end' }>
   book: { href: string; title: string; direction: TextDirection }
 }) {
+  const { t } = useLingui()
   const chapter = next.kind === 'chapter' ? next : null
   /** The card sits in the book's direction, so its chevron is at the end the pages go to, and points there. */
   const Forward = book.direction === 'rtl' ? ChevronLeft : ChevronRight
@@ -426,7 +434,7 @@ function EndCard({
       className="mx-auto mt-6 flex min-h-11 w-full max-w-[calc(var(--reader-measure)+184px)] items-center justify-between gap-4 border-y border-r-line bg-r-paper px-5 py-5 font-sans text-r-ink transition hover:border-r-accent/50 sm:px-10 md:rounded-[3px] md:border md:px-[84px]"
     >
       <span className="min-w-0">
-        <span className="eyebrow block text-r-accent">{chapter ? 'Next chapter' : 'End of book'}</span>
+        <span className="eyebrow block text-r-accent">{chapter ? t`Next chapter` : t`End of book`}</span>
         <span className="mt-1 block text-[17px] font-medium text-balance">{chapter ? chapter.title : book.title}</span>
       </span>
       <Forward className="size-5 shrink-0 text-r-muted" aria-hidden />

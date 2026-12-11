@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Download, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
@@ -8,6 +9,7 @@ const button =
   'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[14px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
 export function FolioOffer() {
+  const { t } = useLingui()
   const { readAloud: ra } = usePlayer()
   const online = useOnline()
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -22,18 +24,18 @@ export function FolioOffer() {
   if (downloading) {
     return (
       <section
-        aria-label="Folio voice"
+        aria-label={t`Folio voice`}
         data-testid="voice-folio-downloading"
         className="mt-6 rounded-2xl border border-line bg-surface/70 p-4"
       >
         <p className="text-[14.5px] text-ink" aria-live="polite" data-testid="voice-folio-progress">
-          {downloadingText(downloading.percent)}
+          {t(downloadingText(downloading.percent))}
         </p>
         <div className="mt-3 flex items-center gap-3">
           <progress
             max={100}
             value={downloading.percent}
-            aria-label={DOWNLOADING_LABEL}
+            aria-label={t(DOWNLOADING_LABEL)}
             className="h-2 flex-1 accent-[var(--color-accent)]"
           />
           <button
@@ -44,7 +46,7 @@ export function FolioOffer() {
             className={`${button} border border-line text-ink hover:bg-panel`}
           >
             <X className="size-4" aria-hidden />
-            Cancel
+            {t`Cancel`}
           </button>
         </div>
       </section>
@@ -59,9 +61,9 @@ export function FolioOffer() {
       className="mt-6 rounded-2xl border border-line bg-surface/70 p-4"
     >
       <h2 id="folio-offer-title" className="text-[16px] font-semibold text-ink">
-        {text.title}
+        {t(text.title)}
       </h2>
-      <p className="mt-1 max-w-[60ch] text-[14.5px] leading-snug text-body">{text.body}</p>
+      <p className="mt-1 max-w-[60ch] text-[14.5px] leading-snug text-body">{t(text.body)}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
@@ -70,7 +72,7 @@ export function FolioOffer() {
           className={`${button} bg-accent-fill text-on-accent hover:brightness-105`}
         >
           <Download className="size-4" aria-hidden />
-          Download
+          {t`Download`}
         </button>
         <button
           type="button"
@@ -78,7 +80,7 @@ export function FolioOffer() {
           className={`${button} text-body hover:bg-panel`}
           data-testid="voice-folio-offer-dismiss"
         >
-          Not now
+          {t`Not now`}
         </button>
       </div>
     </section>

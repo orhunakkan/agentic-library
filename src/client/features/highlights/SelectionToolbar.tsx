@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { AudioLines, BookA, Highlighter, Languages, Lightbulb, MessagesSquare, NotebookPen } from 'lucide-react'
 import { type RefObject, useEffect, useState } from 'react'
 import { QUOTE_MAX } from '~/client/features/ask/ask-client'
@@ -169,6 +170,7 @@ export function SelectionToolbar({
   lang: string
   onLookUp?: (selection: LookupTarget) => void
 }) {
+  const { t } = useLingui()
   const [spot, setSpot] = useState<Spot | null>(null)
   const canAsk = onAsk !== undefined
   const canReadAloud = onReadAloud !== undefined
@@ -210,7 +212,7 @@ export function SelectionToolbar({
   const keep = (e: React.MouseEvent) => e.preventDefault()
   const passage = spot.passage
   const path = spot.path ?? ''
-  const tooLongTitle = spot.tooLong ? 'Select less than about a page to highlight it' : undefined
+  const tooLongTitle = spot.tooLong ? t`Select less than about a page to highlight it` : undefined
   return (
     <div
       data-chrome
@@ -233,7 +235,7 @@ export function SelectionToolbar({
             className={button}
           >
             <Highlighter className="size-4 shrink-0 text-r-accent" aria-hidden />
-            Highlight
+            {t`Highlight`}
           </button>
           <button
             type="button"
@@ -248,7 +250,7 @@ export function SelectionToolbar({
             className={button}
           >
             <NotebookPen className="size-4 shrink-0 text-r-accent" aria-hidden />
-            <span className="max-[419px]:sr-only">Note</span>
+            <span className="max-[419px]:sr-only">{t`Note`}</span>
           </button>
         </>
       )}
@@ -266,14 +268,16 @@ export function SelectionToolbar({
           >
             <MessagesSquare className="size-4 shrink-0 text-r-accent" aria-hidden />
             <span>
-              Ask<span className="max-[559px]:sr-only"> about this</span>
+              <Trans>
+                Ask<span className="max-[559px]:sr-only"> about this</span>
+              </Trans>
             </span>
           </button>
           <button
             type="button"
             onMouseDown={keep}
             disabled={explainDisabled}
-            title={explainDisabled ? 'Wait for the current answer to finish' : 'Explain'}
+            title={explainDisabled ? t`Wait for the current answer to finish` : t`Explain`}
             data-testid="selection-explain"
             onClick={() => {
               onExplain(spot.quote)
@@ -282,7 +286,7 @@ export function SelectionToolbar({
             className={cn(button, 'whitespace-nowrap')}
           >
             <Lightbulb className="size-4 shrink-0 text-r-accent" aria-hidden />
-            <span className="max-[419px]:sr-only">Explain</span>
+            <span className="max-[419px]:sr-only">{t`Explain`}</span>
           </button>
         </>
       )}
@@ -303,14 +307,14 @@ export function SelectionToolbar({
           ) : (
             <Languages className="size-4 shrink-0 text-r-accent" aria-hidden />
           )}
-          <span className="max-[419px]:sr-only">{spot.lookup.kind === 'term' ? 'Look up' : 'Translate'}</span>
+          <span className="max-[419px]:sr-only">{spot.lookup.kind === 'term' ? t`Look up` : t`Translate`}</span>
         </button>
       )}
       {passage && onListen && listensAt?.(path) ? (
         <button
           type="button"
           onMouseDown={keep}
-          title="Listen from here"
+          title={t`Listen from here`}
           data-testid="selection-listen"
           onClick={() => {
             onListen(passage.start, path)
@@ -319,7 +323,7 @@ export function SelectionToolbar({
           className={cn(button, 'whitespace-nowrap')}
         >
           <AudioLines className="size-4 shrink-0 text-r-accent" aria-hidden />
-          <span className="max-[559px]:sr-only">Listen from here</span>
+          <span className="max-[559px]:sr-only">{t`Listen from here`}</span>
         </button>
       ) : (
         passage &&
@@ -327,7 +331,7 @@ export function SelectionToolbar({
           <button
             type="button"
             onMouseDown={keep}
-            title="Read aloud from here"
+            title={t`Read aloud from here`}
             data-testid="selection-read-aloud"
             onClick={() => {
               onReadAloud(passage.start, path)
@@ -336,7 +340,7 @@ export function SelectionToolbar({
             className={cn(button, 'whitespace-nowrap')}
           >
             <AudioLines className="size-4 shrink-0 text-r-accent" aria-hidden />
-            <span className="max-[559px]:sr-only">Read aloud from here</span>
+            <span className="max-[559px]:sr-only">{t`Read aloud from here`}</span>
           </button>
         )
       )}

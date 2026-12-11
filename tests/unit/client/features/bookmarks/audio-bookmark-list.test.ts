@@ -9,6 +9,9 @@ import {
 } from '~/client/features/bookmarks/audio-bookmark-list'
 import type { BookmarkProblem } from '~/client/features/bookmarks/bookmarks-client'
 import type { AudioBookmarkView, VoiceBookmarkView } from '~/shared/bookmarks/audio'
+import { testI18n } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
 
 const ID = (n: number) => `6f1c0000-0000-4000-8000-00000000000${n}`
 
@@ -44,7 +47,7 @@ function setup(answer: AudioLoadAnswer = { state: 'ready', bookmarks: [] }, over
     load: vi.fn(async () => answer),
     create: vi.fn(async () => ({ ok: true as const, value: { bookmark: saved(9, 2, 50), created: true } })),
     remove: vi.fn(async () => ({ ok: true as const, value: true as const })),
-    toast: (text) => toasts.push(text),
+    toast: (message) => toasts.push(english._(message)),
     ...over,
   }
   const list = new AudioBookmarkList('pride-and-prejudice', deps, 'loading')
@@ -148,10 +151,10 @@ describe('AudioBookmarkList, add', () => {
       await list.load()
       await list.bookmark(moment(2, 50))
       expect(snap().items, problem).toEqual([])
-      expect(toasts.at(-1), problem).toBe(AUDIO_PROBLEM_TEXT[problem])
+      expect(toasts.at(-1), problem).toBe(english._(AUDIO_PROBLEM_TEXT[problem]))
       if (problem === 'signed_out') expect(snap().state).toBe('signed_out')
     }
-    expect(AUDIO_PROBLEM_TEXT['quota-book']).toBe('You’ve reached 1,000 audio bookmarks in this book.')
+    expect(english._(AUDIO_PROBLEM_TEXT['quota-book'])).toBe('You’ve reached 1,000 audio bookmarks in this book.')
   })
 
   it('says a create’s not_found as a failure to save, since it is the book that wasn’t found', async () => {
@@ -160,7 +163,7 @@ describe('AudioBookmarkList, add', () => {
     })
     await list.load()
     await list.bookmark(moment(2, 50))
-    expect(toasts.at(-1)).toBe(AUDIO_PROBLEM_TEXT.failed)
+    expect(toasts.at(-1)).toBe(english._(AUDIO_PROBLEM_TEXT.failed))
   })
 
   it('works while the list loads, and keeps the moment when the load answers without it', async () => {
@@ -221,7 +224,7 @@ describe('AudioBookmarkList, remove', () => {
     await list.load()
     await list.remove(ID(1))
     expect(ids(snap().items)).toEqual([ID(1)])
-    expect(toasts.at(-1)).toBe(AUDIO_PROBLEM_TEXT.failed)
+    expect(toasts.at(-1)).toBe(english._(AUDIO_PROBLEM_TEXT.failed))
 
     const gone = setup(
       { state: 'ready', bookmarks: [saved(1, 2)] },

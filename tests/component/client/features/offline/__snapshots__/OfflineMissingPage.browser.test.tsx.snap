@@ -1,0 +1,9 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`OfflineMissingPage’s text > reads in English as it did before translation 1`] = `
+[
+  "Ńőţ őń ţĥĩś đévĩćé",
+  "Ŧĥĩś ƥàĝé ĩśń’ţ đőŵńĺőàđéđ.",
+  "Try againŜéé ŵĥàţ ĩś",
+]
+`;

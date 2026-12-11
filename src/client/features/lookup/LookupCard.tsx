@@ -1,6 +1,7 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { Popover } from '@base-ui/react/popover'
 import { Tabs } from '@base-ui/react/tabs'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { Copy, Lightbulb, X } from 'lucide-react'
 import { type ElementType, useEffect, useId, useRef, useState } from 'react'
@@ -8,9 +9,9 @@ import { useToast } from '~/client/components/Toast'
 import { BottomSheet } from '~/client/features/reader/Sheets'
 import { cn } from '~/client/lib/cn'
 import type { Tone } from '~/shared/content/schema'
-import { type AiProvider, aiModelName, isAiModel } from '~/shared/lib/ai-models'
+import { type AiProvider, aiModelName, isAiModel, providerName } from '~/shared/lib/ai-models'
 import type { DictionaryEntry, WordAnswer, WordSource } from '~/shared/lookup/contract'
-import { englishName, primaryLanguage, type TranslateLanguage, translateOptions } from '~/shared/lookup/languages'
+import { primaryLanguage, type TranslateLanguage } from '~/shared/lookup/languages'
 import { deviceKey, translationText } from './lookup-answers'
 import type { TranslateProblem, WordProblem } from './lookup-client'
 import {
@@ -23,7 +24,7 @@ import {
   downloadingText,
   explainUsesText,
   keyChoiceText,
-  keyRejected,
+  languageName,
   NO_ENTRY_HINT,
   NO_KEY_DEVICE_TEXT,
   type Notice as NoticeText,
@@ -35,6 +36,7 @@ import {
   SOURCE_NAME,
   translatedByText,
   translateNotice,
+  translateOptionsIn,
   translatePrivacyText,
   wordNotice,
 } from './lookup-messages'
@@ -73,12 +75,13 @@ function External({
 }
 
 function Notice({ children, onRetry }: { children: React.ReactNode; onRetry?: () => void }) {
+  const { t } = useLingui()
   return (
     <div className="space-y-3 py-2" role="status" data-testid="lookup-notice">
       <p>{children}</p>
       {onRetry && (
         <button type="button" data-testid="lookup-retry" onClick={onRetry} className={secondary}>
-          Retry
+          {t`Retry`}
         </button>
       )}
     </div>
@@ -86,11 +89,12 @@ function Notice({ children, onRetry }: { children: React.ReactNode; onRetry?: ()
 }
 
 function SignedOut({ currentHref }: { currentHref: string }) {
+  const { t } = useLingui()
   return (
     <div className="space-y-3 py-2">
-      <p>{SIGNED_OUT_TEXT}</p>
+      <p>{t(SIGNED_OUT_TEXT)}</p>
       <Link to="/login" search={{ next: currentHref }} data-testid="lookup-sign-in" className={primary}>
-        Sign in
+        {t`Sign in`}
       </Link>
     </div>
   )
@@ -98,21 +102,23 @@ function SignedOut({ currentHref }: { currentHref: string }) {
 
 /** Asks for a key; where the device can translate instead, says so, and the device's download comes first. */
 function NoKey({ provider, device = false }: { provider: AiProvider; device?: boolean }) {
+  const { t } = useLingui()
   return (
     <div className="space-y-3 py-2">
       <div>
-        <p>{noKeyText(provider)}</p>
-        {device && <p>{NO_KEY_DEVICE_TEXT}</p>}
+        <p>{t(noKeyText(provider))}</p>
+        {device && <p>{t(NO_KEY_DEVICE_TEXT)}</p>}
       </div>
       <Link to="/account/api-keys" data-testid="lookup-add-key" className={device ? secondary : primary}>
-        Add a key
+        {t`Add a key`}
       </Link>
     </div>
   )
 }
 
 function Shown({ notice, onRetry }: { notice: NoticeText; onRetry: () => void }) {
-  return <Notice onRetry={notice.retry ? onRetry : undefined}>{notice.text}</Notice>
+  const { t } = useLingui()
+  return <Notice onRetry={notice.retry ? onRetry : undefined}>{t(notice.text)}</Notice>
 }
 
 function WordFailure({
@@ -128,14 +134,18 @@ function WordFailure({
   onRetry: () => void
   currentHref: string
 }) {
+  const { i18n } = useLingui()
   if (problem === 'signed_out') return <SignedOut currentHref={currentHref} />
-  return <Shown notice={wordNotice(source, problem, retryAt)} onRetry={onRetry} />
+  return <Shown notice={wordNotice(source, problem, retryAt, i18n.locale)} onRetry={onRetry} />
 }
 
 function Credit({ source, href, label }: { source: WordSource; href: string; label: string }) {
+  const name = SOURCE_NAME[source]
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-r-line pt-3 text-[13px]">
-      <span className="text-r-muted">From {SOURCE_NAME[source]} · CC BY-SA</span>
+      <span className="text-r-muted">
+        <Trans>From {name} · CC BY-SA</Trans>
+      </span>
       <External href={href} data-testid={source === 'dictionary' ? 'lookup-open-wiktionary' : 'lookup-open-wikipedia'}>
         {label}
       </External>
@@ -145,16 +155,17 @@ function Credit({ source, href, label }: { source: WordSource; href: string; lab
 
 /** Under a dictionary answer the card saved: that it is in the reader's words, with Remove, or that it was removed. */
 function SavedLine({ saved }: { saved: SavedWord }) {
+  const { t } = useLingui()
   const toast = useToast()
   const remove = async () => {
-    if (!(await saved.remove())) toast('Couldn’t remove the word')
+    if (!(await saved.remove())) toast(t`Couldn’t remove the word`)
   }
   return (
     <div
       data-testid="lookup-word-saved"
       className="mt-3 flex flex-wrap items-center justify-between gap-x-4 text-[13px] text-r-muted"
     >
-      <span role="status">{saved.state === 'removed' ? 'Removed from your words.' : 'Saved to your words'}</span>
+      <span role="status">{saved.state === 'removed' ? t`Removed from your words.` : t`Saved to your words`}</span>
       {saved.state !== 'removed' && (
         <button
           type="button"
@@ -166,7 +177,7 @@ function SavedLine({ saved }: { saved: SavedWord }) {
             'inline-flex min-h-11 cursor-pointer items-center disabled:cursor-not-allowed disabled:opacity-45',
           )}
         >
-          Remove
+          {t`Remove`}
         </button>
       )}
     </div>
@@ -184,11 +195,12 @@ function DictionaryAnswer({
   onLemma: (lemma: string) => void
   saved: SavedWord | null
 }) {
+  const { t, i18n } = useLingui()
   return (
     <div data-testid="lookup-answer">
       {entry.otherLanguage && (
         <p className="mb-2 text-r-muted">
-          {otherLanguageText(englishName(primaryLanguage(bookLang)), entry.languageName)}
+          {t(otherLanguageText(languageName(primaryLanguage(bookLang), i18n.locale), entry.languageName))}
         </p>
       )}
       <div className="space-y-3" lang={entry.language}>
@@ -202,21 +214,7 @@ function DictionaryAnswer({
                 // biome-ignore lint/suspicious/noArrayIndexKey: definitions are a fixed list per answer, in order
                 <li key={i}>
                   {definition.text}
-                  {definition.lemma && (
-                    <>
-                      {' '}
-                      <button
-                        type="button"
-                        data-testid="lookup-lemma"
-                        data-key={definition.lemma}
-                        onClick={() => definition.lemma && onLemma(definition.lemma)}
-                        className={cn(textLink, 'cursor-pointer')}
-                        lang="en"
-                      >
-                        Look up “{definition.lemma}”
-                      </button>
-                    </>
-                  )}
+                  {definition.lemma && <LemmaButton lemma={definition.lemma} onLemma={onLemma} />}
                 </li>
               ))}
             </ol>
@@ -224,8 +222,28 @@ function DictionaryAnswer({
         ))}
       </div>
       {saved && <SavedLine saved={saved} />}
-      <Credit source="dictionary" href={entry.url} label="Open in Wiktionary" />
+      <Credit source="dictionary" href={entry.url} label={t`Open in Wiktionary`} />
     </div>
+  )
+}
+
+/** Looks up the word a definition points to, such as “run” for “ran”. */
+function LemmaButton({ lemma, onLemma }: { lemma: string; onLemma: (lemma: string) => void }) {
+  const { t, i18n } = useLingui()
+  return (
+    <>
+      {' '}
+      <button
+        type="button"
+        data-testid="lookup-lemma"
+        data-key={lemma}
+        onClick={() => onLemma(lemma)}
+        className={cn(textLink, 'cursor-pointer')}
+        lang={i18n.locale}
+      >
+        {t`Look up “${lemma}”`}
+      </button>
+    </>
   )
 }
 
@@ -248,10 +266,11 @@ function WordPanel({
   onRetry: () => void
   currentHref: string
 }) {
+  const { t } = useLingui()
   if (!loaded || loaded.status === 'loading')
     return (
       <p data-testid="lookup-loading" className="py-2 text-r-muted">
-        Looking it up…
+        {t`Looking it up…`}
       </p>
     )
   if (!loaded.ok)
@@ -268,15 +287,15 @@ function WordPanel({
   if (answer.state === 'not-found')
     return source === 'dictionary' ? (
       <div data-testid="lookup-not-found" className="space-y-1 py-2">
-        <p>{noEntryText(term)}</p>
-        <p className="text-r-muted">{NO_ENTRY_HINT}</p>
+        <p>{t(noEntryText(term))}</p>
+        <p className="text-r-muted">{t(NO_ENTRY_HINT)}</p>
       </div>
     ) : (
       <div data-testid="lookup-not-found" className="space-y-3 py-2">
-        <p>{noArticleText(term)}</p>
+        <p>{t(noArticleText(term))}</p>
         {answer.searchUrl && (
           <External href={answer.searchUrl} data-testid="lookup-search-wikipedia" className={secondary}>
-            Search Wikipedia
+            {t`Search Wikipedia`}
           </External>
         )}
       </div>
@@ -284,9 +303,9 @@ function WordPanel({
   if (answer.state === 'ambiguous')
     return (
       <div data-testid="lookup-ambiguous" className="space-y-3 py-2">
-        <p>{ambiguousText(answer.title)}</p>
+        <p>{t(ambiguousText(answer.title))}</p>
         <External href={answer.url} data-testid="lookup-wikipedia-choices" className={secondary}>
-          See the choices on Wikipedia
+          {t`See the choices on Wikipedia`}
         </External>
       </div>
     )
@@ -304,7 +323,7 @@ function WordPanel({
       <h3 className="font-semibold">{answer.title}</h3>
       {answer.description && <p className="text-r-muted">{answer.description}</p>}
       <p className="mt-2">{answer.extract}</p>
-      <Credit source="wikipedia" href={answer.url} label="Read on Wikipedia" />
+      <Credit source="wikipedia" href={answer.url} label={t`Read on Wikipedia`} />
     </div>
   )
 }
@@ -322,21 +341,39 @@ function TranslateFailure({
   currentHref: string
   provider: AiProvider
 }) {
+  const { i18n } = useLingui()
   if (problem === 'signed_out') return <SignedOut currentHref={currentHref} />
   if (problem === 'no_key') return <NoKey provider={provider} />
-  if (problem === 'key_rejected') {
-    const rejected = keyRejected(provider)
+  if (problem === 'key_rejected') return <KeyRejected provider={provider} />
+  return <Shown notice={translateNotice(problem, retryAt, provider, i18n.locale)} onRetry={onRetry} />
+}
+
+/** Says the provider or endpoint turned the reader's key down, with a link to where they change it. */
+function KeyRejected({ provider }: { provider: AiProvider }) {
+  if (provider === 'compatible')
     return (
       <Notice>
-        {rejected.before}
-        <Link to="/account/api-keys" data-testid="lookup-api-keys" className={textLink}>
-          {rejected.link}
-        </Link>
-        {rejected.after}
+        <Trans>
+          Your endpoint rejected your key. Check it on the{' '}
+          <Link to="/account/api-keys" data-testid="lookup-api-keys" className={textLink}>
+            API keys page
+          </Link>
+          .
+        </Trans>
       </Notice>
     )
-  }
-  return <Shown notice={translateNotice(problem, retryAt, provider)} onRetry={onRetry} />
+  const name = providerName(provider)
+  return (
+    <Notice>
+      <Trans>
+        {name} rejected your key. Check it on the{' '}
+        <Link to="/account/api-keys" data-testid="lookup-api-keys" className={textLink}>
+          API keys page
+        </Link>
+        .
+      </Trans>
+    </Notice>
+  )
 }
 
 /**
@@ -372,14 +409,15 @@ function Translation({
   lang: TranslateLanguage
   lookup: LookupState
 }) {
+  const { t } = useLingui()
   const pairs = pairsShown(lookup)
   const toast = useToast()
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text)
-      toast('Copied')
+      toast(t`Copied`)
     } catch {
-      toast('Couldn’t copy the translation')
+      toast(t`Couldn’t copy the translation`)
     }
   }
   return (
@@ -412,48 +450,57 @@ function Translation({
         </span>
         <button type="button" data-testid="lookup-copy" className={secondary} onClick={copy}>
           <Copy className="size-4" aria-hidden />
-          Copy
+          {t`Copy`}
         </button>
       </div>
     </div>
   )
 }
 
-const translating = (
-  <p data-testid="lookup-loading" className="py-2 text-r-muted">
-    Translating…
-  </p>
-)
+function Translating() {
+  const { t } = useLingui()
+  return (
+    <p data-testid="lookup-loading" className="py-2 text-r-muted">
+      {t`Translating…`}
+    </p>
+  )
+}
+
+const translating = <Translating />
 
 /**
  * How much of the model has downloaded. It takes the place of the button that started the download, so it takes that
  * button's focus too, rather than leaving focus on the page. It is no live region: each percent would be read out.
  */
 function DownloadProgress({ loaded, focus }: { loaded: number; focus: boolean }) {
+  const { t, i18n } = useLingui()
   const ref = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (focus) ref.current?.focus()
   }, [focus])
   return (
     <p ref={ref} tabIndex={-1} data-testid="lookup-device-progress" className="py-2 text-r-muted outline-none">
-      {downloadingText(loaded)}
+      {t(downloadingText(loaded, i18n.locale))}
     </p>
   )
 }
 
 /** The device's translation, or, before its model is on the device, the tap that downloads it. */
 function DeviceBody({ lookup, to, hasKey }: { lookup: LookupState; to: TranslateLanguage; hasKey: boolean }) {
+  const { t, i18n } = useLingui()
   const [tapped, setTapped] = useState(false)
   const from = primaryLanguage(lookup.lang)
   const text = translationText(lookup.target, lookup.term)
-  if (lookup.device === 'unavailable') return <Notice>{deviceUnavailableText(from, to)}</Notice>
+  const toName = languageName(to, i18n.locale)
+  if (lookup.device === 'unavailable')
+    return <Notice>{t(deviceUnavailableText(languageName(from, i18n.locale), toName))}</Notice>
   const translation = lookup.store.deviceTranslation(from, to, text)
   if (!translation) {
     if (lookup.device === 'available') return translating
     return (
       <div className="space-y-3">
         {!hasKey && <NoKey provider={providerFor(lookup.setup)} device />}
-        <p>{deviceDownloadText(to)}</p>
+        <p>{t(deviceDownloadText(toName))}</p>
         <button
           type="button"
           data-testid="lookup-device-download"
@@ -463,7 +510,7 @@ function DeviceBody({ lookup, to, hasKey }: { lookup: LookupState; to: Translate
             lookup.download()
           }}
         >
-          Download and translate
+          {t`Download and translate`}
         </button>
       </div>
     )
@@ -474,10 +521,11 @@ function DeviceBody({ lookup, to, hasKey }: { lookup: LookupState; to: Translate
     return <DownloadProgress loaded={loaded} focus={tapped} />
   }
   if (!translation.ok) return <Shown notice={DEVICE_FAILED} onRetry={() => lookup.store.retry()} />
-  return <Translation text={translation.value} credit={DEVICE_CREDIT_TEXT} lang={to} lookup={lookup} />
+  return <Translation text={translation.value} credit={t(DEVICE_CREDIT_TEXT)} lang={to} lookup={lookup} />
 }
 
 function TranslateBody({ lookup, currentHref }: { lookup: LookupState; currentHref: string }) {
+  const { t } = useLingui()
   const { setup, to, translateWith } = lookup
   const provider = providerFor(setup)
   if (setup === null) return translating
@@ -486,7 +534,7 @@ function TranslateBody({ lookup, currentHref }: { lookup: LookupState; currentHr
   if (!to)
     return (
       <p data-testid="lookup-choose-language" className="py-2">
-        Choose a language to translate into.
+        {t`Choose a language to translate into.`}
       </p>
     )
   if (translateWith === 'checking') return translating
@@ -504,23 +552,24 @@ function TranslateBody({ lookup, currentHref }: { lookup: LookupState; currentHr
       />
     )
   const { model } = translation.value
-  const credit = translatedByText(isAiModel(model) ? aiModelName(model) : model, provider)
+  const credit = t(translatedByText(isAiModel(model) ? aiModelName(model) : model, provider))
   return <Translation text={translation.value.translation} credit={credit} lang={to} lookup={lookup} />
 }
 
 /** Where the reader has a key and the browser can translate the pair: which of the two translates. */
 function EngineChoice({ lookup, setup }: { lookup: LookupState; setup: Extract<Setup, { signedIn: true }> }) {
+  const { t } = useLingui()
   const id = useId()
   const model =
     setup.provider === 'compatible' ? (setup.endpointModel ?? aiModelName(setup.model)) : aiModelName(setup.model)
   const choices: [TranslateEngine, string][] = [
-    ['key', keyChoiceText(model, setup.provider)],
-    ['device', 'This device'],
+    ['key', t(keyChoiceText(model, setup.provider))],
+    ['device', t`This device`],
   ]
   return (
     <div role="radiogroup" aria-labelledby={`${id}-engine`}>
       <span id={`${id}-engine`} className="block text-[13px] font-medium text-r-muted">
-        Translate with
+        {t`Translate with`}
       </span>
       <div className="flex flex-wrap gap-x-4">
         {choices.map(([engine, label]) => (
@@ -544,8 +593,9 @@ function EngineChoice({ lookup, setup }: { lookup: LookupState; setup: Extract<S
 }
 
 function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentHref: string }) {
+  const { t, i18n } = useLingui()
   const { to, setup, device, translateWith } = lookup
-  const options = translateOptions()
+  const options = translateOptionsIn(i18n.locale)
   /** Offered where the device can translate the pair, and where the reader chose it and it can't, to choose again. */
   const choosing =
     setup?.signedIn === true &&
@@ -555,7 +605,7 @@ function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentH
   return (
     <div className="space-y-3">
       <label className="block">
-        <span className="mb-1 block text-[13px] font-medium text-r-muted">Translate to</span>
+        <span className="mb-1 block text-[13px] font-medium text-r-muted">{t`Translate to`}</span>
         <select
           data-testid="lookup-language"
           value={to ?? ''}
@@ -567,7 +617,7 @@ function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentH
           }}
           className="h-11 w-full rounded-xl border border-r-line bg-r-paper px-3 text-[14.5px] text-r-ink focus-visible:outline-2 focus-visible:outline-r-accent"
         >
-          {!to && <option value="">Choose a language</option>}
+          {!to && <option value="">{t`Choose a language`}</option>}
           {options.map((o) => (
             <option key={o.code} value={o.code}>
               {o.label}
@@ -577,7 +627,7 @@ function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentH
       </label>
       {choosing && <EngineChoice lookup={lookup} setup={setup} />}
       <p className="text-[13px] text-r-muted" data-testid="lookup-privacy">
-        {translateWith === 'device' ? DEVICE_PRIVACY_TEXT : translatePrivacyText(providerFor(setup))}
+        {t(translateWith === 'device' ? DEVICE_PRIVACY_TEXT : translatePrivacyText(providerFor(setup)))}
       </p>
       <TranslateBody lookup={lookup} currentHref={currentHref} />
     </div>
@@ -585,6 +635,7 @@ function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentH
 }
 
 function QuotedPassage({ text }: { text: string }) {
+  const { t } = useLingui()
   const [more, setMore] = useState(false)
   return (
     <div className="mb-3">
@@ -597,7 +648,7 @@ function QuotedPassage({ text }: { text: string }) {
         onClick={() => setMore((m) => !m)}
         className={cn(textLink, 'mt-1 text-[13px]')}
       >
-        {more ? 'Show less' : 'Show more'}
+        {more ? t`Show less` : t`Show more`}
       </button>
     </div>
   )
@@ -626,6 +677,7 @@ function CardBody({
   Close,
   headingRef,
 }: BodyProps) {
+  const { t } = useLingui()
   const { target, term } = lookup
   if (!target) return null
   const passage = target.kind === 'passage'
@@ -641,11 +693,11 @@ function CardBody({
           passage ? 'font-sans text-[16px] font-semibold' : 'font-serif text-[22px] font-semibold',
         )}
       >
-        {passage ? 'Translate passage' : term}
+        {passage ? t`Translate passage` : term}
       </Title>
       <Close
         data-testid="lookup-close"
-        aria-label="Close"
+        aria-label={t`Close`}
         className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line"
       >
         <X className="size-5" aria-hidden />
@@ -689,13 +741,13 @@ function CardBody({
       >
         <Tabs.List className="mb-3 grid grid-cols-3 border-b border-r-line">
           <Tabs.Tab value="dictionary" data-testid="lookup-tab" data-key="dictionary" className={tabClass}>
-            Dictionary
+            {t`Dictionary`}
           </Tabs.Tab>
           <Tabs.Tab value="wikipedia" data-testid="lookup-tab" data-key="wikipedia" className={tabClass}>
-            Wikipedia
+            {SOURCE_NAME.wikipedia}
           </Tabs.Tab>
           <Tabs.Tab value="translate" data-testid="lookup-tab" data-key="translate" className={tabClass}>
-            Translate
+            {t`Translate`}
           </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="dictionary" className="outline-none">
@@ -713,14 +765,14 @@ function CardBody({
           type="button"
           data-testid="lookup-explain"
           disabled={explainDisabled}
-          title={explainDisabled ? 'Wait for the current answer to finish' : undefined}
+          title={explainDisabled ? t`Wait for the current answer to finish` : undefined}
           onClick={() => term && onExplain(term, target.context ?? term)}
           className={cn(secondary, 'disabled:cursor-not-allowed disabled:opacity-45')}
         >
           <Lightbulb className="size-4 text-r-accent" aria-hidden />
-          Explain in context
+          {t`Explain in context`}
         </button>
-        <p className="mt-1.5 text-[13px] text-r-muted">{explainUsesText(providerFor(lookup.setup))}</p>
+        <p className="mt-1.5 text-[13px] text-r-muted">{t(explainUsesText(providerFor(lookup.setup)))}</p>
       </div>
     </>
   )

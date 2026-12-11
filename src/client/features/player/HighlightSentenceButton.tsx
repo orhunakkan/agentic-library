@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Highlighter } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
@@ -16,8 +17,6 @@ import { sentenceOf } from './now-playing'
 import { dockButton, pill } from './PlayerFrames'
 import { usePlayer } from './player-context'
 
-const LABEL = 'Highlight this sentence'
-
 /** Disabled looks as the player's other disabled buttons do, and stays focusable so its title can say why. */
 const disabledLook = 'aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent'
 
@@ -27,6 +26,7 @@ const disabledLook = 'aria-disabled:cursor-default aria-disabled:opacity-30 aria
  * kept elsewhere, or for the daily review, whose passages are highlights already.
  */
 export function HighlightSentenceButton({ variant }: { variant: 'dock' | 'sheet' }) {
+  const { t } = useLingui()
   const { now } = usePlayer()
   const signedIn = useSignedIn()
   const online = useOnline()
@@ -41,26 +41,27 @@ export function HighlightSentenceButton({ variant }: { variant: 'dock' | 'sheet'
   if (!(signedIn || listOpen) || book === null || isMemorySpeechKey(book)) return null
 
   const sentence = sentenceOf(now)
+  const label = t`Highlight this sentence`
   const why = !sentence
-    ? 'Nothing to highlight yet'
+    ? t`Nothing to highlight yet`
     : !online && !listOpen
-      ? 'Open the book in the reader to highlight offline'
+      ? t`Open the book in the reader to highlight offline`
       : null
   const press = () => {
     if (!sentence || why) return
-    const outcome = highlightSentence(sentence, toast)
-    toast(outcome === 'duplicate' ? ALREADY_HIGHLIGHTED : highlightedText(sentence.text))
+    const outcome = highlightSentence(sentence, (message) => toast(t(message)))
+    toast(t(outcome === 'duplicate' ? ALREADY_HIGHLIGHTED : highlightedText(sentence.text)))
   }
   const shared = {
     type: 'button' as const,
     onClick: press,
-    'aria-label': LABEL,
+    'aria-label': label,
     'aria-disabled': why ? true : undefined,
     'data-testid': 'player-highlight-sentence',
   }
   if (variant === 'dock') {
     return (
-      <button {...shared} title={why ?? LABEL} className={cn(dockButton, disabledLook)}>
+      <button {...shared} title={why ?? label} className={cn(dockButton, disabledLook)}>
         <Highlighter className="size-5" aria-hidden />
       </button>
     )
@@ -68,7 +69,7 @@ export function HighlightSentenceButton({ variant }: { variant: 'dock' | 'sheet'
   return (
     <button {...shared} title={why ?? undefined} className={cn(pill, disabledLook)}>
       <Highlighter className="size-4" aria-hidden />
-      Highlight
+      {t`Highlight`}
     </button>
   )
 }

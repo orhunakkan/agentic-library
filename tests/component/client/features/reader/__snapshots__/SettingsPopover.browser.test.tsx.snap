@@ -1,0 +1,82 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the reading settings’ text > reads in English as it did before translation: signed in, beside the panel, with it hidden 1`] = `
+[
+  "Reading settings",
+  "Theme",
+  "AaLightAaSepiaAaDark",
+  "Font",
+  "LiterataSource SerifGeistAtkinson HyperlegibleOpenDyslexic",
+  "Font size",
+  "A",
+  "AFont size 19 pixels",
+  "Line spacing",
+  "CompactNormalRelaxed",
+  "Page width",
+  "NarrowNormalWide",
+  "Reading mode",
+  "PagesScroll",
+  "Progress",
+  "PagePercentTime left",
+  "Panel",
+  "Contents panelOff",
+  "Ask",
+  "Offer a recap after a week away",
+  "Theme, font, line spacing and page width follow you to your other devices.",
+  "Decrease font size",
+  "Increase font size",
+  "Offer a recap after a week away",
+]
+`;
+
+exports[`the reading settings’ text > reads in English as it did before translation: signed in, beside the panel, with it shown 1`] = `
+[
+  "Reading settings",
+  "Theme",
+  "AaLightAaSepiaAaDark",
+  "Font",
+  "LiterataSource SerifGeistAtkinson HyperlegibleOpenDyslexic",
+  "Font size",
+  "A",
+  "AFont size 19 pixels",
+  "Line spacing",
+  "CompactNormalRelaxed",
+  "Page width",
+  "NarrowNormalWide",
+  "Reading mode",
+  "PagesScroll",
+  "Progress",
+  "PagePercentTime left",
+  "Panel",
+  "Contents panelOn",
+  "Ask",
+  "Offer a recap after a week away",
+  "Theme, font, line spacing and page width follow you to your other devices.",
+  "Decrease font size",
+  "Increase font size",
+  "Offer a recap after a week away",
+]
+`;
+
+exports[`the reading settings’ text > reads in English as it did before translation: signed out, with no panel 1`] = `
+[
+  "Reading settings",
+  "Theme",
+  "AaLightAaSepiaAaDark",
+  "Font",
+  "LiterataSource SerifGeistAtkinson HyperlegibleOpenDyslexic",
+  "Font size",
+  "A",
+  "AFont size 19 pixels",
+  "Line spacing",
+  "CompactNormalRelaxed",
+  "Page width",
+  "NarrowNormalWide",
+  "Reading mode",
+  "PagesScroll",
+  "Progress",
+  "PagePercentTime left",
+  "Decrease font size",
+  "Increase font size",
+]
+`;

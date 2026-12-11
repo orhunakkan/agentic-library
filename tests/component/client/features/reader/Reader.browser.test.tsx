@@ -19,7 +19,7 @@ import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
 import { readerParams } from '~/shared/content/position'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
-import type { BookContent, ChapterBook, PagedBook } from '~/shared/content/schema'
+import type { BookContent, BookMeta, ChapterBook, PagedBook } from '~/shared/content/schema'
 import type { HighlightView } from '~/shared/highlights/group'
 import type { NoteLinkView } from '~/shared/notes/contract'
 import { offlineBookUrl } from '~/shared/offline/book'
@@ -27,6 +27,7 @@ import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { deviceVoice, ESSAYS, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
 import { mountAt, type TestRouteContext } from '../../../../support/client/router'
@@ -154,11 +155,14 @@ const confessions: PagedBook = {
   ],
 }
 
+/** What the text tests change in the catalogue's details of a book: its title and author, accented as data. */
+const metaPatch: { current: Partial<BookMeta> } = { current: {} }
+
 /** The page at `href`, with the book in `language` when one is given, as an Arabic or Hebrew book would be. */
 function viewAt(content: BookContent, href: string, language?: string): ReaderView | null {
   const params = readerParams(href)
   if (!params) return null
-  const meta = { ...metaFor(content.slug), ...(language ? { language } : {}) }
+  const meta = { ...metaFor(content.slug), ...metaPatch.current, ...(language ? { language } : {}) }
   return buildReaderView({ meta, catalog: fixtureCatalog }, content, params.part, params.n)
 }
 
@@ -217,6 +221,7 @@ async function mountReader({
   audio = null,
   loadMs = 0,
   language,
+  locale,
 }: {
   at?: string
   content?: BookContent
@@ -227,6 +232,8 @@ async function mountReader({
   loadMs?: number
   /** The book's language, for a right-to-left book; the fixture's own when left out. */
   language?: string
+  /** The page's locale, English unless a test asks for the pseudo-locale. */
+  locale?: TestLocale
 } = {}) {
   serve(content, language)
   const router = await mountAt(
@@ -243,8 +250,9 @@ async function mountReader({
       />,
       false,
     ),
+    { locale },
   )
-  await expect.element(page.getByRole('navigation', { name: 'Page navigation' })).toBeInTheDocument()
+  await expect.element(page.getByTestId('reader-page-nav')).toBeInTheDocument()
   return router
 }
 
@@ -2653,3 +2661,279 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     await expect.element(page.getByTestId('selection-listen')).not.toBeInTheDocument()
   })
 })
+
+/**
+ * The essays with every word a reader sees as the book's own accented, so the pseudo-locale check tells the book's
+ * text from the reader's controls: long pages to scroll through, and a picture on the last.
+ */
+const accentedEssays: ChapterBook = {
+  kind: 'chapter',
+  slug: 'essays',
+  chapters: [
+    {
+      id: 'ch_1',
+      slug: 'history',
+      title: 'Ĥĩśţóŕý',
+      pages: [1, 2, 3].map((n) =>
+        Array.from({ length: 30 }, (_, i) => `<p>Ĥĩśţóŕý ƥàĝé ${n}, ƥàŕàĝŕàƥĥ ${i + 1}.</p>`).join(''),
+      ),
+    },
+    {
+      id: 'ch_2',
+      slug: 'self-reliance',
+      title: 'Śéłƒ-Ŕéłĩàñçé',
+      pages: [
+        '<p>Śéłƒ-Ŕéłĩàñçé ƥàĝé 1.</p><figure><a href="/images/essays/concord.svg"><img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2230%22/%3E" alt="À ḿàƥ óƒ Çóñçóŕđ"></a><figcaption>Çóñçóŕđ ĩñ 1840</figcaption></figure>',
+      ],
+    },
+  ],
+}
+
+/** The printed book again, accented: a heading, a word with a meaning, and a footnote. */
+const accentedConfessions: PagedBook = {
+  ...confessions,
+  chapters: [{ id: 'ch_1', title: 'Ĩñţŕóđúçţĩóñ', startPage: 7, endPage: 8, children: [] }],
+  pages: [
+    {
+      pageNumber: 7,
+      blocks: [
+        { id: 'b1', type: 'heading', alignment: 'center', depth: 2, content: [text('Óñ Śééķĩñĝ')] },
+        {
+          id: 'b2',
+          type: 'paragraph',
+          alignment: 'justify',
+          content: [
+            text('Ţĥé śééķéŕ ţúŕñéđ ţó '),
+            { type: 'text', text: 'ķàłàḿ', gloss: 'Śçĥółàśţĩç ţĥéółóĝý', italic: true },
+            text('.'),
+            { type: 'footnoteRef', refId: 'fn1', text: '1' },
+          ],
+        },
+      ],
+      footnotes: [{ id: 'fn1', content: [text('Ķàłàḿ ĩś ţĥé śţúđý óƒ ƀéłĩéƒ.')] }],
+    },
+    {
+      pageNumber: 8,
+      blocks: [{ id: 'b3', type: 'paragraph', alignment: 'justify', content: [text('Ƥàĝé éĩĝĥţ.')] }],
+      footnotes: [],
+    },
+  ],
+}
+
+/** How to bring the Reader to one of its states, and the locale to bring it there in. */
+type ReaderState = (locale: TestLocale) => Promise<unknown>
+
+const panel = () =>
+  page.getByRole('complementary', { name: /./ }).filter({ has: page.getByTestId('contents-book-link') })
+
+/**
+ * Every state of the reader's own controls, for their text in English and in the pseudo-locale. Taken without the
+ * app's stylesheet, which the Reader's tests can't load: so the phone's top bar and the desktop's floating buttons both
+ * show, the Contents button that only a hidden panel shows is always there, the page links' titles that CSS hides on a
+ * phone show at every width, and the page names the scroll layout shows only on a phone show at every width.
+ */
+const READER_STATES: [string, ReaderState][] = [
+  ['a chapter’s first page at desktop width', (locale) => mountReader({ content: accentedEssays, locale })],
+  [
+    'a chapter’s middle page at phone width',
+    async (locale) => {
+      await page.viewport(PHONE.width, PHONE.height)
+      await mountReader({ at: '/read/essays/history/2', content: accentedEssays, locale })
+    },
+  ],
+  [
+    'the settings',
+    async (locale) => {
+      await mountReader({ content: accentedEssays, locale })
+      await page.getByTestId('reader-settings').last().click()
+      await expect.element(page.getByTestId('reader-settings-popover')).toBeVisible()
+    },
+  ],
+  [
+    'the progress line as a percentage',
+    (locale) => {
+      savePrefs({ progress: 'percent' })
+      return mountReader({ at: '/read/essays/history/2', content: accentedEssays, locale })
+    },
+  ],
+  [
+    'the progress line as the time left in the chapter and the book',
+    (locale) => {
+      savePrefs({ progress: 'time' })
+      return mountReader({ content: accentedEssays, locale })
+    },
+  ],
+  [
+    'the progress line as under a minute left in the chapter',
+    (locale) => {
+      savePrefs({ progress: 'time' })
+      return mountReader({ at: '/read/essays/history/3', content: accentedEssays, locale })
+    },
+  ],
+  [
+    'the progress line as the time left in the book, in its last chapter',
+    (locale) => {
+      savePrefs({ progress: 'time' })
+      return mountReader({ at: '/read/essays/self-reliance', content: accentedEssays, locale })
+    },
+  ],
+  [
+    'the Contents drawer at phone width',
+    async (locale) => {
+      await page.viewport(PHONE.width, PHONE.height)
+      await mountReader({ content: accentedEssays, locale })
+      await phoneContentsButton.click()
+      await expect.element(page.getByTestId('contents-drawer')).toBeVisible()
+    },
+  ],
+  [
+    'a search in the Contents panel',
+    async (locale) => {
+      await mountReader({ content: accentedEssays, locale })
+      await userEvent.fill(panel().getByTestId('reader-search'), 'Śéłƒ-Ŕéłĩàñçé ƥàĝé')
+      await expect.element(panel().getByTestId('reader-search-hit')).toBeVisible()
+    },
+  ],
+  [
+    'the highlights tab, signed out',
+    async (locale) => {
+      await mountReader({ content: accentedEssays, locale })
+      await panel().getByTestId('contents-tab').nth(1).click()
+      await expect.element(panel().getByTestId('highlights-sign-in')).toBeVisible()
+    },
+  ],
+  [
+    'the bookmarks tab, signed out',
+    async (locale) => {
+      await mountReader({ content: accentedEssays, locale })
+      await panel().getByTestId('contents-tab').nth(2).click()
+      await expect.element(panel().getByTestId('bookmarks-sign-in')).toBeVisible()
+    },
+  ],
+  [
+    'offline, on the highlights tab',
+    async (locale) => {
+      await mountReader({ content: accentedEssays, offline: true, locale })
+      await panel().getByTestId('contents-tab').nth(1).click()
+      await expect.element(panel().getByTestId('highlights-offline')).toBeVisible()
+    },
+  ],
+  [
+    'offline, on the bookmarks tab',
+    async (locale) => {
+      await mountReader({ content: accentedEssays, offline: true, locale })
+      await panel().getByTestId('contents-tab').nth(2).click()
+      await expect.element(panel().getByTestId('bookmarks-offline')).toBeVisible()
+    },
+  ],
+  [
+    'the scroll layout after a chapter’s first page, before the next chapter',
+    async (locale) => {
+      savePrefs({ layout: 'scroll' })
+      await mountReader({ at: '/read/essays/history/3', content: accentedEssays, locale })
+      await expect.element(page.getByTestId('reader-load-earlier')).toBeVisible()
+      await expect.element(page.getByTestId('reader-end-link')).toBeInTheDocument()
+    },
+  ],
+  [
+    'the scroll layout at the end of the book',
+    async (locale) => {
+      savePrefs({ layout: 'scroll' })
+      await mountReader({ at: '/read/essays/self-reliance', content: accentedEssays, locale })
+      await expect.element(page.getByTestId('reader-end-link')).toBeInTheDocument()
+    },
+  ],
+  [
+    'the scroll layout loading the earlier page',
+    async (locale) => {
+      savePrefs({ layout: 'scroll' })
+      await mountReader({ at: '/read/essays/history/2', content: accentedEssays, locale })
+      getReaderPage.mockImplementationOnce(() => new Promise(() => {}))
+      await page.getByTestId('reader-load-earlier').click()
+      await expect.element(page.getByTestId('reader-load-earlier')).toBeDisabled()
+    },
+  ],
+  [
+    'the scroll layout loading the next page',
+    async (locale) => {
+      savePrefs({ layout: 'scroll' })
+      keepBarsOnScreen()
+      serve(accentedEssays)
+      getReaderPage.mockImplementationOnce(() => new Promise(() => {}))
+      await mountReader({ content: accentedEssays, locale })
+      window.scrollTo({ top: document.documentElement.scrollHeight })
+      await expect.element(page.getByTestId('reader-load-next-status')).toBeVisible()
+    },
+  ],
+  [
+    'the scroll layout when the next page couldn’t be loaded',
+    async (locale) => {
+      savePrefs({ layout: 'scroll' })
+      keepBarsOnScreen()
+      serve(accentedEssays)
+      getReaderPage.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      await mountReader({ content: accentedEssays, locale })
+      window.scrollTo({ top: document.documentElement.scrollHeight })
+      await expect.element(page.getByTestId('reader-load-next-retry')).toBeVisible()
+    },
+  ],
+  [
+    'a printed page with a word’s meaning shown',
+    async (locale) => {
+      await mountReader({ at: '/read/confessions/7', content: accentedConfessions, locale })
+      await page.getByRole('button', { name: 'ķàłàḿ' }).click()
+      await expect.element(page.getByRole('tooltip')).toBeVisible()
+    },
+  ],
+  [
+    'a printed page’s footnote open',
+    async (locale) => {
+      await mountReader({ at: '/read/confessions/7', content: accentedConfessions, locale })
+      await page.getByTestId('reader-footnote-ref').click()
+      await expect.element(page.getByTestId('reader-footnote-sheet')).toBeVisible()
+    },
+  ],
+  [
+    'a picture open',
+    async (locale) => {
+      await mountReader({ at: '/read/essays/self-reliance', content: accentedEssays, locale })
+      await page.getByRole('link', { name: 'À ḿàƥ óƒ Çóñçóŕđ' }).click()
+      await expect.element(page.getByTestId('reader-picture-viewer')).toBeVisible()
+    },
+  ],
+  [
+    'fullscreen',
+    async (locale) => {
+      sessionStorage.setItem('reader-fullscreen', 'on')
+      onTestFinished(() => sessionStorage.removeItem('reader-fullscreen'))
+      await mountReader({ content: accentedEssays, locale })
+      await expect.element(page.getByTestId('reader-exit-fullscreen')).toBeVisible()
+    },
+  ],
+]
+
+describe('the reader’s text', () => {
+  beforeEach(async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    metaPatch.current = { title: 'Éśśàýś', author: 'Ŕàłƥĥ Ŵàłđó Éḿéŕśóñ' }
+  })
+  afterEach(() => {
+    metaPatch.current = {}
+  })
+
+  it.each(READER_STATES)('reads in English as it did before translation: %s', async (_state, open) => {
+    await open('en')
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(READER_STATES)('leaves no English in the pseudo-locale: %s', async (_state, open) => {
+    await open('en-XA')
+    expect(untranslatedWords(visibleText(document.body), FONT_NAMES)).toEqual([])
+  })
+})
+
+/**
+ * The fonts' names, the same in every language. Without the stylesheet the settings' font tiles run together, so the
+ * names are joined where one tile ends and the next begins.
+ */
+const FONT_NAMES = ['LiterataSource', 'SerifGeistAtkinson', 'HyperlegibleOpenDyslexic']

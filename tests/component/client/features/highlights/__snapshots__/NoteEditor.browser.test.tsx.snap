@@ -1,0 +1,24 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the note editor’s text > reads in English as it did before translation: a note long enough to count 1`] = `
+[
+  "Note",
+  "SaveCancel",
+  "4,600 / 5,000",
+]
+`;
+
+exports[`the note editor’s text > reads in English as it did before translation: a note over the limit 1`] = `
+[
+  "Note",
+  "SaveCancel",
+  "5,100 / 5,000",
+]
+`;
+
+exports[`the note editor’s text > reads in English as it did before translation: a short note 1`] = `
+[
+  "Note",
+  "SaveCancel",
+]
+`;

@@ -1,42 +1,44 @@
-import { timeOfDay } from '~/client/lib/format'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { SpeechProvider } from '~/shared/read-aloud/cloud'
-import { aboutMegabytes, megabytes } from '~/shared/read-aloud/folio-voices'
 import type { Problem } from './controller'
 import type { CloudProblemCode, LocalProblemCode } from './speaker'
+import { languageName } from './voices'
 
-type CloudText = Record<Exclude<CloudProblemCode, 'rate'>, string>
+type CloudText = Record<Exclude<CloudProblemCode, 'rate'>, MessageDescriptor>
 
 const ELEVENLABS_TEXT: CloudText = {
-  key_rejected: 'ElevenLabs rejected your key. Check it on the API keys page.',
-  no_credits: 'Your ElevenLabs account is out of credits.',
-  permission: 'Your ElevenLabs key isn’t allowed to make speech. Allow it Text to Speech in ElevenLabs.',
-  voice_gone: 'This ElevenLabs voice is no longer available. Pick another voice.',
-  busy: 'ElevenLabs is busy. Press play to try again.',
-  no_key: 'Your ElevenLabs key was removed. Add it again on the API keys page.',
-  signed_out: 'Sign in again to use your ElevenLabs voice.',
-  unreachable: 'Folio couldn’t reach the voice’s server. Press play to try again.',
+  key_rejected: msg`ElevenLabs rejected your key. Check it on the API keys page.`,
+  no_credits: msg`Your ElevenLabs account is out of credits.`,
+  permission: msg`Your ElevenLabs key isn’t allowed to make speech. Allow it Text to Speech in ElevenLabs.`,
+  voice_gone: msg`This ElevenLabs voice is no longer available. Pick another voice.`,
+  busy: msg`ElevenLabs is busy. Press play to try again.`,
+  no_key: msg`Your ElevenLabs key was removed. Add it again on the API keys page.`,
+  signed_out: msg`Sign in again to use your ElevenLabs voice.`,
+  unreachable: msg`Folio couldn’t reach the voice’s server. Press play to try again.`,
 }
 
 const OPENAI_TEXT: CloudText = {
-  key_rejected: 'OpenAI rejected your key. Check it on the API keys page.',
-  no_credits: 'Your OpenAI account is out of credits.',
-  permission: 'OpenAI rejected your key. Check it on the API keys page.',
-  voice_gone: 'This OpenAI voice is no longer available. Pick another voice.',
-  busy: 'OpenAI is busy. Press play to try again.',
-  no_key: 'Your OpenAI key was removed. Add it again on the API keys page.',
-  signed_out: 'Sign in again to use your OpenAI voice.',
-  unreachable: 'Folio couldn’t reach OpenAI. Press play to try again.',
+  key_rejected: msg`OpenAI rejected your key. Check it on the API keys page.`,
+  no_credits: msg`Your OpenAI account is out of credits.`,
+  permission: msg`OpenAI rejected your key. Check it on the API keys page.`,
+  voice_gone: msg`This OpenAI voice is no longer available. Pick another voice.`,
+  busy: msg`OpenAI is busy. Press play to try again.`,
+  no_key: msg`Your OpenAI key was removed. Add it again on the API keys page.`,
+  signed_out: msg`Sign in again to use your OpenAI voice.`,
+  unreachable: msg`Folio couldn’t reach OpenAI. Press play to try again.`,
 }
 
 const ENDPOINT_TEXT: CloudText = {
-  key_rejected: 'Your endpoint rejected its key. Check it on the API keys page.',
-  no_credits: 'Your endpoint’s account is out of credits.',
-  permission: 'Your endpoint rejected its key. Check it on the API keys page.',
-  voice_gone: 'Your endpoint no longer has this voice. Pick another voice.',
-  busy: 'Your endpoint is busy. Press play to try again.',
-  no_key: 'Your endpoint has no speech model now. Add one on the API keys page.',
-  signed_out: 'Sign in again to use your endpoint’s voice.',
-  unreachable: 'Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.',
+  key_rejected: msg`Your endpoint rejected its key. Check it on the API keys page.`,
+  no_credits: msg`Your endpoint’s account is out of credits.`,
+  permission: msg`Your endpoint rejected its key. Check it on the API keys page.`,
+  voice_gone: msg`Your endpoint no longer has this voice. Pick another voice.`,
+  busy: msg`Your endpoint is busy. Press play to try again.`,
+  no_key: msg`Your endpoint has no speech model now. Add one on the API keys page.`,
+  signed_out: msg`Sign in again to use your endpoint’s voice.`,
+  unreachable: msg`Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.`,
 }
 
 const CLOUD_TEXT: Record<SpeechProvider, CloudText> = {
@@ -45,39 +47,60 @@ const CLOUD_TEXT: Record<SpeechProvider, CloudText> = {
   compatible: ENDPOINT_TEXT,
 }
 
-/** The hourly limit counts every online voice; ElevenLabs keeps its own words, from before there were others. */
-function rateText(provider: SpeechProvider, retryAt: number | undefined, timeZone?: string): string {
-  const used =
-    provider === 'elevenlabs'
-      ? 'You’ve used ElevenLabs for a lot of reading this hour.'
-      : 'You’ve read a lot aloud with online voices this hour.'
-  return retryAt === undefined ? `${used} Try again later.` : `${used} Try again at ${timeOfDay(retryAt, timeZone)}.`
+/**
+ * The hourly limit counts every online voice; ElevenLabs keeps its own words, from before there were others. The time
+ * to try again is a clock time in the page's locale, in `timeZone` or else the device's own.
+ */
+function rateText(
+  provider: SpeechProvider,
+  retryAt: number | undefined,
+  locale: string,
+  timeZone?: string,
+): MessageDescriptor {
+  if (retryAt === undefined)
+    return provider === 'elevenlabs'
+      ? msg`You’ve used ElevenLabs for a lot of reading this hour. Try again later.`
+      : msg`You’ve read a lot aloud with online voices this hour. Try again later.`
+  const time = new Date(retryAt).toLocaleTimeString(intlLocale(locale), {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  })
+  return provider === 'elevenlabs'
+    ? msg`You’ve used ElevenLabs for a lot of reading this hour. Try again at ${time}.`
+    : msg`You’ve read a lot aloud with online voices this hour. Try again at ${time}.`
 }
 
-const LOCAL_TEXT: Record<LocalProblemCode, string> = {
-  local_missing: 'The Folio voice is no longer on this device. Download it again from Voice.',
-  local_failed: 'The Folio voice couldn’t start on this device.',
+const LOCAL_TEXT: Record<LocalProblemCode, MessageDescriptor> = {
+  local_missing: msg`The Folio voice is no longer on this device. Download it again from Voice.`,
+  local_failed: msg`The Folio voice couldn’t start on this device.`,
 }
 
-export function problemMessage(problem: Problem, timeZone?: string): string {
+/**
+ * Why reading aloud stopped, for a page in `locale`, which names the book's language in it; a time in it is in
+ * `timeZone`, or else the device's own.
+ */
+export function problemMessage(problem: Problem, locale: string, timeZone?: string): MessageDescriptor {
   switch (problem.kind) {
-    case 'no-voice':
-      return `This device has no ${problem.language} voice. You can add one in your system’s speech settings.`
+    case 'no-voice': {
+      const language = languageName(problem.language, intlLocale(locale))
+      return msg`This device has no ${language} voice. You can add one in your system’s speech settings.`
+    }
     case 'unavailable':
-      return 'This book isn’t available.'
+      return msg`This book isn’t available.`
     case 'load-failed':
-      return 'Couldn’t load the next part of the book.'
+      return msg`Couldn’t load the next part of the book.`
     case 'voice-failed':
-      return 'The voice stopped working. Try another voice.'
+      return msg`The voice stopped working. Try another voice.`
     case 'end-of-book':
-      return 'End of the book'
+      return msg`End of the book`
     case 'blocked':
-      return 'Press play to start.'
+      return msg`Press play to start.`
     case 'local':
       return LOCAL_TEXT[problem.code]
     case 'cloud':
       if (problem.code !== 'rate') return CLOUD_TEXT[problem.provider][problem.code]
-      return rateText(problem.provider, problem.retryAt, timeZone)
+      return rateText(problem.provider, problem.retryAt, locale, timeZone)
   }
 }
 
@@ -97,48 +120,75 @@ export function offersDeviceVoice(problem: Problem | null): boolean {
   return problem?.kind === 'cloud' && problem.code !== 'busy'
 }
 
-export function timeLeft(minutes: number): string {
-  return minutes <= 0 ? 'Less than a minute left in this chapter' : `About ${minutes} min left in this chapter`
+/** Under the chapter's title in the sheet: about how long is left of the chapter. */
+export function timeLeft(minutes: number): MessageDescriptor {
+  return minutes <= 0 ? msg`Less than a minute left in this chapter` : msg`About ${minutes} min left in this chapter`
 }
 
-export const offerText = (bytes: number) => ({
-  title: 'Try the Folio voice',
-  body: `A natural voice that sounds the same on every device and works offline. ${aboutMegabytes(bytes)}, downloaded once.`,
-})
+/** A download's size in whole megabytes, at least 1, as the Folio voice's offer and menu give it. */
+const wholeMegabytes = (bytes: number): number => Math.max(1, Math.round(bytes / (1024 * 1024)))
 
-export const DOWNLOADING_LABEL = 'Downloading the Folio voice'
+/** The sheet's offer of the Folio voice, which downloads `bytes`. */
+export function offerText(bytes: number): { title: MessageDescriptor; body: MessageDescriptor } {
+  const size = wholeMegabytes(bytes)
+  return {
+    title: msg`Try the Folio voice`,
+    body: msg`A natural voice that sounds the same on every device and works offline. About ${size} MB, downloaded once.`,
+  }
+}
 
-export const downloadingText = (percent: number, short = false) =>
-  `${short ? 'Downloading' : DOWNLOADING_LABEL}… ${percent}%`
+export const DOWNLOADING_LABEL: MessageDescriptor = msg`Downloading the Folio voice`
 
+/** How far the Folio voice's download has got: in a line of its own, or `short` in the voice menu's item. */
+export const downloadingText = (percent: number, short = false): MessageDescriptor =>
+  short ? msg`Downloading… ${percent}%` : msg`Downloading the Folio voice… ${percent}%`
+
+/**
+ * The line under a Folio voice in the voice menu: `labels` (where it's from, and its voice) for one on the device; how
+ * far its download has got; or its size to download, which needs a connection.
+ */
 export function localVoiceDetail(
   voice: { state: 'absent' | 'downloading' | 'ready'; percent: number; bytes: number; labels: string | null },
   online: boolean,
-): string {
-  if (voice.state === 'ready') return [voice.labels, 'On this device'].filter(Boolean).join(' · ')
+): MessageDescriptor {
+  const { labels } = voice
+  if (voice.state === 'ready') return labels ? msg`${labels} · On this device` : msg`On this device`
   if (voice.state === 'downloading') return downloadingText(voice.percent, true)
-  return online ? `Download · ${aboutMegabytes(voice.bytes)}` : 'Connect to the internet to download it.'
+  const size = wholeMegabytes(voice.bytes)
+  return online ? msg`Download · About ${size} MB` : msg`Connect to the internet to download it.`
+}
+
+/** A Folio voice's voice, as its details in the voice menu name it. */
+export const GENDER_TEXT: Record<'female' | 'male', MessageDescriptor> = {
+  female: msg`female`,
+  male: msg`male`,
 }
 
 /** Under the speeds while a device voice reads: Folio can't tell which voices a system caps, so it says so. */
-export const DEVICE_SPEED_NOTE = 'Some device voices can’t go faster than 2×.'
+export const DEVICE_SPEED_NOTE: MessageDescriptor = msg`Some device voices can’t go faster than 2×.`
 
-export const LOCAL_NOTE = 'Plays on this device. The book’s text isn’t sent anywhere.'
+export const LOCAL_NOTE: MessageDescriptor = msg`Plays on this device. The book’s text isn’t sent anywhere.`
 
-export const SLOW_NOTE =
-  'This device makes the Folio voice more slowly than it reads, so there may be pauses. A device voice may sound smoother.'
+export const SLOW_NOTE: MessageDescriptor = msg`This device makes the Folio voice more slowly than it reads, so there may be pauses. A device voice may sound smoother.`
 
-export const removeLabel = (bytes: number) => `Remove Folio voices from this device (${megabytes(bytes)})`
+/** The voice menu's item that removes the Folio voices, which take `bytes`. */
+export function removeLabel(bytes: number): MessageDescriptor {
+  const size = wholeMegabytes(bytes)
+  return msg`Remove Folio voices from this device (${size} MB)`
+}
 
 export type DownloadNotice = { kind: 'ready' } | { kind: 'failed' } | { kind: 'no_room'; bytes: number }
 
-export function noticeMessage(notice: DownloadNotice): string {
+/** The toast once a Folio voice's download ends. */
+export function noticeMessage(notice: DownloadNotice): MessageDescriptor {
   switch (notice.kind) {
     case 'ready':
-      return 'The Folio voice is ready.'
+      return msg`The Folio voice is ready.`
     case 'failed':
-      return 'Couldn’t download the Folio voice. Check your connection and try again.'
-    case 'no_room':
-      return `There isn’t room on this device for the Folio voice (${megabytes(notice.bytes)}).`
+      return msg`Couldn’t download the Folio voice. Check your connection and try again.`
+    case 'no_room': {
+      const size = wholeMegabytes(notice.bytes)
+      return msg`There isn’t room on this device for the Folio voice (${size} MB).`
+    }
   }
 }

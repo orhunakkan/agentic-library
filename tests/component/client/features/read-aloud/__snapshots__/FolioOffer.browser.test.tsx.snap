@@ -1,0 +1,32 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`FolioOffer’s text > reads in English as it did before translation: downloading 1`] = `
+[
+  "Downloading the Folio voice… 40%",
+  "Cancel",
+  "Downloading the Folio voice",
+]
+`;
+
+exports[`FolioOffer’s text > reads in English as it did before translation: offering the voice 1`] = `
+[
+  "Try the Folio voice",
+  "A natural voice that sounds the same on every device and works offline. About 93 MB, downloaded once.",
+  "DownloadNot now",
+]
+`;
+
+exports[`FolioOffer’s text > reads in English as it did before translation: once the voice is ready 1`] = `
+[
+  "The Folio voice is ready.",
+]
+`;
+
+exports[`FolioOffer’s text > reads in English as it did before translation: when the download fails 1`] = `
+[
+  "Try the Folio voice",
+  "A natural voice that sounds the same on every device and works offline. About 93 MB, downloaded once.",
+  "DownloadNot now",
+  "Couldn’t download the Folio voice. Check your connection and try again.",
+]
+`;

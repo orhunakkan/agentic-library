@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { Block, Footnote, Inline } from '~/shared/content/schema'
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: Props) {
+  const { t } = useLingui()
   const [open, setOpen] = useState<{ key: string; meaning: string; left: number; top: number } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const tipId = useId()
@@ -55,6 +57,8 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
     })
   }
 
+  const footnoteLabel = (mark: string) => t`Footnote ${mark}`
+
   const renderInline = (inline: Inline, key: string): ReactNode => {
     if (inline.type === 'arabic') {
       return (
@@ -72,7 +76,7 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
           data-testid="reader-footnote-ref"
           data-key={inline.refId}
           onClick={() => onFootnote(inline.refId)}
-          aria-label={`Footnote ${inline.text}`}
+          aria-label={footnoteLabel(inline.text)}
           className="mx-0.5 inline-grid min-w-[1.35em] -translate-y-[0.45em] place-items-center rounded-[5px] bg-r-accent/12 px-1 align-baseline font-sans text-[0.62em] leading-[1.5] font-semibold text-r-accent transition hover:bg-r-accent hover:text-r-paper"
         >
           {inline.text}
@@ -144,7 +148,7 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
       {footnotes.length > 0 && (
         <aside aria-labelledby={footnotesId} className="mt-10 border-t border-r-line pt-5">
           <h2 id={footnotesId} className="eyebrow mb-3 font-sans text-r-muted">
-            Footnotes
+            {t`Footnotes`}
           </h2>
           <ol className="space-y-1.5 font-sans text-[14px] leading-snug text-r-muted">
             {footnotes.map((footnote, i) => (

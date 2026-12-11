@@ -6,18 +6,25 @@ import {
   FONT_FAMILIES,
   FONT_OPTIONS,
   FONT_SIZES,
+  LAYOUT_NAMES,
   LAYOUT_OPTIONS,
+  LEADING_NAMES,
   LEADING_OPTIONS,
+  MEASURE_NAMES,
+  MEASURE_OPTIONS,
   MEASURE_VALUES,
+  PROGRESS_NAMES,
   PROGRESS_OPTIONS,
   parsePrefs,
   pickSynced,
   type ReaderPrefs,
   stepFontSize,
+  THEME_NAMES,
   THEME_OPTIONS,
   withSynced,
 } from '~/client/features/reader/prefs'
 import { LEADINGS, MEASURES, READER_FONTS, READER_THEMES } from '~/shared/sync/sync'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 describe('parsePrefs', () => {
   it('uses defaults on first visit', () => {
@@ -204,5 +211,28 @@ describe('progress', () => {
       { value: 'percent', label: 'Percent' },
       { value: 'time', label: 'Time left' },
     ])
+  })
+})
+
+describe('the settings’ names for each choice', () => {
+  const english = testI18n('en')
+  const pseudo = testI18n('en-XA')
+  const lists = [
+    [THEME_OPTIONS, THEME_NAMES],
+    [LEADING_OPTIONS, LEADING_NAMES],
+    [MEASURE_OPTIONS, MEASURE_NAMES],
+    [LAYOUT_OPTIONS, LAYOUT_NAMES],
+    [PROGRESS_OPTIONS, PROGRESS_NAMES],
+  ] as const
+
+  it('names each choice in English as its option’s label does', () => {
+    for (const [options, names] of lists)
+      for (const option of options) expect(english._(names[option.value as keyof typeof names])).toBe(option.label)
+  })
+
+  it('translates each name', () => {
+    for (const [options, names] of lists)
+      for (const option of options)
+        expect(untranslatedWords([pseudo._(names[option.value as keyof typeof names])])).toEqual([])
   })
 })

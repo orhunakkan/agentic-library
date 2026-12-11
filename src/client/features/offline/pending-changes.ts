@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import {
   type BookmarkProblem,
   type BookmarkResult,
@@ -29,7 +30,7 @@ export const PENDING_KEY = 'offline-changes'
 /** The most changes the queue holds; past it, a change made offline is refused. */
 export const MAX_PENDING_CHANGES = 500
 
-export const QUEUE_FULL_TEXT = 'Too many changes are waiting to be saved. Go online to save them.'
+export const QUEUE_FULL = msg`Too many changes are waiting to be saved. Go online to save them.`
 
 /**
  * A change made offline, waiting to be sent. `view` is what the reader saw, so the list can show it offline. A

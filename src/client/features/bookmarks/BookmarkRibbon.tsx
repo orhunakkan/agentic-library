@@ -1,10 +1,13 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Bookmark } from 'lucide-react'
 import { cn } from '~/client/lib/cn'
 import type { BookmarksState } from './use-bookmarks'
 
-const TITLE: Partial<Record<BookmarksState, string>> = {
-  loading: 'Loading your bookmarks…',
-  unavailable: 'Your bookmarks couldn’t be loaded',
+const TITLE: Partial<Record<BookmarksState, MessageDescriptor>> = {
+  loading: msg`Loading your bookmarks…`,
+  unavailable: msg`Your bookmarks couldn’t be loaded`,
 }
 
 export function BookmarkRibbon({
@@ -16,13 +19,15 @@ export function BookmarkRibbon({
   state: BookmarksState
   onToggle: () => void
 }) {
-  const title = TITLE[state] ?? (pressed ? 'Remove bookmark' : 'Bookmark this page')
+  const { t } = useLingui()
+  const message = TITLE[state]
+  const title = message ? t(message) : pressed ? t`Remove bookmark` : t`Bookmark this page`
   return (
     <button
       type="button"
       data-testid="bookmark-toggle"
       aria-pressed={pressed}
-      aria-label="Bookmark this page"
+      aria-label={t`Bookmark this page`}
       title={title}
       disabled={state === 'loading' || state === 'unavailable'}
       onClick={onToggle}

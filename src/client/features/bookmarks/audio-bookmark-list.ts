@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import {
   type CollectionSnapshot,
   type CollectionState,
@@ -34,13 +36,24 @@ export interface NewAudioBookmark {
   label: string
 }
 
-export const AUDIO_PROBLEM_TEXT: Record<BookmarkProblem, string> = {
-  'quota-book': `You’ve reached ${MAX_AUDIO_BOOKMARKS_PER_BOOK.toLocaleString('en-GB')} audio bookmarks in this book.`,
-  'quota-user': `You’ve reached ${MAX_AUDIO_BOOKMARKS_PER_USER.toLocaleString('en-GB')} audio bookmarks.`,
-  signed_out: 'You’ve been signed out. Sign in to keep bookmarks.',
-  not_found: 'That bookmark was already removed.',
-  invalid: 'Couldn’t bookmark that place.',
-  failed: 'Couldn’t save that. Try again.',
+/** The limits, by names a translator reads in the messages. */
+const bookLimit = MAX_AUDIO_BOOKMARKS_PER_BOOK
+const accountLimit = MAX_AUDIO_BOOKMARKS_PER_USER
+
+/** Why an audio bookmark wasn't kept, as the list's toast says it. */
+export const AUDIO_PROBLEM_TEXT: Record<BookmarkProblem, MessageDescriptor> = {
+  'quota-book': msg`${plural(bookLimit, {
+    one: 'You’ve reached # audio bookmark in this book.',
+    other: 'You’ve reached # audio bookmarks in this book.',
+  })}`,
+  'quota-user': msg`${plural(accountLimit, {
+    one: 'You’ve reached # audio bookmark.',
+    other: 'You’ve reached # audio bookmarks.',
+  })}`,
+  signed_out: msg`You’ve been signed out. Sign in to keep bookmarks.`,
+  not_found: msg`That bookmark was already removed.`,
+  invalid: msg`Couldn’t bookmark that place.`,
+  failed: msg`Couldn’t save that. Try again.`,
 }
 
 export type AudioLoadAnswer = NamedLoadAnswer<'bookmarks', AudioBookmarkView>
@@ -49,7 +62,8 @@ export interface AudioDeps {
   load: (book: string) => Promise<AudioLoadAnswer>
   create: (request: AudioBookmarkRequest) => Promise<BookmarkResult<{ bookmark: AudioBookmarkView; created: boolean }>>
   remove: (id: string) => Promise<BookmarkResult<true>>
-  toast: (text: string) => void
+  /** Shows a toast in the page's language. */
+  toast: (message: MessageDescriptor) => void
 }
 
 const ordered = (items: readonly AudioBookmarkItem[]) => [
@@ -73,7 +87,7 @@ export class AudioBookmarkList extends OptimisticCollection<AudioBookmarkView, N
           return { ok: false, problem: result.problem === 'not_found' ? 'failed' : result.problem }
         },
         remove: deps.remove,
-        removed: () => deps.toast('Bookmark removed'),
+        removed: () => deps.toast(msg`Bookmark removed`),
         draft: (input, key) => ({ ...input.view, id: key, status: 'ok', createdAt: new Date().toISOString() }),
         refused: (problem) => deps.toast(AUDIO_PROBLEM_TEXT[problem]),
         order: ordered,
@@ -93,7 +107,8 @@ export class AudioBookmarkList extends OptimisticCollection<AudioBookmarkView, N
   async bookmark(input: NewAudioBookmark): Promise<void> {
     if (this.state === 'signed_out') return
     const { saved } = this.add(input)
-    this.deps.toast(`Moment bookmarked · ${input.label}`)
+    const { label } = input
+    this.deps.toast(msg`Moment bookmarked · ${label}`)
     await saved
   }
 }

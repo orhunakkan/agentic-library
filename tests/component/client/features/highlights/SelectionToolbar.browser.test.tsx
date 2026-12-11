@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { SelectionToolbar } from '~/client/features/highlights/SelectionToolbar'
 import type { LookupTarget } from '~/client/features/lookup/lookup-answers'
 import type { PageRoot } from '~/client/features/reader/Page'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 const PHONE = { width: 390, height: 844 }
@@ -213,5 +214,77 @@ describe('SelectionToolbar when the window changes size', () => {
     await page.viewport(PHONE.width, PHONE.height)
     await expect.poll(() => toolbarBox().width).toBe(PHONE.width - 2 * GAP)
     expectOnScreen(toolbarBox())
+  })
+})
+
+/** A page with the toolbar over it, offering read-along listening and Explain as `explainBusy` leaves it. */
+function TextPage({ text, explainBusy, narrated }: { text: string; explainBusy: boolean; narrated: boolean }) {
+  const area = useRef<HTMLDivElement>(null)
+  const rootOf = useCallback((node: Node): PageRoot | null => {
+    const el = area.current
+    return el?.contains(node) ? { el, path: PAGE_PATH } : null
+  }, [])
+  return (
+    <>
+      <div ref={area}>
+        <p>{text}</p>
+      </div>
+      <SelectionToolbar
+        area={area}
+        rootOf={rootOf}
+        highlighting
+        onAsk={vi.fn()}
+        onExplain={vi.fn()}
+        explainDisabled={explainBusy}
+        onHighlight={vi.fn()}
+        onReadAloud={vi.fn()}
+        listensAt={() => narrated}
+        onListen={vi.fn()}
+        lang="en"
+        onLookUp={vi.fn()}
+      />
+    </>
+  )
+}
+
+/** Selects the first `length` characters of the page's paragraph. */
+function selectStart(length: number) {
+  const text = document.querySelector('p')?.firstChild
+  if (!(text instanceof Text)) throw new Error('The page has no text to select')
+  const range = document.createRange()
+  range.setStart(text, 0)
+  range.setEnd(text, length)
+  document.getSelection()?.removeAllRanges()
+  document.getSelection()?.addRange(range)
+}
+
+/** Every state the toolbar shows, for its text in English and in the pseudo-locale: the words it offers, on a wide screen. */
+const TOOLBAR_STATES: [string, { text: string; length: number; explainBusy: boolean; narrated: boolean }][] = [
+  ['a word', { text: SENTENCE, length: 'Whoso'.length, explainBusy: false, narrated: false }],
+  [
+    'a sentence on a narrated page, while an answer is under way',
+    { text: SENTENCE, length: SENTENCE.length, explainBusy: true, narrated: true },
+  ],
+  [
+    'a passage too long to highlight',
+    { text: `${SENTENCE} `.repeat(100), length: 4_500, explainBusy: false, narrated: false },
+  ],
+]
+
+describe('the selection toolbar’s text', () => {
+  it.each(TOOLBAR_STATES)('reads in English as it did before translation: %s', async (_name, state) => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    mount(<TextPage {...state} />)
+    selectStart(state.length)
+    await expect.element(toolbar).toBeInTheDocument()
+    expect(visibleText(toolbar.element() as HTMLElement)).toMatchSnapshot()
+  })
+
+  it.each(TOOLBAR_STATES)('leaves no English in the pseudo-locale: %s', async (_name, state) => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    mount(<TextPage {...state} />, { locale: 'en-XA' })
+    selectStart(state.length)
+    await expect.element(toolbar).toBeInTheDocument()
+    expect(untranslatedWords(visibleText(toolbar.element() as HTMLElement))).toEqual([])
   })
 })

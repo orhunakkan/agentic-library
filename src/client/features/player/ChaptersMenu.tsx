@@ -1,6 +1,8 @@
 import { Menu } from '@base-ui/react/menu'
+import { useLingui } from '@lingui/react/macro'
 import { Check, ListOrdered } from 'lucide-react'
 import { useCallback } from 'react'
+import { lengthText } from '~/client/lib/format'
 import { partsOf } from './now-playing'
 import { pill } from './PlayerFrames'
 import { usePlayer } from './PlayerProvider'
@@ -12,8 +14,9 @@ const chaptersPopup = menuPopup.replace(
 )
 
 export function ChaptersMenu() {
+  const { t, i18n } = useLingui()
   const player = usePlayer()
-  const { items, current } = partsOf(player.now)
+  const { items, current } = partsOf(player.now, (ms) => lengthText(i18n, ms))
 
   const popupRef = useCallback((el: HTMLDivElement | null) => {
     if (!el) return
@@ -28,11 +31,11 @@ export function ChaptersMenu() {
     <Menu.Root>
       <Menu.Trigger className={pill} data-testid="player-chapters">
         <ListOrdered className="size-4" aria-hidden />
-        Chapters
+        {t`Chapters`}
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="top" align="start" sideOffset={8} collisionPadding={12} className="z-[100]">
-          <Menu.Popup ref={popupRef} aria-label="Chapters" className={chaptersPopup}>
+          <Menu.Popup ref={popupRef} aria-label={t`Chapters`} className={chaptersPopup}>
             <Menu.RadioGroup value={current} onValueChange={(value: string) => player.toPart(value)}>
               {items.map((part) => (
                 <Menu.RadioItem

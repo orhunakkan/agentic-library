@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { isOneOf } from '~/shared/lib/json-shape'
 import { LEADINGS, MEASURES, READER_FONTS, READER_THEMES, type SyncedSettings } from '~/shared/sync/sync'
 
@@ -66,6 +68,35 @@ export const PROGRESS_OPTIONS: { value: ProgressMode; label: string }[] = [
   { value: 'percent', label: 'Percent' },
   { value: 'time', label: 'Time left' },
 ]
+
+/**
+ * The names the reading settings show for each choice, in the reader's language. The options' `label`s above are the
+ * English the home page's preview of the settings shows.
+ */
+export const THEME_NAMES: Record<ReaderTheme, MessageDescriptor> = {
+  light: msg`Light`,
+  sepia: msg`Sepia`,
+  dark: msg`Dark`,
+}
+export const LEADING_NAMES: Record<Leading, MessageDescriptor> = {
+  compact: msg`Compact`,
+  normal: msg({ message: 'Normal', comment: 'Line spacing between compact and relaxed' }),
+  relaxed: msg`Relaxed`,
+}
+export const MEASURE_NAMES: Record<Measure, MessageDescriptor> = {
+  narrow: msg`Narrow`,
+  normal: msg({ message: 'Normal', comment: 'Page width between narrow and wide' }),
+  wide: msg`Wide`,
+}
+export const LAYOUT_NAMES: Record<ReaderLayout, MessageDescriptor> = {
+  pages: msg({ message: 'Pages', comment: 'Reading mode: one page at a time' }),
+  scroll: msg({ message: 'Scroll', comment: 'Reading mode: the pages in one scrolling column' }),
+}
+export const PROGRESS_NAMES: Record<ProgressMode, MessageDescriptor> = {
+  page: msg({ message: 'Page', comment: 'What the progress line shows: the page in the chapter' }),
+  percent: msg`Percent`,
+  time: msg`Time left`,
+}
 
 export const DEFAULT_PREFS: ReaderPrefs = {
   theme: 'light',

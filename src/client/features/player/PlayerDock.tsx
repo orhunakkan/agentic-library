@@ -1,9 +1,10 @@
+import { useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { RotateCcw, RotateCw, SkipBack, SkipForward, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { SpeechDock } from '~/client/features/read-aloud/SpeechDock'
 import { SpeechSheet } from '~/client/features/read-aloud/SpeechSheet'
-import { formatClock, formatDuration } from '~/client/lib/format'
+import { formatClock, lengthText } from '~/client/lib/format'
 import { BookmarkMomentButton } from './BookmarkMomentButton'
 import { ChaptersMenu } from './ChaptersMenu'
 import { ListeningBookmarks } from './ListeningBookmarks'
@@ -24,7 +25,6 @@ import { usePlayer } from './PlayerProvider'
 import { readHref, readLabel } from './read-link'
 import { SleepMenu } from './SleepMenu'
 import { SpeedMenu } from './SpeedMenu'
-import { label } from './sleep'
 
 export function PlayerDock() {
   const player = usePlayer()
@@ -45,23 +45,26 @@ export function PlayerDock() {
 }
 
 function AudioDock() {
+  const { t } = useLingui()
   const player = usePlayer()
   const { current, book } = player
   if (!current || !book) return null
+  const { number } = current
+  const bookTitle = book.title
   const ratio = player.durationMs > 0 ? Math.min(1, player.positionMs / player.durationMs) : 0
   return (
-    <DockFrame label="Audio player" ratio={ratio}>
+    <DockFrame label={t`Audio player`} ratio={ratio}>
       <DockSummary
         onOpen={() => player.setExpanded(true)}
         cover={book}
         title={current.title}
-        subtitle={`Chapter ${current.number} · ${book.title}`}
+        subtitle={t`Chapter ${number} · ${bookTitle}`}
       />
       <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
           onClick={() => player.skip(-15_000)}
-          aria-label="Back 15 seconds"
+          aria-label={t`Back 15 seconds`}
           className={dockButton}
           data-testid="player-back"
         >
@@ -71,7 +74,7 @@ function AudioDock() {
         <button
           type="button"
           onClick={() => player.skip(15_000)}
-          aria-label="Forward 15 seconds"
+          aria-label={t`Forward 15 seconds`}
           className={dockButton}
           data-testid="player-forward"
         >
@@ -79,7 +82,7 @@ function AudioDock() {
         </button>
       </div>
       <BookmarkMomentButton variant="dock" book={book.slug} />
-      <SleepBadge text={label(player.sleep, 'episode')} />
+      <SleepBadge sleep={player.sleep} part="episode" />
       <span
         className="hidden min-w-[96px] text-right text-[13px] text-subtle tabular sm:block"
         data-testid="player-time"
@@ -89,7 +92,7 @@ function AudioDock() {
       <button
         type="button"
         onClick={player.close}
-        aria-label="Close player"
+        aria-label={t`Close player`}
         className={dockButton}
         data-testid="player-close"
       >
@@ -100,6 +103,7 @@ function AudioDock() {
 }
 
 function ExpandedPlayer() {
+  const { t, i18n } = useLingui()
   const player = usePlayer()
   const router = useRouter()
   const { current, book } = player
@@ -111,23 +115,26 @@ function ExpandedPlayer() {
   const { pageHref } = current
   /** The saved place is read when the button is pressed, so a page read since the sheet opened counts. */
   const goToPage = pageHref ? () => open(readHref(pageHref)) : undefined
-  const goToLabel = pageHref ? readLabel(pageHref, book.slug) : undefined
+  const goToLabel = pageHref ? t(readLabel(pageHref, book.slug)) : undefined
+  const { number } = current
+  const position = formatClock(player.positionMs)
+  const duration = formatClock(player.durationMs)
 
   return (
     <SheetFrame cover={book} onClose={player.close} onToggle={player.toggle}>
       <p className="eyebrow text-accent" data-testid="player-chapter-number">
-        Chapter {current.number}
+        {t`Chapter ${number}`}
       </p>
       <SheetTitle onClick={goToPage ?? (() => open(book.href))}>{current.title}</SheetTitle>
       <p className="mt-3 text-[15px] text-muted tabular" data-testid="player-duration">
-        {formatDuration(current.durationMs)}
+        {lengthText(i18n, current.durationMs)}
       </p>
 
       <ProgressSlider
         value={player.positionMs}
         max={player.durationMs}
         step={1000}
-        valueText={`${formatClock(player.positionMs)} of ${formatClock(player.durationMs)}`}
+        valueText={t`${position} of ${duration}`}
         onChange={player.seek}
       />
       <div className="mt-2 flex justify-between text-[13px] text-muted tabular">
@@ -142,7 +149,7 @@ function ExpandedPlayer() {
           type="button"
           onClick={player.prev}
           disabled={!player.hasPrev}
-          aria-label="Previous"
+          aria-label={t`Previous`}
           className={roundButton}
           data-testid="player-previous"
         >
@@ -152,28 +159,28 @@ function ExpandedPlayer() {
           type="button"
           onClick={() => player.skip(-15_000)}
           className={pill}
-          aria-label="Back 15s"
+          aria-label={t`Back 15s`}
           data-testid="player-back"
         >
           <RotateCcw className="size-4" aria-hidden />
-          15s
+          {t`15s`}
         </button>
         <PlayButton size="lg" playing={player.playing} onClick={player.toggle} />
         <button
           type="button"
           onClick={() => player.skip(15_000)}
           className={pill}
-          aria-label="Forward 15s"
+          aria-label={t`Forward 15s`}
           data-testid="player-forward"
         >
-          15s
+          {t`15s`}
           <RotateCw className="size-4" aria-hidden />
         </button>
         <button
           type="button"
           onClick={player.next}
           disabled={!player.hasNext}
-          aria-label="Next"
+          aria-label={t`Next`}
           className={roundButton}
           data-testid="player-next"
         >

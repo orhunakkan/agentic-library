@@ -366,7 +366,7 @@ describe('starting', () => {
     const t = setup({ voices: [voice('Yelda', { lang: 'tr-TR' })] })
     await t.start(page(0, 'history', 1))
     expect(t.texts()).toEqual([])
-    expect(t.state()).toMatchObject({ book: null, problem: { kind: 'no-voice', language: 'English' } })
+    expect(t.state()).toMatchObject({ book: null, problem: { kind: 'no-voice', language: 'en' } })
   })
 
   it('closes on a 404, and on a failed first load, saying why', async () => {

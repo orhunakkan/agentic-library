@@ -1,7 +1,10 @@
-import { PROBLEM_TEXT as BOOKMARK_TEXT } from '~/client/features/bookmarks/bookmark-list'
-import { PROBLEM_TEXT as HIGHLIGHT_TEXT } from '~/client/features/highlights/highlight-list'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import { ACCOUNT_KEY } from '~/client/features/sync/local'
 import { browserStorage, readItem } from '~/client/lib/storage-keys'
+import { MAX_BOOKMARKS_PER_BOOK, MAX_BOOKMARKS_PER_USER } from '~/shared/bookmarks/bookmarks'
+import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { refreshMarksIfDownloaded } from './marks-store'
 import {
   announcePendingSent,
@@ -71,21 +74,13 @@ export function createPendingSender(deps: PendingSenderDeps) {
   }
 }
 
-const PAGE_CHANGED = 'the page has changed since it was downloaded'
+/** Why a change made offline was refused, as the reader is told it. */
+type Reason = 'gone' | 'quota-book' | 'quota-user' | 'page'
 
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+/** The kinds of change a refusal names: a new highlight or bookmark, or a change to one. */
+type Noun = 'highlight' | 'highlight change' | 'bookmark' | 'bookmark change'
 
-/** Why a change made offline was refused, as the end of a sentence. */
-function reasonFor({ change, problem }: Refusal): string {
-  const bookmark = change.kind.startsWith('bookmark')
-  if (problem === 'not_found') return 'the book is no longer available'
-  if (problem === 'quota-book' || problem === 'quota-user') {
-    return lowerFirst(bookmark ? BOOKMARK_TEXT[problem] : HIGHLIGHT_TEXT[problem])
-  }
-  return bookmark ? 'the page is no longer in the book' : PAGE_CHANGED
-}
-
-const NOUN: Record<PendingChange['kind'], string> = {
+const NOUN: Record<PendingChange['kind'], Noun> = {
   'highlight-create': 'highlight',
   'highlight-update': 'highlight change',
   'highlight-delete': 'highlight change',
@@ -93,12 +88,115 @@ const NOUN: Record<PendingChange['kind'], string> = {
   'bookmark-delete': 'bookmark change',
 }
 
+function reasonFor({ problem }: Refusal): Reason {
+  if (problem === 'not_found') return 'gone'
+  return problem === 'quota-book' || problem === 'quota-user' ? problem : 'page'
+}
+
 /**
- * The one toast saying which changes made offline the server refused, and why: a sentence for each kind of change and
- * reason, such as "1 highlight made offline couldn’t be saved: the page has changed since it was downloaded."
+ * The sentence for `count` changes of one kind refused for one reason. `max` is the limit a quota reason names,
+ * written as the page's locale writes numbers. Each kind and reason is a whole sentence, so a translation can fit
+ * its words to the count.
  */
-export function refusalText(refused: readonly Refusal[]): string | null {
-  const counts = new Map<string, { noun: string; reason: string; count: number }>()
+function refusalSentence(noun: Noun, reason: Reason, count: number, max: string): MessageDescriptor {
+  switch (`${noun}:${reason}`) {
+    case 'highlight:gone':
+      return msg`${plural(count, {
+        one: '# highlight made offline couldn’t be saved: the book is no longer available.',
+        other: '# highlights made offline couldn’t be saved: the book is no longer available.',
+      })}`
+    case 'highlight:quota-book':
+      return msg`${plural(count, {
+        one: `# highlight made offline couldn’t be saved: you’ve reached ${max} highlights in this book.`,
+        other: `# highlights made offline couldn’t be saved: you’ve reached ${max} highlights in this book.`,
+      })}`
+    case 'highlight:quota-user':
+      return msg`${plural(count, {
+        one: `# highlight made offline couldn’t be saved: you’ve reached ${max} highlights.`,
+        other: `# highlights made offline couldn’t be saved: you’ve reached ${max} highlights.`,
+      })}`
+    case 'highlight:page':
+      return msg`${plural(count, {
+        one: '# highlight made offline couldn’t be saved: the page has changed since it was downloaded.',
+        other: '# highlights made offline couldn’t be saved: the page has changed since it was downloaded.',
+      })}`
+    case 'highlight change:gone':
+      return msg`${plural(count, {
+        one: '# highlight change made offline couldn’t be saved: the book is no longer available.',
+        other: '# highlight changes made offline couldn’t be saved: the book is no longer available.',
+      })}`
+    case 'highlight change:quota-book':
+      return msg`${plural(count, {
+        one: `# highlight change made offline couldn’t be saved: you’ve reached ${max} highlights in this book.`,
+        other: `# highlight changes made offline couldn’t be saved: you’ve reached ${max} highlights in this book.`,
+      })}`
+    case 'highlight change:quota-user':
+      return msg`${plural(count, {
+        one: `# highlight change made offline couldn’t be saved: you’ve reached ${max} highlights.`,
+        other: `# highlight changes made offline couldn’t be saved: you’ve reached ${max} highlights.`,
+      })}`
+    case 'highlight change:page':
+      return msg`${plural(count, {
+        one: '# highlight change made offline couldn’t be saved: the page has changed since it was downloaded.',
+        other: '# highlight changes made offline couldn’t be saved: the page has changed since it was downloaded.',
+      })}`
+    case 'bookmark:gone':
+      return msg`${plural(count, {
+        one: '# bookmark made offline couldn’t be saved: the book is no longer available.',
+        other: '# bookmarks made offline couldn’t be saved: the book is no longer available.',
+      })}`
+    case 'bookmark:quota-book':
+      return msg`${plural(count, {
+        one: `# bookmark made offline couldn’t be saved: you’ve reached ${max} bookmarks in this book.`,
+        other: `# bookmarks made offline couldn’t be saved: you’ve reached ${max} bookmarks in this book.`,
+      })}`
+    case 'bookmark:quota-user':
+      return msg`${plural(count, {
+        one: `# bookmark made offline couldn’t be saved: you’ve reached ${max} bookmarks.`,
+        other: `# bookmarks made offline couldn’t be saved: you’ve reached ${max} bookmarks.`,
+      })}`
+    case 'bookmark:page':
+      return msg`${plural(count, {
+        one: '# bookmark made offline couldn’t be saved: the page is no longer in the book.',
+        other: '# bookmarks made offline couldn’t be saved: the page is no longer in the book.',
+      })}`
+    case 'bookmark change:gone':
+      return msg`${plural(count, {
+        one: '# bookmark change made offline couldn’t be saved: the book is no longer available.',
+        other: '# bookmark changes made offline couldn’t be saved: the book is no longer available.',
+      })}`
+    case 'bookmark change:quota-book':
+      return msg`${plural(count, {
+        one: `# bookmark change made offline couldn’t be saved: you’ve reached ${max} bookmarks in this book.`,
+        other: `# bookmark changes made offline couldn’t be saved: you’ve reached ${max} bookmarks in this book.`,
+      })}`
+    case 'bookmark change:quota-user':
+      return msg`${plural(count, {
+        one: `# bookmark change made offline couldn’t be saved: you’ve reached ${max} bookmarks.`,
+        other: `# bookmark changes made offline couldn’t be saved: you’ve reached ${max} bookmarks.`,
+      })}`
+    default:
+      return msg`${plural(count, {
+        one: '# bookmark change made offline couldn’t be saved: the page is no longer in the book.',
+        other: '# bookmark changes made offline couldn’t be saved: the page is no longer in the book.',
+      })}`
+  }
+}
+
+/** The limit a quota reason names, for highlights or bookmarks. */
+function limitOf(noun: Noun, reason: Reason): number {
+  const bookmark = noun.startsWith('bookmark')
+  if (reason === 'quota-book') return bookmark ? MAX_BOOKMARKS_PER_BOOK : MAX_HIGHLIGHTS_PER_BOOK
+  return bookmark ? MAX_BOOKMARKS_PER_USER : MAX_HIGHLIGHTS_PER_USER
+}
+
+/**
+ * Which changes made offline the server refused, and why, for one toast in `locale`: a sentence for each kind of
+ * change and reason, such as "1 highlight made offline couldn’t be saved: the page has changed since it was
+ * downloaded." None when nothing was refused.
+ */
+export function refusalText(refused: readonly Refusal[], locale = 'en'): MessageDescriptor[] {
+  const counts = new Map<string, { noun: Noun; reason: Reason; count: number }>()
   for (const refusal of refused) {
     const noun = NOUN[refusal.change.kind]
     const reason = reasonFor(refusal)
@@ -107,13 +205,10 @@ export function refusalText(refused: readonly Refusal[]): string | null {
     group.count++
     counts.set(key, group)
   }
-  if (counts.size === 0) return null
-  return [...counts.values()]
-    .map(({ noun, reason, count }) => {
-      const sentence = `${count} ${count === 1 ? noun : `${noun}s`} made offline couldn’t be saved: ${reason}`
-      return sentence.endsWith('.') ? sentence : `${sentence}.`
-    })
-    .join(' ')
+  const numbers = new Intl.NumberFormat(intlLocale(locale))
+  return [...counts.values()].map(({ noun, reason, count }) =>
+    refusalSentence(noun, reason, count, numbers.format(limitOf(noun, reason))),
+  )
 }
 
 /**
@@ -127,21 +222,21 @@ export function afterDrain({
 }: {
   refresh: (book: string, account: string) => Promise<unknown>
   announce: () => void
-  toast: (text: string) => void
+  /** Tells the reader about the refused changes, never none. */
+  toast: (refused: readonly Refusal[]) => void
 }) {
   return async (account: string, answer: DrainAnswer): Promise<void> => {
     for (const book of answer.books) await refresh(book, account).catch(() => {})
     announce()
-    const text = refusalText(answer.refused)
-    if (text) toast(text)
+    if (answer.refused.length > 0) toast(answer.refused)
   }
 }
 
 /**
  * This browser's sender: the queue in `localStorage`, the reader's own clients, the page's timers, and the snapshots
- * of downloaded books, loaded again from the server after a drain. `say` shows a toast.
+ * of downloaded books, loaded again from the server after a drain. `say` tells the reader about refused changes.
  */
-export function browserPendingSender(say: (text: string) => void) {
+export function browserPendingSender(say: (refused: readonly Refusal[]) => void) {
   return createPendingSender({
     queue: pendingChanges,
     senders: clientSenders,

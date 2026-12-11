@@ -1,0 +1,201 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: after saving a new card 1`] = `
+[
+  "New card",
+  "Card saved",
+  "On this page",
+  "Green highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "Note: Á ńóţé óń ţĥé ṕáĝé.",
+  "#ţĥéḿé",
+  "#ŕéŕéáð",
+  "Ćĥ. 1 · ṕ. 2Edit noteTagsMake cardDelete",
+  "Export as MarkdownAll highlights",
+  "Tags",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: asking to confirm deleting a highlight with a note 1`] = `
+[
+  "New card",
+  "On this page",
+  "Green highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "Note: Á ńóţé óń ţĥé ṕáĝé.",
+  "#ţĥéḿé",
+  "#ŕéŕéáð",
+  "Ćĥ. 1 · ṕ. 2Edit noteTagsMake cardDelete highlight and note?",
+  "Export as MarkdownAll highlights",
+  "Tags",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: editing a note 1`] = `
+[
+  "New card",
+  "On this page",
+  "Green highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "Note",
+  "SaveCancel",
+  "#ţĥéḿé",
+  "#ŕéŕéáð",
+  "Ćĥ. 1 · ṕ. 2Delete",
+  "Export as MarkdownAll highlights",
+  "Tags",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: editing tags 1`] = `
+[
+  "New card",
+  "On this page",
+  "Green highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "Note: Á ńóţé óń ţĥé ṕáĝé.",
+  "Tags",
+  "SaveCancel",
+  "Ćĥ. 1 · ṕ. 2Delete",
+  "Export as MarkdownAll highlights",
+  "One-word tags",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: loading 1`] = `
+[
+  "Loading your highlights…",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: making a card from a highlight 1`] = `
+[
+  "New card",
+  "On this page",
+  "Green highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "Front",
+  "0 / 200",
+  "Back",
+  "66 / 500",
+  "Save cardCancel",
+  "Ćĥ. 1 · ṕ. 2Delete",
+  "Export as MarkdownAll highlights",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: offline, with changes saved later 1`] = `
+[
+  "Offline. Changes are saved when you’re back online.",
+  "On this page",
+  "Green highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "Note: Á ńóţé óń ţĥé ṕáĝé.",
+  "#ţĥéḿé",
+  "#ŕéŕéáð",
+  "Ćĥ. 1 · ṕ. 2Edit noteTagsDelete",
+  "Export as MarkdownAll highlights",
+  "Tags",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: offline, with nothing kept 1`] = `
+[
+  "Highlights show here when you’re back online.",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: refusing a bad tag 1`] = `
+[
+  "New card",
+  "On this page",
+  "Green highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "Note: Á ńóţé óń ţĥé ṕáĝé.",
+  "Tags",
+  "Tags are single words of up to 32 letters, numbers, hyphens or underscores, ten at most.",
+  "SaveCancel",
+  "Ćĥ. 1 · ṕ. 2Delete",
+  "Export as MarkdownAll highlights",
+  "One-word tags",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: signed out 1`] = `
+[
+  "Sign in to highlight passages and keep notes on this book.",
+  "Sign in",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: unavailable 1`] = `
+[
+  "Your highlights couldn’t be loaded.",
+  "Retry",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: with a long passage shown whole 1`] = `
+[
+  "New card",
+  "3.Óń Ḿéḿóŕý",
+  "Yellow highlight:",
+  "Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ.",
+  "Show less",
+  "Ćĥ. 3 · ṕ. 4Add noteTagsMake cardDelete",
+  "Export as MarkdownAll highlights",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: with highlights here, in a chapter and no longer found 1`] = `
+[
+  "New card",
+  "On this page",
+  "Green highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "Note: Á ńóţé óń ţĥé ṕáĝé.",
+  "#ţĥéḿé",
+  "#ŕéŕéáð",
+  "Ćĥ. 1 · ṕ. 2Edit noteTagsMake cardDelete",
+  "3.Óń Ḿéḿóŕý",
+  "Yellow highlight:",
+  "Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ. Á ļóńĝ ļíńé óƒ ţéхţ.",
+  "Show more",
+  "Ćĥ. 3 · ṕ. 4Add noteTagsMake cardDelete",
+  "Passages no longer found",
+  "Pink highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "This passage changed or moved, so it can’t be shown on the page.",
+  "Note: Ķéṕţ ńóţé.",
+  "Delete",
+  "Export as MarkdownAll highlights",
+  "Tags",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: with no highlights 1`] = `
+[
+  "New card",
+  "Select text on the page to highlight it or add a note.",
+  "Export as MarkdownAll highlights",
+]
+`;
+
+exports[`the Highlights tab’s text > reads in English as it did before translation: writing a new card 1`] = `
+[
+  "Front",
+  "0 / 200",
+  "Back",
+  "0 / 500",
+  "Save cardCancel",
+  "On this page",
+  "Green highlight:",
+  "Ĥíšţóŕý íš ţĥé ḿéḿóŕý óƒ ţĥíńĝš šáíð áńð ðóńé.",
+  "Note: Á ńóţé óń ţĥé ṕáĝé.",
+  "#ţĥéḿé",
+  "#ŕéŕéáð",
+  "Ćĥ. 1 · ṕ. 2Edit noteTagsMake cardDelete",
+  "Export as MarkdownAll highlights",
+  "Tags",
+]
+`;

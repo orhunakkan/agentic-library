@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { LOCAL_NOTE } from '~/client/features/read-aloud/messages'
+import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import {
   deviceVoice,
   type FakeSpeech,
   fakeSpeech,
   mountReadAloud,
   openSheet,
+  openSheetIn,
   readAloudSheet as sheet,
 } from '../../../../support/client/read-aloud'
 
@@ -102,7 +104,7 @@ describe('VoiceMenu', () => {
     await openSheet()
     await openMenu()
     await expect.element(menu.getByText('Folio voice', { exact: true })).toBeVisible()
-    await expect.element(menu.getByText(startsWith(LOCAL_NOTE))).toBeVisible()
+    await expect.element(menu.getByText(startsWith(testI18n('en')._(LOCAL_NOTE)))).toBeVisible()
     await expect.element(menu.getByRole('menuitem', { name: 'Credits' })).toBeVisible()
     const cori = download('Cori')
     await expect.element(cori.getByText(/^Download · About \d+ MB$/)).toBeVisible()
@@ -184,5 +186,100 @@ describe('VoiceMenu', () => {
     await expect.element(option('Samantha')).toBeVisible()
     await expect.element(menu.getByTestId('voice-group-openai')).not.toBeInTheDocument()
     await expect.element(menu.getByTestId('voice-group-endpoint')).not.toBeInTheDocument()
+  })
+})
+
+/** The device's voices, accented as data is: one from the United States, one British, one online from Microsoft. */
+const ACCENTED_VOICES = [
+  deviceVoice('Śàḿàńţĥà', 'en-US'),
+  deviceVoice('Đàńĩéĺ', 'en-GB'),
+  deviceVoice('Ḿĩćŕőśőƒţ Àŕĩà', 'en-US', { localService: false, voiceURI: 'Microsoft Aria' }),
+]
+
+/**
+ * Words in the menu that aren't its own: the Folio voices' names, as their makers named them; Folio, ElevenLabs,
+ * OpenAI and Microsoft, which are names; "about", in the price of an hour of ElevenLabs, which the API keys page
+ * shares and translates; and region names, which Intl writes in the page's language but, having no data for the
+ * pseudo-locale, writes in English there. Without the app's CSS, which puts a voice's details on a line of their own,
+ * Cori's name runs into its region.
+ */
+const NOT_THE_MENUS = [
+  ...['Folio', 'ElevenLabs', 'OpenAI', 'Microsoft', 'LJSpeech', 'Mike', 'Cori', 'Alba'],
+  ...['United', 'States', 'Kingdom', 'CoriUnited'],
+]
+
+/** A voice from ElevenLabs, as the server lists it, with an accented name, accent and gender, as data. */
+const ELEVENLABS_VOICE = { id: 'v1', name: 'Ŕàćĥéĺ', accent: 'àḿéŕĩćàń', gender: 'ƒéḿàĺé', languages: ['en'] }
+
+/** Every state the menu shows, for its text in English and in the pseudo-locale, and how to set up speech for it. */
+const TEXT_STATES: [string, () => Parameters<typeof fakeSpeech>[0]][] = [
+  ['with the device’s voices, one of them online', () => ({ voices: ACCENTED_VOICES })],
+  ['with no voice listed', () => ({ voices: [] })],
+  [
+    'offering the Folio voices, OpenAI’s and the endpoint’s',
+    () => ({
+      voices: ACCENTED_VOICES.slice(0, 1),
+      folio: true,
+      keys: { state: 'ready', openai: ['ḿàŕĩń'], endpoint: { host: 'ķőķőŕő.éxàḿƥĺé', voices: ['àƒ_ĥéàŕţ'] } },
+    }),
+  ],
+  [
+    'offering the Folio voices offline',
+    () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      return { voices: ACCENTED_VOICES.slice(0, 1), folio: true }
+    },
+  ],
+  [
+    'with a Folio voice downloaded',
+    () => ({ voices: ACCENTED_VOICES.slice(0, 1), folio: true, downloaded: ['en_GB-cori-medium'] }),
+  ],
+  ['with no ElevenLabs key', () => ({ voices: ACCENTED_VOICES.slice(0, 1), cloud: { state: 'no_key' } })],
+  ['loading the ElevenLabs voices', () => ({ voices: ACCENTED_VOICES.slice(0, 1), cloud: 'loading' })],
+  [
+    'when the ElevenLabs voices can’t load',
+    () => ({ voices: ACCENTED_VOICES.slice(0, 1), cloud: { state: 'unavailable' } }),
+  ],
+  [
+    'when the ElevenLabs key can’t read voices',
+    () => ({ voices: ACCENTED_VOICES.slice(0, 1), cloud: { state: 'permission' } }),
+  ],
+  [
+    'with no ElevenLabs voices',
+    () => ({ voices: ACCENTED_VOICES.slice(0, 1), cloud: { state: 'ready', voices: [], model: 'eleven_flash_v2_5' } }),
+  ],
+  [
+    'with the ElevenLabs voices',
+    () => ({
+      voices: ACCENTED_VOICES.slice(0, 1),
+      cloud: { state: 'ready', voices: [ELEVENLABS_VOICE], model: 'eleven_flash_v2_5' },
+    }),
+  ],
+]
+
+describe('VoiceMenu’s text', () => {
+  async function reach(locale: TestLocale, setUp: (typeof TEXT_STATES)[number][1]) {
+    const fake = fakeSpeech({ accented: true, ...setUp() })
+    speech.current = fake
+    await mountReadAloud('/library/emerson/essays', { locale })
+    await openSheetIn(fake)
+    await page.getByTestId('voice-menu').click()
+    await expect.element(page.getByRole('menu')).toBeVisible()
+  }
+
+  /** The Voice button and its menu: the rest of the sheet is SpeechSheet's to check. */
+  const menuText = () => [
+    ...visibleText(page.getByTestId('voice-menu').element() as HTMLElement),
+    ...visibleText(page.getByRole('menu').element() as HTMLElement),
+  ]
+
+  it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, setUp) => {
+    await reach('en', setUp)
+    expect(menuText()).toMatchSnapshot()
+  })
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, setUp) => {
+    await reach('en-XA', setUp)
+    expect(untranslatedWords(menuText(), NOT_THE_MENUS)).toEqual([])
   })
 })
