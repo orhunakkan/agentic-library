@@ -16,6 +16,7 @@ const DOCS = [
   'SECURITY.md',
   '.github/pull_request_template.md',
   'docs/data-inventory.md',
+  'docs/threat-model.md',
 ]
 const ISSUE_FORMS = ['config.yml', 'bug_report.yml', 'feature_request.yml'].map(
   (name) => `.github/ISSUE_TEMPLATE/${name}`,
@@ -86,6 +87,28 @@ function unknownScripts(file: string, text: string, scripts: ReadonlySet<string>
   return [...new Set(names)]
     .filter((name) => !scripts.has(name) && !PNPM_COMMANDS.has(name))
     .map((name) => `${file} shows pnpm ${name}, which isn't a script in package.json`)
+}
+
+/** The bullets listed under each "Open risks:" in a threat model, each with its continuation lines joined. */
+function openRisks(text: string): string[] {
+  const sections = text.split(/(?:^|\n)Open risks:\n/).slice(1)
+  return sections.flatMap((section) => {
+    const list = section.split(/\n(?=\S)(?!- )/)[0] ?? ''
+    return list
+      .split(/\n(?=- )/)
+      .map((bullet) => bullet.trim().replace(/\s*\n\s*/g, ' '))
+      .filter(Boolean)
+  })
+}
+
+const ISSUE_LINK = /\[#(\d+)\]\(https:\/\/github\.com\/orhunakkan\/agentic-library\/issues\/(\d+)\)/
+
+/** Each open risk that links no issue of this repository, or links one under another number than it shows. */
+function unlinkedRisks(text: string): string[] {
+  return openRisks(text).filter((risk) => {
+    const link = ISSUE_LINK.exec(risk)
+    return !link || link[1] !== link[2]
+  })
 }
 
 function billingWords(file: string, text: string): string[] {
@@ -174,7 +197,33 @@ describe('the contributor docs', () => {
   })
 })
 
+describe('the threat model', () => {
+  it('links an issue from each open risk', () => {
+    const text = read('docs/threat-model.md')
+    expect(openRisks(text).length).toBeGreaterThan(5)
+    expect(unlinkedRisks(text)).toEqual([])
+  })
+})
+
 describe('each check fails on a doc that drifted', () => {
+  it('names an open risk with no issue, or with a link that shows another number', () => {
+    const text = [
+      'Open risks:',
+      '',
+      '- One that is tracked:',
+      '  [#1](https://github.com/orhunakkan/agentic-library/issues/1).',
+      '- One that was never filed.',
+      '- One whose link went astray: [#3](https://github.com/orhunakkan/agentic-library/issues/4).',
+      '',
+      'Accepted: something [#9](https://github.com/orhunakkan/agentic-library/issues/9).',
+    ].join('\n')
+    expect(openRisks(text)).toHaveLength(3)
+    expect(unlinkedRisks(text)).toEqual([
+      '- One that was never filed.',
+      '- One whose link went astray: [#3](https://github.com/orhunakkan/agentic-library/issues/4).',
+    ])
+  })
+
   it('names a broken relative link, and ignores web links and anchors', () => {
     const text =
       'See [docs](docs/missing.md), [the guide](CONTRIBUTING.md#setup), [site](https://x.org) and [top](#top).'

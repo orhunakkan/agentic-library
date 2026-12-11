@@ -1,0 +1,163 @@
+# Threat model
+
+What an attacker could want from a Folio server, the ways in, what stands in the way, and what is still open. It's
+organised by entry point, with each threat named by its STRIDE letter: **S**poofing, **T**ampering, **R**epudiation,
+**I**nformation disclosure, **D**enial of service, **E**levation of privilege. Each open risk links the issue that
+tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To report a vulnerability, see
+[SECURITY.md](../SECURITY.md).
+
+## Assets
+
+- **Accounts**: usernames, password hashes, sessions, passkeys, access tokens, e-reader keys, roles. An admin account
+  reaches every other account's metadata and can delete accounts.
+- **Books**: readers' private books, articles and their pictures, kept in Postgres.
+- **Readers' AI keys**: Anthropic, OpenAI, ElevenLabs and endpoint keys, which cost the reader money if stolen.
+- **Notes**: highlights, notes, journals, Ask conversations, flashcards: what a reader thinks, which they'd least want
+  read by someone else.
+- **Audiobooks**: the uploaded audio in `AUDIOBOOKS_DIR`, large and the reader's own.
+- **The server**: its disk, memory and outbound network, which fetching and uploads could be turned against.
+
+## Defences every entry point shares
+
+- **Sessions.** A 32-byte random token in an `HttpOnly`, `Secure`, `SameSite=Lax` `__Host-` cookie; the database keeps
+  only its SHA-256. 30 days at most, 7 days idle. `src/server/auth.ts`, `src/server/security.ts`,
+  `src/server/sessions.ts`.
+- **Passwords.** argon2id (64 MiB, t=3), at least 15 characters, rehashed when the parameters change; a dummy hash for
+  unknown usernames, so timing doesn't tell them apart. `src/server/passwords.ts`, `src/server/sign-in.ts`.
+- **Sign-in limits.** 5 failures per username or 30 per IP in 15 minutes block for 15 minutes, kept in Postgres.
+  `src/server/rate-limit.ts`, `src/server/login-attempts.ts`.
+- **Permissions.** One role table, deny by default: `can()` in `src/shared/permissions.ts`, enforced by `requires()` on
+  the server; a repo test refuses `role === 'admin'`.
+- **Cross-site requests.** Every write checks `Origin` (or `Sec-Fetch-Site`) against the app's origin
+  (`isSameOrigin`, `src/server/security.ts`), on the cookie routes in `src/server/signed-in.ts` and the account,
+  sign-up, email, passkey and single sign-on forms. Server functions only read.
+- **Headers.** CSP with a script nonce, `object-src 'none'` and `frame-ancestors 'none'`, enforced in production; HSTS,
+  `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP. `src/server/security-headers.ts`,
+  applied in `src/start.ts` and `scripts/serve.ts`. Private pages are `Cache-Control: private, no-store`
+  (`src/server/private-pages.ts`).
+- **Book content.** Imports are parsed in the browser into typed blocks; the server checks every block and renders the
+  HTML itself, escaping text and allowing only known elements and attributes (`src/shared/import/blocks.ts`,
+  `src/shared/import/render.ts`, MathML in `src/shared/import/math.ts`). No HTML from a book reaches the page as is.
+- **Repudiation.** The activity log records sign-ins, failures, locks, key and token changes, imports, questions asked,
+  admin actions and exports, with the IP, for a year (`src/server/audit.ts`, the Activity page). Admins and auditors
+  read it; nobody can edit it from the app.
+- **Secrets at rest.** Readers' AI keys are sealed with AES-256-GCM under the KEK, with the account and provider as
+  associated data, so a key can't be moved to another account (`src/server/key-crypto.ts`, `src/server/api-keys.ts`).
+  The KEK comes from a systemd credential or `KEK`, with `KEK_PREVIOUS` for rotation. Backups are encrypted by restic.
+
+## Entry points
+
+### The web app and its server functions
+
+| | Threat | In place |
+| --- | --- | --- |
+| S | Stealing or forging a session | Random token, hashed at rest, `HttpOnly` `__Host-` cookie; reauthentication (password, or a fresh single sign-on) before sensitive changes (`src/server/current-password.ts`) |
+| T | Cross-site form posts | Origin check on every write; `SameSite=Lax`; server functions are GET and read-only |
+| I | Script injection reading a reader's books or notes | Server-rendered book HTML from typed blocks; CSP with a nonce; React's escaping elsewhere |
+| D | Large or many requests | Bodies of signed-in endpoints capped (`src/server/json-body.ts`); per-account hourly limits on imports, Ask, X-Ray and lookups in Postgres |
+| E | A member reaching admin pages or another reader's data | `requires(permission)` on admin routes; every query is scoped to the session's account (`ownedBook` in `src/server/books/book.ts`) |
+
+Open risks:
+
+- The client's IP comes from `X-Real-IP` from any sender, so without a proxy that overwrites it, the IP limits and the
+  logged IPs can be faked: [#157](https://github.com/orhunakkan/agentic-library/issues/157).
+- The forms read before sign-in (sign-in, sign-up, password reset, single sign-on) take a body of any size:
+  [#158](https://github.com/orhunakkan/agentic-library/issues/158).
+- Anyone who knows a username can lock its password sign-in by failing 5 times every 15 minutes:
+  [#159](https://github.com/orhunakkan/agentic-library/issues/159).
+
+### API tokens, and OPDS and KOReader keys
+
+| | Threat | In place |
+| --- | --- | --- |
+| S | Guessing or reusing a token or key | 32 random bytes with a prefix (`folio_at_`, `folio_ek_`), stored as SHA-256 and looked up by hash; tokens end after 30 days or 7 idle, keys after 180 days idle, both when the password changes (`src/server/access-tokens/store.ts`, `src/server/opds/keys.ts`) |
+| T | A read token changing data | Scope `read` or `write`, checked by the gate in `src/server/signed-in.ts`; OPDS keys only read the catalogue |
+| I | A token used from another site's page | A bearer request with a foreign `Origin` is refused (`src/server/auth.ts`); the cookie never works on OPDS or KOReader |
+| D | Flooding the API | 600 API reads an hour per account (`src/server/api/pacing.ts`); KOReader failures limited per IP and username, requests per key (`src/server/koreader/`); KOReader pushes capped at 8 KB |
+| E | Making a token without the account's password | Creating a token or key asks for the password, through the sign-in limits (`src/server/access-tokens/actions.ts`) |
+
+Open risks:
+
+- The API, KOReader, GitHub and quote-card limits live in memory, so a restart or a second process resets them:
+  [#163](https://github.com/orhunakkan/agentic-library/issues/163).
+
+Accepted: KOReader's protocol sends the same MD5 of the key on every request, like a password; Folio stores only a hash
+of it, and the key can be revoked. OPDS doesn't limit failed attempts, as its keys are 256 bits.
+
+### Mail-in
+
+| | Threat | In place |
+| --- | --- | --- |
+| S | Posting to the webhook directly | A bearer secret, compared in constant time (`src/server/mail-in/receive.ts`) |
+| I | Guessing a reader's address | 26 random letters; unknown addresses answer 404 and name no one |
+| D | Filling a reader's list or the disk | 25 MiB a message, 20 MiB a file, 5 files; 25 items or 100 MiB waiting; 100 messages a day per address; swept after 30 days (`src/server/mail-in/receive.ts`, `src/server/mail-in/parse.ts`) |
+| T | A newsletter carrying script | Its HTML is read in the browser with `DOMParser` and Readability into typed blocks, and saved like any article (`src/client/features/articles/readability.ts`) |
+
+Open risks:
+
+- Folio doesn't check who sent a message (SPF, DKIM, DMARC), so anyone with the address can drop items under any name:
+  [#161](https://github.com/orhunakkan/agentic-library/issues/161).
+
+### Fetching feeds and articles
+
+| | Threat | In place |
+| --- | --- | --- |
+| E | Server-side request forgery into the server's network | Every address a name resolves to must be public: private, loopback, link-local, CGNAT, ULA, NAT64 and documentation ranges are refused, IPv4 inside IPv6 too (`src/server/outbound-address.ts`, `src/server/articles/address-guard.ts`, `src/shared/articles/ranges.ts`) |
+| T | DNS rebinding between the check and the connection | The connection goes to the address that was checked (`fixedLookup`, `src/server/outbound-address.ts`, `src/server/articles/web-fetch.ts`) |
+| E | A redirect to an internal address | At most 5 redirects, each parsed, resolved and checked again (`src/server/articles/web-fetch.ts`) |
+| D | Huge or slow pages | 15 s in all, 8 s to headers, 5 s stalled; 5 MiB a page or feed and 10 MiB a picture, counted after decompression; per-reader limits |
+| I | Readers' own AI endpoints reaching inside | https only, never Folio's host, the same address check with redirects refused, link-local and cloud metadata addresses refused even with `AI_ENDPOINT_PRIVATE_ADDRESSES=allow` (`src/server/ai-endpoint/guarded-fetch.ts`) |
+
+Accepted: GitHub, Project Gutenberg, Wikimedia and Open Library calls (`fetchCapped`, `src/server/outbound.ts`) go only
+to bases the operator sets, with same-host redirects, so they skip the address check. `ARTICLE_TEST_HOSTS` turns the
+check off for named hosts, and only with a localhost `APP_ORIGIN`.
+
+### The run-code sandbox
+
+| | Threat | In place |
+| --- | --- | --- |
+| I | A book's code reading the reader's cookies, storage or pages | It runs in `/run-frame` with `sandbox="allow-scripts"`, an opaque origin with no cookies or storage (`src/client/features/run-code/sandbox/frame-source.ts`) |
+| I | The code calling out | The frame's own CSP: `default-src 'none'`, `connect-src` only to the engines' path |
+| T | Another page talking to the frame, or the frame to the page | The frame takes messages only from its parent, and the page only from its own frame (`use-runner.ts`) |
+
+Open risks:
+
+- Code in the frame can navigate the frame away, and the next run is then posted, with target `'*'`, to the new page:
+  [#162](https://github.com/orhunakkan/agentic-library/issues/162).
+
+### The MCP endpoint
+
+| | Threat | In place |
+| --- | --- | --- |
+| S | Using it with a browser's session | Bearer tokens only; the cookie is refused, and so is a foreign `Origin` (`src/server/mcp/handler.ts`) |
+| E | An agent changing or deleting data | All 8 tools only read (`src/server/mcp/tools.ts`), behind the `read` scope |
+| D | Running up the reader's AI bill | `ask_book` counts toward the reader's 60 questions an hour, kept in Postgres, and is logged as a question with the token that asked |
+| D | Large requests | Bodies capped at 64 KB, batches refused, each call counted as an API read |
+
+Accepted: a book's text reaches the model, so a book can try to steer the answer (prompt injection); the tools can't
+write, so the most it can do is mislead the reader. Any read token can spend the reader's key, up to the hourly limit;
+the reader chooses what to give it.
+
+### Single sign-on (OIDC)
+
+| | Threat | In place |
+| --- | --- | --- |
+| S | Forged or replayed callbacks | Authorization code with PKCE (S256), state and nonce; the state is single-use, lasts 10 minutes and is tied to a `__Host-oidc` cookie; `openid-client` checks issuer, audience, expiry, nonce and signature (`src/server/oidc/flow.ts`, `src/server/oidc/store.ts`) |
+| E | Linking someone else's identity to an account | Linking from the account page asks for the password; confirmations need a sign-in in the last 5 minutes with the same identity |
+| E | Gaining admin through groups | Only `OIDC_ADMIN_GROUPS`, matched exactly, make an admin, and the last admin is never demoted (`src/server/oidc/groups.ts`) |
+| D | Starting many sign-ins | 30 starts per 15 minutes per IP |
+
+Open risks:
+
+- With `OIDC_LINK_BY_EMAIL=true`, a verified email from the provider links any account with that email, admins
+  included, with no password: [#160](https://github.com/orhunakkan/agentic-library/issues/160).
+
+## Accepted, across the app
+
+- **The CSP allows `https:` images, `'unsafe-inline'` styles, and with single sign-on `https:` form targets.** Saved
+  articles show pictures from their own sites, and the provider's sign-in page is wherever the operator points it.
+  Scripts still need the nonce.
+- **The KEK can be an environment variable.** `.env.example` describes the systemd credential, which keeps it out of the
+  environment; `KEK` is for Docker and development.
+- **One server.** Folio runs as one process on one machine, so its availability is that machine's. Recovery is from
+  backups ([README "Backups"](../README.md#backups)); see #154 for two processes.

@@ -31,6 +31,9 @@ Out of scope:
 - social engineering, of the maintainer or of anyone else;
 - scanner output with no demonstrated impact.
 
+Known risks that are already public, each with its issue, are in [docs/threat-model.md](docs/threat-model.md), with
+what Folio does against each way in. Reporting one of them again isn't needed.
+
 ## Good faith
 
 Test only against accounts you own. Don't access, change or delete other people's data, and stop as soon as you reach
