@@ -42,8 +42,9 @@ const noMetricsHere: ServerMiddleware = (request, next) =>
   new URL(request.url).pathname === '/metrics' ? new Response('Not found', { status: 404 }) : next()
 
 /**
- * The largest request body the server takes, refused with 413 before the app reads it: above the largest Folio itself
- * takes, a 25 MB message to an email-to-Folio address, so that limit and each endpoint's own smaller one decide.
+ * The largest request body the server lets the app read: reading past it fails, and the app's body readers answer
+ * that as too large. It sits above the largest body Folio takes, a 25 MB message to an email-to-Folio address, so
+ * that limit and each endpoint's own smaller one decide.
  */
 export const MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024
 

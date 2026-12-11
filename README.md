@@ -767,8 +767,9 @@ Then:
 
 The sign-in limits, the activity log and each session's IP use the client's address. Folio takes it from the
 `X-Real-IP` header only when the request comes from a proxy listed in `TRUSTED_PROXIES` (`127.0.0.1,::1` unless set;
-the Docker compose file adds `172.16.0.0/12`, where Docker's bridge gateway is). From anywhere else, `X-Real-IP` is
-ignored and the connection's own address counts. So:
+the Docker compose file adds `172.16.0.0/12` and `192.168.0.0/16`, where Docker's default address pools put the
+bridge gateway that a proxy on the same machine connects from). From anywhere else, `X-Real-IP` is ignored and the
+connection's own address counts. So:
 
 - The proxy must **set** `X-Real-IP` to the address it saw, replacing any the client sent. In nginx that is
   `proxy_set_header X-Real-IP $remote_addr;`, as in [selfhost/nginx/folio.conf](selfhost/nginx/folio.conf). A proxy
@@ -777,8 +778,10 @@ ignored and the connection's own address counts. So:
   `CF-Connecting-IP`, but only from Cloudflare: `real_ip_header CF-Connecting-IP;` with a `set_real_ip_from` line for
   each of [Cloudflare's ranges](https://www.cloudflare.com/ips/). Then `$remote_addr` is the reader's address.
 - **A proxy on another machine**: set `TRUSTED_PROXIES` to its address, as Folio sees it. With Docker and
-  `FOLIO_BIND`, that is the proxy's own address, so set `TRUSTED_PROXIES=<its address>` in `.env`, and the default
-  bridge range is no longer trusted.
+  `FOLIO_BIND`, set `TRUSTED_PROXIES=<its address>` in `.env`, so the default ranges, which other machines on your
+  network may be in, are no longer trusted. If Docker hands Folio every connection from its gateway instead of the
+  client's own address (rootless Docker's default port driver does), list nothing else there: Folio can't tell readers
+  apart then, so put the proxy on the same machine.
 - To check, sign in as an admin and open `/account/activity`: your `login.succeeded` should show your own address,
   not the proxy's.
 

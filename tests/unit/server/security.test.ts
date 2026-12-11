@@ -109,6 +109,17 @@ describe('clientIp', () => {
     expect(clientIp(new Headers(), null, LOCAL)).toBeNull()
   })
 
+  it('writes an IPv4 address the same however it came, so each IPv4 reader is a network of their own', () => {
+    expect(clientIp(new Headers({ 'x-real-ip': '::ffff:203.0.113.7' }), '::1', LOCAL)).toBe('203.0.113.7')
+    expect(clientIp(new Headers({ 'x-real-ip': '::FFFF:203.0.113.7' }), '::1', LOCAL)).toBe('203.0.113.7')
+    expect(clientIp(new Headers(), '::FFFF:198.51.100.9', LOCAL)).toBe('198.51.100.9')
+  })
+
+  it('drops an IPv6 zone, which Postgres refuses and which names only the server’s own interface', () => {
+    expect(clientIp(new Headers({ 'x-real-ip': 'fe80::1%eth0' }), '::1', LOCAL)).toBe('fe80::1')
+    expect(clientIp(new Headers(), 'fe80::2%eth0', LOCAL)).toBe('fe80::2')
+  })
+
   it('takes the socket address when the proxy’s X-Real-IP is missing or not an address', () => {
     expect(clientIp(new Headers(), '::ffff:127.0.0.1', LOCAL)).toBe('127.0.0.1')
     expect(clientIp(new Headers({ 'x-real-ip': 'not an ip' }), '::1', LOCAL)).toBe('::1')
@@ -133,12 +144,16 @@ describe('networkOf', () => {
     expect(networkOf('203.0.113.7')).toBe('203.0.113.7')
   })
 
+  it('reads an IPv4 address written as IPv6 as IPv4', () => {
+    expect(networkOf('::ffff:203.0.113.7')).toBe('203.0.113.7')
+    expect(networkOf('::FFFF:198.51.100.9')).toBe('198.51.100.9')
+  })
+
   it('takes an IPv6 address’s /64, however it is written', () => {
     expect(networkOf('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64')
     expect(networkOf('2001:0DB8:0001:0002::9')).toBe('2001:db8:1:2::/64')
     expect(networkOf('2001:db8::1')).toBe('2001:db8:0:0::/64')
     expect(networkOf('::1')).toBe('0:0:0:0::/64')
-    expect(networkOf('::ffff:192.0.2.1')).toBe('0:0:0:0::/64')
     expect(networkOf('fe80::1%eth0')).toBe('fe80:0:0:0::/64')
   })
 

@@ -37,9 +37,10 @@ services:
       KEK: ${KEK:?set KEK in .env (generate one with openssl rand -base64 32)}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       AUDIOBOOKS_DIR: /data/audiobooks
-      # A proxy on this machine reaches the container from Docker's bridge gateway, in 172.16.0.0/12 unless Docker's
-      # address pools were changed. README "Running Folio for other people" says when to set your own.
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1,172.16.0.0/12}
+      # A proxy on this machine reaches the container from Docker's bridge gateway, which Docker's default address
+      # pools put in 172.16.0.0/12, then 192.168.0.0/16. Only this machine reaches the port while FOLIO_BIND is unset.
+      # README "The client's address" says when to set your own.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1,172.16.0.0/12,192.168.0.0/16}
       # Passed on only when .env sets them; otherwise Folio's defaults apply (see .env.example).
       COOKIE_SECURE:
       SIGNUP:

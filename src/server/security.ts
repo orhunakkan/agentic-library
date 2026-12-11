@@ -50,11 +50,23 @@ export function isSameOrigin(headers: Headers, appOrigin: string): boolean {
 }
 
 /**
+ * An address as Postgres and the limits take it, or null when it isn't one: an IPv4 address written as IPv6
+ * (`::ffff:203.0.113.7`, as a dual-stack socket gives it) becomes plain IPv4, and an IPv6 zone (`%eth0`), which names
+ * the server's own interface and which Postgres refuses, is dropped.
+ */
+export function plainIp(value: string): string | null {
+  const address = value.trim().split('%')[0] ?? ''
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1]
+  if (mapped && isIP(mapped) === 4) return mapped
+  return isIP(address) ? address : null
+}
+
+/**
  * The network an address counts as for a limit: an IPv4 address itself, or an IPv6 address's /64, which one home or
  * server usually holds whole, so walking through its addresses doesn't get round the limit. Empty when there is none.
  */
 export function networkOf(ip: string | null): string {
-  const address = ip?.split('%')[0] ?? ''
+  const address = ip === null ? '' : (plainIp(ip) ?? '')
   if (isIP(address) === 4) return address
   if (isIP(address) !== 6) return ''
   const [head = '', tail] = address.split('::')
@@ -106,10 +118,9 @@ export function clientIp(
   socketIp: string | null | undefined,
   proxies: readonly string[],
 ): string | null {
-  const socket = socketIp?.replace(/^::ffff:/, '')
-  const family = socket ? isIP(socket) : 0
-  if (!socket || !family) return null
-  if (!proxyList(proxies).check(socket, family === 4 ? 'ipv4' : 'ipv6')) return socket
-  const real = headers.get('x-real-ip')?.trim()
-  return real && isIP(real) ? real : socket
+  const socket = socketIp ? plainIp(socketIp) : null
+  if (!socket) return null
+  if (!proxyList(proxies).check(socket, isIP(socket) === 4 ? 'ipv4' : 'ipv6')) return socket
+  const real = headers.get('x-real-ip')
+  return (real && plainIp(real)) || socket
 }

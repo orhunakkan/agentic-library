@@ -17,8 +17,15 @@ let clientDir: string
 let server: Awaited<ReturnType<typeof startServer>>
 let base: string
 
-/** The built app's stand-in: a page for a GET; for a POST, the size of the body it read, or 413 when it couldn't. */
+/**
+ * The built app's stand-in: the socket's address at /whoami; a page for a GET; for a POST, the size of the body it
+ * read, or 413 when it couldn't.
+ */
 async function standInApp(request: Request): Promise<Response> {
+  if (new URL(request.url).pathname === '/whoami')
+    return new Response(String((request as Request & { ip?: string }).ip), {
+      headers: { 'content-type': 'text/plain' },
+    })
   if (request.method !== 'POST')
     return new Response('<!doctype html><p>Library</p>', { headers: { 'content-type': 'text/html' } })
   const size = await request.arrayBuffer().then(
@@ -87,6 +94,13 @@ async function freePort(): Promise<number> {
   if (!address || typeof address === 'string') throw new Error('no port')
   return address.port
 }
+
+describe('the production server’s client address (#157)', () => {
+  it('hands the app the socket’s address, which requestIp trusts X-Real-IP by', async () => {
+    const response = await fetch(`${base}/whoami`, { headers: { 'x-real-ip': '203.0.113.7' } })
+    expect(await response.text()).toMatch(/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/)
+  })
+})
 
 describe('the production server’s body limit (#158)', () => {
   it('sits above the largest body Folio takes: mail to its addresses, then notes, uploads and chapters', () => {
