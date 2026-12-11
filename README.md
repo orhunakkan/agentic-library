@@ -578,6 +578,38 @@ private. To restore, start Postgres alone with `docker compose up -d postgres`, 
 `docker compose exec -T postgres pg_restore -U postgres --clean --if-exists --dbname=folio < backups/folio-<date>.dump`.
 The voices can be downloaded again.
 
+## Availability and recovery
+
+Folio runs on one machine, with one Postgres. systemd restarts a process that crashes within about 3 seconds, and
+[two processes](#running-two-processes) let a deploy go without dropping requests. If the machine itself is lost, the
+site comes back only by [restoring](#restoring) a backup onto another one. These are the targets that gives:
+
+- **Recovery point: up to 24 hours.** A restore brings back the newest nightly backup (03:30), so changes made since
+  are lost. If the server's disk is lost too, the newest copy is the one the second machine pulled at 06:00: a loss
+  between 03:30 and 06:00 goes back to the night before, up to about 26½ hours.
+- **Recovery time: about 2 hours**, following [Restoring](#restoring) on a server with Postgres, Folio and its unit
+  already installed. On a new machine, add the time to install those, and to point the site's DNS at it.
+
+There is no high-availability setup, by choice: one machine is the deployment, and a second one is the operator's
+choice and cost.
+
+### A warm standby (not built)
+
+The next step, for a site that needs a recovery point of seconds and a recovery time of minutes, is a second machine
+kept in step and ready to take over. In outline:
+
+1. Install the same Postgres major version on the standby, and stream the primary's changes to it: `wal_level =
+   replica` and a replication role on the primary, then `pg_basebackup -R` on the standby, which starts it as a
+   read-only replica that follows within seconds.
+2. Copy the files there too: `AUDIOBOOKS_DIR` with rsync on a timer (or storage both machines mount), and the KEK in
+   the standby's credential store.
+3. Install Folio on the standby, configured as the primary is, and leave it stopped.
+4. To fail over: promote the replica (`pg_ctl promote`, or `select pg_promote()`), start Folio there, and point the
+   proxy or DNS at it. Changes since the last file sync, and any not yet streamed, are lost.
+5. Afterwards, rebuild the old primary as the new standby, from a fresh `pg_basebackup`.
+
+Keep the nightly backups: a replica copies a mistaken delete as faithfully as anything else.
+
 ## Monitoring
 
 Folio can serve [Prometheus](https://prometheus.io) metrics, and [selfhost/monitoring/](selfhost/monitoring/) holds a
