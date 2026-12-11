@@ -709,7 +709,13 @@ for trying it in the browser you're signed in with.
 
 **Endpoints.** Every answer is JSON. A list is `{ "items": [...], "next": ... }`, where `next` is the cursor for the
 next page, or `null` on the last. Links in answers are absolute. A parameter an endpoint doesn't take, or a bad value,
-is `400` with `{"error":"invalid"}`. The shapes are in [src/shared/api/v1.ts](src/shared/api/v1.ts).
+is `400` with `{"error":"invalid"}`.
+
+**OpenAPI.** [`/api/v1/openapi.json`](https://agenticlibrary.app/api/v1/openapi.json) describes every endpoint below and
+the token endpoints as an OpenAPI 3.1 document: their parameters, answers, refusals, and the token's scopes. It needs no
+token, and opens in any OpenAPI viewer, such as Swagger Editor or Scalar, or a client generator. It's built from the
+same schemas the code answers with ([src/shared/api/v1.ts](src/shared/api/v1.ts)), and the tests check every answer
+against it.
 
 | Endpoint | Answers | Query |
 |---|---|---|

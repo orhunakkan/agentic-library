@@ -67,7 +67,7 @@ const tokenCreateBodySchema = z.strictObject({
 const tokenRevokeBodySchema = z.strictObject({ intent: z.literal('revoke') })
 
 /** The schemas the document names, each under `#/components/schemas/<name>`. */
-const SCHEMAS: Record<string, z.ZodType> = {
+export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
   ApiPlace: apiPlaceSchema,
   ApiBook: apiBookSchema,
   ApiBookList: apiPage(apiBookSchema),
@@ -107,7 +107,7 @@ const SCHEMAS: Record<string, z.ZodType> = {
  */
 function componentSchemas(): Json {
   const registry = z.registry<{ id: string }>()
-  for (const [id, schema] of Object.entries(SCHEMAS)) registry.add(schema, { id })
+  for (const [id, schema] of Object.entries(OPENAPI_SCHEMAS)) registry.add(schema, { id })
   const { schemas } = z.toJSONSchema(registry, {
     uri: (id) => `#/components/schemas/${id}`,
     override: ({ jsonSchema }) => {
