@@ -16,7 +16,7 @@ describe('error reporting, with no DSN', () => {
   it('never loads @sentry/node, and logging an error sends nothing', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     /** Fresh copies of the modules and their shared state, as the file's other tests turn reporting on. */
-    const store = globalThis as unknown as Record<symbol, unknown>
+    const store = globalThis as Record<symbol, unknown>
     const kept = store[REPORTING_KEY]
     delete store[REPORTING_KEY]
     vi.resetModules()

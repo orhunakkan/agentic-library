@@ -4,7 +4,7 @@ import { metricsText, resetMetrics } from '~/server/metrics'
 import { checkOpenAiKey, isOpenAiKeyShape, OpenAiResponseError, openAiClient, openAiErrorCode } from '~/server/openai'
 
 const KEY = 'sk-proj-example-key-0123456789abcdef'
-const respond = (status: number) => (async () => new Response('{}', { status })) as unknown as typeof fetch
+const respond = (status: number) => async () => new Response('{}', { status })
 
 describe('isOpenAiKeyShape', () => {
   it('wants sk-, 20–300 characters and no whitespace', () => {
@@ -28,7 +28,7 @@ describe('checkOpenAiKey', () => {
     const fetchFn = (async (url: string, init: RequestInit) => {
       seen = { url, headers: init.headers as Record<string, string>, redirect: init.redirect }
       return new Response('{}', { status: 200 })
-    }) as unknown as typeof fetch
+    }) as typeof fetch
     expect(await checkOpenAiKey(KEY, 'https://api.example', fetchFn)).toEqual({ result: 'valid', status: 200 })
     expect(seen).toEqual({
       url: 'https://api.example/v1/models',
@@ -42,9 +42,9 @@ describe('checkOpenAiKey', () => {
     expect(await checkOpenAiKey(KEY, 'x', respond(403))).toEqual({ result: 'rejected', status: 403 })
     expect(await checkOpenAiKey(KEY, 'x', respond(429))).toEqual({ result: 'unavailable', status: 429 })
     expect(await checkOpenAiKey(KEY, 'x', respond(500))).toEqual({ result: 'unavailable', status: 500 })
-    const failing = (async () => {
+    const failing = async () => {
       throw new TypeError('fetch failed')
-    }) as unknown as typeof fetch
+    }
     expect(await checkOpenAiKey(KEY, 'x', failing)).toEqual({ result: 'unavailable' })
   })
 })
@@ -58,7 +58,7 @@ describe('openAiClient', () => {
     const fetchFn = (async (url: string, init: RequestInit) => {
       seen = { url: String(url), headers: new Headers(init.headers) }
       return Response.json({ object: 'list', data: [] })
-    }) as unknown as typeof fetch
+    }) as typeof fetch
     const client = openAiClient({ apiKey: KEY, apiBase: 'https://api.example', timeoutMs: 1_000, fetch: fetchFn })
     await client.models.list()
     expect(seen?.url).toBe('https://api.example/v1/models')
