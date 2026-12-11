@@ -10,6 +10,21 @@ import { type Direction, type Turn, turnFor } from './Page'
 import type { ProgressMode } from './prefs'
 import { nextProgress, progressLabel } from './progress-label'
 
+/**
+ * The classes that show a chapter's dots once the bar's row has room for them all, by how many there are, or null past
+ * 22, which never fit. Each dot is a 24 px square to tap (WCAG 2.5.8). The row's content box needs 516 px besides: the
+ * page label (148 px), Share (72), the gaps (48), and 124 px for each page link, which the dots and label never squeeze
+ * past, as the links shrink first. The row is the bar's width, which the Contents rail and Ask narrow.
+ */
+function dotsShownFrom(count: number): string | null {
+  if (count <= 6) return '@min-[660px]:flex'
+  if (count <= 10) return '@min-[760px]:flex'
+  if (count <= 14) return '@min-[860px]:flex'
+  if (count <= 18) return '@min-[950px]:flex'
+  if (count <= 22) return '@min-[1044px]:flex'
+  return null
+}
+
 function navLabel(target: NavTarget, direction: Direction): string {
   if (target.kind === 'start') return 'Start of book'
   if (target.kind === 'end') return 'End of book'
@@ -68,11 +83,12 @@ export function BottomBar({
       <div
         data-testid="reader-page-row"
         dir={progression}
-        className="mx-auto flex h-full max-w-[1100px] items-center justify-between gap-2 px-3 md:px-6"
+        className="@container mx-auto flex h-full max-w-[1100px] items-center justify-between gap-2 px-3 md:px-6"
       >
         <PageLink target={prev} direction="prev" goTo={goTo} progression={progression} />
         {/** The interface is in English, so its label and Share stay left to right; only the dots follow the pages. */}
-        <div dir="ltr" className="flex min-w-0 items-center gap-4">
+        {/** It keeps its width, and the page links on either side shrink, as their titles truncate. */}
+        <div dir="ltr" className="flex shrink-0 items-center gap-4">
           <p aria-live="polite" className="text-[13px] whitespace-nowrap text-r-muted tabular">
             <button
               type="button"
@@ -91,8 +107,13 @@ export function BottomBar({
           <span id={hintId} hidden>
             Changes what progress shows: the page, the percentage or the time left
           </span>
-          {dots.length > 1 && dots.length <= 24 && (
-            <ol dir={progression} className="hidden items-center gap-1.5 sm:flex" aria-label="Pages in this chapter">
+          {dots.length > 1 && dotsShownFrom(dots.length) && (
+            <ol
+              dir={progression}
+              data-testid="reader-page-dots"
+              className={cn('hidden items-center', dotsShownFrom(dots.length))}
+              aria-label="Pages in this chapter"
+            >
               {dots.map((dot, i) => (
                 <li key={dot.href}>
                   <AppLink
@@ -103,10 +124,10 @@ export function BottomBar({
                     aria-label={`Page ${i + 1}`}
                     aria-current={dot.current ? 'page' : undefined}
                     className={cn(
-                      'block h-1.5 rounded-full transition-all forced-colors:forced-color-adjust-none',
+                      'box-content block h-1.5 rounded-full bg-clip-content py-[9px] transition-all forced-colors:forced-color-adjust-none',
                       dot.current
-                        ? 'w-[18px] bg-r-accent forced-colors:bg-[Highlight]'
-                        : 'w-1.5 bg-r-line hover:bg-r-muted forced-colors:bg-[CanvasText]',
+                        ? 'w-[18px] px-[3px] bg-r-accent forced-colors:bg-[Highlight]'
+                        : 'w-1.5 px-[9px] bg-r-line hover:bg-r-muted forced-colors:bg-[CanvasText]',
                     )}
                   />
                 </li>

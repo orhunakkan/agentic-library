@@ -37,10 +37,6 @@ async function mountReaderPage() {
   await expect.element(page.getByText('h2', { exact: true })).toBeVisible()
 }
 
-/** Why target sizes are left out here: the only targets that fail are the page dots, and the fix is a new layout. */
-const PAGE_DOTS =
-  'the page dots are 6 px targets 12 px apart, and 24 px ones would double the dot row, past what the bar has room for. Follow-up: "Page dots big enough to tap"'
-
 describe.each(['light', 'sepia', 'dark'] as const)('the reader’s %s theme', (theme) => {
   it.each(['default', 'warm'] as const)('has no accessibility problems in the %s tone', async (tone) => {
     await page.viewport(1280, 800)
@@ -52,6 +48,7 @@ describe.each(['light', 'sepia', 'dark'] as const)('the reader’s %s theme', (t
       delete root.dataset.tone
     })
     await mountReaderPage()
-    await expectNoAxeViolations(document.body, { skip: { 'target-size': PAGE_DOTS } })
+    await expect.element(page.getByTestId('reader-page-dots')).toBeVisible()
+    await expectNoAxeViolations(document.body)
   })
 })
