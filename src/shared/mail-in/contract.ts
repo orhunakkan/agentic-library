@@ -20,6 +20,3 @@ export interface MailOpen {
   subject: string
   sender: { name: string; address: string }
 }
-
-/** What an item whose sender wasn't verified is marked with, on Articles and My books. */
-export const SENDER_NOT_VERIFIED = 'Sender not verified'

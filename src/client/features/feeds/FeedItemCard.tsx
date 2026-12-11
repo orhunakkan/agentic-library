@@ -2,10 +2,9 @@ import { useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { LocalDate } from '~/client/features/account/ui'
-import { articleProblemText, progressText, type SaveStage } from '~/client/features/articles/article-messages'
+import { articleFailureText, progressText, type SaveStage } from '~/client/features/articles/article-messages'
 import { loadSaver } from '~/client/features/articles/article-saver'
 import type { ArticleFailure } from '~/client/features/articles/articles-client'
-import { byteSize } from '~/client/lib/byte-size'
 import { cn } from '~/client/lib/cn'
 import { privateBookHref } from '~/shared/content/private-book'
 import type { FeedItemView } from '~/shared/feeds/contract'
@@ -154,14 +153,7 @@ export function FeedItemCard({
       </p>
       {state.kind === 'error' && (
         <p className="mt-2 text-[14.5px] text-red-700 dark:text-red-300" role="alert" data-testid="feed-item-error">
-          {t(
-            articleProblemText(state.failure.problem, {
-              max: state.failure.max,
-              retryAt: state.failure.retryAt,
-              locale: i18n.locale,
-              size: (bytes) => byteSize(i18n, bytes),
-            }),
-          )}
+          {t(articleFailureText(state.failure, i18n))}
         </p>
       )}
       {dismissFailed && (

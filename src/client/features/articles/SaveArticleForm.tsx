@@ -4,12 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { takeSharedLink } from '~/client/features/import/shared-files'
-import { byteSize } from '~/client/lib/byte-size'
 import { parseArticleUrl } from '~/shared/articles/article-url'
 import type { ArticleView } from '~/shared/articles/contract'
 import { privateBookHref } from '~/shared/content/private-book'
 import type { InstanceLimits } from '~/shared/limits/limits'
-import { articleProblemText, canRetry, progressText, type SaveStage, savedText } from './article-messages'
+import { articleFailureText, canRetry, progressText, type SaveStage, savedText } from './article-messages'
 import { loadSaver } from './article-saver'
 import type { ArticleFailure } from './articles-client'
 
@@ -138,14 +137,7 @@ export function SaveArticleForm({
       </p>
       {failure && (
         <Notice kind="error" id="articles-error" data-testid="articles-error">
-          {t(
-            articleProblemText(failure.problem, {
-              max: failure.problem === 'quota' ? (failure.max ?? max) : failure.max,
-              retryAt: failure.retryAt,
-              locale: i18n.locale,
-              size: (bytes) => byteSize(i18n, bytes),
-            }),
-          )}
+          {t(articleFailureText(failure, i18n, failure.problem === 'quota' ? (failure.max ?? max) : failure.max))}
           {failure.problem === 'not_html' && (
             <>
               {' '}

@@ -2,10 +2,9 @@ import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { articleProblemText } from '~/client/features/articles/article-messages'
+import { articleFailureText } from '~/client/features/articles/article-messages'
 import { loadSaver } from '~/client/features/articles/article-saver'
 import type { ArticleFailure } from '~/client/features/articles/articles-client'
-import { byteSize } from '~/client/lib/byte-size'
 import { useMounted } from '~/client/lib/use-mounted'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import type { MailItemView } from '~/shared/mail-in/contract'
@@ -134,15 +133,7 @@ export function MailWaitingList({
                   <p className="mt-1 text-body" role="alert">
                     {state.discardFailed
                       ? t`Couldn’t discard it. Try again.`
-                      : state.kind === 'failed' &&
-                        t(
-                          articleProblemText(state.failure.problem, {
-                            max: state.failure.max,
-                            retryAt: state.failure.retryAt,
-                            locale: i18n.locale,
-                            size: (bytes) => byteSize(i18n, bytes),
-                          }),
-                        )}
+                      : state.kind === 'failed' && t(articleFailureText(state.failure, i18n))}
                   </p>
                 )}
                 <div className="mt-2 flex gap-5">

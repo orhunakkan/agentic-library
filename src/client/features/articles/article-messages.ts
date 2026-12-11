@@ -1,5 +1,6 @@
-import type { MessageDescriptor } from '@lingui/core'
+import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
+import { byteSize } from '~/client/lib/byte-size'
 import {
   type ArticleReadState,
   type ArticlesView,
@@ -9,6 +10,7 @@ import {
 } from '~/shared/articles/contract'
 import { minutesFor } from '~/shared/articles/read-time'
 import { formatCount, formatDate } from '~/shared/i18n/intl-format'
+import type { ArticleFailure } from './articles-client'
 
 export type ArticleProblem =
   | ArticleUrlProblem
@@ -86,6 +88,15 @@ export function articleProblemText(problem: ArticleProblem, context?: ProblemCon
   }
   return SENTENCES[problem]
 }
+
+/** Why saving an article failed, with its limit, time and size as the page's `i18n` writes them. */
+export const articleFailureText = (failure: ArticleFailure, i18n: I18n, max = failure.max): MessageDescriptor =>
+  articleProblemText(failure.problem, {
+    max,
+    retryAt: failure.retryAt,
+    locale: i18n.locale,
+    size: (bytes) => byteSize(i18n, bytes),
+  })
 
 export const canRetry = (problem: ArticleProblem) => problem === 'unavailable' || problem === 'failed'
 
